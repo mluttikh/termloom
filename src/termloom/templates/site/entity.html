@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros-review.html" import verdict_buttons, proposal_buttons with context %}
+{% block title %}{{ c.label }} · {{ cfg.title }}{% endblock %}
+{% block content %}
+{# The page itself is the editor's entity page (editor/page.js), the same in the editor's Read mode; this
+   template adds what only the website has: the feedback panel, review campaigns and proposals. #}
+<div class="concept">
+  {{ article }}
+
+  <aside class="feedback" aria-labelledby="fb-title">
+    {% for r in reviews %}
+    <div class="rv-banner"{% if r.campaign.deadline %} data-until="{{ r.campaign.deadline.isoformat() }}"{% endif %}>
+      <h2>Under review</h2>
+      <p>This {{ what }} is part of <a href="{{ root }}{{ r.campaign.page }}">{{ r.campaign.title }}</a>{% if r.campaign.deadline %}, until {{ r.campaign.deadline|day(false) }}{% endif %}. Does it look good to you?</p>
+      {{ verdict_buttons(r.campaign, c, r.links, root) }}
+    </div>
+    {% endfor %}
+    <h2 id="fb-title">Is this right?</h2>
+    {% if preview %}
+    <p>This page shows a <strong>proposed</strong> version. Tell the authors what you think of it before it is accepted.</p>
+    {% if preview.number and cfg.feedback.enabled and change %}{{ proposal_buttons(c) }}
+    {% if preview.discussion_url %}<a class="btn" href="{{ preview.discussion_url }}" target="_blank" rel="noopener">Discuss this proposal</a>{% endif %}
+    {% elif preview.discussion_url %}<a class="btn primary" href="{{ preview.discussion_url }}" target="_blank" rel="noopener">Discuss this proposal</a>{% endif %}
+    <a class="btn" href="{{ root }}changes.html">See everything that changes</a>
+    {% if preview.official_url and not (change and change.kind == "added") %}<a class="btn" href="{{ preview.official_url }}{{ c.url }}">Official version of this page</a>{% endif %}
+    {% elif cfg.feedback.enabled %}
+    <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
+    <button type="button" class="btn primary" data-fb-open="comment">Comment or ask a question</button>
+    <button type="button" class="btn" data-fb-open="change">Suggest a change</button>
+    {% if c.kind == "term" %}<button type="button" class="btn" data-fb-open="new">Propose a narrower term</button>{% endif %}
+    <p class="muted small">A short form on this page; no account needed. <a href="{{ root }}feedback.html">More about feedback</a></p>
+    {% elif feedback %}
+    <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
+    <a class="btn primary" href="{{ feedback.comment }}" target="_blank" rel="noopener">Comment or ask a question</a>
+    <a class="btn" href="{{ feedback.change }}" target="_blank" rel="noopener">Suggest a change</a>
+    {% if feedback.new %}<a class="btn" href="{{ feedback.new }}" target="_blank" rel="noopener">Propose a narrower term</a>{% endif %}
+    <p class="muted small">Opens a short form on GitHub with this {{ what }} already filled in. <a href="{{ root }}feedback.html">More about feedback</a></p>
+    {% else %}
+    <p class="muted">Feedback is not set up yet. Add <code>github.repo</code> to <code>ontology.yaml</code> to enable the feedback buttons.</p>
+    {% endif %}
+    {% if repo and not preview %}<p class="muted small edit-link">Maintainer? <a href="{{ root }}edit/#{{ 'term' if c.kind == 'term' else 'individual' if c.kind == 'individual' else 'class' }}={{ c.slug }}">Edit this {{ what }}</a></p>{% endif %}
+  </aside>
+  {% if cfg.feedback.enabled and not preview %}{% include "feedback-form.html" %}{% endif %}
+  {% if (reviews or (preview and preview.number)) and cfg.feedback.enabled %}{% include "review-form.html" %}{% endif %}
+</div>
+{% endblock %}

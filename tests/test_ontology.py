@@ -183,6 +183,13 @@ def test_class_ids_that_differ_only_in_case_are_an_error(model):
     assert ("case-clash", "error") in issues(model)
 
 
+def page(path) -> str:
+    """A page of the website, without the links' tooltips."""
+    import re
+
+    return re.sub(r' title="[^"]*"', "", path.read_text())
+
+
 def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
     from termloom.site import SiteBuilder
 
@@ -195,18 +202,19 @@ def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
     builder = SiteBuilder(load_project(model), out)
     builder.build()
     assert builder.ontology_pages == 5
-    truck = (out / "o/Truck.html").read_text()
+    truck = page(out / "o/Truck.html")
     assert '<a href="../o/hasDriver.html"' in truck and "at least one" in truck  # the rule, with links
     assert 'href="../c/truck.html"' in truck  # the term it models
-    assert "from <a href=\"../o/Vehicle.html\">Vehicle</a>" in truck  # inherited property
+    assert 'Properties from <a href="../o/Vehicle.html">Vehicle</a>' in truck  # inherited property
+    assert "Every <strong>Truck</strong> is a <a href=\"../o/Vehicle.html\">Vehicle</a>." in truck  # the summary
     assert "[comment] Truck" in truck.replace("%5B", "[").replace("%5D", "]").replace("+", " ")
     assert "new-term.yml" not in truck  # no "propose a narrower term" on classes
-    vehicle = (out / "o/Vehicle.html").read_text()
+    vehicle = page(out / "o/Vehicle.html")
     assert 'href="../o/Person.html"' in vehicle.split("Never also")[1].split("</div>")[0]
     assert "<td>number</td>" in vehicle  # datatypes in words
     weight = (out / "o/hasWeight.html").read_text()
     assert "Value (datatype property)" in weight
-    assert 'Modelled as class</span> <a href="../o/Truck.html"' in (out / "c/truck.html").read_text()
+    assert 'Modelled as class</span> <a href="../o/Truck.html"' in page(out / "c/truck.html")
     module = (out / "m/fleet.html").read_text()
     assert 'id="classes"' in module and "../o/hasDriver.html" in module
     assert "owl:Ontology" in (out / "downloads/t.ttl").read_text()
@@ -340,10 +348,10 @@ def test_property_characteristics_chains_and_same_properties(model, tmp_path):
         add_property(model, "fleet", "mass", range="number", characteristics=["transitive"])
     out = tmp_path / "site"
     SiteBuilder(load_project(model), out).build()
-    page = (out / "o/hasDriverOfDriver.html").read_text()
-    assert 'Follows from</dt><dd><a href="../o/hasDriver.html">has driver</a>, then <a href="../o/hasDriver.html">' in page
-    assert "Same as</dt>" in page
-    assert "<dd>never to itself</dd>" in (out / "o/hasCoDriver.html").read_text()
+    chain = page(out / "o/hasDriverOfDriver.html")
+    assert 'Follows from</dt><dd><a href="../o/hasDriver.html">has driver</a>, then <a href="../o/hasDriver.html">' in chain
+    assert "Same as</dt>" in chain
+    assert "<dd>never to itself</dd>" in page(out / "o/hasCoDriver.html")
     # A chain on a property with at most one value is something reasoners can't handle.
     path = root / ONTO / "hasDriverOfDriver.ttl"
     path.write_text(path.read_text().replace("a owl:ObjectProperty", "a owl:ObjectProperty, owl:FunctionalProperty"))

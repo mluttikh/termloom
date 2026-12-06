@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **One page for every term, class, property and individual**, the same on the website and in the
+  editor's new **Read** mode (*Edit*, or `E`, opens the form). It starts with a summary in plain words,
+  by aspect: what it is, what it has (a class's rules, also those of its broader classes) and what it
+  can't be. New on it: examples and non-examples (a class's individuals, and the classes beside it that
+  nothing can also be), *Properties from* each broader class, *Rules from* each broader class, **Used
+  by** (other classes' rules, properties whose value it is, SHACL rules, individuals that give a
+  property a value), every path down from the top for a term with several broader terms, and a visible
+  fallback when a text is missing in the page's language.
 - **The Workspace.** The editor opens on what needs doing: errors, warnings, terms without a
   definition, terms on their own, drafts, open feedback, missing translations, and problems by rule,
   each with a count, worked out from the files as they are now. Each opens in *Find and filter*.

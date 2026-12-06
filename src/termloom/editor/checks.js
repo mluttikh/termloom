@@ -1,6 +1,6 @@
 // The project's checks: what `termloom validate` reports about terms, classes, properties and
 // individuals, in plain language. This is the only implementation: the editor runs it in the browser,
-// and the command line and the website build run it with Node (engine.mjs, called by engine.py).
+// and the command line and the website build run it in V8 or Node.js (engine.py).
 // The rules are described in rules.json. Rules that need other tools stay in Python: SHACL shapes
 // (pyshacl), competency questions (SPARQL), review campaigns and the layout of the files on disk.
 

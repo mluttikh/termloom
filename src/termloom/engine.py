@@ -13,18 +13,20 @@ The engine reads the Turtle that `termloom fmt` writes. A file that rdflib can r
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 from functools import cache
 from pathlib import Path
 
 from .project import LoadedProject, is_shape_file
 
 EDITOR = Path(__file__).parent / "editor"
-ENGINE = EDITOR / "engine.mjs"  # the engine as a Node.js program
+RUNNER = EDITOR / "run.mjs"  # runs a module with Node.js, where mini-racer has no build
 NODE_MAJOR = 20
 
 
@@ -95,38 +97,99 @@ def node() -> str:
     return exe
 
 
-@cache
-def _v8():
-    """A V8 context with the engine loaded, or None when mini-racer isn't installed (or TERMLOOM_ENGINE=node)."""
-    if os.environ.get("TERMLOOM_ENGINE") == "node":
-        return None
-    try:
-        from py_mini_racer import MiniRacer
-    except ImportError:
-        return None
-    ctx = MiniRacer()
-    ctx.eval(bundle("checks") + "function __check(input) { return JSON.stringify(__m_checks.checkProject(JSON.parse(input))); }")
-    return ctx
+class Module:
+    """One of the editor's modules (editor/<name>.js), loaded once, whose exported functions Python calls with
+    JSON: in V8 (mini-racer), or in a Node.js process that stays open for the calls (editor/run.mjs). A
+    module may keep what a call loaded for the next calls (the site build loads the project once)."""
+
+    def __init__(self, name: str):
+        self.name = name
+        self.v8 = None
+        self.process: subprocess.Popen | None = None
+        if os.environ.get("TERMLOOM_ENGINE") != "node":
+            try:
+                from py_mini_racer import MiniRacer
+            except ImportError:
+                MiniRacer = None
+            if MiniRacer is not None:
+                self.v8 = MiniRacer()
+                self.v8.eval(bundle(name) + f"""
+function __call(fn, input) {{
+  const out = __m_{name}[fn](JSON.parse(input));
+  return out === undefined ? "null" : JSON.stringify(out);
+}}""")
+
+    def call(self, fn: str, arg):
+        text = json.dumps(arg, ensure_ascii=False)
+        if self.v8 is not None:
+            from py_mini_racer import JSEvalException
+
+            try:
+                return json.loads(self.v8.call("__call", fn, text))
+            except JSEvalException as e:
+                message = str(e).strip().splitlines()
+                raise EngineError(f"The checks engine failed: {message[0] if message else type(e).__name__}") from e
+        if self.process is None or self.process.poll() is not None:
+            self.errors = tempfile.TemporaryFile()  # noqa: SIM115 (closed with the process) not a pipe: a full one would stop Node.js
+            self.process = subprocess.Popen([node(), str(RUNNER), self.name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=self.errors, text=True, encoding="utf-8")
+        try:
+            self.process.stdin.write(json.dumps({"fn": fn, "arg": arg}, ensure_ascii=False) + "\n")
+            self.process.stdin.flush()
+            line = self.process.stdout.readline()
+        except OSError:
+            line = ""
+        if not line:
+            self.process.wait(timeout=10)
+            self.errors.seek(0)
+            err = self.errors.read().decode("utf-8", "replace").strip().splitlines()
+            raise EngineError("The checks engine failed: " + (next((x for x in reversed(err) if x.strip()), "") or "Node.js stopped"))
+        out = json.loads(line)
+        if "error" in out:
+            raise EngineError(f"The checks engine failed: {out['error']}")
+        return out["value"]
+
+    def release(self) -> None:
+        """Give back the memory of what the calls made and no longer need (V8 keeps it until it collects)."""
+        if self.v8 is not None:
+            self.v8.low_memory_notification()
+
+    def close(self) -> None:
+        if self.process is not None:
+            self.process.stdin.close()
+            self.process.wait(timeout=10)
+            self.process = None
+            self.errors.close()
+
+
+_MODULES: dict[str, Module] = {}
+
+
+def module(name: str) -> Module:
+    """The editor's module `name`, loaded (kept for the run)."""
+    if name not in _MODULES:
+        _MODULES[name] = Module(name)
+    return _MODULES[name]
+
+
+@atexit.register
+def reset() -> None:
+    """Forget the loaded modules (and end their Node.js processes): the next call loads them again."""
+    for m in _MODULES.values():
+        try:
+            m.close()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    _MODULES.clear()
 
 
 def run(payload: dict) -> dict:
-    text = json.dumps(payload, ensure_ascii=False)
-    ctx = _v8()
-    if ctx is not None:
-        from py_mini_racer import JSEvalException
-
-        try:
-            return json.loads(ctx.call("__check", text))
-        except JSEvalException as e:
-            message = str(e).strip().splitlines()
-            raise EngineError("The checks engine failed: " + (message[0] if message else type(e).__name__)) from e
-    result = subprocess.run([node(), str(ENGINE)], input=text, capture_output=True, check=False,
-                            text=True, encoding="utf-8")
-    if result.returncode != 0:
-        lines = result.stderr.strip().splitlines()
-        raise EngineError("The checks engine failed: " + (next((x for x in reversed(lines) if x.strip()), "") or
-                                                          f"exit code {result.returncode}"))
-    return json.loads(result.stdout)
+    """The checks of a project (checks.js checkProject)."""
+    checks = module("checks")
+    try:
+        return checks.call("checkProject", payload)
+    finally:
+        checks.release()  # the project's model is garbage now: the site build loads its own next
 
 
 def settings(config) -> dict:

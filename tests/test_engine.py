@@ -29,12 +29,12 @@ def demo_with_problems(tmp_path):
 def engine_with(monkeypatch):
     """Run the engine with Node.js (`engine_with("node")`) or without mini-racer and Node (`"nothing"`)."""
     def use(kind):
-        engine._v8.cache_clear()
+        engine.reset()
         monkeypatch.setenv("TERMLOOM_ENGINE", "node")
         if kind == "nothing":
             monkeypatch.setattr(shutil, "which", lambda name: None)
     yield use
-    engine._v8.cache_clear()
+    engine.reset()
 
 
 def test_the_engine_runs_without_node(monkeypatch, tmp_path):
@@ -42,7 +42,7 @@ def test_the_engine_runs_without_node(monkeypatch, tmp_path):
     from termloom.validate import validate
 
     monkeypatch.setattr(shutil, "which", lambda name: None)
-    assert engine._v8() is not None, "mini-racer is a dependency on this system"
+    assert engine.module("checks").v8 is not None, "mini-racer is a dependency on this system"
     assert not [i for i in validate(load_project(load_config(DEMO))) if i.severity == "error"]
     assert any(i.rule == "unknown-broader" for i in validate(load_project(demo_with_problems(tmp_path))))
 
@@ -141,3 +141,18 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
         assert found["readiness"][m]["checks"] == r["checks"], m
         assert found["readiness"][m]["next"] == r["next"]
     assert payload["questions"], "the demo has competency questions"
+
+
+@needs_node
+def test_the_website_is_the_same_with_node(tmp_path, engine_with):
+    """The site's entity pages (editor/page.js) come out the same in V8 and in Node.js."""
+    from termloom.site import SiteBuilder
+
+    def build(out):
+        SiteBuilder(load_project(load_config(DEMO)), out).build()
+        return {p.relative_to(out).as_posix(): p.read_text() for d in ("c", "o", "i") for p in sorted((out / d).iterdir())}
+
+    in_v8 = build(tmp_path / "v8")
+    assert "Every <strong>Pallet</strong> is a" in in_v8["o/Pallet.html"]
+    engine_with("node")
+    assert build(tmp_path / "node") == in_v8

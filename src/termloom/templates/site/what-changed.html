@@ -1,0 +1,11 @@
+<p><span class="badge proposal">{{ "New" if change.kind == "added" else "Changed" }} in this proposal</span></p>
+{% if change.fields %}
+<div class="what-changed">
+  <h3>What this proposal changes</h3>
+  <ul>
+  {% for f in change.fields %}
+    <li><strong>{{ f.name | capitalize }}</strong>: {{ f | change_html }}</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}

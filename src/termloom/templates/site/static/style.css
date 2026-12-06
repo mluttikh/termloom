@@ -218,3 +218,19 @@ ul.changes p { margin: 6px 0 0; }
 .checks .ok .mark { color: #1d7f3a; }
 .checks .todo .mark { color: #b3261e; }
 .checks .advice .mark { color: var(--muted); }
+
+/* The entity page (editor/page.js), on the website and in the editor's Read mode. */
+.entity .crumbs div + div { margin-top: 2px; }
+.entity .summary { max-width: 720px; margin: 0 0 16px; }
+.entity .summary ul { list-style: none; margin: 0; padding: 0; }
+.entity .summary li { margin: 4px 0; padding-left: 22px; position: relative; }
+.entity .summary li::before { position: absolute; left: 0; width: 16px; text-align: center; color: var(--muted); }
+.entity .summary .aspect-is::before { content: "="; }
+.entity .summary .aspect-has::before { content: "+"; }
+.entity .summary .aspect-not::before { content: "≠"; color: var(--bad); }
+.entity .fallback { font-style: italic; }
+.entity p.fallback { margin-top: -0.4em; }
+.entity .examples ul { margin: 0.3em 0; padding-left: 1.2rem; }
+.entity h3.from { margin-top: 1.2em; }
+.entity h3.from a { font-weight: 600; }
+.entity .columns { columns: 3 14em; padding-left: 1.2rem; }

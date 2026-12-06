@@ -51,6 +51,13 @@ save, it checks the whole project with the same [rules](../../reference/validati
 `termloom validate` and the pull request's checks, and says when what you saved has a problem. (The
 SHACL rules and competency questions run in the pull request's checks.)
 
+## Read and Edit
+
+A term, class, property or individual opens on its **page**: the same page as on the website, made from
+the files as they are now, including changes that aren't on the website yet. Click **Edit** (or press `E`)
+to change it in the form; **Read**, next to the module's name on the form, goes back to the page. The
+editor remembers which of the two you used last. People who can only view always see the page.
+
 ## The Workspace
 
 The editor opens on the **Workspace**: what needs doing in the project, each with a count, worked
@@ -266,6 +273,7 @@ several broader ones. The tree stays quick with tens of thousands of terms.
 | ⌘S / Ctrl+S | Save the open form |
 | `/` | Find a term in the sidebar |
 | `N` | New term in this module |
+| `E` | Edit the page you're reading |
 | `?` | Show the shortcuts |
 
 **The Turtle of a term or class.** *Technical details* at the bottom of a form (or *Show the Turtle*

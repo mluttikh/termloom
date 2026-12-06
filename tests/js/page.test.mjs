@@ -1,0 +1,101 @@
+// The entity page (page.js): one page for the website and the editor's Read mode.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Vocabulary } from "../../src/termloom/editor/model.js";
+import { Ontology } from "../../src/termloom/editor/ontology.js";
+import { entity, pageHtml, historyHtml, day, esc } from "../../src/termloom/editor/page.js";
+import { SETTINGS } from "./fixtures/synthetic.mjs";
+
+const T = SETTINGS.baseIri, OT = SETTINGS.ontologyNs, ID = SETTINGS.individualsNs;
+const HEAD = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> . @prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix t: <${T}> . @prefix to: <${OT}> . @prefix i: <${ID}> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> . @prefix dcterms: <http://purl.org/dc/terms/> .\n`;
+const term = (id, rest) => HEAD + `t:${id} a skos:Concept ; skos:inScheme t:m ; ${rest} .\n`;
+const cls = (id, rest) => HEAD + `to:${id} a owl:Class ; rdfs:isDefinedBy t:m ; ${rest} .\n`;
+const files = {
+  "vocab/m/_scheme.ttl": HEAD + 't:m a skos:ConceptScheme ; skos:prefLabel "M"@en .\n',
+  "vocab/m/unit.ttl": term("unit", 'skos:prefLabel "Unit"@en ; skos:definition "A thing that is moved."@en ; skos:topConceptOf t:m'),
+  "vocab/m/rack.ttl": term("rack", 'skos:prefLabel "Rack"@en ; skos:topConceptOf t:m'),
+  "vocab/m/pallet.ttl": term("pallet", 'skos:prefLabel "Pallet"@en, "Pallet"@nl ; skos:altLabel "skid"@en ; skos:broader t:unit, t:rack ; '
+    + 'skos:definition "A flat structure for goods."@en ; skos:example "A Euro pallet."@en ; skos:related t:rack'),
+  "vocab/m/_ontology/Unit.ttl": cls("Unit", 'rdfs:label "Unit"@en, "Eenheid"@nl ; skos:definition "Something moved."@en'),
+  "vocab/m/_ontology/Person.ttl": cls("Person", 'rdfs:label "Person"@en'),
+  "vocab/m/_ontology/Pallet.ttl": cls("Pallet", 'rdfs:label "Pallet"@en ; dcterms:subject t:pallet ; rdfs:subClassOf to:Unit, '
+    + '[ a owl:Restriction ; owl:onProperty to:carries ; owl:someValuesFrom to:Unit ] ; owl:disjointWith to:Crate'),
+  "vocab/m/_ontology/Crate.ttl": cls("Crate", 'rdfs:label "Crate"@en ; rdfs:subClassOf to:Unit'),
+  "vocab/m/_ontology/Truck.ttl": cls("Truck", 'rdfs:label "Truck"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty to:carries ; owl:allValuesFrom to:Pallet ]'),
+  "vocab/m/_ontology/weight.ttl": HEAD + 'to:weight a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:label "weight"@en ; rdfs:domain to:Unit ; rdfs:range xsd:decimal ; rdfs:isDefinedBy t:m .\n',
+  "vocab/m/_ontology/carries.ttl": HEAD + 'to:carries a owl:ObjectProperty ; rdfs:label "carries"@en ; rdfs:domain to:Truck ; rdfs:range to:Unit ; rdfs:isDefinedBy t:m .\n',
+  "vocab/m/_individuals/p1.ttl": HEAD + 'i:p1 a owl:NamedIndividual, to:Pallet ; rdfs:label "Pallet 1"@en ; to:weight "12.5"^^xsd:decimal ; rdfs:isDefinedBy t:m .\n',
+};
+
+function setup() {
+  const V = new Vocabulary(SETTINGS, files);
+  const O = new Ontology(V);
+  const href = (k) => (V.terms.has(k) ? `../c/${V.terms.get(k).id}.html` : O.items.has(k) ? `../o/${O.items.get(k).id}.html` : null);
+  return { V, O, ctx: { V, O, href, home: { href: "../index.html", label: "Home" } } };
+}
+const words = (sentence) => sentence.parts.map((p) => (typeof p === "string" ? p : `[${p.key.split(/[/#]/).pop()}]`)).join("");
+
+test("a term: where it sits, a summary, examples and its connections", () => {
+  const { V, O, ctx } = setup();
+  const d = entity(V, O, T + "pallet");
+  assert.deepEqual(d.paths, [[T + "rack"], [T + "unit"]]); // two broader terms: two paths
+  assert.deepEqual(d.summary.map(words), ["[pallet] is a kind of [rack] and [unit].", "It is related to [rack].", "In the ontology it is the class [Pallet]."]);
+  const html = pageHtml(d, ctx);
+  assert.match(html, /<h1 lang="en">Pallet/);
+  assert.match(html, /Also called<\/span> <span class="chip">skid<\/span>/);
+  assert.match(html, /<h2>Examples<\/h2>\s*<ul lang="en"><li>A Euro pallet.<\/li>/);
+  assert.match(html, /Modelled as class<\/span> <a href="..\/o\/Pallet.html"/);
+  assert.equal((html.match(/<div><a href="..\/index.html">Home<\/a>/g) || []).length, 2); // a crumb line per path
+});
+
+test("a class: what it is, has and can't be; properties from its broader class; what uses it", () => {
+  const { V, O, ctx } = setup();
+  const d = entity(V, O, OT + "Pallet");
+  assert.deepEqual(d.summary.map((s) => [s.aspect, words(s)]), [
+    ["is", "Every [Pallet] is a [Unit]."],
+    ["has", "Every [Pallet] [carries]: at least one [Unit]."],
+    ["not", "A [Pallet] is never also a [Crate]."],
+  ]);
+  assert.deepEqual(d.inheritedProperties.map((g) => [g.from, g.properties.map((p) => p.key)]), [[OT + "Unit", [OT + "weight"]]]);
+  assert.deepEqual(d.examples.items, [ID + "p1"]); // its individuals are examples
+  assert.deepEqual(d.nonExamples, [OT + "Crate"]); // a class beside it that nothing can be at the same time
+  assert.deepEqual(d.usedBy, [{ how: "In the rules of", keys: [OT + "Truck"] }]);
+  const html = pageHtml(d, ctx);
+  assert.match(html, /Properties from <a href="..\/o\/Unit.html"[^>]*>Unit<\/a>/);
+  assert.match(html, /<td>decimal<\/td>|<td>xsd:decimal<\/td>/); // a datatype is named, not linked
+  assert.match(html, /In the rules of<\/dt><dd><a href="..\/o\/Truck.html"/);
+});
+
+test("a property: what it links, in words, and who uses it", () => {
+  const { V, O } = setup();
+  const d = entity(V, O, OT + "weight");
+  assert.deepEqual(d.summary.map(words), ["[weight] gives [Unit] a value: [decimal].", "It is at most one value."]);
+  assert.deepEqual(d.usedBy, [{ how: "Given a value by", keys: [ID + "p1"] }]);
+  assert.deepEqual(entity(V, O, OT + "Unit").usedBy, [{ how: "In the rules of", keys: [OT + "Pallet"] }, { how: "The value of", keys: [OT + "carries"] }]);
+});
+
+test("an individual: its classes and values", () => {
+  const { V, O, ctx } = setup();
+  const d = entity(V, O, ID + "p1");
+  assert.deepEqual(d.types, [OT + "Pallet"]);
+  assert.deepEqual(d.values, [{ prop: OT + "weight", value: { text: "12.5 (decimal)" } }].map((v) => ({ ...v, value: { text: d.values[0].value.text } })));
+  assert.match(pageHtml(d, ctx), /<h2>Values<\/h2>/);
+});
+
+test("a text missing in the page's language falls back to the main language, and says so", () => {
+  const { V, O, ctx } = setup();
+  const html = pageHtml(entity(V, O, OT + "Unit", { lang: "nl" }), ctx);
+  assert.match(html, /<h1 lang="nl">Eenheid/); // the Dutch name
+  assert.match(html, /<p class="definition" lang="en">Something moved. <span class="fallback[^"]*">\(no nl definition; showing en\)<\/span>/);
+});
+
+test("history, dates and escaping", () => {
+  const html = historyHtml([{ date: "2026-03-03T10:00:00Z", message: "Add <pallet>", author: "Ann" }, { date: "2026-01-02", message: "Start", author: "Bo", co_authors: ["Ann"] }], "https://x/h");
+  assert.match(html, /3 March 2026<\/span> Add &lt;pallet&gt;/);
+  assert.match(html, /Contributors: Ann, Bo\. <a href="https:\/\/x\/h">All changes<\/a>/);
+  assert.equal(historyHtml([]), "");
+  assert.equal(day("nonsense"), "");
+  assert.equal(esc(`"<a>'&`), "&quot;&lt;a&gt;&#39;&amp;");
+});

@@ -1,0 +1,503 @@
+// The entity page: what a term, class, property or individual is, for readers and for writers. The website
+// renders it to static HTML when it is built (termloom build runs this module in V8; see engine.py), and the
+// editor shows the same page in Read mode: one page, not a site template and an editor form that drift apart.
+//
+// The order follows schema.org's term pages: where it sits, what it is (its definition and a summary in
+// plain words: what it is, what it must have, what it can't be), examples, its connections and rules, what
+// uses it, other languages, history, and the technical details last.
+//
+// `entity(V, O, key, {lang})` collects what the page shows, as plain data; `pageHtml(data, ctx)` makes the
+// HTML. Both are pure: no document, no fetch, so they run in the browser, in V8 and in Node.js alike.
+
+import { NS } from "./turtle.js";
+import { LINK_KINDS } from "./model.js";
+import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
+import { pathsTo } from "./tree.js";
+
+const RDF_TYPE = NS.rdf + "type";
+const SKOS = (x) => NS.skos + x;
+const RDFS = (x) => NS.rdfs + x;
+const OWL = (x) => NS.owl + x;
+const CONCEPT_LINK = NS.dcterms + "subject";
+const REPLACED_BY = NS.dcterms + "isReplacedBy";
+const DEPRECATED = OWL("deprecated");
+const NONE = Object.freeze([]);
+const named = (o) => o && o.t === "iri";
+const node = (v) => ({ t: "iri", v });
+
+/** The page's name for each kind: in words, with the OWL name for those who know it. */
+export const PAGE_KINDS = { term: "Term", ...KIND_NAMES, object: "Relationship (object property)", datatype: "Value (datatype property)",
+  annotation: "Annotation property" };
+const WHAT = { term: "term", class: "class", individual: "individual" };
+const what = (kind) => WHAT[kind] || "property";
+
+// -- what the page shows --------------------------------------------------------------------------------
+
+/**
+ * What the page of `key` shows, as plain data: texts per language, and other entities as their keys (IRIs),
+ * which pageHtml names and links. `lang`: the page's language (texts missing in it fall back to the
+ * project's main language, and the page says so). Null when `key` is no term, class, property or individual.
+ */
+export function entity(V, O, key, { lang = V.s.defaultLanguage } = {}) {
+  const term = V.terms.get(key);
+  const item = term ? null : O.items.get(key);
+  if (!term && !item) return null;
+  const g = O.g, s = node(key);
+  const kind = term ? "term" : item.kind;
+  const path = term ? term.path : item.path;
+  const moduleId = term ? term.module : item.module;
+  const texts = (p) => {
+    const out = {};
+    for (const o of g.objects(s, p)) if (o.t === "lit" && !o.dt) (out[o.lang || ""] ||= []).push(o.v);
+    return out;
+  };
+  const first = (m) => Object.fromEntries(Object.entries(m).map(([l, vs]) => [l, vs[0]]));
+  const iris = (p) => uniq(g.objects(s, p).filter(named).map((o) => o.v));
+  const inverse = (p) => uniq(g.subjects(p, s).filter(named).map((x) => x.v));
+  const labelProp = term ? SKOS("prefLabel") : g.objects(s, RDFS("label")).some((o) => o.t === "lit") ? RDFS("label") : SKOS("prefLabel");
+  const definitions = first(texts(SKOS("definition")));
+  if (!term && !Object.keys(definitions).length) Object.assign(definitions, first(texts(RDFS("comment"))));
+  const d = {
+    key, kind, id: term ? term.id : item.id, path, lang,
+    module: moduleId ? (V.s.modules.find((m) => m.id === moduleId) || { id: moduleId, title: moduleId }) : null,
+    labels: first(texts(labelProp)),
+    definitions,
+    synonyms: texts(SKOS("altLabel")),
+    examples: texts(SKOS("example")),
+    scope: first(texts(SKOS("scopeNote"))),
+    notes: [...(texts(SKOS("note"))[lang] || []), ...Object.values(texts(SKOS("changeNote"))).flat(), ...(term ? [] : Object.values(texts(SKOS("scopeNote"))).flat())],
+    status: term ? term.status : item.status,
+    deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
+    replacedBy: iris(REPLACED_BY)[0] || null,
+    paths: [],
+  };
+  const order = (xs) => sortedKeys(V, O, xs, lang);
+  if (term) {
+    const parents = (v) => (V.terms.get(v)?.broader || NONE).filter((b) => V.terms.has(b));
+    d.paths = paths(V, O, key, parents);
+    d.broader = order(term.broader);
+    d.narrower = order(V.children.get(key) || NONE);
+    d.related = order(uniq([...iris(SKOS("related")), ...inverse(SKOS("related"))]));
+    d.mappings = Object.keys(LINK_KINDS).flatMap((p) => g.objects(s, p).filter(named).map((o) => ({ kind: LINK_KINDS[p], url: o.v })));
+    d.classes = order(g.subjects(CONCEPT_LINK, s).filter((x) => named(x) && O.items.get(x.v)?.kind === "class").map((x) => x.v));
+  } else {
+    d.terms = order(iris(CONCEPT_LINK));
+    if (kind === "class") Object.assign(d, classFacts(V, O, key, order));
+    else if (kind === "individual") Object.assign(d, individualFacts(V, O, key, order));
+    else Object.assign(d, propertyFacts(V, O, key, order));
+  }
+  d.usedBy = usedBy(V, O, key, kind, order);
+  d.summary = summary(d);
+  d.examples = { texts: d.examples, items: kind === "class" ? d.members.slice(0, 8) : NONE };
+  d.nonExamples = kind === "class" ? d.disjointSiblings : NONE;
+  return d;
+}
+
+function classFacts(V, O, key, order) {
+  const g = O.g, s = node(key);
+  const k = classIndex(g);
+  const parents = (v) => (O.items.get(v)?.parents || NONE).filter((p) => O.items.get(p)?.kind === "class");
+  const supers = g.objects(s, RDFS("subClassOf"));
+  const disjoint = new Set([...g.objects(s, OWL("disjointWith")), ...g.subjects(OWL("disjointWith"), s)].filter(named).map((o) => o.v));
+  for (const t of g.withPredicate(OWL("members"))) {
+    const members = g.list(t[2]).filter(named).map((o) => o.v);
+    if (members.includes(key) && g.has(t[0], RDF_TYPE, node(OWL("AllDisjointClasses")))) for (const m of members) if (m !== key) disjoint.add(m);
+  }
+  const lists = (p) => g.objects(s, p).map((x) => g.list(x)).filter((ms) => ms.length && ms.every(named)).map((ms) => ms.map((o) => o.v));
+  const ancestors = [...O.ancestors(key)];
+  // Properties used on this class (their domain), then those from each broader class: schema.org's
+  // "Properties from Thing".
+  const propsOf = (owner) => order(g.subjects(RDFS("domain"), node(owner)).filter((x) => named(x) && O.items.has(x.v)).map((x) => x.v))
+    .map((p) => ({ key: p, range: g.objects(node(p), RDFS("range")).map((r) => words(O, r, g)) }));
+  const rulesOf = (owner) => g.objects(node(owner), RDFS("subClassOf")).filter((b) => b.t === "bnode").map((b) => words(O, b, g)).sort(byText);
+  const siblings = new Set(parents(key).flatMap((p) => O.subclassesOf(p)));
+  return {
+    paths: paths(V, O, key, parents),
+    superclasses: order(supers.filter(named).map((o) => o.v)),
+    subclasses: order(O.subclassesOf(key)),
+    disjoint: order([...disjoint]),
+    disjointSiblings: order([...disjoint].filter((x) => siblings.has(x))),
+    rules: rulesOf(key),
+    inheritedRules: ancestors.map((a) => ({ from: a, rules: rulesOf(a) })).filter((x) => x.rules.length),
+    equivalent: uniq([...g.objects(s, OWL("equivalentClass")), ...g.subjects(OWL("equivalentClass"), s)].filter((x) => x.v !== key), (x) => x.t + x.v)
+      .map((x) => words(O, x, g)).sort(byText),
+    divisions: lists(OWL("disjointUnionOf")),
+    keys: lists(OWL("hasKey")),
+    properties: propsOf(key),
+    inheritedProperties: ancestors.map((a) => ({ from: a, properties: propsOf(a) })).filter((x) => x.properties.length),
+    members: order(membersIndex(O, k).get(key) || NONE),
+  };
+}
+
+function propertyFacts(V, O, key, order) {
+  const g = O.g, s = node(key);
+  const both = (p) => order(uniq([...g.objects(s, p), ...g.subjects(p, s)].filter((x) => named(x) && x.v !== key).map((x) => x.v)));
+  const parents = (v) => g.objects(node(v), RDFS("subPropertyOf")).filter((x) => named(x) && O.items.has(x.v)).map((x) => x.v);
+  return {
+    paths: paths(V, O, key, parents),
+    domain: g.objects(s, RDFS("domain")).map((x) => words(O, x, g)).sort(byText),
+    range: g.objects(s, RDFS("range")).map((x) => words(O, x, g)).sort(byText),
+    superproperties: order(g.objects(s, RDFS("subPropertyOf")).filter(named).map((x) => x.v)),
+    subproperties: order(g.subjects(RDFS("subPropertyOf"), s).filter(named).map((x) => x.v)),
+    inverse: both(OWL("inverseOf")),
+    characteristics: Object.values(CHARACTERISTICS).filter((c) => g.has(s, RDF_TYPE, node(c.type))).map((c) => c.label.toLowerCase()),
+    same: both(OWL("equivalentProperty")),
+    disjointProperties: both(OWL("propertyDisjointWith")),
+    chains: g.objects(s, OWL("propertyChainAxiom")).map((x) => g.list(x)).filter((ms) => ms.length && ms.every(named)).map((ms) => ms.map((o) => o.v)),
+  };
+}
+
+function individualFacts(V, O, key, order) {
+  const g = O.g, s = node(key);
+  const both = (p) => order(uniq([...g.objects(s, p), ...g.subjects(p, s)].filter((x) => named(x) && x.v !== key).map((x) => x.v)));
+  const own = new Set([RDF_TYPE, RDFS("label"), SKOS("prefLabel"), SKOS("altLabel"), SKOS("definition"), RDFS("comment"), NS.adms + "status",
+    DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("scopeNote"), SKOS("example"), OWL("sameAs"), OWL("differentFrom")]);
+  const values = g.about(s).filter(([, p, o]) => !own.has(p.v) && o.t !== "bnode")
+    .map(([, p, o]) => ({ prop: p.v, value: o.t === "iri" ? { key: o.v } : { text: o.v + (o.dt && V.s.datatypeNames?.[o.dt] && o.dt !== NS.xsd + "string" ? ` (${V.s.datatypeNames[o.dt]})` : "") } }));
+  values.sort((a, b) => byName(O, a.prop, b.prop) || (a.value.key || a.value.text).localeCompare(b.value.key || b.value.text));
+  return {
+    types: order(g.objects(s, RDF_TYPE).filter((x) => named(x) && x.v !== OWL("NamedIndividual")).map((x) => x.v)),
+    values,
+    sameAs: both(OWL("sameAs")),
+    differentFrom: both(OWL("differentFrom")),
+  };
+}
+
+/** The paths from the top down to `key` (without it): the shortest first, then by name. */
+function paths(V, O, key, parents) {
+  const named = (p) => p.map((k) => nameOf(V, O, k).toLowerCase()).join("\u0000");
+  return pathsTo(key, parents, 4).map((p) => p.slice(0, -1)).filter((p) => p.length)
+    .sort((a, b) => a.length - b.length || (named(a) < named(b) ? -1 : named(a) > named(b) ? 1 : 0));
+}
+
+/** For each class, the individuals that are members of it, directly or through a narrower class (kept with
+ * the store until it changes: one pass for all the pages of a site). */
+function membersIndex(O, k) {
+  return O.g.memo("page-members", () => {
+    const out = new Map();
+    for (const i of O.individuals()) for (const t of i.types) for (const c of k.up(t)) (out.get(c) || out.set(c, []).get(c)).push(i.iri);
+    for (const [c, xs] of out) out.set(c, uniq(xs));
+    return out;
+  });
+}
+
+// Statements that the page shows in their own sections, so "Used by" leaves them out.
+const SHOWN = new Set([RDF_TYPE, SKOS("broader"), SKOS("narrower"), SKOS("related"), CONCEPT_LINK, RDFS("subClassOf"), RDFS("subPropertyOf"),
+  RDFS("domain"), OWL("disjointWith"), OWL("members"), OWL("inverseOf"), OWL("equivalentProperty"), OWL("propertyDisjointWith"),
+  OWL("sameAs"), OWL("differentFrom"), SKOS("inScheme"), SKOS("topConceptOf"), SKOS("hasTopConcept"), RDFS("isDefinedBy")]);
+
+/**
+ * What uses `key` elsewhere, grouped by how: [{how, keys}]. A statement in a blank node (a rule, a list)
+ * counts for the class or property it belongs to.
+ */
+function usedBy(V, O, key, kind, order) {
+  const g = O.g;
+  const groups = new Map();
+  const add = (how, v) => { if (v && v !== key) (groups.get(how) || groups.set(how, new Set()).get(how)).add(v); };
+  const shapeNs = V.s.shapes?.ns || "";
+  for (const [x, p] of g.pointingTo(node(key))) {
+    if (SHOWN.has(p.v) && x.t === "iri") continue;
+    const owner = x.t === "bnode" ? O.ownerOf(x) : x.v;
+    if (!owner) continue;
+    if (shapeNs && owner.startsWith(shapeNs)) add("Checked by the SHACL rules", owner);
+    else if (p.v === RDFS("range")) add("The value of", owner);
+    else if (p.v === REPLACED_BY) add("Replaces", owner);
+    else if (x.t === "bnode" && O.items.get(owner)?.kind === "class") add("In the rules of", owner);
+    else if (x.t === "bnode") add(SHOWN.has(p.v) ? null : "Mentioned by", owner);
+    else if (O.items.get(owner)?.kind === "individual") add("The value of, for", owner);
+    else add("Mentioned by", owner);
+  }
+  if (kind !== "term" && kind !== "class" && kind !== "individual") {
+    // A property: the rules that use it, and the individuals that have a value for it.
+    for (const t of g.withPredicate(key)) if (t[0].t === "iri") add("Given a value by", t[0].v);
+  }
+  groups.delete(null);
+  return [...groups].map(([how, keys]) => ({ how, keys: order([...keys]) }));
+}
+
+/** A class expression as words and links: [text or {key}], as Ontology.describe puts it in words. */
+function words(O, x, g) {
+  const keys = [];
+  const text = O.describe(x, (v) => { keys.push(v); return `\u0000${keys.length - 1}\u0000`; }, g);
+  return text.split(/\u0000(\d+)\u0000/).map((part, i) => (i % 2 ? { key: keys[Number(part)] } : part)).filter((p) => p !== "");
+}
+
+/**
+ * The summary in plain words, by aspect: what it is, what it must have, what it can't be. Each sentence is a
+ * list of texts and {key} references: [{aspect, parts}].
+ */
+function summary(d) {
+  const out = [];
+  const say = (aspect, ...parts) => out.push({ aspect, parts: parts.flat(Infinity).filter((p) => p !== "" && p !== null) });
+  const and = (keys, max = 6) => {
+    const shown = keys.slice(0, max).map((k) => ({ key: k }));
+    const parts = shown.flatMap((p, i) => [i ? (i === shown.length - 1 && keys.length <= max ? " and " : ", ") : "", p]);
+    if (keys.length > max) parts.push(` and ${keys.length - max} more`);
+    return parts;
+  };
+  const self = { key: d.key };
+  if (d.kind === "term") {
+    if (d.broader.length) say("is", self, " is a kind of ", and(d.broader), ".");
+    else if (d.module) say("is", self, ` is a top term of ${d.module.title}.`);
+    if (d.narrower.length) say("has", `It has ${d.narrower.length} narrower term${d.narrower.length === 1 ? "" : "s"}: `, and(d.narrower), ".");
+    if (d.related.length) say("is", "It is related to ", and(d.related), ".");
+    if (d.classes.length) say("is", "In the ontology it is the class ", and(d.classes), ".");
+  } else if (d.kind === "class") {
+    if (d.superclasses.length) say("is", "Every ", self, " is a ", and(d.superclasses), ".");
+    else say("is", self, " is a top class: it is not a kind of another class.");
+    for (const e of d.equivalent) say("is", "Anything that is ", e, " is a ", self, ", and the other way round.");
+    for (const r of d.rules) say("has", "Every ", self, " ", r, ".");
+    for (const { from, rules } of d.inheritedRules) for (const r of rules) say("has", "Every ", self, " ", r, " (as every ", { key: from }, ").");
+    for (const div of d.divisions) say("is", "Every ", self, " is exactly one of ", and(div, 12), ".");
+    for (const k of d.keys) say("has", "No two have the same ", and(k), ".");
+    if (d.disjoint.length) say("not", "A ", self, " is never also a ", and(d.disjoint).map((p) => (p === " and " ? " or " : p)), ".");
+    if (d.subclasses.length) say("has", `It has ${d.subclasses.length} narrower class${d.subclasses.length === 1 ? "" : "es"}: `, and(d.subclasses), ".");
+  } else if (d.kind === "individual") {
+    if (d.types.length) say("is", self, " is a ", and(d.types), ".");
+    if (d.sameAs.length) say("is", "It is the same as ", and(d.sameAs), ".");
+    if (d.differentFrom.length) say("not", "It is not ", and(d.differentFrom).map((p) => (p === " and " ? " or " : p)), ".");
+  } else {
+    const list = (xs) => xs.flatMap((x, i) => [i ? " or " : "", x]);
+    const on = d.domain.length ? list(d.domain) : ["anything"];
+    const to = d.range.length ? list(d.range) : ["anything"];
+    if (d.kind === "object") say("is", self, " links ", on, " to ", to, ".");
+    else if (d.kind === "datatype") say("is", self, " gives ", on, " a value: ", to, ".");
+    else say("is", self, " is said of ", on, ".");
+    if (d.superproperties.length) say("is", "It is a more specific kind of ", and(d.superproperties), ".");
+    if (d.characteristics.length) say("has", "It is ", d.characteristics.join(", "), ".");
+    if (d.inverse.length) say("is", "The other direction is ", and(d.inverse), ".");
+    for (const chain of d.chains) say("is", "It follows from ", chain.flatMap((k, i) => [i ? ", then " : "", { key: k }]), ".");
+    if (d.disjointProperties.length) say("not", "Two things never have both it and ", and(d.disjointProperties).map((p) => (p === " and " ? " or " : p)), ".");
+  }
+  return out;
+}
+
+// -- names ----------------------------------------------------------------------------------------------
+
+/** The name of `v` in language `lang` (falling back to the main language): terms, classes, properties,
+ * individuals, external ones and datatypes. */
+export function nameOf(V, O, v, lang = V.s.defaultLanguage) {
+  if (V.terms.has(v)) return V.label(v, lang);
+  const item = O.items.get(v);
+  if (item && item.labels[lang]) return item.labels[lang];
+  return O.name(v);
+}
+
+/** A short description of `v`, for a link's tooltip. */
+function about(V, O, v) {
+  const t = V.terms.get(v);
+  if (t) return t.definition;
+  const item = O.items.get(v);
+  if (item) return item.definition;
+  return (O.external && O.external.get(v)?.definition) || "";
+}
+
+const uniq = (xs, key = (x) => x) => { const seen = new Set(); return xs.filter((x) => { const k = key(x); return seen.has(k) ? false : (seen.add(k), true); }); };
+const byName = (O, a, b) => O.name(a).toLowerCase().localeCompare(O.name(b).toLowerCase());
+const plain = (ws) => ws.map((p) => (typeof p === "string" ? p : p.key)).join("");
+const byText = (a, b) => (plain(a) < plain(b) ? -1 : plain(a) > plain(b) ? 1 : 0);
+
+/** Keys by name, as the page shows them. */
+function sortedKeys(V, O, keys, lang) {
+  return uniq(keys).map((k) => [nameOf(V, O, k, lang).toLowerCase(), k]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map((x) => x[1]);
+}
+
+// -- the HTML -------------------------------------------------------------------------------------------
+
+const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
+
+/**
+ * The page of `d` (from entity()) as HTML: an <article>. `ctx` says how to link and what else to show:
+ *   V, O         the model, for names and tooltips
+ *   href(key)    the address of an entity's page, or null (then an IRI links to itself, and a datatype to nothing)
+ *   home         {href, label}: the first crumb (the website's home page), or null
+ *   moduleHref(m) the address of a module's page, or null
+ *   history      [{date, message, author, url?}] newest first, or null to leave the section out; historyMore: a link to all
+ *   slots        HTML to add: top (under the name), connections (a picture of the term's neighbours), aside
+ *   source       the item's file, as text; file: its path; repo: {view, history, edit} links
+ *   languageNames {lang: name}; languages: the project's languages, in order
+ */
+export function pageHtml(d, ctx) {
+  const { V, O } = ctx;
+  const lang = d.lang;
+  const main = V.s.defaultLanguage;
+  const langName = (l) => (ctx.languageNames || V.s.languageNames || {})[l] || l || "no language";
+  const name = (k) => nameOf(V, O, k, lang);
+  const link = (k) => {
+    const href = ctx.href(k);
+    const title = about(V, O, k);
+    const t = title ? ` title="${esc(title.slice(0, 300))}"` : "";
+    if (href) return `<a href="${esc(href)}"${t}>${esc(name(k))}</a>`;
+    // An address outside the project is its own page; one of the project's without a page (a SHACL shape) isn't.
+    if (/^https?:\/\//.test(k) && !O.isDatatype(k) && !k.startsWith(V.s.baseIri)) return `<a href="${esc(k)}" rel="noopener"${t}>${esc(name(k))}</a>`;
+    return t ? `<span${t}>${esc(name(k))}</span>` : esc(name(k));
+  };
+  const parts = (ps) => ps.map((p) => (typeof p === "string" ? esc(p) : p.key === d.key ? `<strong>${esc(name(p.key))}</strong>` : link(p.key))).join("");
+  const links = (keys, sep = ", ") => keys.map(link).join(sep);
+  const list = (keys, empty = "None") => (keys.length ? `<ul class="refs">${keys.map((k) => `<li>${link(k)}</li>`).join("")}</ul>` : `<p class="muted">${esc(empty)}</p>`);
+  // A text in the page's language, or in the main language with a note that says so.
+  const pick = (m) => {
+    if (m[lang]) return [m[lang], lang];
+    if (m[main]) return [m[main], main];
+    if (m[""]) return [m[""], ""];
+    const l = Object.keys(m)[0];
+    return l === undefined ? ["", null] : [m[l], l];
+  };
+  const fallback = (what, used) => (used !== null && used !== lang && used !== "" ? ` <span class="fallback muted small">(no ${esc(langName(lang))} ${what}; showing ${esc(langName(used))})</span>` : "");
+  // Texts say their language; the page's own words (headings, labels) are in the page's language.
+  const langAttr = (l) => (l ? ` lang="${esc(l)}"` : "");
+  const status = d.status ? ` <span class="badge s-${esc(d.status)}">${esc(d.status)}</span>` : "";
+  const label = (k, text) => `<span class="label">${esc(k)}</span> ${text}`;
+  const out = [];
+  const w = what(d.kind);
+
+  // Where it sits: the module and every path down from the top.
+  const crumbStart = [ctx.home ? `<a href="${esc(ctx.home.href)}">${esc(ctx.home.label)}</a>` : "",
+    d.module ? (ctx.moduleHref && ctx.moduleHref(d.module) ? `<a href="${esc(ctx.moduleHref(d.module))}">${esc(d.module.title)}</a>` : esc(d.module.title)) : ""].filter(Boolean);
+  const paths = d.paths.length ? d.paths : [[]];
+  out.push(`<nav class="crumbs" aria-label="${d.paths.length > 1 ? `Where it sits (it has ${d.paths.length} broader ones)` : "Where it sits"}">`
+    + paths.map((p) => `<div>${[...crumbStart, ...p.map(link)].join(" › ")}</div>`).join("") + "</nav>");
+
+  const [title, titleLang] = pick(d.labels);
+  out.push(`<p class="kind">${esc(PAGE_KINDS[d.kind] || "Property")}</p>`);
+  out.push(`<h1${langAttr(titleLang)}>${esc(title || d.id)}${status}</h1>`);
+  if (titleLang !== null && titleLang !== lang && titleLang !== "") out.push(`<p class="fallback muted small">No ${esc(langName(lang))} name yet; showing the ${esc(langName(titleLang))} one.</p>`);
+  if (ctx.slots?.top) out.push(ctx.slots.top);
+  if (d.deprecated) out.push(`<p class="notice">This ${w} is deprecated${d.replacedBy ? `. Use ${link(d.replacedBy)} instead` : ""}.</p>`);
+
+  const [definition, defLang] = pick(d.definitions);
+  if (definition) out.push(`<p class="definition"${langAttr(defLang)}>${esc(definition)}${fallback("definition", defLang)}</p>`);
+  else if (d.kind !== "individual") out.push('<p class="definition muted">No definition yet.</p>');
+
+  if (d.summary.length) {
+    const aspects = { is: "What it is", has: "What it has", not: "What it is not" };
+    out.push(`<section class="summary" aria-label="In short"><ul>${d.summary.map((x) => `<li class="aspect-${x.aspect}" title="${aspects[x.aspect]}">${parts(x.parts)}</li>`).join("")}</ul></section>`);
+  }
+  const [syns, synLang] = pick(d.synonyms);
+  if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Also called", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
+  const [scope, scopeLang] = pick(d.scope);
+  if (scope) out.push(`<p${langAttr(scopeLang)}>${label("Scope", esc(scope))}</p>`);
+
+  // Examples: what the item gives as examples and, for a class, its individuals; non-examples: classes
+  // beside it that nothing can be at the same time.
+  const [exs, exLang] = pick(d.examples.texts);
+  if ((exs && exs.length) || d.examples.items.length || d.nonExamples.length) {
+    out.push('<section class="examples"><h2>Examples</h2>');
+    if (exs && exs.length) out.push(`<ul${langAttr(exLang)}>${exs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`);
+    if (d.examples.items.length) out.push(`<p>${label(d.kind === "class" ? "For instance" : "Such as", links(d.examples.items))}</p>`);
+    if (d.nonExamples.length) out.push(`<p>${label("Not to be confused with", links(d.nonExamples))} <span class="muted small">(nothing is both)</span></p>`);
+    out.push("</section>");
+  }
+
+  if (d.kind === "term") {
+    out.push("<h2>Connections</h2>");
+    if (ctx.slots?.connections) out.push(`<figure class="graph-wrap">${ctx.slots.connections}</figure>`);
+    out.push(`<div class="grid3"><div><h3>Broader</h3>${list(d.broader, "Top term of its module")}</div><div><h3>Narrower</h3>${list(d.narrower)}</div><div><h3>Related</h3>${list(d.related)}</div></div>`);
+    if (d.classes.length) out.push(`<p>${label("Modelled as class", links(d.classes))}</p>`);
+  } else {
+    if (d.terms.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
+    if (d.kind === "class") classHtml(d, out, { link, links, list, parts, name, label });
+    else if (d.kind === "individual") individualHtml(d, out, { link, links, label });
+    else propertyHtml(d, out, { link, links, parts });
+  }
+
+  if (d.usedBy.length) {
+    out.push(`<h2>Used by</h2><dl class="facts used-by">${d.usedBy.map((u) => `<dt>${esc(u.how)}</dt><dd>${links(u.keys.slice(0, 50))}${u.keys.length > 50 ? ` <span class="muted small">and ${u.keys.length - 50} more</span>` : ""}</dd>`).join("")}</dl>`);
+  }
+
+  const languages = (ctx.languages || V.s.languages || []).filter((l) => d.labels[l] || d.definitions[l]);
+  if (languages.length > 1) {
+    const syn = (l) => (d.synonyms[l] || []).join(", ");
+    out.push(`<h2>Other languages</h2><table class="langs"><thead><tr><th>Language</th><th>Name</th>${d.kind === "term" ? "<th>Synonyms</th>" : ""}<th>Definition</th></tr></thead><tbody>`
+      + languages.map((l) => `<tr><td>${esc(langName(l))}</td><td lang="${esc(l)}">${esc(d.labels[l] || "")}</td>${d.kind === "term" ? `<td lang="${esc(l)}">${esc(syn(l))}</td>` : ""}<td lang="${esc(l)}">${esc(d.definitions[l] || "")}</td></tr>`).join("")
+      + "</tbody></table>");
+  }
+  if (d.mappings && d.mappings.length) {
+    out.push(`<h2>Links to other vocabularies</h2><ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(m.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a></li>`).join("")}</ul>`);
+  }
+  if (d.notes.length) out.push(`<h2>Notes</h2><ul>${d.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`);
+  if (ctx.history) out.push(historyHtml(ctx.history, ctx.historyMore));
+
+  out.push('<details class="expert"><summary>Technical details</summary>'
+    + `<p>${label("Identifier", `<code class="iri">${esc(d.key)}</code>`)} <button type="button" class="copy" data-copy="${esc(d.key)}">Copy</button></p>`
+    + `<p>${label("Short form", `<code>${esc(curie(V, d.key))}</code>`)}${ctx.file ? ` · ${label("File", `<code>${esc(ctx.file)}</code>`)}` : ""}</p>`
+    + (ctx.repo ? `<p><a href="${esc(ctx.repo.view)}">View on GitHub</a> · <a href="${esc(ctx.repo.history)}">Change history</a> · <a href="${esc(ctx.repo.edit)}">Edit file</a></p>` : "")
+    + (ctx.source ? `<pre class="source"><code>${esc(ctx.source)}</code></pre>` : "")
+    + "</details>");
+  return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
+}
+
+function classHtml(d, out, { link, links, list, parts, name, label }) {
+  out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of</h3>${list(d.superclasses, "A top class")}</div>`
+    + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also</h3>${list(d.disjoint)}</div></div>`);
+  for (const div of d.divisions) out.push(`<p>${label("Divided into", links(div))} <span class="muted small">(every ${esc(name(d.key))} is exactly one of these)</span></p>`);
+  for (const k of d.keys) out.push(`<p>${label("Identified by", links(k))} <span class="muted small">(no two have the same)</span></p>`);
+  if (d.rules.length || d.equivalent.length || d.inheritedRules.length) {
+    out.push(`<h2>Rules</h2><p class="muted small">Every ${esc(name(d.key))} …</p><ul class="rules">`
+      + d.rules.map((r) => `<li>${parts(r)}</li>`).join("")
+      + d.equivalent.map((e) => `<li>is the same as: ${parts(e)}</li>`).join("") + "</ul>");
+    for (const { from, rules } of d.inheritedRules) {
+      out.push(`<h3 class="from">Rules from ${link(from)}</h3><ul class="rules">${rules.map((r) => `<li>${parts(r)}</li>`).join("")}</ul>`);
+    }
+  }
+  const rows = (ps) => ps.map((p) => `<tr><td>${link(p.key)}</td><td>${p.range.length ? p.range.map(parts).join(", ") : "anything"}</td></tr>`).join("");
+  out.push("<h2>Properties</h2>");
+  if (d.properties.length) out.push(`<table class="props"><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>${rows(d.properties)}</tbody></table>`);
+  else if (!d.inheritedProperties.length) out.push('<p class="muted">No properties have this class as their domain.</p>');
+  for (const { from, properties } of d.inheritedProperties) {
+    out.push(`<h3 class="from">Properties from ${link(from)}</h3><table class="props"><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>${rows(properties)}</tbody></table>`);
+  }
+  if (d.members.length) out.push(`<h2>Individuals</h2><p class="muted small">Named members of this class.</p><ul class="columns">${d.members.map((m) => `<li>${link(m)}</li>`).join("")}</ul>`);
+}
+
+function individualHtml(d, out, { link, links, label }) {
+  if (d.types.length) out.push(`<p>${label("Is a", links(d.types))}</p>`);
+  if (d.sameAs.length) out.push(`<p>${label("Same as", links(d.sameAs))}</p>`);
+  if (d.differentFrom.length) out.push(`<p>${label("Different from", links(d.differentFrom))}</p>`);
+  if (d.values.length) {
+    out.push(`<h2>Values</h2><table class="props"><tbody>${d.values.map((x) => `<tr><td>${link(x.prop)}</td><td>${x.value.key ? link(x.value.key) : esc(x.value.text)}</td></tr>`).join("")}</tbody></table>`);
+  }
+}
+
+function propertyHtml(d, out, { link, links, parts }) {
+  const dd = (title, html) => `<dt>${esc(title)}</dt><dd>${html}</dd>`;
+  const rows = [
+    dd("Used on", d.domain.length ? d.domain.map(parts).join(", ") : "anything"),
+    dd("Value", d.range.length ? d.range.map(parts).join(", ") : "anything"),
+    d.superproperties.length ? dd("A kind of", links(d.superproperties)) : "",
+    d.subproperties.length ? dd("More specific", links(d.subproperties)) : "",
+    d.inverse.length ? dd("Other direction", links(d.inverse)) : "",
+    d.characteristics.length ? dd("Characteristics", esc(d.characteristics.join(", "))) : "",
+    d.same.length ? dd("Same as", links(d.same)) : "",
+    d.disjointProperties.length ? dd("Never together with", links(d.disjointProperties)) : "",
+    ...d.chains.map((c, i) => `<dt>${i ? "" : "Follows from"}</dt><dd>${c.map(link).join(", then ")}</dd>`),
+  ];
+  out.push(`<h2>Use</h2><dl class="facts">${rows.join("")}</dl>`);
+}
+
+/** "History": the latest changes to the item's file and who made them. `changes`: [{date, message, author,
+ * co_authors?, url?, draft?}], newest first; `more`: a link to all of them. */
+export function historyHtml(changes, more = "") {
+  if (!changes.length) return "";
+  const people = new Map();
+  for (const c of changes) for (const n of [c.author, ...(c.co_authors || [])]) if (n) people.set(n, (people.get(n) || 0) + 1);
+  const names = [...people].sort((a, b) => b[1] - a[1] || a[0].toLowerCase().localeCompare(b[0].toLowerCase())).map((x) => x[0]);
+  return `<section class="history"><h2>History</h2><ol class="history">${changes.slice(0, 5).map((c) => `<li><span class="muted small">${esc(day(c.date))}</span> `
+    + `${c.url ? `<a href="${esc(c.url)}" rel="noopener">${esc(c.message)}</a>` : esc(c.message)}`
+    + `${c.author ? ` <span class="muted small">· ${esc(c.author)}</span>` : ""}${c.draft ? ' <span class="badge">draft</span>' : ""}</li>`).join("")}</ol>`
+    + `<p class="muted small">${names.length ? `Contributors: ${esc(names.join(", "))}. ` : ""}${more ? `<a href="${esc(more)}">All changes</a>` : ""}</p></section>`;
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "3 March 2026" from an ISO date (as the website writes dates). */
+export function day(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
+}
+
+/** prefix:name for an IRI, with the longest namespace that fits. */
+function curie(V, v) {
+  const fit = Object.entries(V.s.prefixes || {}).filter(([, ns]) => v.startsWith(ns) && v.length > ns.length).sort((a, b) => b[1].length - a[1].length)[0];
+  return fit ? `${fit[0]}:${v.slice(fit[1].length)}` : v;
+}

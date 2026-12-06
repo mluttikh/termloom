@@ -19,12 +19,11 @@ from urllib.parse import urlencode
 from jinja2 import Environment, PackageLoader, select_autoescape
 from markupsafe import Markup
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
+from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from . import __version__
 from .config import STAGES, Config, Module
 from .history import contributors, project_history
-from .namespaces import MAPPING_PROPERTIES
 from .project import LoadedProject, status_of
 from .turtle import serialize
 
@@ -40,6 +39,9 @@ class Ref:
 
 @dataclass
 class ConceptView:
+    """A term, for the pages that list terms (modules, review campaigns, search) and for its feedback links.
+    Its own page is the editor's entity page (editor/page.js), rendered by `entity_pages`."""
+
     iri: str
     curie: str
     slug: str
@@ -47,22 +49,14 @@ class ConceptView:
     module: Module | None
     definition: str = ""
     labels: dict[str, str] = field(default_factory=dict)
-    definitions: dict[str, str] = field(default_factory=dict)
     synonyms: dict[str, list[str]] = field(default_factory=dict)
-    scope_note: str = ""
     example: str = ""
     broader: list[Ref] = field(default_factory=list)
     narrower: list[Ref] = field(default_factory=list)
     related: list[Ref] = field(default_factory=list)
-    mappings: list[tuple[str, str, str]] = field(default_factory=list)
     status: str = ""
-    deprecated: bool = False
-    replaced_by: Ref | None = None
     path: list[Ref] = field(default_factory=list)
-    source: str = ""
     file: str = ""
-    notes: list[str] = field(default_factory=list)
-    classes: list[Ref] = field(default_factory=list)  # classes that model this term
     kind = "term"
 
     @property
@@ -70,53 +64,29 @@ class ConceptView:
         return f"c/{self.slug}.html"
 
 
+WHAT = {"term": "term", "class": "class", "individual": "individual"}  # what a page calls its item; else "property"
 KIND_NAMES = {"class": "Class", "object": "Relationship (object property)", "datatype": "Value (datatype property)",
               "annotation": "Annotation property", "property": "Property", "individual": "Individual"}
 
 
 @dataclass
 class OntoView:
-    """A class or property of the ontology, for its page."""
+    """A class, property or individual, for the module pages, search and its feedback links. Its own page is
+    the editor's entity page (editor/page.js), rendered by `entity_pages`."""
 
     iri: str
     curie: str
     slug: str
     label: str
-    kind: str  # class, object, datatype, annotation, property
+    kind: str  # class, object, datatype, annotation, property, individual
     module: Module | None
     definition: str = ""
     labels: dict[str, str] = field(default_factory=dict)
-    definitions: dict[str, str] = field(default_factory=dict)
     status: str = ""
-    deprecated: bool = False
-    path: list[Ref] = field(default_factory=list)  # superclasses up to the top, for the crumbs
-    superclasses: list[Ref] = field(default_factory=list)
-    subclasses: list[Ref] = field(default_factory=list)
-    rules: list[Markup] = field(default_factory=list)  # restrictions, in words
-    equivalent: list[Markup] = field(default_factory=list)
-    disjoint: list[Ref] = field(default_factory=list)
-    properties: list[dict] = field(default_factory=list)  # {"ref", "range", "inherited": Ref | None}
-    used_by: list[Ref] = field(default_factory=list)  # properties with this class as range
-    terms: list[Ref] = field(default_factory=list)  # the terms this class models
-    domain: list[Markup] = field(default_factory=list)
+    domain: list[Markup] = field(default_factory=list)  # a property's, in words (the module page's list)
     range: list[Markup] = field(default_factory=list)
-    superproperties: list[Ref] = field(default_factory=list)
-    subproperties: list[Ref] = field(default_factory=list)
-    inverse: list[Ref] = field(default_factory=list)
-    characteristics: list[str] = field(default_factory=list)  # a property's, in words: "at most one value"
-    same_properties: list[Ref] = field(default_factory=list)
-    disjoint_properties: list[Ref] = field(default_factory=list)
-    chains: list[list[Ref]] = field(default_factory=list)  # properties one after the other that imply this one
-    keys: list[list[Ref]] = field(default_factory=list)  # a class's keys: properties that together identify a member
-    divisions: list[list[Ref]] = field(default_factory=list)  # the kinds a class is divided into (disjoint union)
-    same_as: list[Ref] = field(default_factory=list)  # an individual's other names
-    different_from: list[Ref] = field(default_factory=list)
     types: list[Ref] = field(default_factory=list)  # an individual's classes
-    values: list[dict] = field(default_factory=list)  # an individual's values: {"prop": Ref, "value": Ref | str}
-    members: list[Ref] = field(default_factory=list)  # a class's individuals
-    source: str = ""
     file: str = ""
-    notes: list[str] = field(default_factory=list)
 
     @property
     def url(self) -> str:
@@ -279,26 +249,13 @@ class SiteBuilder:
         for lit in self.g.objects(c, SKOS.prefLabel):
             if isinstance(lit, Literal):
                 labels[lit.language or ""] = str(lit)
-        definitions = {}
-        for lit in self.g.objects(c, SKOS.definition):
-            if isinstance(lit, Literal):
-                definitions[lit.language or ""] = str(lit)
         synonyms: dict[str, list[str]] = {}
         for lit in self.g.objects(c, SKOS.altLabel):
             if isinstance(lit, Literal):
                 synonyms.setdefault(lit.language or "", []).append(str(lit))
         for v in synonyms.values():
             v.sort(key=str.lower)
-        mappings = []
-        for prop, kind in MAPPING_PROPERTIES.items():
-            for o in sorted(self.g.objects(c, prop), key=str):
-                mappings.append((kind, str(o), _pretty_url(str(o))))
-        replaced = self.g.value(c, DCTERMS.isReplacedBy)
         file = self.p.file_of(c)
-        source = ""
-        if file is not None and file in self.p.files:
-            source = serialize(self.p.files[file], self.p.prefixes, self.cfg.languages)
-        notes = [str(n) for n in self.g.objects(c, SKOS.note)] + [str(n) for n in self.g.objects(c, SKOS.changeNote)]
         return ConceptView(
             iri=str(c),
             curie=self.p.curie(c),
@@ -307,23 +264,14 @@ class SiteBuilder:
             module=self.module_of(c),
             definition=self._text(c, SKOS.definition),
             labels=labels,
-            definitions=definitions,
             synonyms=synonyms,
-            scope_note=self._text(c, SKOS.scopeNote),
             example=self._text(c, SKOS.example),
             broader=self.sort_refs([self.ref(b, root) for b in self.g.objects(c, SKOS.broader)]),
             narrower=self.sort_refs([self.ref(n, root) for n in self.narrower.get(c, set())]),
             related=self.sort_refs([self.ref(r, root) for r in set(self.g.objects(c, SKOS.related)) | set(self.g.subjects(SKOS.related, c))]),
-            mappings=mappings,
             status=status_of(self.g, c),
-            deprecated=(c, OWL.deprecated, Literal(True)) in self.g,
-            replaced_by=self.ref(replaced, root) if replaced is not None else None,
             path=self.first_path(c, root),
-            source=source,
             file=str(file.relative_to(self.cfg.root)) if file else "",
-            notes=notes,
-            classes=self.sort_refs([self.ref(k, root) for k in self.g.subjects(DCTERMS.subject, c)
-                                    if k in self.onto_slugs]),
         )
 
     # -- the ontology: classes and properties ------------------------------------
@@ -355,107 +303,25 @@ class SiteBuilder:
         return Markup(text)
 
     def onto_view(self, s: URIRef) -> OntoView:
-        from rdflib import BNode
-
-        from .ontology import CONCEPT_LINK, is_class, module_of, property_kind
+        from .ontology import is_class, module_of, property_kind, types_of
 
         root, g = "../", self.g
-        refs = lambda nodes: self.sort_refs([self.ref(n, root) for n in set(nodes) if isinstance(n, URIRef)])  # noqa: E731
         kind = "individual" if s in self.ind_slugs else "class" if is_class(g, s) else property_kind(g, s)
-        texts = lambda p: {(o.language or ""): str(o) for o in g.objects(s, p) if isinstance(o, Literal)}  # noqa: E731
         file = self.p.file_of(s)
         v = OntoView(
             iri=str(s), curie=self.p.curie(s), slug=self.ind_slugs.get(s) or self.onto_slugs[s], label=self.onto_label(s), kind=kind,
             module=module_of(self.cfg, g, s),
             definition=self._text(s, SKOS.definition) or self._text(s, RDFS.comment),
-            labels=texts(RDFS.label), definitions=texts(SKOS.definition) or texts(RDFS.comment),
-            status=status_of(g, s), deprecated=(s, OWL.deprecated, Literal(True)) in g,
-            terms=refs(g.objects(s, CONCEPT_LINK)),
-            source=serialize(self.p.files[file], self.p.prefixes, self.cfg.languages) if file in self.p.files else "",
+            labels={(o.language or ""): str(o) for o in g.objects(s, RDFS.label) if isinstance(o, Literal)},
+            status=status_of(g, s),
             file=str(file.relative_to(self.cfg.root)) if file else "",
-            notes=[str(n) for p in (SKOS.note, SKOS.changeNote, SKOS.scopeNote) for n in g.objects(s, p)],
         )
         if kind == "individual":
-            from .ontology import DATATYPE_NAMES, MODULE_LINK, types_of
-            from .namespaces import ADMS
-
-            v.types = refs(types_of(g, s))
-            skip = {RDF.type, RDFS.label, SKOS.prefLabel, SKOS.altLabel, SKOS.definition, RDFS.comment, MODULE_LINK,
-                    ADMS.status, OWL.deprecated, SKOS.note, SKOS.changeNote, SKOS.scopeNote, OWL.sameAs, OWL.differentFrom}
-            v.same_as = refs(set(g.objects(s, OWL.sameAs)) | set(g.subjects(OWL.sameAs, s)))
-            v.different_from = refs(set(g.objects(s, OWL.differentFrom)) | set(g.subjects(OWL.differentFrom, s)))
-            for p, o in sorted(g.predicate_objects(s), key=lambda x: (self.onto_label(x[0]).lower(), str(x[1]))):
-                if p in skip or isinstance(o, BNode):
-                    continue
-                value = self.ref(o, root) if isinstance(o, URIRef) else (
-                    f"{o}" + (f" ({DATATYPE_NAMES[o.datatype]})" if o.datatype in DATATYPE_NAMES and o.datatype != XSD.string else ""))
-                v.values.append({"prop": self.ref(p, root), "value": value})
-        elif kind == "class":
-            parents = list(g.objects(s, RDFS.subClassOf))
-            v.superclasses = refs(parents)
-            v.rules = sorted((self.in_words(b, root) for b in parents if isinstance(b, BNode)), key=str)
-            v.subclasses = refs(g.subjects(RDFS.subClassOf, s))
-            v.equivalent = [self.in_words(e, root) for e in sorted(set(g.objects(s, OWL.equivalentClass))
-                                                                   | set(g.subjects(OWL.equivalentClass, s)) - {s}, key=str)]
-            from .ontology import _members
-
-            disjoint = set(g.objects(s, OWL.disjointWith)) | set(g.subjects(OWL.disjointWith, s))
-            for group in g.subjects(RDF.type, OWL.AllDisjointClasses):
-                members = _members(g, g.value(group, OWL.members))
-                if s in members:
-                    disjoint |= set(members) - {s}
-            v.disjoint = refs(disjoint)
-            named_lists = lambda p: [[self.ref(m, root) for m in _members(g, x)] for x in sorted(g.objects(s, p), key=str)  # noqa: E731
-                                     if isinstance(x, BNode) and all(isinstance(m, URIRef) for m in _members(g, x))]
-            v.keys, v.divisions = named_lists(OWL.hasKey), named_lists(OWL.disjointUnionOf)
-            v.path = self.class_path(s, root)
-            seen = {}
-            for owner in [s, *[x for x in self.ancestors(s)]]:
-                for p in g.subjects(RDFS.domain, owner):
-                    if p in self.onto_slugs and p not in seen:
-                        seen[p] = {"ref": self.ref(p, root), "range": [self.in_words(r, root) for r in g.objects(p, RDFS.range)],
-                                   "inherited": self.ref(owner, root) if owner != s else None}
-            v.properties = sorted(seen.values(), key=lambda d: (d["inherited"] is not None, d["ref"].label.lower()))
-            v.used_by = refs(p for p in g.subjects(RDFS.range, s) if p in self.onto_slugs)
-            from .ontology import types_of
-
-            v.members = refs(i for i in self.individuals if any(t == s or s in self.ancestors(t) for t in types_of(g, i)))
-        else:
+            v.types = self.sort_refs([self.ref(t, root) for t in set(types_of(g, s)) if isinstance(t, URIRef)])
+        elif kind != "class":
             v.domain = [self.in_words(d, root) for d in sorted(g.objects(s, RDFS.domain), key=str)]
             v.range = [self.in_words(r, root) for r in sorted(g.objects(s, RDFS.range), key=str)]
-            v.superproperties = refs(g.objects(s, RDFS.subPropertyOf))
-            v.subproperties = refs(g.subjects(RDFS.subPropertyOf, s))
-            v.inverse = refs(set(g.objects(s, OWL.inverseOf)) | set(g.subjects(OWL.inverseOf, s)))
-            from .ontology import CHARACTERISTICS, _members
-
-            v.characteristics = [words for t, words, _ in CHARACTERISTICS.values() if (s, RDF.type, t) in g]
-            v.same_properties = refs(set(g.objects(s, OWL.equivalentProperty)) | set(g.subjects(OWL.equivalentProperty, s)))
-            v.disjoint_properties = refs(set(g.objects(s, OWL.propertyDisjointWith)) | set(g.subjects(OWL.propertyDisjointWith, s)))
-            v.chains = [[self.ref(m, root) for m in _members(g, c)] for c in sorted(g.objects(s, OWL.propertyChainAxiom), key=str)
-                        if isinstance(c, BNode) and all(isinstance(m, URIRef) for m in _members(g, c))]
         return v
-
-    def ancestors(self, s) -> list:
-        """Named superclasses of `s`, nearest first, without loops."""
-        out, todo = [], [s]
-        while todo:
-            n = todo.pop(0)
-            for p in sorted(self.g.objects(n, RDFS.subClassOf), key=str):
-                if isinstance(p, URIRef) and p != s and p not in out:
-                    out.append(p)
-                    todo.append(p)
-        return out
-
-    def class_path(self, s, root: str) -> list[Ref]:
-        path, node, seen = [], s, {s}
-        while True:
-            parents = sorted((p for p in self.g.objects(node, RDFS.subClassOf) if p in self.onto_slugs),
-                             key=lambda x: self.onto_label(x).lower())
-            if not parents or parents[0] in seen:
-                return path
-            node = parents[0]
-            seen.add(node)
-            path.insert(0, self.ref(node, root))
 
     def class_tree(self, module: Module, root: str) -> list[TreeNode]:
         from .ontology import module_of
@@ -607,16 +473,11 @@ class SiteBuilder:
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
                         sheet=sheet)
-        for s, o in onto.items():
-            change = self.preview.by_subject.get(o.iri) if self.preview else None
-            self.render("class.html", o.url, c=o, feedback=self.feedback_links(o), repo=self.repo_links(o),
-                        change=change, language_names=LANGUAGE_NAMES, history=self.history.get(o.file, []))
-        for c, v in views.items():
+        for key, v, article in self.entity_pages({**views, **onto}):
             change = self.preview.by_subject.get(v.iri) if self.preview else None
-            reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(c, [])]
-            self.render("concept.html", v.url, c=v, feedback=self.feedback_links(v), repo=self.repo_links(v), change=change,
-                        graph=Markup(neighbourhood_svg(v)), language_names=LANGUAGE_NAMES, reviews=reviews,
-                        history=self.history.get(v.file, []))
+            reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
+            self.render("entity.html", v.url, c=v, article=Markup(article or ""), feedback=self.feedback_links(v),
+                        repo=self.repo_links(v), change=change, reviews=reviews, what=WHAT.get(v.kind, "property"))
         self.render("feedback.html", "feedback.html")
         if self.campaigns:
             self.render("reviews.html", "reviews.html", campaigns=self.campaigns)
@@ -632,6 +493,49 @@ class SiteBuilder:
 
             write_editor(self.cfg, self.out / "edit", ready)
         return len(views)
+
+    def entity_pages(self, items: dict):
+        """(key, view, <article>) for the page of every term, class, property and individual in `items` (key ->
+        view): the editor's entity page (editor/page.js, run by the checks engine), so the website and the
+        editor show the same page. A few hundred at a time, so a big site's pages aren't all in memory."""
+        from . import engine
+        from .editing import external_data, settings
+
+        root = self.cfg.root.resolve()
+
+        def rel(path: Path) -> str:
+            try:
+                return path.resolve().relative_to(root).as_posix()
+            except ValueError:
+                return str(path)
+
+        files = {rel(path): text for path, text in self.p.texts.items()}
+        urls = {v.iri: v.url for v in items.values()}
+        pages = engine.module("sitepages")
+        payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls}
+        unreadable = pages.call("load", payload)["unreadable"]
+        if unreadable:  # Turtle the editor's parser can't read: as termloom writes it (as engine.analyze)
+            by_rel = {rel(path): path for path in self.p.texts}
+            for path in unreadable:
+                if path in by_rel and by_rel[path] in self.p.files:
+                    files[path] = serialize(self.p.files[by_rel[path]], self.p.prefixes, self.cfg.languages)
+            pages.call("load", payload)
+        def request(v) -> dict:
+            change = self.preview.by_subject.get(v.iri) if self.preview else None
+            top = self.env.get_template("what-changed.html").render(change=change) if change else ""
+            return {"key": v.iri, "history": [c.to_dict() for c in self.history.get(v.file, [])],
+                    "repo": self.repo_links(v) or None, "file": v.file,
+                    "slots": {"top": top, "connections": neighbourhood_svg(v) if v.kind == "term" else ""}}
+
+        keys = list(items)
+        try:
+            for i in range(0, len(keys), 500):
+                chunk = keys[i:i + 500]
+                for key, html_text in zip(chunk, pages.call("render", {"pages": [request(items[k]) for k in chunk]}), strict=True):
+                    yield key, items[key], html_text
+        finally:
+            pages.call("unload", {})
+            pages.release()
 
     def write_downloads(self, d: Path | None = None, name: str = "") -> list[dict]:
         d = d or self.out / "downloads"
@@ -701,10 +605,6 @@ LANGUAGE_NAMES = {
     "en": "English", "nl": "Dutch", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian",
     "pt": "Portuguese", "da": "Danish", "sv": "Swedish", "no": "Norwegian", "fi": "Finnish", "pl": "Polish",
 }
-
-
-def _pretty_url(url: str) -> str:
-    return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
 
 
 def _day(iso: str) -> str:

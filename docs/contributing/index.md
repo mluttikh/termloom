@@ -55,7 +55,7 @@ The checks of terms, classes, properties and individuals, and what a module need
 are written once, in JavaScript: `src/termloom/editor/checks.js`, with the rules described in
 `editor/rules.json`. The editor runs them in the browser; `termloom validate`, the website build and CI
 run them through `engine.py`, in V8 from the `mini-racer` package (no Node.js needed), or with Node.js
-(`editor/engine.mjs`) where mini-racer has no build, or when `TERMLOOM_ENGINE=node`. V8 can't load ES
+(`editor/run.mjs`) where mini-racer has no build, or when `TERMLOOM_ENGINE=node`. V8 can't load ES
 modules from files, so `engine.bundle()` joins the modules `checks.js` imports into one script, each in
 its own scope. Keep the engine's modules plain: `import { ... } from "./x.js"`, `export function|class|const|let`
 and `export { ... }`, and no browser or Node.js APIs (`document`, `fetch`, `process`, `TextEncoder`...). Don't add such a check in Python. Only checks that need other
@@ -68,6 +68,17 @@ save. That is why `snapshot.json` carries the external ontologies' Turtle, and w
 longer validates after each write. `tests/test_engine.py` checks that the editor, given its own
 `settings.json` and `snapshot.json`, finds what `termloom validate` finds. `tests/js/engine.test.mjs` checks that the patched indexes always equal a
 full rebuild.
+
+### One page
+
+A term's, class's, property's or individual's page is made once, in JavaScript: `editor/page.js`.
+`entity(V, O, key)` collects what the page shows (plain data: texts per language, other entities as
+keys) and `pageHtml(data, ctx)` makes the HTML, without the DOM. The editor shows it in Read mode;
+`termloom build` renders every page with it through `editor/sitepages.js` (in V8, like the checks) and
+adds what only the website has in `templates/site/entity.html`: the feedback panel, review campaigns
+and proposal previews. Add a section to the page in `page.js`, never in a template, so the website and
+the editor keep showing the same page. `tests/js/page.test.mjs` tests the page;
+`tests/test_engine.py` checks that V8 and Node.js render the same website.
 
 ### Style
 

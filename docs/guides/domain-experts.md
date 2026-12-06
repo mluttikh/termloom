@@ -9,8 +9,12 @@ The website is your organisation's shared vocabulary: the words you use, each wi
 everyone agrees on. Terms are grouped in **modules** and arranged from general to specific: a
 *Green bean* is a kind of *Coffee bean*.
 
-Each term has a page with its name in each language, its definition, other names people use, an
-example, and the broader, narrower and related terms. A term's **status** says how settled it is:
+Each term has a page. Under its name and definition, a few short sentences say what it is in plain
+words: *Pallet is a kind of Shipping unit. It has 1 narrower term: Euro pallet.* Then come its other
+names, examples, the broader, narrower and related terms, what else uses it, its name and definition in
+each language, and who changed it and when. Where the page has no text in your language yet, it shows
+the main language's and says so. The same page is what the people who maintain the vocabulary see in
+their editor. A term's **status** says how settled it is:
 
 | Status | Meaning |
 | --- | --- |

@@ -246,9 +246,15 @@ These are the mistakes people make by hand. A full OWL reasoner finds every case
 
 ## On the website
 
-`termloom build` makes a page for every class and property. A class page shows what it is a kind
-of, its kinds, its rules in words, its properties (including those it inherits) and the term it
-models; the term's page links back. Module pages list the classes as a tree, and the Turtle download
+`termloom build` makes a page for every class, property and individual. A class page starts with a
+summary in plain words, by aspect: what it is (*Every Pallet is a Shipping unit*), what it has (its
+rules, also those of its broader classes: *Every Pallet carries: at least one Unit (as every Shipping
+unit)*) and what it can't be (*A Pallet is never also a Container*). Then come its examples (its
+individuals) and non-examples (classes beside it that nothing can also be), its place among the
+classes, its rules, its properties and those from each broader class (*Properties from Shipping
+unit*), the term it models, and **Used by**: the rules of other classes, the properties whose value it
+is, the SHACL rules that check it. Property pages say what the property links (*has carrier links
+Shipment to Carrier*), its characteristics and its chains. The term's page links back to the class. Module pages list the classes as a tree, and the Turtle download
 includes the ontology with its `owl:Ontology` header.
 
 Visitors can comment on classes and suggest changes, like on terms. The feedback goes to the module's

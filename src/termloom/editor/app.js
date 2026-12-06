@@ -16,6 +16,7 @@ import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, map
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
+import { entity, pageHtml, historyHtml } from "./page.js";
 import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath } from "./facets.js";
 
 const TOKEN_KEY = "termloom-editor-token";
@@ -253,13 +254,8 @@ function historySection(path) {
     box.dataset.loaded = "1";
     try {
       const commits = await B.history(path);
-      list.replaceChildren(commits.length
-        ? h("ol", {}, commits.map((c) => h("li", {},
-            h("span", { class: "muted small" }, day(c.date)), " ",
-            c.url ? h("a", { href: c.url, target: "_blank", rel: "noopener" }, c.message) : c.message,
-            c.author ? h("span", { class: "muted small" }, ` · ${c.author}`) : null,
-            c.draft ? h("span", { class: "ed-tag" }, "draft") : null)))
-        : h("p", { class: "muted small" }, "No earlier changes."));
+      if (commits.length) list.innerHTML = historyHtml(commits).replace("<h2>History</h2>", ""); // as on the website
+      else list.replaceChildren(h("p", { class: "muted small" }, "No earlier changes."));
     } catch (err) {
       list.replaceChildren(h("p", { class: "muted small" }, `Could not read the history: ${err.message}`));
     }
@@ -337,7 +333,8 @@ function route() {
     $("#ed-content").scrollTop = 0;
   }
   lastHash = hash;
-  const params = Object.fromEntries(hash.split("&").filter(Boolean).map((kv) => kv.split("=").map(decodeURIComponent)));
+  // key=value pairs; a bare key ("&edit") has the value "".
+  const params = Object.fromEntries(hash.split("&").filter(Boolean).map((kv) => { const [k, v = ""] = kv.split("=").map(decodeURIComponent); return [k, v]; }));
   editor = null;
   const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "graph"].some((k) => params[k] !== undefined);
   if (onto || params.term || params.new || params.table || params.board || params.mapping || params.module) setSide(onto ? "ontology" : "terms");
@@ -347,7 +344,8 @@ function route() {
   if (params.class) {
     const item = O.items.get(S.ontologyNs + params.class) || O.items.get(params.class);
     if (item && item.module) setModule(item.module);
-    return item ? openItem(item.iri) : renderMessage("Not found", `There is no class or property "${params.class}".`);
+    if (!item) return renderMessage("Not found", `There is no class or property "${params.class}".`);
+    return modeOf(params) === "read" ? renderPage(item.iri) : openItem(item.iri);
   }
   if (params.newclass) {
     setModule(params.newclass);
@@ -357,7 +355,8 @@ function route() {
   if (params.individual) {
     const item = O.items.get(S.individualsNs + params.individual) || O.items.get(params.individual);
     if (item && item.module) setModule(item.module);
-    return item && item.kind === "individual" ? openItem(item.iri) : renderMessage("Not found", `There is no individual "${params.individual}".`);
+    if (!item || item.kind !== "individual") return renderMessage("Not found", `There is no individual "${params.individual}".`);
+    return modeOf(params) === "read" ? renderPage(item.iri) : openItem(item.iri);
   }
   if (params.newindividual) {
     setModule(params.newindividual);
@@ -366,7 +365,8 @@ function route() {
   if (params.term) {
     const t = V.terms.get(S.baseIri + params.term) || V.terms.get(params.term);
     if (t && t.module) setModule(t.module);
-    return t ? openTerm(t.iri) : renderMessage("Term not found", `There is no term "${params.term}".`);
+    if (!t) return renderMessage("Term not found", `There is no term "${params.term}".`);
+    return modeOf(params) === "read" ? renderPage(t.iri) : openTerm(t.iri);
   }
   if (params.new) { setModule(params.new); return openNew(params.new, params.under ? [S.baseIri + params.under] : []); }
   if (params.table) { setModule(params.table); return renderTable(params.table); }
@@ -381,6 +381,52 @@ function route() {
   if (params.module) return renderModule(params.module);
   renderWelcome();
 }
+
+// -- Read mode: the entity page, as on the website ---------------------------------------------------
+
+const MODE_KEY = "termloom.editor.mode";
+/** Read or Edit: as the address says (&read, &edit), else as the person last chose (Read at first). Viewers
+ * who can't change anything always read. */
+function modeOf(params) {
+  if (!canWrite) return "read";
+  const mode = params.edit !== undefined ? "edit" : params.read !== undefined ? "read" : (localStorage.getItem(MODE_KEY) || "read");
+  localStorage.setItem(MODE_KEY, mode);
+  return mode;
+}
+/** The address of an entity's page in the editor (without a mode: the person's choice applies). */
+function pageHash(v) {
+  if (V.terms.has(v)) return `term=${encodeURIComponent(V.terms.get(v).id)}`;
+  const item = O.items.get(v);
+  return item ? `${item.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(item.id)}` : "";
+}
+
+/** Read mode: the entity page (page.js), as the website shows it, built from the files as they are now,
+ * with this editor's own additions: Edit, the open feedback and the history of the file. */
+function renderPage(v) {
+  editor = null;
+  renderTree();
+  const d = entity(V, O, v);
+  const kind = d.kind;
+  const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
+  const article = h("div", { class: "ed-page" });
+  article.innerHTML = pageHtml(d, {
+    V, O, href: (k) => { const x = pageHash(k); return x ? `#${x}` : null; }, home: null,
+    moduleHref: (m) => `#${kind === "term" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
+    history: null, file: d.path, source: V.files.get(d.path)?.text || "",
+  });
+  for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
+  const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;
+  const bar = h("div", { class: "ed-page-bar" },
+    editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: () => go(`${pageHash(v)}&edit`) }, "Edit") : null,
+    h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website"),
+    !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
+  const history = historySection(d.path); // before the technical details, as on the website
+  const expert = article.querySelector("details.expert");
+  if (history && expert) expert.before(history);
+  $("#ed-content").replaceChildren(bar, feedbackSection(v) || "", article);
+}
+/** On a form: back to the page. */
+const readLink = (v) => h("a", { href: `#${pageHash(v)}&read`, class: "small", title: "The page, as on the website" }, "Read");
 
 /** What a module still needs for its next stage: readiness `r` ({next, nextLabel, ready, checks}). `live`:
  * worked out in the editor from the files as they are now (else: as of the published version). */
@@ -981,7 +1027,7 @@ function renderForm() {
     form.isNew ? null : breadcrumbs(form.iri, (v) => (V.terms.get(v)?.broader || []).filter((b) => V.terms.has(b)), (v) => V.label(v),
       (v) => `#term=${encodeURIComponent(V.terms.get(v).id)}`),
     h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id),
-    h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, view ? " · " : "", view]),
+    h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view]),
     form.isNew ? null : feedbackSection(form.iri),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and meaning"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
@@ -1935,7 +1981,7 @@ function showShortcuts() {
   dialog(h("h2", {}, "Keyboard shortcuts"),
     h("table", { class: "ed-keys" }, h("tbody", {}, [
       [`${MOD}K`, "Find a term, class or action"], [`${MOD}S`, "Save the open form"], ["/", "Find a term in the sidebar"],
-      ["N", "New term in this module"], ["?", "These shortcuts"], ["Esc", "Close a dialog"],
+      ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["?", "These shortcuts"], ["Esc", "Close a dialog"],
     ].map(([k, t]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, t))))),
     h("div", { class: "ed-actions" }, closeButton("Close")));
 }
@@ -1953,6 +1999,7 @@ function shortcut(e) {
   if (e.key === "/") { e.preventDefault(); $("#ed-search").focus(); }
   else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
   else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); go(`new=${module}`); }
+  else if (e.key === "e" && !editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
 }
 
 function openPalette() {
@@ -2303,7 +2350,7 @@ function renderItemForm() {
     form.isNew || form.kind !== "class" ? null : breadcrumbs(form.iri, (v) => (O.items.get(v)?.parents || []).filter((p) => O.items.has(p)), (v) => O.name(v), itemHref),
     h("h1", {}, form.isNew ? `New ${what(form.kind)} in ${moduleTitle(form.module)}` : name || editor.id),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
-      : [`${KIND_NAMES[form.kind]} · ${moduleTitle(form.module)}`, view ? " · " : "", view]),
+      : [`${KIND_NAMES[form.kind]} · ${moduleTitle(form.module)}`, " · ", readLink(form.iri), view ? " · " : "", view]),
     form.isNew ? null : feedbackSection(form.iri),
     ...sections, form.isNew ? null : historySection(editor.file.path), sourceBox, problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])

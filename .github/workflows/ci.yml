@@ -46,7 +46,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install .
       - name: The engine runs in V8, not Node.js
-        run: python -c "from termloom import engine; assert engine._v8() is not None"
+        run: python -c "from termloom import engine; assert engine.module('checks').v8 is not None"
       - name: Check the demo project and build its website
         working-directory: examples/acme-logistics
         run: |

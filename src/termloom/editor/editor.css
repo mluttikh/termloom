@@ -322,3 +322,8 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-sev.info { background: var(--accent-soft); color: var(--accent); }
 .ed-dot { color: var(--warn); font-size: 0.7em; margin-left: 5px; }
 @media (max-width: 900px) { .ed-ftable-main { grid-template-columns: 1fr; } .ed-facets { position: static; max-height: none; } }
+
+/* Read mode: the entity page (page.js), as on the website, under a bar with Edit. */
+.ed-page-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.ed-page .entity { max-width: 860px; }
+.ed-page .crumbs { margin-bottom: 4px; }
