@@ -1,0 +1,82 @@
+// The website's search (sitesearch.js): an index in small files, found in as the editor's Finder does.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { indexFiles, search, filesFor, fileKey } from "../../src/termloom/editor/sitesearch.js";
+import { rank } from "../../src/termloom/editor/find.js";
+
+const ENTRIES = [
+  { l: "Container", o: ["Container"], s: [], d: "A large steel box for transport by sea.", u: "c/container.html", m: "Shipping", x: "approved" },
+  { l: "Euro pallet", o: [], s: ["EPAL pallet"], d: "A pallet of 1200 by 800 millimetres.", u: "c/euro-pallet.html", m: "Shipping", x: "approved" },
+  { l: "Pallet", o: ["Pallet"], s: ["skid"], d: "A flat transport structure lifted by a forklift.", u: "c/pallet.html", m: "Shipping", x: "approved" },
+  { l: "Pallet rack location", o: [], s: [], d: "A storage location in a racking system.", u: "c/pallet-rack.html", m: "Warehousing", x: "draft" },
+  { l: "Shipment", o: ["Zending"], s: [], d: "Goods transported together.", u: "c/shipment.html", m: "Shipping", x: "approved" },
+  { l: "Réception", o: [], s: [], d: "Where goods come in.", u: "c/reception.html", m: "Warehousing", x: "" },
+];
+
+/** A loader over the files, as the site's <script> tags would load them; counts what it loads. */
+function loaderOf(files) {
+  const loaded = [];
+  const load = async (name) => {
+    const text = files[`search/${name}.js`];
+    if (text === undefined) throw new Error(`no file ${name}`);
+    loaded.push(name);
+    let data;
+    new Function("TermloomShard", text)((_, d) => { data = d; });
+    return data;
+  };
+  return { load, loaded };
+}
+const names = (r) => r.hits.map((h) => h.name);
+
+test("finds by name, other name, other language, typo and definition, as the Finder does", async () => {
+  const { load } = loaderOf(indexFiles({ entries: ENTRIES }));
+  assert.deepEqual(names(await search("pallet", load)), ["Pallet", "Pallet rack location", "Euro pallet"]); // starts with it, then a word starts with it
+  assert.deepEqual((await search("skid", load)).hits.map((h) => [h.name, h.via]), [["Pallet", "skid"]]);
+  assert.deepEqual((await search("zending", load)).hits.map((h) => [h.name, h.via]), [["Shipment", "Zending"]]);
+  assert.deepEqual(names(await search("palet", load)), ["Pallet", "Euro pallet", "Pallet rack location"]); // a typo
+  assert.deepEqual((await search("forklift", load)).hits.map((h) => [h.name, h.via]), [["Pallet", "in the definition"]]);
+  assert.deepEqual(names(await search("reception", load)), ["Réception"]); // without accents
+  assert.deepEqual(names(await search("nothing like it", load)), []);
+  const [hit] = (await search("container", load)).hits;
+  assert.deepEqual(hit, { name: "Container", url: "c/container.html", what: "Shipping", status: "approved", definition: "A large steel box for transport by sea.", via: "" });
+  // The same order as the editor's Finder on the same names.
+  for (const q of ["pallet", "palet", "ship", "transport"]) {
+    const finder = rank(q, ENTRIES.map((e, i) => [i, [e.l, ...e.o, ...e.s], "", e.d]), (i) => ENTRIES[i].l, 12).map((x) => ENTRIES[x.key].l);
+    assert.deepEqual([...new Set(names(await search(q, load)))], [...new Set(finder)], q);
+  }
+});
+
+test("a search loads only the files it needs", async () => {
+  const files = indexFiles({ entries: ENTRIES });
+  const { load, loaded } = loaderOf(files);
+  await search("skid", load);
+  assert.deepEqual(loaded, ["manifest", "n/sk", "e/0"]);
+});
+
+test("a key with too many candidates is split, a word too common to split goes in pages, best first", async () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ l: `Pallet type ${i}`, o: [], s: [], d: "", u: `c/p${i}.html`, m: "" }));
+  const entries = [...many, { l: "Pa", o: [], s: [], d: "", u: "c/pa.html" }, { l: "Pallet", o: [], s: [], d: "", u: "c/pallet.html" }, { l: "Panel", o: [], s: [], d: "", u: "c/panel.html" }]
+    .sort((a, b) => a.l.localeCompare(b.l));
+  const files = indexFiles({ entries, maxNames: 10 });
+  const manifest = loaderOf(files);
+  const m = await manifest.load("manifest");
+  assert.ok(m.names.split.includes("pa"), JSON.stringify(m.names));
+  assert.ok(m.names.pages.pallet > 1); // 41 names with "pallet": in pages
+  const { load, loaded } = loaderOf(files);
+  assert.deepEqual(names(await search("pallet", load, 3)), ["Pallet", "Pallet type 0", "Pallet type 1"]);
+  assert.deepEqual(loaded.filter((x) => x.startsWith("n/")), ["n/pallet.1"]); // the best are on the first page
+  assert.deepEqual(names(await search("pa", load, 2)), ["Pa", "Panel"]); // shorter than the keys: their files
+  assert.deepEqual(filesFor("pan", m.names).files, ["pan"]);
+});
+
+test("a typo in the first letters is found by the other keys with its first letter", async () => {
+  const { load } = loaderOf(indexFiles({ entries: ENTRIES }));
+  assert.deepEqual(names(await search("cnotainer", load)), ["Container"]);
+});
+
+test("file names are safe on every host", () => {
+  assert.equal(fileKey("pa"), "pa");
+  assert.equal(fileKey("中文"), "_4e2d_6587");
+  const files = indexFiles({ entries: [{ l: "中文 术语", o: [], s: [], d: "", u: "c/x.html" }] });
+  assert.ok(Object.keys(files).every((p) => /^search\/[a-z0-9_./]+\.js$/.test(p)), Object.keys(files).join(" "));
+});

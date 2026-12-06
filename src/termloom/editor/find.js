@@ -17,7 +17,8 @@ export function normalize(s) {
 }
 
 const WORD_SPLIT = /[^\p{L}\p{N}]+/u;
-const words = (s) => s.split(WORD_SPLIT).filter(Boolean);
+/** The words of a text (letters and digits). */
+export const words = (s) => s.split(WORD_SPLIT).filter(Boolean);
 
 /** Whether `a` and `b` differ by at most `k` edits (insert, delete, change, swap two letters). */
 let rows = [new Int32Array(64), new Int32Array(64), new Int32Array(64)];

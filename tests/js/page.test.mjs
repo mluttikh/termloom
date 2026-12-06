@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { entity, pageHtml, historyHtml, day, esc } from "../../src/termloom/editor/page.js";
+import { entity, pageHtml, historyHtml, day, esc, entityJson, entityText } from "../../src/termloom/editor/page.js";
+import { parse, toJsonLd } from "../../src/termloom/editor/turtle.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
 const T = SETTINGS.baseIri, OT = SETTINGS.ontologyNs, ID = SETTINGS.individualsNs;
@@ -98,4 +99,34 @@ test("history, dates and escaping", () => {
   assert.equal(historyHtml([]), "");
   assert.equal(day("nonsense"), "");
   assert.equal(esc(`"<a>'&`), "&quot;&lt;a&gt;&#39;&amp;");
+});
+
+test("the page for machines: its data as JSON, and in words", () => {
+  const { V, O } = setup();
+  const d = entity(V, O, T + "pallet");
+  const json = entityJson(d, { V, O, page: "c/pallet.html" });
+  assert.equal(json.iri, T + "pallet");
+  assert.equal(json.name, "Pallet");
+  assert.deepEqual(json.module, { id: "m", title: "m" });
+  assert.deepEqual(json.summary[0], { aspect: "is", text: "Pallet is a kind of Rack and Unit." });
+  assert.equal(JSON.parse(JSON.stringify(json)).broader.length, 2); // plain JSON
+  const text = entityText(d, { V, O, page: "https://x/c/pallet.html" });
+  assert.equal(text.split("\n")[0], "## Pallet");
+  assert.match(text, /^Term in m\. Page: https:\/\/x\/c\/pallet\.html\. IRI: <https:\/\/example\.org\/t\/pallet>$/m);
+  assert.match(text, /^- Also called: skid\.$/m);
+  assert.match(text, /^- Example: A Euro pallet\.$/m);
+});
+
+test("JSON-LD of a file: a node per subject, short IRIs, languages and datatypes, blank nodes", () => {
+  const { triples, prefixes } = parse(files["vocab/m/_ontology/Pallet.ttl"] + files["vocab/m/_individuals/p1.ttl"]);
+  const doc = toJsonLd(triples, prefixes);
+  assert.deepEqual(Object.keys(doc["@context"]), ["dcterms", "i", "owl", "rdfs", "t", "to", "xsd"]);
+  const pallet = doc["@graph"].find((n) => n["@id"] === "to:Pallet");
+  assert.equal(pallet["@type"], "owl:Class");
+  assert.deepEqual(pallet["rdfs:label"], { "@value": "Pallet", "@language": "en" });
+  const restriction = pallet["rdfs:subClassOf"].find((x) => x["@id"].startsWith("_:"));
+  assert.equal(doc["@graph"].find((n) => n["@id"] === restriction["@id"])["owl:onProperty"]["@id"], "to:carries");
+  const p1 = doc["@graph"].find((n) => n["@id"] === "i:p1");
+  assert.deepEqual(p1["@type"], ["owl:NamedIndividual", "to:Pallet"]);
+  assert.deepEqual(p1["to:weight"], { "@value": "12.5", "@type": "xsd:decimal" });
 });

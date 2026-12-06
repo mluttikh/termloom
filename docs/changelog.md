@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **The website's search finds as the editor does**: other names and other languages, a typo, words in
+  the definition, best first, as the Finder ranks. Its index is split into small files and a search
+  loads only those it needs: under 300 KB (about 40 KB compressed) per search at 20,000 terms, where
+  the whole index was 5 MB on every page. It still works from disk.
+- **The website for programs and language models**: next to every page its data (`<page>.json`, the
+  page as JSON with the summary in words; `<page>.ttl`; `<page>.jsonld`), linked from the page;
+  `api/index.json` and `api/m/<module>.json`; `llms.txt` and `llms-full.txt`; and an `.htaccess` for
+  content negotiation on Apache.
 - **Edit mode is the page made editable.** The forms follow the page's order and start like it: the
   kind, the name and **In short**, which says in plain words what the form says now and changes as you
   type. *Used by* shows what else uses it; a term's form lists its narrower terms.

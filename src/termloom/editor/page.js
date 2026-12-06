@@ -57,9 +57,10 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage } = {}) {
   const labelProp = term ? SKOS("prefLabel") : g.objects(s, RDFS("label")).some((o) => o.t === "lit") ? RDFS("label") : SKOS("prefLabel");
   const definitions = first(texts(SKOS("definition")));
   if (!term && !Object.keys(definitions).length) Object.assign(definitions, first(texts(RDFS("comment"))));
+  const settingsOf = V.s.modules.find((m) => m.id === moduleId);
   const d = {
     key, kind, id: term ? term.id : item.id, path, lang,
-    module: moduleId ? (V.s.modules.find((m) => m.id === moduleId) || { id: moduleId, title: moduleId }) : null,
+    module: moduleId ? { ...settingsOf, id: moduleId, title: settingsOf?.title || moduleId } : null,
     labels: first(texts(labelProp)),
     definitions,
     synonyms: texts(SKOS("altLabel")),
@@ -516,4 +517,42 @@ export function day(iso) {
 function curie(V, v) {
   const fit = Object.entries(V.s.prefixes || {}).filter(([, ns]) => v.startsWith(ns) && v.length > ns.length).sort((a, b) => b[1].length - a[1].length)[0];
   return fit ? `${fit[0]}:${v.slice(fit[1].length)}` : v;
+}
+
+// -- the page for machines ---------------------------------------------------------------------------
+
+/** A summary sentence in words, with names for the entities in it. */
+const sentence = (V, O, parts, lang) => parts.map((p) => (typeof p === "string" ? p : nameOf(V, O, p.key, lang))).join("");
+
+/**
+ * The page's data as JSON, for the site's API (<page>.json): what the page shows, with entities by their
+ * IRI, the summary in words, and `page`, the page's address relative to the site.
+ */
+export function entityJson(d, { V, O, page = "" }) {
+  const { key, summary, lang, ...rest } = d;
+  const module = rest.module ? { id: rest.module.id, title: rest.module.title } : null;
+  return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
+}
+
+/**
+ * The page in plain text (Markdown), for llms-full.txt: name, kind, definition, the summary, other names and
+ * what it is connected to, by name.
+ */
+export function entityText(d, { V, O, page = "" }) {
+  const lang = d.lang;
+  const name = (k) => nameOf(V, O, k, lang);
+  const pick = (m) => m[lang] || m[V.s.defaultLanguage] || Object.values(m)[0] || "";
+  const out = [`## ${name(d.key)}`, "", `${PAGE_KINDS[d.kind] || "Property"}${d.module ? ` in ${d.module.title}` : ""}${d.status ? `, ${d.status}` : ""}. ${page ? `Page: ${page}. ` : ""}IRI: <${d.key}>`];
+  const definition = pick(d.definitions);
+  if (definition) out.push("", definition);
+  const lines = d.summary.map((s) => sentence(V, O, s.parts, lang));
+  const syns = d.synonyms[lang] || d.synonyms[V.s.defaultLanguage] || [];
+  if (syns.length) lines.push(`Also called: ${syns.join(", ")}.`);
+  const scope = pick(d.scope);
+  if (scope) lines.push(`Scope: ${scope}`);
+  for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);
+  if (d.nonExamples.length) lines.push(`Not to be confused with: ${d.nonExamples.map(name).join(", ")}.`);
+  if (d.deprecated) lines.push(`Deprecated${d.replacedBy ? `; use ${name(d.replacedBy)} instead` : ""}.`);
+  if (lines.length) out.push("", ...lines.map((x) => `- ${x}`));
+  return out.join("\n") + "\n";
 }

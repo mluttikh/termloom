@@ -218,7 +218,7 @@ def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
     module = (out / "m/fleet.html").read_text()
     assert 'id="classes"' in module and "../o/hasDriver.html" in module
     assert "owl:Ontology" in (out / "downloads/t.ttl").read_text()
-    assert '"u": "o/Truck.html"' in (out / "assets/search-index.js").read_text()
+    assert any('"o/Truck.html"' in f.read_text() for f in (out / "search/e").iterdir())  # classes are found too
 
 
 def test_feedback_on_a_class_reaches_its_steward(model):

@@ -505,3 +505,34 @@ export function format(text, projectPrefixes, languages) {
   const { prefixes, triples } = parse(text);
   return serialize(triples, prefixesFor(projectPrefixes, prefixes), languages);
 }
+
+/**
+ * Triples as JSON-LD (an object): one node per subject in "@graph", with the prefixes in use as the
+ * "@context", IRIs in their short form where a prefix fits, and blank nodes as "_:<id>".
+ */
+export function toJsonLd(triples, prefixes = {}) {
+  const used = {};
+  const byLength = Object.entries(prefixes).sort((a, b) => b[1].length - a[1].length);
+  const short = (v) => {
+    for (const [p, ns] of byLength) {
+      const local = v.slice(ns.length);
+      if (p && v.startsWith(ns) && /^[A-Za-z_][\w.-]*$/.test(local) && !local.endsWith(".")) { used[p] = ns; return `${p}:${local}`; }
+    }
+    return v;
+  };
+  const id = (term) => (term.t === "bnode" ? `_:${term.v}` : short(term.v));
+  const nodes = new Map();
+  for (const [s, p, o] of triples) {
+    const key = id(s);
+    if (!nodes.has(key)) nodes.set(key, { "@id": key });
+    const node = nodes.get(key);
+    let prop, value;
+    if (p.v === NS.rdf + "type" && o.t !== "lit") { prop = "@type"; value = id(o); }
+    else {
+      prop = short(p.v);
+      value = o.t === "lit" ? (o.lang ? { "@value": o.v, "@language": o.lang } : o.dt ? { "@value": o.v, "@type": short(o.dt) } : o.v) : { "@id": id(o) };
+    }
+    node[prop] = node[prop] === undefined ? value : [].concat(node[prop], [value]);
+  }
+  return { "@context": Object.fromEntries(Object.entries(used).sort()), "@graph": [...nodes.values()] };
+}

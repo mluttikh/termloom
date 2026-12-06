@@ -3,17 +3,19 @@
 
 import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
-import { entity, pageHtml } from "./page.js";
+import { entity, pageHtml, entityJson, entityText } from "./page.js";
+import { toJsonLd } from "./turtle.js";
 
-let V = null, O = null, urls = {};
+let V = null, O = null, urls = {}, site = "";
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
- * and each entity's page {key: "c/pallet.html"}. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls }) {
+ * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "" }) {
   V = new Vocabulary(settings, files);
   O = new Ontology(V);
   O.setExternal(external);
   urls = pageUrls;
+  site = siteUrl;
   return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
 }
 
@@ -23,19 +25,31 @@ export function unload() {
   urls = {};
 }
 
-/** The <article> of each page, or null for a key that isn't a term, class, property or individual.
- * pages: [{key, history, repo, file, slots}], as pageHtml takes them. Pages are one folder deep (c/, o/, i/). */
+/**
+ * Each page, or null for a key that isn't a term, class, property or individual: {html: its <article>, ttl: its file, json:
+ * its data (page.js entityJson), jsonld: its file (the page's Turtle) as JSON-LD, text: it in words (for llms-full.txt)}.
+ * pages: [{key, history, repo, file, slots}], as pageHtml takes them. Pages are one folder deep (c/, o/, i/).
+ */
 export function render({ pages }) {
   const href = (k) => (urls[k] ? `../${urls[k]}` : null);
   return pages.map((p) => {
     const d = entity(V, O, p.key);
     if (!d) return null;
-    return pageHtml(d, {
+    const file = V.files.get(d.path);
+    const html = pageHtml(d, {
       V, O, href,
       home: { href: "../index.html", label: "Home" },
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
-      repo: p.repo || null, file: p.file || "", source: V.files.get(d.path)?.text || "", slots: p.slots || {},
+      repo: p.repo || null, file: p.file || "", source: file?.text || "", slots: p.slots || {},
     });
+    const page = urls[p.key] || "";
+    return {
+      html,
+      ttl: file?.text || "",
+      json: JSON.stringify(entityJson(d, { V, O, page }), null, 1) + "\n",
+      jsonld: JSON.stringify(toJsonLd(file ? file.triples : [], { ...V.s.prefixes, ...(file?.prefixes || {}) }), null, 1) + "\n",
+      text: entityText(d, { V, O, page: page && site + page }),
+    };
   });
 }

@@ -9,10 +9,35 @@ minutes; the workflow's run under **Actions** shows the progress.
 The website has:
 
 - a home page with the modules, and a page per module with its terms as a tree;
-- a page per term: names in all languages, definition, example, broader, narrower and related terms,
-  status, its history on GitHub, and the feedback buttons;
+- a page per term, class, property and individual, the same page as the editor's Read mode: names in
+  all languages, definition, a summary in plain words, examples, connections, what uses it, its
+  history on GitHub, and the feedback buttons;
+- a search box that finds as the editor does: names, other names and other languages, with a typo,
+  and definitions. It loads only the parts of the index a search needs, so it stays quick on a site of
+  tens of thousands of terms; it also works when the site is opened from disk;
 - the [review campaigns](reviews.md);
 - downloads of the whole vocabulary: Turtle, JSON-LD and CSV, and the SHACL rules.
+
+### For programs and language models
+
+Next to every page is the same as data, at the same address with another extension:
+
+| File | What it is |
+| --- | --- |
+| `c/pallet.json` | What the page shows, as JSON: names, definitions, connections (by IRI), the summary in words |
+| `c/pallet.ttl` | The term's file, in Turtle |
+| `c/pallet.jsonld` | The same, in JSON-LD |
+
+Classes and properties are under `o/`, individuals under `i/`. Each page links to them with
+`<link rel="alternate">`. Also:
+
+- `api/index.json`: every module, with links to `api/m/<module>.json`, which lists its terms, classes,
+  properties and individuals with the addresses of their pages and data;
+- `llms.txt` ([llmstxt.org](https://llmstxt.org)): what the vocabulary is and where to find what, for
+  language models; `llms-full.txt` has every term, class and property in words;
+- `.htaccess`: on an Apache server, a page's address without `.html` gives what the client asks for,
+  so `curl -H "Accept: text/turtle" <website>/c/pallet` gives the Turtle. Other hosts (GitHub Pages)
+  ignore it; the files themselves are always there.
 
 ## Previews of pull requests
 

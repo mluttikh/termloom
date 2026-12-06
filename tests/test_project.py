@@ -75,7 +75,8 @@ def test_site_build_with_feedback_links(config, tmp_path):
     assert (out / "m" / "fleet.html").exists()
     published = (out / "downloads" / "t.ttl").read_text()
     assert "skos:narrower" in published and "skos:hasTopConcept" in published
-    assert "TERMLOOM_INDEX" in (out / "assets" / "search-index.js").read_text()
+    assert "TermloomSearch" in (out / "assets" / "search.js").read_text()
+    assert (out / "search" / "manifest.js").exists() and not (out / "assets" / "search-index.js").exists()
     assert 'id="fb-dialog"' not in page  # no bot configured: GitHub forms only
 
 

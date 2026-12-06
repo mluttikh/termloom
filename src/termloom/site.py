@@ -452,8 +452,9 @@ class SiteBuilder:
             m = item["module"]
             item["classes"] = sum(1 for o in onto.values() if o.is_class and o.module and o.module.id == m.id)
             item["properties"] = sum(1 for o in onto.values() if not o.is_class and o.module and o.module.id == m.id)
+        downloads = self.write_downloads()
         self.render("index.html", "index.html", modules=modules, total=len(views),
-                    n_classes=len(self.classes), n_properties=len(self.properties), downloads=self.write_downloads())
+                    n_classes=len(self.classes), n_properties=len(self.properties), downloads=downloads)
         from .pipeline import readiness, run_questions
 
         questions = run_questions(self.p)
@@ -473,11 +474,20 @@ class SiteBuilder:
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
                         sheet=sheet)
-        for key, v, article in self.entity_pages({**views, **onto}):
-            change = self.preview.by_subject.get(v.iri) if self.preview else None
-            reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
-            self.render("entity.html", v.url, c=v, article=Markup(article or ""), feedback=self.feedback_links(v),
-                        repo=self.repo_links(v), change=change, reviews=reviews, what=WHAT.get(v.kind, "property"))
+        # Every page, and next to it the same for machines: <page>.json, .ttl and .jsonld; and llms-full.txt.
+        with (self.out / "llms-full.txt").open("w", encoding="utf-8") as full:
+            full.write(f"# {self.cfg.title}\n\n> Every term, class, property and individual, in words.\n\n")
+            for key, v, page in self.entity_pages({**views, **onto}):
+                change = self.preview.by_subject.get(v.iri) if self.preview else None
+                reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
+                self.render("entity.html", v.url, c=v, article=Markup(page["html"] if page else ""), feedback=self.feedback_links(v),
+                            repo=self.repo_links(v), change=change, reviews=reviews, what=WHAT.get(v.kind, "property"))
+                if page:
+                    stem = self.out / v.url[:-len(".html")]
+                    for ext in ("json", "ttl", "jsonld"):
+                        stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
+                    full.write(page["text"] + "\n")
+        self.write_machine_files(modules, views, onto, downloads)
         self.render("feedback.html", "feedback.html")
         if self.campaigns:
             self.render("reviews.html", "reviews.html", campaigns=self.campaigns)
@@ -495,9 +505,10 @@ class SiteBuilder:
         return len(views)
 
     def entity_pages(self, items: dict):
-        """(key, view, <article>) for the page of every term, class, property and individual in `items` (key ->
-        view): the editor's entity page (editor/page.js, run by the checks engine), so the website and the
-        editor show the same page. A few hundred at a time, so a big site's pages aren't all in memory."""
+        """(key, view, page) for the page of every term, class, property and individual in `items` (key -> view):
+        the editor's entity page (editor/page.js, run by the checks engine), so the website and the editor show
+        the same page. page: {html: its <article>, json, ttl, jsonld, text} (editor/sitepages.js render). A few
+        hundred at a time, so a big site's pages aren't all in memory."""
         from . import engine
         from .editing import external_data, settings
 
@@ -512,7 +523,8 @@ class SiteBuilder:
         files = {rel(path): text for path, text in self.p.texts.items()}
         urls = {v.iri: v.url for v in items.values()}
         pages = engine.module("sitepages")
-        payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls}
+        payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
+                   "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""}
         unreadable = pages.call("load", payload)["unreadable"]
         if unreadable:  # Turtle the editor's parser can't read: as termloom writes it (as engine.analyze)
             by_rel = {rel(path): path for path in self.p.texts}
@@ -531,11 +543,59 @@ class SiteBuilder:
         try:
             for i in range(0, len(keys), 500):
                 chunk = keys[i:i + 500]
-                for key, html_text in zip(chunk, pages.call("render", {"pages": [request(items[k]) for k in chunk]}), strict=True):
-                    yield key, items[key], html_text
+                for key, page in zip(chunk, pages.call("render", {"pages": [request(items[k]) for k in chunk]}), strict=True):
+                    yield key, items[key], page
         finally:
             pages.call("unload", {})
             pages.release()
+
+    def write_machine_files(self, modules: list[dict], views: dict, onto: dict, downloads: list[dict]) -> None:
+        """For programs and language models: api/index.json and api/m/<module>.json (every module, with each
+        term's page and data), llms.txt (llmstxt.org) and .htaccess (content negotiation on Apache)."""
+        site = self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""
+
+        def entry(v) -> dict:
+            stem = v.url[:-len(".html")]
+            return {"iri": str(v.iri), "id": v.slug, "name": v.label, "kind": v.kind, "status": v.status or None,
+                    "page": v.url, "json": f"{stem}.json", "ttl": f"{stem}.ttl", "jsonld": f"{stem}.jsonld"}
+
+        api = self.out / "api" / "m"
+        api.mkdir(parents=True, exist_ok=True)
+        index = {"title": self.cfg.title, "description": self.cfg.description or None, "version": self.cfg.version or None,
+                 "site": site or None, "modules": [], "downloads": [f"downloads/{d['name']}" for d in downloads],
+                 "llms": "llms.txt"}
+        everything = sorted([*views.values(), *onto.values()], key=lambda v: (v.label.lower(), v.url))
+        for item in modules:
+            m = item["module"]
+
+            def mine(kinds: set[str], module_id: str = m.id) -> list[dict]:
+                return [entry(v) for v in everything if v.kind in kinds and v.module and v.module.id == module_id]
+
+            data = {"id": m.id, "title": m.title, "page": f"m/{m.id}.html", "terms": mine({"term"}), "classes": mine({"class"}),
+                    "properties": mine({"object", "datatype", "annotation"}), "individuals": mine({"individual"})}
+            (api / f"{m.id}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            index["modules"].append({"id": m.id, "title": m.title, "page": f"m/{m.id}.html", "json": f"api/m/{m.id}.json",
+                                     **{k: len(data[k]) for k in ("terms", "classes", "properties", "individuals")}})
+        (self.out / "api" / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+        lines = [f"# {self.cfg.title}", ""]
+        n_onto = sum(1 for o in onto.values() if o.kind != "individual")
+        lines += [f"> {self.cfg.description}" if self.cfg.description else
+                  f"> A shared vocabulary: {len(views)} terms{f', {n_onto} classes and properties' if n_onto else ''}, with their definitions.", ""]
+        lines += [("Every term, class, property and individual has a page (HTML) and the same as data next to it: "
+                   "<page>.json (what the page shows, with the summary in words), <page>.ttl (Turtle) and <page>.jsonld "
+                   "(JSON-LD). For example c/<id>.html, c/<id>.json."), "", "## Modules", ""]
+        for item in modules:
+            m = item["module"]
+            about = f" {m.description}" if getattr(m, "description", "") else ""
+            classes = f", {item['classes']} classes" if item.get("classes") else ""
+            lines.append(f"- [{m.title}]({site}m/{m.id}.html): {item['count']} terms{classes}.{about}")
+        lines += ["", "## Data", ""]
+        lines += [f"- [{d['label']}]({site}downloads/{d['name']}): everything" for d in downloads]
+        lines += [f"- [API]({site}api/index.json): every module, with each term's page and data (JSON)",
+                  f"- [Every term in words]({site}llms-full.txt): names, definitions and how they connect, as text", ""]
+        (self.out / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
+        (self.out / ".htaccess").write_text(HTACCESS, encoding="utf-8")
 
     def write_downloads(self, d: Path | None = None, name: str = "") -> list[dict]:
         d = d or self.out / "downloads"
@@ -581,25 +641,44 @@ class SiteBuilder:
         return ""
 
     def write_search_index(self, views: dict, onto: dict | None = None) -> None:
+        """The site's search (editor/sitesearch.js): an index in small files under search/, which the search box
+        loads as it needs them, and assets/search.js, which finds in them as the editor's Finder does."""
+        from . import engine
+
         entries = []
         for v in views.values():
-            entries.append({
-                "l": v.label,
-                "o": [x for lang, lbl in v.labels.items() if lang != self.lang for x in [lbl]],
-                "s": [s for syns in v.synonyms.values() for s in syns],
-                "d": v.definition[:160],
-                "u": v.url,
-                "m": v.module.title if v.module else "",
-                "x": v.status,
-            })
+            entries.append({"l": v.label, "o": [x for lang, x in v.labels.items() if lang != self.lang],
+                            "s": [s for syns in v.synonyms.values() for s in syns], "d": v.definition,
+                            "u": v.url, "m": v.module.title if v.module else "", "x": v.status})
         for o in (onto or {}).values():
             entries.append({"l": o.label, "o": [x for lang, x in o.labels.items() if lang != self.lang], "s": [],
-                            "d": o.definition[:160], "u": o.url, "x": o.status,
+                            "d": o.definition, "u": o.url, "x": o.status,
                             "m": (o.module.title + " · " if o.module else "") + o.kind_name.split(" (")[0].lower()})
-        entries.sort(key=lambda e: e["l"].lower())
-        js = "window.TERMLOOM_INDEX = " + json.dumps(entries, ensure_ascii=False) + ";\n"
-        (self.out / "assets" / "search-index.js").write_text(js, encoding="utf-8")
+        for path, text in engine.module("sitesearch").call("indexFiles", {"entries": entries}).items():
+            target = self.out / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        loader = (Path(__file__).parent / "templates" / "site" / "search" / "loader.js").read_text(encoding="utf-8")
+        (self.out / "assets" / "search.js").write_text(
+            f"(function () {{\n{engine.bundle('sitesearch')}\n{loader}}})();\n", encoding="utf-8")
 
+# Content negotiation on Apache: a page's address without .html gives what the client asks for in Accept.
+HTACCESS = """# Made by termloom build. On Apache (with mod_rewrite), a page's address without .html gives the
+# page or its data, as the client asks: c/pallet with "Accept: text/turtle" is c/pallet.ttl.
+AddType text/turtle .ttl
+AddType application/ld+json .jsonld
+AddType application/json .json
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{HTTP_ACCEPT} text/turtle
+RewriteRule ^([coi])/([^/.]+)$ $1/$2.ttl [L]
+RewriteCond %{HTTP_ACCEPT} application/ld\\+json
+RewriteRule ^([coi])/([^/.]+)$ $1/$2.jsonld [L]
+RewriteCond %{HTTP_ACCEPT} application/json
+RewriteRule ^([coi])/([^/.]+)$ $1/$2.json [L]
+RewriteRule ^([coi])/([^/.]+)$ $1/$2.html [L]
+</IfModule>
+"""
 
 LANGUAGE_NAMES = {
     "en": "English", "nl": "Dutch", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian",

@@ -9,46 +9,34 @@
   const list = document.getElementById("results");
   let active = -1;
 
-  function normalise(s) {
-    return (s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-  }
-
-  function score(entry, q) {
-    const label = normalise(entry.l);
-    if (label === q) return 100;
-    if (label.startsWith(q)) return 80;
-    const others = (entry.s || []).concat(entry.o || []).map(normalise);
-    if (others.some((s) => s === q)) return 70;
-    if (others.some((s) => s.startsWith(q))) return 60;
-    if (label.includes(q)) return 50;
-    if (others.some((s) => s.includes(q))) return 40;
-    if (normalise(entry.d).includes(q)) return 20;
-    return 0;
-  }
-
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
-  function render(q) {
-    const index = window.TERMLOOM_INDEX || [];
-    const nq = normalise(q.trim());
-    if (!nq) { list.hidden = true; list.innerHTML = ""; return; }
-    const hits = index
-      .map((e) => ({ e, s: score(e, nq) }))
-      .filter((h) => h.s > 0)
-      .sort((a, b) => b.s - a.s || a.e.l.localeCompare(b.e.l))
-      .slice(0, 12);
+  // Finds as the editor's Finder does (assets/search.js), loading only the parts of the index it needs.
+  let asked = 0;
+  async function render(q) {
+    const mine = ++asked;
+    if (!q.trim()) { list.hidden = true; list.innerHTML = ""; return; }
+    let found;
+    try {
+      found = await window.TermloomSearch.search(q, 12);
+    } catch (e) {
+      found = { hits: [], error: true };
+    }
+    if (mine !== asked) return; // a later search is on its way
     active = -1;
-    if (!hits.length) {
+    if (found.error) {
+      list.innerHTML = '<li class="muted" style="padding:8px 10px">Search isn\'t available here. The module pages list every term.</li>';
+    } else if (!found.hits.length) {
       list.innerHTML = '<li class="muted" style="padding:8px 10px">No matching terms. You can propose a new one from any related term page.</li>';
     } else {
-      list.innerHTML = hits.map(({ e }) => {
-        const via = (e.s || []).concat(e.o || []).find((s) => normalise(s).includes(nq) && !normalise(e.l).includes(nq));
-        return '<li><a href="' + root + e.u + '">' + escapeHtml(e.l) +
-          '<span class="r-meta">' + escapeHtml(e.m) + (via ? " · also called " + escapeHtml(via) : "") + "</span>" +
-          '<span class="r-def">' + escapeHtml(e.d) + "</span></a></li>";
-      }).join("");
+      list.innerHTML = found.hits.map((e) => {
+        const via = e.via === "in the definition" ? "in the definition" : e.via ? "also called " + escapeHtml(e.via) : "";
+        return '<li><a href="' + root + e.url + '">' + escapeHtml(e.name) +
+          '<span class="r-meta">' + escapeHtml(e.what) + (via ? " · " + via : "") + "</span>" +
+          '<span class="r-def">' + escapeHtml(e.definition) + "</span></a></li>";
+      }).join("") + (found.short ? '<li class="muted" style="padding:8px 10px">Type more letters to see more.</li>' : "");
     }
     list.hidden = false;
   }

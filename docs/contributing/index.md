@@ -86,6 +86,17 @@ form as it is, by putting the form's file in the model for a moment: see `withPr
 `tests/js/define.test.mjs`. `scripts/bench.mjs` and `tests/js/perf.test.mjs` time the page, the preview
 and the assistant at 20,000 terms.
 
+The page for machines comes from the same data: `entityJson` (the site's `<page>.json`),
+`entityText` (`llms-full.txt`) and `toJsonLd` in `turtle.js` (`<page>.jsonld`); `sitepages.js` returns
+them with the page.
+
+The website's search is `editor/sitesearch.js`, with the editor's `find.js`: `indexFiles` writes the
+index in small files when the site is built (through the engine, like the pages) and `search` finds in
+them in the browser, loading only the files a search needs. `assets/search.js` is that module bundled
+(`engine.bundle`) with `templates/site/search/loader.js`, which loads the files with `<script>` tags so
+the search also works from disk. Tested in `tests/js/sitesearch.test.mjs`, including that it ranks as
+the Finder does.
+
 ### Style
 
 - Write for the reader's role and task. Domain experts never need to see Turtle or Git.

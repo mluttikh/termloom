@@ -6,8 +6,9 @@
 {% if preview %}<meta name="robots" content="noindex">
 {% endif %}<title>{% if preview %}Preview · {% endif %}{% block title %}{{ cfg.title }}{% endblock %}</title>
 <link rel="stylesheet" href="{{ root }}assets/style.css">
-<script src="{{ root }}assets/search-index.js" defer></script>
+<script src="{{ root }}assets/search.js" defer></script>
 <script src="{{ root }}assets/app.js" defer></script>
+{% block head %}{% endblock %}
 </head>
 <body data-root="{{ root }}">
 <header class="top">

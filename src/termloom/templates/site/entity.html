@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "macros-review.html" import verdict_buttons, proposal_buttons with context %}
 {% block title %}{{ c.label }} · {{ cfg.title }}{% endblock %}
+{% block head %}{% set stem = c.url.split('/')[-1][:-5] %}
+<link rel="alternate" type="text/turtle" href="{{ stem }}.ttl">
+<link rel="alternate" type="application/ld+json" href="{{ stem }}.jsonld">
+<link rel="alternate" type="application/json" href="{{ stem }}.json">
+{% endblock %}
 {% block content %}
 {# The page itself is the editor's entity page (editor/page.js), the same in the editor's Read mode; this
    template adds what only the website has: the feedback panel, review campaigns and proposals. #}
