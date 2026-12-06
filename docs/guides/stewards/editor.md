@@ -235,19 +235,29 @@ a shipment's tracking number. **Is divided into** lists kinds that together make
 without overlap: every member is exactly one of them. An individual's form has **Same as**, for the
 same thing under another name, and **Different from**, for individuals that are surely not this one.
 
-### The graph
+### The map
 
-*Graph* in the sidebar (or *Show as a graph* on the ontology's page) draws the module's classes as
-boxes. A class's value properties, such as *gross weight: number*, are inside its box. Open arrows
-mean *is a kind of*. Labelled arrows are relationships, and dashed ones are rules such as *has
-shipper exactly 1*. Classes of other modules have dashed borders; classes of
-[external ontologies](../engineers/external.md) have dotted ones. Drag to move the view and scroll
-to zoom. Click a class to open its form.
+**Map** in the sidebar (or *See them on the map* on the ontology's page) shows every term of the
+project, or every class, at once. The modules are on the left, then their top terms, and so on to
+the right, each as tall as what is below it, so big branches look big and thousands fit on one screen.
+It opens at the module you are in.
 
-Problems are marked on the boxes: red for a class that can never have members, orange for a class
-without a definition. They are also listed below the graph. *The same in words* says it all as
-sentences, for screen readers and for checking. The graph is read-only: change classes in their
-forms.
+- Click one to zoom in: its branch fills the height. Click the one on the left, or a name in the path
+  above, to go back up. Double-click opens its page. Ctrl or ⌘ and the wheel (or a pinch) zoom too, and
+  dragging moves.
+- Select one to see its name, status and what it needs, a link to its page, and its
+  [Connections picture](#connections-the-picture) under the map.
+- **Colour by** shows what needs attention: status, a missing definition, a missing name in one of the
+  project's languages, or more than one broader term (the map shows a term under the first of them,
+  marked with *). The legend counts each colour; click an entry to pick those out.
+- **Find in the map**: type part of a name; Enter goes to the next one found.
+- With the keyboard: Tab to the map, then Up and Down go to the one above or below, Right to its first
+  narrower one, Left to its broader one; Enter zooms in (or opens the page of one without narrower
+  ones), Escape zooms out and Home shows everything again. A screen reader says each one and where it
+  is.
+
+The map is drawn with WebGL, so it stays smooth with tens of thousands of terms. The website has the
+same map, at *Map* in its menu.
 
 ## Link terms to other vocabularies
 

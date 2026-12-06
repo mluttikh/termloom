@@ -218,39 +218,6 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-palette li small { white-space: nowrap; }
 .ed-keys td { padding: 4px 12px 4px 0; }
 
-/* The graph of a module's classes. */
-.ed-graph-box { border: 1px solid var(--line); border-radius: 8px; background: var(--card); height: min(70vh, 720px); overflow: hidden; }
-.ed-graph { width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; font: 12px/1.2 system-ui, sans-serif; }
-.ed-graph .node { cursor: pointer; }
-.ed-graph .node rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
-.ed-graph .node.other rect { fill: var(--card); stroke-dasharray: 5 3; }
-.ed-graph .node.external rect { fill: var(--card); stroke: var(--line); stroke-dasharray: 2 3; }
-.ed-graph .node.external { cursor: alias; }
-.ed-graph .node.warning rect { stroke: #b7791f; stroke-width: 2.5; }
-.ed-graph .node.error rect { stroke: var(--bad); stroke-width: 3; }
-.ed-graph .node.deprecated .name { text-decoration: line-through; }
-.ed-graph .node:hover rect, .ed-graph .node:focus rect { stroke-width: 3; }
-.ed-graph .node:focus { outline: none; }
-.ed-graph .name { font-weight: 600; fill: currentColor; }
-.ed-graph .sub, .ed-graph .line { fill: currentColor; opacity: 0.75; font-size: 11px; }
-.ed-graph .mark { font-weight: 700; fill: var(--bad); }
-.ed-graph .node.warning .mark { fill: #b7791f; }
-.ed-graph .edge { fill: none; stroke: currentColor; opacity: 0.55; stroke-width: 1.3; }
-.ed-graph .edge.rel, .ed-graph .edge.rule { stroke: var(--accent); opacity: 0.8; }
-.ed-graph .edge.rule { stroke-dasharray: 4 3; }
-.ed-graph .head-sub { fill: var(--card); stroke: currentColor; }
-.ed-graph .head-rel { fill: var(--accent); }
-.ed-graph .edge-label { font-size: 11px; fill: currentColor; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
-.ed-graph-key { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 0 0 8px; }
-.ed-graph-key .key { display: inline-block; width: 18px; height: 12px; margin-right: 6px; vertical-align: middle; border-radius: 3px; border: 1.5px solid var(--accent); background: var(--accent-soft); }
-.ed-graph-key .key.other { background: var(--card); border-style: dashed; }
-.ed-graph-key .key.external { background: var(--card); border: 1.5px dotted var(--line); }
-.ed-graph-key .key.sub, .ed-graph-key .key.rel { height: 0; border: 0; border-top: 2px solid currentColor; border-radius: 0; opacity: .6; }
-.ed-graph-key .key.rel { border-color: var(--accent); opacity: 1; }
-.ed-graph-key .key.error { border: 3px solid var(--bad); background: none; }
-.ed-graph-key .key.warning { border: 2.5px solid #b7791f; background: none; }
-.ed-graph-words { margin-top: 12px; }
-
 /* Looking terms up elsewhere, and the mapping view. */
 .ed-lookup { margin: -4px 0 12px; }
 .ed-lookup-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

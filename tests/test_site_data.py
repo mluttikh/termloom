@@ -73,3 +73,24 @@ def test_search_and_content_negotiation_files(site):
     assert "__m_sitesearch" in (site / "assets" / "search.js").read_text()
     htaccess = (site / ".htaccess").read_text()
     assert "RewriteRule ^([coi])/([^/.]+)$ $1/$2.ttl [L]" in htaccess
+
+
+def test_the_map(site):
+    """map.html, assets/map.js and the map's data: every term (and class) once, linked to its page."""
+    assert "assets/map.js" in (site / "map.html").read_text()
+    assert "__m_mapview" in (site / "assets" / "map.js").read_text()
+    for what, folder in (("terms", "c"), ("classes", "o")):
+        text = (site / "map" / f"{what}.js").read_text()
+        assert text.startswith("TermloomMap(") and text.rstrip().endswith(");")
+        data = json.loads(text[len("TermloomMap("):text.rstrip().rindex(")")])
+        assert data["what"] == what and data["kind"][0] == "p" and data["parent"][0] == -1
+        assert all(p < i for i, p in enumerate(data["parent"]))
+        entities = [i for i, k in enumerate(data["kind"]) if k not in ("p", "m")]
+        pages = {p.name for p in (site / folder).glob("*.html")}
+        if what == "terms":
+            assert len(entities) == len(pages)
+        assert all(data["urls"][i].startswith(folder + "/") and data["urls"][i][len(folder) + 1:] in pages for i in entities)
+        assert set(data["modules"]) <= {m.id for m in load_config(DEMO).modules}
+    # Linked from the menu and from each module page.
+    assert 'href="../map.html"' in (site / "c" / "pallet.html").read_text()
+    assert "map.html#terms&amp;m=shipping" in (site / "m" / "shipping.html").read_text()

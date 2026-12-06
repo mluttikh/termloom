@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import subprocess
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -495,20 +496,26 @@ class SiteBuilder:
         texts = {k: t for k, t in (record or {}).get("texts", {}).items() if k in state["urls"]}
         deps = {k: d for k, d in (record or {}).get("deps", {}).items() if k in state["urls"]}
         self.rendered = 0
-        for key, v, page in self.entity_pages(todo, items):
-            changes = self.history.get(v.file) if v.file else None
-            version, changed = (changes[0].sha[:7], _day(changes[0].date)) if changes else ("", "")
-            change = self.preview.by_subject.get(v.iri) if self.preview else None
-            reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
-            self.render("entity.html", v.url, c=v, article=Markup(page["html"] if page else ""), feedback=self.feedback_links(v, version),
-                        repo=self.repo_links(v), change=change, reviews=reviews, what=WHAT.get(v.kind, "property"),
-                        page_version=version, page_changed=changed)
-            self.rendered += 1
-            if page:
-                stem = self.out / v.url[:-len(".html")]
-                for ext in ("json", "ttl", "jsonld"):
-                    stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
-                texts[str(key)], deps[str(key)] = page["text"], page["deps"]
+        # The map's data is made again when a file changed (or it isn't there yet), with the pages.
+        new_map = record is None or state["files"] != record.get("files") or not (self.out / "map").is_dir()
+        with self.pages_engine(items, needed=bool(todo) or new_map) as pages:
+            for key, v, page in self.entity_pages(todo, pages):
+                changes = self.history.get(v.file) if v.file else None
+                version, changed = (changes[0].sha[:7], _day(changes[0].date)) if changes else ("", "")
+                change = self.preview.by_subject.get(v.iri) if self.preview else None
+                reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
+                self.render("entity.html", v.url, c=v, article=Markup(page["html"] if page else ""),
+                            feedback=self.feedback_links(v, version), repo=self.repo_links(v), change=change,
+                            reviews=reviews, what=WHAT.get(v.kind, "property"), page_version=version, page_changed=changed)
+                self.rendered += 1
+                if page:
+                    stem = self.out / v.url[:-len(".html")]
+                    for ext in ("json", "ttl", "jsonld"):
+                        stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
+                    texts[str(key)], deps[str(key)] = page["text"], page["deps"]
+            if new_map:
+                self.write_map_data(pages, items)
+        self.write_map_page()
         with (self.out / "llms-full.txt").open("w", encoding="utf-8") as words:  # every page in words
             words.write(f"# {self.cfg.title}\n\n> Every term, class, property and individual, in words.\n\n")
             for key in items:
@@ -626,20 +633,19 @@ class SiteBuilder:
                 for ext in (".html", ".json", ".ttl", ".jsonld"):
                     stem.with_suffix(ext).unlink(missing_ok=True)
 
-    def entity_pages(self, items: dict, every: dict | None = None):
-        """(key, view, page) for the page of every term, class, property and individual in `items` (key -> view;
-        `every`: all of them, to link to, when `items` are only some):
-        the editor's entity page (editor/page.js, run by the checks engine), so the website and the editor show
-        the same page. page: {html: its <article>, json, ttl, jsonld, text} (editor/sitepages.js render). A few
-        hundred at a time, so a big site's pages aren't all in memory."""
-        if not items:
+    @contextmanager
+    def pages_engine(self, every: dict, needed: bool = True):
+        """The editor's sitepages.js (run by the checks engine) with the project loaded, for the pages and the
+        map; `every`: every entity (key -> view), to link to. None when not `needed`."""
+        if not needed:
+            yield None
             return
         from . import engine
         from .editing import external_data, settings
 
         rel = self.cfg.rel
         files = {rel(path): text for path, text in self.p.texts.items()}
-        urls = {v.iri: v.url for v in (every or items).values()}
+        urls = {v.iri: v.url for v in every.values()}
         pages = engine.module("sitepages")
         payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
                    "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""}
@@ -650,6 +656,20 @@ class SiteBuilder:
                 if path in by_rel and by_rel[path] in self.p.files:
                     files[path] = serialize(self.p.files[by_rel[path]], self.p.prefixes, self.cfg.languages)
             pages.call("load", payload)
+        try:
+            yield pages
+        finally:
+            pages.call("unload", {})
+            pages.release()
+
+    def entity_pages(self, items: dict, pages):
+        """(key, view, page) for the page of every term, class, property and individual in `items` (key -> view):
+        the editor's entity page (editor/page.js, run by `pages`, from `pages_engine`), so the website and the
+        editor show the same page. page: {html: its <article>, json, ttl, jsonld, text} (editor/sitepages.js
+        render). A few hundred at a time, so a big site's pages aren't all in memory."""
+        if not items:
+            return
+
         def request(v) -> dict:
             change = self.preview.by_subject.get(v.iri) if self.preview else None
             top = self.env.get_template("what-changed.html").render(change=change) if change else ""
@@ -658,14 +678,33 @@ class SiteBuilder:
                     "slots": {"top": top}}
 
         keys = list(items)
-        try:
-            for i in range(0, len(keys), 500):
-                chunk = keys[i:i + 500]
-                for key, page in zip(chunk, pages.call("render", {"pages": [request(items[k]) for k in chunk]}), strict=True):
-                    yield key, items[key], page
-        finally:
-            pages.call("unload", {})
-            pages.release()
+        for i in range(0, len(keys), 500):
+            chunk = keys[i:i + 500]
+            for key, page in zip(chunk, pages.call("render", {"pages": [request(items[k]) for k in chunk]}), strict=True):
+                yield key, items[key], page
+
+    def write_map_data(self, pages, items: dict) -> None:
+        """The Map's data (editor/map.js, through sitepages.js): map/terms.js and map/classes.js, each a script
+        that hands its tree to the page, so the map also works on a site opened from disk."""
+        dates = {}
+        for key, v in items.items():
+            changes = self.history.get(v.file) if v.file else None
+            if changes:
+                dates[str(key)] = changes[0].date[:10]
+        shutil.rmtree(self.out / "map", ignore_errors=True)
+        for path, text in pages.call("mapFiles", {"dates": dates}).items():
+            target = self.out / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+
+    def write_map_page(self) -> None:
+        """map.html and assets/map.js (editor/mapview.js and the page's loader)."""
+        from . import engine
+
+        loader = (Path(__file__).parent / "templates" / "site" / "map" / "loader.js").read_text(encoding="utf-8")
+        (self.out / "assets" / "map.js").write_text(f"(function () {{\n{engine.bundle('mapview')}\n{loader}}})();\n",
+                                                   encoding="utf-8")
+        self.render("map.html", "map.html", has_classes=(self.out / "map" / "classes.js").exists())
 
     def write_machine_files(self, modules: list[dict], views: dict, onto: dict, downloads: list[dict]) -> None:
         """For programs and language models: api/index.json and api/m/<module>.json (every module, with each

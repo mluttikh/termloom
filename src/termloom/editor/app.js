@@ -11,8 +11,9 @@ import { Shapes, SEVERITIES } from "./shapes.js";
 import { LocalBackend, GitHubBackend, ConflictError, blobSha } from "./backends.js";
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
 import { mergePlan, moveBranchPlan, replacePlan, branchOf } from "./bulk.js";
-import { graphModel, layout, drawGraph, graphInWords } from "./graph.js";
 import { lensView } from "./lensview.js";
+import { mapTree } from "./map.js";
+import { mapView } from "./mapview.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -87,7 +88,7 @@ async function main() {
   document.addEventListener("keydown", shortcut);
   $("#ed-new-class").addEventListener("click", () => go(`newclass=${module}`));
   $("#ed-new-property").addEventListener("click", () => go(`newproperty=${module}`));
-  $("#ed-graph").addEventListener("click", () => go(`graph=${module}`));
+  $("#ed-map").addEventListener("click", () => go(`map=${module}${side === "ontology" ? "&classes" : ""}`));
   $("#ed-tab-terms").addEventListener("click", () => go(`module=${module}`));
   $("#ed-tab-onto").addEventListener("click", () => go(`onto=${module}`));
   $("#ed-changes").addEventListener("click", showChanges);
@@ -338,11 +339,12 @@ function route() {
   // key=value pairs; a bare key ("&edit") has the value "".
   const params = Object.fromEntries(hash.split("&").filter(Boolean).map((kv) => { const [k, v = ""] = kv.split("=").map(decodeURIComponent); return [k, v]; }));
   editor = null;
-  const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "graph"].some((k) => params[k] !== undefined);
-  if (onto || params.term || params.new || params.table || params.board || params.mapping || params.module) setSide(onto ? "ontology" : "terms");
+  if (params.graph) { params.map = params.graph; params.classes = ""; } // the old whole-module graph's address
+  const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "classes"].some((k) => params[k] !== undefined);
+  if (onto || params.term || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return renderOntoWelcome(params.onto); }
-  if (params.graph) { setModule(params.graph); return renderGraph(params.graph); }
+  if (params.map !== undefined) { if (params.map) setModule(params.map); return renderMap(params.map, params.classes !== undefined ? "classes" : "terms"); }
   if (params.class) {
     const item = O.items.get(S.ontologyNs + params.class) || O.items.get(params.class);
     if (item && item.module) setModule(item.module);
@@ -2229,7 +2231,7 @@ function setSide(s) {
   $("#ed-tab-terms").setAttribute("aria-selected", String(s === "terms"));
   $("#ed-tab-onto").setAttribute("aria-selected", String(s === "ontology"));
   for (const id of ["ed-new", "ed-table", "ed-board"]) $("#" + id).hidden = s !== "terms";
-  for (const id of ["ed-new-class", "ed-new-property", "ed-graph"]) $("#" + id).hidden = s !== "ontology";
+  for (const id of ["ed-new-class", "ed-new-property"]) $("#" + id).hidden = s !== "ontology";
   $("#ed-search").placeholder = s === "terms" ? "Find a term…" : "Find a class, property or individual…";
   $("#ed-search").setAttribute("aria-label", $("#ed-search").placeholder.replace("…", ""));
 }
@@ -2246,46 +2248,30 @@ function renderOntoWelcome(moduleId) {
       canWrite ? h("a", { class: "ed-btn primary", href: `#newclass=${encodeURIComponent(moduleId)}` }, "+ New class") : null,
       canWrite ? h("a", { class: "ed-btn", href: `#newproperty=${encodeURIComponent(moduleId)}` }, "+ New property") : null,
       canWrite && n ? h("a", { class: "ed-btn", href: `#newindividual=${encodeURIComponent(moduleId)}` }, "+ New individual") : null,
-      n ? h("a", { class: "ed-btn", href: `#graph=${encodeURIComponent(moduleId)}` }, "Show as a graph") : null)));
+      n ? h("a", { class: "ed-btn", href: `#map=${encodeURIComponent(moduleId)}&classes` }, "See them on the map") : null)));
 }
 
-/** The module's classes as a graph (read-only): click a class to open it. Problems are marked. */
-function renderGraph(moduleId) {
+/** The Map (map.js, mapview.js): every term, or every class, of the project as an icicle, starting at
+ * this module. Selecting one shows its Lens under the map. */
+function renderMap(moduleId, what) {
   renderTree();
   editor = null;
-  const model = graphModel(O, moduleId);
-  const title = moduleTitle(moduleId);
-  if (!model.nodes.length) {
-    return $("#ed-content").replaceChildren(h("h1", {}, `${title}: graph`),
-      h("p", { class: "ed-sub" }, "No classes yet, so there is nothing to draw. ", h("a", { href: `#onto=${encodeURIComponent(moduleId)}` }, "Back")));
-  }
-  const open = (v, n) => {
-    if (O.items.has(v)) go(itemHref(v).slice(1));
-    else if (n.kind === "external") window.open(v, "_blank", "noopener");
-  };
-  const svg = drawGraph(model, layout(model), { open });
-  const problems = model.nodes.filter((n) => n.kind === "own" && n.problem);
-  const words = graphInWords(model);
-  $("#ed-content").replaceChildren(...[
-    h("h1", {}, `${title}: graph`),
-    h("p", { class: "ed-sub" }, "Click a class to open it. Drag to move the view; scroll to zoom. ",
-      h("a", { href: `#onto=${encodeURIComponent(moduleId)}` }, "Back")),
-    h("ul", { class: "ed-graph-key small" },
-      h("li", {}, h("span", { class: "key own" }), "A class of this module"),
-      h("li", {}, h("span", { class: "key other" }), "Of another module"),
-      O.external && O.external.size ? h("li", {}, h("span", { class: "key external" }), "Of an external ontology") : null,
-      h("li", {}, h("span", { class: "key sub" }), "is a kind of"),
-      h("li", {}, h("span", { class: "key rel" }), "a relationship or rule"),
-      h("li", {}, h("span", { class: "key error" }), "can never have members"),
-      h("li", {}, h("span", { class: "key warning" }), "no definition yet")),
-    h("div", { class: "ed-graph-box" }, svg),
-    problems.length ? h("section", {}, h("h2", {}, "Problems"),
-      h("ul", {}, problems.map((n) => h("li", { class: n.problem.level === "error" ? "bad" : null },
-        h("a", { href: itemHref(n.id) }, n.label), ": ", n.problem.text)))) : null,
-    model.loose.length ? h("p", { class: "small muted" }, "Not drawn, because they don't say which classes they link: ",
-      model.loose.map((v, i) => [i ? ", " : "", h("a", { href: itemHref(v) }, O.name(v))]), ".") : null,
-    h("details", { class: "ed-graph-words" }, h("summary", {}, "The same in words"),
-      h("ul", {}, words.map((w) => h("li", {}, h("a", { href: itemHref(w.id) }, w.label), w.text ? ` ${w.text}.` : " (no links yet)"))))].filter(Boolean));
+  const tree = mapTree(V, O, { what });
+  const start = Math.max(0, tree.keys.findIndex((k, i) => tree.kind[i] === "m" && k === moduleId));
+  const hashOf = (i) => pageHash(tree.keys[i]);
+  const view = mapView(tree, {
+    start, noun: what,
+    href: (i) => (hashOf(i) ? `#${hashOf(i)}` : null),
+    open: (i) => hashOf(i) && go(hashOf(i)),
+    detail: (i) => lensView(V, O, tree.keys[i], { href: pageCtx().href, go: (k) => go(pageHash(k)) }),
+  });
+  const other = what === "terms" ? "classes" : "terms";
+  const hasClasses = O.classes().length > 0;
+  $("#ed-content").replaceChildren(
+    h("h1", {}, "Map"),
+    h("p", { class: "ed-sub" }, `Every ${what === "terms" ? "term" : "class"} of the project: the modules on the left, then their top ones, and so on to the right; the taller a branch, the more is below it. Click one to zoom in, the one on the left to go back; select one to see its connections below. `,
+      hasClasses ? h("a", { href: `#map=${encodeURIComponent(moduleId)}${other === "classes" ? "&classes" : ""}` }, `Show the ${other}`) : null),
+    view);
 }
 
 async function openItem(v) {

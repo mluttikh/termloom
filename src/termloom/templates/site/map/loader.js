@@ -1,0 +1,24 @@
+// map.html: loads the map's data (map/terms.js or map/classes.js, each calls TermloomMap(tree)) with a
+// <script> tag, so the map also works on a site opened from disk, and shows it (editor/mapview.js).
+// The address says what to show: #terms or #classes, and &m=<module> to start in a module.
+const box = document.getElementById("map-box");
+const root = box ? box.dataset.root || "" : "";
+function show() {
+  if (!box) return;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const what = params.has("classes") ? "classes" : "terms";
+  for (const a of document.querySelectorAll(".map-what a")) a.setAttribute("aria-current", String(a.dataset.what === what));
+  window.TermloomMap = (data) => {
+    const start = params.get("m") && data.modules[params.get("m")] !== undefined ? data.modules[params.get("m")] : 0;
+    box.replaceChildren(__m_mapview.mapView(data, { start, noun: what, href: (i) => (data.urls[i] ? root + data.urls[i] : null) }));
+  };
+  document.getElementById("map-data")?.remove();
+  const s = document.createElement("script");
+  s.id = "map-data";
+  s.src = `${root}map/${what}.js`;
+  s.onerror = () => { box.innerHTML = '<p class="muted">The map has nothing to show yet.</p>'; };
+  document.head.append(s);
+}
+window.addEventListener("hashchange", show);
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show);
+else show();

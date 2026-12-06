@@ -11,13 +11,14 @@
 <div class="toolbar js-only">
   <button type="button" data-tree="open">Expand all</button>
   <button type="button" data-tree="close">Collapse all</button>
+  <a href="{{ root }}map.html#terms&amp;m={{ module.id }}">See it on the map</a>
 </div>
 {% if tree %}{{ render_tree(tree) }}{% else %}<p class="muted">No terms yet.</p>{% endif %}
 {% if sheet and tree %}<p class="muted small">Easier in a spreadsheet? <a href="{{ root }}{{ sheet }}" download>Download the terms for Excel</a>, change them or add new ones, and send the file to {{ module.steward or "the vocabulary's maintainers" }}. Changed cells are imported as one proposed change.</p>{% endif %}
 {% if class_tree or properties or individuals %}
 <h2 id="classes">Ontology</h2>
 <p class="muted">{{ n_classes }} classes · {{ properties|length }} properties. Classes say what things are and what they have; they model the terms above.</p>
-{% if class_tree %}<h3>Classes</h3>{{ render_tree(class_tree) }}{% endif %}
+{% if class_tree %}<h3>Classes</h3>{{ render_tree(class_tree) }}<p class="small js-only"><a href="{{ root }}map.html#classes&amp;m={{ module.id }}">See the classes on the map</a></p>{% endif %}
 {% if properties %}
 <h3>Properties</h3>
 <table class="props">

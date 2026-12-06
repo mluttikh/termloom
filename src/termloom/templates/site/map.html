@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Map · {{ cfg.title }}{% endblock %}
+{% block head %}<script src="{{ root }}assets/map.js" defer></script>{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Map</nav>
+<h1>Map</h1>
+<p class="lead">Every {% if has_classes %}term or class{% else %}term{% endif %} at once: the modules on the left, then their top terms, and so on to the right. The taller a branch, the more is below it. Click one to zoom in, the one on the left to go back. The colours show what needs attention.</p>
+{% if has_classes %}<nav class="map-what js-only" aria-label="What the map shows"><a href="#terms" data-what="terms">Terms</a> <a href="#classes" data-what="classes">Classes</a></nav>{% endif %}
+<div id="map-box" class="js-only" data-root="{{ root }}"><p class="muted">Loading the map…</p></div>
+<div class="no-js"><p>The map needs JavaScript. Every term is also on the <a href="{{ root }}index.html">modules' pages</a>, as a tree.</p></div>
+<p class="small muted">The map is one way to look around; every term and class is also in its module's tree{% for m in cfg.modules %}{% if loop.first %}: {% else %}, {% endif %}<a href="{{ root }}m/{{ m.id }}.html">{{ m.title }}</a>{% endfor %}.</p>
+{% endblock %}

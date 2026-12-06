@@ -6,6 +6,7 @@ import { Ontology } from "./ontology.js";
 import { entity, pageHtml, entityJson, entityText } from "./page.js";
 import { toJsonLd } from "./turtle.js";
 import { lensFigure } from "./lens.js";
+import { mapTree, mapData } from "./map.js";
 
 let V = null, O = null, urls = {}, site = "";
 
@@ -18,6 +19,18 @@ export function load({ settings, files, external, urls: pageUrls, site: siteUrl 
   urls = pageUrls;
   site = siteUrl;
   return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
+}
+
+/** The Map's data: {"map/terms.js": script, "map/classes.js": script (when there are classes)}. Each script
+ * calls TermloomMap(tree) (map.js mapData). dates: {key: "2026-12-01"}, when each last changed. */
+export function mapFiles({ dates = {} }) {
+  const out = {};
+  for (const what of ["terms", "classes"]) {
+    if (what === "classes" && !O.classes().length) continue;
+    const data = mapData(mapTree(V, O, { what, dates }), urls);
+    out[`map/${what}.js`] = `TermloomMap(${JSON.stringify(data)});\n`;
+  }
+  return out;
 }
 
 /** Forget the project (after the last render), so its memory can be given back. */

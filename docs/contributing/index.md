@@ -98,6 +98,19 @@ and proposal previews. Add a section to the page in `page.js`, never in a templa
 the editor keep showing the same page. `tests/js/page.test.mjs` tests the page;
 `tests/test_engine.py` checks that V8 and Node.js render the same website.
 
+### Map
+
+`editor/map.js` makes the Map's data without the DOM: `mapTree` (the project, its modules and their
+terms or classes as flat arrays, parents before children; a term with several broader ones goes under
+the first by name, flagged), `mapLayout` (an icicle: depth across, the share of the branch ends down)
+and `mapColours` (a category per node for a colour mode). `termloom build` writes it as
+`map/terms.js` and `map/classes.js` (each calls `TermloomMap(data)`, so the map works from disk), when
+a file changed. `editor/mapview.js` draws it: every segment in one WebGL instanced draw call, moving
+around changes only the camera; names on a 2D canvas over it, only where there is room; a 2D canvas
+alone without WebGL. Measured at 20,000 terms: 120 frames a second (111 with all ten depths on
+screen), 64 with the 2D canvas. `tests/js/map.test.mjs` tests it; its budget in `tests/js/perf.test.mjs`
+is 150 ms (about 40 ms at 20,000 terms).
+
 ### Lens: the Connections picture
 
 `editor/lens.js` draws an entity's neighbourhood, for the website and the editor alike, without the DOM:

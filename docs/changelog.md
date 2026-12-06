@@ -7,6 +7,13 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **The Map**: every term, or every class, of the project at once, on the website (*Map* in its menu)
+  and in the editor (*Map* in the sidebar). Modules on the left, then their top terms and so on to the
+  right, each as tall as what is below it; click to zoom in. Colours show what needs attention:
+  status, a missing definition, a missing name in a language, the last change, more than one broader
+  term. Find in it, pick out a colour, and use it with the keyboard and a screen reader. It is drawn
+  with WebGL: 120 frames a second with 20,000 terms (a 2D canvas where WebGL isn't there). In the
+  editor, a selected term shows its Connections picture under the map.
 - **Connections as a picture, on every page.** A term's, class's, property's or individual's page draws
   what it is connected to: broader ones above, narrower ones below, and beside it related terms, rules
   (*has shipper: exactly 1*), the class that models a term, a property's domain and range. Big groups
@@ -15,6 +22,7 @@ termloom is in early development. It has no releases yet: install it from the `m
   with each step said for screen readers. Under it, the picture in words. It replaces the website's
   diagram of a term's broader, narrower and related terms, and classes, properties and individuals
   now have one too.
+
 - **Quick rebuilds of big websites.** After the first build, `termloom build` makes again only the
   pages a change may affect, and reads again only the files that changed: at 20,000 terms, one term
   changed builds in under 30 seconds (the first build in about a minute). `--full` makes every page
@@ -221,6 +229,11 @@ termloom is in early development. It has no releases yet: install it from the `m
 - **Previews** of pull requests, **review campaigns**, the **feedback bot**.
 - The foundation: project layout, `init`, `add`, `import-csv`, `fmt`, `validate`, `diff`, `build`,
   `serve`, the workflows and issue forms.
+
+### Removed
+
+- The editor's graph of a module's classes (*Graph*): the Map and the Connections picture replace it.
+  Its addresses (`#graph=<module>`) open the Map.
 
 ### Changed
 
