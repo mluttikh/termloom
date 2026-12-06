@@ -327,3 +327,19 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-page-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .ed-page .entity { max-width: 860px; }
 .ed-page .crumbs { margin-bottom: 4px; }
+
+/* Edit mode: the page made editable. The kind above the name, "In short" as you type, and the definition
+   assistant under the definition. */
+.ed-kind { margin: 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #6b7280); }
+.ed-live { margin: 6px 0 14px; }
+.ed-live .summary { margin: 0; }
+.ed-assist { margin: -4px 0 10px; font-size: 14px; }
+.ed-assist p { margin: 4px 0; }
+.ed-assist-notes { list-style: none; margin: 4px 0; padding: 0; }
+.ed-assist-notes li { margin: 3px 0; padding-left: 20px; position: relative; }
+.ed-assist-notes li::before { position: absolute; left: 2px; }
+.ed-assist-notes li.ok::before { content: "✓"; color: var(--good, #15803d); }
+.ed-assist-notes li.hint::before { content: "→"; color: var(--muted, #6b7280); }
+.ed-assist-notes li.warning::before { content: "!"; font-weight: 700; color: var(--warn, #b45309); }
+.ed-siblings summary { cursor: pointer; color: var(--muted, #6b7280); }
+.ed-siblings ul { margin: 4px 0 0; padding-left: 20px; }

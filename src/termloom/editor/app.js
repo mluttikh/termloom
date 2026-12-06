@@ -16,7 +16,8 @@ import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, map
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
-import { entity, pageHtml, historyHtml } from "./page.js";
+import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS } from "./page.js";
+import { definitionHelp } from "./define.js";
 import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath } from "./facets.js";
 
 const TOKEN_KEY = "termloom-editor-token";
@@ -410,7 +411,7 @@ function renderPage(v) {
   const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
   const article = h("div", { class: "ed-page" });
   article.innerHTML = pageHtml(d, {
-    V, O, href: (k) => { const x = pageHash(k); return x ? `#${x}` : null; }, home: null,
+    ...pageCtx(),
     moduleHref: (m) => `#${kind === "term" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
     history: null, file: d.path, source: V.files.get(d.path)?.text || "",
   });
@@ -425,6 +426,127 @@ function renderPage(v) {
   if (history && expert) expert.before(history);
   $("#ed-content").replaceChildren(bar, feedbackSection(v) || "", article);
 }
+/** How the editor draws page.js's pages and sections: links go to the editor's own pages. */
+const pageCtx = () => ({ V, O, href: (k) => { const x = pageHash(k); return x ? `#${x}` : null; }, home: null });
+
+// -- Edit mode: the page made editable ------------------------------------------------------------------
+
+/** The key of what the open form is about (for a new one: the key it would get). */
+function formKey() {
+  const { form } = editor;
+  if (form.iri) return form.iri;
+  return editor.onto ? O.iriFor(form.kind, editor.id || "new") : S.baseIri + (editor.id || "new");
+}
+
+/** The open form's file as it would be saved (Turtle). */
+function formTurtle() {
+  const key = formKey();
+  return editor.onto
+    ? V.write(O.applyForm(editor.file.triples, { ...O.tidy(editor.form), iri: key }), editor.file.prefixes)
+    : V.write(V.applyForm(editor.file.triples, { ...editor.form, iri: key }), editor.file.prefixes);
+}
+
+/** `draw(d)` with the page's data (page.js entity) as the form would make it: the form's file is put in the
+ * model, drawn from and taken out again (so names come from the form too). Proportional to the file: about
+ * 10 ms for a class at 20,000 terms. */
+function withPreview(draw) {
+  const { form } = editor;
+  if (editor.file.error) return null;
+  const key = formKey();
+  const path = editor.file.path || (editor.onto ? O.pathFor(form.module, editor.id || "new", form.kind) : V.pathFor(form.module, editor.id || "new"));
+  let text;
+  try { text = formTurtle(); } catch { return null; }
+  const before = V.files.has(path) ? V.files.get(path).text : null;
+  V.setFile(path, text);
+  try {
+    const d = entity(V, O, key);
+    return d ? draw(d) : null;
+  } finally {
+    V.setFile(path, before);
+  }
+}
+
+/** Above a form's name, as on the page: what kind it is. */
+const kindLine = (kind) => h("p", { class: "ed-kind" }, PAGE_KINDS[kind] || "Property");
+
+/** Under a form's name, as on the page: "In short", kept up to date while typing. */
+function liveSummary() {
+  editor.summaryEl = h("div", { class: "entity ed-live", "aria-live": "polite", "aria-label": "In short, as you've filled it in", hidden: true });
+  return editor.summaryEl;
+}
+
+/** Under the definition: the definition assistant (define.js), for terms and classes. */
+function assistBox() {
+  editor.assistEl = h("div", { class: "ed-assist", "aria-live": "polite" });
+  return editor.assistEl;
+}
+
+function drawAssist() {
+  const box = editor.assistEl;
+  if (!box) return;
+  const { form } = editor;
+  const lang = S.defaultLanguage;
+  const kind = editor.onto ? "class" : "term";
+  const parentsField = kind === "term" ? "broader" : "superclasses";
+  const r = definitionHelp(V, O, { key: form.iri || "", kind, lang, label: form.labels[lang] || "",
+    synonyms: (editor.onto ? form.otherNames : form.synonyms)[lang] || [], definition: form.definitions[lang] || "", parents: form[parentsField] });
+  const definitionInput = () => $(`.ed-form [data-field="definition"] textarea`);
+  const out = [];
+  if (r.start) {
+    out.push(h("p", {}, h("button", { class: "ed-btn link", type: "button", onclick: () => {
+      form.definitions[lang] = r.start;
+      const ta = definitionInput();
+      ta.value = r.start;
+      ta.focus();
+      ta.setSelectionRange(r.start.length, r.start.length);
+      markDirty();
+    } }, `Start with “${r.start.trim()} …”`), h("span", { class: "ed-hint" }, " Say what kind of thing it is, then what sets it apart.")));
+  }
+  if (r.notes.length) {
+    out.push(h("ul", { class: "ed-assist-notes" }, r.notes.map((n) => h("li", { class: n.level }, n.text,
+      n.add && !editor.readOnly ? [" ", h("button", { class: "ed-btn link", type: "button", onclick: () => {
+        if (!form[parentsField].includes(n.add)) form[parentsField].push(n.add);
+        markDirty();
+        editor.onto ? renderItemForm() : renderForm();
+      } }, `Add ${O.name(n.add) || V.label(n.add)} as ${kind === "term" ? "broader term" : "broader class"}`)] : null))));
+  }
+  if (r.siblings.length) {
+    out.push(h("details", { class: "ed-siblings", open: !!(form.definitions[lang] || "").trim() && box.dataset.siblings !== "closed",
+      ontoggle: (e) => { box.dataset.siblings = e.target.open ? "open" : "closed"; } },
+      h("summary", {}, `What sets it apart from the others of its kind (${r.siblings.length + r.moreSiblings})`),
+      h("ul", {}, r.siblings.map((x) => h("li", {}, h("a", { href: `#${pageHash(x.key)}&read`, target: "_blank" }, x.name),
+        x.definition ? h("span", { class: "muted small" }, ` · ${x.definition.length > 160 ? x.definition.slice(0, 157) + "…" : x.definition}`) : null)),
+        r.moreSiblings ? h("li", { class: "muted small" }, `and ${r.moreSiblings} more`) : null)));
+  }
+  box.replaceChildren(...out);
+}
+
+let liveTimer = 0;
+/** Update "In short" and the assistant, shortly after the last change. */
+function scheduleLive() {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(refreshLive, 150);
+}
+function refreshLive() {
+  if (!editor || !editor.summaryEl) return;
+  const html = withPreview((d) => summaryHtml(d, pageCtx())) || "";
+  editor.summaryEl.innerHTML = html;
+  editor.summaryEl.hidden = !html;
+  drawAssist();
+}
+
+/** "Used by" on a form: what the rest of the project says about it (it doesn't change with the form). */
+function usedBySection(form) {
+  if (form.isNew) return null;
+  const d = entity(V, O, form.iri);
+  const html = d ? usedByHtml(d, pageCtx(), { heading: false }) : "";
+  if (!html) return null;
+  const box = h("div", { class: "entity" });
+  box.innerHTML = html;
+  return h("section", { class: "ed-section" }, h("h2", {}, "Used by"),
+    h("p", { class: "ed-hint" }, "Other parts of the project that use it. Check them when you change what it means."), box);
+}
+
 /** On a form: back to the page. */
 const readLink = (v) => h("a", { href: `#${pageHash(v)}&read`, class: "small", title: "The page, as on the website" }, "Read");
 
@@ -1026,38 +1148,45 @@ function renderForm() {
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); save(); } },
     form.isNew ? null : breadcrumbs(form.iri, (v) => (V.terms.get(v)?.broader || []).filter((b) => V.terms.has(b)), (v) => V.label(v),
       (v) => `#term=${encodeURIComponent(V.terms.get(v).id)}`),
+    kindLine("term"),
     h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view]),
+    liveSummary(),
     form.isNew ? null : feedbackSection(form.iri),
-    h("section", { class: "ed-section" }, h("h2", {}, "Name and meaning"),
+    h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
       field("Other names", "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),
       field("Definition", "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
+      ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
-      ro ? null : lookupBox(form),
+      ro ? null : lookupBox(form)),
+    h("section", { class: "ed-section" }, h("h2", {}, "Examples and scope"),
       h("div", { class: "ed-grid2" },
         field("Example", "", text("examples", lang, { long: true, rows: 2 })),
         field("Scope", "When to use it, and when not.", text("scopeNotes", lang, { long: true, rows: 2 })))),
-    S.modules.length > 1 || show.broader || show.related ? h("section", { class: "ed-section" }, h("h2", {}, show.broader ? "Place in the hierarchy" : "Module"),
+    S.modules.length > 1 || show.broader || show.related ? h("section", { class: "ed-section" }, h("h2", {}, show.broader || show.related ? "Connections" : "Module"),
       S.modules.length > 1 ? field("Module", form.isNew ? "" : "Moving a term keeps its identifier; its narrower terms stay where they are.",
         h("select", { disabled: ro, name: "module", onchange: (e) => { form.module = e.target.value; markDirty(); } },
           S.modules.map((m) => h("option", { value: m.id, selected: m.id === form.module }, m.title))), "module") : null,
       show.broader ? field("Broader term", "The more general term this one is a kind or part of. Leave empty for a top term.", picker(form, "broader", { ro }), "broader") : null,
       show.broader && !ro ? aiBox(form, "broader") : null,
+      show.broader && !form.isNew ? narrowerList(form) : null,
       show.related ? field("Related terms", "Terms in other branches that are closely connected.", picker(form, "related", { ro }), "related") : null) : null,
+    form.isNew || !show.ontology ? null : ontologySection(form, ro),
+    usedBySection(form),
     others.length ? h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
       ro ? null : aiBox(form, "translations"),
       others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, langName(l)),
         h("div", { class: "ed-grid2" }, field("Name", "", text("labels", l)), field("Other names", "", chips(form, l, ro))),
         field("Definition", "", text("definitions", l, { long: true, rows: 2 }))))) : null,
-    h("section", { class: "ed-section" }, h("h2", {}, show.links ? "Status and links" : "Status"),
+    show.links ? h("section", { class: "ed-section" }, h("h2", {}, "Links to other vocabularies"),
+      field("Links", "Web pages or terms in other vocabularies about the same thing.", linkRows, "links"),
+      ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.links.push({ kind: Object.keys(LINK_KINDS)[0], url: "" }); drawLinks(); markDirty(); } }, "+ Add link")) : null,
+    h("section", { class: "ed-section" }, h("h2", {}, "Status"),
       field("Status", "", h("select", { disabled: ro, name: "status", onchange: (e) => { form.status = e.target.value; replaced.hidden = form.status !== "deprecated"; hint.textContent = statusHelp[form.status] || ""; markDirty(); } },
         Object.keys(S.statuses).map((k) => h("option", { value: k, selected: k === form.status }, k[0].toUpperCase() + k.slice(1)))), "status"),
-      h("p", { class: "ed-hint" }), replaced,
-      show.links ? field("Links", "Web pages or terms in other vocabularies about the same thing.", linkRows, "links") : null,
-      ro || !show.links ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.links.push({ kind: Object.keys(LINK_KINDS)[0], url: "" }); drawLinks(); markDirty(); } }, "+ Add link")),
-    form.isNew || !show.ontology ? null : ontologySection(form, ro),
+      h("p", { class: "ed-hint" }), replaced),
     form.isNew ? null : historySection(editor.file.path),
     sourceBox,
     problems,
@@ -1071,7 +1200,7 @@ function renderForm() {
           S.modules.length > 1 && V.childrenOf(form.iri).some((k) => V.terms.get(k).module === form.home)
             ? h("button", { class: "ed-btn link", type: "button", onclick: askMoveBranch }, "Move with narrower terms…") : null,
           h("button", { class: "ed-btn link danger", type: "button", onclick: askDelete }, "Delete term…")))));
-  const hint = $(".ed-form .ed-hint:not(label .ed-hint)");
+  const hint = $(".ed-form [data-field=status] + .ed-hint");
   hint.textContent = statusHelp[form.status] || "";
   updateFormState();
   renderTree();
@@ -1200,6 +1329,15 @@ function lookupBox(form) {
     results);
 }
 
+/** On a term's form: its narrower terms (they say what their broader one is, so they're changed on their own forms). */
+function narrowerList(form) {
+  const kids = V.childrenOf(form.iri);
+  return h("div", { class: "ed-field" }, h("span", {}, "Narrower terms"),
+    kids.length ? h("ul", { class: "ed-classes" }, kids.slice(0, 50).map((k) => h("li", {}, h("a", { href: `#${pageHash(k)}` }, V.label(k)))),
+      kids.length > 50 ? h("li", { class: "muted small" }, `and ${kids.length - 50} more`) : null)
+      : h("span", { class: "muted small" }, "None yet."));
+}
+
 /** On a term's form: the classes that model it, and a button to add one. */
 function ontologySection(form, ro) {
   const classes = O.classesOfTerm(form.iri);
@@ -1222,13 +1360,12 @@ function updateFormState() {
   editor.statusEl.textContent = editor.dirty ? "Unsaved changes" : "";
   if (editor.sourceBox.open) {
     try {
-      editor.source.textContent = editor.onto
-        ? V.write(O.applyForm(editor.file.triples, { ...O.tidy(editor.form), iri: editor.form.iri || S.ontologyNs + (editor.id || "…") }), editor.file.prefixes)
-        : V.write(V.applyForm(editor.file.triples, { ...editor.form, iri: editor.form.iri || S.baseIri + (editor.id || "…") }), editor.file.prefixes);
+      editor.source.textContent = formTurtle();
     } catch (e) {
       editor.source.textContent = e.message;
     }
   }
+  scheduleLive();
 }
 
 function discard() {
@@ -2240,12 +2377,13 @@ function renderItemForm() {
       S.modules.map((m) => h("option", { value: m.id, selected: m.id === form.module }, m.title))), "module") : null;
 
   const sections = [];
-  sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Name and meaning"),
+  sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
     isClass || isIndividual ? null : field("Kind", "", h("select", { disabled: ro || !form.isNew, name: "kind", onchange: (e) => { form.kind = e.target.value; form.typeIri = NS.owl + (form.kind === "object" ? "ObjectProperty" : "DatatypeProperty"); form.range = ""; markDirty(); renderItemForm(); } },
       ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${KIND_NAMES[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
     field("Name", isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
     field("Other names", "Other names people use for it. Press Enter after each.", chips(form, lang, ro, "otherNames"), "otherNames"),
     field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", text("definitions", lang, { long: true }), "definition"),
+    isClass && !ro ? assistBox() : null,
     field("Comment", "Notes for people who use it in data: how, and when not.", text("comments", lang, { long: true, rows: 2 }), "comments"),
     isClass ? field("Models the term", "The term in the vocabulary that this class puts into data. Its name and definition are a good start.", picker(form, "term", { single: true, ro, source: SOURCES.term }), "term") : null));
 
@@ -2322,6 +2460,7 @@ function renderItemForm() {
       field("Never together with", "Properties that never link the same two things: \"parent of\" and \"married to\".", picker(form, "disjointProperties", { ro, source: SOURCES.property }), "disjointProperties"),
       form.kind === "object" ? chainsField(form) : null));
   }
+  sections.push(usedBySection(form));
   if (others.length) {
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
       others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, l ? langName(l) : "Without a language"),
@@ -2348,9 +2487,11 @@ function renderItemForm() {
   const view = form.isNew ? null : h("a", { href: S.siteUrl ? S.siteUrl + page : "../" + page, target: "_blank", rel: "noopener", class: "small" }, "View on the website");
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveItem(); } },
     form.isNew || form.kind !== "class" ? null : breadcrumbs(form.iri, (v) => (O.items.get(v)?.parents || []).filter((p) => O.items.has(p)), (v) => O.name(v), itemHref),
+    kindLine(form.kind),
     h("h1", {}, form.isNew ? `New ${what(form.kind)} in ${moduleTitle(form.module)}` : name || editor.id),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
-      : [`${KIND_NAMES[form.kind]} · ${moduleTitle(form.module)}`, " · ", readLink(form.iri), view ? " · " : "", view]),
+      : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
+    liveSummary(),
     form.isNew ? null : feedbackSection(form.iri),
     ...sections, form.isNew ? null : historySection(editor.file.path), sourceBox, problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])

@@ -80,6 +80,12 @@ and proposal previews. Add a section to the page in `page.js`, never in a templa
 the editor keep showing the same page. `tests/js/page.test.mjs` tests the page;
 `tests/test_engine.py` checks that V8 and Node.js render the same website.
 
+Edit mode draws the page's sections with the same code: `summaryHtml` for *In short* (drawn from the
+form as it is, by putting the form's file in the model for a moment: see `withPreview` in `app.js`) and
+`usedByHtml`. The definition assistant is `editor/define.js`: plain functions over the model, tested in
+`tests/js/define.test.mjs`. `scripts/bench.mjs` and `tests/js/perf.test.mjs` time the page, the preview
+and the assistant at 20,000 terms.
+
 ### Style
 
 - Write for the reader's role and task. Domain experts never need to see Turtle or Git.

@@ -29,6 +29,9 @@ const BUDGETS = {
   finder: [50, "the Finder, when only a typo or a definition matches"],
   tableRows: [100, "the Facet table's rows, after a save"],
   tableFilter: [50, "choosing a value in the Facet table"],
+  page: [50, "opening a class's page (Read mode)"],
+  preview: [30, "Edit mode's summary of a class, while typing"],
+  assist: [16, "the definition assistant, while typing"],
   heapMB: [150, "memory, in MB"],
 };
 

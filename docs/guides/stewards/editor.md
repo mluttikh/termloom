@@ -58,6 +58,30 @@ the files as they are now, including changes that aren't on the website yet. Cli
 to change it in the form; **Read**, next to the module's name on the form, goes back to the page. The
 editor remembers which of the two you used last. People who can only view always see the page.
 
+Edit mode is the page made editable, in the page's order: the name and definition, examples and scope,
+connections, *Used by*, other languages, links, status, history. Under the name, **In short** says in
+plain words what the form now says (*Euro pallet is a kind of Pallet.*), and changes as you type: change
+a broader term or a rule and you see what it means before you save. *Used by* lists what else in the
+project uses it, to check when you change what it means.
+
+### The definition assistant
+
+Under the definition of a term or class, the editor helps you write it the way books on ontology design
+advise: say what kind of thing it is, by its nearest broader term or class, then what sets it apart
+from the others of that kind.
+
+- With an empty definition, **Start with "A pallet that …"** fills in the start for you.
+- It notes when the definition **uses the name it defines** (or one of its other names): a definition
+  should explain the name, not repeat it.
+- It reads what the definition says it is a kind of. When that is the broader term, it says so (✓).
+  When it is one further up, it suggests the nearest. When it is something else (*A container that …*
+  for a term under *Pallet*), it asks whether it is a kind of that, with a button to add it as broader
+  term.
+- **What sets it apart from the others of its kind** lists the other narrower terms of the same broader
+  term, with their definitions.
+
+These are suggestions: they never stop you saving.
+
 ## The Workspace
 
 The editor opens on the **Workspace**: what needs doing in the project, each with a count, worked

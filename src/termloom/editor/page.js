@@ -318,7 +318,8 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
  *   source       the item's file, as text; file: its path; repo: {view, history, edit} links
  *   languageNames {lang: name}; languages: the project's languages, in order
  */
-export function pageHtml(d, ctx) {
+/** What drawing a page's sections needs: links, names and language-aware texts. */
+function kit(d, ctx) {
   const { V, O } = ctx;
   const lang = d.lang;
   const main = V.s.defaultLanguage;
@@ -347,8 +348,28 @@ export function pageHtml(d, ctx) {
   const fallback = (what, used) => (used !== null && used !== lang && used !== "" ? ` <span class="fallback muted small">(no ${esc(langName(lang))} ${what}; showing ${esc(langName(used))})</span>` : "");
   // Texts say their language; the page's own words (headings, labels) are in the page's language.
   const langAttr = (l) => (l ? ` lang="${esc(l)}"` : "");
-  const status = d.status ? ` <span class="badge s-${esc(d.status)}">${esc(d.status)}</span>` : "";
   const label = (k, text) => `<span class="label">${esc(k)}</span> ${text}`;
+  return { V, O, lang, main, langName, name, link, parts, links, list, pick, fallback, langAttr, label };
+}
+
+/** The summary in plain words, by aspect ("" without one). */
+export function summaryHtml(d, ctx) {
+  if (!d.summary.length) return "";
+  const { parts } = kit(d, ctx);
+  const aspects = { is: "What it is", has: "What it has", not: "What it is not" };
+  return `<section class="summary" aria-label="In short"><ul>${d.summary.map((x) => `<li class="aspect-${x.aspect}" title="${aspects[x.aspect]}">${parts(x.parts)}</li>`).join("")}</ul></section>`;
+}
+
+/** What uses it, by how ("" when nothing does). */
+export function usedByHtml(d, ctx, { heading = true } = {}) {
+  if (!d.usedBy.length) return "";
+  const { links } = kit(d, ctx);
+  return `${heading ? "<h2>Used by</h2>" : ""}<dl class="facts used-by">${d.usedBy.map((u) => `<dt>${esc(u.how)}</dt><dd>${links(u.keys.slice(0, 50))}${u.keys.length > 50 ? ` <span class="muted small">and ${u.keys.length - 50} more</span>` : ""}</dd>`).join("")}</dl>`;
+}
+
+export function pageHtml(d, ctx) {
+  const { V, O, lang, langName, name, link, parts, links, list, pick, fallback, langAttr, label } = kit(d, ctx);
+  const status = d.status ? ` <span class="badge s-${esc(d.status)}">${esc(d.status)}</span>` : "";
   const out = [];
   const w = what(d.kind);
 
@@ -370,10 +391,7 @@ export function pageHtml(d, ctx) {
   if (definition) out.push(`<p class="definition"${langAttr(defLang)}>${esc(definition)}${fallback("definition", defLang)}</p>`);
   else if (d.kind !== "individual") out.push('<p class="definition muted">No definition yet.</p>');
 
-  if (d.summary.length) {
-    const aspects = { is: "What it is", has: "What it has", not: "What it is not" };
-    out.push(`<section class="summary" aria-label="In short"><ul>${d.summary.map((x) => `<li class="aspect-${x.aspect}" title="${aspects[x.aspect]}">${parts(x.parts)}</li>`).join("")}</ul></section>`);
-  }
+  if (d.summary.length) out.push(summaryHtml(d, ctx));
   const [syns, synLang] = pick(d.synonyms);
   if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Also called", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
   const [scope, scopeLang] = pick(d.scope);
@@ -402,9 +420,7 @@ export function pageHtml(d, ctx) {
     else propertyHtml(d, out, { link, links, parts });
   }
 
-  if (d.usedBy.length) {
-    out.push(`<h2>Used by</h2><dl class="facts used-by">${d.usedBy.map((u) => `<dt>${esc(u.how)}</dt><dd>${links(u.keys.slice(0, 50))}${u.keys.length > 50 ? ` <span class="muted small">and ${u.keys.length - 50} more</span>` : ""}</dd>`).join("")}</dl>`);
-  }
+  if (d.usedBy.length) out.push(usedByHtml(d, ctx));
 
   const languages = (ctx.languages || V.s.languages || []).filter((l) => d.labels[l] || d.definitions[l]);
   if (languages.length > 1) {

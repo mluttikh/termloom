@@ -7,6 +7,13 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Edit mode is the page made editable.** The forms follow the page's order and start like it: the
+  kind, the name and **In short**, which says in plain words what the form says now and changes as you
+  type. *Used by* shows what else uses it; a term's form lists its narrower terms.
+- **The definition assistant**, under the definition of a term or class: *Start with "A pallet that
+  …"*, a note when the definition uses the name it defines, a check that it says it is a kind of its
+  nearest broader term (with a button to add the one it names), and the others of its kind to set it
+  apart from.
 - **One page for every term, class, property and individual**, the same on the website and in the
   editor's new **Read** mode (*Edit*, or `E`, opens the form). It starts with a summary in plain words,
   by aspect: what it is, what it has (a class's rules, also those of its broader classes) and what it

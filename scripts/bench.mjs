@@ -7,6 +7,8 @@
 import { Vocabulary } from "../src/termloom/editor/model.js";
 import { Ontology } from "../src/termloom/editor/ontology.js";
 import { facetRows, facetCounts, filterRows } from "../src/termloom/editor/facets.js";
+import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
+import { definitionHelp } from "../src/termloom/editor/define.js";
 import { SETTINGS, SIZES, syntheticFiles } from "../tests/js/fixtures/synthetic.mjs";
 
 /** Median milliseconds of `runs` calls of `f`. */
@@ -47,6 +49,17 @@ export function measure([terms, classes, properties]) {
   let rows;
   out.tableRows = ms(() => { rows = facetRows(V, O); });
   out.tableFilter = ms((i) => { const f = { status: [i % 2 ? "draft" : "approved"], kind: ["term"] }; filterRows(rows, f); facetCounts(rows, f); });
+  // The entity page: opening it in Read mode, and Edit mode's "In short" while typing (the form's file is
+  // put in the model, the summary drawn, the file put back), and the definition assistant.
+  const ctx = { V, O, href: () => "#" };
+  out.page = ms(() => pageHtml(entity(V, O, ONS + "C42"), ctx));
+  const saved = V.files.get(path).text;
+  out.preview = ms((i) => {
+    V.setFile(path, saved.replace('"Class 42"', `"Class 42 ${i}"`));
+    try { summaryHtml(entity(V, O, ONS + "C42"), ctx); } finally { V.setFile(path, saved); }
+  });
+  out.assist = ms((i) => definitionHelp(V, O, { key: SETTINGS.baseIri + "t42", kind: "term", label: "term 42",
+    definition: `A term number 12 that ${i}`, parents: V.terms.get(SETTINGS.baseIri + "t42").broader }));
   if (globalThis.gc) { globalThis.gc(); out.heapMB = process.memoryUsage().heapUsed / 1e6; }
   return out;
 }
