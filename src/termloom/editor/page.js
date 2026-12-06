@@ -315,7 +315,7 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
  *   home         {href, label}: the first crumb (the website's home page), or null
  *   moduleHref(m) the address of a module's page, or null
  *   history      [{date, message, author, url?}] newest first, or null to leave the section out; historyMore: a link to all
- *   slots        HTML to add: top (under the name), connections (a picture of the term's neighbours), aside
+ *   slots        HTML to add: top (under the name), connections (the Lens figure: lens.js lensFigure), aside
  *   source       the item's file, as text; file: its path; repo: {view, history, edit} links
  *   languageNames {lang: name}; languages: the project's languages, in order
  */
@@ -411,10 +411,11 @@ export function pageHtml(d, ctx) {
 
   if (d.kind === "term") {
     out.push("<h2>Connections</h2>");
-    if (ctx.slots?.connections) out.push(`<figure class="graph-wrap">${ctx.slots.connections}</figure>`);
+    if (ctx.slots?.connections) out.push(ctx.slots.connections);
     out.push(`<div class="grid3"><div><h3>Broader</h3>${list(d.broader, "Top term of its module")}</div><div><h3>Narrower</h3>${list(d.narrower)}</div><div><h3>Related</h3>${list(d.related)}</div></div>`);
     if (d.classes.length) out.push(`<p>${label("Modelled as class", links(d.classes))}</p>`);
   } else {
+    if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
     if (d.terms.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
     if (d.kind === "class") classHtml(d, out, { link, links, list, parts, name, label });
     else if (d.kind === "individual") individualHtml(d, out, { link, links, label });

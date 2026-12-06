@@ -1,6 +1,6 @@
 // How fast is the editor's model on big projects? Prints a table of timings for synthetic projects of
-// several sizes (tests/js/fixtures/synthetic.mjs): starting, checking a form while typing, saving, opening
-// and searching. The same operations have budgets in tests/js/perf.test.mjs.
+// several sizes (tests/js/fixtures/synthetic.mjs): starting, checking a form while typing, saving, opening,
+// searching and drawing a Lens. The same operations have budgets in tests/js/perf.test.mjs.
 //
 //   node --expose-gc scripts/bench.mjs              # small, medium, large
 //   node --expose-gc scripts/bench.mjs huge         # one size
@@ -9,6 +9,7 @@ import { Ontology } from "../src/termloom/editor/ontology.js";
 import { facetRows, facetCounts, filterRows } from "../src/termloom/editor/facets.js";
 import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
+import { lensFigure } from "../src/termloom/editor/lens.js";
 import { SETTINGS, SIZES, syntheticFiles } from "../tests/js/fixtures/synthetic.mjs";
 
 /** Median milliseconds of `runs` calls of `f`. */
@@ -60,6 +61,8 @@ export function measure([terms, classes, properties]) {
   });
   out.assist = ms((i) => definitionHelp(V, O, { key: SETTINGS.baseIri + "t42", kind: "term", label: "term 42",
     definition: `A term number 12 that ${i}`, parents: V.terms.get(SETTINGS.baseIri + "t42").broader }));
+  // Lens: the Connections picture of a class (with its rules), of a term, and of a top class (many below it).
+  out.lens = ms((i) => { lensFigure(V, O, ONS + "C42", ctx); lensFigure(V, O, SETTINGS.baseIri + `t${42 + i}`, ctx); lensFigure(V, O, ONS + "C0", ctx); });
   if (globalThis.gc) { globalThis.gc(); out.heapMB = process.memoryUsage().heapUsed / 1e6; }
   return out;
 }

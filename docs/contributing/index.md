@@ -98,6 +98,21 @@ and proposal previews. Add a section to the page in `page.js`, never in a templa
 the editor keep showing the same page. `tests/js/page.test.mjs` tests the page;
 `tests/test_engine.py` checks that V8 and Node.js render the same website.
 
+### Lens: the Connections picture
+
+`editor/lens.js` draws an entity's neighbourhood, for the website and the editor alike, without the DOM:
+`lensModel` chooses what to show (the entity's broader ones up to the top, its narrower ones, its direct
+connections; a group of more than 12 of one kind folds into one node; at most 120 nodes), `lensLayout`
+places it (the hierarchy in layers, Sugiyama-style: longest-path ranks, barycentre ordering; the other
+neighbours in columns beside it, what it points to on the right) and `lensSvg` and `lensList` draw it
+and say it in words. Only the edges at the entity and at the nodes opened are drawn, not every edge
+between neighbours: that is what makes pictures of whole graphs unreadable. Its layout is
+deterministic, so a page doesn't change when nothing it shows changed. `editor/lensview.js` makes it
+something to explore in the editor (selecting, opening, filters, zoom, the keyboard and an aria-live
+region). The picture is `aria-hidden` and its links are out of the Tab order; the list in words is what
+screen readers and keyboards use on the website. `tests/js/lens.test.mjs` tests it; its budget in
+`tests/js/perf.test.mjs` is 100 ms (it takes under 1 ms at 20,000 terms).
+
 Edit mode draws the page's sections with the same code: `summaryHtml` for *In short* (drawn from the
 form as it is, by putting the form's file in the model for a moment: see `withPreview` in `app.js`) and
 `usedByHtml`. The definition assistant is `editor/define.js`: plain functions over the model, tested in

@@ -32,6 +32,7 @@ const BUDGETS = {
   page: [50, "opening a class's page (Read mode)"],
   preview: [30, "Edit mode's summary of a class, while typing"],
   assist: [16, "the definition assistant, while typing"],
+  lens: [100, "Lens: the Connections pictures of a class, a term and a top class"],
   heapMB: [150, "memory, in MB"],
 };
 

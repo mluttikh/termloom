@@ -655,7 +655,7 @@ class SiteBuilder:
             top = self.env.get_template("what-changed.html").render(change=change) if change else ""
             return {"key": v.iri, "history": [c.to_dict() for c in self.history.get(v.file, [])],
                     "repo": self.repo_links(v) or None, "file": v.file,
-                    "slots": {"top": top, "connections": neighbourhood_svg(v) if v.kind == "term" else ""}}
+                    "slots": {"top": top}}
 
         keys = list(items)
         try:
@@ -827,64 +827,6 @@ def _git_version(root: Path) -> str:
                               text=True, check=True).stdout.strip()
     except Exception:
         return ""
-
-
-# -- neighbourhood diagram ------------------------------------------------------
-def _clip(text: str, n: int = 26) -> str:
-    return text if len(text) <= n else text[: n - 1] + "…"
-
-
-def neighbourhood_svg(v: ConceptView, max_items: int = 8) -> str:
-    """A small static diagram: broader terms | this term | narrower terms, related below."""
-    W, BW, BH, GAP = 760, 200, 36, 12
-    cols = {"broader": 24, "self": 280, "narrower": 536}
-    broader, narrower, related = v.broader[:max_items], v.narrower[:max_items], v.related[:max_items]
-    rows = max(len(broader), len(narrower), 1)
-    top = 40
-    side_h = rows * (BH + GAP) - GAP
-    cy = top + side_h / 2
-    rel_top = top + side_h + 40
-    H = int(rel_top + (len(related) * (BH + GAP)) + (16 if related else -16))
-    e = html.escape
-    parts = [
-        f'<svg class="graph" viewBox="0 0 {W} {H}" role="img" aria-label="How {e(v.label)} relates to other terms">',
-        '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowhead"/></marker></defs>',
-    ]
-    if broader:
-        parts.append(f'<text x="{cols["broader"]}" y="22" class="col">Broader</text>')
-    if narrower:
-        parts.append(f'<text x="{cols["narrower"]}" y="22" class="col">Narrower</text>')
-
-    def node(x, y, ref: Ref | None, label: str, cls: str) -> str:
-        inner = (f'<rect x="{x}" y="{y}" width="{BW}" height="{BH}" rx="8" class="{cls}"/>'
-                 f'<text x="{x + BW / 2}" y="{y + BH / 2 + 4.5}" text-anchor="middle" class="{"me-t" if cls == "me" else "n-t"}">{e(_clip(label))}</text>')
-        if ref is None:
-            return inner
-        return f'<a href="{e(ref.url)}"><title>{e(ref.label)}: {e(ref.definition)}</title>{inner}</a>'
-
-    def ys(n):
-        start = cy - (n * (BH + GAP) - GAP) / 2
-        return [start + i * (BH + GAP) for i in range(n)]
-
-    for y, r in zip(ys(len(broader)), broader):
-        parts.append(f'<path d="M{cols["broader"] + BW} {y + BH / 2} C {cols["self"] - 30} {y + BH / 2}, {cols["broader"] + BW + 30} {cy}, {cols["self"]} {cy}" class="edge" marker-end="url(#arr)"/>')
-        parts.append(node(cols["broader"], y, r, r.label, "n"))
-    for y, r in zip(ys(len(narrower)), narrower):
-        parts.append(f'<path d="M{cols["self"] + BW} {cy} C {cols["narrower"] - 30} {cy}, {cols["self"] + BW + 30} {y + BH / 2}, {cols["narrower"]} {y + BH / 2}" class="edge" marker-end="url(#arr)"/>')
-        parts.append(node(cols["narrower"], y, r, r.label, "n"))
-    if len(v.narrower) > max_items:
-        parts.append(f'<text x="{cols["narrower"]}" y="{top + side_h + 18}" class="col">+{len(v.narrower) - max_items} more</text>')
-    if related:
-        parts.append(f'<text x="{cols["self"] + BW / 2 + 8}" y="{rel_top - 14}" class="col">Related</text>')
-    for i, r in enumerate(related):
-        y = rel_top + i * (BH + GAP)
-        parts.append(f'<path d="M{cols["self"] + BW / 2} {cy + BH / 2} V {y}" class="edge rel"/>' if i == 0 else "")
-        parts.append(node(cols["self"], y, r, r.label, "n rel"))
-    parts.append(node(cols["self"], cy - BH / 2, None, v.label, "me"))
-    if not (broader or narrower or related):
-        parts.append(f'<text x="{W / 2}" y="{cy + BH}" text-anchor="middle" class="col">No links to other terms yet</text>')
-    parts.append("</svg>")
-    return "".join(parts)
 
 
 def _word_diff(old: str, new: str) -> Markup:

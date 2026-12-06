@@ -5,6 +5,7 @@ import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
 import { entity, pageHtml, entityJson, entityText } from "./page.js";
 import { toJsonLd } from "./turtle.js";
+import { lensFigure } from "./lens.js";
 
 let V = null, O = null, urls = {}, site = "";
 
@@ -57,7 +58,8 @@ export function render({ pages }) {
       home: { href: "../index.html", label: "Home" },
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
-      repo: p.repo || null, file: p.file || "", source: file?.text || "", slots: p.slots || {},
+      repo: p.repo || null, file: p.file || "", source: file?.text || "",
+      slots: { connections: lensFigure(V, O, p.key, { href }), ...(p.slots || {}) },
     });
     const page = urls[p.key] || "";
     return {

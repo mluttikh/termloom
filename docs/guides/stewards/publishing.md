@@ -10,8 +10,8 @@ The website has:
 
 - a home page with the modules, and a page per module with its terms as a tree;
 - a page per term, class, property and individual, the same page as the editor's Read mode: names in
-  all languages, definition, a summary in plain words, examples, connections, what uses it, its
-  history on GitHub, and the feedback buttons;
+  all languages, definition, a summary in plain words, examples, connections (with a picture of
+  them, and the picture in words), what uses it, its history on GitHub, and the feedback buttons;
 - a search box that finds as the editor does: names, other names and other languages, with a typo,
   and definitions. It loads only the parts of the index a search needs, so it stays quick on a site of
   tens of thousands of terms; it also works when the site is opened from disk;

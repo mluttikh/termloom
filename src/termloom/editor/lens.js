@@ -1,0 +1,510 @@
+// Lens: the neighbourhood of one term, class, property or individual as a small graph, for the entity page
+// on the website and in the editor. It grows from a focus (its broader ones up to the top, its narrower
+// ones, what it is directly connected to), never shows the whole vocabulary, and folds a large group
+// into one node ("37 narrower terms") that the person opens on purpose (the research behind it: van Ham
+// and Perer's "search, show context, expand on demand"; WebVOWL's automatic hiding is what it avoids).
+//
+// Pure functions over the model, without the DOM, so the site build draws the same picture (in V8):
+//   lensModel(V, O, focus, options)  which nodes and edges to show
+//   lensLayout(model)                where: layers, broader ones above (a layered, Sugiyama-style layout)
+//   lensSvg(model, layout, options)  the picture, with every node a link to its page
+//   lensList(model, options)         the same as a list, for screen readers and keyboards
+import { NS } from "./turtle.js";
+import { nameOf } from "./page.js";
+
+const RDF_TYPE = NS.rdf + "type";
+const SKOS = (x) => NS.skos + x;
+const RDFS = (x) => NS.rdfs + x;
+const OWL = (x) => NS.owl + x;
+const CONCEPT_LINK = NS.dcterms + "subject";
+const named = (o) => o && o.t === "iri";
+const node = (v) => ({ t: "iri", v });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/**
+ * The kinds of relation: `up` ones are the hierarchy (drawn upwards, from the narrower to the broader one);
+ * `words` say an edge in the list ("{a} is a kind of {b}"); `name` is the filter's.
+ */
+export const RELATIONS = {
+  broader: { up: true, name: "Broader and narrower terms", words: "is narrower than" },
+  subclass: { up: true, name: "Broader and narrower classes", words: "is a kind of" },
+  subproperty: { up: true, name: "Broader and narrower properties", words: "is a kind of" },
+  type: { up: true, name: "Members", words: "is a" },
+  related: { name: "Related terms", words: "is related to" },
+  term: { name: "Terms and classes", words: "models the term" },
+  property: { name: "Relationships", words: "" },
+  rule: { name: "Rules", words: "" },
+  domain: { name: "Domain and range", words: "can have" },
+  range: { name: "Domain and range", words: "has as its value" },
+  value: { name: "Values", words: "" },
+  disjoint: { name: "Never also", words: "is never also" },
+};
+const HIERARCHY = new Set(Object.keys(RELATIONS).filter((r) => RELATIONS[r].up));
+const GROUP_NAMES = {
+  broader: ["narrower term", "narrower terms", "broader term", "broader terms"],
+  subclass: ["narrower class", "narrower classes", "broader class", "broader classes"],
+  subproperty: ["narrower property", "narrower properties", "broader property", "broader properties"],
+  type: ["member", "members", "type", "types"],
+};
+const PRIORITY = ["rule", "property", "value", "domain", "range", "term", "related", "disjoint", ...Object.keys(RELATIONS)];
+const HOW = { some: "at least one", only: "only", min: "at least", max: "at most", exactly: "exactly" };
+const MAX_DEPTH = 8; // broader ones shown above the focus at most
+const SCHEMA = new Set([RDF_TYPE, RDFS("subClassOf"), RDFS("subPropertyOf"), RDFS("domain"), RDFS("range"), RDFS("isDefinedBy"),
+  SKOS("inScheme"), SKOS("broader"), SKOS("narrower"), SKOS("related"), SKOS("topConceptOf"), CONCEPT_LINK, OWL("disjointWith"),
+  NS.dcterms + "isReplacedBy", OWL("equivalentClass"), OWL("inverseOf")]);
+
+/** What kind `v` is: term, class, object, datatype, annotation, individual or external (null: unknown). */
+export function kindOf(V, O, v) {
+  if (V.terms.has(v)) return "term";
+  const item = O.items.get(v);
+  if (item) return item.kind;
+  return O.external?.has(v) ? "external" : null;
+}
+
+/** A rule's words for its edge: "owns: at least one", "has: at most 2". */
+function ruleLabel(O, r) {
+  const p = r.inverse ? `(inverse of ${O.name(r.prop)})` : O.name(r.prop);
+  if (r.how === "value") return p;
+  return `${p}: ${HOW[r.how] || r.how}${r.how === "min" || r.how === "max" || r.how === "exactly" ? ` ${r.n}` : ""}`;
+}
+
+/** The value a rule points at, if it is one entity (a class, or an individual for hasValue). */
+function ruleTarget(r) {
+  if (typeof r.value === "string") return r.value;
+  if (r.value && r.value.t === "iri") return r.value.v;
+  return "";
+}
+
+/**
+ * Every edge at `key`: [{from, to, rel, label}], with hierarchy edges from the narrower to the broader one.
+ * Only entities the project knows (terms, classes, properties, individuals, external classes).
+ */
+export function edgesOf(V, O, key) {
+  const g = O.g, s = node(key), out = [];
+  const known = (v) => !!kindOf(V, O, v);
+  const add = (from, to, rel, label = "") => { if (from && to && from !== to && known(from) && known(to)) out.push({ from, to, rel, label }); };
+  const kind = kindOf(V, O, key);
+  if (kind === "term") {
+    for (const b of V.terms.get(key).broader) add(key, b, "broader");
+    for (const c of V.children.get(key) || []) add(c, key, "broader");
+    for (const r of g.objects(s, SKOS("related"))) if (named(r)) add(key, r.v, "related");
+    for (const r of g.subjects(SKOS("related"), s)) if (named(r)) add(r.v, key, "related");
+    for (const c of g.subjects(CONCEPT_LINK, s)) if (named(c)) add(c.v, key, "term");
+    return out;
+  }
+  const item = O.items.get(key);
+  if (kind === "class") {
+    for (const p of item.parents) add(key, p, "subclass");
+    for (const c of O.subclassesOf(key)) add(c, key, "subclass");
+    for (const t of g.objects(s, CONCEPT_LINK)) if (named(t)) add(key, t.v, "term");
+    for (const x of [...g.objects(s, OWL("disjointWith")), ...g.subjects(OWL("disjointWith"), s)]) if (named(x)) add(key, x.v, "disjoint");
+    for (const i of g.subjects(RDF_TYPE, s)) if (named(i) && O.items.get(i.v)?.kind === "individual") add(i.v, key, "type");
+    for (const b of g.objects(s, RDFS("subClassOf"))) {
+      if (b.t !== "bnode") continue;
+      const r = O.readRule(g, b);
+      if (r.prop && ruleTarget(r)) add(key, ruleTarget(r), "rule", ruleLabel(O, r));
+    }
+    // Rules of other classes that point here.
+    for (const [x, p] of g.pointingTo(s)) {
+      if (x.t !== "bnode" || ![OWL("someValuesFrom"), OWL("allValuesFrom"), OWL("onClass"), OWL("hasValue")].includes(p.v)) continue;
+      const owner = O.ownerOf(x);
+      if (owner && O.items.get(owner)?.kind === "class") {
+        const r = O.readRule(g, x);
+        if (r.prop) add(owner, key, "rule", ruleLabel(O, r));
+      }
+    }
+    // Relationships: properties used on it (domain) to their values (range), and those whose value it is.
+    for (const p of g.subjects(RDFS("domain"), s)) {
+      if (!named(p)) continue;
+      for (const r of g.objects(p, RDFS("range"))) if (named(r)) add(key, r.v, "property", O.name(p.v));
+    }
+    for (const p of g.subjects(RDFS("range"), s)) {
+      if (!named(p)) continue;
+      for (const d of g.objects(p, RDFS("domain"))) if (named(d)) add(d.v, key, "property", O.name(p.v));
+    }
+    return out;
+  }
+  if (kind === "individual") {
+    for (const t of item.types || []) add(key, t, "type");
+    for (const [, p, o] of g.about(s)) if (!SCHEMA.has(p.v) && named(o) && O.items.has(o.v)) add(key, o.v, "value", O.name(p.v));
+    for (const [x, p] of g.pointingTo(s)) if (x.t === "iri" && !SCHEMA.has(p.v) && O.items.get(x.v)?.kind === "individual") add(x.v, key, "value", O.name(p.v));
+    return out;
+  }
+  if (kind && kind !== "external") { // a property
+    for (const p of g.objects(s, RDFS("subPropertyOf"))) if (named(p)) add(key, p.v, "subproperty");
+    for (const p of g.subjects(RDFS("subPropertyOf"), s)) if (named(p)) add(p.v, key, "subproperty");
+    for (const d of g.objects(s, RDFS("domain"))) if (named(d)) add(d.v, key, "domain");
+    for (const r of g.objects(s, RDFS("range"))) if (named(r)) add(key, r.v, "range");
+  }
+  return out;
+}
+
+/**
+ * The nodes and edges around `focus`: { focus, nodes: [{key, kind, name, group?: {of, rel, dir, keys}}],
+ * edges: [{from, to, rel, labels: [..]}], more: entities left out to stay under `max` }.
+ * - `open`: keys whose neighbours are shown too (the person expanded them), and group keys opened.
+ * - `hidden`: relation kinds not shown.
+ * - A group of more than `fold` neighbours of one kind is one node, until it is opened.
+ */
+export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold = 12, lang = V.s.defaultLanguage } = {}) {
+  if (!kindOf(V, O, focus)) return null;
+  const opened = new Set(open), off = new Set(hidden);
+  const nodes = new Map(), edges = [], cache = new Map();
+  let more = 0;
+  const edgesAt = (k) => cache.get(k) || cache.set(k, edgesOf(V, O, k).filter((e) => !off.has(e.rel))).get(k);
+  const name = (k) => nameOf(V, O, k, lang) || O.name(k);
+  const include = (k) => {
+    if (nodes.has(k)) return true;
+    if (nodes.size >= max) { more++; return false; }
+    nodes.set(k, { key: k, kind: kindOf(V, O, k), name: name(k) });
+    return true;
+  };
+  // The neighbours of `k`, by kind of relation and direction; a big group folds into one node.
+  const neighbours = (k) => {
+    const groups = new Map();
+    for (const e of edgesAt(k)) {
+      const dir = e.from === k ? "out" : "in";
+      const other = dir === "out" ? e.to : e.from;
+      const id = `${e.rel}|${dir}`;
+      (groups.get(id) || groups.set(id, []).get(id)).push(other);
+    }
+    for (const [id, keys] of groups) {
+      const [rel, dir] = id.split("|");
+      const unique = [...new Set(keys)].sort((a, b) => name(a).localeCompare(name(b)));
+      const gk = `group:${k}|${id}`;
+      if (unique.length > fold && !opened.has(gk)) {
+        const words = GROUP_NAMES[rel];
+        const label = words ? `${unique.length} ${words[(dir === "in" ? 0 : 2) + 1]}` : `${unique.length} more`;
+        if (nodes.size < max) nodes.set(gk, { key: gk, kind: "group", name: label, group: { of: k, rel, dir, keys: unique } });
+        else more += unique.length;
+        continue;
+      }
+      for (const o of unique) include(o);
+    }
+  };
+  include(focus);
+  // The broader ones up to the top: the ancestor chart.
+  let level = [focus];
+  for (let depth = 0; depth < MAX_DEPTH && level.length; depth++) {
+    const next = [];
+    for (const k of level) for (const e of edgesAt(k)) if (HIERARCHY.has(e.rel) && e.from === k && !nodes.has(e.to) && include(e.to)) next.push(e.to);
+    level = next;
+  }
+  neighbours(focus);
+  for (const k of open) if (nodes.has(k) && !k.startsWith("group:")) neighbours(k);
+  // The edges shown: the hierarchy between the nodes shown, and the other edges at the focus and the nodes
+  // opened (not every edge between neighbours: that is what makes whole-graph pictures unreadable). Edges
+  // between the same two nodes in the same direction are bundled into one, with all their labels.
+  const bundled = new Map();
+  const at = (e) => e.from === focus || e.to === focus || opened.has(e.from) || opened.has(e.to);
+  for (const k of nodes.keys()) {
+    if (k.startsWith("group:")) continue;
+    for (const e of edgesAt(k)) {
+      if (!nodes.has(e.from) || !nodes.has(e.to)) continue;
+      const up = HIERARCHY.has(e.rel);
+      if (!up && !at(e)) continue;
+      const id = up ? `${e.from}|${e.to}|${e.rel}` : e.rel === "related" || e.rel === "disjoint" ? `${[e.from, e.to].sort().join("|")}|${e.rel}` : `${e.from}|${e.to}`;
+      const b = bundled.get(id) || bundled.set(id, { from: e.from, to: e.to, rel: e.rel, labels: [] }).get(id);
+      if (PRIORITY.indexOf(e.rel) < PRIORITY.indexOf(b.rel)) b.rel = e.rel;
+      if (e.label && !b.labels.includes(e.label)) b.labels.push(e.label);
+    }
+  }
+  // "has shipper" says less than "has shipper: exactly 1": keep the longer.
+  for (const b of bundled.values()) b.labels = b.labels.filter((l) => !b.labels.some((m) => m !== l && m.startsWith(l)));
+  for (const n of nodes.values()) {
+    if (!n.group) continue;
+    const { of, rel, dir } = n.group;
+    edges.push(dir === "out" ? { from: of, to: n.key, rel, labels: [], group: true } : { from: n.key, to: of, rel, labels: [], group: true });
+  }
+  edges.push(...[...bundled.values()].map((e) => ({ ...e, labels: e.labels.sort() })));
+  return { focus, nodes: [...nodes.values()], edges, more };
+}
+
+// -- layout ------------------------------------------------------------------------------------------
+
+const ROW = 92, GAP = 22, H = 34, CHAR = 6.9, PAD = 26, MAX_CHARS = 30;
+const shortName = (s) => (s.length > MAX_CHARS ? s.slice(0, MAX_CHARS - 1).trimEnd() + "…" : s);
+const widthOf = (n) => Math.max(84, Math.min(240, Math.round(shortName(n.name).length * CHAR + PAD)));
+
+const LABEL_CHAR = 6.1, MAX_LABEL = 34;
+const shortLabel = (s) => (s.length > MAX_LABEL ? s.slice(0, MAX_LABEL - 1).trimEnd() + "…" : s);
+const edgeText = (e) => (e.labels.length ? e.labels.join(", ") : e.rel === "disjoint" ? "never also" : e.rel === "term" ? "models" : "");
+
+/**
+ * Where each node goes: {pos: Map key -> {x, y, w, h, side}, width, height}. The hierarchy in layers
+ * (broader ones above, longest path; the order in each layer by the barycentre of the neighbours, a few
+ * sweeps; then each node pulled towards its neighbours without overlapping). The other neighbours in
+ * columns beside it, one per row, next to what they connect to: those it points to on the right, those
+ * pointing at it on the left, so it reads from left to right. Deterministic: the same model always gives
+ * the same picture.
+ */
+export function lensLayout(model) {
+  const byKey = new Map(model.nodes.map((n) => [n.key, n]));
+  const up = model.edges.filter((e) => HIERARCHY.has(e.rel));
+  const inTree = new Set([model.focus, ...up.flatMap((e) => [e.from, e.to])]);
+  const tree = model.nodes.map((n) => n.key).filter((k) => inTree.has(k));
+  const nbrs = new Map(model.nodes.map((n) => [n.key, []]));
+  for (const e of model.edges) { nbrs.get(e.from).push(e.to); nbrs.get(e.to).push(e.from); }
+  // Layers: the longest path from the top, along hierarchy edges (from the narrower to the broader one).
+  const rank = new Map(tree.map((k) => [k, 0]));
+  for (let i = 0; i < tree.length; i++) {
+    let changed = false;
+    for (const e of up) if (rank.get(e.from) < rank.get(e.to) + 1) { rank.set(e.from, rank.get(e.to) + 1); changed = true; }
+    if (!changed) break;
+  }
+  const layers = [];
+  for (const k of tree) (layers[rank.get(k)] ||= []).push(k);
+  for (let i = 0; i < layers.length; i++) layers[i] ||= [];
+  const index = new Map();
+  const place = () => layers.forEach((l) => l.forEach((k, i) => index.set(k, i / Math.max(1, l.length - 1))));
+  place();
+  for (let sweep = 0; sweep < 6; sweep++) {
+    for (const li of sweep % 2 ? [...layers.keys()].reverse() : [...layers.keys()]) {
+      const bary = (k) => { const ns = nbrs.get(k).filter((n) => index.has(n) && rank.get(n) !== rank.get(k)); return ns.length ? ns.reduce((t, n) => t + index.get(n), 0) / ns.length : index.get(k); };
+      const b = new Map(layers[li].map((k) => [k, bary(k)]));
+      layers[li].sort((x, y) => b.get(x) - b.get(y) || byKey.get(x).name.localeCompare(byKey.get(y).name));
+      place();
+    }
+  }
+  const pos = new Map();
+  layers.forEach((l, li) => {
+    let x = 0;
+    for (const k of l) { const w = widthOf(byKey.get(k)); pos.set(k, { x, y: li * ROW, w, h: H, side: null }); x += w + GAP; }
+    for (const k of l) pos.get(k).x -= x / 2;
+  });
+  const centre = (k) => pos.get(k).x + pos.get(k).w / 2;
+  for (let it = 0; it < 8; it++) {
+    for (const l of layers) {
+      const want = new Map();
+      for (const k of l) {
+        const ns = nbrs.get(k).filter((n) => rank.has(n) && rank.get(n) !== rank.get(k));
+        if (ns.length) want.set(k, ns.reduce((t, n) => t + centre(n), 0) / ns.length);
+        if (ns.length) pos.get(k).x += (want.get(k) - centre(k)) * 0.5;
+      }
+      for (let i = 1; i < l.length; i++) { const a = pos.get(l[i - 1]), b = pos.get(l[i]); if (b.x < a.x + a.w + GAP) b.x = a.x + a.w + GAP; }
+      for (let i = l.length - 2; i >= 0; i--) { const a = pos.get(l[i]), b = pos.get(l[i + 1]); if (a.x + a.w + GAP > b.x) a.x = b.x - a.w - GAP; }
+      // Pushing apart moves a layer one way: put it back, as a whole, where its nodes want to be.
+      if (want.size) {
+        const shift = [...want].reduce((t, [k, x]) => t + x - centre(k), 0) / want.size;
+        for (const k of l) pos.get(k).x += shift;
+      }
+    }
+  }
+  // The other nodes: in columns, next to the node they connect to (the focus first, then the nodes
+  // opened). A neighbour of a node in a column goes one column further out, on the same side.
+  const column = new Map(); // key -> {side: "left"|"right", level, anchor}
+  const placed = (k) => pos.has(k) || column.has(k);
+  const queue = [model.focus, ...tree.filter((k) => k !== model.focus)];
+  for (let qi = 0; qi < queue.length; qi++) {
+    const a = queue[qi];
+    for (const e of model.edges) {
+      if (e.from !== a && e.to !== a) continue;
+      const k = e.from === a ? e.to : e.from;
+      if (placed(k)) continue;
+      const mine = column.get(a);
+      // Around the focus: what it points to on the right. Around another node: on its own side of the focus.
+      const side = mine ? mine.side : a === model.focus ? (e.from === a ? "right" : "left") : centre(a) < centre(model.focus) ? "left" : "right";
+      column.set(k, { side, level: mine ? mine.level + 1 : 1, anchor: a });
+      queue.push(k);
+    }
+  }
+  for (const n of model.nodes) if (!placed(n.key)) column.set(n.key, { side: "right", level: 1, anchor: model.focus });
+  let minX = Infinity, maxX = -Infinity;
+  for (const p of pos.values()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x + p.w); }
+  for (const side of ["right", "left"]) {
+    let edge = side === "right" ? maxX : minX;
+    for (let level = 1; ; level++) {
+      const keys = [...column].filter(([, c]) => c.side === side && c.level === level).map(([k]) => k);
+      if (!keys.length) break;
+      // Room for the labels of the edges into this column.
+      const longest = Math.max(0, ...model.edges.filter((e) => keys.includes(e.from) || keys.includes(e.to)).map((e) => shortLabel(edgeText(e)).length));
+      const gap = Math.max(70, Math.round(longest * LABEL_CHAR + 46));
+      const wide = Math.max(...keys.map((k) => widthOf(byKey.get(k))));
+      const anchorY = (k) => pos.get(column.get(k).anchor)?.y ?? 0;
+      keys.sort((x, y) => anchorY(x) - anchorY(y) || byKey.get(x).name.localeCompare(byKey.get(y).name));
+      // One per row, centred on what they connect to, without overlapping.
+      const groups = new Map();
+      for (const k of keys) (groups.get(column.get(k).anchor) || groups.set(column.get(k).anchor, []).get(column.get(k).anchor)).push(k);
+      let next = -Infinity;
+      for (const [anchor, ks] of groups) {
+        const ay = pos.get(anchor)?.y ?? 0;
+        let y = Math.max(next, ay - ((ks.length - 1) * (H + 12)) / 2);
+        for (const k of ks) {
+          const w = widthOf(byKey.get(k));
+          const x = side === "right" ? edge + gap : edge - gap - w;
+          pos.set(k, { x, y, w, h: H, side });
+          y += H + 12;
+        }
+        next = y;
+      }
+      edge = side === "right" ? edge + gap + wide : edge - gap - wide;
+    }
+  }
+  let minY = Infinity, maxY = -Infinity;
+  minX = Infinity; maxX = -Infinity;
+  for (const p of pos.values()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x + p.w); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y + p.h); }
+  const margin = 12, top = 30; // room above the top layer for arcs and their labels
+  for (const p of pos.values()) { p.x = Math.round(p.x - minX + margin); p.y = Math.round(p.y - minY + top); }
+  return { pos, width: Math.round(maxX - minX + 2 * margin), height: Math.round(maxY - minY + top + margin + 20) };
+}
+
+// -- drawing -----------------------------------------------------------------------------------------
+
+const KIND_WORDS = { term: "term", class: "class", object: "relationship", datatype: "value", annotation: "annotation",
+  individual: "individual", external: "external class", group: "" };
+
+/**
+ * The picture as SVG text. `href(key)`: the address of an entity's page (or null). The picture is for
+ * the eye (aria-hidden, links out of the tab order); lensList says the same for screen readers and the
+ * keyboard. `id` makes its ids unique on the page.
+ */
+export function lensSvg(model, layout, { href = () => null, id = "lens", title = "" } = {}) {
+  const { pos, width, height } = layout;
+  const out = [];
+  out.push(`<svg class="lens" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" data-focus="${esc(model.focus)}">`);
+  if (title) out.push(`<title>${esc(title)}</title>`);
+  out.push(`<defs><marker id="${id}-up" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 Z" class="lens-head-open"/></marker>`
+    + `<marker id="${id}-to" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="lens-head"/></marker></defs>`);
+  // Edges first, under the nodes.
+  const labels = [];
+  const pairs = new Map();
+  let top = 0; // the highest point drawn: arcs can go above the top layer
+  const taken = [...pos.values()].map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h })); // nodes, then labels placed
+  // Edges to and from the columns: where each meets a node, spread along its side, in the order of the
+  // other ends, so that arrows into one node don't overlap.
+  const ports = new Map();
+  const sideOf = (e) => { const a = pos.get(e.from), b = pos.get(e.to); return a && b && (a.side || b.side) ? (a.x < b.x ? [e.from, e.to] : [e.to, e.from]) : null; };
+  for (const e of model.edges) {
+    const lr = sideOf(e);
+    if (!lr) continue;
+    for (const [k, other, face] of [[lr[0], lr[1], "r"], [lr[1], lr[0], "l"]]) {
+      const id = `${k}|${face}`;
+      (ports.get(id) || ports.set(id, []).get(id)).push({ e, y: pos.get(other).y });
+    }
+  }
+  const portY = (k, face, e) => {
+    const list = ports.get(`${k}|${face}`) || [];
+    const p = pos.get(k);
+    if (list.length < 2) return p.y + p.h / 2;
+    list.sort((a, b) => a.y - b.y);
+    const i = list.findIndex((x) => x.e === e), span = p.h - 12;
+    return p.y + 6 + (span * i) / (list.length - 1);
+  };
+  for (const e of model.edges) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b) continue;
+    const pair = [e.from, e.to].sort().join("|");
+    const nth = pairs.get(pair) || 0;
+    pairs.set(pair, nth + 1);
+    const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
+    let d, lx, ly, anchor = "middle";
+    if (a.side || b.side) {
+      // To or from a column: across, from the facing sides; the label next to the node in the column.
+      const [l, r] = ax < bx ? [a, b] : [b, a];
+      const [lk, rk] = ax < bx ? [e.from, e.to] : [e.to, e.from];
+      const x1 = l.x + l.w, y1 = portY(lk, "r", e), x2 = r.x, y2 = portY(rk, "l", e), dx = (x2 - x1) / 2;
+      const [s0, s1] = l === a ? [[x1, y1], [x2, y2]] : [[x2, y2], [x1, y1]];
+      d = `M${s0[0]},${s0[1]} C${s0[0] + (l === a ? dx : -dx)},${s0[1]} ${s1[0] + (l === a ? -dx : dx)},${s1[1]} ${s1[0]},${s1[1]}`;
+      if (r.side) { lx = x2 - 8; ly = y2 - 7; anchor = "end"; } else { lx = x1 + 8; ly = y1 - 7; anchor = "start"; }
+      // A node in the way: over the top instead, from the top of one to the top of the other.
+      const lo = Math.min(y1, y2) - 6, hi = Math.max(y1, y2) + 6;
+      const inWay = [...pos.values()].filter((q) => q !== l && q !== r && q.x < x2 && q.x + q.w > x1 && q.y < hi && q.y + q.h > lo);
+      if (inWay.length) {
+        const peak = Math.min(l.y, r.y, ...inWay.map((q) => q.y)) - 26 - 12 * nth;
+        const [p0, p1] = [[l.x + l.w / 2, l.y], [r.x + r.w / 2, r.y]];
+        const [s0, s1] = l === a ? [p0, p1] : [p1, p0];
+        d = `M${s0[0]},${s0[1]} C${s0[0]},${peak} ${s1[0]},${peak} ${s1[0]},${s1[1]}`;
+        lx = (p0[0] + p1[0]) / 2; ly = peak + (Math.min(l.y, r.y) - peak) * 0.25 - 3; anchor = "middle";
+        top = Math.min(top, peak - 4);
+      }
+    } else if (a.y !== b.y) {
+      // Between layers: from the bottom of the upper one to the top of the lower one, a gentle S.
+      const [hi, lo, hix, lox] = a.y < b.y ? [a, b, ax, bx] : [b, a, bx, ax];
+      const y1 = hi.y + hi.h, y2 = lo.y, my = (y1 + y2) / 2, bend = nth * 14;
+      const s0 = a.y < b.y ? [hix, y1, lox, y2] : [lox, y2, hix, y1];
+      d = `M${s0[0]},${s0[1]} C${s0[0] + bend},${my} ${s0[2] + bend},${my} ${s0[2]},${s0[3]}`;
+      // The label nearer the end it points to: edges from one node don't stack their labels in the middle.
+      const t = 0.68, [fx, fy, tx, ty] = s0;
+      lx = fx + (tx - fx) * t + bend; ly = fy + (ty - fy) * t;
+    } else {
+      // In one layer: an arc above them, higher for each further edge between the same two.
+      const [l, r] = ax < bx ? [a, b] : [b, a];
+      const x1 = l.x + l.w / 2, x2 = r.x + r.w / 2, lift = 22 + 12 * nth + Math.min(30, (x2 - x1) / 10);
+      const [sx, ex] = l === a ? [x1, x2] : [x2, x1];
+      d = `M${sx},${a.y} Q${(x1 + x2) / 2},${a.y - lift * 2} ${ex},${a.y}`;
+      lx = (x1 + x2) / 2; ly = a.y - lift - 3;
+      top = Math.min(top, a.y - lift - 16);
+    }
+    const up = HIERARCHY.has(e.rel);
+    const marker = up ? `url(#${id}-up)` : e.rel === "related" || e.rel === "disjoint" ? "" : `url(#${id}-to)`;
+    out.push(`<path d="${d}" class="lens-e lens-${e.rel}${e.group ? " lens-to-group" : ""}"${marker ? ` marker-end="${marker}"` : ""}/>`);
+    const text = shortLabel(edgeText(e));
+    if (text) {
+      // Labels never overlap one another or a node: moved up or down a little, or left out (the list
+      // under the picture has every relation).
+      const w = text.length * LABEL_CHAR, x0 = anchor === "end" ? lx - w : anchor === "start" ? lx : lx - w / 2;
+      for (const dy of [0, -13, 13, -26, 26]) {
+        const box = { x: x0 - 2, y: ly + dy - 10, w: w + 4, h: 13 };
+        if (taken.some((b) => b.x < box.x + box.w && box.x < b.x + b.w && b.y < box.y + box.h && box.y < b.y + b.h)) continue;
+        taken.push(box);
+        labels.push(`<text x="${Math.round(lx)}" y="${Math.round(ly + dy)}" class="lens-el" text-anchor="${anchor}">${esc(text)}</text>`);
+        break;
+      }
+    }
+  }
+  out.push(...labels);
+  for (const n of model.nodes) {
+    const p = pos.get(n.key);
+    const link = n.kind === "group" ? null : href(n.key);
+    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}`;
+    const shape = n.kind === "class" || n.kind === "external" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="${p.h / 2}"/>`
+      : n.kind === "individual" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="3" class="lens-ind"/>`
+      : `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7"/>`;
+    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]})` : ""}`;
+    const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}`
+      + `<text x="${p.w / 2}" y="${p.h / 2}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text></g>`;
+    out.push(link ? `<a href="${esc(link)}" tabindex="-1">${body}</a>` : body);
+  }
+  out.push("</svg>");
+  if (top < 0) { // make room above
+    const h = Math.round(height - top);
+    out[0] = out[0].replace(`viewBox="0 0 ${width} ${height}"`, `viewBox="0 ${Math.floor(top)} ${width} ${h}"`).replace(`height="${height}"`, `height="${h}"`);
+  }
+  return out.join("");
+}
+
+/**
+ * The same as a list, for screen readers and keyboards: each relation of the focus (and of the nodes
+ * opened) in words, every entity a link. [{text, keys}] as HTML.
+ */
+export function lensList(model, { href = () => null } = {}) {
+  const byKey = new Map(model.nodes.map((n) => [n.key, n]));
+  const link = (k) => {
+    const n = byKey.get(k);
+    const a = href(k);
+    return a && n.kind !== "group" ? `<a href="${esc(a)}">${esc(n.name)}</a>` : esc(n.name);
+  };
+  const items = [];
+  for (const e of model.edges) {
+    const how = e.labels.length ? e.labels.join(", ") : RELATIONS[e.rel]?.words || e.rel;
+    const to = byKey.get(e.to);
+    const text = to.kind === "group" ? `${link(e.from)} has ${esc(to.name)}`
+      : byKey.get(e.from).kind === "group" ? `${link(e.to)} has ${esc(byKey.get(e.from).name)}`
+      : `${link(e.from)} ${esc(how)} ${link(e.to)}`;
+    items.push(text);
+  }
+  return `<ul class="lens-list">${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
+}
+
+/**
+ * The Connections figure of an entity page: the picture (for those who see it; links that the keyboard
+ * skips) and the same in words, folded away (screen readers and keyboards use that; the page's own lists
+ * say most of it too). "" when the entity has nothing to show.
+ */
+export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold } = {}) {
+  const model = lensModel(V, O, key, { lang, open, hidden, fold });
+  if (!model || model.nodes.length < 2) return "";
+  const svg = lensSvg(model, lensLayout(model), { href, id });
+  const more = model.more ? ` <span class="muted small">(${model.more} more not shown)</span>` : "";
+  return `<figure class="graph-wrap lens-wrap">${svg}<figcaption><details class="lens-words"><summary>The picture in words</summary>${lensList(model, { href })}</details>${more}</figcaption></figure>`;
+}

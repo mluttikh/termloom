@@ -64,6 +64,25 @@ plain words what the form now says (*Euro pallet is a kind of Pallet.*), and cha
 a broader term or a rule and you see what it means before you save. *Used by* lists what else in the
 project uses it, to check when you change what it means.
 
+### Connections: the picture
+
+Every page has a picture of what the term, class, property or individual is connected to: its broader
+ones above it, its narrower ones below, and beside it what it is related to, its rules (*has shipper:
+exactly 1*), the class that models a term, a property's domain and range. It starts small, at the page's
+own entity, and you grow it:
+
+- Click a box to select it. **Show its connections** adds that one's own neighbours to the picture;
+  **Go to its page** (or a double click) opens its page.
+- A large group is one box, such as *37 narrower terms*: **Show them all** opens it.
+- The buttons above it hide or show kinds of connection (*Related terms*, *Rules*, …). **−**, **Fit**
+  and **+** zoom; drag the picture to move around in it. **Reset** puts it back as it was.
+- With the keyboard: Tab to the picture, then the arrow keys move to the nearest box in that direction,
+  Enter opens its page, `+` shows its connections and `−` hides them again, Escape goes back to the
+  page's own box. A screen reader says each box and how it is connected.
+- **The picture in words**, under it, lists every connection shown as a sentence.
+
+The website has the same picture, as it first appears, with every box a link to its page.
+
 ### The definition assistant
 
 Under the definition of a term or class, the editor helps you write it the way books on ontology design

@@ -12,6 +12,7 @@ import { LocalBackend, GitHubBackend, ConflictError, blobSha } from "./backends.
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
 import { mergePlan, moveBranchPlan, replacePlan, branchOf } from "./bulk.js";
 import { graphModel, layout, drawGraph, graphInWords } from "./graph.js";
+import { lensView } from "./lensview.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -414,7 +415,12 @@ function renderPage(v) {
     ...pageCtx(),
     moduleHref: (m) => `#${kind === "term" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
     history: null, file: d.path, source: V.files.get(d.path)?.text || "",
+    slots: { connections: '<div class="lens-slot"></div>' },
   });
+  const slot = article.querySelector(".lens-slot");
+  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)) });
+  if (lens) slot.replaceWith(lens);
+  else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;
   const bar = h("div", { class: "ed-page-bar" },

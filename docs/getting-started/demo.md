@@ -33,5 +33,7 @@ Things to try:
   `vocab/shipping/shipment.ttl`.
 - Remove the definition from a term and run `termloom validate`.
 - Run `termloom edit picking`, change the definition, and see the file change with `git diff`.
+- In the editor, open *Shipment* and look at **Connections**: select *Delivery* and click **Show its
+  connections**, then try the arrow keys.
 
 Put everything back with `git checkout .` afterwards.

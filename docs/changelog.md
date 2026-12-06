@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Connections as a picture, on every page.** A term's, class's, property's or individual's page draws
+  what it is connected to: broader ones above, narrower ones below, and beside it related terms, rules
+  (*has shipper: exactly 1*), the class that models a term, a property's domain and range. Big groups
+  fold into one box (*37 narrower terms*). In the editor you grow it: show a neighbour's own
+  connections, open a group, hide kinds of connection, zoom and drag, all of it with the keyboard too,
+  with each step said for screen readers. Under it, the picture in words. It replaces the website's
+  diagram of a term's broader, narrower and related terms, and classes, properties and individuals
+  now have one too.
 - **Quick rebuilds of big websites.** After the first build, `termloom build` makes again only the
   pages a change may affect, and reads again only the files that changed: at 20,000 terms, one term
   changed builds in under 30 seconds (the first build in about a minute). `--full` makes every page
