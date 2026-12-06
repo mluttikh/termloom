@@ -24,14 +24,18 @@ export const MULTI = 1, NO_DEFINITION = 2, NO_NAME = 4;
  * name, and flagged; a term whose broader terms are all in other modules is a top term of its own module
  * (as in the module's tree).
  */
-export function mapTree(V, O, { what = "terms", module = null, lang = V.s.defaultLanguage, dates = null } = {}) {
+export function mapTree(V, O, { what = "terms", module = null, lang = V.s.defaultLanguage, dates = null, changes = null, removed = [] } = {}) {
   const languages = V.s.languages || [V.s.defaultLanguage];
-  const t = { what, names: [], keys: [], parent: [], kind: [], status: [], flags: [], others: {}, changed: [] };
+  // Diff mode: `changes` (compare.js changesBetween) marks each node added or changed (diff); `removed`
+  // [{key, name, kind}] lists what the change removed (no longer in the tree), of this map's kind.
+  const t = { what, names: [], keys: [], parent: [], kind: [], status: [], flags: [], others: {}, changed: [], diff: [], removed: [] };
   const add = (name, key, parent, kind, status = "", flags = 0) => {
     t.names.push(name); t.keys.push(key); t.parent.push(parent); t.kind.push(kind);
     t.status.push(status); t.flags.push(flags); t.changed.push((dates && key && dates[key]) || "");
+    t.diff.push((changes && key && changes.get(key)) || "");
     return t.names.length - 1;
   };
+  t.removed = removed.filter((r) => (what === "terms" ? r.kind === "term" : r.kind === "class")).map((r) => r.name).sort((a, b) => COLLATOR.compare(a, b));
   const modules = V.s.modules.filter((m) => module === null || m.id === module);
   const root = module === null ? add(V.s.title || "Project", "", -1, "p") : -1;
   const terms = what === "terms";
@@ -139,6 +143,7 @@ export const MODES = {
   names: { name: "Names in every language", categories: ["Named in every language", "A name is missing"] },
   changed: { name: "Last changed", categories: ["In the last 30 days", "In the last year", "Longer ago", "Not known"] },
   structure: { name: "More than one broader one", categories: ["One broader one (or none)", "More than one: shown under the first"] },
+  changes: { name: "What changed", categories: ["New", "Changed", "Not changed"] },
 };
 
 /**
@@ -157,6 +162,7 @@ export function mapColours(tree, mode, { today = "" } = {}) {
     else if (mode === "definition") c = f & NO_DEFINITION ? 1 : 0;
     else if (mode === "names") c = f & NO_NAME ? 1 : 0;
     else if (mode === "structure") c = f & MULTI ? 1 : 0;
+    else if (mode === "changes") c = tree.diff?.[i] === "added" ? 0 : tree.diff?.[i] === "changed" ? 1 : 2;
     else if (mode === "changed") {
       const d = tree.changed[i] ? (now - Date.parse(tree.changed[i])) / 864e5 : NaN;
       c = Number.isNaN(d) || !now ? 3 : d <= 30 ? 0 : d <= 365 ? 1 : 2;

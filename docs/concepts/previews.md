@@ -15,6 +15,8 @@ way they will see it later, and lets them react the way they already know.
 - A **What changes** page, where the preview opens: new, changed and removed terms, with only the
   changed words marked.
 - Badges in the tree and on term pages, and on a changed term the text before and after.
+- The Connections picture on each page marks what the proposal adds (green), changes (amber) and
+  removes (red, dashed), and the Map opens on *What changed*, with what it removes listed above it.
 - Feedback buttons that lead to the pull request's discussion instead of a new issue, so comments land
   where the change is decided.
 

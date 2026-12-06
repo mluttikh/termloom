@@ -126,6 +126,17 @@ region). The picture is `aria-hidden` and its links are out of the Tab order; th
 screen readers and keyboards use on the website. `tests/js/lens.test.mjs` tests it; its budget in
 `tests/js/perf.test.mjs` is 100 ms (it takes under 1 ms at 20,000 terms).
 
+### Diff mode
+
+`editor/compare.js` is what Lens and the Map show of a change: `beforeModel` makes the project with the
+changed files as they were, `changesBetween` says per entity whether it is added, removed or changed
+(what the changed files say about it differs; blank nodes, such as rules, are compared by what they
+say). `lensModel` and `mapTree` take them as options and mark nodes and edges with `diff`. In the
+editor, `changesNow` in `app.js` compares with `B.original` of each changed file; a preview build passes
+`Preview.before` (the changed files at the base revision) to `sitepages.load`. Making the project before
+takes about 370 ms at 20,000 terms and happens once per set of changed files; the rest under 15 ms.
+`tests/js/compare.test.mjs` tests it.
+
 Edit mode draws the page's sections with the same code: `summaryHtml` for *In short* (drawn from the
 form as it is, by putting the form's file in the model for a moment: see `withPreview` in `app.js`) and
 `usedByHtml`. The definition assistant is `editor/define.js`: plain functions over the model, tested in

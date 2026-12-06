@@ -127,6 +127,19 @@ svg.lens a:hover rect, .lens-n.lens-selected rect { stroke-width: 2.5; filter: d
 .lens-head-open { fill: var(--card); stroke: var(--muted); stroke-width: 1.2; }
 .lens-el { fill: var(--muted); font-size: 11px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .lens-list { margin: 6px 0 0; padding-left: 20px; font-size: 0.9rem; }
+/* Lens in diff mode (compare.js): new in green, removed in red and dashed, changed in amber. Line style
+   and the words of the list say it too, not only the colour. */
+.lens-e.lens-added { stroke: var(--good); stroke-width: 2.5; opacity: 1; stroke-dasharray: none; }
+.lens-e.lens-removed { stroke: var(--bad); stroke-width: 2; opacity: 1; stroke-dasharray: 6 4; }
+.lens-d-added rect { fill: var(--good-soft); stroke: var(--good); stroke-width: 2.5; stroke-dasharray: none; }
+.lens-d-changed rect { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: none; }
+.lens-d-removed rect { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 2; stroke-dasharray: 6 4; }
+.lens-d-removed text { text-decoration: line-through; }
+.lens-diff-key { margin: 4px 0; }
+.lens-key { display: inline-block; padding: 0 8px; margin-right: 4px; border-radius: 99px; border: 2px solid; }
+.lens-key-added { background: var(--good-soft); border-color: var(--good); }
+.lens-key-changed { background: var(--warn-soft); border-color: var(--warn); }
+.lens-key-removed { background: var(--bad-soft); border-color: var(--bad); border-style: dashed; text-decoration: line-through; }
 /* Map: the whole project as an icicle (editor/mapview.js), on map.html and in the editor. */
 .map { margin: 0 0 16px; }
 .map-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }

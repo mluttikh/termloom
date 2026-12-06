@@ -7,8 +7,10 @@
 // - Keyboard: the picture is one stop for Tab; the arrow keys move the selection to the nearest node in
 //   that direction, and each move is said in words (an aria-live region) for screen readers: the node,
 //   its kind and how it is connected. Escape goes back to the focus. The list in words is still there.
+// - Diff mode: with changes not yet official, "What changed" marks what they add (green), change (amber)
+//   and remove (red, dashed), compared with the official version (compare.js).
 // - Nothing moves by itself (no animation), so there is nothing to turn off for prefers-reduced-motion.
-import { RELATIONS, lensModel, lensLayout, lensSvg, lensList } from "./lens.js";
+import { RELATIONS, lensModel, lensLayout, lensSvg, lensList, diffKey } from "./lens.js";
 
 const KIND = { term: "term", class: "class", object: "relationship", datatype: "attribute", annotation: "annotation property",
   individual: "individual", external: "from another vocabulary", group: "group" };
@@ -19,8 +21,9 @@ const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
  * The Connections figure for `focus`, interactive. href(key): a node's page link; go(key): open its page.
  * Returns null when there is nothing to show (as lensFigure's "").
  */
-export function lensView(V, O, focus, { href = () => null, go = () => {}, lang } = {}) {
-  const state = states.get(focus) || states.set(focus, { open: [], hidden: [], zoom: 0 }).get(focus); // zoom 0: fit
+export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null } = {}) {
+  const state = states.get(focus) || states.set(focus, { open: [], hidden: [], zoom: 0, diff: false }).get(focus); // zoom 0: fit
+  let compared = null; // diff(): {before, changes}, once asked
   const first = lensModel(V, O, focus, { lang });
   if (!first || first.nodes.length < 2) return null;
   const all = new Set(first.edges.map((e) => e.rel)); // the kinds of relation there are, to filter
@@ -34,7 +37,8 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang }
   const status = el("p", { class: "lens-status small", "aria-live": "polite" });
   const bar = el("div", { class: "lens-bar small" });
   const words = el("details", { class: "lens-words" });
-  figure.append(tools, pane, bar, status, words);
+  const key = el("div", { class: "lens-diff" });
+  figure.append(tools, key, pane, bar, status, words);
 
   // Toolbar: a button per kind of relation (pressed: shown), zoom, and back to how it started.
   const names = new Map();
@@ -64,6 +68,19 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang }
   out.onclick = () => zoomBy(-1); inn.onclick = () => zoomBy(1); fit.onclick = () => zoomBy(0);
   reset.onclick = () => { state.open = []; state.hidden = []; state.zoom = 0; selected = focus; for (const b of tools.querySelectorAll("[aria-pressed]")) b.setAttribute("aria-pressed", "true"); draw(); };
   tools.append(spacer, out, fit, inn, reset);
+  // What changed: only when there are changes (diff() says), off until pressed.
+  if (diff) {
+    const b = el("button", { type: "button", class: "lens-chip", "aria-pressed": String(state.diff), hidden: "", title: "Show what your changes do, compared with the official version" }, "What changed");
+    b.addEventListener("click", async () => {
+      state.diff = !state.diff;
+      b.setAttribute("aria-pressed", String(state.diff));
+      if (state.diff && !compared) compared = await diff();
+      draw();
+      status.textContent = state.diff ? "Showing what changed." : "Not showing what changed.";
+    });
+    tools.prepend(b);
+    diff().then((d) => { compared = d; if (d) { b.hidden = false; if (state.diff) draw(); } }).catch(() => {});
+  }
 
   function fitZoom() {
     const svg = pane.querySelector("svg");
@@ -71,7 +88,8 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang }
   }
 
   function draw() {
-    model = lensModel(V, O, focus, { lang, open: state.open, hidden: state.hidden });
+    model = lensModel(V, O, focus, { lang, open: state.open, hidden: state.hidden, ...(state.diff && compared ? compared : {}) });
+    key.innerHTML = diffKey(model);
     if (!model.nodes.some((n) => n.key === selected)) selected = focus;
     const layout = lensLayout(model);
     pane.innerHTML = lensSvg(model, layout, { href, id: "lens-ed" });
@@ -104,7 +122,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang }
     if (n.kind === "group") {
       bar.append(button("Show them all", () => toggle(k)));
     } else {
-      if (k !== focus) bar.append(button("Go to its page", () => go(k)), " ");
+      if (k !== focus && n.diff !== "removed") bar.append(button("Go to its page", () => go(k)), " ");
       if (k !== focus) bar.append(button(isOpen(k) ? "Hide its connections" : "Show its connections", () => toggle(k)));
     }
     if (!say) return;

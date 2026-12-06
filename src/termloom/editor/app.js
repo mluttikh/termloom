@@ -14,6 +14,7 @@ import { mergePlan, moveBranchPlan, replacePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
+import { beforeModel, changesBetween } from "./compare.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -158,6 +159,25 @@ function signOut() {
   location.hash = "";
   location.reload();
 }
+
+/** Diff mode: the project as it officially is (your changed files as the backend has them officially) and
+ * what your changes do to each entity: {before, changes}, or null without changes. The official files are
+ * fetched once, until the set of changed files changes. */
+let beforeCache = null;
+async function changesNow() {
+  const paths = B ? [...changed.keys()].filter((p) => p.endsWith(".ttl")).sort() : [];
+  if (!paths.length) return null;
+  const key = JSON.stringify(paths);
+  if (!beforeCache || beforeCache.key !== key) {
+    const texts = {};
+    await Promise.all(paths.map(async (p) => { const o = await B.original(p); texts[p] = o ? o.text : null; }));
+    beforeCache = { key, was: beforeModel(V, O, texts) };
+  }
+  const changes = changesBetween(beforeCache.was, { V, O }, paths);
+  return changes.size ? { before: beforeCache.was, changes } : null;
+}
+const removedOf = ({ before, changes }) => [...changes].filter(([, d]) => d === "removed")
+  .map(([key]) => ({ key, name: before.O.name(key), kind: before.V.terms.has(key) ? "term" : before.O.items.get(key)?.kind }));
 
 async function refreshChanges() {
   if (!B) return;
@@ -420,7 +440,7 @@ function renderPage(v) {
     slots: { connections: '<div class="lens-slot"></div>' },
   });
   const slot = article.querySelector(".lens-slot");
-  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)) });
+  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null });
   if (lens) slot.replaceWith(lens);
   else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
@@ -2253,17 +2273,25 @@ function renderOntoWelcome(moduleId) {
 
 /** The Map (map.js, mapview.js): every term, or every class, of the project as an icicle, starting at
  * this module. Selecting one shows its Lens under the map. */
-function renderMap(moduleId, what) {
+async function renderMap(moduleId, what) {
   renderTree();
   editor = null;
-  const tree = mapTree(V, O, { what });
+  // With changes not yet official, the map opens on what they do (compared with the official version).
+  let compared = null;
+  if (changed.size) {
+    const hash = location.hash;
+    $("#ed-content").replaceChildren(h("h1", {}, "Map"), h("p", { class: "muted" }, "Comparing with the official version…"));
+    compared = await changesNow().catch(() => null);
+    if (location.hash !== hash) return; // gone elsewhere meanwhile
+  }
+  const tree = mapTree(V, O, { what, ...(compared ? { changes: compared.changes, removed: removedOf(compared) } : {}) });
   const start = Math.max(0, tree.keys.findIndex((k, i) => tree.kind[i] === "m" && k === moduleId));
   const hashOf = (i) => pageHash(tree.keys[i]);
   const view = mapView(tree, {
     start, noun: what,
     href: (i) => (hashOf(i) ? `#${hashOf(i)}` : null),
     open: (i) => hashOf(i) && go(hashOf(i)),
-    detail: (i) => lensView(V, O, tree.keys[i], { href: pageCtx().href, go: (k) => go(pageHash(k)) }),
+    detail: (i) => lensView(V, O, tree.keys[i], { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: compared ? changesNow : null }),
   });
   const other = what === "terms" ? "classes" : "terms";
   const hasClasses = O.classes().length > 0;

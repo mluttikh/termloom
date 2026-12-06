@@ -7,6 +7,11 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **What changed, in pictures.** With changes that aren't official yet, in the editor, and on the
+  website built for a proposal, the Connections picture and the Map show what the change does: new
+  terms and connections in green, changed ones in amber, removed ones in red and dashed (and in words,
+  for screen readers and in print). The editor compares with the official version of your changed
+  files; a proposal's website with the version it would change.
 - **The Map**: every term, or every class, of the project at once, on the website (*Map* in its menu)
   and in the editor (*Map* in the sidebar). Modules on the left, then their top terms and so on to the
   right, each as tall as what is below it; click to zoom in. Colours show what needs attention:

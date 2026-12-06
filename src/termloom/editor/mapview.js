@@ -23,6 +23,7 @@ const CATEGORY_COLOURS = {
   definition: ["--good", "--warn"],
   names: ["--good", "--warn"],
   changed: ["--accent", "--good", "--muted", "--line"],
+  changes: ["--good", "--warn", "--line"],
   structure: ["--muted", "--accent"],
 };
 
@@ -53,7 +54,10 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
     for (const k of kids) if (k !== null && k !== undefined) e.append(k);
     return e;
   };
-  const modes = Object.keys(MODES).filter((m) => m !== "changed" || tree.changed.some(Boolean));
+  // "What changed" only in diff mode (and then first); "Last changed" only with dates.
+  const hasDiff = (tree.diff || []).some(Boolean) || (tree.removed || []).length > 0;
+  const modes = Object.keys(MODES).filter((m) => (m !== "changed" || tree.changed.some(Boolean)) && (m !== "changes" || hasDiff));
+  if (hasDiff) modes.unshift(...modes.splice(modes.indexOf("changes"), 1));
   let mode = modes[0];
   let colours = mapColours(tree, mode, { today });
   const picked = new Set(); // legend entries picked out
@@ -64,6 +68,10 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
   const find = el("input", { type: "search", class: "map-find", placeholder: `Find in the map`, "aria-label": "Find in the map", autocomplete: "off" });
   const found = el("span", { class: "map-found muted small", "aria-live": "polite" });
   const legend = el("ul", { class: "map-legend", "aria-label": "Colours" });
+  const removedNote = (tree.removed || []).length
+    ? el("p", { class: "map-removed small" }, el("strong", {}, `Removed (${tree.removed.length}): `),
+      tree.removed.slice(0, 30).join(", ") + (tree.removed.length > 30 ? `, and ${tree.removed.length - 30} more` : "") + ".")
+    : null;
   const crumbs = el("nav", { class: "map-crumbs small", "aria-label": "Where you are in the map" });
   const glCanvas = el("canvas", { class: "map-gl", "aria-hidden": "true" });
   const textCanvas = el("canvas", { class: "map-text", tabindex: "0", role: "application", "aria-roledescription": "map",
@@ -72,7 +80,7 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
   const stage = el("div", { class: "map-stage" }, glCanvas, textCanvas, tip);
   const status = el("p", { class: "map-status", "aria-live": "polite" });
   const info = el("div", { class: "map-detail" });
-  root.append(el("div", { class: "map-tools" }, el("label", { class: "small" }, "Colour by ", select), find, found), legend, crumbs, stage, status, info);
+  root.append(...[el("div", { class: "map-tools" }, el("label", { class: "small" }, "Colour by ", select), find, found), legend, removedNote, crumbs, stage, status, info].filter(Boolean));
 
   // -- colours ------------------------------------------------------------------------------------
   let palette = null; // [r, g, b] per category of the mode, the group colour, the card, the ink

@@ -47,6 +47,7 @@ const GROUP_NAMES = {
   type: ["member", "members", "type", "types"],
 };
 const PRIORITY = ["rule", "property", "value", "domain", "range", "term", "related", "disjoint", ...Object.keys(RELATIONS)];
+const DIFF_WORDS = { added: "new", removed: "removed", changed: "changed" };
 const HOW = { some: "at least one", only: "only", min: "at least", max: "at most", exactly: "exactly" };
 const MAX_DEPTH = 8; // broader ones shown above the focus at most
 const SCHEMA = new Set([RDF_TYPE, RDFS("subClassOf"), RDFS("subPropertyOf"), RDFS("domain"), RDFS("range"), RDFS("isDefinedBy"),
@@ -146,17 +147,31 @@ export function edgesOf(V, O, key) {
  * - `hidden`: relation kinds not shown.
  * - A group of more than `fold` neighbours of one kind is one node, until it is opened.
  */
-export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold = 12, lang = V.s.defaultLanguage } = {}) {
-  if (!kindOf(V, O, focus)) return null;
+export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold = 12, lang = V.s.defaultLanguage, before = null, changes = null } = {}) {
+  // Diff mode (`before`: {V, O} as it was, compare.js; `changes`: its changesBetween): the edges of both,
+  // those only before marked removed and those only now added; nodes marked added, changed or removed.
+  const kind = (k) => kindOf(V, O, k) || (before && kindOf(before.V, before.O, k)) || null;
+  if (!kind(focus)) return null;
   const opened = new Set(open), off = new Set(hidden);
   const nodes = new Map(), edges = [], cache = new Map();
   let more = 0;
-  const edgesAt = (k) => cache.get(k) || cache.set(k, edgesOf(V, O, k).filter((e) => !off.has(e.rel))).get(k);
-  const name = (k) => nameOf(V, O, k, lang) || O.name(k);
+  const edgeId = (e) => `${e.from}|${e.to}|${e.rel}|${e.label}`;
+  const compute = (k) => {
+    const now = kindOf(V, O, k) ? edgesOf(V, O, k) : [];
+    if (!before) return now;
+    const was = kindOf(before.V, before.O, k) ? edgesOf(before.V, before.O, k) : [];
+    const nowIds = new Set(now.map(edgeId)), wasIds = new Set(was.map(edgeId));
+    return [...now.map((e) => (wasIds.has(edgeId(e)) ? e : { ...e, diff: "added" })), ...was.filter((e) => !nowIds.has(edgeId(e))).map((e) => ({ ...e, diff: "removed" }))];
+  };
+  const edgesAt = (k) => cache.get(k) || cache.set(k, compute(k).filter((e) => !off.has(e.rel))).get(k);
+  const name = (k) => (kindOf(V, O, k) ? nameOf(V, O, k, lang) || O.name(k) : before ? nameOf(before.V, before.O, k, lang) || before.O.name(k) : O.name(k));
   const include = (k) => {
     if (nodes.has(k)) return true;
     if (nodes.size >= max) { more++; return false; }
-    nodes.set(k, { key: k, kind: kindOf(V, O, k), name: name(k) });
+    const n = { key: k, kind: kind(k), name: name(k) };
+    const d = changes && changes.get(k);
+    if (d) n.diff = d;
+    nodes.set(k, n);
     return true;
   };
   // The neighbours of `k`, by kind of relation and direction; a big group folds into one node.
@@ -203,8 +218,8 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
       if (!nodes.has(e.from) || !nodes.has(e.to)) continue;
       const up = HIERARCHY.has(e.rel);
       if (!up && !at(e)) continue;
-      const id = up ? `${e.from}|${e.to}|${e.rel}` : e.rel === "related" || e.rel === "disjoint" ? `${[e.from, e.to].sort().join("|")}|${e.rel}` : `${e.from}|${e.to}`;
-      const b = bundled.get(id) || bundled.set(id, { from: e.from, to: e.to, rel: e.rel, labels: [] }).get(id);
+      const id = (up ? `${e.from}|${e.to}|${e.rel}` : e.rel === "related" || e.rel === "disjoint" ? `${[e.from, e.to].sort().join("|")}|${e.rel}` : `${e.from}|${e.to}`) + `|${e.diff || ""}`;
+      const b = bundled.get(id) || bundled.set(id, { from: e.from, to: e.to, rel: e.rel, labels: [], ...(e.diff ? { diff: e.diff } : {}) }).get(id);
       if (PRIORITY.indexOf(e.rel) < PRIORITY.indexOf(b.rel)) b.rel = e.rel;
       if (e.label && !b.labels.includes(e.label)) b.labels.push(e.label);
     }
@@ -437,7 +452,7 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
     }
     const up = HIERARCHY.has(e.rel);
     const marker = up ? `url(#${id}-up)` : e.rel === "related" || e.rel === "disjoint" ? "" : `url(#${id}-to)`;
-    out.push(`<path d="${d}" class="lens-e lens-${e.rel}${e.group ? " lens-to-group" : ""}"${marker ? ` marker-end="${marker}"` : ""}/>`);
+    out.push(`<path d="${d}" class="lens-e lens-${e.rel}${e.group ? " lens-to-group" : ""}${e.diff ? ` lens-${e.diff}` : ""}"${marker ? ` marker-end="${marker}"` : ""}/>`);
     const text = shortLabel(edgeText(e));
     if (text) {
       // Labels never overlap one another or a node: moved up or down a little, or left out (the list
@@ -455,12 +470,12 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
   out.push(...labels);
   for (const n of model.nodes) {
     const p = pos.get(n.key);
-    const link = n.kind === "group" ? null : href(n.key);
-    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}`;
+    const link = n.kind === "group" || n.diff === "removed" ? null : href(n.key);
+    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}${n.diff ? ` lens-d-${n.diff}` : ""}`;
     const shape = n.kind === "class" || n.kind === "external" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="${p.h / 2}"/>`
       : n.kind === "individual" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="3" class="lens-ind"/>`
       : `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7"/>`;
-    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]})` : ""}`;
+    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]})` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
     const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}`
       + `<text x="${p.w / 2}" y="${p.h / 2}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text></g>`;
     out.push(link ? `<a href="${esc(link)}" tabindex="-1">${body}</a>` : body);
@@ -481,17 +496,22 @@ export function lensList(model, { href = () => null } = {}) {
   const byKey = new Map(model.nodes.map((n) => [n.key, n]));
   const link = (k) => {
     const n = byKey.get(k);
-    const a = href(k);
+    const a = n.diff === "removed" ? null : href(k);
     return a && n.kind !== "group" ? `<a href="${esc(a)}">${esc(n.name)}</a>` : esc(n.name);
   };
   const items = [];
+  // What changed, first (diff mode).
+  for (const d of ["added", "changed", "removed"]) {
+    const ns = model.nodes.filter((n) => n.diff === d);
+    if (ns.length) items.push(`<strong>${{ added: "New", changed: "Changed", removed: "Removed" }[d]}:</strong> ${ns.map((n) => link(n.key)).join(", ")}`);
+  }
   for (const e of model.edges) {
     const how = e.labels.length ? e.labels.join(", ") : RELATIONS[e.rel]?.words || e.rel;
     const to = byKey.get(e.to);
     const text = to.kind === "group" ? `${link(e.from)} has ${esc(to.name)}`
       : byKey.get(e.from).kind === "group" ? `${link(e.to)} has ${esc(byKey.get(e.from).name)}`
       : `${link(e.from)} ${esc(how)} ${link(e.to)}`;
-    items.push(text);
+    items.push(text + (e.diff ? ` <em>(${e.diff === "added" ? "new" : "removed"})</em>` : ""));
   }
   return `<ul class="lens-list">${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
 }
@@ -501,10 +521,18 @@ export function lensList(model, { href = () => null } = {}) {
  * skips) and the same in words, folded away (screen readers and keyboards use that; the page's own lists
  * say most of it too). "" when the entity has nothing to show.
  */
-export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold } = {}) {
-  const model = lensModel(V, O, key, { lang, open, hidden, fold });
+export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold, before = null, changes = null } = {}) {
+  const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes });
   if (!model || model.nodes.length < 2) return "";
   const svg = lensSvg(model, lensLayout(model), { href, id });
   const more = model.more ? ` <span class="muted small">(${model.more} more not shown)</span>` : "";
-  return `<figure class="graph-wrap lens-wrap">${svg}<figcaption><details class="lens-words"><summary>The picture in words</summary>${lensList(model, { href })}</details>${more}</figcaption></figure>`;
+  return `<figure class="graph-wrap lens-wrap">${svg}<figcaption>${diffKey(model)}<details class="lens-words"><summary>The picture in words</summary>${lensList(model, { href })}</details>${more}</figcaption></figure>`;
+}
+
+/** The key to diff mode's colours, when the picture shows a change: "" otherwise. */
+export function diffKey(model) {
+  const has = (d) => model.nodes.some((n) => n.diff === d) || model.edges.some((e) => e.diff === d);
+  const parts = [has("added") && '<span class="lens-key lens-key-added">new</span>', has("changed") && '<span class="lens-key lens-key-changed">changed</span>',
+    has("removed") && '<span class="lens-key lens-key-removed">removed</span>'].filter(Boolean);
+  return parts.length ? `<p class="lens-diff-key small">What this change does: ${parts.join(" ")}</p>` : "";
 }

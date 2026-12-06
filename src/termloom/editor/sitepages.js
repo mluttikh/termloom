@@ -7,17 +7,24 @@ import { entity, pageHtml, entityJson, entityText } from "./page.js";
 import { toJsonLd } from "./turtle.js";
 import { lensFigure } from "./lens.js";
 import { mapTree, mapData } from "./map.js";
+import { beforeModel, changesBetween } from "./compare.js";
 
-let V = null, O = null, urls = {}, site = "";
+let V = null, O = null, urls = {}, site = "", diff = null;
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "" }) {
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {} }) {
   V = new Vocabulary(settings, files);
   O = new Ontology(V);
   O.setExternal(external);
   urls = pageUrls;
   site = siteUrl;
+  // A website for a proposal: its files as they were (`before`), so Lens and the Map show what it does.
+  diff = null;
+  if (Object.keys(before || {}).length) {
+    const was = beforeModel(V, O, before);
+    diff = { before: was, changes: changesBetween(was, { V, O }, Object.keys(before)) };
+  }
   return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
 }
 
@@ -27,15 +34,20 @@ export function mapFiles({ dates = {} }) {
   const out = {};
   for (const what of ["terms", "classes"]) {
     if (what === "classes" && !O.classes().length) continue;
-    const data = mapData(mapTree(V, O, { what, dates }), urls);
+    const data = mapData(mapTree(V, O, { what, dates, ...(diff ? { changes: diff.changes, removed: removedOf(diff) } : {}) }), urls);
     out[`map/${what}.js`] = `TermloomMap(${JSON.stringify(data)});\n`;
   }
   return out;
 }
 
+/** What a proposal removes: [{key, name, kind}]. */
+function removedOf({ before, changes }) {
+  return [...changes].filter(([, d]) => d === "removed").map(([key]) => ({ key, name: before.O.name(key), kind: before.V.terms.has(key) ? "term" : before.O.items.get(key)?.kind }));
+}
+
 /** Forget the project (after the last render), so its memory can be given back. */
 export function unload() {
-  V = O = null;
+  V = O = diff = null;
   urls = {};
 }
 
@@ -72,7 +84,7 @@ export function render({ pages }) {
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: file?.text || "",
-      slots: { connections: lensFigure(V, O, p.key, { href }), ...(p.slots || {}) },
+      slots: { connections: lensFigure(V, O, p.key, { href, ...(diff || {}) }), ...(p.slots || {}) },
     });
     const page = urls[p.key] || "";
     return {

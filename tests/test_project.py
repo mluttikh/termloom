@@ -188,6 +188,9 @@ def test_preview_build_shows_what_changes(config, tmp_path_factory):
     assert "https://acme.github.io/test-vocab/c/truck.html" in page  # link to the official version
     assert "New in this proposal" in (out / "c" / "tanker.html").read_text()
     assert "Preview of" not in (out / "index.html").read_text().split("<main")[1]  # banner sits above main
+    # Diff mode: the Connections picture and the map show what the proposal does.
+    assert "What this change does" in page and "lens-d-changed" in page and "lens-d-added" in page
+    assert '"diff":' in (out / "map" / "terms.js").read_text() and '"added"' in (out / "map" / "terms.js").read_text()
 
 
 def test_preview_needs_a_known_revision(config, tmp_path):

@@ -110,6 +110,7 @@ class Preview:
     items: list  # diff.ChangeItem
     official_url: str = ""  # address of the official site
     discussion_url: str = ""  # where to comment on the proposal
+    before: dict = field(default_factory=dict)  # changed files as they were: {path: text, or None if new}
 
     @property
     def by_subject(self) -> dict:
@@ -648,7 +649,8 @@ class SiteBuilder:
         urls = {v.iri: v.url for v in every.values()}
         pages = engine.module("sitepages")
         payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
-                   "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""}
+                   "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
+                   "before": self.preview.before if self.preview else {}}  # a proposal: Lens and Map show what it does
         unreadable = pages.call("load", payload)["unreadable"]
         if unreadable:  # Turtle the editor's parser can't read: as termloom writes it (as engine.analyze)
             by_rel = {rel(path): path for path in self.p.texts}

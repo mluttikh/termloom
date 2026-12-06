@@ -80,8 +80,13 @@ own entity, and you grow it:
   Enter opens its page, `+` shows its connections and `−` hides them again, Escape goes back to the
   page's own box. A screen reader says each box and how it is connected.
 - **The picture in words**, under it, lists every connection shown as a sentence.
+- **What changed** (there when you have changes that aren't official yet) shows what your changes do,
+  compared with the official version: new terms and connections in green, changed ones in amber,
+  removed ones in red with a dashed line. The picture in words says it too, and a removed box has no
+  page to go to.
 
-The website has the same picture, as it first appears, with every box a link to its page.
+The website has the same picture, as it first appears, with every box a link to its page. On a
+[preview of a proposal](../../concepts/previews.md) it shows what the proposal does in the same way.
 
 ### The definition assistant
 
@@ -255,6 +260,9 @@ It opens at the module you are in.
   narrower one, Left to its broader one; Enter zooms in (or opens the page of one without narrower
   ones), Escape zooms out and Home shows everything again. A screen reader says each one and where it
   is.
+
+With changes that aren't official yet, the map opens on **What changed**: your new terms in green and
+the changed ones in amber, compared with the official version, with the removed ones listed above it.
 
 The map is drawn with WebGL, so it stays smooth with tens of thousands of terms. The website has the
 same map, at *Map* in its menu.

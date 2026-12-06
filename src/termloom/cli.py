@@ -329,7 +329,10 @@ def _build(args):
         number = str(args.preview_number or "")
         official = public_url(cfg)
         discussion = f"{cfg.github.url}/pull/{number}" if number and cfg.github.enabled else ""
-        preview = Preview(number, describe_changes(base, project, compute_changes(base, project)), official, discussion)
+        now = {cfg.rel(p): t for p, t in project.texts.items()}
+        then = {cfg.rel(p): t for p, t in base.texts.items()}
+        before = {p: then.get(p) for p in sorted(set(now) | set(then)) if now.get(p) != then.get(p)}
+        preview = Preview(number, describe_changes(base, project, compute_changes(base, project)), official, discussion, before)
         if official and number:
             cfg.site_url = f"{official}{preview_path(number)}/"
     builder = SiteBuilder(project, out, preview=preview, cache=cache)
