@@ -30,10 +30,22 @@
     {% if preview.official_url and not (change and change.kind == "added") %}<a class="btn" href="{{ preview.official_url }}{{ c.url }}">Official version of this page</a>{% endif %}
     {% elif cfg.feedback.enabled %}
     <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
+    <div class="js-only">
     <button type="button" class="btn primary" data-fb-open="comment">Comment or ask a question</button>
     <button type="button" class="btn" data-fb-open="change">Suggest a change</button>
     {% if c.kind == "term" %}<button type="button" class="btn" data-fb-open="new">Propose a narrower term</button>{% endif %}
     <p class="muted small">A short form on this page; no account needed. <a href="{{ root }}feedback.html">More about feedback</a></p>
+    </div>
+    <div class="no-js">{# the form needs JavaScript: GitHub's form instead, if there is one #}
+    {% if feedback %}
+    <a class="btn primary" href="{{ feedback.comment }}">Comment or ask a question</a>
+    <a class="btn" href="{{ feedback.change }}">Suggest a change</a>
+    {% if feedback.new %}<a class="btn" href="{{ feedback.new }}">Propose a narrower term</a>{% endif %}
+    <p class="muted small">Opens a short form on GitHub with this {{ what }} already filled in. <a href="{{ root }}feedback.html">More about feedback</a></p>
+    {% else %}
+    <p class="muted small">The feedback form needs JavaScript in your browser. <a href="{{ root }}feedback.html">Other ways to give feedback</a></p>
+    {% endif %}
+    </div>
     {% elif feedback %}
     <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
     <a class="btn primary" href="{{ feedback.comment }}" target="_blank" rel="noopener">Comment or ask a question</a>

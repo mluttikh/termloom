@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import yaml
 
 CONFIG_FILE = "ontology.yaml"
+CACHE_DIR = ".termloom/cache"  # what termloom keeps between runs (it ignores itself in Git)
 
 # The maturity ladder. Keys are stored in ontology.yaml, labels are shown to people.
 STAGES: dict[str, str] = {
@@ -341,6 +343,22 @@ class Config:
 
     def scheme_iri(self, module_id: str) -> str:
         return self.base_iri + module_id
+
+    def rel(self, path: Path) -> str:
+        """`path` relative to the project's folder, with forward slashes (a path outside it: as it is). The
+        root is resolved already, so a path under it needs no resolving, nor Path objects: both are slow for
+        many files."""
+        text, root = os.fspath(path), self._root_prefix
+        if text.startswith(root):
+            return text[len(root):].replace(os.sep, "/")
+        try:
+            return Path(path).resolve().relative_to(self.root).as_posix()
+        except ValueError:
+            return text
+
+    @property
+    def _root_prefix(self) -> str:
+        return os.fspath(self.root).rstrip(os.sep) + os.sep
 
     def all_prefixes(self) -> dict[str, str]:
         """Standard prefixes, overridden by the project's own."""

@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rdflib import Graph, Literal, URIRef
+from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.namespace import RDF, SKOS
 
 from .config import Config
 from .namespaces import ADMS, STATUS_NAMES
-from .turtle import file_prefixes, parse_turtle
+from .turtle import file_prefixes, keep_literals, parse_turtle
 
 IGNORED_DIRS = {".git", "dist", "node_modules", ".venv", "__pycache__"}
+SITE_MARKER = ".termloom-site"  # in the folder of a built site: not part of the vocabulary
 
 
 @dataclass
@@ -93,21 +97,92 @@ def status_of(graph: Graph, node) -> str:
 
 
 def iter_ttl_files(root: Path) -> list[Path]:
+    """The Turtle files of the project, leaving out hidden and ignored folders (without descending into them)."""
     out = []
-    for path in sorted(root.rglob("*.ttl")):
-        rel = path.relative_to(root)
-        if any(part in IGNORED_DIRS or part.startswith(".") for part in rel.parts[:-1]):
+    for folder, dirs, files in os.walk(root):
+        if SITE_MARKER in files:  # a site termloom built (its pages have .ttl files next to them)
+            dirs[:] = []
             continue
-        out.append(path)
-    return out
+        dirs[:] = [d for d in dirs if d not in IGNORED_DIRS and not d.startswith(".")]
+        out.extend(Path(folder, f) for f in files if f.endswith(".ttl"))
+    return sorted(out)
 
 
 def is_shape_file(config: Config, path: Path) -> bool:
-    rel = path.resolve().relative_to(config.root.resolve())
-    return any(rel.parts and rel.parts[0] == s.strip("/").split("/")[0] for s in config.shapes)
+    first = config.rel(path).split("/")[0]
+    return any(first == s.strip("/").split("/")[0] for s in config.shapes)
 
 
-def load_texts(config: Config, texts: dict[Path, str]) -> LoadedProject:
+class ParseCache:
+    """What each file parsed into (its triples and prefixes), by the hash of its text, kept in a file between
+    runs: a file that didn't change isn't parsed again. JSON, so that a cache file that came with a cloned
+    repository can't run code (as a pickle could); at worst it gives wrong data, which its owner wrote."""
+
+    VERSION = 1
+
+    def __init__(self, path: Path | None):
+        self.path = path
+        self.old: dict[str, list] = {}
+        self.new: dict[str, list] = {}
+        self.terms: dict = {}
+        if path and path.is_file():
+            from . import __version__
+
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if data.get("version") == [self.VERSION, __version__]:
+                    self.old = data["files"]
+            except (OSError, ValueError, AttributeError, KeyError):  # unreadable or old: parse everything
+                self.old = {}
+
+    @staticmethod
+    def _encode(t):
+        if isinstance(t, Literal):
+            return [str(t), t.language, str(t.datatype) if t.datatype else None]
+        return ("_" if isinstance(t, BNode) else "<") + str(t)
+
+    def _decode(self, x):
+        if isinstance(x, list):
+            return Literal(x[0], lang=x[1], datatype=URIRef(x[2]) if x[2] else None)
+        t = self.terms.get(x)
+        if t is None:
+            t = self.terms[x] = BNode(x[1:]) if x[0] == "_" else URIRef(x[1:])
+        return t
+
+    def parse(self, text: str, source: str) -> Graph:
+        key = hashlib.sha1(text.encode("utf-8")).hexdigest()
+        hit = self.old.get(key)
+        if hit is None:
+            g = parse_turtle(text, source)
+            enc = self._encode
+            self.new[key] = [[[enc(s), enc(p), enc(o)] for s, p, o in g], file_prefixes(g)]
+            return g
+        triples, prefixes = hit
+        self.new[key] = hit
+        keep_literals()  # literals as they were written
+        g = Graph(bind_namespaces="none")
+        for p, ns in prefixes.items():
+            g.bind(p, ns)
+        dec = self._decode
+        g.addN((dec(s), dec(p), dec(o), g) for s, p, o in triples)
+        return g
+
+    def save(self) -> None:
+        if not self.path:
+            return
+        from . import __version__
+
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        ignore = self.path.parent / ".gitignore"  # the cache folder ignores itself: not for Git
+        if not ignore.exists():
+            ignore.write_text("*\n", encoding="utf-8")
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"version": [self.VERSION, __version__], "files": self.new}, ensure_ascii=False,
+                                  separators=(",", ":")), encoding="utf-8")
+        tmp.replace(self.path)
+
+
+def load_texts(config: Config, texts: dict[Path, str], cache: Path | None = None) -> LoadedProject:
     data, shapes = Graph(), Graph()
     prefixes = config.all_prefixes()
     project = LoadedProject(config=config, data=data, shapes=shapes, prefixes=prefixes)
@@ -116,11 +191,14 @@ def load_texts(config: Config, texts: dict[Path, str]) -> LoadedProject:
     examples = example_files(config)  # example data of competency questions: not part of the vocabulary
     from .external import files as external_files
 
-    external = set(external_files(config))
+    examples = {config.rel(p) for p in examples}
+    external = {config.rel(p) for p in external_files(config)}
+    parsed = ParseCache(cache)
     for path, text in sorted(texts.items()):
-        if Path(path).resolve() in examples:
+        rel = config.rel(path)
+        if rel in examples:
             continue
-        if Path(path).resolve() in external:  # used read-only, not part of the vocabulary
+        if rel in external:  # used read-only, not part of the vocabulary
             try:
                 project.external += parse_turtle(text, str(path))
                 project.external_texts[path] = text
@@ -128,7 +206,7 @@ def load_texts(config: Config, texts: dict[Path, str]) -> LoadedProject:
                 project.errors.append(ParseError(path, _short_error(exc)))
             continue
         try:
-            g = parse_turtle(text, str(path))
+            g = parsed.parse(text, str(path))
         except Exception as exc:  # rdflib raises several exception types
             project.errors.append(ParseError(path, _short_error(exc)))
             continue
@@ -144,12 +222,15 @@ def load_texts(config: Config, texts: dict[Path, str]) -> LoadedProject:
             for s in set(g.subjects()):
                 if isinstance(s, URIRef):
                     project.subject_files.setdefault(s, []).append(path)
+    parsed.save()
     return project
 
 
-def load_project(config: Config) -> LoadedProject:
+def load_project(config: Config, cache: Path | None = None) -> LoadedProject:
+    """The project as its files are now. `cache`: a file to keep what the files parsed into, so that the next
+    load parses only the files that changed."""
     texts = {p: p.read_text(encoding="utf-8") for p in iter_ttl_files(config.root)}
-    return load_texts(config, texts)
+    return load_texts(config, texts, cache)
 
 
 def load_project_at_revision(config: Config, rev: str) -> LoadedProject:

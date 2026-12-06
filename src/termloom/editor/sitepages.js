@@ -26,7 +26,23 @@ export function unload() {
 }
 
 /**
- * Each page, or null for a key that isn't a term, class, property or individual: {html: its <article>, ttl: its file, json:
+ * The entities a page shows (other than itself), and the broader classes of the classes among them: if one
+ * of them changes, the page may change too (an incremental build renders it again).
+ */
+function dependencies(d) {
+  const out = new Set();
+  const walk = (x) => {
+    if (typeof x === "string") { if (x !== d.key && urls[x]) out.add(x); }
+    else if (Array.isArray(x)) for (const y of x) walk(y);
+    else if (x && typeof x === "object") for (const y of Object.values(x)) walk(y);
+  };
+  walk(d);
+  for (const k of [...out]) if (O.items.get(k)?.kind === "class") for (const a of O.ancestors(k)) if (urls[a] && a !== d.key) out.add(a);
+  return [...out].sort();
+}
+
+/**
+ * Each page, or null for a key that isn't a term, class, property or individual: {html: its <article>, deps: the entities it shows (keys), ttl: its file, json:
  * its data (page.js entityJson), jsonld: its file (the page's Turtle) as JSON-LD, text: it in words (for llms-full.txt)}.
  * pages: [{key, history, repo, file, slots}], as pageHtml takes them. Pages are one folder deep (c/, o/, i/).
  */
@@ -50,6 +66,7 @@ export function render({ pages }) {
       json: JSON.stringify(entityJson(d, { V, O, page }), null, 1) + "\n",
       jsonld: JSON.stringify(toJsonLd(file ? file.triples : [], { ...V.s.prefixes, ...(file?.prefixes || {}) }), null, 1) + "\n",
       text: entityText(d, { V, O, page: page && site + page }),
+      deps: dependencies(d),
     };
   });
 }

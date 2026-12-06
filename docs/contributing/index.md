@@ -49,6 +49,24 @@ node --expose-gc scripts/bench.mjs huge            # 50,000 terms
 The model keeps its indexes up to date file by file (`setFile`); nothing on the typing path may look at
 every term or every file.
 
+`termloom build` has a budget too: under 30 seconds after one term changed, at 20,000 terms. Two
+things make that possible. `project.ParseCache` keeps what each file parsed into, by the hash of its
+text, in `.termloom/cache/parsed.json` (JSON, not pickle: a cache that came with a cloned repository
+must not be able to run code). And `SiteBuilder` keeps a record of the build (`build.json`): each file's
+hash and last commit, the entities each file is about and mentions, and each page's dependencies
+(`deps`, the entities it shows, from `sitepages.js`). The next build makes again only the pages
+`affected` gives; everything else (module pages, search, downloads, API) is made whole. When something
+every page shows changes (`fingerprint`: termloom, its templates, `ontology.yaml`, external
+ontologies, review campaigns) it builds everything. `tests/test_incremental.py` checks that a rebuild
+gives the same site as a full build, for several kinds of change. To time it:
+
+```bash
+python scripts/bench_build.py                   # first build, nothing changed, one term changed
+```
+
+Paths: use `Config.rel` for a path relative to the project, not `Path.resolve()`, which is slow on
+tens of thousands of files.
+
 ### One engine
 
 The checks of terms, classes, properties and individuals, and what a module needs for its next stage,
@@ -96,6 +114,14 @@ them in the browser, loading only the files a search needs. `assets/search.js` i
 (`engine.bundle`) with `templates/site/search/loader.js`, which loads the files with `<script>` tags so
 the search also works from disk. Tested in `tests/js/sitesearch.test.mjs`, including that it ranks as
 the Finder does.
+
+The website must work without JavaScript and be accessible. A one-line script in `base.html` adds the
+class `js` to the page; controls that need JavaScript have the class `js-only` (hidden without it), and
+their fallbacks `no-js` (links to GitHub's forms instead of the feedback form). `tests/test_site_access.py`
+checks every page of the demo's website: what a browser without JavaScript would show, the checks of
+Lighthouse's accessibility audit that can be made on HTML (names for links, buttons and fields, a
+language and title, unique ids, headings in order, lists, images) and the contrast of every colour in
+`style.css`, in light and dark mode.
 
 ### Style
 

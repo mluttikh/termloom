@@ -8,7 +8,7 @@
 <p class="muted">{{ count }} terms{% for s, n in statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if module.steward %} · steward {{ module.steward }}{% endif %}</p>
 {{ ladder(module, stages) }}
 {{ readiness_block(readiness, [], stages) }}
-<div class="toolbar">
+<div class="toolbar js-only">
   <button type="button" data-tree="open">Expand all</button>
   <button type="button" data-tree="close">Collapse all</button>
 </div>

@@ -99,7 +99,7 @@ class Terms:
         self.unique_names = {k: v[0] for k, v in names.items() if len(v) == 1}
 
     def _module_of_path(self, path: Path) -> str:
-        rel = path.resolve().relative_to(self.cfg.root.resolve()).as_posix()
+        rel = self.cfg.rel(path)
         for m in self.cfg.modules:
             if rel.startswith(m.path.strip("/") + "/"):
                 return m.id

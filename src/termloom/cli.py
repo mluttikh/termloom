@@ -12,7 +12,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
-from .config import STAGES, ConfigError, load_config
+from .config import CACHE_DIR, STAGES, ConfigError, load_config
 
 
 def _config(args):
@@ -304,7 +304,8 @@ def _build(args):
 
     cfg = _config(args)
     out = Path(args.out).resolve() if args.out else cfg.root / "dist" / "site"
-    project = load_project(cfg)
+    cache = cfg.root / CACHE_DIR  # what the last build read and made: the next one does only what changed
+    project = load_project(cfg, cache=cache / "parsed.json")
     if project.errors:
         for e in project.errors:
             print(f"ERROR    {e.path.relative_to(cfg.root)}: {e.message}", file=sys.stderr)
@@ -331,10 +332,12 @@ def _build(args):
         preview = Preview(number, describe_changes(base, project, compute_changes(base, project)), official, discussion)
         if official and number:
             cfg.site_url = f"{official}{preview_path(number)}/"
-    builder = SiteBuilder(project, out, preview=preview)
-    n = builder.build()
+    builder = SiteBuilder(project, out, preview=preview, cache=cache)
+    n = builder.build(full=getattr(args, "full", False))
     extra = f" and {builder.ontology_pages} ontology pages (classes, properties, individuals)" if builder.ontology_pages else ""
-    print(f"Built {n} term pages{extra} in {out}")
+    total = n + builder.ontology_pages
+    redone = f" ({builder.rendered} of them made again, the rest unchanged)" if builder.rendered < total else ""
+    print(f"Built {n} term pages{extra} in {out}{redone}")
     return out
 
 
@@ -1020,6 +1023,8 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--preview-base", metavar="REF",
                        help="build a preview of the changes since this Git revision, e.g. origin/main")
         s.add_argument("--preview-number", metavar="N", help="pull-request number of the preview")
+        s.add_argument("--full", action="store_true",
+                       help="make every page again (by default only the pages a change may affect, after a first build)")
         if name == "serve":
             s.add_argument("--port", type=int, default=8000, help="port on this computer")
             s.add_argument("--no-browser", action="store_true", help="don't open a browser")

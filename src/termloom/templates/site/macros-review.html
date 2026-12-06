@@ -3,9 +3,13 @@
 <div class="rv-buttons" data-rv-mark="{{ campaign.id }}|{{ c.iri }}">
   {% if cfg.feedback.enabled %}
   {% for verdict in ["Looks good", "Needs a change"] %}
-  <button type="button" class="btn{% if loop.first %} primary{% endif %}" data-rv-open="{{ verdict }}" data-campaign="{{ campaign.id }}"
+  <button type="button" class="btn js-only{% if loop.first %} primary{% endif %}" data-rv-open="{{ verdict }}" data-campaign="{{ campaign.id }}"
           data-term="{{ c.iri }}" data-label="{{ c.label }}" data-definition="{{ c.definition }}" data-url="{{ c.url }}">{{ verdict }}</button>
   {% endfor %}
+  {% if links %}{# the form needs JavaScript: GitHub's form instead #}
+  <a class="btn primary no-js" href="{{ links['Looks good'] }}">Looks good</a>
+  <a class="btn no-js" href="{{ links['Needs a change'] }}">Needs a change</a>
+  {% else %}<span class="muted small no-js">Giving a verdict needs JavaScript in your browser.</span>{% endif %}
   {% elif links %}
   <a class="btn primary" href="{{ links['Looks good'] }}" target="_blank" rel="noopener" data-rv-link="Looks good">Looks good</a>
   <a class="btn" href="{{ links['Needs a change'] }}" target="_blank" rel="noopener" data-rv-link="Needs a change">Needs a change</a>
@@ -20,9 +24,10 @@
 {% if preview and preview.number and cfg.feedback.enabled %}
 <div class="rv-buttons" data-rv-mark="pr-{{ preview.number }}|{{ c.iri if c else '' }}">
   {% for verdict in ["Looks good", "Needs a change"] %}
-  <button type="button" class="btn{% if loop.first %} primary{% endif %}" data-rv-open="{{ verdict }}" data-pull="{{ preview.number }}"
+  <button type="button" class="btn js-only{% if loop.first %} primary{% endif %}" data-rv-open="{{ verdict }}" data-pull="{{ preview.number }}"
           data-term="{{ c.iri if c else '' }}" data-label="{{ c.label if c else 'this proposal' }}" data-definition="{{ c.definition if c else '' }}" data-url="{{ c.url if c else 'changes.html' }}">{{ verdict }}</button>
   {% endfor %}
+  {% if preview.discussion_url %}<a class="btn no-js" href="{{ preview.discussion_url }}">Discuss this proposal</a>{% endif %}
   <span class="rv-mine muted small" hidden></span>
 </div>
 {% endif %}

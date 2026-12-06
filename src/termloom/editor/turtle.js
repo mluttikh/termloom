@@ -520,7 +520,12 @@ export function toJsonLd(triples, prefixes = {}) {
     }
     return v;
   };
-  const id = (term) => (term.t === "bnode" ? `_:${term.v}` : short(term.v));
+  const blanks = new Map(); // blank nodes by their order in the file, not the parser's count across files
+  const id = (term) => {
+    if (term.t !== "bnode") return short(term.v);
+    if (!blanks.has(term.v)) blanks.set(term.v, `_:b${blanks.size}`);
+    return blanks.get(term.v);
+  };
   const nodes = new Map();
   for (const [s, p, o] of triples) {
     const key = id(s);

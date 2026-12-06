@@ -7,6 +7,15 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Quick rebuilds of big websites.** After the first build, `termloom build` makes again only the
+  pages a change may affect, and reads again only the files that changed: at 20,000 terms, one term
+  changed builds in under 30 seconds (the first build in about a minute). `--full` makes every page
+  again. What it keeps is in `.termloom/cache/`, which Git ignores. `scripts/bench_build.py` times it.
+- **The website works without JavaScript**: the search box, the feedback form and other controls that
+  need it aren't shown then, and the feedback buttons open GitHub's form instead. Every page is checked
+  for accessibility, including contrast in dark mode, where the primary buttons, status badges and
+  review banner were too hard to read.
+
 - **The website's search finds as the editor does**: other names and other languages, a typo, words in
   the definition, best first, as the Finder ranks. Its index is split into small files and a search
   loads only those it needs: under 300 KB (about 40 KB compressed) per search at 20,000 terms, where
@@ -207,6 +216,10 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Changed
 
+- **A page's footer says when that page changed** (the last commit of its file), not when the site was
+  built, so a page stays the same from build to build until it changes. The JSON-LD download of the
+  whole vocabulary is written by termloom itself, in order, and is smaller; its feedback links carry
+  the page's own version.
 - **Saving in `termloom edit` is quick on big projects.** The editor checks what you saved itself, with
   the same checks as `termloom validate`, instead of the local server validating the whole project
   after every save (27 s per save with 20,000 terms; now about 0.1 s). The editor also starts at once:

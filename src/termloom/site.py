@@ -22,10 +22,10 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from . import __version__
-from .config import STAGES, Config, Module
+from .config import CONFIG_FILE, STAGES, Config, Module
 from .history import contributors, project_history
-from .project import LoadedProject, status_of
-from .turtle import serialize
+from .project import SITE_MARKER, LoadedProject, status_of
+from .turtle import serialize, to_jsonld
 
 
 @dataclass
@@ -126,8 +126,12 @@ class TreeNode:
 
 
 class SiteBuilder:
-    def __init__(self, project: LoadedProject, out: Path, preview: Preview | None = None):
+    def __init__(self, project: LoadedProject, out: Path, preview: Preview | None = None, cache: Path | None = None):
+        """`cache`: a folder to keep a record of the build in (not `out`, which is published), so that the next
+        build into `out` renders only the pages that changed."""
         self.p = project
+        self.cache = cache
+        self.rendered = 0  # entity pages rendered by the last build (all, or those that changed)
         self.preview = preview
         self.cfg: Config = project.config
         self.out = out
@@ -270,7 +274,6 @@ class SiteBuilder:
             narrower=self.sort_refs([self.ref(n, root) for n in self.narrower.get(c, set())]),
             related=self.sort_refs([self.ref(r, root) for r in set(self.g.objects(c, SKOS.related)) | set(self.g.subjects(SKOS.related, c))]),
             status=status_of(self.g, c),
-            path=self.first_path(c, root),
             file=str(file.relative_to(self.cfg.root)) if file else "",
         )
 
@@ -353,14 +356,15 @@ class SiteBuilder:
         return sorted(tops, key=lambda n: n.ref.label.lower())
 
     # -- feedback ----------------------------------------------------------------
-    def feedback_links(self, v: ConceptView | OntoView) -> dict[str, str]:
+    def feedback_links(self, v: ConceptView | OntoView, version: str = "") -> dict[str, str]:
+        """`version`: of the page (the last change of its file), else the site's."""
         gh = self.cfg.github
         if not gh.enabled:
             return {}
         base = f"{gh.url}/issues/new?"
         page = (self.cfg.site_url.rstrip("/") + "/" + v.url) if self.cfg.site_url else v.url
         term = f"{v.label} ({v.iri})"
-        common = {"concept": term, "page": page, "version": self.version or "unknown"}
+        common = {"concept": term, "page": page, "version": version or self.version or "unknown"}
 
         def url(template: str, title: str, **fields) -> str:
             return base + urlencode({"template": template, "title": title, **common, **fields})
@@ -385,6 +389,9 @@ class SiteBuilder:
                 for verdict in ("Looks good", "Needs a change", "Not sure")}
 
     def review_items(self, views: dict, campaign) -> list[dict]:
+        for t in campaign.terms:  # where each term sits: only review pages show it
+            if t in views and not views[t].path:
+                views[t].path = self.first_path(t, "../")
         return [{"c": views[t], "links": self.review_links(views[t], campaign)} for t in campaign.terms if t in views]
 
     def repo_links(self, v: ConceptView | OntoView) -> dict[str, str]:
@@ -402,12 +409,9 @@ class SiteBuilder:
     def published_graph(self) -> Graph:
         """The data plus derived inverse links, for consumers."""
         g = Graph()
-        for t in self.g:
-            g.add(t)
-        for c, b in self.g.subject_objects(SKOS.broader):
-            g.add((b, SKOS.narrower, c))
-        for c, s in self.g.subject_objects(SKOS.topConceptOf):
-            g.add((s, SKOS.hasTopConcept, c))
+        g.addN((*t, g) for t in self.g)
+        g.addN((b, SKOS.narrower, c, g) for c, b in self.g.subject_objects(SKOS.broader))
+        g.addN((s, SKOS.hasTopConcept, c, g) for c, s in self.g.subject_objects(SKOS.topConceptOf))
         if self.cfg.version:
             for s in self.g.subjects(RDF.type, SKOS.ConceptScheme):
                 g.add((s, OWL.versionInfo, Literal(self.cfg.version)))
@@ -429,10 +433,17 @@ class SiteBuilder:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(html_text, encoding="utf-8")
 
-    def build(self) -> int:
-        if self.out.exists():
+    def build(self, full: bool = False) -> int:
+        """Build the site into `out`. With a cache (and not `full`), a build into the same `out` as the last one
+        renders only the entity pages that may have changed (see `affected`); the rest of the site is made
+        again. Anything that changes every page (settings, templates, termloom, campaigns) builds it all."""
+        record = None if full or self.preview else self.load_record()
+        if self.cache:
+            (self.cache / RECORD).unlink(missing_ok=True)  # written again at the end: a build that fails leaves none
+        if record is None and self.out.exists():
             shutil.rmtree(self.out)
-        (self.out / "assets").mkdir(parents=True)
+        (self.out / "assets").mkdir(parents=True, exist_ok=True)
+        (self.out / SITE_MARKER).write_text("A website built by termloom: its .ttl files aren't the vocabulary.\n", encoding="utf-8")
         static = Path(__file__).parent / "templates" / "site" / "static"
         for f in static.iterdir():
             shutil.copy(f, self.out / "assets" / f.name)
@@ -474,19 +485,35 @@ class SiteBuilder:
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
                         sheet=sheet)
-        # Every page, and next to it the same for machines: <page>.json, .ttl and .jsonld; and llms-full.txt.
-        with (self.out / "llms-full.txt").open("w", encoding="utf-8") as full:
-            full.write(f"# {self.cfg.title}\n\n> Every term, class, property and individual, in words.\n\n")
-            for key, v, page in self.entity_pages({**views, **onto}):
-                change = self.preview.by_subject.get(v.iri) if self.preview else None
-                reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
-                self.render("entity.html", v.url, c=v, article=Markup(page["html"] if page else ""), feedback=self.feedback_links(v),
-                            repo=self.repo_links(v), change=change, reviews=reviews, what=WHAT.get(v.kind, "property"))
-                if page:
-                    stem = self.out / v.url[:-len(".html")]
-                    for ext in ("json", "ttl", "jsonld"):
-                        stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
-                    full.write(page["text"] + "\n")
+        # Every page (or, building on the last build, those that may have changed), and next to it the same for
+        # machines: <page>.json, .ttl and .jsonld.
+        items = {**views, **onto}
+        state = self.build_state(items)
+        todo = items if record is None else {k: items[k] for k in self.affected(record, state, items)}
+        if record is not None:
+            self.remove_pages(record, state)
+        texts = {k: t for k, t in (record or {}).get("texts", {}).items() if k in state["urls"]}
+        deps = {k: d for k, d in (record or {}).get("deps", {}).items() if k in state["urls"]}
+        self.rendered = 0
+        for key, v, page in self.entity_pages(todo, items):
+            changes = self.history.get(v.file) if v.file else None
+            version, changed = (changes[0].sha[:7], _day(changes[0].date)) if changes else ("", "")
+            change = self.preview.by_subject.get(v.iri) if self.preview else None
+            reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
+            self.render("entity.html", v.url, c=v, article=Markup(page["html"] if page else ""), feedback=self.feedback_links(v, version),
+                        repo=self.repo_links(v), change=change, reviews=reviews, what=WHAT.get(v.kind, "property"),
+                        page_version=version, page_changed=changed)
+            self.rendered += 1
+            if page:
+                stem = self.out / v.url[:-len(".html")]
+                for ext in ("json", "ttl", "jsonld"):
+                    stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
+                texts[str(key)], deps[str(key)] = page["text"], page["deps"]
+        with (self.out / "llms-full.txt").open("w", encoding="utf-8") as words:  # every page in words
+            words.write(f"# {self.cfg.title}\n\n> Every term, class, property and individual, in words.\n\n")
+            for key in items:
+                if str(key) in texts:
+                    words.write(texts[str(key)] + "\n")
         self.write_machine_files(modules, views, onto, downloads)
         self.render("feedback.html", "feedback.html")
         if self.campaigns:
@@ -502,26 +529,117 @@ class SiteBuilder:
             from .editing import write_editor
 
             write_editor(self.cfg, self.out / "edit", ready)
+        if self.cache and not self.preview:
+            self.save_record({**state, "texts": texts, "deps": deps})
         return len(views)
 
-    def entity_pages(self, items: dict):
-        """(key, view, page) for the page of every term, class, property and individual in `items` (key -> view):
+    # -- building on the last build --------------------------------------------------------------------
+
+    def fingerprint(self) -> str:
+        """What every page depends on: termloom and its templates, the settings, the site's address, the
+        external ontologies and the review campaigns (and which are open). When it changes, every page does."""
+        h = hashlib.sha1(__version__.encode())
+        here = Path(__file__).parent
+        for folder in (here / "templates" / "site", here / "editor"):
+            for f in sorted(folder.rglob("*")):
+                if f.is_file() and "__pycache__" not in f.parts:
+                    h.update(f.relative_to(here).as_posix().encode() + b"\0" + f.read_bytes())
+        config_file = self.cfg.root / CONFIG_FILE
+        h.update(config_file.read_bytes() if config_file.is_file() else b"")
+        h.update(self.cfg.site_url.encode())
+        from .external import files as external_files
+        from .reviews import REVIEW_DIR
+
+        reviews = self.cfg.root / REVIEW_DIR
+        for f in [*external_files(self.cfg), *(sorted(reviews.rglob("*")) if reviews.is_dir() else [])]:
+            if f.is_file():
+                h.update(f.name.encode() + b"\0" + f.read_bytes())
+        h.update(",".join(sorted(c.id for c in self.campaigns if c.active())).encode())
+        return h.hexdigest()
+
+    def build_state(self, items: dict) -> dict:
+        """What the site is built from, file by file: the content and last commit of each file (`files`), the
+        entities it is about (`subjects`) and those it mentions (`mentions`), and each entity's page (`urls`)."""
+        files, subjects, mentions = {}, {}, {}
+        for path, text in self.p.texts.items():
+            rel = self.cfg.rel(path)
+            changes = self.history.get(rel)
+            files[rel] = hashlib.sha1(text.encode("utf-8")).hexdigest() + ":" + (changes[0].sha if changes else "")
+            g = self.p.files.get(path)
+            if g is None:
+                continue
+            subjects[rel] = sorted({str(x) for x in g.subjects() if isinstance(x, URIRef)})
+            mentions[rel] = sorted({str(x) for t in g for x in t if isinstance(x, URIRef)})
+        return {"fingerprint": self.fingerprint(), "out": str(self.out), "files": files, "subjects": subjects,
+                "mentions": mentions, "urls": {str(k): v.url for k, v in items.items()}}
+
+    def load_record(self) -> dict | None:
+        """The record of the last build into this `out`, if building on it is safe."""
+        if not self.cache or not (self.cache / RECORD).is_file() or not (self.out / "index.html").is_file():
+            return None
+        try:
+            record = json.loads((self.cache / RECORD).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if record.get("out") != str(self.out) or record.get("fingerprint") != self.fingerprint():
+            return None
+        return record
+
+    def save_record(self, record: dict) -> None:
+        self.cache.mkdir(parents=True, exist_ok=True)
+        tmp = self.cache / (RECORD + ".tmp")
+        tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.cache / RECORD)
+
+    def affected(self, record: dict, state: dict, items: dict) -> set:
+        """The entities whose page may differ from the last build: those of the files that changed, those
+        those files mention (and their broader classes), and the pages that showed any of them. A class is
+        followed further than a term: its subclasses show its rules and the properties of its domain."""
+        old, new = record, state
+        changed = {f for f in old["files"].keys() | new["files"].keys() if old["files"].get(f) != new["files"].get(f)}
+        pages = new["urls"].keys() | old["urls"].keys()
+        own, mentioned = set(), set()
+        for f in changed:
+            for side in (old, new):
+                own.update(side["subjects"].get(f, ()))
+                mentioned.update(side["mentions"].get(f, ()))
+        own |= {k for k in pages if old["urls"].get(k) != new["urls"].get(k)}  # new, gone or moved
+        own &= pages
+        mentioned &= pages
+        classes = {str(c) for c in self.classes}
+        for k in [k for k in own | mentioned if k in classes]:
+            mentioned |= {str(a) for a in self.g.transitive_objects(URIRef(k), RDFS.subClassOf) if str(a) in classes}
+        showed: dict[str, set] = {}
+        for page, keys in old.get("deps", {}).items():
+            for k in keys:
+                showed.setdefault(k, set()).add(page)
+        out = own | mentioned
+        for k in own | (mentioned & classes):
+            out |= showed.get(k, set())
+        return {k for k in items if str(k) in out}
+
+    def remove_pages(self, record: dict, state: dict) -> None:
+        """Delete the pages (and their data) of entities that are gone or got another address."""
+        for k, url in record["urls"].items():
+            if state["urls"].get(k) != url:
+                stem = self.out / url[:-len(".html")]
+                for ext in (".html", ".json", ".ttl", ".jsonld"):
+                    stem.with_suffix(ext).unlink(missing_ok=True)
+
+    def entity_pages(self, items: dict, every: dict | None = None):
+        """(key, view, page) for the page of every term, class, property and individual in `items` (key -> view;
+        `every`: all of them, to link to, when `items` are only some):
         the editor's entity page (editor/page.js, run by the checks engine), so the website and the editor show
         the same page. page: {html: its <article>, json, ttl, jsonld, text} (editor/sitepages.js render). A few
         hundred at a time, so a big site's pages aren't all in memory."""
+        if not items:
+            return
         from . import engine
         from .editing import external_data, settings
 
-        root = self.cfg.root.resolve()
-
-        def rel(path: Path) -> str:
-            try:
-                return path.resolve().relative_to(root).as_posix()
-            except ValueError:
-                return str(path)
-
+        rel = self.cfg.rel
         files = {rel(path): text for path, text in self.p.texts.items()}
-        urls = {v.iri: v.url for v in items.values()}
+        urls = {v.iri: v.url for v in (every or items).values()}
         pages = engine.module("sitepages")
         payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
                    "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""}
@@ -560,6 +678,7 @@ class SiteBuilder:
                     "page": v.url, "json": f"{stem}.json", "ttl": f"{stem}.ttl", "jsonld": f"{stem}.jsonld"}
 
         api = self.out / "api" / "m"
+        shutil.rmtree(api, ignore_errors=True)  # a module that is gone: its file too
         api.mkdir(parents=True, exist_ok=True)
         index = {"title": self.cfg.title, "description": self.cfg.description or None, "version": self.cfg.version or None,
                  "site": site or None, "modules": [], "downloads": [f"downloads/{d['name']}" for d in downloads],
@@ -606,7 +725,9 @@ class SiteBuilder:
         ttl = serialize(g, self.p.prefixes, self.cfg.languages)
         (d / f"{name}.ttl").write_text(ttl, encoding="utf-8")
         files.append({"name": f"{name}.ttl", "label": "Turtle (RDF)"})
-        g.serialize(destination=str(d / f"{name}.jsonld"), format="json-ld", auto_compact=True)
+        with (d / f"{name}.jsonld").open("w", encoding="utf-8") as f:
+            # Without indent: much faster (the C encoder), and smaller.
+            f.write(json.dumps(to_jsonld(g, {**dict(g.namespaces()), **self.p.prefixes}), ensure_ascii=False, separators=(",", ":")))
         files.append({"name": f"{name}.jsonld", "label": "JSON-LD"})
         if len(self.p.shapes):
             (d / f"{name}-shapes.ttl").write_text(serialize(self.p.shapes, self.p.prefixes, self.cfg.languages), encoding="utf-8")
@@ -647,13 +768,14 @@ class SiteBuilder:
 
         entries = []
         for v in views.values():
-            entries.append({"l": v.label, "o": [x for lang, x in v.labels.items() if lang != self.lang],
-                            "s": [s for syns in v.synonyms.values() for s in syns], "d": v.definition,
+            entries.append({"l": v.label, "o": [x for lang, x in sorted(v.labels.items()) if lang != self.lang],
+                            "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]], "d": v.definition,
                             "u": v.url, "m": v.module.title if v.module else "", "x": v.status})
         for o in (onto or {}).values():
-            entries.append({"l": o.label, "o": [x for lang, x in o.labels.items() if lang != self.lang], "s": [],
+            entries.append({"l": o.label, "o": [x for lang, x in sorted(o.labels.items()) if lang != self.lang], "s": [],
                             "d": o.definition, "u": o.url, "x": o.status,
                             "m": (o.module.title + " · " if o.module else "") + o.kind_name.split(" (")[0].lower()})
+        shutil.rmtree(self.out / "search", ignore_errors=True)  # the last build's files: their keys may have changed
         for path, text in engine.module("sitesearch").call("indexFiles", {"entries": entries}).items():
             target = self.out / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -679,6 +801,8 @@ RewriteRule ^([coi])/([^/.]+)$ $1/$2.json [L]
 RewriteRule ^([coi])/([^/.]+)$ $1/$2.html [L]
 </IfModule>
 """
+
+RECORD = "build.json"  # in the cache folder: what the last build made, to build on it
 
 LANGUAGE_NAMES = {
     "en": "English", "nl": "Dutch", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian",

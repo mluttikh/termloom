@@ -2,6 +2,7 @@
 <html lang="{{ cfg.default_language }}">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.classList.add("js")</script>{# controls that need it show only with it (.js-only) #}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% if preview %}<meta name="robots" content="noindex">
 {% endif %}<title>{% if preview %}Preview · {% endif %}{% block title %}{{ cfg.title }}{% endblock %}</title>
@@ -18,7 +19,7 @@
       {% for m in cfg.modules %}<a href="{{ root }}m/{{ m.id }}.html">{{ m.title }}</a>{% endfor %}
       {% if active_campaigns %}<a href="{{ root }}reviews.html" class="nav-review">Reviews <span class="count">{{ active_campaigns|length }}</span></a>{% endif %}
     </nav>
-    <div class="search">
+    <div class="search js-only">
       <input id="q" type="search" placeholder="Search terms and synonyms…" autocomplete="off" aria-label="Search terms">
       <ol id="results" class="results" hidden></ol>
     </div>
@@ -38,7 +39,11 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="wrap foot">
+  {% if page_version is defined %}{# an entity page: its own version, so an unchanged page stays the same from build to build #}
+  <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% endif %}{% if page_version %} · this page: {{ page_version }}{% if page_changed %}, changed {{ page_changed }}{% endif %}{% endif %}</span>
+  {% else %}
   <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% if version %} ({{ version }}){% endif %}{% elif version %} · version {{ version }}{% endif %} · built {{ built }}</span>
+  {% endif %}
   <span><a href="{{ root }}feedback.html">How to give feedback</a> · made with termloom {{ tool_version }}</span>
 </footer>
 </body>

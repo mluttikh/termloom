@@ -53,7 +53,7 @@
 <details class="readiness panel"{% if not r.ready %} open{% endif %}>
   <summary>{% if r.next %}{% if r.ready %}Ready for the next stage: <strong>{{ stages[r.next] }}</strong>{% else %}Before the next stage, <strong>{{ stages[r.next] }}</strong>: {{ r.checks | rejectattr("ok") | rejectattr("advice") | list | length }} to do{% endif %}{% else %}Checks for this stage{% endif %}</summary>
   {% for stage, when, checks in r.groups() %}
-  <h3>{{ stages[stage] }} <span class="muted small">{{ {"now": "this stage", "next": "next stage", "earlier": "still open"}[when] }}</span></h3>
+  <h2>{{ stages[stage] }} <span class="muted small">{{ {"now": "this stage", "next": "next stage", "earlier": "still open"}[when] }}</span></h2>
   <ul class="checks">
     {% for c in checks %}
     <li class="{{ 'ok' if c.ok else 'advice' if c.advice else 'todo' }}"><span class="mark" aria-hidden="true">{{ '✓' if c.ok else '·' if c.advice else '✗' }}</span>

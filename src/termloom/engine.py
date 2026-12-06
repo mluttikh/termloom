@@ -221,13 +221,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
     from .turtle import serialize
 
     cfg = project.config
-    root = cfg.root.resolve()
-
-    def rel(path: Path) -> str:
-        try:
-            return path.resolve().relative_to(root).as_posix()
-        except ValueError:
-            return str(path)
+    rel = cfg.rel
 
     if questions is None:
         questions = run_questions(project)

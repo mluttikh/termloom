@@ -18,6 +18,11 @@ The website has:
 - the [review campaigns](reviews.md);
 - downloads of the whole vocabulary: Turtle, JSON-LD and CSV, and the SHACL rules.
 
+Every page works without JavaScript: what needs it (the search box, the feedback form, the *Copy*
+buttons) isn't shown then, and the feedback buttons open GitHub's form instead. The pages are checked
+for accessibility (names for links, buttons and fields, headings in order, contrast in light and dark
+mode) with every change to termloom.
+
 ### For programs and language models
 
 Next to every page is the same as data, at the same address with another extension:
@@ -51,7 +56,15 @@ The preview is removed when the pull request is closed.
 termloom build                                  # into dist/site/
 termloom serve                                  # build and open it
 termloom build --preview-base origin/main       # a preview of your changes since main
+termloom build --full                           # every page again
 ```
+
+The first build makes every page. After that, `termloom build` into the same folder makes again only
+the pages a change may affect: the pages of what changed, of what it mentions, and the pages that show
+any of those. A big vocabulary is quick to rebuild: at 20,000 terms the first build takes about a
+minute, a build after changing one term under 30 seconds. termloom keeps what it needs for this in
+`.termloom/cache/` in the project, which Git ignores. A change to `ontology.yaml`, the review
+campaigns or termloom itself makes every page again; so does `--full`.
 
 ## When publishing fails
 

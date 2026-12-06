@@ -274,7 +274,8 @@ termloom diff --base BASE [--head HEAD]
 Build the static website.
 
 ```
-termloom build [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview-number N]
+termloom build [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview-number N] \
+    [--full]
 ```
 
 | Argument | Meaning |
@@ -283,6 +284,7 @@ termloom build [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview
 | `--site-url` `SITE_URL` | Public URL of the site (used in feedback links) |
 | `--preview-base` `REF` | Build a preview of the changes since this Git revision, e.g. origin/main. |
 | `--preview-number` `N` | Pull-request number of the preview. |
+| `--full` | Make every page again (by default only the pages a change may affect, after a first build) |
 
 ## serve
 
@@ -290,7 +292,7 @@ Build and preview the website locally.
 
 ```
 termloom serve [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview-number N] \
-    [--port PORT] [--no-browser]
+    [--full] [--port PORT] [--no-browser]
 ```
 
 | Argument | Meaning |
@@ -299,6 +301,7 @@ termloom serve [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview
 | `--site-url` `SITE_URL` | Public URL of the site (used in feedback links) |
 | `--preview-base` `REF` | Build a preview of the changes since this Git revision, e.g. origin/main. |
 | `--preview-number` `N` | Pull-request number of the preview. |
+| `--full` | Make every page again (by default only the pages a change may affect, after a first build) |
 | `--port` `PORT` | Port on this computer. Default: `8000`. |
 | `--no-browser` | Don't open a browser. |
 

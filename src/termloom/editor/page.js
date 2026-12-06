@@ -437,7 +437,7 @@ export function pageHtml(d, ctx) {
   if (ctx.history) out.push(historyHtml(ctx.history, ctx.historyMore));
 
   out.push('<details class="expert"><summary>Technical details</summary>'
-    + `<p>${label("Identifier", `<code class="iri">${esc(d.key)}</code>`)} <button type="button" class="copy" data-copy="${esc(d.key)}">Copy</button></p>`
+    + `<p>${label("Identifier", `<code class="iri">${esc(d.key)}</code>`)} <button type="button" class="copy js-only" data-copy="${esc(d.key)}">Copy</button></p>`
     + `<p>${label("Short form", `<code>${esc(curie(V, d.key))}</code>`)}${ctx.file ? ` · ${label("File", `<code>${esc(ctx.file)}</code>`)}` : ""}</p>`
     + (ctx.repo ? `<p><a href="${esc(ctx.repo.view)}">View on GitHub</a> · <a href="${esc(ctx.repo.history)}">Change history</a> · <a href="${esc(ctx.repo.edit)}">Edit file</a></p>` : "")
     + (ctx.source ? `<pre class="source"><code>${esc(ctx.source)}</code></pre>` : "")

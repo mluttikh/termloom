@@ -103,18 +103,25 @@ class _Writer:
         self.lang_rank = {lang: i for i, lang in enumerate(languages)}
         self.refs = Counter(o for o in graph.objects() if isinstance(o, BNode))
         self.labels: dict[BNode, str] = {}
+        self._iris: dict[URIRef, tuple[str, str | None]] = {}  # each IRI written, and the prefix it used
 
     # -- terms ---------------------------------------------------------------
     def iri(self, uri: URIRef, record: bool = True) -> str:
-        s = str(uri)
+        hit = self._iris.get(uri)
+        if hit is None:
+            hit = self._iris[uri] = self._shorten(str(uri))
+        text, prefix = hit
+        if record and prefix is not None:
+            self.used.add(prefix)
+        return text
+
+    def _shorten(self, s: str) -> tuple[str, str | None]:
         for prefix, ns in self.prefixes:
             if s.startswith(ns):
                 local = s[len(ns) :]
                 if _PN_LOCAL.match(local):
-                    if record:
-                        self.used.add(prefix)
-                    return f"{prefix}:{local}"
-        return f"<{s}>"
+                    return f"{prefix}:{local}", prefix
+        return f"<{s}>", None
 
     def literal(self, lit: Literal) -> str:
         lex = str(lit)
@@ -266,3 +273,71 @@ def parse_turtle(text: str, source: str = "<string>") -> Graph:
 
 def file_prefixes(graph: Graph) -> dict[str, str]:
     return {p: str(ns) for p, ns in graph.namespaces() if p}
+
+
+_LOCAL = re.compile(r"[A-Za-z_][\w.-]*", re.ASCII)
+
+
+def to_jsonld(triples, prefixes: dict[str, str]) -> dict:
+    """The triples as JSON-LD, the way the editor writes it (turtle.js toJsonLd): one node per subject, short
+    names where a prefix fits, in order. Much faster than rdflib's JSON-LD writer, for a whole vocabulary."""
+    by_length = sorted(((p, str(ns)) for p, ns in prefixes.items() if p), key=lambda x: -len(x[1]))
+    used: dict[str, str] = {}
+    memo: dict[str, str] = {}
+
+    def short(v: str) -> str:
+        out = memo.get(v)
+        if out is None:
+            out = v
+            for p, ns in by_length:
+                if v.startswith(ns):
+                    local = v[len(ns):]
+                    if _LOCAL.fullmatch(local) and not local.endswith("."):
+                        used[p] = ns
+                        out = f"{p}:{local}"
+                        break
+            memo[v] = out
+        return out
+
+    def ident(t) -> str:
+        return f"_:{t}" if isinstance(t, BNode) else short(str(t))
+
+    nodes: dict[str, dict] = {}
+    rdf_type = str(RDF.type)
+    for s_, p_, o in triples:
+        key = ident(s_)
+        node = nodes.get(key)
+        if node is None:
+            node = nodes[key] = {"@id": key}
+        if str(p_) == rdf_type and not isinstance(o, Literal):
+            prop, value = "@type", ident(o)
+        else:
+            prop = short(str(p_))
+            if isinstance(o, Literal):
+                value = ({"@value": str(o), "@language": o.language} if o.language else
+                         {"@value": str(o), "@type": short(str(o.datatype))} if o.datatype else str(o))
+            else:
+                value = {"@id": ident(o)}
+        old = node.get(prop)
+        if old is None:
+            node[prop] = value
+        elif isinstance(old, list):
+            old.append(value)
+        else:
+            node[prop] = [old, value]
+    # In order (rdflib's order changes from run to run): nodes by id, then @id, @type and the properties by
+    # name, and the values of a property by their text.
+    graph = []
+    for k in sorted(nodes):
+        node = nodes[k]
+        for value in node.values():
+            if isinstance(value, list):
+                value.sort(key=_value_key)
+        graph.append({p: node[p] for p in sorted(node, key=lambda p: (p != "@id", p != "@type", p))})
+    return {"@context": dict(sorted(used.items())), "@graph": graph}
+
+
+def _value_key(value) -> tuple:
+    if isinstance(value, str):
+        return (0, value, "")
+    return (1, value.get("@id") or value.get("@value", ""), value.get("@language") or value.get("@type") or "")
