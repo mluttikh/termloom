@@ -1,3 +1,4 @@
+import json
 import subprocess
 
 import pytest
@@ -70,7 +71,8 @@ def test_release_files_carry_the_version(repo, tmp_path):
     release.prepare(load_config(repo), "1.0.0")
     assert main(["-C", str(repo), "release", "files", "--out", str(tmp_path / "rel")]) == 0
     names = sorted(p.name for p in (tmp_path / "rel").iterdir())
-    assert names == ["t-1.0.0-shapes.ttl", "t-1.0.0.csv", "t-1.0.0.jsonld", "t-1.0.0.ttl"]
+    assert names == ["t-1.0.0-digest.json", "t-1.0.0-shapes.ttl", "t-1.0.0.csv", "t-1.0.0.jsonld", "t-1.0.0.ttl"]
+    assert json.loads((tmp_path / "rel/t-1.0.0-digest.json").read_text())["ontology"]["version"] == "1.0.0"
     g = Graph().parse(tmp_path / "rel/t-1.0.0.ttl")
     assert (URIRef("https://example.org/test/fleet"), OWL.versionInfo, Literal("1.0.0")) in g
     assert (tmp_path / "release-notes.md").read_text().startswith("The first release")
@@ -113,7 +115,8 @@ def test_publish_creates_the_release_once(repo, tmp_path):
                        "target_commitish": "abc123"}
     uploads = [(u, t) for m, u, t, _ in calls[2:]]
     assert ("https://uploads.github.com/repos/acme/test-vocab/releases/1/assets?name=t-1.0.0.ttl", "text/turtle") in uploads
-    assert len(uploads) == len(files) == 4
+    assert ("https://uploads.github.com/repos/acme/test-vocab/releases/1/assets?name=t-1.0.0-digest.json", "application/json") in uploads
+    assert len(uploads) == len(files) == 5
     assert release.publish(cfg, api, files, "", "") is None  # released already: nothing to do
 
 

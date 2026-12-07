@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mluttikh.github.io/termloom/schemas/ontology-digest-1.schema.json",
+  "title": "Ontology digest, version 1",
+  "description": "Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as <prefix>-<version>-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. IRIs are written in full.",
+  "type": "object",
+  "required": ["format", "ontology", "entities"],
+  "properties": {
+    "format": {"const": "ontology-digest/1", "description": "The format and its major version."},
+    "ontology": {
+      "type": "object",
+      "description": "The ontology the entities belong to.",
+      "required": ["title", "languages", "defaultLanguage", "prefixes", "modules"],
+      "properties": {
+        "title": {"type": "string", "description": "Its name."},
+        "description": {"type": "string", "description": "What it covers."},
+        "version": {"type": ["string", "null"], "description": "The version this digest is of (ontology.yaml's version), or null for an unreleased build."},
+        "site": {"type": ["string", "null"], "description": "The address of its website, ending in /; each entity's page is relative to it. Null when the project doesn't set one."},
+        "languages": {"type": "array", "items": {"type": "string"}, "description": "The languages it is written in, the main one first."},
+        "defaultLanguage": {"type": "string", "description": "The main language."},
+        "prefixes": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Short names for namespaces, to show IRIs as CURIEs. The IRIs in this file are never shortened."},
+        "modules": {
+          "type": "array",
+          "description": "Its modules (each a SKOS concept scheme).",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "iri"],
+            "properties": {
+              "id": {"type": "string", "description": "The module's id, as entities refer to it."},
+              "title": {"type": "string", "description": "Its name."},
+              "iri": {"type": "string", "description": "Its IRI (the concept scheme)."}
+            }
+          }
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "description": "Every term, class, property and individual, sorted by IRI. Deprecated and withdrawn ones stay, with their replacement.",
+      "items": {"$ref": "#/$defs/entity"}
+    }
+  },
+  "$defs": {
+    "texts": {
+      "type": "object",
+      "additionalProperties": {"type": "string"},
+      "description": "Text by language code; \"\" for text without a language."
+    },
+    "iris": {"type": "array", "items": {"type": "string"}, "description": "IRIs, sorted."},
+    "entity": {
+      "type": "object",
+      "required": ["iri", "kind", "name", "page"],
+      "properties": {
+        "iri": {"type": "string", "description": "Its IRI."},
+        "kind": {"enum": ["term", "class", "object", "datatype", "annotation", "property", "individual"], "description": "term (a SKOS concept), class, object (a property linking things), datatype (a property holding a value), annotation, property (of no declared kind) or individual."},
+        "module": {"type": "string", "description": "The id of the module it belongs to."},
+        "name": {"$ref": "#/$defs/texts", "description": "Its name, by language."},
+        "definition": {"$ref": "#/$defs/texts", "description": "Its definition, by language."},
+        "status": {"enum": ["draft", "approved", "deprecated", "withdrawn"], "description": "Where it is in its life. Deprecated: still understood, no longer to be used. Withdrawn: should never have been used. Absent when the project doesn't record one."},
+        "replacedBy": {"$ref": "#/$defs/iris", "description": "What to use instead (dcterms:isReplacedBy)."},
+        "why": {"type": "string", "description": "Why it was deprecated or withdrawn, in the words of its history note."},
+        "page": {"type": "string", "description": "Its page, relative to ontology.site."},
+        "otherNames": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "A term's synonyms (skos:altLabel), by language."},
+        "broader": {"$ref": "#/$defs/iris", "description": "A term's broader terms. A term's narrower terms are those that name it here."},
+        "schemes": {"$ref": "#/$defs/iris", "description": "The concept schemes a term is in."},
+        "classes": {"$ref": "#/$defs/iris", "description": "The classes that model a term."},
+        "terms": {"$ref": "#/$defs/iris", "description": "The terms a class or property models (dcterms:subject)."},
+        "superclasses": {"$ref": "#/$defs/iris", "description": "A class's named superclasses."},
+        "domain": {"$ref": "#/$defs/iris", "description": "The named classes a property applies to: the members of a union, each listed."},
+        "range": {"$ref": "#/$defs/iris", "description": "The named classes or datatypes of a property's values; for a restricted datatype (a whole number of at least 0), its base datatype."},
+        "superproperties": {"$ref": "#/$defs/iris", "description": "A property's broader properties."},
+        "inverse": {"$ref": "#/$defs/iris", "description": "A property's inverses, either way round."},
+        "types": {"$ref": "#/$defs/iris", "description": "The classes an individual is a member of."}
+      }
+    }
+  }
+}

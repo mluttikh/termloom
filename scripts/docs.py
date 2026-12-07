@@ -270,8 +270,66 @@ def labels() -> str:
     return "\n".join(out)
 
 
+# -- the ontology digest ----------------------------------------------------------------------------
+
+DIGEST_SCHEMA = ROOT / "src/termloom/schemas/ontology-digest-1.schema.json"
+
+
+def digest() -> str:
+    """The ontology digest's reference: its fields from the JSON Schema, and a few entities of the example's."""
+    import json
+    import tempfile
+
+    from termloom.config import load_config
+    from termloom.digest import make
+    from termloom.project import load_project
+    from termloom.site import SiteBuilder
+
+    schema = json.loads(DIGEST_SCHEMA.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as tmp:
+        sb = SiteBuilder(load_project(load_config(ROOT / "examples/acme-logistics")), Path(tmp))
+        example = make(sb)
+
+    def rows(props: dict, required: list[str]) -> list[str]:
+        out = ["| Field | Required | Meaning |", "| --- | --- | --- |"]
+        for name, spec in props.items():
+            out.append(f"| `{name}` | {'yes' if name in required else ''} | {cell(spec.get('description', ''))} |")
+        return out
+
+    onto = schema["properties"]["ontology"]
+    entity = schema["$defs"]["entity"]
+    picked = [e for e in example["entities"] if e["iri"].rsplit("/", 1)[-1] in
+              ("Shipment", "hasShipper", "grossWeight", "road-transport", "package-unit")]
+    sample = {"format": example["format"],
+              "ontology": {k: v for k, v in example["ontology"].items() if k not in ("prefixes", "modules")},
+              "entities": picked}
+    lines = [header("src/termloom/schemas/ontology-digest-1.schema.json") + "# Ontology digest", "",
+             cell(sentence(schema["description"])), "",
+             "The format is described by a JSON Schema: "
+             "[ontology-digest-1.schema.json](../schemas/ontology-digest-1.schema.json). "
+             "Its address is its `$id`, `" + schema["$id"] + "`.", "",
+             "## Using it", "",
+             "- Pin a version: copy the release's `-digest.json` into your repository, so checks are offline and "
+             "an update arrives as a diff. Each entity is on a line of its own, so the diff is per entity.",
+             "- Refuse a `format` whose major version you don't know; ignore fields you don't know.",
+             "- A term's narrower terms are the terms that name it in `broader`.",
+             "- An entity's page is `ontology.site` followed by its `page`.",
+             "- A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`.", "",
+             "## The file", "", *rows(schema["properties"], schema["required"]), "",
+             "## `ontology`", "", *rows(onto["properties"], onto["required"]), "",
+             "## Each entity", "",
+             "Fields that don't apply to an entity's kind, or that it has no value for, are left out.", "",
+             *rows(entity["properties"], entity["required"]), "",
+             "## Example", "", "Five entities of the example project's digest (prefixes and modules left out):", "",
+             "```json", json.dumps(sample, ensure_ascii=False, indent=1, sort_keys=True), "```"]
+    return "\n".join(lines)
+
+
 PAGES = {"commands.md": commands, "settings.md": settings, "validation-rules.md": rules,
-         "workflows.md": workflows, "variables.md": variables, "labels-and-forms.md": labels}
+         "workflows.md": workflows, "variables.md": variables, "labels-and-forms.md": labels,
+         "ontology-digest.md": digest}
+# Files the documentation serves as they are: the JSON Schemas, at the address in their $id.
+COPIES = {ROOT / "docs/schemas/ontology-digest-1.schema.json": DIGEST_SCHEMA}
 
 
 def main() -> int:
@@ -286,6 +344,14 @@ def main() -> int:
         stale.append(name)
         if not check:
             path.write_text(text, encoding="utf-8")
+    for target, source in COPIES.items():
+        text = source.read_text(encoding="utf-8")
+        if target.exists() and target.read_text(encoding="utf-8") == text:
+            continue
+        stale.append(str(target.relative_to(ROOT)))
+        if not check:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
     if check and stale:
         print(f"Out of date: {', '.join(stale)}. Run `python scripts/docs.py` and commit the result.")
         return 1

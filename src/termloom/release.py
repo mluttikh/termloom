@@ -184,7 +184,7 @@ def section(config: Config, version: str) -> str:
 
 # -- publishing on GitHub ----------------------------------------------------------------------------
 
-CONTENT_TYPES = {".ttl": "text/turtle", ".jsonld": "application/ld+json", ".csv": "text/csv"}
+CONTENT_TYPES = {".ttl": "text/turtle", ".jsonld": "application/ld+json", ".csv": "text/csv", ".json": "application/json"}
 
 
 def publish(config: Config, api, files: list[Path], notes_text: str, target: str = "") -> dict | None:
@@ -215,12 +215,15 @@ def publish(config: Config, api, files: list[Path], notes_text: str, target: str
 # -- release files -----------------------------------------------------------------------------------
 
 def write_files(project: LoadedProject, out: Path) -> list[Path]:
-    """The release files: <prefix>-<version>.ttl, .jsonld, .csv and -shapes.ttl (if there are SHACL rules)."""
+    """The release files: <prefix>-<version>.ttl, .jsonld, .csv, -shapes.ttl (if there are SHACL rules) and
+    -digest.json (the ontology digest, for tools that bind data to it: see digest.py)."""
+    from .digest import write as write_digest
     from .site import SiteBuilder
 
     cfg = project.config
     name = f"{cfg.prefix}-{cfg.version}" if cfg.version else cfg.prefix
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        files = SiteBuilder(project, Path(tmp)).write_downloads(out, name)
-    return [out / f["name"] for f in files]
+        builder = SiteBuilder(project, Path(tmp))
+        files = [out / f["name"] for f in builder.write_downloads(out, name)]
+    return [*files, write_digest(builder, out / f"{name}-digest.json")]

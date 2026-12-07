@@ -589,6 +589,9 @@ class SiteBuilder:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
         self.write_machine_files(modules, views, onto, downloads, picker)
+        from .digest import write as write_digest
+
+        write_digest(self, self.out / "api" / "digest.json")  # for tools that bind data to the ontology
         self.render("feedback.html", "feedback.html")
         if self.campaigns:
             self.render("reviews.html", "reviews.html", campaigns=self.campaigns)
@@ -902,7 +905,7 @@ class SiteBuilder:
         api.mkdir(parents=True, exist_ok=True)
         index = {"title": self.cfg.title, "description": self.cfg.description or None, "version": self.cfg.version or None,
                  "site": site or None, "modules": [], "downloads": [f"downloads/{d['name']}" for d in downloads],
-                 "llms": "llms.txt"}
+                 "llms": "llms.txt", "digest": "api/digest.json"}
         if picker:
             index["picker"] = {"script": "assets/picker.js", "page": "picker.html", "modules": picker}
         everything = sorted([*views.values(), *onto.values()], key=lambda v: (v.label.lower(), v.url))

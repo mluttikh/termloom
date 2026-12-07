@@ -11,6 +11,7 @@ termloom's code and templates, so they match the version they were published wit
 | [Workflows](workflows.md) | The GitHub workflows of a project: when they run and what they may do. |
 | [Company variables](variables.md) | Repository and organisation variables the workflows read. |
 | [Labels and issue forms](labels-and-forms.md) | The feedback labels and the fields of each form. |
+| [Ontology digest](ontology-digest.md) | The file tools that bind data to the ontology read: every field. |
 
 ## Files of a project
 

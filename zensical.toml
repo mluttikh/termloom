@@ -83,6 +83,7 @@ nav = [
     "reference/workflows.md",
     "reference/variables.md",
     "reference/labels-and-forms.md",
+    "reference/ontology-digest.md",
   ] },
   { "Changelog" = "changelog.md" },
   { "Contributing" = ["contributing/index.md", "contributing/usability-tests.md"] },

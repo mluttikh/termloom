@@ -46,6 +46,9 @@ Classes and properties are under `o/`, individuals under `i/`. Each page links t
   properties and individuals with the addresses of their pages and data;
 - `api/picker/<module>.json` and `assets/picker.js`: the [term picker](../engineers/term-picker.md), for
   forms on other websites; `picker.html` shows how to use it, and `_headers` lets other sites read `api/`;
+- `api/digest.json`: the [ontology digest](../../reference/ontology-digest.md), every term, class,
+  property and individual in one file, with what a tool that binds data to the vocabulary needs: names,
+  definitions, status and replacement, broader terms, domains and ranges;
 - `llms.txt` ([llmstxt.org](https://llmstxt.org)): what the vocabulary is and where to find what, for
   language models; `llms-full.txt` has every term, class and property in words;
 - `.htaccess`: on an Apache server, a page's address without `.html` gives what the client asks for,

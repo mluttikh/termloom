@@ -51,6 +51,7 @@ Git tag (`v1.0.0`), and a GitHub release with the notes and these files:
 | `<prefix>-1.0.0.jsonld` | The same, as JSON-LD. |
 | `<prefix>-1.0.0.csv` | The terms as a table. |
 | `<prefix>-1.0.0-shapes.ttl` | The SHACL rules, if there are any. |
+| `<prefix>-1.0.0-digest.json` | The [ontology digest](../../reference/ontology-digest.md): what tools that bind data to the vocabulary read, one entity a line. Pin it in the data's repository. |
 
 The workflow runs whenever `ontology.yaml` changes on the main branch, and does nothing if the release
 for its version exists already. You can also start it by hand from the *Actions* tab. It needs no

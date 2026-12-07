@@ -7,6 +7,12 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Ontology digest.** Every build writes `api/digest.json`, and every release adds
+  `<prefix>-<version>-digest.json`: every term, class, property and individual with what a tool that
+  binds data to the vocabulary needs (names, definitions, status, replacement and why, broader terms,
+  which class models which term, domains and ranges), one entity a line. Its format, `ontology-digest/1`,
+  is described by a JSON Schema. The first part of binding data: varda reads it to check a data model
+  against the vocabulary. See [Ontology digest](reference/ontology-digest.md).
 - **Term picker.** Any web form can let people choose a term of the vocabulary: one script from the
   website and `data-termloom-picker` on a field. It finds terms as the editor's Finder does, shows
   where each sits and its definition, leads from a replaced term to its replacement, and sends the IRI.

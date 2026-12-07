@@ -1,0 +1,177 @@
+"""The ontology digest (api/digest.json, and a file of each release): everything a tool that binds data to the
+ontology needs from it, in one file, and nothing else.
+
+A data model says "this table's rows are Shipments", "this column is gross weight", "this code means Road
+transport". To check that, and to document it, a tool needs each class, property, term and individual with
+its kind, names, definition, status and replacement, how terms are ordered (broader), which class models which
+term, and a property's domain and range. Not the rules, shapes or axioms: the full ontology is in the release's
+Turtle and JSON-LD for that.
+
+A consumer pins one version of this file (varda's `varda bind pull` does), so its checks are offline and
+reproducible and an update arrives as a diff. The format is ontology-digest/1, described by
+schemas/ontology-digest-1.schema.json: a consumer refuses another major version and ignores fields it
+doesn't know. IRIs are written in full. Entities are sorted by IRI, so two builds of the same files give the
+same bytes.
+
+Deprecated and withdrawn entities stay in it as long as their files do (deprecating keeps the file), with what
+replaced them and why, so a data model bound to one learns what to use instead.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from rdflib import OWL, RDFS, SKOS, Literal, URIRef
+from rdflib.namespace import DCTERMS
+
+from .ontology import CONCEPT_LINK, _members, is_class, module_of, property_kind, types_of
+from .project import status_of
+
+if TYPE_CHECKING:
+    from .site import SiteBuilder
+
+FORMAT = "ontology-digest/1"
+SCHEMA = Path(__file__).parent / "schemas" / "ontology-digest-1.schema.json"
+WHY = re.compile(r"^(Deprecated|Withdrawn)\b")
+
+
+def _texts(g, s, *preds) -> dict[str, str]:
+    """{language: text} of the first predicate that has any; "" for text without a language."""
+    for p in preds:
+        out: dict[str, str] = {}
+        for o in sorted(g.objects(s, p), key=str):
+            if isinstance(o, Literal) and str(o).strip():
+                out.setdefault(o.language or "", " ".join(str(o).split()))
+        if out:
+            return out
+    return {}
+
+
+def _named(g, node) -> list[str]:
+    """The named classes or datatypes a domain or range is about: itself if named; the members of a union;
+    the base datatype of a restricted one (xsd:integer for 'whole number, at least 0')."""
+    if isinstance(node, URIRef):
+        return [str(node)]
+    base = g.value(node, OWL.onDatatype)
+    if isinstance(base, URIRef):
+        return [str(base)]
+    members = g.value(node, OWL.unionOf)
+    if members is not None:
+        return [x for m in _members(g, members) for x in _named(g, m)]
+    return []
+
+
+def _iris(nodes) -> list[str]:
+    return sorted({str(n) for n in nodes if isinstance(n, URIRef)})
+
+
+def make(sb: SiteBuilder) -> dict:
+    """The digest of the project a SiteBuilder is building."""
+    g, cfg = sb.g, sb.cfg
+    entities = []
+
+    def common(s, kind: str, page: str, names: dict, definition: dict) -> dict:
+        e: dict = {"iri": str(s), "kind": kind}
+        module = sb.module_of(s) if kind == "term" else module_of(cfg, g, s)
+        if module:
+            e["module"] = module.id
+        e["name"] = names or {cfg.default_language: sb.p.label(s) if kind == "term" else sb.onto_label(s)}
+        if definition:
+            e["definition"] = definition
+        status = status_of(g, s)
+        if status:
+            e["status"] = status
+        if (s, OWL.deprecated, Literal(True)) in g and status not in ("deprecated", "withdrawn"):
+            e["status"] = "deprecated"
+        replaced = _iris(g.objects(s, DCTERMS.isReplacedBy))
+        if replaced:
+            e["replacedBy"] = replaced
+        if e.get("status") in ("deprecated", "withdrawn"):
+            notes = [str(o) for o in g.objects(s, SKOS.historyNote) if isinstance(o, Literal) and WHY.match(str(o))]
+            if notes:
+                e["why"] = re.sub(r"^(Deprecated|Withdrawn)(\s+on\s+\S+)?:\s*", "", sorted(notes)[-1])
+        e["page"] = page
+        return e
+
+    models = {}  # term -> the classes that model it
+    for c in sb.classes:
+        for t in g.objects(c, CONCEPT_LINK):
+            models.setdefault(t, set()).add(c)
+
+    for c in sb.concepts:
+        e = common(c, "term", f"c/{sb.slugs[c]}.html", _texts(g, c, SKOS.prefLabel), _texts(g, c, SKOS.definition))
+        other: dict[str, list[str]] = {}
+        for o in g.objects(c, SKOS.altLabel):
+            if isinstance(o, Literal):
+                other.setdefault(o.language or "", []).append(str(o))
+        if other:
+            e["otherNames"] = {k: sorted(v, key=str.lower) for k, v in sorted(other.items())}
+        broader = _iris(g.objects(c, SKOS.broader))
+        if broader:
+            e["broader"] = broader
+        schemes = _iris(g.objects(c, SKOS.inScheme))
+        if schemes:
+            e["schemes"] = schemes
+        if c in models:
+            e["classes"] = _iris(models[c])
+        entities.append(e)
+
+    for s in [*sb.classes, *sb.properties]:
+        kind = "class" if is_class(g, s) else property_kind(g, s)
+        e = common(s, kind, f"o/{sb.onto_slugs[s]}.html", _texts(g, s, RDFS.label, SKOS.prefLabel),
+                   _texts(g, s, SKOS.definition, RDFS.comment))
+        if kind == "class":
+            supers = _iris(o for o in g.objects(s, RDFS.subClassOf) if o != OWL.Thing)
+            if supers:
+                e["superclasses"] = supers
+            terms = _iris(g.objects(s, CONCEPT_LINK))
+            if terms:
+                e["terms"] = terms
+        else:
+            for key, pred in (("domain", RDFS.domain), ("range", RDFS.range)):
+                named = sorted({x for o in g.objects(s, pred) for x in _named(g, o)})
+                if named:
+                    e[key] = named
+            supers = _iris(g.objects(s, RDFS.subPropertyOf))
+            if supers:
+                e["superproperties"] = supers
+            inverse = _iris([*g.objects(s, OWL.inverseOf), *g.subjects(OWL.inverseOf, s)])
+            if inverse:
+                e["inverse"] = inverse
+            terms = _iris(g.objects(s, CONCEPT_LINK))
+            if terms:
+                e["terms"] = terms
+        entities.append(e)
+
+    for i in sb.individuals:
+        e = common(i, "individual", f"i/{sb.ind_slugs[i]}.html", _texts(g, i, RDFS.label, SKOS.prefLabel),
+                   _texts(g, i, SKOS.definition, RDFS.comment))
+        types = _iris(types_of(g, i))
+        if types:
+            e["types"] = types
+        entities.append(e)
+
+    site = cfg.site_url.rstrip("/") + "/" if cfg.site_url else None
+    ontology = {"title": cfg.title, "version": cfg.version or None, "site": site,
+                "languages": list(cfg.languages), "defaultLanguage": cfg.default_language,
+                "prefixes": {k: str(v) for k, v in sorted(sb.p.prefixes.items())},
+                "modules": [{"id": m.id, "title": m.title, "iri": cfg.scheme_iri(m.id)} for m in cfg.modules]}
+    if cfg.description:
+        ontology["description"] = cfg.description
+    return {"format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
+
+
+def dumps(digest: dict) -> str:
+    """One entity a line, so a pinned digest diffs entity by entity."""
+    head = json.dumps({k: v for k, v in digest.items() if k != "entities"}, ensure_ascii=False, sort_keys=True)
+    lines = [json.dumps(e, ensure_ascii=False, sort_keys=True) for e in digest["entities"]]
+    return head[:-1] + ',\n"entities": [\n' + ",\n".join(lines) + "\n]}\n"
+
+
+def write(sb: SiteBuilder, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dumps(make(sb)), encoding="utf-8")
+    return path
