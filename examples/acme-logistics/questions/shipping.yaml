@@ -28,6 +28,9 @@
 
 - question: Which shipments contain dangerous goods?
 
+# Without a query: termloom reads the question's form and answers it itself.
+- question: Which kinds of party are there?
+
 - question: Which transport modes can a shipment use?
   query: SELECT ?mode WHERE { ?mode a acmeo:TransportMode }
   expect: [road, rail, sea, air]

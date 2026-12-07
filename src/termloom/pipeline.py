@@ -43,6 +43,8 @@ def question_checks(project: LoadedProject, add, results: dict | None = None) ->
                     f"{r.file}: the ontology doesn't answer '{r.question}' as expected: {r.detail}")
             elif r.status == "error":
                 add("error", "competency-question", None, f"{r.file}: the query of '{r.question}' fails: {r.detail}")
+            for note in r.notes:
+                add("info", "competency-question", None, f"{r.file}: '{r.question}': {note}")
 
 
 # -- readiness ----------------------------------------------------------------------------------------
@@ -121,6 +123,8 @@ class Result:
     detail: str = ""
     data: list[str] = field(default_factory=list)
     query: str = ""
+    generated: bool = False  # the query is termloom's, from the question's form (editor/questions.js)
+    notes: list[str] = field(default_factory=list)  # what the question presupposes that isn't so
 
     def to_dict(self) -> dict:
         return {"question": self.question, "status": self.status, "detail": self.detail}
@@ -213,11 +217,20 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
     out: dict[str, list[Result]] = defaultdict(list)
     prefixes = "".join(f"PREFIX {p}: <{ns}>\n" for p, ns in {**project.prefixes, **cfg.all_prefixes()}.items())
     examples: dict[str, Graph] = {}
-    for q in load_questions(cfg)[0]:
+    questions = load_questions(cfg)[0]
+    forms = _question_forms(project, [q.question for q in questions if not q.query])
+    for q in questions:
         r = Result(q.question, q.file, "open", "no query yet", q.data, q.query)
         out[q.module].append(r)
+        needs_data = False
         if not q.query:
-            continue
+            form = forms.get(q.question) or {}
+            r.notes = list(form.get("missing") or []) + list(form.get("notes") or [])
+            if form.get("missing"):
+                r.detail = form["missing"][0]
+            if not form.get("query"):
+                continue
+            r.query, r.generated, needs_data = form["query"], True, form.get("needsData", False)
         g = project.data
         if q.data:  # the project's data plus the examples, in a copy
             g = Graph()
@@ -230,7 +243,7 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
                         else Graph().parse(cfg.root / d)
                 for t in examples[d]:
                     g.add(t)
-            res = g.query(prefixes + q.query)
+            res = g.query(prefixes + r.query)
         except Exception as e:  # syntax errors in the query or the data
             r.status, r.detail = "error", str(e).splitlines()[0][:300]
             continue
@@ -239,8 +252,11 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
         else:
             answers = [str(v) for row in res for v in row if v is not None]
             found = bool(answers)
+        if r.generated and needs_data and not found:  # a question about data, without data to answer it yet
+            r.detail = "termloom can answer it from its form, but there is no data yet: add example data"
+            continue
         if q.expect == "some":
-            ok, detail = found, f"{len(answers)} answers" if answers else ("yes" if found else "no answers")
+            ok, detail = found, f"{len(answers)} answer{'' if len(answers) == 1 else 's'}" if answers else ("yes" if found else "no answers")
         elif q.expect == "none":
             ok, detail = not found, "no answers" if not found else f"{len(answers) or 'some'} answers, expected none"
         else:
@@ -248,8 +264,23 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
             got = {a.rsplit("/", 1)[-1].rsplit("#", 1)[-1] for a in answers} | set(answers)
             miss = [w for w in wanted if w not in got and project.curie(URIRef(w)) not in got]
             ok, detail = not miss, "all expected answers" if not miss else f"missing {', '.join(miss)}"
-        r.status, r.detail = ("pass" if ok else "fail"), detail
+        r.status, r.detail = ("pass" if ok else "fail"), detail + (" (termloom's query, from the question's form)" if r.generated else "")
     return dict(out)
+
+
+def _question_forms(project: LoadedProject, texts: list[str]) -> dict[str, dict]:
+    """For questions without a query: what the engine reads in them (editor/questions.js), by text."""
+    if not texts:
+        return {}
+    from . import engine
+
+    rel = project.config.rel
+    m = engine.module("questions")
+    try:
+        found = m.call("readQuestions", {"files": {rel(p): t for p, t in project.texts.items()}, "questions": texts})
+    finally:
+        m.release()
+    return dict(zip(texts, found, strict=True))
 
 
 def questions_path(cfg: Config, module_id: str) -> Path:

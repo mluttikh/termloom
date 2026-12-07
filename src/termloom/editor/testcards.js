@@ -43,8 +43,8 @@ export const OUTCOMES = {
 export const SENTENCES = ["Every X is a Y", "No X is a Y", "Every X has property (a, at least 2, exactly 1, only, …) Y", "an individual is a Y"];
 
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, zero: 0, no: 0 };
-const ARTICLES = new Set(["a", "an", "the"]);
-const norm = (s) => s.toLowerCase().normalize("NFC").replace(/[’']/g, "'").replace(/[.!?]+$/, "").replace(/\s+/g, " ").trim();
+export const ARTICLES = new Set(["a", "an", "the"]);
+export const norm = (s) => s.toLowerCase().normalize("NFC").replace(/[’']/g, "'").replace(/[.!?]+$/, "").replace(/\s+/g, " ").trim();
 
 /** The names of the graph's entities: lower-case name -> [{iri, kind}], kinds class, term, property,
  * individual. Labels in any language, other names, and the identifier. */
@@ -96,7 +96,7 @@ export function withNames(ix, v, kind, texts) {
 
 /** The longest name among `words[from..]` of one of `kinds`: {iri, kind, end} (end: the word after it), or
  * null. A plural ("pallets") is found as its singular. */
-function longest(ix, words, from, kinds, { to = words.length, plural = false } = {}) {
+export function longest(ix, words, from, kinds, { to = words.length, plural = false } = {}) {
   for (let end = to; end > from; end--) {
     const text = words.slice(from, end).join(" ");
     const tries = plural ? [text, text.replace(/ies$/, "y"), text.replace(/es$/, ""), text.replace(/s$/, "")] : [text];

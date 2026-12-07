@@ -7,6 +7,10 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Competency questions termloom reads itself.** A question without a query, in one of four forms
+  (*Which kinds of X are there?*, *Which Xs are there?*, *Which Xs P Y?*, *What is the P of a X?*), is
+  read against the ontology: termloom writes the query and checks it, and says what the question names
+  that doesn't exist yet (an info in `termloom validate`) or a property used for a class it isn't for.
 - **What a pull request does, in its comment.** `termloom diff`, and so the checks' comment on a pull
   request, ends with *What this change does*: test cards whose outcome changes, new test cards with
   their outcome, and the consequences of each changed class and individual, each with a *Why* in

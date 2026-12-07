@@ -18,6 +18,27 @@ One file per module, `questions/<module id>.yaml`, a list of questions:
 That alone is useful: it is what the domain experts agreed the ontology is for, and readiness for
 the *ontology* stage asks for it. The module's page on the website lists the questions.
 
+## Questions termloom reads itself
+
+A question in one of these forms needs no query: termloom reads it against the ontology, writes the
+query, and checks it like any other. It also says what the question names that the ontology doesn't
+have yet, as an info in `termloom validate`: *There is no property in "contain dangerous goods" in the
+ontology yet*, or *There is nothing called "wibble" in the ontology yet.*
+
+| Form | Answers |
+| --- | --- |
+| Which kinds of *X* are there? | *X*'s narrower classes, or narrower terms |
+| Which *X*s are there? | The members of *X* |
+| Which *X*s *property* (a) *Y*? | Members of *X* with a value of the property that is a *Y*, or that is the individual *Y*: *Which shipments use transport mode road?* |
+| What is the *property* of a *X*? | The values of the property of the members of *X* |
+
+Names are the names on the website. Write the property as a plural subject has it (*shipments use*,
+*have carrier*) or as it is named; *Which shipments have a carrier?* finds *has carrier*. When the
+property is for another class (its domain), termloom says so: *Gross weight is for Shipping unit, not
+Shipment.* Questions about members need data: with [example data](#make-them-checkable) termloom
+answers them; without, the question stays open until there is some. A question in another form stays
+as it is: give it a query.
+
 ## Make them checkable
 
 Add a SPARQL query that answers the question, and what you expect:

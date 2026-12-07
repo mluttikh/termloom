@@ -312,8 +312,8 @@
     "where": "engine"
   },
   "competency-question": {
-    "severity": "error or warning",
-    "what": "A competency question in `questions/<module>.yaml` is malformed or its query fails (error), or the ontology doesn't answer it as expected (warning).",
+    "severity": "error, warning or info",
+    "what": "A competency question in `questions/<module>.yaml` is malformed or its query fails (error), the ontology doesn't answer it as expected (warning), or it names something the ontology doesn't have yet (info).",
     "fix": "Fix the question, or change the ontology or example data until it answers it.",
     "where": "python"
   },

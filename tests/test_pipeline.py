@@ -186,3 +186,36 @@ def test_test_cards(project_dir, tmp_path_factory):
     assert "Lorry is a kind of Vehicle." in page and 'href="../o/' in page  # the why, linked
     snapshot = json.loads((out / "edit" / "snapshot.json").read_text())
     assert [t["text"] for t in snapshot["tests"]][0] == "Every Lorry is a Vehicle"
+
+
+def test_questions_without_a_query_are_read_from_their_form(project_dir):
+    """A question in one of the forms of editor/questions.js needs no query: termloom writes it, and says what
+    the question names that doesn't exist yet."""
+    cfg = set_stage(project_dir, "ontology")
+    add_class(cfg, "fleet", "Vehicle")
+    add_class(cfg, "fleet", "Lorry", subclass_of=["Vehicle"])
+    add_class(cfg, "fleet", "Driver")
+    add_property(cfg, "fleet", "has driver", domain=["Vehicle"], range="Driver")
+    (project_dir / "examples").mkdir()
+    (project_dir / "examples" / "fleet.ttl").write_text(
+        f"<https://example.org/data/l1> a <{cfg.ontology_ns}Lorry> ; <{cfg.ontology_ns}hasDriver> <https://example.org/data/d1> .\n"
+        f"<https://example.org/data/d1> a <{cfg.ontology_ns}Driver> .\n")
+    (project_dir / "questions").mkdir()
+    (project_dir / "questions" / "fleet.yaml").write_text("""
+- question: Which kinds of vehicle are there?
+- question: Which vehicles have a driver?
+  data: examples/fleet.ttl
+- question: Which vehicles have a driver?
+- question: Which vehicles carry dangerous goods?
+- question: Who drives a lorry?
+""")
+    results = run_questions(load_project(cfg))["fleet"]
+    assert [(r.status, r.generated) for r in results] == [("pass", True), ("pass", True), ("open", True), ("open", False), ("open", False)]
+    assert results[0].detail == "1 answer (termloom's query, from the question's form)"
+    assert "add example data" in results[2].detail
+    assert results[3].detail == 'There is no property in "carry dangerous goods" in the ontology yet.'
+    assert results[4].detail == "no query yet"
+    infos = [i for i in validate(load_project(cfg)) if i.rule == "competency-question"]
+    assert [i.severity for i in infos] == ["info"] and "carry dangerous goods" in infos[0].message
+    check = next(c for c in readiness(load_project(cfg))["fleet"].checks if c.text.startswith("Every competency question"))
+    assert check.detail == "2 of 5 answered"

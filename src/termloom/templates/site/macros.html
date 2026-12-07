@@ -71,7 +71,7 @@
 <ul class="checks questions">
   {% for q in questions %}
   <li class="{{ {'pass': 'ok', 'fail': 'todo', 'error': 'todo', 'open': 'advice'}[q.status] }}"><span class="mark" aria-hidden="true">{{ {'pass': '✓', 'fail': '✗', 'error': '!', 'open': '–'}[q.status] }}</span>
-    {{ q.question }} <span class="muted small">{{ {'pass': 'answered', 'fail': 'not answered: ' ~ q.detail, 'error': 'the query fails', 'open': 'no query yet'}[q.status] }}</span></li>
+    {{ q.question }} <span class="muted small">{{ {'pass': 'answered', 'fail': 'not answered: ' ~ q.detail, 'error': 'the query fails', 'open': q.detail or 'no query yet'}[q.status] }}</span></li>
   {% endfor %}
 </ul>
 {% endif %}
