@@ -31,7 +31,11 @@ flowchart TD
 
 The **Ontology checks** workflow runs `termloom fmt --check` and `termloom validate`, and posts a
 comment that summarises the change by term name: new, changed and removed terms, with the old and new
-text. Problems appear in the comment and next to the lines in the pull request's *Files* tab. Errors
+text. Under *What this change does* it says, in sentences, what the change does beyond those
+statements: [test cards](../guides/engineers/test-cards.md) whose outcome changes (*The test "No
+Pallet is a Container" now contradicts the ontology*), new test cards, and what each changed class is
+now, or no longer, a kind of, with the rules that come with it. Each has a *Why* with the steps.
+Problems appear in the comment and next to the lines in the pull request's *Files* tab. Errors
 make the check fail, and a [branch rule](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 requiring the check then blocks merging.
 

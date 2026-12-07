@@ -281,8 +281,9 @@ def cmd_readiness(args) -> int:
 
 
 def cmd_diff(args) -> int:
-    from .diff import compute_changes, render_markdown
-    from .project import load_project, load_project_at_revision
+    from .diff import compute_changes, proposal_effects, render_effects, render_markdown
+    from .pipeline import QUESTIONS_DIR, load_tests
+    from .project import files_at_revision, load_project, load_project_at_revision
 
     cfg = _config(args)
     try:
@@ -294,7 +295,14 @@ def cmd_diff(args) -> int:
         else:
             print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
         return 2
-    print(render_markdown(base, head, compute_changes(base, head)))
+    changes = compute_changes(base, head)
+    print(render_markdown(base, head, changes))
+    # What the change does beyond its statements: test cards whose outcome changes, and the consequences.
+    tests_before = load_tests(cfg, files_at_revision(cfg, args.base, QUESTIONS_DIR))
+    tests_after = load_tests(cfg, files_at_revision(cfg, args.head, QUESTIONS_DIR)) if args.head else load_tests(cfg)
+    effects = render_effects(proposal_effects(base, head, changes, tests_before, tests_after))
+    if effects:
+        print(effects)
     return 0
 
 
@@ -1013,7 +1021,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--format", default="text", choices=["text", "json"], help="text for people, json for tools")
     s.set_defaults(func=cmd_readiness)
 
-    s = sub.add_parser("diff", help="summarise changes against a Git revision")
+    s = sub.add_parser("diff", help="summarise changes against a Git revision, and what they do (test cards, consequences)")
     s.add_argument("--base", required=True, help="the revision to compare with, e.g. origin/main")
     s.add_argument("--head", help="Git revision (default: working tree)")
     s.set_defaults(func=cmd_diff)

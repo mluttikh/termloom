@@ -251,6 +251,17 @@ def load_project_at_revision(config: Config, rev: str) -> LoadedProject:
     return load_texts(config, texts)
 
 
+def files_at_revision(config: Config, rev: str, folder: str) -> dict[str, str]:
+    """The files directly in `folder` (relative to the project) at a Git revision: {name: text}."""
+    root = config.root.resolve()
+    top = Path(_git(root, "rev-parse", "--show-toplevel").strip())
+    where = (root / folder).relative_to(top).as_posix()
+    out = {}
+    for name in _git(top, "ls-tree", "--name-only", rev, "--", where + "/").splitlines():
+        out[name.rsplit("/", 1)[-1]] = _git(top, "show", f"{rev}:{name}")
+    return out
+
+
 def _git(cwd: Path, *args: str) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
     if result.returncode != 0:

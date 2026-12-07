@@ -10,7 +10,8 @@
 //
 // Each line has the steps of why (the shortest first), each linked to what it is about. Only what the
 // files say counts, as for the checks (no full OWL reasoner): fast enough to run as you type. Pure.
-import { NS, compareStrings } from "./turtle.js";
+import { NS, compareStrings, parse } from "./turtle.js";
+import { Graph } from "./store.js";
 import { classIndex, ownRules } from "./ontology.js";
 import { runTests, nameIndex, withNames, OUTCOMES } from "./testcards.js";
 
@@ -121,4 +122,49 @@ export function consequences(before, after, { self, kind = "class", names = [], 
     if (members.size) out.push({ sign: "·", rank: 5, text: `${members.size === 1 ? "1 member changes" : `${members.size} members change`} with it: ${list(members)}.`, why: [], focus: "" });
   }
   return out.sort((a, b) => a.rank - b.rank).map(({ rank, ...x }) => x);
+}
+
+/**
+ * What a proposal does, for its pull request (termloom diff): files before and after ({path: Turtle}),
+ * the test cards before and after ([{text, module, file}]), and the classes and individuals it changes
+ * (IRIs). Returns {tests: [{text, file, outcome, before, why}] (changed or new, most important first),
+ * effects: [{sign, text, why}] (the consequences of the changed classes and individuals, without the test
+ * lines), counts: {outcome: n} (every test card after)}. Files that can't be read are left out (validate
+ * reports them).
+ */
+export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [] }) {
+  const graph = (files) => {
+    const g = new Graph();
+    for (const text of Object.values(files)) {
+      try { for (const t of parse(text).triples) g.add(t); } catch { /* validate says so */ }
+    }
+    return g;
+  };
+  const gb = graph(before), ga = graph(after);
+  const ixa = nameIndex(ga), ixb = nameIndex(gb);
+  const name = (v) => ixa.label.get(v) || ixb.label.get(v) || v.split(/[/#]/).pop();
+  const was = new Map(runTests(gb, testsBefore, { name }).map((r) => [r.text, r]));
+  const RANK = { contradicts: 0, "cannot-run": 0, absent: 1, holds: 2 };
+  const tests = [];
+  const counts = {};
+  for (const r of runTests(ga, testsAfter, { name })) {
+    counts[r.outcome] = (counts[r.outcome] || 0) + 1;
+    const b = was.get(r.text);
+    if (b && b.outcome === r.outcome) continue;
+    tests.push({ text: r.text, file: r.file, outcome: r.outcome, before: b ? b.outcome : null, words: r.words,
+      why: r.outcome === "absent" && b ? b.why.map((w) => ({ ...w, text: `Before: ${w.text}` })) : r.why });
+  }
+  tests.sort((x, y) => RANK[x.outcome] - RANK[y.outcome]);
+  const kindOf = (g, v) => {
+    const types = g.objects({ t: "iri", v }, RDF_TYPE).filter(named).map((o) => o.v);
+    if (types.includes(NS.owl + "Class") || types.includes(NS.rdfs + "Class")) return "class";
+    return types.includes(NS.owl + "NamedIndividual") ? "individual" : "";
+  };
+  const effects = [];
+  for (const v of [...subjects].sort(compareStrings)) {
+    const kind = kindOf(gb, v);
+    if (!kind || kind !== kindOf(ga, v)) continue; // new or removed: the list of changes says so
+    effects.push(...consequences(gb, ga, { self: v, kind, name }));
+  }
+  return { tests, effects, counts };
 }

@@ -225,3 +225,36 @@ def test_preview_with_the_feedback_bot_asks_for_verdicts_and_pages_show_history(
     page = (out / "c" / "truck.html").read_text()
     assert 'data-pull="5"' in page and 'id="rv-dialog"' in page
     assert 'data-pull' not in (out / "c" / "van.html").read_text()  # unchanged terms get no verdict buttons
+
+
+def test_diff_says_what_the_change_does(config, capsys):
+    """termloom diff, for a pull request's comment: test cards whose outcome changes, new test cards, and the
+    consequences of each changed class, each with its steps (consequences.js proposalEffects)."""
+    from termloom.ontology import add_class
+
+    root = config.root
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", *args], cwd=root, check=True, capture_output=True)
+
+    add_class(config, "fleet", "Asset")
+    add_class(config, "fleet", "Vehicle")
+    add_class(config, "fleet", "Lorry", subclass_of=["Vehicle"])
+    (root / "questions").mkdir()
+    (root / "questions" / "fleet.yaml").write_text("- test: Every Lorry is an Asset\n- test: Every Lorry is a Vehicle\n")
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    vehicle = next((root / "vocab" / "fleet" / "_ontology").glob("Vehicle.ttl"))
+    vehicle.write_text(vehicle.read_text().replace("a owl:Class ;", "a owl:Class ;\n    rdfs:subClassOf <%sAsset> ;" % config.ontology_ns, 1))
+    (root / "questions" / "fleet.yaml").write_text("- test: Every Lorry is an Asset\n- test: Every Lorry is a Vehicle\n"
+                                                    "- test: Every Wagon is a Vehicle\n")
+    assert main(["-C", str(root), "diff", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "### What this change does" in out
+    assert '- The test "Every Lorry is an Asset" now holds (before, it didn\'t follow yet).' in out
+    assert "1. Lorry is a kind of Vehicle." in out and "2. Vehicle is a kind of Asset." in out
+    assert '- ❗ New test card: "Every Wagon is a Vehicle" can\'t be checked.' in out
+    assert "- Vehicle is now also a kind of Asset." in out
+    assert "- 1 narrower class changes with it (now also Asset): Lorry." in out
+    assert "Test cards: 2 hold, 1 can't be checked (3 in all)." in out

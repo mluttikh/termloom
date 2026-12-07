@@ -7,6 +7,10 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **What a pull request does, in its comment.** `termloom diff`, and so the checks' comment on a pull
+  request, ends with *What this change does*: test cards whose outcome changes, new test cards with
+  their outcome, and the consequences of each changed class and individual, each with a *Why* in
+  numbered steps, and a count of the test cards by outcome.
 - **What this change does.** While you edit a class or an individual, the editor lists what saving
   would do beyond the statements you changed: test cards whose outcome changes, the classes it is now
   or no longer a kind of, the rules and never-overlaps that come with them, and how many narrower classes

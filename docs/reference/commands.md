@@ -258,7 +258,7 @@ termloom readiness [--format {text,json}] [module]
 
 ## diff
 
-Summarise changes against a Git revision.
+Summarise changes against a Git revision, and what they do (test cards, consequences)
 
 ```
 termloom diff --base BASE [--head HEAD]

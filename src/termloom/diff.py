@@ -169,6 +169,69 @@ def describe_changes(base: LoadedProject, head: LoadedProject, changes: list[Sub
     return items
 
 
+OUTCOME_WORDS = {"holds": "holds", "absent": "doesn't follow yet", "contradicts": "contradicts the ontology",
+                 "cannot-run": "can't be checked"}
+WAS = {"holds": "it held", "absent": "it didn't follow yet", "contradicts": "it contradicted the ontology",
+       "cannot-run": "it couldn't be checked"}
+MANY = {"holds": "hold", "absent": "don't follow yet", "contradicts": "contradict the ontology", "cannot-run": "can't be checked"}
+
+
+def proposal_effects(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange],
+                     tests_before: list[dict], tests_after: list[dict]) -> dict:
+    """What a proposal does beyond the statements it changes, from the engine (consequences.js
+    proposalEffects): test cards whose outcome changes, and the consequences of each changed class and
+    individual."""
+    from . import engine
+
+    rel = base.config.rel
+    m = engine.module("consequences")
+    try:
+        return m.call("proposalEffects", {
+            "before": {rel(p): t for p, t in base.texts.items()}, "after": {rel(p): t for p, t in head.texts.items()},
+            "testsBefore": tests_before, "testsAfter": tests_after, "subjects": [str(c.subject) for c in changes],
+        })
+    finally:
+        m.release()
+
+
+def render_effects(effects: dict) -> str:
+    """The section 'What this change does' of a pull request's comment (markdown), or "" when there is
+    nothing to say."""
+    def why(steps: list[dict]) -> list[str]:
+        if not steps:
+            return []
+        return ["  <details><summary>Why</summary>", "", *[f"  {i}. {s['text']}" for i, s in enumerate(steps, 1)], "", "  </details>"]
+
+    lines: list[str] = []
+    for t in effects["tests"]:
+        now = OUTCOME_WORDS[t["outcome"]]
+        mark = "❗ " if t["outcome"] in ("contradicts", "cannot-run") else ""
+        if t["before"] is None:
+            lines.append(f"- {mark}New test card: \"{t['text']}\" {now}.")
+        elif t["outcome"] == "absent":
+            lines.append(f"- {mark}The test \"{t['text']}\" doesn't follow any more (before, {WAS[t['before']]}).")
+        else:
+            lines.append(f"- {mark}The test \"{t['text']}\" now {now} (before, {WAS[t['before']]}).")
+        if t["outcome"] == "cannot-run":
+            lines.append(f"  {t['words']}")
+        lines += why(t["why"])
+    shown = effects["effects"][:30]
+    for e in shown:
+        lines.append(f"- {e['text']}")
+        lines += why(e["why"])
+    if len(effects["effects"]) > len(shown):
+        lines.append(f"- And {len(effects['effects']) - len(shown)} more.")
+    counts = effects["counts"]
+    total = sum(counts.values())
+    summary = ""
+    if total:
+        parts = [f"{counts[k]} {MANY[k] if counts[k] > 1 else OUTCOME_WORDS[k]}" for k in OUTCOME_WORDS if counts.get(k)]
+        summary = f"Test cards: {', '.join(parts)} ({total} in all)."
+    if not lines and not summary:
+        return ""
+    return "\n".join(["### What this change does", "", *(lines or ["Nothing beyond the changes above."]), "", summary]).rstrip() + "\n"
+
+
 def render_markdown(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]) -> str:
     sections = {"added": [], "changed": [], "removed": []}
     for item in describe_changes(base, head, changes):

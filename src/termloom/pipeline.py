@@ -126,19 +126,24 @@ class Result:
         return {"question": self.question, "status": self.status, "detail": self.detail}
 
 
-def _question_files(cfg: Config, problems: list[str]):
-    """(module id, file, [items]) for each questions file that can be read; problems with the others."""
+def _question_files(cfg: Config, problems: list[str], texts: dict[str, str] | None = None):
+    """(module id, file, [items]) for each questions file that can be read; problems with the others.
+    `texts`: the files' texts by name (as at a Git revision), instead of those on disk."""
     folder = cfg.root / QUESTIONS_DIR
-    if not folder.is_dir():
-        return
+    if texts is None:
+        if not folder.is_dir():
+            return
+        texts = {p.name: p for p in folder.glob("*.y*ml")}
     modules = {m.id for m in cfg.modules}
-    for path in sorted(folder.glob("*.y*ml")):
-        rel = f"{QUESTIONS_DIR}/{path.name}"
-        if path.stem not in modules:
-            problems.append(f"{rel}: there is no module '{path.stem}'; name the file after a module's id.")
+    for name in sorted(texts):
+        stem = name.rsplit(".", 1)[0]
+        rel = f"{QUESTIONS_DIR}/{name}"
+        if stem not in modules:
+            problems.append(f"{rel}: there is no module '{stem}'; name the file after a module's id.")
             continue
+        text = texts[name]
         try:
-            items = yaml.safe_load(path.read_text(encoding="utf-8")) or []
+            items = yaml.safe_load(text if isinstance(text, str) else text.read_text(encoding="utf-8")) or []
         except yaml.YAMLError as e:
             problems.append(f"{rel} can't be read: {e}")
             continue
@@ -147,14 +152,15 @@ def _question_files(cfg: Config, problems: list[str]):
         if not isinstance(items, list):
             problems.append(f"{rel} should be a list of questions.")
             continue
-        yield path.stem, rel, items
+        yield stem, rel, items
 
 
-def load_tests(cfg: Config) -> list[dict]:
+def load_tests(cfg: Config, texts: dict[str, str] | None = None) -> list[dict]:
     """The test cards of every module: the items `- test: Every Pallet is a Shipping unit` in the questions
-    files, as [{text, module, file}]. The engine checks them (editor/testcards.js)."""
+    files, as [{text, module, file}]. The engine checks them (editor/testcards.js). `texts`: the questions
+    files by name, as at a Git revision (project.files_at_revision)."""
     out = []
-    for module, rel, items in _question_files(cfg, []):
+    for module, rel, items in _question_files(cfg, [], texts):
         for item in items:
             if isinstance(item, dict) and isinstance(item.get("test"), str) and item["test"].strip():
                 out.append({"text": item["test"].strip(), "module": module, "file": rel})
