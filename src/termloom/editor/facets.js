@@ -161,26 +161,43 @@ export function facetCounts(rows, filters = {}, order = null) {
 
 /** A view as termloom writes it to views/<name>.json (as views.py `canonical`). */
 export function viewText(view) {
-  const filters = Object.fromEntries(Object.entries(view.filters || {}).filter(([k, v]) => FACET_KEYS.has(k) && v && v.length));
   const out = { title: view.title.trim() };
   if (view.description && view.description.trim()) out.description = view.description.trim();
-  out.filters = filters;
-  out.query = (view.query || "").trim();
+  if (view.connections) {
+    // A picture of connections (Lens): the entity it is about, the ones opened, the kinds of connection hidden.
+    const c = view.connections;
+    out.connections = { focus: c.focus, ...(c.open?.length ? { open: [...c.open] } : {}), ...(c.hidden?.length ? { hidden: [...c.hidden].sort() } : {}) };
+  } else if (view.map) {
+    // A map: of terms or classes, zoomed in at a module (its id) or an entity (its IRI), coloured by.
+    const m = view.map;
+    out.map = { of: m.of === "classes" ? "classes" : "terms", ...(m.at ? { at: m.at } : {}), ...(m.colour ? { colour: m.colour } : {}) };
+  } else {
+    out.filters = Object.fromEntries(Object.entries(view.filters || {}).filter(([k, v]) => FACET_KEYS.has(k) && v && v.length));
+    out.query = (view.query || "").trim();
+  }
   return JSON.stringify(out, null, 2) + "\n";
 }
 
-/** The view in a view file's text, or null if it isn't one. */
+/** The view in a view file's text, or null if it isn't one. A view is a filter of the table (filters,
+ * query), a picture of connections (connections) or a map (map). */
 export function readView(text) {
   try {
     const v = JSON.parse(text);
     if (!v || typeof v.title !== "string" || typeof (v.filters || {}) !== "object") return null;
     const filters = {};
     for (const [k, vals] of Object.entries(v.filters || {})) if (FACET_KEYS.has(k) && Array.isArray(vals)) filters[k] = vals.map(String);
-    return { title: v.title, description: v.description || "", filters, query: v.query || "" };
+    const out = { title: v.title, description: v.description || "", filters, query: v.query || "" };
+    const strings = (x) => (Array.isArray(x) ? x.map(String) : []);
+    if (v.connections && typeof v.connections.focus === "string") out.connections = { focus: v.connections.focus, open: strings(v.connections.open), hidden: strings(v.connections.hidden) };
+    else if (v.map && typeof v.map === "object") out.map = { of: v.map.of === "classes" ? "classes" : "terms", at: typeof v.map.at === "string" ? v.map.at : "", colour: typeof v.map.colour === "string" ? v.map.colour : "" };
+    return out;
   } catch {
     return null;
   }
 }
+
+/** What kind of view: "connections", "map" or "table". */
+export const viewKind = (v) => (v.connections ? "connections" : v.map ? "map" : "table");
 
 /** The file name of a new view with this title: views/<slug>.json, not one of `taken`. */
 export function viewPath(title, taken) {

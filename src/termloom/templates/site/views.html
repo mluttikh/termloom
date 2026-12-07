@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Pictures · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Pictures</nav>
+<h1>Pictures</h1>
+<p class="lead">Pictures of parts of the vocabulary that its stewards keep: how some terms and classes are connected, and places on the map.</p>
+<ul class="view-list">
+{% for v in pictures %}
+  <li><a href="{{ root }}{{ v.href }}">{{ v.title }}</a> <span class="muted small">· {% if v.connections %}connections{% else %}map of the {{ v.map.of }}{% endif %}</span>{% if v.description %}<br><span class="small">{{ v.description }}</span>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endblock %}

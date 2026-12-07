@@ -37,5 +37,7 @@ Things to try:
   to zoom in.
 - In the editor, open *Shipment* and look at **Connections**: select *Delivery* and click **Show its
   connections**, then try the arrow keys.
+- On the website, open **Pictures**: *Pallets and where they are stored* is a saved picture
+  (`views/pallets-and-where-they-are-stored.json`), and *Warehousing, by status* a saved map.
 
 Put everything back with `git checkout .` afterwards.

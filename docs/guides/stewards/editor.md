@@ -153,6 +153,33 @@ like the others, and listed on the Workspace and in ⌘K. Open a saved view and 
 }
 ```
 
+A view can also keep a picture. Under a [Connections picture](#connections-the-picture), **Save as a
+view…** keeps it as it is now: its entity, the ones whose connections you showed, and the kinds of
+connection you hid. On the [map](#the-map), **Save as a view…** keeps where it is zoomed in and what it
+is coloured by. Opening the view shows the picture or the map again as it was saved; change it and
+**Update this view**. The website shows them under *Pictures*, each picture on a page of its own, so a
+steward can publish "the pallet picture" as a diagram that is reviewed and versioned like the terms:
+
+```json
+{
+  "title": "Pallets and where they are stored",
+  "connections": {
+    "focus": "https://example.org/acme/def/pallet",
+    "open": [
+      "https://example.org/acme/def/pallet-rack-location"
+    ]
+  }
+}
+```
+
+A map view has `"map": {"of": "terms", "at": "warehousing", "colour": "status"}` instead: `at` is a
+module's id or an entity's IRI. When a picture's entity is renamed or deleted, `termloom validate`
+warns (rule `view-target`).
+
+Under every Connections picture, **Copy as Mermaid** copies it as text that GitHub, GitLab and many
+wikis draw as a diagram (put it between ` ```mermaid ` and ` ``` ` in Markdown, such as a pull request),
+and **Download as SVG** saves it as a picture for a document or slide.
+
 If someone else changed a term while you were editing it, your save is refused and the form shows the
 latest version, so no work is overwritten silently.
 

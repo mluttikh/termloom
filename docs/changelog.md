@@ -7,6 +7,11 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Saved pictures.** A Connections picture or the Map, as it is now, can be saved as a view
+  (`views/<name>.json`): reviewed with the other changes, opened again from the Workspace and ⌘K, and
+  shown on the website under *Pictures*, each picture on its own page with an SVG file and Mermaid text.
+  Every Connections picture in the editor can be copied as Mermaid or downloaded as SVG. `termloom
+  validate` checks view files (rule `view`) and warns when a picture shows what is gone (`view-target`).
 - **What changed, in pictures.** With changes that aren't official yet, in the editor, and on the
   website built for a proposal, the Connections picture and the Map show what the change does: new
   terms and connections in green, changed ones in amber, removed ones in red and dashed (and in words,

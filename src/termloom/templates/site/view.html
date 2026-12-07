@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ view.title }} · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › <a href="{{ root }}views.html">Pictures</a> › {{ view.title }}</nav>
+<h1>{{ view.title }}</h1>
+{% if view.description %}<p class="lead">{{ view.description }}</p>{% endif %}
+{% if made %}
+{{ figure }}
+<p class="small">{% if focus_url %}<a href="{{ root }}{{ focus_url }}">The page of {{ made.focus }}</a> · {% endif %}<a href="{{ view.name }}.svg" download>Download as SVG</a></p>
+<details class="view-mermaid">
+  <summary>As Mermaid, for Markdown</summary>
+  <p class="small muted">GitHub, GitLab and many wikis draw this text as the picture: put it between <code>```mermaid</code> and <code>```</code>.</p>
+  <pre><code>{{ made.mermaid }}</code></pre>
+</details>
+{% else %}
+<p>This picture is about <code>{{ view.connections.focus }}</code>, which is no longer in the vocabulary.</p>
+{% endif %}
+{% endblock %}

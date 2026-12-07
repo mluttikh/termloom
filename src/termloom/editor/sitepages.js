@@ -5,7 +5,7 @@ import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
 import { entity, pageHtml, entityJson, entityText } from "./page.js";
 import { toJsonLd } from "./turtle.js";
-import { lensFigure } from "./lens.js";
+import { lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid } from "./lens.js";
 import { mapTree, mapData } from "./map.js";
 import { beforeModel, changesBetween } from "./compare.js";
 
@@ -36,6 +36,27 @@ export function mapFiles({ dates = {} }) {
     if (what === "classes" && !O.classes().length) continue;
     const data = mapData(mapTree(V, O, { what, dates, ...(diff ? { changes: diff.changes, removed: removedOf(diff) } : {}) }), urls);
     out[`map/${what}.js`] = `TermloomMap(${JSON.stringify(data)});\n`;
+  }
+  return out;
+}
+
+/** The website's saved pictures (views/<name>.json with connections): for each {name, title, connections},
+ * {figure (as on the pages), svg (a file of its own, linked to the website when its address is known),
+ * mermaid, focus (the entity's name)}, or null when the entity isn't in the project. */
+export function pictureFiles({ views }) {
+  const out = {};
+  const href = (k) => (urls[k] ? `../${urls[k]}` : null);
+  const absolute = (k) => (site && urls[k] ? site + urls[k] : null);
+  for (const { name, title, connections: c } of views) {
+    const opts = { open: c.open || [], hidden: c.hidden || [], ...(diff || {}) };
+    const model = lensModel(V, O, c.focus, opts);
+    if (!model) { out[name] = null; continue; }
+    out[name] = {
+      figure: lensFigure(V, O, c.focus, { href, id: `view-${name}`, ...opts }),
+      svg: lensSvgFile(model, lensLayout(model), { href: absolute, title }),
+      mermaid: lensMermaid(model),
+      focus: model.nodes[0].name,
+    };
   }
   return out;
 }

@@ -137,6 +137,16 @@ editor, `changesNow` in `app.js` compares with `B.original` of each changed file
 takes about 370 ms at 20,000 terms and happens once per set of changed files; the rest under 15 ms.
 `tests/js/compare.test.mjs` tests it.
 
+### Saved pictures
+
+A saved view (`views/<name>.json`) is a table filter, a picture (`connections`) or a map (`map`):
+`facets.js` `viewText` and `readView` write and read them, `views.py` checks them (its `RELATIONS` and
+`COLOURS` are lens.js's and map.js's; `tests/test_views.py` compares them). The website draws the pictures
+with `sitepages.js` `pictureFiles` (`site.py` `write_picture_views`, with the map's data: a changed view
+changes the build's fingerprint, so it builds everything). `lens.js` `lensSvgFile` is the SVG file, with
+a copy of the website's Lens styles (`tests/js/views.test.mjs` checks it is the same), and `lensMermaid`
+the Mermaid text.
+
 Edit mode draws the page's sections with the same code: `summaryHtml` for *In short* (drawn from the
 form as it is, by putting the form's file in the model for a moment: see `withPreview` in `app.js`) and
 `usedByHtml`. The definition assistant is `editor/define.js`: plain functions over the model, tested in

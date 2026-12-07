@@ -1,0 +1,10 @@
+{
+  "title": "Pallets and where they are stored",
+  "description": "How a pallet in shipping meets the rack locations of the warehouse: for the logistics and warehouse teams together.",
+  "connections": {
+    "focus": "https://example.org/acme/def/pallet",
+    "open": [
+      "https://example.org/acme/def/pallet-rack-location"
+    ]
+  }
+}

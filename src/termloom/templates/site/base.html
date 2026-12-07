@@ -17,7 +17,8 @@
     <a class="brand" href="{{ root }}index.html">{{ cfg.title }}</a>
     <nav class="modules">
       {% for m in cfg.modules %}<a href="{{ root }}m/{{ m.id }}.html">{{ m.title }}</a>{% endfor %}
-      <a href="{{ root }}map.html" class="js-only">Map</a>
+      <a href="{{ root }}map.html" class="js-only">Map</a>{% if has_pictures %}
+      <a href="{{ root }}views.html">Pictures</a>{% endif %}
       {% if active_campaigns %}<a href="{{ root }}reviews.html" class="nav-review">Reviews <span class="count">{{ active_campaigns|length }}</span></a>{% endif %}
     </nav>
     <div class="search js-only">

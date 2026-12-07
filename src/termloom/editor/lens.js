@@ -536,3 +536,68 @@ export function diffKey(model) {
     has("removed") && '<span class="lens-key lens-key-removed">removed</span>'].filter(Boolean);
   return parts.length ? `<p class="lens-diff-key small">What this change does: ${parts.join(" ")}</p>` : "";
 }
+
+// -- exports: a picture to keep or put elsewhere ---------------------------------------------------------
+
+// The website's Lens styles (style.css), for an SVG file on its own: the same rules, light colours.
+// tests/js/views.test.mjs checks that they stay the same as style.css's.
+const LENS_STYLE = `svg.lens { --ink: #1d2433; --muted: #5b6576; --bg: #f7f8fa; --card: #ffffff; --accent: #2457c5; --accent-soft: #e8eefb;
+  --good: #1f7a4d; --warn: #9a6200; --bad: #b42318; --good-soft: #e3f4ea; --warn-soft: #fff3d6; --bad-soft: #fde7e5; background: #ffffff; }
+svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 12.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.lens-n rect { fill: var(--card); stroke: var(--muted); stroke-width: 1.3; }
+.lens-n text { fill: var(--ink); }
+.lens-term rect { stroke: var(--accent); }
+.lens-class rect { stroke: var(--good); }
+.lens-object rect, .lens-datatype rect, .lens-annotation rect { stroke: var(--warn); stroke-dasharray: 5 3; }
+.lens-individual rect { stroke: #7a4cc2; }
+.lens-external rect { stroke: var(--muted); stroke-dasharray: 2 3; }
+.lens-group rect { fill: var(--bg); stroke: var(--muted); stroke-dasharray: 4 3; }
+.lens-group text { fill: var(--muted); font-style: italic; }
+.lens-focus rect { fill: var(--accent-soft); stroke-width: 2.5; }
+.lens-focus text { font-weight: 650; }
+.lens-e { fill: none; stroke: var(--muted); stroke-width: 1.25; opacity: .8; }
+.lens-related, .lens-to-group { stroke-dasharray: 5 4; }
+.lens-rule { stroke: var(--good); stroke-dasharray: 2 3; }
+.lens-property, .lens-value { stroke: var(--warn); }
+.lens-disjoint { stroke: var(--bad); stroke-dasharray: 1 4; stroke-linecap: round; stroke-width: 2; }
+.lens-head { fill: var(--muted); }
+.lens-head-open { fill: var(--card); stroke: var(--muted); stroke-width: 1.2; }
+.lens-el { fill: var(--muted); font-size: 11px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.lens-e.lens-added { stroke: var(--good); stroke-width: 2.5; opacity: 1; stroke-dasharray: none; }
+.lens-e.lens-removed { stroke: var(--bad); stroke-width: 2; opacity: 1; stroke-dasharray: 6 4; }
+.lens-d-added rect { fill: var(--good-soft); stroke: var(--good); stroke-width: 2.5; stroke-dasharray: none; }
+.lens-d-changed rect { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: none; }
+.lens-d-removed rect { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 2; stroke-dasharray: 6 4; }
+.lens-d-removed text { text-decoration: line-through; }`;
+export { LENS_STYLE };
+
+/** The picture as an SVG file of its own: with its styles and a title, readable (not aria-hidden), and
+ * with links when `href` gives absolute addresses. */
+export function lensSvgFile(model, layout, { href = () => null, title = "" } = {}) {
+  let svg = lensSvg(model, layout, { href, id: "lens", title });
+  svg = svg.replace(' aria-hidden="true"', ` role="img"${title ? ` aria-label="${esc(title)}"` : ""}`).replace(/ tabindex="-1"/g, "");
+  const defs = svg.indexOf("<defs>");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${svg.slice(0, defs)}<style>\n${LENS_STYLE}\n</style>${svg.slice(defs)}\n`;
+}
+
+/** The picture as a Mermaid flowchart, for Markdown, pull requests and wikis (GitHub draws it): broader
+ * ones above, the other connections with their words. */
+export function lensMermaid(model) {
+  const ids = new Map(model.nodes.map((n, i) => [n.key, `n${i}`]));
+  const q = (s) => `"${String(s).replace(/"/g, "#quot;").replace(/[\r\n]+/g, " ")}"`;
+  const lines = ["flowchart BT"];
+  for (const n of model.nodes) lines.push(`  ${ids.get(n.key)}[${q(n.name)}]${n.key === model.focus ? ":::focus" : n.kind === "group" ? ":::group" : n.diff ? `:::${n.diff}` : ""}`);
+  for (const e of model.edges) {
+    const a = ids.get(e.from), b = ids.get(e.to);
+    if (!a || !b) continue;
+    const words = e.labels.length ? e.labels.join(", ") : e.group ? "" : RELATIONS[e.rel]?.words || "";
+    const up = HIERARCHY.has(e.rel);
+    const dotted = !up && (e.rel === "related" || e.rel === "disjoint" || e.group || e.diff === "removed");
+    const both = e.rel === "related" || e.rel === "disjoint"; // no direction
+    const arrow = dotted ? (both ? "-.-" : "-.->") : both ? "---" : "-->";
+    lines.push(`  ${a} ${arrow}${words ? `|${q(words)}|` : ""} ${b}`);
+  }
+  lines.push("  classDef focus fill:#e8eefb,stroke:#2457c5,stroke-width:2px", "  classDef group fill:#f7f8fa,stroke:#5b6576,stroke-dasharray:4 3",
+    "  classDef added fill:#e3f4ea,stroke:#1f7a4d", "  classDef changed fill:#fff3d6,stroke:#9a6200", "  classDef removed fill:#fde7e5,stroke:#b42318,stroke-dasharray:6 4");
+  return lines.join("\n") + "\n";
+}

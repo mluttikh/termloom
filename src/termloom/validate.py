@@ -72,10 +72,30 @@ def validate(project: LoadedProject) -> list[Issue]:
 
     for problem in load_campaigns(project)[1]:
         issues.append(Issue(ERROR, "review-campaign", f"Review campaign {problem.file}: {problem.message}", "", problem.file))
+    _view_checks(project, issues)
 
     order = {ERROR: 0, WARNING: 1, INFO: 2}
     issues.sort(key=lambda i: (order[i.severity], i.file, i.message))
     return issues
+
+
+# -- saved views ------------------------------------------------------------------
+def _view_checks(project: LoadedProject, issues: list) -> None:
+    """A view file that can't be read is an error; a picture or map of what is no longer in the project
+    (renamed, deleted) a warning: the view would show nothing."""
+    from .views import ViewError, check, read_views, view_target_problems
+
+    cfg = project.config
+    modules = {m.id for m in cfg.modules}
+    for path, text in read_views(cfg).items():
+        try:
+            view = check(text)
+        except ViewError as e:
+            issues.append(Issue(ERROR, "view", f"The saved view can't be read: {e}.", "", path))
+            continue
+        for problem in view_target_problems(view, lambda iri: project.file_of(URIRef(iri)) is not None, modules):
+            issues.append(Issue(WARNING, "view-target", f'The saved view "{view["title"]}": {problem}. Save it again, '
+                                "or delete it.", "", path))
 
 
 # -- the files' layout ------------------------------------------------------------

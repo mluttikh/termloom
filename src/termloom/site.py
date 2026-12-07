@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 from markupsafe import Markup
@@ -121,6 +121,23 @@ class Preview:
         return f"proposal #{self.number}" if self.number else "proposed changes"
 
 
+def picture_views(cfg) -> list[dict]:
+    """The saved views that are pictures (of connections, or a map), for the website: [{name, title,
+    description, connections or map}], by title. Table views are the editor's; unreadable files are left
+    out (termloom validate says why)."""
+    from .views import ViewError, check, read_views
+
+    out = []
+    for path, text in read_views(cfg).items():
+        try:
+            view = check(text)
+        except ViewError:
+            continue
+        if "connections" in view or "map" in view:
+            out.append({"name": path.split("/")[-1][:-len(".json")], **view})
+    return sorted(out, key=lambda v: v["title"].lower())
+
+
 @dataclass
 class TreeNode:
     ref: Ref
@@ -168,6 +185,7 @@ class SiteBuilder:
 
         # Review campaigns aren't shown in previews of pull requests: verdicts belong to the official site.
         self.campaigns = [] if preview else load_campaigns(project)[0]
+        self.pictures = picture_views(project.config)
         self.reviews_of: dict[URIRef, list] = {}
         for c in self.campaigns:
             if c.active():
@@ -428,7 +446,7 @@ class SiteBuilder:
         root = "../" * depth
         html_text = self.env.get_template(template).render(
             cfg=self.cfg, root=root, stages=STAGES, version=self.version, tool_version=__version__,
-            preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()],
+            preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures),
             built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), **ctx,
         )
         path = self.out / target
@@ -514,9 +532,12 @@ class SiteBuilder:
                     for ext in ("json", "ttl", "jsonld"):
                         stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
                     texts[str(key)], deps[str(key)] = page["text"], page["deps"]
-            if new_map:
+            if new_map:  # with the map: the saved pictures (a view changing builds it all, see fingerprint)
                 self.write_map_data(pages, items)
+                self.write_picture_views(pages, items)
         self.write_map_page()
+        if self.pictures:
+            self.render("views.html", "views.html", pictures=[{**v, "href": self.picture_href(v, items)} for v in self.pictures])
         with (self.out / "llms-full.txt").open("w", encoding="utf-8") as words:  # every page in words
             words.write(f"# {self.cfg.title}\n\n> Every term, class, property and individual, in words.\n\n")
             for key in items:
@@ -563,6 +584,10 @@ class SiteBuilder:
             if f.is_file():
                 h.update(f.name.encode() + b"\0" + f.read_bytes())
         h.update(",".join(sorted(c.id for c in self.campaigns if c.active())).encode())
+        from .views import read_views
+
+        for path, text in read_views(self.cfg).items():  # saved views: the pictures' pages and the nav
+            h.update(path.encode() + b"\0" + text.encode("utf-8"))
         return h.hexdigest()
 
     def build_state(self, items: dict) -> dict:
@@ -698,6 +723,38 @@ class SiteBuilder:
             target = self.out / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
+
+    def write_picture_views(self, pages, items: dict) -> None:
+        """A page for each saved picture of connections (views/<name>.html), with the picture as an SVG file
+        of its own and as Mermaid text."""
+        shutil.rmtree(self.out / "views", ignore_errors=True)
+        drawn = [v for v in self.pictures if "connections" in v]
+        if not drawn:
+            return
+        made = pages.call("pictureFiles", {"views": [{"name": v["name"], "title": v["title"],
+                                                      "connections": v["connections"]} for v in drawn]})
+        for v in drawn:
+            f = made.get(v["name"])
+            focus = items.get(URIRef(v["connections"]["focus"]))
+            self.render("view.html", f"views/{v['name']}.html", view=v, made=f,
+                        figure=Markup(f["figure"]) if f else None, focus_url=focus.url if focus else "")
+            if f:
+                (self.out / "views" / f"{v['name']}.svg").write_text(f["svg"], encoding="utf-8")
+
+    def picture_href(self, view: dict, items: dict) -> str:
+        """Where a saved view is on the website, from the site's root: its page, or the map as it was saved."""
+        if "connections" in view:
+            return f"views/{view['name']}.html"
+        m = view["map"]
+        parts = [m["of"]]
+        at = m.get("at", "")
+        if at in {x.id for x in self.cfg.modules}:
+            parts.append(f"m={quote(at)}")
+        elif at and URIRef(at) in items:
+            parts.append(f"at={quote(items[URIRef(at)].url)}")
+        if m.get("colour"):
+            parts.append(f"colour={m['colour']}")
+        return "map.html#" + "&".join(parts)
 
     def write_map_page(self) -> None:
         """map.html and assets/map.js (editor/mapview.js and the page's loader)."""

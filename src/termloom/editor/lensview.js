@@ -9,8 +9,10 @@
 //   its kind and how it is connected. Escape goes back to the focus. The list in words is still there.
 // - Diff mode: with changes not yet official, "What changed" marks what they add (green), change (amber)
 //   and remove (red, dashed), compared with the official version (compare.js).
+// - Under it: "Save as a view…" (a saved view: views/<name>.json, facets.js), "Copy as Mermaid" and
+//   "Download as SVG", to keep the picture or put it in Markdown, a pull request or a slide.
 // - Nothing moves by itself (no animation), so there is nothing to turn off for prefers-reduced-motion.
-import { RELATIONS, lensModel, lensLayout, lensSvg, lensList, diffKey } from "./lens.js";
+import { RELATIONS, lensModel, lensLayout, lensSvg, lensList, diffKey, lensSvgFile, lensMermaid } from "./lens.js";
 
 const KIND = { term: "term", class: "class", object: "relationship", datatype: "attribute", annotation: "annotation property",
   individual: "individual", external: "from another vocabulary", group: "group" };
@@ -20,9 +22,12 @@ const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
 /**
  * The Connections figure for `focus`, interactive. href(key): a node's page link; go(key): open its page.
  * Returns null when there is nothing to show (as lensFigure's "").
+ * More options: initial ({open, hidden}: a saved view's), stateKey (where its state is kept while the
+ * editor is open: the focus, or a saved view's path), title (of the picture, for its exports),
+ * save({focus, open, hidden}) (offers "Save as a view…"), copied(text) (says something was done).
  */
-export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null } = {}) {
-  const state = states.get(focus) || states.set(focus, { open: [], hidden: [], zoom: 0, diff: false }).get(focus); // zoom 0: fit
+export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null, initial = null, stateKey = focus, title = "", save = null, copied = () => {} } = {}) {
+  const state = states.get(stateKey) || states.set(stateKey, { open: [...(initial?.open || [])], hidden: [...(initial?.hidden || [])], zoom: 0, diff: false }).get(stateKey); // zoom 0: fit
   let compared = null; // diff(): {before, changes}, once asked
   const first = lensModel(V, O, focus, { lang });
   if (!first || first.nodes.length < 2) return null;
@@ -38,7 +43,8 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
   const bar = el("div", { class: "lens-bar small" });
   const words = el("details", { class: "lens-words" });
   const key = el("div", { class: "lens-diff" });
-  figure.append(tools, key, pane, bar, status, words);
+  const keep = el("p", { class: "lens-keep small" });
+  figure.append(tools, key, pane, bar, status, words, keep);
 
   // Toolbar: a button per kind of relation (pressed: shown), zoom, and back to how it started.
   const names = new Map();
@@ -66,7 +72,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
   const inn = el("button", { type: "button", class: "lens-chip", title: "Zoom in", "aria-label": "Zoom in" }, "+");
   const reset = el("button", { type: "button", class: "lens-chip", title: "Show it as it was at first" }, "Reset");
   out.onclick = () => zoomBy(-1); inn.onclick = () => zoomBy(1); fit.onclick = () => zoomBy(0);
-  reset.onclick = () => { state.open = []; state.hidden = []; state.zoom = 0; selected = focus; for (const b of tools.querySelectorAll("[aria-pressed]")) b.setAttribute("aria-pressed", "true"); draw(); };
+  reset.onclick = () => { state.open = [...(initial?.open || [])]; state.hidden = [...(initial?.hidden || [])]; state.zoom = 0; selected = focus; for (const b of tools.querySelectorAll("[aria-pressed]")) b.setAttribute("aria-pressed", "true"); draw(); };
   tools.append(spacer, out, fit, inn, reset);
   // What changed: only when there are changes (diff() says), off until pressed.
   if (diff) {
@@ -81,6 +87,20 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
     tools.prepend(b);
     diff().then((d) => { compared = d; if (d) { b.hidden = false; if (state.diff) draw(); } }).catch(() => {});
   }
+
+  // Keep it: as a saved view, or as Mermaid or SVG to put elsewhere.
+  const link = (text, onclick, attrs = {}) => { const b = el("button", { type: "button", class: "ed-btn link", ...attrs }, text); b.addEventListener("click", onclick); return b; };
+  const name = () => title || model.nodes.find((n) => n.key === focus)?.name || "Connections";
+  if (save) keep.append(link("Save as a view…", () => save({ focus, open: [...state.open], hidden: [...state.hidden] })), " · ");
+  keep.append(link("Copy as Mermaid", async () => {
+    const text = lensMermaid(model);
+    try { await navigator.clipboard.writeText(text); copied("Copied as Mermaid: paste it into Markdown between ```mermaid and ```."); } catch { copied(text); }
+  }, { title: "A flowchart that GitHub, GitLab and many wikis draw from text" }), " · ", link("Download as SVG", () => {
+    const file = lensSvgFile(model, lensLayout(model), { title: name() });
+    const a = el("a", { href: URL.createObjectURL(new Blob([file], { type: "image/svg+xml" })), download: `${name().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "connections"}.svg` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }));
 
   function fitZoom() {
     const svg = pane.querySelector("svg");

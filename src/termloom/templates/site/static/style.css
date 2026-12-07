@@ -305,3 +305,8 @@ ul.changes p { margin: 6px 0 0; }
 .entity h3.from { margin-top: 1.2em; }
 .entity h3.from a { font-weight: 600; }
 .entity .columns { columns: 3 14em; padding-left: 1.2rem; }
+
+/* Saved pictures (views.html, views/<name>.html) */
+.view-list { padding-left: 20px; }
+.view-list li { margin: 6px 0; }
+.view-mermaid pre { overflow-x: auto; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: 0.85rem; }

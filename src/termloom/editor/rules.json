@@ -77,6 +77,18 @@
     "fix": "Correct the file the message names.",
     "where": "python"
   },
+  "view": {
+    "severity": "error",
+    "what": "A file in `views/` isn't a saved view termloom can read (unknown keys, facets, colours or kinds of connection).",
+    "fix": "Correct the file the message names, or save the view again in the editor.",
+    "where": "python"
+  },
+  "view-target": {
+    "severity": "warning",
+    "what": "A saved picture or map shows an entity or module that is no longer in the project (renamed or deleted).",
+    "fix": "Open the view in the editor and save it again, or delete it.",
+    "where": "python"
+  },
   "crowded-folder": {
     "severity": "warning, error above 1,000",
     "what": "A folder holds 800 or more files; GitHub shows at most 1,000 per folder.",

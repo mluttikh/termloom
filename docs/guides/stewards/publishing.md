@@ -10,6 +10,8 @@ The website has:
 
 - a home page with the modules, and a page per module with its terms as a tree;
 - a **Map** of every term (and every class) at once, coloured for what needs attention, to zoom into;
+- **Pictures**, when the project has saved pictures or maps ([saved views](editor.md#find-and-filter)):
+  each picture on a page of its own, with an SVG file to download and the same picture as Mermaid;
 - a page per term, class, property and individual, the same page as the editor's Read mode: names in
   all languages, definition, a summary in plain words, examples, connections (with a picture of
   them, and the picture in words), what uses it, its history on GitHub, and the feedback buttons;

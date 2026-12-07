@@ -12,6 +12,7 @@ import { LocalBackend, GitHubBackend, ConflictError, blobSha } from "./backends.
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
 import { mergePlan, moveBranchPlan, replacePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
+import { kindOf } from "./lens.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { beforeModel, changesBetween } from "./compare.js";
@@ -21,7 +22,7 @@ import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
 import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS } from "./page.js";
 import { definitionHelp } from "./define.js";
-import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath } from "./facets.js";
+import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath, viewKind } from "./facets.js";
 
 const TOKEN_KEY = "termloom-editor-token";
 
@@ -399,7 +400,10 @@ function route() {
   if (params.facets !== undefined) return renderFacets(readState(params.facets));
   if (params.view) {
     const v = views.has(params.view) ? readView(views.get(params.view)) : null;
-    return v ? renderFacets({ ...v, view: params.view }) : renderMessage("View not found", `There is no saved view "${params.view}".`);
+    if (!v) return renderMessage("View not found", `There is no saved view "${params.view}".`);
+    if (v.connections) return renderConnectionsView(params.view, v);
+    if (v.map) return renderMap(V.s.modules?.some((m) => m.id === v.map.at) ? v.map.at : "", v.map.of, { at: v.map.at, colour: v.map.colour, view: params.view });
+    return renderFacets({ ...v, view: params.view });
   }
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
   if (params.module) return renderModule(params.module);
@@ -440,7 +444,7 @@ function renderPage(v) {
     slots: { connections: '<div class="lens-slot"></div>' },
   });
   const slot = article.querySelector(".lens-slot");
-  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null });
+  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, ...pictureSaving() });
   if (lens) slot.replaceWith(lens);
   else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
@@ -898,7 +902,8 @@ function drawSavedViews(box, rows) {
     .sort((a, b) => a[1].title.localeCompare(b[1].title));
   if (!list.length) return box.replaceChildren();
   box.replaceChildren(h("h2", {}, "Saved views"), h("ul", { class: "ed-views" }, list.map(([path, v]) => {
-    const n = filterRows(rows, v.filters, queryOrder(V, O, v.query)).length;
+    const kind = viewKind(v);
+    const n = kind === "table" ? filterRows(rows, v.filters, queryOrder(V, O, v.query)).length : kind === "map" ? "map" : "picture";
     return h("li", {}, h("a", { href: `#view=${encodeURIComponent(path)}` }, v.title), h("small", { class: "muted" }, ` · ${n}`),
       v.description ? h("small", { class: "muted" }, ` · ${v.description}`) : null);
   })));
@@ -994,40 +999,11 @@ function renderFacets(state) {
   }
 
   function saveView(update) {
-    const name = h("input", { class: "ed-input", value: update ? st.title : st.title || "", placeholder: "e.g. Shipping terms without a definition", "aria-label": "Name of the view" });
-    const about = h("input", { class: "ed-input", value: (update && views.has(st.view) ? readView(views.get(st.view))?.description : "") || "", "aria-label": "What it is for (optional)" });
-    const err = h("p", { class: "ed-error", role: "alert" });
-    const ok = h("button", { class: "ed-btn primary", type: "submit" }, update ? "Update the view" : "Save the view");
-    dialog(h("form", { onsubmit: async (e) => {
-      e.preventDefault();
-      const title = name.value.trim();
-      if (!title) { err.textContent = "Give the view a name."; return; }
-      const path = update ? st.view : viewPath(title, new Set(views.keys()));
-      const text = viewText({ title, description: about.value, filters: st.filters, query: st.query });
-      ok.disabled = true;
-      try {
-        const live = await B.read(path);
-        if (live && !update) throw new Error("A view with that name was just saved by someone else. Choose another name.");
-        await B.write(path, text, live ? live.sha : null, `${update ? "Update" : "Save"} the view "${title}"`);
-        views.set(path, text);
-        $("#ed-dialog").close();
-        await refreshChanges();
-        toast(update ? "View updated." : "View saved. Everyone working on the project gets it with your changes.");
-        st.title = title;
-        st.view = path;
-        head.textContent = title;
-        save();
-      } catch (ex) {
-        err.textContent = ex.message;
-        ok.disabled = false;
-      }
-    } },
-    h("h2", {}, update ? "Update this view" : "Save as a view"),
-    h("p", { class: "small muted" }, "A view keeps these filters under a name, as a file in the project (", h("code", {}, update ? st.view : "views/…"), "), so everyone working on it can use it. It is reviewed with your other changes."),
-    h("label", { class: "ed-field" }, h("span", {}, "Name"), name),
-    h("label", { class: "ed-field" }, h("span", {}, "What it is for ", h("span", { class: "muted" }, "(optional)")), about),
-    err, h("div", { class: "ed-actions" }, ok, closeButton())));
-    name.focus();
+    saveViewDialog({ filters: st.filters, query: st.query }, {
+      path: update ? st.view : null, title: st.title || "",
+      what: "these filters", placeholder: "e.g. Shipping terms without a definition",
+      after: (path, title) => { st.title = title; st.view = path; head.textContent = title; save(); },
+    });
   }
 
   let typing = null;
@@ -1739,6 +1715,44 @@ async function commitAll(changes, message, done) {
   }
 }
 
+/** Save a view (views/<name>.json, facets.js viewText): `fields` is what it keeps ({filters, query},
+ * {connections} or {map}). options: path (update this view), title, what (what it keeps, in words),
+ * placeholder, after(path, title). */
+function saveViewDialog(fields, { path = null, title = "", what = "this", placeholder = "", after = () => {} } = {}) {
+  const update = !!path && views.has(path);
+  const name = h("input", { class: "ed-input", value: title, placeholder, "aria-label": "Name of the view" });
+  const about = h("input", { class: "ed-input", value: (update ? readView(views.get(path))?.description : "") || "", "aria-label": "What it is for (optional)" });
+  const err = h("p", { class: "ed-error", role: "alert" });
+  const ok = h("button", { class: "ed-btn primary", type: "submit" }, update ? "Update the view" : "Save the view");
+  dialog(h("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    const t = name.value.trim();
+    if (!t) { err.textContent = "Give the view a name."; return; }
+    const target = update ? path : viewPath(t, new Set(views.keys()));
+    const text = viewText({ title: t, description: about.value, ...fields });
+    ok.disabled = true;
+    try {
+      const live = await B.read(target);
+      if (live && !update) throw new Error("A view with that name was just saved by someone else. Choose another name.");
+      await B.write(target, text, live ? live.sha : null, `${update ? "Update" : "Save"} the view "${t}"`);
+      views.set(target, text);
+      $("#ed-dialog").close();
+      await refreshChanges();
+      toast(update ? "View updated." : "View saved. Everyone working on the project gets it with your changes.");
+      after(target, t);
+    } catch (ex) {
+      err.textContent = ex.message;
+      ok.disabled = false;
+    }
+  } },
+  h("h2", {}, update ? "Update this view" : "Save as a view"),
+  h("p", { class: "small muted" }, `A view keeps ${what} under a name, as a file in the project (`, h("code", {}, update ? path : "views/…"), "), so everyone working on it can use it. It is reviewed with your other changes."),
+  h("label", { class: "ed-field" }, h("span", {}, "Name"), name),
+  h("label", { class: "ed-field" }, h("span", {}, "What it is for ", h("span", { class: "muted" }, "(optional)")), about),
+  err, h("div", { class: "ed-actions" }, ok, closeButton())));
+  name.focus();
+}
+
 function dialog(...parts) {
   const dlg = $("#ed-dialog");
   dlg.replaceChildren(...parts);
@@ -2273,7 +2287,33 @@ function renderOntoWelcome(moduleId) {
 
 /** The Map (map.js, mapview.js): every term, or every class, of the project as an icicle, starting at
  * this module. Selecting one shows its Lens under the map. */
-async function renderMap(moduleId, what) {
+/** The Connections picture's options for keeping it: "Save as a view…" (when you can save) and what to
+ * say when it is copied. `path`: the saved view it shows, to update. */
+function pictureSaving(path = null) {
+  const v = path && views.has(path) ? readView(views.get(path)) : null;
+  return {
+    copied: toast,
+    save: canWrite && B ? (st) => saveViewDialog({ connections: st }, { path, title: v?.title || `${V.terms.has(st.focus) ? V.label(st.focus) : O.name(st.focus)} and its connections`, what: "this picture" }) : null,
+  };
+}
+
+/** A saved view of a Connections picture: its title, what it is for, and the picture as it was saved. */
+function renderConnectionsView(path, v) {
+  renderTree();
+  editor = null;
+  const focus = v.connections.focus;
+  const known = kindOf(V, O, focus);
+  const lens = known && lensView(V, O, focus, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null,
+    initial: v.connections, stateKey: path, title: v.title, ...pictureSaving(path) });
+  $("#ed-content").replaceChildren(...[
+    h("p", { class: "small muted" }, "Saved view · ", h("code", {}, path)),
+    h("h1", {}, v.title),
+    v.description ? h("p", { class: "ed-sub" }, v.description) : null,
+    lens || h("p", { class: "ed-error" }, known ? "There is nothing connected to show." : `The picture is about ${focus}, which is no longer in the project. Delete the view, or save a new one.`),
+    known ? h("p", { class: "small" }, h("a", { href: `#${pageHash(focus)}` }, `Go to the page of ${V.terms.has(focus) ? V.label(focus) : O.name(focus)}`)) : null].filter(Boolean));
+}
+
+async function renderMap(moduleId, what, { at = "", colour = "", view: path = null } = {}) {
   renderTree();
   editor = null;
   // With changes not yet official, the map opens on what they do (compared with the official version).
@@ -2285,21 +2325,30 @@ async function renderMap(moduleId, what) {
     if (location.hash !== hash) return; // gone elsewhere meanwhile
   }
   const tree = mapTree(V, O, { what, ...(compared ? { changes: compared.changes, removed: removedOf(compared) } : {}) });
-  const start = Math.max(0, tree.keys.findIndex((k, i) => tree.kind[i] === "m" && k === moduleId));
+  const start = Math.max(0, at ? tree.keys.indexOf(at) : tree.keys.findIndex((k, i) => tree.kind[i] === "m" && k === moduleId));
+  const saved = path && views.has(path) ? readView(views.get(path)) : null;
+  // Save as a view: where it is zoomed in, and the colours.
+  const saveBtn = canWrite && B ? h("button", { class: "ed-btn", type: "button", onclick: () => {
+    const st = view.mapState();
+    const key = st.zoomed > 0 ? tree.keys[st.zoomed] : "";
+    saveViewDialog({ map: { of: what, at: key, colour: st.mode } }, { path, title: saved?.title || `The ${what}${key ? ` under ${tree.names[st.zoomed]}` : ""}`, what: "this map, as it is now" });
+  } }, path ? "Update this view…" : "Save as a view…") : null;
   const hashOf = (i) => pageHash(tree.keys[i]);
   const view = mapView(tree, {
-    start, noun: what,
+    start, noun: what, colour, tools: saveBtn ? [saveBtn] : [],
     href: (i) => (hashOf(i) ? `#${hashOf(i)}` : null),
     open: (i) => hashOf(i) && go(hashOf(i)),
-    detail: (i) => lensView(V, O, tree.keys[i], { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: compared ? changesNow : null }),
+    detail: (i) => lensView(V, O, tree.keys[i], { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: compared ? changesNow : null, ...pictureSaving() }),
   });
   const other = what === "terms" ? "classes" : "terms";
   const hasClasses = O.classes().length > 0;
-  $("#ed-content").replaceChildren(
-    h("h1", {}, "Map"),
+  $("#ed-content").replaceChildren(...[
+    saved ? h("p", { class: "small muted" }, "Saved view · ", h("code", {}, path)) : null,
+    h("h1", {}, saved ? saved.title : "Map"),
+    saved?.description ? h("p", { class: "ed-sub" }, saved.description) : null,
     h("p", { class: "ed-sub" }, `Every ${what === "terms" ? "term" : "class"} of the project: the modules on the left, then their top ones, and so on to the right; the taller a branch, the more is below it. Click one to zoom in, the one on the left to go back; select one to see its connections below. `,
       hasClasses ? h("a", { href: `#map=${encodeURIComponent(moduleId)}${other === "classes" ? "&classes" : ""}` }, `Show the ${other}`) : null),
-    view);
+    view].filter(Boolean));
 }
 
 async function openItem(v) {

@@ -31,9 +31,10 @@ const CATEGORY_COLOURS = {
  * The map of `tree` (map.js mapTree, or the website's mapData), as an element.
  * options: start (node to zoom into first), today ("2026-12-07", for "Last changed"), href(i) (its page,
  * or null), open(i) (go to its page; default: follow href), detail(i) (more to show under it for a node:
- * an element, or null), noun ("terms" or "classes").
+ * an element, or null), noun ("terms" or "classes"), colour (what to colour by first: a key of MODES),
+ * tools (elements to put after Find, such as "Save as a view…").
  */
-export function mapView(tree, { start = 0, today = new Date().toISOString().slice(0, 10), href = () => null, open = null, detail = null, noun = tree.what || "terms" } = {}) {
+export function mapView(tree, { start = 0, today = new Date().toISOString().slice(0, 10), href = () => null, open = null, detail = null, noun = tree.what || "terms", colour = "", tools = [] } = {}) {
   const L = mapLayout(tree);
   const n = tree.parent.length;
   const { rects, depth, leaves, children } = L;
@@ -58,13 +59,14 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
   const hasDiff = (tree.diff || []).some(Boolean) || (tree.removed || []).length > 0;
   const modes = Object.keys(MODES).filter((m) => (m !== "changed" || tree.changed.some(Boolean)) && (m !== "changes" || hasDiff));
   if (hasDiff) modes.unshift(...modes.splice(modes.indexOf("changes"), 1));
-  let mode = modes[0];
+  let mode = modes.includes(colour) ? colour : modes[0];
   let colours = mapColours(tree, mode, { today });
   const picked = new Set(); // legend entries picked out
 
   // -- the page around it -------------------------------------------------------------------------
   const root = el("section", { class: "map" });
   const select = el("select", { class: "map-mode", "aria-label": "Colour by" }, ...modes.map((m) => el("option", { value: m }, MODES[m].name)));
+  select.value = mode;
   const find = el("input", { type: "search", class: "map-find", placeholder: `Find in the map`, "aria-label": "Find in the map", autocomplete: "off" });
   const found = el("span", { class: "map-found muted small", "aria-live": "polite" });
   const legend = el("ul", { class: "map-legend", "aria-label": "Colours" });
@@ -80,7 +82,7 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
   const stage = el("div", { class: "map-stage" }, glCanvas, textCanvas, tip);
   const status = el("p", { class: "map-status", "aria-live": "polite" });
   const info = el("div", { class: "map-detail" });
-  root.append(...[el("div", { class: "map-tools" }, el("label", { class: "small" }, "Colour by ", select), find, found), legend, removedNote, crumbs, stage, status, info].filter(Boolean));
+  root.append(...[el("div", { class: "map-tools" }, el("label", { class: "small" }, "Colour by ", select), find, found, ...tools), legend, removedNote, crumbs, stage, status, info].filter(Boolean));
 
   // -- colours ------------------------------------------------------------------------------------
   let palette = null; // [r, g, b] per category of the mode, the group colour, the card, the ink
@@ -408,10 +410,12 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
   // Once it is in the page (its colours come from the page's style).
   requestAnimationFrame(() => {
     readColours(); renderLegend(); uploadColours(); resize();
-    zoomTo(start, { animate: false });
+    // One without narrower ones: zoomed in at its broader one, and selected.
+    if (!children[start]?.length && tree.parent[start] >= 0) { zoomTo(tree.parent[start], { animate: false }); choose(start, { say: false, show: false }); }
+    else zoomTo(start, { animate: false });
   });
   renderCrumbs();
-  root.mapState = () => ({ zoomed, selected, view: { ...view }, webgl: !!glState }); // for tests and benchmarks
+  root.mapState = () => ({ zoomed, selected, mode, view: { ...view }, webgl: !!glState }); // to save as a view; tests
   root.mapPaint = paint;
   root.mapView = (v) => { view = v; paint(); };
   return root;

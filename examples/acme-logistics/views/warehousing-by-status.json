@@ -1,0 +1,9 @@
+{
+  "title": "Warehousing, by status",
+  "description": "Which warehousing terms are approved and which are still drafts.",
+  "map": {
+    "of": "terms",
+    "at": "warehousing",
+    "colour": "status"
+  }
+}

@@ -20,6 +20,8 @@
 | `missing-scheme` | error | A module in `ontology.yaml` has no `_scheme.ttl` file. | Run `termloom add-module &lt;id&gt;`, or create the file. |
 | `case-clash` | error | Two identifiers or file names differ only in upper/lower case; on Windows and macOS they would be the same file. | Rename one of them. |
 | `review-campaign` | error | A file in `reviews/` names unknown terms, modules or statuses, or has an invalid date. | Correct the file the message names. |
+| `view` | error | A file in `views/` isn't a saved view termloom can read (unknown keys, facets, colours or kinds of connection). | Correct the file the message names, or save the view again in the editor. |
+| `view-target` | warning | A saved picture or map shows an entity or module that is no longer in the project (renamed or deleted). | Open the view in the editor and save it again, or delete it. |
 | `crowded-folder` | warning, error above 1,000 | A folder holds 800 or more files; GitHub shows at most 1,000 per folder. | Run `termloom layout &lt;module&gt; by-letter`, or split the module. |
 | `file-location` | warning | A term file isn't where its module's layout puts it. | Run `termloom layout &lt;module&gt; &lt;layout&gt;` to move the files, or change the layout setting. |
 | `orphan` | warning | A term has no broader term and isn't marked as a top term, so it is missing from the tree. | Give it a broader term, or make it a top term (`skos:topConceptOf`). |
