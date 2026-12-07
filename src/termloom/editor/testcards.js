@@ -24,6 +24,7 @@
 // Pure, on the engine's graph (store.js), without the DOM.
 import { NS, compareStrings } from "./turtle.js";
 import { classIndex, ownRules } from "./ontology.js";
+import { Reasoner } from "./el.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const OWL = (n) => NS.owl + n;
@@ -205,7 +206,9 @@ export function runTests(g, tests, { name = null, names = null } = {}) {
   const ix = names || nameIndex(g);
   const nm = name || ((v) => ix.label.get(v) || v.split(/[/#]/).pop());
   const k = classIndex(g);
-  return tests.map((t) => ({ text: t.text, module: t.module || "", file: t.file || "", ...check(g, k, readTest(g, t.text, ix), nm) }));
+  let el = null; // termloom's reasoner, made when a test needs more than the statements say directly
+  const reasoner = () => el || (el = g.memo("reasoner", () => new Reasoner(g, { name: nm })));
+  return tests.map((t) => ({ text: t.text, module: t.module || "", file: t.file || "", ...check(g, k, readTest(g, t.text, ix), nm, reasoner) }));
 }
 
 /** The steps from x up to y (the shortest path), as sentences: [{text, focus}], or null. */
@@ -229,7 +232,7 @@ function chain(x, y, parents, nm, words = "a kind of") {
   return null;
 }
 
-function check(g, k, read, nm) {
+function check(g, k, read, nm, reasoner) {
   if (read.error === "unknown") return { outcome: "cannot-run", words: `There is nothing called "${read.name}" in the ontology yet.`, why: [], about: [] };
   if (read.error) return { outcome: "cannot-run", words: `termloom doesn't understand this sentence. It understands: ${SENTENCES.join("; ")}.`, why: [], about: [] };
   const classParents = (c) => k.parents.get(c);
@@ -253,6 +256,9 @@ function check(g, k, read, nm) {
     const steps = chain(x, y, classParents, nm);
     if (steps && k.neverOverlap(x, y)) return done("contradicts", `${nm(x)} is a kind of ${nm(y)} but never overlaps with it, so ${nm(x)} can never have members.`, [...steps, ...apartWhy(x, y)]);
     if (steps) return done("holds", `Every ${nm(x)} is ${an(nm(y))}.`, steps);
+    const r = reasoner();
+    if (r.never(x)) return done("contradicts", `${nm(x)} can never have members.`, r.why(x, NS.owl + "Nothing"));
+    if (r.isA(x, y)) return done("holds", `Every ${nm(x)} is ${an(nm(y))}: it follows from the ontology.`, r.why(x, y));
     if (k.neverOverlap(x, y)) return done("contradicts", `${nm(x)} and ${nm(y)} never overlap, so no ${nm(x)} can be ${an(nm(y))}.`, apartWhy(x, y));
     return done("absent", `Nothing says every ${nm(x)} is ${an(nm(y))} yet.`);
   }
@@ -269,6 +275,9 @@ function check(g, k, read, nm) {
       const steps = chain(c, y, classParents, nm);
       if (steps) return done("holds", `${nm(x)} is ${an(nm(y))}.`, [{ text: `${nm(x)} is ${an(nm(c))}.`, focus: x }, ...steps]);
     }
+    const r = reasoner();
+    if (r.never(x)) return done("contradicts", `${nm(x)} contradicts the ontology.`, r.why(x, NS.owl + "Nothing"));
+    if (r.isA(x, y)) return done("holds", `${nm(x)} is ${an(nm(y))}: it follows from the ontology.`, r.why(x, y));
     for (const c of types) if (k.neverOverlap(c, y)) return done("contradicts", `${nm(x)} is ${an(nm(c))}, which never overlaps with ${nm(y)}.`, [{ text: `${nm(x)} is ${an(nm(c))}.`, focus: x }, ...apartWhy(c, y)]);
     return done("absent", `Nothing says ${nm(x)} is ${an(nm(y))} yet.`);
   }

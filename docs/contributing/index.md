@@ -148,6 +148,16 @@ random generator, so a build gives the same picture every time; `networkColours`
 `tests/js/network.test.mjs` tests it; its budget in `tests/js/perf.test.mjs` is 4 s at 20,000 terms
 (about 2.4 s).
 
+### The reasoner
+
+`editor/el.js` is an OWL EL reasoner: it reads the graph into the normal forms of EL++ (expressions get
+classes of their own, made once by key; a class's own "is a kind of" statements are read when it is
+first reached), and saturates with the completion rules, first in, first out, so the first derivation
+found, which `why` gives, is a short one. Each fact keeps the rule and the statements it came from.
+Ranges are folded into the fillers of "some"; individuals are classes of one. `checks.js`
+`reasonerChecks` adds what only it finds. `tests/js/el.test.mjs` tests it; its budget in
+`tests/js/perf.test.mjs` is 500 ms for every class at 20,000 terms (about 150 ms).
+
 ### Test cards and the Consequence panel
 
 `editor/testcards.js` reads a test card's sentence (`readTest`: the longest names first, plurals as

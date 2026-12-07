@@ -113,3 +113,12 @@ test("incoherent: a kind of a class it never overlaps with contradicts both ways
   assert.match(a.words, /Pallet can never have members/);
   assert.equal(b.outcome, "contradicts");
 });
+
+test("what follows: a test holds through termloom's reasoner, with its steps", () => {
+  const h = new Graph();
+  for (const t of parse(TTL + `o:Parcel a owl:Class ; rdfs:label "Parcel"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty o:hasShipper ; owl:someValuesFrom owl:Thing ] .
+o:hasShipper rdfs:domain o:Shipment .\n`).triples) h.add(t);
+  const [a] = runTests(h, [{ text: "Every Parcel is a Shipment" }]);
+  assert.equal(a.outcome, "holds");
+  assert.deepEqual(a.why.map((w) => w.text), ["Every Parcel: has shipper something.", 'Anything with "has shipper" is a Shipment.']);
+});

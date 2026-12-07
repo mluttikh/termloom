@@ -13,6 +13,7 @@ import { definitionHelp } from "../src/termloom/editor/define.js";
 import { lensFigure, edgesOf } from "../src/termloom/editor/lens.js";
 import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
 import { consequences } from "../src/termloom/editor/consequences.js";
+import { Reasoner } from "../src/termloom/editor/el.js";
 import { mapTree, mapLayout, mapColours } from "../src/termloom/editor/map.js";
 import { SETTINGS, SIZES, syntheticFiles } from "../tests/js/fixtures/synthetic.mjs";
 
@@ -39,6 +40,8 @@ export function measure([terms, classes, properties]) {
   const file = { path, triples: V.files.get(path).triples };
   out.typeLabel = ms((i) => { form.labels.en = "Class 42" + "x".repeat(i); O.check(form, "C42", file); });
   out.typeRule = ms((i) => { form.superclasses = i % 2 ? [ONS + "C8"] : [ONS + "C9"]; O.check(form, "C42", file); });
+  // termloom's reasoner: every class, from the start (as validate and the editor's checks do).
+  out.reasoner = ms(() => { const r = new Reasoner(O.g, { name: (v) => O.name(v) }); r.unsatisfiable(O.classes().map((c) => c.iri)); }, 3);
   // The Consequence panel after a new broader class, with 50 test cards, for a class low down and the top one.
   const tests = Array.from({ length: 50 }, (_, i) => ({ text: `Every Class ${i * 7 + 3} is a Class ${i}` }));
   const top = "vocab/m/_ontology/C0.ttl", tfile = { path: top, triples: V.files.get(top).triples };

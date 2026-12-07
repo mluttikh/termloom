@@ -12,7 +12,8 @@
 // files say counts, as for the checks (no full OWL reasoner): fast enough to run as you type. Pure.
 import { NS, compareStrings, parse } from "./turtle.js";
 import { Graph } from "./store.js";
-import { classIndex, ownRules } from "./ontology.js";
+import { classIndex, ownRules, unsatisfiable } from "./ontology.js";
+import { Reasoner } from "./el.js";
 import { runTests, nameIndex, withNames, OUTCOMES } from "./testcards.js";
 
 const THING = NS.owl + "Thing";
@@ -65,7 +66,18 @@ export function consequences(before, after, { self, kind = "class", names = [], 
     }
     return found;
   };
-  const upB = ups(before, kb), upA = ups(after, ka);
+  // What follows too (termloom's reasoner): the classes it is a kind of through its rules, domains, ranges.
+  const rb = before.memo("reasoner", () => new Reasoner(before, { name: nm }));
+  const ra = after.memo("reasoner", () => new Reasoner(after, { name: nm }));
+  const inferred = (g, k, r) => {
+    const found = ups(g, k);
+    if (!r.never(self)) for (const a of [...r.superclasses(self)].sort(compareStrings)) if (!found.has(a)) found.set(a, () => r.why(self, a));
+    return found;
+  };
+  const upB = inferred(before, kb, rb), upA = inferred(after, ka, ra);
+  if (ra.never(self) && !rb.never(self) && !unsatisfiable(after, [self], nm).length) {
+    out.push({ sign: "!", rank: 0, text: `${nm(self)} ${kind === "individual" ? "contradicts the ontology" : "can never have members"}.`, why: ra.why(self, NS.owl + "Nothing"), focus: self });
+  }
   const gained = [...upA.keys()].filter((a) => !upB.has(a));
   const lost = [...upB.keys()].filter((a) => !upA.has(a));
   const is = kind === "individual" ? "a member of" : "a kind of";

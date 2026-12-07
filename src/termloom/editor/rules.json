@@ -193,7 +193,7 @@
   },
   "unsatisfiable-class": {
     "severity": "error",
-    "what": "A class can never have members: it is a kind of two classes that never overlap, or its rules (also those of its broader classes) contradict each other.",
+    "what": "A class can never have members: it is a kind of two classes that never overlap, its rules (also those of its broader classes) contradict each other, or that follows through its rules, what properties are used for and their values (termloom's reasoner, which says the statements that make it so).",
     "fix": "Read the explanation, then remove the subclass link, the disjointness or the rule that is wrong.",
     "where": "engine"
   },
@@ -247,7 +247,7 @@
   },
   "individual-classes": {
     "severity": "error",
-    "what": "An individual is a member of two classes that never overlap, or of a class that can never have members.",
+    "what": "An individual is a member of two classes that never overlap, of a class that can never have members, or contradicts the ontology through its values (termloom's reasoner, which says the statements that make it so).",
     "fix": "Remove one of the classes, or correct the classes.",
     "where": "engine"
   },

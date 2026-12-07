@@ -7,6 +7,13 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **termloom's own reasoner.** The checks now work out what follows from the ontology, without Java:
+  the classes each class and individual is a kind (or member) of through rules, full definitions,
+  domains, ranges, sub-properties and property chains, and the classes that can never have members or
+  individuals that contradict the ontology through them, each with the statements that make it so. It
+  runs in `termloom validate`, pull requests, the website build and the editor (an OWL EL reasoner:
+  every class at 20,000 terms in about 0.15 s). Test cards hold through it, and *What this change does*
+  lists what now follows. `termloom reason` (HermiT) remains for full OWL.
 - **Competency questions termloom reads itself.** A question without a query, in one of four forms
   (*Which kinds of X are there?*, *Which Xs are there?*, *Which Xs P Y?*, *What is the P of a X?*), is
   read against the ontology: termloom writes the query and checks it, and says what the question names

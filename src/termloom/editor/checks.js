@@ -8,6 +8,7 @@ import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
 import { classIndex, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
+import { Reasoner } from "./el.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -174,6 +175,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   structureChecks(P, add);
   owlChecks(P, add);
   individualChecks(P, add);
+  reasonerChecks(P, add, issues);
   stageChecks(P, add);
   caseChecks(P, issues, paths);
   // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
@@ -493,6 +495,29 @@ function owlChecks(P, add) {
   for (const p of unsatisfiable(g, sortedStrings(ownClasses), (v) => P.label(iri(v)))) add(ERROR, "unsatisfiable-class", iri(p.cls), p.text);
   for (const s of P.typed(OWL("Ontology")).sort((a, b) => byString(a.v, b.v))) {
     add(WARNING, "ontology-header", s, "is an ontology header (owl:Ontology) in the files. termloom makes the header from 'ontology' in ontology.yaml when publishing; set the title and imports there and remove it.");
+  }
+}
+
+// -- what follows: termloom's reasoner (el.js) ----------------------------------------------------------
+
+/** Classes that can never have members, and individuals that contradict the ontology, that only follow
+ * through "some", domains, ranges, chains or the values of individuals (the checks above find those the
+ * statements say directly). Each with the statements that make it so. */
+function reasonerChecks(P, add, issues) {
+  const classes = sortedStrings(P.classes().map((c) => c.v)), individuals = P.individuals();
+  if (!classes.length) return;
+  const r = new Reasoner(P.data, { name: (v) => P.label(iri(v)) });
+  const found = new Set(issues.filter((i) => i.rule === "unsatisfiable-class" || i.rule === "individual-classes").map((i) => i.focus));
+  const never = new Set(r.unsatisfiable(classes));
+  const k = classIndex(P.data);
+  const because = (v) => r.why(v, OWL("Nothing")).map((s) => s.text).join(" ");
+  for (const c of never) {
+    if (found.has(c) || k.up(c).slice(1).some((p) => never.has(p))) continue; // a broader class's problem says it
+    add(ERROR, "unsatisfiable-class", iri(c), `can never have members, because: ${because(c)}`);
+  }
+  for (const s of individuals) {
+    if (found.has(s.v) || !r.never(s.v) || P.typesOf(s).some((t) => never.has(t))) continue;
+    add(ERROR, "individual-classes", s, `contradicts the ontology, because: ${because(s.v)}`);
   }
 }
 

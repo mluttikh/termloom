@@ -22,6 +22,7 @@ const BUDGETS = {
   typeLabel: [16, "checking a class while its name is typed"],
   typeTerm: [16, "checking a term while its name is typed"],
   typeRule: [100, "checking a class after a structural change (a new broader class)"],
+  reasoner: [500, "termloom's reasoner: what follows for every class, from the start (validate, the editor's checks)"],
   consequences: [100, "what a new broader class does (the Consequence panel, with 50 test cards), for a class and the top one"],
   saveLabel: [30, "saving a new name"],
   saveParent: [30, "saving a new broader class"],

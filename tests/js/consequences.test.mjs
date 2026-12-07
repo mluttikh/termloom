@@ -62,3 +62,20 @@ test("an individual: the classes it is now a member of; a new name is known to t
 test("nothing that matters changes: nothing to say", () => {
   assert.deepEqual(consequences(g, g.with([], []), { self: O + "Pallet", name, tests }), []);
 });
+
+test("what follows: a rule that makes it a kind of another class, through a property's domain", () => {
+  const h = new Graph();
+  for (const t of parse(HEAD + `
+o:Shipment a owl:Class ; rdfs:label "Shipment" .
+o:Parcel a owl:Class ; rdfs:label "Parcel" .
+o:hasShipper a owl:ObjectProperty ; rdfs:label "has shipper" ; rdfs:domain o:Shipment .
+`).triples) h.add(t);
+  const r = { t: "bnode", v: "r1" };
+  const after = h.with([], [[I("Parcel"), SUB, r], [r, { t: "iri", v: "http://www.w3.org/2002/07/owl#onProperty" }, I("hasShipper")],
+    [r, { t: "iri", v: "http://www.w3.org/2002/07/owl#someValuesFrom" }, { t: "iri", v: "http://www.w3.org/2002/07/owl#Thing" }]]);
+  const nm = (v) => ({ [O + "Shipment"]: "Shipment", [O + "Parcel"]: "Parcel", [O + "hasShipper"]: "has shipper" })[v] || v.split("/").pop();
+  const found = consequences(h, after, { self: O + "Parcel", name: nm });
+  const line = found.find((c) => c.text === "Parcel is now also a kind of Shipment.");
+  assert.ok(line, JSON.stringify(found.map((c) => c.text)));
+  assert.deepEqual(line.why.map((w) => w.text), ["Every Parcel: has shipper something.", 'Anything with "has shipper" is a Shipment.']);
+});

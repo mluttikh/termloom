@@ -1,10 +1,41 @@
 # Run a reasoner
 
-`termloom validate` and the editor find the common mistakes in an ontology without a reasoner: a class
-that is a kind of two classes that never overlap, or counts that contradict each other. See
-[Check it](ontology.md#check-it). An **OWL reasoner** finds every case, however it comes about: through
-a property's range, an *only* rule three classes up, or an individual that ends up in two classes that
-never overlap. termloom runs one and explains what it finds in sentences.
+termloom has two reasoners. **Its own**, built in, runs with every check, with nothing to install. A
+**full OWL reasoner** (HermiT, through ROBOT, a Java tool) finds everything, with `termloom reason`.
+
+## termloom's own reasoner
+
+`termloom validate`, the pull request's checks, the website build and the editor while you type all
+work out what follows from the ontology, not only what the statements say directly:
+
+- the classes each class is a kind of, through its rules (*some*, fixed values), full definitions,
+  what properties are used for and their values (domain and range), sub-properties, property chains and
+  transitive properties: *Every Parcel has shipper something; anything with "has shipper" is a
+  Shipment*, so every Parcel is a Shipment;
+- the classes individuals are members of, through their types and values;
+- classes that can never have members, and individuals that contradict the ontology, however they
+  come about through these (rules `unsatisfiable-class` and `individual-classes`).
+
+Each comes with the statements that make it so:
+
+```text
+ERROR    Driver (acmeo:Driver): can never have members, because: Every Driver: employs some Person. Anything with "employs" is a Company. Driver is a kind of Person. Person and Company never overlap.
+```
+
+[Test cards](test-cards.md) hold through it too, and the editor's *What this change does* lists what
+now follows (*Parcel is now also a kind of Shipment*), each with *Why?*. It is an OWL EL reasoner, the
+kind ELK is, written for termloom: at 20,000 terms it classifies every class in about 0.15 seconds,
+and works out what one change does in under 0.1 seconds.
+
+It leaves out *only*, *or*, *not*, *at most* and counts above one; termloom's checks still find the
+common clashes of those (counts that contradict each other, an *only* that never fits). For the rest,
+run the full reasoner.
+
+## A full OWL reasoner
+
+An **OWL reasoner** such as HermiT finds every case, however it comes about: through an *only* rule
+three classes up, a union, or an individual that ends up in two classes that never overlap through
+them. termloom runs one and explains what it finds in sentences.
 
 ```text
 ERROR    Shipment (acmeo:Shipment): can never have members (HermiT), because: every Shipment has a rule, has shipper: exactly 1 Shipper; every Shipper is a Party; nothing is both a Party and a Shipper.  [vocab/shipping/_ontology/Shipment.ttl]
