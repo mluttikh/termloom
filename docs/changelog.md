@@ -7,6 +7,11 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Suggest mode.** *Suggest changes* on a term's page opens every field for editing: names,
+  definitions, other names, examples and scope notes in each language, and broader and related terms.
+  What changed is listed as you type, and sent as one suggestion with a list of changes, one per line.
+  Accepting it makes them all in one pull request. Works with the feedback bot and with GitHub's form
+  (*Several changes (listed)*); *Describe a change in words* keeps the old form.
 - **Review cards.** A review campaign with `cards: true` asks about each term in yes/no questions: what
   its class is a kind of only through rules (termloom's reasoner works it out; these come first), its
   broader terms, what it never overlaps with, and its definition. Each answer is a verdict on the term

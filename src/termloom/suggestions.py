@@ -33,7 +33,8 @@ ACCEPT_LABEL = "accepted"
 MARKER = "suggestion"  # the sticky comment on the issue
 WORKFLOWS_TO_START = ("ontology-checks.yml", "pr-preview.yml")
 APPLICABLE = {"definition": "Definition", "name": "Name", "synonyms": "Synonyms",
-              "broader": "Broader term (place in the hierarchy)", "related": "Related terms"}
+              "broader": "Broader term (place in the hierarchy)", "related": "Related terms",
+              "several": "Several changes (listed)"}  # from the website's Suggest mode (editor/suggest.js)
 
 
 class SuggestionError(Exception):
@@ -187,6 +188,142 @@ def find_term(project: LoadedProject, ref: str) -> URIRef:
     raise SuggestionError(f"There is no term called '{name}'.")
 
 
+# -- several changes, from Suggest mode -------------------------------------------------------------
+
+@dataclass
+class Change:
+    """One line of a list of changes (editor/suggest.js changeLines): set a text, or add or remove a value."""
+
+    op: str  # set | add | remove
+    field: str  # name, definition, scope note, synonym, example, broader term, related term
+    lang: str = ""
+    value: str = ""  # "" with set: remove the text in that language
+    line: str = ""
+
+
+SET_FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "scope note": SKOS.scopeNote}
+LIST_FIELDS = {"synonym": SKOS.altLabel, "example": SKOS.example}
+REF_FIELDS = {"broader term": SKOS.broader, "related term": SKOS.related}
+_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|broader term|related term)'
+                     r'(?: \(([A-Za-z][A-Za-z0-9-]*)\))?: (.+)$', re.IGNORECASE)
+
+
+def parse_changes(text: str) -> list[Change]:
+    """The changes listed in a suggestion. Raises SuggestionError for a line it doesn't understand."""
+    import json
+
+    out = []
+    for raw in (text or "").replace("@​", "@").splitlines():
+        line = re.sub(r"^\s*[-*•]\s*", "", raw).strip()
+        if not line:
+            continue
+        m = _CHANGE.match(line)
+        if not m:
+            raise SuggestionError(f"I don't understand the change *{line}*. Each line should look like "
+                                  '`- Definition (en): "..."` or `- Add synonym (en): "..."`.')
+        op, fld, lang, value = (m.group(1) or "set").lower(), m.group(2).lower(), m.group(3) or "", m.group(4).strip()
+        if (op == "set") != (fld in SET_FIELDS) or (fld not in REF_FIELDS and not lang):
+            raise SuggestionError(f"I don't understand the change *{line}*.")
+        if value.lower() == "none" and op == "set":
+            value = ""
+        else:
+            try:
+                value = json.loads(value) if value.startswith('"') else value
+            except ValueError:
+                raise SuggestionError(f"The text in *{line}* isn't quoted properly.") from None
+            value = _one_line(str(value))
+            if not value:
+                raise SuggestionError(f"The change *{line}* has no text.")
+        out.append(Change(op, fld, lang, value, line))
+    if not out:
+        raise SuggestionError("The list of changes is empty.")
+    return out
+
+
+def _plan_several(project: LoadedProject, s: Suggestion, path: Path, g: Graph) -> Plan:
+    cfg = project.config
+    t, name, default = s.term, project.label(s.term), cfg.default_language
+    files = {path: g}
+    details: list[str] = []
+
+    def graph_of(other: URIRef) -> tuple[Path, Graph] | None:
+        p = project.file_of(other)
+        if p is None or p not in project.files:
+            return None
+        if p not in files:
+            files[p] = Graph() + project.files[p]
+        return p, files[p]
+
+    for c in parse_changes(s.text):
+        if c.lang and c.lang not in cfg.languages:
+            raise SuggestionError(f"*{c.line}*: the vocabulary has no language '{c.lang}' "
+                                  f"(it has {', '.join(cfg.languages)}).")
+        if c.field in SET_FIELDS:
+            p = SET_FIELDS[c.field]
+            old = _literals(g, t, p, c.lang)
+            if not c.value and c.lang == default and c.field != "scope note":
+                raise SuggestionError(f"*{c.line}*: the {c.field} in the main language can't be removed, only changed.")
+            if old and c.value and str(old[0]) == c.value:
+                continue  # already so
+            for o in old:
+                g.remove((t, p, o))
+            if c.value:
+                g.add((t, p, Literal(c.value, lang=c.lang)))
+            if c.field == "name" and c.value:
+                for o in _literals(g, t, SKOS.altLabel, c.lang):
+                    if str(o).casefold() == c.value.casefold():
+                        g.remove((t, SKOS.altLabel, o))
+                if c.lang == default:  # people still search for the old name
+                    for o in old:
+                        if str(o).casefold() != c.value.casefold():
+                            g.add((t, SKOS.altLabel, Literal(str(o), lang=c.lang)))
+            before = str(old[0]) if old else "(none)"
+            details.append(f"- {c.field.capitalize()} ({c.lang}): {before} → {c.value or '(none)'}")
+        elif c.field in LIST_FIELDS:
+            p = LIST_FIELDS[c.field]
+            have = [o for o in _literals(g, t, p, c.lang) if str(o).casefold() == c.value.casefold()]
+            if c.op == "add":
+                names = [str(o).casefold() for o in _literals(g, t, SKOS.prefLabel, c.lang)] if c.field == "synonym" else []
+                if have or c.value.casefold() in names:
+                    continue
+                g.add((t, p, Literal(c.value, lang=c.lang)))
+            else:
+                if not have:
+                    raise SuggestionError(f"*{c.line}*: {name} has no {c.field} \"{c.value}\" in '{c.lang}'.")
+                for o in have:
+                    g.remove((t, p, o))
+            details.append(f"- {c.op.capitalize()} {c.field} ({c.lang}): {c.value}")
+        else:
+            p = REF_FIELDS[c.field]
+            other = find_term(project, c.value)
+            label = project.label(other)
+            if c.op == "add":
+                if other == t or (c.field == "broader term" and other in _descendants(project, t)):
+                    raise SuggestionError(f"*{c.line}*: '{label}' is {'the term itself' if other == t else 'below this term'}; "
+                                          "putting the term under it would make a loop.")
+                if (t, p, other) in g or (p == SKOS.related and (other, p, t) in project.data):
+                    continue
+                g.add((t, p, other))
+                if p == SKOS.broader:
+                    g.remove((t, SKOS.topConceptOf, None))
+            else:
+                found = (t, p, other) in g
+                g.remove((t, p, other))
+                if p == SKOS.related and (other, p, t) in project.data and (where := graph_of(other)):
+                    where[1].remove((other, p, t))
+                    found = True
+                if not found:
+                    raise SuggestionError(f"*{c.line}*: '{label}' isn't a {c.field} of {name}.")
+                if p == SKOS.broader and not list(g.objects(t, SKOS.broader)):  # a top term of its module now
+                    for scheme in g.objects(t, SKOS.inScheme):
+                        g.add((t, SKOS.topConceptOf, scheme))
+            details.append(f"- {c.op.capitalize()} {c.field}: {label}")
+    if not details:
+        raise SuggestionError("The term already looks like this: nothing changes.")
+    title = f'Change "{name}"' + (f" ({len(details)} changes)" if len(details) > 1 else "")
+    return Plan({p: _serialize(cfg, x) for p, x in files.items()}, title, ["**Changes**", "", *details])
+
+
 # -- making the change ------------------------------------------------------------------------------
 
 def _serialize(config: Config, g: Graph) -> str:
@@ -223,6 +360,8 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
     name = project.label(t)
     details: list[str] = []
 
+    if s.what == "several":
+        return _plan_several(project, s, path, g)
     if s.what == "definition":
         new = _one_line(s.text)
         old = _literals(g, t, SKOS.definition, lang)

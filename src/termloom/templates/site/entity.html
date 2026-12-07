@@ -32,7 +32,10 @@
     <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
     <div class="js-only">
     <button type="button" class="btn primary" data-fb-open="comment">Comment or ask a question</button>
-    <button type="button" class="btn" data-fb-open="change">Suggest a change</button>
+    {% if c.kind == "term" %}<button type="button" class="btn js-only" hidden data-suggest-open data-json="{{ root }}{{ c.url[:-5] }}.json" data-root="{{ root }}"
+      data-base="{{ cfg.base_iri }}" data-languages="{{ cfg.languages|join(',') }}" data-label="{{ c.label }}" data-bot="1"
+      data-gh="{{ feedback.change if feedback else '' }}">Suggest changes</button>{% endif %}
+    <button type="button" class="btn" data-fb-open="change"{% if c.kind == "term" %} data-sg-words{% endif %}>{% if c.kind == "term" %}Describe a change in words{% else %}Suggest a change{% endif %}</button>
     {% if c.kind == "term" %}<button type="button" class="btn" data-fb-open="new">Propose a narrower term</button>{% endif %}
     <p class="muted small">A short form on this page; no account needed. <a href="{{ root }}feedback.html">More about feedback</a></p>
     </div>
@@ -49,7 +52,10 @@
     {% elif feedback %}
     <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
     <a class="btn primary" href="{{ feedback.comment }}" target="_blank" rel="noopener">Comment or ask a question</a>
-    <a class="btn" href="{{ feedback.change }}" target="_blank" rel="noopener">Suggest a change</a>
+    {% if c.kind == "term" %}<button type="button" class="btn js-only" hidden data-suggest-open data-json="{{ root }}{{ c.url[:-5] }}.json" data-root="{{ root }}"
+      data-base="{{ cfg.base_iri }}" data-languages="{{ cfg.languages|join(',') }}" data-label="{{ c.label }}"
+      data-gh="{{ feedback.change if feedback else '' }}">Suggest changes</button>{% endif %}
+    <a class="btn" href="{{ feedback.change }}" target="_blank" rel="noopener">{% if c.kind == "term" %}Describe a change in words{% else %}Suggest a change{% endif %}</a>
     {% if feedback.new %}<a class="btn" href="{{ feedback.new }}" target="_blank" rel="noopener">Propose a narrower term</a>{% endif %}
     <p class="muted small">Opens a short form on GitHub with this {{ what }} already filled in. <a href="{{ root }}feedback.html">More about feedback</a></p>
     {% else %}
@@ -58,6 +64,7 @@
     {% if repo and not preview %}<p class="muted small edit-link">Maintainer? <a href="{{ root }}edit/#{{ 'term' if c.kind == 'term' else 'individual' if c.kind == 'individual' else 'class' }}={{ c.slug }}">Edit this {{ what }}</a></p>{% endif %}
   </aside>
   {% if cfg.feedback.enabled and not preview %}{% include "feedback-form.html" %}{% endif %}
+  {% if c.kind == "term" and not preview and (cfg.feedback.enabled or feedback) %}<script src="{{ root }}assets/suggest.js" defer></script>{% endif %}
   {% if (reviews or (preview and preview.number)) and cfg.feedback.enabled %}{% include "review-form.html" %}{% endif %}
 </div>
 {% endblock %}

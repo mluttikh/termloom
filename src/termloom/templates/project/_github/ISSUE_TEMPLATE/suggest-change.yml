@@ -28,6 +28,7 @@ body:
         - Related terms
         - Translation
         - Other
+        - Several changes (listed)
     validations:
       required: true
   - type: textarea

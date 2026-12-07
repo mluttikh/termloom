@@ -575,6 +575,7 @@ class SiteBuilder:
                 if self.cfg.site_network:
                     self.write_network_data(pages, items)
         self.write_map_page()
+        self.write_suggest_script()
         if self.cfg.site_network:
             self.write_network_page()
         if self.pictures:
@@ -818,6 +819,13 @@ class SiteBuilder:
         if m.get("colour"):
             parts.append(f"colour={m['colour']}")
         return "map.html#" + "&".join(parts)
+
+    def write_suggest_script(self) -> None:
+        """assets/suggest.js: Suggest mode on term pages (editor/suggestview.js and suggest.js)."""
+        from . import engine
+
+        (self.out / "assets" / "suggest.js").write_text(f"(function () {{\n{engine.bundle('suggestview')}}})();\n",
+                                                       encoding="utf-8")
 
     def write_map_page(self) -> None:
         """map.html and assets/map.js (editor/mapview.js and the page's loader)."""

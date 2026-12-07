@@ -36,8 +36,26 @@ accept them. Their pull request says they were drafted by AI.
 | Broader term | Moves the term under the named term. |
 | Related terms | Adds links to the named terms. |
 | New term | Adds the term as a draft, under the broader term from the form. |
+| Several changes (listed) | From *Suggest changes* on the website: makes every change in the list, in one pull request. |
 
-These can't be applied automatically: translations, *Other*, and suggestions that would break a rule
+A list of changes has one change per line, and you can edit it in the issue before you accept it, for
+example to leave one out:
+
+```text
+- Definition (en): "A flat transport structure that supports goods."
+- Name (nl): "Pallet"
+- Add synonym (en): "dolly"
+- Remove example (en): "A Euro pallet."
+- Scope note (en): none
+- Add broader term: "Load carrier"
+- Remove related term: "Container"
+```
+
+*none* removes a text in that language (not the main language's name or definition). Renaming in the
+main language keeps the old name as a synonym. If one change can't be made, none is, and the issue says
+which.
+
+These can't be applied automatically: translations described in words, *Other*, and suggestions that would break a rule
 (a name that already exists, a broader term that would make a loop, a term that can't be found). The
 workflow then removes the label and says why in the issue. Fix the suggestion and add the label
 again, or make the change in the [editor](editor.md).

@@ -68,7 +68,7 @@ def test_site_build_with_feedback_links(config, tmp_path):
     n = SiteBuilder(load_project(config), out).build()
     assert n == 4
     page = (out / "c" / "truck.html").read_text()
-    assert "Suggest a change" in page
+    assert "Suggest changes" in page and "Describe a change in words" in page
     assert "github.com/acme/test-vocab/issues/new?template=suggest-change.yml" in page
     assert "concept=Truck+%28https%3A%2F%2Fexample.org%2Ftest%2Ftruck%29" in page
     assert "Vehicle" in page and "Vrachtwagen" in page

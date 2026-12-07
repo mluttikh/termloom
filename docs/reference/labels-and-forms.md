@@ -59,7 +59,7 @@ File: `suggest-change.yml`. Propose a better name, definition, synonym or place 
 | --- | --- | --- |
 | Term |  | Filled in automatically when you come from the website. |
 | Current definition |  | Filled in automatically; no need to change this. |
-| What should change? | yes | Choices: Definition, Name, Synonyms, Broader term (place in the hierarchy), Related terms, Translation, Other. |
+| What should change? | yes | Choices: Definition, Name, Synonyms, Broader term (place in the hierarchy), Related terms, Translation, Other, Several changes (listed). |
 | Your suggestion | yes | The new text, or what should be different. |
 | Why? |  | Context, examples or sources that support the change. |
 | Page |  | Filled in automatically; no need to change this. |

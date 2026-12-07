@@ -214,3 +214,52 @@ def test_suggestions_work_on_terms_in_files_with_several_terms(config):
     n, log = accept(gh, config, new_term("Vehicle", "Vehicles", "All our vehicles."), "[new term] Vehicles",
                     ["new-term"])
     assert "vocab/fleet/vehicles.ttl already exists and holds other terms" in log[0]
+
+
+def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
+    """The website's Suggest mode (editor/suggest.js) sends a list of changes: all are made, in one pull request."""
+    lines = "\n".join([
+        '- Definition (en): "A big motor vehicle for \\"heavy\\" goods."',
+        '- Name (nl): "Vrachtauto"',
+        '- Add synonym (en): "HGV"',
+        '- Remove synonym (en): "lorry"',
+        '- Add example (en): "A DAF XF."',
+        '- Scope note (en): "Not vans."',
+        '- Add related term: "Van"',
+        '- Remove related term: "Driver"',
+    ])
+    n, _ = accept(gh, config, change("truck", "Several changes (listed)", lines, website=True), "[change] Truck", ["change"])
+    text = branch_file(gh, n, "vocab/fleet/truck.ttl")
+    assert 'skos:definition "A big motor vehicle for \\"heavy\\" goods."@en' in text
+    assert '"Vrachtauto"@nl' in text and '"Vrachtwagen"@nl' not in text
+    assert '"HGV"@en' in text and '"lorry"@en' not in text
+    assert 'skos:example "A DAF XF."@en' in text and 'skos:scopeNote "Not vans."@en' in text
+    assert "skos:related t:van" in text and "t:driver" not in text
+    pr = next(iter(gh.pulls.values()))
+    assert pr["title"].startswith('Change "Truck" (8 changes)')
+    assert "- Name (nl): Vrachtwagen → Vrachtauto" in pr["body"]
+
+
+@pytest.mark.parametrize("lines, reason", [
+    ('- Colour (en): "red"', "I don't understand the change *Colour (en): \"red\"*"),
+    ('- Definition (en): none', "can't be removed, only changed"),
+    ('- Name (fr): "Camion"', "no language 'fr'"),
+    ('- Remove synonym (en): "truckie"', 'has no synonym "truckie"'),
+    ('- Add broader term: "Truck"', "the term itself"),
+])
+def test_several_changes_that_cant_be_made_are_explained(gh, config, lines, reason):
+    n, _ = accept(gh, config, change("truck", "Several changes (listed)", lines), "[change] Truck", ["change"])
+    assert reason in comment(gh, n)
+
+
+def test_term_pages_offer_suggest_mode(config, tmp_path):
+    from termloom.site import SiteBuilder
+
+    out = tmp_path / "site"
+    SiteBuilder(load_project(config), out).build()
+    page = (out / "c" / "truck.html").read_text()
+    assert "data-suggest-open" in page and 'data-json="../c/truck.json"' in page and 'data-languages="en,nl"' in page
+    assert "Describe a change in words" in page and "field=" not in page.split("data-gh=")[1].split('"')[1]
+    assert 'src="../assets/suggest.js"' in page
+    script = (out / "assets" / "suggest.js").read_text()
+    assert "changeLines" in script and "Several changes (listed)" in script
