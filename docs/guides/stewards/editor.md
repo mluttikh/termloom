@@ -195,6 +195,13 @@ mean, add to it (an other name, a better definition) instead of making a second 
 in another module are listed too; the exact same name in the same module can't be saved at all.
 Pattern rows get the same warning.
 
+## Terms a definition mentions
+
+A definition often names other terms: "A flat structure that a forklift or pallet jack lifts". On the
+website and in Read mode, those names link to the terms' pages (the first time each is named). While
+you edit a term, the form lists the terms its definition names that aren't linked to it yet; click one
+to add it to the related terms. Its broader and narrower terms aren't listed: they are linked already.
+
 ## Move a term to another module
 
 Choose another **Module** on the form and save. The term keeps its identifier, so links to it keep

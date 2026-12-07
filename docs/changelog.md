@@ -7,6 +7,10 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Unlinked mentions.** Other terms named in a definition are linked on its page (the website and
+  Read mode; for classes, other classes), the first time each is named, plural or not. A term's form
+  lists the terms its definition names that aren't linked yet, to add as related terms with one click.
+  See [Terms a definition mentions](guides/stewards/editor.md#terms-a-definition-mentions).
 - **Near-duplicate guard.** A new term's or class's form, and each row of a pattern, lists those that
   may be the same: the same words in another order or form (singular, plural, accents, punctuation), an
   other name, or a spelling a letter or two apart, in any language and any module. See

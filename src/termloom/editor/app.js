@@ -21,6 +21,7 @@ import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody 
 import { Graph } from "./store.js";
 import { readPattern, fillPattern } from "./patterns.js";
 import { similarNames } from "./duplicates.js";
+import { mentionsIn } from "./mentions.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -522,6 +523,13 @@ function assistBox() {
   return editor.assistEl;
 }
 
+/** Does term `v` say it is related to `self` (skos:related is stated on either side)? */
+function relatedBack(v, self) {
+  const t = V.terms.get(v);
+  const f = t && V.files.get(t.path);
+  return !!f && f.triples.some(([s, p, o]) => s.v === v && p.v === NS.skos + "related" && o.v === self);
+}
+
 function drawAssist() {
   const box = editor.assistEl;
   if (!box) return;
@@ -550,6 +558,21 @@ function drawAssist() {
         markDirty();
         editor.onto ? renderItemForm() : renderForm();
       } }, `Add ${O.name(n.add) || V.label(n.add)} as ${kind === "term" ? "broader term" : "broader class"}`)] : null))));
+  }
+  // Other terms the definition names that aren't linked yet: link them as related terms.
+  if (kind === "term" && !editor.readOnly) {
+    const self = form.iri || S.baseIri + (editor.id || "");
+    const near = new Set([self, ...form.broader, ...form.related, ...V.ancestors(self, form.broader), ...(form.iri ? V.childrenOf(form.iri) : [])]);
+    const loose = [...new Set(mentionsIn(V, O, form.definitions[lang] || "", { lang, kind: "term", self }).map((m) => m.iri))]
+      .filter((v) => !near.has(v) && !V.ancestors(v).has(self) && !relatedBack(v, self));
+    if (loose.length) {
+      out.push(h("p", { class: "ed-mentions ed-hint" }, `It mentions ${loose.length === 1 ? "another term" : "other terms"}: `,
+        ...loose.slice(0, 6).flatMap((v, k) => [k ? ", " : "", h("button", { class: "ed-btn link", type: "button", title: `Add ${V.label(v)} to the related terms`, onclick: () => {
+          if (!form.related.includes(v)) form.related.push(v);
+          markDirty();
+          renderForm();
+        } }, `+ ${V.label(v)}`)]), " (link as related)"));
+    }
   }
   if (r.siblings.length) {
     out.push(h("details", { class: "ed-siblings", open: !!(form.definitions[lang] || "").trim() && box.dataset.siblings !== "closed",

@@ -9,6 +9,7 @@
 // `entity(V, O, key, {lang})` collects what the page shows, as plain data; `pageHtml(data, ctx)` makes the
 // HTML. Both are pure: no document, no fetch, so they run in the browser, in V8 and in Node.js alike.
 
+import { mentionsIn, linkMentions } from "./mentions.js";
 import { NS } from "./turtle.js";
 import { LINK_KINDS } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
@@ -389,7 +390,10 @@ export function pageHtml(d, ctx) {
   if (d.deprecated) out.push(`<p class="notice">This ${w} is deprecated${d.replacedBy ? `. Use ${link(d.replacedBy)} instead` : ""}.</p>`);
 
   const [definition, defLang] = pick(d.definitions);
-  if (definition) out.push(`<p class="definition"${langAttr(defLang)}>${esc(definition)}${fallback("definition", defLang)}</p>`);
+  if (definition) { // the other terms (or classes) it names, linked: unlinked mentions
+    const found = mentionsIn(V, O, definition, { lang: defLang || V.s.defaultLanguage, kind: d.kind === "term" ? "term" : "class", self: d.key });
+    out.push(`<p class="definition"${langAttr(defLang)}>${linkMentions(definition, found, (k) => ctx.href(k), esc)}${fallback("definition", defLang)}</p>`);
+  }
   else if (d.kind !== "individual") out.push('<p class="definition muted">No definition yet.</p>');
 
   if (d.summary.length) out.push(summaryHtml(d, ctx));
