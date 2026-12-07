@@ -49,6 +49,9 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("site.publishing", "branch", "`branch`: the `gh-pages` branch holds the website and a preview of every pull "
      "request. `actions`: GitHub's own Pages deployment, official website only, for organisations whose rules "
      "don't let workflows update any branch."),
+    ("site.network", "false", "`true` adds the *Network* to the website: every term and class as a dot, linked as "
+     "they are connected and grouped by module, coloured for what needs attention. It is laid out when the website "
+     "is built, which takes a few seconds for a big project."),
     ("ontology.iri", "<base_iri>ontology/", "Namespace of the ontology's classes and properties: a class's IRI is "
      "this + its id, e.g. `…/def/ontology/Pallet`. Must end with `/` or `#`. Choose it before adding the first "
      "class."),
@@ -284,6 +287,7 @@ class Config:
     shapes: list[str] = field(default_factory=lambda: ["shapes"])
     site_url: str = ""
     site_publishing: str = "branch"  # branch: gh-pages branch with previews; actions: official site only
+    site_network: bool = False  # the Network on the website (network.html)
     feedback: FeedbackConfig = field(default_factory=FeedbackConfig)
     ontology: OntologyConfig = field(default_factory=OntologyConfig)
     individuals: IndividualsConfig = field(default_factory=IndividualsConfig)
@@ -494,6 +498,7 @@ def load_config(root: Path | None = None) -> Config:
         shapes=[str(x) for x in raw.get("shapes") or ["shapes"]],
         site_url=str(site.get("url", "")),
         site_publishing=_publishing(site.get("publishing", "branch")),
+        site_network=site.get("network", False) is True,
         feedback=FeedbackConfig(endpoint=str(fb.get("endpoint", "") or ""),
                                 turnstile_site_key=str(fb.get("turnstile_site_key", "") or ""),
                                 notify=bool(fb.get("notify", False))),

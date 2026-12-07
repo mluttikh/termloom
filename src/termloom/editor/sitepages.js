@@ -5,9 +5,10 @@ import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
 import { entity, pageHtml, entityJson, entityText } from "./page.js";
 import { toJsonLd } from "./turtle.js";
-import { lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid } from "./lens.js";
+import { lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid, edgesOf } from "./lens.js";
 import { mapTree, mapData } from "./map.js";
 import { beforeModel, changesBetween } from "./compare.js";
+import { networkGraph, networkLayout, networkData } from "./network.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null;
 
@@ -38,6 +39,13 @@ export function mapFiles({ dates = {} }) {
     out[`map/${what}.js`] = `TermloomMap(${JSON.stringify(data)});\n`;
   }
   return out;
+}
+
+/** The Network's data (site.network): network/data.js, a script that hands it to the page. */
+export function networkFiles({ dates = {} }) {
+  const graph = networkGraph(V, O, { edgesOf, dates });
+  const data = networkData(graph, networkLayout(graph), urls);
+  return { "network/data.js": `TermloomNetwork(${JSON.stringify(data)});\n` };
 }
 
 /** The website's saved pictures (views/<name>.json with connections): for each {name, title, connections},

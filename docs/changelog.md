@@ -7,6 +7,12 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **The Network** (`site.network: true`, off by default): every term and class on the website as a dot,
+  linked as they are connected and laid out when the website is built so that each module forms a
+  cluster, coloured for what needs attention (on its own, no definition), status, module or last change.
+  For the health of the whole vocabulary, not for finding a term. Drawn with WebGL: 120 frames a
+  second with 28,000 dots. With the keyboard, Enter and the arrow keys go from a dot through its
+  connections; what needs attention is also listed in words.
 - **Saved pictures.** A Connections picture or the Map, as it is now, can be saved as a view
   (`views/<name>.json`): reviewed with the other changes, opened again from the Workspace and ⌘K, and
   shown on the website under *Pictures*, each picture on its own page with an SVG file and Mermaid text.

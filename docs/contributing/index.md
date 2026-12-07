@@ -137,6 +137,17 @@ editor, `changesNow` in `app.js` compares with `B.original` of each changed file
 takes about 370 ms at 20,000 terms and happens once per set of changed files; the rest under 15 ms.
 `tests/js/compare.test.mjs` tests it.
 
+### Network
+
+`editor/network.js` (pure, without imports, so the website's bundle stays small) makes the Network:
+`networkGraph` takes the links from lens.js `edgesOf`, so they are the Connections picture's;
+`networkLayout` is ForceAtlas2 with a Barnes–Hut quadtree, started from a circle of modules with a seeded
+random generator, so a build gives the same picture every time; `networkColours` colours it.
+`editor/networkview.js` draws it with WebGL (one draw call for the links, one for the dots) and names on a
+2D canvas. `site.py` `write_network_data` runs it with the map's data, when `site.network` is on.
+`tests/js/network.test.mjs` tests it; its budget in `tests/js/perf.test.mjs` is 4 s at 20,000 terms
+(about 2.4 s).
+
 ### Saved pictures
 
 A saved view (`views/<name>.json`) is a table filter, a picture (`connections`) or a map (`map`):

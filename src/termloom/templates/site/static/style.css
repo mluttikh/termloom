@@ -310,3 +310,9 @@ ul.changes p { margin: 6px 0 0; }
 .view-list { padding-left: 20px; }
 .view-list li { margin: 6px 0; }
 .view-mermaid pre { overflow-x: auto; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: 0.85rem; }
+
+/* The Network (network.html, editor/networkview.js): the Map's tools, legend and stage */
+.net-stage { height: min(75vh, 720px); }
+.net-words { margin-top: 18px; }
+.net-words h2 { font-size: 1.05rem; }
+.net-list { columns: 2 260px; padding-left: 20px; font-size: 0.9rem; }

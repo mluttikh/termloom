@@ -35,6 +35,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `site.url` | `""` | Address of the published website. `termloom setup-github` fills it in. |
 | `site.publishing` | `branch` | `branch`: the `gh-pages` branch holds the website and a preview of every pull request. `actions`: GitHub's own Pages deployment, official website only, for organisations whose rules don't let workflows update any branch. |
+| `site.network` | `false` | `true` adds the *Network* to the website: every term and class as a dot, linked as they are connected and grouped by module, coloured for what needs attention. It is laid out when the website is built, which takes a few seconds for a big project. |
 
 ## Feedback without a GitHub account
 
@@ -99,6 +100,8 @@ site:
   # actions: GitHub's own Pages deployment, official site only, for organisations whose rules
   #          don't allow workflows to update any branch
   publishing: branch
+  # true: the Network page, every term and class as a dot, coloured for what needs attention
+  network: true
 
 # Feedback without a GitHub account: the address of your feedback bot (see feedback-bot/README.md).
 # When empty, the feedback buttons open GitHub's own issue forms.

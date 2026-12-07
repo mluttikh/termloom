@@ -34,6 +34,7 @@ const BUDGETS = {
   assist: [16, "the definition assistant, while typing"],
   lens: [100, "Lens: the Connections pictures of a class, a term and a top class"],
   map: [150, "the Map of every term: its tree, layout and colours"],
+  network: [4000, "the Network of every term and class: its links and layout (once, when the website is built)"],
   // 148 MB on Node 26 here; CI measured 150.0 after a V8 update: room for V8 versions, not for growth.
   heapMB: [160, "memory, in MB"],
 };

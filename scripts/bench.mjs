@@ -10,7 +10,8 @@ import { Ontology } from "../src/termloom/editor/ontology.js";
 import { facetRows, facetCounts, filterRows } from "../src/termloom/editor/facets.js";
 import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
-import { lensFigure } from "../src/termloom/editor/lens.js";
+import { lensFigure, edgesOf } from "../src/termloom/editor/lens.js";
+import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
 import { mapTree, mapLayout, mapColours } from "../src/termloom/editor/map.js";
 import { SETTINGS, SIZES, syntheticFiles } from "../tests/js/fixtures/synthetic.mjs";
 
@@ -67,6 +68,8 @@ export function measure([terms, classes, properties]) {
   out.lens = ms((i) => { lensFigure(V, O, ONS + "C42", ctx); lensFigure(V, O, SETTINGS.baseIri + `t${42 + i}`, ctx); lensFigure(V, O, ONS + "C0", ctx); });
   // Map: every term as an icicle (the tree, its layout and a colour mode), as the Map opens.
   out.map = ms(() => { const t = mapTree(V, O); mapLayout(t); mapColours(t, "status"); });
+  // The Network (site.network): every term and class, its links and its layout, once, as the build does.
+  out.network = ms(() => networkLayout(networkGraph(V, O, { edgesOf })), 1);
   if (globalThis.gc) { globalThis.gc(); out.heapMB = process.memoryUsage().heapUsed / 1e6; }
   return out;
 }

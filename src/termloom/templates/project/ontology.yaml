@@ -21,6 +21,8 @@ site:
   # actions: GitHub's own Pages deployment, official site only, for organisations whose rules
   #          don't allow workflows to update any branch
   publishing: branch
+  # true: the Network page, every term and class as a dot, coloured for what needs attention
+  network: false
 
 # Feedback without a GitHub account: the address of your feedback bot (see feedback-bot/README.md).
 # When empty, the feedback buttons open GitHub's own issue forms.

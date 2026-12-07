@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Network · {{ cfg.title }}{% endblock %}
+{% block head %}<script src="{{ root }}assets/network.js" defer></script>{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Network</nav>
+<h1>Network</h1>
+<p class="lead">Every term and class as a dot, linked as they are connected, so that each module forms a cluster. It shows the health of the vocabulary at a glance: what stands on its own, what has no definition yet, what is still a draft. To find and read a term, use the search, the <a href="{{ root }}map.html" class="js-only">map</a> or the modules' trees.</p>
+<div id="net-box" class="js-only" data-root="{{ root }}"><p class="muted">Loading the network…</p></div>
+<div class="no-js"><p>The network needs JavaScript. Every term is also on the <a href="{{ root }}index.html">modules' pages</a>, as a tree.</p></div>
+{% endblock %}

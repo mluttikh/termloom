@@ -94,3 +94,25 @@ def test_the_map(site):
     # Linked from the menu and from each module page.
     assert 'href="../map.html"' in (site / "c" / "pallet.html").read_text()
     assert "map.html#terms&amp;m=shipping" in (site / "m" / "shipping.html").read_text()
+
+
+def test_the_network(site):
+    """With site.network (the demo has it on): network.html, assets/network.js and network/data.js."""
+    assert "assets/network.js" in (site / "network.html").read_text()
+    bundle = (site / "assets" / "network.js").read_text()
+    assert "__m_networkview" in bundle and len(bundle) < 80_000  # the view only, not the editor's model
+    text = (site / "network" / "data.js").read_text()
+    assert text.startswith("TermloomNetwork(")
+    data = json.loads(text[len("TermloomNetwork("):text.rstrip().rindex(")")])
+    n = len(data["names"])
+    assert len(data["xy"]) == 2 * n and len(data["urls"]) == n and all(u.startswith(("c/", "o/")) for u in data["urls"])
+    assert all(0 <= v < n for v in data["edges"]) and len(data["edges"]) % 2 == 0
+    assert {m["id"] for m in data["modules"]} == {m.id for m in load_config(DEMO).modules}
+    assert 'href="../network.html"' in (site / "c" / "pallet.html").read_text()
+
+
+def test_the_network_is_opt_in(config, tmp_path):
+    out = tmp_path / "site"
+    SiteBuilder(load_project(config), out).build()
+    assert not (out / "network.html").exists() and not (out / "network").exists()
+    assert "network.html" not in (out / "index.html").read_text()

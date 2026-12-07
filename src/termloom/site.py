@@ -535,7 +535,11 @@ class SiteBuilder:
             if new_map:  # with the map: the saved pictures (a view changing builds it all, see fingerprint)
                 self.write_map_data(pages, items)
                 self.write_picture_views(pages, items)
+                if self.cfg.site_network:
+                    self.write_network_data(pages, items)
         self.write_map_page()
+        if self.cfg.site_network:
+            self.write_network_page()
         if self.pictures:
             self.render("views.html", "views.html", pictures=[{**v, "href": self.picture_href(v, items)} for v in self.pictures])
         with (self.out / "llms-full.txt").open("w", encoding="utf-8") as words:  # every page in words
@@ -723,6 +727,28 @@ class SiteBuilder:
             target = self.out / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
+
+    def write_network_data(self, pages, items: dict) -> None:
+        """The Network's data (editor/network.js: its dots, links and layout): network/data.js."""
+        dates = {}
+        for key, v in items.items():
+            changes = self.history.get(v.file) if v.file else None
+            if changes:
+                dates[str(key)] = changes[0].date[:10]
+        shutil.rmtree(self.out / "network", ignore_errors=True)
+        for path, text in pages.call("networkFiles", {"dates": dates}).items():
+            target = self.out / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+
+    def write_network_page(self) -> None:
+        """network.html and assets/network.js (editor/networkview.js and the page's loader)."""
+        from . import engine
+
+        loader = (Path(__file__).parent / "templates" / "site" / "network" / "loader.js").read_text(encoding="utf-8")
+        (self.out / "assets" / "network.js").write_text(
+            f"(function () {{\n{engine.bundle('networkview')}\n{loader}}})();\n", encoding="utf-8")
+        self.render("network.html", "network.html")
 
     def write_picture_views(self, pages, items: dict) -> None:
         """A page for each saved picture of connections (views/<name>.html), with the picture as an SVG file

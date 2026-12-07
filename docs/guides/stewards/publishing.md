@@ -10,6 +10,9 @@ The website has:
 
 - a home page with the modules, and a page per module with its terms as a tree;
 - a **Map** of every term (and every class) at once, coloured for what needs attention, to zoom into;
+- with `site.network: true` in `ontology.yaml`, the **Network**: every term and class as a dot, linked as
+  they are connected, so that each module forms a cluster, coloured for what needs attention (see
+  [below](#the-network));
 - **Pictures**, when the project has saved pictures or maps ([saved views](editor.md#find-and-filter)):
   each picture on a page of its own, with an SVG file to download and the same picture as Mermaid;
 - a page per term, class, property and individual, the same page as the editor's Read mode: names in
@@ -46,6 +49,26 @@ Classes and properties are under `o/`, individuals under `i/`. Each page links t
 - `.htaccess`: on an Apache server, a page's address without `.html` gives what the client asks for,
   so `curl -H "Accept: text/turtle" <website>/c/pallet` gives the Turtle. Other hosts (GitHub Pages)
   ignore it; the files themselves are always there.
+
+
+### The Network
+
+The Network shows the health of the whole vocabulary at a glance, which the tree and the pages can't:
+what stands on its own, with no connection to anything else; what has no definition yet; what is still
+a draft; what changed lately; and how the modules hang together. It is not a way to find or read a term
+(the search, the map and the trees are), and it is off unless you turn it on:
+
+```yaml
+site:
+  network: true
+```
+
+It is laid out when the website is built, so that each module becomes a cluster; that takes a few
+seconds for 20,000 terms. On the page, drag to move and use Ctrl or ⌘ with the wheel, or − and +, to
+zoom; click a dot to see what it is and what it is connected to, double-click to open its page. With the
+keyboard: Tab to it and press Enter for the most connected one, then Right and Left go through its
+connections one by one and Enter goes to the one said. Under it, *What needs attention, in words* lists
+the ones on their own, without a definition and not approved yet, each linked to its page.
 
 ## Previews of pull requests
 
