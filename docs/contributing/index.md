@@ -39,7 +39,7 @@ so keep their output in the page in step.
 The editor must stay fast on big vocabularies. `tests/js/perf.test.mjs` times its model on a synthetic
 project of 20,000 terms, 8,000 classes and 3,000 properties and fails when an operation goes over its
 budget: 16 ms to check a form while someone types, 100 ms after a structural change, 30 ms to save,
-150 MB of memory. To see the timings for other sizes:
+160 MB of memory (it uses about 148). To see the timings for other sizes:
 
 ```bash
 node --expose-gc scripts/bench.mjs                 # 500, 5,000 and 20,000 terms
