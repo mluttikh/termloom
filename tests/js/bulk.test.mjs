@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
-import { mergePlan, moveBranchPlan, replacePlan, branchOf, writable } from "../../src/termloom/editor/bulk.js";
+import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, branchOf, writable } from "../../src/termloom/editor/bulk.js";
 
 const BASE = "https://example.org/t/";
 const settings = {
   baseIri: BASE, languages: ["en", "nl"], defaultLanguage: "en",
   prefixes: { t: BASE, skos: "http://www.w3.org/2004/02/skos/core#", adms: "http://www.w3.org/ns/adms#", owl: "http://www.w3.org/2002/07/owl#", dcterms: "http://purl.org/dc/terms/", xsd: "http://www.w3.org/2001/XMLSchema#" },
-  statuses: { draft: "http://purl.org/adms/status/UnderDevelopment", approved: "http://purl.org/adms/status/Completed", deprecated: "http://purl.org/adms/status/Deprecated" },
+  statuses: { draft: "http://purl.org/adms/status/UnderDevelopment", approved: "http://purl.org/adms/status/Completed", deprecated: "http://purl.org/adms/status/Deprecated", withdrawn: "http://purl.org/adms/status/Withdrawn" },
   modules: [{ id: "fleet", path: "vocab/fleet" }, { id: "yard", path: "vocab/yard" }],
 };
 const P = "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix t: <https://example.org/t/> .\n\n";
@@ -77,4 +77,36 @@ test("find and replace changes names and keeps the old name as another name", ()
   const plain = replacePlan(V, "fleet", "Truck", "Big truck", { fields: ["labels"], keepOld: false });
   apply(V, plain.changes);
   assert.doesNotMatch(V.files.get("vocab/fleet/truck.ttl").text, /"Truck"@en/);
+});
+
+test("deprecating a term without a replacement: narrower terms go up a level, related links go", () => {
+  const V = new Vocabulary(settings, files());
+  const plan = deprecatePlan(V, BASE + "lorry", { reason: "Use the vehicle's weight class.", today: "2026-12-07" });
+  assert.deepEqual(plan.problems, []);
+  assert.deepEqual(plan.moved.map((m) => [m.s.slice(BASE.length), m.how]).sort(), [["tipper", "broader"], ["trailer", "related"]]);
+  apply(V, plan.changes);
+  const text = V.files.get("vocab/fleet/lorry.ttl").text;
+  assert.equal(V.terms.get(BASE + "lorry").status, "deprecated");
+  assert.match(text, /owl:deprecated true/);
+  assert.match(text, /skos:historyNote "Deprecated on 2026-12-07: Use the vehicle's weight class."@en/);
+  assert.doesNotMatch(text, /isReplacedBy/);
+  assert.deepEqual(V.terms.get(BASE + "tipper").broader, [BASE + "vehicle"]); // up to Lorry's broader term
+  assert.doesNotMatch(V.files.get("vocab/fleet/trailer.ttl").text, /related/);
+  assert.match(text, /skos:related t:truck/); // what it says itself stays, for its page
+});
+
+test("withdrawing a term with a replacement points everything to the replacement; a top term's narrower ones become top terms", () => {
+  let V = new Vocabulary(settings, files());
+  let plan = deprecatePlan(V, BASE + "lorry", { into: BASE + "truck", status: "withdrawn" });
+  apply(V, plan.changes);
+  assert.equal(V.terms.get(BASE + "lorry").status, "withdrawn");
+  assert.match(V.files.get("vocab/fleet/lorry.ttl").text, /dcterms:isReplacedBy t:truck/);
+  assert.deepEqual(V.terms.get(BASE + "tipper").broader, [BASE + "truck"]);
+  assert.match(V.files.get("vocab/fleet/trailer.ttl").text, /skos:related t:truck/);
+  assert.deepEqual(deprecatePlan(new Vocabulary(settings, files()), BASE + "lorry", { into: BASE + "tipper" }).problems, ['"Tipper lorry" is below "Lorry"; move it first, or choose another replacement.']);
+  V = new Vocabulary(settings, files());
+  plan = deprecatePlan(V, BASE + "vehicle");
+  apply(V, plan.changes);
+  assert.match(V.files.get("vocab/fleet/truck.ttl").text, /skos:topConceptOf t:fleet/);
+  assert.deepEqual(V.terms.get(BASE + "truck").broader, []);
 });

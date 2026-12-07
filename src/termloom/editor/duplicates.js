@@ -94,6 +94,18 @@ function index(V, O) {
  * `module` and `sameModuleExact: false` leave out the exact same name in that module, which the form's
  * checks report already.
  */
+/** The terms whose name (in any language, not another name) is `text`, case ignored: through the same index. */
+export function termsNamed(V, O, text) {
+  const X = index(V, O);
+  const exact = text.trim().toLowerCase();
+  const out = new Set();
+  const key = nameKey(exact);
+  for (let k = X.first.has(key) ? X.first.get(key) : -1; k >= 0; k = X.next[k]) {
+    if (!X.flags[k] && X.texts[k].trim().toLowerCase() === exact) out.add(X.iris[k]);
+  }
+  return out;
+}
+
 export function similarNames(V, O, names, { kind = "term", exclude = [], module = "", limit = 5 } = {}) {
   const X = index(V, O);
   const skip = new Set(exclude);

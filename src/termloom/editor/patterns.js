@@ -13,7 +13,7 @@
 // Pure, without the DOM.
 import { Vocabulary, slugify } from "./model.js";
 import { Ontology, classId } from "./ontology.js";
-import { similarNames } from "./duplicates.js";
+import { similarNames, termsNamed } from "./duplicates.js";
 
 const KINDS = ["text", "term", "class", "individual", "property"];
 const FILTERS = { lower: (s) => s.toLowerCase(), upper: (s) => s.toUpperCase(), capital: (s) => s.charAt(0).toUpperCase() + s.slice(1) };
@@ -91,30 +91,24 @@ function fill(template, value) {
  * or property names one (by its name, identifier or prefix:name). Every row is checked as the New form
  * checks it, and against the other rows; rows with problems make nothing.
  */
-export function fillPattern(V, O, pattern, rows, { module = "" } = {}) {
+export function fillPattern(V, O, pattern, rows, { module = "", memo = null } = {}) {
   const S = V.s;
   const lang = S.defaultLanguage;
   const mod = module || pattern.module || (S.modules[0] && S.modules[0].id) || "";
   const items = [], changes = [];
   const ids = new Map(), names = new Map();
-  // Terms by name in any language, for fields of kind term and for parents and related.
-  const termNames = new Map();
-  for (const t of V.terms.values()) {
-    for (const l of S.languages) {
-      const n = V.label(t.iri, l);
-      if (n) (termNames.get(n.toLowerCase()) || termNames.set(n.toLowerCase(), new Set()).get(n.toLowerCase())).add(t.iri);
-    }
-  }
+  // Terms by name in any language (the near-duplicate guard's index), for fields of kind term, parents and related.
   const findTerm = (text) => {
     const q = text.trim();
     if (V.terms.has(q)) return q;
     if (V.terms.has(S.baseIri + q)) return S.baseIri + q;
-    const found = [...(termNames.get(q.toLowerCase()) || [])];
+    const found = [...termsNamed(V, O, q)];
     return found.length === 1 ? found[0] : null;
   };
   const find = (text, kind) => (kind === "term" ? findTerm(text) : O.manchesterIri(text.trim(), kind));
-  for (const [k, row] of rows.entries()) {
-    const n = k + 1;
+  // One row on its own; `memo` (a Map the caller keeps) remembers rows already checked, so typing in
+  // one row checks only that row again.
+  const one = (row) => {
     const problems = [], notes = [];
     const refs = {}, words = {}, manchester = {};
     for (const f of pattern.fields) {
@@ -130,10 +124,9 @@ export function fillPattern(V, O, pattern, rows, { module = "" } = {}) {
     const text = (t) => fill(t, (f) => words[f]);
     const texts = (o) => Object.fromEntries(Object.entries(o).map(([l, t]) => [l, text(t)]).filter(([, t]) => t));
     const label = text(pattern.name[lang] || "");
-    const item = { row: n, label, id: "", iri: "", problems, notes };
-    items.push(item);
-    if (problems.length) continue;
-    if (!label) { problems.push("The name is empty."); continue; }
+    const item = { label, id: "", iri: "", problems, notes, changes: [] };
+    if (problems.length) return item;
+    if (!label) { problems.push("The name is empty."); return item; }
     const id = pattern.identifier ? fill(pattern.identifier, (f) => (refs[f] ? refs[f].split(/[/#]/).pop() : words[f])) : pattern.creates === "class" ? classId(label) : slugify(label);
     item.id = id;
     let form, check;
@@ -182,21 +175,37 @@ export function fillPattern(V, O, pattern, rows, { module = "" } = {}) {
       }
     } catch (e) {
       problems.push(e.message);
-      continue;
+      return item;
     }
     for (const c of check) (c.level === "error" ? problems : notes).push(c.message);
     const near = similarNames(V, O, [...Object.values(form.labels), ...Object.values(form.synonyms || form.otherNames || {}).flat()],
       { kind: pattern.creates, module: mod, limit: 3 });
     if (near.length) notes.unshift(`Is it one of these? ${near.map((x) => `${x.name} (${x.why})`).join("; ")}.`);
+    if (problems.length) return item;
+    item.iri = form.iri;
+    item.changes = pattern.creates === "term" ? [{ path: V.pathFor(mod, id), text: V.write(V.applyForm([], form), {}), sha: null }]
+      : O.fileChanges(null, null, O.tidy(form), id);
+    return item;
+  };
+  if (memo && memo.version !== `${V.version} ${mod}`) { memo.clear(); memo.version = `${V.version} ${mod}`; }
+  for (const [k, row] of rows.entries()) {
+    const n = k + 1;
+    const key_ = memo ? JSON.stringify(pattern.fields.map((f) => String(row[f.id] ?? "").trim())) : "";
+    let done = memo && memo.get(key_);
+    if (!done) { done = one(row); if (memo) memo.set(key_, done); }
+    const { label, id } = done;
+    const problems = [...done.problems];
+    const item = { row: n, label, id, iri: "", problems, notes: [...done.notes] };
+    items.push(item);
+    if (problems.length || !id) continue;
     const key = id.toLowerCase();
     if (ids.has(key)) problems.push(`Row ${ids.get(key)} makes the same identifier, "${id}".`);
     if (names.has(label.toLowerCase())) problems.push(`Row ${names.get(label.toLowerCase())} makes the same name, "${label}".`);
     ids.set(key, ids.get(key) || n);
     names.set(label.toLowerCase(), names.get(label.toLowerCase()) || n);
     if (problems.length) continue;
-    item.iri = form.iri;
-    if (pattern.creates === "term") changes.push({ path: V.pathFor(mod, id), text: V.write(V.applyForm([], form), {}), sha: null });
-    else changes.push(...O.fileChanges(null, null, O.tidy(form), id));
+    item.iri = done.iri;
+    changes.push(...done.changes);
   }
   return { items, changes };
 }

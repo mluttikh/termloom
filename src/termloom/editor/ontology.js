@@ -933,6 +933,16 @@ export class Ontology {
     const shape = (triples) => triples.filter((t) => LOGICAL.has(t[1].v)).map(tripleKey).sort().join("\n");
     if (shape(mine) === shape(stored)) return before.has(self) ? [say({ cls: self, text: before.get(self) })] : [];
     const after = this.g.with(stored, mine);
+    // A new class that only says what it is a kind of (and what it never overlaps with) constrains only
+    // itself, since nothing is below it or refers to it yet: check it alone (a pattern adds many at once).
+    const fresh = form.kind === "class" && !stored.length && !this.items.has(self)
+      && !(form.defined || []).length && !(form.divisions || []).length && !this.g.pointingTo(iri(self)).length;
+    if (fresh) {
+      const k = classIndex(after);
+      if (k.up(self).slice(1).some((p) => before.has(p))) return []; // a class above it already can't: said there
+      const text = whyNever(after, k, self, name);
+      return text ? [say({ cls: self, text: "can never have members: " + text })] : [];
+    }
     const own = [...new Set([...this.classes().map((c) => c.iri), ...(form.kind === "class" ? [self] : [])])];
     return unsatisfiable(after, own, name).filter((p) => p.cls === self || before.get(p.cls) !== p.text).map(say);
   }

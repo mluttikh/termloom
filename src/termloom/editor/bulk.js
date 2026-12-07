@@ -113,6 +113,73 @@ export function mergePlan(V, from, into) {
   return { changes: d.changes(), moved, names: added, problems };
 }
 
+/**
+ * Deprecate (or withdraw) term `from`, keeping its page: it gets the status, owl:deprecated true, the
+ * reason as a history note, and the replacement if there is one. What pointed to it is updated: with a
+ * replacement, it points to that (as Merge does, without moving names); without one, its narrower terms
+ * go up to its broader terms (or become top terms), and related links to it go. Other statements about it
+ * (classes that model it, mappings) are kept, listed in `kept`, for a person to decide. Returns
+ * { changes, moved: [{s, how}], kept: [{s, p}], problems }.
+ */
+export function deprecatePlan(V, from, { into = "", status = "deprecated", reason = "", today = "" } = {}) {
+  const problems = [];
+  const a = V.terms.get(from);
+  if (!a) problems.push("The term must exist.");
+  else if (into && !V.terms.has(into)) problems.push("The replacement must be a term.");
+  else if (into === from) problems.push("A term can't replace itself.");
+  else if (into && V.ancestors(into).has(from)) problems.push(`"${V.label(into)}" is below "${V.label(from)}"; move it first, or choose another replacement.`);
+  if (!["deprecated", "withdrawn"].includes(status)) problems.push("The status must be deprecated or withdrawn.");
+  if (!problems.length && (!writable(V, a.path) || V.files.get(a.path).error)) problems.push(`The file ${a.path} can't be changed here.`);
+  if (problems.length) return { changes: [], moved: [], kept: [], problems };
+  const d = new Draft(V);
+  const lang = V.s.defaultLanguage;
+  const own = (x) => x.v === from;
+
+  let ft = d.get(a.path).filter(([x, p]) => !(own(x) && (p.v === STATUS || p.v === REPLACED_BY || p.v === DEPRECATED)));
+  ft.push([iri(from), iri(STATUS), iri(V.s.statuses[status])], [iri(from), iri(DEPRECATED), lit("true", "", BOOLEAN)]);
+  if (into) ft.push([iri(from), iri(REPLACED_BY), iri(into)]);
+  const why = reason.trim();
+  if (why) ft.push([iri(from), iri(SKOS("historyNote")), lit(`${status === "withdrawn" ? "Withdrawn" : "Deprecated"}${today ? ` on ${today}` : ""}: ${why}`, lang)]);
+  d.set(a.path, ft);
+
+  const ups = ft.filter(([x, p, o]) => own(x) && p.v === SKOS("broader") && o.t === "iri").map(([, , o]) => o.v);
+  const moved = [], kept = [];
+  for (const [path, f] of V.files) {
+    if (!f.triples.some(([s, , o]) => o.v === from && s.v !== from)) continue;
+    if (!writable(V, path) || f.error) {
+      for (const [s, p, o] of f.triples) if (o.v === from && s.v !== from) kept.push({ s: s.v, p: p.v });
+      continue;
+    }
+    const triples = d.get(path);
+    const out = [];
+    for (const t of triples) {
+      const [s, p, o] = t;
+      if (o.v !== from || s.v === from) { out.push(t); continue; }
+      if (into) {
+        if (s.v === into) continue; // would point the replacement to itself
+        const nt = [s, p, iri(into)];
+        if (!has(out, s.v, p.v, nt[2]) && !has(triples, s.v, p.v, nt[2])) out.push(nt);
+        moved.push({ s: s.v, how: p.v === SKOS("broader") ? "broader" : p.v === SKOS("related") ? "related" : "other" });
+      } else if (p.v === SKOS("broader")) { // a narrower term goes up a level
+        for (const up of ups) if (!has(triples, s.v, p.v, iri(up)) && !has(out, s.v, p.v, iri(up))) out.push([s, p, iri(up)]);
+        const otherUp = triples.some(([x, q, y]) => x.v === s.v && q.v === SKOS("broader") && y.v !== from);
+        if (!ups.length && !otherUp && V.terms.get(s.v)?.module) {
+          const scheme = iri(V.s.baseIri + V.terms.get(s.v).module);
+          if (!has(triples, s.v, SKOS("topConceptOf"), scheme)) out.push([s, iri(SKOS("topConceptOf")), scheme]);
+        }
+        moved.push({ s: s.v, how: "broader" });
+      } else if (p.v === SKOS("related")) {
+        moved.push({ s: s.v, how: "related" });
+      } else {
+        out.push(t);
+        kept.push({ s: s.v, p: p.v });
+      }
+    }
+    d.set(path, out);
+  }
+  return { changes: d.changes(), moved, kept, problems };
+}
+
 /** A term and its narrower terms in the same module, top first. */
 export function branchOf(V, top) {
   const module = V.terms.get(top)?.module;

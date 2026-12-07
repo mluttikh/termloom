@@ -7,6 +7,13 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Deprecate a term.** *Deprecate…* on a term's form asks whether it is deprecated or withdrawn, why,
+  and what replaces it, and shows what will change before it does. Narrower and related terms move to
+  the replacement, or (with none) up a level; the reason shows on the term's page. All in one change.
+  See [Deprecate a term](guides/stewards/editor.md#deprecate-a-term).
+- **Faster pattern forms.** 100 rows of a pattern are checked in about a third of a second at 20,000
+  terms, and typing in one row checks only that row again. A new class that only says what it is a kind
+  of is checked on its own for contradictions, not with the whole ontology again.
 - **Unlinked mentions.** Other terms named in a definition are linked on its page (the website and
   Read mode; for classes, other classes), the first time each is named, plural or not. A term's form
   lists the terms its definition names that aren't linked yet, to add as related terms with one click.

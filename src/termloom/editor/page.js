@@ -71,6 +71,8 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage } = {}) {
     status: term ? term.status : item.status,
     deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
     replacedBy: iris(REPLACED_BY)[0] || null,
+    // why it was deprecated or withdrawn (the editor's Deprecate writes it as a history note)
+    why: (Object.values(texts(SKOS("historyNote"))).flat().filter((t) => /^(Deprecated|Withdrawn)\b/.test(t)).pop() || ""),
     paths: [],
   };
   const order = (xs) => sortedKeys(V, O, xs, lang);
@@ -153,7 +155,7 @@ function individualFacts(V, O, key, order) {
   const g = O.g, s = node(key);
   const both = (p) => order(uniq([...g.objects(s, p), ...g.subjects(p, s)].filter((x) => named(x) && x.v !== key).map((x) => x.v)));
   const own = new Set([RDF_TYPE, RDFS("label"), SKOS("prefLabel"), SKOS("altLabel"), SKOS("definition"), RDFS("comment"), NS.adms + "status",
-    DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("scopeNote"), SKOS("example"), OWL("sameAs"), OWL("differentFrom")]);
+    DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("historyNote"), SKOS("scopeNote"), SKOS("example"), OWL("sameAs"), OWL("differentFrom")]);
   const values = g.about(s).filter(([, p, o]) => !own.has(p.v) && o.t !== "bnode")
     .map(([, p, o]) => ({ prop: p.v, value: o.t === "iri" ? { key: o.v } : { text: o.v + (o.dt && V.s.datatypeNames?.[o.dt] && o.dt !== NS.xsd + "string" ? ` (${V.s.datatypeNames[o.dt]})` : "") } }));
   values.sort((a, b) => byName(O, a.prop, b.prop) || (a.value.key || a.value.text).localeCompare(b.value.key || b.value.text));
@@ -387,7 +389,11 @@ export function pageHtml(d, ctx) {
   out.push(`<h1${langAttr(titleLang)}>${esc(title || d.id)}${status}</h1>`);
   if (titleLang !== null && titleLang !== lang && titleLang !== "") out.push(`<p class="fallback muted small">No ${esc(langName(lang))} name yet; showing the ${esc(langName(titleLang))} one.</p>`);
   if (ctx.slots?.top) out.push(ctx.slots.top);
-  if (d.deprecated) out.push(`<p class="notice">This ${w} is deprecated${d.replacedBy ? `. Use ${link(d.replacedBy)} instead` : ""}.</p>`);
+  if (d.deprecated) {
+    const word = d.status === "withdrawn" ? "withdrawn" : "deprecated";
+    const why = d.why.replace(/^(Deprecated|Withdrawn)(\s+on\s+\S+)?:\s*/, "");
+    out.push(`<p class="notice">This ${w} is ${word}${d.replacedBy ? `. Use ${link(d.replacedBy)} instead` : ""}.${why ? ` ${esc(why)}` : ""}</p>`);
+  }
 
   const [definition, defLang] = pick(d.definitions);
   if (definition) { // the other terms (or classes) it names, linked: unlinked mentions

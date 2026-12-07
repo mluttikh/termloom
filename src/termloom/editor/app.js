@@ -10,7 +10,7 @@ import { expressionWords, ExpressionError, facetDatatype } from "./expressions.j
 import { Shapes, SEVERITIES } from "./shapes.js";
 import { LocalBackend, GitHubBackend, ConflictError, blobSha } from "./backends.js";
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
-import { mergePlan, moveBranchPlan, replacePlan, branchOf } from "./bulk.js";
+import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
 import { kindOf } from "./lens.js";
 import { mapTree } from "./map.js";
@@ -1173,11 +1173,12 @@ function renderPattern(id, moduleId) {
     choices[f.kind] = h("datalist", { id: `ed-pattern-${f.kind}` }, [...new Set(names)].sort().map((n) => h("option", { value: n })));
   }
   let plan = { items: [], changes: [] };
+  const memo = new Map(); // rows already checked: typing in one row checks only that row again
   const filled = () => rows.map((r) => Object.fromEntries(pattern.fields.map((f) => [f.id, r.inputs[f.id].value]))).map((v, k) => [k, v])
     .filter(([, v]) => Object.values(v).some((x) => x.trim()));
   const update = () => {
     const used = filled();
-    plan = fillPattern(V, O, pattern, used.map(([, v]) => v), { module: mod });
+    plan = fillPattern(V, O, pattern, used.map(([, v]) => v), { module: mod, memo });
     const bad = plan.items.filter((i) => i.problems.length);
     results.replaceChildren(...plan.items.map((i, k) => h("li", { class: i.problems.length ? "bad" : "ok", value: used[k][0] + 1 },
       h("strong", {}, i.label || "(no name yet)"), i.id ? h("small", { class: "muted" }, ` ${i.id}`) : "",
@@ -1553,6 +1554,7 @@ function renderForm() {
         status,
         form.isNew ? null : h("span", { class: "ed-more" },
           h("button", { class: "ed-btn link", type: "button", onclick: askMerge }, "Merge into…"),
+          !["deprecated", "withdrawn"].includes(V.terms.get(form.iri)?.status) ? h("button", { class: "ed-btn link", type: "button", onclick: askDeprecate }, "Deprecate…") : null,
           S.modules.length > 1 && V.childrenOf(form.iri).some((k) => V.terms.get(k).module === form.home)
             ? h("button", { class: "ed-btn link", type: "button", onclick: askMoveBranch }, "Move with narrower terms…") : null,
           h("button", { class: "ed-btn link danger", type: "button", onclick: askDelete }, "Delete term…")))));
@@ -2209,6 +2211,56 @@ function askMerge() {
     h("div", { class: "ed-actions" }, go_, closeButton()));
 }
 
+/** Deprecate or withdraw the open term: why, what replaces it, and what happens to what points to it. */
+function askDeprecate() {
+  if (!editor || editor.form.isNew) return;
+  if (editor.dirty) return saveFirst();
+  const from = editor.form.iri;
+  const name = V.label(from);
+  const choice = { into: "", status: "deprecated" };
+  const reason = h("textarea", { class: "ed-input", rows: 2, placeholder: "Why, in a sentence: it shows on its page" });
+  const summary = h("div", {});
+  const go_ = h("button", { class: "ed-btn primary", type: "button" }, "Deprecate");
+  let plan = null;
+  const nameOf = (x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x);
+  const update = () => {
+    plan = deprecatePlan(V, from, { into: choice.into, status: choice.status, reason: reason.value, today: new Date().toISOString().slice(0, 10) });
+    go_.textContent = choice.status === "withdrawn" ? "Withdraw" : "Deprecate";
+    go_.disabled = plan.problems.length > 0;
+    if (plan.problems.length) return summary.replaceChildren(h("ul", { class: "ed-problems" }, plan.problems.map((p) => h("li", { class: "error" }, p))));
+    const into = choice.into ? V.label(choice.into) : "";
+    const down = plan.moved.filter((m) => m.how === "broader").map((m) => nameOf(m.s));
+    const rel = plan.moved.filter((m) => m.how === "related").map((m) => nameOf(m.s));
+    const other = plan.moved.filter((m) => m.how === "other").map((m) => nameOf(m.s));
+    const ups = (V.terms.get(from).broader || []).map((b) => V.label(b));
+    const few = (xs) => `${xs.slice(0, 6).join(", ")}${xs.length > 6 ? ", …" : ""}`;
+    summary.replaceChildren(h("ul", {},
+      h("li", {}, `"${name}" becomes ${choice.status}${into ? `, replaced by "${into}"` : ""}. Its page stays, so links to it keep working; it says to use ${into ? `"${into}"` : "other terms"} instead.`),
+      down.length ? h("li", {}, `Its narrower terms (${few(down)}) go ${into ? `under "${into}"` : ups.length ? `up to ${ups.map((u) => `"${u}"`).join(" and ")}` : "to the top of the module"}.`) : null,
+      rel.length ? h("li", {}, into ? `Terms related to it (${few(rel)}) are related to "${into}" instead.` : `Terms related to it lose that link: ${few(rel)}.`) : null,
+      other.length ? h("li", {}, `Others that referred to it now refer to "${into}": ${few(other)}.`) : null,
+      plan.kept.length ? h("li", { class: "warning" }, `Still point to it, to check yourself: ${few([...new Set(plan.kept.map((k) => (O.items.has(k.s) ? `the ${what(O.items.get(k.s).kind)} ${O.name(k.s)}` : nameOf(k.s))))])}.`) : null));
+  };
+  const status = h("fieldset", { class: "ed-choices" }, h("legend", {}, "Which is it?"),
+    ...[["deprecated", "Deprecated: it was used, but shouldn't be any more."], ["withdrawn", "Withdrawn: it was proposed, but rejected before it was approved."]].map(([v, text]) =>
+      h("label", {}, h("input", { type: "radio", name: "ed-dep-status", value: v, checked: v === choice.status, onchange: () => { choice.status = v; update(); } }), ` ${text}`)));
+  reason.addEventListener("input", update);
+  go_.addEventListener("click", async () => {
+    busy(go_, choice.status === "withdrawn" ? "Withdrawing…" : "Deprecating…");
+    const verb = choice.status === "withdrawn" ? "Withdraw" : "Deprecate";
+    if (await commitAll(plan.changes, `${verb} "${name}"${choice.into ? ` (replaced by "${V.label(choice.into)}")` : ""}`, `${verb === "Withdraw" ? "Withdrew" : "Deprecated"} "${name}".`)) go(`term=${encodeURIComponent(V.terms.get(from).id)}&read`);
+  });
+  const source = { ...SOURCES.term, find: (q) => SOURCES.term.find(q).filter((i) => i !== from) };
+  dialog(h("h2", {}, `Deprecate "${name}"`),
+    h("p", {}, "Use this when a term should no longer be used. To combine two terms that mean the same, use Merge instead."),
+    status,
+    h("label", { class: "ed-label" }, "Why", reason),
+    h("p", { class: "ed-label" }, "Replaced by (if one term replaces it)"), picker(choice, "into", { single: true, source, onchange: update }),
+    summary, h("div", { class: "ed-actions" }, go_, closeButton()));
+  update();
+  reason.focus();
+}
+
 /** Move the open term and its narrower terms to another module. */
 function askMoveBranch() {
   if (!editor || editor.form.isNew) return;
@@ -2530,6 +2582,7 @@ function actions() {
     add("Show the Turtle of this term", showSource, "");
     add("Add a narrower term", () => go(`new=${form.module}&under=${encodeURIComponent(editor.id)}`), "", canWrite);
     add("Merge this term into another…", askMerge, "", canWrite);
+    add("Deprecate this term…", askDeprecate, "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(form.iri)?.status));
     add("Move this term with its narrower terms…", askMoveBranch, "", canWrite && S.modules.length > 1);
     add("Delete this term…", askDelete, "", canWrite);
     add("View this term on the website", () => window.open(termUrl(editor.id), "_blank", "noopener"));

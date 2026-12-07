@@ -209,12 +209,36 @@ working; its file moves to the other module's folder, in one commit, so Git show
 narrower terms stay where they are: move them one by one if they should go too. A term whose broader
 term is in another module is shown at the top of its own module's tree.
 
+## Deprecate a term
+
+**Deprecate…** at the bottom of the form retires a term that others may already use. Its page stays,
+so links to it keep working, and it says the term is no longer to be used. The dialog asks:
+
+- **Deprecated or withdrawn.** *Deprecated*: it was right, but shouldn't be used any more.
+  *Withdrawn*: it was proposed, but rejected before it was approved (see
+  [Statuses](../../concepts/statuses.md)).
+- **Why**, in a sentence. It shows on the term's page, and is kept in its file as a history note
+  (`skos:historyNote`), with the date.
+- **Replaced by**, if one term replaces it. Its page then says to use that term instead.
+
+Before you confirm, the dialog lists what happens to what points to the term, all in the same change:
+
+- With a replacement, everything that pointed to it points to the replacement instead: its narrower
+  terms go under the replacement, and related terms become related to the replacement.
+- Without one, its narrower terms go up to its broader term (or to the top of the module), and
+  related links to it go.
+- Classes that model it, or links from files the editor can't change, stay as they are: the dialog
+  names them so you can decide.
+
+Use **Merge into…** instead for two terms that mean the same: it also gives the term's names to the
+term you keep.
+
 ## Delete a term
 
 **Delete term…** at the bottom of the form deletes a term that was never approved: one you added, or
 one that is still a draft in the official vocabulary. Terms that are approved (or deprecated) can't be
-deleted, because others may already use them; set their status to *deprecated* instead (see
-[Statuses](../../concepts/statuses.md)). A term that other terms or classes refer to can't be deleted
+deleted, because others may already use them; deprecate them instead (see
+[Deprecate a term](#deprecate-a-term)). A term that other terms or classes refer to can't be deleted
 either: the editor says which ones, so you can change them first.
 
 ## Classes and properties

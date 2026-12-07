@@ -54,6 +54,15 @@ test("a term pattern: one term per row, under the broader term, checked as the N
   assert.match(text, /skos:altLabel "forty-foot box"@en/);
   assert.match(text, /skos:broader t:container/);
   assert.doesNotMatch(text, /topConceptOf/);
+  // With a memo (as the editor keeps while you type), rows already checked are reused: the same result.
+  const memo = new Map();
+  const rows = [{ size: "Forty-foot" }, { size: "Twenty-foot" }, { size: "" }, { size: "Forty-foot" }];
+  const first = fillPattern(V, O, pattern, rows, { module: "m", memo });
+  assert.equal(memo.size, 3);
+  const again = fillPattern(V, O, pattern, [...rows, { size: "Ten-foot" }], { module: "m", memo });
+  assert.equal(memo.size, 4);
+  assert.deepEqual(again.items.slice(0, 4), first.items);
+  assert.deepEqual(first, fillPattern(V, O, pattern, rows, { module: "m" }));
 });
 
 test("a class pattern: a field names an individual; the class is defined by a rule with it", () => {

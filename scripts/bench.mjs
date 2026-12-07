@@ -11,6 +11,7 @@ import { facetRows, facetCounts, filterRows } from "../src/termloom/editor/facet
 import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
 import { similarNames } from "../src/termloom/editor/duplicates.js";
+import { readPattern, fillPattern } from "../src/termloom/editor/patterns.js";
 import { lensFigure, edgesOf } from "../src/termloom/editor/lens.js";
 import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
 import { consequences } from "../src/termloom/editor/consequences.js";
@@ -58,6 +59,16 @@ export function measure([terms, classes, properties]) {
   const tform = V.toForm(SETTINGS.baseIri + "t42", V.files.get(tpath).triples, "m");
   out.typeTerm = ms((i) => { tform.labels.en = "term " + i; V.check(tform, "t42"); });
   const text = V.files.get(path).text;
+  // Pattern forms: 100 rows of a class pattern (a class field, the parent), every row checked and
+  // written, as the editor does when they are pasted (R7: faster than a sheet and ROBOT); among the form checks,
+  // which keep the reasoner's caches until the next save.
+  const { pattern: holder } = readPattern({ creates: "class", fields: [{ id: "part", kind: "class" }, "n"], name: "Special {part|lower} {n}",
+    definition: "A {part|lower} that is special.", parents: ["{part}"] }, "patterns/holder.yaml", SETTINGS);
+  const holderRows = Array.from({ length: 100 }, (_, k) => ({ part: `Class ${(k * 7 + 3) % (classes - 1)}`, n: String(k) }));
+  out.pattern100 = ms(() => {
+    const r = fillPattern(V, O, holder, holderRows, { module: "m" });
+    if (r.changes.length !== 100) throw new Error(`pattern: ${r.items.find((i) => i.problems.length)?.problems}`);
+  }, 3);
   out.saveLabel = ms((i) => { V.setFile(path, text.replace('"Class 42"', `"Class 42 ${i}"`)); });
   out.saveParent = ms((i) => { V.setFile(path, text.replace("to:C8", i % 2 ? "to:C9" : "to:C8")); });
   out.open = ms(() => O.toForm(ONS + "C42", V.files.get(path).triples, "m"));
