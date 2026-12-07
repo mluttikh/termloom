@@ -65,6 +65,11 @@ each with **Looks good** and **Needs a change**.
 
 You can change your mind: your latest verdict on a term counts.
 
+Some review pages ask **questions** instead, such as *Is a Pallet a kind of Shipping unit?* or *Can
+something be both a Pallet and a Container?* Answer **Yes**, **No** or **Not sure**, as you would
+use the words at work. A comment helps but isn't needed. *Why ask?* under a question shows what makes
+termloom think the answer is yes.
+
 ## Seeing a proposed change
 
 Sometimes you get a link to a **preview**: a copy of the website with a proposed change, opening on

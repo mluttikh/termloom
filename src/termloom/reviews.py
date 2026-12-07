@@ -11,10 +11,17 @@ A campaign is a file reviews/<id>.yaml:
       status: draft
       ids: [picking, packing]
     closed: false                      # true ends the campaign early
+    cards: true                        # ask yes/no questions about each term (review cards), see below
 
 Each verdict ("Looks good" / "Needs a change") becomes a small issue labelled review:<id>, from the
 GitHub issue form or the feedback bot. A tracking issue (labels review-campaign and review:<id>)
 shows the progress per term and is updated by the feedback-triage workflow.
+
+With `cards: true`, the review page asks about each term in yes/no questions (editor/reviewcards.js): the
+classes its class is a kind of only through rules (termloom's reasoner), first; its broader terms; what it
+never overlaps with; its definition. An answer that agrees with the vocabulary counts as *Looks good*, one
+that doesn't as *Needs a change*; the question goes along with it, so a reviewer's verdicts on one term are
+one per question.
 """
 
 from __future__ import annotations
@@ -48,6 +55,7 @@ class Campaign:
     status: str = ""
     ids: list[str] = field(default_factory=list)
     closed: bool = False
+    cards: bool = False  # ask with review cards (yes/no questions) instead of one verdict per term
     terms: list[URIRef] = field(default_factory=list)  # resolved
     file: str = ""
 
@@ -102,7 +110,8 @@ def load_campaigns(project: LoadedProject) -> tuple[list[Campaign], list[Campaig
             id=cid, title=str(raw.get("title") or cid), description=str(raw.get("description") or ""),
             deadline=deadline, reviewers=[str(r) for r in raw.get("reviewers") or []],
             module=str(sel.get("module") or ""), status=str(sel.get("status") or ""),
-            ids=[str(i) for i in sel.get("ids") or []], closed=bool(raw.get("closed")), file=rel,
+            ids=[str(i) for i in sel.get("ids") or []], closed=bool(raw.get("closed")), cards=raw.get("cards") is True,
+            file=rel,
         )
         if c.module:
             try:
@@ -165,6 +174,7 @@ class Verdict:
     reviewer: str = ""
     issue: int = 0
     url: str = ""
+    question: str = ""  # the review card it answers, if any
 
 
 def parse_verdict(body: str, base_iri: str) -> Verdict | None:
@@ -178,7 +188,7 @@ def parse_verdict(body: str, base_iri: str) -> Verdict | None:
         if verdict.lower().startswith(v.lower()):
             verdict = v
             break
-    return Verdict(campaign, m.group(0).rstrip("."), verdict, s.get("Comment", ""))
+    return Verdict(campaign, m.group(0).rstrip("."), verdict, s.get("Comment", ""), question=s.get("Question", "").strip())
 
 
 def website_sender(body: str) -> str:
@@ -237,7 +247,7 @@ def collect_verdicts(api, project: LoadedProject, campaign: Campaign) -> list[Ve
     """All verdicts for a campaign, from its issues (open and closed). A GitHub user's latest verdict
     on a term replaces their earlier ones; website verdicts can't be told apart and all count."""
     terms = {str(t) for t in campaign.terms}
-    latest: dict[tuple[str, str], Verdict] = {}
+    latest: dict[tuple[str, str, str], Verdict] = {}
     anonymous: list[Verdict] = []
     for issue in api.paginate(f"issues?state=all&labels={campaign.label}&sort=created&direction=asc"):
         names = {label["name"] for label in issue.get("labels", [])}
@@ -255,7 +265,7 @@ def collect_verdicts(api, project: LoadedProject, campaign: Campaign) -> list[Ve
             anonymous.append(v)
         else:
             v.reviewer = "@" + (issue.get("user") or {}).get("login", "")
-            latest[(v.reviewer, v.term)] = v
+            latest[(v.reviewer, v.term, v.question)] = v
     return sorted([*latest.values(), *anonymous], key=lambda v: v.issue)
 
 
@@ -346,6 +356,9 @@ def apply_verdict(api, project: LoadedProject, number: int | str, body: str, sit
         done.append("recorded and closed")
     else:
         parts = [f"Thanks for reviewing **{label}**" + (f" ({v.verdict.lower()})." if v.verdict else ".")]
+        if v.question:
+            parts.append(f"You were asked: *{v.question}*" + (" Your answer means it needs a change." if v.verdict ==
+                         "Needs a change" else ""))
         if not in_scope:
             parts.append(f"This term isn't part of *{campaign.title}*, so it isn't counted there.")
         elif v.verdict:

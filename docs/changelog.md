@@ -7,6 +7,12 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Review cards.** A review campaign with `cards: true` asks about each term in yes/no questions: what
+  its class is a kind of only through rules (termloom's reasoner works it out; these come first), its
+  broader terms, what it never overlaps with, and its definition. Each answer is a verdict on the term
+  with its question; one that disagrees with the vocabulary goes to the steward as *Needs a change*,
+  without needing a comment. The feedback bot and the review issue form carry the question (update the
+  bot to include it). The demo has a campaign with cards, *Shipping in questions*.
 - **Waiting for a decision.** The Workspace lists open suggestions and pull requests, longest waiting
   first, in working days. The new **Waiting** workflow escalates what waits longer than
   `review.waiting_days` (default 5): first the module's steward is asked, then, after twice as long,

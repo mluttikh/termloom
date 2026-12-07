@@ -9,6 +9,7 @@ import { Graph } from "./store.js";
 import { classIndex, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
 import { Reasoner } from "./el.js";
+import { reviewCards } from "./reviewcards.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -162,7 +163,7 @@ class Project {
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
  * readiness: per module, what it still needs for its next stage. */
-export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [] }) {
+export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [] }) {
   const P = new Project(settings, files, external);
   if (prefixes) P.prefixes = { ...prefixes }; // as the caller read them from every file, shapes too
   const issues = [];
@@ -187,7 +188,9 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
     if (r.outcome === "cannot-run") issues.push({ severity: ERROR, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES["cannot-run"]}: ${r.words}`, focus: "", file: r.file });
   }
   issues.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || compareStrings(a.file, b.file) || compareStrings(a.message, b.message));
-  return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, new Facts(P), questions, cards), tests: cards };
+  // Review cards (reviewcards.js) for the terms of review campaigns that ask with cards.
+  const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
+  return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, new Facts(P), questions, cards), tests: cards, reviewCards: review };
 }
 
 // -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------
@@ -506,7 +509,7 @@ function owlChecks(P, add) {
 function reasonerChecks(P, add, issues) {
   const classes = sortedStrings(P.classes().map((c) => c.v)), individuals = P.individuals();
   if (!classes.length) return;
-  const r = new Reasoner(P.data, { name: (v) => P.label(iri(v)) });
+  const r = P.data.memo("reasoner", () => new Reasoner(P.data, { name: (v) => P.label(iri(v)) }));
   const found = new Set(issues.filter((i) => i.rule === "unsatisfiable-class" || i.rule === "individual-classes").map((i) => i.focus));
   const never = new Set(r.unsatisfiable(classes));
   const k = classIndex(P.data);

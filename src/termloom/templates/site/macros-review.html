@@ -32,3 +32,27 @@
 </div>
 {% endif %}
 {% endmacro %}
+
+{# One review card: a yes/no question about a term (editor/reviewcards.js); each answer is a verdict on the term. #}
+{% macro review_card(campaign, c, card) %}
+<div class="rv-card rv-{{ card.kind }}" data-rv-mark="{{ campaign.id }}|{{ c.iri }}|{{ card.id }}">
+  <p class="rv-q">{{ card.question }}</p>
+  {% if card.why %}<details class="why"><summary>Why ask?</summary><p class="small">{{ card.text }}</p><ol class="small">
+    {% for w in card.why %}<li>{% if w.url %}<a href="{{ w.url }}">{{ w.text }}</a>{% else %}{{ w.text }}{% endif %}</li>{% endfor %}</ol></details>{% endif %}
+  {% if campaign.active() %}
+  <div class="rv-buttons">
+    {% for a in card.answers %}
+    {% if cfg.feedback.enabled %}
+    <button type="button" class="btn js-only{% if a.answer == 'Not sure' %} rv-unsure-btn{% endif %}" data-rv-open="{{ a.verdict }}" data-answer="{{ a.answer }}"
+            data-question="{{ card.question }}" data-campaign="{{ campaign.id }}" data-term="{{ c.iri }}" data-label="{{ c.label }}"
+            data-definition="{{ card.text if card.kind == 'definition' else '' }}" data-url="{{ c.url }}">{{ a.answer }}</button>
+    {% if a.link %}<a class="btn no-js" href="{{ a.link }}">{{ a.answer }}</a>{% endif %}
+    {% elif a.link %}
+    <a class="btn" href="{{ a.link }}" target="_blank" rel="noopener" data-rv-link="{{ a.verdict }}" data-answer="{{ a.answer }}">{{ a.answer }}</a>
+    {% endif %}
+    {% endfor %}
+    <span class="rv-mine muted small" hidden></span>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

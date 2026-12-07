@@ -408,14 +408,15 @@ class SiteBuilder:
             links["new"] = url("new-term.yml", f"[new term] under {v.label}", parent=term)
         return links
 
-    def review_links(self, v: ConceptView, campaign) -> dict[str, str]:
-        """GitHub issue-form links for each verdict on a term in a campaign."""
+    def review_links(self, v: ConceptView, campaign, question: str = "") -> dict[str, str]:
+        """GitHub issue-form links for each verdict on a term in a campaign (on one of its review cards)."""
         gh = self.cfg.github
         if not gh.enabled:
             return {}
         page = (self.cfg.site_url.rstrip("/") + "/" + v.url) if self.cfg.site_url else v.url
         common = {"template": "review.yml", "title": f"[review] {v.label}", "review": campaign.id,
-                  "concept": f"{v.label} ({v.iri})", "page": page, "version": self.version or "unknown"}
+                  "concept": f"{v.label} ({v.iri})", "page": page, "version": self.version or "unknown",
+                  **({"question": question} if question else {})}
         return {verdict: f"{gh.url}/issues/new?" + urlencode({**common, "verdict": verdict})
                 for verdict in ("Looks good", "Needs a change", "Not sure")}
 
@@ -423,7 +424,31 @@ class SiteBuilder:
         for t in campaign.terms:  # where each term sits: only review pages show it
             if t in views and not views[t].path:
                 views[t].path = self.first_path(t, "../")
-        return [{"c": views[t], "links": self.review_links(views[t], campaign)} for t in campaign.terms if t in views]
+        cards = self.review_cards() if campaign.cards else {}
+        items = []
+        for t in campaign.terms:
+            if t not in views:
+                continue
+            mine = []
+            for card in cards.get(str(t), []):
+                links = self.review_links(views[t], campaign, card["question"])
+                agree, disagree = ("Looks good", "Needs a change") if card["expect"] == "yes" else ("Needs a change", "Looks good")
+                answers = [("Yes", agree), ("No", disagree), ("Not sure", "Not sure")]
+                mine.append({**card, "answers": [{"answer": a, "verdict": vd, "link": links.get(vd, "")} for a, vd in answers]})
+            items.append({"c": views[t], "links": self.review_links(views[t], campaign), "cards": mine})
+        if campaign.cards:  # terms with questions their class raises through rules first: surprises hide there
+            items.sort(key=lambda i: not any(c["kind"] == "inferred" for c in i["cards"]))
+        return items
+
+    def review_cards(self) -> dict[str, list[dict]]:
+        """Per term, its review cards (editor/reviewcards.js), each step of a why linked to its page."""
+        from .engine import analyze
+
+        out = {}
+        for term, cards in (analyze(self.p).get("reviewCards") or {}).items():
+            out[term] = [{**c, "why": [{"text": w["text"], "url": self.ref(URIRef(w["focus"]), "../").url
+                                        if w.get("focus") else ""} for w in c.get("why") or []]} for c in cards]
+        return out
 
     def repo_links(self, v: ConceptView | OntoView) -> dict[str, str]:
         gh = self.cfg.github

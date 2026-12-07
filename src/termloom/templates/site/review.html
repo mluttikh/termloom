@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import status_badge %}
-{% from "macros-review.html" import verdict_buttons with context %}
+{% from "macros-review.html" import verdict_buttons, review_card with context %}
 {% block title %}{{ campaign.title }} · {{ cfg.title }}{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › <a href="{{ root }}reviews.html">Reviews</a></nav>
@@ -9,9 +9,11 @@
 <div class="rv-intro"{% if campaign.deadline %} data-until="{{ campaign.deadline.isoformat() }}"{% endif %}>
   {% if campaign.active() %}
   <p class="rv-open">{% if campaign.deadline %}<strong>Please respond by {{ campaign.deadline|day }}.</strong> {% endif %}
-    Read each term below. If it is right, click <em>Looks good</em>; if not, click <em>Needs a change</em> and say what should be different.
+    {% if campaign.cards %}Answer each question below with <em>Yes</em>, <em>No</em> or <em>Not sure</em>; a comment is welcome, but not needed.
+    {% else %}Read each term below. If it is right, click <em>Looks good</em>; if not, click <em>Needs a change</em> and say what should be different.{% endif %}
     {% if not cfg.feedback.enabled %}Each button opens a short form on GitHub with everything filled in; submit it to send your verdict.{% endif %}</p>
-  <p class="rv-progress muted" data-rv-progress="{{ campaign.id }}" data-total="{{ items|length }}" hidden></p>
+  {% set questions = items|sum(attribute="cards", start=[])|length if campaign.cards else 0 %}
+  <p class="rv-progress muted" data-rv-progress="{{ campaign.id }}" data-total="{{ questions or items|length }}" data-unit="{{ 'questions' if questions else 'terms' }}" hidden></p>
   {% endif %}
   <p class="notice rv-ended"{% if campaign.active() %} hidden{% endif %}>This review has ended. Thanks to everyone who took part. You can still comment on any term from its page.</p>
 </div>
@@ -26,7 +28,8 @@
     {% set own_syns = c.synonyms.get(cfg.default_language, []) + c.synonyms.get('', []) %}
     {% if own_syns %}<p><span class="label">Also called</span> {% for s in own_syns %}<span class="chip">{{ s }}</span>{% endfor %}</p>{% endif %}
     {% if c.example %}<p><span class="label">Example</span> {{ c.example }}</p>{% endif %}
-    {% if campaign.active() %}{{ verdict_buttons(campaign, c, item.links, root) }}{% endif %}
+    {% if item.cards %}{% for card in item.cards %}{{ review_card(campaign, c, card) }}{% endfor %}
+    {% elif campaign.active() %}{{ verdict_buttons(campaign, c, item.links, root) }}{% endif %}
   </li>
 {% endfor %}
 </ol>

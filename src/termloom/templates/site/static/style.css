@@ -257,6 +257,12 @@ ul.changes p { margin: 6px 0 0; }
 .rv-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .rv-buttons .btn { margin: 0; width: auto; padding-inline: 16px; }
 .rv-buttons.answered .btn { opacity: .75; }
+.rv-card { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.rv-card:first-of-type { margin-top: 10px; }
+.rv-card .rv-q { margin: 0; font-weight: 600; }
+.rv-card .rv-buttons { margin-top: 6px; }
+.rv-card .btn.chosen { outline: 2px solid var(--accent); }
+.rv-card.answered .rv-q::after { content: " ✓"; color: var(--good, #2e7d32); }
 .rv-item:has(.rv-buttons.answered) { border-left: 4px solid var(--good, #2e7d32); }
 .rv-choices { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 14px; }
 .rv-choices label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }

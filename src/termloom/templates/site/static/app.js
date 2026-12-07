@@ -207,12 +207,14 @@
       if (!mine) return;
       mine.hidden = !mark;
       if (mark) mine.textContent = mark.github ? `You opened "${mark.verdict}" on GitHub; submit the form there to send it.` : `✓ You answered: ${mark.verdict}`;
+      box.querySelectorAll("[data-answer]").forEach((b) => b.classList.toggle("chosen", !!mark && mark.verdict === b.dataset.answer));
     });
     document.querySelectorAll("[data-rv-progress]").forEach((p) => {
       const id = p.dataset.rvProgress + "|";
       const n = Object.keys(marks).filter((k) => k.startsWith(id) && !marks[k].github).length;
       p.hidden = n === 0;
-      p.textContent = `You have reviewed ${n} of ${p.dataset.total} terms on this device.`;
+      p.textContent = p.dataset.unit === "questions" ? `You have answered ${n} of ${p.dataset.total} questions on this device.`
+        : `You have reviewed ${n} of ${p.dataset.total} terms on this device.`;
     });
   }
   function mark(key, verdict, github) {
@@ -222,7 +224,7 @@
     show();
   }
   document.querySelectorAll("[data-rv-link]").forEach((a) => a.addEventListener("click", () => {
-    mark(a.closest("[data-rv-mark]").dataset.rvMark, a.dataset.rvLink, true);
+    mark(a.closest("[data-rv-mark]").dataset.rvMark, a.dataset.answer || a.dataset.rvLink, true);
   }));
   show();
 
@@ -238,9 +240,9 @@
 
   function sync() {
     const verdict = (form.querySelector("[name=verdict]:checked") || {}).value;
-    comment.required = !!verdict && verdict !== "Looks good";
+    comment.required = !!verdict && verdict !== "Looks good" && !(ctx && ctx.question);
     form.querySelector(".rv-hint").textContent = comment.required
-      ? "What should change, and why? Examples and sources help." : "Optional.";
+      ? "What should change, and why? Examples and sources help." : ctx && ctx.question && verdict !== "Looks good" ? "Optional: why? It helps the stewards." : "Optional.";
   }
   form.querySelectorAll("[name=verdict]").forEach((r) => r.addEventListener("change", sync));
 
@@ -248,7 +250,12 @@
     ctx = { ...b.dataset, key: b.closest("[data-rv-mark]").dataset.rvMark };
     // On a preview: a verdict on the proposed change, which becomes a comment on the proposal.
     const proposal = !!ctx.pull;
-    document.getElementById("rv-heading").textContent = proposal ? `What do you think of the change to ${ctx.label}?` : `Review: ${ctx.label}`;
+    document.getElementById("rv-heading").textContent = proposal ? `What do you think of the change to ${ctx.label}?` : ctx.question || `Review: ${ctx.label}`;
+    // A review card: the answer is given already; the verdict it means goes along.
+    const answer = form.querySelector(".rv-answer");
+    answer.hidden = !ctx.question;
+    answer.querySelector("strong").textContent = ctx.answer || "";
+    form.querySelectorAll(".rv-choices, .rv-choices-legend").forEach((el) => { el.hidden = !!ctx.question; });
     if (proposal && !ctx.term) document.getElementById("rv-heading").textContent = "What do you think of this proposal?";
     form.querySelectorAll(".rv-unsure, .rv-email").forEach((el) => { el.hidden = proposal; });
     const current = form.querySelector(".fb-current");
@@ -291,7 +298,7 @@
       name, website: data.get("website") || "", started, turnstile: data.get("cf-turnstile-response") || "",
     } : {
       kind: "review", term: ctx.term, label: ctx.label, page: d.site + ctx.url, version: d.version,
-      fields: { review: ctx.campaign, verdict, comment: comment.value },
+      fields: { review: ctx.campaign, verdict, comment: comment.value, ...(ctx.question ? { question: ctx.question } : {}) },
       name, email: data.get("email") || "", website: data.get("website") || "", started, turnstile: data.get("cf-turnstile-response") || "",
     };
     submit.disabled = true;
@@ -301,7 +308,7 @@
       const r = await fetch(d.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const result = await r.json().catch(() => ({}));
       if (!r.ok || !result.ok) throw new Error(result.error || "Your verdict could not be sent.");
-      mark(ctx.key, verdict, false);
+      mark(ctx.key, ctx.answer || verdict, false);
       comment.value = "";
       status.textContent = "";
       form.hidden = true;

@@ -186,3 +186,48 @@ def test_review_list_command(project_dir, capsys):
     write_campaign(project_dir, text="title: Fleet terms check\ndeadline: 2999-01-31\nterms:\n  module: fleet\n")
     assert main(["--project", str(project_dir), "review", "list"]) == 0
     assert "fleet-check: Fleet terms check (4 terms, active, until 2999-01-31)" in capsys.readouterr().out
+
+
+def card_body(term, verdict, question, comment=""):
+    return verdict_body(term, verdict, comment).replace("### Comment", f"### Question\n\n{question}\n\n### Comment")
+
+
+def test_review_cards_each_answer_counts_per_question(project_dir, gh):
+    project = write_campaign(project_dir)
+    (c,), _ = load_campaigns(project)
+    labels = ["review", "review:fleet-check"]
+    q1, q2 = "Is a Truck a kind of Vehicle?", "Does the definition say what you mean by Truck?"
+    v = parse_verdict(card_body("truck", "Needs a change", q1), BASE)
+    assert (v.verdict, v.question, v.comment) == ("Needs a change", q1, "")
+    gh.open_issue(card_body("truck", "Looks good", q1), labels=labels, user="bob")
+    gh.open_issue(card_body("truck", "Needs a change", q2), labels=labels, user="bob")
+    gh.open_issue(card_body("truck", "Looks good", q2), labels=labels, user="bob")  # changed their mind
+    verdicts = collect_verdicts(api_for(gh), project, c)
+    assert [(v.question, v.verdict) for v in verdicts] == [(q1, "Looks good"), (q2, "Looks good")]
+
+
+def test_triage_of_a_card_answer_says_the_question(project_dir, gh):
+    project = write_campaign(project_dir)
+    body = card_body("truck", "Needs a change", "Is a Truck a kind of Vehicle?")
+    n = gh.open_issue(body, labels=["feedback", "review"], user="bob")
+    apply_verdict(api_for(gh), project, n, body, SITE, TODAY)
+    assert "You were asked: *Is a Truck a kind of Vehicle?* Your answer means it needs a change." in gh.comments[n][-1]["body"]
+
+
+def test_site_asks_with_review_cards(project_dir, tmp_path):
+    import re
+    from urllib.parse import parse_qs, urlparse
+
+    project = write_campaign(project_dir, text="title: Fleet in questions\ndeadline: 2999-01-31\ncards: true\n"
+                                               "terms:\n  ids: [truck, driver]\n")
+    out = tmp_path / "site"
+    SiteBuilder(project, out).build()
+    page = (out / "r" / "fleet-check.html").read_text()
+    assert '<p class="rv-q">Is a Truck a kind of Vehicle?</p>' in page
+    assert '<p class="rv-q">Does the definition say what you mean by Driver?</p>' in page
+    assert page.count('class="rv-q"') == 3 and 'data-total="3" data-unit="questions"' in page
+    found = re.findall(r'<a class="btn" href="([^"]+)" target="_blank" rel="noopener" data-rv-link="([^"]+)" data-answer="([^"]+)"', page)
+    first = {answer: (verdict, parse_qs(urlparse(href.replace("&amp;", "&")).query)) for href, verdict, answer in found[:3]}
+    assert first["Yes"][0] == "Looks good" and first["No"][0] == "Needs a change" and first["Not sure"][0] == "Not sure"
+    assert first["No"][1]["question"] == ["Does the definition say what you mean by Driver?"]
+    assert first["No"][1]["verdict"] == ["Needs a change"]

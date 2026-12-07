@@ -46,6 +46,7 @@ File: `review.yml`. Your verdict on a term in a review campaign. Labels: `feedba
 | Review | yes | Filled in automatically; no need to change this. |
 | Term | yes | Filled in automatically; no need to change this. |
 | Verdict | yes | Looks good, Needs a change, or Not sure. |
+| Question |  | Filled in automatically when you answer a question; no need to change this. |
 | Comment |  | What should change, and why? Optional if the term looks good. |
 | Page |  | Filled in automatically; no need to change this. |
 | Version |  | Filled in automatically; no need to change this. |

@@ -27,6 +27,11 @@ body:
       description: "Looks good, Needs a change, or Not sure."
     validations:
       required: true
+  - type: input
+    id: question
+    attributes:
+      label: Question
+      description: Filled in automatically when you answer a question; no need to change this.
   - type: textarea
     id: comment
     attributes:

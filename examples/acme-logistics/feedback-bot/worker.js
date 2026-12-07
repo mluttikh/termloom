@@ -88,12 +88,13 @@ export const FORMS = {
       ["review", "Review", "short", true],
       ["concept", "Term", "short"],
       ["verdict", "Verdict", "short", true],
+      ["question", "Question", "short"], // a review card's question: the verdict is the answer to it
       ["comment", "Comment", "long"],
     ],
     check(values) {
       if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(String(values.review || ""))) throw new InputError("Unknown review.");
       if (!VERDICTS.includes(values.verdict)) throw new InputError("Please choose a verdict.");
-      if (values.verdict !== "Looks good" && !String(values.comment || "").trim()) {
+      if (values.verdict !== "Looks good" && !String(values.question || "").trim() && !String(values.comment || "").trim()) {
         throw new InputError("Please say what should change.");
       }
     },

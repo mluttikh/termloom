@@ -1,0 +1,12 @@
+# A review campaign with review cards: instead of one verdict per term, people answer short yes/no
+# questions about each term: what termloom works out it is a kind of, its broader terms, what it never
+# overlaps with, and its definition.
+title: Shipping in questions
+description: >-
+  Quick questions about the shipping terms, for people who plan and track shipments. Answer what you
+  can; "Not sure" is a fine answer.
+deadline: 2027-03-31
+reviewers: ["@mluttikh"]
+cards: true
+terms:
+  module: shipping

@@ -212,6 +212,13 @@ def settings(config) -> dict:
     }
 
 
+def review_terms(project: LoadedProject) -> list[str]:
+    """The terms of the open review campaigns that ask with cards (reviews.py), for their cards."""
+    from .reviews import load_campaigns
+
+    return sorted({str(t) for c in load_campaigns(project)[0] if c.cards and c.active() for t in c.terms})
+
+
 def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
     """{issues, readiness} for a loaded project, from the engine (kept with the project). `questions`: the
     results of the competency questions (pipeline.run_questions), run if not given."""
@@ -241,6 +248,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         "prefixes": project.prefixes,
         "questions": {m: [{"status": r.status, "data": bool(r.data)} for r in rs] for m, rs in questions.items()},
         "tests": load_tests(cfg),
+        "reviewTerms": review_terms(project),
     }
     out = run(payload)
     if out["unreadable"]:
