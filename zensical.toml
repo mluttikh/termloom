@@ -53,6 +53,7 @@ nav = [
       "guides/engineers/ai.md",
       "guides/engineers/competency-questions.md",
       "guides/engineers/test-cards.md",
+      "guides/engineers/term-picker.md",
     ] },
     { "GitHub administrators" = [
       "guides/admins/company-github.md",

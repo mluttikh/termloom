@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Use these terms in your own forms · {{ cfg.title }}{% endblock %}
+{% block head %}<script src="{{ root }}assets/picker.js" defer></script>{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Term picker</nav>
+<h1>Use these terms in your own forms</h1>
+<p class="lead">Let people choose a term of {{ cfg.title }} in any web form, such as a data-entry tool or an intranet page: they type a few letters, as in the search here, and the form records the term's identifier, not words that may be spelled differently each time.</p>
+
+<h2>Try it</h2>
+<form class="picker-demo" onsubmit="return false">
+  <label for="picker-try">A term</label>
+  <input id="picker-try" name="term" data-termloom-picker>
+  <p class="small muted">The form sends: <code id="picker-sent">(nothing yet)</code></p>
+</form>
+<script>
+  document.addEventListener("termloom-pick", (e) => {
+    document.getElementById("picker-sent").textContent = e.detail ? `term=${e.detail.iri}` : "(nothing)";
+  });
+</script>
+
+<h2>Add it to a page</h2>
+<p>Put this script on the page, once:</p>
+<pre><code>&lt;script src="{{ site_url }}assets/picker.js" defer&gt;&lt;/script&gt;</code></pre>
+<p>and add <code>data-termloom-picker</code> to each field that should be a term:</p>
+<pre><code>&lt;input name="unit" data-termloom-picker="{{ modules[0].id if modules else '' }}"&gt;</code></pre>
+<p>The form then sends the chosen term's address (IRI) as <code>unit</code>. The script loads the terms from this website the first time someone types, so the page stays fast.</p>
+
+<h2>Options</h2>
+<table class="plain">
+  <tr><th>On the field</th><th>What it does</th></tr>
+  <tr><td><code>data-termloom-picker="{{ modules|map(attribute='id')|join(',') }}"</code></td><td>The modules to choose from, by identifier ({% for m in modules %}<code>{{ m.id }}</code> {{ m.title }}{{ ", " if not loop.last }}{% endfor %}). Leave it empty for all.</td></tr>
+  <tr><td><code>data-under="…"</code></td><td>Only terms below this one: its identifier, as in its page's address.</td></tr>
+  <tr><td><code>data-lang="{{ cfg.languages[-1] }}"</code></td><td>The language of the names shown ({{ cfg.languages|join(", ") }}). Without it, the page's language.</td></tr>
+  <tr><td><code>data-store="id"</code></td><td>Send the identifier (<code>id</code>) or the name (<code>name</code>) instead of the IRI.</td></tr>
+  <tr><td><code>data-retired</code></td><td>Offer deprecated and withdrawn terms too. Without it, typing one offers the term that replaces it.</td></tr>
+  <tr><td><code>value="…"</code></td><td>A term chosen already (its IRI or identifier): shown by its name.</td></tr>
+</table>
+<p>When someone chooses a term, the field fires a <code>termloom-pick</code> event with the term (its <code>iri</code>, <code>id</code>, <code>name</code>, <code>definition</code> and <code>page</code>). From a script, <code>termloom.picker(input, options)</code> makes a field a picker, and <code>termloom.find(text, options)</code> gives the terms for a text.</p>
+<p>The terms are also plain JSON, for other tools: <a href="{{ root }}api/index.json">api/index.json</a> lists each module's file.</p>
+{% endblock %}

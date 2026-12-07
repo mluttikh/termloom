@@ -7,6 +7,11 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Term picker.** Any web form can let people choose a term of the vocabulary: one script from the
+  website and `data-termloom-picker` on a field. It finds terms as the editor's Finder does, shows
+  where each sits and its definition, leads from a replaced term to its replacement, and sends the IRI.
+  Each build publishes it with its data (`api/picker/<module>.json`) and a page that shows how.
+  See [Use the terms in other tools](guides/engineers/term-picker.md).
 - **Deprecate a term.** *Deprecate…* on a term's form asks whether it is deprecated or withdrawn, why,
   and what replaces it, and shows what will change before it does. Narrower and related terms move to
   the replacement, or (with none) up a level; the reason shows on the term's page. All in one change.

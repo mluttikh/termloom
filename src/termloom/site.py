@@ -576,6 +576,9 @@ class SiteBuilder:
                     self.write_network_data(pages, items)
         self.write_map_page()
         self.write_suggest_script()
+        picker = self.write_picker(views)
+        self.render("picker.html", "picker.html", modules=self.cfg.modules,
+                    site_url=(self.cfg.site_url.rstrip("/") + "/") if self.cfg.site_url else "https://<this website>/")
         if self.cfg.site_network:
             self.write_network_page()
         if self.pictures:
@@ -585,7 +588,7 @@ class SiteBuilder:
             for key in items:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
-        self.write_machine_files(modules, views, onto, downloads)
+        self.write_machine_files(modules, views, onto, downloads, picker)
         self.render("feedback.html", "feedback.html")
         if self.campaigns:
             self.render("reviews.html", "reviews.html", campaigns=self.campaigns)
@@ -827,6 +830,53 @@ class SiteBuilder:
         (self.out / "assets" / "suggest.js").write_text(f"(function () {{\n{engine.bundle('suggestview')}}})();\n",
                                                        encoding="utf-8")
 
+    def write_picker(self, views: dict) -> dict:
+        """The term picker, for other web pages (forms in data-entry tools): assets/picker.js (editor/pickerview.js)
+        and api/picker/<module>.json, each module's terms with what the picker shows and finds them by. Returns
+        {module id: path}, for api/index.json."""
+        from . import engine
+
+        DCT_REPLACED = URIRef("http://purl.org/dc/terms/isReplacedBy")
+        (self.out / "assets" / "picker.js").write_text(f"(function () {{\n{engine.bundle('pickerview')}}})();\n",
+                                                      encoding="utf-8")
+        folder = self.out / "api" / "picker"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True, exist_ok=True)
+        paths = {}
+        for m in self.cfg.modules:
+            terms = []
+            for c, v in sorted(views.items(), key=lambda kv: (kv[1].label.lower(), kv[1].url)):
+                if not v.module or v.module.id != m.id:
+                    continue
+                definition = {}
+                for lit in self.g.objects(c, SKOS.definition):
+                    if isinstance(lit, Literal) and str(lit).strip():
+                        definition.setdefault(lit.language or "", " ".join(str(lit).split()))
+                t = {"iri": v.iri, "id": v.slug, "name": v.labels or {"": v.label}}
+                if v.synonyms:
+                    t["other"] = v.synonyms
+                if definition:
+                    t["definition"] = definition
+                up = [str(b) for b in self.g.objects(c, SKOS.broader) if isinstance(b, URIRef)]
+                if up:
+                    t["up"] = sorted(up)
+                if v.status:
+                    t["status"] = v.status
+                replaced = self.g.value(c, DCT_REPLACED)
+                if isinstance(replaced, URIRef):
+                    t["replacedBy"] = str(replaced)
+                t["page"] = v.url
+                terms.append(t)
+            data = {"module": m.id, "title": m.title, "languages": list(self.cfg.languages),
+                    "default": self.cfg.default_language, "terms": terms}
+            path = f"api/picker/{m.id}.json"
+            (self.out / path).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+            paths[m.id] = path
+        # Pages on other sites read these: let them (Cloudflare Pages and Netlify read _headers; GitHub Pages
+        # allows it already; .htaccess for Apache).
+        (self.out / "_headers").write_text(HEADERS, encoding="utf-8")
+        return paths
+
     def write_map_page(self) -> None:
         """map.html and assets/map.js (editor/mapview.js and the page's loader)."""
         from . import engine
@@ -836,7 +886,8 @@ class SiteBuilder:
                                                    encoding="utf-8")
         self.render("map.html", "map.html", has_classes=(self.out / "map" / "classes.js").exists())
 
-    def write_machine_files(self, modules: list[dict], views: dict, onto: dict, downloads: list[dict]) -> None:
+    def write_machine_files(self, modules: list[dict], views: dict, onto: dict, downloads: list[dict],
+                            picker: dict | None = None) -> None:
         """For programs and language models: api/index.json and api/m/<module>.json (every module, with each
         term's page and data), llms.txt (llmstxt.org) and .htaccess (content negotiation on Apache)."""
         site = self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""
@@ -852,6 +903,8 @@ class SiteBuilder:
         index = {"title": self.cfg.title, "description": self.cfg.description or None, "version": self.cfg.version or None,
                  "site": site or None, "modules": [], "downloads": [f"downloads/{d['name']}" for d in downloads],
                  "llms": "llms.txt"}
+        if picker:
+            index["picker"] = {"script": "assets/picker.js", "page": "picker.html", "modules": picker}
         everything = sorted([*views.values(), *onto.values()], key=lambda v: (v.label.lower(), v.url))
         for item in modules:
             m = item["module"]
@@ -969,6 +1022,17 @@ RewriteCond %{HTTP_ACCEPT} application/json
 RewriteRule ^([coi])/([^/.]+)$ $1/$2.json [L]
 RewriteRule ^([coi])/([^/.]+)$ $1/$2.html [L]
 </IfModule>
+# The term picker on other sites reads the data (api/): let it.
+<IfModule mod_headers.c>
+<FilesMatch "\\.json$">
+Header set Access-Control-Allow-Origin "*"
+</FilesMatch>
+</IfModule>
+"""
+
+# Made by termloom build, for Cloudflare Pages and Netlify: the term picker on other sites may read api/.
+HEADERS = """/api/*
+  Access-Control-Allow-Origin: *
 """
 
 RECORD = "build.json"  # in the cache folder: what the last build made, to build on it

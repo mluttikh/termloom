@@ -12,6 +12,7 @@ import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
 import { similarNames } from "../src/termloom/editor/duplicates.js";
 import { readPattern, fillPattern } from "../src/termloom/editor/patterns.js";
+import { pickerIndex, pickerFind } from "../src/termloom/editor/picker.js";
 import { lensFigure, edgesOf } from "../src/termloom/editor/lens.js";
 import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
 import { consequences } from "../src/termloom/editor/consequences.js";
@@ -28,6 +29,19 @@ export function ms(f, runs = 5) {
     times.push(performance.now() - t0);
   }
   return times.sort((a, b) => a - b)[Math.floor(runs / 2)];
+}
+
+/** The term picker's figures; nothing it makes outlives it (the heap is measured after). */
+function benchPicker(V) {
+  const out = {};
+  const pickerData = JSON.stringify({ module: "m", languages: SETTINGS.languages, default: SETTINGS.defaultLanguage,
+    terms: [...V.terms.values()].map((t) => ({ iri: t.iri, id: t.iri.split("/").pop(), name: { en: V.label(t.iri) },
+      up: t.broader, status: t.status, page: `c/${t.iri.split("/").pop()}.html` })) });
+  out.pickerMB = pickerData.length / 1e6;
+  let pix = null;
+  out.pickerFirst = ms(() => { pix = pickerIndex([JSON.parse(pickerData)]); pickerFind(pix, "trem nubmer 12"); }, 3);
+  out.picker = ms((i) => pickerFind(pix, `term number ${120 + i}`, { under: "t1" }));
+  return out;
 }
 
 /** Timings for one size: { operation: ms }, plus the heap in MB. */
@@ -95,6 +109,8 @@ export function measure([terms, classes, properties]) {
   // term's name is typed, with a typo that matches a name nearly.
   out.similarFirst = ms(() => { V._names = null; similarNames(V, O, ["term 4242"], { kind: "term" }); }, 3);
   out.similar = ms((i) => similarNames(V, O, [`trem 42${i}`], { kind: "term" }));
+  // The term picker on another site: its data as the build writes it (every term, one module), read and
+  // the first search (with a typo, so the slow tiers run), then a search per key typed.
   // Lens: the Connections picture of a class (with its rules), of a term, and of a top class (many below it).
   out.lens = ms((i) => { lensFigure(V, O, ONS + "C42", ctx); lensFigure(V, O, SETTINGS.baseIri + `t${42 + i}`, ctx); lensFigure(V, O, ONS + "C0", ctx); });
   // Map: every term as an icicle (the tree, its layout and a colour mode), as the Map opens.
@@ -102,6 +118,8 @@ export function measure([terms, classes, properties]) {
   // The Network (site.network): every term and class, its links and its layout, once, as the build does.
   out.network = ms(() => networkLayout(networkGraph(V, O, { edgesOf })), 1);
   if (globalThis.gc) { globalThis.gc(); out.heapMB = process.memoryUsage().heapUsed / 1e6; }
+  // The term picker runs on other sites, without the editor's model: after the model's memory is measured.
+  Object.assign(out, benchPicker(V));
   return out;
 }
 

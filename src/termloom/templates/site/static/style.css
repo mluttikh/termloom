@@ -336,3 +336,9 @@ ul.changes p { margin: 6px 0 0; }
 .sg-changes { margin: 4px 0 8px; padding-left: 1.2em; font-size: .92rem; }
 .definition a.mention { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .definition a.mention:hover { color: var(--accent); }
+pre { background: var(--bg); border: 1px solid var(--line); padding: 10px 12px; border-radius: 6px; overflow-x: auto; }
+table.plain { border-collapse: collapse; margin: 8px 0 16px; }
+table.plain th, table.plain td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line, #e3e6ec); }
+.picker-demo { max-width: 32em; --tl-picker-active: var(--accent-soft); --tl-picker-muted: var(--muted); --tl-picker-border: var(--line); --tl-picker-bg: var(--card); --tl-picker-fg: var(--ink); }
+.picker-demo label { display: block; font-weight: 600; margin-bottom: 4px; }
+.picker-demo input { padding: 8px 10px; border: 1px solid var(--line, #c9ced8); border-radius: 6px; font: inherit; }

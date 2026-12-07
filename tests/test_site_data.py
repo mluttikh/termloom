@@ -116,3 +116,30 @@ def test_the_network_is_opt_in(config, tmp_path):
     SiteBuilder(load_project(config), out).build()
     assert not (out / "network.html").exists() and not (out / "network").exists()
     assert "network.html" not in (out / "index.html").read_text()
+
+
+def test_the_term_picker_has_its_data_script_and_page(site):
+    from termloom import engine
+
+    index = json.loads((site / "api" / "index.json").read_text())
+    assert index["picker"] == {"script": "assets/picker.js", "page": "picker.html",
+                               "modules": {"shipping": "api/picker/shipping.json", "warehousing": "api/picker/warehousing.json"}}
+    shipping = json.loads((site / "api" / "picker" / "shipping.json").read_text())
+    assert shipping["module"] == "shipping" and shipping["languages"] == ["en", "nl"] and shipping["default"] == "en"
+    pallet = next(t for t in shipping["terms"] if t["id"] == "pallet")
+    assert pallet["name"]["en"] == "Pallet" and pallet["other"]["en"] == ["skid"]
+    assert pallet["up"] == ["https://example.org/acme/def/shipping-unit"] and pallet["page"] == "c/pallet.html"
+    package = next(t for t in shipping["terms"] if t["id"] == "package-unit")  # deprecated, replaced
+    assert package["status"] == "deprecated" and package["replacedBy"].endswith("/shipping-unit")
+    script = (site / "assets" / "picker.js").read_text()
+    assert "data-termloom-picker" in script and "export " not in script
+    assert "Access-Control-Allow-Origin: *" in (site / "_headers").read_text()
+    assert "Access-Control-Allow-Origin" in (site / ".htaccess").read_text()
+    page = (site / "picker.html").read_text()
+    assert 'src="assets/picker.js"' in page and 'data-termloom-picker="shipping,warehousing"' in page
+    # Found as the editor's Finder finds: by a Dutch name, with a typo; a deprecated term leads to its replacement.
+    files = [json.loads((site / p).read_text()) for p in index["picker"]["modules"].values()]
+    found = engine.module("picker").call("pickerSearch", {"files": files, "text": "verzendeenheit", "lang": "nl"})
+    assert found[0]["name"] == "Verzendeenheid"
+    found = engine.module("picker").call("pickerSearch", {"files": files, "text": "package unit"})
+    assert found[0]["iri"].endswith("/shipping-unit") and found[0]["instead"] == "Package unit"

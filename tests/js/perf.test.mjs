@@ -36,6 +36,8 @@ const BUDGETS = {
   assist: [16, "the definition assistant, while typing"],
   similarFirst: [150, "the near-duplicate guard's index of every name (once after each change of the files)"],
   similar: [16, "the near-duplicate guard, while a new name is typed"],
+  pickerFirst: [150, "the term picker on another site: its data read, and the first search"],
+  picker: [16, "the term picker, while a name is typed"],
   pattern100: [1000, "100 rows of a pattern, each checked as the New form checks it (once; then only the row typed in)"],
   lens: [100, "Lens: the Connections pictures of a class, a term and a top class"],
   map: [150, "the Map of every term: its tree, layout and colours"],
