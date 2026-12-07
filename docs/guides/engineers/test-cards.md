@@ -48,7 +48,9 @@ Each test gets one of four outcomes, as in test-driven ontology development, rat
 - **Can't be checked** (!): a name in it isn't in the ontology, or termloom doesn't understand the
   sentence. An error in `termloom validate` (rule `test-card`).
 
-`termloom readiness` and readiness for the *ontology* stage ask that every test card holds. The
+While you edit a class in the editor, *What this change does* says when your change makes a test hold,
+contradict the ontology, or no longer follow. `termloom readiness` and readiness for the *ontology* stage
+ask that every test card holds. The
 module's page on the website lists the tests with their outcome and why.
 
 ## How far the checks go

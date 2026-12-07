@@ -30,6 +30,8 @@ const OWL = (n) => NS.owl + n;
 const RDFS = (n) => NS.rdfs + n;
 const SKOS = (n) => NS.skos + n;
 const named = (t) => t && t.t === "iri";
+const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
+const An = (n) => (/^[aeiou]/i.test(n) ? "An " : "A ") + n;
 const node = (v) => ({ t: "iri", v });
 
 export const OUTCOMES = {
@@ -79,6 +81,19 @@ export function nameIndex(g) {
   });
 }
 
+/** A name index with `texts` added as names of `v` (an entity being edited, whose names may be new). */
+export function withNames(ix, v, kind, texts) {
+  const names = new Map(ix.names);
+  for (const text of texts) {
+    const k = norm(text || "");
+    if (!k) continue;
+    const list = (names.get(k) || []).filter((x) => x.iri !== v);
+    names.set(k, [...list, { iri: v, kind }]);
+  }
+  const kinds = new Map(ix.kinds).set(v, kind);
+  return { names, label: ix.label, kinds };
+}
+
 /** The longest name among `words[from..]` of one of `kinds`: {iri, kind, end} (end: the word after it), or
  * null. A plural ("pallets") is found as its singular. */
 function longest(ix, words, from, kinds, { to = words.length, plural = false } = {}) {
@@ -112,8 +127,7 @@ function quantity(words, i) {
 }
 
 /** Read a test sentence: {form: "subclass" | "disjoint" | "rule" | "type", x, y, p, q} or {error}. */
-export function readTest(g, text) {
-  const ix = nameIndex(g);
+export function readTest(g, text, ix = nameIndex(g)) {
   const words = norm(text).split(" ").filter(Boolean);
   const unknown = (from, to = words.length) => ({ error: "unknown", name: words.slice(from, to).filter((w) => !ARTICLES.has(w)).join(" ") });
   const skip = (i) => (ARTICLES.has(words[i]) ? i + 1 : i);
@@ -186,12 +200,12 @@ function readRule(ix, words, i) {
  * Run test cards on graph `g`. tests: [{text, module, file}]. name(iri): a name for the words (default:
  * its label). Returns [{text, module, file, outcome, words, why: [{text, focus}], about: [iris]}].
  */
-export function runTests(g, tests, { name = null } = {}) {
+export function runTests(g, tests, { name = null, names = null } = {}) {
   if (!tests.length) return [];
-  const ix = nameIndex(g);
+  const ix = names || nameIndex(g);
   const nm = name || ((v) => ix.label.get(v) || v.split(/[/#]/).pop());
   const k = classIndex(g);
-  return tests.map((t) => ({ text: t.text, module: t.module || "", file: t.file || "", ...check(g, k, readTest(g, t.text), nm) }));
+  return tests.map((t) => ({ text: t.text, module: t.module || "", file: t.file || "", ...check(g, k, readTest(g, t.text, ix), nm) }));
 }
 
 /** The steps from x up to y (the shortest path), as sentences: [{text, focus}], or null. */
@@ -237,13 +251,15 @@ function check(g, k, read, nm) {
   }
   if (read.form === "subclass") {
     const steps = chain(x, y, classParents, nm);
-    if (steps) return done("holds", `Every ${nm(x)} is a ${nm(y)}.`, steps);
-    if (k.neverOverlap(x, y)) return done("contradicts", `${nm(x)} and ${nm(y)} never overlap, so no ${nm(x)} can be a ${nm(y)}.`, apartWhy(x, y));
-    return done("absent", `Nothing says every ${nm(x)} is a ${nm(y)} yet.`);
+    if (steps && k.neverOverlap(x, y)) return done("contradicts", `${nm(x)} is a kind of ${nm(y)} but never overlaps with it, so ${nm(x)} can never have members.`, [...steps, ...apartWhy(x, y)]);
+    if (steps) return done("holds", `Every ${nm(x)} is ${an(nm(y))}.`, steps);
+    if (k.neverOverlap(x, y)) return done("contradicts", `${nm(x)} and ${nm(y)} never overlap, so no ${nm(x)} can be ${an(nm(y))}.`, apartWhy(x, y));
+    return done("absent", `Nothing says every ${nm(x)} is ${an(nm(y))} yet.`);
   }
   if (read.form === "disjoint") {
-    if (k.neverOverlap(x, y)) return done("holds", `${nm(x)} and ${nm(y)} never overlap.`, apartWhy(x, y));
     const down = chain(x, y, classParents, nm) || chain(y, x, classParents, nm);
+    if (down && k.neverOverlap(x, y)) return done("contradicts", `One is a kind of the other, but they never overlap: ${down[0] ? nm(down[0].focus) : nm(x)} can never have members.`, [...down, ...apartWhy(x, y)]);
+    if (k.neverOverlap(x, y)) return done("holds", `${nm(x)} and ${nm(y)} never overlap.`, apartWhy(x, y));
     if (down) return done("contradicts", `One is a kind of the other, so ${nm(x)} and ${nm(y)} do overlap.`, down);
     return done("absent", `Nothing says ${nm(x)} and ${nm(y)} never overlap yet.`);
   }
@@ -251,10 +267,10 @@ function check(g, k, read, nm) {
     const types = g.objects(node(x), RDF_TYPE).filter(named).map((o) => o.v).filter((c) => k.up(c));
     for (const c of types) {
       const steps = chain(c, y, classParents, nm);
-      if (steps) return done("holds", `${nm(x)} is a ${nm(y)}.`, [{ text: `${nm(x)} is a ${nm(c)}.`, focus: x }, ...steps]);
+      if (steps) return done("holds", `${nm(x)} is ${an(nm(y))}.`, [{ text: `${nm(x)} is ${an(nm(c))}.`, focus: x }, ...steps]);
     }
-    for (const c of types) if (k.neverOverlap(c, y)) return done("contradicts", `${nm(x)} is a ${nm(c)}, which never overlaps with ${nm(y)}.`, [{ text: `${nm(x)} is a ${nm(c)}.`, focus: x }, ...apartWhy(c, y)]);
-    return done("absent", `Nothing says ${nm(x)} is a ${nm(y)} yet.`);
+    for (const c of types) if (k.neverOverlap(c, y)) return done("contradicts", `${nm(x)} is ${an(nm(c))}, which never overlaps with ${nm(y)}.`, [{ text: `${nm(x)} is ${an(nm(c))}.`, focus: x }, ...apartWhy(c, y)]);
+    return done("absent", `Nothing says ${nm(x)} is ${an(nm(y))} yet.`);
   }
   // A rule: what the rules of x and of what it is a kind of say about p.
   const { p, q } = read;
@@ -270,7 +286,7 @@ function check(g, k, read, nm) {
     const r = rules.find((r) => r.kind === "only" && fits(r));
     if (r) return done("holds", say, because(r));
     const clash = rules.find((r) => r.kind === "only" && y && k.neverOverlap(r.filler, y));
-    if (clash) return done("contradicts", `The values of ${nm(p)} for a ${nm(x)} are only ${nm(clash.filler)}, which never overlaps with ${nm(y)}.`, because(clash));
+    if (clash) return done("contradicts", `The values of ${nm(p)} for ${an(nm(x))} are only ${nm(clash.filler)}, which never overlaps with ${nm(y)}.`, because(clash));
     return done("absent", `Nothing says ${wanted} yet.`);
   }
   const lows = rules.filter((r) => (r.kind === "some" || r.kind === "min") && fits(r));
@@ -288,6 +304,6 @@ function check(g, k, read, nm) {
   const tooMany = q.max !== null ? rules.find((r) => (r.kind === "some" || r.kind === "min") && r.n > q.max && (!y || fits(r))) : null;
   if (tooMany) return done("contradicts", `Every ${nm(x)} ${pn} at least ${tooMany.n}${tooMany.filler ? ` ${nm(tooMany.filler)}` : ""}, so not at most ${q.max}.`, because(tooMany));
   const only = y ? rules.find((r) => r.kind === "only" && k.neverOverlap(r.filler, y)) : null;
-  if (only && q.min) return done("contradicts", `The values of ${nm(p)} for a ${nm(x)} are only ${nm(only.filler)}, which never overlaps with ${nm(y)}.`, because(only));
+  if (only && q.min) return done("contradicts", `The values of ${nm(p)} for ${an(nm(x))} are only ${nm(only.filler)}, which never overlaps with ${nm(y)}.`, because(only));
   return done("absent", `Nothing says ${wanted} yet.`);
 }

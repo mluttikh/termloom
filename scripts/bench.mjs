@@ -12,6 +12,7 @@ import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
 import { lensFigure, edgesOf } from "../src/termloom/editor/lens.js";
 import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
+import { consequences } from "../src/termloom/editor/consequences.js";
 import { mapTree, mapLayout, mapColours } from "../src/termloom/editor/map.js";
 import { SETTINGS, SIZES, syntheticFiles } from "../tests/js/fixtures/synthetic.mjs";
 
@@ -38,6 +39,17 @@ export function measure([terms, classes, properties]) {
   const file = { path, triples: V.files.get(path).triples };
   out.typeLabel = ms((i) => { form.labels.en = "Class 42" + "x".repeat(i); O.check(form, "C42", file); });
   out.typeRule = ms((i) => { form.superclasses = i % 2 ? [ONS + "C8"] : [ONS + "C9"]; O.check(form, "C42", file); });
+  // The Consequence panel after a new broader class, with 50 test cards, for a class low down and the top one.
+  const tests = Array.from({ length: 50 }, (_, i) => ({ text: `Every Class ${i * 7 + 3} is a Class ${i}` }));
+  const top = "vocab/m/_ontology/C0.ttl", tfile = { path: top, triples: V.files.get(top).triples };
+  const tform0 = O.toForm(ONS + "C0", tfile.triples, "m");
+  out.consequences = ms((i) => {
+    for (const [f, id, fl] of [[form, "C42", file], [tform0, "C0", tfile]]) {
+      f.superclasses = i % 2 ? [ONS + "C8"] : [ONS + "C9"];
+      const a = O.afterSave(f, id, fl);
+      consequences(O.g, a.after, { self: a.self, name: (v) => O.name(v), tests });
+    }
+  });
   const tpath = "vocab/m/t42.ttl";
   const tform = V.toForm(SETTINGS.baseIri + "t42", V.files.get(tpath).triples, "m");
   out.typeTerm = ms((i) => { tform.labels.en = "term " + i; V.check(tform, "t42"); });

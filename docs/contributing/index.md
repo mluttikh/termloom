@@ -148,6 +148,16 @@ random generator, so a build gives the same picture every time; `networkColours`
 `tests/js/network.test.mjs` tests it; its budget in `tests/js/perf.test.mjs` is 4 s at 20,000 terms
 (about 2.4 s).
 
+### Test cards and the Consequence panel
+
+`editor/testcards.js` reads a test card's sentence (`readTest`: the longest names first, plurals as
+their singular) and checks it on the engine's graph (`runTests`), with `classIndex` and `ownRules` from
+ontology.js; `checks.js` `checkProject` runs the cards it is given (`pipeline.load_tests`, the editor's
+`snapshot.json`), so validate, readiness, the editor and the website agree. `editor/consequences.js`
+compares the graph with `Ontology.afterSave`'s view of it after the form is saved, and runs the test cards
+on both. `tests/js/testcards.test.mjs` and `consequences.test.mjs` test them; the panel's budget in
+`tests/js/perf.test.mjs` is 100 ms at 20,000 terms, with 50 test cards (about 40 ms).
+
 ### Saved pictures
 
 A saved view (`views/<name>.json`) is a table filter, a picture (`connections`) or a map (`map`):

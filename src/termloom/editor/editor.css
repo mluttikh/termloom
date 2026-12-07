@@ -81,6 +81,18 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-lang h3 { font-size: 0.9rem; margin: 0 0 8px; color: var(--muted); }
 .ed-link-row { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; margin-bottom: 8px; }
 .ed-problems { list-style: none; padding: 0; margin: 0 0 14px; }
+.ed-effects { border: 1px solid var(--line, #e3e3e3); border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; }
+.ed-effects h2 { font-size: 1rem; margin: 0 0 6px; }
+.ed-effects-list { list-style: none; padding: 0; margin: 0; }
+.ed-effect { margin: 4px 0; padding-left: 1.4em; text-indent: -1.4em; }
+.ed-effect-mark { display: inline-block; width: 1.2em; text-indent: 0; font-weight: 700; }
+.ed-effect.plus .ed-effect-mark { color: var(--good, #1a7f37); }
+.ed-effect.minus .ed-effect-mark { color: var(--warn, #9a6700); }
+.ed-effect.bad .ed-effect-mark { color: var(--bad, #cf222e); }
+.ed-effect.also .ed-effect-mark { color: var(--muted, #666); }
+.ed-why { text-indent: 0; margin: 2px 0 4px; }
+.ed-why summary { cursor: pointer; color: var(--muted, #666); font-size: .9em; display: inline; }
+.ed-why ol { margin: 4px 0; padding-left: 1.6em; }
 .ed-problems li { padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; font-size: 0.93rem; }
 .ed-problems .error { background: #fde7e5; color: var(--bad); }
 .ed-problems .warning { background: #fff4dc; color: var(--warn); }

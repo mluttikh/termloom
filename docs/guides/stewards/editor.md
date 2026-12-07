@@ -242,6 +242,21 @@ most 1.* It also tells you when your change makes another class impossible, such
 class that inherits a rule. These checks are the same as in `termloom validate` (rule
 `unsatisfiable-class`); a full OWL reasoner finds more.
 
+**What this change does.** When you change what a class or an individual is a kind of, its rules, or
+what it never overlaps with, the form lists what saving would do beyond the statements you changed,
+most important first:
+
+- [test cards](../engineers/test-cards.md) whose outcome changes: *The test "No Pallet is a Container"
+  now contradicts the ontology.*
+- the classes it is now, or no longer, a kind (or member) of: *Pallet is now also a kind of Asset.*
+- the rules that come with them: *Every Pallet now also has a rule from Asset: has owner some Person.*
+- the classes it now never overlaps with, or may overlap with again
+- how many narrower classes and members change with it
+
+**Why?** under a line gives the steps, numbered, each linked to what it is about: *1. Pallet is a kind
+of Container. 2. Pallet and Container never overlap.* Changing only names, definitions or a status
+changes none of this, so then the list isn't shown.
+
 ### Rules and full definitions
 
 A **rule** says what is true of every member of the class. It is a line: a property, how many

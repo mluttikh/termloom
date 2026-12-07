@@ -1,0 +1,124 @@
+// The Consequence panel: what an edit does, beyond the statements it changes. Before saving a class or an
+// individual, the editor compares the ontology as it is with the ontology as it would be, and lists in
+// plain sentences, most important first:
+//
+//   - test cards whose outcome changes ("now holds", "now contradicts the ontology")
+//   - the classes it is now, or no longer, a kind (or a member) of
+//   - the rules it now has, or no longer has, from those classes
+//   - the classes it now never overlaps with, or may overlap with again
+//   - how many narrower classes and members change with it
+//
+// Each line has the steps of why (the shortest first), each linked to what it is about. Only what the
+// files say counts, as for the checks (no full OWL reasoner): fast enough to run as you type. Pure.
+import { NS, compareStrings } from "./turtle.js";
+import { classIndex, ownRules } from "./ontology.js";
+import { runTests, nameIndex, withNames, OUTCOMES } from "./testcards.js";
+
+const THING = NS.owl + "Thing";
+const RDF_TYPE = NS.rdf + "type";
+const named = (t) => t && t.t === "iri";
+const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
+const An = (n) => (/^[aeiou]/i.test(n) ? "An " : "A ") + n;
+
+/** The steps from x up to y, the shortest way: [{text, focus}], or null. */
+function chain(k, x, y, nm) {
+  if (x === y) return [];
+  const back = new Map([[x, null]]);
+  const queue = [x];
+  while (queue.length) {
+    const c = queue.shift();
+    for (const p of [...(k.parents.get(c) || [])].sort(compareStrings)) {
+      if (back.has(p)) continue;
+      back.set(p, c);
+      if (p === y) {
+        const steps = [];
+        for (let a = p; back.get(a) !== null; a = back.get(a)) steps.unshift({ text: `${nm(back.get(a))} is a kind of ${nm(a)}.`, focus: back.get(a) });
+        return steps;
+      }
+      queue.push(p);
+    }
+  }
+  return null;
+}
+
+/**
+ * What saving changes. before, after: the graph now and as it would be (Ontology.afterSave). self: the
+ * class or individual being edited; kind: "class" or "individual"; names: its names (they may be new).
+ * name(iri): a name for the sentences. tests: the test cards ([{text, module, file}]).
+ * Returns [{sign: "+" | "-" | "!", text, why: [{text, focus}], focus}], most important first.
+ */
+export function consequences(before, after, { self, kind = "class", names = [], name, tests = [] }) {
+  const kb = classIndex(before), ka = classIndex(after);
+  const nm = name;
+  const out = [];
+  const typesOf = (g, x) => g.objects({ t: "iri", v: x }, RDF_TYPE).filter(named).map((o) => o.v).filter((t) => t !== NS.owl + "NamedIndividual");
+  // What self is a kind (or member) of: {class: steps}, nearest first.
+  const ups = (g, k) => {
+    const found = new Map();
+    if (kind === "individual") {
+      for (const t of typesOf(g, self).sort(compareStrings)) {
+        for (const a of k.up(t)) if (!found.has(a) && a !== THING) found.set(a, () => [{ text: `${nm(self)} is ${an(nm(t))}.`, focus: self }, ...chain(k, t, a, nm)]);
+      }
+    } else {
+      for (const a of k.up(self).slice(1)) if (a !== THING) found.set(a, () => chain(k, self, a, nm));
+    }
+    return found;
+  };
+  const upB = ups(before, kb), upA = ups(after, ka);
+  const gained = [...upA.keys()].filter((a) => !upB.has(a));
+  const lost = [...upB.keys()].filter((a) => !upA.has(a));
+  const is = kind === "individual" ? "a member of" : "a kind of";
+
+  // Test cards whose outcome changes.
+  if (tests.length) {
+    const ix = nameIndex(before);
+    const was = runTests(before, tests, { name: nm, names: ix });
+    const now = runTests(after, tests, { name: nm, names: withNames(ix, self, kind, names) });
+    now.forEach((r, i) => {
+      if (r.outcome === was[i].outcome) return;
+      const sign = r.outcome === "holds" ? "+" : r.outcome === "contradicts" || r.outcome === "cannot-run" ? "!" : "-";
+      out.push({ sign, rank: sign === "!" ? 0 : 1, text: `The test "${r.text}" now ${r.outcome === "absent" ? "doesn't follow any more" : OUTCOMES[r.outcome]}.`,
+        why: r.outcome === "absent" ? was[i].why.map((w) => ({ ...w, text: `Before: ${w.text}` })) : r.why, focus: r.about[0] || "" });
+    });
+  }
+  // What it is now, or no longer, a kind of.
+  for (const a of gained) {
+    const why = upA.get(a)();
+    out.push({ sign: "+", rank: 2, text: `${nm(self)} is now also ${is} ${nm(a)}.`, why: why.length > 1 ? why : [], focus: a }); // one step says no more than the line
+  }
+  for (const a of lost) out.push({ sign: "-", rank: 2, text: `${nm(self)} is no longer ${is} ${nm(a)}.`, why: upB.get(a)().map((w) => ({ ...w, text: `Before: ${w.text}` })), focus: a });
+  // The rules that come with them.
+  const ruleText = (r) => `${nm(r.prop)} ${r.kind === "some" ? "some" : r.kind === "only" ? "only" : r.kind === "min" ? `at least ${r.n}` : `at most ${r.n}`}${r.filler ? ` ${nm(r.filler)}` : ""}`;
+  const rulesFrom = (g, from) => from.flatMap((a) => ownRules(g, a));
+  const keyOf = (r) => `${r.owner} ${r.prop} ${r.kind} ${r.n} ${r.filler}`;
+  const rulesNow = new Set(rulesFrom(after, [...upA.keys()]).map(keyOf)), rulesWas = new Set(rulesFrom(before, [...upB.keys()]).map(keyOf));
+  for (const r of rulesFrom(after, gained)) if (!rulesWas.has(keyOf(r))) out.push({ sign: "+", rank: 3, text: `Every ${nm(self)} now also has a rule from ${nm(r.owner)}: ${ruleText(r)}.`, why: [...upA.get(r.owner)(), { text: `Every ${nm(r.owner)}: ${ruleText(r)}.`, focus: r.owner }], focus: r.owner });
+  for (const r of rulesFrom(before, lost)) if (!rulesNow.has(keyOf(r))) out.push({ sign: "-", rank: 3, text: `${nm(self)} no longer has the rule from ${nm(r.owner)}: ${ruleText(r)}.`, why: [], focus: r.owner });
+  // Never overlaps.
+  const apartFrom = (k, upsOf) => {
+    const found = new Map();
+    for (const u of [self, ...upsOf.keys()]) for (const d of [...(k.disjoint.get(u) || [])].sort(compareStrings)) if (!found.has(d)) found.set(d, u);
+    return found;
+  };
+  const apartB = apartFrom(kb, upB), apartA = apartFrom(ka, upA);
+  for (const [d, u] of apartA) {
+    if (apartB.has(d) || d === self) continue;
+    out.push({ sign: "+", rank: 4, text: `${nm(self)} now never overlaps with ${nm(d)}.`, why: [...(u === self ? [] : upA.get(u)()), { text: `${nm(u)} and ${nm(d)} never overlap.`, focus: u }], focus: d });
+  }
+  for (const [d] of apartB) if (!apartA.has(d) && d !== self) out.push({ sign: "-", rank: 4, text: `${nm(self)} and ${nm(d)} may overlap now.`, why: [], focus: d });
+  // Narrower classes and members change with it.
+  if (kind === "class" && (gained.length || lost.length)) {
+    const children = new Map();
+    for (const [c, ps] of ka.parents) for (const p of ps) (children.get(p) || children.set(p, []).get(p)).push(c);
+    const below = new Set();
+    const stack = [...(children.get(self) || [])];
+    while (stack.length) { const c = stack.pop(); if (c !== self && !below.has(c)) { below.add(c); stack.push(...(children.get(c) || [])); } }
+    const members = new Set();
+    for (const c of [self, ...below]) for (const x of after.subjects(RDF_TYPE, { t: "iri", v: c })) if (named(x)) members.add(x.v);
+    const list = (xs) => { const s = [...xs].map(nm).sort(compareStrings); return s.slice(0, 3).join(", ") + (s.length > 3 ? ` and ${s.length - 3} more` : ""); };
+    const what = gained.length ? `now also ${gained.map(nm).join(", ")}` : `no longer ${lost.map(nm).join(", ")}`;
+    if (below.size) out.push({ sign: "·", rank: 5, text: `${below.size === 1 ? "1 narrower class changes" : `${below.size} narrower classes change`} with it (${what}): ${list(below)}.`, why: [], focus: "" });
+    if (members.size) out.push({ sign: "·", rank: 5, text: `${members.size === 1 ? "1 member changes" : `${members.size} members change`} with it: ${list(members)}.`, why: [], focus: "" });
+  }
+  return out.sort((a, b) => a.rank - b.rank).map(({ rank, ...x }) => x);
+}

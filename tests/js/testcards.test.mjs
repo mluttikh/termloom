@@ -104,3 +104,12 @@ test("the engine: issues for contradictions and tests that can't run; readiness;
   assert.equal(checkProject({ settings: S, files: { "vocab/m/_ontology/all.ttl": TTL } }).readiness.m.checks.find((c) => c.text === "Every test card holds"), undefined,
     "no check without test cards");
 });
+
+test("incoherent: a kind of a class it never overlaps with contradicts both ways", () => {
+  const h = new Graph();
+  for (const t of parse(TTL + `o:Pallet rdfs:subClassOf o:Container .\n`).triples) h.add(t);
+  const [a, b] = runTests(h, [{ text: "No Pallet is a Container" }, { text: "Every Euro pallet is a Container" }]);
+  assert.equal(a.outcome, "contradicts");
+  assert.match(a.words, /Pallet can never have members/);
+  assert.equal(b.outcome, "contradicts");
+});

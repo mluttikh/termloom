@@ -910,6 +910,16 @@ export class Ontology {
     return this.g.memo("neverMembers", (g) => unsatisfiable(g, this.classes().map((c) => c.iri), (v) => this.name(v)));
   }
 
+  /** The ontology as it would be once `form` is saved: {self, after (a view of the store with the change),
+   * key (the change's logical statements: the same key, the same consequences)}. */
+  afterSave(form, id, file) {
+    const self = form.iri || this.ns + id;
+    const stored = (file && this.V.files.get(file.path)?.triples) || [];
+    const mine = this.applyForm(file ? file.triples : [], { ...form, iri: self });
+    const shape = (triples) => triples.filter((t) => LOGICAL.has(t[1].v)).map(tripleKey).sort().join("\n");
+    return { self, after: this.g.with(stored, mine), key: shape(mine), same: shape(mine) === shape(stored) };
+  }
+
   /** Classes that can never have members once `form` is saved, and weren't before (or are the class itself).
    * Only the statements the check reads matter: if the form changes none of them (a name, a definition, a
    * status), the answer is the one from before, found without looking at the ontology again. */
@@ -1021,7 +1031,7 @@ export function classIndex(g) {
       const bs = up(b);
       return up(a).some((x) => { const d = disjoint.get(x); return d && bs.some((y) => d.has(y)); });
     };
-    return { up, neverOverlap, apart, parents };
+    return { up, neverOverlap, apart, parents, disjoint };
   });
 }
 

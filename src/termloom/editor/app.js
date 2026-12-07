@@ -16,6 +16,7 @@ import { kindOf } from "./lens.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { beforeModel, changesBetween } from "./compare.js";
+import { consequences } from "./consequences.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -1371,7 +1372,46 @@ function updateFormState() {
       editor.source.textContent = e.message;
     }
   }
+  if (editor.onto) drawEffects();
   scheduleLive();
+}
+
+/** The Consequence panel of a class or individual form: what saving the change does, beyond the statements
+ * it changes (consequences.js), each line with the steps of why. */
+function effectsBox() {
+  const kind = editor.form.kind;
+  if (kind !== "class" && kind !== "individual") return null;
+  editor.effectsEl = h("section", { class: "ed-effects", hidden: true, "aria-live": "polite", "aria-label": "What this change does" });
+  editor.effectsKey = null;
+  return editor.effectsEl;
+}
+
+function drawEffects() {
+  const box = editor.effectsEl;
+  if (!box) return;
+  const { form } = editor;
+  const file = form.isNew ? null : editor.file;
+  const change = editor.dirty ? O.afterSave(form, editor.id, file) : null;
+  const names = [...Object.values(form.labels), ...Object.values(form.otherNames || {}).flat()].filter(Boolean);
+  const key = change && !change.same ? `${V.version}\n${change.key}\n${testCards.length ? JSON.stringify(names) : ""}` : "";
+  if (key === editor.effectsKey) return;
+  editor.effectsKey = key;
+  if (!key) { box.hidden = true; box.replaceChildren(); return; }
+  const own = form.labels[S.defaultLanguage] || editor.id;
+  const name = (v) => (v === change.self ? own : O.name(v));
+  const found = consequences(O.g, change.after, { self: change.self, kind: form.kind, names, name, tests: testCards });
+  const link = (v, text) => { const href = v && v !== change.self && (V.terms.has(v) || O.items.has(v)) ? `#${pageHash(v)}` : null; return href ? h("a", { href }, text) : text; };
+  const shown = found.slice(0, 12);
+  box.hidden = !found.length;
+  box.replaceChildren(...(found.length ? [
+    h("h2", {}, "What this change does"),
+    h("ul", { class: "ed-effects-list" }, shown.map((c) => h("li", { class: `ed-effect ${{ "+": "plus", "-": "minus", "!": "bad", "·": "also" }[c.sign]}` },
+      h("span", { class: "ed-effect-mark", "aria-hidden": "true" }, c.sign === "·" ? "•" : c.sign === "!" ? "!" : c.sign === "+" ? "+" : "−"), " ",
+      c.text,
+      c.why.length ? h("details", { class: "ed-why" }, h("summary", {}, "Why?"),
+        h("ol", {}, c.why.map((w) => h("li", {}, link(w.focus, w.text))))) : null))),
+    found.length > shown.length ? h("p", { class: "muted small" }, `And ${found.length - shown.length} more.`) : null,
+  ].filter(Boolean) : []));
 }
 
 function discard() {
@@ -2564,7 +2604,7 @@ function renderItemForm() {
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
     liveSummary(),
     form.isNew ? null : feedbackSection(form.iri),
-    ...sections, form.isNew ? null : historySection(editor.file.path), sourceBox, problems,
+    ...sections, form.isNew ? null : historySection(editor.file.path), sourceBox, effectsBox(), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, saveBtn,
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),

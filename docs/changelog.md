@@ -7,6 +7,10 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **What this change does.** While you edit a class or an individual, the editor lists what saving
+  would do beyond the statements you changed: test cards whose outcome changes, the classes it is now
+  or no longer a kind of, the rules and never-overlaps that come with them, and how many narrower classes
+  and members change with it. Each line has a *Why?* with numbered steps, each linked to its page.
 - **Test cards.** Plain sentences in `questions/<module>.yaml` about what the ontology must say: `- test:
   Every Pallet is a Shipping unit`, *No Pallet is a Container*, *Every Shipment has shipper exactly 1
   Shipper*. Each holds, doesn't follow yet (what to model next), contradicts the ontology, or can't be

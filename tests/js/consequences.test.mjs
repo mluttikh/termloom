@@ -1,0 +1,64 @@
+// The Consequence panel (consequences.js): what an edit does, beyond the statements it changes.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parse } from "../../src/termloom/editor/turtle.js";
+import { Graph } from "../../src/termloom/editor/store.js";
+import { consequences } from "../../src/termloom/editor/consequences.js";
+
+const O = "https://example.org/o/";
+const HEAD = `@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix o: <${O}> .\n`;
+const g = new Graph();
+for (const t of parse(HEAD + `
+o:Unit a owl:Class ; rdfs:label "Shipping unit" .
+o:Pallet a owl:Class ; rdfs:label "Pallet" ; rdfs:subClassOf o:Unit .
+o:EuroPallet a owl:Class ; rdfs:label "Euro pallet" ; rdfs:subClassOf o:Pallet .
+o:Container a owl:Class ; rdfs:label "Container" ; rdfs:subClassOf o:Unit .
+o:Asset a owl:Class ; rdfs:label "Asset" ; owl:disjointWith o:Person ;
+  rdfs:subClassOf [ a owl:Restriction ; owl:onProperty o:hasOwner ; owl:someValuesFrom o:Person ] .
+o:Person a owl:Class ; rdfs:label "Person" .
+o:hasOwner a owl:ObjectProperty ; rdfs:label "has owner" .
+o:p1 a owl:NamedIndividual, o:EuroPallet ; rdfs:label "Pallet 1" .
+`).triples) g.add(t);
+const labels = new Map([...g.withPredicate("http://www.w3.org/2000/01/rdf-schema#label")].map(([s, , o]) => [s.v, o.v]));
+const name = (v) => labels.get(v) || v.split("/").pop();
+const I = (v) => ({ t: "iri", v: O + v });
+const SUB = { t: "iri", v: "http://www.w3.org/2000/01/rdf-schema#subClassOf" };
+const tests = [{ text: "Every Euro pallet is a Shipping unit" }, { text: "Every Pallet is an Asset" }, { text: "No Pallet is a Person" }];
+
+test("a new broader class: what it is now, its rules, never overlaps, tests, and what changes with it", () => {
+  const after = g.with([], [[I("Pallet"), SUB, I("Asset")]]);
+  const found = consequences(g, after, { self: O + "Pallet", name, tests });
+  const texts = found.map((c) => c.text);
+  assert.deepEqual(texts.slice(0, 2), ['The test "Every Pallet is an Asset" now holds.', 'The test "No Pallet is a Person" now holds.'], "tests first");
+  assert.ok(texts.includes("Pallet is now also a kind of Asset."));
+  assert.ok(texts.includes("Every Pallet now also has a rule from Asset: has owner some Person."));
+  assert.ok(texts.includes("Pallet now never overlaps with Person."));
+  assert.ok(texts.includes("1 narrower class changes with it (now also Asset): Euro pallet."));
+  assert.ok(texts.includes("1 member changes with it: Pallet 1."));
+  const rule = found.find((c) => c.text.startsWith("Every Pallet now also has a rule"));
+  assert.deepEqual(rule.why.map((w) => w.text), ["Pallet is a kind of Asset.", "Every Asset: has owner some Person."]);
+  assert.equal(rule.focus, O + "Asset");
+});
+
+test("a broader class taken away: no longer, and the tests that don't follow any more, with how it was", () => {
+  const after = g.with([...g.objects(I("Pallet"), SUB.v)].map((o) => [I("Pallet"), SUB, o]).map((t) => g.about(I("Pallet")).find((x) => x[1].v === SUB.v && x[2].v === t[2].v)), []);
+  const found = consequences(g, after, { self: O + "Pallet", name, tests });
+  const t = found.find((c) => c.text.startsWith('The test "Every Euro pallet'));
+  assert.equal(t.text, 'The test "Every Euro pallet is a Shipping unit" now doesn\'t follow any more.');
+  assert.equal(t.sign, "-");
+  assert.deepEqual(t.why.map((w) => w.text), ["Before: Euro pallet is a kind of Pallet.", "Before: Pallet is a kind of Shipping unit."]);
+  assert.ok(found.some((c) => c.text === "Pallet is no longer a kind of Shipping unit."));
+});
+
+test("an individual: the classes it is now a member of; a new name is known to the tests", () => {
+  const TYPE = { t: "iri", v: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" };
+  const after = g.with([], [[I("p1"), TYPE, I("Asset")]]);
+  const found = consequences(g, after, { self: O + "p1", kind: "individual", name, tests: [{ text: "Pallet One is an Asset" }], names: ["Pallet One"] });
+  assert.equal(found[0].text, 'The test "Pallet One is an Asset" now holds.');
+  const asset = found.find((c) => c.text === "Pallet 1 is now also a member of Asset.");
+  assert.deepEqual(asset.why, [], "one step says no more than the line");
+});
+
+test("nothing that matters changes: nothing to say", () => {
+  assert.deepEqual(consequences(g, g.with([], []), { self: O + "Pallet", name, tests }), []);
+});
