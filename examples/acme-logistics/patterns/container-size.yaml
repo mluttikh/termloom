@@ -1,0 +1,18 @@
+# A pattern form: one term per container size, under Container.
+title: Container by size
+description: A container of one standard length.
+creates: term
+module: shipping
+fields:
+  - id: size
+    title: Length
+    hint: "As people say it, such as Forty-foot"
+  - id: teu
+    title: Size in TEU
+    optional: true
+name:
+  en: "{size} container"
+  nl: "{size} container"
+definition: "A shipping container that is {size|lower} long."
+synonyms: ["{teu} TEU container"]
+parents: [Container]

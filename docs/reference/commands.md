@@ -197,6 +197,21 @@ termloom import-sheet [--module MODULE] [--dry-run] file
 | `--module` `MODULE` | The module of new terms, for a sheet without a 'module' column. |
 | `--dry-run` | Only list what would change. |
 
+## new-from-pattern
+
+Create many similar terms or classes from a pattern (patterns/) and a spreadsheet.
+
+```
+termloom new-from-pattern [--module MODULE] [--dry-run] pattern rows
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `pattern` | The pattern: its file name in patterns/, such as shipment-by-mode. |
+| `rows` | A .csv or .xlsx file: a column per field of the pattern (its id or title), a row per term or class. |
+| `--module` `MODULE` | The module to create them in (default: the pattern's module, else the first) |
+| `--dry-run` | Only list what would be created. |
+
 ## external
 
 Use another ontology or vocabulary read-only (schema.org, PROV, ...)

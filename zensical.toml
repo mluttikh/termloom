@@ -43,6 +43,7 @@ nav = [
       "guides/engineers/spreadsheet.md",
       "guides/engineers/protege.md",
       "guides/engineers/shacl.md",
+      "guides/engineers/patterns.md",
       "guides/engineers/large-modules.md",
       "guides/engineers/tidy.md",
       "guides/engineers/ontology.md",

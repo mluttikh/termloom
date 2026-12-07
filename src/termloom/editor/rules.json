@@ -83,6 +83,12 @@
     "fix": "Correct the file the message names, or save the view again in the editor.",
     "where": "python"
   },
+  "pattern": {
+    "severity": "error",
+    "what": "A file in `patterns/` isn't a pattern termloom can fill in: a missing name or fields, an unknown kind of field, or a text that uses a field the pattern doesn't have.",
+    "fix": "Correct the file the message names; see Create many terms from a pattern.",
+    "where": "python"
+  },
   "view-target": {
     "severity": "warning",
     "what": "A saved picture or map shows an entity or module that is no longer in the project (renamed or deleted).",

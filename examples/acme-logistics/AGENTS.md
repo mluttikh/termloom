@@ -22,6 +22,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 - `reviews/<name>.yaml`: review campaigns (title, deadline, reviewers, which terms).
 - `views/<name>.json`: saved views, written by the editor: a filter of *Find and filter* (title, filters, query),
   a Connections picture (`connections`: the IRI it is about, those opened, kinds hidden) or the Map (`map`).
+- `patterns/<name>.yaml`: pattern forms, to make many similar terms or classes (fields, and the name,
+  definition, parents and rules with `{field}` in them); used by the editor and `termloom new-from-pattern`.
 - Branches `edit/<user>-<time>` come from the browser editor (one commit per saved term).
 - `dist/`: generated output. Never edit it.
 

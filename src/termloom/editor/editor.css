@@ -377,3 +377,15 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 .ed-thread-new textarea, .ed-review > textarea { flex: 1; width: 100%; }
 .ed-review-finish { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 40px; }
 .ed-review-count { font-weight: 600; }
+
+/* Pattern forms */
+.ed-pattern { max-width: 1000px; }
+.ed-pattern-table { border-collapse: collapse; margin: 12px 0 4px; width: 100%; }
+.ed-pattern-table th { text-align: left; font-size: 0.85rem; padding: 4px 6px; vertical-align: bottom; }
+.ed-pattern-table td { padding: 2px 4px; }
+.ed-pattern-table input { width: 100%; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.ed-pattern-table tr.bad input { border-color: var(--bad, #cf222e); }
+.ed-pattern-results li { margin: 4px 0; }
+.ed-pattern-results li.bad { color: var(--bad, #cf222e); }
+.ed-pattern-results li.bad ul { color: var(--ink); font-size: 0.9rem; }
+.ed-inline select { margin-left: 6px; }

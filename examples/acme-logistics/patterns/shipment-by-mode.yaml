@@ -1,0 +1,16 @@
+# A pattern form: one class per transport mode, such as Rail shipment. Use it in the editor
+# (New from a pattern) or with: termloom new-from-pattern shipment-by-mode rows.csv
+title: Shipment by transport mode
+description: A kind of shipment for one transport mode, defined by that mode.
+creates: class
+module: shipping
+fields:
+  - id: mode
+    title: Transport mode
+    kind: individual          # one of the transport modes (Road, Rail, Sea, Air)
+name:
+  en: "{mode} shipment"
+definition: "A shipment that travels by {mode|lower}."
+parents: [Shipment]
+defined_as:
+  - "Shipment and usesTransportMode value {mode}"

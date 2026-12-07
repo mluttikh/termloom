@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Pattern forms.** A pattern in `patterns/` describes a kind of term or class to make many of, such
+  as *a shipment by one transport mode*: fields to fill in, and the name, definition, other names,
+  parents and (for classes) definition and rules with those fields in them. In the editor, a module's
+  page lists its patterns: fill in a row per term or class, or paste rows from a spreadsheet; every row
+  is checked as the New form checks it, and against the other rows, and all are created as one change.
+  `termloom new-from-pattern PATTERN rows.csv` does the same from a CSV or Excel file, and `validate`
+  checks pattern files (rule `pattern`). The demo has two. See
+  [Create many terms from a pattern](guides/engineers/patterns.md).
 - **Review room.** In the editor on GitHub, a proposal's changes term by term (`Definition (en): "old"
   → "new"`), what it does (test cards and reasoner consequences), and other open proposals that change
   the same files. Accept or leave out each change, with a reason; *Take them out and approve the rest*

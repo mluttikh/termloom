@@ -73,10 +73,23 @@ def validate(project: LoadedProject) -> list[Issue]:
     for problem in load_campaigns(project)[1]:
         issues.append(Issue(ERROR, "review-campaign", f"Review campaign {problem.file}: {problem.message}", "", problem.file))
     _view_checks(project, issues)
+    _pattern_checks(project, issues)
 
     order = {ERROR: 0, WARNING: 1, INFO: 2}
     issues.sort(key=lambda i: (order[i.severity], i.file, i.message))
     return issues
+
+
+# -- pattern forms -----------------------------------------------------------------
+def _pattern_checks(project: LoadedProject, issues: list) -> None:
+    """A pattern file the editor and new-from-pattern can't use is an error."""
+    from .patterns import check_patterns, pattern_paths
+
+    if not pattern_paths(project.config):
+        return
+    for path, problems in check_patterns(project.config).items():
+        for problem in problems:
+            issues.append(Issue(ERROR, "pattern", f"The pattern can't be used: {problem}", "", path))
 
 
 # -- saved views ------------------------------------------------------------------

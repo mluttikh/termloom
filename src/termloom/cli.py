@@ -127,6 +127,66 @@ def cmd_export_sheet(args) -> int:
     return 0
 
 
+def cmd_new_from_pattern(args) -> int:
+    import yaml
+
+    from . import engine
+    from .editing import settings as editor_settings
+    from .editing import snapshot
+    from .patterns import find_pattern, rows_of
+    from .spreadsheet import SheetError, read_table
+
+    cfg = _config(args)
+    if args.module:
+        cfg.module(args.module)
+    path = find_pattern(cfg, args.pattern)
+    if path is None:
+        print(f"There is no pattern '{args.pattern}' in patterns/.", file=sys.stderr)
+        return 1
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        table = read_table(Path(args.rows))
+    except (yaml.YAMLError, SheetError, UnicodeDecodeError) as exc:
+        print(f"Can't read {exc}", file=sys.stderr)
+        return 1
+    fields = (raw or {}).get("fields") or []
+    rows = rows_of(table, [f if isinstance(f, dict) else {"id": str(f)} for f in fields])
+    snap = snapshot(cfg)
+    plan = engine.module("patterns").call("patternPlan", {
+        "settings": editor_settings(cfg, "local"), "files": snap["files"], "raw": raw,
+        "path": path.relative_to(cfg.root).as_posix() if path.is_relative_to(cfg.root) else path.name,
+        "rows": rows, "module": args.module or ""})
+    if plan["problems"]:
+        print("The pattern can't be used:", file=sys.stderr)
+        for p in plan["problems"]:
+            print(f"  - {p}", file=sys.stderr)
+        return 1
+    bad = [i for i in plan["items"] if i["problems"]]
+    for i in plan["items"]:
+        mark = "x" if i["problems"] else "+"
+        print(f"  {mark} row {i['row'] + 1}: {i['label'] or '(no name)'}" + (f" ({i['id']})" if i["id"] else ""))
+        for p in i["problems"]:
+            print(f"      - {p}")
+    if not plan["items"]:
+        print("The spreadsheet has no rows.", file=sys.stderr)
+        return 1
+    if bad:
+        print(f"Nothing was created: {len(bad)} of {len(plan['items'])} rows have problems. Fix them and try again.",
+              file=sys.stderr)
+        return 1
+    what = "classes" if plan["pattern"]["creates"] == "class" else "terms"
+    if args.dry_run:
+        print(f"Would create {len(plan['changes'])} {what} (nothing written: --dry-run).")
+        return 0
+    for c in plan["changes"]:
+        target = cfg.root / c["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(c["text"], encoding="utf-8")
+    print(f"Created {len(plan['changes'])} {what} from the pattern \"{plan['pattern']['title']}\". Run 'termloom "
+          "validate', then commit them on a branch and open a pull request.")
+    return 0
+
+
 def cmd_import_sheet(args) -> int:
     from .project import load_project
     from .spreadsheet import SheetError, apply_import, plan_import, read_table
@@ -1096,6 +1156,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--module", help="the module of new terms, for a sheet without a 'module' column")
     s.add_argument("--dry-run", action="store_true", help="only list what would change")
     s.set_defaults(func=cmd_import_sheet)
+
+    s = sub.add_parser("new-from-pattern", help="create many similar terms or classes from a pattern (patterns/) and a spreadsheet")
+    s.add_argument("pattern", help="the pattern: its file name in patterns/, such as shipment-by-mode")
+    s.add_argument("rows", help="a .csv or .xlsx file: a column per field of the pattern (its id or title), a row per term or class")
+    s.add_argument("--module", help="the module to create them in (default: the pattern's module, else the first)")
+    s.add_argument("--dry-run", action="store_true", help="only list what would be created")
+    s.set_defaults(func=cmd_new_from_pattern)
 
     s = sub.add_parser("external", help="use another ontology or vocabulary read-only (schema.org, PROV, ...)")
     s.add_argument("action", choices=["add", "remove", "list"])
