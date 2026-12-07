@@ -7,6 +7,11 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Review room.** In the editor on GitHub, a proposal's changes term by term (`Definition (en): "old"
+  → "new"`), what it does (test cards and reasoner consequences), and other open proposals that change
+  the same files. Accept or leave out each change, with a reason; *Take them out and approve the rest*
+  makes one commit on the proposal, then approves it. Comments can be about one term. Reached from the
+  Workspace's *Waiting for a decision*.
 - **Suggest mode.** *Suggest changes* on a term's page opens every field for editing: names,
   definitions, other names, examples and scope notes in each language, and broader and related terms.
   What changed is listed as you type, and sent as one suggestion with a list of changes, one per line.

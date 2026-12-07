@@ -16,7 +16,9 @@ import { kindOf } from "./lens.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { beforeModel, changesBetween } from "./compare.js";
-import { consequences } from "./consequences.js";
+import { consequences, proposalEffects } from "./consequences.js";
+import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody } from "./reviewroom.js";
+import { Graph } from "./store.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -407,6 +409,7 @@ function route() {
     if (v.map) return renderMap(V.s.modules?.some((m) => m.id === v.map.at) ? v.map.at : "", v.map.of, { at: v.map.at, colour: v.map.colour, view: params.view });
     return renderFacets({ ...v, view: params.view });
   }
+  if (params.review !== undefined) return params.review ? renderReviewRoom(Number(params.review)) : renderProposals();
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
   if (params.module) return renderModule(params.module);
   renderWelcome();
@@ -913,15 +916,190 @@ function drawWaiting(box) {
     const limit = (S.review && S.review.waitingDays) || 5;
     const over = items.filter((w) => w.days > limit).length;
     const shown = items.slice(0, 8);
-    box.replaceChildren(h("h2", {}, "Waiting for a decision"),
+    box.replaceChildren(h("h2", {}, "Waiting for a decision", B.proposals ? h("a", { class: "ed-h2-link", href: "#review" }, "Review room") : ""),
       h("p", { class: "muted small" }, `${items.length} open; the aim is a decision within ${limit} working days. `,
         over ? `${over} waited longer: they are escalated, first to the module's steward, then to the maintainers.` : "None waited longer."),
       h("ul", { class: "ed-waiting" }, shown.map((w) => h("li", { class: w.days > limit ? "over" : null },
         h("span", { class: "ed-age", title: `Opened ${day(w.created)}` }, `${w.days} ${w.days === 1 ? "day" : "days"}`),
-        h("a", { href: w.url, target: "_blank", rel: "noopener" }, w.title.replace(/^\[[^\]]*\]\s*/, "")),
+        w.kind === "pull request" && B.proposal
+          ? h("a", { href: `#review=${w.number}` }, w.title)
+          : h("a", { href: w.url, target: "_blank", rel: "noopener" }, w.title.replace(/^\[[^\]]*\]\s*/, "")),
         h("small", { class: "muted" }, ` · ${w.kind}${w.module ? ` · ${moduleTitle(w.module)}` : ""}`)))),
       items.length > shown.length ? h("p", { class: "muted small" }, `And ${items.length - shown.length} more.`) : "");
   });
+}
+
+// -- the Review room: a proposal's changes, accepted or left out one by one --------------------------
+
+function reviewUnavailable() {
+  renderMessage("Review room", B && B.kind === "local"
+    ? "The Review room reviews pull requests: open the editor on GitHub (the website's Edit link) to use it. Here, termloom diff lists what a branch changes."
+    : "Sign in to review proposals.");
+}
+
+/** The open proposals, with the ones that change the same files. */
+async function renderProposals() {
+  renderTree();
+  if (!B || !B.proposals) return reviewUnavailable();
+  const at = lastHash;
+  $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposals…")));
+  let list;
+  try { list = await B.proposals(); } catch (e) { if (lastHash === at) renderMessage("Review room", `The proposals couldn't be loaded: ${e.message}`); return; }
+  if (lastHash !== at) return;
+  const age = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
+  $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
+    h("h1", {}, "Review room"),
+    h("p", { class: "ed-sub" }, "Proposals waiting for a decision. Open one to see what it changes and does, accept or leave out each change, and comment on each term."),
+    list.length ? h("ul", { class: "ed-proposals" }, list.map((p) => {
+      const same = list.filter((o) => o !== p && o.files.some((f) => p.files.includes(f)));
+      return h("li", {},
+        h("a", { href: `#review=${p.number}` }, h("strong", {}, p.title)),
+        h("small", { class: "muted" }, ` #${p.number} · @${p.author} · ${plural(age(p.created), "day")} old · ${plural(p.files.length, "file")}${p.draft ? " · draft" : ""}`),
+        same.length ? h("small", { class: "ed-overlap" }, ` Changes the same files as ${same.map((o) => `#${o.number}`).join(", ")}`) : "");
+    })) : h("p", { class: "muted" }, "Nothing is waiting.")));
+}
+
+/** A rule (a blank node) in words, for the list of changes. */
+function ruleWords(triples, node) {
+  const g = new Graph();
+  for (const t of triples) g.add(t);
+  return O.describe(node, (v) => O.name(v), g);
+}
+
+async function renderReviewRoom(n) {
+  renderTree();
+  if (!B || !B.proposal) return reviewUnavailable();
+  const at = lastHash;
+  $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposal…")));
+  let p, others;
+  try { [p, others] = await Promise.all([B.proposal(n), B.proposals()]); } catch (e) {
+    if (lastHash === at) renderMessage("Review room", `Proposal #${n} couldn't be loaded: ${e.message}`);
+    return;
+  }
+  if (lastHash !== at) return;
+  const entities = proposalChanges(p.before, p.after, { name: (v) => O.name(v), describe: ruleWords, lang: S.defaultLanguage });
+  const same = overlaps(entities, others.filter((o) => o.number !== n));
+  const talk = threads(p.comments);
+  const leftOut = new Set(), reasons = {};
+  const link = (v, text) => (pageHash(v) ? h("a", { href: `#${pageHash(v)}&read` }, text) : text);
+  const when = (iso) => (iso ? day(iso) : "");
+  const comment = (c) => h("li", {}, h("small", { class: "muted" }, `@${c.author} · ${when(c.created)}`), h("p", { class: "ed-comment" }, c.text));
+  const thread = (iri, name) => {
+    const list = h("ul", { class: "ed-thread" }, ((iri ? talk.about.get(iri) : talk.general) || []).map(comment));
+    const box = h("textarea", { rows: 2, "aria-label": iri ? `Comment on ${name}` : "Comment on the proposal", placeholder: iri ? `A question or remark about ${name}` : "A question or remark about the whole proposal" });
+    const send = h("button", { class: "ed-btn", type: "button", onclick: async () => {
+      const text = box.value.trim();
+      if (!text) return box.focus();
+      busy(send, "Sending…");
+      try {
+        const c = await B.comment(n, iri ? aboutComment(iri, name, text) : text);
+        list.append(comment({ ...c, text }));
+        box.value = "";
+      } catch (e) { notice(`The comment couldn't be sent: ${e.message}`, true); }
+      send.disabled = false; send.textContent = "Comment";
+    } }, "Comment");
+    return h("div", { class: "ed-thread-box" }, list, h("div", { class: "ed-thread-new" }, box, send));
+  };
+  const counter = h("p", { class: "ed-review-count", role: "status" });
+  const finish = h("div", { class: "ed-review-finish" });
+  const SIGN = { add: "+", remove: "−", change: "~", move: "→" };
+  const changeRow = (e, c) => {
+    const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${c.text}`, hidden: true,
+      oninput: () => { reasons[c.id] = reason.value; } });
+    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, c.text));
+    if (c.fixed) { row.append(h("small", { class: "muted" }, " (goes with the other changes)")); return row; }
+    const keep = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "true" }, "Accept");
+    const drop = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "false" }, "Leave out");
+    const set = (out) => {
+      if (out) leftOut.add(c.id); else leftOut.delete(c.id);
+      keep.setAttribute("aria-pressed", String(!out));
+      drop.setAttribute("aria-pressed", String(out));
+      row.classList.toggle("left-out", out);
+      reason.hidden = !out;
+      if (out) reason.focus();
+      drawFinish();
+    };
+    keep.onclick = () => set(false);
+    drop.onclick = () => set(true);
+    row.append(h("span", { class: "ed-choice", role: "group", "aria-label": c.text }, keep, drop), reason);
+    return row;
+  };
+  const canPush = canWrite && p.sameRepo && p.open;
+  const all = entities.flatMap((e) => e.changes.filter((c) => !c.fixed));
+  const note = h("textarea", { rows: 2, "aria-label": "A note with your review", placeholder: "A note with your review (optional)" });
+  async function finishWith(event, takeOut) {
+    const chosen = all.filter((c) => leftOut.has(c.id));
+    const files = takeOut ? leaveOut(p.before, p.after, chosen, { prefixes: S.prefixes || {}, languages: S.languages }) : {};
+    const body = [reviewBody(entities, leftOut, reasons, { committed: takeOut }), note.value.trim()].filter(Boolean).join("\n\n");
+    for (const b of finish.querySelectorAll("button")) b.disabled = true;
+    try {
+      await B.review(p, { event, body, files, message: `Leave out ${plural(chosen.length, "change")} (review of #${n})` });
+      toast(event === "APPROVE" ? "Approved." : event === "REQUEST_CHANGES" ? "Changes asked for." : "Review added.");
+      renderReviewRoom(n);
+    } catch (e) {
+      notice(`The review couldn't be added: ${e.message}`, true);
+      if (e instanceof ConflictError) renderReviewRoom(n);
+      else for (const b of finish.querySelectorAll("button")) b.disabled = false;
+    }
+  }
+  function drawFinish() {
+    const k = leftOut.size;
+    counter.textContent = all.length ? `${plural(all.length - k, "change")} accepted${k ? `, ${k} left out` : ""}.` : "";
+    const btn = (text, primary, run, hint) => h("button", { class: `ed-btn${primary ? " primary" : ""}`, type: "button", title: hint || null, onclick: run }, text);
+    const buttons = [];
+    if (!p.open) buttons.push(h("p", { class: "muted" }, p.merged ? "This proposal was accepted." : "This proposal was closed."));
+    else if (p.mine) {
+      buttons.push(h("p", { class: "muted small" }, "This is your own proposal: someone else approves it."));
+      if (k && canPush) buttons.push(btn(`Take ${plural(k, "change")} out`, true, () => finishWith("COMMENT", true)));
+      buttons.push(btn("Comment only", !k, () => finishWith("COMMENT", false)));
+    } else {
+      if (!k) buttons.push(btn("Approve", true, () => finishWith("APPROVE", false)));
+      if (k && canPush) buttons.push(btn("Take them out and approve the rest", true, () => finishWith("APPROVE", true), "One commit on the proposal leaves these changes out; then you approve it."));
+      if (k) buttons.push(btn("Ask for these changes", !canPush, () => finishWith("REQUEST_CHANGES", false), "The author is asked to leave them out."));
+      buttons.push(btn("Comment only", false, () => finishWith("COMMENT", false)));
+    }
+    finish.replaceChildren(...buttons);
+  }
+  const effects = h("div", { class: "ed-effects", hidden: true });
+  const reviewed = p.reviews.filter((r) => r.state !== "COMMENTED" || r.body);
+  const STATE = { APPROVED: "approved", CHANGES_REQUESTED: "asked for changes", COMMENTED: "commented", DISMISSED: "review dismissed" };
+  $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
+    h("p", { class: "ed-crumbs" }, h("a", { href: "#review" }, "Review room")),
+    h("h1", {}, p.title),
+    h("p", { class: "ed-sub" }, `#${p.number} by @${p.author}, opened ${when(p.created)}. `, h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Open on GitHub")),
+    p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",
+    reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
+    effects,
+    h("h2", {}, `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities")),
+    entities.length ? "" : h("p", { class: "muted" }, "It changes no vocabulary or ontology files."),
+    ...entities.map((e) => h("section", { class: `ed-review-entity ${e.kind}` },
+      h("h3", {}, link(e.subject, e.name), h("span", { class: `ed-badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`)),
+      same.has(e.subject) ? h("p", { class: "ed-overlap" }, "Also changed in ", ...same.get(e.subject).flatMap((o, i) => [i ? ", " : "", h("a", { href: `#review=${o.number}` }, `#${o.number} ${o.title}`)]),
+        ": whichever is accepted second may need to be brought up to date.") : "",
+      h("ul", { class: "ed-rv-changes" }, e.changes.map((c) => changeRow(e, c))),
+      thread(e.subject, e.name))),
+    h("h2", {}, "Conversation"), thread("", ""),
+    h("h2", {}, "Your decision"), counter, note, finish));
+  drawFinish();
+  // What it does: the test cards whose outcome changes, and the consequences (as on the pull request).
+  setTimeout(() => {
+    if (lastHash !== at || !entities.length) return;
+    const project = Object.fromEntries(snapshotFiles);
+    let found;
+    try {
+      found = proposalEffects({ before: { ...project, ...p.before }, after: { ...project, ...p.after },
+        testsBefore: testCards, testsAfter: testCards, subjects: entities.map((e) => e.subject) });
+    } catch { return; }
+    const items = [
+      ...found.tests.map((t) => ({ sign: t.outcome === "holds" ? "+" : "!", text: `Test: ${t.text} ${t.before ? `(${t.before} → ${t.outcome})` : `(${t.outcome})`}` })),
+      ...found.effects];
+    if (!items.length) return;
+    effects.hidden = false;
+    effects.replaceChildren(h("h2", {}, "What it does"),
+      h("ul", { class: "ed-effects-list" }, items.slice(0, 20).map((c) => h("li", { class: `ed-effect ${{ "+": "plus", "-": "minus", "!": "bad", "·": "also" }[c.sign] || ""}` },
+        h("span", { class: "ed-effect-mark", "aria-hidden": "true" }, c.sign), c.text))),
+      items.length > 20 ? h("p", { class: "muted small" }, `And ${items.length - 20} more.`) : "");
+  }, 0);
 }
 
 function drawSavedViews(box, rows) {

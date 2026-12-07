@@ -253,29 +253,34 @@ export class GitHubBackend {
           throw new ConflictError("Someone else changed this term in the meantime. It has been reloaded; please make your change again.");
         }
       }
-      const r = await fetch(this.graphqlUrl(), {
-        method: "POST",
-        headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
-          variables: { input: {
-            branch: { repositoryNameWithOwner: this.gh.repo, branchName: this.branch },
-            expectedHeadOid: head,
-            message: { headline: message },
-            fileChanges: {
-              additions: changes.filter((c) => c.text !== null).map((c) => ({ path: this.repoPath(c.path), contents: toBase64(c.text) })),
-              deletions: changes.filter((c) => c.text === null).map((c) => ({ path: this.repoPath(c.path) })),
-            },
-          } },
-        }),
-      });
-      const result = await (await check(r, "Saving")).json();
-      if (!result.errors) return {};
-      const msg = result.errors.map((e) => e.message).join(" ");
-      if (!/expected|head/i.test(msg)) throw new Error(`Saving failed: ${msg}`);
+      const errors = await this.commitOn(this.branch, head, changes, message);
+      if (!errors) return {};
+      if (!/expected|head/i.test(errors)) throw new Error(`Saving failed: ${errors}`);
       // The branch moved (a save from another tab); check the files again and retry.
     }
     throw new Error("Saving failed: the branch keeps changing. Please reload the editor.");
+  }
+
+  /** One commit on `branch`, which must be at `head`; returns the errors' text, or "" when it worked. */
+  async commitOn(branch, head, changes, message) {
+    const r = await fetch(this.graphqlUrl(), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+        variables: { input: {
+          branch: { repositoryNameWithOwner: this.gh.repo, branchName: branch },
+          expectedHeadOid: head,
+          message: { headline: message },
+          fileChanges: {
+            additions: changes.filter((c) => c.text !== null).map((c) => ({ path: this.repoPath(c.path), contents: toBase64(c.text) })),
+            deletions: changes.filter((c) => c.text === null).map((c) => ({ path: this.repoPath(c.path) })),
+          },
+        } },
+      }),
+    });
+    const result = await (await check(r, "Saving")).json();
+    return result.errors ? result.errors.map((e) => e.message).join(" ") : "";
   }
 
   async original(path) {
@@ -351,6 +356,68 @@ export class GitHubBackend {
       if (r.length < 100) break;
     }
     return waitingItems(await this.feedbackIssues(), pulls, modules || [], new Date().toISOString().slice(0, 10));
+  }
+
+  // -- the Review room --------------------------------------------------------------------------------
+
+  /** The open proposals (pull requests), with the vocabulary files each changes. */
+  async proposals() {
+    const pulls = [];
+    for (let page = 1; page <= 3; page++) {
+      const r = await this.api("GET", `pulls?state=open&per_page=100&page=${page}`);
+      pulls.push(...r);
+      if (r.length < 100) break;
+    }
+    return Promise.all(pulls.slice(0, 60).map(async (p) => ({
+      number: p.number, title: p.title, url: p.html_url, author: (p.user && p.user.login) || "", created: p.created_at, draft: !!p.draft,
+      files: (await this.api("GET", `pulls/${p.number}/files?per_page=100`)).map((f) => this.fromRepoPath(f.filename)).filter((f) => f && f.endsWith(".ttl")),
+    })));
+  }
+
+  /** One proposal: its vocabulary files before (where it started from) and after, its comments and reviews. */
+  async proposal(number) {
+    const p = await this.api("GET", `pulls/${number}`);
+    const cmp = await this.api("GET", `compare/${encodeURIComponent(p.base.sha)}...${encodeURIComponent(p.head.sha)}`);
+    const start = (cmp.merge_base_commit && cmp.merge_base_commit.sha) || p.base.sha;
+    const before = {}, after = {};
+    for (const f of await this.api("GET", `pulls/${number}/files?per_page=100`)) {
+      const path = this.fromRepoPath(f.filename);
+      const was = f.previous_filename ? this.fromRepoPath(f.previous_filename) : path;
+      if (path && path.endsWith(".ttl")) after[path] = f.status === "removed" ? null : ((await this.readAt(path, p.head.sha)) || {}).text ?? null;
+      if (was && was.endsWith(".ttl")) {
+        before[was] = f.status === "added" ? null : ((await this.readAt(was, start)) || {}).text ?? null;
+        if (was !== path) after[was] = null;
+      }
+      if (path && path.endsWith(".ttl") && !(path in before)) before[path] = null;
+    }
+    const comments = await this.api("GET", `issues/${number}/comments?per_page=100`);
+    const reviews = await this.api("GET", `pulls/${number}/reviews?per_page=100`);
+    const login = (x) => (x && x.login) || "";
+    return {
+      number: p.number, title: p.title, url: p.html_url, body: p.body || "", author: login(p.user), created: p.created_at,
+      open: p.state === "open", merged: !!p.merged, draft: !!p.draft, mine: login(p.user) === this.login,
+      head: { ref: p.head.ref, sha: p.head.sha }, sameRepo: !!(p.head.repo && p.head.repo.full_name === this.gh.repo),
+      before, after,
+      comments: comments.map((c) => ({ id: c.id, author: login(c.user), body: c.body || "", created: c.created_at, url: c.html_url })),
+      reviews: reviews.map((r) => ({ author: login(r.user), state: r.state, body: r.body || "", created: r.submitted_at })),
+    };
+  }
+
+  async comment(number, body) {
+    const c = await this.api("POST", `issues/${number}/comments`, { body });
+    return { id: c.id, author: this.login, body, created: c.created_at || new Date().toISOString(), url: c.html_url };
+  }
+
+  /** Finishes a review: first takes the changes left out out of the proposal (`files`: {path: Turtle or
+   * null}, one commit on its branch), then adds the review: APPROVE, REQUEST_CHANGES or COMMENT. */
+  async review(proposal, { event, body, files = {}, message = "Leave out changes (review)" }) {
+    const changes = Object.entries(files).map(([path, text]) => ({ path, text }));
+    if (changes.length) {
+      const errors = await this.commitOn(proposal.head.ref, proposal.head.sha, changes, message);
+      if (errors && /expected|head/i.test(errors)) throw new ConflictError("The proposal changed while you reviewed it. It has been reloaded; please review it again.");
+      if (errors) throw new Error(`Saving failed: ${errors}`);
+    }
+    await this.api("POST", `pulls/${proposal.number}/reviews`, { event, body });
   }
 
   async submit(title, body) {

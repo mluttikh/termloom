@@ -1,0 +1,41 @@
+# Review proposals in the Review room
+
+A proposal is a pull request: changes someone made in the [editor](editor.md), or an accepted
+[suggestion](suggestions.md). The **Review room** in the editor shows what a proposal changes, term by
+term, so you can accept or leave out each change without reading Turtle.
+
+Open it from the Workspace (*Waiting for a decision* → *Review room*, or a pull request in that list).
+It needs the editor on GitHub; on your own computer, `termloom diff` lists what a branch changes.
+
+## What you see
+
+- **What it does**: the test cards whose outcome changes, and what the reasoner concludes differently
+  about the classes and individuals it changes, as the checks comment on the pull request says.
+- **What it changes**: every term, class or individual it adds, changes or removes, one change per line:
+  `Definition (en): "old" → "new"`, `+ Other name (en): "dolly"`, `− Related term: Container`. A new or
+  removed entity is one change.
+- **Also changed in**: another open proposal changes the same file. Whichever is accepted second may
+  need to be brought up to date.
+- **Comments per term**: a question about one term stays with that term. On GitHub it is an ordinary
+  comment on the pull request, headed *About Pallet*.
+
+## Deciding
+
+Every change starts as *Accept*. Press **Leave out** on the ones you don't want, and say why if you
+like. Then:
+
+| Button | What happens |
+|---|---|
+| **Approve** | Everything is accepted: your approval is added to the pull request. |
+| **Take them out and approve the rest** | One commit on the proposal leaves those changes out, then you approve it. The review lists what was left out and why. |
+| **Ask for these changes** | The author is asked to leave them out (GitHub's *Request changes*). |
+| **Comment only** | Your note, and the list, without approving. |
+
+Taking changes out needs write access to the repository, and works for proposals from a branch of
+it (not from a fork). You can't approve your own proposal; you can still take changes out of it.
+
+A major change still needs the module steward's approval (see [Approve major changes](approval.md)):
+approving in the Review room is a GitHub approval, so it counts.
+
+If the proposal changed while you were reviewing, nothing is saved: the room reloads, and you review the
+new version.

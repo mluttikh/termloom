@@ -54,10 +54,24 @@ function fakeGitHub({ login = "ann", push = true } = {}) {
       if (text === undefined) return json({ message: "Not Found" }, 404);
       return json({ content: Buffer.from(text).toString("base64"), sha: await blobSha(text) });
     }
+    m = rest.match(/^\/pulls\/(\d+)(\/files|\/reviews)?$/);
+    if (m) {
+      const p = gh.pulls.find((x) => x.number === +m[1]);
+      if (!m[2]) return json({ ...p, head: { ...p.head, sha: gh.refs[p.head.ref] }, base: { ref: "main", sha: p.baseSha } });
+      if (m[2] === "/reviews" && method === "POST") { (gh.reviews ||= []).push(JSON.parse(init.body)); return json({}, 200); }
+      if (m[2] === "/reviews") return json([]);
+      const a = gh.commits[p.baseSha], b = gh.commits[gh.refs[p.head.ref]];
+      return json([...new Set([...Object.keys(a), ...Object.keys(b)])].sort().filter((f) => a[f] !== b[f])
+        .map((f) => ({ filename: f, status: !(f in b) ? "removed" : f in a ? "modified" : "added" })));
+    }
+    m = rest.match(/^\/issues\/(\d+)\/comments$/);
+    if (m && method === "POST") { (gh.comments ||= []).push(JSON.parse(init.body).body); return json({ id: 9, html_url: "u" }, 201); }
+    if (m) return json((gh.comments || []).map((body, i) => ({ id: i, body, user: { login: "bo" }, created_at: "2026-12-01T10:00:00Z" })));
     m = rest.match(/^\/compare\/(.*)\.\.\.(.*)$/);
     if (m) {
-      const a = gh.commits[gh.refs[decodeURIComponent(m[1])]], b = gh.commits[gh.refs[decodeURIComponent(m[2])]];
-      return json({ files: [...new Set([...Object.keys(a), ...Object.keys(b)])].sort().filter((f) => a[f] !== b[f])
+      const at = (x) => gh.commits[gh.refs[decodeURIComponent(x)] || decodeURIComponent(x)];
+      const a = at(m[1]), b = at(m[2]);
+      return json({ merge_base_commit: { sha: gh.refs[decodeURIComponent(m[1])] || decodeURIComponent(m[1]) }, files: [...new Set([...Object.keys(a), ...Object.keys(b)])].sort().filter((f) => a[f] !== b[f])
         .map((f) => ({ filename: f, status: !(f in b) ? "removed" : f in a ? "modified" : "added" })) });
     }
     return json({ message: `unexpected ${method} ${path}` }, 500);
@@ -137,4 +151,25 @@ test("a move is one commit that deletes one file and adds another; original() re
   await assert.rejects(b.commit([{ path: "vocab/x/a.ttl", text: null, sha: "stale" }, { path: "vocab/b.ttl", text: "B\n", sha: null }], "x"), ConflictError);
   assert.equal(gh.refs[b.branch], Object.keys(gh.commits).at(-1));
   assert.ok(!("vocab/b.ttl" in gh.commits[gh.refs[b.branch]]));
+});
+
+test("the Review room: a proposal's files before and after; leaving changes out is one commit, then the review", async () => {
+  const gh = fakeGitHub({ login: "steward" });
+  gh.commits.h1 = { "vocab/a.ttl": "A2\n", "vocab/b.ttl": "B\n" };
+  gh.refs["edit/ann-1"] = "h1";
+  gh.pulls.push({ number: 3, title: "Change A", state: "open", html_url: "https://github.example/pr/3", user: { login: "ann" },
+    created_at: "2026-12-01T09:00:00Z", head: { ref: "edit/ann-1", repo: { full_name: "acme/vocab" } }, baseSha: "c0" });
+  const b = new GitHubBackend(settings(), "t");
+  await b.start();
+  assert.deepEqual((await b.proposals()).map((p) => [p.number, p.author, p.files]), [[3, "ann", ["vocab/a.ttl", "vocab/b.ttl"]]]);
+  const p = await b.proposal(3);
+  assert.deepEqual([p.before, p.after, p.mine, p.sameRepo, p.head.sha], [{ "vocab/a.ttl": "A\n", "vocab/b.ttl": null }, { "vocab/a.ttl": "A2\n", "vocab/b.ttl": "B\n" }, false, true, "h1"]);
+  await b.comment(3, "Why B?");
+  assert.equal((await b.proposal(3)).comments[0].body, "Why B?");
+  await b.review(p, { event: "APPROVE", body: "ok", files: { "vocab/b.ttl": null } });
+  assert.deepEqual(gh.commits[gh.refs["edit/ann-1"]], { "vocab/a.ttl": "A2\n" });
+  assert.deepEqual(gh.reviews, [{ event: "APPROVE", body: "ok" }]);
+  // the proposal moved on meanwhile: nothing is saved, and the review isn't added
+  await assert.rejects(b.review(p, { event: "APPROVE", body: "ok", files: { "vocab/a.ttl": "A\n" } }), ConflictError);
+  assert.equal(gh.reviews.length, 1);
 });
