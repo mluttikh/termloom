@@ -217,7 +217,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
     results of the competency questions (pipeline.run_questions), run if not given."""
     if project.engine_results is not None and questions is None:
         return project.engine_results
-    from .pipeline import run_questions
+    from .pipeline import load_tests, run_questions
     from .turtle import serialize
 
     cfg = project.config
@@ -240,6 +240,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         "paths": others + [rel(e.path) for e in project.errors],
         "prefixes": project.prefixes,
         "questions": {m: [{"status": r.status, "data": bool(r.data)} for r in rs] for m, rs in questions.items()},
+        "tests": load_tests(cfg),
     }
     out = run(payload)
     if out["unreadable"]:

@@ -316,5 +316,11 @@
     "what": "A competency question in `questions/<module>.yaml` is malformed or its query fails (error), or the ontology doesn't answer it as expected (warning).",
     "fix": "Fix the question, or change the ontology or example data until it answers it.",
     "where": "python"
+  },
+  "test-card": {
+    "severity": "error or warning",
+    "what": "A test card in `questions/<module>.yaml` contradicts the ontology (warning), or can't be checked (error): a name in it isn't in the ontology, or termloom doesn't understand the sentence.",
+    "fix": "Change the ontology, or the test if the test is wrong; correct the name, or use a sentence termloom understands (see the guide *Test cards*). A test that doesn't follow yet is not a problem: it is what to model next.",
+    "where": "engine"
   }
 }

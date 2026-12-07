@@ -60,6 +60,7 @@
 | `missing-translation` | warning | From the *thesaurus* stage: a term has no name, or no definition, in one of the project's languages. | Add the translation, in the editor or the term's file. |
 | `property-domain-range` | warning | From the *ontology* stage: a property doesn't say which classes it is used for (`rdfs:domain`) or what its value is (`rdfs:range`). | Add both; they are what make the property usable in data. |
 | `competency-question` | error or warning | A competency question in `questions/&lt;module&gt;.yaml` is malformed or its query fails (error), or the ontology doesn't answer it as expected (warning). | Fix the question, or change the ontology or example data until it answers it. |
+| `test-card` | error or warning | A test card in `questions/&lt;module&gt;.yaml` contradicts the ontology (warning), or can't be checked (error): a name in it isn't in the ontology, or termloom doesn't understand the sentence. | Change the ontology, or the test if the test is wrong; correct the name, or use a sentence termloom understands (see the guide *Test cards*). A test that doesn't follow yet is not a problem: it is what to model next. |
 
 ## The SHACL rules of a new project
 

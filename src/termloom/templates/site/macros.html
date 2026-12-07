@@ -48,7 +48,7 @@
 {% endmacro %}
 
 {# What a module still needs for its next stage, and its competency questions (pipeline.py). #}
-{% macro readiness_block(r, questions, stages) %}
+{% macro readiness_block(r, questions, stages, tests=[]) %}
 {% if r %}
 <details class="readiness panel"{% if not r.ready %} open{% endif %}>
   <summary>{% if r.next %}{% if r.ready %}Ready for the next stage: <strong>{{ stages[r.next] }}</strong>{% else %}Before the next stage, <strong>{{ stages[r.next] }}</strong>: {{ r.checks | rejectattr("ok") | rejectattr("advice") | list | length }} to do{% endif %}{% else %}Checks for this stage{% endif %}</summary>
@@ -72,6 +72,19 @@
   {% for q in questions %}
   <li class="{{ {'pass': 'ok', 'fail': 'todo', 'error': 'todo', 'open': 'advice'}[q.status] }}"><span class="mark" aria-hidden="true">{{ {'pass': '✓', 'fail': '✗', 'error': '!', 'open': '–'}[q.status] }}</span>
     {{ q.question }} <span class="muted small">{{ {'pass': 'answered', 'fail': 'not answered: ' ~ q.detail, 'error': 'the query fails', 'open': 'no query yet'}[q.status] }}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if tests %}
+<h2 id="tests">Test cards</h2>
+<p class="muted">What the ontology must say, in plain sentences, checked on every change. A test that doesn't follow yet is what to model next.</p>
+<ul class="checks tests">
+  {% for t in tests %}
+  {% set mark = {'holds': ('ok', '✓', 'holds'), 'absent': ('advice', '–', "doesn't follow yet"), 'contradicts': ('todo', '✗', 'contradicts the ontology'), 'cannot-run': ('todo', '!', "can't be checked")}[t.outcome] %}
+  <li class="{{ mark[0] }}"><span class="mark" aria-hidden="true">{{ mark[1] }}</span>
+    {{ t.text }} <span class="muted small">{{ mark[2] }}</span>
+    {% if t.why %}<details class="why"><summary>Why</summary><ol>{% for w in t.why %}<li>{% if w.url %}<a href="{{ w.url }}">{{ w.text }}</a>{% else %}{{ w.text }}{% endif %}</li>{% endfor %}</ol></details>
+    {% elif t.outcome != 'holds' %}<span class="muted small"> · {{ t.words }}</span>{% endif %}</li>
   {% endfor %}
 </ul>
 {% endif %}

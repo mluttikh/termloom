@@ -36,3 +36,12 @@
   query: SELECT ?s WHERE { ?s acmeo:usesTransportMode acmeid:road }
   expect: [https://example.org/acme/data/S-1001]
   data: examples/shipments.ttl
+
+# Test cards: what the ontology must say, checked on every change. Each holds, doesn't follow yet (what to
+# model next), contradicts the ontology, or can't be checked. See the guide "Test cards".
+- test: Every Pallet is a Shipping unit
+- test: No Pallet is a Container
+- test: Every Shipment has shipper exactly 1 Shipper
+- test: Every Shipment contains unit a Shipping unit
+- test: Road is a Transport mode
+- test: Every Shipment has carrier a Carrier

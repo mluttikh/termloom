@@ -289,6 +289,10 @@ ul.changes p { margin: 6px 0 0; }
 .checks .ok .mark { color: var(--good); }
 .checks .todo .mark { color: var(--bad); }
 .checks .advice .mark { color: var(--muted); }
+.checks details.why { text-indent: 0; margin: 2px 0 6px; }
+.checks details.why summary { cursor: pointer; color: var(--muted); font-size: .9em; }
+.checks details.why ol { margin: 4px 0; padding-left: 1.6em; }
+.checks details.why li { text-indent: 0; padding-left: 0; }
 
 /* The entity page (editor/page.js), on the website and in the editor's Read mode. */
 .entity .crumbs div + div { margin-top: 2px; }

@@ -41,5 +41,8 @@ Things to try:
   it is connected to, then colour it by *Module*.
 - On the website, open **Pictures**: *Pallets and where they are stored* is a saved picture
   (`views/pallets-and-where-they-are-stored.json`), and *Warehousing, by status* a saved map.
+- Open `questions/shipping.yaml`: its test cards, such as *No Pallet is a Container*, are checked on
+  every change. Add `- test: Every Pallet is a Container` and run `termloom validate`: it contradicts
+  the ontology, and the website's *Shipping* page says why.
 
 Put everything back with `git checkout .` afterwards.

@@ -17,6 +17,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
   Hand-written files with several terms also work; `termloom tidy` gives every term its own file
   when the team wants that.
 - `shapes/`: SHACL rules every term must satisfy.
+- `questions/<module>.yaml`: competency questions (`- question:` with an optional SPARQL `query`) and
+  test cards (`- test: Every Pallet is a Shipping unit`), checked by `termloom validate`.
 - `reviews/<name>.yaml`: review campaigns (title, deadline, reviewers, which terms).
 - `views/<name>.json`: saved views, written by the editor: a filter of *Find and filter* (title, filters, query),
   a Connections picture (`connections`: the IRI it is about, those opened, kinds hidden) or the Map (`map`).

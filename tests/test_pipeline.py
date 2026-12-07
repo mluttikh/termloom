@@ -147,3 +147,42 @@ def test_readiness_command(project_dir, capsys):
     assert "  Thesaurus (next stage)\n" in out and "✗ Names and definitions in every language (en, nl) (0 of 4 terms)" in out
     assert "Not yet ready for the thesaurus stage." in out
     assert main(["-C", str(project_dir), "readiness", "nope"]) == 1
+
+
+def test_test_cards(project_dir, tmp_path_factory):
+    """Test cards (editor/testcards.js): sentences in the questions files, checked by the engine, in validate,
+    readiness, the module page and the editor."""
+    import json
+
+    from termloom.cli import main
+    from termloom.pipeline import load_questions, load_tests
+
+    cfg = set_stage(project_dir, "ontology")
+    add_class(cfg, "fleet", "Vehicle")
+    add_class(cfg, "fleet", "Lorry", subclass_of=["Vehicle"])
+    add_class(cfg, "fleet", "Driver", rules=[])
+    (project_dir / "questions").mkdir()
+    (project_dir / "questions" / "fleet.yaml").write_text("""
+- question: Which kinds of vehicle are there?
+- test: Every Lorry is a Vehicle
+- test: Every Vehicle is a Driver
+- test: Every Wagon is a Vehicle
+- test: [not, a, sentence]
+""")
+    cfg = load_config(project_dir)
+    assert [t["text"] for t in load_tests(cfg)] == ["Every Lorry is a Vehicle", "Every Vehicle is a Driver", "Every Wagon is a Vehicle"]
+    questions, problems = load_questions(cfg)
+    assert [q.question for q in questions] == ["Which kinds of vehicle are there?"]
+    assert any("item 5: a test card is one sentence" in p for p in problems)
+    issues = [i for i in validate(load_project(cfg)) if i.rule == "test-card"]
+    assert [(i.severity, i.file) for i in issues] == [("error", "questions/fleet.yaml")]
+    assert 'nothing called "wagon"' in issues[0].message
+    check = next(c for c in readiness(load_project(cfg))["fleet"].checks if c.text == "Every test card holds")
+    assert not check.ok and check.detail == "1 of 3 hold"
+    out = tmp_path_factory.mktemp("site")
+    assert main(["-C", str(cfg.root), "build", "--out", str(out)]) == 0
+    page = (out / "m" / "fleet.html").read_text()
+    assert '<h2 id="tests">Test cards</h2>' in page and "doesn&#39;t follow yet" in page
+    assert "Lorry is a kind of Vehicle." in page and 'href="../o/' in page  # the why, linked
+    snapshot = json.loads((out / "edit" / "snapshot.json").read_text())
+    assert [t["text"] for t in snapshot["tests"]][0] == "Every Lorry is a Vehicle"

@@ -7,6 +7,7 @@
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
 import { classIndex, unsatisfiable, valueProblem } from "./ontology.js";
+import { runTests, OUTCOMES } from "./testcards.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -160,7 +161,7 @@ class Project {
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
  * readiness: per module, what it still needs for its next stage. */
-export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {} }) {
+export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [] }) {
   const P = new Project(settings, files, external);
   if (prefixes) P.prefixes = { ...prefixes }; // as the caller read them from every file, shapes too
   const issues = [];
@@ -175,25 +176,33 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   individualChecks(P, add);
   stageChecks(P, add);
   caseChecks(P, issues, paths);
+  // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
+  // doesn't answer; one that can't be checked (a name that doesn't exist, a sentence termloom doesn't
+  // understand) an error, as a query that fails. "Doesn't follow yet" is what to model next: not a problem.
+  const cards = runTests(P.data, tests, { name: (v) => P.label(iri(v)) });
+  for (const r of cards) {
+    if (r.outcome === "contradicts") issues.push({ severity: WARNING, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES.contradicts}: ${r.words}`, focus: r.about[0] || "", file: r.file });
+    if (r.outcome === "cannot-run") issues.push({ severity: ERROR, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES["cannot-run"]}: ${r.words}`, focus: "", file: r.file });
+  }
   issues.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || compareStrings(a.file, b.file) || compareStrings(a.message, b.message));
-  return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, new Facts(P), questions) };
+  return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, new Facts(P), questions, cards), tests: cards };
 }
 
 // -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------
 
-function readiness(P, f, questions) {
+function readiness(P, f, questions, cards = []) {
   const out = {};
   const keys = P.stages;
   for (const m of P.s.modules) {
     const i = Math.max(0, keys.indexOf(m.stage));
     const next = i + 1 < keys.length ? keys[i + 1] : null;
     const wanted = new Set(keys.slice(1, Math.min(i + 2, keys.length)));
-    out[m.id] = { stage: m.stage, next, checks: moduleChecks(P, f, m, questions[m.id] || []).filter((c) => wanted.has(c.stage)) };
+    out[m.id] = { stage: m.stage, next, checks: moduleChecks(P, f, m, questions[m.id] || [], cards.filter((r) => r.module === m.id)).filter((c) => wanted.has(c.stage)) };
   }
   return out;
 }
 
-function moduleChecks(P, f, m, questions) {
+function moduleChecks(P, f, m, questions, cards = []) {
   const g = P.data;
   const terms = f.terms.get(m.id);
   const n = terms.length;
@@ -231,6 +240,8 @@ function moduleChecks(P, f, m, questions) {
     every("ontology", "Every class has a definition", classes.filter((c) => !(f.text(c, SKOS("definition")) || f.text(c, RDFS("comment")))), classes, "classes"),
     none("ontology", "Every property says what it is used for and what its value is", f.propertiesWithoutDomainOrRange(m)),
     none("ontology", "No class that can never have members", never),
+    ...(cards.length ? [check("ontology", "Every test card holds", cards.every((r) => r.outcome === "holds"),
+      `${cards.filter((r) => r.outcome === "holds").length} of ${cards.length} hold`, cards.filter((r) => r.outcome !== "holds").slice(0, 5).map((r) => r.text))] : []),
     check("knowledge-graph", "Every competency question has a query that answers it", questions.length > 0 && answered === questions.length,
       questions.length ? `${answered} of ${questions.length} answered` : "no questions yet"),
     check("knowledge-graph", "Example data shows the ontology in use", examples, examples ? "example data files in the questions" : "none yet", [], true),

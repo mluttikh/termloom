@@ -346,6 +346,17 @@ class SiteBuilder:
             v.range = [self.in_words(r, root) for r in sorted(g.objects(s, RDFS.range), key=str)]
         return v
 
+    def test_cards(self) -> dict[str, list[dict]]:
+        """Per module, its test cards as the engine checked them (editor/testcards.js), each step of the why linked
+        to the page of what it is about."""
+        from .engine import analyze
+
+        out: dict[str, list[dict]] = {}
+        for r in analyze(self.p).get("tests", []):
+            why = [{"text": w["text"], "url": self.ref(URIRef(w["focus"]), "../").url if w.get("focus") else ""} for w in r["why"]]
+            out.setdefault(r["module"], []).append({**r, "why": why})
+        return out
+
     def class_tree(self, module: Module, root: str) -> list[TreeNode]:
         from .ontology import module_of
 
@@ -490,6 +501,7 @@ class SiteBuilder:
 
         questions = run_questions(self.p)
         ready = readiness(self.p, questions=questions)
+        cards = self.test_cards()
         from .spreadsheet import column_help, export, write_xlsx
 
         for item in modules:
@@ -501,7 +513,7 @@ class SiteBuilder:
             inds = sorted((o for o in onto.values() if o.kind == "individual" and o.module and o.module.id == m.id),
                           key=lambda o: o.label.lower())
             self.render("module.html", f"m/{m.id}.html", module=m, tree=self.tree(m, "../"), count=item["count"],
-                        readiness=ready.get(m.id), questions=questions.get(m.id, []),
+                        readiness=ready.get(m.id), questions=questions.get(m.id, []), tests=cards.get(m.id, []),
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
                         sheet=sheet)

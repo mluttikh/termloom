@@ -73,6 +73,7 @@ async function main() {
   snapshotFiles = new Map(Object.entries(snapshot.files));
   views = new Map(Object.entries(snapshot.views || {}));
   externalTexts = snapshot.external || {};
+  testCards = snapshot.tests || [];
   document.title = `Editor · ${S.title}`;
   $("#ed-title").textContent = `${S.title} · Editor`;
   if (S.mode === "local") $("#ed-title").removeAttribute("href");
@@ -794,6 +795,7 @@ let checksWorker = null;
 let rulesInfo = null; // rules.json: what each rule means
 let questionResults = {}; // per module, the competency questions' results [{status, data}], for readiness
 let questionsLoaded = false;
+let testCards = []; // the test cards in questions/<module>.yaml ([{text, module, file}]), checked by the engine
 let rowsCache = null; // { version, issues, changed, rows }
 
 const isViewPath = (p) => /^views\/[a-z0-9][a-z0-9-]*\.json$/.test(p);
@@ -804,7 +806,7 @@ function readState(text) {
 
 /** The engine's problems with the files as they are now, and each module's readiness (checks.js, in a
  * worker): {issues, readiness}, the same as `termloom validate` finds, except the checks that need other
- * tools (SHACL, competency questions). Null if the browser can't run it. */
+ * tools (SHACL, competency questions' queries). Null if the browser can't run it. */
 function projectChecks() {
   if (checksRun && checksRun.version === V.version) return checksRun.promise;
   const shapeDirs = ((S.shapes && S.shapes.dirs) || []).map((d) => d + "/");
@@ -823,7 +825,7 @@ function projectChecks() {
         resolve(e.data.error ? null : e.data.result);
       };
       checksWorker.addEventListener("message", answer);
-      checksWorker.postMessage({ id, payload: { settings: S, files, external: externalTexts, questions: questionResults } });
+      checksWorker.postMessage({ id, payload: { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards } });
     } catch {
       resolve(null);
     }

@@ -7,6 +7,11 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Test cards.** Plain sentences in `questions/<module>.yaml` about what the ontology must say: `- test:
+  Every Pallet is a Shipping unit`, *No Pallet is a Container*, *Every Shipment has shipper exactly 1
+  Shipper*. Each holds, doesn't follow yet (what to model next), contradicts the ontology, or can't be
+  checked, with the steps of why. Checked on every change by `termloom validate` (rule `test-card`), in
+  the editor and in readiness; listed on the module's page on the website.
 - **The Network** (`site.network: true`, off by default): every term and class on the website as a dot,
   linked as they are connected and laid out when the website is built so that each module forms a
   cluster, coloured for what needs attention (on its own, no definition), status, module or last change.

@@ -53,6 +53,9 @@ as expected is a warning, and a query that can't run is an error. `termloom read
 module's page show each question as answered (✓), not answered (✗), failing (!) or without a query
 yet (–).
 
+The same file holds the module's [test cards](test-cards.md): plain sentences about what the
+model itself must say, such as *Every Pallet is a Shipping unit*.
+
 ## Tips
 
 - Start with the questions, before the classes. Ask the domain experts what they need to find out,

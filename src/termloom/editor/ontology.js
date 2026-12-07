@@ -1037,7 +1037,7 @@ export function valueProblem(o, rng, names = {}) {
 // -- why a class can never have members ------------------------------------------------------------------
 
 /** Each class's own rules (restrictions it is a subclass of), as {owner, prop, kind, n, filler}. */
-function ownRules(g, owner) {
+export function ownRules(g, owner) {
   const out = [];
   for (const r of g.objects(iri(owner), RDFS("subClassOf"))) {
     if (r.t !== "bnode") continue;

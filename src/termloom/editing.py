@@ -18,7 +18,7 @@ from .namespaces import STATUSES
 
 EDITOR_DIR = Path(__file__).parent / "editor"
 SITE_STATIC = Path(__file__).parent / "templates" / "site" / "static"
-EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
+EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
 
 
 def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
@@ -77,8 +77,9 @@ def module_files(config: Config) -> list[Path]:
 
 
 def snapshot(config: Config) -> dict:
-    """The Turtle of every module file, the saved views, and the Turtle of the external ontologies, which
-    the checks engine needs to run in the browser (snapshot.json)."""
+    """The Turtle of every module file, the saved views, the test cards, and the Turtle of the external
+    ontologies, which the checks engine needs to run in the browser (snapshot.json)."""
+    from .pipeline import load_tests
     from .views import read_views
 
     external = {}
@@ -87,7 +88,7 @@ def snapshot(config: Config) -> dict:
         if path.is_file():
             external[Path(e.file).as_posix()] = path.read_text(encoding="utf-8")
     return {"files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
-            "views": read_views(config), "external": external}
+            "views": read_views(config), "tests": load_tests(config), "external": external}
 
 
 def external_data(config: Config) -> dict:

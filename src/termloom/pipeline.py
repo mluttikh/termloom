@@ -126,13 +126,11 @@ class Result:
         return {"question": self.question, "status": self.status, "detail": self.detail}
 
 
-def load_questions(cfg: Config) -> tuple[list[Question], list[str]]:
-    """The competency questions of every module, and the problems with the files."""
+def _question_files(cfg: Config, problems: list[str]):
+    """(module id, file, [items]) for each questions file that can be read; problems with the others."""
     folder = cfg.root / QUESTIONS_DIR
-    questions: list[Question] = []
-    problems: list[str] = []
     if not folder.is_dir():
-        return questions, problems
+        return
     modules = {m.id for m in cfg.modules}
     for path in sorted(folder.glob("*.y*ml")):
         rel = f"{QUESTIONS_DIR}/{path.name}"
@@ -149,9 +147,32 @@ def load_questions(cfg: Config) -> tuple[list[Question], list[str]]:
         if not isinstance(items, list):
             problems.append(f"{rel} should be a list of questions.")
             continue
+        yield path.stem, rel, items
+
+
+def load_tests(cfg: Config) -> list[dict]:
+    """The test cards of every module: the items `- test: Every Pallet is a Shipping unit` in the questions
+    files, as [{text, module, file}]. The engine checks them (editor/testcards.js)."""
+    out = []
+    for module, rel, items in _question_files(cfg, []):
+        for item in items:
+            if isinstance(item, dict) and isinstance(item.get("test"), str) and item["test"].strip():
+                out.append({"text": item["test"].strip(), "module": module, "file": rel})
+    return out
+
+
+def load_questions(cfg: Config) -> tuple[list[Question], list[str]]:
+    """The competency questions of every module, and the problems with the files (test cards aside)."""
+    questions: list[Question] = []
+    problems: list[str] = []
+    for module, rel, items in _question_files(cfg, problems):
         for i, item in enumerate(items, 1):
             if isinstance(item, str):
                 item = {"question": item}
+            if isinstance(item, dict) and "test" in item:
+                if not isinstance(item["test"], str) or not item["test"].strip() or set(item) - {"test"}:
+                    problems.append(f"{rel}, item {i}: a test card is one sentence, `- test: Every X is a Y`.")
+                continue
             if not isinstance(item, dict) or not str(item.get("question", "")).strip():
                 problems.append(f"{rel}, question {i}: needs 'question'.")
                 continue
@@ -165,7 +186,7 @@ def load_questions(cfg: Config) -> tuple[list[Question], list[str]]:
             if missing:
                 problems.append(f"{rel}, question {i}: the example data {', '.join(missing)} doesn't exist.")
                 continue
-            questions.append(Question(path.stem, rel, str(item["question"]).strip(), str(item.get("query") or "").strip(),
+            questions.append(Question(module, rel, str(item["question"]).strip(), str(item.get("query") or "").strip(),
                                       expect, data))
     return questions, problems
 

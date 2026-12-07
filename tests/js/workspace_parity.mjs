@@ -5,5 +5,5 @@ import { checkProject } from "../../src/termloom/editor/checks.js";
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 const { settings, snapshot, questions } = JSON.parse(input);
-const { issues, readiness } = checkProject({ settings, files: snapshot.files, external: snapshot.external, questions });
+const { issues, readiness } = checkProject({ settings, files: snapshot.files, external: snapshot.external, questions, tests: snapshot.tests });
 process.stdout.write(JSON.stringify({ issues, readiness }));
