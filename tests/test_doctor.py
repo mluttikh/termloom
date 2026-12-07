@@ -34,6 +34,8 @@ def healthy(**changes):
         "rules/branches/gh-pages": (200, [{"type": "non_fast_forward", "ruleset_source_type": "Organization", "ruleset_id": 7},
                                           {"type": "required_signatures", "ruleset_source_type": "Organization", "ruleset_id": 7}]),
         "rulesets/7": (200, {"name": "All branches"}),
+        "rules/branches/main": (200, [{"type": "required_status_checks", "parameters": {"required_status_checks": [
+            {"context": "Steward approval"}]}}]),
         "rules/branches/edit%2Fprobe": (200, [{"type": "non_fast_forward", "ruleset_source_type": "Organization", "ruleset_id": 7}]),
         "actions/permissions": (200, {"enabled": True, "allowed_actions": "selected"}),
         "actions/permissions/selected-actions": (200, {"github_owned_allowed": True}),
@@ -68,6 +70,12 @@ def test_healthy_repository(config):
     assert any("Nothing stops the workflows" in m for m in by_status(checks, OK))
     assert any("editor can save" in m for m in by_status(checks, OK))
     assert any("is online" in m for m in by_status(checks, OK))
+    assert any("Major changes need the steward's approval" in m for m in by_status(checks, OK))
+
+
+def test_steward_approval_not_required(config):
+    checks = run(config, healthy(**{"rules/branches/main": (200, [])}))
+    assert any("without the steward's approval" in m for m in by_status(checks, WARN)), render(config, checks)
 
 
 def test_locked_down_company_repository(config):

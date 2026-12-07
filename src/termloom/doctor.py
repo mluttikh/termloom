@@ -30,6 +30,7 @@ WORKFLOWS = {
     "accept-suggestion.yml": "Accept suggestion",
     "notify-senders.yml": "Notify senders",
     "release.yml": "Release",
+    "steward-approval.yml": "Steward approval",
 }
 # Branch rules and what they mean for publishing to gh-pages with signed, forward-only API commits.
 RULES_FINE = {
@@ -112,6 +113,7 @@ class Doctor:
         if self.cfg.site_publishing == "branch":
             self.check_branch_rules()
         self.check_editor_branches()
+        self.check_steward_approval()
         self.check_actions()
         self.check_runs()
         self.check_website()
@@ -280,6 +282,27 @@ class Doctor:
                      "'termloom edit' on a computer is not affected.", admin=True)
         else:
             self.add(area, OK, "The website's editor can save to its own branches (edit/...).")
+
+    def check_steward_approval(self):
+        """With stewards, the main branch should require the 'Steward approval' check (termloom route)."""
+        area = "Steward approval"
+        stewards = [m for m in self.cfg.modules if m.steward]
+        if not stewards:
+            self.add(area, INFO, "No module has a steward, so every change needs only the repository's own approvals.",
+                     "Set modules[].steward in ontology.yaml to have major changes approved by a module's steward.")
+            return
+        status, rules = self.get(f"rules/branches/{self.cfg.github.branch}")
+        if status != 200:
+            self.add(area, SKIP, f"Could not read the rules for {self.cfg.github.branch} ({rules}).")
+            return
+        required = {c.get("context") for r in rules if r.get("type") == "required_status_checks"
+                    for c in (r.get("parameters") or {}).get("required_status_checks", [])}
+        if "Steward approval" in required:
+            self.add(area, OK, f"Major changes need the steward's approval before they reach {self.cfg.github.branch}.")
+        else:
+            self.add(area, WARN, f"Major changes can reach {self.cfg.github.branch} without the steward's approval: the "
+                     "'Steward approval' check isn't required.", "Repository Settings → Rules → Rulesets: require the "
+                     f"status check 'Steward approval' on {self.cfg.github.branch}.", admin=not self.is_admin)
 
     def check_actions(self):
         area = "GitHub Actions"

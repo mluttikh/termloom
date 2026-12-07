@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Minor and major changes.** Every pull request is sorted automatically: minor changes add without
+  changing what anything means (synonyms, examples, notes, mappings, translations, new draft terms),
+  major ones change meaning or structure (names and definitions, moving, rules, statuses, removing,
+  stage promotions). The checks comment says which under *Who reviews this*; the new **Steward
+  approval** workflow labels the pull request and, for a major change, fails until the steward of each
+  module it touches has approved it. `termloom route` says the same on your computer, `termloom
+  codeowners` writes `.github/CODEOWNERS` from the stewards (the checks keep it current), and `termloom
+  doctor` says whether the check is required.
 - **termloom's own reasoner.** The checks now work out what follows from the ontology, without Java:
   the classes each class and individual is a kind (or member) of through rules, full definitions,
   domains, ranges, sub-properties and property chains, and the classes that can never have members or

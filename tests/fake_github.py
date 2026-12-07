@@ -31,6 +31,11 @@ class FakeGitHub:
         self.permissions: dict[str, str] = {}  # login -> admin/write/read
         self.dispatches: list[tuple[str, dict]] = []
         self.block_pull_requests = False  # "Allow GitHub Actions to create ... pull requests" is off
+        self.reviews: dict[int, list[dict]] = {}  # pull request -> its reviews, oldest first
+        self.teams: dict[str, set[str]] = {}  # "org/team" -> logins
+
+    def review(self, pr: int, login: str, state: str = "APPROVED") -> None:
+        self.reviews.setdefault(pr, []).append({"user": {"login": login}, "state": state})
 
     def open_issue(self, body, title="", labels=(), user="someone", user_id=0) -> int:
         n = self._next_issue
@@ -49,6 +54,12 @@ class FakeGitHub:
         assert headers["Authorization"].startswith("Bearer ")
         u = urlparse(url)
         path = u.path[len(urlparse(self.api).path):]
+        m = re.fullmatch(r"/orgs/([^/]+)/teams/([^/]+)/memberships/([^/]+)", path)
+        if m:
+            self.calls.append((method, path))
+            if m.group(3) in self.teams.get(f"{m.group(1)}/{m.group(2)}", ()):
+                return 200, json.dumps({"state": "active", "role": "member"}).encode()
+            return 404, b'{"message": "Not Found"}'
         prefix = f"/repos/{self.repo}"
         assert path == prefix or path.startswith(prefix + "/"), path
         route = path[len(prefix) + 1:]
@@ -186,10 +197,12 @@ class FakeGitHub:
             return (200, self.issue(int(m.group(1)))) if int(m.group(1)) in self.issues else (404, {"message": "Not Found"})
         m = re.fullmatch(r"issues/(\d+)/labels/(.+)", route)
         if method == "DELETE" and m:
-            labels = self.issue_labels.get(int(m.group(1)), set())
-            if m.group(2) not in labels:
+            from urllib.parse import unquote
+
+            labels, name = self.issue_labels.get(int(m.group(1)), set()), unquote(m.group(2))
+            if name not in labels:
                 return 404, {"message": "Label does not exist"}
-            labels.discard(m.group(2))
+            labels.discard(name)
             return 200, []
         m = re.fullmatch(r"collaborators/([^/]+)/permission", route)
         if method == "GET" and m:
@@ -213,6 +226,10 @@ class FakeGitHub:
                              "head": {"ref": data["head"]}, "base": {"ref": data["base"]},
                              "html_url": f"https://github.example/{self.repo}/pull/{n}"}
             return 201, self.pulls[n]
+        m = re.fullmatch(r"pulls/(\d+)/reviews", route)
+        if method == "GET" and m:
+            page = int(dict(p.split("=") for p in query.split("&")).get("page", 1)) if query else 1
+            return 200, self.reviews.get(int(m.group(1)), []) if page == 1 else []
         m = re.fullmatch(r"pulls/(\d+)", route)
         if method == "PATCH" and m:
             self.pulls[int(m.group(1))].update(data)

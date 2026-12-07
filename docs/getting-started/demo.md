@@ -44,5 +44,7 @@ Things to try:
 - Open `questions/shipping.yaml`: its test cards, such as *No Pallet is a Container*, are checked on
   every change. Add `- test: Every Pallet is a Container` and run `termloom validate`: it contradicts
   the ontology, and the website's *Shipping* page says why.
+- Add a synonym to a term and run `termloom route --base HEAD`: a minor change. Change its definition
+  and run it again: now it is major, and needs the approval of the steward of its module.
 
 Put everything back with `git checkout .` afterwards.

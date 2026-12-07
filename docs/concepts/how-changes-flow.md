@@ -35,6 +35,8 @@ text. Under *What this change does* it says, in sentences, what the change does 
 statements: [test cards](../guides/engineers/test-cards.md) whose outcome changes (*The test "No
 Pallet is a Container" now contradicts the ontology*), new test cards, and what each changed class is
 now, or no longer, a kind of, with the rules that come with it. Each has a *Why* with the steps.
+Under *Who reviews this* it says whether the change is **minor** (it adds without changing what
+anything means) or **major** (it changes meaning or structure), and so who approves it.
 Problems appear in the comment and next to the lines in the pull request's *Files* tab. Errors
 make the check fail, and a [branch rule](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 requiring the check then blocks merging.
@@ -49,5 +51,6 @@ request with `Closes #N` (as accepted suggestions are) is closed, and its author
 ## Who decides
 
 Write access to the repository is the permission to change the vocabulary. Stewards are assigned the
-feedback for their modules; with a `CODEOWNERS` file, GitHub can also require their approval for
-pull requests that touch their module's folder.
+feedback for their modules, and GitHub asks them to review pull requests that touch their module
+(`termloom codeowners`). A major change needs their approval: the **Steward approval** check fails
+until they give it. See [Approve major changes](../guides/stewards/approval.md).

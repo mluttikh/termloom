@@ -283,6 +283,7 @@ def cmd_readiness(args) -> int:
 def cmd_diff(args) -> int:
     from .diff import compute_changes, proposal_effects, render_effects, render_markdown
     from .pipeline import QUESTIONS_DIR, load_tests
+    from .routing import render_route
     from .project import files_at_revision, load_project, load_project_at_revision
 
     cfg = _config(args)
@@ -303,6 +304,80 @@ def cmd_diff(args) -> int:
     effects = render_effects(proposal_effects(base, head, changes, tests_before, tests_after))
     if effects:
         print(effects)
+    print(render_route(cfg, _route(cfg, base, head, changes, args.base, args.head)))
+    return 0
+
+
+def _route(cfg, base, head, changes, base_rev: str, head_rev: str | None):
+    from .project import changed_paths, text_at_revision
+    from .routing import route
+
+    return route(base, head, changes, changed_paths(cfg, base_rev, head_rev),
+                 text_at_revision(cfg, base_rev, "ontology.yaml"), text_at_revision(cfg, head_rev, "ontology.yaml"))
+
+
+def cmd_route(args) -> int:
+    """Minor or major, and whose approval a major change needs; with --pr, label the pull request, and
+    with --check, fail while a steward's approval is missing (the required check 'Steward approval')."""
+    import json
+
+    from .diff import compute_changes
+    from .github_api import GitHubAPI, GitHubError
+    from .project import load_project, load_project_at_revision
+    from .routing import MAJOR, missing_approvals, render_route, set_label
+
+    cfg = _config(args)
+    try:
+        base = load_project_at_revision(cfg, args.base)
+        head = load_project_at_revision(cfg, args.head) if args.head else load_project(cfg)
+        r = _route(cfg, base, head, compute_changes(base, head), args.base, args.head)
+    except RuntimeError as exc:
+        print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(r.to_dict(cfg), indent=2, ensure_ascii=False))
+    else:
+        print(render_route(cfg, r).rstrip())
+    if not args.pr:
+        return 0
+    try:
+        api = GitHubAPI.from_env(cfg)
+        if args.label and r.reasons:
+            set_label(api, args.pr, r.level)
+        missing = missing_approvals(cfg, r, api, args.pr) if args.check else []
+    except GitHubError as exc:
+        print(f"Error: GitHub: {exc}", file=sys.stderr)
+        return 2
+    if missing:
+        print(f"\nWaiting for the approval of the steward of {', '.join(missing)}: this {MAJOR} change "
+              "changes meaning or structure.", file=sys.stderr)
+        return 1
+    if args.check and r.level == MAJOR:
+        print("\nThe stewards have approved it.")
+    return 0
+
+
+def cmd_codeowners(args) -> int:
+    """Write .github/CODEOWNERS from the modules' stewards (--check: say whether it is current)."""
+    from .routing import CODEOWNERS, codeowners
+
+    cfg = _config(args)
+    path = cfg.root / CODEOWNERS
+    want = codeowners(cfg)
+    has_stewards = any(m.steward for m in cfg.modules)
+    current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if args.check:
+        if current == want or (not has_stewards and not current):
+            print(f"{CODEOWNERS} is current.")
+            return 0
+        print(f"{CODEOWNERS} doesn't match the stewards in ontology.yaml: run 'termloom codeowners'.", file=sys.stderr)
+        return 1
+    if not has_stewards:
+        print("No module has a steward (modules[].steward in ontology.yaml): nothing to write.")
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(want, encoding="utf-8")
+    print(f"Wrote {CODEOWNERS}: " + ", ".join(f"{m.id} \u2192 {m.steward}" for m in cfg.modules if m.steward))
     return 0
 
 
@@ -1021,10 +1096,24 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--format", default="text", choices=["text", "json"], help="text for people, json for tools")
     s.set_defaults(func=cmd_readiness)
 
-    s = sub.add_parser("diff", help="summarise changes against a Git revision, and what they do (test cards, consequences)")
+    s = sub.add_parser("diff", help="summarise changes against a Git revision, what they do (test cards, consequences) "
+                       "and who reviews them")
     s.add_argument("--base", required=True, help="the revision to compare with, e.g. origin/main")
     s.add_argument("--head", help="Git revision (default: working tree)")
     s.set_defaults(func=cmd_diff)
+
+    s = sub.add_parser("route", help="is a change minor or major, and whose approval does it need (module stewards)")
+    s.add_argument("--base", required=True, help="the revision to compare with, e.g. origin/main")
+    s.add_argument("--head", help="Git revision (default: working tree)")
+    s.add_argument("--format", default="text", choices=["text", "json"], help="text for people, json for tools")
+    s.add_argument("--pr", help="the pull request's number (needs GITHUB_TOKEN)")
+    s.add_argument("--label", action="store_true", help="label the pull request 'minor change' or 'major change'")
+    s.add_argument("--check", action="store_true", help="fail while a major change waits for a steward's approval")
+    s.set_defaults(func=cmd_route)
+
+    s = sub.add_parser("codeowners", help="write .github/CODEOWNERS from the modules' stewards")
+    s.add_argument("--check", action="store_true", help="only say whether it is current (exit 1 if not)")
+    s.set_defaults(func=cmd_codeowners)
 
     for name, func, helptext in (("build", cmd_build, "build the static website"),
                                  ("serve", cmd_serve, "build and preview the website locally")):

@@ -262,6 +262,35 @@ def files_at_revision(config: Config, rev: str, folder: str) -> dict[str, str]:
     return out
 
 
+def changed_paths(config: Config, base: str, head: str | None = None) -> list[str]:
+    """The project's files that differ between `base` and `head` (default: the working tree, with new
+    files), relative to the project, with forward slashes."""
+    root = config.root.resolve()
+    top = Path(_git(root, "rev-parse", "--show-toplevel").strip())
+    names = _git(top, "diff", "--name-only", base, *([head] if head else []), "--", str(root)).splitlines()
+    if not head:
+        names += _git(top, "ls-files", "--others", "--exclude-standard", "--", str(root)).splitlines()
+    out = set()
+    for name in names:
+        rel = (top / name).relative_to(root)
+        if not any(part in IGNORED_DIRS for part in rel.parts[:-1]):
+            out.add(rel.as_posix())
+    return sorted(out)
+
+
+def text_at_revision(config: Config, rev: str | None, path: str) -> str:
+    """A project file's text at a Git revision (None: the working tree); "" if it isn't there."""
+    if rev is None:
+        f = config.root / path
+        return f.read_text(encoding="utf-8") if f.is_file() else ""
+    root = config.root.resolve()
+    top = Path(_git(root, "rev-parse", "--show-toplevel").strip())
+    try:
+        return _git(top, "show", f"{rev}:{(root / path).relative_to(top).as_posix()}")
+    except RuntimeError:
+        return ""
+
+
 def _git(cwd: Path, *args: str) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
     if result.returncode != 0:

@@ -1,0 +1,249 @@
+"""Who reviews a change: minor or major, and the stewards whose approval a major change needs.
+
+Every change is classified automatically. **Minor** changes add to what is there without changing what it
+means: synonyms, examples, notes, related terms, mappings, translations (names and definitions in other
+languages), a new draft term or individual, competency questions and test cards, saved views, review
+campaigns. **Major** changes change meaning or structure: a name or definition in the main language, a
+broader term or class (moving), rules and other axioms, a status (approving, deprecating), removing
+anything, a new class or property, a module's stage (promotion), SHACL rules, settings, and files termloom
+doesn't know. A major change needs the approval of the steward of each module it touches
+(`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
+
+`termloom codeowners` writes .github/CODEOWNERS from the same stewards, so GitHub asks them to review.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import quote
+
+import yaml
+from rdflib import Literal, URIRef
+from rdflib.namespace import DCTERMS, RDFS, SKOS
+
+from .config import Config
+from .diff import SubjectChange, _entity, _field_name
+from .namespaces import STATUS_NAMES, STATUSES
+from .project import LoadedProject
+
+MINOR, MAJOR = "minor", "major"
+MINOR_PREDICATES = {
+    SKOS.altLabel: "a synonym", SKOS.hiddenLabel: "a hidden synonym", SKOS.example: "an example",
+    SKOS.scopeNote: "a scope note", SKOS.editorialNote: "an editorial note", SKOS.changeNote: "a change note",
+    SKOS.historyNote: "a history note", SKOS.note: "a note", SKOS.related: "a related term",
+    RDFS.seeAlso: "a link", SKOS.exactMatch: "a mapping", SKOS.closeMatch: "a mapping", SKOS.broadMatch: "a mapping",
+    SKOS.narrowMatch: "a mapping", SKOS.relatedMatch: "a mapping", DCTERMS.source: "a source",
+}
+LANGUAGE_PREDICATES = {SKOS.prefLabel: "the name", RDFS.label: "the name", SKOS.definition: "the definition",
+                       RDFS.comment: "the description"}
+MAJOR_STATUSES = {STATUSES["approved"], STATUSES["deprecated"], STATUSES["withdrawn"]}
+MINOR_FOLDERS = ("questions/", "views/", "reviews/")
+CODEOWNERS = ".github/CODEOWNERS"
+LABELS = {MINOR: ("minor change", "C2E0C6", "Adds without changing meaning: one approval"),
+          MAJOR: ("major change", "F9D0C4", "Changes meaning or structure: the module's steward approves")}
+
+
+@dataclass
+class Reason:
+    level: str
+    text: str
+    module: str = ""  # the module's id, "" when it isn't one module's
+
+
+@dataclass
+class Route:
+    reasons: list[Reason] = field(default_factory=list)
+
+    @property
+    def level(self) -> str:
+        return MAJOR if any(r.level == MAJOR for r in self.reasons) else MINOR
+
+    def modules(self, level: str = MAJOR) -> list[str]:
+        return sorted({r.module for r in self.reasons if r.level == level and r.module})
+
+    def to_dict(self, config: Config) -> dict:
+        return {"level": self.level, "reasons": [r.__dict__ for r in self.reasons],
+                "stewards": {m: config.module(m).steward for m in self.modules()}}
+
+
+def _module(project: LoadedProject, s: URIRef) -> str:
+    path = project.file_of(s)
+    m = project.config.module_for_path(path) if path else None
+    return m.id if m else ""
+
+
+def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange) -> list[Reason]:
+    """Why one resource's change is minor or major, in words."""
+    project = base if ch.kind == "removed" else head
+    name, what, module = project.label(ch.subject), _entity(project, ch.subject), _module(project, ch.subject)
+    lang = head.config.default_language
+    if ch.kind == "removed":
+        return [Reason(MAJOR, f"removes the {what} {name}", module)]
+    if ch.kind == "added":
+        statuses = ch.added.get(URIRef("http://www.w3.org/ns/adms#status"), set())
+        if what in ("term", "individual") and not (statuses & MAJOR_STATUSES):
+            return [Reason(MINOR, f"adds the draft {what} {name}", module)]
+        return [Reason(MAJOR, f"adds the {what} {name}" + (" as approved" if statuses & MAJOR_STATUSES else ""), module)]
+    out: list[Reason] = []
+    for p in sorted(set(ch.added) | set(ch.removed), key=str):
+        values = ch.added.get(p, set()) | ch.removed.get(p, set())
+        verb = "adds" if p not in ch.removed else "removes" if p not in ch.added else "changes"
+        if p in MINOR_PREDICATES:
+            out.append(Reason(MINOR, f"{verb} {MINOR_PREDICATES[p]} {'to' if verb == 'adds' else 'of'} {name}", module))
+        elif p in LANGUAGE_PREDICATES:
+            main = [o for o in values if not isinstance(o, Literal) or (o.language or lang) == lang]
+            level = MAJOR if main else MINOR
+            out.append(Reason(level, f"changes {LANGUAGE_PREDICATES[p]} of {name}" if main
+                              else f"translates {LANGUAGE_PREDICATES[p]} of {name}", module))
+        elif str(p).endswith("#status"):
+            new = ch.added.get(p, set())
+            level = MAJOR if (new | ch.removed.get(p, set())) & MAJOR_STATUSES else MINOR  # approving or un-approving
+            words = ", ".join(STATUS_NAMES.get(o, str(o)) for o in sorted(new, key=str)) or "none"
+            out.append(Reason(level, f"sets the status of {name} to {words}", module))
+        elif p in (SKOS.broader, SKOS.topConceptOf, RDFS.subClassOf, SKOS.inScheme, RDFS.isDefinedBy):
+            out.append(Reason(MAJOR, f"moves {name} (its {'broader terms' if p == SKOS.broader else 'place'})", module))
+        else:
+            out.append(Reason(MAJOR, f"changes the {_field_name(head, p)} of {name}", module))
+    return out
+
+
+def _stages(text: str) -> dict[str, str]:
+    try:
+        data = yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        return {}
+    return {str(m.get("id")): str(m.get("stage", "")) for m in data.get("modules") or [] if isinstance(m, dict)}
+
+
+def classify_files(config: Config, paths: list[str], settings_before: str = "", settings_after: str = "") -> list[Reason]:
+    """Reasons for changed files outside the modules' Turtle (whose content classify_subject reads)."""
+    out: list[Reason] = []
+    modules = [(m.path.rstrip("/") + "/", m.id) for m in config.modules]
+    for path in sorted(paths):
+        if path.endswith(".ttl") and any(path.startswith(prefix) for prefix, _ in modules):
+            continue  # its statements are classified one by one
+        if path == "ontology.yaml":
+            before, after = _stages(settings_before), _stages(settings_after)
+            for m in sorted(set(before) | set(after)):
+                if before.get(m) != after.get(m) and m in before and m in after:
+                    out.append(Reason(MAJOR, f"moves the module {m} to the stage {after[m] or 'none'}", m))
+            if settings_before != settings_after and not any(r.text.startswith("moves the module") for r in out):
+                out.append(Reason(MAJOR, "changes the settings (ontology.yaml)"))
+            continue
+        folder = next((f for f in MINOR_FOLDERS if path.startswith(f)), "")
+        if folder:
+            stem = Path(path).stem
+            module = stem if folder == "questions/" and any(m.id == stem for m in config.modules) else ""
+            out.append(Reason(MINOR, f"changes {path}", module))
+        elif path.startswith("shapes/"):
+            out.append(Reason(MAJOR, f"changes the SHACL rules ({path})"))
+        else:
+            out.append(Reason(MAJOR, f"changes {path}, which isn't part of the vocabulary"))
+    return out
+
+
+def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange], paths: list[str],
+          settings_before: str = "", settings_after: str = "") -> Route:
+    reasons = [r for ch in changes for r in classify_subject(base, head, ch)]
+    reasons += classify_files(head.config, paths, settings_before, settings_after)
+    seen, unique = set(), []
+    for r in reasons:
+        if (r.level, r.text) not in seen:
+            seen.add((r.level, r.text))
+            unique.append(r)
+    return Route(unique)
+
+
+def render_route(config: Config, r: Route) -> str:
+    """The section of the pull request's comment that says who reviews it."""
+    majors = [x for x in r.reasons if x.level == MAJOR]
+    lines = ["### Who reviews this", ""]
+    if not r.reasons:
+        lines.append("Nothing to review in the vocabulary.")
+        return "\n".join(lines) + "\n"
+    if not majors:
+        lines.append("**Minor change**: it adds without changing what anything means, so one approval is enough.")
+    else:
+        who = []
+        for m in r.modules():
+            steward = config.module(m).steward
+            who.append(f"{config.module(m).title} ({steward})" if steward else f"{config.module(m).title} (no steward set)")
+        lines.append("**Major change**: it changes meaning or structure, so "
+                     + (f"the steward of {', '.join(who)} approves it." if who else "a maintainer approves it."))
+    lines.append("")
+    shown = majors or r.reasons
+    lines += [f"- It {x.text}." for x in shown[:12]]
+    if len(shown) > 12:
+        lines.append(f"- And {len(shown) - 12} more.")
+    return "\n".join(lines) + "\n"
+
+
+# -- approval -------------------------------------------------------------------------------------------
+
+def _approvers(api, number: int | str) -> set[str]:
+    """The people whose latest review of the pull request approves it (lower-case logins)."""
+    latest: dict[str, str] = {}
+    for review in api.paginate(f"pulls/{number}/reviews"):
+        user = (review.get("user") or {}).get("login", "").lower()
+        if user and review.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            latest[user] = review["state"]
+    return {u for u, s in latest.items() if s == "APPROVED"}
+
+
+def _is_steward(api, steward: str, login: str) -> bool:
+    name = steward.lstrip("@")
+    if "/" not in name:
+        return name.lower() == login
+    org, team = name.split("/", 1)
+    from .github_api import GitHubError
+
+    try:
+        m = api.request("GET", f"/orgs/{org}/teams/{team}/memberships/{login}")
+    except GitHubError:
+        return False
+    return bool(m) and m.get("state") == "active"
+
+
+def missing_approvals(config: Config, r: Route, api, number: int | str) -> list[str]:
+    """For a major change: the modules whose steward hasn't approved the pull request (in words)."""
+    if r.level != MAJOR:
+        return []
+    approvers = _approvers(api, number)
+    missing = []
+    for m in r.modules():
+        module = config.module(m)
+        if not module.steward:
+            continue  # no steward: the repository's own rules decide
+        if not any(_is_steward(api, module.steward, a) for a in approvers):
+            missing.append(f"{module.title} ({module.steward})")
+    return missing
+
+
+def set_label(api, number: int | str, level: str) -> None:
+    from .github_api import GitHubError, ensure_label
+
+    name, color, description = LABELS[level]
+    other = LABELS[MAJOR if level == MINOR else MINOR][0]
+    ensure_label(api, name, color, description)
+    api.request("POST", f"issues/{number}/labels", {"labels": [name]})
+    try:
+        api.request("DELETE", f"issues/{number}/labels/{quote(other)}")
+    except GitHubError:
+        pass  # it didn't have it
+
+
+# -- CODEOWNERS -----------------------------------------------------------------------------------------
+
+def codeowners(config: Config) -> str:
+    """.github/CODEOWNERS: each module's folder and questions file, owned by its steward."""
+    lines = ["# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again.",
+             "# GitHub asks a module's steward to review a pull request that touches the module. Which changes",
+             "# need the steward's approval (major ones) is the 'Steward approval' check's (termloom route).", ""]
+    for m in config.modules:
+        if not m.steward:
+            continue
+        owner = m.steward if m.steward.startswith("@") else "@" + m.steward
+        lines.append(f"/{m.path.strip('/')}/ {owner}")
+        lines.append(f"/questions/{m.id}.yaml {owner}")
+    return "\n".join(lines) + "\n"

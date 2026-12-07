@@ -1,0 +1,67 @@
+# Approve major changes
+
+Not every change needs the same care. termloom sorts every pull request into one of two kinds, by
+what it changes:
+
+| Minor: one approval is enough | Major: the module's steward approves |
+|---|---|
+| a synonym, an example, a scope note or other note | a name or definition in the main language |
+| a related term, a mapping, a link, a source | moving a term or class (its broader terms or classes) |
+| a name or definition in another language | rules and other statements about classes and properties |
+| a new draft term or individual | a new class or property, or an approved term |
+| competency questions and test cards, saved views, review campaigns | a status (approving, deprecating, withdrawing, or back to draft) |
+| | removing anything |
+| | a module's stage (promotion), SHACL rules, the settings, other files |
+
+A pull request with one major change is major. Removing a synonym is minor; removing a term is
+major.
+
+## On the pull request
+
+The checks comment says which it is and why, under *Who reviews this*:
+
+```text
+Major change: it changes meaning or structure, so the steward of Shipping (@ann) approves it.
+
+- It changes the definition of Carrier.
+- It sets the status of Pallet to approved.
+```
+
+The **Steward approval** workflow labels the pull request *minor change* or *major change*. For a
+major change, its check fails until the steward of every module it touches has approved the pull
+request on GitHub (*Files changed* → *Review changes* → *Approve*). If the steward later asks for
+changes, the check fails again. A minor change passes at once; the repository's own rules (for
+example: one approval) still apply to it.
+
+Run it on your own computer to see what a change will need:
+
+```bash
+termloom route --base origin/main
+```
+
+## Set it up
+
+1. Give each module a steward in `ontology.yaml`: a GitHub user or team.
+
+    ```yaml
+    modules:
+      - id: shipping
+        steward: "@ann"            # or a team: "@acme/shipping-experts"
+    ```
+
+2. Run `termloom codeowners`. It writes `.github/CODEOWNERS`, so GitHub asks the steward to review
+   every pull request that touches their module. Commit it. The checks fail when it no longer
+   matches `ontology.yaml`.
+3. Make **Steward approval** a required check on `main`: repository *Settings* → *Rules* →
+   *Rulesets* → *Require status checks to pass* → add *Steward approval*. Without that, the check
+   shows the steward's approval is missing but doesn't block merging. `termloom doctor` says whether
+   it is required.
+
+Don't also turn on *Require review from Code Owners*: that makes the steward approve every change,
+minor ones too.
+
+A steward that is a team needs one more thing. The workflow's own token can't see who is in a team, so
+add a repository secret `TERMLOOM_ORG_TOKEN`, a token that can read the organisation's teams
+(`read:org`). Without it, an approval by a team member doesn't count.
+
+A module without a steward has no extra check: the repository's own rules decide.

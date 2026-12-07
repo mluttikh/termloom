@@ -1,0 +1,8 @@
+# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again.
+# GitHub asks a module's steward to review a pull request that touches the module. Which changes
+# need the steward's approval (major ones) is the 'Steward approval' check's (termloom route).
+
+/vocab/shipping/ @mluttikh
+/questions/shipping.yaml @mluttikh
+/vocab/warehousing/ @mluttikh
+/questions/warehousing.yaml @mluttikh

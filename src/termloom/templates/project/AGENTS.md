@@ -67,6 +67,8 @@ termloom import-csv glossary.csv --module <module>
 termloom add-class --module <module> --term <term id> --subclass-of "Broader class"
 termloom add-property --module <module> --label "has owner" --domain <Class> --range <Class or datatype>
 termloom diff --base origin/main     # plain-language summary of your change
+termloom route --base origin/main    # minor or major, and whose approval it needs
+termloom codeowners                  # after changing a steward in ontology.yaml
 termloom merge -o ../all.ttl         # one file for Protégé etc.; afterwards: termloom split ../all.ttl
 termloom tidy --dry-run              # what it takes to give every term its own file
 termloom build && open dist/site/index.html
@@ -84,7 +86,7 @@ the others (and on pull requests on `suggestion/issue-<n>` branches, if asked) l
 1. Read the suggestion and the term file (`vocab/<module>/<id>.ttl`).
 2. Make the smallest change that addresses it; keep the expert's wording where it is accurate.
 3. Open a pull request whose description says, in plain language, what changed and includes
-   `Closes #<issue>`. Ask the module steward (see `ontology.yaml`) to review.
+   `Closes #<issue>`. Ask the module steward (see `ontology.yaml`) to review; a major change needs their approval.
 4. Never merge your own pull request. If the request is unclear or conflicts with other terms,
    comment on the issue instead of guessing.
 

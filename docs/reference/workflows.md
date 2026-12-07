@@ -104,3 +104,14 @@ Opens a tracking issue for each review campaign in reviews/, keeps its progress 
 - **Runs on:** `push` to main, `schedule` (17 5 * * *), `workflow_dispatch`
 - **Permissions:** `contents: read`, `issues: write`
 - **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
+
+## Steward approval
+
+File: `steward-approval.yml`
+
+Every change to the vocabulary is minor (it adds without changing meaning: a synonym, an example, a translation, a draft term) or major (it changes meaning or structure: a definition, moving, rules, a status, removing, a module's stage). A major change needs the approval of the steward of each module it touches (modules[].steward in ontology.yaml). This check says which, labels the pull request, and fails until they have approved. Make it required: repository Settings > Rules > Rulesets > Require status checks to pass > "Steward approval" ('termloom doctor' says whether it is). A steward that is a team (@org/team): add a secret TERMLOOM_ORG_TOKEN that can read the organisation's teams (read:org), as the workflow's own token can't.
+
+- **Runs on:** `pull_request` (opened, synchronize, reopened, ready_for_review), `pull_request_review` (submitted, dismissed)
+- **Permissions:** `contents: read`, `pull-requests: write`
+- **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
+- **Secrets:** `TERMLOOM_ORG_TOKEN`

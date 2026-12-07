@@ -258,7 +258,7 @@ termloom readiness [--format {text,json}] [module]
 
 ## diff
 
-Summarise changes against a Git revision, and what they do (test cards, consequences)
+Summarise changes against a Git revision, what they do (test cards, consequences) and who reviews them.
 
 ```
 termloom diff --base BASE [--head HEAD]
@@ -268,6 +268,36 @@ termloom diff --base BASE [--head HEAD]
 | --- | --- |
 | `--base` `BASE` | The revision to compare with, e.g. origin/main. |
 | `--head` `HEAD` | Git revision (default: working tree) |
+
+## route
+
+Is a change minor or major, and whose approval does it need (module stewards)
+
+```
+termloom route --base BASE [--head HEAD] [--format {text,json}] [--pr PR] [--label] \
+    [--check]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--base` `BASE` | The revision to compare with, e.g. origin/main. |
+| `--head` `HEAD` | Git revision (default: working tree) |
+| `--format` `FORMAT` | Text for people, json for tools. One of: `text`, `json`. Default: `text`. |
+| `--pr` `PR` | The pull request's number (needs GITHUB_TOKEN) |
+| `--label` | Label the pull request 'minor change' or 'major change'. |
+| `--check` | Fail while a major change waits for a steward's approval. |
+
+## codeowners
+
+Write .github/CODEOWNERS from the modules' stewards.
+
+```
+termloom codeowners [--check]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--check` | Only say whether it is current (exit 1 if not) |
 
 ## build
 

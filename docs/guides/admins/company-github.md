@@ -150,6 +150,9 @@ allowed networks, like GitHub itself. If personal access tokens are restricted, 
 - Rulesets that cover all branches don't require pull requests for `gh-pages` (or use
   `site.publishing: actions`).
 - GitHub's own actions are allowed (and, on Enterprise Server, available).
+- With module stewards: a ruleset on `main` that requires the status check *Steward approval*, and,
+  for stewards that are teams, a secret `TERMLOOM_ORG_TOKEN` that can read the organisation's teams.
+  See [Approve major changes](../stewards/approval.md).
 - Optional: *Allow GitHub Actions to create and approve pull requests*, so accepted suggestions are
   opened as pull requests automatically (otherwise the steward opens them with one click).
 - Runners: GitHub-hosted, or self-hosted with bash, git and Python 3.11+; with an IP allow list,

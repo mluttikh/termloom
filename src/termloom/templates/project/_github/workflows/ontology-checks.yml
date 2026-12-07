@@ -71,6 +71,10 @@ jobs:
         if: always()
         run: termloom fmt --check
 
+      - name: Code owners
+        if: always()
+        run: termloom codeowners --check
+
       - name: Validation
         if: always()
         run: termloom validate --format github

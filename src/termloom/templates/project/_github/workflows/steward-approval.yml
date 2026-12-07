@@ -1,0 +1,52 @@
+name: Steward approval
+
+# Every change to the vocabulary is minor (it adds without changing meaning: a synonym, an example, a
+# translation, a draft term) or major (it changes meaning or structure: a definition, moving, rules, a
+# status, removing, a module's stage). A major change needs the approval of the steward of each module it
+# touches (modules[].steward in ontology.yaml). This check says which, labels the pull request, and fails
+# until they have approved. Make it required: repository Settings > Rules > Rulesets > Require status
+# checks to pass > "Steward approval" ('termloom doctor' says whether it is).
+# A steward that is a team (@org/team): add a secret TERMLOOM_ORG_TOKEN that can read the organisation's
+# teams (read:org), as the workflow's own token can't.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  TERMLOOM_SPEC: ${{ vars.TERMLOOM_SPEC || '__TERMLOOM_SPEC__' }}
+  PIP_INDEX: ${{ vars.PIP_INDEX_URL }}
+
+jobs:
+  steward-approval:
+    name: Steward approval
+    runs-on: ${{ fromJSON(vars.TERMLOOM_RUNS_ON || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        if: vars.TERMLOOM_SETUP_PYTHON != 'false'
+        with:
+          python-version: "3.12"
+      - name: Install termloom
+        run: |
+          python3 -m venv "$RUNNER_TEMP/termloom"
+          if [ -n "$PIP_INDEX" ]; then export PIP_INDEX_URL="$PIP_INDEX"; fi
+          "$RUNNER_TEMP/termloom/bin/python" -m pip install --quiet "$TERMLOOM_SPEC"
+          echo "$RUNNER_TEMP/termloom/bin" >> "$GITHUB_PATH"
+
+      - name: Minor or major, and the stewards' approval
+        env:
+          GITHUB_TOKEN: ${{ secrets.TERMLOOM_ORG_TOKEN || github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR: ${{ github.event.pull_request.number }}
+          # Pull requests from forks get a read-only token: they are routed, but not labelled.
+          LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && '--label' || '' }}
+        run: termloom route --base "origin/$BASE_REF" --head HEAD --pr "$PR" $LABEL --check
