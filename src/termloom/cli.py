@@ -167,6 +167,8 @@ def cmd_new_from_pattern(args) -> int:
         print(f"  {mark} row {i['row'] + 1}: {i['label'] or '(no name)'}" + (f" ({i['id']})" if i["id"] else ""))
         for p in i["problems"]:
             print(f"      - {p}")
+        for n in i["notes"][:1] if not i["problems"] else []:
+            print(f"      ~ {n}")
     if not plan["items"]:
         print("The spreadsheet has no rows.", file=sys.stderr)
         return 1

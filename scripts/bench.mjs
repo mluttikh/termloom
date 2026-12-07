@@ -10,6 +10,7 @@ import { Ontology } from "../src/termloom/editor/ontology.js";
 import { facetRows, facetCounts, filterRows } from "../src/termloom/editor/facets.js";
 import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
+import { similarNames } from "../src/termloom/editor/duplicates.js";
 import { lensFigure, edgesOf } from "../src/termloom/editor/lens.js";
 import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
 import { consequences } from "../src/termloom/editor/consequences.js";
@@ -79,6 +80,10 @@ export function measure([terms, classes, properties]) {
   });
   out.assist = ms((i) => definitionHelp(V, O, { key: SETTINGS.baseIri + "t42", kind: "term", label: "term 42",
     definition: `A term number 12 that ${i}`, parents: V.terms.get(SETTINGS.baseIri + "t42").broader }));
+  // The near-duplicate guard: its index of every name (once per version of the files), then while a new
+  // term's name is typed, with a typo that matches a name nearly.
+  out.similarFirst = ms(() => { V._names = null; similarNames(V, O, ["term 4242"], { kind: "term" }); }, 3);
+  out.similar = ms((i) => similarNames(V, O, [`trem 42${i}`], { kind: "term" }));
   // Lens: the Connections picture of a class (with its rules), of a term, and of a top class (many below it).
   out.lens = ms((i) => { lensFigure(V, O, ONS + "C42", ctx); lensFigure(V, O, SETTINGS.baseIri + `t${42 + i}`, ctx); lensFigure(V, O, ONS + "C0", ctx); });
   // Map: every term as an icicle (the tree, its layout and a colour mode), as the Map opens.

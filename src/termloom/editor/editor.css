@@ -389,3 +389,4 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 .ed-pattern-results li.bad { color: var(--bad, #cf222e); }
 .ed-pattern-results li.bad ul { color: var(--ink); font-size: 0.9rem; }
 .ed-inline select { margin-left: 6px; }
+.ed-similar-box { margin: -6px 0 10px; } .ed-similar-box:empty { display: none; }

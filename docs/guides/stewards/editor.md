@@ -186,6 +186,15 @@ and **Download as SVG** saves it as a picture for a document or slide.
 If someone else changed a term while you were editing it, your save is refused and the form shows the
 latest version, so no work is overwritten silently.
 
+## Is it there already?
+
+While you type a new term's name (or a new class's), the form lists terms that may be the same one:
+with the same words in another order or form (*Containers, shipping* and *Shipping container*), with
+that name among their other names, or spelled a letter or two differently. If one of them is what you
+mean, add to it (an other name, a better definition) instead of making a second term. The same names
+in another module are listed too; the exact same name in the same module can't be saved at all.
+Pattern rows get the same warning.
+
 ## Move a term to another module
 
 Choose another **Module** on the form and save. The term keeps its identifier, so links to it keep

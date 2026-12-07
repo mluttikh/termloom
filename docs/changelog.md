@@ -7,6 +7,10 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Near-duplicate guard.** A new term's or class's form, and each row of a pattern, lists those that
+  may be the same: the same words in another order or form (singular, plural, accents, punctuation), an
+  other name, or a spelling a letter or two apart, in any language and any module. See
+  [Is it there already?](guides/stewards/editor.md#is-it-there-already)
 - **Pattern forms.** A pattern in `patterns/` describes a kind of term or class to make many of, such
   as *a shipment by one transport mode*: fields to fill in, and the name, definition, other names,
   parents and (for classes) definition and rules with those fields in them. In the editor, a module's

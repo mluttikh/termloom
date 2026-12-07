@@ -34,6 +34,8 @@ const BUDGETS = {
   page: [50, "opening a class's page (Read mode)"],
   preview: [30, "Edit mode's summary of a class, while typing"],
   assist: [16, "the definition assistant, while typing"],
+  similarFirst: [150, "the near-duplicate guard's index of every name (once after each change of the files)"],
+  similar: [16, "the near-duplicate guard, while a new name is typed"],
   lens: [100, "Lens: the Connections pictures of a class, a term and a top class"],
   map: [150, "the Map of every term: its tree, layout and colours"],
   network: [4000, "the Network of every term and class: its links and layout (once, when the website is built)"],

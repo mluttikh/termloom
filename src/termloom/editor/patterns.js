@@ -13,6 +13,7 @@
 // Pure, without the DOM.
 import { Vocabulary, slugify } from "./model.js";
 import { Ontology, classId } from "./ontology.js";
+import { similarNames } from "./duplicates.js";
 
 const KINDS = ["text", "term", "class", "individual", "property"];
 const FILTERS = { lower: (s) => s.toLowerCase(), upper: (s) => s.toUpperCase(), capital: (s) => s.charAt(0).toUpperCase() + s.slice(1) };
@@ -184,6 +185,9 @@ export function fillPattern(V, O, pattern, rows, { module = "" } = {}) {
       continue;
     }
     for (const c of check) (c.level === "error" ? problems : notes).push(c.message);
+    const near = similarNames(V, O, [...Object.values(form.labels), ...Object.values(form.synonyms || form.otherNames || {}).flat()],
+      { kind: pattern.creates, module: mod, limit: 3 });
+    if (near.length) notes.unshift(`Is it one of these? ${near.map((x) => `${x.name} (${x.why})`).join("; ")}.`);
     const key = id.toLowerCase();
     if (ids.has(key)) problems.push(`Row ${ids.get(key)} makes the same identifier, "${id}".`);
     if (names.has(label.toLowerCase())) problems.push(`Row ${names.get(label.toLowerCase())} makes the same name, "${label}".`);

@@ -20,6 +20,7 @@ import { consequences, proposalEffects } from "./consequences.js";
 import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody } from "./reviewroom.js";
 import { Graph } from "./store.js";
 import { readPattern, fillPattern } from "./patterns.js";
+import { similarNames } from "./duplicates.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -1679,11 +1680,31 @@ function ontologySection(form, ro) {
     ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newclass=${form.module}&term=${encodeURIComponent(editor.id)}`) }, "+ Model as a class"));
 }
 
+/** The near-duplicate guard on a new term's or class's form: those with nearly the same name already. */
+function similarWarning(form) {
+  if (!form.isNew || !editor.dirty || !["term", "class", undefined].includes(form.kind)) return [];
+  const kind = editor.onto ? "class" : "term";
+  if (editor.onto && form.kind !== "class") return [];
+  const names = [...Object.values(form.labels || {}), ...Object.values(form.synonyms || form.otherNames || {}).flat()];
+  const found = similarNames(V, O, names, { kind, module: form.module });
+  if (!found.length) return [];
+  return [h("li", { class: "warning ed-similar" }, `Is it one of these? There ${found.length === 1 ? "is" : "are"} already: `,
+    ...found.flatMap((x, k) => [k ? "; " : "", h("a", { href: `#${pageHash(x.iri)}&read`, target: "_blank" }, x.name),
+      ` (${x.module ? moduleTitle(x.module) + ", " : ""}${x.why})`]),
+    ". If so, add to that one instead of making a new one.")];
+}
+
 function updateFormState() {
   if (!editor || !editor.saveBtn) return;
   const problems = (editor.onto ? ontoProblems() : V.check(editor.form, editor.id)).filter((p) => editor.dirty || p.level === "error" || !editor.form.isNew);
   const shown = editor.dirty || editor.attempted ? problems : problems.filter((p) => p.level === "warning" && !editor.form.isNew);
   editor.problemsEl.replaceChildren(...shown.map((p) => h("li", { class: p.level }, p.message)));
+  const nameField = document.querySelector('.ed-form [data-field="label"]');
+  if (nameField) { // under the name, where it is seen while the name is typed
+    let box = nameField.parentElement.querySelector(":scope > .ed-similar-box");
+    if (!box) { box = h("ul", { class: "ed-problems ed-similar-box", "aria-live": "polite" }); nameField.after(box); }
+    box.replaceChildren(...similarWarning(editor.form));
+  }
   document.querySelectorAll(".ed-form [aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
   for (const p of shown.filter((x) => x.level === "error")) {
     document.querySelector(`.ed-form [data-field="${p.field}"] :is(input, textarea, select)`)?.setAttribute("aria-invalid", "true");
