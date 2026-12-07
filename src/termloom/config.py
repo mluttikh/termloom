@@ -70,6 +70,12 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("feedback.notify", "false", "Offer an email field on the website's forms, so senders hear about replies and "
      "when their feedback is closed. Needs email set up in the feedback bot and the notify-senders workflow; see "
      "[Feedback bot](../guides/admins/feedback-bot.md#email-notifications)."),
+    ("review.waiting_days", "5", "Working days a suggestion or pull request may wait for a decision. After that it "
+     "is escalated: to the module's steward, and when it waited twice as long (or the module has none) to "
+     "`review.escalate_to`. The Workspace shows how long each has waited. See "
+     "[Approve major changes](../guides/stewards/approval.md#waiting-too-long)."),
+    ("review.escalate_to", '""', "GitHub user (`@name`) or team who decides what waited too long with the steward: "
+     "the maintainers. Empty: only the steward is asked."),
     ("external[].prefix", "(required)", "Short name of an ontology or vocabulary used read-only, such as `schema`. "
      "Its classes, properties and terms are in `external/<prefix>.ttl`; add one with `termloom external add`."),
     ("external[].namespace", "(required)", "The start of its identifiers, such as `https://schema.org/`."),
@@ -207,6 +213,12 @@ class FeedbackConfig:
 
 
 @dataclass
+class ReviewConfig:
+    waiting_days: int = 5  # working days a suggestion or pull request may wait for a decision
+    escalate_to: str = ""  # who is asked after the steward (the maintainers): @user or @org/team
+
+
+@dataclass
 class IndividualsConfig:
     iri: str = ""  # namespace of individuals; "" = <base_iri>id/ (or .../id/ next to a base_iri ending in /def/)
     prefix: str = ""  # "" = <prefix>id
@@ -289,6 +301,7 @@ class Config:
     site_publishing: str = "branch"  # branch: gh-pages branch with previews; actions: official site only
     site_network: bool = False  # the Network on the website (network.html)
     feedback: FeedbackConfig = field(default_factory=FeedbackConfig)
+    review: ReviewConfig = field(default_factory=ReviewConfig)
     ontology: OntologyConfig = field(default_factory=OntologyConfig)
     individuals: IndividualsConfig = field(default_factory=IndividualsConfig)
     external: list[External] = field(default_factory=list)
@@ -478,6 +491,14 @@ def load_config(root: Path | None = None) -> Config:
                           "ANTHROPIC_API_KEY; never put the key itself in ontology.yaml")
     if ai_config.provider == "openai" and not ai_config.model:
         raise ConfigError("ai.model is required for the 'openai' provider")
+    rv = raw.get("review") or {}
+    try:
+        waiting = int(rv.get("waiting_days", 5))
+    except (TypeError, ValueError):
+        waiting = 0
+    if waiting < 1:
+        raise ConfigError("review.waiting_days must be a whole number of working days, 1 or more")
+    review = ReviewConfig(waiting_days=waiting, escalate_to=str(rv.get("escalate_to") or "").strip())
     reasoner = str(raw.get("reasoner") or "").strip().lower()
     if reasoner not in ("", "hermit", "elk"):
         raise ConfigError(f"reasoner must be 'hermit' or 'elk', not '{reasoner}'")
@@ -502,6 +523,7 @@ def load_config(root: Path | None = None) -> Config:
         feedback=FeedbackConfig(endpoint=str(fb.get("endpoint", "") or ""),
                                 turnstile_site_key=str(fb.get("turnstile_site_key", "") or ""),
                                 notify=bool(fb.get("notify", False))),
+        review=review,
         ontology=ontology,
         individuals=individuals,
         external=external,

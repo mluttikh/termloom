@@ -1,0 +1,44 @@
+name: Waiting
+
+# Every working day: suggestions (feedback issues) and pull requests that have waited longer than
+# review.waiting_days working days (ontology.yaml, default 5) for a decision are escalated, once per
+# step: first the steward of their module is asked, then, after twice as long or for a module without a
+# steward, review.escalate_to. Each gets the label "waiting too long" and a comment that mentions them;
+# a pull request also asks them to review.
+on:
+  schedule:
+    - cron: "23 6 * * 1-5"   # working days, early in the morning (UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: waiting
+
+env:
+  TERMLOOM_SPEC: ${{ vars.TERMLOOM_SPEC || 'termloom @ git+https://github.com/mluttikh/termloom' }}
+  PIP_INDEX: ${{ vars.PIP_INDEX_URL }}
+
+jobs:
+  escalate:
+    runs-on: ${{ fromJSON(vars.TERMLOOM_RUNS_ON || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        if: vars.TERMLOOM_SETUP_PYTHON != 'false'
+        with:
+          python-version: "3.12"
+      - name: Install termloom
+        run: |
+          python3 -m venv "$RUNNER_TEMP/termloom"
+          if [ -n "$PIP_INDEX" ]; then export PIP_INDEX_URL="$PIP_INDEX"; fi
+          "$RUNNER_TEMP/termloom/bin/python" -m pip install --quiet "$TERMLOOM_SPEC"
+          echo "$RUNNER_TEMP/termloom/bin" >> "$GITHUB_PATH"
+      - name: Escalate what waited too long
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          termloom waiting --escalate --format markdown | tee -a "$GITHUB_STEP_SUMMARY"

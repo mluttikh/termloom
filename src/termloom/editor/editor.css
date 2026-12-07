@@ -338,3 +338,11 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .lens-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lens-keep { margin: 6px 0 0; color: var(--muted); }
 .lens-keep .ed-btn.link { padding: 0; }
+
+/* Waiting for a decision (Workspace) */
+.ed-waiting { list-style: none; padding: 0; margin: .25rem 0 1rem; }
+.ed-waiting li { padding: .2rem 0; }
+.ed-age { display: inline-block; min-width: 4.5rem; margin-right: .5rem; padding: 0 .4rem; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-size: .8rem; text-align: center; }
+.ed-waiting li.over .ed-age { background: #fde7c8; color: #7a4100; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .ed-waiting li.over .ed-age { background: #5a3a10; color: #ffd9a8; } }

@@ -115,3 +115,13 @@ Every change to the vocabulary is minor (it adds without changing meaning: a syn
 - **Permissions:** `contents: read`, `pull-requests: write`
 - **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
 - **Secrets:** `TERMLOOM_ORG_TOKEN`
+
+## Waiting
+
+File: `waiting.yml`
+
+Every working day: suggestions (feedback issues) and pull requests that have waited longer than review.waiting_days working days (ontology.yaml, default 5) for a decision are escalated, once per step: first the steward of their module is asked, then, after twice as long or for a module without a steward, review.escalate_to. Each gets the label "waiting too long" and a comment that mentions them; a pull request also asks them to review.
+
+- **Runs on:** `schedule` (23 6 * * 1-5), `workflow_dispatch`
+- **Permissions:** `contents: read`, `issues: write`, `pull-requests: write`
+- **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`

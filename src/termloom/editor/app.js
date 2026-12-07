@@ -870,18 +870,20 @@ function renderWelcome() {
   const todo = h("div", { class: "ed-queues", "aria-busy": "true" }, h("p", { class: "muted" }, "Checking the project…"));
   const byRule = h("div", {});
   const saved = h("div", {});
+  const wait = h("div", {});
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" },
     h("h1", {}, "Workspace"),
     h("p", { class: "ed-sub" }, "What needs doing, the saved views and the modules. Press ", h("kbd", {}, `${MOD}K`), " to find anything. ",
       !B ? "Sign in to make changes." : B.kind === "github"
         ? "What you save is your own draft, which only you see; nothing changes in the published vocabulary until you submit it for review and a maintainer accepts it."
         : "Changes are saved straight into the project's files."),
-    h("h2", {}, "To do"), todo, byRule, saved,
+    h("h2", {}, "To do"), todo, byRule, wait, saved,
     h("h2", {}, "Modules"),
     h("div", { class: "cards" }, S.modules.map((m) => h("a", { class: "card", href: `#module=${m.id}` },
       h("h3", {}, m.title), h("p", { class: "muted" }, `${m.stageLabel || ""}${m.stageLabel ? " · " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""}`))))));
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
   drawSavedViews(saved, rowsNow);
+  drawWaiting(wait);
   Promise.all([projectChecks(), loadRules()]).then(([result, rules]) => {
     const issues = result ? result.issues : null;
     if (lastHash !== at || !todo.isConnected) return;
@@ -897,6 +899,28 @@ function renderWelcome() {
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),
         h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`))))) : "");
     drawSavedViews(saved, rows);
+  });
+}
+
+/** "Waiting for a decision": open suggestions and pull requests, longest first, with how many working days
+ * each has waited; those over review.waiting_days stand out (they are escalated: termloom waiting). */
+let waitingList = null; // the backend's answer, read once per session
+function drawWaiting(box) {
+  if (!B || !B.waiting) return;
+  if (!waitingList) waitingList = B.waiting(S.modules).catch(() => null);
+  waitingList.then((items) => {
+    if (!items || !items.length || !box.isConnected) return;
+    const limit = (S.review && S.review.waitingDays) || 5;
+    const over = items.filter((w) => w.days > limit).length;
+    const shown = items.slice(0, 8);
+    box.replaceChildren(h("h2", {}, "Waiting for a decision"),
+      h("p", { class: "muted small" }, `${items.length} open; the aim is a decision within ${limit} working days. `,
+        over ? `${over} waited longer: they are escalated, first to the module's steward, then to the maintainers.` : "None waited longer."),
+      h("ul", { class: "ed-waiting" }, shown.map((w) => h("li", { class: w.days > limit ? "over" : null },
+        h("span", { class: "ed-age", title: `Opened ${day(w.created)}` }, `${w.days} ${w.days === 1 ? "day" : "days"}`),
+        h("a", { href: w.url, target: "_blank", rel: "noopener" }, w.title.replace(/^\[[^\]]*\]\s*/, "")),
+        h("small", { class: "muted" }, ` · ${w.kind}${w.module ? ` · ${moduleTitle(w.module)}` : ""}`)))),
+      items.length > shown.length ? h("p", { class: "muted small" }, `And ${items.length - shown.length} more.`) : "");
   });
 }
 

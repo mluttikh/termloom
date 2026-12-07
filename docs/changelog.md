@@ -7,6 +7,10 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Waiting for a decision.** The Workspace lists open suggestions and pull requests, longest waiting
+  first, in working days. The new **Waiting** workflow escalates what waits longer than
+  `review.waiting_days` (default 5): first the module's steward is asked, then, after twice as long,
+  `review.escalate_to`, each once, with the label *waiting too long*. `termloom waiting` lists them.
 - **Minor and major changes.** Every pull request is sorted automatically: minor changes add without
   changing what anything means (synonyms, examples, notes, mappings, translations, new draft terms),
   major ones change meaning or structure (names and definitions, moving, rules, statuses, removing,

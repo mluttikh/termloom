@@ -11,7 +11,7 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 - [Handle feedback](stewards/feedback.md)
 - [Accept suggestions](stewards/suggestions.md)
 - [Run a review campaign](stewards/reviews.md)
-- [Approve major changes](stewards/approval.md): minor changes need one approval, major ones the module's steward
+- [Approve major changes](stewards/approval.md): minor changes need one approval, major ones the module's steward; and what waited too long
 - [Use the editor](stewards/editor.md)
 - [Work in a spreadsheet](stewards/spreadsheets.md): export a module, change it in Excel, import the changes
 - [Publish and preview](stewards/publishing.md)

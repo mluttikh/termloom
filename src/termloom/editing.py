@@ -18,7 +18,7 @@ from .namespaces import STATUSES
 
 EDITOR_DIR = Path(__file__).parent / "editor"
 SITE_STATIC = Path(__file__).parent / "templates" / "site" / "static"
-EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "questions.js", "el.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
+EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "questions.js", "el.js", "waiting.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
 
 
 def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
@@ -55,6 +55,7 @@ def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
         "stages": STAGES,
         "siteUrl": public_url(config),
         "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
+        "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         # Outside services: off unless the project switched them on (lookups in ontology.yaml).
         "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies},
@@ -135,6 +136,7 @@ class LocalEditor:
     def __init__(self, config: Config):
         self.cfg = config
         self._feedback: dict | None = None
+        self._waiting: dict | None = None
 
     def resolve(self, rel: str) -> Path:
         """Only term and ontology files may be read or written: .ttl files inside a module folder, but not the
@@ -256,6 +258,22 @@ class LocalEditor:
                 except (GitHubError, OSError):
                     pass
         return self._feedback
+
+    def waiting(self) -> dict:
+        """Open suggestions and pull requests, by how long they have waited for a decision (waiting.py), when the
+        project is on GitHub and a token can read them. Read once per editing session."""
+        if self._waiting is None:
+            from .github_api import GitHubError, login
+            from .waiting import waiting
+
+            self._waiting = {"available": False, "items": []}
+            api = login(self.cfg) if self.cfg.github.enabled else None
+            if api is not None:
+                try:
+                    self._waiting = {"available": True, "items": [w.to_dict() for w in waiting(self.cfg, api)]}
+                except (GitHubError, OSError):
+                    pass
+        return self._waiting
 
     def questions(self) -> dict:
         """The competency questions' results per module, as the checks engine takes them for readiness. Their
@@ -389,6 +407,8 @@ def make_handler(editor: LocalEditor, port: int):
                     self.send_json({"commits": editor.history(parse_qs(url.query).get("path", [""])[0])})
                 elif p == "/edit/api/feedback":
                     self.send_json(editor.feedback())
+                elif p == "/edit/api/waiting":
+                    self.send_json(editor.waiting())
                 else:
                     self.static(p)
             except EditError as e:

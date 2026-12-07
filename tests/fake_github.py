@@ -34,13 +34,23 @@ class FakeGitHub:
         self.reviews: dict[int, list[dict]] = {}  # pull request -> its reviews, oldest first
         self.teams: dict[str, set[str]] = {}  # "org/team" -> logins
 
+    def open_pull(self, title, files=(), created="2026-01-05T09:00:00Z", draft=False, labels=()) -> int:
+        """A pull request that is also an issue (its number), as on GitHub."""
+        n = self.open_issue("", title, labels, created=created)
+        self.issues[n]["pull_request"] = {"url": ""}
+        self.pulls[n] = {"number": n, "title": title, "body": "", "state": "open", "draft": draft, "created_at": created,
+                         "head": {"ref": f"pr-{n}"}, "base": {"ref": "main"}, "files": list(files),
+                         "html_url": f"https://github.example/{self.repo}/pull/{n}"}
+        return n
+
     def review(self, pr: int, login: str, state: str = "APPROVED") -> None:
         self.reviews.setdefault(pr, []).append({"user": {"login": login}, "state": state})
 
-    def open_issue(self, body, title="", labels=(), user="someone", user_id=0) -> int:
+    def open_issue(self, body, title="", labels=(), user="someone", user_id=0, created="2026-01-05T09:00:00Z") -> int:
         n = self._next_issue
         self._next_issue += 1
         self.issues[n] = {"number": n, "title": title, "body": body, "state": "open", "state_reason": None,
+                          "created_at": created,
                           "user": {"login": user, "id": user_id},
                           "html_url": f"https://github.example/{self.repo}/issues/{n}"}
         self.issue_labels[n] = set(labels)
@@ -213,8 +223,18 @@ class FakeGitHub:
 
             q = {k: v[0] for k, v in parse_qs(query).items()}
             owner = self.repo.split("/")[0]
-            return 200, [p for p in self.pulls.values() if p["state"] == q.get("state", "open")
-                         and (not q.get("head") or q["head"] == f"{owner}:{p['head']['ref']}")]
+            found = [{**p, "labels": [{"name": x} for x in sorted(self.issue_labels.get(p["number"], ()))]}
+                     for p in self.pulls.values() if p["state"] == q.get("state", "open")
+                     and (not q.get("head") or q["head"] == f"{owner}:{p['head']['ref']}")]
+            return 200, found if int(q.get("page", 1)) == 1 else []
+        m = re.fullmatch(r"pulls/(\d+)/files", route)
+        if method == "GET" and m:
+            page = int(dict(p.split("=") for p in query.split("&")).get("page", 1)) if query else 1
+            return 200, [{"filename": f} for f in self.pulls[int(m.group(1))].get("files", [])] if page == 1 else []
+        m = re.fullmatch(r"pulls/(\d+)/requested_reviewers", route)
+        if method == "POST" and m:
+            self.pulls[int(m.group(1))].setdefault("requested", []).append(data)
+            return 201, {}
         if route == "pulls" and method == "POST":
             if self.block_pull_requests:
                 return 403, {"message": "GitHub Actions is not permitted to create or approve pull requests."}

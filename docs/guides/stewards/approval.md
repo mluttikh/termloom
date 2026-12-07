@@ -65,3 +65,31 @@ add a repository secret `TERMLOOM_ORG_TOKEN`, a token that can read the organisa
 (`read:org`). Without it, an approval by a team member doesn't count.
 
 A module without a steward has no extra check: the repository's own rules decide.
+
+## Waiting too long
+
+A suggestion or pull request should get a decision within **5 working days**. Change that with
+`review.waiting_days` in `ontology.yaml`. The editor's Workspace lists what waits under *Waiting for a
+decision*, longest first, and how many working days each has waited. Weekends don't count.
+
+What waits longer is escalated by the **Waiting** workflow, every working day, and each step happens
+once:
+
+1. After `waiting_days`, the steward of its module is asked in a comment (for a pull request, also
+   as a reviewer), and it gets the label *waiting too long*.
+2. After twice as long, or straight away for a module without a steward, `review.escalate_to` is
+   asked: the maintainers, as a user or a team.
+
+```yaml
+review:
+  waiting_days: 5
+  escalate_to: "@acme/vocabulary-maintainers"
+```
+
+A suggestion counts as decided once it is labelled *accepted* (its pull request then waits instead),
+*wontfix*, *duplicate* or *invalid*, or is closed. Draft pull requests don't wait. To see the list on
+your computer (with a GitHub token):
+
+```bash
+termloom waiting
+```

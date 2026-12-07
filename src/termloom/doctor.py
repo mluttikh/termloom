@@ -31,6 +31,7 @@ WORKFLOWS = {
     "notify-senders.yml": "Notify senders",
     "release.yml": "Release",
     "steward-approval.yml": "Steward approval",
+    "waiting.yml": "Waiting",
 }
 # Branch rules and what they mean for publishing to gh-pages with signed, forward-only API commits.
 RULES_FINE = {

@@ -287,6 +287,20 @@ termloom route --base BASE [--head HEAD] [--format {text,json}] [--pr PR] [--lab
 | `--label` | Label the pull request 'minor change' or 'major change'. |
 | `--check` | Fail while a major change waits for a steward's approval. |
 
+## waiting
+
+Open suggestions and pull requests, by how long they have waited for a decision; --escalate asks the steward, then review.escalate_to.
+
+```
+termloom waiting [--format {text,markdown,json}] [--escalate] [--today TODAY]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--format` `FORMAT` | Text, markdown or json. One of: `text`, `markdown`, `json`. Default: `text`. |
+| `--escalate` | Comment on what waited too long, once per step (needs GITHUB_TOKEN with issues and pull requests: write) |
+| `--today` `TODAY` | Count up to this date instead of today (YYYY-MM-DD) |
+
 ## codeowners
 
 Write .github/CODEOWNERS from the modules' stewards.

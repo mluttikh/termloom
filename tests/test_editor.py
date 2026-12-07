@@ -324,3 +324,23 @@ def test_saving_classes_written_by_hand_loses_nothing(config):
     assert not any(k.startswith(("follows from", "same as", "nothing has it")) for k in driver)  # now fields
     assert "other direction: the other direction of to:drives" in driver
     assert "used for: to:Vehicle or Lorry" in driver  # only named classes are fields
+
+
+def test_local_editor_says_what_waits(config, monkeypatch):
+    """The Workspace's "Waiting for a decision", from waiting.py, with a token that can read GitHub."""
+    import sys
+
+    from termloom.editing import LocalEditor
+    from termloom.github_api import GitHubAPI
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from fake_github import FakeGitHub
+
+    gh = FakeGitHub(repo="acme/test-vocab")
+    gh.open_issue("x", "[Change] Truck", ["feedback", "module:fleet"], created="2026-01-05T09:00:00Z")
+    monkeypatch.setattr("termloom.github_api.login", lambda cfg: GitHubAPI(gh.api, "t", gh.repo, gh))
+    got = LocalEditor(config).waiting()
+    assert got["available"] and [(w["title"], w["module"], w["created"]) for w in got["items"]] == [
+        ("[Change] Truck", "fleet", "2026-01-05")]
+    monkeypatch.setattr("termloom.github_api.login", lambda cfg: None)
+    assert LocalEditor(config).waiting() == {"available": False, "items": []}

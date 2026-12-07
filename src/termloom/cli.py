@@ -357,6 +357,36 @@ def cmd_route(args) -> int:
     return 0
 
 
+def cmd_waiting(args) -> int:
+    """Open suggestions and pull requests, longest waiting first; with --escalate, ask who is next."""
+    import json
+    from datetime import date
+
+    from .github_api import GitHubAPI, GitHubError
+    from .waiting import escalate, render, waiting
+
+    cfg = _config(args)
+    try:
+        today = date.fromisoformat(args.today) if args.today else None
+    except ValueError:
+        print(f"Error: --today must be a date like 2026-12-07, not '{args.today}'.", file=sys.stderr)
+        return 2
+    try:
+        api = GitHubAPI.from_env(cfg)
+        items = waiting(cfg, api, today)
+        done = escalate(cfg, api, items) if args.escalate else []
+    except GitHubError as exc:
+        print(f"Error: GitHub: {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps({"waitingDays": cfg.review.waiting_days, "items": [w.to_dict() for w in items]}, indent=2))
+    else:
+        print(render(cfg, items, args.format))
+    for line in done:
+        print(f"Escalated {line}")
+    return 0
+
+
 def cmd_codeowners(args) -> int:
     """Write .github/CODEOWNERS from the modules' stewards (--check: say whether it is current)."""
     from .routing import CODEOWNERS, codeowners
@@ -1110,6 +1140,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--label", action="store_true", help="label the pull request 'minor change' or 'major change'")
     s.add_argument("--check", action="store_true", help="fail while a major change waits for a steward's approval")
     s.set_defaults(func=cmd_route)
+
+    s = sub.add_parser("waiting", help="open suggestions and pull requests, by how long they have waited for a decision; "
+                       "--escalate asks the steward, then review.escalate_to")
+    s.add_argument("--format", default="text", choices=["text", "markdown", "json"], help="text, markdown or json")
+    s.add_argument("--escalate", action="store_true", help="comment on what waited too long, once per step (needs "
+                   "GITHUB_TOKEN with issues and pull requests: write)")
+    s.add_argument("--today", help="count up to this date instead of today (YYYY-MM-DD)")
+    s.set_defaults(func=cmd_waiting)
 
     s = sub.add_parser("codeowners", help="write .github/CODEOWNERS from the modules' stewards")
     s.add_argument("--check", action="store_true", help="only say whether it is current (exit 1 if not)")

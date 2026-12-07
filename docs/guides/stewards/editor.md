@@ -118,8 +118,10 @@ out from the files as they are now, with your changes:
 - **No name in** each other language, when the project has several.
 
 Click one to see the list in *Find and filter*. *Workspace* in the top bar comes back here. Below
-the queues are the project's saved views and its modules; a module's page says what it still needs
-for its next stage.
+the queues, *Waiting for a decision* lists open suggestions and pull requests, longest waiting first,
+with how many working days each has waited; those past the aim stand out (see
+[Waiting too long](approval.md#waiting-too-long)). Then come the project's saved views and its
+modules; a module's page says what it still needs for its next stage.
 
 ## Find and filter
 
