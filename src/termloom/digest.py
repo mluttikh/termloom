@@ -37,6 +37,7 @@ if TYPE_CHECKING:
 FORMAT = "ontology-digest/1"
 SCHEMA = Path(__file__).parent / "schemas" / "ontology-digest-1.schema.json"
 WHY = re.compile(r"^(Deprecated|Withdrawn)\b")
+RENAMED = re.compile(r"^Renamed\b")  # the history note a rename leaves (editor/bulk.js renamePlan)
 
 
 def _texts(g, s, *preds) -> dict[str, str]:
@@ -91,6 +92,8 @@ def make(sb: SiteBuilder) -> dict:
         if replaced:
             e["replacedBy"] = replaced
         if e.get("status") in ("deprecated", "withdrawn"):
+            if replaced and any(isinstance(o, Literal) and RENAMED.match(str(o)) for o in g.objects(s, SKOS.historyNote)):
+                e["renamed"] = True  # the same thing under a new IRI: data can switch without asking anyone
             notes = [str(o) for o in g.objects(s, SKOS.historyNote) if isinstance(o, Literal) and WHY.match(str(o))]
             if notes:
                 e["why"] = re.sub(r"^(Deprecated|Withdrawn)(\s+on\s+\S+)?:\s*", "", sorted(notes)[-1])

@@ -25,6 +25,11 @@ const PROPERTY_KINDS = [[OWL("ObjectProperty"), "object"], [OWL("DatatypePropert
   [OWL("AnnotationProperty"), "annotation"], [NS.rdf + "Property", "property"]];
 const MANY_TOP_TERMS = 12;
 const RETIRED = ["http://purl.org/adms/status/Deprecated", "http://purl.org/adms/status/Withdrawn"];
+/** A tombstone: retired, replaced by something else, and not in the tree (as a renamed IRI is left). */
+function isTombstone(g, s) {
+  return g.objects(s, NS.dcterms + "isReplacedBy").some((o) => o.t === "iri")
+    && (g.objects(s, ADMS + "status").some((o) => RETIRED.includes(o.v)) || g.objects(s, OWL("deprecated")).some((o) => o.v === "true"));
+}
 const COMPOUND = /\s(and|or|&)\s|\//i;
 const WORDS = /(?:[\p{L}\p{N}_]|['-])+/gu; // runs of \w, ' and -, with \w as Python reads it
 const IS_WORD = /[\p{L}\p{N}_]/u;
@@ -284,7 +289,9 @@ function skosChecks(P, add) {
     }
   }
   for (const { scheme, lang, label, members } of byLabel.values()) {
-    const distinct = new Set(members);
+    // A tombstone may keep the name of what replaced it (a renamed term keeps its name, under a new IRI).
+    const replaces = (m) => isTombstone(g, iri(m)) && g.objects(iri(m), NS.dcterms + "isReplacedBy").some((o) => members.includes(o.v));
+    const distinct = new Set(members.filter((m) => !replaces(m)));
     if (distinct.size > 1) {
       const names = sortedStrings([...distinct].map((m) => P.curie(iri(m)))).join(", ");
       add(ERROR, "duplicate-name", scheme, `the name '${label}' (${lang || "no language"}) is used by more than one term: ${names}.`);
@@ -296,7 +303,7 @@ function skosChecks(P, add) {
     for (const s of g.objects(c, SKOS("inScheme"))) if (!schemes.has(s.v)) add(ERROR, "unknown-module", c, `belongs to a module that does not exist: ${P.curie(s)}.`);
     const hasBroader = g.objects(c, SKOS("broader")).length > 0;
     const isTop = g.objects(c, SKOS("topConceptOf")).length > 0;
-    if (!hasBroader && !isTop) add(WARNING, "orphan", c, "has no broader term and is not marked as a top term, so it does not appear in the tree.");
+    if (!hasBroader && !isTop && !isTombstone(g, c)) add(WARNING, "orphan", c, "has no broader term and is not marked as a top term, so it does not appear in the tree.");
     if (hasBroader && isTop) add(WARNING, "top-with-broader", c, "is marked as a top term but also has a broader term.");
     if (!c.v.startsWith(base)) add(WARNING, "foreign-iri", c, `has an identifier outside this project's base (${base}).`);
   }
@@ -438,7 +445,7 @@ function owlChecks(P, add) {
   for (const s of own) {
     const what = ownClasses.has(s.v) ? "class" : "property";
     if (!P.hasText(s, RDFS("label"), SKOS("prefLabel"))) add(ERROR, "class-name", s, `is a ${what} without a name (rdfs:label) in '${lang}'.`);
-    if (!P.hasText(s, SKOS("definition"), RDFS("comment"))) add(WARNING, "class-definition", s, `is a ${what} without a definition yet.`);
+    if (!P.hasText(s, SKOS("definition"), RDFS("comment")) && !isTombstone(g, s)) add(WARNING, "class-definition", s, `is a ${what} without a definition yet.`);
     const mods = g.objects(s, MODULE_LINK).filter((o) => isIri(o) && schemes.has(o.v)).map((o) => schemes.get(o.v));
     if (mods.length !== 1) {
       const example = schemes.size ? `, e.g. ${P.curie(iri([...schemes.keys()][0]))}` : "";
@@ -545,6 +552,7 @@ function owlChecks(P, add) {
   // Same name twice in a module.
   const seen = new Map();
   for (const s of own) {
+    if (isTombstone(g, s)) continue;
     const first = g.objects(s, RDFS("label")).find((o) => isLit(o) && (!o.lang || o.lang === lang));
     const name = first ? lower(first.v) : "";
     const key = JSON.stringify([sortedStrings(g.objects(s, MODULE_LINK).map((o) => o.v)), ownClasses.has(s.v), name]);
@@ -659,13 +667,15 @@ export class Facts {
     this.P = P;
     const g = P.data;
     this.terms = new Map(P.s.modules.map((m) => [m.id, []]));
+    // Tombstones (old identifiers of renamed entities) aren't counted: they stay only to say where to go.
     for (const c of P.concepts()) {
+      if (isTombstone(g, c)) continue;
       for (const s of g.objects(c, SKOS("inScheme"))) if (P.schemes.has(s.v)) this.terms.get(P.schemes.get(s.v).id).push(c);
     }
     this.properties = new Map(P.s.modules.map((m) => [m.id, []]));
     this.classes = new Map(P.s.modules.map((m) => [m.id, []]));
     for (const [kind, items] of [["classes", P.classes()], ["properties", P.properties()]]) {
-      for (const s of items) { const m = P.moduleOf(s); if (m) this[kind].get(m.id).push(s); }
+      for (const s of items) { const m = P.moduleOf(s); if (m && !isTombstone(g, s)) this[kind].get(m.id).push(s); }
     }
     this.narrower = new Map();
     for (const [c, , b] of g.withPredicate(SKOS("broader"))) {

@@ -26,7 +26,7 @@ from . import __version__
 from .codes import codes_of
 from .config import CONFIG_FILE, STAGES, Config, Module
 from .history import contributors, project_history
-from .project import SITE_MARKER, LoadedProject, status_of
+from .project import SITE_MARKER, LoadedProject, is_tombstone, status_of
 from .turtle import serialize, to_jsonld
 
 
@@ -368,7 +368,7 @@ class SiteBuilder:
             return TreeNode(self.ref(c, root), sorted((build(k, seen | {k}) for k in kids),
                                                       key=lambda n: n.ref.label.lower()))
 
-        tops = [c for c in members if not (set(self.g.objects(c, RDFS.subClassOf)) & members)]
+        tops = [c for c in members if not (set(self.g.objects(c, RDFS.subClassOf)) & members) and not is_tombstone(self.g, c)]
         return sorted((build(c, {c}) for c in tops), key=lambda n: n.ref.label.lower())
 
     def tree(self, module: Module, root: str) -> list[TreeNode]:
@@ -384,7 +384,7 @@ class SiteBuilder:
             nodes = [build(k, seen | {k}) for k in kids]
             return TreeNode(self.ref(c, root), sorted(nodes, key=lambda n: n.ref.label.lower()))
 
-        tops = [build(c, {c}) for c in members if is_top(c)]
+        tops = [build(c, {c}) for c in members if is_top(c) and not is_tombstone(self.g, c)]
         return sorted(tops, key=lambda n: n.ref.label.lower())
 
     # -- feedback ----------------------------------------------------------------

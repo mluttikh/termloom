@@ -435,6 +435,20 @@ termloom suggestion [--by BY] [--dry-run] {apply} issue
 | `--by` `BY` | Who accepted it (must have write access) |
 | `--dry-run` | Only show the change. |
 
+## rename
+
+Change the identifier (IRI) of a term, class, property or individual.
+
+```
+termloom rename [--dry-run] old new
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `old` | What to rename: its identifier, prefix:name or IRI. |
+| `new` | The new identifier (or prefix:name in the same namespace) |
+| `--dry-run` | Only show what would change. |
+
 ## merge
 
 Write all terms into one Turtle file, for tools like Protégé.

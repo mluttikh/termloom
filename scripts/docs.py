@@ -314,7 +314,7 @@ def digest() -> str:
              "- Refuse a `format` whose major version you don't know; ignore fields you don't know.",
              "- A term's narrower terms are the terms that name it in `broader`.",
              "- An entity's page is `ontology.site` followed by its `page`.",
-             "- A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`.", "",
+             "- A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`; one whose identifier was changed has `renamed`.", "",
              "## The file", "", *rows(schema["properties"], schema["required"]), "",
              "## `ontology`", "", *rows(onto["properties"], onto["required"]), "",
              "## Each entity", "",

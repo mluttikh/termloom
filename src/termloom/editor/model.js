@@ -13,6 +13,9 @@ const RDF_TYPE = NS.rdf + "type";
 const STATUS = NS.adms + "status";
 const DEPRECATED = NS.owl + "deprecated";
 const REPLACED_BY = NS.dcterms + "isReplacedBy";
+const NOTHING = Object.freeze([]);
+/** `list`, or one shared empty list: most terms have no codes and no replacement (20,000 terms, less memory). */
+const none = (list) => (list.length ? list : NOTHING);
 const SEE_ALSO = NS.rdfs + "seeAlso";
 const BOOLEAN = NS.xsd + "boolean";
 const DATATYPE = NS.rdfs + "Datatype";
@@ -168,8 +171,10 @@ export class Vocabulary {
       synonyms: texts(SKOS("altLabel")).map(([, , o]) => o.v),
       definition: (texts(SKOS("definition")).find(([, , o]) => (o.lang || "") === this.s.defaultLanguage) || [, , { v: "" }])[2].v,
       broader: iris(SKOS("broader")),
-      codes: codesFrom(mine.filter(([, q]) => q.v === NOTATION).map(([, , o]) => o)),
+      codes: none(codesFrom(mine.filter(([, q]) => q.v === NOTATION).map(([, , o]) => o))),
       status: this.statusByIri[iris(STATUS)[0]] || "",
+      replacedBy: none(iris(REPLACED_BY)),
+      top: iris(SKOS("topConceptOf")).length > 0,
       editable: !f.error,
     };
     this.terms.set(s, t);
@@ -195,11 +200,18 @@ export class Vocabulary {
     return keyed.sort((a, b) => compareStrings(a[0], b[0])).map((k) => k[1]);
   }
 
+  /** A retired term with a replacement and no place in the tree, such as the old identifier of a renamed term. */
+  isTombstone(t) {
+    if (!t.replacedBy.length || t.broader.length || t.top) return false;
+    return ["deprecated", "withdrawn"].includes(t.status)
+      || this.files.get(t.path).triples.some(([s, p, o]) => s.v === t.iri && p.v === NS.owl + "deprecated" && o.v === "true");
+  }
+
   /** Top terms of a module: terms without a broader term in the same module (as on the website). */
   roots(moduleId) {
     if (!this.rootsOf.has(moduleId)) {
       const inModule = [...this.terms.values()].filter((t) => t.module === moduleId);
-      this.rootsOf.set(moduleId, Object.freeze(this.sortByLabel(inModule.filter((t) => !t.broader.some((b) => this.terms.get(b)?.module === moduleId)).map((t) => t.iri))));
+      this.rootsOf.set(moduleId, Object.freeze(this.sortByLabel(inModule.filter((t) => !t.broader.some((b) => this.terms.get(b)?.module === moduleId) && !this.isTombstone(t)).map((t) => t.iri))));
     }
     return this.rootsOf.get(moduleId);
   }
@@ -530,7 +542,8 @@ export class Vocabulary {
       }
     }
     for (const [l, label] of Object.entries(form.labels)) {
-      const clash = label.trim() && [...this.termNames.get(this.nameKey(form.module, l, label))].some((v) => v !== form.iri);
+      const clash = label.trim() && [...this.termNames.get(this.nameKey(form.module, l, label))]
+        .some((v) => v !== form.iri && !(this.isTombstone(this.terms.get(v)) && this.terms.get(v).replacedBy.includes(form.iri)));
       if (clash) err("label", `"${label}" is already the name of another term in this module.`);
     }
     if (!(form.definitions[lang] || "").trim()) warn("definition", "Add a definition: one or two sentences saying what it is.");

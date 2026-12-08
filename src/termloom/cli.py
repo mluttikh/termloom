@@ -739,6 +739,37 @@ def cmd_pages(args) -> int:
     return 0
 
 
+def cmd_rename(args) -> int:
+    from .rename import rename, write
+
+    cfg = _config(args)
+    result = rename(cfg, args.old, args.new)
+    if result.problems:
+        for p in result.problems:
+            print(p, file=sys.stderr)
+        return 1
+    short = cfg.all_prefixes()
+
+    def curie(v: str) -> str:
+        hits = [f"{k}:{v[len(ns):]}" for k, ns in short.items() if k and v.startswith(ns) and v != ns]
+        return min(hits, key=len) if hits else v
+
+    print(f"{result.name}: {curie(result.old)} becomes {curie(result.new)}.")
+    for path in sorted(result.changes):
+        what = ("new file" if path in result.created else "the old identifier: deprecated, renamed" if path == result.home
+                else "now uses the new identifier")
+        print(f"  {path}  ({what})")
+    for k in result.kept:
+        print(f"  ! {k['path']} still uses the old identifier and can't be changed here", file=sys.stderr)
+    if args.dry_run:
+        print(f"Would change {len(result.changes)} files (nothing written: --dry-run).")
+        return 0
+    write(cfg, result)
+    print("Run 'termloom validate', then commit on a branch and open a pull request. The old identifier stays, "
+          "deprecated and replaced by the new one, so links and data that use it learn where it went.")
+    return 0
+
+
 def cmd_merge(args) -> int:
     from .bundle import check_output, merge
 
@@ -1270,6 +1301,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--by", help="who accepted it (must have write access)")
     s.add_argument("--dry-run", action="store_true", help="only show the change")
     s.set_defaults(func=cmd_suggestion)
+
+    s = sub.add_parser("rename", help="change the identifier (IRI) of a term, class, property or individual")
+    s.add_argument("old", help="what to rename: its identifier, prefix:name or IRI")
+    s.add_argument("new", help="the new identifier (or prefix:name in the same namespace)")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_rename)
 
     s = sub.add_parser("merge", help="write all terms into one Turtle file, for tools like Protégé")
     s.add_argument("-o", "--output", help="where to write it (default: dist/edit/<prefix>.ttl)")

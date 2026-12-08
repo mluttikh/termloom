@@ -251,6 +251,7 @@ export class Ontology {
       status: this.V.statusByIri[(this.g.value(s, STATUS) || {}).v] || "",
       parents: this.g.objects(s, RDFS("subClassOf")).filter(isNamed).map((o) => o.v),
       term: (this.g.objects(s, CONCEPT_LINK).find(isNamed) || { v: "" }).v,
+      replacedBy: this.g.objects(s, NS.dcterms + "isReplacedBy").filter(isNamed).map((o) => o.v),
     };
   }
 
@@ -296,7 +297,9 @@ export class Ontology {
 
   /** Top classes of a module: without a broader class in the same module. */
   roots(moduleId) {
-    return this.sorted(this.classes(moduleId).filter((c) => !c.parents.some((p) => this.items.get(p)?.module === moduleId)).map((c) => c.iri));
+    // Not the old identifier of a renamed class (retired, replaced, and a kind of nothing): it isn't in the tree.
+    const tombstone = (c) => ["deprecated", "withdrawn"].includes(c.status) && c.replacedBy.length && !c.parents.length;
+    return this.sorted(this.classes(moduleId).filter((c) => !c.parents.some((p) => this.items.get(p)?.module === moduleId) && !tombstone(c)).map((c) => c.iri));
   }
 
   subclassesOf(v) {

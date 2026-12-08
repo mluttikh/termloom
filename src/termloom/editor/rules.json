@@ -31,7 +31,7 @@
   },
   "duplicate-name": {
     "severity": "error",
-    "what": "Two terms in the same module have the same name in the same language.",
+    "what": "Two terms in the same module have the same name in the same language. A deprecated term that the other replaces may keep its name (as a renamed identifier does).",
     "fix": "Rename one, or merge them and deprecate the other.",
     "where": "engine"
   },
@@ -109,7 +109,7 @@
   },
   "orphan": {
     "severity": "warning",
-    "what": "A term has no broader term and isn't marked as a top term, so it is missing from the tree.",
+    "what": "A term has no broader term and isn't marked as a top term, so it is missing from the tree. Not for a retired term with a replacement, such as the old identifier of a renamed term.",
     "fix": "Give it a broader term, or make it a top term (`skos:topConceptOf`).",
     "where": "engine"
   },

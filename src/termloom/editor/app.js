@@ -10,7 +10,7 @@ import { expressionWords, ExpressionError, facetDatatype } from "./expressions.j
 import { Shapes, SEVERITIES } from "./shapes.js";
 import { LocalBackend, GitHubBackend, ConflictError, blobSha } from "./backends.js";
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
-import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, branchOf } from "./bulk.js";
+import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, renamePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
 import { kindOf } from "./lens.js";
 import { mapTree } from "./map.js";
@@ -1594,6 +1594,7 @@ function renderForm() {
         status,
         form.isNew ? null : h("span", { class: "ed-more" },
           h("button", { class: "ed-btn link", type: "button", onclick: askMerge }, "Merge into…"),
+          !["deprecated", "withdrawn"].includes(V.terms.get(form.iri)?.status) ? h("button", { class: "ed-btn link", type: "button", onclick: askRename }, "Change identifier…") : null,
           !["deprecated", "withdrawn"].includes(V.terms.get(form.iri)?.status) ? h("button", { class: "ed-btn link", type: "button", onclick: askDeprecate }, "Deprecate…") : null,
           S.modules.length > 1 && V.childrenOf(form.iri).some((k) => V.terms.get(k).module === form.home)
             ? h("button", { class: "ed-btn link", type: "button", onclick: askMoveBranch }, "Move with narrower terms…") : null,
@@ -2154,9 +2155,10 @@ function renderTable(moduleId) {
 async function commitAll(changes, message, done) {
   const dlg = $("#ed-dialog");
   try {
-    const withSha = await Promise.all(changes.map(async (c) => ({ ...c, sha: V.files.has(c.path) ? await blobSha(V.files.get(c.path).text) : null })));
+    const before = (p) => (V.files.has(p) ? V.files.get(p).text : views.has(p) ? views.get(p) : null);
+    const withSha = await Promise.all(changes.map(async (c) => ({ ...c, sha: before(c.path) !== null ? await blobSha(before(c.path)) : null })));
     await B.commit(withSha, message);
-    for (const c of withSha) V.setFile(c.path, c.text);
+    for (const c of withSha) if (views.has(c.path)) views.set(c.path, c.text); else V.setFile(c.path, c.text);
     dlg.close();
     await refreshChanges();
     toast(done);
@@ -2301,6 +2303,61 @@ function askDeprecate() {
     summary, h("div", { class: "ed-actions" }, go_, closeButton()));
   update();
   reason.focus();
+}
+
+/** Change the identifier (IRI) of the open term, class, property or individual (bulk.js renamePlan): it moves to
+ * the new IRI and file, and the old IRI stays as a tombstone that says where it went. */
+function askRename() {
+  if (!editor || editor.form.isNew) return;
+  if (editor.dirty) return saveFirst();
+  const from = editor.form.iri;
+  const isTerm = V.terms.has(from);
+  const entity = isTerm ? V.terms.get(from) : O.items.get(from);
+  const kind = isTerm ? "term" : what(entity.kind);
+  const name = isTerm ? V.label(from) : O.name(from);
+  const nameOf = (x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? `the ${what(O.items.get(x).kind)} ${O.name(x)}` : x);
+  const curie = (v) => {
+    const best = Object.entries(S.prefixes || {}).filter(([p, ns]) => p && v.startsWith(ns) && v !== ns).sort((a, b) => b[1].length - a[1].length)[0];
+    return best ? `${best[0]}:${v.slice(best[1].length)}` : v;
+  };
+  const input = h("input", { class: "ed-input", value: entity.id, spellcheck: false, "aria-label": "New identifier" });
+  const summary = h("div", {});
+  const go_ = h("button", { class: "ed-btn primary", type: "button", disabled: true }, "Change identifier");
+  let plan = null, viewChanges = [];
+  const update = () => {
+    plan = renamePlan(V, O, from, input.value, { today: new Date().toISOString().slice(0, 10) });
+    go_.disabled = !plan.changes.length || plan.problems.length > 0;
+    if (plan.problems.length) return summary.replaceChildren(h("ul", { class: "ed-problems" }, plan.problems.map((p) => h("li", { class: "error" }, p))));
+    if (!plan.changes.length) return summary.replaceChildren();
+    // Saved views name entities by IRI: they follow too.
+    const [a, b] = [JSON.stringify(from), JSON.stringify(plan.to)];
+    viewChanges = [...views].filter(([, text]) => text.includes(a)).map(([path, text]) => ({ path, text: text.split(a).join(b) }));
+    const others = plan.moved.filter((x) => x !== from && x !== plan.to).map(nameOf);
+    const files = plan.changes.length - 2; // besides its old and its new file
+    const few = (xs) => `${xs.slice(0, 6).join(", ")}${xs.length > 6 ? ", …" : ""}`;
+    summary.replaceChildren(h("ul", {},
+      h("li", {}, `"${name}" gets the identifier `, h("code", {}, curie(plan.to)), ` and the file ${plan.path}.`),
+      h("li", {}, "The old identifier ", h("code", {}, curie(from)), ` stays, in ${plan.home}, as a deprecated entry that says it was renamed and points to the new one. Links, data and other ontologies that still use it can find where it went.`),
+      others.length ? h("li", {}, `${others.length === 1 ? "1 other" : `${others.length} others`} that referred to it now use the new identifier: ${few(others)}.`)
+        : files > 0 ? h("li", {}, `${files === 1 ? "1 other file" : `${files} other files`} now use${files === 1 ? "s" : ""} the new identifier.`) : null,
+      viewChanges.length ? h("li", {}, `Saved views that show it follow: ${few(viewChanges.map((c) => c.path))}.`) : null,
+      plan.kept.length ? h("li", { class: "warning" }, `Still use the old identifier, to change yourself: ${few([...new Set(plan.kept.map((k) => k.path))])}.`) : null),
+      h("p", { class: "small muted" }, "Data and other tools that use the old identifier should switch: the old one is no longer to be used. Example data and the queries of competency questions aren't changed here; 'termloom rename' changes those too."));
+  };
+  input.addEventListener("input", update);
+  go_.addEventListener("click", async () => {
+    busy(go_, "Changing…");
+    const id = input.value.trim();
+    if (await commitAll([...plan.changes, ...viewChanges], `Change the identifier of "${name}" to ${id}`, `"${name}" is now ${curie(plan.to)}.`)) {
+      go(isTerm ? `term=${encodeURIComponent(id)}` : `${entity.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(id)}`);
+    }
+  });
+  dialog(h("h2", {}, `Change the identifier of "${name}"`),
+    h("p", {}, `The identifier is the last part of the ${kind}'s IRI and the name of its file. Others may use it already, in links, data or other ontologies: change it only when it is wrong. To change only the name people see, edit the name.`),
+    h("label", { class: "ed-label" }, "New identifier", input),
+    summary, h("div", { class: "ed-actions" }, go_, closeButton()));
+  update();
+  input.select();
 }
 
 /** Move the open term and its narrower terms to another module. */
@@ -3076,6 +3133,7 @@ function renderItemForm() {
         form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newclass=${form.module}&under=${encodeURIComponent(editor.id)}`) }, "+ Narrower class"),
         form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newproperty=${form.module}&domain=${encodeURIComponent(editor.id)}`) }, "+ Property"),
         status,
+        form.isNew || ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : h("button", { class: "ed-btn link", type: "button", onclick: askRename }, "Change identifier…"),
         form.isNew ? null : h("button", { class: "ed-btn link danger", type: "button", onclick: askDeleteItem }, `Delete ${what(form.kind)}…`))));
   updateFormState();
   renderTree();

@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Change an identifier.** *Change identifier…* on the form of a term, class, property or individual,
+  and `termloom rename <old> <new>`, give it a new IRI and file in one change. What referred to it
+  follows (terms, classes, rules, SHACL rules, saved views; the command also example data and the queries
+  of competency questions). The old IRI stays as a tombstone: deprecated, with its name and definition,
+  replaced by the new one and with a history note that it was renamed. It is not in the trees, the
+  checks don't ask anything more of it, its page stays, and the digest marks it `renamed: true`, so data
+  bound to the old IRI can switch without asking anyone. The third part of binding data.
+  See [Change an identifier](guides/stewards/editor.md#change-an-identifier).
 - **Codes.** A term can have codes, such as `ROAD` for *Road transport*: `skos:notation`, each in a
   code system (a datatype declared with a name in the module's `_scheme.ttl`, as SKOS intends). The
   editor's form adds them and can start a new code system. The page shows them, and a term's narrower

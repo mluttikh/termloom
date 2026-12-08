@@ -12,7 +12,7 @@
 | `reasoner` | error | Reported by `termloom reason`, not `validate`: the OWL reasoner found a class that can never have members, or a contradiction in the ontology and its individuals. The message gives the reasons, the statements that together cause it. | Change or remove one of the statements the message lists; usually the newest one is the mistake. |
 | `one-name-per-language` | error | A term has more than one preferred name in the same language. | Keep one name; make the others synonyms (`skos:altLabel`). |
 | `synonym-equals-name` | error | A synonym is the same as the term's own name. | Remove the synonym. |
-| `duplicate-name` | error | Two terms in the same module have the same name in the same language. | Rename one, or merge them and deprecate the other. |
+| `duplicate-name` | error | Two terms in the same module have the same name in the same language. A deprecated term that the other replaces may keep its name (as a renamed identifier does). | Rename one, or merge them and deprecate the other. |
 | `unknown-broader` | error | A term's broader term doesn't exist. | Point to an existing term, or remove the link. |
 | `unknown-related` | error | A term's related term doesn't exist. | Point to an existing term, or remove the link. |
 | `unknown-module` | error | A term belongs to a module (`skos:inScheme`) that isn't in `ontology.yaml`. | Use an existing module, or add the module with `termloom add-module`. |
@@ -25,7 +25,7 @@
 | `view-target` | warning | A saved picture or map shows an entity or module that is no longer in the project (renamed or deleted). | Open the view in the editor and save it again, or delete it. |
 | `crowded-folder` | warning, error above 1,000 | A folder holds 800 or more files; GitHub shows at most 1,000 per folder. | Run `termloom layout &lt;module&gt; by-letter`, or split the module. |
 | `file-location` | warning | A term file isn't where its module's layout puts it. | Run `termloom layout &lt;module&gt; &lt;layout&gt;` to move the files, or change the layout setting. |
-| `orphan` | warning | A term has no broader term and isn't marked as a top term, so it is missing from the tree. | Give it a broader term, or make it a top term (`skos:topConceptOf`). |
+| `orphan` | warning | A term has no broader term and isn't marked as a top term, so it is missing from the tree. Not for a retired term with a replacement, such as the old identifier of a renamed term. | Give it a broader term, or make it a top term (`skos:topConceptOf`). |
 | `top-with-broader` | warning | A term is marked as a top term but also has a broader term. | Remove one of the two. |
 | `foreign-iri` | warning | A term's identifier doesn't start with the project's `base_iri`. | Use an identifier under `base_iri`, or check `base_iri` in `ontology.yaml`. |
 | `related-and-broader` | warning | Two terms are both related and in the same branch of the hierarchy, which SKOS doesn't allow. | Keep either the related link or the hierarchy. |

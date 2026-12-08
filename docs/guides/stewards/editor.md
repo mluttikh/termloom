@@ -228,6 +228,26 @@ working; its file moves to the other module's folder, in one commit, so Git show
 narrower terms stay where they are: move them one by one if they should go too. A term whose broader
 term is in another module is shown at the top of its own module's tree.
 
+## Change an identifier
+
+The identifier is the last part of a term's IRI (`acme:road-transport`) and the name of its file. Others
+use it: links to its page, data that stores it, other ontologies. So change it only when it is wrong,
+and to change the name people see, edit the **Name** instead.
+
+**Change identifier…** at the bottom of a term's, class's, property's or individual's form asks for the
+new identifier and shows what will change. In one change:
+
+- the term moves to the new identifier and file, with everything it says;
+- what referred to it refers to the new identifier: narrower terms, classes, rules, SHACL rules and
+  saved views;
+- the old identifier stays, in its old file, as a short deprecated entry with the same name, which says
+  it was renamed and points to the new one. It isn't in the tree, but its page stays, so links keep
+  working, and data that uses it learns where it went: the digest marks it as `renamed`.
+
+Example data and the queries of competency questions aren't changed by the editor. An engineer can
+run [`termloom rename`](../../reference/commands.md#rename), which changes those too. A deprecated term
+keeps its identifier.
+
 ## Deprecate a term
 
 **Deprecate…** at the bottom of the form retires a term that others may already use. Its page stays,

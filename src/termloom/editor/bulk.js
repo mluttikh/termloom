@@ -280,3 +280,86 @@ export function replacePlan(V, moduleId, find, replace, { fields = ["labels"], m
   }
   return { changes: problems.length ? [] : d.changes(), items, problems };
 }
+
+const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+/**
+ * Give term, class, property or individual `from` the identifier `newId`. Everything about it moves to the
+ * new IRI and its new file, and what pointed to it (in the files the editor may change) points to the new
+ * IRI. The old IRI stays, in its file, as a tombstone: its type, names, definition and module, deprecated, replaced by
+ * the new IRI, with a history note "Renamed on <today>: …", so data, links and other ontologies that still
+ * use it learn the new one. Returns { changes, to, path (its new file), home (its old file, the tombstone's),
+ * moved: [subjects updated], kept: [{ s, p, path }], problems }.
+ */
+export function renamePlan(V, O, from, newId, { today = "" } = {}) {
+  const problems = [];
+  const none = (extra = []) => ({ changes: [], to: "", path: "", home: "", moved: [], kept: [], problems: [...problems, ...extra] });
+  const term = V.terms.get(from);
+  const item = term ? null : O && O.items.get(from);
+  if (!term && !item) return none(["There is no such term, class, property or individual."]);
+  const id = (newId || "").trim();
+  const home = (term || item).path;
+  const module = (term || item).module;
+  const what = term ? "term" : item.kind === "class" ? "class" : item.kind === "individual" ? "individual" : "property";
+  if (!id) return none();
+  if (id === (term || item).id) return none(["That is its identifier already."]);
+  if (id.toLowerCase() === (term || item).id.toLowerCase()) {
+    return none(["Only upper/lower case would change: on Windows and macOS the old and the new file would be the same file. Choose another identifier."]);
+  }
+  if (id.startsWith("_")) problems.push("The identifier can't start with an underscore: names starting with _ are reserved for module files.");
+  else if (!ID_RE.test(id)) problems.push("The identifier may only contain letters, digits, dashes, dots and underscores.");
+  if (["deprecated", "withdrawn"].includes((term || item).status)) problems.push(`This ${what} is ${(term || item).status}: it keeps its identifier.`);
+  if (!writable(V, home) || V.files.get(home).error) problems.push(`The file ${home} can't be changed here.`);
+  if (problems.length) return none();
+  const to = term ? V.s.baseIri + id : O.iriFor(item.kind, id);
+  const path = term ? V.pathFor(module, id) : O.pathFor(module, id, item.kind);
+  if (term) {
+    const clash = [...V.termIds.get(id.toLowerCase())].map((v) => V.terms.get(v))[0];
+    if (clash) problems.push(clash.id === id ? `There is already a term with the identifier "${id}".`
+      : `There is already a term "${clash.id}" (${V.label(clash.iri)}). Identifiers that differ only in upper/lower case are not allowed.`);
+  } else {
+    const group = (i) => (i.kind === "individual") === (item.kind === "individual");
+    const clash = [...O.itemIds.get(id.toLowerCase())].map((v) => O.items.get(v)).filter(group)[0];
+    if (clash) problems.push(clash.id === id ? `There is already ${item.kind === "individual" ? "an individual" : "a class or property"} with the identifier "${id}".`
+      : `There is already "${clash.id}" (${O.name(clash.iri)}); identifiers that differ only in upper/lower case are not allowed.`);
+  }
+  if (!problems.length && V.lowerPaths.get(path.toLowerCase()).size) problems.push(`The file ${path} already exists.`);
+  if (!problems.length && [...V.files.values()].some((f) => f.triples.some(([s]) => s.v === to))) problems.push(`Something is already described as ${to}.`);
+  if (problems.length) return none();
+
+  const swap = (x) => (x.t === "iri" && x.v === from ? iri(to) : x);
+  const swapAll = (t) => (t.some((x) => x.t === "iri" && x.v === from) ? [swap(t[0]), swap(t[1]), swap(t[2])] : t);
+  const d = new Draft(V);
+  const old = d.get(home);
+  const mine = closureOf(old, iri(from));
+  const keys = new Set(mine);
+  // The tombstone: what says what it was (type, names, module), and what it is now.
+  const own = mine.filter(([s]) => s.t === "iri" && s.v === from);
+  const keep = term ? [NS.rdf + "type", SKOS("prefLabel"), SKOS("definition"), SKOS("inScheme")]
+    : [NS.rdf + "type", NS.rdfs + "label", SKOS("prefLabel"), SKOS("definition"), NS.rdfs + "comment", NS.rdfs + "isDefinedBy"];
+  const stub = own.filter(([, p, o]) => keep.includes(p.v) && o.t !== "bnode");
+  const lang = V.s.defaultLanguage;
+  stub.push([iri(from), iri(STATUS), iri(V.s.statuses.deprecated)], [iri(from), iri(DEPRECATED), lit("true", "", BOOLEAN)],
+    [iri(from), iri(REPLACED_BY), iri(to)],
+    [iri(from), iri(SKOS("historyNote")), lit(`Renamed${today ? ` on ${today}` : ""}: the identifier is now ${id}.`, lang)]);
+  d.set(home, [...old.filter((t) => !keys.has(t)).map(swapAll), ...stub]);
+  d.set(path, mine.map(swapAll), V.files.get(home).prefixes);
+
+  const moved = [], kept = [];
+  const shapes = (V.s.shapes && V.s.shapes.dirs) || ["shapes"];
+  const rules = (p) => p.endsWith(".ttl") && shapes.some((x) => p.startsWith(x + "/")); // SHACL rules use it too
+  for (const [p, f] of V.files) {
+    if (p === home || !f.triples.some((t) => t.some((x) => x.t === "iri" && x.v === from))) continue;
+    if ((!writable(V, p) && !rules(p)) || f.error) {
+      for (const [s, q] of f.triples.filter((t) => t.some((x) => x.t === "iri" && x.v === from))) kept.push({ s: s.v, p: q.v, path: p });
+      continue;
+    }
+    const triples = d.get(p).map(swapAll);
+    const named = [...new Set(f.triples.filter(([s]) => s.t === "iri").map(([s]) => s.v))];
+    for (const [s] of f.triples.filter((t) => t.some((x) => x.t === "iri" && x.v === from))) {
+      for (const v of s.t === "iri" ? [s.v] : named) if (!moved.includes(v)) moved.push(v); // a rule (blank node): the file's own
+    }
+    d.set(p, triples);
+  }
+  return { changes: d.changes(), to, path, home, moved, kept, problems };
+}

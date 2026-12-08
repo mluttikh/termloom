@@ -12,7 +12,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 - Refuse a `format` whose major version you don't know; ignore fields you don't know.
 - A term's narrower terms are the terms that name it in `broader`.
 - An entity's page is `ontology.site` followed by its `page`.
-- A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`.
+- A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`; one whose identifier was changed has `renamed`.
 
 ## The file
 
@@ -50,6 +50,7 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `status` |  | Where it is in its life. Deprecated: still understood, no longer to be used. Withdrawn: should never have been used. Absent when the project doesn't record one. |
 | `replacedBy` |  | What to use instead (dcterms:isReplacedBy). |
 | `why` |  | Why it was deprecated or withdrawn, in the words of its history note. |
+| `renamed` |  | Its identifier was changed: replacedBy is the same thing under a new IRI, so data that uses this one can switch without changing its meaning. Absent otherwise. |
 | `page` | yes | Its page, relative to ontology.site. |
 | `otherNames` |  | A term's synonyms (skos:altLabel), by language. |
 | `broader` |  | A term's broader terms. A term's narrower terms are those that name it here. |

@@ -31,6 +31,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 
 1. **Never change an existing id**, and don't move or rename term files by hand (`termloom tidy` and
    `termloom layout` do that and keep the history). Ids are permanent; rename by changing `skos:prefLabel`.
+   When an id is really wrong, `termloom rename <old> <new>` changes it everywhere and keeps the old one
+   as a deprecated entry that points to the new one.
    New ids are lowercase words joined by dashes (`bonded-warehouse`), and never differ from an
    existing id only in upper/lower case: on Windows and macOS those are the same file.
 2. Store only `skos:broader` (never `skos:narrower`) and `skos:topConceptOf` for terms without a broader

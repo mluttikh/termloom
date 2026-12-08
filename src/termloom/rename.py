@@ -1,0 +1,113 @@
+"""Change the identifier of a term, class, property or individual (`termloom rename`).
+
+The module and SHACL files change as the editor's "Change identifier…" changes them (editor/bulk.js
+renamePlan, run in the engine): the entity moves to its new IRI and file, what referred to it refers to the
+new IRI, and the old IRI stays as a tombstone, deprecated and replaced by the new one, with a history note
+that says it was renamed. The command also updates what the editor doesn't see: the project's other
+Turtle files (such as example data), saved views, and the queries of competency questions and patterns.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+from rdflib import Graph, URIRef
+
+from .config import Config
+
+
+@dataclass
+class Renamed:
+    old: str = ""
+    new: str = ""
+    name: str = ""
+    path: str = ""  # its new file
+    home: str = ""  # its old file, which keeps the tombstone
+    changes: dict[str, str] = field(default_factory=dict)  # path -> new text
+    created: set[str] = field(default_factory=set)
+    moved: list[dict] = field(default_factory=list)  # [{iri, name}]: what now refers to the new IRI
+    kept: list[dict] = field(default_factory=list)  # [{s, p, path}]: still refers to the old one
+    problems: list[str] = field(default_factory=list)
+
+
+def _swap(graph: Graph, old: URIRef, new: URIRef) -> Graph | None:
+    """The graph with `old` replaced by `new` everywhere, or None when it doesn't use `old`."""
+    if not any(old in t for t in graph):
+        return None
+    out = Graph()
+    for t in graph:
+        out.add(tuple(new if x == old else x for x in t))
+    return out
+
+
+def _in_text(text: str, old: str, new: str, prefixes: dict[str, str]) -> str:
+    """`text` (a query in YAML) with the IRI `old` written as new, in full or as prefix:name."""
+    text = re.sub(r"(?<![\w/#.:-])" + re.escape(old) + r"(?![\w-]|\.[\w-])", new, text)
+    for prefix, ns in prefixes.items():
+        if prefix and old.startswith(ns) and new.startswith(ns):
+            text = re.sub(r"(?<![\w:/#.-])" + re.escape(f"{prefix}:{old[len(ns):]}") + r"(?![\w-]|\.[\w-])",
+                          f"{prefix}:{new[len(ns):]}", text)
+    return text
+
+
+def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed:
+    """What renaming `old` (an IRI, prefix:name or identifier) to `new` (an identifier, or prefix:name or IRI
+    in the same namespace) changes. Nothing is written."""
+    from . import engine
+    from .editing import module_files, settings, snapshot
+    from .external import files as external_files
+    from .fmt import prefixes_for
+    from .project import iter_ttl_files
+    from .turtle import parse_turtle, serialize
+    from .views import read_views
+
+    plan = engine.module("rename").call("renameFiles", {
+        "settings": settings(cfg, "local"), "files": snapshot(cfg)["files"], "from": old, "to": new,
+        "today": today or date.today().isoformat()})
+    out = Renamed(old=plan.get("from", ""), new=plan.get("to", ""), name=plan.get("name", ""), path=plan.get("path", ""),
+                  home=plan.get("home", ""),
+                  moved=plan.get("moved", []), kept=plan.get("kept", []), problems=plan.get("problems", []))
+    if out.problems:
+        return out
+    for c in plan["changes"]:
+        out.changes[c["path"]] = c["text"]
+        if not (cfg.root / c["path"]).exists():
+            out.created.add(c["path"])
+
+    seen = {p.resolve() for p in module_files(cfg)} | set(external_files(cfg))
+    a, b = URIRef(out.old), URIRef(out.new)
+    for p in iter_ttl_files(cfg.root):
+        if p.resolve() in seen:
+            continue
+        try:
+            graph = parse_turtle(p.read_text(encoding="utf-8"), str(p))
+        except Exception:  # noqa: BLE001 (termloom validate reports files it can't read)
+            continue
+        swapped = _swap(graph, a, b)
+        if swapped is not None:  # with the file's own prefixes, as termloom fmt writes it
+            out.changes[p.relative_to(cfg.root).as_posix()] = serialize(swapped, prefixes_for(cfg, graph), cfg.languages)
+
+    quoted_old, quoted_new = json.dumps(out.old, ensure_ascii=False), json.dumps(out.new, ensure_ascii=False)
+    for path, text in read_views(cfg).items():
+        if quoted_old in text:
+            out.changes[path] = text.replace(quoted_old, quoted_new)
+
+    prefixes = cfg.all_prefixes()
+    for folder in ("questions", "patterns"):
+        d = cfg.root / folder
+        for p in sorted(d.glob("*.y*ml")) if d.is_dir() else []:
+            text = p.read_text(encoding="utf-8")
+            changed = _in_text(text, out.old, out.new, prefixes)
+            if changed != text:
+                out.changes[p.relative_to(cfg.root).as_posix()] = changed
+    return out
+
+
+def write(cfg: Config, result: Renamed) -> None:
+    for path, text in result.changes.items():
+        target = cfg.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")

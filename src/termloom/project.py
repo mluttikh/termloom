@@ -96,6 +96,17 @@ def status_of(graph: Graph, node) -> str:
     return STATUS_NAMES.get(st, "") if st is not None else ""
 
 
+def is_tombstone(graph: Graph, node) -> bool:
+    """A retired entity with a replacement and no place in a hierarchy: the old IRI a rename leaves behind
+    (as the editor's checks and trees see it)."""
+    from rdflib.namespace import DCTERMS, OWL, RDFS, SKOS
+
+    retired = status_of(graph, node) in ("deprecated", "withdrawn") or (node, OWL.deprecated, Literal(True)) in graph
+    placed = any(True for _ in graph.objects(node, SKOS.broader)) or any(True for _ in graph.objects(node, SKOS.topConceptOf)) \
+        or any(isinstance(o, URIRef) and o != OWL.Thing for o in graph.objects(node, RDFS.subClassOf))
+    return retired and not placed and any(isinstance(o, URIRef) for o in graph.objects(node, DCTERMS.isReplacedBy))
+
+
 def iter_ttl_files(root: Path) -> list[Path]:
     """The Turtle files of the project, leaving out hidden and ignored folders (without descending into them)."""
     out = []

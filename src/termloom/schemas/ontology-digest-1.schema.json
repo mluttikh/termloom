@@ -73,6 +73,7 @@
         "status": {"enum": ["draft", "approved", "deprecated", "withdrawn"], "description": "Where it is in its life. Deprecated: still understood, no longer to be used. Withdrawn: should never have been used. Absent when the project doesn't record one."},
         "replacedBy": {"$ref": "#/$defs/iris", "description": "What to use instead (dcterms:isReplacedBy)."},
         "why": {"type": "string", "description": "Why it was deprecated or withdrawn, in the words of its history note."},
+        "renamed": {"const": true, "description": "Its identifier was changed: replacedBy is the same thing under a new IRI, so data that uses this one can switch without changing its meaning. Absent otherwise."},
         "page": {"type": "string", "description": "Its page, relative to ontology.site."},
         "otherNames": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "A term's synonyms (skos:altLabel), by language."},
         "broader": {"$ref": "#/$defs/iris", "description": "A term's broader terms. A term's narrower terms are those that name it here."},
