@@ -23,6 +23,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from . import __version__
+from .codes import codes_of
 from .config import CONFIG_FILE, STAGES, Config, Module
 from .history import contributors, project_history
 from .project import SITE_MARKER, LoadedProject, status_of
@@ -961,7 +962,7 @@ class SiteBuilder:
         writer = csv.writer(buf)
         langs = self.cfg.languages
         writer.writerow(["id", "module", "label", "definition", "broader", "synonyms", "related", "status",
-                         *[f"label@{l}" for l in langs[1:]], *[f"definition@{l}" for l in langs[1:]]])
+                         *[f"label@{l}" for l in langs[1:]], *[f"definition@{l}" for l in langs[1:]], "codes"])
         for c in self.concepts:
             m = self.module_of(c)
             writer.writerow([
@@ -972,6 +973,7 @@ class SiteBuilder:
                 status_of(self.g, c),
                 *[self._label_exact(c, l) for l in langs[1:]],
                 *[self._text_exact(c, SKOS.definition, l) for l in langs[1:]],
+                "; ".join(x.code if not x.system else f"{x.code} ({self.p.curie(URIRef(x.system))})" for x in codes_of(self.g, c)),
             ])
         (d / f"{name}.csv").write_text(buf.getvalue(), encoding="utf-8")
         files.append({"name": f"{name}.csv", "label": "Spreadsheet (CSV)"})
@@ -993,8 +995,9 @@ class SiteBuilder:
 
         entries = []
         for v in views.values():
+            codes = [x.code for x in codes_of(self.g, URIRef(v.iri))]  # found by its code too: "ROAD"
             entries.append({"l": v.label, "o": [x for lang, x in sorted(v.labels.items()) if lang != self.lang],
-                            "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]], "d": v.definition,
+                            "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]] + codes, "d": v.definition,
                             "u": v.url, "m": v.module.title if v.module else "", "x": v.status})
         for o in (onto or {}).values():
             entries.append({"l": o.label, "o": [x for lang, x in sorted(o.labels.items()) if lang != self.lang], "s": [],

@@ -2,7 +2,7 @@
 
 # Ontology digest
 
-Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as &lt;prefix&gt;-&lt;version&gt;-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. IRIs are written in full.
+Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as &lt;prefix&gt;-&lt;version&gt;-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. IRIs are written in full.
 
 The format is described by a JSON Schema: [ontology-digest-1.schema.json](../schemas/ontology-digest-1.schema.json). Its address is its `$id`, `https://mluttikh.github.io/termloom/schemas/ontology-digest-1.schema.json`.
 
@@ -34,6 +34,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 | `defaultLanguage` | yes | The main language. |
 | `prefixes` | yes | Short names for namespaces, to show IRIs as CURIEs. The IRIs in this file are never shortened. |
 | `modules` | yes | Its modules (each a SKOS concept scheme). |
+| `codeSystems` |  | The code systems the terms' codes are in (each an rdfs:Datatype of the ontology), sorted by IRI. Absent when there are none. |
 
 ## Each entity
 
@@ -52,6 +53,7 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `page` | yes | Its page, relative to ontology.site. |
 | `otherNames` |  | A term's synonyms (skos:altLabel), by language. |
 | `broader` |  | A term's broader terms. A term's narrower terms are those that name it here. |
+| `notations` |  | A term's codes (skos:notation): what data stores for it, sorted by system, then code. A code list is the codes of the terms below a term. |
 | `schemes` |  | The concept schemes a term is in. |
 | `classes` |  | The classes that model a term. |
 | `terms` |  | The terms a class or property models (dcterms:subject). |
@@ -161,6 +163,12 @@ Five entities of the example project's digest (prefixes and modules left out):
     "en": "Road transport",
     "nl": "Wegvervoer"
    },
+   "notations": [
+    {
+     "code": "ROAD",
+     "system": "https://example.org/acme/def/transport-codes"
+    }
+   ],
    "otherNames": {
     "en": [
      "trucking"
@@ -175,6 +183,17 @@ Five entities of the example project's digest (prefixes and modules left out):
  ],
  "format": "ontology-digest/1",
  "ontology": {
+  "codeSystems": [
+   {
+    "definition": "The codes Acme's systems store for a transport mode.",
+    "iri": "https://example.org/acme/def/transport-codes",
+    "module": "shipping",
+    "name": {
+     "en": "Transport codes",
+     "nl": "Vervoerscodes"
+    }
+   }
+  ],
   "defaultLanguage": "en",
   "description": "Shared terms for shipping and warehousing at Acme Logistics, a fictional company used to demonstrate termloom.",
   "languages": [

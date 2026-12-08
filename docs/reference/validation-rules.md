@@ -29,6 +29,9 @@
 | `top-with-broader` | warning | A term is marked as a top term but also has a broader term. | Remove one of the two. |
 | `foreign-iri` | warning | A term's identifier doesn't start with the project's `base_iri`. | Use an identifier under `base_iri`, or check `base_iri` in `ontology.yaml`. |
 | `related-and-broader` | warning | Two terms are both related and in the same branch of the hierarchy, which SKOS doesn't allow. | Keep either the related link or the hierarchy. |
+| `code-unique` | error | Two terms have the same code (`skos:notation`) in the same code system, or, for codes in no system, in the same module. Data that stores the code couldn't tell which term it means. | Give one of them another code. A code of a deprecated term stays taken: data may still hold it. |
+| `code-missing` | warning | A term has no code in a code system that its broader term, or the other narrower terms of its broader term, have codes in. Data tools make their code lists from those terms, so this one would be missing from the list. Deprecated and withdrawn terms are left out. | Give the term its code in that system. |
+| `code-system` | warning | A code's system (the datatype of its `skos:notation`) isn't a code system the project declares: a datatype (`rdfs:Datatype`) with a name, under the project's base IRI. | Declare the system in the module's `_scheme.ttl` (the editor does when you add a code in a new system), or correct the code's system. |
 | `split-definition` | warning | One term is described in more than one file. | Keep one file per term. |
 | `wrong-folder` | warning | A term, class, property or individual is stored in one module's folder but belongs to another module. | Move the file (`termloom tidy` does), or correct `skos:inScheme` or `rdfs:isDefinedBy`. |
 | `class-name` | error | A class or property has no name (`rdfs:label`, or `skos:prefLabel`) in the default language. | Add an `rdfs:label`. |

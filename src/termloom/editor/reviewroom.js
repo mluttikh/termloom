@@ -21,7 +21,7 @@ const NS = {
 /** How each statement is named in the list of changes (as termloom diff names them). */
 export const FIELDS = {
   [NS.skos + "prefLabel"]: "Name", [NS.rdfs + "label"]: "Name", [NS.skos + "altLabel"]: "Other name",
-  [NS.skos + "hiddenLabel"]: "Hidden other name", [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note",
+  [NS.skos + "hiddenLabel"]: "Hidden other name", [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note", [NS.skos + "notation"]: "Code",
   [NS.skos + "example"]: "Example", [NS.skos + "broader"]: "Broader term", [NS.skos + "narrower"]: "Narrower term",
   [NS.skos + "related"]: "Related term", [NS.skos + "inScheme"]: "Module", [NS.skos + "topConceptOf"]: "Top term of",
   [NS.skos + "exactMatch"]: "Exact match", [NS.skos + "closeMatch"]: "Close match", [NS.skos + "broadMatch"]: "Broader match",

@@ -17,6 +17,7 @@ FIELD_NAMES = {
     SKOS.definition: "definition",
     SKOS.scopeNote: "scope note",
     SKOS.example: "example",
+    SKOS.notation: "code",
     SKOS.broader: "broader term",
     SKOS.related: "related term",
     SKOS.inScheme: "module",

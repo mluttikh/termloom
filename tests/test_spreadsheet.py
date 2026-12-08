@@ -211,6 +211,17 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
         broken = _edited(tables["fleet"])
         broken[1][broken[0].index("broader")] = "Nothing like it"
         imports += [{"table": broken, "module": "fleet"}]
+    else:  # codes: changed, the same written otherwise, on a new term, and in a system that doesn't exist
+        coded = [list(r) for r in tables["shipping"]]
+        c = coded[0].index("codes")
+        for r in coded[1:]:
+            r[c] = {"road-transport": "RD (transport-codes); R", "rail-transport": "RAIL (Vervoerscodes)"}.get(r[0], r[c])
+        new = dict.fromkeys(coded[0], "")
+        new.update(label="Pipeline transport", broader="Transport mode", codes="PIPE (Transport codes)")
+        coded.append([new[k] for k in coded[0]])
+        wrong = [list(r) for r in coded[:-1]]
+        wrong[-1][c] = "X (Lorry codes)"
+        imports += [{"table": coded, "module": "shipping"}, {"table": wrong, "module": "shipping"}]
     xlsx = write_xlsx(export(project), column_help(config))
     js = run_js(config, read=[xlsx, write_csv(export(project))], imports=imports)
     for key, tbl in tables.items():
@@ -227,6 +238,9 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
         assert {p.relative_to(config.root).as_posix(): t for p, t in plan.files.items()} == \
             {c["path"]: c["text"] for c in result["changes"]}
         assert plan.message() == result["message"]
+    if which == "demo":
+        assert len(js["imports"][-2]["changes"]) == 2 and not js["imports"][-2]["problems"]
+        assert "unknown code system 'Lorry codes'" in js["imports"][-1]["problems"][0]
     if which == "test-project":
         assert len(js["imports"][-2]["changes"]) == 5 and not js["imports"][-2]["problems"]
         assert "unknown term 'Nothing like it'" in js["imports"][-1]["problems"][0]

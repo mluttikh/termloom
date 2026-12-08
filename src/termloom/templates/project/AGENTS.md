@@ -40,6 +40,9 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 4. Definitions: one or two sentences; start with the broader kind of thing, then what makes it
    different ("A shipping unit that ..."). Do not repeat the term in its own definition.
 5. Synonyms go in `skos:altLabel`; they must not equal any `skos:prefLabel` in the same module.
+   Codes that data stores go in `skos:notation`, typed by their code system
+   (`"ROAD"^^acme:transport-codes`); a system is an `rdfs:Datatype` with an `rdfs:label` in the
+   module's `_scheme.ttl`. A code means one term in its system: never reuse a deprecated term's code.
 6. Do not delete terms that were ever approved: set status `deprecated`, add `owl:deprecated true`
    and `dcterms:isReplacedBy` pointing at the replacement.
 7. Before committing, run:

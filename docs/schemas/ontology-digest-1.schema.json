@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mluttikh.github.io/termloom/schemas/ontology-digest-1.schema.json",
   "title": "Ontology digest, version 1",
-  "description": "Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as <prefix>-<version>-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. IRIs are written in full.",
+  "description": "Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as <prefix>-<version>-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. IRIs are written in full.",
   "type": "object",
   "required": ["format", "ontology", "entities"],
   "properties": {
@@ -29,6 +29,20 @@
               "id": {"type": "string", "description": "The module's id, as entities refer to it."},
               "title": {"type": "string", "description": "Its name."},
               "iri": {"type": "string", "description": "Its IRI (the concept scheme)."}
+            }
+          }
+        },
+        "codeSystems": {
+          "type": "array",
+          "description": "The code systems the terms' codes are in (each an rdfs:Datatype of the ontology), sorted by IRI. Absent when there are none.",
+          "items": {
+            "type": "object",
+            "required": ["iri", "name"],
+            "properties": {
+              "iri": {"type": "string", "description": "Its IRI: the datatype of the codes in it."},
+              "name": {"$ref": "#/$defs/texts", "description": "Its name, by language."},
+              "definition": {"type": "string", "description": "What it is for, in the main language."},
+              "module": {"type": "string", "description": "The id of the module that declares it."}
             }
           }
         }
@@ -62,6 +76,18 @@
         "page": {"type": "string", "description": "Its page, relative to ontology.site."},
         "otherNames": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "A term's synonyms (skos:altLabel), by language."},
         "broader": {"$ref": "#/$defs/iris", "description": "A term's broader terms. A term's narrower terms are those that name it here."},
+        "notations": {
+          "type": "array",
+          "description": "A term's codes (skos:notation): what data stores for it, sorted by system, then code. A code list is the codes of the terms below a term.",
+          "items": {
+            "type": "object",
+            "required": ["code"],
+            "properties": {
+              "code": {"type": "string", "description": "The code, as data stores it."},
+              "system": {"type": "string", "description": "The IRI of its code system: one of ontology.codeSystems, or a datatype the ontology doesn't declare. Absent for a code in no system."}
+            }
+          }
+        },
         "schemes": {"$ref": "#/$defs/iris", "description": "The concept schemes a term is in."},
         "classes": {"$ref": "#/$defs/iris", "description": "The classes that model a term."},
         "terms": {"$ref": "#/$defs/iris", "description": "The terms a class or property models (dcterms:subject)."},

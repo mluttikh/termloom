@@ -237,9 +237,16 @@ def test_local_editor_moves_deletes_and_puts_back_in_one_go(local_server, config
     assert (root / old).read_text() == text and not (root / "vocab/fleet/sub").exists()
     assert call(local_server + "/edit/api/changes")[1]["files"] == []
 
-    # Module files and other folders stay out of reach.
+    # Module files and other folders stay out of reach; a module's _scheme.ttl may change (a new code system
+    # is declared there), but not go.
     for path in ("vocab/fleet/_scheme.ttl", "vocab/fleet/_ontology/sub/Truck.ttl", "shapes/notes.md"):
         assert call(local_server + "/edit/api/commit", "POST", {"changes": [{"path": path, "text": None, "sha": None}]}, ok)[0] == 403
+    scheme = root / "vocab/fleet/_scheme.ttl"
+    declared = scheme.read_text() + "\nt:fleet-codes\n    a rdfs:Datatype ;\n    rdfs:label \"Fleet codes\"@en ;\n    rdfs:isDefinedBy t:fleet .\n"
+    declared = format_text(config, declared.replace("@prefix skos:", "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix skos:", 1))
+    change = {"path": "vocab/fleet/_scheme.ttl", "text": declared, "sha": blob_sha(scheme.read_bytes())}
+    assert call(local_server + "/edit/api/commit", "POST", {"changes": [change]}, ok)[0] == 200
+    assert scheme.read_text() == declared
     assert call(local_server + "/edit/api/commit", "POST", {"changes": []}, ok)[0] == 400
     assert call(local_server + "/edit/api/commit", "POST", {"changes": undo})[0] == 403  # no X-Termloom header
 

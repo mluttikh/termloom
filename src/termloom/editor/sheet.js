@@ -7,6 +7,7 @@
 
 import { NS, iri, lit, termKey, compareStrings } from "./turtle.js";
 import { slugify } from "./model.js";
+import { NOTATION, codesFrom, codesCell, codeLiteral, parseCodes, systemRefs, systemResolver } from "./codes.js";
 
 export const VERSION = "_version";
 const SEP = "; ";
@@ -27,6 +28,7 @@ export const FIELDS = {
   definition: ["One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"],
   example: ["An example.", "vocabulary"],
   scope_note: ["When to use the term, and when not.", "vocabulary"],
+  codes: ["Codes that data stores for the term, separated by semicolons, each with its code system in brackets: ROAD (Transport codes).", "vocabulary"],
   broader: ["The broader term(s), by name or identifier, separated by semicolons. Empty for a top term.", "taxonomy"],
   related: ["Related terms in other branches, separated by semicolons.", "thesaurus"],
   status: ["draft, approved, deprecated or withdrawn.", "vocabulary"],
@@ -35,10 +37,10 @@ export const FIELDS = {
 };
 const TRANSLATED = ["label", "synonyms", "definition"];
 const ALIASES = { name: "label", preflabel: "label", altlabel: "synonyms", scopenote: "scope_note", seealso: "see_also", replacedby: "replaced_by", identifier: "id" };
-const LIST_FIELDS = new Set(["synonyms", "broader", "related", "see_also"]);
+const LIST_FIELDS = new Set(["synonyms", "codes", "broader", "related", "see_also"]);
 const TEXT_PROPS = { label: SKOS("prefLabel"), definition: SKOS("definition"), example: SKOS("example"), scope_note: SKOS("scopeNote") };
 export const FIELD_WORDS = { label: "name", synonyms: "synonyms", definition: "definition", example: "example", scope_note: "scope note",
-  broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links" };
+  codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links" };
 
 /** A short checksum (32-bit FNV-1a of the UTF-8 bytes, 8 hex digits), as spreadsheet.fnv1a. */
 export function fnv1a(text) {
@@ -66,6 +68,13 @@ export class SheetTerms {
       groups.set(k, [...(groups.get(k) || []), t.iri]);
     }
     this.uniqueNames = new Map([...groups].filter(([, v]) => v.length === 1).map(([k, v]) => [k, v[0]]));
+    this.systems = V.codeSystems();
+    this.systemRefs = systemRefs(this.systems, this.lang);
+    this.resolveSystem = systemResolver(this.systems, this.S);
+  }
+
+  codes(c) {
+    return codesFrom(this.triples(c).filter(([, p]) => p.v === NOTATION).map(([, , o]) => o));
   }
 
   triples(c) {
@@ -110,6 +119,7 @@ export class SheetTerms {
       definition: first(this.texts(c, SKOS("definition"), this.lang)),
       example: first(this.texts(c, SKOS("example"), this.lang)),
       scope_note: first(this.texts(c, SKOS("scopeNote"), this.lang)),
+      codes: codesCell(this.codes(c), this.systemRefs),
       broader: sorted(this.iris(c, SKOS("broader")).map((o) => this.ref(o))).join(SEP),
       related: sorted(this.iris(c, SKOS("related")).map((o) => this.ref(o))).join(SEP),
       status: status[0] || "",
@@ -125,8 +135,10 @@ export class SheetTerms {
     return out;
   }
 
+  /** The row's checksum. Without codes, it leaves the codes column out: a sheet made before termloom had it
+   * still imports. */
   version(values) {
-    return fnv1a(allColumns(this.S).map((k) => values[k]).join("\x1f"));
+    return fnv1a(allColumns(this.S).filter((k) => k !== "codes" || values[k]).map((k) => values[k]).join("\x1f"));
   }
 
   /** A module's terms in the order of its tree: top terms by name, each followed by its narrower terms. */
@@ -168,7 +180,9 @@ export function exportSheet(V, moduleIds = null) {
   const values = new Map(order.map((c) => [c, terms.values(c)]));
   const columns = allColumns(S).filter((col) => {
     const base = col.split("@")[0];
-    return modules.some((m) => stageAtLeast(m, FIELDS[base][1])) || order.some((c) => values.get(c)[col]);
+    // Codes when the project has code systems, or a term has a code.
+    const offered = base === "codes" ? terms.systems.length > 0 : modules.some((m) => stageAtLeast(m, FIELDS[base][1]));
+    return offered || order.some((c) => values.get(c)[col]);
   });
   if (modules.length > 1) columns.splice(1, 0, "module");
   columns.push(VERSION);
@@ -313,7 +327,7 @@ function colName(n) {
 }
 const colIndex = (ref) => [...ref.match(/^[A-Z]+/)[0]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
-const WIDTHS = { id: 18, label: 24, synonyms: 24, definition: 60, example: 40, scope_note: 40, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, module: 14, [VERSION]: 10 };
+const WIDTHS = { id: 18, label: 24, synonyms: 24, definition: 60, example: 40, scope_note: 40, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, module: 14, [VERSION]: 10 };
 const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
@@ -530,10 +544,18 @@ export function planImport(V, table, moduleId = "") {
     const base = key.split("@")[0];
     const asSet = (xs) => JSON.stringify([...new Set(xs)].sort());
     if (["broader", "related", "replaced_by"].includes(base)) return asSet(items(cell).map((x) => resolve(x) || x)) !== asSet(items(current).map((x) => resolve(x) || x));
+    if (base === "codes") return codeKeys(cell) !== codeKeys(current);
     if (LIST_FIELDS.has(base)) return asSet(items(cell)) !== asSet(items(current));
     if (base === "status") return cell.toLowerCase() !== current.toLowerCase();
     return cell !== current;
   };
+
+  const codesOfCell = (value) => parseCodes(items(value), terms.resolveSystem);
+  function codeKeys(value) {
+    const r = codesOfCell(value);
+    return r.error !== undefined ? `\u0000${value}` : JSON.stringify(r.codes.map((c) => [c.system, c.code]));
+  }
+  const codeProblem = (n, name, r) => plan.problems.push(`Row ${n} (${name}): unknown code system '${r.error}' in 'codes'. Use the name of one of the project's code systems${terms.systems.length ? ` (${terms.systems.map((x) => terms.systemRefs[x.iri]).join(", ")})` : ", once one is declared"}.`);
 
   const files = new Map(); // path -> triples
   const broaderNow = new Map([...V.terms.values()].map((t) => [t.iri, new Set(terms.iris(t.iri, SKOS("broader")))]));
@@ -575,6 +597,14 @@ export function planImport(V, table, moduleId = "") {
         const have = new Set(terms.texts(c, SKOS("altLabel"), colLang));
         for (const x of have) if (!want.has(x)) remove(SKOS("altLabel"), lit(x, colLang));
         for (const x of want) if (!have.has(x)) add(SKOS("altLabel"), lit(x, colLang));
+      } else if (base === "codes") {
+        const r = codesOfCell(value);
+        if (r.error !== undefined) { codeProblem(n, name, r); ok = false; continue; }
+        const key = (x) => `${x.system}\u0000${x.code}`;
+        const want = new Set(r.codes.map(key));
+        const have = new Set(terms.codes(c).map(key));
+        for (const [x, q, y] of [...triples]) if (x.v === c && q.v === NOTATION && !want.has(key(codesFrom([y])[0] || { system: "", code: "" }))) remove(NOTATION, y);
+        for (const x of r.codes) if (!have.has(key(x))) add(NOTATION, codeLiteral(x.code, x.system));
       } else if (base === "broader" || base === "related") {
         const targets = refs(n, k, value);
         if (!targets) { ok = false; continue; }
@@ -650,6 +680,8 @@ export function planImport(V, table, moduleId = "") {
     if (targets.replaced_by.length > 1) { plan.problems.push(`Row ${n} (${label}): give one term in 'replaced_by'.`); continue; }
     const bad = items(r.see_also).filter((u) => !isUrl(u));
     if (bad.length) { plan.problems.push(`Row ${n} (${label}): not a web address: ${bad[0]}`); continue; }
+    const newCodes = codesOfCell(r.codes || "");
+    if (newCodes.error !== undefined) { codeProblem(n, label, newCodes); continue; }
     const c = S.baseIri + rid;
     const s = iri(c);
     const scheme = iri(S.baseIri + mid);
@@ -675,6 +707,7 @@ export function planImport(V, table, moduleId = "") {
     add(STATUS, iri(S.statuses[status]));
     if (status === "deprecated") add(DEPRECATED, lit("true", "", BOOLEAN));
     if (targets.replaced_by.length) add(REPLACED_BY, iri(targets.replaced_by[0]));
+    for (const x of newCodes.codes) add(NOTATION, codeLiteral(x.code, x.system));
     broaderNow.set(c, new Set(targets.broader));
     newFiles.set(path, out);
     ids.push(rid);

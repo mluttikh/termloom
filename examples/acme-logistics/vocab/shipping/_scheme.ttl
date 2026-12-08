@@ -1,6 +1,14 @@
 @prefix acme: <https://example.org/acme/def/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:shipping
     a skos:ConceptScheme ;
     skos:prefLabel "Shipping"@en .
+
+acme:transport-codes
+    a rdfs:Datatype ;
+    rdfs:label "Transport codes"@en,
+        "Vervoerscodes"@nl ;
+    skos:definition "The codes Acme's systems store for a transport mode."@en ;
+    rdfs:isDefinedBy acme:shipping .

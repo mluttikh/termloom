@@ -12,4 +12,5 @@ acme:rail-transport
         "Het vervoeren van zendingen per trein over het spoorwegnet."@nl ;
     skos:broader acme:transport-mode ;
     skos:inScheme acme:shipping ;
-    adms:status admsstatus:UnderDevelopment .
+    adms:status admsstatus:UnderDevelopment ;
+    skos:notation "RAIL"^^acme:transport-codes .

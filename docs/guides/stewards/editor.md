@@ -202,6 +202,25 @@ website and in Read mode, those names link to the terms' pages (the first time e
 you edit a term, the form lists the terms its definition names that aren't linked to it yet; click one
 to add it to the related terms. Its broader and narrower terms aren't listed: they are linked already.
 
+## Codes
+
+A term's **Codes** are what systems and data store for it: `ROAD` for *Road transport*, `XD` for a
+cross-dock. Each code belongs to a **code system**, such as *Transport codes*, and means one term in it.
+Data tools take their code lists from here: the codes of the terms below *Transport mode* are the
+transport codes a database may hold.
+
+Click **+ Add code**, type the code and choose its system. A new row starts in the system the terms
+beside it use. To start a new system, choose **New code system…** and give it a name. Saving then also
+declares the system in the module's `_scheme.ttl`, in the same change. The form says when:
+
+- the code is already another term's in that system (it can't be saved);
+- the terms beside this one, or its broader term, have a code in a system and this one doesn't yet.
+
+The term's page shows its codes. A term's page also shows the codes of its narrower terms next to
+their names, so *Transport mode*'s page reads as its code list. The Finder finds a term by its code.
+Changing or removing a code is a major change: data may hold the old one. Deprecate a term rather
+than give its code to another one.
+
 ## Move a term to another module
 
 Choose another **Module** on the form and save. The term keeps its identifier, so links to it keep

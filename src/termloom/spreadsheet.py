@@ -27,6 +27,7 @@ from xml.sax.saxutils import escape
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
+from .codes import NOTATION, Code, code_literal, code_systems, codes_cell, codes_from, parse_codes, system_refs, system_resolver
 from .config import STAGES, Config, ConfigError, Module
 from .namespaces import ADMS, STATUS_NAMES, STATUSES
 from .project import LoadedProject
@@ -43,6 +44,8 @@ FIELDS: dict[str, tuple[str, str]] = {
     "definition": ("One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"),
     "example": ("An example.", "vocabulary"),
     "scope_note": ("When to use the term, and when not.", "vocabulary"),
+    "codes": ("Codes that data stores for the term, separated by semicolons, each with its code system in brackets: "
+              "ROAD (Transport codes).", "vocabulary"),
     "broader": ("The broader term(s), by name or identifier, separated by semicolons. Empty for a top term.", "taxonomy"),
     "related": ("Related terms in other branches, separated by semicolons.", "thesaurus"),
     "status": ("draft, approved, deprecated or withdrawn.", "vocabulary"),
@@ -52,12 +55,12 @@ FIELDS: dict[str, tuple[str, str]] = {
 TRANSLATED = ("label", "synonyms", "definition")
 ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "scopenote": "scope_note",
            "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id"}
-LIST_FIELDS = {"synonyms", "broader", "related", "see_also"}
+LIST_FIELDS = {"synonyms", "codes", "broader", "related", "see_also"}
 REF_FIELDS = {"broader", "related", "replaced_by"}
 TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition, "example": SKOS.example,
               "scope_note": SKOS.scopeNote}
 FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "definition": "definition", "example": "example",
-               "scope_note": "scope note", "broader": "broader term", "related": "related terms",
+               "scope_note": "scope note", "codes": "codes", "broader": "broader term", "related": "related terms",
                "status": "status", "replaced_by": "replacement", "see_also": "links"}
 
 
@@ -97,6 +100,12 @@ class Terms:
         for c in self.concepts:
             names.setdefault(self.name(c).casefold(), []).append(c)
         self.unique_names = {k: v[0] for k, v in names.items() if len(v) == 1}
+        self.systems = code_systems(g, self.cfg)
+        self.system_refs = system_refs(self.systems, self.lang)
+        self.resolve_system = system_resolver(self.systems, self.cfg)
+
+    def codes(self, c) -> list[Code]:
+        return codes_from(self.graph(c).objects(c, NOTATION))
 
     def _module_of_path(self, path: Path) -> str:
         rel = self.cfg.rel(path)
@@ -144,6 +153,7 @@ class Terms:
             "definition": first(self.texts(c, SKOS.definition, self.lang)),
             "example": first(self.texts(c, SKOS.example, self.lang)),
             "scope_note": first(self.texts(c, SKOS.scopeNote, self.lang)),
+            "codes": codes_cell(self.codes(c), self.system_refs),
             "broader": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.broader))),
             "related": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.related))),
             "status": sorted(status)[0] if status else "",
@@ -159,7 +169,9 @@ class Terms:
         return out
 
     def version(self, values: dict[str, str]) -> str:
-        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg)))
+        """The row's checksum. Without codes, it leaves the codes column out: a sheet made before termloom had it
+        still imports."""
+        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if k != "codes" or values[k]))
 
     def in_order(self, module_id: str) -> list[URIRef]:
         """A module's terms in the order of its tree: top terms by name, each followed by its narrower terms."""
@@ -221,7 +233,8 @@ def export(project: LoadedProject, module_ids: list[str] | None = None) -> Sheet
     columns = []
     for col in all_columns(cfg):
         base = col.split("@")[0]
-        offered = any(_stage_at_least(m, FIELDS[base][1]) for m in modules)
+        # Codes when the project has code systems, or a term has a code.
+        offered = bool(terms.systems) if base == "codes" else any(_stage_at_least(m, FIELDS[base][1]) for m in modules)
         if offered or any(values[c][col] for c in order):
             columns.append(col)
     if len(modules) > 1:
@@ -308,7 +321,7 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
     return "".join(out)
 
 
-WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "example": 40, "scope_note": 40, "broader": 22,
+WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "example": 40, "scope_note": 40, "codes": 22, "broader": 22,
           "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -564,6 +577,18 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             out.append(target)
         return out
 
+    def codes_of_cell(value: str) -> tuple[list[Code], str]:
+        return parse_codes(_items(value), terms.resolve_system)
+
+    def code_key(value: str):
+        codes, error = codes_of_cell(value)
+        return ("\0", value) if error else tuple(codes)
+
+    def code_problem(n: int, name: str, error: str) -> None:
+        known = ", ".join(terms.system_refs[x.iri] for x in terms.systems)
+        plan.problems.append(f"Row {n} ({name}): unknown code system '{error}' in 'codes'. Use the name of one of the "
+                             f"project's code systems{f' ({known})' if known else ', once one is declared'}.")
+
     graphs: dict[Path, Graph] = {}
     broader_now: dict[URIRef, set] = {c: set(terms.graph(c).objects(c, SKOS.broader)) for c in terms.concepts}
     loops_before = [set(x) for x in _loops(broader_now)]
@@ -580,7 +605,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             plan.problems.append(f"Row {n} ({name}): moving a term to another module isn't done by an import; "
                                  "use the editor's Module field.")
             continue
-        differs = [k for k in r if k in current and k != "id" and _differs(k, r[k], current[k], resolve)]
+        differs = [k for k in r if k in current and k != "id" and _differs(k, r[k], current[k], resolve, code_key)]
         if not differs:
             plan.unchanged += 1
             continue
@@ -611,6 +636,20 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     g.remove((c, SKOS.altLabel, Literal(x, lang=col_lang)))
                 for x in want - have:
                     g.add((c, SKOS.altLabel, Literal(x, lang=col_lang)))
+            elif base == "codes":
+                want, error = codes_of_cell(value)
+                if error:
+                    code_problem(n, name, error)
+                    ok = False
+                    continue
+                have = set(terms.codes(c))
+                for o in list(g.objects(c, NOTATION)):
+                    found = codes_from([o])
+                    if not found or found[0] not in want:
+                        g.remove((c, NOTATION, o))
+                for x in want:
+                    if x not in have:
+                        g.add((c, NOTATION, code_literal(x.code, x.system)))
             elif base in ("broader", "related"):
                 targets = refs(n, k, value)
                 if targets is None:
@@ -721,6 +760,10 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         if bad:
             plan.problems.append(f"Row {n} ({label}): not a web address: {bad[0]}")
             continue
+        new_codes, error = codes_of_cell(r.get("codes", ""))
+        if error:
+            code_problem(n, label, error)
+            continue
         translations = {}
         for other in cfg.languages:
             if other == lang:
@@ -737,6 +780,8 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             replaced_by=str(targets["replaced_by"][0]) if targets["replaced_by"] else "",
             translations=translations)
         c, g = build_concept(cfg, spec, resolver)
+        for x in new_codes:
+            g.add((c, NOTATION, code_literal(x.code, x.system)))
         broader_now[c] = set(targets["broader"])
         graphs[path] = g
         existing_ids[rid] = None
@@ -755,7 +800,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
     return plan
 
 
-def _differs(key: str, cell: str, current: str, resolve) -> bool:
+def _differs(key: str, cell: str, current: str, resolve, code_key=None) -> bool:
     if key == VERSION or key == "module":
         return False
     base = key.split("@")[0]
@@ -763,6 +808,8 @@ def _differs(key: str, cell: str, current: str, resolve) -> bool:
         mine = {resolve(x) or x for x in _items(cell)}
         theirs = {resolve(x) or x for x in _items(current)}
         return mine != theirs
+    if base == "codes" and code_key is not None:
+        return code_key(cell) != code_key(current)
     if base in LIST_FIELDS:
         return set(_items(cell)) != set(_items(current))
     if base == "status":

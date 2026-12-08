@@ -4,8 +4,9 @@
 // status as an ADMS status, owl:deprecated true for deprecated terms.
 
 import { NS, iri, lit, parse, serialize, prefixesFor, termKey, compareStrings } from "./turtle.js";
-import { Lookup } from "./store.js";
+import { Graph, Lookup } from "./store.js";
 import { rank } from "./find.js";
+import { NOTATION, codesFrom, codeLiteral, codeSystems, systemOf, systemName } from "./codes.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDF_TYPE = NS.rdf + "type";
@@ -14,6 +15,7 @@ const DEPRECATED = NS.owl + "deprecated";
 const REPLACED_BY = NS.dcterms + "isReplacedBy";
 const SEE_ALSO = NS.rdfs + "seeAlso";
 const BOOLEAN = NS.xsd + "boolean";
+const DATATYPE = NS.rdfs + "Datatype";
 
 export const LINK_KINDS = {
   [SEE_ALSO]: "See also",
@@ -27,7 +29,7 @@ const TEXT_FIELDS = { labels: SKOS("prefLabel"), definitions: SKOS("definition")
 // Everything the form manages; any other triple of the term is kept as it is.
 const MANAGED = new Set([
   ...Object.values(TEXT_FIELDS), SKOS("altLabel"), SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
-  STATUS, DEPRECATED, REPLACED_BY, ...Object.keys(LINK_KINDS),
+  STATUS, DEPRECATED, REPLACED_BY, NOTATION, ...Object.keys(LINK_KINDS),
 ]);
 
 /** The triples of `subject` and of the blank nodes it leads to (its restrictions, lists, ...): what moves
@@ -103,7 +105,7 @@ export class Vocabulary {
 
   /** Rebuild every index from the files (patch does it file by file). */
   reindex() {
-    this.terms = new Map(); // iri -> {iri, id, path, module, labels, broader, status, definition, synonyms}
+    this.terms = new Map(); // iri -> {iri, id, path, module, labels, broader, status, definition, synonyms, codes}
     this.children = new Map(); // iri -> narrower iris
     this.conceptFiles = new Map(); // iri -> paths of the files that say it is a concept
     this.termIds = new Lookup(); // lower-case id -> iris
@@ -166,6 +168,7 @@ export class Vocabulary {
       synonyms: texts(SKOS("altLabel")).map(([, , o]) => o.v),
       definition: (texts(SKOS("definition")).find(([, , o]) => (o.lang || "") === this.s.defaultLanguage) || [, , { v: "" }])[2].v,
       broader: iris(SKOS("broader")),
+      codes: codesFrom(mine.filter(([, q]) => q.v === NOTATION).map(([, , o]) => o)),
       status: this.statusByIri[iris(STATUS)[0]] || "",
       editable: !f.error,
     };
@@ -224,7 +227,7 @@ export class Vocabulary {
   find(query, limit = 30) {
     const describe = (t) => {
       const own = this.label(t.iri);
-      return [[own, ...Object.values(t.labels).filter((l) => l !== own), ...t.synonyms], t.id, t.definition];
+      return [[own, ...Object.values(t.labels).filter((l) => l !== own), ...t.synonyms, ...t.codes.map((c) => c.code)], t.id, t.definition];
     };
     const self = this;
     function* candidates() { for (const t of self.terms.values()) yield [t.iri, t, describe]; }
@@ -246,6 +249,89 @@ export class Vocabulary {
     return `${m.path}/${id}.ttl`;
   }
 
+  // -- business codes (codes.js) ----------------------------------------------------------------
+
+  /** The code systems the files declare: [{iri, id, labels, definition, module}] (kept until a file changes). */
+  codeSystems() {
+    if (this.systemsAt === this.version) return this.systems;
+    const declared = new Set();
+    for (const f of this.files.values()) {
+      for (const [s, p, o] of f.triples) if (s.t === "iri" && p.v === RDF_TYPE && o.v === DATATYPE && s.v.startsWith(this.s.baseIri)) declared.add(s.v);
+    }
+    const g = new Graph();
+    if (declared.size) for (const f of this.files.values()) for (const t of f.triples) if (t[0].t === "iri" && declared.has(t[0].v) && !g.has(t[0], t[1].v, t[2])) g.add(t);
+    this.systems = codeSystems(g, this.s);
+    this.systemsAt = this.version;
+    return this.systems;
+  }
+
+  /** The name of a code system ("" for none), as the editor shows it. */
+  systemName(v, lang = this.s.defaultLanguage) {
+    if (!v) return "";
+    const s = this.codeSystems().find((x) => x.iri === v);
+    return s ? systemName(s, lang, this.s.defaultLanguage) : v.startsWith(this.s.baseIri) ? v.slice(this.s.baseIri.length) : v;
+  }
+
+  /** The IRI a new code system called `name` gets. */
+  systemIri(name) { return this.s.baseIri + slugify(name); }
+
+  /** The terms that have `code` in `system` (in no system: in module `moduleId`). */
+  termsWithCode(code, system, moduleId) {
+    const out = [];
+    for (const t of this.terms.values()) {
+      if (t.codes.some((c) => c.code === code && c.system === system) && (system || t.module === moduleId)) out.push(t.iri);
+    }
+    return out;
+  }
+
+  /** The code systems the terms beside and above a term use, with why: [{system, why}]. `broader`: its broader
+   * terms; `self`: its IRI (left out of the terms beside it). */
+  expectedSystems(broader, self = "") {
+    const out = new Map();
+    for (const b of broader) {
+      const t = this.terms.get(b);
+      if (!t) continue;
+      for (const c of t.codes) if (!out.has(c.system)) out.set(c.system, `${this.label(b)} has one`);
+      for (const k of this.children.get(b) || []) {
+        const kt = this.terms.get(k);
+        if (k === self || !kt || ["deprecated", "withdrawn"].includes(kt.status)) continue;
+        for (const c of kt.codes) if (!out.has(c.system)) out.set(c.system, `the other narrower terms of ${this.label(b)} have one`);
+      }
+    }
+    return [...out].map(([system, why]) => ({ system, why })).sort((a, b) => compareStrings(a.system, b.system));
+  }
+
+  /** The code system a new code of a term most likely is in: one its neighbours use, else the only one. */
+  likelySystem(broader, self = "") {
+    const near = this.expectedSystems(broader, self).find((x) => x.system);
+    if (near) return near.system;
+    const all = this.codeSystems();
+    return all.length === 1 ? all[0].iri : "";
+  }
+
+  /** The change that declares the new code systems a form uses, in its module's _scheme.ttl: {path, text} or
+   * null. A new system is a row with `newName` (codes.js says what a code system is). */
+  systemChanges(form) {
+    const known = new Set(this.codeSystems().map((s) => s.iri));
+    const fresh = new Map();
+    for (const c of form.codes || []) {
+      if (!c.newName || !c.newName.trim() || !c.code.trim()) continue;
+      const v = this.systemIri(c.newName.trim());
+      if (!known.has(v) && !fresh.has(v)) fresh.set(v, c.newName.trim());
+    }
+    if (!fresh.size) return null;
+    const m = this.s.modules.find((x) => x.id === form.module);
+    const path = `${m.path}/_scheme.ttl`;
+    const file = this.files.get(path);
+    const triples = file ? [...file.triples] : [];
+    for (const [v, name] of fresh) {
+      const s = iri(v);
+      triples.push([s, iri(RDF_TYPE), iri(DATATYPE)], [s, iri(NS.rdfs + "label"), lit(name, this.s.defaultLanguage)],
+        [s, iri(NS.rdfs + "isDefinedBy"), iri(this.s.baseIri + form.module)]);
+    }
+    return { path, text: this.write(triples, file ? file.prefixes : {}) };
+  }
+
   // -- the edit form ---------------------------------------------------------------------------
 
   /** Form values for term `iriValue` from the triples of its file. What the form can't show (a second name in
@@ -256,7 +342,7 @@ export class Vocabulary {
     const scheme = this.s.baseIri + moduleId;
     const form = {
       iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {},
-      broader: [], related: [], status: "", replacedBy: "", links: [], top: false, placed: false, kept: [],
+      broader: [], related: [], codes: [], status: "", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
     const keep = (t) => form.kept.push(t);
     for (const t of mine) {
@@ -284,12 +370,17 @@ export class Vocabulary {
       } else if (p.v in LINK_KINDS) {
         if (o.t === "iri") form.links.push({ kind: p.v, url: o.v });
         else keep(t);
+      } else if (p.v === NOTATION) {
+        // A code in a system, or in none; one with a language or an XML Schema type is kept as it is.
+        if (o.t === "lit" && !o.lang && (!o.dt || systemOf(o))) form.codes.push({ code: o.v, system: systemOf(o) });
+        else keep(t);
       } else if (p.v === DEPRECATED) keep(t); // see applyForm
     }
     // owl:deprecated true belongs to the status deprecated; otherwise (or false) it is kept as it is.
     if (form.status === "deprecated") form.kept = form.kept.filter(([, p, o]) => !(p.v === DEPRECATED && o.v === "true" && o.dt === BOOLEAN));
     form.placed = form.top || form.broader.length > 0;
     for (const list of Object.values(form.synonyms)) list.sort(compareStrings);
+    form.codes.sort((a, b) => compareStrings(a.system, b.system) || compareStrings(a.code, b.code));
     return form;
   }
 
@@ -297,7 +388,7 @@ export class Vocabulary {
   newForm(moduleId, broader = []) {
     return {
       iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {},
-      broader, related: [], status: "draft", replacedBy: "", links: [], top: false, placed: false, kept: [],
+      broader, related: [], codes: [], status: "draft", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
   }
 
@@ -325,6 +416,12 @@ export class Vocabulary {
     // A term without a broader term is a top term, unless it had no place at all (a file written elsewhere).
     if (!form.broader.length && (form.isNew || form.placed !== false || oldScheme)) add(SKOS("topConceptOf"), iri(scheme));
     for (const r of form.related) add(SKOS("related"), iri(r));
+    const codes = new Set();
+    for (const c of form.codes || []) {
+      const system = c.newName && c.newName.trim() ? this.systemIri(c.newName.trim()) : c.system || "";
+      const k = `${system}\u0000${c.code.trim()}`;
+      if (c.code.trim() && !codes.has(k)) { codes.add(k); add(NOTATION, codeLiteral(c.code, system)); }
+    }
     if (form.status) add(STATUS, iri(this.s.statuses[form.status] || form.status));
     if (form.status === "deprecated") add(DEPRECATED, lit("true", "", BOOLEAN));
     if (form.replacedBy) add(REPLACED_BY, iri(form.replacedBy));
@@ -445,11 +542,43 @@ export class Vocabulary {
     for (const r of form.related) {
       if (ancestors.has(r) || this.ancestors(r).has(self)) warn("related", `${this.label(r)} is in the same branch; use "related" only for terms in other branches.`);
     }
+    this.checkCodes(form, self, err, warn);
     if (form.status === "deprecated" && !form.replacedBy) warn("replacedBy", "Say which term replaces this one, if any.");
     for (const { url } of form.links) {
       if (url.trim() && !/^https?:\/\/\S+$/.test(url.trim())) err("links", `Not a web address: ${url}`);
     }
     return problems;
+  }
+
+  /** The form's codes: each in its system once, not another term's, in a system with a name; and one in each
+   * system the terms beside and above it use. */
+  checkCodes(form, self, err, warn) {
+    const seen = new Set();
+    const names = new Map(this.codeSystems().map((s) => [systemName(s, this.s.defaultLanguage, this.s.defaultLanguage).toLowerCase(), s.iri]));
+    for (const c of form.codes || []) {
+      const code = c.code.trim();
+      if (c.newName !== undefined) {
+        const name = c.newName.trim();
+        if (!name) { err("codes", "Give the new code system a name, such as \"Transport codes\"."); continue; }
+        const v = this.systemIri(name);
+        if (names.has(name.toLowerCase())) { err("codes", `There is already a code system "${name}": choose it from the list.`); continue; }
+        if (this.codeSystems().some((x) => x.iri === v)) { err("codes", `There is already a code system with the identifier ${v.slice(this.s.baseIri.length)}: choose it from the list.`); continue; }
+        if (this.terms.has(v)) { err("codes", `The new code system's identifier, ${v.slice(this.s.baseIri.length)}, is a term's. Choose another name.`); continue; }
+      }
+      if (!code) continue;
+      if (/[;|]/.test(code) || /^\s|\s$/.test(c.code)) err("codes", `The code "${c.code}" has a space at the start or end, or a ; or |, which a spreadsheet can't keep apart.`);
+      const system = c.newName !== undefined ? this.systemIri(c.newName.trim()) : c.system || "";
+      const k = `${system}\u0000${code}`;
+      if (seen.has(k)) { err("codes", `The code "${code}" is there twice.`); continue; }
+      seen.add(k);
+      const others = this.termsWithCode(code, system, form.module).filter((v) => v !== self);
+      if (others.length) err("codes", `"${code}"${system ? ` in ${this.systemName(system)}` : ""} is already the code of ${others.map((v) => this.label(v)).join(", ")}. A code must mean one term.`);
+    }
+    if (["deprecated", "withdrawn"].includes(form.status)) return;
+    const have = new Set((form.codes || []).filter((c) => c.code.trim()).map((c) => (c.newName !== undefined ? this.systemIri(c.newName.trim()) : c.system || "")));
+    for (const { system, why } of this.expectedSystems(form.broader, self)) {
+      if (!have.has(system)) warn("codes", `Add its code${system ? ` in ${this.systemName(system)}` : ""}: ${why}.`);
+    }
   }
 
   /** What changed between two forms, for commit messages and the changes list. */
@@ -458,7 +587,7 @@ export class Vocabulary {
     const fields = [];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const names = { labels: "name", synonyms: "synonyms", definitions: "definition", scopeNotes: "scope note", examples: "example",
-      broader: "broader term", related: "related terms", status: "status", replacedBy: "replacement", links: "links",
+      broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
       module: "module" };
     for (const [k, label] of Object.entries(names)) {
       if (!same(norm(before[k]), norm(after[k]))) fields.push(label);

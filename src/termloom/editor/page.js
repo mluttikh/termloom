@@ -14,6 +14,7 @@ import { NS } from "./turtle.js";
 import { LINK_KINDS } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
 import { pathsTo } from "./tree.js";
+import { codesOf } from "./codes.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (x) => NS.skos + x;
@@ -82,6 +83,10 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage } = {}) {
     d.broader = order(term.broader);
     d.narrower = order(V.children.get(key) || NONE);
     d.related = order(uniq([...iris(SKOS("related")), ...inverse(SKOS("related"))]));
+    d.codes = codesOf(g, key);
+    // The codes of the narrower terms: the term's code list, as data tools make it.
+    const coded = d.narrower.filter((k) => V.terms.get(k)?.codes.length);
+    d.narrowerCodes = Object.fromEntries(coded.map((k) => [k, V.terms.get(k).codes]));
     d.mappings = Object.keys(LINK_KINDS).flatMap((p) => g.objects(s, p).filter(named).map((o) => ({ kind: LINK_KINDS[p], url: o.v })));
     d.classes = order(g.subjects(CONCEPT_LINK, s).filter((x) => named(x) && O.items.get(x.v)?.kind === "class").map((x) => x.v));
   } else {
@@ -405,6 +410,7 @@ export function pageHtml(d, ctx) {
   if (d.summary.length) out.push(summaryHtml(d, ctx));
   const [syns, synLang] = pick(d.synonyms);
   if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Also called", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
+  if (d.codes && d.codes.length) out.push(`<p>${label(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)))}</p>`);
   const [scope, scopeLang] = pick(d.scope);
   if (scope) out.push(`<p${langAttr(scopeLang)}>${label("Scope", esc(scope))}</p>`);
 
@@ -422,7 +428,10 @@ export function pageHtml(d, ctx) {
   if (d.kind === "term") {
     out.push("<h2>Connections</h2>");
     if (ctx.slots?.connections) out.push(ctx.slots.connections);
-    out.push(`<div class="grid3"><div><h3>Broader</h3>${list(d.broader, "Top term of its module")}</div><div><h3>Narrower</h3>${list(d.narrower)}</div><div><h3>Related</h3>${list(d.related)}</div></div>`);
+    const narrower = Object.keys(d.narrowerCodes).length
+      ? `<ul class="refs">${d.narrower.map((k) => `<li>${link(k)}${(d.narrowerCodes[k] || []).map((c) => ` <code class="code" title="${esc(c.system ? V.systemName(c.system, lang) : "Code")}">${esc(c.code)}</code>`).join("")}</li>`).join("")}</ul>`
+      : list(d.narrower);
+    out.push(`<div class="grid3"><div><h3>Broader</h3>${list(d.broader, "Top term of its module")}</div><div><h3>Narrower</h3>${narrower}</div><div><h3>Related</h3>${list(d.related)}</div></div>`);
     if (d.classes.length) out.push(`<p>${label("Modelled as class", links(d.classes))}</p>`);
   } else {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
@@ -454,6 +463,11 @@ export function pageHtml(d, ctx) {
     + (ctx.source ? `<pre class="source"><code>${esc(ctx.source)}</code></pre>` : "")
     + "</details>");
   return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
+}
+
+/** Codes as "ROAD in Transport codes; R": each code, and the name of its system. */
+function codesHtml(codes, systemName) {
+  return codes.map((c) => `<code class="code">${esc(c.code)}</code>${c.system ? ` <span class="muted">in ${esc(systemName(c.system))}</span>` : ""}`).join("; ");
 }
 
 function classHtml(d, out, { link, links, list, parts, name, label }) {
@@ -540,7 +554,7 @@ const sentence = (V, O, parts, lang) => parts.map((p) => (typeof p === "string" 
  * IRI, the summary in words, and `page`, the page's address relative to the site.
  */
 export function entityJson(d, { V, O, page = "" }) {
-  const { key, summary, lang, ...rest } = d;
+  const { key, summary, lang, narrowerCodes, ...rest } = d;
   const module = rest.module ? { id: rest.module.id, title: rest.module.title } : null;
   return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
 }
@@ -559,6 +573,7 @@ export function entityText(d, { V, O, page = "" }) {
   const lines = d.summary.map((s) => sentence(V, O, s.parts, lang));
   const syns = d.synonyms[lang] || d.synonyms[V.s.defaultLanguage] || [];
   if (syns.length) lines.push(`Also called: ${syns.join(", ")}.`);
+  if (d.codes && d.codes.length) lines.push(`${d.codes.length === 1 ? "Code" : "Codes"}: ${d.codes.map((c) => (c.system ? `${c.code} (${V.systemName(c.system, lang)})` : c.code)).join("; ")}.`);
   const scope = pick(d.scope);
   if (scope) lines.push(`Scope: ${scope}`);
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);

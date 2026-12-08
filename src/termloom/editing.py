@@ -18,7 +18,7 @@ from .namespaces import STATUSES
 
 EDITOR_DIR = Path(__file__).parent / "editor"
 SITE_STATIC = Path(__file__).parent / "templates" / "site" / "static"
-EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
+EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
 
 
 def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
@@ -140,10 +140,12 @@ class LocalEditor:
         self._feedback: dict | None = None
         self._waiting: dict | None = None
 
-    def resolve(self, rel: str) -> Path:
+    def resolve(self, rel: str, deleting: bool = False) -> Path:
         """Only term and ontology files may be read or written: .ttl files inside a module folder, but not the
-        module's other own files (_scheme.ttl). Ontology files: _ontology/<Id>.ttl, _ontology.ttl and
-        _individuals/<id>.ttl. And saved views: views/<name>.json."""
+        module's other own files. Ontology files: _ontology/<Id>.ttl, _ontology.ttl and _individuals/<id>.ttl.
+        A module's _scheme.ttl, where its code systems are declared (codes.py), may be changed, never deleted.
+        And saved views: views/<name>.json."""
+        from .authoring import SCHEME_FILE
         from .config import reserved_name
         from .ontology import INDIVIDUALS_DIR
         from .tidy import ONTOLOGY_DIR, ONTOLOGY_FILE
@@ -161,7 +163,7 @@ class LocalEditor:
                 continue
             parts = path.relative_to(folder).parts
             if not reserved_name(parts[0]) or (parts[0] in (ONTOLOGY_DIR, INDIVIDUALS_DIR) and len(parts) == 2) \
-                    or parts == (ONTOLOGY_FILE,):
+                    or parts == (ONTOLOGY_FILE,) or (parts == (SCHEME_FILE,) and not deleting):
                 return path
         raise EditError(403, f"Not a term, ontology or SHACL file of this project: {rel}")
 
@@ -183,7 +185,7 @@ class LocalEditor:
 
         plan = []
         for c in changes:
-            path, text, sha = self.resolve(c["path"]), c["text"], c.get("sha")
+            path, text, sha = self.resolve(c["path"], deleting=c["text"] is None), c["text"], c.get("sha")
             if sha is None and text is not None and path.parent.is_dir():
                 clash = next((p.name for p in path.parent.iterdir()
                               if p.name != path.name and p.name.casefold() == path.name.casefold()), "")

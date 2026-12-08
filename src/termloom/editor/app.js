@@ -1473,6 +1473,41 @@ function renderForm() {
   };
   drawLinks();
 
+  // Codes: what data stores for the term, each in a code system (codes.js).
+  const codeRows = h("div", {});
+  const NEW_SYSTEM = "\u0000new";
+  const drawCodes = () => {
+    const systems = V.codeSystems();
+    codeRows.replaceChildren(...form.codes.map((c, i) => {
+      const isNew = c.newName !== undefined;
+      const known = !c.system || systems.some((x) => x.iri === c.system);
+      const select = h("select", { disabled: ro, "aria-label": "Code system", onchange: (e) => {
+        if (e.target.value === NEW_SYSTEM) c.newName = "";
+        else { delete c.newName; c.system = e.target.value; }
+        drawCodes(); markDirty();
+        if (e.target.value === NEW_SYSTEM) codeRows.querySelectorAll("input[name=new-system]")[i]?.focus();
+      } },
+        systems.map((x) => h("option", { value: x.iri, selected: !isNew && x.iri === c.system }, V.systemName(x.iri))),
+        known ? null : h("option", { value: c.system, selected: !isNew }, V.systemName(c.system)),
+        h("option", { value: "", selected: !isNew && !c.system }, "No code system"),
+        ro ? null : h("option", { value: NEW_SYSTEM, selected: isNew }, "New code system…"));
+      return h("div", { class: "ed-code-row" },
+        h("input", { class: "ed-input", value: c.code, disabled: ro, name: "code", "aria-label": "Code", placeholder: "ROAD",
+          oninput: (e) => { c.code = e.target.value; markDirty(); } }),
+        select,
+        isNew ? h("input", { class: "ed-input", value: c.newName, name: "new-system", "aria-label": "Name of the new code system", placeholder: "Name, such as Transport codes",
+          oninput: (e) => { c.newName = e.target.value; markDirty(); } }) : h("span", {}),
+        ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": "Remove code", onclick: () => { form.codes.splice(i, 1); drawCodes(); markDirty(); } }, "Remove"));
+    }));
+  };
+  drawCodes();
+  const addCode = () => {
+    form.codes.push({ code: "", system: V.likelySystem(form.broader, form.iri) });
+    drawCodes(); markDirty();
+    const inputs = codeRows.querySelectorAll("input[name=code]");
+    inputs[inputs.length - 1]?.focus();
+  };
+
   const statusHelp = { draft: "Still being worked on.", approved: "Agreed and ready to use.", deprecated: "No longer to be used.", withdrawn: "Taken back; it was never right." };
   const replaced = h("div", { hidden: form.status !== "deprecated" },
     field("Replaced by", "The term to use instead.", picker(form, "replacedBy", { single: true, ro }), "replacedBy"));
@@ -1522,6 +1557,11 @@ function renderForm() {
       h("div", { class: "ed-grid2" },
         field("Example", "", text("examples", lang, { long: true, rows: 2 })),
         field("Scope", "When to use it, and when not.", text("scopeNotes", lang, { long: true, rows: 2 })))),
+    ro && !form.codes.length ? null : h("section", { class: "ed-section" }, h("h2", {}, "Codes"),
+      h("div", { class: "ed-field", dataset: { field: "codes" } },
+        h("p", { class: "ed-hint" }, "What systems and data store for this term, such as ROAD for Road transport. Each code belongs to a code system, and means one term in it."),
+        codeRows),
+      ro ? null : h("button", { class: "ed-btn", type: "button", onclick: addCode }, "+ Add code")),
     S.modules.length > 1 || show.broader || show.related ? h("section", { class: "ed-section" }, h("h2", {}, show.broader || show.related ? "Connections" : "Module"),
       S.modules.length > 1 ? field("Module", form.isNew ? "" : "Moving a term keeps its identifier; its narrower terms stay where they are.",
         h("select", { disabled: ro, name: "module", onchange: (e) => { form.module = e.target.value; markDirty(); } },
@@ -1812,6 +1852,8 @@ async function save() {
   const changes = isNew
     ? [{ path, text: V.write(V.applyForm([], target), {}), sha: null }]
     : V.fileChanges(V.terms.get(form.iri), editor.file, target);
+  const systems = V.systemChanges(target); // a new code system, declared in the module's _scheme.ttl
+  if (systems) changes.push({ ...systems, sha: V.files.has(systems.path) ? await blobSha(V.files.get(systems.path).text) : null });
   const name = form.labels[S.defaultLanguage] || id;
   if (changes.length === 1 && changes[0].text === editor.file.text) {
     editor.dirty = false;

@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Codes.** A term can have codes, such as `ROAD` for *Road transport*: `skos:notation`, each in a
+  code system (a datatype declared with a name in the module's `_scheme.ttl`, as SKOS intends). The
+  editor's form adds them and can start a new code system. The page shows them, and a term's narrower
+  terms with their codes, which is its code list. They are in the spreadsheet (`codes`), in search and
+  in the digest (`notations`, and `codeSystems` in its header). Three new checks: a code means one term
+  in its system (`code-unique`), a term beside or below coded terms has a code too (`code-missing`),
+  and a code's system is declared (`code-system`). The second part of binding data: varda writes its
+  code lists from these. See [Codes](guides/stewards/editor.md#codes).
 - **Ontology digest.** Every build writes `api/digest.json`, and every release adds
   `<prefix>-<version>-digest.json`: every term, class, property and individual with what a tool that
   binds data to the vocabulary needs (names, definitions, status, replacement and why, broader terms,

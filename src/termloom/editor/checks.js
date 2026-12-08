@@ -10,6 +10,7 @@ import { classIndex, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
 import { Reasoner } from "./el.js";
 import { reviewCards } from "./reviewcards.js";
+import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -23,6 +24,7 @@ const CLASS_TYPES = [OWL("Class"), RDFS("Class")];
 const PROPERTY_KINDS = [[OWL("ObjectProperty"), "object"], [OWL("DatatypeProperty"), "datatype"],
   [OWL("AnnotationProperty"), "annotation"], [NS.rdf + "Property", "property"]];
 const MANY_TOP_TERMS = 12;
+const RETIRED = ["http://purl.org/adms/status/Deprecated", "http://purl.org/adms/status/Withdrawn"];
 const COMPOUND = /\s(and|or|&)\s|\//i;
 const WORDS = /(?:[\p{L}\p{N}_]|['-])+/gu; // runs of \w, ' and -, with \w as Python reads it
 const IS_WORD = /[\p{L}\p{N}_]/u;
@@ -173,6 +175,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
     issues.push({ severity, rule, message: subject ? `${subject}: ${text}` : text, focus: node ? node.v : "", file: where });
   };
   skosChecks(P, add);
+  codeChecks(P, add);
   structureChecks(P, add);
   owlChecks(P, add);
   individualChecks(P, add);
@@ -341,6 +344,69 @@ function broaderCycles(g, concepts, isConcept) {
   };
   for (const c of concepts) if (!state.has(c.v)) visit(c, []);
   return cycles;
+}
+
+// -- business codes (codes.js) --------------------------------------------------------------------
+
+/** A code means one term in its system; terms beside or below coded terms have codes too (data tools make
+ * their code lists from the terms below one, and a term without a code is one data can't store); a code's
+ * system is one the project declares. Codes in no system count per module. */
+function codeChecks(P, add) {
+  const g = P.data;
+  const concepts = P.concepts();
+  const systems = new Map(codeSystems(g, P.s).map((s) => [s.iri, s]));
+  const systemName = (v) => (v ? P.label(iri(v)) : "no code system");
+  const retired = (c) => g.objects(c, ADMS + "status").some((o) => RETIRED.includes(o.v))
+    || g.objects(c, OWL("deprecated")).some((o) => o.v === "true");
+  const moduleOf = (c) => (g.objects(c, SKOS("inScheme")).find((s) => P.schemes.has(s.v)) || { v: "" }).v;
+  // The key of a code's system: the system's IRI, or the module for a code in none.
+  const scope = (c, system) => (system ? system : `\u0000${moduleOf(c)}`);
+  const codes = new Map(concepts.map((c) => [c.v, codesOf(g, c.v)]));
+  const users = new Map(); // scope, code -> terms
+  for (const c of concepts) {
+    for (const { code, system } of codes.get(c.v)) {
+      const k = `${scope(c, system)}\u0000${code}`;
+      (users.get(k) || users.set(k, { code, system, module: moduleOf(c), terms: [] }).get(k)).terms.push(c.v);
+    }
+  }
+  for (const { code, system, module, terms } of users.values()) {
+    if (terms.length < 2) continue;
+    const names = sortedStrings(terms.map((t) => P.describe(iri(t)))).join(", ");
+    const focus = system ? iri(system) : module ? iri(module) : iri(terms[0]);
+    const where = system ? "" : module ? ", in no code system," : " (in no code system)";
+    add(ERROR, "code-unique", focus, `the code '${code}'${where} is used by more than one term: ${names}. A code must mean one term.`);
+  }
+  const reported = new Set();
+  for (const c of concepts) {
+    for (const o of g.objects(c, NOTATION)) {
+      const system = systemOf(o);
+      if (o.t !== "lit" || !system || systems.has(system) || reported.has(system)) continue;
+      reported.add(system);
+      add(WARNING, "code-system", c, `has the code '${o.v}' in ${P.curie(iri(system))}, which isn't a code system of this project. Declare it as a datatype with a name (rdfs:Datatype, rdfs:label) in the module's _scheme.ttl, or correct the system.`);
+    }
+  }
+  // Below or beside coded terms: the systems a term's broader terms and the terms beside it (the other
+  // narrower terms of its broader terms) use.
+  const narrower = new Map();
+  for (const c of concepts) for (const b of g.objects(c, SKOS("broader"))) (narrower.get(b.v) || narrower.set(b.v, []).get(b.v)).push(c.v);
+  for (const c of concepts) {
+    if (retired(c)) continue;
+    const mine = new Set(codes.get(c.v).map((x) => scope(c, x.system)));
+    const wanted = new Map(); // scope -> [system, why]
+    for (const b of g.objects(c, SKOS("broader"))) {
+      for (const x of codes.get(b.v) || []) if (!x.system || systems.has(x.system)) wanted.set(scope(c, x.system), [x.system, `its broader term ${P.label(b)} has one`]);
+      for (const k of narrower.get(b.v) || []) {
+        if (k === c.v || retired(iri(k))) continue;
+        for (const x of codes.get(k)) {
+          const s = scope(c, x.system);
+          if ((!x.system || systems.has(x.system)) && !wanted.has(s)) wanted.set(s, [x.system, `the other narrower terms of ${P.label(b)} have one`]);
+        }
+      }
+    }
+    for (const [s, [system, why]] of [...wanted].sort((a, b) => byString(a[0], b[0]))) {
+      if (!mine.has(s)) add(WARNING, "code-missing", c, `has no code in ${systemName(system)}, though ${why}. Data can't store a term without its code.`);
+    }
+  }
 }
 
 // -- project structure ------------------------------------------------------------------------------

@@ -12,4 +12,5 @@ acme:road-transport
         "Het vervoeren van zendingen per vrachtwagen of bestelbus over de openbare weg."@nl ;
     skos:broader acme:transport-mode ;
     skos:inScheme acme:shipping ;
-    adms:status admsstatus:Completed .
+    adms:status admsstatus:Completed ;
+    skos:notation "ROAD"^^acme:transport-codes .

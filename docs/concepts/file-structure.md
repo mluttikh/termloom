@@ -11,6 +11,7 @@ Every named resource of the vocabulary has exactly one home file.
 | Resource | Home file |
 | --- | --- |
 | A module (its `skos:ConceptScheme`) | `<module>/_scheme.ttl` |
+| A code system (an `rdfs:Datatype` with a name) | `<module>/_scheme.ttl`, with its module |
 | A term (`skos:Concept`) | `<module>/<id>.ttl`, or `<module>/<first letter>/<id>.ttl` with [`layout: by-letter`](../guides/engineers/large-modules.md) |
 | An OWL class or property | `<module>/_ontology/<Id>.ttl` ([below](#classes-and-properties)) |
 | Axioms about several classes (`owl:AllDisjointClasses`, …) | `<module>/_ontology.ttl` |
@@ -62,7 +63,7 @@ A module can grow into an ontology without anything in the vocabulary moving or 
 classes and properties get their own namespace and folder, next to the terms.
 
 ```text
-vocab/<module>/_scheme.ttl            the module (a concept scheme)
+vocab/<module>/_scheme.ttl            the module (a concept scheme), and its code systems
 vocab/<module>/<id>.ttl               terms (concepts)
 vocab/<module>/_ontology/<Id>.ttl     one class or property per file, with its rules (blank nodes)
 vocab/<module>/_ontology.ttl          axioms about several classes, such as owl:AllDisjointClasses

@@ -131,6 +131,24 @@
     "fix": "Keep either the related link or the hierarchy.",
     "where": "engine"
   },
+  "code-unique": {
+    "severity": "error",
+    "what": "Two terms have the same code (`skos:notation`) in the same code system, or, for codes in no system, in the same module. Data that stores the code couldn't tell which term it means.",
+    "fix": "Give one of them another code. A code of a deprecated term stays taken: data may still hold it.",
+    "where": "engine"
+  },
+  "code-missing": {
+    "severity": "warning",
+    "what": "A term has no code in a code system that its broader term, or the other narrower terms of its broader term, have codes in. Data tools make their code lists from those terms, so this one would be missing from the list. Deprecated and withdrawn terms are left out.",
+    "fix": "Give the term its code in that system.",
+    "where": "engine"
+  },
+  "code-system": {
+    "severity": "warning",
+    "what": "A code's system (the datatype of its `skos:notation`) isn't a code system the project declares: a datatype (`rdfs:Datatype`) with a name, under the project's base IRI.",
+    "fix": "Declare the system in the module's `_scheme.ttl` (the editor does when you add a code in a new system), or correct the code's system.",
+    "where": "engine"
+  },
   "split-definition": {
     "severity": "warning",
     "what": "One term is described in more than one file.",

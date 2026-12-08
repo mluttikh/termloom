@@ -3,8 +3,8 @@ ontology needs from it, in one file, and nothing else.
 
 A data model says "this table's rows are Shipments", "this column is gross weight", "this code means Road
 transport". To check that, and to document it, a tool needs each class, property, term and individual with
-its kind, names, definition, status and replacement, how terms are ordered (broader), which class models which
-term, and a property's domain and range. Not the rules, shapes or axioms: the full ontology is in the release's
+its kind, names, definition, status and replacement, how terms are ordered (broader), a term's codes and the
+code systems they are in (codes.py), which class models which term, and a property's domain and range. Not the rules, shapes or axioms: the full ontology is in the release's
 Turtle and JSON-LD for that.
 
 A consumer pins one version of this file (varda's `varda bind pull` does), so its checks are offline and
@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 from rdflib import OWL, RDFS, SKOS, Literal, URIRef
 from rdflib.namespace import DCTERMS
 
+from .codes import code_systems, codes_of
 from .ontology import CONCEPT_LINK, _members, is_class, module_of, property_kind, types_of
 from .project import status_of
 
@@ -112,6 +113,9 @@ def make(sb: SiteBuilder) -> dict:
         broader = _iris(g.objects(c, SKOS.broader))
         if broader:
             e["broader"] = broader
+        codes = codes_of(g, c)
+        if codes:
+            e["notations"] = [{"code": x.code, **({"system": x.system} if x.system else {})} for x in codes]
         schemes = _iris(g.objects(c, SKOS.inScheme))
         if schemes:
             e["schemes"] = schemes
@@ -161,6 +165,10 @@ def make(sb: SiteBuilder) -> dict:
                 "modules": [{"id": m.id, "title": m.title, "iri": cfg.scheme_iri(m.id)} for m in cfg.modules]}
     if cfg.description:
         ontology["description"] = cfg.description
+    systems = code_systems(g, cfg)
+    if systems:
+        ontology["codeSystems"] = [{"iri": x.iri, "name": x.labels, **({"definition": x.definition} if x.definition else {}),
+                                    **({"module": x.module} if x.module else {})} for x in systems]
     return {"format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
 
 

@@ -13,4 +13,5 @@ acme:sea-transport
         "Het vervoeren van zendingen per schip over zeeën en oceanen."@nl ;
     skos:broader acme:transport-mode ;
     skos:inScheme acme:shipping ;
-    adms:status admsstatus:Completed .
+    adms:status admsstatus:Completed ;
+    skos:notation "SEA"^^acme:transport-codes .
