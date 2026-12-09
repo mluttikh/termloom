@@ -342,3 +342,11 @@ table.plain th, table.plain td { text-align: left; vertical-align: top; padding:
 .picker-demo { max-width: 32em; --tl-picker-active: var(--accent-soft); --tl-picker-muted: var(--muted); --tl-picker-border: var(--line); --tl-picker-bg: var(--card); --tl-picker-fg: var(--ink); }
 .picker-demo label { display: block; font-weight: 600; margin-bottom: 4px; }
 .picker-demo input { padding: 8px 10px; border: 1px solid var(--line, #c9ced8); border-radius: 6px; font: inherit; }
+
+/* Data that uses the vocabulary: the "In the data" section of an entity page, and the data pages. */
+.in-data { margin-top: 2em; border-top: 1px solid var(--line); }
+.in-data p { margin: 0.8em 0 0.3em; }
+ul.data-uses, ul.codes { margin: 0.2em 0 0.6em; padding-left: 1.2em; }
+ul.codes { font-size: 0.9rem; }
+table.data-columns td:first-child { white-space: nowrap; }
+table.data-columns tr:target { background: var(--warn-soft); }

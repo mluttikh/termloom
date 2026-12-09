@@ -10,7 +10,20 @@
 {# The page itself is the editor's entity page (editor/page.js), the same in the editor's Read mode; this
    template adds what only the website has: the feedback panel, review campaigns and proposals. #}
 <div class="concept">
+  <div>
   {{ article }}
+  {% if in_data %}
+  <section class="in-data" aria-labelledby="data-title">
+    <h2 id="data-title">In the data</h2>
+    {% for d in in_data %}
+    <p>{% if d.href %}<a href="{{ d.href }}">{{ d.source.title }}</a>{% else %}{{ d.source.title }}{% endif %}{% if d.source.version %} {{ d.source.version }}{% endif %}: {% if d.places %}{{ d.places|length }} place{{ "s" if d.places|length != 1 }}{% else %}used {{ d.count }} time{{ "s" if d.count != 1 }}{% endif %}</p>
+    {% if d.places %}<ul class="data-uses">
+      {% for u in d.places %}<li><a href="{{ u.href }}"><code>{{ u.table }}{% if u.column %}.{{ u.column }}{% endif %}</code></a> {% if u.code %}holds the code <code>{{ u.code }}</code> for it{% elif u.how == "codes are kinds of" %}holds codes for kinds of it{% elif u.how == "is" %}{% if u.column %}is it{% else %}has a row for each{% endif %}{% else %}is {{ u.how }} it{% endif %}{% if u.through %} (through <a href="{{ u.through.url }}">{{ u.through.label }}</a>){% endif %}</li>{% endfor %}
+    </ul>{% endif %}
+    {% endfor %}
+  </section>
+  {% endif %}
+  </div>
 
   <aside class="feedback" aria-labelledby="fb-title">
     {% for r in reviews %}

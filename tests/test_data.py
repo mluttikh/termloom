@@ -167,3 +167,89 @@ def test_the_command_pulls_and_lists(project, capsys):
     assert main(["-C", str(project), "data", "list"]) == 0
     assert "2.3.0: 2 tables, 4 columns, 7 entities used" in capsys.readouterr().out
     assert main(["-C", str(project), "data", "pull", "warehouse"]) == 1
+
+
+# -- on the website -----------------------------------------------------------------------------------------
+
+
+def built(project, tmp_path, publish: str = "full") -> Path:
+    """The example's website, with the data source shown as `publish` says."""
+    from termloom.site import SiteBuilder
+
+    publish_to = tmp_path / "bindings.json"
+    value = manifest(extra_columns=({"name": "packaging", "type": "string", "is": f"{ACME}package-unit",
+                                     "description": "How the goods are packed."},))
+    value["tables"][0]["description"] = "Every shipment sent."
+    value["wanted"] = [{"column": "mart.fct_shipment.temp_c", "description": "The temperature kept at."}]
+    publish_to.write_text(json.dumps(value), encoding="utf-8")
+    with (project / "ontology.yaml").open("a", encoding="utf-8") as f:
+        f.write(f"    title: Logistics data mart\n    publish: {publish}\n")
+    cfg = load_config(project)
+    data.pull(cfg)
+    out = tmp_path / "site"
+    SiteBuilder(load_project(cfg), out).build(full=True)
+    return out
+
+
+def text(path: Path) -> str:
+    import html
+    import re
+
+    return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", path.read_text(encoding="utf-8"))))
+
+
+def test_the_website_shows_where_data_uses_each_entity(project, tmp_path):
+    out = built(project, tmp_path)
+    assert "In the data Logistics data mart 2.3.0: 1 place mart.fct_shipment.mode holds the code ROAD for it" \
+        in text(out / "c/road-transport.html")
+    assert "mart.fct_shipment.packaging is it" in text(out / "c/package-unit.html")
+    assert "mart.fct_shipment.weight is close to it" in text(out / "o/grossWeight.html")
+    assert "mart.fct_shipment has a row for each (through Shipment )" in text(out / "c/shipment.html")
+    assert "In the data" not in text(out / "c/air-transport.html")
+
+    table = text(out / "data/logistics-mart/mart.fct_shipment.html")
+    assert "Every shipment sent." in table and "How the goods are packed." in table
+    assert "is Package unit deprecated" in table
+    assert "codes, each a kind of Transport mode : ROAD Road transport RAIL Rail transport" in table
+    assert "joins mart.dim_party on party_key" in table
+    source = text(out / "data/logistics-mart.html")
+    assert "Asked for" in source and "mart.fct_shipment.temp_c : The temperature kept at." in source
+    assert 'href="../data/index.html">Data</a>' in (out / "c/shipment.html").read_text(encoding="utf-8")
+
+    api = json.loads((out / "api/data.json").read_text(encoding="utf-8"))
+    assert api["sources"][0] == {"name": "logistics-mart", "title": "Logistics data mart", "version": "2.3.0",
+                                 "publish": "full", "page": "data/logistics-mart.html", "tables": 2, "columns": 5}
+    assert api["entities"][f"{ACME}road-transport"] == [
+        {"source": "logistics-mart", "table": "mart.fct_shipment", "column": "mode", "how": "code", "code": "ROAD"}]
+    assert json.loads((out / "api/index.json").read_text(encoding="utf-8"))["data"] == "api/data.json"
+    assert "## Data that uses the vocabulary" in (out / "llms.txt").read_text(encoding="utf-8")
+    index = "".join(p.read_text(encoding="utf-8") for p in (out / "search").rglob("*") if p.is_file())
+    assert "mart.fct_shipment.weight" in index
+
+
+def test_a_source_shows_only_what_it_publishes(project, tmp_path):
+    out = built(project, tmp_path, "counts")
+    assert "Logistics data mart 2.3.0: used 1 time" in text(out / "c/road-transport.html")
+    assert "mart.fct_shipment" not in text(out / "c/road-transport.html")
+    assert not (out / "data/logistics-mart").exists()
+    assert "doesn't publish its tables and columns" in text(out / "data/logistics-mart.html")
+    api = json.loads((out / "api/data.json").read_text(encoding="utf-8"))
+    assert api["entities"][f"{ACME}road-transport"] == [{"source": "logistics-mart", "count": 1}]
+    index = "".join(p.read_text(encoding="utf-8") for p in (out / "search").rglob("*") if p.is_file())
+    assert "mart.fct_shipment" not in index
+
+
+def test_names_leave_out_the_descriptions_and_impact_only_shows_nothing(project, tmp_path):
+    from termloom.data_site import sources
+
+    out = built(project, tmp_path, "names")
+    table = text(out / "data/logistics-mart/mart.fct_shipment.html")
+    assert "mart.fct_shipment.packaging" not in table  # columns are rows of the table, by name
+    assert "packaging" in table and "How the goods are packed." not in table and "Every shipment sent." not in table
+    text_ = (project / "ontology.yaml").read_text(encoding="utf-8").replace("publish: names", "publish: impact-only")
+    (project / "ontology.yaml").write_text(text_, encoding="utf-8")
+
+    class Builder:  # what sources() reads of a SiteBuilder
+        cfg = load_config(project)
+
+    assert sources(Builder()) == []

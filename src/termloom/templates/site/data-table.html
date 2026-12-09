@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros-data.html" import entity, meaning %}
+{% block title %}{{ t.name }} · {{ src.title }} · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › <a href="{{ root }}data/index.html">Data</a> › <a href="{{ root }}{{ src.page }}">{{ src.title }}</a> › {{ t.name }}</nav>
+<h1><code>{{ t.name }}</code></h1>
+{% if t.title %}<p class="lead">{{ t.title }}</p>{% endif %}
+{% if src.full and t.description %}<p>{{ t.description }}</p>{% endif %}
+<p class="muted">{% if role %}{{ role }}{% endif %}{% if is_ or about %}{% if role %} · {% endif %}each row {{ meaning(is_, about) }}{% endif %}{% if t.grain %} · one row per {{ t.grain|join(", ") }}{% if src.full and t.grain_statement %} ({{ t.grain_statement }}){% endif %}{% endif %}</p>
+<table class="plain data-columns">
+  <thead><tr><th>Column</th><th>Holds</th><th>Means</th>{% if src.full %}<th>Description</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for x in columns %}{% set c = x.c %}
+    <tr id="{{ c.name }}">
+      <td><code>{{ c.name }}</code>{% if c.required %} <span class="muted small">required</span>{% endif %}</td>
+      <td>{{ c.type }}{% if c.unit %}, in {{ c.unit }}{% endif %}{% if c.role %}<br><span class="muted small">{{ c.role|replace("_", " ") }}</span>{% endif %}</td>
+      <td>{{ meaning(x.is, x.about) }}
+        {% if x.joins %}{% if x.is or x.about %}<br>{% endif %}joins <a href="{{ x.joins }}"><code>{{ c.joins }}</code></a>{% if c.on %} on <code>{{ c.on }}</code>{% endif %}{% elif c.joins %}{% if x.is or x.about %}<br>{% endif %}joins <code>{{ c.joins }}</code>{% endif %}
+        {% if x.codes %}<br>codes{% if x.codes.kinds_of %}, each a kind of {{ entity(x.codes.kinds_of) }}{% endif %}:
+          <ul class="codes">{% for code, e, title in x.codes.codes %}<li><code>{{ code }}</code> {% if e %}{{ entity(e) }}{% else %}{{ title or "" }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+        {% if c.additivity == "non_additive" %}<br><strong>Don't sum.</strong>{% elif c.additivity == "semi_additive" %}<br><strong>Don't sum across {{ c.not_summed_over|join(", ") }}</strong>{% if c.aggregate %}; take the {{ c.aggregate }} value{% endif %}.{% endif %}
+        {% if c.unbound == "pending" %}<br><span class="muted">Needs a term the vocabulary doesn't have yet.</span>{% endif %}</td>
+      {% if src.full %}<td>{{ c.description or "" }}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

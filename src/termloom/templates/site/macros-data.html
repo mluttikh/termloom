@@ -1,0 +1,3 @@
+{% macro entity(e) %}{% if e %}{% if e.known %}<a href="{{ e.url }}">{{ e.label }}</a>{% if e.status in ("deprecated", "withdrawn") %} <span class="badge s-{{ e.status }}">{{ e.status }}</span>{% endif %}{% else %}<code title="{{ e.iri }}">{{ e.label }}</code>{% endif %}{% endif %}{% endmacro %}
+
+{% macro meaning(is_, about) %}{% if is_ %}is {{ entity(is_) }}{% endif %}{% for how, e in about %}{% if is_ or not loop.first %}; {% endif %}{{ how }} {{ entity(e) }}{% endfor %}{% endmacro %}

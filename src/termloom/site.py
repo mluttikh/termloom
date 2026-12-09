@@ -187,6 +187,9 @@ class SiteBuilder:
         # Review campaigns aren't shown in previews of pull requests: verdicts belong to the official site.
         self.campaigns = [] if preview else load_campaigns(project)[0]
         self.pictures = picture_views(project.config)
+        from .data_site import DataSite
+
+        self.datasite = DataSite(self)  # the data that uses the vocabulary, as much as each source publishes
         self.reviews_of: dict[URIRef, list] = {}
         for c in self.campaigns:
             if c.active():
@@ -484,6 +487,7 @@ class SiteBuilder:
         html_text = self.env.get_template(template).render(
             cfg=self.cfg, root=root, stages=STAGES, version=self.version, tool_version=__version__,
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures),
+            has_data=bool(self.datasite),
             built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), **ctx,
         )
         path = self.out / target
@@ -563,7 +567,8 @@ class SiteBuilder:
                 reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
                 self.render("entity.html", v.url, c=v, article=Markup(page["html"] if page else ""),
                             feedback=self.feedback_links(v, version), repo=self.repo_links(v), change=change,
-                            reviews=reviews, what=WHAT.get(v.kind, "property"), page_version=version, page_changed=changed)
+                            reviews=reviews, what=WHAT.get(v.kind, "property"), page_version=version, page_changed=changed,
+                            in_data=self.datasite.for_entity(str(key), "../"))
                 self.rendered += 1
                 if page:
                     stem = self.out / v.url[:-len(".html")]
@@ -590,6 +595,8 @@ class SiteBuilder:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
         self.write_machine_files(modules, views, onto, downloads, picker)
+        shutil.rmtree(self.out / "data", ignore_errors=True)  # a source that is gone, or shows less: its pages too
+        self.datasite.write()
         from .digest import write as write_digest
 
         write_digest(self, self.out / "api" / "digest.json")  # for tools that bind data to the ontology
@@ -633,6 +640,7 @@ class SiteBuilder:
             if f.is_file():
                 h.update(f.name.encode() + b"\0" + f.read_bytes())
         h.update(",".join(sorted(c.id for c in self.campaigns if c.active())).encode())
+        h.update(self.datasite.fingerprint())  # every entity page says where data uses it
         from .views import read_views
 
         for path, text in read_views(self.cfg).items():  # saved views: the pictures' pages and the nav
@@ -921,6 +929,12 @@ class SiteBuilder:
             (api / f"{m.id}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             index["modules"].append({"id": m.id, "title": m.title, "page": f"m/{m.id}.html", "json": f"api/m/{m.id}.json",
                                      **{k: len(data[k]) for k in ("terms", "classes", "properties", "individuals")}})
+        if self.datasite:
+            index["data"] = "api/data.json"
+            (self.out / "api" / "data.json").write_text(json.dumps(self.datasite.api(), ensure_ascii=False, indent=1) + "\n",
+                                                       encoding="utf-8")
+        else:
+            (self.out / "api" / "data.json").unlink(missing_ok=True)
         (self.out / "api" / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
         lines = [f"# {self.cfg.title}", ""]
@@ -939,6 +953,7 @@ class SiteBuilder:
         lines += [f"- [{d['label']}]({site}downloads/{d['name']}): everything" for d in downloads]
         lines += [f"- [API]({site}api/index.json): every module, with each term's page and data (JSON)",
                   f"- [Every term in words]({site}llms-full.txt): names, definitions and how they connect, as text", ""]
+        lines += self.datasite.llms(site)
         (self.out / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
         (self.out / ".htaccess").write_text(HTACCESS, encoding="utf-8")
 
@@ -1003,6 +1018,7 @@ class SiteBuilder:
             entries.append({"l": o.label, "o": [x for lang, x in sorted(o.labels.items()) if lang != self.lang], "s": [],
                             "d": o.definition, "u": o.url, "x": o.status,
                             "m": (o.module.title + " · " if o.module else "") + o.kind_name.split(" (")[0].lower()})
+        entries += self.datasite.search_entries()  # tables and columns: "where is shipment weight stored?"
         shutil.rmtree(self.out / "search", ignore_errors=True)  # the last build's files: their keys may have changed
         for path, text in engine.module("sitesearch").call("indexFiles", {"entries": entries}).items():
             target = self.out / path

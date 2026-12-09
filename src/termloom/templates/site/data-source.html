@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros-data.html" import entity %}
+{% block title %}{{ src.title }} · Data · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › <a href="{{ root }}data/index.html">Data</a> › {{ src.title }}</nav>
+<h1>{{ src.title }}</h1>
+{% set m = src.manifest.source %}
+<p class="muted">{{ label }}{% if m.engine %} · {{ m.engine }}{% endif %}{% if m.schema %} · schema <code>{{ m.schema }}</code>{% endif %} · {{ tables|length }} tables, {{ src.columns }} columns{% if m.repository %} · <a href="{{ m.repository }}">its repository</a>{% endif %}</p>
+{% if src.named %}
+<table class="plain">
+  <thead><tr><th>Table</th><th>Kind</th><th>Each row is</th>{% if src.full %}<th>What it holds</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for x in tables %}
+    <tr><td><a href="{{ root }}{{ x.page }}"><code>{{ x.t.name }}</code></a></td><td>{{ x.role }}</td><td>{{ entity(x.is) }}</td>
+      {% if src.full %}<td>{{ x.t.description or "" }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if wanted and src.full %}
+<h2>Asked for</h2>
+<p class="muted">The data team marked these as needing a term the vocabulary doesn't have yet.</p>
+<ul>{% for w in wanted %}<li><code>{{ w.column or w.table }}</code>: {{ w.description }}</li>{% endfor %}</ul>
+{% endif %}
+{% else %}
+<p>This source doesn't publish its tables and columns. The pages of the terms, classes and properties it uses say how often it uses them.</p>
+{% endif %}
+{% endblock %}

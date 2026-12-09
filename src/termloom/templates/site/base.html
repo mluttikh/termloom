@@ -19,7 +19,8 @@
       {% for m in cfg.modules %}<a href="{{ root }}m/{{ m.id }}.html">{{ m.title }}</a>{% endfor %}
       <a href="{{ root }}map.html" class="js-only">Map</a>{% if cfg.site_network %}
       <a href="{{ root }}network.html" class="js-only">Network</a>{% endif %}{% if has_pictures %}
-      <a href="{{ root }}views.html">Pictures</a>{% endif %}
+      <a href="{{ root }}views.html">Pictures</a>{% endif %}{% if has_data %}
+      <a href="{{ root }}data/index.html">Data</a>{% endif %}
       {% if active_campaigns %}<a href="{{ root }}reviews.html" class="nav-review">Reviews <span class="count">{{ active_campaigns|length }}</span></a>{% endif %}
     </nav>
     <div class="search js-only">

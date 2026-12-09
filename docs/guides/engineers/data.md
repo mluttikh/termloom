@@ -49,6 +49,29 @@ have yet, with its description.
 To pull new releases without anyone remembering to, run `termloom data pull` on a schedule in a
 workflow that opens a pull request when a file changed, just as the data side pulls the digest.
 
+## On the website
+
+Once a manifest is pinned, the website shows the data:
+
+- **In the data**, on the page of every term, class, property and individual that data uses: each
+  table, column and code, and how it uses it ("holds the code `ROAD` for it", "is close to it"). A
+  term's page includes what uses the classes that model it, and a class's page what uses its terms.
+- **Data**, in the menu: a page per source, listing its tables, and a page per table, with each
+  column, what it holds and means, its codes, its unit, what it joins and what not to sum.
+- **Search** finds tables and columns, by their names and by the names of what they mean, so
+  *gross weight* finds `mart.fct_shipment.weight`.
+- **`api/data.json`** lists, for every entity, where data uses it, for programs; `llms.txt` links to
+  it and to the source pages.
+
+How much of a source is shown is its `publish` setting:
+
+| `publish` | Shows |
+| --- | --- |
+| `full` | Tables and columns, with their descriptions. The default. |
+| `names` | Tables and columns, without descriptions. |
+| `counts` | Only how often a source uses each entity: no tables or columns by name. |
+| `impact-only` | Nothing. Only the checks know about the source. |
+
 ## What the checks say
 
 With the manifests pinned, `termloom validate` adds four checks:

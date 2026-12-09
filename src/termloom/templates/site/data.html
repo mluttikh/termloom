@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Data · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Data</nav>
+<h1>Data that uses the vocabulary</h1>
+<p class="lead">These data sources bind their tables and columns to the vocabulary: a table's rows are one of its classes, a column is one of its properties, a code means one of its terms. Each term's page says where data uses it.</p>
+<table class="plain">
+  <thead><tr><th>Source</th><th>Version</th><th>Tables</th><th>Columns</th></tr></thead>
+  <tbody>
+  {% for s in sources %}
+    <tr><td><a href="{{ root }}{{ s.page }}">{{ s.title }}</a></td><td>{{ s.version }}</td>
+      <td>{{ s.manifest.tables|length }}</td><td>{{ s.columns }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted small">For programs: <a href="{{ root }}api/data.json">api/data.json</a> lists, for every term, class and property, where data uses it.</p>
+{% endblock %}
