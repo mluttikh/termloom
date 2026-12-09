@@ -30,6 +30,13 @@ PRESETS: dict[str, tuple[str, str, str]] = {
     "dcat": ("DCAT", "http://www.w3.org/ns/dcat#", "https://www.w3.org/ns/dcat3.ttl"),
     "foaf": ("FOAF", "http://xmlns.com/foaf/0.1/", "http://xmlns.com/foaf/spec/index.rdf"),
     "locn": ("ISA Core Location", "http://www.w3.org/ns/locn#", "https://www.w3.org/ns/locn.ttl"),
+    # The vocabularies data binds to most (a name, a code, a unit). The digest carries their few standard
+    # properties anyway (digest.STANDARD); keeping one here adds the rest of it, for the editor and the checks.
+    "rdfs": ("RDF Schema", "http://www.w3.org/2000/01/rdf-schema#", "https://www.w3.org/2000/01/rdf-schema.ttl"),
+    "skos": ("SKOS", "http://www.w3.org/2004/02/skos/core#", "https://www.w3.org/2009/08/skos-reference/skos.rdf"),
+    "dcterms": ("DCMI Metadata Terms", "http://purl.org/dc/terms/",
+                "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_terms.ttl"),
+    "qudt": ("QUDT", "http://qudt.org/schema/qudt/", "https://qudt.org/schema/qudt/"),
 }
 
 KINDS = {OWL.Class: "class", RDFS.Class: "class", OWL.ObjectProperty: "object", OWL.DatatypeProperty: "datatype",

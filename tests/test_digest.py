@@ -164,3 +164,20 @@ def test_the_site_and_the_release_carry_it(project, tmp_path):
     files = write_files(project, tmp_path / "release")
     names = [f.name for f in files]
     assert any(n.endswith("-digest.json") for n in names) and all(f.exists() for f in files)
+
+
+def test_the_digest_carries_what_data_binds_to_from_outside(digest):
+    """The standard properties, always, and the external classes the vocabulary's own entities build on, marked
+    external and without a page; a data model binds a name to rdfs:label without restating it."""
+    from termloom.digest import STANDARD
+
+    outside = {e["iri"]: e for e in digest["entities"] if "external" in e}
+    label = outside["http://www.w3.org/2000/01/rdf-schema#label"]
+    assert label == {"iri": "http://www.w3.org/2000/01/rdf-schema#label", "kind": "annotation", "external": "standard",
+                     "name": {"en": "label"}, "definition": {"en": "A human-readable name for the subject."},
+                     "range": ["http://www.w3.org/2000/01/rdf-schema#Literal"]}
+    assert {str(s[0]) for s in STANDARD} <= set(outside)
+    agent = outside["http://www.w3.org/ns/prov#Agent"]
+    assert (agent["kind"], agent["external"]) == ("class", "prov")
+    assert not any("page" in e or "status" in e and e["external"] == "standard" for e in outside.values())
+    assert all("page" in e for e in digest["entities"] if "external" not in e)

@@ -2,7 +2,7 @@
 
 # Ontology digest
 
-Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as &lt;prefix&gt;-&lt;version&gt;-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. IRIs are written in full.
+Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as &lt;prefix&gt;-&lt;version&gt;-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. The standard properties data binds to, and the external classes and properties the vocabulary refers to, are in it too, marked `external`. IRIs are written in full.
 
 The format is described by a JSON Schema: [ontology-digest-1.schema.json](../schemas/ontology-digest-1.schema.json). Its address is its `$id`, `https://mluttikh.github.io/termloom/schemas/ontology-digest-1.schema.json`.
 
@@ -13,6 +13,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 - A term's narrower terms are the terms that name it in `broader`.
 - An entity's page is `ontology.site` followed by its `page`.
 - A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`; one whose identifier was changed has `renamed`.
+- An entity marked `external` isn't the vocabulary's own: a standard property data binds to (`rdfs:label`, `skos:notation`, `dcterms:identifier` and a few more, in every digest), or a class or property of an external ontology the vocabulary builds on. It has no page.
 
 ## The file
 
@@ -44,6 +45,7 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | --- | --- | --- |
 | `iri` | yes | Its IRI. |
 | `kind` | yes | term (a SKOS concept), class, object (a property linking things), datatype (a property holding a value), annotation, property (of no declared kind) or individual. |
+| `external` |  | For an entity from outside the vocabulary: `standard` for one of the standard properties every digest carries (rdfs:label, skos:notation, dcterms:identifier and a few more), or the prefix of the external ontology it's from, for one the vocabulary's own entities refer to (a superclass, a domain or range). It has a name and usually a definition, and no page. |
 | `module` |  | The id of the module it belongs to. |
 | `name` | yes | Its name, by language. |
 | `definition` |  | Its definition, by language. |
@@ -51,7 +53,7 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `replacedBy` |  | What to use instead (dcterms:isReplacedBy). |
 | `why` |  | Why it was deprecated or withdrawn, in the words of its history note. |
 | `renamed` |  | Its identifier was changed: replacedBy is the same thing under a new IRI, so data that uses this one can switch without changing its meaning. Absent otherwise. |
-| `page` | yes | Its page, relative to ontology.site. |
+| `page` |  | Its page, relative to ontology.site. Every entity of the vocabulary has one; an external one doesn't. |
 | `otherNames` |  | A term's synonyms (skos:altLabel), by language. |
 | `broader` |  | A term's broader terms. A term's narrower terms are those that name it here. |
 | `notations` |  | A term's codes (skos:notation): what data stores for it, sorted by system, then code. A code list is the codes of the terms below a term. |

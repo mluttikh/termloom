@@ -15,6 +15,11 @@ same bytes.
 
 Deprecated and withdrawn entities stay in it as long as their files do (deprecating keeps the file), with what
 replaced them and why, so a data model bound to one learns what to use instead.
+
+Entities from outside the vocabulary are in it too, marked `external`: the few standard properties data binds to
+all the time (a name is rdfs:label, a code dcterms:identifier), so no ontology has to restate them, and the classes
+and properties of the external ontologies (external/) that the vocabulary's own entities refer to, such as the
+schema:Organization a Shipper is a kind of. They have a name and a definition, and no page or status.
 """
 
 from __future__ import annotations
@@ -24,7 +29,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from rdflib import OWL, RDFS, SKOS, Literal, URIRef
+from rdflib import OWL, RDF, RDFS, SKOS, Literal, URIRef
 from rdflib.namespace import DCTERMS
 
 from .codes import code_systems, codes_of
@@ -35,6 +40,29 @@ if TYPE_CHECKING:
     from .site import SiteBuilder
 
 FORMAT = "ontology-digest/1"
+
+# The standard properties every digest carries (external: "standard"), with the names and definitions their own
+# specifications give: RDF Schema, SKOS and DCMI Metadata Terms. Always these, also when the project keeps one of
+# them in external/: there DCMI's definition is a comment beside a usage note, and RDF Schema's names have no
+# language, so the digest would change with what the project happens to keep.
+STANDARD: list[tuple[URIRef, str, str, str, URIRef | None]] = [
+    (RDFS.label, "annotation", "label", "A human-readable name for the subject.", RDFS.Literal),
+    (RDFS.comment, "annotation", "comment", "A description of the subject resource.", RDFS.Literal),
+    (SKOS.prefLabel, "annotation", "preferred label", "The preferred lexical label for a resource, in a given "
+     "language.", None),
+    (SKOS.altLabel, "annotation", "alternative label", "An alternative lexical label for a resource.", None),
+    (SKOS.definition, "annotation", "definition", "A statement or formal explanation of the meaning of a concept.",
+     None),
+    (SKOS.notation, "datatype", "notation", "A string of characters used to uniquely identify a concept within the "
+     "scope of a given concept scheme.", None),
+    (DCTERMS.identifier, "property", "Identifier", "An unambiguous reference to the resource within a given "
+     "context.", RDFS.Literal),
+    (DCTERMS.title, "property", "Title", "A name given to the resource.", RDFS.Literal),
+    (DCTERMS.description, "property", "Description", "An account of the resource.", None),
+    (DCTERMS.created, "property", "Date Created", "Date of creation of the resource.", RDFS.Literal),
+    (DCTERMS.modified, "property", "Date Modified", "Date on which the resource was changed.", RDFS.Literal),
+]
+REFERRING = ("superclasses", "superproperties", "domain", "range", "inverse", "types")  # fields naming other entities
 SCHEMA = Path(__file__).parent / "schemas" / "ontology-digest-1.schema.json"
 WHY = re.compile(r"^(Deprecated|Withdrawn)\b")
 RENAMED = re.compile(r"^Renamed\b")  # the history note a rename leaves (editor/bulk.js renamePlan)
@@ -161,6 +189,7 @@ def make(sb: SiteBuilder) -> dict:
             e["types"] = types
         entities.append(e)
 
+    entities += _outside(sb, entities)
     site = cfg.site_url.rstrip("/") + "/" if cfg.site_url else None
     ontology = {"title": cfg.title, "version": cfg.version or None, "site": site,
                 "languages": list(cfg.languages), "defaultLanguage": cfg.default_language,
@@ -173,6 +202,51 @@ def make(sb: SiteBuilder) -> dict:
         ontology["codeSystems"] = [{"iri": x.iri, "name": x.labels, **({"definition": x.definition} if x.definition else {}),
                                     **({"module": x.module} if x.module else {})} for x in systems]
     return {"format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
+
+
+def _outside(sb: SiteBuilder, own: list[dict]) -> list[dict]:
+    """The entities from outside the vocabulary: the standard properties, and what its own entities refer to in
+    the external ontologies."""
+    from .external import KINDS
+
+    ext, cfg = sb.p.external, sb.cfg
+    mine = {e["iri"] for e in own}
+    lang = cfg.default_language
+    out: dict[str, dict] = {}
+    for iri, kind, name, definition, rng in STANDARD:
+        if str(iri) in mine:
+            continue
+        e = {"iri": str(iri), "kind": kind, "external": "standard",
+             "name": {"en": name}, "definition": {"en": definition}}
+        if rng is not None:
+            e["range"] = [str(rng)]
+        out[str(iri)] = e
+    wanted = sorted({i for e in own for f in REFERRING for i in e.get(f, []) if i not in mine and i not in out})
+    for iri in wanted:
+        node = URIRef(iri)
+        kinds = [KINDS[t] for t in ext.objects(node, RDF.type) if t in KINDS]
+        source = cfg.external_for(iri)
+        if not kinds or source is None:
+            continue
+        kind = "term" if kinds[0] == "concept" else kinds[0]
+        e = {"iri": iri, "kind": kind, "external": source.prefix,
+             "name": _texts(ext, node, SKOS.prefLabel, RDFS.label) or {lang: sb.p.curie(node)}}
+        definition = _texts(ext, node, SKOS.definition, RDFS.comment)
+        if definition:
+            e["definition"] = definition
+        if kind == "class":
+            supers = _iris(o for o in ext.objects(node, RDFS.subClassOf) if o != OWL.Thing)
+            if supers:
+                e["superclasses"] = supers
+        elif kind != "term":
+            for key, pred in (("domain", RDFS.domain), ("range", RDFS.range)):
+                named = sorted({x for o in ext.objects(node, pred) for x in _named(ext, o)})
+                if named:
+                    e[key] = named
+        if (node, OWL.deprecated, Literal(True)) in ext:
+            e["status"] = "deprecated"
+        out[iri] = e
+    return list(out.values())
 
 
 def dumps(digest: dict) -> str:

@@ -7,6 +7,13 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Standard vocabularies for data.** The digest now carries the standard properties data binds to,
+  `rdfs:label`, `rdfs:comment`, the SKOS labels, `skos:definition`, `skos:notation`, and `dcterms:identifier`,
+  `title`, `description`, `created` and `modified`, with their names and definitions, and the classes and
+  properties of external ontologies that the vocabulary's own entities build on. They are marked `external`
+  and have no page. A data model can then bind a name to `rdfs:label` and have it checked and described
+  like any other binding, without every ontology restating it. `termloom external add` also knows `rdfs`,
+  `skos`, `dcterms` and `qudt` (quantities and units). The sixth part of binding data.
 - **The data on the website.** With a data source's manifest pinned, every term, class, property and
   individual it uses gets an *In the data* section: the tables, columns and codes that use it, including
   through the classes that model a term. A *Data* menu leads to a page per source and per table, with

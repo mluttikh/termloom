@@ -224,7 +224,7 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 | Argument | Meaning |
 | --- | --- |
 | `action` | One of: `add`, `remove`, `list`. |
-| `name` | A known ontology (schema, prov, org, dcat, foaf, locn), or a file or web address (then give --prefix and --namespace); for remove: its prefix. |
+| `name` | A known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or web address (then give --prefix and --namespace); for remove: its prefix. |
 | `--prefix` `PREFIX` | Its short name, such as gist. |
 | `--namespace` `NAMESPACE` | The start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/. |
 | `--title` `TITLE` | Its name, shown in the editor. |

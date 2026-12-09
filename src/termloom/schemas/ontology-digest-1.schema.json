@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mluttikh.github.io/termloom/schemas/ontology-digest-1.schema.json",
   "title": "Ontology digest, version 1",
-  "description": "Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as <prefix>-<version>-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. IRIs are written in full.",
+  "description": "Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as <prefix>-<version>-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. The standard properties data binds to, and the external classes and properties the vocabulary refers to, are in it too, marked `external`. IRIs are written in full.",
   "type": "object",
   "required": ["format", "ontology", "entities"],
   "properties": {
@@ -63,10 +63,11 @@
     "iris": {"type": "array", "items": {"type": "string"}, "description": "IRIs, sorted."},
     "entity": {
       "type": "object",
-      "required": ["iri", "kind", "name", "page"],
+      "required": ["iri", "kind", "name"],
       "properties": {
         "iri": {"type": "string", "description": "Its IRI."},
         "kind": {"enum": ["term", "class", "object", "datatype", "annotation", "property", "individual"], "description": "term (a SKOS concept), class, object (a property linking things), datatype (a property holding a value), annotation, property (of no declared kind) or individual."},
+        "external": {"type": "string", "description": "For an entity from outside the vocabulary: `standard` for one of the standard properties every digest carries (rdfs:label, skos:notation, dcterms:identifier and a few more), or the prefix of the external ontology it's from, for one the vocabulary's own entities refer to (a superclass, a domain or range). It has a name and usually a definition, and no page."},
         "module": {"type": "string", "description": "The id of the module it belongs to."},
         "name": {"$ref": "#/$defs/texts", "description": "Its name, by language."},
         "definition": {"$ref": "#/$defs/texts", "description": "Its definition, by language."},
@@ -74,7 +75,7 @@
         "replacedBy": {"$ref": "#/$defs/iris", "description": "What to use instead (dcterms:isReplacedBy)."},
         "why": {"type": "string", "description": "Why it was deprecated or withdrawn, in the words of its history note."},
         "renamed": {"const": true, "description": "Its identifier was changed: replacedBy is the same thing under a new IRI, so data that uses this one can switch without changing its meaning. Absent otherwise."},
-        "page": {"type": "string", "description": "Its page, relative to ontology.site."},
+        "page": {"type": "string", "description": "Its page, relative to ontology.site. Every entity of the vocabulary has one; an external one doesn't."},
         "otherNames": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "A term's synonyms (skos:altLabel), by language."},
         "broader": {"$ref": "#/$defs/iris", "description": "A term's broader terms. A term's narrower terms are those that name it here."},
         "notations": {

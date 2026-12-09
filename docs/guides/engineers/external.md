@@ -13,9 +13,10 @@ termloom external add prov        # PROV-O
 termloom external list
 ```
 
-Known names: `schema` (Schema.org), `prov` (PROV-O), `org` (the Organization ontology), `dcat`, `foaf`
-and `locn` (ISA Core Location). For any other ontology or SKOS vocabulary, give a file or a web address,
-its prefix and its namespace:
+Known names: `schema` (Schema.org), `prov` (PROV-O), `org` (the Organization ontology), `dcat`, `foaf`,
+`locn` (ISA Core Location), and the vocabularies data binds to most: `rdfs` (RDF Schema), `skos`,
+`dcterms` (DCMI Metadata Terms) and `qudt` (QUDT, for quantities and units). For any other ontology or
+SKOS vocabulary, give a file or a web address, its prefix and its namespace:
 
 ```bash
 termloom external add ~/Downloads/partner-terms.ttl \

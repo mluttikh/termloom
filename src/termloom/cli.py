@@ -1240,7 +1240,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("external", help="use another ontology or vocabulary read-only (schema.org, PROV, ...)")
     s.add_argument("action", choices=["add", "remove", "list"])
-    s.add_argument("name", nargs="?", help="a known ontology (schema, prov, org, dcat, foaf, locn), or a file or "
+    s.add_argument("name", nargs="?", help="a known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or "
                                            "web address (then give --prefix and --namespace); for remove: its prefix")
     s.add_argument("--prefix", help="its short name, such as gist")
     s.add_argument("--namespace", help="the start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/")
