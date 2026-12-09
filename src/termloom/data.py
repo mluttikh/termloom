@@ -1,0 +1,252 @@
+"""Data that uses the ontology: the binding manifests of the data sources listed under `data:` in ontology.yaml.
+
+A data team that binds its tables to the vocabulary (with varda: a table's rows are Shipments, a column is gross
+weight, the code ROAD means Road transport) publishes what it bound as a binding manifest, `bindings.json`, in the
+format binding-manifest/1 (schemas/binding-manifest-1.schema.json). termloom never reads the data model itself.
+
+`termloom data pull` pins each source's manifest under data/, as varda pins the ontology's digest: checks are
+offline and reproducible, and a new release of the data arrives as a diff with a summary of what changed. With the
+manifests pinned, `termloom validate` warns when a change retires something data still uses, and refuses removing
+it outright: the data team learns what replaces a deprecated term when they next pull the digest, but a removed one
+leaves their check with nothing to say.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import urllib.request
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from .config import Config, DataSource
+
+FORMAT = "binding-manifest/1"
+SCHEMA = Path(__file__).parent / "schemas" / "binding-manifest-1.schema.json"
+DATA_DIR = "data"
+PUBLISH = ("full", "names", "counts", "impact-only")
+SHOWN = 5  # places a message names before it says how many more there are
+
+
+class DataError(Exception):
+    """A manifest that can't be fetched or read."""
+
+
+def file_of(config: Config, source: DataSource) -> Path:
+    """Where a source's pinned manifest is kept."""
+    return config.root / DATA_DIR / f"{source.name}.bindings.json"
+
+
+def read(text: str, where: str) -> dict:
+    """A manifest, checked as far as a reader needs: the format's major version, a source name and tables."""
+    try:
+        manifest = json.loads(text)
+    except ValueError as exc:
+        raise DataError(f"{where} isn't JSON: {exc}") from exc
+    if not isinstance(manifest, dict):
+        raise DataError(f"{where} isn't a binding manifest")
+    fmt = str(manifest.get("format", ""))
+    if fmt.split(".")[0] != FORMAT:
+        raise DataError(f"{where} is in the format '{fmt or 'unknown'}'; termloom reads {FORMAT}")
+    source = manifest.get("source")
+    if not isinstance(source, dict) or not source.get("name"):
+        raise DataError(f"{where} doesn't name its source")
+    if not isinstance(manifest.get("tables"), list):
+        raise DataError(f"{where} has no tables")
+    return manifest
+
+
+def fetch(config: Config, location: str) -> str:
+    """A manifest's text, from a web address or a file (relative to the project)."""
+    if re.match(r"https?://", location):
+        req = urllib.request.Request(location, headers={"Accept": "application/json", "User-Agent": "termloom"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - http(s) only, checked above
+                return r.read().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise DataError(f"Could not download {location}: {exc}") from exc
+    path = Path(location).expanduser()
+    path = path if path.is_absolute() else config.root / path
+    if not path.is_file():
+        raise DataError(f"No such file: {location}")
+    return path.read_text(encoding="utf-8")
+
+
+def pinned(config: Config) -> list[tuple[DataSource, dict | None, str]]:
+    """Each source with its pinned manifest, or None and why there is none ("" when it isn't pulled yet)."""
+    out = []
+    for source in config.data:
+        path = file_of(config, source)
+        if not path.is_file():
+            out.append((source, None, ""))
+            continue
+        try:
+            out.append((source, read(path.read_text(encoding="utf-8"), config.rel(path)), ""))
+        except DataError as exc:
+            out.append((source, None, str(exc)))
+    return out
+
+
+def label(manifest: dict) -> str:
+    """'logistics-mart 2.3.0': the source and the version of it a manifest is of."""
+    source = manifest["source"]
+    return f"{source['name']} {source['version']}" if source.get("version") else str(source["name"])
+
+
+# -- where data uses an entity ------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Use:
+    """One place a manifest uses an entity: a table or column that is it, is about it, or holds a code for it."""
+
+    iri: str
+    table: str
+    column: str = ""
+    how: str = "is"  # is | about | code | codes (the term a code list's codes are kinds of)
+    code: str = ""
+
+    @property
+    def place(self) -> str:
+        """'mart.fct_shipment.mode (code ROAD)'."""
+        where = f"{self.table}.{self.column}" if self.column else self.table
+        return f"{where} (code {self.code})" if self.code else where
+
+
+def uses(manifest: dict) -> list[Use]:
+    """Every place a manifest uses an entity, in the manifest's order."""
+    lists = {str(c.get("name")): c for c in manifest.get("code_lists") or [] if isinstance(c, dict)}
+    out: list[Use] = []
+    for table in manifest.get("tables") or []:
+        name = str(table.get("name", ""))
+        out += _bound(table, name, "")
+        for column in table.get("columns") or []:
+            col = str(column.get("name", ""))
+            out += _bound(column, name, col)
+            codes = lists.get(str(column.get("codes", "")))
+            if codes is None:
+                continue
+            if codes.get("kinds_of"):
+                out.append(Use(str(codes["kinds_of"]), name, col, "codes"))
+            out += [Use(str(c["means"]), name, col, "code", str(c.get("code", "")))
+                    for c in codes.get("codes") or [] if c.get("means")]
+    return out
+
+
+def _bound(element: dict, table: str, column: str) -> list[Use]:
+    out = [Use(str(element["is"]), table, column)] if element.get("is") else []
+    return out + [Use(str(a["iri"]), table, column, "about") for a in element.get("about") or [] if a.get("iri")]
+
+
+def places(found: list[Use]) -> str:
+    """The places, at most SHOWN of them, then how many more."""
+    shown = list(dict.fromkeys(u.place for u in found))
+    more = len(shown) - SHOWN
+    return ", ".join(shown[:SHOWN]) + (f" and {more} more" if more > 0 else "")
+
+
+def by_entity(manifest: dict) -> dict[str, list[Use]]:
+    """The uses of each entity."""
+    out: dict[str, list[Use]] = {}
+    for u in uses(manifest):
+        out.setdefault(u.iri, []).append(u)
+    return out
+
+
+# -- pulling a new release of a source -----------------------------------------------------------------------
+
+
+@dataclass
+class Pulled:
+    source: DataSource
+    path: Path
+    old: str | None = None  # the version of the manifest it replaced; None when there was none
+    new: str = ""
+    unchanged: bool = False
+    changes: list[str] = field(default_factory=list)
+
+
+def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str) -> list[Pulled]:
+    """Fetch each source's manifest (or the one named) and pin it under data/; say what changed."""
+    sources = [s for s in config.data if not name or s.name == name]
+    if not sources:
+        known = ", ".join(s.name for s in config.data)
+        raise DataError(f"There is no data source '{name}'. Known: {known}." if known else
+                        "No data sources: list them under 'data' in ontology.yaml.")
+    out = []
+    for source in sources:
+        manifest = read(fetch(config, source.manifest), source.manifest)
+        path = file_of(config, source)
+        old = None
+        if path.is_file():
+            try:
+                old = read(path.read_text(encoding="utf-8"), config.rel(path))
+            except DataError:
+                old = None
+        text = json.dumps(manifest, ensure_ascii=False, indent=1) + "\n"
+        unchanged = path.is_file() and path.read_text(encoding="utf-8") == text
+        if not unchanged:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        out.append(Pulled(source, path, _version(old) if old else None, _version(manifest), unchanged,
+                          changes(old, manifest, name_of) if old else []))
+    return out
+
+
+def _version(manifest: dict) -> str:
+    return str(manifest["source"].get("version") or "no version")
+
+
+def _columns(manifest: dict) -> set[str]:
+    return {f"{t.get('name')}.{c.get('name')}" for t in manifest.get("tables") or [] for c in t.get("columns") or []}
+
+
+def _counted(n: int, one: str, many: str = "") -> str:
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def changes(old: dict, new: dict, name_of: Callable[[str], str] = str) -> list[str]:
+    """What changed between two manifests of a source, in words: tables and columns, and which entities more or
+    fewer places use."""
+    out = []
+    before = {str(t.get("name")) for t in old.get("tables") or []}
+    after = {str(t.get("name")) for t in new.get("tables") or []}
+    if after - before:
+        out.append(f"{_counted(len(after - before), 'new table')}: {', '.join(sorted(after - before))}")
+    if before - after:
+        out.append(f"{_counted(len(before - after), 'table')} removed: {', '.join(sorted(before - after))}")
+    added, removed = _columns(new) - _columns(old), _columns(old) - _columns(new)
+    added = {c for c in added if c.rsplit(".", 1)[0] in before}  # columns of new tables are counted with them
+    removed = {c for c in removed if c.rsplit(".", 1)[0] in after}
+    if added:
+        out.append(f"{_counted(len(added), 'new column')}: {', '.join(sorted(added)[:SHOWN])}"
+                   + (f" and {len(added) - SHOWN} more" if len(added) > SHOWN else ""))
+    if removed:
+        out.append(f"{_counted(len(removed), 'column')} removed: {', '.join(sorted(removed)[:SHOWN])}"
+                   + (f" and {len(removed) - SHOWN} more" if len(removed) > SHOWN else ""))
+
+    def count(manifest: dict) -> Counter:
+        return Counter({iri: len({u.place for u in found}) for iri, found in by_entity(manifest).items()})
+
+    was, now = count(old), count(new)
+    for iri in sorted(set(was) | set(now), key=lambda i: (-(now[i] - was[i]), i)):
+        diff = now[iri] - was[iri]
+        if diff > 0 and not was[iri]:
+            out.append(f"now used: {name_of(iri)}, by {_counted(now[iri], 'place')}")
+        elif diff > 0:
+            out.append(f"{_counted(diff, 'more place')} {'uses' if diff == 1 else 'use'} {name_of(iri)}")
+        elif diff < 0 and not now[iri]:
+            out.append(f"no longer used: {name_of(iri)}")
+        elif diff < 0:
+            out.append(f"{_counted(-diff, 'fewer place')} {'uses' if diff == -1 else 'use'} {name_of(iri)}")
+    wanted_before = {json.dumps(w, sort_keys=True) for w in old.get("wanted") or []}
+    asked = [w for w in new.get("wanted") or [] if json.dumps(w, sort_keys=True) not in wanted_before]
+    if asked:
+        out.append(f"{_counted(len(asked), 'new request')} for a term: "
+                   + ", ".join(str(w.get("column") or w.get("table")) for w in asked[:SHOWN]))
+    return out

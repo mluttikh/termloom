@@ -7,6 +7,15 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **Data that uses the vocabulary.** List the data sources bound to the vocabulary under `data` in
+  `ontology.yaml`, each with where it publishes its binding manifest (`bindings.json`, which varda
+  writes). `termloom data pull` pins each manifest as `data/<name>.bindings.json` and says what changed
+  (new tables and columns, which terms more or fewer places use, new requests for a term); `termloom data
+  list` shows what is pinned. `termloom validate` then warns when a deprecated or withdrawn entity is still
+  used by data (`data-retired`, naming the tables, columns and codes), and refuses one that was deleted
+  (`data-missing`). The manifest's format, `binding-manifest/1`, is described by a JSON Schema and a
+  reference page. `publish` is read now and used by the website in the next part. The fourth part of
+  binding data. See [Data that uses the vocabulary](guides/engineers/data.md).
 - **Change an identifier.** *Change identifier…* on the form of a term, class, property or individual,
   and `termloom rename <old> <new>`, give it a new IRI and file in one change. What referred to it
   follows (terms, classes, rules, SHACL rules, saved views; the command also example data and the queries

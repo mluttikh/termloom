@@ -108,7 +108,8 @@ def commands() -> str:
 
 def settings() -> str:
     groups = {"": "Project", "github.": "GitHub", "site.": "Website", "feedback.": "Feedback without a GitHub account",
-              "ontology.": "Ontology (OWL classes and properties)", "modules[].": "Modules"}
+              "ontology.": "Ontology (OWL classes and properties)", "modules[].": "Modules",
+              "data[].": "Data that uses the vocabulary"}
     out = [header("SETTINGS in src/termloom/config.py"), "# `ontology.yaml` settings", "",
            "Every project has one `ontology.yaml` in its root folder. Unknown keys are ignored.", ""]
     for prefix, title in groups.items():
@@ -118,6 +119,9 @@ def settings() -> str:
         out += [f"## {title}", ""]
         if prefix == "modules[].":
             out += ["`modules` is a list; each module has these keys.", ""]
+        if prefix == "data[].":
+            out += ["`data` is a list of data sources whose tables and columns are bound to the vocabulary; each "
+                    "has these keys. See [Data that uses the vocabulary](../guides/engineers/data.md).", ""]
         out += ["| Key | Default | Meaning |", "| --- | --- | --- |"]
         out += [f"| `{k}` | {cell(d) if d.startswith('(') else f'`{cell(d)}`'} | {cell(text)} |" for k, d, text in rows]
         out.append("")
@@ -325,11 +329,66 @@ def digest() -> str:
     return "\n".join(lines)
 
 
+MANIFEST_SCHEMA = ROOT / "src/termloom/schemas/binding-manifest-1.schema.json"
+
+
+def manifest() -> str:
+    """The binding manifest's reference: its fields from the JSON Schema, and an example."""
+    import json
+
+    schema = json.loads(MANIFEST_SCHEMA.read_text(encoding="utf-8"))
+
+    def rows(spec: dict) -> list[str]:
+        out = ["| Field | Required | Meaning |", "| --- | --- | --- |"]
+        for name, field in spec["properties"].items():
+            required = "yes" if name in spec.get("required", []) else ""
+            out.append(f"| `{name}` | {required} | {cell(field.get('description', ''))} |")
+        return out
+
+    item = lambda name: schema["properties"][name]["items"]  # noqa: E731
+    example = {
+        "format": "binding-manifest/1",
+        "source": {"name": "logistics-mart", "version": "2.3.0", "engine": "postgres", "schema": "mart",
+                   "producer": "varda"},
+        "ontologies": [{"name": "acme", "title": "Acme Logistics Vocabulary", "version": "1.5.0"}],
+        "tables": [{"name": "mart.fct_shipment", "model": "FctShipment", "role": "fact",
+                    "grain": ["shipment_number"], "grain_statement": "one row per shipment sent",
+                    "is": "https://example.org/acme/def/ontology/Shipment",
+                    "columns": [
+                        {"name": "mode", "type": "string", "required": True, "role": "degenerate_dimension",
+                         "codes": "TransportModeCode"},
+                        {"name": "weight", "type": "decimal", "required": False, "role": "measure", "unit": "kg",
+                         "additivity": "additive",
+                         "about": [{"iri": "https://example.org/acme/def/ontology/grossWeight", "match": "close"}]}]}],
+        "code_lists": [{"name": "TransportModeCode", "kinds_of": "https://example.org/acme/def/transport-mode",
+                        "codes": [{"code": "ROAD", "means": "https://example.org/acme/def/road-transport",
+                                   "title": "Road transport"}]}],
+        "wanted": [{"column": "mart.fct_shipment.temp_c",
+                    "description": "The temperature the goods were kept at."}],
+    }
+    lines = [header("src/termloom/schemas/binding-manifest-1.schema.json") + "# Binding manifest", "",
+             cell(sentence(schema["description"])), "",
+             "The format is described by a JSON Schema: "
+             "[binding-manifest-1.schema.json](../schemas/binding-manifest-1.schema.json). "
+             "Its address is its `$id`, `" + schema["$id"] + "`. See "
+             "[Data that uses the vocabulary](../guides/engineers/data.md) for how termloom uses it.", "",
+             "## The file", "", *rows(schema), "",
+             "## `source`", "", *rows(schema["properties"]["source"]), "",
+             "## Each table", "", *rows(schema["$defs"]["table"]), "",
+             "## Each column", "", *rows(schema["$defs"]["column"]), "",
+             "## Each code list", "", *rows(schema["$defs"]["code_list"]), "",
+             "Each of its `codes`:", "", *rows(schema["$defs"]["code_list"]["properties"]["codes"]["items"]), "",
+             "## Each of `wanted`", "", *rows(item("wanted")), "",
+             "## Example", "", "```json", json.dumps(example, ensure_ascii=False, indent=1), "```"]
+    return "\n".join(lines)
+
+
 PAGES = {"commands.md": commands, "settings.md": settings, "validation-rules.md": rules,
          "workflows.md": workflows, "variables.md": variables, "labels-and-forms.md": labels,
-         "ontology-digest.md": digest}
+         "ontology-digest.md": digest, "binding-manifest.md": manifest}
 # Files the documentation serves as they are: the JSON Schemas, at the address in their $id.
-COPIES = {ROOT / "docs/schemas/ontology-digest-1.schema.json": DIGEST_SCHEMA}
+COPIES = {ROOT / "docs/schemas/ontology-digest-1.schema.json": DIGEST_SCHEMA,
+          ROOT / "docs/schemas/binding-manifest-1.schema.json": MANIFEST_SCHEMA}
 
 
 def main() -> int:

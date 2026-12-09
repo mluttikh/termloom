@@ -68,6 +68,17 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `modules[].description` | `""` | A sentence about the module, shown on its page. |
 | `modules[].layout` | `flat` | `flat`: `&lt;path&gt;/&lt;id&gt;.ttl`. `by-letter`: `&lt;path&gt;/&lt;first letter&gt;/&lt;id&gt;.ttl`, for modules with more than about 800 terms. Change it with `termloom layout`. |
 
+## Data that uses the vocabulary
+
+`data` is a list of data sources whose tables and columns are bound to the vocabulary; each has these keys. See [Data that uses the vocabulary](../guides/engineers/data.md).
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `data[].name` | (required) | Short name of a data source that uses the vocabulary, such as `logistics-mart`: letters, digits, dots, dashes and underscores. Its manifest is pinned as `data/&lt;name&gt;.bindings.json`. See [Data that uses the vocabulary](../guides/engineers/data.md). |
+| `data[].manifest` | (required) | Where the source publishes its binding manifest (`bindings.json`, which varda writes): a web address, such as the latest release's download, or a file in the project. `termloom data pull` reads it from here. |
+| `data[].title` | `the name` | The source's name, shown on the website. |
+| `data[].publish` | `full` | How much of the source the website shows: `full` (tables, columns and their descriptions), `names` (tables and columns, without descriptions), `counts` (how many columns use each term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private source, choose less than `full`. |
+
 ## Maturity stages
 
 From simple to rich: `vocabulary` (Controlled vocabulary), `metadata` (Metadata standard), `taxonomy` (Taxonomy), `thesaurus` (Thesaurus), `ontology` (Ontology), `knowledge-graph` (Knowledge graph).

@@ -12,6 +12,7 @@ termloom's code and templates, so they match the version they were published wit
 | [Company variables](variables.md) | Repository and organisation variables the workflows read. |
 | [Labels and issue forms](labels-and-forms.md) | The feedback labels and the fields of each form. |
 | [Ontology digest](ontology-digest.md) | The file tools that bind data to the ontology read: every field. |
+| [Binding manifest](binding-manifest.md) | The file a data source publishes to say what its tables and columns mean: every field. |
 
 ## Files of a project
 

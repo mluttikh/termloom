@@ -74,10 +74,57 @@ def validate(project: LoadedProject) -> list[Issue]:
         issues.append(Issue(ERROR, "review-campaign", f"Review campaign {problem.file}: {problem.message}", "", problem.file))
     _view_checks(project, issues)
     _pattern_checks(project, issues)
+    _data_checks(project, issues)
 
     order = {ERROR: 0, WARNING: 1, INFO: 2}
     issues.sort(key=lambda i: (order[i.severity], i.file, i.message))
     return issues
+
+
+# -- data that uses the vocabulary ---------------------------------------------------
+def _data_checks(project: LoadedProject, issues: list) -> None:
+    """The pinned manifests of the data sources (data.py): a retired entity data still uses is a warning, so the
+    reviewers of a deprecation see who follows it; one removed outright an error, because the data team then
+    learns nothing about what to use instead. A manifest that can't be read is an error too."""
+    from rdflib import Literal
+    from rdflib.namespace import DCTERMS, OWL
+
+    from .data import by_entity, file_of, label, pinned, places
+    from .project import status_of
+
+    cfg = project.config
+    own = (cfg.base_iri, cfg.ontology_ns, cfg.individuals_ns)
+    g = project.data
+    for source, manifest, problem in pinned(cfg):
+        where = cfg.rel(file_of(cfg, source))
+        if problem:
+            issues.append(Issue(ERROR, "data-manifest", f"The manifest of data source '{source.name}' can't be read: "
+                                f"{problem}. Pull it again with 'termloom data pull {source.name}'.", "", where))
+            continue
+        if manifest is None:
+            issues.append(Issue(WARNING, "data-not-pulled", f"Data source '{source.name}' isn't pulled yet, so the "
+                                "checks don't know what it uses. Run 'termloom data pull "
+                                f"{source.name}' and commit {where}.", "", where))
+            continue
+        name = label(manifest)
+        for iri, found in sorted(by_entity(manifest).items()):
+            node = URIRef(iri)
+            if not iri.startswith(own):
+                continue
+            if project.file_of(node) is None:
+                issues.append(Issue(ERROR, "data-missing", f"{project.curie(node)} isn't in the vocabulary, but {name} "
+                                    f"uses it: {places(found)}. Put it back and deprecate it instead, so the data "
+                                    "team learns what to use in its place.", iri, where))
+                continue
+            status = status_of(g, node)
+            if status not in ("deprecated", "withdrawn") and (node, OWL.deprecated, Literal(True)) not in g:
+                continue
+            instead = [project.describe(o) for o in g.objects(node, DCTERMS.isReplacedBy) if isinstance(o, URIRef)]
+            then = (f"They'll be told to use {' or '.join(sorted(instead))} when they next pull the digest."
+                    if instead else "Say what replaces it, so they know what to use instead.")
+            issues.append(Issue(WARNING, "data-retired", f"{project.describe(node)} is {status or 'deprecated'}, but "
+                                f"{name} still uses it: {places(found)}. {then}", iri,
+                                str(cfg.rel(project.file_of(node)))))
 
 
 # -- pattern forms -----------------------------------------------------------------

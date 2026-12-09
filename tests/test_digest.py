@@ -25,7 +25,7 @@ def conforms(value, schema: dict, root: dict, where: str = "$") -> list[str]:
             target = target[part]
         return conforms(value, target, root, where)
     out = []
-    kinds = {"object": dict, "array": list, "string": str, "null": type(None)}
+    kinds = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
     if "type" in schema:
         allowed = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
         if not any(isinstance(value, kinds[k]) for k in allowed):

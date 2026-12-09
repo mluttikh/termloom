@@ -252,6 +252,47 @@ def cmd_external(args) -> int:
     return 0
 
 
+def cmd_data(args) -> int:
+    from rdflib import URIRef
+
+    from . import data
+    from .project import load_project
+
+    cfg = _config(args)
+    if args.action == "list":
+        if not cfg.data:
+            print("No data sources. List them under 'data' in ontology.yaml; see 'Data that uses the vocabulary' "
+                  "in the documentation.")
+        for source, manifest, problem in data.pinned(cfg):
+            if manifest is None:
+                state = problem or "not pulled yet: run 'termloom data pull " + source.name + "'"
+            else:
+                used = data.by_entity(manifest)
+                tables = manifest.get("tables") or []
+                state = (f"{data.label(manifest)}: {len(tables)} tables, "
+                         f"{sum(len(t.get('columns') or []) for t in tables)} columns, {len(used)} entities used")
+            print(f"{source.name:<20} {state}")
+        return 0
+    project = load_project(cfg)
+    try:
+        pulled = data.pull(cfg, args.name or "", lambda iri: project.describe(URIRef(iri)))
+    except data.DataError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    for p in pulled:
+        where = cfg.rel(p.path)
+        if p.unchanged:
+            print(f"{p.source.name}: {p.new}, unchanged.")
+            continue
+        moved = f"{p.old} → {p.new}" if p.old is not None and p.old != p.new else p.new
+        print(f"{p.source.name}: {moved}, pinned in {where}.")
+        for line in p.changes:
+            print(f"  {line}")
+    if any(not p.unchanged for p in pulled):
+        print("Run 'termloom validate' to see whether a change of the vocabulary affects it, and commit the files.")
+    return 0
+
+
 def cmd_fmt(args) -> int:
     from .fmt import format_files
 
@@ -1206,6 +1247,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--title", help="its name, shown in the editor")
     s.add_argument("--source", help="download from here instead (for a known ontology)")
     s.set_defaults(func=cmd_external)
+
+    s = sub.add_parser("data", help="pin the binding manifests of the data sources that use the vocabulary "
+                       "(data in ontology.yaml), and say what changed")
+    s.add_argument("action", choices=["pull", "list"])
+    s.add_argument("name", nargs="?", help="for pull: only this source (default: all)")
+    s.set_defaults(func=cmd_data)
 
     s = sub.add_parser("fmt", help="format Turtle files canonically")
     s.add_argument("paths", nargs="*", help="files to format (default: all of the project's .ttl files)")

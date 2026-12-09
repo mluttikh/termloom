@@ -81,6 +81,17 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("external[].namespace", "(required)", "The start of its identifiers, such as `https://schema.org/`."),
     ("external[].title", "the prefix", "Its name, shown in the editor."),
     ("external[].source", '""', "Where `termloom external add` downloaded it from, to update it later."),
+    ("data[].name", "(required)", "Short name of a data source that uses the vocabulary, such as `logistics-mart`: "
+     "letters, digits, dots, dashes and underscores. Its manifest is pinned as `data/<name>.bindings.json`. See "
+     "[Data that uses the vocabulary](../guides/engineers/data.md)."),
+    ("data[].manifest", "(required)", "Where the source publishes its binding manifest (`bindings.json`, which varda "
+     "writes): a web address, such as the latest release's download, or a file in the project. `termloom data "
+     "pull` reads it from here."),
+    ("data[].title", "the name", "The source's name, shown on the website."),
+    ("data[].publish", "full", "How much of the source the website shows: `full` (tables, columns and their "
+     "descriptions), `names` (tables and columns, without descriptions), `counts` (how many columns use each "
+     "term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private "
+     "source, choose less than `full`."),
     ("lookups.wikidata", "false", "Offer *Look up* in Wikidata on the editor's term forms and in the mapping view. "
      "Off by default: it sends the term's name to Wikidata when someone clicks it."),
     ("lookups.vocabularies", "[]", "Other vocabularies to look terms up in, through their Skosmos REST API: "
@@ -250,6 +261,16 @@ EXTERNAL_DIR = "external"
 
 
 @dataclass
+class DataSource:
+    """A data source whose tables and columns are bound to the vocabulary; see data.py."""
+
+    name: str
+    manifest: str
+    title: str = ""
+    publish: str = "full"  # full | names | counts | impact-only: how much the website shows
+
+
+@dataclass
 class Lookups:
     """Outside services the editor may ask while creating terms. All off unless switched on."""
 
@@ -305,6 +326,7 @@ class Config:
     ontology: OntologyConfig = field(default_factory=OntologyConfig)
     individuals: IndividualsConfig = field(default_factory=IndividualsConfig)
     external: list[External] = field(default_factory=list)
+    data: list[DataSource] = field(default_factory=list)
     lookups: Lookups = field(default_factory=Lookups)
     ai: AIConfig = field(default_factory=AIConfig)
 
@@ -474,6 +496,20 @@ def load_config(root: Path | None = None) -> Config:
             raise ConfigError("every entry of 'external' needs a 'prefix' and a 'namespace'")
         external.append(External(prefix=str(e["prefix"]), namespace=str(e["namespace"]),
                                  title=str(e.get("title") or e["prefix"]), source=str(e.get("source") or "")))
+    data = []
+    for d in raw.get("data") or []:
+        if not isinstance(d, dict) or not d.get("name") or not d.get("manifest"):
+            raise ConfigError("every entry of 'data' needs a 'name' and a 'manifest' (where its bindings.json is)")
+        if not ID_PATTERN.fullmatch(str(d["name"])):
+            raise ConfigError(f"data source '{d['name']}': a name is letters, digits, dots, dashes and underscores")
+        publish = str(d.get("publish") or "full")
+        if publish not in ("full", "names", "counts", "impact-only"):
+            raise ConfigError(f"data source '{d['name']}': publish must be full, names, counts or impact-only, "
+                              f"not '{publish}'")
+        if any(x.name == str(d["name"]) for x in data):
+            raise ConfigError(f"data source '{d['name']}' is listed twice")
+        data.append(DataSource(name=str(d["name"]), manifest=str(d["manifest"]),
+                               title=str(d.get("title") or d["name"]), publish=publish))
     lk = raw.get("lookups") or {}
     vocabularies = []
     for v in lk.get("vocabularies") or []:
@@ -527,6 +563,7 @@ def load_config(root: Path | None = None) -> Config:
         ontology=ontology,
         individuals=individuals,
         external=external,
+        data=data,
         lookups=Lookups(wikidata=bool(lk.get("wikidata", False)), vocabularies=vocabularies),
         ai=ai_config,
     )

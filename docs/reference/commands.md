@@ -230,6 +230,19 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 | `--title` `TITLE` | Its name, shown in the editor. |
 | `--source` `SOURCE` | Download from here instead (for a known ontology) |
 
+## data
+
+Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml), and say what changed.
+
+```
+termloom data {pull,list} [name]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `action` | One of: `pull`, `list`. |
+| `name` | For pull: only this source (default: all) |
+
 ## fmt
 
 Format Turtle files canonically.

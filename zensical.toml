@@ -54,6 +54,7 @@ nav = [
       "guides/engineers/competency-questions.md",
       "guides/engineers/test-cards.md",
       "guides/engineers/term-picker.md",
+      "guides/engineers/data.md",
     ] },
     { "GitHub administrators" = [
       "guides/admins/company-github.md",
@@ -84,6 +85,7 @@ nav = [
     "reference/variables.md",
     "reference/labels-and-forms.md",
     "reference/ontology-digest.md",
+    "reference/binding-manifest.md",
   ] },
   { "Changelog" = "changelog.md" },
   { "Contributing" = ["contributing/index.md", "contributing/usability-tests.md"] },

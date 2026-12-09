@@ -1,0 +1,169 @@
+"""Data that uses the vocabulary: the data sources' binding manifests (data.py), pulled, summarised and checked."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from termloom import data
+from termloom.cli import main
+from termloom.config import ConfigError, load_config
+from termloom.project import load_project
+from termloom.validate import _data_checks
+
+from test_digest import conforms
+
+DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
+ACME, ACMEO = "https://example.org/acme/def/", "https://example.org/acme/def/ontology/"
+pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:DeprecationWarning")
+
+
+def manifest(version: str = "2.3.0", *, extra_columns: tuple = (), tables: tuple = ()) -> dict:
+    """A manifest as varda writes it: a fact table of shipments, with a coded column and a measure."""
+    columns = [
+        {"name": "shipper_key", "type": "integer", "required": True, "role": "foreign_key",
+         "joins": "mart.dim_party", "on": "party_key", "is": f"{ACMEO}hasShipper"},
+        {"name": "mode", "type": "string", "role": "degenerate_dimension", "codes": "TransportModeCode"},
+        {"name": "weight", "type": "decimal", "role": "measure", "unit": "kg", "additivity": "additive",
+         "about": [{"iri": f"{ACMEO}grossWeight", "match": "close"}]},
+        *extra_columns,
+    ]
+    return {
+        "format": "binding-manifest/1",
+        "source": {"name": "logistics-mart", "version": version, "engine": "postgres", "schema": "mart",
+                   "producer": "varda"},
+        "ontologies": [{"name": "acme", "title": "Acme", "version": "1.5.0"}],
+        "tables": [{"name": "mart.fct_shipment", "model": "FctShipment", "role": "fact",
+                    "grain": ["shipment_number"], "is": f"{ACMEO}Shipment", "columns": columns},
+                   {"name": "mart.dim_party", "role": "dimension", "is": f"{ACMEO}Party",
+                    "columns": [{"name": "party_key", "type": "integer", "role": "surrogate_key",
+                                 "unbound": "technical"}]},
+                   *tables],
+        "code_lists": [{"name": "TransportModeCode", "kinds_of": f"{ACME}transport-mode",
+                        "codes": [{"code": "ROAD", "means": f"{ACME}road-transport", "title": "Road"},
+                                  {"code": "RAIL", "means": f"{ACME}rail-transport", "title": "Rail"}]}],
+    }
+
+
+@pytest.fixture
+def project(tmp_path):
+    """The example, with one data source whose manifest is a file beside it."""
+    root = tmp_path / "demo"
+    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom", "data"))
+    (tmp_path / "bindings.json").write_text(json.dumps(manifest()), encoding="utf-8")
+    with (root / "ontology.yaml").open("a", encoding="utf-8") as f:
+        f.write(f"\ndata:\n  - name: logistics-mart\n    manifest: {tmp_path / 'bindings.json'}\n")
+    return root
+
+
+def publish(tmp_path: Path, value: dict) -> None:
+    (tmp_path / "bindings.json").write_text(json.dumps(value), encoding="utf-8")
+
+
+def test_the_manifest_schema_describes_what_varda_writes():
+    schema = json.loads(data.SCHEMA.read_text(encoding="utf-8"))
+    assert schema["properties"]["format"]["const"] == data.FORMAT
+    assert conforms(manifest(), schema, schema) == []
+    wrong = manifest()
+    wrong["tables"][0]["columns"][2]["additivity"] = "summable"
+    assert conforms(wrong, schema, schema) == ["$.tables[0].columns[2].additivity: 'summable' not one of "
+                                               "['additive', 'semi_additive', 'non_additive']"]
+
+
+def test_a_data_source_is_listed_in_ontology_yaml(project):
+    (source,) = load_config(project).data
+    assert (source.name, source.title, source.publish) == ("logistics-mart", "logistics-mart", "full")
+    text = (project / "ontology.yaml").read_text(encoding="utf-8")
+    (project / "ontology.yaml").write_text(text + "    publish: everything\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="publish must be full, names, counts or impact-only"):
+        load_config(project)
+    (project / "ontology.yaml").write_text(text + "  - name: logistics-mart\n    manifest: x.json\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="listed twice"):
+        load_config(project)
+
+
+def test_a_reader_refuses_another_format():
+    with pytest.raises(data.DataError, match="termloom reads binding-manifest/1"):
+        data.read(json.dumps({**manifest(), "format": "binding-manifest/2"}), "x.json")
+    with pytest.raises(data.DataError, match="doesn't name its source"):
+        data.read(json.dumps({**manifest(), "source": {}}), "x.json")
+    assert data.read(json.dumps({**manifest(), "format": "binding-manifest/1.1"}), "x.json")
+
+
+def test_every_use_of_an_entity_is_found():
+    found = data.by_entity(manifest())
+    assert [u.place for u in found[f"{ACMEO}Shipment"]] == ["mart.fct_shipment"]
+    assert [(u.place, u.how) for u in found[f"{ACMEO}grossWeight"]] == [("mart.fct_shipment.weight", "about")]
+    assert [u.place for u in found[f"{ACME}road-transport"]] == ["mart.fct_shipment.mode (code ROAD)"]
+    assert [u.how for u in found[f"{ACME}transport-mode"]] == ["codes"]
+    many = [data.Use("x", f"mart.t{i}") for i in range(7)]
+    assert data.places(many) == "mart.t0, mart.t1, mart.t2, mart.t3, mart.t4 and 2 more"
+
+
+def test_a_pull_pins_the_manifest_and_says_what_changed(project, tmp_path):
+    cfg = load_config(project)
+    (first,) = data.pull(cfg)
+    assert (first.old, first.new, first.unchanged) == (None, "2.3.0", False)
+    pinned = project / "data" / "logistics-mart.bindings.json"
+    assert json.loads(pinned.read_text(encoding="utf-8")) == manifest()
+    assert data.pull(cfg)[0].unchanged
+
+    publish(tmp_path, manifest("2.4.0", extra_columns=(
+        {"name": "packaging", "type": "string", "is": f"{ACME}package-unit"},
+        {"name": "gross", "type": "decimal", "about": [{"iri": f"{ACMEO}grossWeight", "match": "exact"}]},
+    ), tables=({"name": "mart.dim_carrier", "is": f"{ACMEO}Carrier", "columns": []},)))
+    (second,) = data.pull(cfg, "logistics-mart", lambda iri: iri.rsplit("/", 1)[-1])
+    assert (second.old, second.new) == ("2.3.0", "2.4.0")
+    assert second.changes == [
+        "1 new table: mart.dim_carrier",
+        "2 new columns: mart.fct_shipment.gross, mart.fct_shipment.packaging",
+        "now used: Carrier, by 1 place",
+        "1 more place uses grossWeight",
+        "now used: package-unit, by 1 place",
+    ]
+    with pytest.raises(data.DataError, match="no data source 'warehouse'"):
+        data.pull(cfg, "warehouse")
+
+
+def test_the_checks_follow_what_data_uses(project, tmp_path):
+    def found() -> list[tuple[str, str]]:
+        issues = []
+        _data_checks(load_project(load_config(project)), issues)
+        return [(i.rule, i.message) for i in issues]
+
+    assert found() == [("data-not-pulled", "Data source 'logistics-mart' isn't pulled yet, so the checks don't know "
+                        "what it uses. Run 'termloom data pull logistics-mart' and commit "
+                        "data/logistics-mart.bindings.json.")]
+    data.pull(load_config(project))
+    assert found() == []
+
+    # Data uses a retired term, and one that was deleted.
+    publish(tmp_path, manifest(extra_columns=(
+        {"name": "packaging", "type": "string", "is": f"{ACME}package-unit"},
+        {"name": "teleport", "type": "string", "about": [{"iri": f"{ACME}teleportation", "match": "exact"}]},
+        {"name": "web", "type": "string", "is": "https://schema.org/url"},
+    )))
+    data.pull(load_config(project))
+    (missing, retired) = sorted(found())
+    assert missing == ("data-missing", "acme:teleportation isn't in the vocabulary, but logistics-mart 2.3.0 uses it: "
+                       "mart.fct_shipment.teleport. Put it back and deprecate it instead, so the data team learns "
+                       "what to use in its place.")
+    assert retired[0] == "data-retired"
+    assert retired[1].startswith("Package unit (acme:package-unit) is deprecated, but logistics-mart 2.3.0 still "
+                                 "uses it: mart.fct_shipment.packaging. They'll be told to use Shipping unit")
+
+    (project / "data" / "logistics-mart.bindings.json").write_text("{", encoding="utf-8")
+    assert [r for r, _ in found()] == ["data-manifest"]
+
+
+def test_the_command_pulls_and_lists(project, capsys):
+    assert main(["-C", str(project), "data", "list"]) == 0
+    assert "not pulled yet" in capsys.readouterr().out
+    assert main(["-C", str(project), "data", "pull"]) == 0
+    assert "logistics-mart: 2.3.0, pinned in data/logistics-mart.bindings.json." in capsys.readouterr().out
+    assert main(["-C", str(project), "data", "pull", "logistics-mart"]) == 0
+    assert "logistics-mart: 2.3.0, unchanged." in capsys.readouterr().out
+    assert main(["-C", str(project), "data", "list"]) == 0
+    assert "2.3.0: 2 tables, 4 columns, 7 entities used" in capsys.readouterr().out
+    assert main(["-C", str(project), "data", "pull", "warehouse"]) == 1

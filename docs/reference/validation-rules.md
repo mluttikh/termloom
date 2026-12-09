@@ -65,6 +65,10 @@
 | `property-domain-range` | warning | From the *ontology* stage: a property doesn't say which classes it is used for (`rdfs:domain`) or what its value is (`rdfs:range`). | Add both; they are what make the property usable in data. |
 | `competency-question` | error, warning or info | A competency question in `questions/&lt;module&gt;.yaml` is malformed or its query fails (error), the ontology doesn't answer it as expected (warning), or it names something the ontology doesn't have yet (info). | Fix the question, or change the ontology or example data until it answers it. |
 | `test-card` | error or warning | A test card in `questions/&lt;module&gt;.yaml` contradicts the ontology (warning), or can't be checked (error): a name in it isn't in the ontology, or termloom doesn't understand the sentence. | Change the ontology, or the test if the test is wrong; correct the name, or use a sentence termloom understands (see the guide *Test cards*). A test that doesn't follow yet is not a problem: it is what to model next. |
+| `data-manifest` | error | A data source's pinned manifest (`data/&lt;name&gt;.bindings.json`) can't be read, or isn't a binding manifest. | Pull it again with `termloom data pull &lt;name&gt;`. |
+| `data-not-pulled` | warning | A data source listed under `data` in `ontology.yaml` has no pinned manifest yet, so the checks don't know what it uses. | Run `termloom data pull &lt;name&gt;` and commit the file. |
+| `data-missing` | error | A data source uses an identifier of the vocabulary that no longer exists: a term, class, property or individual was deleted, or renamed without leaving the old identifier. | Put it back and deprecate it, with what replaces it; or use `termloom rename`, which leaves the old identifier. |
+| `data-retired` | warning | A deprecated or withdrawn entity is still used by a data source: a table or column is it or is about it, or a code means it. | Say what replaces it, and tell the data team; the warning goes when their next manifest no longer uses it. |
 
 ## The SHACL rules of a new project
 
