@@ -1,0 +1,392 @@
+id: https://example.org/acme/data/logistics
+name: logistics
+title: Acme Logistics data mart
+description: >-
+  A dimensional model (star schema) of Acme's shipments and warehouse stock, in DuckDB. The tables are
+  described in LinkML with varda's annotations (what is a fact, a dimension, a measure, the grain), and
+  bound to the Acme Logistics ontology that termloom maintains (../ontology), with LinkML's own fields:
+  class_uri (the table's rows are instances of this OWL class), slot_uri (the column is this OWL
+  property), the *_mappings (the column or table is about this term, more or less exactly), enum_uri and
+  each code's meaning (the code list is these SKOS terms), and unit (UCUM).
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  varda: https://w3id.org/varda/
+  bind: https://w3id.org/termloom/bind/        # the prototype's few binding annotations (a placeholder namespace)
+  acme: https://example.org/acme/def/          # termloom: SKOS terms (pages under c/)
+  acmeo: https://example.org/acme/def/ontology/   # termloom: OWL classes, properties and individuals (o/, i/)
+  lg: https://example.org/acme/data/logistics/
+  rdfs: http://www.w3.org/2000/01/rdf-schema#
+  dcterms: http://purl.org/dc/terms/
+default_prefix: lg
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+
+  # -- dimensions --------------------------------------------------------------------------------------
+
+  DimDate:
+    description: The calendar, one row per day.
+    annotations:
+      varda:role: DIMENSION
+      varda:unbound: OUT_OF_SCOPE
+      varda:scd: TYPE_0
+      varda:hierarchies:
+        - name: calendar
+          levels: [calendar_year, calendar_month, calendar_date]
+          strict: true
+      bind:status: technical       # a calendar: no term of the domain, on purpose
+    attributes:
+      date_key:
+        description: Surrogate key, YYYYMMDD.
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      calendar_date:
+        description: The day this row describes.
+        range: date
+        required: true
+        annotations: {varda:role: NATURAL_KEY}
+      calendar_year:
+        range: integer
+        required: true
+        annotations: {varda:role: ATTRIBUTE}
+      calendar_month:
+        description: The month, year-qualified, as 2026-03.
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 7}
+      day_of_week:
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 9}
+
+  DimParty:
+    description: A person or organisation that sends or receives shipments.
+    class_uri: acmeo:Party
+    annotations:
+      varda:role: DIMENSION
+      varda:scd: TYPE_1
+      bind:about: https://example.org/acme/id/party/{party_code}
+    attributes:
+      party_key:
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      party_code:
+        slot_uri: dcterms:identifier
+        description: The party's number in the customer system.
+        required: true
+        annotations: {varda:role: NATURAL_KEY, varda:max_length: 12}
+      party_name:
+        slot_uri: rdfs:label
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 120}
+      country_code:
+        description: ISO 3166-1 alpha-2.
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 2}
+
+  DimCarrier:
+    description: A transport company that moves shipments for Acme.
+    class_uri: acmeo:Carrier
+    annotations:
+      varda:role: DIMENSION
+      varda:scd: TYPE_1
+      bind:about: https://example.org/acme/id/carrier/{scac}
+    attributes:
+      carrier_key:
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      scac:
+        slot_uri: dcterms:identifier
+        description: Standard Carrier Alpha Code.
+        required: true
+        annotations: {varda:role: NATURAL_KEY, varda:max_length: 4}
+      carrier_name:
+        slot_uri: rdfs:label
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 120}
+
+  DimTransportMode:
+    description: The means by which a shipment is moved.
+    class_uri: acmeo:TransportMode
+    annotations:
+      varda:role: DIMENSION
+      varda:scd: TYPE_1
+    attributes:
+      transport_mode_key:
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      transport_mode_code:
+        range: TransportModeCode   # the values are these codes
+        required: true
+        annotations: {varda:role: NATURAL_KEY, varda:max_length: 4}
+      transport_mode_name:
+        slot_uri: rdfs:label
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 40}
+
+  DimShippingUnitType:
+    description: The kind of physical unit goods travel in.
+    exact_mappings: [acme:shipping-unit]
+    annotations:
+      varda:role: DIMENSION
+      varda:scd: TYPE_1
+    attributes:
+      shipping_unit_type_key:
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      shipping_unit_type_code:
+        range: ShippingUnitTypeCode   # the values are these codes
+        required: true
+        annotations: {varda:role: NATURAL_KEY, varda:max_length: 4}
+      max_gross_weight_kg:
+        description: The most a unit of this kind may weigh, goods included.
+        range: decimal
+        unit: {ucum_code: kg}
+        annotations: {varda:role: ATTRIBUTE, varda:precision: 9, varda:scale: 1}
+
+  DimWarehouse:
+    description: A building where Acme stores and handles goods.
+    exact_mappings: [acme:warehouse]
+    annotations:
+      varda:role: DIMENSION
+      varda:scd: TYPE_1
+    attributes:
+      warehouse_key:
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      warehouse_code:
+        slot_uri: dcterms:identifier
+        required: true
+        annotations: {varda:role: NATURAL_KEY, varda:max_length: 6}
+      warehouse_name:
+        slot_uri: rdfs:label
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 80}
+      warehouse_type:
+        range: WarehouseTypeCode   # the values are these codes
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 4}
+
+  DimStorageLocation:
+    description: A place in a warehouse where stock is kept.
+    exact_mappings: [acme:storage-location]
+    annotations:
+      varda:role: DIMENSION
+      varda:scd: TYPE_1
+    attributes:
+      storage_location_key:
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      location_code:
+        slot_uri: dcterms:identifier
+        description: The warehouse, aisle, bay and level, as AMS1-A12-03-2.
+        required: true
+        annotations: {varda:role: NATURAL_KEY, varda:max_length: 12}
+      location_type:
+        range: StorageLocationTypeCode   # the values are these codes
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 4}
+
+  DimSku:
+    description: A product as Acme stocks it.
+    exact_mappings: [acme:stock-keeping-unit]
+    annotations:
+      varda:role: DIMENSION
+      varda:scd: TYPE_1
+    attributes:
+      sku_key:
+        range: integer
+        required: true
+        annotations: {varda:role: SURROGATE_KEY}
+      sku_code:
+        slot_uri: dcterms:identifier
+        required: true
+        annotations: {varda:role: NATURAL_KEY, varda:max_length: 16}
+      sku_description:
+        slot_uri: dcterms:description
+        required: true
+        annotations: {varda:role: ATTRIBUTE, varda:max_length: 200}
+
+  # -- facts --------------------------------------------------------------------------------------------
+
+  FctShipment:
+    description: A shipment handed to a carrier.
+    class_uri: acmeo:Shipment
+    annotations:
+      varda:role: FACT
+      varda:fact_type: TRANSACTION
+      varda:grain: [shipment_number]
+      varda:grain_statement: one row per shipment
+      bind:about: https://example.org/acme/id/shipment/{shipment_number}
+    attributes:
+      shipment_number:
+        slot_uri: dcterms:identifier
+        description: Acme's number for the shipment.
+        required: true
+        annotations: {varda:role: DEGENERATE_DIMENSION, varda:max_length: 12}
+      tracking_number:
+        required: true
+        slot_uri: acmeo:trackingNumber
+        annotations: {varda:role: DEGENERATE_DIMENSION, varda:max_length: 30}
+      shipped_date_key:
+        range: integer
+        required: true
+        slot_uri: acmeo:shippedOn            # a date property, through the calendar's natural key
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimDate}
+      shipper_key:
+        range: integer
+        required: true
+        slot_uri: acmeo:hasShipper
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimParty}
+      consignee_key:
+        range: integer
+        required: true
+        slot_uri: acmeo:hasConsignee
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimParty}
+      carrier_key:
+        range: integer
+        required: true
+        slot_uri: acmeo:hasCarrier
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimCarrier}
+      transport_mode_key:
+        range: integer
+        required: true
+        slot_uri: acmeo:usesTransportMode
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimTransportMode}
+      direction:
+        description: Whether the shipment comes in, goes out, or comes back.
+        range: ShipmentDirectionCode   # the values are these codes
+        required: true
+        annotations: {varda:role: DEGENERATE_DIMENSION, varda:max_length: 3}
+      unit_count:
+        description: How many shipping units the shipment contains.
+        range: integer
+        required: true
+        unit: {ucum_code: "{unit}"}
+        related_mappings: [acmeo:containsUnit]   # a count of what containsUnit links to
+        annotations: {varda:role: MEASURE, varda:additivity: ADDITIVE}
+      total_gross_weight_kg:
+        description: The gross weight of all the shipment's units together.
+        range: decimal
+        required: true
+        unit: {ucum_code: kg}
+        close_mappings: [acmeo:grossWeight]       # summed over the units: not the property itself
+        annotations: {varda:role: MEASURE, varda:additivity: ADDITIVE, varda:precision: 12, varda:scale: 1}
+
+  FctShipmentUnit:
+    description: A physical unit (pallet, container, parcel) in a shipment.
+    class_uri: acmeo:ShippingUnit
+    annotations:
+      varda:role: FACT
+      varda:fact_type: TRANSACTION
+      varda:grain: [shipment_number, unit_sequence]
+      varda:grain_statement: one row per shipping unit in a shipment
+      bind:about: https://example.org/acme/id/shipment/{shipment_number}/unit/{unit_sequence}
+    attributes:
+      shipment_number:
+        description: The shipment this unit travels in.
+        required: true
+        related_mappings: [acmeo:containsUnit]   # the inverse: the shipment that contains this unit
+        annotations: {varda:role: DEGENERATE_DIMENSION, varda:max_length: 12}
+      unit_sequence:
+        description: The unit's number within its shipment, from 1.
+        range: integer
+        required: true
+        annotations: {varda:role: DEGENERATE_DIMENSION}
+      shipping_unit_type_key:
+        range: integer
+        required: true
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimShippingUnitType}
+      gross_weight_kg:
+        description: The unit's weight with its goods and packaging.
+        range: decimal
+        required: true
+        unit: {ucum_code: kg}
+        slot_uri: acmeo:grossWeight
+        annotations: {varda:role: MEASURE, varda:additivity: ADDITIVE, varda:precision: 9, varda:scale: 1}
+
+  FctInventorySnapshot:
+    description: Stock of each SKU in each storage location, at the close of each day.
+    close_mappings: [acme:inventory]
+    annotations:
+      varda:role: FACT
+      varda:fact_type: PERIODIC_SNAPSHOT
+      varda:grain: [snapshot_date_key, warehouse_key, storage_location_key, sku_key]
+      varda:grain_statement: one row per SKU per storage location per day
+    attributes:
+      snapshot_date_key:
+        range: integer
+        required: true
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimDate}
+      warehouse_key:
+        range: integer
+        required: true
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimWarehouse}
+      storage_location_key:
+        range: integer
+        required: true
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimStorageLocation}
+      sku_key:
+        range: integer
+        required: true
+        annotations: {varda:role: FOREIGN_KEY, varda:references: DimSku}
+      quantity_on_hand:
+        description: Units in stock at close of business.
+        range: integer
+        required: true
+        unit: {ucum_code: "{each}"}
+        annotations:
+          varda:role: MEASURE
+          varda:unbound: PENDING
+          varda:additivity: SEMI_ADDITIVE
+          varda:semi_additive_over: snapshot_date_key
+          varda:semi_additive_aggregate: LAST
+
+# -- code lists: each code's meaning is a term of the ontology --------------------------------------------
+
+enums:
+  TransportModeCode:
+    description: Codes for the transport mode, as stored.
+    enum_uri: acme:transport-mode        # the code list is this term's narrower terms
+    permissible_values:
+      ROAD: {meaning: acme:road-transport}
+      RAIL: {meaning: acme:rail-transport}
+      SEA: {meaning: acme:sea-transport}
+      AIR: {meaning: acme:air-transport}
+
+  ShipmentDirectionCode:
+    enum_uri: acme:shipment
+    permissible_values:
+      IN: {meaning: acme:inbound-shipment}
+      OUT: {meaning: acme:outbound-shipment}
+      RET: {meaning: acme:return-shipment}
+
+  ShippingUnitTypeCode:
+    enum_uri: acme:shipping-unit
+    permissible_values:
+      PAL: {meaning: acme:pallet}
+      EUR: {meaning: acme:euro-pallet}
+      C20: {meaning: acme:twenty-foot-container}
+      C40: {meaning: acme:forty-foot-container}
+      PCL: {meaning: acme:parcel}
+
+  WarehouseTypeCode:
+    enum_uri: acme:warehouse
+    permissible_values:
+      DC: {meaning: acme:distribution-centre}
+      FC: {meaning: acme:fulfilment-centre}
+      XD: {meaning: acme:cross-dock}
+
+  StorageLocationTypeCode:
+    enum_uri: acme:storage-location
+    permissible_values:
+      SHLF: {meaning: acme:shelf-location}
+      RACK: {meaning: acme:pallet-rack-location}

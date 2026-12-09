@@ -48,12 +48,14 @@ def manifest(version: str = "2.3.0", *, extra_columns: tuple = (), tables: tuple
 
 @pytest.fixture
 def project(tmp_path):
-    """The example, with one data source whose manifest is a file beside it."""
+    """The example, with its data source's manifest replaced by a file beside it, and not pulled yet."""
     root = tmp_path / "demo"
     shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom", "data"))
     (tmp_path / "bindings.json").write_text(json.dumps(manifest()), encoding="utf-8")
-    with (root / "ontology.yaml").open("a", encoding="utf-8") as f:
-        f.write(f"\ndata:\n  - name: logistics-mart\n    manifest: {tmp_path / 'bindings.json'}\n")
+    config = root / "ontology.yaml"
+    text = config.read_text(encoding="utf-8").split("\n# Data sources")[0]  # the example's own source: replaced
+    config.write_text(text + f"\ndata:\n  - name: logistics-mart\n    manifest: {tmp_path / 'bindings.json'}\n",
+                      encoding="utf-8")
     return root
 
 
@@ -253,3 +255,15 @@ def test_names_leave_out_the_descriptions_and_impact_only_shows_nothing(project,
         cfg = load_config(project)
 
     assert sources(Builder()) == []
+
+
+def test_the_example_pins_what_its_data_source_publishes():
+    """The example's data source: its pinned manifest is the one it publishes, and the vocabulary has everything
+    it uses (run `termloom -C examples/acme-logistics data pull` after changing the data source)."""
+    cfg = load_config(DEMO)
+    (source,) = cfg.data
+    published = data.read(data.fetch(cfg, source.manifest), source.manifest)
+    assert json.loads(data.file_of(cfg, source).read_text(encoding="utf-8")) == published
+    issues = []
+    _data_checks(load_project(cfg), issues)
+    assert issues == []

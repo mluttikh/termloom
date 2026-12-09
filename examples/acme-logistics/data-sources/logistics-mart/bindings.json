@@ -1,0 +1,640 @@
+{
+  "format": "binding-manifest/1",
+  "source": {
+    "name": "logistics-mart",
+    "title": "Logistics data mart",
+    "version": "1.0.0",
+    "engine": "duckdb",
+    "schema": "mart",
+    "producer": "varda"
+  },
+  "ontologies": [
+    {
+      "name": "acme",
+      "title": "Acme Logistics Vocabulary",
+      "site": "https://mluttikh.github.io/acme-logistics-demo/"
+    }
+  ],
+  "tables": [
+    {
+      "name": "mart.dim_carrier",
+      "model": "DimCarrier",
+      "role": "dimension",
+      "description": "A transport company that moves shipments for Acme.",
+      "is": "https://example.org/acme/def/ontology/Carrier",
+      "columns": [
+        {
+          "name": "carrier_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key"
+        },
+        {
+          "name": "scac",
+          "type": "string",
+          "required": true,
+          "role": "natural_key",
+          "description": "Standard Carrier Alpha Code.",
+          "is": "http://purl.org/dc/terms/identifier"
+        },
+        {
+          "name": "carrier_name",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "is": "http://www.w3.org/2000/01/rdf-schema#label"
+        }
+      ]
+    },
+    {
+      "name": "mart.dim_date",
+      "model": "DimDate",
+      "role": "dimension",
+      "description": "The calendar, one row per day.",
+      "unbound": "out_of_scope",
+      "columns": [
+        {
+          "name": "date_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key",
+          "description": "Surrogate key, YYYYMMDD."
+        },
+        {
+          "name": "calendar_date",
+          "type": "date",
+          "required": true,
+          "role": "natural_key",
+          "description": "The day this row describes."
+        },
+        {
+          "name": "calendar_year",
+          "type": "integer",
+          "required": true,
+          "role": "attribute"
+        },
+        {
+          "name": "calendar_month",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "description": "The month, year-qualified, as 2026-03."
+        },
+        {
+          "name": "day_of_week",
+          "type": "string",
+          "required": true,
+          "role": "attribute"
+        }
+      ]
+    },
+    {
+      "name": "mart.dim_party",
+      "model": "DimParty",
+      "role": "dimension",
+      "description": "A person or organisation that sends or receives shipments.",
+      "is": "https://example.org/acme/def/ontology/Party",
+      "columns": [
+        {
+          "name": "party_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key"
+        },
+        {
+          "name": "party_code",
+          "type": "string",
+          "required": true,
+          "role": "natural_key",
+          "description": "The party's number in the customer system.",
+          "is": "http://purl.org/dc/terms/identifier"
+        },
+        {
+          "name": "party_name",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "is": "http://www.w3.org/2000/01/rdf-schema#label"
+        },
+        {
+          "name": "country_code",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "description": "ISO 3166-1 alpha-2."
+        }
+      ]
+    },
+    {
+      "name": "mart.dim_shipping_unit_type",
+      "model": "DimShippingUnitType",
+      "role": "dimension",
+      "description": "The kind of physical unit goods travel in.",
+      "about": [
+        {
+          "iri": "https://example.org/acme/def/shipping-unit",
+          "match": "exact"
+        }
+      ],
+      "columns": [
+        {
+          "name": "shipping_unit_type_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key"
+        },
+        {
+          "name": "shipping_unit_type_code",
+          "type": "string",
+          "required": true,
+          "role": "natural_key",
+          "codes": "ShippingUnitTypeCode"
+        },
+        {
+          "name": "max_gross_weight_kg",
+          "type": "decimal",
+          "required": false,
+          "role": "attribute",
+          "description": "The most a unit of this kind may weigh, goods included.",
+          "unit": "kg"
+        }
+      ]
+    },
+    {
+      "name": "mart.dim_sku",
+      "model": "DimSku",
+      "role": "dimension",
+      "description": "A product as Acme stocks it.",
+      "about": [
+        {
+          "iri": "https://example.org/acme/def/stock-keeping-unit",
+          "match": "exact"
+        }
+      ],
+      "columns": [
+        {
+          "name": "sku_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key"
+        },
+        {
+          "name": "sku_code",
+          "type": "string",
+          "required": true,
+          "role": "natural_key",
+          "is": "http://purl.org/dc/terms/identifier"
+        },
+        {
+          "name": "sku_description",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "is": "http://purl.org/dc/terms/description"
+        }
+      ]
+    },
+    {
+      "name": "mart.dim_storage_location",
+      "model": "DimStorageLocation",
+      "role": "dimension",
+      "description": "A place in a warehouse where stock is kept.",
+      "about": [
+        {
+          "iri": "https://example.org/acme/def/storage-location",
+          "match": "exact"
+        }
+      ],
+      "columns": [
+        {
+          "name": "storage_location_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key"
+        },
+        {
+          "name": "location_code",
+          "type": "string",
+          "required": true,
+          "role": "natural_key",
+          "description": "The warehouse, aisle, bay and level, as AMS1-A12-03-2.",
+          "is": "http://purl.org/dc/terms/identifier"
+        },
+        {
+          "name": "location_type",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "codes": "StorageLocationTypeCode"
+        }
+      ]
+    },
+    {
+      "name": "mart.dim_transport_mode",
+      "model": "DimTransportMode",
+      "role": "dimension",
+      "description": "The means by which a shipment is moved.",
+      "is": "https://example.org/acme/def/ontology/TransportMode",
+      "columns": [
+        {
+          "name": "transport_mode_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key"
+        },
+        {
+          "name": "transport_mode_code",
+          "type": "string",
+          "required": true,
+          "role": "natural_key",
+          "codes": "TransportModeCode"
+        },
+        {
+          "name": "transport_mode_name",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "is": "http://www.w3.org/2000/01/rdf-schema#label"
+        }
+      ]
+    },
+    {
+      "name": "mart.dim_warehouse",
+      "model": "DimWarehouse",
+      "role": "dimension",
+      "description": "A building where Acme stores and handles goods.",
+      "about": [
+        {
+          "iri": "https://example.org/acme/def/warehouse",
+          "match": "exact"
+        }
+      ],
+      "columns": [
+        {
+          "name": "warehouse_key",
+          "type": "integer",
+          "required": true,
+          "role": "surrogate_key"
+        },
+        {
+          "name": "warehouse_code",
+          "type": "string",
+          "required": true,
+          "role": "natural_key",
+          "is": "http://purl.org/dc/terms/identifier"
+        },
+        {
+          "name": "warehouse_name",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "is": "http://www.w3.org/2000/01/rdf-schema#label"
+        },
+        {
+          "name": "warehouse_type",
+          "type": "string",
+          "required": true,
+          "role": "attribute",
+          "codes": "WarehouseTypeCode"
+        }
+      ]
+    },
+    {
+      "name": "mart.fct_inventory_snapshot",
+      "model": "FctInventorySnapshot",
+      "role": "fact",
+      "description": "Stock of each SKU in each storage location, at the close of each day.",
+      "grain": [
+        "snapshot_date_key",
+        "warehouse_key",
+        "storage_location_key",
+        "sku_key"
+      ],
+      "grain_statement": "one row per SKU per storage location per day",
+      "about": [
+        {
+          "iri": "https://example.org/acme/def/inventory",
+          "match": "close"
+        }
+      ],
+      "columns": [
+        {
+          "name": "snapshot_date_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_date",
+          "on": "date_key"
+        },
+        {
+          "name": "warehouse_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_warehouse",
+          "on": "warehouse_key"
+        },
+        {
+          "name": "storage_location_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_storage_location",
+          "on": "storage_location_key"
+        },
+        {
+          "name": "sku_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_sku",
+          "on": "sku_key"
+        },
+        {
+          "name": "quantity_on_hand",
+          "type": "integer",
+          "required": true,
+          "role": "measure",
+          "description": "Units in stock at close of business.",
+          "unit": "{each}",
+          "additivity": "semi_additive",
+          "not_summed_over": [
+            "snapshot_date_key"
+          ],
+          "aggregate": "last",
+          "unbound": "pending"
+        }
+      ]
+    },
+    {
+      "name": "mart.fct_shipment",
+      "model": "FctShipment",
+      "role": "fact",
+      "description": "A shipment handed to a carrier.",
+      "grain": [
+        "shipment_number"
+      ],
+      "grain_statement": "one row per shipment",
+      "is": "https://example.org/acme/def/ontology/Shipment",
+      "columns": [
+        {
+          "name": "shipment_number",
+          "type": "string",
+          "required": true,
+          "role": "degenerate_dimension",
+          "description": "Acme's number for the shipment.",
+          "is": "http://purl.org/dc/terms/identifier"
+        },
+        {
+          "name": "tracking_number",
+          "type": "string",
+          "required": true,
+          "role": "degenerate_dimension",
+          "is": "https://example.org/acme/def/ontology/trackingNumber"
+        },
+        {
+          "name": "shipped_date_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_date",
+          "on": "date_key",
+          "is": "https://example.org/acme/def/ontology/shippedOn"
+        },
+        {
+          "name": "shipper_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_party",
+          "on": "party_key",
+          "is": "https://example.org/acme/def/ontology/hasShipper"
+        },
+        {
+          "name": "consignee_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_party",
+          "on": "party_key",
+          "is": "https://example.org/acme/def/ontology/hasConsignee"
+        },
+        {
+          "name": "carrier_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_carrier",
+          "on": "carrier_key",
+          "is": "https://example.org/acme/def/ontology/hasCarrier"
+        },
+        {
+          "name": "transport_mode_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_transport_mode",
+          "on": "transport_mode_key",
+          "is": "https://example.org/acme/def/ontology/usesTransportMode"
+        },
+        {
+          "name": "direction",
+          "type": "string",
+          "required": true,
+          "role": "degenerate_dimension",
+          "description": "Whether the shipment comes in, goes out, or comes back.",
+          "codes": "ShipmentDirectionCode"
+        },
+        {
+          "name": "unit_count",
+          "type": "integer",
+          "required": true,
+          "role": "measure",
+          "description": "How many shipping units the shipment contains.",
+          "about": [
+            {
+              "iri": "https://example.org/acme/def/ontology/containsUnit",
+              "match": "related"
+            }
+          ],
+          "unit": "{unit}",
+          "additivity": "additive"
+        },
+        {
+          "name": "total_gross_weight_kg",
+          "type": "decimal",
+          "required": true,
+          "role": "measure",
+          "description": "The gross weight of all the shipment's units together.",
+          "about": [
+            {
+              "iri": "https://example.org/acme/def/ontology/grossWeight",
+              "match": "close"
+            }
+          ],
+          "unit": "kg",
+          "additivity": "additive"
+        }
+      ]
+    },
+    {
+      "name": "mart.fct_shipment_unit",
+      "model": "FctShipmentUnit",
+      "role": "fact",
+      "description": "A physical unit (pallet, container, parcel) in a shipment.",
+      "grain": [
+        "shipment_number",
+        "unit_sequence"
+      ],
+      "grain_statement": "one row per shipping unit in a shipment",
+      "is": "https://example.org/acme/def/ontology/ShippingUnit",
+      "columns": [
+        {
+          "name": "shipment_number",
+          "type": "string",
+          "required": true,
+          "role": "degenerate_dimension",
+          "description": "The shipment this unit travels in.",
+          "about": [
+            {
+              "iri": "https://example.org/acme/def/ontology/containsUnit",
+              "match": "related"
+            }
+          ]
+        },
+        {
+          "name": "unit_sequence",
+          "type": "integer",
+          "required": true,
+          "role": "degenerate_dimension",
+          "description": "The unit's number within its shipment, from 1."
+        },
+        {
+          "name": "shipping_unit_type_key",
+          "type": "integer",
+          "required": true,
+          "role": "foreign_key",
+          "joins": "mart.dim_shipping_unit_type",
+          "on": "shipping_unit_type_key"
+        },
+        {
+          "name": "gross_weight_kg",
+          "type": "decimal",
+          "required": true,
+          "role": "measure",
+          "description": "The unit's weight with its goods and packaging.",
+          "is": "https://example.org/acme/def/ontology/grossWeight",
+          "unit": "kg",
+          "additivity": "additive"
+        }
+      ]
+    }
+  ],
+  "code_lists": [
+    {
+      "name": "ShipmentDirectionCode",
+      "kinds_of": "https://example.org/acme/def/shipment",
+      "codes": [
+        {
+          "code": "IN",
+          "means": "https://example.org/acme/def/inbound-shipment"
+        },
+        {
+          "code": "OUT",
+          "means": "https://example.org/acme/def/outbound-shipment"
+        },
+        {
+          "code": "RET",
+          "means": "https://example.org/acme/def/return-shipment"
+        }
+      ]
+    },
+    {
+      "name": "ShippingUnitTypeCode",
+      "kinds_of": "https://example.org/acme/def/shipping-unit",
+      "codes": [
+        {
+          "code": "PAL",
+          "means": "https://example.org/acme/def/pallet"
+        },
+        {
+          "code": "EUR",
+          "means": "https://example.org/acme/def/euro-pallet"
+        },
+        {
+          "code": "C20",
+          "means": "https://example.org/acme/def/twenty-foot-container"
+        },
+        {
+          "code": "C40",
+          "means": "https://example.org/acme/def/forty-foot-container"
+        },
+        {
+          "code": "PCL",
+          "means": "https://example.org/acme/def/parcel"
+        }
+      ]
+    },
+    {
+      "name": "StorageLocationTypeCode",
+      "kinds_of": "https://example.org/acme/def/storage-location",
+      "codes": [
+        {
+          "code": "SHLF",
+          "means": "https://example.org/acme/def/shelf-location"
+        },
+        {
+          "code": "RACK",
+          "means": "https://example.org/acme/def/pallet-rack-location"
+        }
+      ]
+    },
+    {
+      "name": "TransportModeCode",
+      "kinds_of": "https://example.org/acme/def/transport-mode",
+      "system": "https://example.org/acme/def/transport-codes",
+      "codes": [
+        {
+          "code": "ROAD",
+          "means": "https://example.org/acme/def/road-transport"
+        },
+        {
+          "code": "RAIL",
+          "means": "https://example.org/acme/def/rail-transport"
+        },
+        {
+          "code": "SEA",
+          "means": "https://example.org/acme/def/sea-transport"
+        },
+        {
+          "code": "AIR",
+          "means": "https://example.org/acme/def/air-transport"
+        }
+      ]
+    },
+    {
+      "name": "WarehouseTypeCode",
+      "kinds_of": "https://example.org/acme/def/warehouse",
+      "codes": [
+        {
+          "code": "DC",
+          "means": "https://example.org/acme/def/distribution-centre"
+        },
+        {
+          "code": "FC",
+          "means": "https://example.org/acme/def/fulfilment-centre"
+        },
+        {
+          "code": "XD",
+          "means": "https://example.org/acme/def/cross-dock"
+        }
+      ]
+    }
+  ],
+  "wanted": [
+    {
+      "column": "mart.fct_inventory_snapshot.quantity_on_hand",
+      "description": "Units in stock at close of business."
+    }
+  ]
+}

@@ -158,7 +158,9 @@ class DataSite:
             tables = []
             for t in src.manifest.get("tables") or []:
                 tables.append({"t": t, "page": src.table_page(str(t.get("name"))), "role": ROLES.get(t.get("role"), ""),
-                               "is": self.link(t.get("is"), "../")})
+                               "is": self.link(t.get("is"), "../"),
+                               "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), "../"))
+                                         for a in t.get("about") or []]})
             sb.render("data-source.html", src.page, src=src, tables=tables, label=label(src.manifest),
                       wanted=src.manifest.get("wanted") or [])
             if not src.named:

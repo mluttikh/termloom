@@ -149,4 +149,10 @@ external:
     namespace: "http://www.w3.org/ns/prov#"
     title: "PROV-O"
     source: "https://www.w3.org/ns/prov-o.ttl"
+
+# Data sources whose tables and columns are bound to this vocabulary (termloom data pull).
+data:
+  - name: logistics-mart
+    title: Logistics data mart
+    manifest: data-sources/logistics-mart/bindings.json
 ```
