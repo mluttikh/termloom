@@ -43,8 +43,9 @@ const BUDGETS = {
   lens: [100, "Lens: the Connections pictures of a class, a term and a top class"],
   map: [150, "the Map of every term: its tree, layout and colours"],
   network: [4000, "the Network of every term and class: its links and layout (once, when the website is built)"],
-  // 148 MB on Node 26 here; CI measured 150.0 after a V8 update: room for V8 versions, not for growth.
-  heapMB: [160, "memory, in MB"],
+  // 148 MB on Node 26 here, CI 150.0, when set at 160. The near-duplicate guard's index of every name (R7 part 2)
+  // added 6 MB: 158.6 here and 160.1 on CI (Node 26.13, December 2026). Room for V8 versions, not for growth.
+  heapMB: [165, "memory, in MB"],
 };
 
 const REFERENCE_MS = 45; // reference() on the laptop the budgets were set on
