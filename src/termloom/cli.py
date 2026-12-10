@@ -582,6 +582,12 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_mcp(args) -> int:
+    from .mcp import serve
+
+    return serve(_config(args))
+
+
 def cmd_edit(args) -> int:
     from .editing import serve
 
@@ -1314,6 +1320,12 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument("--port", type=int, default=8000, help="port on this computer")
             s.add_argument("--no-browser", action="store_true", help="don't open a browser")
         s.set_defaults(func=func)
+
+    s = sub.add_parser("mcp", help="serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)",
+                       description="A local MCP server that AI assistants such as Claude Code start themselves: it "
+                       "answers from the project's files and pinned data manifests, and makes no network calls. "
+                       "Add it to an assistant with, for example: claude mcp add termloom -- termloom -C <project> mcp")
+    s.set_defaults(func=cmd_mcp)
 
     s = sub.add_parser("edit", help="open the editor in your browser; changes are saved to the project's files")
     s.add_argument("term", nargs="?", help="open this term (its id)")

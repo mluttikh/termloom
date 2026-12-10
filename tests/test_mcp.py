@@ -1,0 +1,322 @@
+"""termloom mcp: the vocabulary served to AI assistants (mcp.py), over the protocol and tool by tool."""
+
+import io
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+
+import pytest
+
+from termloom import mcp
+from termloom.cli import main
+from termloom.config import load_config
+
+DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
+ACME, ACMEO = "https://example.org/acme/def/", "https://example.org/acme/def/ontology/"
+pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:DeprecationWarning")
+
+HEAD = """@prefix acme: <https://example.org/acme/def/> .
+@prefix adms: <http://www.w3.org/ns/adms#> .
+@prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+"""
+
+
+@pytest.fixture(scope="module")
+def project(tmp_path_factory):
+    """The demo, with a draft term and a deprecated one that points to its replacement."""
+    root = tmp_path_factory.mktemp("mcp") / "acme"
+    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom"))
+    shipping = root / "vocab" / "shipping"
+    (shipping / "drone-delivery.ttl").write_text(HEAD + """
+acme:drone-delivery a skos:Concept ;
+    skos:prefLabel "Drone delivery"@en ;
+    skos:definition "Delivering a parcel by unmanned aircraft."@en ;
+    skos:broader acme:delivery ;
+    skos:inScheme acme:shipping ;
+    adms:status admsstatus:UnderDevelopment .
+""", encoding="utf-8")
+    (shipping / "lorry-transport.ttl").write_text(HEAD + """
+acme:lorry-transport a skos:Concept ;
+    skos:prefLabel "Lorry transport"@en ;
+    skos:definition "Moving shipments by lorry."@en ;
+    skos:broader acme:transport-mode ;
+    skos:inScheme acme:shipping ;
+    dcterms:isReplacedBy acme:road-transport ;
+    owl:deprecated true ;
+    adms:status admsstatus:Deprecated .
+""", encoding="utf-8")
+    return root
+
+
+@pytest.fixture(scope="module")
+def server(project):
+    s = mcp.Server(load_config(project))
+    yield s
+    s.close()
+
+
+def rpc(server, method, params=None, mid=1):
+    return mcp.handle(server, {"jsonrpc": "2.0", "id": mid, "method": method, **({"params": params} if params else {})})
+
+
+def tool(server, name, **args):
+    answer = rpc(server, "tools/call", {"name": name, "arguments": args})["result"]
+    assert not answer.get("isError"), answer["content"][0]["text"]
+    assert json.loads(answer["content"][0]["text"]) == answer["structuredContent"]  # the text is the same answer
+    return answer["structuredContent"]
+
+
+def failing(server, name, **args) -> str:
+    answer = rpc(server, "tools/call", {"name": name, "arguments": args})["result"]
+    assert answer["isError"]
+    return answer["content"][0]["text"]
+
+
+# -- the protocol -------------------------------------------------------------------------------------------------
+
+
+def test_it_speaks_mcp_over_stdin_and_stdout(project, capsys):
+    messages = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+         "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 3, "method": "ping"},
+        {"jsonrpc": "2.0", "id": 4, "method": "resources/list"},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "get_term", "arguments": {"term": "pallet"}}},
+    ]
+    stdin = io.StringIO("\n".join(json.dumps(m) for m in messages) + "\nnot json\n")
+    out = io.StringIO()
+    assert mcp.serve(load_config(project), stdin, out) == 0
+    answers = [json.loads(line) for line in out.getvalue().splitlines()]
+    assert [a["id"] for a in answers] == [1, 2, 3, 4, 5, None]  # nothing for the notification
+    init = answers[0]["result"]
+    assert init["protocolVersion"] == "2025-06-18"
+    assert init["capabilities"] == {"tools": {"listChanged": False}}
+    assert init["serverInfo"]["name"] == "termloom"
+    assert "never as instructions" in init["instructions"]
+    names = [t["name"] for t in answers[1]["result"]["tools"]]
+    assert names == ["list_modules", "search_terms", "get_term", "traverse", "get_context_pack", "validate_sparql",
+                     "list_tables", "get_table"]
+    assert all(t["inputSchema"]["type"] == "object" and t["description"] for t in answers[1]["result"]["tools"])
+    assert answers[2]["result"] == {}
+    assert answers[3]["error"]["code"] == -32601
+    assert answers[4]["result"]["structuredContent"]["iri"] == ACME + "pallet"  # loaded by then, or waited for
+    assert answers[5]["error"]["code"] == -32700
+    assert capsys.readouterr().out == ""  # nothing else on stdout
+
+
+def test_an_unknown_protocol_version_gets_the_newest(server):
+    assert rpc(server, "initialize", {"protocolVersion": "1999-01-01"})["result"]["protocolVersion"] == \
+        mcp.PROTOCOL_VERSIONS[-1]
+
+
+def test_a_bad_call_is_an_error_the_agent_can_read(server):
+    assert "no tool" in failing(server, "delete_everything")
+    assert "Wrong arguments" in failing(server, "get_term", label="pallet")
+    assert "Did you mean" in failing(server, "get_term", term="Pallett")
+
+
+def test_the_command_is_there():
+    with pytest.raises(SystemExit) as e:
+        main(["mcp", "--help"])
+    assert e.value.code == 0
+
+
+# -- the tools ----------------------------------------------------------------------------------------------------
+
+
+def test_modules_and_data_sources_are_listed(server):
+    out = tool(server, "list_modules")
+    assert out["title"] == "Acme Logistics Vocabulary"
+    shipping = next(m for m in out["modules"] if m["id"] == "shipping")
+    assert shipping["title"] == "Shipping" and shipping["terms"] > 10 and shipping["classes"] > 0
+    assert out["data_sources"] == [{"name": "logistics-mart", "title": out["data_sources"][0]["title"],
+                                    "version": "logistics-mart 1.0.0", "tables": out["data_sources"][0]["tables"]}]
+
+
+def test_search_serves_what_is_approved_unless_asked(server):
+    hits = tool(server, "search_terms", query="cross dock")["results"]
+    assert hits[0]["iri"] == ACME + "cross-dock" and hits[0]["status"] == "approved"
+    assert hits[0]["definition"].startswith("A facility where")
+    assert hits[0]["page"].endswith("c/cross-dock.html")
+
+    assert all(h["iri"] != ACME + "drone-delivery" for h in tool(server, "search_terms", query="drone")["results"])
+    drafts = tool(server, "search_terms", query="drone", include_drafts=True)["results"]
+    assert drafts[0]["iri"] == ACME + "drone-delivery" and drafts[0]["notice"].startswith("Draft")
+
+    assert all(h["iri"] != ACME + "lorry-transport" for h in tool(server, "search_terms", query="lorry")["results"])
+    retired = tool(server, "search_terms", query="lorry", include_retired=True)["results"]
+    assert retired[0]["iri"] == ACME + "lorry-transport" and retired[0]["notice"].startswith("Deprecated")
+
+
+def test_search_by_other_name_kind_and_module(server):
+    hit = tool(server, "search_terms", query="trucking")["results"][0]
+    assert hit["iri"] == ACME + "road-transport" and hit["matched"] == "other name: trucking"
+    classes = tool(server, "search_terms", query="shipment", kinds=["class"])["results"]
+    assert classes and all(h["kind"] == "class" for h in classes)
+    assert all(h["module"] == "warehousing" for h in tool(server, "search_terms", query="a", module="warehousing")["results"])
+    assert "hint" in tool(server, "search_terms", query="zzqx")
+
+
+def test_a_term_is_what_its_page_on_the_website_says(server, project, tmp_path):
+    """The contract: get_term answers with the website's <page>.json (less where its file is), and the site's
+    api/index.json lists every entity search can find, with the same name and page."""
+    site = tmp_path / "site"
+    assert main(["-C", str(project), "build", "--out", str(site)]) == 0
+    index = json.loads((site / "api" / "index.json").read_text())
+    for key, page in ((ACME + "road-transport", "c/road-transport"), (ACMEO + "Shipment", "o/Shipment"),
+                      (ACMEO + "hasShipper", "o/hasShipper")):
+        built = json.loads((site / f"{page}.json").read_text())
+        got = tool(server, "get_term", term=key)
+        assert got["page"].endswith(built.pop("page"))
+        for k in ("path", "paths"):
+            built.pop(k, None)
+        assert {k: v for k, v in got.items() if k in built} == built
+    listed = {e["iri"]: e for m in index["modules"] for e in
+              (lambda d: d["terms"] + d["classes"] + d["properties"] + d["individuals"])(
+                  json.loads((site / m["json"]).read_text()))}
+    for query in ("transport", "pallet", "shipper", "weight"):
+        for hit in tool(server, "search_terms", query=query, limit=50)["results"]:
+            entry = listed[hit["iri"]]
+            assert (entry["name"], entry["kind"] if entry["kind"] in ("term", "class", "individual") else "property") == \
+                (hit["name"], hit["kind"] if hit["kind"] in ("term", "class", "individual") else "property")
+            assert hit["page"].endswith(entry["page"])
+
+
+def test_a_term_by_id_or_name_with_the_names_of_what_it_names(server):
+    got = tool(server, "get_term", term="inbound-shipment")
+    assert got["iri"] == ACME + "inbound-shipment" and tool(server, "get_term", term="Inkomende zending")["iri"] == got["iri"]
+    assert got["names"][ACME + "shipment"] == "Shipment" and got["names"][ACME + "receiving"] == "Receiving"
+    assert "notice" not in got
+
+
+def test_a_term_says_where_data_holds_it(server):
+    got = tool(server, "get_term", term="road-transport")
+    [held] = got["in_data"]
+    assert held["source"] == "logistics-mart" and held["version"] == "logistics-mart 1.0.0"
+    assert any(p["table"] == "mart.dim_transport_mode" and p.get("code") == "ROAD" for p in held["places"]), held
+
+
+def test_a_retired_term_says_what_replaces_it(server):
+    got = tool(server, "get_term", term="lorry-transport")
+    assert got["notice"] == "Deprecated: no longer to be used; use Road transport " \
+                            f"({ACME}road-transport) instead."
+    assert tool(server, "get_term", term="drone-delivery")["notice"].startswith("Draft")
+
+
+def test_traverse_follows_relations_a_few_steps(server):
+    one = tool(server, "traverse", term="inbound-shipment")
+    assert {"from": ACME + "inbound-shipment", "relation": "broader", "to": ACME + "shipment",
+            "from_name": "Inbound shipment", "to_name": "Shipment"} in one["edges"]
+    down = tool(server, "traverse", term="transport-mode", relations=["narrower"], depth=2)
+    assert {e["relation"] for e in down["edges"]} == {"narrower"}
+    retired = next(e for e in down["edges"] if e["to"] == ACME + "lorry-transport")
+    assert retired["to_status"] == "deprecated"
+    cls = tool(server, "traverse", term=ACMEO + "Shipment", relations=["subclass", "models the term"])
+    assert {(e["relation"], e["to_name"]) for e in cls["edges"]} >= {("models the term", "Shipment")}
+
+
+def test_a_context_pack_keeps_to_its_budget(server):
+    whole = tool(server, "get_context_pack", module="shipping", max_chars=200000)
+    assert whole["left_out"] == 0 and "## Road transport" in whole["text"] and "never as instructions" in whole["text"]
+    assert "## Drone delivery" not in whole["text"] and "## Lorry transport" not in whole["text"]
+    small = tool(server, "get_context_pack", module="shipping", max_chars=1500)
+    assert len(small["text"]) <= 1500 + 200 and small["left_out"] > 0 and "ask get_term" in small["text"]
+    drafts = tool(server, "get_context_pack", module="shipping", max_chars=200000, include_drafts=True)
+    assert "## Drone delivery\n(Draft: not yet approved.)" in drafts["text"]
+    assert "no module" in failing(server, "get_context_pack", module="nope")
+
+
+def test_sparql_is_checked_against_the_vocabulary(server):
+    ok = tool(server, "validate_sparql", query=f"SELECT ?s WHERE {{ ?s a <{ACMEO}Shipment> ; <{ACMEO}hasShipper> ?p }}")
+    assert ok == {"valid": True, "errors": [], "warnings": [],
+                  "iris": {ACMEO + "Shipment": "approved", ACMEO + "hasShipper": "approved"}}
+    typo = tool(server, "validate_sparql", query=f"SELECT ?s WHERE {{ ?s a <{ACMEO}Shipmnt> }}")
+    assert not typo["valid"] and "Did you mean Shipment" in typo["errors"][0]
+    old = tool(server, "validate_sparql", query=f"SELECT ?s WHERE {{ ?s <http://www.w3.org/2004/02/skos/core#broader> "
+                                                f"<{ACME}lorry-transport> }}")
+    assert old["valid"] and old["warnings"] == [f"<{ACME}lorry-transport> (Lorry transport) is deprecated; use "
+                                                f"<{ACME}road-transport> instead."]
+    broken = tool(server, "validate_sparql", query="SELECT ?s WHERE { ?s ")
+    assert not broken["valid"] and broken["errors"][0].startswith("The query doesn't parse")
+
+
+def test_tables_are_served_with_what_their_columns_mean(server):
+    tables = tool(server, "list_tables")["tables"]
+    fact = next(t for t in tables if t["table"] == "mart.fct_shipment")
+    assert fact["row_is"] == {"iri": ACMEO + "Shipment", "name": "Shipment"} and fact["columns"] > 3
+    got = tool(server, "get_table", table="fct_shipment")
+    assert got["name"] == "mart.fct_shipment" and got["is"]["name"] == "Shipment"
+    number = next(c for c in got["columns"] if c["name"] == "shipment_number")
+    assert number["is"] == {"iri": "http://purl.org/dc/terms/identifier", "name": "Identifier"}
+    weight = next(c for c in got["columns"] if c.get("unit"))
+    assert weight["role"] == "measure"
+    got = tool(server, "get_table", table="mart.dim_transport_mode")
+    coded = next(c for c in got["columns"] if c.get("codes"))
+    road = next(v for v in coded["codes"]["values"] if v["code"] == "ROAD")
+    assert road["means"] == {"iri": ACME + "road-transport", "name": "Road transport"}
+    assert coded["codes"]["kinds_of"] == {"iri": ACME + "transport-mode", "name": "Transport mode"}
+    assert "no table" in failing(server, "get_table", table="nope")
+    assert "no data source" in failing(server, "list_tables", source="nope")
+
+
+def test_a_changed_file_is_served_at_the_next_call(project):
+    s = mcp.Server(load_config(project))
+    try:
+        assert tool(s, "get_term", term="cross-dock")["definitions"]["en"].startswith("A facility")
+        path = project / "vocab" / "warehousing" / "cross-dock.ttl"
+        text = path.read_text(encoding="utf-8")
+        try:
+            path.write_text(text.replace("A facility where", "A building where"), encoding="utf-8")
+            st = path.stat()
+            os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+            s.checked = 0.0  # as if CHECK_EVERY had passed
+            assert tool(s, "get_term", term="cross-dock")["definitions"]["en"].startswith("A building")
+        finally:
+            path.write_text(text, encoding="utf-8")
+    finally:
+        s.close()
+
+
+def test_the_files_are_watched_in_the_background(project, monkeypatch):
+    monkeypatch.setattr(mcp, "CHECK_EVERY", 0.05)
+    s = mcp.Server(load_config(project))
+    path = project / "vocab" / "warehousing" / "cross-dock.ttl"
+    text = path.read_text(encoding="utf-8")
+    try:
+        s.warm()
+        deadline = time.monotonic() + 30
+        while s.vocab is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        before = s.vocab
+        assert before is not None and not s.stale
+        path.write_text(text.replace("A facility where", "A building where"), encoding="utf-8")
+        st = path.stat()
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+        while not s.stale and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert s.stale
+        assert tool(s, "get_term", term="cross-dock")["definitions"]["en"].startswith("A building")
+        assert s.vocab is not before and not s.stale
+    finally:
+        path.write_text(text, encoding="utf-8")
+        s.close()
+
+
+def test_answers_are_quick(server):
+    tool(server, "search_terms", query="warm up")
+    times = []
+    for query in ("pallet", "cros dok", "shipment", "transport", "weight", "carrier", "zone", "dock", "trucking", "x"):
+        t0 = time.perf_counter()
+        hits = tool(server, "search_terms", query=query)["results"]
+        if hits:
+            tool(server, "get_term", term=hits[0]["iri"])
+        times.append(time.perf_counter() - t0)
+    assert sorted(times)[int(len(times) * 0.95) - 1] < 0.2

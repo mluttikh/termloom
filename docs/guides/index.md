@@ -27,6 +27,7 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 - [Competency questions](engineers/competency-questions.md): what the ontology must answer, checked on every change
 - [Test cards](engineers/test-cards.md): what the ontology must say, in plain sentences, checked on every change
 - [Use the terms in other tools](engineers/term-picker.md): a field in any web form that lets people choose a term
+- [Give AI assistants the vocabulary](engineers/agents.md): `termloom mcp`, so Claude Code and other assistants look terms and tables up before they write
 
 ## GitHub administrators
 

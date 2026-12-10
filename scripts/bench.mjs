@@ -8,7 +8,7 @@
 import { Vocabulary } from "../src/termloom/editor/model.js";
 import { Ontology } from "../src/termloom/editor/ontology.js";
 import { facetRows, facetCounts, filterRows } from "../src/termloom/editor/facets.js";
-import { entity, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
+import { entity, entityJson, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
 import { similarNames } from "../src/termloom/editor/duplicates.js";
 import { readPattern, fillPattern } from "../src/termloom/editor/patterns.js";
@@ -18,6 +18,7 @@ import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
 import { consequences } from "../src/termloom/editor/consequences.js";
 import { Reasoner } from "../src/termloom/editor/el.js";
 import { mapTree, mapLayout, mapColours } from "../src/termloom/editor/map.js";
+import { search as agentSearch, neighbours } from "../src/termloom/editor/agent.js";
 import { SETTINGS, SIZES, syntheticFiles } from "../tests/js/fixtures/synthetic.mjs";
 
 /** Median milliseconds of `runs` calls of `f`. */
@@ -113,6 +114,14 @@ export function measure([terms, classes, properties]) {
   // the first search (with a typo, so the slow tiers run), then a search per key typed.
   // Lens: the Connections picture of a class (with its rules), of a term, and of a top class (many below it).
   out.lens = ms((i) => { lensFigure(V, O, ONS + "C42", ctx); lensFigure(V, O, SETTINGS.baseIri + `t${42 + i}`, ctx); lensFigure(V, O, ONS + "C0", ctx); });
+  // termloom mcp: a search (with a typo, so the slow tiers run; approved only), then the best hit's page as
+  // get_term serves it, with the entities it names. The server adds the protocol's JSON to this.
+  out.agent = ms((i) => {
+    const hits = agentSearch(V, O, `trem nubmer 12${i}`, { statuses: ["approved", ""] });
+    const d = entity(V, O, hits[0].key);
+    JSON.stringify(entityJson(d, { V, O }));
+    neighbours(d);
+  });
   // Map: every term as an icicle (the tree, its layout and a colour mode), as the Map opens.
   out.map = ms(() => { const t = mapTree(V, O); mapLayout(t); mapColours(t, "status"); });
   // The Network (site.network): every term and class, its links and its layout, once, as the build does.

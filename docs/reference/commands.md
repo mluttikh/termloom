@@ -377,6 +377,16 @@ termloom serve [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview
 | `--port` `PORT` | Port on this computer. Default: `8000`. |
 | `--no-browser` | Don't open a browser. |
 
+## mcp
+
+Serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)
+
+A local MCP server that AI assistants such as Claude Code start themselves: it answers from the project's files and pinned data manifests, and makes no network calls. Add it to an assistant with, for example: claude mcp add termloom -- termloom -C &lt;project&gt; mcp
+
+```
+termloom mcp
+```
+
 ## edit
 
 Open the editor in your browser; changes are saved to the project's files.

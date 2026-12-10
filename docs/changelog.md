@@ -7,6 +7,13 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **AI assistants can look the vocabulary up.** `termloom mcp` is a local MCP server that Claude Code and
+  other assistants start themselves. Its tools find terms, classes and properties by what they are called,
+  give one as its page on the website has it (with the tables, columns and codes that hold it), follow its
+  connections, give a module in words within a size budget, check the IRIs in a SPARQL query, and say what
+  each column of a data source's table means. Approved terms are served unless drafts or retired terms are
+  asked for, and those are marked. It makes no network calls. See
+  [Give AI assistants the vocabulary](guides/engineers/agents.md).
 - **A change's impact on data, before it is saved.** The editor's *What this change does* panel, now on
   every form whose entity data uses, and the Deprecate, Merge and Change identifier dialogs say which
   tables, columns and codes of which data source still use what is being retired, renamed, recoded or

@@ -717,9 +717,11 @@ class SiteBuilder:
                     stem.with_suffix(ext).unlink(missing_ok=True)
 
     @contextmanager
-    def pages_engine(self, every: dict, needed: bool = True):
+    def pages_engine(self, every: dict, needed: bool = True, module=None):
         """The editor's sitepages.js (run by the checks engine) with the project loaded, for the pages and the
-        map; `every`: every entity (key -> view), to link to. None when not `needed`."""
+        map; `every`: every entity (key -> view), to link to. None when not `needed`. `module`: an
+        engine.Module("sitepages") of the caller's own, instead of the one the process shares (termloom mcp
+        keeps its project loaded while a build in the same process loads another)."""
         if not needed:
             yield None
             return
@@ -729,7 +731,7 @@ class SiteBuilder:
         rel = self.cfg.rel
         files = {rel(path): text for path, text in self.p.texts.items()}
         urls = {v.iri: v.url for v in every.values()}
-        pages = engine.module("sitepages")
+        pages = module or engine.module("sitepages")
         payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
                    "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
                    "before": self.preview.before if self.preview else {}}  # a proposal: Lens and Map show what it does

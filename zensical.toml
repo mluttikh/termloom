@@ -51,6 +51,7 @@ nav = [
       "guides/engineers/releases.md",
       "guides/engineers/external.md",
       "guides/engineers/ai.md",
+      "guides/engineers/agents.md",
       "guides/engineers/competency-questions.md",
       "guides/engineers/test-cards.md",
       "guides/engineers/term-picker.md",
