@@ -7,6 +7,13 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **A lasting mark on AI-drafted text.** When a person accepts text an AI drafted, through an accepted AI
+  suggestion, a draft used in the editor or a change proposed through `termloom mcp`, termloom records the
+  model, the task, the source and who accepted it under `provenance/`, in the same commit, and the commit
+  ends with `Updated-using: AI`. The term's page, its JSON, `llms-full.txt` and `termloom mcp` say *Drafted by
+  AI* until a person edits the text. A new pull-request check, `termloom provenance check`, fails when AI text
+  arrives without a record; `termloom provenance list` and `prune` show and tidy the records. See
+  [AI suggestions](guides/engineers/ai.md#where-ai-text-came-from).
 - **AI assistants can look the vocabulary up.** `termloom mcp` is a local MCP server that Claude Code and
   other assistants start themselves. Its tools find terms, classes and properties by what they are called,
   give one as its page on the website has it (with the tables, columns and codes that hold it), follow its

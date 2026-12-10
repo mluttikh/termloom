@@ -66,6 +66,9 @@ class Suggestion:
     author_id: int = 0
     website_name: str = ""
     ai: str = ""  # the model, when an AI drafted it (termloom suggest --issues)
+    ai_task: str = ""  # what it was asked to draft (ai.py Draft.kind)
+    ai_prompt: str = ""
+    ai_edited: bool = False  # a person changed the draft in the issue before it was accepted
 
 
 @dataclass
@@ -121,9 +124,16 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
     sections = parse_sections(body)
     user = issue.get("user") or {}
     from_website = WEBSITE_MARKER in body
-    from .ai import is_ai
+    from .ai import ai_marker
+    from .provenance import digest
 
-    s = Suggestion(issue=int(issue["number"]), kind="", term=None, ai=is_ai(body))
+    marker = ai_marker(body)
+    s = Suggestion(issue=int(issue["number"]), kind="", term=None, ai=marker.get("model", ""),
+                   ai_task=marker.get("task", ""), ai_prompt=marker.get("prompt", ""))
+    if marker.get("sha"):  # what the issue says now, against what the AI drafted
+        now = (sections.get("Name of the new term", "") + "\n" + sections.get("What does it mean?", "")
+               if "new-term" in labels else sections.get("Your suggestion", ""))
+        s.ai_edited = digest(now) != marker["sha"]
     if not from_website and not str(user.get("login", "")).endswith("[bot]") and not s.ai:
         s.author, s.author_id = user.get("login", ""), int(user.get("id") or 0)
     m = re.search(r"_Sent from the website by (.+?), without a GitHub account", body)
@@ -484,6 +494,17 @@ def _plan_new_term(project: LoadedProject, s: Suggestion) -> Plan:
     return Plan({path: _serialize(cfg, g)}, f'Add the term "{s.label}"', details)
 
 
+def with_provenance(project: LoadedProject, plan: Plan, s: Suggestion, by: str = "") -> Plan:
+    """The plan with the records of the AI text it brings in (provenance.py)."""
+    from .provenance import files_for, prompt_of, records_for_plan, today
+
+    task = s.ai_task or ("new-term" if s.kind == "new-term" else s.what)
+    meta = {"task": task, "model": s.ai, "prompt": s.ai_prompt or prompt_of(task), "source": f"issue #{s.issue}",
+            "accepted_by": by, "date": today(), "edited": s.ai_edited}
+    records = records_for_plan(project, plan.files, **meta)
+    return Plan({**plan.files, **files_for(project.config, records)}, plan.title, plan.details)
+
+
 # -- on GitHub --------------------------------------------------------------------------------------
 
 def _repo_path(config: Config, path: Path) -> str:
@@ -503,7 +524,10 @@ def _credit(s: Suggestion) -> str:
 def _commit_message(s: Suggestion, plan: Plan) -> str:
     msg = f"{plan.title} (#{s.issue})\n\nSuggested in #{s.issue}"
     if s.ai:
-        return msg + f" by AI ({s.ai}), and accepted by a person."
+        from .provenance import TRAILER
+
+        edited = ", changed by a person" if s.ai_edited else ""
+        return msg + f" by AI ({s.ai}){edited}, and accepted by a person.\n\n{TRAILER}"
     msg += f" by {s.website_name}, through the website." if s.website_name and not s.author else "."
     if s.author and s.author_id:
         msg += f"\n\nCo-authored-by: {s.author} <{s.author_id}+{s.author}@users.noreply.github.com>"
@@ -583,6 +607,8 @@ def apply_suggestion(api, config: Config, project: LoadedProject, number: int, b
             _remove_label(api, number)
             upsert_comment(api, number, MARKER, text)
         return [f"Not applied: {e}"]
+    if s.ai:  # where the text came from, in the same commit (provenance.py)
+        plan = with_provenance(project, plan, s, by)
     log.append(plan.title)
     for path, text in plan.files.items():
         log.append(f"{_repo_path(config, path)}:\n{text}")

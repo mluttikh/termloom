@@ -485,8 +485,17 @@ def _quote(text: str) -> str:
 def issue(ctx: Context, d: Draft, model: str, by: str = "") -> dict:
     """The feedback issue for a draft, in the layout of the issue forms (so `termloom suggestion apply`
     can turn it into a pull request), marked as made by AI."""
+    from .provenance import digest, prompt_of
+
     site = ctx.cfg.site_url.rstrip("/")
-    marker = f"<!-- {AI_MARKER} model={model} -->"
+    drafted = {"definition": d.value, "synonyms": "; ".join(d.values),
+               "broader": f"{ctx.p.label(URIRef(ctx.cfg.base_iri + d.value))} ({ctx.cfg.base_iri + d.value})"
+               if d.kind == "broader" else "",
+               "translation": f"In `{d.lang}`: {d.label}" + (f"\n\n{d.value}" if d.value else ""),
+               "new-term": f"{d.label}\n{d.value}"}.get(d.kind, "")
+    # What it drafted, so that accepting it can tell whether a person changed the draft first (provenance.py).
+    marker = (f"<!-- {AI_MARKER} model={model} task={d.kind} prompt={prompt_of(d.kind).replace(' ', '/')} "
+              f"sha={digest(_quote(drafted))} -->")
     footer = (f"---\n_Suggested by AI ({model}){f', asked by @{by}' if by else ''}. Not checked by a person yet: "
               "check the facts and the wording, edit the suggestion above if needed, and add the label "
               "`accepted` to turn it into a pull request._\n" + marker)
@@ -533,8 +542,18 @@ def issue(ctx: Context, d: Draft, model: str, by: str = "") -> dict:
 
 def is_ai(body: str) -> str:
     """The model named in an AI suggestion's issue body, or ""."""
-    m = re.search(rf"<!-- {AI_MARKER} model=([^\s>]+) -->", body or "")
-    return m.group(1) if m else ""
+    return ai_marker(body).get("model", "")
+
+
+def ai_marker(body: str) -> dict:
+    """What an AI suggestion's issue body says about it: {model, task, prompt, sha}, or {}."""
+    m = re.search(rf"<!-- {AI_MARKER} ((?:[a-z]+=[^\s>]+\s*)+)-->", body or "")
+    if not m:
+        return {}
+    out = dict(x.split("=", 1) for x in m.group(1).split())
+    if "prompt" in out:
+        out["prompt"] = out["prompt"].replace("/", " ")
+    return out
 
 
 def write_questions(project: LoadedProject, module_id: str, drafts: list[Draft], model: str) -> Path:

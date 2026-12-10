@@ -75,6 +75,12 @@ jobs:
         if: always()
         run: termloom codeowners --check
 
+      - name: Where AI text came from
+        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr))
+        env:
+          BASE_REF: ${{ github.base_ref || inputs.base }}
+        run: termloom provenance check --base "origin/$BASE_REF"
+
       - name: Validation
         if: always()
         run: termloom validate --format github

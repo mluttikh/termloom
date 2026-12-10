@@ -78,6 +78,31 @@ is shown as an *AI draft* with *Use* and *Dismiss*. *Use* fills the field; you s
 it. The editor on the website doesn't offer this, because it would need the key in the browser.
 There, AI suggestions arrive as feedback issues.
 
+## Where AI text came from
+
+When a person accepts text that AI drafted, termloom keeps a record of it: which term and field (name,
+definition, other name, broader term) and language, the exact text, the model, the task, where it came from
+and who accepted it, and when. It happens when an AI suggestion's issue is accepted, when a draft used in the
+editor is saved, and when an assistant proposes a change through [`termloom mcp`](agents.md). The records of
+the terms in `vocab/shipping/pallet.ttl` are in `provenance/vocab/shipping/pallet.yaml`, committed with the
+change.
+
+The website marks the text on the term's page, *Drafted by AI (model): the definition. Accepted by … on …*,
+and so do its JSON, `llms-full.txt` and the answers of `termloom mcp`. The mark stays while the text is
+exactly as accepted: **a person who edits the text makes it theirs**, and the mark goes, without anyone
+removing the record. A draft that a steward changed in the issue before accepting it is recorded as edited
+and isn't marked either.
+
+Commits that bring in AI text end with `Updated-using: AI`. On every pull request, the check *Where AI text
+came from* (`termloom provenance check`) fails when such a commit brought in text that is still there and has
+no record: AI text then can't arrive unmarked by accident. Projects made before this check existed can copy
+the step from a new project's `.github/workflows/ontology-checks.yml`.
+
+```bash
+termloom provenance list     # the AI-drafted text that is still as accepted
+termloom provenance prune    # remove the records of text people have since changed
+```
+
 ## Good to know
 
 - Check facts, not just wording. A fluent definition can still be wrong for your organisation.

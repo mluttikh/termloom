@@ -641,6 +641,7 @@ class SiteBuilder:
                 h.update(f.name.encode() + b"\0" + f.read_bytes())
         h.update(",".join(sorted(c.id for c in self.campaigns if c.active())).encode())
         h.update(self.datasite.fingerprint())  # every entity page says where data uses it
+        h.update(json.dumps(self.provenance(), sort_keys=True).encode())  # and what AI drafted (provenance.py)
         from .views import read_views
 
         for path, text in read_views(self.cfg).items():  # saved views: the pictures' pages and the nav
@@ -734,7 +735,8 @@ class SiteBuilder:
         pages = module or engine.module("sitepages")
         payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
                    "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
-                   "before": self.preview.before if self.preview else {}}  # a proposal: Lens and Map show what it does
+                   "before": self.preview.before if self.preview else {},  # a proposal: Lens and Map show what it does
+                   "provenance": self.provenance()}  # what AI drafted, marked while it holds (provenance.py)
         unreadable = pages.call("load", payload)["unreadable"]
         if unreadable:  # Turtle the editor's parser can't read: as termloom writes it (as engine.analyze)
             by_rel = {rel(path): path for path in self.p.texts}
@@ -747,6 +749,12 @@ class SiteBuilder:
         finally:
             pages.call("unload", {})
             pages.release()
+
+    def provenance(self) -> list[dict]:
+        """The records of AI-drafted text (provenance.py) that weren't edited before they were accepted."""
+        from .provenance import load
+
+        return [r.to_dict() for r in load(self.cfg) if not r.edited]
 
     def entity_pages(self, items: dict, pages):
         """(key, view, page) for the page of every term, class, property and individual in `items` (key -> view):

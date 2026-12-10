@@ -11,12 +11,13 @@ import { beforeModel, changesBetween } from "./compare.js";
 import { networkGraph, networkLayout, networkData } from "./network.js";
 import { search as agentSearch, neighbours as agentNeighbours } from "./agent.js";
 
-let V = null, O = null, urls = {}, site = "", diff = null;
+let V = null, O = null, urls = {}, site = "", diff = null, provenance = [];
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {} }) {
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [] }) {
   V = new Vocabulary(settings, files);
+  provenance = records; // what AI drafted (provenance.py): marked on the pages while it holds
   O = new Ontology(V);
   O.setExternal(external);
   urls = pageUrls;
@@ -90,7 +91,7 @@ export function search({ text, kinds, statuses, module, limit }) {
  * entities it names, with the relation: [{json, text, neighbours}] or null for a key that isn't one. */
 export function describe({ keys }) {
   return keys.map((key) => {
-    const d = entity(V, O, key);
+    const d = entity(V, O, key, { provenance });
     if (!d) return null;
     const page = urls[key] || "";
     return { json: entityJson(d, { V, O, page }), text: entityText(d, { V, O, page: page && site + page }), neighbours: agentNeighbours(d) };
@@ -126,6 +127,7 @@ function nameOfKey(k) {
 /** Forget the project (after the last render), so its memory can be given back. */
 export function unload() {
   V = O = diff = null;
+  provenance = [];
   urls = {};
 }
 
@@ -153,7 +155,7 @@ function dependencies(d) {
 export function render({ pages }) {
   const href = (k) => (urls[k] ? `../${urls[k]}` : null);
   return pages.map((p) => {
-    const d = entity(V, O, p.key);
+    const d = entity(V, O, p.key, { provenance });
     if (!d) return null;
     const file = V.files.get(d.path);
     const html = pageHtml(d, {

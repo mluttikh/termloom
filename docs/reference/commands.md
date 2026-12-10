@@ -377,6 +377,22 @@ termloom serve [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview
 | `--port` `PORT` | Port on this computer. Default: `8000`. |
 | `--no-browser` | Don't open a browser. |
 
+## provenance
+
+The text AI drafted and people accepted: list, check a pull request, prune.
+
+termloom records text an AI drafted and a person accepted under provenance/; a record holds while the text is exactly as accepted.
+
+```
+termloom provenance [--base BASE] [--head HEAD] {list,check,prune}
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `action` | List the records that hold; check that every AI commit since --base recorded its text; prune the records that no longer hold. One of: `list`, `check`, `prune`. |
+| `--base` `BASE` | Check: the branch the changes are compared with. Default: `origin/main`. |
+| `--head` `HEAD` | Check: the revision to check (default: the files as they are) |
+
 ## mcp
 
 Serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)

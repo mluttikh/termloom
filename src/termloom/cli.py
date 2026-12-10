@@ -582,6 +582,53 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_provenance(args) -> int:
+    from . import provenance as prov
+
+    cfg = _config(args)
+    if args.action == "check":
+        try:
+            result = prov.check(cfg, args.base, args.head)
+        except RuntimeError as exc:
+            print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
+            return 2
+        if not result.commits:
+            print(f"No commit after {args.base} says it brings in AI text ({prov.TRAILER}).")
+            return 0
+        n, r = len(result.commits), result.recorded
+        print(f"{n} commit{'s' * (n != 1)} {'bring' if n != 1 else 'brings'} in AI text; {r} of the texts still "
+              f"there {'has' if r == 1 else 'have'} a record{' each' if r > 1 else ''}.")
+        if result.missing:
+            print(f"\nNo record of where these came from ({prov.PROV_DIR}/):", file=sys.stderr)
+            for m in result.missing:
+                print(f"  {m.sentence()}", file=sys.stderr)
+            print("\nAccept AI text through termloom (an accepted suggestion, the editor, termloom mcp), which "
+                  "records it; or, if a person rewrote it, say so by changing the commit's message.", file=sys.stderr)
+            return 1
+        return 0
+    from rdflib import URIRef
+
+    from .project import load_project
+
+    project = load_project(cfg)
+    if args.action == "prune":
+        changed = prov.prune(cfg, project.data)
+        for path in changed:
+            print(f"pruned {cfg.rel(path)}")
+        if not changed:
+            print("Every record holds; nothing to prune.")
+        return 0
+    records = prov.load(cfg)
+    held = [r for r in records if r.holds(project.data)]
+    for r in held:
+        where = f" ({r.lang})" if r.lang else ""
+        state = "edited before it was accepted" if r.edited else f"accepted by {r.accepted_by or 'review'}"
+        print(f"{project.label(URIRef(r.entity))}: {r.field}{where} by {r.model}, {state}"
+              + (f" on {r.date}" if r.date else "") + (f" ({r.source})" if r.source else ""))
+    print(f"\n{len(held)} of {len(records)} records hold: their text is still as AI drafted it.")
+    return 0
+
+
 def cmd_mcp(args) -> int:
     from .mcp import serve
 
@@ -1320,6 +1367,16 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument("--port", type=int, default=8000, help="port on this computer")
             s.add_argument("--no-browser", action="store_true", help="don't open a browser")
         s.set_defaults(func=func)
+
+    s = sub.add_parser("provenance", help="the text AI drafted and people accepted: list, check a pull request, prune",
+                       description="termloom records text an AI drafted and a person accepted under provenance/; "
+                       "a record holds while the text is exactly as accepted.")
+    s.add_argument("action", choices=["list", "check", "prune"],
+                   help="list the records that hold; check that every AI commit since --base recorded its text; "
+                        "prune the records that no longer hold")
+    s.add_argument("--base", default="origin/main", help="check: the branch the changes are compared with")
+    s.add_argument("--head", help="check: the revision to check (default: the files as they are)")
+    s.set_defaults(func=cmd_provenance)
 
     s = sub.add_parser("mcp", help="serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)",
                        description="A local MCP server that AI assistants such as Claude Code start themselves: it "

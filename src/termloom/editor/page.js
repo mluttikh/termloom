@@ -27,6 +27,43 @@ const NONE = Object.freeze([]);
 const named = (o) => o && o.t === "iri";
 const node = (v) => ({ t: "iri", v });
 
+const AI_FIELDS = { name: SKOS("prefLabel"), definition: SKOS("definition"), synonym: SKOS("altLabel"), broader: SKOS("broader") };
+
+/**
+ * The texts of an entity that AI drafted and that are still exactly as accepted: of the records termloom keeps
+ * (provenance.py; {entity, field, lang, text, model, accepted_by, date, source, edited}), those that hold. A person
+ * who edits the text makes it theirs, and its record no longer holds.
+ */
+export function aiDrafted(O, key, records) {
+  return records.filter((r) => r.entity === key && !r.edited && AI_FIELDS[r.field]
+    && O.g.objects(node(key), AI_FIELDS[r.field]).some((o) => (r.field === "broader"
+      ? o.t === "iri" && o.v === r.text
+      : o.t === "lit" && o.v === r.text && (o.lang || "") === (r.lang || ""))));
+}
+
+/** In words: "Drafted by AI (model): the definition and the other name "XD". Accepted by … on …." per group. */
+export function aiSentences(records, { name = (k) => k, langName = (l) => l, lang = "" } = {}) {
+  const groups = new Map();
+  for (const r of records) {
+    const k = [r.model, r.accepted_by || "", r.date || "", r.source || ""].join("\u0000");
+    (groups.get(k) || groups.set(k, []).get(k)).push(r);
+  }
+  const what = (r) => {
+    const inLang = r.lang && r.lang !== lang ? ` (${langName(r.lang)})` : "";
+    if (r.field === "definition") return `the definition${inLang}`;
+    if (r.field === "name") return `the name${inLang}`;
+    if (r.field === "synonym") return `the other name “${r.text}”${inLang}`;
+    return `the broader term ${name(r.text)}`;
+  };
+  const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  return [...groups.values()].map((rs) => {
+    const r = rs[0];
+    const when = r.date ? ` on ${r.date}` : "";
+    const how = r.accepted_by ? ` Accepted by ${r.accepted_by}${when}.` : r.source ? ` Proposed through ${r.source}${when}.` : "";
+    return `Drafted by AI (${r.model || "a model"}): ${list([...new Set(rs.map(what))])}.${how}`;
+  });
+}
+
 /** The page's name for each kind: in words, with the OWL name for those who know it. */
 export const PAGE_KINDS = { term: "Term", ...KIND_NAMES, object: "Relationship (object property)", datatype: "Value (datatype property)",
   annotation: "Annotation property" };
@@ -40,7 +77,7 @@ const what = (kind) => WHAT[kind] || "property";
  * which pageHtml names and links. `lang`: the page's language (texts missing in it fall back to the
  * project's main language, and the page says so). Null when `key` is no term, class, property or individual.
  */
-export function entity(V, O, key, { lang = V.s.defaultLanguage } = {}) {
+export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = null } = {}) {
   const term = V.terms.get(key);
   const item = term ? null : O.items.get(key);
   if (!term && !item) return null;
@@ -66,6 +103,7 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage } = {}) {
     labels: first(texts(labelProp)),
     definitions,
     synonyms: texts(SKOS("altLabel")),
+    ai: provenance ? aiDrafted(O, key, provenance) : [],
     examples: texts(SKOS("example")),
     scope: first(texts(SKOS("scopeNote"))),
     notes: [...(texts(SKOS("note"))[lang] || []), ...Object.values(texts(SKOS("changeNote"))).flat(), ...(term ? [] : Object.values(texts(SKOS("scopeNote"))).flat())],
@@ -406,6 +444,10 @@ export function pageHtml(d, ctx) {
     out.push(`<p class="definition"${langAttr(defLang)}>${linkMentions(definition, found, (k) => ctx.href(k), esc)}${fallback("definition", defLang)}</p>`);
   }
   else if (d.kind !== "individual") out.push('<p class="definition muted">No definition yet.</p>');
+  if (d.ai && d.ai.length) {
+    const nm = (k) => (V.terms.has(k) ? V.label(k, lang) : O.name(k));
+    for (const s of aiSentences(d.ai, { name: nm, langName, lang })) out.push(`<p class="ai-mark small"><span class="chip ai" title="Drafted by AI and accepted by a person; it stays marked until a person edits the text">AI</span> ${esc(s)}</p>`);
+  }
 
   if (d.summary.length) out.push(summaryHtml(d, ctx));
   const [syns, synLang] = pick(d.synonyms);
@@ -579,6 +621,7 @@ export function entityText(d, { V, O, page = "" }) {
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);
   if (d.nonExamples.length) lines.push(`Not to be confused with: ${d.nonExamples.map(name).join(", ")}.`);
   if (d.deprecated) lines.push(`Deprecated${d.replacedBy ? `; use ${name(d.replacedBy)} instead` : ""}.`);
+  if (d.ai && d.ai.length) lines.push(...aiSentences(d.ai, { name, lang }));
   if (lines.length) out.push("", ...lines.map((x) => `- ${x}`));
   return out.join("\n") + "\n";
 }

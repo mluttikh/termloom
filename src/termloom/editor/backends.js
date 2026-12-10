@@ -73,8 +73,9 @@ export class LocalBackend {
     return this.call("PUT", "file", { path, text, sha, message });
   }
 
-  async commit(changes, message) {
-    return this.call("POST", "commit", { changes, message });
+  /** ai: the AI drafts used on the form, for termloom to record where the saved text came from. */
+  async commit(changes, message, ai = []) {
+    return this.call("POST", "commit", { changes, message, ...(ai.length ? { ai } : {}) });
   }
 
   async original(path) {

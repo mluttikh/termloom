@@ -102,8 +102,9 @@ def suggestion(project, args: dict) -> Suggestion:
     raise ProposalError("kind is 'change' (of a term) or 'new-term'.")
 
 
-def propose(config: Config, args: dict, by: str = "an AI assistant") -> Proposal:
-    """Plan the change from HEAD and commit it on a new branch. `by`: who proposed it, for the commit."""
+def propose(config: Config, args: dict, by: str = "an AI assistant", model: str = "") -> Proposal:
+    """Plan the change from HEAD and commit it on a new branch. `by`: who proposed it, for the commit; `model`:
+    the assistant, as it calls itself, for the record of where the text came from."""
     from .project import load_project_at_revision
 
     root = config.root.resolve()
@@ -121,6 +122,13 @@ def propose(config: Config, args: dict, by: str = "an AI assistant") -> Proposal
         plan = plan_change(project, s)
     except SuggestionError as exc:
         raise ProposalError(str(exc)) from exc
+    # Where its text came from, in the same commit: accepted when its pull request is (provenance.py).
+    from .provenance import files_for, prompt_of, records_for_plan, today
+
+    records = records_for_plan(project, plan.files, task="proposal", model=model or "an AI assistant", prompt=prompt_of("proposal"),
+                               source="termloom mcp", date=today())
+    texts_at_base = {p: t for p, t in _record_files_at(top, base, config, records).items()}
+    plan = type(plan)({**plan.files, **files_for(config, records, texts_at_base)}, plan.title, plan.details)
 
     # The branch: proposal/<what it does>, -2, -3 ... when taken; never a protected one.
     taken = set(_git(top, "for-each-ref", "--format=%(refname:short)", "refs/heads/").split())
@@ -141,9 +149,10 @@ def propose(config: Config, args: dict, by: str = "an AI assistant") -> Proposal
         tree = _git(top, "write-tree", env=env).strip()
     if tree == _git(top, "rev-parse", f"{base}^{{tree}}").strip():
         raise ProposalError("The change leaves the files as they are.")
+    from .provenance import TRAILER
+
     message = "\n".join([plan.title, "", *plan.details, "", "Why:", "", *(f"> {x}" for x in s.why.splitlines()), "",
-                         f"Proposed by {by} through termloom mcp, for a person to review.", "",
-                         "Updated-using: AI"])
+                         f"Proposed by {by} through termloom mcp, for a person to review.", "", TRAILER])
     identity = {}
     if not subprocess.run(["git", "config", "user.email"], cwd=top, capture_output=True, text=True).stdout.strip():
         identity = {"GIT_AUTHOR_NAME": "termloom mcp", "GIT_AUTHOR_EMAIL": "termloom-mcp@localhost",
@@ -162,6 +171,19 @@ def propose(config: Config, args: dict, by: str = "an AI assistant") -> Proposal
                     details=plan.details, issues=_checks(project, plan.files, files, top), compare=compare)
 
 
+def _record_files_at(top: Path, rev: str, config: Config, records: dict) -> dict[Path, str]:
+    """The record files of these entity files as they are at `rev` (not as in the working tree)."""
+    from .provenance import record_path
+
+    out = {}
+    for ttl in records:
+        path = record_path(config, ttl)
+        rel = path.resolve().relative_to(top).as_posix()
+        r = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=top, capture_output=True, text=True)
+        out[path] = r.stdout if r.returncode == 0 else ""
+    return out
+
+
 def _checks(project, plan_files: dict, files: list[str], top: Path) -> list[dict]:
     """termloom's checks on the project as the proposal leaves it: the errors and warnings in its files."""
     from .project import replace_files
@@ -169,7 +191,8 @@ def _checks(project, plan_files: dict, files: list[str], top: Path) -> list[dict
 
     config = project.config
     try:
-        issues = validate(replace_files(project, {Path(p): text for p, text in plan_files.items()}))
+        issues = validate(replace_files(project, {Path(p): text for p, text in plan_files.items()
+                                                  if Path(p).suffix == ".ttl"}))
     except Exception as exc:  # noqa: BLE001 - the branch is there; the checks are a help
         return [{"severity": "info", "rule": "checks", "message": f"The checks didn't run: {exc}"}]
     root_rel = config.root.resolve().relative_to(top).as_posix()

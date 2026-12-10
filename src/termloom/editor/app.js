@@ -82,6 +82,7 @@ async function main() {
   externalTexts = snapshot.external || {};
   testCards = snapshot.tests || [];
   dataUse = snapshot.data || [];
+  provenance = snapshot.provenance || []; // what AI drafted (provenance.py): marked on pages while it holds
   patterns = new Map(Object.entries(snapshot.patterns || {}).map(([path, raw]) => [path, readPattern(raw, path, S)]));
   document.title = `Editor · ${S.title}`;
   $("#ed-title").textContent = `${S.title} · Editor`;
@@ -445,7 +446,7 @@ function pageHash(v) {
 function renderPage(v) {
   editor = null;
   renderTree();
-  const d = entity(V, O, v);
+  const d = entity(V, O, v, { provenance });
   const kind = d.kind;
   const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
   const article = h("div", { class: "ed-page" });
@@ -841,6 +842,7 @@ let questionsLoaded = false;
 let patterns = new Map(); // patterns/<id>.yaml -> {pattern, problems} (patterns.js)
 let testCards = []; // the test cards in questions/<module>.yaml ([{text, module, file}]), checked by the engine
 let dataUse = []; // where data uses each entity: the data sources' pinned manifests (datause.js)
+let provenance = []; // the records of AI-drafted text (provenance.py), from snapshot.json
 let rowsCache = null; // { version, issues, changed, rows }
 
 const isViewPath = (p) => /^views\/[a-z0-9][a-z0-9-]*\.json$/.test(p);
@@ -1652,14 +1654,19 @@ function aiBox(form, task) {
   const state = ((editor.ai ||= {})[task] ||= { busy: false, drafts: null, error: "", model: "" });
   const out = h("div", { class: "ed-ai-results", "aria-live": "polite" });
   const use = (d) => {
-    if (d.kind === "definition") form.definitions[d.lang || lang] = d.value;
+    // What the AI drafted, for termloom to record when it is saved as it is (provenance.py).
+    const used = (editor.aiUsed ||= []);
+    const entity = form.iri || S.baseIri + (editor.id || "");
+    const note = (field, l, text) => used.push({ entity, field, lang: field === "broader" ? "" : l, text, task: d.kind, model: state.model });
+    if (d.kind === "definition") { form.definitions[d.lang || lang] = d.value; note("definition", d.lang || lang, d.value); }
     else if (d.kind === "synonyms") {
       const list = (form.synonyms[d.lang || lang] ||= []);
-      for (const v of d.values) if (!list.some((x) => x.toLowerCase() === v.toLowerCase())) list.push(v);
-    } else if (d.kind === "broader") { if (!form.broader.includes(d.iri)) form.broader.push(d.iri); }
+      for (const v of d.values) if (!list.some((x) => x.toLowerCase() === v.toLowerCase())) { list.push(v); note("synonym", d.lang || lang, v); }
+    } else if (d.kind === "broader") { if (!form.broader.includes(d.iri)) form.broader.push(d.iri); note("broader", "", d.iri); }
     else if (d.kind === "translation") {
       form.labels[d.lang] = d.label;
-      if (d.value) form.definitions[d.lang] = d.value;
+      note("name", d.lang, d.label);
+      if (d.value) { form.definitions[d.lang] = d.value; note("definition", d.lang, d.value); }
     }
     state.drafts = state.drafts.filter((x) => x !== d);
     if (!state.drafts.length) state.drafts = null; // all used: nothing more to show
@@ -1912,7 +1919,10 @@ async function save() {
   editor.statusEl.textContent = "Saving…";
   try {
     if (isNew && B.kind === "local" && await B.read(path)) throw new ConflictError(`A file ${path} already exists.`);
-    await B.commit(changes, message);
+    // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
+    const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: iriValue }));
+    await B.commit(changes, message, ai);
+    editor.aiUsed = [];
     for (const c of changes) V.setFile(c.path, c.text);
     editor.dirty = false;
     editor.saving = false;
@@ -3667,7 +3677,10 @@ async function saveItem() {
   editor.statusEl.textContent = "Saving…";
   try {
     if (isNew && B.kind === "local" && await B.read(changes[0].path)) throw new ConflictError(`A file ${changes[0].path} already exists.`);
-    await B.commit(changes, message);
+    // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
+    const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: iriValue }));
+    await B.commit(changes, message, ai);
+    editor.aiUsed = [];
     for (const c of changes) V.setFile(c.path, c.text);
     editor.dirty = false;
     editor.saving = false;

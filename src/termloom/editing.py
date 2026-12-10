@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import webbrowser
@@ -84,6 +85,7 @@ def snapshot(config: Config, published: bool = False) -> dict:
     the website may."""
     from .data import for_editor
     from .patterns import read_patterns
+    from .provenance import load as load_provenance
     from .pipeline import load_tests
     from .views import read_views
 
@@ -94,7 +96,8 @@ def snapshot(config: Config, published: bool = False) -> dict:
             external[Path(e.file).as_posix()] = path.read_text(encoding="utf-8")
     return {"files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
             "views": read_views(config), "tests": load_tests(config), "external": external,
-            "patterns": read_patterns(config), "data": for_editor(config, published)}
+            "patterns": read_patterns(config), "data": for_editor(config, published),
+            "provenance": [r.to_dict() for r in load_provenance(config) if not r.edited]}
 
 
 def external_data(config: Config) -> dict:
@@ -182,9 +185,11 @@ class LocalEditor:
         result = self.commit([{"path": rel, "text": text, "sha": sha}])
         return {"sha": blob_sha(text.encode("utf-8")), "issues": result["issues"]}
 
-    def commit(self, changes: list[dict]) -> dict:
+    def commit(self, changes: list[dict], ai: list | None = None) -> dict:
         """Write and delete several files: all are checked first, so either all change or none does.
-        `text` None deletes the file; `sha` is what the file must be now (None: it must not exist)."""
+        `text` None deletes the file; `sha` is what the file must be now (None: it must not exist).
+        `ai`: the AI drafts the person used on the form ({entity, field, lang, text, task, model}): those still
+        there, exactly, get a record of where they came from (provenance.py)."""
         from .fmt import format_text
 
         plan = []
@@ -230,9 +235,36 @@ class LocalEditor:
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
+        if ai:
+            self.record_ai(plan, ai)
         # The editor checks what was saved itself, with the checks engine (in a worker): validating the whole
         # project here would make every save as slow as `termloom validate`.
         return {"issues": []}
+
+    def record_ai(self, plan: list, used: list) -> None:
+        """Records of the AI drafts that were saved as they were drafted (a person's edit makes them theirs)."""
+        from .provenance import FIELDS, Record, files_for, prompt_of, today
+        from .turtle import parse_turtle
+
+        by = subprocess.run(["git", "config", "user.name"], cwd=self.cfg.root, capture_output=True,
+                            text=True).stdout.strip() or os.environ.get("USER", "")
+        records: dict = {}
+        for path, text in plan:
+            if text is None or path.suffix != ".ttl":
+                continue
+            g = parse_turtle(text, str(path))
+            for u in used:
+                if not isinstance(u, dict) or u.get("field") not in FIELDS or u.get("task") not in (
+                        "definition", "synonyms", "broader", "translation"):
+                    continue
+                r = Record(entity=str(u.get("entity", "")), field=u["field"], lang=str(u.get("lang") or ""),
+                           text=str(u.get("text", "")), task=u["task"], model=str(u.get("model", ""))[:80],
+                           prompt=prompt_of(u["task"]), source="termloom edit", accepted_by=by, date=today())
+                if r.holds(g):
+                    records.setdefault(path, []).append(r)
+        for path, text in files_for(self.cfg, records).items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
 
     def original(self, rel: str) -> dict:
         """The file as in Git's last commit (HEAD), the version before this editing session."""
@@ -453,7 +485,7 @@ def make_handler(editor: LocalEditor, port: int):
                 changes = data["changes"]
                 if not isinstance(changes, list) or not changes:
                     raise ValueError("no changes")
-                self.send_json(editor.commit(changes))
+                self.send_json(editor.commit(changes, data.get("ai")))
             except EditError as e:
                 self.send_json({"message": str(e)}, e.status)
             except (ValueError, KeyError, TypeError) as e:

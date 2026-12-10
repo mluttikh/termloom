@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
+import yaml
 
 from termloom import mcp
 from termloom.cli import main
@@ -384,7 +385,11 @@ def test_a_proposal_is_a_commit_on_a_branch_of_its_own(repo):
     assert state(repo) == before  # working tree, index, checked-out branch and main: as they were
     assert git(repo, "rev-parse", out["branch"]).strip() == out["commit"]
     assert git(repo, "rev-parse", f"{out['commit']}^").strip() == git(repo, "rev-parse", "main").strip() == out["base"]
-    assert out["files"] == ["vocab/warehousing/cross-dock.ttl"]
+    assert out["files"] == ["vocab/warehousing/cross-dock.ttl", "provenance/vocab/warehousing/cross-dock.yaml"]
+    [rec] = yaml.safe_load(git(repo, "show", f"{out['branch']}:provenance/vocab/warehousing/cross-dock.yaml"))
+    assert (rec["field"], rec["task"], rec["model"], rec["source"]) == ("definition", "proposal", "test-agent 1.0",
+                                                                         "termloom mcp")
+    assert "accepted_by" not in rec  # its pull request's review accepts it
     changed = git(repo, "show", f"{out['branch']}:vocab/warehousing/cross-dock.ttl")
     assert "stored for under a day" in changed
     assert "# being edited" not in git(repo, "show", f"{out['branch']}:vocab/shipping/pallet.ttl")  # from HEAD
@@ -408,7 +413,9 @@ def test_a_new_term_is_proposed_as_a_draft(repo):
                      definition="Delivering a parcel by drone.", why="Asked twice.")
     finally:
         s.close()
-    assert out["files"] == ["vocab/shipping/drone-delivery.ttl"]
+    assert out["files"] == ["vocab/shipping/drone-delivery.ttl", "provenance/vocab/shipping/drone-delivery.yaml"]
+    recs = yaml.safe_load(git(repo, "show", f"{out['branch']}:provenance/vocab/shipping/drone-delivery.yaml"))
+    assert {(r["field"], r["text"]) for r in recs} >= {("name", "Drone delivery"), ("synonym", "UAV delivery")}
     text = git(repo, "show", f"{out['branch']}:vocab/shipping/drone-delivery.ttl")
     assert "UnderDevelopment" in text and "UAV delivery" in text and "acme:delivery" in text
     assert again["branch"] == out["branch"] + "-2"  # a branch is never written twice

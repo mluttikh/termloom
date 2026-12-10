@@ -486,7 +486,8 @@ class Server:
         if unknown:
             raise ToolError(f"propose_change doesn't take {', '.join(unknown)}.")
         try:
-            p = propose(self.config, args, by=f"an AI assistant ({self.client})" if self.client else "an AI assistant")
+            p = propose(self.config, args, by=f"an AI assistant ({self.client})" if self.client else "an AI assistant",
+                        model=self.client)
         except ProposalError as exc:
             raise ToolError(str(exc)) from exc
         out = {"branch": p.branch, "commit": p.commit, "base": p.base, "title": p.title, "files": p.files,
