@@ -114,14 +114,6 @@ export function measure([terms, classes, properties]) {
   // the first search (with a typo, so the slow tiers run), then a search per key typed.
   // Lens: the Connections picture of a class (with its rules), of a term, and of a top class (many below it).
   out.lens = ms((i) => { lensFigure(V, O, ONS + "C42", ctx); lensFigure(V, O, SETTINGS.baseIri + `t${42 + i}`, ctx); lensFigure(V, O, ONS + "C0", ctx); });
-  // termloom mcp: a search (with a typo, so the slow tiers run; approved only), then the best hit's page as
-  // get_term serves it, with the entities it names. The server adds the protocol's JSON to this.
-  out.agent = ms((i) => {
-    const hits = agentSearch(V, O, `trem nubmer 12${i}`, { statuses: ["approved", ""] });
-    const d = entity(V, O, hits[0].key);
-    JSON.stringify(entityJson(d, { V, O }));
-    neighbours(d);
-  });
   // Map: every term as an icicle (the tree, its layout and a colour mode), as the Map opens.
   out.map = ms(() => { const t = mapTree(V, O); mapLayout(t); mapColours(t, "status"); });
   // The Network (site.network): every term and class, its links and its layout, once, as the build does.
@@ -129,6 +121,16 @@ export function measure([terms, classes, properties]) {
   if (globalThis.gc) { globalThis.gc(); out.heapMB = process.memoryUsage().heapUsed / 1e6; }
   // The term picker runs on other sites, without the editor's model: after the model's memory is measured.
   Object.assign(out, benchPicker(V));
+  // termloom mcp runs in Python, not in the editor: its search's index isn't the editor's memory either.
+  // A search (with a typo, so the slow tiers run; approved only), then the best hit's page as
+  // get_term serves it, with the entities it names. The server adds the protocol's JSON to this.
+  out.agent = ms((i) => {
+    const hits = agentSearch(V, O, `trem nubmer 12${i}`, { statuses: ["approved", ""] });
+    const d = entity(V, O, hits[0].key);
+    JSON.stringify(entityJson(d, { V, O }));
+    neighbours(d);
+  });
+
   return out;
 }
 
