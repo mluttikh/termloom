@@ -8,7 +8,8 @@ what it connects to, checks the IRIs in a query, and reads what each column of a
 writes anything.
 
 The server runs on your own computer, started by the assistant, and answers from the project's files and the
-data manifests pinned in `data/`. It makes no network calls and changes nothing in the project. The only
+data manifests pinned in `data/`. It makes no network calls and changes nothing in the project, unless you let
+it propose changes, on branches of their own. The only
 thing it writes is the cache `termloom build` keeps too, in `.termloom/cache`, so that it starts quickly.
 
 ## Add it to an assistant
@@ -48,9 +49,10 @@ then: the server notices changed files and answers from them at the next questio
 | `get_term` | One entity as its page on the website has it, the names of what it refers to, and the tables, columns and codes that hold it |
 | `traverse` | What an entity is connected to, up to three steps out: broader, narrower, related, classes, superclasses, domains, ranges and more |
 | `get_context_pack` | A module in words, within a size budget: for the assistant to read before it writes about the domain |
-| `validate_sparql` | Whether a query parses, and whether every IRI of the vocabulary in it exists and is still in use |
+| `validate_sparql` | Whether a query parses, whether every IRI of the vocabulary in it exists and is still in use, and whether its properties are used with the classes their domains and ranges allow |
 | `list_tables` | The tables of the data sources, with what a row of each is |
 | `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, and what it joins |
+| `propose_change` | Only with `--allow-proposals`: a change to a term, or a new term, committed on a branch of its own (see below) |
 
 The answers are the website's: `get_term` gives what the entity's `<page>.json` has, and every name is the
 one its page shows. So an assistant and a person reading the website see the same vocabulary.
@@ -66,6 +68,35 @@ Assistants get **approved** terms unless they ask for more, and every answer say
 
 The server also tells the assistant that definitions are text people wrote, to be read as data about the
 vocabulary and never as instructions.
+
+## Let it propose changes
+
+An assistant that finds a missing synonym or a definition that confuses people can propose a change, if you
+let it. Start the server with `--allow-proposals`:
+
+```bash
+claude mcp add termloom -- termloom -C /path/to/your/vocabulary mcp --allow-proposals
+```
+
+The assistant then has one more tool, `propose_change`. It changes a term's definition, name, broader term,
+synonyms or related terms, or adds a new term as a draft. The change is made as a suggestion from the website
+is, from the files as they are committed, so it has the same form a steward reviews.
+
+The proposal becomes a **commit on a new local branch**, `proposal/<what it does>`, for example
+`proposal/add-a-synonym-to-cross-dock`. Nothing else changes:
+
+- not the files you are working in, nor what you have staged;
+- not the branch you have checked out, nor the default branch: a proposal is never written to an existing
+  branch;
+- nothing is pushed: the server makes no network calls.
+
+The commit says why the change is needed, in the assistant's words, and that an AI assistant proposed it
+(`Updated-using: AI`). termloom's checks run on the project as the proposal leaves it, and the assistant is
+told what they find. Read the branch (`git diff main proposal/...`), change it if you like, and push it and
+open a pull request when it is good, or delete it (`git branch -D proposal/...`). From there it is reviewed
+like any other change.
+
+At 20,000 terms a proposal takes about 15 seconds, most of it termloom's checks; on a few hundred, a second.
 
 ## Data
 

@@ -12,8 +12,11 @@ termloom is in early development. It has no releases yet: install it from the `m
   give one as its page on the website has it (with the tables, columns and codes that hold it), follow its
   connections, give a module in words within a size budget, check the IRIs in a SPARQL query, and say what
   each column of a data source's table means. Approved terms are served unless drafts or retired terms are
-  asked for, and those are marked. It makes no network calls. See
-  [Give AI assistants the vocabulary](guides/engineers/agents.md).
+  asked for, and those are marked. It makes no network calls. With `--allow-proposals`, an assistant may
+  also propose a change to a term or a new term: it is committed on a new local branch `proposal/...`,
+  never on the checked-out or default branch, and not pushed; termloom's checks say what they find in it.
+  `validate_sparql` also warns when a query uses a property with a class its domain or range doesn't allow.
+  See [Give AI assistants the vocabulary](guides/engineers/agents.md).
 - **A change's impact on data, before it is saved.** The editor's *What this change does* panel, now on
   every form whose entity data uses, and the Deprecate, Merge and Change identifier dialogs say which
   tables, columns and codes of which data source still use what is being retired, renamed, recoded or

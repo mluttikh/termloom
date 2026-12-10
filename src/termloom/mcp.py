@@ -14,6 +14,7 @@ the site see one vocabulary.
     validate_sparql   a query parsed, and every IRI in it checked against the vocabulary
     list_tables       the data sources' tables (the pinned binding manifests, data.py)
     get_table         one table: what a row is, and what each column means, its codes and its unit
+    propose_change    only with --allow-proposals: a change committed on a new local branch (proposals.py)
 
 Approved entities are served by default; drafts are served when asked for, and every answer about one says it
 is a draft. Definitions are text people wrote, so the server says to treat them as data.
@@ -67,6 +68,7 @@ class Vocabulary:
     site: str = ""  # the website's address, ending in /, or ""
     pages: Any = None  # the engine (editor/sitepages.js) with the project loaded
     items: dict = field(default_factory=dict)  # key -> view (site.py), as the website builds its pages
+    graph: Any = None  # the project's triples (rdflib), for the checks of validate_sparql
     modules: list[dict] = field(default_factory=list)
     manifests: list[tuple[Any, dict]] = field(default_factory=list)  # (DataSource, manifest)
     stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
@@ -86,6 +88,7 @@ class Vocabulary:
         onto = {s: sb.onto_view(s) for s in sb.classes + sb.properties + sb.individuals}
         out = cls(config=config, site=public_url(config) if config.site_url or config.github.enabled else "")
         out.items = {str(k): v for k, v in {**views, **onto}.items()}
+        out.graph = project.data
         from . import engine
 
         own = engine.Module("sitepages")  # not the shared one: a build in this process loads its own project
@@ -211,11 +214,38 @@ TOOLS: list[dict] = [
 ]
 
 
-class Server:
-    """The tools, answering from the project as its files are now."""
+PROPOSE = {
+    "name": "propose_change",
+    "description": "Propose a change to a term, or a new term, for a person to review. It is committed on a new "
+                   "local branch proposal/<what it does>, built on the commit checked out; the files you work in, "
+                   "the checked-out branch and the default branch stay as they are, and nothing is pushed. Returns "
+                   "the branch, the diff and what termloom's checks say. Tell the user the branch: they decide "
+                   "whether to push it and open a pull request.",
+    "inputSchema": {"type": "object", "properties": {
+        "kind": {"enum": ["change", "new-term"]},
+        "why": {"type": "string", "description": "Why the change is needed: the reviewer reads it"},
+        "term": {"type": "string", "description": "change: the term (IRI, identifier or name)"},
+        "what": {"enum": ["definition", "name", "synonyms", "broader", "related"],
+                 "description": "change: what to change. synonyms and related add; broader replaces"},
+        "text": {"type": "string", "description": "change: the new definition or name, or the synonyms or terms to "
+                                                  "add, separated by semicolons"},
+        "name": {"type": "string", "description": "new-term: its name"},
+        "definition": {"type": "string", "description": "new-term: its definition"},
+        "broader": {"type": "string", "description": "new-term: its broader term, which also decides its module"},
+        "synonyms": {"type": "array", "items": {"type": "string"}, "description": "new-term: other names"},
+        "example": {"type": "string", "description": "new-term: an example or a source (a link)"},
+    }, "required": ["kind", "why"]},
+}
 
-    def __init__(self, config: Config):
+
+class Server:
+    """The tools, answering from the project as its files are now. `proposals`: whether propose_change is
+    offered (termloom mcp --allow-proposals)."""
+
+    def __init__(self, config: Config, proposals: bool = False):
         self.config = config
+        self.proposals = proposals
+        self.client = ""  # the assistant, as it introduced itself (initialize's clientInfo)
         self.vocab: Vocabulary | None = None
         self.seen: tuple = ()
         self.checked = 0.0
@@ -278,9 +308,15 @@ class Server:
                 self.vocab.close()
                 self.vocab = None
 
+    def tools(self) -> list[dict]:
+        return [*TOOLS, *([PROPOSE] if self.proposals else [])]
+
     def call(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"tool_{name}", None)
-        if fn is None or name not in {t["name"] for t in TOOLS}:
+        if name == PROPOSE["name"] and not self.proposals:
+            raise ToolError("Proposing changes is off. The user can switch it on by starting the server with "
+                            "termloom mcp --allow-proposals.")
+        if fn is None or name not in {t["name"] for t in self.tools()}:
             raise ToolError(f"There is no tool '{name}'.")
         self.idle.clear()
         try:
@@ -442,6 +478,34 @@ class Server:
             text += f"\n… and {left} more, beyond the budget: ask get_term or search_terms for them.\n"
         return {"module": module, "entities": used, "left_out": left, "text": text}
 
+    def tool_propose_change(self, **args) -> dict:
+        from .proposals import ProposalError, propose
+
+        known = set(PROPOSE["inputSchema"]["properties"])
+        unknown = sorted(set(args) - known)
+        if unknown:
+            raise ToolError(f"propose_change doesn't take {', '.join(unknown)}.")
+        try:
+            p = propose(self.config, args, by=f"an AI assistant ({self.client})" if self.client else "an AI assistant")
+        except ProposalError as exc:
+            raise ToolError(str(exc)) from exc
+        out = {"branch": p.branch, "commit": p.commit, "base": p.base, "title": p.title, "files": p.files,
+               "summary": p.details, "diff": p.diff, "checks": p.issues,
+               "next": f"Nothing is pushed. To review: git diff {p.base[:7]} {p.branch}. If it is good: "
+                       f"git push -u origin {p.branch}, then open a pull request"
+                       + (f" at {p.compare}" if p.compare else "") + ". To drop it: git branch -D " + p.branch}
+        ran = not any(i["rule"] == "checks" for i in p.issues)
+        errors = sum(1 for i in p.issues if i["severity"] == "error")
+        warnings = sum(1 for i in p.issues if i["severity"] == "warning")
+        out["checks_result"] = ("termloom's checks didn't run: " + p.issues[0]["message"] if not ran else
+                                "termloom's checks ran on the project as the proposal leaves it: "
+                                + (f"{errors} error{'s' * (errors != 1)} and {warnings} warning{'s' * (warnings != 1)} in the "
+                                   "proposed files." if p.issues else
+                                   "no errors or warnings in the proposed files."))
+        if errors:
+            out["warning"] = "termloom's checks find errors in the proposed files: fix them, or say so to the user."
+        return out
+
     def tool_validate_sparql(self, query: str) -> dict:
         from rdflib.plugins.sparql import prepareQuery
         from rdflib.term import URIRef
@@ -468,6 +532,19 @@ class Server:
                     walk(y)
 
         walk(parsed.algebra)
+        patterns: list[tuple] = []
+
+        def bgps(x) -> None:
+            if getattr(x, "name", None) == "BGP":
+                patterns.extend(x.get("triples") or [])
+            if isinstance(x, dict):
+                for y in x.values():
+                    bgps(y)
+            elif isinstance(x, (list, tuple)):
+                for y in x:
+                    bgps(y)
+
+        bgps(parsed.algebra)
         own = tuple(ns for ns in (cfg.base_iri, cfg.ontology_ns, cfg.individuals_ns) if ns)
         errors, warnings, checked = [], [], {}
         names = v.call("names", {"keys": sorted(iris)})
@@ -489,7 +566,46 @@ class Server:
                                 + (f"; use <{instead}> instead." if instead else "."))
             elif item.status == "draft":
                 warnings.append(f"<{iri}> ({names.get(iri, iri)}) is still a draft.")
+        warnings += self._domains_and_ranges(v, patterns, names)
         return {"valid": not errors, "errors": errors, "warnings": warnings, "iris": checked}
+
+    def _domains_and_ranges(self, v: Vocabulary, patterns: list[tuple], names: dict) -> list[str]:
+        """Where the query says what a variable or resource is (?x a :Pallet) and uses it with a property of
+        the vocabulary whose domain or range is a class that is neither that class, nor above or below it."""
+        from rdflib.namespace import RDF, RDFS
+        from rdflib.term import URIRef
+
+        g = v.graph
+        types: dict = {}
+        for s, p, o in patterns:
+            if p == RDF.type and isinstance(o, URIRef) and str(o) in v.items:
+                types.setdefault(s, set()).add(o)
+
+        def above(c) -> set:
+            return set(g.transitive_objects(c, RDFS.subClassOf))
+
+        def fits(have: set, need) -> bool:
+            return any(need in above(c) or c in above(need) for c in have)
+
+        def name(x) -> str:
+            return names.get(str(x)) or v.call("names", {"keys": [str(x)]}).get(str(x), str(x))
+
+        def shown(x) -> str:
+            return f"?{x}" if not isinstance(x, URIRef) else name(x)
+
+        out = []
+        for s, p, o in patterns:
+            if not isinstance(p, URIRef) or str(p) not in v.items:
+                continue
+            for end, rel, what in ((s, RDFS.domain, "applies to"), (o, RDFS.range, "points to")):
+                if end not in types:
+                    continue
+                for need in g.objects(p, rel):
+                    if isinstance(need, URIRef) and not fits(types[end], need):
+                        have = " or ".join(sorted(name(c) for c in types[end]))
+                        out.append(f"{shown(end)} is a {have}, but {name(p)} {what} {name(need)}: the query may "
+                                   "find nothing.")
+        return list(dict.fromkeys(out))
 
     def _tables(self, v: Vocabulary, source: str = ""):
         for s, m in v.manifests:
@@ -595,6 +711,8 @@ def handle(server: Server, message: dict) -> dict | None:
 
     params = message.get("params") or {}
     if method == "initialize":
+        info = params.get("clientInfo") or {}
+        server.client = " ".join(str(info.get(k, "")) for k in ("name", "version") if info.get(k))[:80]
         server.warm()
         asked = str(params.get("protocolVersion", ""))
         version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1]
@@ -608,7 +726,7 @@ def handle(server: Server, message: dict) -> dict | None:
     if method == "ping":
         return ok({})
     if method == "tools/list":
-        return ok({"tools": TOOLS})
+        return ok({"tools": server.tools()})
     if method == "tools/call":
         name, args = params.get("name", ""), params.get("arguments") or {}
         try:
@@ -622,11 +740,11 @@ def handle(server: Server, message: dict) -> dict | None:
     return fail(-32601, f"Unknown method: {method}")
 
 
-def serve(config: Config, stdin=None, stdout=None) -> int:
-    """Answer messages from stdin until it closes."""
+def serve(config: Config, stdin=None, stdout=None, proposals: bool = False) -> int:
+    """Answer messages from stdin until it closes. `proposals`: offer propose_change."""
     stdin = stdin or sys.stdin
     out = stdout or sys.stdout
-    server = Server(config)
+    server = Server(config, proposals=proposals)
     real_stdout, sys.stdout = sys.stdout, sys.stderr  # whatever else prints must not break the protocol
     try:
         for line in stdin:

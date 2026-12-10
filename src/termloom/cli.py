@@ -585,7 +585,7 @@ def cmd_serve(args) -> int:
 def cmd_mcp(args) -> int:
     from .mcp import serve
 
-    return serve(_config(args))
+    return serve(_config(args), proposals=args.allow_proposals)
 
 
 def cmd_edit(args) -> int:
@@ -1325,6 +1325,9 @@ def build_parser() -> argparse.ArgumentParser:
                        description="A local MCP server that AI assistants such as Claude Code start themselves: it "
                        "answers from the project's files and pinned data manifests, and makes no network calls. "
                        "Add it to an assistant with, for example: claude mcp add termloom -- termloom -C <project> mcp")
+    s.add_argument("--allow-proposals", action="store_true",
+                   help="offer propose_change: the assistant may commit a proposed change on a new local branch "
+                        "proposal/... (never the checked-out or default branch; nothing is pushed)")
     s.set_defaults(func=cmd_mcp)
 
     s = sub.add_parser("edit", help="open the editor in your browser; changes are saved to the project's files")

@@ -384,8 +384,12 @@ Serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)
 A local MCP server that AI assistants such as Claude Code start themselves: it answers from the project's files and pinned data manifests, and makes no network calls. Add it to an assistant with, for example: claude mcp add termloom -- termloom -C &lt;project&gt; mcp
 
 ```
-termloom mcp
+termloom mcp [--allow-proposals]
 ```
+
+| Argument | Meaning |
+| --- | --- |
+| `--allow-proposals` | Offer propose_change: the assistant may commit a proposed change on a new local branch proposal/... (never the checked-out or default branch; nothing is pushed) |
 
 ## edit
 

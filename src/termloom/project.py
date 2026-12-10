@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import subprocess
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -187,7 +188,7 @@ class ParseCache:
         ignore = self.path.parent / ".gitignore"  # the cache folder ignores itself: not for Git
         if not ignore.exists():
             ignore.write_text("*\n", encoding="utf-8")
-        tmp = self.path.with_suffix(".tmp")
+        tmp = self.path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")  # two may save at once
         tmp.write_text(json.dumps({"version": [self.VERSION, __version__], "files": self.new}, ensure_ascii=False,
                                   separators=(",", ":")), encoding="utf-8")
         tmp.replace(self.path)
@@ -244,22 +245,78 @@ def load_project(config: Config, cache: Path | None = None) -> LoadedProject:
     return load_texts(config, texts, cache)
 
 
-def load_project_at_revision(config: Config, rev: str) -> LoadedProject:
-    """Load the project as it was at a Git revision (for diffs)."""
+def load_project_at_revision(config: Config, rev: str, cache: Path | None = None) -> LoadedProject:
+    """Load the project as it was at a Git revision (for diffs). `cache`: as load_project's."""
     root = config.root.resolve()
     top = Path(_git(root, "rev-parse", "--show-toplevel").strip())
     rel_root = root.relative_to(top)
-    listing = _git(top, "ls-tree", "-r", "--name-only", rev, "--", str(rel_root) if str(rel_root) != "." else ".")
-    texts = {}
-    for name in listing.splitlines():
-        if not name.endswith(".ttl"):
+    listing = _git(top, "ls-tree", "-r", "-z", rev, "--", str(rel_root) if str(rel_root) != "." else ".")
+    wanted = {}  # blob -> paths
+    for entry in listing.split("\0"):
+        if not entry or "\t" not in entry:
+            continue
+        meta, name = entry.split("\t", 1)
+        kind, blob = meta.split()[1:3]
+        if kind != "blob" or not name.endswith(".ttl"):
             continue
         path = top / name
         rel = path.relative_to(root)
         if any(part in IGNORED_DIRS or part.startswith(".") for part in rel.parts[:-1]):
             continue
-        texts[path] = _git(top, "show", f"{rev}:{name}")
-    return load_texts(config, texts)
+        wanted.setdefault(blob, []).append(path)
+    texts = {}
+    for blob, data in _blobs(top, list(wanted)).items():  # one git process for all of them
+        for path in wanted[blob]:
+            texts[path] = data.decode("utf-8")
+    return load_texts(config, texts, cache)
+
+
+def replace_files(project: LoadedProject, texts: dict[Path, str]) -> LoadedProject:
+    """The project with these files' texts instead (new files added), changed in place: quicker than loading it
+    again when few files change. A triple another file also has stays."""
+    config = project.config
+    for path, text in texts.items():
+        g = parse_turtle(text, str(path))
+        target = project.shapes if is_shape_file(config, path) else project.data
+        old = project.files.get(path)
+        if old is not None:
+            others = [project.files[q] for s in set(old.subjects()) for q in project.subject_files.get(s, [])
+                      if q != path and q in project.files]
+            for tr in old:
+                if not any(tr in o for o in others):
+                    target.remove(tr)
+            for s in set(old.subjects()):
+                if path in project.subject_files.get(s, []):
+                    project.subject_files[s].remove(path)
+        for tr in g:
+            target.add(tr)
+        if target is project.data:
+            for s in set(g.subjects()):
+                if isinstance(s, URIRef):
+                    project.subject_files.setdefault(s, []).append(path)
+        project.files[path], project.texts[path] = g, text
+    project.engine_results = None
+    return project
+
+
+def _blobs(top: Path, blobs: list[str]) -> dict[str, bytes]:
+    """The contents of Git objects, by their ids, read by one `git cat-file --batch`."""
+    if not blobs:
+        return {}
+    result = subprocess.run(["git", "cat-file", "--batch"], cwd=top, input="\n".join(blobs).encode() + b"\n",
+                            capture_output=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"git cat-file failed: {result.stderr.decode(errors='replace').strip()}")
+    out, data, at = {}, result.stdout, 0
+    for blob in blobs:
+        end = data.index(b"\n", at)
+        header = data[at:end].split()
+        if len(header) < 3 or header[1] == b"missing":
+            raise RuntimeError(f"git cat-file: {blob} is missing")
+        size = int(header[2])
+        out[blob] = data[end + 1:end + 1 + size]
+        at = end + 1 + size + 1  # the contents end with a newline of the batch's own
+    return out
 
 
 def files_at_revision(config: Config, rev: str, folder: str) -> dict[str, str]:

@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -65,14 +66,14 @@ def rpc(server, method, params=None, mid=1):
     return mcp.handle(server, {"jsonrpc": "2.0", "id": mid, "method": method, **({"params": params} if params else {})})
 
 
-def tool(server, name, **args):
+def tool(server, name, /, **args):
     answer = rpc(server, "tools/call", {"name": name, "arguments": args})["result"]
     assert not answer.get("isError"), answer["content"][0]["text"]
     assert json.loads(answer["content"][0]["text"]) == answer["structuredContent"]  # the text is the same answer
     return answer["structuredContent"]
 
 
-def failing(server, name, **args) -> str:
+def failing(server, name, /, **args) -> str:
     answer = rpc(server, "tools/call", {"name": name, "arguments": args})["result"]
     assert answer["isError"]
     return answer["content"][0]["text"]
@@ -320,3 +321,170 @@ def test_answers_are_quick(server):
             tool(server, "get_term", term=hits[0]["iri"])
         times.append(time.perf_counter() - t0)
     assert sorted(times)[int(len(times) * 0.95) - 1] < 0.2
+
+
+def test_sparql_uses_of_a_property_are_checked_against_its_domain_and_range(server):
+    query = f"SELECT * WHERE {{ ?x a <{ACMEO}Pallet> ; <{ACMEO}hasShipper> ?p . ?p a <{ACMEO}Shipper> }}"
+    assert tool(server, "validate_sparql", query=query)["warnings"] == [
+        "?x is a Pallet, but has shipper applies to Shipment: the query may find nothing."]
+    below = f"SELECT * WHERE {{ ?x a <{ACMEO}RoadShipment> ; <{ACMEO}hasShipper> ?p }}"  # a kind of Shipment
+    assert not any("applies to" in w for w in tool(server, "validate_sparql", query=below)["warnings"])
+
+
+# -- proposals ----------------------------------------------------------------------------------------------------
+
+
+def git(root, *args) -> str:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """The demo in a Git repository of its own, on main, with a file changed but not committed."""
+    root = tmp_path / "acme"
+    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom"))
+    git(root, "init", "-q", "-b", "main")
+    git(root, "config", "user.email", "steward@example.org")
+    git(root, "config", "user.name", "Steward")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "The vocabulary")
+    pallet = root / "vocab" / "shipping" / "pallet.ttl"
+    pallet.write_text(pallet.read_text(encoding="utf-8") + "\n# being edited\n", encoding="utf-8")
+    return root
+
+
+def state(root) -> tuple:
+    """What a proposal must leave as it is: the branch checked out, main, the index and the working tree."""
+    return (git(root, "symbolic-ref", "HEAD"), git(root, "rev-parse", "main"), git(root, "status", "--porcelain"),
+            git(root, "diff"), git(root, "diff", "--cached"))
+
+
+def proposing(root) -> mcp.Server:
+    s = mcp.Server(load_config(root), proposals=True)
+    s.client = "test-agent 1.0"
+    return s
+
+
+def test_proposals_are_off_unless_switched_on(server):
+    assert "propose_change" not in [t["name"] for t in rpc(server, "tools/list")["result"]["tools"]]
+    assert "--allow-proposals" in failing(server, "propose_change", kind="change", why="x")
+
+
+def test_a_proposal_is_a_commit_on_a_branch_of_its_own(repo):
+    before = state(repo)
+    s = proposing(repo)
+    try:
+        assert "propose_change" in [t["name"] for t in s.tools()]
+        out = tool(s, "propose_change", kind="change", term="cross-dock", what="definition",
+                   text="A facility where incoming goods go straight to outbound vehicles, stored for under a day.",
+                   why="Planners use a 24-hour limit to tell a cross-dock from a warehouse.")
+    finally:
+        s.close()
+    assert out["branch"] == "proposal/change-the-definition-of-cross-dock"
+    assert state(repo) == before  # working tree, index, checked-out branch and main: as they were
+    assert git(repo, "rev-parse", out["branch"]).strip() == out["commit"]
+    assert git(repo, "rev-parse", f"{out['commit']}^").strip() == git(repo, "rev-parse", "main").strip() == out["base"]
+    assert out["files"] == ["vocab/warehousing/cross-dock.ttl"]
+    changed = git(repo, "show", f"{out['branch']}:vocab/warehousing/cross-dock.ttl")
+    assert "stored for under a day" in changed
+    assert "# being edited" not in git(repo, "show", f"{out['branch']}:vocab/shipping/pallet.ttl")  # from HEAD
+    message = git(repo, "log", "-1", "--format=%B", out["branch"])
+    assert message.startswith('Change the definition of "Cross-dock"')
+    assert "> Planners use a 24-hour limit" in message and "AI assistant (test-agent 1.0)" in message
+    assert "Updated-using: AI" in message
+    assert git(repo, "log", "-1", "--format=%an", out["branch"]).strip() == "Steward"
+    assert "+    skos:definition" in out["diff"] or "stored for under a day" in out["diff"]
+    assert out["checks"] == [] and "git push -u origin " + out["branch"] in out["next"]
+    assert out["checks_result"].endswith("no errors or warnings in the proposed files.")
+
+
+def test_a_new_term_is_proposed_as_a_draft(repo):
+    s = proposing(repo)
+    try:
+        out = tool(s, "propose_change", kind="new-term", name="Drone delivery", broader="Delivery",
+                   definition="Delivering a parcel by unmanned aircraft.", synonyms=["UAV delivery"],
+                   why="The pilot in Rotterdam starts next quarter.")
+        again = tool(s, "propose_change", kind="new-term", name="Drone delivery", broader="Delivery",
+                     definition="Delivering a parcel by drone.", why="Asked twice.")
+    finally:
+        s.close()
+    assert out["files"] == ["vocab/shipping/drone-delivery.ttl"]
+    text = git(repo, "show", f"{out['branch']}:vocab/shipping/drone-delivery.ttl")
+    assert "UnderDevelopment" in text and "UAV delivery" in text and "acme:delivery" in text
+    assert again["branch"] == out["branch"] + "-2"  # a branch is never written twice
+    assert not (repo / "vocab" / "shipping" / "drone-delivery.ttl").exists()
+
+
+def test_a_proposal_that_cant_be_made_writes_nothing(repo, tmp_path):
+    before = state(repo), git(repo, "for-each-ref")
+    s = proposing(repo)
+    try:
+        assert "no term called" in failing(s, "propose_change", kind="change", term="Hovercraft", what="name",
+                                           text="x", why="x")
+        assert "Say why" in failing(s, "propose_change", kind="change", term="cross-dock", what="name", text="x")
+        assert "same as the current" in failing(s, "propose_change", kind="change", term="cross-dock", what="name",
+                                                text="Cross-dock", why="x")
+        assert "doesn't take" in failing(s, "propose_change", kind="change", branch="main", why="x")
+    finally:
+        s.close()
+    assert (state(repo), git(repo, "for-each-ref")) == before
+    plain = tmp_path / "plain"
+    shutil.copytree(DEMO, plain, ignore=shutil.ignore_patterns("dist", ".termloom"))
+    s = proposing(plain)
+    try:
+        assert "Git repository" in failing(s, "propose_change", kind="change", term="cross-dock", what="name",
+                                           text="Crossdock", why="x")
+    finally:
+        s.close()
+
+
+def test_a_proposal_never_writes_a_protected_branch(repo, monkeypatch):
+    from termloom import proposals
+
+    git(repo, "checkout", "-q", "-b", "work")
+    assert proposals.protected(load_config(repo), repo) >= {"main", "master", "work"}
+    refs = git(repo, "for-each-ref")
+    monkeypatch.setattr(proposals, "protected", lambda config, top: {"proposal/change-the-definition-of-cross-dock"})
+    s = proposing(repo)
+    try:
+        assert "Refused" in failing(s, "propose_change", kind="change", term="cross-dock", what="definition",
+                                    text="Something else entirely.", why="x")
+    finally:
+        s.close()
+    assert git(repo, "for-each-ref") == refs
+
+
+def test_a_proposal_says_what_the_checks_find_in_its_files(repo, monkeypatch):
+    from termloom import proposals
+    from termloom.suggestions import Plan
+
+    path = repo / "vocab" / "warehousing" / "cross-dock.ttl"
+    broken = path.read_text(encoding="utf-8").replace("skos:broader acme:warehouse", "skos:broader acme:nowhere")
+    monkeypatch.setattr(proposals, "plan_change", lambda project, s: Plan({path: broken}, "Move it nowhere", []))
+    s = proposing(repo)
+    try:
+        out = tool(s, "propose_change", kind="change", term="cross-dock", what="broader", text="Warehouse", why="x")
+    finally:
+        s.close()
+    assert [(i["severity"], i["rule"], i["file"]) for i in out["checks"]] == \
+        [("error", "unknown-broader", "vocab/warehousing/cross-dock.ttl")]
+    assert "errors" in out["warning"] and "1 error and 0 warnings" in out["checks_result"]
+
+
+def test_files_are_replaced_in_a_loaded_project():
+    from rdflib import URIRef
+    from rdflib.namespace import SKOS
+
+    from termloom.project import load_project, replace_files
+
+    cfg = load_config(DEMO)
+    p = load_project(cfg)
+    path = cfg.root / "vocab" / "warehousing" / "cross-dock.ttl"
+    new = cfg.root / "vocab" / "warehousing" / "dock-door.ttl"
+    dock = URIRef(ACME + "cross-dock")
+    text = p.texts[path].replace('"Cross-dock"@en', '"Cross dock"@en')
+    replace_files(p, {path: text, new: HEAD + 'acme:dock-door a skos:Concept ; skos:prefLabel "Dock door"@en .\n'})
+    assert {str(o) for o in p.data.objects(dock, SKOS.prefLabel)} == {"Cross dock", "Crossdock"}
+    assert (dock, SKOS.broader, URIRef(ACME + "warehouse")) in p.data
+    assert p.subject_files[URIRef(ACME + "dock-door")] == [new] and p.subject_files[dock] == [path]
+    assert p.texts[path] == text and p.engine_results is None

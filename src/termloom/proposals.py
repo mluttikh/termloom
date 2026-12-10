@@ -1,0 +1,177 @@
+"""A change an AI assistant proposes (termloom mcp's propose_change), as a commit on a branch of its own.
+
+The change is planned as a suggestion from the website is (suggestions.py: plan_change), from the files as
+they are committed at HEAD, so it has the same form a steward reviews. It is then written with Git's plumbing
+only: the files into Git's object store, a tree from a temporary index, a commit whose parent is HEAD, and a
+new branch `proposal/<what it does>` pointing at it. Nothing else changes: not the working tree, not the index,
+not the branch that is checked out, and never the default branch or a branch that exists. Nothing is pushed:
+a person reads the branch, and pushes it and opens a pull request if it is good.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import quote
+
+from .config import Config
+from .suggestions import Suggestion, SuggestionError, find_term, plan_change
+
+BRANCH_PREFIX = "proposal/"
+WHATS = ("definition", "name", "synonyms", "broader", "related")
+MAX_DIFF = 6000  # characters of the diff in the answer
+
+
+class ProposalError(Exception):
+    """The change can't be proposed: said to the agent, which may try again."""
+
+
+@dataclass
+class Proposal:
+    branch: str
+    commit: str
+    base: str  # the commit it builds on (HEAD)
+    title: str
+    files: list[str]  # relative to the repository
+    diff: str
+    details: list[str] = field(default_factory=list)
+    issues: list[dict] = field(default_factory=list)  # termloom's checks on the changed files
+    compare: str = ""  # where to open a pull request, once the branch is pushed
+
+
+def _git(top: Path, *args: str, stdin: str | None = None, env: dict | None = None) -> str:
+    result = subprocess.run(["git", *args], cwd=top, input=stdin, capture_output=True, text=True,
+                            env={**os.environ, **(env or {})})
+    if result.returncode != 0:
+        raise ProposalError(f"git {args[0]} failed: {result.stderr.strip() or result.stdout.strip()}")
+    return result.stdout
+
+
+def _slug(text: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return s[:60].rstrip("-") or "change"
+
+
+def protected(config: Config, top: Path) -> set[str]:
+    """The branches a proposal never writes: the default branch, the one checked out, and main and master."""
+    out = {"main", "master", config.github.branch}
+    current = subprocess.run(["git", "symbolic-ref", "--quiet", "--short", "HEAD"], cwd=top, capture_output=True,
+                             text=True).stdout.strip()
+    if current:
+        out.add(current)
+    remote = subprocess.run(["git", "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], cwd=top,
+                            capture_output=True, text=True).stdout.strip()
+    if remote:
+        out.add(remote.split("/", 1)[-1])
+    return out
+
+
+def suggestion(project, args: dict) -> Suggestion:
+    """The proposal as the suggestion planner takes it."""
+    kind = args.get("kind")
+    why = str(args.get("why") or "").strip()
+    if not why:
+        raise ProposalError("Say why (why): the steward who reviews the change reads it.")
+    try:
+        if kind == "new-term":
+            name, definition = str(args.get("name") or "").strip(), str(args.get("definition") or "").strip()
+            if not name or not definition:
+                raise ProposalError("A new term needs a name and a definition.")
+            broader = str(args.get("broader") or "").strip()
+            return Suggestion(issue=0, kind="new-term", term=find_term(project, broader) if broader else None,
+                              label=name, definition=definition, why=why,
+                              synonyms=[str(x).strip() for x in args.get("synonyms") or [] if str(x).strip()],
+                              example=str(args.get("example") or "").strip())
+        if kind == "change":
+            what = args.get("what")
+            if what not in WHATS:
+                raise ProposalError(f"What to change (what) is one of: {', '.join(WHATS)}.")
+            text = args.get("text")
+            if isinstance(text, list):
+                text = "; ".join(str(x) for x in text)
+            if not str(text or "").strip():
+                raise ProposalError("Give the new text (text): the definition, the name, or the terms to add.")
+            return Suggestion(issue=0, kind="change", term=find_term(project, str(args.get("term") or "")),
+                              what=what, text=str(text), why=why)
+    except SuggestionError as exc:
+        raise ProposalError(str(exc)) from exc
+    raise ProposalError("kind is 'change' (of a term) or 'new-term'.")
+
+
+def propose(config: Config, args: dict, by: str = "an AI assistant") -> Proposal:
+    """Plan the change from HEAD and commit it on a new branch. `by`: who proposed it, for the commit."""
+    from .project import load_project_at_revision
+
+    root = config.root.resolve()
+    probe = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=root, capture_output=True, text=True)
+    if probe.returncode != 0:
+        raise ProposalError("Proposals are commits on a branch of their own: the project must be in a Git repository.")
+    top = Path(probe.stdout.strip())
+    base = _git(top, "rev-parse", "--verify", "HEAD^{commit}").strip()
+    from .config import CACHE_DIR
+
+    cache = config.root / CACHE_DIR / "parsed.json"  # as termloom build and mcp: unchanged files aren't parsed again
+    project = load_project_at_revision(config, base, cache)
+    s = suggestion(project, args)
+    try:
+        plan = plan_change(project, s)
+    except SuggestionError as exc:
+        raise ProposalError(str(exc)) from exc
+
+    # The branch: proposal/<what it does>, -2, -3 ... when taken; never a protected one.
+    taken = set(_git(top, "for-each-ref", "--format=%(refname:short)", "refs/heads/").split())
+    stem = BRANCH_PREFIX + _slug(plan.title)
+    branch = next(b for b in (stem if n == 1 else f"{stem}-{n}" for n in range(1, 1000)) if b not in taken)
+    if branch in protected(config, top) or not branch.startswith(BRANCH_PREFIX):
+        raise ProposalError(f"Refused to write the branch {branch}.")
+
+    files = []
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}  # Git's own index stays as it is
+        _git(top, "read-tree", base, env=env)
+        for path, text in plan.files.items():
+            rel = Path(path).resolve().relative_to(top).as_posix()
+            blob = _git(top, "hash-object", "-w", "--stdin", "--path", rel, stdin=text).strip()
+            _git(top, "update-index", "--add", "--cacheinfo", f"100644,{blob},{rel}", env=env)
+            files.append(rel)
+        tree = _git(top, "write-tree", env=env).strip()
+    if tree == _git(top, "rev-parse", f"{base}^{{tree}}").strip():
+        raise ProposalError("The change leaves the files as they are.")
+    message = "\n".join([plan.title, "", *plan.details, "", "Why:", "", *(f"> {x}" for x in s.why.splitlines()), "",
+                         f"Proposed by {by} through termloom mcp, for a person to review.", "",
+                         "Updated-using: AI"])
+    identity = {}
+    if not subprocess.run(["git", "config", "user.email"], cwd=top, capture_output=True, text=True).stdout.strip():
+        identity = {"GIT_AUTHOR_NAME": "termloom mcp", "GIT_AUTHOR_EMAIL": "termloom-mcp@localhost",
+                    "GIT_COMMITTER_NAME": "termloom mcp", "GIT_COMMITTER_EMAIL": "termloom-mcp@localhost"}
+    commit = _git(top, "commit-tree", tree, "-p", base, stdin=message + "\n", env=identity).strip()
+    # Create only: the empty old value makes Git refuse a branch that exists.
+    _git(top, "update-ref", "-m", "termloom mcp: propose_change", f"refs/heads/{branch}", commit, "")
+
+    diff = _git(top, "diff", base, commit)
+    if len(diff) > MAX_DIFF:
+        diff = diff[:MAX_DIFF] + f"\n… ({len(diff) - MAX_DIFF} more characters: git diff {base[:7]} {branch})\n"
+    gh = config.github
+    compare = (f"{gh.web_url}/{gh.repo}/compare/{quote(gh.branch)}...{quote(branch)}?expand=1"
+               if gh.enabled else "")
+    return Proposal(branch=branch, commit=commit, base=base, title=plan.title, files=files, diff=diff,
+                    details=plan.details, issues=_checks(project, plan.files, files, top), compare=compare)
+
+
+def _checks(project, plan_files: dict, files: list[str], top: Path) -> list[dict]:
+    """termloom's checks on the project as the proposal leaves it: the errors and warnings in its files."""
+    from .project import replace_files
+    from .validate import validate
+
+    config = project.config
+    try:
+        issues = validate(replace_files(project, {Path(p): text for p, text in plan_files.items()}))
+    except Exception as exc:  # noqa: BLE001 - the branch is there; the checks are a help
+        return [{"severity": "info", "rule": "checks", "message": f"The checks didn't run: {exc}"}]
+    root_rel = config.root.resolve().relative_to(top).as_posix()
+    mine = {f[len(root_rel) + 1:] if root_rel != "." and f.startswith(root_rel + "/") else f for f in files}
+    return [i.to_dict() for i in issues if i.severity in ("error", "warning") and Path(i.file).as_posix() in mine]
