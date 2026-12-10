@@ -14,6 +14,10 @@ termloom is in early development. It has no releases yet: install it from the `m
   AI* until a person edits the text. A new pull-request check, `termloom provenance check`, fails when AI text
   arrives without a record; `termloom provenance list` and `prune` show and tidy the records. See
   [AI suggestions](guides/engineers/ai.md#where-ai-text-came-from).
+- **The yield of AI suggestions.** `termloom provenance yield` shows, for each of the seven kinds of
+  suggestion, how much of what the AI answered passed termloom's checks, and how much was accepted,
+  changed first, declined, used in the editor, and is still as accepted. The *AI suggestions* workflow puts
+  the table in its summary, also weekly. See [How well it works](guides/engineers/ai.md#how-well-it-works).
 - **AI assistants can look the vocabulary up.** `termloom mcp` is a local MCP server that Claude Code and
   other assistants start themselves. Its tools find terms, classes and properties by what they are called,
   give one as its page on the website has it (with the tables, columns and codes that hold it), follow its

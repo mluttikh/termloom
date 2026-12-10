@@ -192,3 +192,73 @@ def test_a_pull_request_with_ai_commits_must_record_their_text(config, capsys):
     git(root, "checkout", "-q", "main")
     assert main(["-C", str(root), "provenance", "check", "--base", "main"]) == 0
     assert "No commit after main" in capsys.readouterr().out
+
+
+# -- the yield ----------------------------------------------------------------------------------------------------
+
+
+def issue(n, kind, state="open", labels=(), body_extra="", reason=None, title=""):
+    marker = f"<!-- termloom:ai model=m task={kind} prompt=termloom/0.1.0/{kind} sha=abc{body_extra} -->"
+    return {"number": n, "title": title or f"[change] X: {kind} (AI)", "state": state, "state_reason": reason,
+            "labels": [{"name": x} for x in ("feedback", "ai-suggestion", *labels)], "body": "...\n" + marker}
+
+
+def test_the_yield_of_each_kind_of_ai_suggestion(config):
+    issues = [
+        issue(1, "definition", "closed", ["accepted"], " run=r1 answered=4 kept=3"),
+        issue(2, "definition", "open", ["accepted"], " run=r1 answered=4 kept=3"),  # the same run: counted once
+        issue(3, "definition", "closed", [], " run=r2 answered=2 kept=2"),  # declined
+        issue(4, "definition", "open"),
+        issue(5, "duplicate", "closed", reason="completed"),  # merged by hand: accepted
+        issue(6, "duplicate", "closed", reason="not_planned"),
+        {"number": 7, "title": "[new term] trailer (AI)", "state": "open", "labels": [{"name": "ai-suggestion"}],
+         "body": "<!-- termloom:ai model=m -->"},  # an older issue: its kind from its title
+        {"number": 8, "title": "A pull request", "pull_request": {}, "labels": [{"name": "ai-suggestion"}]},
+    ]
+    ttl = config.root / "vocab" / "fleet" / "van.ttl"
+    project = load_project(config)
+    definition = str(project.data.value(VAN, SKOS.definition))
+    records = [record(text=definition, source="issue #1"),
+               record(field="synonym", text="gone", task="synonyms", source="issue #9", edited=True),
+               record(field="synonym", text="old", task="synonyms", source="termloom edit")]
+    for path, text in prov.files_for(config, {ttl: records}).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    questions = config.root / "questions" / "fleet.yaml"
+    questions.parent.mkdir(exist_ok=True)
+    questions.write_text("# Drafted by AI (m) [run q1: 2 of 3 answered passed termloom's checks]; ...\n"
+                         "- question: Which trucks?\n  ai: m\n  query: SELECT * WHERE { ?s ?p ?o }\n"
+                         "- question: Which vans?\n  ai: m\n- question: By hand?\n", encoding="utf-8")
+    rows = {r.kind: r.to_dict() for r in prov.yield_of(config, project.data, issues)}
+    d = rows["definition"]
+    assert (d["answered"], d["kept"], d["first_pass"]) == (6, 5, 0.833)
+    assert (d["offered"], d["accepted"], d["declined"], d["waiting"], d["acceptance"]) == (4, 2, 1, 1, 0.667)
+    assert (d["recorded"], d["holding"], d["still_as_accepted"]) == (1, 1, 1.0)
+    assert (rows["duplicate"]["accepted"], rows["duplicate"]["declined"]) == (1, 1)
+    assert rows["new-term"]["waiting"] == 1
+    s = rows["synonyms"]
+    assert (s["edited"], s["in_editor"], s["recorded"], s["holding"]) == (1, 1, 2, 0)
+    q = rows["question"]
+    assert (q["answered"], q["kept"], q["offered"], q["accepted"], q["waiting"]) == (3, 2, 2, 1, 1)
+    assert list(rows) == [*prov.KINDS, "proposal"]
+
+    table = prov.render_yield(prov.yield_of(config, project.data, issues), "markdown")
+    assert table.startswith("## Yield of AI suggestions") and "| Definitions | 83% of 6 | 4 | 2 | 0 | 1 | 1 | 67%" in table
+    offline = prov.render_yield(prov.yield_of(config, project.data, None), github=False)
+    assert "GitHub wasn't asked" in offline
+
+
+def test_a_run_of_ai_suggestions_says_how_much_passed_the_checks(config):
+    from test_ai import assistant
+
+    project = load_project(config)
+    a, _ = assistant({"definitions": [{"id": "van", "definition": "A small truck.", "note": ""},
+                                      {"id": "nonsense", "definition": "Not a term here.", "note": ""}]})
+    [d] = ai.definitions(project, a, [VAN])
+    assert a.tally == {"definition": [2, 1]}
+    made = ai.issue(ai.Context(project), d, a.model, run=a.run, tally=a.tally["definition"])
+    marker = ai.ai_marker(made["body"])
+    assert (marker["task"], marker["run"], marker["answered"], marker["kept"]) == ("definition", a.run, "2", "1")
+    issue = {**made, "number": 1, "state": "open", "labels": [{"name": x} for x in made["labels"]]}
+    [row] = [r for r in prov.yield_of(config, project.data, [issue]) if r.kind == "definition"]
+    assert (row.answered, row.kept, row.offered, row.waiting) == (2, 1, 1, 1)

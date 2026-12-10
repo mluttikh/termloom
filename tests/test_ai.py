@@ -139,11 +139,12 @@ def test_questions_are_added_to_the_questions_file(config):
                                     {"question": "Which trucks are approved?", "why": "twice"}]})
     drafts = ai.questions(project, a, "fleet")
     assert [d.value for d in drafts] == ["Which trucks are approved?"]
-    path = ai.write_questions(project, "fleet", drafts, "fake-model-1")
-    assert "Drafted by AI (fake-model-1)" in path.read_text()
+    assert a.tally == {"question": [2, 1]}  # the same question twice: one passed termloom's checks
+    path = ai.write_questions(project, "fleet", drafts, "fake-model-1", run=a.run, tally=a.tally["question"])
+    assert f"Drafted by AI (fake-model-1) [run {a.run}: 1 of 2 answered passed termloom's checks]" in path.read_text()
     questions, problems = load_questions(config)
     assert [q.question for q in questions] == ["Which trucks are approved?"] and not problems
-    assert yaml.safe_load(path.read_text()) == [{"question": "Which trucks are approved?"}]
+    assert yaml.safe_load(path.read_text()) == [{"question": "Which trucks are approved?", "ai": "fake-model-1"}]
 
 
 def test_an_ai_issue_goes_through_the_normal_review(config):

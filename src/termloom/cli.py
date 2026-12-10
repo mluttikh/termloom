@@ -611,6 +611,25 @@ def cmd_provenance(args) -> int:
     from .project import load_project
 
     project = load_project(cfg)
+    if args.action == "yield":
+        import json
+
+        from .ai import AI_LABEL
+        from .github_api import GitHubError, login
+
+        issues = None
+        api = login(cfg) if cfg.github.enabled and not args.no_github else None
+        if api is not None:
+            try:
+                issues = api.paginate(f"issues?labels={AI_LABEL}&state=all")
+            except GitHubError as exc:
+                print(f"GitHub: {exc}", file=sys.stderr)
+        rows = prov.yield_of(cfg, project.data, issues)
+        if args.format == "json":
+            print(json.dumps({"github": issues is not None, "kinds": [r.to_dict() for r in rows]}, indent=1))
+        else:
+            print(prov.render_yield(rows, args.format, github=issues is not None), end="")
+        return 0
     if args.action == "prune":
         changed = prov.prune(cfg, project.data)
         for path in changed:
@@ -1041,10 +1060,13 @@ def cmd_suggest(args) -> int:
     except (ai.AIError, SuggestionError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1
+    checked = "; ".join(f"{k}: {kept} of {answered} passed termloom's checks"
+                        for k, (answered, kept) in assistant.tally.items() if answered)
     if not drafts:
-        print("No suggestions.")
+        print("No suggestions." + (f" ({checked})" if checked else ""))
         return 0
-    print(f"Suggested by AI ({assistant.model}). Check them before using any.\n")
+    print(f"Suggested by AI ({assistant.model}). Check them before using any." + (f" ({checked})" if checked else "")
+          + "\n")
     for d in drafts:
         print(f"- {d.sentence(ctx)}")
         if d.why:
@@ -1052,7 +1074,8 @@ def cmd_suggest(args) -> int:
         if d.quote:
             print(f"    From the document: \"{d.quote}\"")
     if args.task == "questions" and args.write:
-        path = ai.write_questions(project, module_id, drafts, assistant.model)
+        path = ai.write_questions(project, module_id, drafts, assistant.model, run=assistant.run,
+                                  tally=assistant.tally.get("question"))
         print(f"\nAdded to {path.relative_to(cfg.root)}, without queries. Keep the good ones and commit.")
     elif args.issues:
         from .github_api import GitHubAPI, GitHubError
@@ -1068,7 +1091,8 @@ def cmd_suggest(args) -> int:
             by = os.environ.get("TERMLOOM_ASKED_BY", "")
             print()
             for d in drafts:
-                made = api.request("POST", "issues", ai.issue(ctx, d, assistant.model, by))
+                made = api.request("POST", "issues", ai.issue(ctx, d, assistant.model, by, run=assistant.run,
+                                                                  tally=assistant.tally.get(d.kind)))
                 print(f"Opened #{made['number']}: {made['title']}")
         except GitHubError as exc:
             print(f"Error: {exc}", file=sys.stderr)
@@ -1371,11 +1395,13 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("provenance", help="the text AI drafted and people accepted: list, check a pull request, prune",
                        description="termloom records text an AI drafted and a person accepted under provenance/; "
                        "a record holds while the text is exactly as accepted.")
-    s.add_argument("action", choices=["list", "check", "prune"],
+    s.add_argument("action", choices=["list", "check", "prune", "yield"],
                    help="list the records that hold; check that every AI commit since --base recorded its text; "
-                        "prune the records that no longer hold")
+                        "prune the records that no longer hold; yield: how each kind of AI suggestion fares")
     s.add_argument("--base", default="origin/main", help="check: the branch the changes are compared with")
     s.add_argument("--head", help="check: the revision to check (default: the files as they are)")
+    s.add_argument("--format", choices=["text", "markdown", "json"], default="text", help="yield: how to print it")
+    s.add_argument("--no-github", action="store_true", help="yield: don't ask GitHub for the AI issues")
     s.set_defaults(func=cmd_provenance)
 
     s = sub.add_parser("mcp", help="serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)",

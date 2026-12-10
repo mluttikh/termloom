@@ -22,6 +22,8 @@ on:
       limit:
         description: "At most this many"
         default: "10"
+  schedule:
+    - cron: "41 6 * * 1"   # Mondays: only the yield of AI suggestions, in this run's summary
 
 permissions:
   contents: read
@@ -56,6 +58,7 @@ jobs:
           "$RUNNER_TEMP/termloom/bin/python" -m pip install --quiet "$TERMLOOM_SPEC" "anthropic>=2.17"
           echo "$RUNNER_TEMP/termloom/bin" >> "$GITHUB_PATH"
       - name: Draft and open issues
+        if: github.event_name == 'workflow_dispatch'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TERMLOOM_ASKED_BY: ${{ github.actor }}
@@ -71,3 +74,8 @@ jobs:
           if [ -n "$TERM" ]; then args+=("$TERM"); fi
           if [ -n "$MODULE" ]; then args+=(--module "$MODULE"); fi
           termloom "${args[@]}"
+      - name: Yield of AI suggestions
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: termloom provenance yield --format markdown | tee -a "$GITHUB_STEP_SUMMARY"

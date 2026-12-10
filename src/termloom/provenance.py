@@ -296,3 +296,164 @@ def prune(config: Config, graph: Graph) -> list[Path]:
                 path.unlink()
             changed.append(path)
     return changed
+
+
+# -- the yield of AI suggestions ------------------------------------------------------------------------------------
+
+#: The seven kinds of AI suggestion (ai.py), in the order people meet them.
+KINDS = {"definition": "Definitions", "synonyms": "Other names", "translation": "Translations",
+         "broader": "Broader terms", "duplicate": "Possible duplicates", "new-term": "New terms",
+         "question": "Competency questions"}
+
+
+@dataclass
+class Yield:
+    """How one kind of AI suggestion fares. First pass: of what the service answered, how much passed termloom's
+    own checks (the rest never reaches a person). Then, of what was offered for review (issues; questions in
+    the questions files): accepted, accepted after a person changed it, declined, still waiting. Used in the
+    editor: drafts saved as drafted in termloom edit. Still as accepted: of the texts accepted, those nobody has
+    changed since."""
+
+    kind: str
+    answered: int = 0
+    kept: int = 0
+    offered: int = 0
+    accepted: int = 0
+    edited: int = 0
+    declined: int = 0
+    waiting: int = 0
+    in_editor: int = 0
+    recorded: int = 0
+    holding: int = 0
+
+    @staticmethod
+    def share(part: int, whole: int) -> float | None:
+        return round(part / whole, 3) if whole else None
+
+    def to_dict(self) -> dict:
+        return {**asdict(self), "name": KINDS.get(self.kind, "Proposals through termloom mcp"),
+                "first_pass": self.share(self.kept, self.answered),
+                "acceptance": self.share(self.accepted, self.accepted + self.declined),
+                "still_as_accepted": self.share(self.holding, self.recorded)}
+
+
+def _issue_kind(issue: dict, marker: dict) -> str:
+    """The kind of draft an AI issue is: from its marker, or (older issues) from its title."""
+    if marker.get("task") in KINDS:
+        return marker["task"]
+    title = str(issue.get("title") or "").lower()
+    if title.startswith("[new term]"):
+        return "new-term"
+    if title.startswith("[duplicate"):
+        return "duplicate"
+    for word, kind in (("translation", "translation"), ("synonym", "synonyms"), ("broader", "broader"),
+                       ("definition", "definition")):
+        if word in title:
+            return kind
+    return ""
+
+
+def yield_of(config: Config, graph: Graph, issues: list[dict] | None = None) -> list[Yield]:
+    """The yield of each kind of AI suggestion (KINDS), and a last row for proposals through termloom mcp.
+    `issues`: the repository's issues labelled ai-suggestion (all states), as GitHub gives them; None when
+    GitHub can't be asked, and then what depends on them stays 0."""
+    from .ai import AI_LABEL, ai_marker
+
+    rows = {k: Yield(k) for k in [*KINDS, "proposal"]}
+    runs: set = set()
+
+    def counted(run: str, kind: str, answered, kept) -> None:
+        if run and (run, kind) not in runs and str(answered).isdigit() and str(kept).isdigit():
+            runs.add((run, kind))
+            rows[kind].answered += int(answered)
+            rows[kind].kept += int(kept)
+
+    for issue in issues or []:
+        labels = {x["name"] if isinstance(x, dict) else x for x in issue.get("labels") or []}
+        if "pull_request" in issue or AI_LABEL not in labels:
+            continue
+        marker = ai_marker(issue.get("body") or "")
+        kind = _issue_kind(issue, marker)
+        if kind not in rows:
+            continue
+        row = rows[kind]
+        row.offered += 1
+        counted(marker.get("run", ""), kind, marker.get("answered"), marker.get("kept"))
+        closed = issue.get("state") == "closed"
+        if "accepted" in labels or (kind == "duplicate" and closed and issue.get("state_reason") == "completed"):
+            row.accepted += 1
+        elif closed:
+            row.declined += 1
+        else:
+            row.waiting += 1
+
+    # Competency questions are drafted into the questions files: kept once someone gives them a query.
+    from .pipeline import QUESTIONS_DIR
+
+    folder = config.root / QUESTIONS_DIR
+    for path in sorted(folder.glob("*.yaml")) if folder.is_dir() else []:
+        text = path.read_text(encoding="utf-8")
+        for run, kept, answered in re.findall(r"\[run (\S+): (\d+) of (\d+) answered", text):
+            counted(run, "question", answered, kept)
+        try:
+            items = yaml.safe_load(text) or []
+        except yaml.YAMLError:
+            continue
+        for item in items if isinstance(items, list) else []:
+            if isinstance(item, dict) and item.get("ai") and item.get("question"):
+                rows["question"].offered += 1
+                if str(item.get("query") or "").strip():
+                    rows["question"].accepted += 1
+                else:
+                    rows["question"].waiting += 1
+
+    edited_issues: set = set()
+    for r in load(config):
+        kind = r.task if r.task in rows else ""
+        if not kind:
+            continue
+        row = rows[kind]
+        row.recorded += 1
+        if r.holds(graph) and not r.edited:
+            row.holding += 1
+        if r.source == "termloom edit":
+            row.in_editor += 1
+        if r.edited and r.source.startswith("issue #") and (kind, r.source) not in edited_issues:
+            edited_issues.add((kind, r.source))
+            row.edited += 1
+    return list(rows.values())
+
+
+def render_yield(rows: list[Yield], fmt: str = "text", github: bool = True) -> str:
+    """The yield as a table: Markdown (for a workflow's summary) or plain text."""
+    def pct(x: float | None) -> str:
+        return "–" if x is None else f"{round(x * 100)}%"
+
+    head = ["Suggestion", "First pass", "Offered", "Accepted", "Changed first", "Declined", "Waiting",
+            "Acceptance", "Used in the editor", "Still as accepted"]
+    body = []
+    for y in rows:
+        d = y.to_dict()
+        if y.kind == "proposal" and not y.recorded:
+            continue
+        issues = github or y.kind == "question"
+        body.append([d["name"], f"{pct(d['first_pass'])} of {y.answered}" if y.answered else "–",
+                     str(y.offered) if issues else "?", str(y.accepted) if issues else "?",
+                     str(y.edited), str(y.declined) if issues else "?", str(y.waiting) if issues else "?",
+                     pct(d["acceptance"]) if issues else "?", str(y.in_editor),
+                     f"{pct(d['still_as_accepted'])} of {y.recorded}" if y.recorded else "–"])
+    notes = ["First pass: of what the AI answered, the share that passed termloom's own checks (the rest never "
+             "reaches a person). Acceptance: accepted of accepted and declined. Still as accepted: of the AI text "
+             "accepted, the share nobody has changed since."]
+    if not github:
+        notes.append("GitHub wasn't asked (no token, or --no-github), so what was offered, accepted and declined "
+                     "as issues is unknown (?).")
+    if fmt == "markdown":
+        lines = ["## Yield of AI suggestions", "", "| " + " | ".join(head) + " |",
+                 "|" + "---|" + "---:|" * (len(head) - 1)]
+        lines += ["| " + " | ".join(row) + " |" for row in body]
+        return "\n".join([*lines, "", *notes]) + "\n"
+    widths = [max(len(r[i]) for r in [head, *body]) for i in range(len(head))]
+    lines = ["  ".join(c.ljust(w) if i == 0 else c.rjust(w) for i, (c, w) in enumerate(zip(row, widths, strict=True)))
+             for row in [head, *body]]
+    return "\n".join([*lines, "", *notes]) + "\n"

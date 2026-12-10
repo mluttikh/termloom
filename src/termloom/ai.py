@@ -13,6 +13,7 @@ the form's fields.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -65,6 +66,15 @@ class Assistant:
         self.config = config
         self.transport = transport
         self.model = config.model_name or "test"
+        # First-pass validity: per kind of draft, [what the service answered, what passed termloom's checks]
+        # (the yield of AI suggestions, provenance.py). One run: one Assistant.
+        self.tally: dict[str, list[int]] = {}
+        self.run = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S") + os.urandom(2).hex()
+
+    def count(self, kind: str, answered: int, kept: int) -> None:
+        t = self.tally.setdefault(kind, [0, 0])
+        t[0] += answered
+        t[1] += min(kept, answered) if answered else kept
 
     def ask(self, prompt: str, schema: dict) -> dict:
         if self.transport is not None:
@@ -305,6 +315,7 @@ def definitions(project: LoadedProject, assistant: Assistant, terms: list[URIRef
         c, text = wanted.get(str(a.get("id"))), _clean(a.get("definition"))
         if c is not None and text and text != ctx.text(c, SKOS.definition):
             out.append(Draft("definition", c, value=text, lang=ctx.lang, why=_clean(a.get("note"))))
+    assistant.count("definition", len(answer.get("definitions") or []), len(out))
     return out
 
 
@@ -322,6 +333,7 @@ def synonyms(project: LoadedProject, assistant: Assistant, term: URIRef) -> list
         if name and name.lower() not in taken and name.lower() not in (n.lower() for n in names):
             names.append(name)
             why.append(f"{name}: {_clean(a.get('why'))}" if a.get("why") else "")
+    assistant.count("synonyms", len(answer.get("synonyms") or []), len(names))
     return [Draft("synonyms", term, values=names, lang=ctx.lang, why="; ".join(w for w in why if w))] if names else []
 
 
@@ -347,6 +359,7 @@ def translations(project: LoadedProject, assistant: Assistant, terms: list[URIRe
         if c is not None and _clean(a.get("name")):
             out.append(Draft("translation", c, label=_clean(a.get("name")), value=_clean(a.get("definition")),
                              lang=str(a.get("lang")), why=_clean(a.get("note"))))
+    assistant.count("translation", len(answer.get("translations") or []), len(out))
     return out
 
 
@@ -364,6 +377,7 @@ def broader(project: LoadedProject, assistant: Assistant, term: URIRef) -> list[
               + _data([ctx.brief(c) for c in options[:400]]))
     answer = assistant.ask(prompt, _schema({"id": STRING, "why": STRING}))
     choice = {ctx.id(c): c for c in options}.get(str(answer.get("id") or ""))
+    assistant.count("broader", 1 if str(answer.get("id") or "").strip() else 0, 1 if choice is not None else 0)
     return [Draft("broader", term, value=ctx.id(choice), why=_clean(answer.get("why")))] if choice is not None else []
 
 
@@ -404,6 +418,7 @@ def duplicates(project: LoadedProject, assistant: Assistant, module_id: str, lim
         x, y = ids.get(str(a.get("a"))), ids.get(str(a.get("b")))
         if a.get("same") is True and x is not None and y is not None and x != y:
             out.append(Draft("duplicate", x, other=y, why=_clean(a.get("why"))))
+    assistant.count("duplicate", sum(1 for a in answer.get("pairs") or [] if a.get("same") is True), len(out))
     return out
 
 
@@ -446,6 +461,7 @@ def new_terms(project: LoadedProject, assistant: Assistant, module_id: str, docu
         parent = taken.get(_clean(a.get("broader")).lower())
         out.append(Draft("new-term", parent, label=name, value=_clean(a.get("definition")), lang=ctx.lang,
                          quote=_clean(a.get("quote"))[:400]))
+    assistant.count("new-term", len(answer.get("terms") or []), len(out[:limit]))
     return out[:limit]
 
 
@@ -471,6 +487,7 @@ def questions(project: LoadedProject, assistant: Assistant, module_id: str, limi
         if q and q.lower() not in known:
             known.add(q.lower())
             out.append(Draft("question", None, value=q, why=_clean(a.get("why"))))
+    assistant.count("question", len(answer.get("questions") or []), len(out[:limit]))
     return out[:limit]
 
 
@@ -482,7 +499,7 @@ def _quote(text: str) -> str:
     return text.replace("@", "@​").replace("<!--", "&lt;!--")
 
 
-def issue(ctx: Context, d: Draft, model: str, by: str = "") -> dict:
+def issue(ctx: Context, d: Draft, model: str, by: str = "", run: str = "", tally: list | None = None) -> dict:
     """The feedback issue for a draft, in the layout of the issue forms (so `termloom suggestion apply`
     can turn it into a pull request), marked as made by AI."""
     from .provenance import digest, prompt_of
@@ -494,8 +511,10 @@ def issue(ctx: Context, d: Draft, model: str, by: str = "") -> dict:
                "translation": f"In `{d.lang}`: {d.label}" + (f"\n\n{d.value}" if d.value else ""),
                "new-term": f"{d.label}\n{d.value}"}.get(d.kind, "")
     # What it drafted, so that accepting it can tell whether a person changed the draft first (provenance.py).
+    # And the run's first-pass validity for this kind of draft: answered and kept (the yield, provenance.py).
+    counts = f" run={run} answered={tally[0]} kept={tally[1]}" if run and tally else ""
     marker = (f"<!-- {AI_MARKER} model={model} task={d.kind} prompt={prompt_of(d.kind).replace(' ', '/')} "
-              f"sha={digest(_quote(drafted))} -->")
+              f"sha={digest(_quote(drafted))}{counts} -->")
     footer = (f"---\n_Suggested by AI ({model}){f', asked by @{by}' if by else ''}. Not checked by a person yet: "
               "check the facts and the wording, edit the suggestion above if needed, and add the label "
               "`accepted` to turn it into a pull request._\n" + marker)
@@ -556,7 +575,8 @@ def ai_marker(body: str) -> dict:
     return out
 
 
-def write_questions(project: LoadedProject, module_id: str, drafts: list[Draft], model: str) -> Path:
+def write_questions(project: LoadedProject, module_id: str, drafts: list[Draft], model: str, run: str = "",
+                    tally: list | None = None) -> Path:
     """Add drafted questions to questions/<module>.yaml, without a query yet, marked as drafted by AI."""
     from .pipeline import questions_path
 
@@ -567,9 +587,10 @@ def write_questions(project: LoadedProject, module_id: str, drafts: list[Draft],
 
     if old.strip() and not isinstance(yaml.safe_load(old), list):
         raise AIError(f"{path.name} isn't a plain list of questions; add these to it by hand.")
-    lines = [f"# Drafted by AI ({model}); check them, keep the good ones, and add a query to each."]
-    for d in drafts:
-        lines.append(f"- question: {json.dumps(d.value, ensure_ascii=False)}")
+    counts = f" [run {run}: {tally[1]} of {tally[0]} answered passed termloom's checks]" if run and tally else ""
+    lines = [f"# Drafted by AI ({model}){counts}; check them, keep the good ones, and add a query to each."]
+    for d in drafts:  # each marked, for the yield of AI suggestions (provenance.py): kept once it has a query
+        lines.append(f"- question: {json.dumps(d.value, ensure_ascii=False)}\n  ai: {json.dumps(model)}")
     text = (old.rstrip("\n") + "\n\n" if old.strip() else "") + "\n".join(lines) + "\n"
     path.write_text(text, encoding="utf-8")
     return path
