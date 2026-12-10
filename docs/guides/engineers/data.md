@@ -70,7 +70,30 @@ How much of a source is shown is its `publish` setting:
 | `full` | Tables and columns, with their descriptions. The default. |
 | `names` | Tables and columns, without descriptions. |
 | `counts` | Only how often a source uses each entity: no tables or columns by name. |
-| `impact-only` | Nothing. Only the checks know about the source. |
+| `impact-only` | Nothing. Only the checks and the editor know about the source. |
+
+The editor published with the website follows the same setting: for a `counts` or `impact-only`
+source it knows only how many places use each entity. The editor on your own computer
+(`termloom edit`) shows everything.
+
+## In the editor and on pull requests
+
+Before a change is saved, the editor says what it does to the data that uses it, in the same words
+as the pull request's comment (`termloom diff`, under *What this change does*):
+
+- **Deprecating or withdrawing** an entity data uses: "1 column in logistics-mart 1.0.0:
+  mart.dim_warehouse.warehouse_type (code XD) still uses Cross-dock. The data team is told to use
+  Distribution centre when it next pulls the digest." Without a replacement, it asks for one. The
+  Deprecate, Merge and Change identifier dialogs say the same.
+- **Changing a code** the data holds for a term: its checks fail at its next pull of the digest,
+  until the data team changes the code too.
+- **Rewording a name or definition**: the descriptions the data generates from it (database
+  comments, table cards) change at its next pull.
+- **Deleting** an entity data uses is refused: deprecate it instead.
+
+A term's form lists where data uses it under *Used by*. The *Review room* lists the **requests from
+data**: the columns and tables a data team marked as waiting for a term (`wanted` in the manifest),
+each with its description and a button that starts the term from it.
 
 ## What the checks say
 

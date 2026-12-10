@@ -7,6 +7,14 @@ termloom is in early development. It has no releases yet: install it from the `m
 
 ### Added
 
+- **A change's impact on data, before it is saved.** The editor's *What this change does* panel, now on
+  every form whose entity data uses, and the Deprecate, Merge and Change identifier dialogs say which
+  tables, columns and codes of which data source still use what is being retired, renamed, recoded or
+  reworded, and what the data team is told; the pull request's comment (`termloom diff`) says the same.
+  Deleting an entity data uses is refused. A term's *Used by* lists where data uses it, and the *Review
+  room* lists the terms data teams ask for, each with a button that starts one. The editor published
+  with the website shows of a `counts` or `impact-only` source only how often it uses each entity.
+  See [Data that uses the vocabulary](guides/engineers/data.md#in-the-editor-and-on-pull-requests).
 - **Standard vocabularies for data.** The digest now carries the standard properties data binds to,
   `rdfs:label`, `rdfs:comment`, the SKOS labels, `skos:definition`, `skos:notation`, and `dcterms:identifier`,
   `title`, `description`, `created` and `modified`, with their names and definitions, and the classes and

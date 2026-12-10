@@ -267,3 +267,46 @@ def test_the_example_pins_what_its_data_source_publishes():
     issues = []
     _data_checks(load_project(cfg), issues)
     assert issues == []
+
+
+def test_the_editor_learns_where_data_uses_each_entity(project, tmp_path):
+    from termloom.editing import snapshot
+
+    publish(tmp_path, {**manifest(), "wanted": [{"column": "mart.fct_shipment.co2", "description": "CO2 emitted."}]})
+    config = load_config(project)
+    data.pull(config)
+    [mine] = snapshot(config)["data"]
+    assert mine["label"] == "logistics-mart 2.3.0" and mine["wanted"] == [{"column": "mart.fct_shipment.co2",
+                                                                           "description": "CO2 emitted."}]
+    assert mine["uses"][f"{ACME}road-transport"] == [{"table": "mart.fct_shipment", "column": "mode", "how": "code",
+                                                      "code": "ROAD"}]
+    # The editor published with the website shows of a source only what the website may: names, or how many.
+    assert snapshot(config, published=True)["data"] == [mine]
+    config.data[0].publish = "impact-only"
+    [hidden] = snapshot(config, published=True)["data"]
+    assert "uses" not in hidden and "wanted" not in hidden
+    assert hidden["counts"][f"{ACME}road-transport"] == 1 and hidden["counts"][f"{ACMEO}Shipment"] == 1
+    assert snapshot(config)["data"] == [mine], "the local editor shows everything"
+
+
+def test_the_pull_request_says_what_a_change_does_to_data(project, capsys):
+    import subprocess
+
+    data.pull(load_config(project))
+    for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"]):
+        subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", *args], cwd=project, check=True,
+                       capture_output=True)
+    road = project / "vocab" / "shipping" / "road-transport.ttl"
+    road.write_text(road.read_text(encoding="utf-8").replace("admsstatus:Completed", "admsstatus:Deprecated"),
+                    encoding="utf-8")
+    rail = project / "vocab" / "shipping" / "rail-transport.ttl"
+    rail.write_text(rail.read_text(encoding="utf-8").replace('skos:definition "', 'skos:definition "Reworded. '),
+                    encoding="utf-8")
+    capsys.readouterr()
+    assert main(["-C", str(project), "diff", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert ("- ❗ 1 column in logistics-mart 2.3.0: mart.fct_shipment.mode (code ROAD) still uses Road transport. "
+            "Say what replaces it, so the data team knows what to use instead.") in out
+    assert ("- The new definition reaches 1 column in logistics-mart 2.3.0: mart.fct_shipment.mode (code RAIL), in "
+            "the descriptions it generates when it next pulls the digest.") in out
+    assert out.index("❗ 1 column") < out.index("The new definition reaches")

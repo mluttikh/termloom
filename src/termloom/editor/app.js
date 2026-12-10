@@ -17,6 +17,7 @@ import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { consequences, proposalEffects } from "./consequences.js";
+import { usesOf, usedBy, dataEffects, requests } from "./datause.js";
 import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody } from "./reviewroom.js";
 import { Graph } from "./store.js";
 import { readPattern, fillPattern } from "./patterns.js";
@@ -80,6 +81,7 @@ async function main() {
   views = new Map(Object.entries(snapshot.views || {}));
   externalTexts = snapshot.external || {};
   testCards = snapshot.tests || [];
+  dataUse = snapshot.data || [];
   patterns = new Map(Object.entries(snapshot.patterns || {}).map(([path, raw]) => [path, readPattern(raw, path, S)]));
   document.title = `Editor · ${S.title}`;
   $("#ed-title").textContent = `${S.title} · Editor`;
@@ -401,7 +403,7 @@ function route() {
     if (!t) return renderMessage("Term not found", `There is no term "${params.term}".`);
     return modeOf(params) === "read" ? renderPage(t.iri) : openTerm(t.iri);
   }
-  if (params.new) { setModule(params.new); return openNew(params.new, params.under ? [S.baseIri + params.under] : []); }
+  if (params.new) { setModule(params.new); return openNew(params.new, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition }); }
   if (params.table) { setModule(params.table); return renderTable(params.table); }
   if (params.board) { setModule(params.board); return renderBoard(params.board); }
   if (params.mapping) { setModule(params.mapping); return renderMapping(params.mapping, params.with || ""); }
@@ -604,11 +606,21 @@ function usedBySection(form) {
   if (form.isNew) return null;
   const d = entity(V, O, form.iri);
   const html = d ? usedByHtml(d, pageCtx(), { heading: false }) : "";
-  if (!html) return null;
+  const data = usesOf(dataUse, form.iri);
+  if (!html && !data.length) return null;
   const box = h("div", { class: "entity" });
   box.innerHTML = html;
   return h("section", { class: "ed-section" }, h("h2", {}, "Used by"),
-    h("p", { class: "ed-hint" }, "Other parts of the project that use it. Check them when you change what it means."), box);
+    h("p", { class: "ed-hint" }, "Other parts of the project, and data, that use it. Check them when you change what it means."),
+    html ? box : null,
+    data.length ? h("ul", { class: "ed-data-use" }, data.map((u) => h("li", {}, "Data: ", usedBy(u), "."))) : null);
+}
+
+/** Why data that uses an entity stops it being deleted (validate's data-missing), or null. */
+function dataVerdict(v, name) {
+  const found = usesOf(dataUse, v);
+  if (!found.length) return null;
+  return { ok: false, reason: `${found.map((u) => usedBy(u)).join("; ")} still ${found.length === 1 && found[0].count === 1 ? "uses" : "use"} "${name}". Deprecate it instead, so the data team learns what to use in its place.` };
 }
 
 /** On a form: back to the page. */
@@ -828,6 +840,7 @@ let questionResults = {}; // per module, the competency questions' results [{sta
 let questionsLoaded = false;
 let patterns = new Map(); // patterns/<id>.yaml -> {pattern, problems} (patterns.js)
 let testCards = []; // the test cards in questions/<module>.yaml ([{text, module, file}]), checked by the engine
+let dataUse = []; // where data uses each entity: the data sources' pinned manifests (datause.js)
 let rowsCache = null; // { version, issues, changed, rows }
 
 const isViewPath = (p) => /^views\/[a-z0-9][a-z0-9-]*\.json$/.test(p);
@@ -963,6 +976,22 @@ function reviewUnavailable() {
   renderMessage("Review room", B && B.kind === "local"
     ? "The Review room reviews pull requests: open the editor on GitHub (the website's Edit link) to use it. Here, termloom diff lists what a branch changes."
     : "Sign in to review proposals.");
+  const asked = dataRequests();
+  if (asked) $("#ed-content").append(asked);
+}
+
+/** The terms data teams ask for (the `wanted` of their manifests), each with a button that starts the term. */
+function dataRequests() {
+  const asked = requests(dataUse);
+  if (!asked.length) return null;
+  const start = (r) => `new=${encodeURIComponent(module)}&name=${encodeURIComponent(r.name)}&definition=${encodeURIComponent(r.description)}`;
+  return h("section", { class: "ed-section ed-requests" },
+    h("h2", {}, "Requests from data"),
+    h("p", { class: "ed-sub" }, "Columns and tables the data teams want a term for. Their description says what the term should mean; once the term is in a release, they bind to it."),
+    h("ul", { class: "ed-proposals" }, asked.map((r) => h("li", {},
+      h("strong", {}, r.place), h("small", { class: "muted" }, ` · ${r.label}`),
+      r.description ? h("p", { class: "ed-comment" }, r.description) : null,
+      canWrite ? h("a", { class: "ed-btn", href: `#${start(r)}` }, "Start a term…") : null))));
 }
 
 /** The open proposals, with the ones that change the same files. */
@@ -984,7 +1013,7 @@ async function renderProposals() {
         h("a", { href: `#review=${p.number}` }, h("strong", {}, p.title)),
         h("small", { class: "muted" }, ` #${p.number} · @${p.author} · ${plural(age(p.created), "day")} old · ${plural(p.files.length, "file")}${p.draft ? " · draft" : ""}`),
         same.length ? h("small", { class: "ed-overlap" }, ` Changes the same files as ${same.map((o) => `#${o.number}`).join(", ")}`) : "");
-    })) : h("p", { class: "muted" }, "Nothing is waiting.")));
+    })) : h("p", { class: "muted" }, "Nothing is waiting."), dataRequests() || ""));
 }
 
 /** A rule (a blank node) in words, for the list of changes. */
@@ -1426,9 +1455,11 @@ async function openTerm(iriValue) {
   if (file.error) notice(`This term's file can't be changed here: ${file.error}`, true);
 }
 
-function openNew(moduleId, broader) {
+function openNew(moduleId, broader, start = {}) {
   const form = V.newForm(moduleId, broader);
-  editor = { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: "", idTouched: false, dirty: false, readOnly: !canWrite };
+  if (start.name) form.labels[S.defaultLanguage] = start.name; // from a request from data, say
+  if (start.definition) form.definitions[S.defaultLanguage] = start.definition;
+  editor = { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: start.name ? slugify(start.name) : "", idTouched: false, dirty: !!start.name, readOnly: !canWrite };
   renderForm();
 }
 
@@ -1586,6 +1617,7 @@ function renderForm() {
       h("p", { class: "ed-hint" }), replaced),
     form.isNew ? null : historySection(editor.file.path),
     sourceBox,
+    effectsBox(),
     problems,
     ro ? h("p", { class: "muted" }, B ? "You can't change this term here." : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, saveBtn,
@@ -1784,34 +1816,41 @@ function updateFormState() {
       editor.source.textContent = e.message;
     }
   }
-  if (editor.onto) drawEffects();
+  drawEffects();
   scheduleLive();
 }
 
-/** The Consequence panel of a class or individual form: what saving the change does, beyond the statements
- * it changes (consequences.js), each line with the steps of why. */
+/** The Consequence panel: what saving the change does, beyond the statements it changes. On a class or
+ * individual form, what follows from it (consequences.js), each line with the steps of why; on every form,
+ * what it does to the data that uses it (datause.js). */
 function effectsBox() {
-  const kind = editor.form.kind;
-  if (kind !== "class" && kind !== "individual") return null;
+  const logical = editor.onto && (editor.form.kind === "class" || editor.form.kind === "individual");
+  if (!logical && (editor.form.isNew || !usesOf(dataUse, editor.form.iri).length)) return null;
   editor.effectsEl = h("section", { class: "ed-effects", hidden: true, "aria-live": "polite", "aria-label": "What this change does" });
   editor.effectsKey = null;
   return editor.effectsEl;
 }
 
 function drawEffects() {
-  const box = editor.effectsEl;
+  const box = editor && editor.effectsEl;
   if (!box) return;
   const { form } = editor;
   const file = form.isNew ? null : editor.file;
-  const change = editor.dirty ? O.afterSave(form, editor.id, file) : null;
+  const logical = editor.onto && (form.kind === "class" || form.kind === "individual");
+  const used = !form.isNew && usesOf(dataUse, form.iri).length > 0;
+  const change = !editor.dirty || (!logical && !used) ? null : editor.onto ? O.afterSave(form, editor.id, file)
+    : { self: form.iri, after: O.g.with(file.triples, V.applyForm(file.triples, form)), key: "", same: true };
   const names = [...Object.values(form.labels), ...Object.values(form.otherNames || {}).flat()].filter(Boolean);
-  const key = change && !change.same ? `${V.version}\n${change.key}\n${testCards.length ? JSON.stringify(names) : ""}` : "";
+  const logicalKey = logical && change && !change.same ? `${change.key}\n${testCards.length ? JSON.stringify(names) : ""}` : "";
+  const dataKey = used && change ? sameJson(form) : "";
+  const key = logicalKey || dataKey ? `${V.version}\n${logicalKey}\n${dataKey}` : "";
   if (key === editor.effectsKey) return;
   editor.effectsKey = key;
   if (!key) { box.hidden = true; box.replaceChildren(); return; }
   const own = form.labels[S.defaultLanguage] || editor.id;
-  const name = (v) => (v === change.self ? own : O.name(v));
-  const found = consequences(O.g, change.after, { self: change.self, kind: form.kind, names, name, tests: testCards });
+  const name = (v) => (v === change.self ? own : V.terms.has(v) ? V.label(v) : O.name(v));
+  const found = [...(dataKey ? dataEffects(O.g, change.after, change.self, dataUse, { name, lang: S.defaultLanguage }) : []),
+    ...(logicalKey ? consequences(O.g, change.after, { self: change.self, kind: form.kind, names, name, tests: testCards }) : [])];
   const link = (v, text) => { const href = v && v !== change.self && (V.terms.has(v) || O.items.has(v)) ? `#${pageHash(v)}` : null; return href ? h("a", { href }, text) : text; };
   const shown = found.slice(0, 12);
   box.hidden = !found.length;
@@ -1911,13 +1950,13 @@ async function askDelete() {
   try {
     // The official version: what the editor started from, and the file as the backend has it officially.
     original = await B.original(t.path);
-    verdict = V.deletable(t, [...snapshotFiles.values(), ...(original ? [original.text] : [])]);
+    verdict = dataVerdict(t.iri, name) || V.deletable(t, [...snapshotFiles.values(), ...(original ? [original.text] : [])]);
   } catch (e) {
     return notice(`Could not check the term: ${e.message}`, true);
   }
   if (!verdict.ok) {
     dlg.replaceChildren(h("h2", {}, `"${name}" can't be deleted`), h("p", {}, verdict.reason),
-      h("p", { class: "small muted" }, "Only terms that were never approved, and that no other term refers to, can be deleted."),
+      h("p", { class: "small muted" }, "Only terms that were never approved, and that no other term and no data refers to, can be deleted."),
       h("div", { class: "ed-actions" }, close("Close")));
   } else {
     const del = h("button", { class: "ed-btn primary danger", type: "button", onclick: async () => {
@@ -2240,6 +2279,7 @@ function askMerge() {
     const others = plan.moved.filter((x) => V.terms.has(x) || O.items.has(x)).map((x) => (V.terms.has(x) ? V.label(x) : O.name(x)));
     summary.replaceChildren(h("ul", {},
       h("li", {}, `"${name}" becomes deprecated, replaced by "${into}". Its page stays, so links to it keep working.`),
+      ...dataLines(from, into),
       plan.names.length ? h("li", {}, `"${into}" gets its names: ${plan.names.join(", ")}.`) : null,
       others.length ? h("li", {}, `${others.length === 1 ? "1 term or class" : `${others.length} terms or classes`} that referred to "${name}" now refer to "${into}": ${others.slice(0, 8).join(", ")}${others.length > 8 ? ", …" : ""}.`) : null),
       h("p", { class: "small muted" }, `Its definition and other fields stay on "${name}"; copy what is worth keeping to "${into}" first.`));
@@ -2253,6 +2293,12 @@ function askMerge() {
     h("p", {}, "Use this when two terms mean the same thing. Choose the term to keep:"),
     picker(choice, "into", { single: true, source, onchange: update }), summary,
     h("div", { class: "ed-actions" }, go_, closeButton()));
+}
+
+/** For the deprecate and merge dialogs: the data that still uses the entity, and what its team is told. */
+function dataLines(from, into) {
+  return usesOf(dataUse, from).map((u) => h("li", { class: "warning" }, `${usedBy(u)} still use${u.count === 1 ? "s" : ""} it. `,
+    into ? `The data team is told to use "${into}" when it next pulls the digest.` : "Say what replaces it, so the data team knows what to use instead."));
 }
 
 /** Deprecate or withdraw the open term: why, what replaces it, and what happens to what points to it. */
@@ -2280,6 +2326,7 @@ function askDeprecate() {
     const few = (xs) => `${xs.slice(0, 6).join(", ")}${xs.length > 6 ? ", …" : ""}`;
     summary.replaceChildren(h("ul", {},
       h("li", {}, `"${name}" becomes ${choice.status}${into ? `, replaced by "${into}"` : ""}. Its page stays, so links to it keep working; it says to use ${into ? `"${into}"` : "other terms"} instead.`),
+      ...dataLines(from, into),
       down.length ? h("li", {}, `Its narrower terms (${few(down)}) go ${into ? `under "${into}"` : ups.length ? `up to ${ups.map((u) => `"${u}"`).join(" and ")}` : "to the top of the module"}.`) : null,
       rel.length ? h("li", {}, into ? `Terms related to it (${few(rel)}) are related to "${into}" instead.` : `Terms related to it lose that link: ${few(rel)}.`) : null,
       other.length ? h("li", {}, `Others that referred to it now refer to "${into}": ${few(other)}.`) : null,
@@ -2338,6 +2385,7 @@ function askRename() {
     summary.replaceChildren(h("ul", {},
       h("li", {}, `"${name}" gets the identifier `, h("code", {}, curie(plan.to)), ` and the file ${plan.path}.`),
       h("li", {}, "The old identifier ", h("code", {}, curie(from)), ` stays, in ${plan.home}, as a deprecated entry that says it was renamed and points to the new one. Links, data and other ontologies that still use it can find where it went.`),
+      ...usesOf(dataUse, from).map((u) => h("li", { class: "warning" }, `${usedBy(u)} still use${u.count === 1 ? "s" : ""} the old identifier. The data team is told about the new one when it next pulls the digest.`)),
       others.length ? h("li", {}, `${others.length === 1 ? "1 other" : `${others.length} others`} that referred to it now use the new identifier: ${few(others)}.`)
         : files > 0 ? h("li", {}, `${files === 1 ? "1 other file" : `${files} other files`} now use${files === 1 ? "s" : ""} the new identifier.`) : null,
       viewChanges.length ? h("li", {}, `Saved views that show it follow: ${few(viewChanges.map((c) => c.path))}.`) : null,
@@ -3652,13 +3700,13 @@ async function askDeleteItem() {
   let verdict, original;
   try {
     original = await B.original(item.path);
-    verdict = O.deletable(item, [...snapshotFiles.values(), ...(original ? [original.text] : [])]);
+    verdict = dataVerdict(item.iri, name) || O.deletable(item, [...snapshotFiles.values(), ...(original ? [original.text] : [])]);
   } catch (e) {
     return notice(`Could not check the ${what(item.kind)}: ${e.message}`, true);
   }
   if (!verdict.ok) {
     dlg.replaceChildren(h("h2", {}, `"${name}" can't be deleted`), h("p", {}, verdict.reason),
-      h("p", { class: "small muted" }, "Only classes and properties that were never approved, and that nothing else refers to, can be deleted."),
+      h("p", { class: "small muted" }, "Only classes and properties that were never approved, and that nothing else and no data refers to, can be deleted."),
       h("div", { class: "ed-actions" }, close("Close")));
   } else {
     const del = h("button", { class: "ed-btn primary danger", type: "button", onclick: async () => {

@@ -158,6 +158,26 @@ def by_entity(manifest: dict) -> dict[str, list[Use]]:
     return out
 
 
+def for_editor(config: Config, published: bool = False) -> list[dict]:
+    """The pinned manifests as the editor and the engine read them (editor/datause.js): per source, where it uses
+    each entity and the terms it asks for. In the editor published with the website (`published`), a source that
+    shows no names there (publish counts or impact-only) only says how many places use each entity."""
+    out = []
+    for source, manifest, _ in pinned(config):
+        if manifest is None:
+            continue
+        entry: dict = {"name": source.name, "label": label(manifest)}
+        found = by_entity(manifest)
+        if published and source.publish not in ("full", "names"):
+            entry["counts"] = {iri: len({(u.table, u.column) for u in us}) for iri, us in found.items()}
+        else:
+            entry["uses"] = {iri: [{"table": u.table, "column": u.column, "how": u.how, "code": u.code} for u in us]
+                             for iri, us in found.items()}
+            entry["wanted"] = [w for w in manifest.get("wanted") or [] if isinstance(w, dict)]
+        out.append(entry)
+    return out
+
+
 # -- pulling a new release of a source -----------------------------------------------------------------------
 
 

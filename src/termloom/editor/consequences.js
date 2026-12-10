@@ -15,6 +15,7 @@ import { Graph } from "./store.js";
 import { classIndex, ownRules, unsatisfiable } from "./ontology.js";
 import { Reasoner } from "./el.js";
 import { runTests, nameIndex, withNames, OUTCOMES } from "./testcards.js";
+import { dataEffects } from "./datause.js";
 
 const THING = NS.owl + "Thing";
 const RDF_TYPE = NS.rdf + "type";
@@ -139,12 +140,13 @@ export function consequences(before, after, { self, kind = "class", names = [], 
 /**
  * What a proposal does, for its pull request (termloom diff): files before and after ({path: Turtle}),
  * the test cards before and after ([{text, module, file}]), and the classes and individuals it changes
- * (IRIs). Returns {tests: [{text, file, outcome, before, why}] (changed or new, most important first),
- * effects: [{sign, text, why}] (the consequences of the changed classes and individuals, without the test
- * lines), counts: {outcome: n} (every test card after)}. Files that can't be read are left out (validate
- * reports them).
+ * (IRIs). data: where data uses each entity (datause.js); lang: the default language. Returns {tests:
+ * [{text, file, outcome, before, why}] (changed or new, most important first), data: [{sign, text}] (what
+ * the change does to the data that uses what it changes), effects: [{sign, text, why}] (the consequences of
+ * the changed classes and individuals, without the test lines), counts: {outcome: n} (every test card
+ * after)}. Files that can't be read are left out (validate reports them).
  */
-export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [] }) {
+export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [], data = [], lang = "en" }) {
   const graph = (files) => {
     const g = new Graph();
     for (const text of Object.values(files)) {
@@ -173,10 +175,13 @@ export function proposalEffects({ before, after, testsBefore = [], testsAfter = 
     return types.includes(NS.owl + "NamedIndividual") ? "individual" : "";
   };
   const effects = [];
+  const touched = [];
+  for (const v of [...subjects].sort(compareStrings)) touched.push(...dataEffects(gb, ga, v, data, { name, lang }));
+  touched.sort((x, y) => (x.sign === "!" ? 0 : 1) - (y.sign === "!" ? 0 : 1));
   for (const v of [...subjects].sort(compareStrings)) {
     const kind = kindOf(gb, v);
     if (!kind || kind !== kindOf(ga, v)) continue; // new or removed: the list of changes says so
     effects.push(...consequences(gb, ga, { self: v, kind, name }));
   }
-  return { tests, effects, counts };
+  return { tests, data: touched, effects, counts };
 }

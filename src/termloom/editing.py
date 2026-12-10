@@ -18,7 +18,7 @@ from .namespaces import STATUSES
 
 EDITOR_DIR = Path(__file__).parent / "editor"
 SITE_STATIC = Path(__file__).parent / "templates" / "site" / "static"
-EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
+EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "datause.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
 
 
 def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
@@ -77,9 +77,12 @@ def module_files(config: Config) -> list[Path]:
     return files
 
 
-def snapshot(config: Config) -> dict:
-    """The Turtle of every module file, the saved views, the test cards, and the Turtle of the external
-    ontologies, which the checks engine needs to run in the browser (snapshot.json)."""
+def snapshot(config: Config, published: bool = False) -> dict:
+    """The Turtle of every module file, the saved views, the test cards, the Turtle of the external
+    ontologies, which the checks engine needs to run in the browser, and where data uses each entity
+    (snapshot.json). `published`: for the editor on the website, which shows of each data source only what
+    the website may."""
+    from .data import for_editor
     from .patterns import read_patterns
     from .pipeline import load_tests
     from .views import read_views
@@ -91,7 +94,7 @@ def snapshot(config: Config) -> dict:
             external[Path(e.file).as_posix()] = path.read_text(encoding="utf-8")
     return {"files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
             "views": read_views(config), "tests": load_tests(config), "external": external,
-            "patterns": read_patterns(config)}
+            "patterns": read_patterns(config), "data": for_editor(config, published)}
 
 
 def external_data(config: Config) -> dict:
@@ -116,7 +119,8 @@ def write_editor(config: Config, out: Path, readiness: dict | None = None) -> No
         shutil.copy(EDITOR_DIR / name, out / name)
     (out / "settings.json").write_text(json.dumps(settings(config, "github", readiness), ensure_ascii=False),
                                        encoding="utf-8")
-    (out / "snapshot.json").write_text(json.dumps(snapshot(config), ensure_ascii=False), encoding="utf-8")
+    (out / "snapshot.json").write_text(json.dumps(snapshot(config, published=True), ensure_ascii=False),
+                                       encoding="utf-8")
     (out / "external.json").write_text(json.dumps(external_data(config), ensure_ascii=False, separators=(",", ":")),
                                        encoding="utf-8")
 

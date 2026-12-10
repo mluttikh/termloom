@@ -180,9 +180,10 @@ MANY = {"holds": "hold", "absent": "don't follow yet", "contradicts": "contradic
 def proposal_effects(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange],
                      tests_before: list[dict], tests_after: list[dict]) -> dict:
     """What a proposal does beyond the statements it changes, from the engine (consequences.js
-    proposalEffects): test cards whose outcome changes, and the consequences of each changed class and
-    individual."""
+    proposalEffects): test cards whose outcome changes, what it does to the data that uses what it changes
+    (the pinned manifests, data.py), and the consequences of each changed class and individual."""
     from . import engine
+    from .data import for_editor
 
     rel = base.config.rel
     m = engine.module("consequences")
@@ -190,6 +191,7 @@ def proposal_effects(base: LoadedProject, head: LoadedProject, changes: list[Sub
         return m.call("proposalEffects", {
             "before": {rel(p): t for p, t in base.texts.items()}, "after": {rel(p): t for p, t in head.texts.items()},
             "testsBefore": tests_before, "testsAfter": tests_after, "subjects": [str(c.subject) for c in changes],
+            "data": for_editor(head.config), "lang": head.config.default_language,
         })
     finally:
         m.release()
@@ -216,6 +218,8 @@ def render_effects(effects: dict) -> str:
         if t["outcome"] == "cannot-run":
             lines.append(f"  {t['words']}")
         lines += why(t["why"])
+    for d in effects.get("data", []):
+        lines.append(f"- {'❗ ' if d['sign'] == '!' else ''}{d['text']}")
     shown = effects["effects"][:30]
     for e in shown:
         lines.append(f"- {e['text']}")
