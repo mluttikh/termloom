@@ -18,7 +18,9 @@ termloom is in early development. It has no releases yet: install it from the `m
   definition, a name without abbreviations, other names that belong to it alone, a datatype for values, an
   owner, an approved status, and AI-drafted text a person has checked. It scores each module; a minimum in
   `ontology.yaml` (`readiness.ai`) makes the *Ontology checks* workflow fail below it. In the editor, a
-  module's page shows the gaps, each a link to Find and filter, which has a *Ready for AI* filter. See
+  module's page shows the gaps, each a link to Find and filter, which has a *Ready for AI* filter. The
+  website shows them on module pages too, with which branches of the tree are ready, and writes
+  `api/readiness.json` and a badge, `badges/ai-ready.svg`. See
   [Ready for data and AI](guides/stewards/ready-for-ai.md).
 - **The yield of AI suggestions.** `termloom provenance yield` shows, for each of the seven kinds of
   suggestion, how much of what the AI answered passed termloom's checks, and how much was accepted,

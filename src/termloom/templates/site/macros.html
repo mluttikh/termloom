@@ -48,6 +48,31 @@
 {% endmacro %}
 
 {# What a module still needs for its next stage, and its competency questions (pipeline.py). #}
+{% macro ai_block(a) %}
+{% if a %}
+<details class="readiness panel" id="ready-for-ai">
+  <summary>Ready for data and AI: <strong>{{ (a.score * 100)|round|int }}%</strong> · {{ a.ready }} of {{ a.total }} terms, classes and properties pass every check{% if a.complete %} (complete){% endif %}</summary>
+  <ul class="checks">
+    {% for c in a.checks %}
+    <li class="{{ 'todo' if c.n else 'ok' }}"><span class="mark" aria-hidden="true">{{ '✗' if c.n else '✓' }}</span>
+      {{ c.text }}{% if c.n %} <span class="muted small">· {% if c.href %}<a href="{{ c.href }}">{{ c.n }}</a>{% else %}{{ c.n }}{% endif %} {{ c.gap }}: {{ c.names|join(", ") }}{% if c.n > c.names|length %} and {{ c.n - c.names|length }} more{% endif %}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if a.branches %}
+  <h2>Branches</h2>
+  <p class="muted small">A branch is ready when its top term and every term below it are.</p>
+  <ul class="checks">
+    {% for b in a.branches %}
+    <li class="{{ 'todo' if b.missing else 'ok' }}"><span class="mark" aria-hidden="true">{{ '✗' if b.missing else '✓' }}</span>
+      <a href="{{ b.ref.url }}">{{ b.ref.label }}</a>{% if b.missing %} <span class="muted small">{{ b.missing }} not ready</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="muted small">{% if a.all %}<a href="{{ a.all }}">Find what isn't ready</a> in the editor. {% endif %}The checks are explained in termloom's guide <em>Ready for data and AI</em>.</p>
+</details>
+{% endif %}
+{% endmacro %}
+
 {% macro readiness_block(r, questions, stages, tests=[]) %}
 {% if r %}
 <details class="readiness panel"{% if not r.ready %} open{% endif %}>

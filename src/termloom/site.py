@@ -145,6 +145,23 @@ class TreeNode:
     children: list["TreeNode"]
 
 
+def badge(label: str, score: float | None, minimum: float | None = None) -> str:
+    """A badge (as shields.io draws them) with a score: green from 90%, yellow from 70%, else red; red too
+    below the project's minimum."""
+    value = "–" if score is None else f"{round(score * 100)}%"
+    pct = None if score is None else score * 100
+    colour = ("#9f9f9f" if pct is None else "#e05d44" if minimum is not None and pct < minimum
+              else "#4c1" if pct >= 90 else "#dfb317" if pct >= 70 else "#e05d44")
+    a, b = 6 * len(label) + 12, 7 * len(value) + 12
+    w = a + b
+    text = html.escape(f"{label}: {value}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="20" role="img" aria-label="{text}">'
+            f"<title>{text}</title>"
+            f'<rect width="{a}" height="20" fill="#555"/><rect x="{a}" width="{b}" height="20" fill="{colour}"/>'
+            f'<g fill="#fff" text-anchor="middle" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11">'
+            f'<text x="{a / 2}" y="14">{html.escape(label)}</text><text x="{a + b / 2}" y="14">{value}</text></g></svg>\n')
+
+
 class SiteBuilder:
     def __init__(self, project: LoadedProject, out: Path, preview: Preview | None = None, cache: Path | None = None):
         """`cache`: a folder to keep a record of the build in (not `out`, which is published), so that the next
@@ -390,6 +407,45 @@ class SiteBuilder:
         tops = [build(c, {c}) for c in members if is_top(c) and not is_tombstone(self.g, c)]
         return sorted(tops, key=lambda n: n.ref.label.lower())
 
+    # -- readiness for data and AI ------------------------------------------------
+    def module_ai_readiness(self, ai: dict, module: Module, root: str, tree: list[TreeNode]) -> dict | None:
+        """What a module's page shows of its readiness for data and AI (editor/aiready.js): its score, per
+        check how many miss it (a link to the editor's Find and filter, when the site has the editor), and
+        per top term whether its whole branch is ready."""
+        m = ai["modules"].get(module.id)
+        if not m or not m["total"]:
+            return None
+        editor = self.cfg.github.enabled and not self.preview
+
+        def link(keys: list[str], words: str) -> str:
+            if not editor:
+                return ""
+            state = {"title": f"{module.title}: {words}", "filters": {"module": [module.id], "ready": keys}}
+            return f"{root}edit/#facets=" + quote(json.dumps(state, ensure_ascii=False, separators=(",", ":")), safe="")
+
+        checks = [{**c, "n": m["gaps"][c["key"]], "names": m["items"][c["key"]],
+                   "href": link([c["key"]], c["gap"]) if m["gaps"][c["key"]] else ""} for c in ai["checks"]]
+        branches = [{"ref": node.ref, "missing": ai["branches"].get(node.ref.iri, 0)
+                     + (1 if node.ref.iri in ai["entities"] else 0)} for node in tree]
+        # A retired top term isn't checked: it shows only when something below it isn't ready.
+        branches = [b for b in branches if b["ref"].iri in ai["assessed"] or b["missing"]]
+        return {"score": m["score"], "ready": m["ready"], "total": m["total"], "complete": m["complete"],
+                "checks": checks, "branches": branches, "minimum": ai.get("minimum"),
+                "all": link([c["key"] for c in ai["checks"]], "not ready for AI") if m["ready"] < m["total"] else ""}
+
+    def write_ai_readiness(self, ai: dict) -> None:
+        """api/readiness.json (the engine's findings, as termloom readiness --ai --format json gives them) and
+        badges/ai-ready.svg, the project's score as a badge for a README."""
+        (self.out / "api").mkdir(parents=True, exist_ok=True)
+        low = ai.get("minimum")
+        data = {**{k: v for k, v in ai.items() if k not in ("entities", "assessed", "branches")},
+                "met": None if low is None else (ai["score"] or 0) * 100 >= low,
+                "entities": {k: ai["entities"].get(k, []) for k in sorted(ai["assessed"])}, "branches": ai["branches"]}
+        (self.out / "api" / "readiness.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n",
+                                                         encoding="utf-8")
+        (self.out / "badges").mkdir(exist_ok=True)
+        (self.out / "badges" / "ai-ready.svg").write_text(badge("ready for AI", ai["score"], low), encoding="utf-8")
+
     # -- feedback ----------------------------------------------------------------
     def feedback_links(self, v: ConceptView | OntoView, version: str = "") -> dict[str, str]:
         """`version`: of the page (the last change of its file), else the site's."""
@@ -525,12 +581,16 @@ class SiteBuilder:
             item["classes"] = sum(1 for o in onto.values() if o.is_class and o.module and o.module.id == m.id)
             item["properties"] = sum(1 for o in onto.values() if not o.is_class and o.module and o.module.id == m.id)
         downloads = self.write_downloads()
-        self.render("index.html", "index.html", modules=modules, total=len(views),
-                    n_classes=len(self.classes), n_properties=len(self.properties), downloads=downloads)
+        from .engine import analyze
         from .pipeline import readiness, run_questions
 
         questions = run_questions(self.p)
         ready = readiness(self.p, questions=questions)
+        ai = analyze(self.p)["ai"]  # readiness for data and AI, from the same run of the checks engine
+        self.write_ai_readiness(ai)
+        self.render("index.html", "index.html", modules=modules, total=len(views),
+                    n_classes=len(self.classes), n_properties=len(self.properties), downloads=downloads,
+                    ai_score=ai["score"])
         cards = self.test_cards()
         from .spreadsheet import column_help, export, write_xlsx
 
@@ -542,8 +602,9 @@ class SiteBuilder:
                             and o.module.id == m.id), key=lambda o: o.label.lower())
             inds = sorted((o for o in onto.values() if o.kind == "individual" and o.module and o.module.id == m.id),
                           key=lambda o: o.label.lower())
-            self.render("module.html", f"m/{m.id}.html", module=m, tree=self.tree(m, "../"), count=item["count"],
-                        readiness=ready.get(m.id), questions=questions.get(m.id, []), tests=cards.get(m.id, []),
+            tree = self.tree(m, "../")
+            self.render("module.html", f"m/{m.id}.html", module=m, tree=tree, count=item["count"],
+                        ai=self.module_ai_readiness(ai, m, "../", tree), readiness=ready.get(m.id), questions=questions.get(m.id, []), tests=cards.get(m.id, []),
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
                         sheet=sheet)
@@ -924,7 +985,7 @@ class SiteBuilder:
         api.mkdir(parents=True, exist_ok=True)
         index = {"title": self.cfg.title, "description": self.cfg.description or None, "version": self.cfg.version or None,
                  "site": site or None, "modules": [], "downloads": [f"downloads/{d['name']}" for d in downloads],
-                 "llms": "llms.txt", "digest": "api/digest.json"}
+                 "llms": "llms.txt", "digest": "api/digest.json", "readiness": "api/readiness.json"}
         if picker:
             index["picker"] = {"script": "assets/picker.js", "page": "picker.html", "modules": picker}
         everything = sorted([*views.values(), *onto.values()], key=lambda v: (v.label.lower(), v.url))

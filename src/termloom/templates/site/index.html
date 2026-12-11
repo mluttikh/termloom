@@ -4,7 +4,7 @@
 <section class="hero">
   <h1>{{ cfg.title }}</h1>
   {% if cfg.description %}<p class="lead">{{ cfg.description }}</p>{% endif %}
-  <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}</p>
+  <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}{% if ai_score is not none %} · <a href="api/readiness.json" title="The share of the checks of readiness for data and AI that pass">ready for data and AI: {{ (ai_score * 100)|round|int }}%</a>{% endif %}</p>
 </section>
 
 <section>

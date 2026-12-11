@@ -149,3 +149,31 @@ def test_render_without_modules():
     empty = {"checks": [], "project": [], "minimum": None, "score": None, "passed": 0, "applicable": 0, "ready": 0,
              "total": 0, "modules": {}, "entities": {}, "assessed": {}, "branches": {}}
     assert "–" in render_ai_readiness(empty, {})
+
+
+# -- the website ----------------------------------------------------------------------------------------------
+
+
+def test_the_website_shows_it(config, tmp_path):
+    from urllib.parse import unquote
+
+    from termloom.site import SiteBuilder, badge
+
+    out = tmp_path / "site"
+    SiteBuilder(load_project(config), out).build()
+    page = (out / "m" / "fleet.html").read_text()
+    assert "Ready for data and AI: <strong>96%</strong> · 3 of 4" in page
+    # A gap count opens the editor's Find and filter (the site has the editor: the project is on GitHub).
+    link = next(x for x in page.split('href="')[1:] if x.startswith("../edit/#facets="))
+    state = json.loads(unquote(link[len("../edit/#facets="):link.index('"')]))
+    assert state == {"title": "Fleet: not approved", "filters": {"module": ["fleet"], "ready": ["approved"]}}
+    # Branches: Vehicle's has a term that isn't ready (Van); Driver's is ready.
+    branches = page[page.index("<h2>Branches"):]
+    assert "Vehicle</a> <span class=\"muted small\">1 not ready" in branches.replace("\n", "")
+    assert "ready for data and AI: 96%" in (out / "index.html").read_text()
+    data = json.loads((out / "api" / "readiness.json").read_text())
+    assert data["score"] == 0.958 and data["entities"][T + "van"] == ["approved"] and data["met"] is None
+    assert json.loads((out / "api" / "index.json").read_text())["readiness"] == "api/readiness.json"
+    assert "ready for AI: 96%" in (out / "badges" / "ai-ready.svg").read_text()
+    assert 'fill="#4c1"' in badge("x", 0.95) and 'fill="#dfb317"' in badge("x", 0.75)
+    assert 'fill="#e05d44"' in badge("x", 0.95, minimum=98) and "–" in badge("x", None)
