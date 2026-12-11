@@ -1,9 +1,12 @@
 # Changelog
 
-termloom is in early development. It has no releases yet: install it from the `main` branch. Until
-1.0, settings and commands may still change; this page says when they do.
+termloom is in early development. Until 1.0, settings and commands may still change; this page says
+when they do.
 
-## Unreleased
+## 0.1.0 (2026-12-11)
+
+The first release on PyPI: `pip install termloom`. New projects' workflows install `termloom~=0.1.0`
+from PyPI instead of the `main` branch.
 
 ### Added
 

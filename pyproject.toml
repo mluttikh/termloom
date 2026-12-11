@@ -5,6 +5,17 @@ description = "Git-native toolkit to build, validate, publish and review SKOS/RD
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
+keywords = ["ontology", "skos", "rdf", "owl", "vocabulary", "glossary", "taxonomy", "semantic-layer"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Text Processing :: Markup",
+]
 dependencies = [
     "rdflib>=7.0",
     "pyshacl>=0.26",
@@ -14,6 +25,12 @@ dependencies = [
     # V8 itself. Elsewhere termloom uses Node.js, if installed (engine.py).
     "mini-racer>=0.14.1; (sys_platform == 'darwin' or sys_platform == 'linux' or sys_platform == 'win32') and (platform_machine == 'x86_64' or platform_machine == 'AMD64' or platform_machine == 'arm64' or platform_machine == 'aarch64' or platform_machine == 'ARM64')",
 ]
+
+[project.urls]
+Documentation = "https://mluttikh.github.io/termloom/"
+Repository = "https://github.com/mluttikh/termloom"
+Changelog = "https://mluttikh.github.io/termloom/changelog/"
+Issues = "https://github.com/mluttikh/termloom/issues"
 
 [project.optional-dependencies]
 ai = ["anthropic>=2.17"]  # AI suggestions with Anthropic's models (termloom suggest); see ai in ontology.yaml
@@ -28,6 +45,10 @@ docs = ["zensical==0.1.5"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+# Local-only folders (notes, caches) that Git ignores in .git/info/exclude, which hatch doesn't read.
+exclude = [".cache", "research_notes", "reports"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/termloom"]

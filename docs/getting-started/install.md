@@ -9,12 +9,10 @@ the JavaScript engine of Chrome, which runs termloom's checks. The editor in you
 for 64-bit Windows, macOS and Linux on Intel and ARM processors. On any other system termloom runs its
 checks with [Node.js](https://nodejs.org) 20 or newer instead; install that too.
 
-termloom isn't on PyPI yet; install it from GitHub.
-
 === "uv (recommended)"
 
     ```bash
-    uv tool install "termloom @ git+https://github.com/mluttikh/termloom"
+    uv tool install termloom
     ```
 
     [uv](https://docs.astral.sh/uv/) installs termloom in its own environment and puts the `termloom`
@@ -23,15 +21,20 @@ termloom isn't on PyPI yet; install it from GitHub.
 === "pipx"
 
     ```bash
-    pipx install "git+https://github.com/mluttikh/termloom"
+    pipx install termloom
     ```
 
 === "pip"
 
     ```bash
     python -m venv .venv && source .venv/bin/activate     # on Windows: .venv\Scripts\activate
-    pip install "termloom @ git+https://github.com/mluttikh/termloom"
+    pip install termloom
     ```
+
+For AI suggestions with Anthropic's models, add the extra: `uv tool install "termloom[ai]"`.
+
+The newest changes, before they are released, are on GitHub:
+`uv tool install "termloom @ git+https://github.com/mluttikh/termloom"`.
 
 Check that it works:
 

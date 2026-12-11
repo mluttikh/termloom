@@ -6,7 +6,17 @@ from pathlib import Path
 
 TEMPLATE_DIR = Path(__file__).parent / "templates" / "project"
 RENAMES = {"_github": ".github", "gitignore": ".gitignore", "pre-commit-config.yaml": ".pre-commit-config.yaml"}
-DEFAULT_SPEC = "termloom @ git+https://github.com/mluttikh/termloom"
+def _default_spec() -> str:
+    """What a new project's workflows install: termloom from PyPI, at this version's minor release (0.1.x for
+    0.1.0), so its workflows keep matching the templates they were made from. A project moves up with
+    TERMLOOM_SPEC (a repository variable) or by changing the default in its workflows."""
+    from . import __version__
+
+    major, minor = __version__.split(".")[:2]
+    return f"termloom~={major}.{minor}.0"
+
+
+DEFAULT_SPEC = _default_spec()
 
 
 def _target_name(rel: Path) -> Path:

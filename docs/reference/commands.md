@@ -31,7 +31,7 @@ termloom init --title TITLE --base-iri BASE_IRI --prefix PREFIX [--repo REPO] \
 | `--prefix` `PREFIX` | Short name for the base IRI, e.g. ex. |
 | `--repo` `REPO` | GitHub repository as owner/name; enables the feedback buttons and the editor. |
 | `--description` `DESCRIPTION` | One or two sentences about the vocabulary. |
-| `--tool-spec` `TOOL_SPEC` | What the workflows install, e.g. termloom==0.2.0. |
+| `--tool-spec` `TOOL_SPEC` | What the workflows install (default: this release's minor version from PyPI, such as termloom~=0.1.0; or termloom==0.2.0, or a Git address) |
 | `--force` | Write into a folder that isn't empty. |
 | `--host` `HOST` | GitHub server: github.com, &lt;company&gt;.ghe.com, or your GitHub Enterprise Server. Default: `github.com`. |
 

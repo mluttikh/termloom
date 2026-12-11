@@ -1228,7 +1228,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--prefix", required=True, help="short name for the base IRI, e.g. ex")
     s.add_argument("--repo", help="GitHub repository as owner/name; enables the feedback buttons and the editor")
     s.add_argument("--description", help="one or two sentences about the vocabulary")
-    s.add_argument("--tool-spec", default=None, help="what the workflows install, e.g. termloom==0.2.0")
+    s.add_argument("--tool-spec", default=None, help="what the workflows install (default: this release's minor version from PyPI, "
+                   "such as termloom~=0.1.0; or termloom==0.2.0, or a Git address)")
     s.add_argument("--force", action="store_true", help="write into a folder that isn't empty")
     s.add_argument("--host", default="github.com",
                    help="GitHub server: github.com, <company>.ghe.com, or your GitHub Enterprise Server")

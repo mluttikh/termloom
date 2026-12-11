@@ -23,7 +23,7 @@ preview of the website.
 ## Quick start
 
 ```bash
-uv tool install "termloom @ git+https://github.com/mluttikh/termloom"
+uv tool install termloom
 
 termloom init my-vocabulary --title "My Vocabulary" --base-iri https://data.example.com/def/ --prefix ex
 cd my-vocabulary

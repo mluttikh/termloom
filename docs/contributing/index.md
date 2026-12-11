@@ -229,6 +229,6 @@ Then, for each release:
    heading with the version and date, in a pull request;
 2. after it is merged, tag it and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
-The workflow checks that the tag matches the version, runs the tests, builds, and publishes. Projects
-install termloom with `TERMLOOM_SPEC` in their workflows; after the first release on PyPI, that default
-can change from the Git address to `termloom`.
+The workflow checks that the tag matches the version, runs the tests, builds, and publishes. A project's
+workflows install the minor release their templates came from (`termloom~=0.1.0` for projects made with
+0.1.x); `TERMLOOM_SPEC` overrides it.
