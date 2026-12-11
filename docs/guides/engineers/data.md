@@ -30,7 +30,75 @@ data:
 
 `manifest` is where the source publishes its `bindings.json`: a web address, or a file in the
 project. `publish` says how much of it the website may show, from `full` down to `impact-only` for
-a private source; see [Settings](../../reference/settings.md).
+a private source; see [Settings](../../reference/settings.md). A dbt project gives `dbt` instead; see
+[below](#dbt-projects).
+
+## dbt projects
+
+A team that models its warehouse in [dbt](https://www.getdbt.com) doesn't need varda. It writes what
+its models and columns mean where it already documents them, in dbt's `meta`, under the key
+`ontology`:
+
+```yaml
+# models/marts/schema.yml, in the data team's dbt project
+models:
+  - name: fct_shipment
+    config:
+      meta:
+        ontology: acmeo:Shipment                 # each row is a Shipment
+    columns:
+      - name: tracking_number
+        config:
+          meta: {ontology: acmeo:trackingNumber} # the column holds this property
+      - name: carrier_id
+        data_tests:
+          - relationships: {to: ref('dim_carrier'), field: carrier_id}
+        config:
+          meta: {ontology: acmeo:hasCarrier}
+      - name: total_gross_weight_kg
+        config:
+          meta: {ontology: {close: acmeo:grossWeight}}  # about it, not quite it
+      - name: transport_mode_code
+        data_tests:
+          - accepted_values: {values: [ROAD, SEA, AIR, RAIL]}
+        config:
+          meta: {ontology: {codes: acme:transport-mode}}  # codes of the terms below Transport mode
+      - name: pallet_count
+        description: How many pallets the shipment holds.
+        config:
+          meta: {ontology: {unbound: pending}}   # asks the vocabulary for a term
+```
+
+`ontology` is an IRI or a CURIE of the vocabulary's prefixes: what each row is, or what the column
+holds. Or it's a mapping:
+
+| Key | Says |
+|---|---|
+| `is` | What it is, as the plain IRI does |
+| `exact`, `close`, `related`, `narrow`, `broad` | What it is about, and how closely: one IRI or a list |
+| `codes` | A term: the column holds the codes (`skos:notation`) of the terms below it |
+| `unbound` | Why it means nothing in the vocabulary: `technical`, `pending`, `external` or `out_of_scope` |
+
+`pending` asks the vocabulary for a term, as varda's does: the description is the request, and it
+shows in the Review room.
+
+In `ontology.yaml`, point `dbt` at the project's `target/manifest.json`, which `dbt parse` (or any
+dbt build) writes. Publish it with the project, as a file or a release download:
+
+```yaml
+data:
+  - name: shipping-dbt
+    title: Shipping models
+    dbt: https://github.com/acme/shipping-dbt/releases/latest/download/manifest.json
+    include: [marts.*]        # optional: the models to read, by name or folder
+```
+
+`termloom data pull` reads the project's own models, seeds and snapshots, and turns them into a
+binding manifest, pinned as any other. From dbt's tests it reads which columns are required
+(`not_null`), what they join (`relationships`) and which codes they hold (`accepted_values`). The
+vocabulary's notations give each code its term. If `dbt docs generate` has written `catalog.json`
+beside the manifest, every column is read, with its type in the database; otherwise only the columns
+schema.yml documents. Anything in `meta` that can't be read is reported, and left out.
 
 ## Pull the manifests
 

@@ -1,0 +1,506 @@
+{
+ "metadata": {
+  "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+  "dbt_version": "1.10.23",
+  "generated_at": "2026-12-11T00:00:00Z",
+  "project_name": "acme_mart",
+  "adapter_type": "duckdb"
+ },
+ "nodes": {
+  "model.acme_mart.dim_carrier": {
+   "database": "acme",
+   "schema": "mart",
+   "name": "dim_carrier",
+   "resource_type": "model",
+   "package_name": "acme_mart",
+   "unique_id": "model.acme_mart.dim_carrier",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "dim_carrier"
+   ],
+   "alias": "dim_carrier",
+   "config": {
+    "enabled": true,
+    "meta": {
+     "ontology": "acmeo:Carrier"
+    },
+    "materialized": "view"
+   },
+   "description": "A transport company that moves shipments.",
+   "columns": {
+    "carrier_id": {
+     "name": "carrier_id",
+     "description": "",
+     "meta": {},
+     "data_type": "integer",
+     "constraints": [],
+     "config": {
+      "meta": {},
+      "tags": []
+     }
+    },
+    "scac": {
+     "name": "scac",
+     "description": "Standard Carrier Alpha Code.",
+     "meta": {
+      "ontology": "dcterms:identifier"
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": "dcterms:identifier"
+      },
+      "tags": []
+     }
+    },
+    "carrier_name": {
+     "name": "carrier_name",
+     "description": "",
+     "meta": {
+      "ontology": "rdfs:label"
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": "rdfs:label"
+      },
+      "tags": []
+     }
+    }
+   },
+   "meta": {
+    "ontology": "acmeo:Carrier"
+   },
+   "relation_name": "\"acme\".\"mart\".\"dim_carrier\"",
+   "depends_on": {
+    "nodes": []
+   },
+   "constraints": []
+  },
+  "model.acme_mart.fct_shipment": {
+   "database": "acme",
+   "schema": "mart",
+   "name": "fct_shipment",
+   "resource_type": "model",
+   "package_name": "acme_mart",
+   "unique_id": "model.acme_mart.fct_shipment",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "fct_shipment"
+   ],
+   "alias": "fct_shipment",
+   "config": {
+    "enabled": true,
+    "meta": {
+     "ontology": "acmeo:Shipment"
+    },
+    "materialized": "view"
+   },
+   "description": "One row per shipment sent.",
+   "columns": {
+    "shipment_number": {
+     "name": "shipment_number",
+     "description": "",
+     "meta": {},
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {},
+      "tags": []
+     }
+    },
+    "tracking_number": {
+     "name": "tracking_number",
+     "description": "",
+     "meta": {
+      "ontology": "acmeo:trackingNumber"
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": "acmeo:trackingNumber"
+      },
+      "tags": []
+     }
+    },
+    "carrier_id": {
+     "name": "carrier_id",
+     "description": "",
+     "meta": {
+      "ontology": "acmeo:hasCarrier"
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": "acmeo:hasCarrier"
+      },
+      "tags": []
+     }
+    },
+    "transport_mode_code": {
+     "name": "transport_mode_code",
+     "description": "",
+     "meta": {
+      "ontology": {
+       "codes": "acme:transport-mode"
+      }
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": {
+        "codes": "acme:transport-mode"
+       }
+      },
+      "tags": []
+     }
+    },
+    "total_gross_weight_kg": {
+     "name": "total_gross_weight_kg",
+     "description": "",
+     "meta": {
+      "ontology": {
+       "close": "acmeo:grossWeight"
+      }
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": {
+        "close": "acmeo:grossWeight"
+       }
+      },
+      "tags": []
+     }
+    },
+    "load_batch": {
+     "name": "load_batch",
+     "description": "",
+     "meta": {
+      "ontology": {
+       "unbound": "technical"
+      }
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": {
+        "unbound": "technical"
+       }
+      },
+      "tags": []
+     }
+    },
+    "pallet_count": {
+     "name": "pallet_count",
+     "description": "How many pallets the shipment holds.",
+     "meta": {
+      "ontology": {
+       "unbound": "pending"
+      }
+     },
+     "data_type": null,
+     "constraints": [],
+     "config": {
+      "meta": {
+       "ontology": {
+        "unbound": "pending"
+       }
+      },
+      "tags": []
+     }
+    }
+   },
+   "meta": {
+    "ontology": "acmeo:Shipment"
+   },
+   "relation_name": "\"acme\".\"mart\".\"fct_shipment\"",
+   "depends_on": {
+    "nodes": [
+     "model.acme_mart.stg_shipments"
+    ]
+   },
+   "constraints": []
+  },
+  "model.acme_mart.stg_shipments": {
+   "database": "acme",
+   "schema": "mart",
+   "name": "stg_shipments",
+   "resource_type": "model",
+   "package_name": "acme_mart",
+   "unique_id": "model.acme_mart.stg_shipments",
+   "fqn": [
+    "acme_mart",
+    "staging",
+    "stg_shipments"
+   ],
+   "alias": "stg_shipments",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "materialized": "view"
+   },
+   "description": "",
+   "columns": {},
+   "meta": {},
+   "relation_name": "\"acme\".\"mart\".\"stg_shipments\"",
+   "depends_on": {
+    "nodes": []
+   },
+   "constraints": []
+  },
+  "test.acme_mart.accepted_values_fct_shipment_transport_mode_code__ROAD__SEA__AIR__RAIL.65b275cd01": {
+   "database": "acme",
+   "schema": "mart_dbt_test__audit",
+   "name": "accepted_values_fct_shipment_transport_mode_code__ROAD__SEA__AIR__RAIL",
+   "resource_type": "test",
+   "package_name": "acme_mart",
+   "unique_id": "test.acme_mart.accepted_values_fct_shipment_transport_mode_code__ROAD__SEA__AIR__RAIL.65b275cd01",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "accepted_values_fct_shipment_transport_mode_code__ROAD__SEA__AIR__RAIL"
+   ],
+   "alias": "accepted_values_fct_shipment_f8a6f4bf02d26986173daaea3f0f0889",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "materialized": "test",
+    "severity": "ERROR"
+   },
+   "description": "",
+   "columns": {},
+   "meta": {},
+   "relation_name": null,
+   "depends_on": {
+    "nodes": [
+     "model.acme_mart.fct_shipment"
+    ]
+   },
+   "column_name": "transport_mode_code",
+   "attached_node": "model.acme_mart.fct_shipment",
+   "test_metadata": {
+    "name": "accepted_values",
+    "kwargs": {
+     "values": [
+      "ROAD",
+      "SEA",
+      "AIR",
+      "RAIL"
+     ],
+     "column_name": "transport_mode_code",
+     "model": "{{ get_where_subquery(ref('fct_shipment')) }}"
+    },
+    "namespace": null
+   }
+  },
+  "test.acme_mart.not_null_dim_carrier_carrier_id.515fe30b42": {
+   "database": "acme",
+   "schema": "mart_dbt_test__audit",
+   "name": "not_null_dim_carrier_carrier_id",
+   "resource_type": "test",
+   "package_name": "acme_mart",
+   "unique_id": "test.acme_mart.not_null_dim_carrier_carrier_id.515fe30b42",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "not_null_dim_carrier_carrier_id"
+   ],
+   "alias": "not_null_dim_carrier_carrier_id",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "materialized": "test",
+    "severity": "ERROR"
+   },
+   "description": "",
+   "columns": {},
+   "meta": {},
+   "relation_name": null,
+   "depends_on": {
+    "nodes": [
+     "model.acme_mart.dim_carrier"
+    ]
+   },
+   "column_name": "carrier_id",
+   "attached_node": "model.acme_mart.dim_carrier",
+   "test_metadata": {
+    "name": "not_null",
+    "kwargs": {
+     "column_name": "carrier_id",
+     "model": "{{ get_where_subquery(ref('dim_carrier')) }}"
+    },
+    "namespace": null
+   }
+  },
+  "test.acme_mart.not_null_fct_shipment_shipment_number.28010b0619": {
+   "database": "acme",
+   "schema": "mart_dbt_test__audit",
+   "name": "not_null_fct_shipment_shipment_number",
+   "resource_type": "test",
+   "package_name": "acme_mart",
+   "unique_id": "test.acme_mart.not_null_fct_shipment_shipment_number.28010b0619",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "not_null_fct_shipment_shipment_number"
+   ],
+   "alias": "not_null_fct_shipment_shipment_number",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "materialized": "test",
+    "severity": "ERROR"
+   },
+   "description": "",
+   "columns": {},
+   "meta": {},
+   "relation_name": null,
+   "depends_on": {
+    "nodes": [
+     "model.acme_mart.fct_shipment"
+    ]
+   },
+   "column_name": "shipment_number",
+   "attached_node": "model.acme_mart.fct_shipment",
+   "test_metadata": {
+    "name": "not_null",
+    "kwargs": {
+     "column_name": "shipment_number",
+     "model": "{{ get_where_subquery(ref('fct_shipment')) }}"
+    },
+    "namespace": null
+   }
+  },
+  "test.acme_mart.relationships_fct_shipment_carrier_id__carrier_id__ref_dim_carrier_.40d494347e": {
+   "database": "acme",
+   "schema": "mart_dbt_test__audit",
+   "name": "relationships_fct_shipment_carrier_id__carrier_id__ref_dim_carrier_",
+   "resource_type": "test",
+   "package_name": "acme_mart",
+   "unique_id": "test.acme_mart.relationships_fct_shipment_carrier_id__carrier_id__ref_dim_carrier_.40d494347e",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "relationships_fct_shipment_carrier_id__carrier_id__ref_dim_carrier_"
+   ],
+   "alias": "relationships_fct_shipment_7511a5d43d31beb1fe3001d756f2f49e",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "materialized": "test",
+    "severity": "ERROR"
+   },
+   "description": "",
+   "columns": {},
+   "meta": {},
+   "relation_name": null,
+   "depends_on": {
+    "nodes": [
+     "model.acme_mart.dim_carrier",
+     "model.acme_mart.fct_shipment"
+    ]
+   },
+   "column_name": "carrier_id",
+   "attached_node": "model.acme_mart.fct_shipment",
+   "test_metadata": {
+    "name": "relationships",
+    "kwargs": {
+     "to": "ref('dim_carrier')",
+     "field": "carrier_id",
+     "column_name": "carrier_id",
+     "model": "{{ get_where_subquery(ref('fct_shipment')) }}"
+    },
+    "namespace": null
+   }
+  },
+  "test.acme_mart.unique_dim_carrier_carrier_id.3d8da7f5de": {
+   "database": "acme",
+   "schema": "mart_dbt_test__audit",
+   "name": "unique_dim_carrier_carrier_id",
+   "resource_type": "test",
+   "package_name": "acme_mart",
+   "unique_id": "test.acme_mart.unique_dim_carrier_carrier_id.3d8da7f5de",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "unique_dim_carrier_carrier_id"
+   ],
+   "alias": "unique_dim_carrier_carrier_id",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "materialized": "test",
+    "severity": "ERROR"
+   },
+   "description": "",
+   "columns": {},
+   "meta": {},
+   "relation_name": null,
+   "depends_on": {
+    "nodes": [
+     "model.acme_mart.dim_carrier"
+    ]
+   },
+   "column_name": "carrier_id",
+   "attached_node": "model.acme_mart.dim_carrier",
+   "test_metadata": {
+    "name": "unique",
+    "kwargs": {
+     "column_name": "carrier_id",
+     "model": "{{ get_where_subquery(ref('dim_carrier')) }}"
+    },
+    "namespace": null
+   }
+  },
+  "test.acme_mart.unique_fct_shipment_shipment_number.b565e0823d": {
+   "database": "acme",
+   "schema": "mart_dbt_test__audit",
+   "name": "unique_fct_shipment_shipment_number",
+   "resource_type": "test",
+   "package_name": "acme_mart",
+   "unique_id": "test.acme_mart.unique_fct_shipment_shipment_number.b565e0823d",
+   "fqn": [
+    "acme_mart",
+    "marts",
+    "unique_fct_shipment_shipment_number"
+   ],
+   "alias": "unique_fct_shipment_shipment_number",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "materialized": "test",
+    "severity": "ERROR"
+   },
+   "description": "",
+   "columns": {},
+   "meta": {},
+   "relation_name": null,
+   "depends_on": {
+    "nodes": [
+     "model.acme_mart.fct_shipment"
+    ]
+   },
+   "column_name": "shipment_number",
+   "attached_node": "model.acme_mart.fct_shipment",
+   "test_metadata": {
+    "name": "unique",
+    "kwargs": {
+     "column_name": "shipment_number",
+     "model": "{{ get_where_subquery(ref('fct_shipment')) }}"
+    },
+    "namespace": null
+   }
+  }
+ },
+ "sources": {}
+}

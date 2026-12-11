@@ -232,7 +232,7 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 
 ## data
 
-Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml), and say what changed.
+Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml; a dbt project's manifest.json is read as one), and say what changed.
 
 ```
 termloom data {pull,list} [name]

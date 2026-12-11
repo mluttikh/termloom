@@ -76,7 +76,9 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `data[].name` | (required) | Short name of a data source that uses the vocabulary, such as `logistics-mart`: letters, digits, dots, dashes and underscores. Its manifest is pinned as `data/&lt;name&gt;.bindings.json`. See [Data that uses the vocabulary](../guides/engineers/data.md). |
-| `data[].manifest` | (required) | Where the source publishes its binding manifest (`bindings.json`, which varda writes): a web address, such as the latest release's download, or a file in the project. `termloom data pull` reads it from here. |
+| `data[].manifest` | (this or `dbt`) | Where the source publishes its binding manifest (`bindings.json`, which varda writes): a web address, such as the latest release's download, or a file in the project. `termloom data pull` reads it from here. |
+| `data[].dbt` | (this or `manifest`) | For a dbt project: where its `target/manifest.json` is, a web address or a file. `termloom data pull` reads the models, their columns and tests, and what the `ontology` key of their `meta` says they mean. See [dbt projects](../guides/engineers/data.md#dbt-projects). |
+| `data[].include` | `every model` | Of a dbt project, the models to read: patterns of their names or paths, such as `[marts.*]` or `[dim_*, fct_*]`. |
 | `data[].title` | `the name` | The source's name, shown on the website. |
 | `data[].publish` | `full` | How much of the source the website shows: `full` (tables, columns and their descriptions), `names` (tables and columns, without descriptions), `counts` (how many columns use each term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private source, choose less than `full`. |
 

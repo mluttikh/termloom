@@ -86,9 +86,14 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("data[].name", "(required)", "Short name of a data source that uses the vocabulary, such as `logistics-mart`: "
      "letters, digits, dots, dashes and underscores. Its manifest is pinned as `data/<name>.bindings.json`. See "
      "[Data that uses the vocabulary](../guides/engineers/data.md)."),
-    ("data[].manifest", "(required)", "Where the source publishes its binding manifest (`bindings.json`, which varda "
-     "writes): a web address, such as the latest release's download, or a file in the project. `termloom data "
-     "pull` reads it from here."),
+    ("data[].manifest", "(this or `dbt`)", "Where the source publishes its binding manifest (`bindings.json`, which "
+     "varda writes): a web address, such as the latest release's download, or a file in the project. `termloom "
+     "data pull` reads it from here."),
+    ("data[].dbt", "(this or `manifest`)", "For a dbt project: where its `target/manifest.json` is, a web address or "
+     "a file. `termloom data pull` reads the models, their columns and tests, and what the `ontology` key of their "
+     "`meta` says they mean. See [dbt projects](../guides/engineers/data.md#dbt-projects)."),
+    ("data[].include", "every model", "Of a dbt project, the models to read: patterns of their names or paths, "
+     "such as `[marts.*]` or `[dim_*, fct_*]`."),
     ("data[].title", "the name", "The source's name, shown on the website."),
     ("data[].publish", "full", "How much of the source the website shows: `full` (tables, columns and their "
      "descriptions), `names` (tables and columns, without descriptions), `counts` (how many columns use each "
@@ -288,9 +293,16 @@ class DataSource:
     """A data source whose tables and columns are bound to the vocabulary; see data.py."""
 
     name: str
-    manifest: str
+    manifest: str = ""  # where its bindings.json is; or, for a dbt project, dbt:
     title: str = ""
     publish: str = "full"  # full | names | counts | impact-only: how much the website shows
+    dbt: str = ""  # where the dbt project's manifest.json is: read as a binding manifest (dbt.py)
+    include: list[str] = field(default_factory=list)  # of a dbt project, the models to read (patterns)
+
+    @property
+    def location(self) -> str:
+        """Where `termloom data pull` reads it from."""
+        return self.dbt or self.manifest
 
 
 @dataclass
@@ -523,8 +535,15 @@ def load_config(root: Path | None = None) -> Config:
                                  title=str(e.get("title") or e["prefix"]), source=str(e.get("source") or "")))
     data = []
     for d in raw.get("data") or []:
-        if not isinstance(d, dict) or not d.get("name") or not d.get("manifest"):
-            raise ConfigError("every entry of 'data' needs a 'name' and a 'manifest' (where its bindings.json is)")
+        if not isinstance(d, dict) or not d.get("name") or bool(d.get("manifest")) == bool(d.get("dbt")):
+            raise ConfigError("every entry of 'data' needs a 'name' and either a 'manifest' (where its "
+                              "bindings.json is) or, for a dbt project, 'dbt' (where its manifest.json is)")
+        include = d.get("include") or []
+        if isinstance(include, str):
+            include = [include]
+        if not isinstance(include, list) or (include and not d.get("dbt")):
+            raise ConfigError(f"data source '{d['name']}': include is a list of the dbt models to read, such as "
+                              "[marts.*], and goes with dbt")
         if not ID_PATTERN.fullmatch(str(d["name"])):
             raise ConfigError(f"data source '{d['name']}': a name is letters, digits, dots, dashes and underscores")
         publish = str(d.get("publish") or "full")
@@ -533,8 +552,9 @@ def load_config(root: Path | None = None) -> Config:
                               f"not '{publish}'")
         if any(x.name == str(d["name"]) for x in data):
             raise ConfigError(f"data source '{d['name']}' is listed twice")
-        data.append(DataSource(name=str(d["name"]), manifest=str(d["manifest"]),
-                               title=str(d.get("title") or d["name"]), publish=publish))
+        data.append(DataSource(name=str(d["name"]), manifest=str(d.get("manifest") or ""),
+                               title=str(d.get("title") or d["name"]), publish=publish,
+                               dbt=str(d.get("dbt") or ""), include=[str(x) for x in include]))
     lk = raw.get("lookups") or {}
     vocabularies = []
     for v in lk.get("vocabularies") or []:

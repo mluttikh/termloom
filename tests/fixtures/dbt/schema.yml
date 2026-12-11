@@ -1,0 +1,50 @@
+version: 2
+models:
+  - name: dim_carrier
+    description: A transport company that moves shipments.
+    config:
+      meta:
+        ontology: acmeo:Carrier
+    columns:
+      - name: carrier_id
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: scac
+        description: Standard Carrier Alpha Code.
+        meta:
+          ontology: dcterms:identifier
+      - name: carrier_name
+        meta: {ontology: rdfs:label}
+  - name: fct_shipment
+    description: One row per shipment sent.
+    meta:
+      ontology: acmeo:Shipment
+    columns:
+      - name: shipment_number
+        data_tests: [unique, not_null]
+      - name: tracking_number
+        meta:
+          ontology: acmeo:trackingNumber
+      - name: carrier_id
+        data_tests:
+          - relationships:
+              to: ref('dim_carrier')
+              field: carrier_id
+        meta:
+          ontology: acmeo:hasCarrier
+      - name: transport_mode_code
+        data_tests:
+          - accepted_values:
+              values: [ROAD, SEA, AIR, RAIL]
+        meta:
+          ontology: {codes: acme:transport-mode}
+      - name: total_gross_weight_kg
+        meta:
+          ontology: {close: acmeo:grossWeight}
+      - name: load_batch
+        meta:
+          ontology: {unbound: technical}
+      - name: pallet_count
+        description: How many pallets the shipment holds.
+        meta:
+          ontology: {unbound: pending}

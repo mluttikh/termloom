@@ -189,10 +189,12 @@ class Pulled:
     new: str = ""
     unchanged: bool = False
     changes: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # of a dbt project: what in its meta couldn't be read
 
 
-def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str) -> list[Pulled]:
-    """Fetch each source's manifest (or the one named) and pin it under data/; say what changed."""
+def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str, vocabulary=None) -> list[Pulled]:
+    """Fetch each source's manifest (or the one named) and pin it under data/; say what changed. A dbt
+    project's manifest.json is read as a binding manifest first (dbt.py), with `vocabulary` (dbt.Vocabulary)."""
     sources = [s for s in config.data if not name or s.name == name]
     if not sources:
         known = ", ".join(s.name for s in config.data)
@@ -200,7 +202,18 @@ def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str) ->
                         "No data sources: list them under 'data' in ontology.yaml.")
     out = []
     for source in sources:
-        manifest = read(fetch(config, source.manifest), source.manifest)
+        notes: list[str] = []
+        if source.dbt:
+            from .dbt import Vocabulary, catalog_beside, convert
+
+            try:  # with every column and its type, when `dbt docs generate` wrote one
+                catalog = fetch(config, catalog_beside(source.dbt))
+            except DataError:
+                catalog = None
+            manifest, notes = convert(fetch(config, source.dbt), source,
+                                      vocabulary or Vocabulary(config.all_prefixes()), catalog=catalog)
+        else:
+            manifest = read(fetch(config, source.manifest), source.manifest)
         path = file_of(config, source)
         old = None
         if path.is_file():
@@ -214,7 +227,7 @@ def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str) ->
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         out.append(Pulled(source, path, _version(old) if old else None, _version(manifest), unchanged,
-                          changes(old, manifest, name_of) if old else []))
+                          changes(old, manifest, name_of) if old else [], notes))
     return out
 
 

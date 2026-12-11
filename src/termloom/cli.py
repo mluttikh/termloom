@@ -273,14 +273,19 @@ def cmd_data(args) -> int:
                          f"{sum(len(t.get('columns') or []) for t in tables)} columns, {len(used)} entities used")
             print(f"{source.name:<20} {state}")
         return 0
+    from .dbt import Vocabulary
+
     project = load_project(cfg)
     try:
-        pulled = data.pull(cfg, args.name or "", lambda iri: project.describe(URIRef(iri)))
+        pulled = data.pull(cfg, args.name or "", lambda iri: project.describe(URIRef(iri)),
+                           Vocabulary.of(project, cfg))
     except data.DataError as exc:
         print(exc, file=sys.stderr)
         return 1
     for p in pulled:
         where = cfg.rel(p.path)
+        for note in p.notes:
+            print(f"{p.source.name}: {note}", file=sys.stderr)
         if p.unchanged:
             print(f"{p.source.name}: {p.new}, unchanged.")
             continue
@@ -1361,7 +1366,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_external)
 
     s = sub.add_parser("data", help="pin the binding manifests of the data sources that use the vocabulary "
-                       "(data in ontology.yaml), and say what changed")
+                       "(data in ontology.yaml; a dbt project's manifest.json is read as one), and say what changed")
     s.add_argument("action", choices=["pull", "list"])
     s.add_argument("name", nargs="?", help="for pull: only this source (default: all)")
     s.set_defaults(func=cmd_data)

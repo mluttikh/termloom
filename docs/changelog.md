@@ -19,6 +19,11 @@ when they do.
   `termloom mcp`'s `get_context_pack` gives the same packs, byte for byte, and takes a `part`. See
   [Context packs](guides/engineers/agents.md#context-packs).
 
+- **dbt projects as data sources.** A data source can be a dbt project: `dbt` in `ontology.yaml`
+  points at its `manifest.json`. The data team writes what models and columns mean in dbt's own
+  `meta`, under `ontology`. termloom reads that, plus required columns, joins and codes from dbt's
+  tests and column types from `catalog.json`, as it reads varda's binding manifests. See
+  [dbt projects](guides/engineers/data.md#dbt-projects).
 - **Bindings proposed.** varda's new `varda bind suggest` proposes, with a reason for each, the
   bindings a data model leaves out: by name and synonym, by foreign-key joins, and by codes. See
   [Data that uses the vocabulary](guides/engineers/data.md).

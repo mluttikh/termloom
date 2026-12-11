@@ -1,0 +1,110 @@
+{
+ "metadata": {
+  "dbt_schema_version": "https://schemas.getdbt.com/dbt/catalog/v1.json"
+ },
+ "nodes": {
+  "model.acme_mart.dim_carrier": {
+   "metadata": {
+    "type": "VIEW",
+    "schema": "mart",
+    "name": "dim_carrier",
+    "database": "acme",
+    "comment": null,
+    "owner": null
+   },
+   "columns": {
+    "carrier_id": {
+     "type": "INTEGER",
+     "index": 1,
+     "name": "carrier_id",
+     "comment": null
+    },
+    "scac": {
+     "type": "VARCHAR",
+     "index": 2,
+     "name": "scac",
+     "comment": null
+    },
+    "carrier_name": {
+     "type": "VARCHAR",
+     "index": 3,
+     "name": "carrier_name",
+     "comment": null
+    }
+   }
+  },
+  "model.acme_mart.fct_shipment": {
+   "metadata": {
+    "type": "VIEW",
+    "schema": "mart",
+    "name": "fct_shipment",
+    "database": "acme",
+    "comment": null,
+    "owner": null
+   },
+   "columns": {
+    "shipment_number": {
+     "type": "INTEGER",
+     "index": 1,
+     "name": "shipment_number",
+     "comment": null
+    },
+    "tracking_number": {
+     "type": "VARCHAR",
+     "index": 2,
+     "name": "tracking_number",
+     "comment": null
+    },
+    "carrier_id": {
+     "type": "INTEGER",
+     "index": 3,
+     "name": "carrier_id",
+     "comment": null
+    },
+    "transport_mode_code": {
+     "type": "VARCHAR",
+     "index": 4,
+     "name": "transport_mode_code",
+     "comment": null
+    },
+    "total_gross_weight_kg": {
+     "type": "DECIMAL(2,1)",
+     "index": 5,
+     "name": "total_gross_weight_kg",
+     "comment": null
+    },
+    "load_batch": {
+     "type": "VARCHAR",
+     "index": 6,
+     "name": "load_batch",
+     "comment": null
+    },
+    "pallet_count": {
+     "type": "INTEGER",
+     "index": 7,
+     "name": "pallet_count",
+     "comment": null
+    }
+   }
+  },
+  "model.acme_mart.stg_shipments": {
+   "metadata": {
+    "type": "VIEW",
+    "schema": "mart",
+    "name": "stg_shipments",
+    "database": "acme",
+    "comment": null,
+    "owner": null
+   },
+   "columns": {
+    "shipment_id": {
+     "type": "INTEGER",
+     "index": 1,
+     "name": "shipment_id",
+     "comment": null
+    }
+   }
+  }
+ },
+ "sources": {}
+}
