@@ -45,8 +45,10 @@ const BUDGETS = {
   map: [150, "the Map of every term: its tree, layout and colours"],
   network: [4000, "the Network of every term and class: its links and layout (once, when the website is built)"],
   // 148 MB on Node 26 here, CI 150.0, when set at 160. The near-duplicate guard's index of every name (R7 part 2)
-  // added 6 MB: 158.6 here and 160.1 on CI (Node 26.13, December 2026). Room for V8 versions, not for growth.
-  heapMB: [165, "memory, in MB"],
+  // added 6 MB: 158.6 here and 160.1 on CI (Node 26.13, December 2026). Another Node.js (the publish job's
+  // default, before it used 26) measured 167.9 with the same code. 175 leaves about 10% for V8 versions and
+  // runners; a real regression (the model or an index kept twice) is tens of MB, and still fails.
+  heapMB: [175, "memory, in MB"],
 };
 
 const REFERENCE_MS = 45; // reference() on the laptop the budgets were set on
