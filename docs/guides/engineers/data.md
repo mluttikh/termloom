@@ -9,6 +9,13 @@ manifest**, `bindings.json`, with every release of the data.
 termloom reads those manifests. Then `termloom validate` knows which terms the data uses, so it can
 warn when a change would leave the data behind.
 
+The data team doesn't have to bind every table and column by hand. `varda bind suggest` proposes
+bindings from the vocabulary: by name and synonym, by the relationship a foreign key's join
+follows, and by the codes a column holds. Each proposal comes with its reason, and nothing is
+written until the team accepts it. See
+[Have bindings proposed](https://mluttikh.github.io/varda/binding/#have-bindings-proposed) in
+varda's guide.
+
 ## List the data sources
 
 Add each source to `ontology.yaml`:

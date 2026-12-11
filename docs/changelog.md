@@ -19,6 +19,10 @@ when they do.
   `termloom mcp`'s `get_context_pack` gives the same packs, byte for byte, and takes a `part`. See
   [Context packs](guides/engineers/agents.md#context-packs).
 
+- **Bindings proposed.** varda's new `varda bind suggest` proposes, with a reason for each, the
+  bindings a data model leaves out: by name and synonym, by foreign-key joins, and by codes. See
+  [Data that uses the vocabulary](guides/engineers/data.md).
+
 ### Changed
 
 - `get_context_pack` gives the module's context pack: one line per term, class and property, the
