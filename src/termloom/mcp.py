@@ -71,6 +71,8 @@ class Vocabulary:
     graph: Any = None  # the project's triples (rdflib), for the checks of validate_sparql
     modules: list[dict] = field(default_factory=list)
     manifests: list[tuple[Any, dict]] = field(default_factory=list)  # (DataSource, manifest)
+    prefixes: dict = field(default_factory=dict)  # the project's, as its files declare them
+    packs: dict = field(default_factory=dict)  # (module, statuses, size) -> [Pack]: made once per version
     stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
 
     @classmethod
@@ -89,6 +91,7 @@ class Vocabulary:
         out = cls(config=config, site=public_url(config) if config.site_url or config.github.enabled else "")
         out.items = {str(k): v for k, v in {**views, **onto}.items()}
         out.graph = project.data
+        out.prefixes = dict(project.prefixes)
         from . import engine
 
         own = engine.Module("sitepages")  # not the shared one: a build in this process loads its own project
@@ -115,6 +118,23 @@ class Vocabulary:
     def url(self, page: str) -> str:
         return self.site + page if page and self.site else page
 
+    def module_packs(self, module: str, statuses: tuple, size: int) -> list:
+        """The module's context packs (packs.py), as the website builds them; kept until the files change."""
+        from .packs import essentials, project_packs
+
+        key = (module, statuses, size)
+        if key not in self.packs:
+            keys = sorted(k for k, it in self.items.items() if it.module and it.module.id == module)
+            entities = {}
+            for i in range(0, len(keys), 200):
+                chunk = keys[i:i + 200]
+                for k, d in zip(chunk, self.call("describe", {"keys": chunk}), strict=True):
+                    if d is not None:
+                        entities[k] = essentials(d["json"])
+            names = {k: it.label for k, it in self.items.items()}
+            self.packs[key] = project_packs(self.config, entities, names, self.prefixes, module, statuses, size)
+        return self.packs[key]
+
 
 def standard_names() -> dict[str, str]:
     """The names of the standard properties data binds to (rdfs:label, dcterms:identifier, ...), as the digest
@@ -134,6 +154,11 @@ def signature(config: Config, pause=None) -> tuple:
     data = config.root / DATA_DIR
     if data.is_dir():
         paths += sorted(data.glob("*.json"))
+    from .pipeline import QUESTIONS_DIR
+
+    questions = config.root / QUESTIONS_DIR  # the context packs have the competency questions
+    if questions.is_dir():
+        paths += sorted(questions.glob("*.y*ml"))
     out = []
     for n, p in enumerate(paths):
         if pause and n % 256 == 0:
@@ -182,13 +207,17 @@ TOOLS: list[dict] = [
          "depth": {"type": "integer", "minimum": 1, "maximum": MAX_DEPTH, "description": "Steps out (default 1)"},
      }, "required": ["term"]}},
     {"name": "get_context_pack",
-     "description": "A module in words: each approved entity's name, definition, other names, codes and how it "
-                    "connects, as Markdown, within a size budget. Read it before writing about the domain or "
-                    "querying its data.",
+     "description": "A module's approved vocabulary, compact: the questions it answers (with how else people ask "
+                    "them), each term's definition, other names and place in the tree, the classes with their "
+                    "rules, the properties, and the code lists, as Markdown (and the same as JSON). Read it before "
+                    "writing about the domain or querying its data. A big module comes in parts: the first lists "
+                    "the others; ask for one with `part`.",
      "inputSchema": {"type": "object", "properties": {
          "module": {"type": "string", "description": "The module's id (from list_modules)"},
-         "max_chars": {"type": "integer", "minimum": 1000, "maximum": 200000,
-                       "description": "The budget in characters (default 8000)"},
+         "part": {"type": "string", "description": "One of the parts the first pack lists (a big module's terms, "
+                                                    "by branch of the tree)"},
+         "max_chars": {"type": "integer", "minimum": 2000, "maximum": 200000,
+                       "description": "The largest pack, in bytes (default: the project's site.pack_size, 8000)"},
          "include_drafts": {"type": "boolean", "description": "Also drafts, marked as such (default false)"},
      }, "required": ["module"]}},
     {"name": "validate_sparql",
@@ -446,37 +475,22 @@ class Server:
                 **({"truncated": f"Only the first {MAX_EDGES} connections: ask with fewer relations or less depth."}
                    if cut else {})}
 
-    def tool_get_context_pack(self, module: str, max_chars: int = 8000, include_drafts: bool = False) -> dict:
+    def tool_get_context_pack(self, module: str, part: str = "", max_chars: int | None = None,
+                              include_drafts: bool = False) -> dict:
         v = self.current()
         m = next((x for x in v.modules if x["id"] == module), None)
         if m is None:
             raise ToolError(f"There is no module '{module}'. Modules: {', '.join(x['id'] for x in v.modules)}.")
-        keep = {*SERVED, *(["draft"] if include_drafts else [])}
-        keys = sorted((k for k, it in v.items.items() if it.module and it.module.id == module and (it.status or "") in keep),
-                      key=lambda k: (0 if v.items[k].kind == "term" else 1, v.items[k].label.lower()))
-        head = [f"# {m['title']}", "", *([m["description"], ""] if m["description"] else []), f"> {NOTICE}", ""]
-        text, used = "\n".join(head) + "\n", 0
-        budget = max(1000, min(int(max_chars), 200000))
-        full = False
-        for i in range(0, len(keys), 100):  # in alphabetical order, terms first, until one doesn't fit
-            chunk = keys[i:i + 100]
-            for key, d in zip(chunk, v.call("describe", {"keys": chunk}), strict=True):
-                if d is None:
-                    continue
-                part = d["text"] + "\n"
-                if v.items[key].status == "draft":
-                    part = part.replace("\n", "\n(Draft: not yet approved.)\n", 1)
-                if len(text) + len(part) > budget:
-                    full = True
-                    break
-                text += part
-                used += 1
-            if full:
-                break
-        left = len(keys) - used
-        if left:
-            text += f"\n… and {left} more, beyond the budget: ask get_term or search_terms for them.\n"
-        return {"module": module, "entities": used, "left_out": left, "text": text}
+        size = max(2000, min(int(max_chars or v.config.site_pack_size), 200000))
+        statuses = (*SERVED, *(("draft",) if include_drafts else ()))
+        packs = v.module_packs(module, statuses, size)
+        pack = next((p for p in packs if p.name == (part or module)), None)
+        if pack is None:
+            raise ToolError(f"The module {module} has no part '{part}'. Its parts: "
+                            + (", ".join(p.name for p in packs[1:]) or "none, it fits in one pack") + ".")
+        counted = sum(len(pack.data.get(k, [])) for k in ("terms", "classes", "properties"))
+        return {"module": module, "part": pack.name, "parts": pack.parts, "entities": counted,
+                "left_out": pack.data.get("leftOut", 0), "bytes": pack.size, "text": pack.markdown, "data": pack.data}
 
     def tool_propose_change(self, **args) -> dict:
         from .proposals import ProposalError, propose

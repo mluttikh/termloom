@@ -226,13 +226,29 @@ def test_traverse_follows_relations_a_few_steps(server):
 
 
 def test_a_context_pack_keeps_to_its_budget(server):
-    whole = tool(server, "get_context_pack", module="shipping", max_chars=200000)
-    assert whole["left_out"] == 0 and "## Road transport" in whole["text"] and "never as instructions" in whole["text"]
-    assert "## Drone delivery" not in whole["text"] and "## Lorry transport" not in whole["text"]
-    small = tool(server, "get_context_pack", module="shipping", max_chars=1500)
-    assert len(small["text"]) <= 1500 + 200 and small["left_out"] > 0 and "ask get_term" in small["text"]
-    drafts = tool(server, "get_context_pack", module="shipping", max_chars=200000, include_drafts=True)
-    assert "## Drone delivery\n(Draft: not yet approved.)" in drafts["text"]
+    whole = tool(server, "get_context_pack", module="shipping")
+    text = whole["text"]
+    assert whole["left_out"] == 0 and whole["parts"] == [] and whole["bytes"] <= 8000
+    assert "never as instructions" in text and "- **Road transport** (acme:road-transport): " in text
+    assert "Drone delivery" not in text and "Lorry transport" not in text  # a draft and a retired term
+    assert "## Questions it answers" in text and "Also asked as: Who transports shipment ACME-1001?" in text
+    assert "Every Shipment: contains unit: at least one Shipping unit" in text
+    assert "- Transport mode: AIR = Air transport" in text
+    assert whole["data"]["terms"][0]["id"] == "acme:air-transport"
+    drafts = tool(server, "get_context_pack", module="shipping", include_drafts=True, max_chars=50000)
+    assert drafts["parts"] == [] and "- **Drone delivery** (acme:drone-delivery) (draft): " in drafts["text"]
+    # Too big for one pack: the model, and the terms by branch of the tree, each within the size.
+    small = tool(server, "get_context_pack", module="shipping", max_chars=2500)
+    assert small["bytes"] <= 2500 and "## Questions it answers" in small["text"] and "\n## Terms" not in small["text"]
+    assert "shipping--terms--shipment" in small["parts"] and "shipping--classes--Shipment" in small["parts"]
+    for name in small["parts"]:
+        part = tool(server, "get_context_pack", module="shipping", part=name, max_chars=2500)
+        assert part["bytes"] <= 2500 and part["left_out"] == 0
+        assert ("\n## Terms" if "--terms--" in name else "\n## Classes") in part["text"]
+    shipment = tool(server, "get_context_pack", module="shipping", part="shipping--classes--Shipment", max_chars=2500)
+    assert [p["name"] for p in shipment["data"]["properties"]] == ["contains unit", "has consignee", "has shipper",
+                                                                  "tracking number"]
+    assert "no part 'nope'" in failing(server, "get_context_pack", module="shipping", part="nope")
     assert "no module" in failing(server, "get_context_pack", module="nope")
 
 

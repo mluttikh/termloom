@@ -52,6 +52,8 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("site.network", "false", "`true` adds the *Network* to the website: every term and class as a dot, linked as "
      "they are connected and grouped by module, coloured for what needs attention. It is laid out when the website "
      "is built, which takes a few seconds for a big project."),
+    ("site.pack_size", "8000", "The largest context pack (`packs/<module>.md` on the website, `get_context_pack` in "
+     "`termloom mcp`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch."),
     ("ontology.iri", "<base_iri>ontology/", "Namespace of the ontology's classes and properties: a class's IRI is "
      "this + its id, e.g. `…/def/ontology/Pallet`. Must end with `/` or `#`. Choose it before adding the first "
      "class."),
@@ -342,6 +344,7 @@ class Config:
     site_url: str = ""
     site_publishing: str = "branch"  # branch: gh-pages branch with previews; actions: official site only
     site_network: bool = False  # the Network on the website (network.html)
+    site_pack_size: int = 8000  # bytes: the largest context pack (packs.py); a bigger module is split
     feedback: FeedbackConfig = field(default_factory=FeedbackConfig)
     review: ReviewConfig = field(default_factory=ReviewConfig)
     ontology: OntologyConfig = field(default_factory=OntologyConfig)
@@ -580,6 +583,7 @@ def load_config(root: Path | None = None) -> Config:
         site_url=str(site.get("url", "")),
         site_publishing=_publishing(site.get("publishing", "branch")),
         site_network=site.get("network", False) is True,
+        site_pack_size=_pack_size(site.get("pack_size", 8000)),
         feedback=FeedbackConfig(endpoint=str(fb.get("endpoint", "") or ""),
                                 turnstile_site_key=str(fb.get("turnstile_site_key", "") or ""),
                                 notify=bool(fb.get("notify", False))),
@@ -592,6 +596,16 @@ def load_config(root: Path | None = None) -> Config:
         ai=ai_config,
         ai_readiness=ai_readiness,
     )
+
+
+def _pack_size(value) -> int:
+    try:
+        size = int(value)
+    except (TypeError, ValueError):
+        size = 0
+    if size < 2000:
+        raise ConfigError("site.pack_size is the largest context pack in bytes, 2000 or more, such as 8000")
+    return size
 
 
 def _ai_readiness(raw) -> AIReadinessConfig:

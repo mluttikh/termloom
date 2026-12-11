@@ -51,6 +51,9 @@ Classes and properties are under `o/`, individuals under `i/`. Each page links t
   definitions, status and replacement, broader terms, domains and ranges;
 - `llms.txt` ([llmstxt.org](https://llmstxt.org)): what the vocabulary is and where to find what, for
   language models; `llms-full.txt` has every term, class and property in words;
+- `packs/<module>.md` and `.json`: each module's [context pack](../engineers/agents.md#context-packs), its
+  approved vocabulary within a size (`site.pack_size`, 8,000 bytes), for an assistant to read first; a big
+  module's packs come in parts, by branch;
 - `.htaccess`: on an Apache server, a page's address without `.html` gives what the client asks for,
   so `curl -H "Accept: text/turtle" <website>/c/pallet` gives the Turtle. Other hosts (GitHub Pages)
   ignore it; the files themselves are always there.

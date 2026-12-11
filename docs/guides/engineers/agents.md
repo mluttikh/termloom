@@ -48,7 +48,7 @@ then: the server notices changed files and answers from them at the next questio
 | `search_terms` | Terms, classes, properties and individuals matching what was typed: names, other names, identifiers and definitions, a typo allowed |
 | `get_term` | One entity as its page on the website has it, the names of what it refers to, and the tables, columns and codes that hold it |
 | `traverse` | What an entity is connected to, up to three steps out: broader, narrower, related, classes, superclasses, domains, ranges and more |
-| `get_context_pack` | A module in words, within a size budget: for the assistant to read before it writes about the domain |
+| `get_context_pack` | A module's context pack: what the assistant reads before it writes about the domain (see below) |
 | `validate_sparql` | Whether a query parses, whether every IRI of the vocabulary in it exists and is still in use, and whether its properties are used with the classes their domains and ranges allow |
 | `list_tables` | The tables of the data sources, with what a row of each is |
 | `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, and what it joins |
@@ -56,6 +56,31 @@ then: the server notices changed files and answers from them at the next questio
 
 The answers are the website's: `get_term` gives what the entity's `<page>.json` has, and every name is the
 one its page shows. So an assistant and a person reading the website see the same vocabulary.
+
+## Context packs
+
+A context pack is a module's approved vocabulary, compact enough for an assistant to keep in mind: the
+questions the module answers (with how else people ask them, the [first questions](competency-questions.md#how-else-people-ask-it)
+on top), and each term, class and property in one line: its name, its identifier, its definition, its
+other names, what it is a kind of, the class that models a term, a class's rules and keys, a property's
+domain and range. The code lists close it. A pack keeps to a size, 8,000 bytes unless `site.pack_size`
+says otherwise, or the assistant asks with `max_chars`.
+
+A module too big for one pack comes in parts. The first has its questions, its code lists and the
+properties that belong to no class, and lists the other parts; each other part is a branch of a tree: a
+top term with the terms below it, or a top class with the classes below it and their properties. A branch
+too big for one part keeps its top and what is right below it, and lists its deeper branches, each a part
+of its own. Ask for one with `part`:
+
+```text
+get_context_pack(module="shipping")                              # the first, with the list of parts
+get_context_pack(module="shipping", part="shipping--terms--shipment")
+```
+
+The website has the same packs, as `packs/<module>.md` and `packs/<module>.json` (and one file per part),
+and `llms.txt` links to them. Pack and part are made from the same files the same way, so a pack from the
+server and the one on the website are the same, byte for byte. Drafts are left out unless the assistant
+asks with `include_drafts`, and then each is marked *(draft)*.
 
 ## Drafts and retired terms
 

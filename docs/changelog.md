@@ -12,6 +12,17 @@ when they do.
   answers*, the first questions on top, with their phrasings; `api/m/<module>.json` has them too. Two
   questions that share a wording is a warning. See
   [Competency questions](guides/engineers/competency-questions.md#how-else-people-ask-it).
+- **Context packs.** Each module's approved vocabulary, compact, for an AI assistant to read before it
+  writes about the domain or queries its data: its questions, terms, classes, properties and code lists,
+  within a size (`site.pack_size`, 8,000 bytes by default). A big module comes in parts, by branch of its
+  trees. The website writes them to `packs/` and links them from `llms.txt` and `api/index.json`;
+  `termloom mcp`'s `get_context_pack` gives the same packs, byte for byte, and takes a `part`. See
+  [Context packs](guides/engineers/agents.md#context-packs).
+
+### Changed
+
+- `get_context_pack` gives the module's context pack: one line per term, class and property, the
+  module's questions first, and the parts of a big module instead of leaving terms out.
 
 ## 0.1.0 (2026-12-11)
 

@@ -26,6 +26,7 @@ from . import __version__
 from .codes import codes_of
 from .config import CONFIG_FILE, STAGES, Config, Module
 from .history import contributors, project_history
+from .packs import essentials
 from .project import SITE_MARKER, LoadedProject, is_tombstone, status_of
 from .turtle import serialize, to_jsonld
 
@@ -414,6 +415,26 @@ class SiteBuilder:
         tops = [build(c, {c}) for c in members if is_top(c) and not is_tombstone(self.g, c)]
         return sorted(tops, key=lambda n: n.ref.label.lower())
 
+    # -- context packs -------------------------------------------------------------
+    def write_packs(self, items: dict, packdata: dict) -> list:
+        """packs/<module>.md and .json (packs.py), from the entities' JSON pages as this build wrote them (what
+        `packdata` doesn't have yet is read from the page's JSON file, and kept there)."""
+        from .packs import project_packs, write
+
+        entities = {}
+        for key, v in items.items():
+            k = str(key)
+            if k not in packdata:
+                path = self.out / (v.url[: -len(".html")] + ".json")
+                if not path.is_file():
+                    continue
+                packdata[k] = essentials(json.loads(path.read_text(encoding="utf-8")))
+            entities[k] = packdata[k]
+        names = {str(k): v.label for k, v in items.items()}
+        packs = project_packs(self.cfg, entities, names, self.p.prefixes)
+        write(self.out, packs)
+        return packs
+
     # -- readiness for data and AI ------------------------------------------------
     def module_ai_readiness(self, ai: dict, module: Module, root: str, tree: list[TreeNode]) -> dict | None:
         """What a module's page shows of its readiness for data and AI (editor/aiready.js): its score, per
@@ -625,6 +646,9 @@ class SiteBuilder:
             self.remove_pages(record, state)
         texts = {k: t for k, t in (record or {}).get("texts", {}).items() if k in state["urls"]}
         deps = {k: d for k, d in (record or {}).get("deps", {}).items() if k in state["urls"]}
+        # What the context packs use of each page (packs.essentials), kept between builds: unchanged pages
+        # aren't read again.
+        packdata = {k: d for k, d in (record or {}).get("packdata", {}).items() if k in state["urls"]}
         self.rendered = 0
         # The map's data is made again when a file changed (or it isn't there yet), with the pages.
         new_map = record is None or state["files"] != record.get("files") or not (self.out / "map").is_dir()
@@ -644,6 +668,7 @@ class SiteBuilder:
                     for ext in ("json", "ttl", "jsonld"):
                         stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
                     texts[str(key)], deps[str(key)] = page["text"], page["deps"]
+                    packdata[str(key)] = essentials(json.loads(page["json"]))
             if new_map:  # with the map: the saved pictures (a view changing builds it all, see fingerprint)
                 self.write_map_data(pages, items)
                 self.write_picture_views(pages, items)
@@ -663,7 +688,8 @@ class SiteBuilder:
             for key in items:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
-        self.write_machine_files(modules, views, onto, downloads, picker, questions)
+        packs = self.write_packs(items, packdata)
+        self.write_machine_files(modules, views, onto, downloads, picker, questions, packs)
         shutil.rmtree(self.out / "data", ignore_errors=True)  # a source that is gone, or shows less: its pages too
         self.datasite.write()
         from .digest import write as write_digest
@@ -684,7 +710,7 @@ class SiteBuilder:
 
             write_editor(self.cfg, self.out / "edit", ready)
         if self.cache and not self.preview:
-            self.save_record({**state, "texts": texts, "deps": deps})
+            self.save_record({**state, "texts": texts, "deps": deps, "packdata": packdata})
         return len(views)
 
     # -- building on the last build --------------------------------------------------------------------
@@ -978,7 +1004,7 @@ class SiteBuilder:
         self.render("map.html", "map.html", has_classes=(self.out / "map" / "classes.js").exists())
 
     def write_machine_files(self, modules: list[dict], views: dict, onto: dict, downloads: list[dict],
-                            picker: dict | None = None, questions: dict | None = None) -> None:
+                            picker: dict | None = None, questions: dict | None = None, packs: list | None = None) -> None:
         """For programs and language models: api/index.json and api/m/<module>.json (every module, with each
         term's page and data), llms.txt (llmstxt.org) and .htaccess (content negotiation on Apache)."""
         site = self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""
@@ -993,7 +1019,8 @@ class SiteBuilder:
         api.mkdir(parents=True, exist_ok=True)
         index = {"title": self.cfg.title, "description": self.cfg.description or None, "version": self.cfg.version or None,
                  "site": site or None, "modules": [], "downloads": [f"downloads/{d['name']}" for d in downloads],
-                 "llms": "llms.txt", "digest": "api/digest.json", "readiness": "api/readiness.json"}
+                 "llms": "llms.txt", "digest": "api/digest.json", "readiness": "api/readiness.json",
+                 "packs": [f"packs/{p.name}.json" for p in packs or []]}
         if picker:
             index["picker"] = {"script": "assets/picker.js", "page": "picker.html", "modules": picker}
         everything = sorted([*views.values(), *onto.values()], key=lambda v: (v.label.lower(), v.url))
@@ -1036,6 +1063,12 @@ class SiteBuilder:
         lines += [f"- [{d['label']}]({site}downloads/{d['name']}): everything" for d in downloads]
         lines += [f"- [API]({site}api/index.json): every module, with each term's page and data (JSON)",
                   f"- [Every term in words]({site}llms-full.txt): names, definitions and how they connect, as text", ""]
+        if packs:
+            lines += ["## Context packs", "",
+                      "Each module's approved vocabulary, compact (at most "
+                      f"{self.cfg.site_pack_size:,} bytes each): read the one for the domain at hand first.", ""]
+            lines += [f"- [{p.title}]({site}packs/{p.name}.md)" + (" (JSON: " f"{site}packs/{p.name}.json)") for p in packs]
+            lines.append("")
         lines += self.datasite.llms(site)
         (self.out / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
         (self.out / ".htaccess").write_text(HTACCESS, encoding="utf-8")
