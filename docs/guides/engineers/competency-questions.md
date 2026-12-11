@@ -77,6 +77,27 @@ yet (–).
 The same file holds the module's [test cards](test-cards.md): plain sentences about what the
 model itself must say, such as *Every Pallet is a Shipping unit*.
 
+## How else people ask it
+
+People ask the same question in different words, and an AI assistant that answers questions about the data
+does better when it has seen a few of them. Add them as `phrasings`, two to four is plenty; mark the
+questions a newcomer should start with as `onboarding`:
+
+```yaml
+- question: Which carrier handles shipment ACME-1001?
+  phrasings:
+    - "Who transports shipment ACME-1001?"
+    - "Which company carries ACME-1001?"
+  onboarding: true
+  query: |
+    SELECT ?carrier WHERE { ?s acmeo:trackingNumber "ACME-1001" ; acmeo:hasCarrier ?carrier }
+```
+
+Put each phrasing in quotes: a question mark or colon can otherwise confuse YAML. The module's page lists
+the questions it answers under *Questions this module answers*, the `onboarding` ones first (*start here*),
+each with its phrasings; `api/m/<module>.json` has them too, for tools. A wording that two questions share
+is a warning: someone asking it couldn't be told which question is meant.
+
 ## Tips
 
 - Start with the questions, before the classes. Ask the domain experts what they need to find out,

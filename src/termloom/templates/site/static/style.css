@@ -292,6 +292,9 @@ ul.changes p { margin: 6px 0 0; }
 .readiness { margin: 14px 0 6px; padding: 10px 16px; }
 .readiness summary { cursor: pointer; }
 .readiness h2 { font-size: 0.95rem; margin: 12px 0 4px; }
+.answers { padding-left: 1.2em; }
+.answers li { margin: 6px 0; }
+.answers .chip { padding: 0 8px; margin: 0 4px 0 0; font-size: 0.8rem; }
 .checks { list-style: none; padding: 0; margin: 4px 0; }
 .checks li { margin: 3px 0; padding-left: 1.4em; text-indent: -1.4em; }
 .checks .mark { display: inline-block; width: 1.4em; text-indent: 0; font-weight: 700; }

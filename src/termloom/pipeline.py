@@ -34,8 +34,11 @@ def next_stage(module: Module) -> str | None:
 
 def question_checks(project: LoadedProject, add, results: dict | None = None) -> None:
     """Problems with the competency questions: files that can't be read, and questions not answered."""
-    for q in load_questions(project.config)[1]:
+    questions, problems = load_questions(project.config)
+    for q in problems:
         add("error", "competency-question", None, q)
+    for w in repeated_wordings(questions):
+        add("warning", "competency-question", None, w)
     for m, rs in (results if results is not None else run_questions(project)).items():
         for r in rs:
             if r.status == "fail":
@@ -173,6 +176,8 @@ class Question:
     query: str = ""
     expect: object = "some"  # "some", "none", or a list of identifiers that must be among the answers
     data: list[str] = field(default_factory=list)  # example data files, relative to the project
+    phrasings: list[str] = field(default_factory=list)  # other ways people ask it (2-4 is plenty)
+    onboarding: bool = False  # a good first question for someone new to the module
 
 
 @dataclass
@@ -185,9 +190,13 @@ class Result:
     query: str = ""
     generated: bool = False  # the query is termloom's, from the question's form (editor/questions.js)
     notes: list[str] = field(default_factory=list)  # what the question presupposes that isn't so
+    phrasings: list[str] = field(default_factory=list)
+    onboarding: bool = False
 
     def to_dict(self) -> dict:
-        return {"question": self.question, "status": self.status, "detail": self.detail}
+        return {"question": self.question, "status": self.status, "detail": self.detail,
+                **({"phrasings": self.phrasings} if self.phrasings else {}),
+                **({"onboarding": True} if self.onboarding else {})}
 
 
 def _question_files(cfg: Config, problems: list[str], texts: dict[str, str] | None = None):
@@ -256,9 +265,36 @@ def load_questions(cfg: Config) -> tuple[list[Question], list[str]]:
             if missing:
                 problems.append(f"{rel}, question {i}: the example data {', '.join(missing)} doesn't exist.")
                 continue
-            questions.append(Question(module, rel, str(item["question"]).strip(), str(item.get("query") or "").strip(),
-                                      expect, data))
+            phrasings = item.get("phrasings") or []
+            if isinstance(phrasings, str):
+                phrasings = [phrasings]
+            if not isinstance(phrasings, list) or not all(isinstance(x, str) and x.strip() for x in phrasings):
+                problems.append(f"{rel}, question {i}: 'phrasings' is a list of other ways to ask it.")
+                continue
+            onboarding = item.get("onboarding", False)
+            if not isinstance(onboarding, bool):
+                problems.append(f"{rel}, question {i}: 'onboarding' is true or false.")
+                continue
+            text = str(item["question"]).strip()
+            phrasings = list(dict.fromkeys(x.strip() for x in phrasings if x.strip().lower() != text.lower()))
+            questions.append(Question(module, rel, text, str(item.get("query") or "").strip(), expect, data,
+                                      phrasings, onboarding))
     return questions, problems
+
+
+def repeated_wordings(questions: list[Question]) -> list[str]:
+    """Wordings (a question or one of its phrasings) that two questions of a module share: an assistant
+    that reads them can't tell which question is meant."""
+    seen: dict[tuple[str, str], str] = {}
+    out = []
+    for q in questions:
+        for text in [q.question, *q.phrasings]:
+            key = (q.module, " ".join(text.lower().split()))
+            if key in seen and seen[key] != q.question:
+                out.append(f"{q.file}: \"{text}\" is a wording of both \"{seen[key]}\" and \"{q.question}\". "
+                           "Keep it for one of them.")
+            seen.setdefault(key, q.question)
+    return out
 
 
 def example_files(cfg: Config) -> set[Path]:
@@ -280,7 +316,8 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
     questions = load_questions(cfg)[0]
     forms = _question_forms(project, [q.question for q in questions if not q.query])
     for q in questions:
-        r = Result(q.question, q.file, "open", "no query yet", q.data, q.query)
+        r = Result(q.question, q.file, "open", "no query yet", q.data, q.query, phrasings=q.phrasings,
+                   onboarding=q.onboarding)
         out[q.module].append(r)
         needs_data = False
         if not q.query:

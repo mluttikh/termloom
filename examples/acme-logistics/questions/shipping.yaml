@@ -2,6 +2,10 @@
 # by `termloom validate` on every change. See the guide "Competency questions".
 
 - question: Which kinds of shipping unit are there?
+  phrasings:
+    - "What can goods be shipped in?"
+    - "Which shipping units do we use?"
+  onboarding: true
   query: SELECT ?unit WHERE { ?unit rdfs:subClassOf acmeo:ShippingUnit }
   expect: [Pallet, Parcel, Container]
 
@@ -10,6 +14,10 @@
   expect: [Shipper, Consignee, Carrier]
 
 - question: Which carrier handles shipment ACME-1001?
+  phrasings:
+    - "Who transports shipment ACME-1001?"
+    - "Which company carries ACME-1001?"
+  onboarding: true
   query: |
     SELECT ?carrier WHERE { ?s acmeo:trackingNumber "ACME-1001" ; acmeo:hasCarrier ?carrier }
   expect: [https://example.org/acme/data/speedy-freight]
@@ -21,6 +29,8 @@
   data: examples/shipments.ttl
 
 - question: Which shipments weigh more than 100 kg?
+  phrasings:
+    - "Which shipments are heavier than 100 kilograms?"
   query: |
     SELECT ?s WHERE { ?s acmeo:grossWeight ?w . FILTER(?w > 100) }
   expect: [https://example.org/acme/data/S-1001]

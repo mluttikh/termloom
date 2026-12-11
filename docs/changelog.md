@@ -3,6 +3,16 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Added
+
+- **How else people ask a question.** A competency question can list `phrasings`, other ways people ask
+  it, and be marked `onboarding`, a good first question. Module pages list *Questions this module
+  answers*, the first questions on top, with their phrasings; `api/m/<module>.json` has them too. Two
+  questions that share a wording is a warning. See
+  [Competency questions](guides/engineers/competency-questions.md#how-else-people-ask-it).
+
 ## 0.1.0 (2026-12-11)
 
 The first release on PyPI: `pip install termloom`. New projects' workflows install `termloom~=0.1.0`

@@ -219,3 +219,56 @@ def test_questions_without_a_query_are_read_from_their_form(project_dir):
     assert [i.severity for i in infos] == ["info"] and "carry dangerous goods" in infos[0].message
     check = next(c for c in readiness(load_project(cfg))["fleet"].checks if c.text.startswith("Every competency question"))
     assert check.detail == "2 of 5 answered"
+
+
+def test_questions_have_phrasings_and_first_questions(project_dir, tmp_path_factory):
+    import json
+
+    from termloom.cli import main
+    from termloom.pipeline import load_questions
+
+    (project_dir / "questions").mkdir()
+    (project_dir / "questions" / "fleet.yaml").write_text(
+        "- question: Which kinds of vehicle are there?\n"
+        "  phrasings:\n    - \"What vehicles do we have?\"\n    - \"Which kinds of vehicle are there?\"\n"
+        "  onboarding: true\n"
+        "  query: SELECT ?k WHERE { ?k skos:broader t:vehicle }\n"
+        "- question: Which trucks are there?\n  phrasings: \"What trucks do we have?\"\n"
+        "  query: SELECT ?k WHERE { ?k skos:broader t:truck }\n  expect: none\n"
+        "- question: Who maintains a vehicle?\n")
+    cfg = load_config(project_dir)
+    qs, problems = load_questions(cfg)
+    assert not problems
+    # The question itself isn't one of its phrasings; one phrasing may be written without a list.
+    assert [(q.phrasings, q.onboarding) for q in qs] == [(["What vehicles do we have?"], True),
+                                                         (["What trucks do we have?"], False), ([], False)]
+    assert not [i for i in validate(load_project(cfg)) if i.rule == "competency-question" and i.severity != "info"]
+
+    out = tmp_path_factory.mktemp("site")
+    assert main(["-C", str(project_dir), "build", "--out", str(out)]) == 0
+    page = (out / "m" / "fleet.html").read_text()
+    answers = page[page.index('id="answers"'):page.index("</ul>", page.index('id="answers"'))]
+    # The answered questions only, the first for newcomers first, with how else people ask them.
+    assert answers.index("Which kinds of vehicle") < answers.index("Which trucks") and "Who maintains" not in answers
+    assert "start here" in answers and "Also asked as: “What vehicles do we have?”" in answers
+    data = json.loads((out / "api" / "m" / "fleet.json").read_text())
+    assert data["questions"][0] == {"question": "Which kinds of vehicle are there?", "onboarding": True,
+                                    "phrasings": ["What vehicles do we have?"], "answered": True}
+    assert data["questions"][2]["answered"] is False
+
+
+def test_phrasings_are_checked(project_dir):
+    (project_dir / "questions").mkdir()
+    (project_dir / "questions" / "fleet.yaml").write_text(
+        "- question: Which trucks are there?\n  phrasings: [1, 2]\n"
+        "- question: Which vans are there?\n  onboarding: yes please\n"
+        "- question: Which vehicles are there?\n  phrasings:\n    - \"Which drivers are there?\"\n"
+        "- question: Which drivers are there?\n")
+    issues = [i for i in validate(load_project(load_config(project_dir))) if i.rule == "competency-question"]
+    errors = [i.message for i in issues if i.severity == "error"]
+    assert any("question 1: 'phrasings' is a list" in m for m in errors)
+    assert any("question 2: 'onboarding' is true or false" in m for m in errors)
+    # One wording for two questions: an assistant couldn't tell which is meant. A warning, not an error.
+    [repeated] = [i for i in issues if i.severity == "warning"]
+    assert '"Which drivers are there?" is a wording of both "Which vehicles are there?" and "Which drivers' \
+        in repeated.message

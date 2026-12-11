@@ -145,6 +145,13 @@ class TreeNode:
     children: list["TreeNode"]
 
 
+def answered_questions(results: list) -> list:
+    """The questions a module answers (its competency questions that pass), the first ones for newcomers
+    (onboarding) first, for "Questions this module answers" on its page."""
+    passed = [r for r in results if r.status == "pass"]
+    return sorted(passed, key=lambda r: not r.onboarding)
+
+
 def badge(label: str, score: float | None, minimum: float | None = None) -> str:
     """A badge (as shields.io draws them) with a score: green from 90%, yellow from 70%, else red; red too
     below the project's minimum."""
@@ -605,6 +612,7 @@ class SiteBuilder:
             tree = self.tree(m, "../")
             self.render("module.html", f"m/{m.id}.html", module=m, tree=tree, count=item["count"],
                         ai=self.module_ai_readiness(ai, m, "../", tree), readiness=ready.get(m.id), questions=questions.get(m.id, []), tests=cards.get(m.id, []),
+                        answers=answered_questions(questions.get(m.id, [])),
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
                         sheet=sheet)
@@ -655,7 +663,7 @@ class SiteBuilder:
             for key in items:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
-        self.write_machine_files(modules, views, onto, downloads, picker)
+        self.write_machine_files(modules, views, onto, downloads, picker, questions)
         shutil.rmtree(self.out / "data", ignore_errors=True)  # a source that is gone, or shows less: its pages too
         self.datasite.write()
         from .digest import write as write_digest
@@ -970,7 +978,7 @@ class SiteBuilder:
         self.render("map.html", "map.html", has_classes=(self.out / "map" / "classes.js").exists())
 
     def write_machine_files(self, modules: list[dict], views: dict, onto: dict, downloads: list[dict],
-                            picker: dict | None = None) -> None:
+                            picker: dict | None = None, questions: dict | None = None) -> None:
         """For programs and language models: api/index.json and api/m/<module>.json (every module, with each
         term's page and data), llms.txt (llmstxt.org) and .htaccess (content negotiation on Apache)."""
         site = self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""
@@ -996,7 +1004,11 @@ class SiteBuilder:
                 return [entry(v) for v in everything if v.kind in kinds and v.module and v.module.id == module_id]
 
             data = {"id": m.id, "title": m.title, "page": f"m/{m.id}.html", "terms": mine({"term"}), "classes": mine({"class"}),
-                    "properties": mine({"object", "datatype", "annotation"}), "individuals": mine({"individual"})}
+                    "properties": mine({"object", "datatype", "annotation"}), "individuals": mine({"individual"}),
+                    # The competency questions, as people ask them (the first for newcomers marked), and
+                    # whether the module answers each: for assistants that pick a question to start from.
+                    "questions": [{"question": r.question, "phrasings": r.phrasings, "onboarding": r.onboarding,
+                                   "answered": r.status == "pass"} for r in (questions or {}).get(m.id, [])]}
             (api / f"{m.id}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             index["modules"].append({"id": m.id, "title": m.title, "page": f"m/{m.id}.html", "json": f"api/m/{m.id}.json",
                                      **{k: len(data[k]) for k in ("terms", "classes", "properties", "individuals")}})

@@ -380,7 +380,10 @@ def cmd_readiness(args) -> int:
         if qs:
             print("  Competency questions")
             for q in qs:
-                print(f"    {marks[q.status]} {q.question}" + ("" if q.status == "pass" else f" ({q.detail})"))
+                print(f"    {marks[q.status]} {q.question}" + (" (start here)" if q.onboarding else "")
+                      + ("" if q.status == "pass" else f" ({q.detail})"))
+                if q.phrasings:
+                    print("        also asked as: " + " · ".join(q.phrasings))
         if r.next:
             print(f"  {'Ready' if r.ready else 'Not yet ready'} for the {STAGES[r.next].lower()} stage."
                   + (" Change the module's stage in ontology.yaml." if r.ready else ""))
