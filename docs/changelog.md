@@ -14,6 +14,12 @@ termloom is in early development. It has no releases yet: install it from the `m
   AI* until a person edits the text. A new pull-request check, `termloom provenance check`, fails when AI text
   arrives without a record; `termloom provenance list` and `prune` show and tidy the records. See
   [AI suggestions](guides/engineers/ai.md#where-ai-text-came-from).
+- **Ready for data and AI.** `termloom readiness --ai` checks every term, class and property: a
+  definition, a name without abbreviations, other names that belong to it alone, a datatype for values, an
+  owner, an approved status, and AI-drafted text a person has checked. It scores each module; a minimum in
+  `ontology.yaml` (`readiness.ai`) makes the *Ontology checks* workflow fail below it. In the editor, a
+  module's page shows the gaps, each a link to Find and filter, which has a *Ready for AI* filter. See
+  [Ready for data and AI](guides/stewards/ready-for-ai.md).
 - **The yield of AI suggestions.** `termloom provenance yield` shows, for each of the seven kinds of
   suggestion, how much of what the AI answered passed termloom's checks, and how much was accepted,
   changed first, declined, used in the editor, and is still as accepted. The *AI suggestions* workflow puts

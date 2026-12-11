@@ -19,6 +19,8 @@ import { consequences } from "../src/termloom/editor/consequences.js";
 import { Reasoner } from "../src/termloom/editor/el.js";
 import { mapTree, mapLayout, mapColours } from "../src/termloom/editor/map.js";
 import { search as agentSearch, neighbours } from "../src/termloom/editor/agent.js";
+import { Project, Facts } from "../src/termloom/editor/checks.js";
+import { aiReadiness } from "../src/termloom/editor/aiready.js";
 import { SETTINGS, SIZES, syntheticFiles } from "../tests/js/fixtures/synthetic.mjs";
 
 /** Median milliseconds of `runs` calls of `f`. */
@@ -130,6 +132,10 @@ export function measure([terms, classes, properties]) {
     JSON.stringify(entityJson(d, { V, O }));
     neighbours(d);
   });
+  // Readiness for data and AI (termloom readiness --ai, the editor's Find and filter, the website): the
+  // checklist of every term, class and property, from the files as the checks engine reads them.
+  const P = new Project(SETTINGS, files);
+  out.aiReady = ms(() => aiReadiness(P, new Facts(P)), 3);
 
   return out;
 }

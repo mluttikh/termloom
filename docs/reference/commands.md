@@ -276,13 +276,15 @@ termloom validate [--format {text,github,markdown,json}] [--strict] [--data FILE
 What each module still needs for its next stage (vocabulary, taxonomy, ..., ontology), and its competency questions.
 
 ```
-termloom readiness [--format {text,json}] [module]
+termloom readiness [--ai] [--minimum MINIMUM] [--format {text,markdown,json}] [module]
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `module` | Only this module (its id) |
-| `--format` `FORMAT` | Text for people, json for tools. One of: `text`, `json`. Default: `text`. |
+| `--ai` | Readiness for data and AI: a checklist per term, class and property (definition, names without abbreviations, unique other names, datatypes, owner, approved, AI text checked), with the rubric in ontology.yaml (readiness.ai) |
+| `--minimum` `MINIMUM` | --ai: the lowest score (percent) to accept; below it the exit code is 1 (default: readiness.ai.minimum, if set) |
+| `--format` `FORMAT` | Text for people, markdown (--ai) for a workflow's summary, json for tools. One of: `text`, `markdown`, `json`. Default: `text`. |
 
 ## diff
 

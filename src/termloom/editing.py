@@ -19,7 +19,7 @@ from .namespaces import STATUSES
 
 EDITOR_DIR = Path(__file__).parent / "editor"
 SITE_STATIC = Path(__file__).parent / "templates" / "site" / "static"
-EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "datause.js", "agent.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
+EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "datause.js", "agent.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "aiready.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "editor.css"]
 
 
 def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
@@ -57,6 +57,7 @@ def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
         "siteUrl": public_url(config),
         "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
         "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},
+        "readinessAI": config.ai_readiness.to_dict(),
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         # Outside services: off unless the project switched them on (lookups in ontology.yaml).
         "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies},

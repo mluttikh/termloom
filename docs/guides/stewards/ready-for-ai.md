@@ -1,0 +1,54 @@
+# Ready for data and AI
+
+People who build reports and AI assistants that answer questions about your data both lean on the
+vocabulary: they pick the term whose name fits and trust its definition. They do well when every term has a
+definition, a name that spells its words out, other names that point to that one term only, an owner, and
+an approved status. `termloom readiness --ai` checks exactly that, for every term, class and property, and
+says how far each module is.
+
+## The checks
+
+| Check | Passes when |
+|---|---|
+| `definition` | It has a definition in the main language (for a class or property, a comment counts too) |
+| `names` | Its name has no abbreviations: no acronyms such as *SKU* or *ETA*, no short forms such as *qty* or *Qty.*. An abbreviation is fine when the vocabulary says what it means (another term has it as its name or other name), or when the project allows it. A name that is only an acronym fails: spell it out, and keep the acronym as an other name |
+| `synonyms` | None of its other names is the name or other name of another term, anywhere in the vocabulary |
+| `datatype` | A value (datatype property) says what type it is |
+| `owner` | Its module has a steward |
+| `approved` | Its status is approved |
+| `ai-checked` | Text that AI drafted and nobody named has checked (a proposal through [`termloom mcp`](../engineers/agents.md)) is checked once the term is approved. Text accepted from an AI suggestion or in the editor was checked by the person who accepted it |
+| `prefixes` | The project as a whole: each namespace has one prefix in all files. It shows, but doesn't count in the score |
+
+Retired terms (deprecated or withdrawn) aren't checked. Well-known short forms such as *ID*, *ISO*, *URL*
+and *VAT* are allowed already.
+
+The **score** is the share of the checks that pass, over every term, class and property. A term is
+**ready** when it passes every check; a module is complete when all of its are. In the tree, a branch is
+ready only when every term in it is.
+
+## See it
+
+- **Command line**: `termloom readiness --ai` for every module, `termloom readiness --ai fleet` for one.
+  `--format markdown` gives a table, `--format json` the checks that each term, class and property misses.
+- **Editor**: each module's page shows its score and, per check, how many miss it. Each number opens
+  **Find and filter** showing them; the filter *Ready for AI* is there too, and the Workspace has a queue
+  *Not ready for AI*.
+- **Pull requests**: the *Ontology checks* workflow adds the table to its summary.
+
+The editor and the command line use the same checks, so they show the same numbers.
+
+## Choose the checks and a minimum
+
+In `ontology.yaml`:
+
+```yaml
+readiness:
+  ai:
+    checks: [definition, names, synonyms, owner, approved]   # leave out to use every check
+    minimum: 80        # the lowest score (percent) the Ontology checks workflow accepts
+    allow: [SKU, ETA]  # abbreviations your names may use
+```
+
+With a minimum, `termloom readiness --ai` ends with exit code 1 when the score is below it, and the
+*Ontology checks* workflow fails. `--minimum 90` overrides it for one run. Start low, and raise the
+minimum as the gaps close.

@@ -209,7 +209,15 @@ def settings(config) -> dict:
         "stages": list(STAGES),
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         "datatypeNames": {str(k): v for k, v in DATATYPE_NAMES.items()},
+        "readinessAI": config.ai_readiness.to_dict(),
     }
+
+
+def provenance_records(project: LoadedProject) -> list[dict]:
+    """The records of AI-drafted text (provenance.py), for readiness: AI text a person hasn't checked."""
+    from .provenance import load
+
+    return [r.to_dict() for r in load(project.config)]
 
 
 def review_terms(project: LoadedProject) -> list[str]:
@@ -249,6 +257,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         "questions": {m: [{"status": r.status, "data": bool(r.data)} for r in rs] for m, rs in questions.items()},
         "tests": load_tests(cfg),
         "reviewTerms": review_terms(project),
+        "provenance": provenance_records(project),
     }
     out = run(payload)
     if out["unreadable"]:

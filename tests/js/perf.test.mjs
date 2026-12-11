@@ -40,6 +40,7 @@ const BUDGETS = {
   picker: [16, "the term picker, while a name is typed"],
   pattern100: [1000, "100 rows of a pattern, each checked as the New form checks it (once; then only the row typed in)"],
   agent: [100, "termloom mcp: a search with a typo, and the best hit's page with what it names"],
+  aiReady: [1000, "readiness for data and AI: the checklist of every term, class and property"],
   lens: [100, "Lens: the Connections pictures of a class, a term and a top class"],
   map: [150, "the Map of every term: its tree, layout and colours"],
   network: [4000, "the Network of every term and class: its links and layout (once, when the website is built)"],

@@ -103,6 +103,66 @@ def readiness(project: LoadedProject, questions: dict | None = None) -> dict[str
     return out
 
 
+def ai_readiness(project: LoadedProject) -> dict:
+    """Readiness for data and AI: the engine's checklist per term, class and property, per module and for
+    the project (aiready.js), with the rubric in ontology.yaml (readiness.ai)."""
+    from .engine import analyze
+
+    found = analyze(project)
+    return found["ai"]
+
+
+def render_ai_readiness(ready: dict, titles: dict[str, str], fmt: str = "text", minimum: float | None = None) -> str:
+    """Readiness for data and AI in words: text for people, markdown for a workflow's summary."""
+    def pct(x: float | None) -> str:
+        return "–" if x is None else f"{round(x * 100)}%"
+
+    checks = ready["checks"]
+    score, low = ready["score"], minimum if minimum is not None else ready.get("minimum")
+    verdict = ""
+    if low is not None:
+        verdict = (f" The minimum is {low:g}%: " + ("met." if score is not None and score * 100 >= low else "not met."))
+    head = (f"Ready for data and AI: {pct(score)} of the checks pass; {ready['ready']} of {ready['total']} terms, "
+            f"classes and properties are ready.{verdict}")
+    lines: list[str] = []
+    if fmt == "markdown":
+        lines += ["## Ready for data and AI", "", head, "",
+                  "| Module | Score | Ready | " + " | ".join(c["text"] for c in checks) + " |",
+                  "|---|---:|---:|" + "---:|" * len(checks)]
+        for mid, m in ready["modules"].items():
+            if not m["total"]:
+                continue
+            gaps = [str(m["gaps"][c["key"]]) if m["gaps"][c["key"]] else "✓" for c in checks]
+            lines.append(f"| {titles.get(mid, mid)} | {pct(m['score'])} | {m['ready']} of {m['total']} | "
+                         + " | ".join(gaps) + " |")
+        for p in ready["project"]:
+            lines += ["", f"{'✓' if p['ok'] else '✗'} {p['text']}" + ("" if p["ok"] else ": " + "; ".join(p["items"]))]
+        lines += ["", "A number is how many terms, classes and properties miss that check."]
+        return "\n".join(lines) + "\n"
+    lines += [head, ""]
+    for mid, m in ready["modules"].items():
+        if not m["total"]:
+            continue
+        title = f"{titles.get(mid, mid)}: {pct(m['score'])}, {m['ready']} of {m['total']} ready" \
+            + (" (complete)" if m["complete"] else "")
+        lines += [title, "-" * len(title)]
+        for c in checks:
+            n = m["gaps"][c["key"]]
+            lines.append(f"  {'✗' if n else '✓'} {c['text']}" + (f": {n} {c['gap']}" if n else ""))
+            for item in m["items"][c["key"]] if n else []:
+                lines.append(f"      {item}")
+            if n > len(m["items"][c["key"]]):
+                lines.append(f"      and {n - len(m['items'][c['key']])} more")
+        lines.append("")
+    if ready["project"]:
+        lines += ["The project", "-----------"]
+        for p in ready["project"]:
+            lines.append(f"  {'✓' if p['ok'] else '✗'} {p['text']}")
+            lines += [f"      {item}" for item in p["items"]]
+        lines.append("")
+    return "\n".join(lines)
+
+
 # -- competency questions -----------------------------------------------------------------------------
 
 @dataclass

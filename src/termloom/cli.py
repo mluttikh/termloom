@@ -352,6 +352,11 @@ def cmd_readiness(args) -> int:
         print(f"Error: there is no module '{args.module}'.", file=sys.stderr)
         return 1
     project = load_project(cfg)
+    if args.ai:
+        return _ai_readiness(cfg, project, args)
+    if args.format == "markdown" or args.minimum is not None:
+        print("Error: --format markdown and --minimum go with --ai.", file=sys.stderr)
+        return 2
     questions = run_questions(project)
     result = {k: v for k, v in readiness(project, questions=questions).items() if not args.module or k == args.module}
     if args.format == "json":
@@ -381,6 +386,32 @@ def cmd_readiness(args) -> int:
                   + (" Change the module's stage in ontology.yaml." if r.ready else ""))
         print()
     return 0
+
+
+def _ai_readiness(cfg, project, args) -> int:
+    """termloom readiness --ai: the checklist for data and AI. Exit code 1 below the minimum."""
+    import json
+
+    from .pipeline import ai_readiness, render_ai_readiness
+
+    ready = ai_readiness(project)
+    if args.module:
+        ready = {**ready, "modules": {args.module: ready["modules"][args.module]}}
+        m = ready["modules"][args.module]
+        ready.update(score=m["score"], ready=m["ready"], total=m["total"])
+    low = args.minimum if args.minimum is not None else ready.get("minimum")
+    below = low is not None and (ready["score"] or 0) * 100 < low
+    if args.format == "json":
+        keys = {k for k, m in ready["assessed"].items() if not args.module or m == args.module}
+        print(json.dumps({**{k: v for k, v in ready.items() if k not in ("entities", "assessed", "branches")},
+                          "minimum": low, "met": None if low is None else not below,
+                          "entities": {k: ready["entities"].get(k, []) for k in sorted(keys)},
+                          "branches": {k: n for k, n in ready["branches"].items() if k in keys}},
+                         indent=1, ensure_ascii=False))
+    else:
+        titles = {m.id: m.title for m in cfg.modules}
+        print(render_ai_readiness(ready, titles, args.format, low), end="")
+    return 1 if below else 0
 
 
 def cmd_diff(args) -> int:
@@ -1347,7 +1378,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("readiness", help="what each module still needs for its next stage (vocabulary, taxonomy, ..., "
                        "ontology), and its competency questions")
     s.add_argument("module", nargs="?", help="only this module (its id)")
-    s.add_argument("--format", default="text", choices=["text", "json"], help="text for people, json for tools")
+    s.add_argument("--ai", action="store_true",
+                   help="readiness for data and AI: a checklist per term, class and property (definition, names "
+                        "without abbreviations, unique other names, datatypes, owner, approved, AI text checked), "
+                        "with the rubric in ontology.yaml (readiness.ai)")
+    s.add_argument("--minimum", type=float, help="--ai: the lowest score (percent) to accept; below it the exit "
+                                                 "code is 1 (default: readiness.ai.minimum, if set)")
+    s.add_argument("--format", default="text", choices=["text", "markdown", "json"],
+                   help="text for people, markdown (--ai) for a workflow's summary, json for tools")
     s.set_defaults(func=cmd_readiness)
 
     s = sub.add_parser("diff", help="summarise changes against a Git revision, what they do (test cards, consequences) "

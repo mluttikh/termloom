@@ -31,7 +31,9 @@ def test_every_setting_load_config_reads_is_described():
     scopes = {"raw": "", "m": "modules[].", "gh": "github.", "site": "site.", "fb": "feedback.", "onto": "ontology.",
               "e": "external[].", "d": "data[].", "lk": "lookups.", "ai": "ai.", "ind": "individuals.", "rv": "review."}
     used = {scopes[v] + k for v, k in re.findall(r'\b(raw|m|gh|site|fb|onto|e|d|lk|ai|ind|rv)(?:\.get\(|\[)"([a-z_]+)"', source)}
-    used -= {"github", "site", "feedback", "modules", "ontology", "external", "data", "lookups", "ai", "individuals", "review"}
+    used -= {"github", "site", "feedback", "modules", "ontology", "external", "data", "lookups", "ai", "individuals", "review",
+             "readiness"}
+    used |= {"readiness.ai." + k for k in re.findall(r'\braw\.get\("([a-z_]+)"', inspect.getsource(config._ai_readiness))}
     documented = {k for k, _, _ in config.SETTINGS}
     assert used == documented, (used ^ documented)
 

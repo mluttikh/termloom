@@ -651,6 +651,26 @@ function readinessSection(m, r, live) {
       : live ? "These checks are of the files as they are now, with your changes." : "These checks are as of the published version."));
 }
 
+/** A module's readiness for data and AI: its score, and per check how many miss it, each a link to Find
+ * and filter showing them. */
+function aiReadinessSection(id, ai) {
+  const m = ai.modules[id];
+  if (!m || !m.total) return h("p", { class: "muted small" }, "Nothing to check for data and AI yet.");
+  const pct = (x) => (x === null ? "–" : `${Math.round(x * 100)}%`);
+  const link = (key, n, words) => h("a", { href: "#" + facetHash({ title: `${moduleTitle(id)}: ${words}`, filters: { module: [id], ready: key ? [key] : ai.checks.map((c) => c.key) } }) }, String(n));
+  const notReady = m.total - m.ready;
+  return h("section", { class: "ed-section" },
+    h("h2", {}, `Ready for data and AI: ${pct(m.score)}`),
+    h("p", {}, `${m.ready} of ${m.total} terms, classes and properties pass every check`,
+      ...(notReady ? [" (", link("", notReady, "not ready for AI"), " don't)."] : ["."])),
+    h("ul", { class: "checks" }, ai.checks.map((c) => {
+      const n = m.gaps[c.key];
+      return h("li", { class: n ? "todo" : "ok" }, h("span", { class: "mark", "aria-hidden": "true" }, n ? "✗" : "✓"), c.text,
+        n ? h("span", { class: "muted small" }, " · ", link(c.key, n, c.gap), ` ${c.gap}`) : null);
+    })),
+    h("p", { class: "small muted" }, "The checks and the minimum score are set in ontology.yaml (readiness.ai). termloom readiness --ai shows the same."));
+}
+
 /** A module's page: its stage, what the editor offers at that stage, and what it needs for the next one. */
 function renderModule(id) {
   const m = moduleOf(id);
@@ -693,6 +713,14 @@ function renderModule(id) {
       box.replaceWith(r ? readinessSection(m, r, true) : h("p", { class: "muted small" }, "What it needs for the next stage couldn't be worked out in this browser; run termloom status."));
     })();
   }
+  // Ready for data and AI (aiready.js): worked out with the checks engine, for the files as they are now.
+  const aiBox = h("section", { class: "ed-section", "aria-busy": "true" }, h("p", { class: "muted small" }, "Checking whether it is ready for data and AI…"));
+  parts.push(aiBox);
+  const hereAi = lastHash;
+  projectChecks().then((result) => {
+    if (lastHash !== hereAi || !aiBox.isConnected) return;
+    aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : h("p", { class: "muted small" }, "Readiness for data and AI couldn't be worked out in this browser; run termloom readiness --ai."));
+  });
   parts.push(h("div", { class: "ed-actions" },
     canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => go(`new=${id}`) }, "+ New term") : null,
     h("button", { class: "ed-btn", type: "button", onclick: () => go(`table=${id}`) }, "Table of all terms"),
@@ -872,12 +900,14 @@ function projectChecks() {
         resolve(e.data.error ? null : e.data.result);
       };
       checksWorker.addEventListener("message", answer);
-      checksWorker.postMessage({ id, payload: { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards } });
+      checksWorker.postMessage({ id, payload: { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance } });
     } catch {
       resolve(null);
     }
   });
-  checksRun = { version: V.version, promise };
+  const run = { version: V.version, promise };
+  promise.then((result) => { run.result = result; }); // for what needs it at once: the Ready for AI facet
+  checksRun = run;
   return promise;
 }
 
@@ -889,9 +919,10 @@ async function loadRules() {
 /** The Facet table's rows for the files as they are now (kept until a file, the problems or the changes change). */
 function currentRows(issues) {
   const c = rowsCache;
-  if (c && c.version === V.version && c.issues === issues && c.changed === changed && c.feedback === feedback) return c.rows;
-  const rows = tableRows(V, O, { issues: issues || [], feedback, changed: new Set(changed.keys()) });
-  rowsCache = { version: V.version, issues, changed, feedback, rows };
+  const ai = checksRun && checksRun.version === V.version && checksRun.result ? checksRun.result.ai : null;
+  if (c && c.version === V.version && c.issues === issues && c.changed === changed && c.feedback === feedback && c.ai === ai) return c.rows;
+  const rows = tableRows(V, O, { issues: issues || [], feedback, changed: new Set(changed.keys()), ai });
+  rowsCache = { version: V.version, issues, changed, feedback, ai, rows };
   return rows;
 }
 

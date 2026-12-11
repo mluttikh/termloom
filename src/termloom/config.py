@@ -105,6 +105,12 @@ SETTINGS: list[tuple[str, str, str]] = [
      "`http://localhost:11434/v1` for Ollama."),
     ("ai.key", "`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`", "The name of the environment variable that holds the API key "
      "(on GitHub: a repository secret). Never the key itself. For anthropic, `ant auth login` also works."),
+    ("readiness.ai.checks", "every check", "The checks of readiness for data and AI that count (`termloom readiness "
+     "--ai`): definition, names, synonyms, datatype, owner, approved, ai-checked and prefixes."),
+    ("readiness.ai.minimum", "none", "The lowest score (a percentage) `termloom readiness --ai` accepts; below it the "
+     "exit code is 1, so the Ontology checks workflow fails."),
+    ("readiness.ai.allow", "[]", "Abbreviations names may use, such as `[SKU, ETA]`, besides well-known ones such as "
+     "ID, ISO and VAT."),
     ("modules[].id", "(required)", "The module's identifier; also the last part of its scheme's IRI."),
     ("modules[].title", "the id", "The module's name, shown on the website."),
     ("modules[].path", "vocab/<id>", "Folder with the module's term files."),
@@ -230,6 +236,21 @@ class ReviewConfig:
 
 
 @dataclass
+class AIReadinessConfig:
+    """The rubric of readiness for data and AI (readiness.ai in ontology.yaml; editor/aiready.js)."""
+
+    checks: list[str] = field(default_factory=list)  # the checks that count; [] = all
+    minimum: float | None = None  # the lowest score (percent) `termloom readiness --ai` accepts
+    allow: list[str] = field(default_factory=list)  # abbreviations the project allows in names
+
+    def to_dict(self) -> dict:
+        return {"checks": self.checks, "minimum": self.minimum, "allow": self.allow}
+
+
+AI_READINESS_CHECKS = ("definition", "names", "synonyms", "datatype", "owner", "approved", "ai-checked", "prefixes")
+
+
+@dataclass
 class IndividualsConfig:
     iri: str = ""  # namespace of individuals; "" = <base_iri>id/ (or .../id/ next to a base_iri ending in /def/)
     prefix: str = ""  # "" = <prefix>id
@@ -329,6 +350,7 @@ class Config:
     data: list[DataSource] = field(default_factory=list)
     lookups: Lookups = field(default_factory=Lookups)
     ai: AIConfig = field(default_factory=AIConfig)
+    ai_readiness: AIReadinessConfig = field(default_factory=AIReadinessConfig)
 
     @property
     def ontology_ns(self) -> str:
@@ -527,6 +549,8 @@ def load_config(root: Path | None = None) -> Config:
                           "ANTHROPIC_API_KEY; never put the key itself in ontology.yaml")
     if ai_config.provider == "openai" and not ai_config.model:
         raise ConfigError("ai.model is required for the 'openai' provider")
+    ai_readiness = _ai_readiness((raw.get("readiness") or {}).get("ai") if isinstance(raw.get("readiness"), dict)
+                                 else None)
     rv = raw.get("review") or {}
     try:
         waiting = int(rv.get("waiting_days", 5))
@@ -566,4 +590,29 @@ def load_config(root: Path | None = None) -> Config:
         data=data,
         lookups=Lookups(wikidata=bool(lk.get("wikidata", False)), vocabularies=vocabularies),
         ai=ai_config,
+        ai_readiness=ai_readiness,
     )
+
+
+def _ai_readiness(raw) -> AIReadinessConfig:
+    if raw is None:
+        return AIReadinessConfig()
+    if not isinstance(raw, dict):
+        raise ConfigError("readiness.ai has 'checks', 'minimum' and 'allow' (see the guide 'Ready for data and AI')")
+    checks = [str(c) for c in raw.get("checks") or []]
+    wrong = [c for c in checks if c not in AI_READINESS_CHECKS]
+    if wrong:
+        raise ConfigError(f"readiness.ai.checks: there is no check '{wrong[0]}'; the checks are "
+                          + ", ".join(AI_READINESS_CHECKS))
+    minimum = raw.get("minimum")
+    if minimum is not None:
+        try:
+            minimum = float(str(minimum).rstrip("%"))
+        except ValueError:
+            minimum = -1.0
+        if not 0 <= minimum <= 100:
+            raise ConfigError("readiness.ai.minimum is a percentage from 0 to 100, such as 80")
+    allow = raw.get("allow") or []
+    if not isinstance(allow, list):
+        raise ConfigError("readiness.ai.allow is a list of abbreviations, such as [SKU, ETA]")
+    return AIReadinessConfig(checks=checks, minimum=minimum, allow=[str(a) for a in allow])

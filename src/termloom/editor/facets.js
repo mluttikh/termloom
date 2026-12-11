@@ -6,6 +6,7 @@
 // other facet's filter, so choosing a second value of the same facet adds to what is shown.
 
 import { rank } from "./find.js";
+import { AI_CHECKS } from "./aiready.js";
 
 /** The facets, in the order the table shows them. `values` lists the values in a fixed order, if any. */
 export const FACETS = [
@@ -15,6 +16,7 @@ export const FACETS = [
   { key: "severity", title: "Problems", values: ["error", "warning", "info", "none"] },
   { key: "rule", title: "Rule" },
   { key: "definition", title: "Definition", values: ["missing", "present"] },
+  { key: "ready", title: "Ready for AI", values: ["ready", ...AI_CHECKS.map((c) => c.key)] },
   { key: "place", title: "Place in the hierarchy", values: ["top", "under", "alone"] },
   { key: "language", title: "No name in" },
   { key: "feedback", title: "Feedback", values: ["open", "none"] },
@@ -30,15 +32,18 @@ export const VALUE_NAMES = {
   place: { top: "at the top", under: "under another", alone: "on its own (no broader, no narrower)" },
   feedback: { open: "open feedback", none: "none" },
   changed: { changed: "changed", unchanged: "unchanged" },
+  ready: { ready: "ready", ...Object.fromEntries(AI_CHECKS.map((c) => [c.key, c.gap])) },
 };
 const RANK = { error: 0, warning: 1, info: 2 };
 const NONE = Object.freeze([]);
+const READY = Object.freeze(["ready"]);
 
 /**
  * The rows: one per term, class, property and individual. `issues` are the engine's problems
- * (checkProject), `feedback` a Map iri -> open feedback, `changed` a Set of changed file paths.
+ * (checkProject), `feedback` a Map iri -> open feedback, `changed` a Set of changed file paths, `ai` the
+ * engine's readiness for data and AI (aiready.js), for the Ready for AI facet.
  */
-export function facetRows(V, O, { issues = [], feedback = null, changed = new Set() } = {}) {
+export function facetRows(V, O, { issues = [], feedback = null, changed = new Set(), ai = null } = {}) {
   const langs = V.s.languages || [];
   const problems = new Map();
   for (const i of issues) if (i.focus) (problems.get(i.focus) || problems.set(i.focus, []).get(i.focus)).push(i);
@@ -54,6 +59,8 @@ export function facetRows(V, O, { issues = [], feedback = null, changed = new Se
       language: missing.length ? missing : NONE, // rows share one empty list: a big table stays small
       feedback: feedback && feedback.has(key) ? feedback.get(key).length : 0,
       changed: changed.has(path),
+      // Ready for AI: the checks it misses, or ready; nothing for what isn't assessed (individuals, retired ones).
+      ready: ai && key in ai.assessed ? ai.entities[key] || READY : NONE,
       ...extra,
     });
   };
@@ -80,6 +87,7 @@ export function valuesOf(row, facet) {
   switch (facet) {
     case "rule": return row.rules;
     case "language": return row.language;
+    case "ready": return row.ready;
     case "definition": return row.definition === null ? [] : [row.definition.trim() ? "present" : "missing"];
     case "place": return row.place ? [row.place] : [];
     case "feedback": return [row.feedback ? "open" : "none"];
@@ -222,6 +230,7 @@ export function queues(rows, rules = {}, { languages = [] } = {}) {
     q("definitions", "No definition yet", "Terms, classes and properties without a definition in the main language.", { definition: ["missing"] }),
     q("alone", "On their own", "Terms and classes with no broader and no narrower ones.", { place: ["alone"] }),
     q("drafts", "Drafts", "Not approved yet.", { status: ["draft"] }),
+    q("ai", "Not ready for AI", "Terms, classes and properties that miss a check of readiness for data and AI.", { ready: AI_CHECKS.map((c) => c.key) }),
     q("feedback", "Open feedback", "Questions and suggestions from readers of the website.", { feedback: ["open"] }),
     q("changed", "Your changes", "What you changed in this session.", { changed: ["changed"] }),
   ];

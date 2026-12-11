@@ -36,6 +36,14 @@ shapes: [shapes]
 # Extra prefixes for links to other vocabularies, e.g.  wd: http://www.wikidata.org/entity/
 prefixes: {}
 
+# Ready for data and AI (termloom readiness --ai): the checks that count (all when left out), the lowest
+# score the Ontology checks workflow accepts, and abbreviations names may use.
+# readiness:
+#   ai:
+#     checks: [definition, names, synonyms, datatype, owner, approved, ai-checked, prefixes]
+#     minimum: 80
+#     allow: [SKU, ETA]
+
 # Modules: each has its own folder, steward and maturity stage.
 # Stages: vocabulary, metadata, taxonomy, thesaurus, ontology, knowledge-graph
 modules: []

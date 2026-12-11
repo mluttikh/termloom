@@ -11,6 +11,7 @@ import { runTests, OUTCOMES } from "./testcards.js";
 import { Reasoner } from "./el.js";
 import { reviewCards } from "./reviewcards.js";
 import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
+import { aiReadiness } from "./aiready.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -71,7 +72,7 @@ function textsOf(g, node, pred) {
 }
 
 /** A project: its files read into one graph, with what the messages need (names, short forms). */
-class Project {
+export class Project {
   constructor(settings, files, external = {}) {
     this.s = settings;
     this.data = new Graph();
@@ -80,10 +81,13 @@ class Project {
     this.errors = []; // [{path, message}]: files this parser can't read
     this.files = [];
     this.prefixes = { ...settings.prefixes };
+    // Namespace -> the prefixes the project's files and settings give it (readiness: one prefix each).
+    const uses = new Map(Object.entries(settings.prefixes || {}).map(([p, v]) => [v, new Set([p])]));
     for (const path of Object.keys(files).sort(comparePaths)) {
       let parsed;
       try { parsed = parse(files[path]); } catch (e) { this.errors.push({ path, message: e.message }); continue; }
       this.files.push(path);
+      for (const [p, v] of Object.entries(parsed.prefixes)) if (p) (uses.get(v) || uses.set(v, new Set()).get(v)).add(p);
       const ns = new Set(Object.values(this.prefixes));
       for (const [p, v] of Object.entries(parsed.prefixes)) if (p && !(p in this.prefixes) && !ns.has(v)) { this.prefixes[p] = v; ns.add(v); }
       for (const t of parsed.triples) if (!this.data.has(t[0], t[1].v, t[2])) this.data.add(t);
@@ -97,6 +101,7 @@ class Project {
       try { for (const t of parse(external[path]).triples) if (!this.external.has(t[0], t[1].v, t[2])) this.external.add(t); }
       catch (e) { this.errors.push({ path, message: e.message }); }
     }
+    this.prefixUses = Object.fromEntries([...uses].filter(([, ps]) => ps.size > 1).map(([v, ps]) => [v, sortedStrings(ps)]));
     this.lang = settings.defaultLanguage;
     this.schemes = new Map(settings.modules.map((m) => [settings.baseIri + m.id, m]));
     this.stages = Array.isArray(settings.stages) ? settings.stages : Object.keys(settings.stages || {});
@@ -165,12 +170,12 @@ class Project {
 }
 
 /** The problems of a project: { issues: [{severity, rule, message, focus, file}], unreadable: [paths],
- * readiness: {moduleId: {stage, next, checks}} }. `files` are the vocabulary's Turtle files
+ * readiness: {moduleId: {stage, next, checks}}, ai: readiness for data and AI (aiready.js) }. `files` are the vocabulary's Turtle files
  * ({path: text}), `external` those of the external ontologies, `paths` the project's other files (for
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
- * readiness: per module, what it still needs for its next stage. */
-export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [] }) {
+ * readiness: per module, what it still needs for its next stage; `provenance` the records of AI-drafted text. */
+export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [] }) {
   const P = new Project(settings, files, external);
   if (prefixes) P.prefixes = { ...prefixes }; // as the caller read them from every file, shapes too
   const issues = [];
@@ -198,7 +203,9 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   issues.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || compareStrings(a.file, b.file) || compareStrings(a.message, b.message));
   // Review cards (reviewcards.js) for the terms of review campaigns that ask with cards.
   const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
-  return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, new Facts(P), questions, cards), tests: cards, reviewCards: review };
+  const f = new Facts(P);
+  return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, f, questions, cards), tests: cards, reviewCards: review,
+    ai: aiReadiness(P, f, { provenance }) };
 }
 
 // -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------

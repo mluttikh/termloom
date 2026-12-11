@@ -81,6 +81,11 @@ jobs:
           BASE_REF: ${{ github.base_ref || inputs.base }}
         run: termloom provenance check --base "origin/$BASE_REF"
 
+      - name: Ready for data and AI
+        # Fails only below the minimum score set in ontology.yaml (readiness.ai.minimum).
+        if: always()
+        run: termloom readiness --ai --format markdown | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Validation
         if: always()
         run: termloom validate --format github
