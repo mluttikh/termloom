@@ -1,7 +1,8 @@
 name: Publish to PyPI
 
 # Publishes termloom on PyPI when a version tag (v0.2.0) is pushed, with PyPI's trusted publishing:
-# no token is stored. Set it up once on pypi.org (Your account > Publishing > Add a new pending
+# no token is stored. Then it makes the GitHub release, with notes from the changelog
+# (scripts/release_notes.py). Set it up once on pypi.org (Your account > Publishing > Add a new pending
 # publisher: project termloom, this repository, workflow publish.yml, environment pypi), and create
 # the environment "pypi" in this repository (Settings > Environments).
 on:
@@ -27,6 +28,8 @@ jobs:
             echo "::error::The tag $GITHUB_REF_NAME doesn't match the version in pyproject.toml ($version)."
             exit 1
           fi
+      - name: Check that the changelog has the version (the release notes come from it)
+        run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" > /dev/null
       - run: uv sync
       - run: uv run pytest -q
       - run: uv build
@@ -47,3 +50,21 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # the GitHub release
+    steps:
+      - uses: actions/checkout@v4
+      - name: The GitHub release, with notes from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "The release $GITHUB_REF_NAME is there already."
+            exit 0
+          fi
+          python3 scripts/release_notes.py "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "termloom ${GITHUB_REF_NAME#v}" --notes-file notes.md
