@@ -26,6 +26,7 @@ from rdflib import Literal, URIRef
 from rdflib.namespace import SKOS
 
 from .config import AIConfig
+from .namespaces import CMNS_AV
 from .project import LoadedProject
 
 AI_LABEL = "ai-suggestion"
@@ -229,6 +230,7 @@ class Context:
         m = self.module(c)
         out = {**self.brief(c), "other_names": self.texts(c, SKOS.altLabel),
                "example": self.text(c, SKOS.example), "scope_note": self.text(c, SKOS.scopeNote),
+               "usage_rules": self.texts(c, CMNS_AV.usageNote),
                "module": {"title": m.title, "description": m.description} if m else {},
                "broader": [self.brief(b) for b in self.broader(c)],
                "narrower": [self.brief(n) for n in self.narrower(c)][:20],

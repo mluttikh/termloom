@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from rdflib import BNode, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS
 
-from .namespaces import STATUS_NAMES
+from .namespaces import CMNS_AV, DCAT, STATUS_NAMES
 from .project import LoadedProject
 
 FIELD_NAMES = {
@@ -17,6 +17,8 @@ FIELD_NAMES = {
     SKOS.definition: "definition",
     SKOS.scopeNote: "scope note",
     SKOS.example: "example",
+    CMNS_AV.usageNote: "usage rule",
+    DCAT.contactPoint: "expert",
     SKOS.notation: "code",
     SKOS.broader: "broader term",
     SKOS.related: "related term",

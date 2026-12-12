@@ -105,6 +105,7 @@ class Doctor:
     # -- the checks -------------------------------------------------------------------------
     def run(self) -> list[Check]:
         self.check_settings()
+        self.check_version()
         if self.api is None or not self.cfg.github.enabled:
             return self.checks
         if not self.check_repository():
@@ -138,6 +139,29 @@ class Doctor:
         if self.api is None:
             self.add("GitHub", SKIP, "Not checked: no GitHub login found.",
                      f"Log in with 'gh auth login --hostname {cfg.github.hostname}', or set GITHUB_TOKEN.")
+
+    def check_version(self):
+        """The workflows must install a termloom that knows what the files hold: an older `termloom fmt` would put
+        what it doesn't know (usage rules and experts, since 0.2) in another place, and back again."""
+        import re
+
+        folder = _repo_top(self.cfg.root) / ".github" / "workflows"
+        pins = sorted({m.group(1) for f in (folder.glob("*.yml") if folder.is_dir() else [])
+                       for m in re.finditer(r"termloom[~=]=(\d+\.\d+)", f.read_text(encoding="utf-8"))})
+        old = [p for p in pins if tuple(int(x) for x in p.split(".")) < (0, 2)]
+        if not old:
+            return
+        from .project import iter_ttl_files
+
+        uses = next((f for f in iter_ttl_files(self.cfg.root)
+                     if re.search(r"cmns-av:usageNote|AnnotationVocabulary/usageNote|dcat:contactPoint",
+                                  f.read_text(encoding="utf-8"))), None)
+        if uses:
+            self.add("Settings", WARN, f"The files have usage rules or experts (such as {self.cfg.rel(uses)}), which "
+                     f"termloom 0.2 brought, but the workflows install termloom {', '.join(old)}: its `termloom fmt` "
+                     "would move those lines, and back again with a newer termloom.",
+                     "Change the default termloom~=… in .github/workflows/*.yml to the version you use (or set the "
+                     "repository variable TERMLOOM_SPEC).")
 
     def check_repository(self) -> bool:
         area = "Repository"

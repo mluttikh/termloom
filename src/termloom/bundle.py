@@ -16,6 +16,7 @@ from rdflib.namespace import OWL, RDF, SKOS
 from .config import Config, Module
 from .ontology import is_class, is_individual, module_of, property_kind
 from .fmt import prefixes_for
+from .namespaces import declarations
 from .project import IGNORED_DIRS
 from .turtle import parse_turtle, serialize
 
@@ -57,6 +58,7 @@ def merge(config: Config, modules: list[str] | None = None) -> str:
         g += parse_turtle(path.read_text(encoding="utf-8"), str(path))
     if classes(config, g) or properties(config, g):
         g += header(config)
+    g += declarations(g)
     return serialize(g, prefixes_for(config, g), config.languages)
 
 
@@ -108,6 +110,8 @@ def _normalise(config: Config, g: Graph, result: SplitResult) -> Graph:
         g.remove((s, RDF.type, OWL.NamedIndividual))
     if individuals:
         result.ignored.append(f"{len(individuals)} 'owl:NamedIndividual' types")
+    for s, p, o in declarations(g):  # what merge adds about borrowed properties: not part of a term file
+        g.remove((s, p, o))
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
         g.remove((s, None, None))

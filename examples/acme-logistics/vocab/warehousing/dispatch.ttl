@@ -12,6 +12,7 @@ acme:dispatch
         "uitslag"@nl ;
     skos:definition "Handing over packed shipping units to a carrier."@en,
         "Het overdragen van verpakte verzendeenheden aan een vervoerder."@nl ;
+    skos:scopeNote "Covers handing packed units to a carrier at our facility. For the handover to the consignee, see Delivery."@en ;
     skos:broader acme:warehouse-process ;
     skos:related acme:carrier ;
     skos:inScheme acme:warehousing ;

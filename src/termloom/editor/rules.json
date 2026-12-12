@@ -311,6 +311,36 @@
     "fix": "Remove the synonym, or merge the two terms.",
     "where": "engine"
   },
+  "instruction-in-text": {
+    "severity": "error",
+    "what": "A definition, scope note, usage rule, example, synonym, note or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom mcp, context packs), so they could be misused to steer them. termloom mcp withholds such a text too.",
+    "fix": "Write about the business, not to the assistant: what the term means and how it is used. If the text is legitimate business wording that matched by accident, rephrase it.",
+    "where": "engine"
+  },
+  "long-usage-rule": {
+    "severity": "warning",
+    "what": "A usage rule (`cmns-av:usageNote`) is longer than 300 characters. Short rules work best for people and AI assistants alike; aim for about 150: one sentence, with its reason.",
+    "fix": "Keep the rule and its reason, and leave out the background; split two rules into two.",
+    "where": "engine"
+  },
+  "many-usage-rules": {
+    "severity": "warning",
+    "what": "A term has more than 5 usage rules in one language. A few rules that prevent real mistakes help; many dilute each other.",
+    "fix": "Keep the rules that prevent mistakes people actually make; move what holds for the whole module to the module's guidance.",
+    "where": "engine"
+  },
+  "long-example": {
+    "severity": "warning",
+    "what": "An example is longer than 300 characters, or a term has more than 5 examples in one language.",
+    "fix": "Keep a few short, concrete examples.",
+    "where": "engine"
+  },
+  "long-ai-text": {
+    "severity": "warning",
+    "what": "The scope note and usage rules of a term are together longer than 2,000 characters in one language: the text AI assistants read about it. Some tools cut it there (Cube's `ai_context`).",
+    "fix": "Keep the rules that prevent real mistakes, and shorten the scope note.",
+    "where": "engine"
+  },
   "single-narrower": {
     "severity": "info",
     "what": "From the *taxonomy* stage: a term has exactly one narrower term.",

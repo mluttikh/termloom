@@ -12,6 +12,7 @@ import { Reasoner } from "./el.js";
 import { reviewCards } from "./reviewcards.js";
 import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
 import { aiReadiness } from "./aiready.js";
+import { LIMITS, length, injection } from "./usage.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -191,6 +192,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   individualChecks(P, add);
   reasonerChecks(P, add, issues);
   stageChecks(P, add);
+  textChecks(P, add);
   caseChecks(P, issues, paths);
   // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
   // doesn't answer; one that can't be checked (a name that doesn't exist, a sentence termloom doesn't
@@ -763,6 +765,42 @@ function stageChecks(P, add) {
     }
     if (P.atLeast(m, "ontology")) {
       for (const [s, missing] of f.propertiesWithoutDomainOrRange(m)) add(WARNING, "property-domain-range", s, `doesn't say its ${missing.join(" or ")}.`);
+    }
+  }
+}
+
+// -- the texts AI assistants read: usage rules, scope, examples (usage.js) ----------------------------
+
+const USAGE = NS.cmnsav + "usageNote";
+const AGENT_TEXTS = [[SKOS("definition"), "definition"], [SKOS("scopeNote"), "scope note"], [USAGE, "usage rule"],
+  [SKOS("example"), "example"], [SKOS("altLabel"), "synonym"], [SKOS("note"), "note"], [RDFS("comment"), "description"],
+  [SKOS("prefLabel"), "name"], [RDFS("label"), "name"]];
+const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const quoted = (s) => { const one = s.replace(/\s+/g, " ").trim(); return `"${length(one) > 80 ? [...one].slice(0, 77).join("") + "…" : one}"`; };
+
+function textChecks(P, add) {
+  const g = P.data;
+  for (const [pred, word] of AGENT_TEXTS) {
+    for (const [s, , o] of g.withPredicate(pred)) {
+      if (!isIri(s) || !isLit(o)) continue;
+      const why = injection(o.v);
+      if (why) add(ERROR, "instruction-in-text", s, `has a ${word} that reads like an instruction to an AI assistant (${why}): ${quoted(o.v)}. Write about the business, not to the assistant.`);
+    }
+  }
+  const subjects = new Set([...g.withPredicate(USAGE), ...g.withPredicate(SKOS("example"))].map(([s]) => s).filter(isIri));
+  for (const s of [...subjects].sort((a, b) => compareStrings(a.v, b.v))) {
+    const rules = textsOf(g, s, USAGE), examples = textsOf(g, s, SKOS("example")), scope = textsOf(g, s, SKOS("scopeNote"));
+    for (const [lang, texts] of rules) {
+      const where = lang ? ` in '${lang}'` : "";
+      for (const r of texts) if (length(r) > LIMITS.usageRule) add(WARNING, "long-usage-rule", s, `has a usage rule of ${length(r)} characters (aim for about 150, at most ${LIMITS.usageRule}): ${quoted(r)}. Keep the rule and its reason; leave out the background.`);
+      if (texts.length > LIMITS.usageRules) add(WARNING, "many-usage-rules", s, `has ${texts.length} usage rules${where}. Keep at most ${LIMITS.usageRules}: the ones that prevent mistakes people actually make.`);
+      const total = texts.reduce((n, r) => n + length(r), 0) + (scope.get(lang) || []).reduce((n, x) => n + length(x), 0);
+      if (total > LIMITS.aiText) add(WARNING, "long-ai-text", s, `has ${thousands(total)} characters of scope note and usage rules${where}; tools such as Cube cut what AI assistants read after about ${thousands(LIMITS.aiText)}. Keep the rules that prevent real mistakes.`);
+    }
+    for (const [lang, texts] of examples) {
+      const long = texts.filter((x) => length(x) > LIMITS.example);
+      if (long.length) add(WARNING, "long-example", s, `has an example of ${length(long[0])} characters (at most ${LIMITS.example}): ${quoted(long[0])}. Keep examples short and concrete.`);
+      if (texts.length > LIMITS.examples) add(WARNING, "long-example", s, `has ${texts.length} examples${lang ? ` in '${lang}'` : ""}. Keep a few (at most ${LIMITS.examples}), the clearest ones.`);
     }
   }
 }

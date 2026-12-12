@@ -10,6 +10,7 @@ import { mapTree, mapData } from "./map.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { networkGraph, networkLayout, networkData } from "./network.js";
 import { search as agentSearch, neighbours as agentNeighbours } from "./agent.js";
+import { withhold } from "./usage.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null, provenance = [];
 
@@ -94,7 +95,11 @@ export function describe({ keys }) {
     const d = entity(V, O, key, { provenance });
     if (!d) return null;
     const page = urls[key] || "";
-    return { json: entityJson(d, { V, O, page }), text: entityText(d, { V, O, page: page && site + page }), neighbours: agentNeighbours(d) };
+    // What agents read: never a text that reads like an instruction to them (validate reports it as an error).
+    const withheld = withhold(d);
+    const json = entityJson(d, { V, O, page });
+    if (withheld.length) json.withheld = withheld;
+    return { json, text: entityText(d, { V, O, page: page && site + page }), neighbours: agentNeighbours(d) };
   });
 }
 

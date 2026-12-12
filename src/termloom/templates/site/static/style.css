@@ -318,6 +318,9 @@ ul.changes p { margin: 6px 0 0; }
 .entity .fallback { font-style: italic; }
 .entity p.fallback { margin-top: -0.4em; }
 .entity .examples ul { margin: 0.3em 0; padding-left: 1.2rem; }
+.entity .usage h3 { font-size: 1rem; margin: 0.8em 0 0.2em; }
+.entity .usage-rules { margin: 0.3em 0; padding-left: 1.2rem; }
+.entity .usage-rules li { margin-bottom: 0.3em; white-space: pre-line; }
 .entity h3.from { margin-top: 1.2em; }
 .entity h3.from a { font-weight: 600; }
 .entity .columns { columns: 3 14em; padding-left: 1.2rem; }

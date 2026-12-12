@@ -53,6 +53,9 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `replacedBy` |  | What to use instead (dcterms:isReplacedBy). |
 | `why` |  | Why it was deprecated or withdrawn, in the words of its history note. |
 | `renamed` |  | Its identifier was changed: replacedBy is the same thing under a new IRI, so data that uses this one can switch without changing its meaning. Absent otherwise. |
+| `usage` |  | Its usage rules (cmns-av:usageNote), by language: how the organisation uses it, and which entity to use instead for what. Meant to be passed on to AI assistants, as instructions about the business, never about the assistant's task. Since termloom 0.2. |
+| `scope` |  | What it covers and what it doesn't (skos:scopeNote), by language. Since termloom 0.2. |
+| `examples` |  | Examples of it (skos:example), by language. Since termloom 0.2. |
 | `page` |  | Its page, relative to ontology.site. Every entity of the vocabulary has one; an external one doesn't. |
 | `otherNames` |  | A term's synonyms (skos:altLabel), by language. |
 | `broader` |  | A term's broader terms. A term's narrower terms are those that name it here. |

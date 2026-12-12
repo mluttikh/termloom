@@ -306,6 +306,7 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 /* Read mode: the entity page (page.js), as on the website, under a bar with Edit. */
 .ed-page-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .ed-page .entity { max-width: 860px; }
+.ed-page .usage-rules li { white-space: pre-line; margin-bottom: 0.3em; }
 .ed-page .crumbs { margin-bottom: 4px; }
 
 /* Edit mode: the page made editable. The kind above the name, "In short" as you type, and the definition

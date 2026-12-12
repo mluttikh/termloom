@@ -1,6 +1,7 @@
 @prefix acme: <https://example.org/acme/def/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:inventory
@@ -10,6 +11,7 @@ acme:inventory
     skos:altLabel "stock"@en ;
     skos:definition "The quantity of goods held in stock at a given moment."@en,
         "De hoeveelheid goederen die op een bepaald moment op voorraad is."@nl ;
+    cmns-av:usageNote "Inventory must not be summed across dates; for a period, use the quantity on its last day, because inventory is a stock, not a flow."@en ;
     skos:topConceptOf acme:warehousing ;
     skos:inScheme acme:warehousing ;
     adms:status admsstatus:Completed .

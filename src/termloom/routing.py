@@ -3,10 +3,10 @@
 Every change is classified automatically. **Minor** changes add to what is there without changing what it
 means: synonyms, examples, notes, related terms, mappings, translations (names and definitions in other
 languages), a new draft term or individual, competency questions and test cards, saved views, review
-campaigns. **Major** changes change meaning or structure: a name or definition in the main language, a
-broader term or class (moving), rules and other axioms, a status (approving, deprecating), removing
-anything, a new class or property, a module's stage (promotion), SHACL rules, settings, and files termloom
-doesn't know. A major change needs the approval of the steward of each module it touches
+campaigns. **Major** changes change meaning or structure, or what AI assistants are told: a name or
+definition in the main language, a broader term or class (moving), rules and other axioms, usage rules (in
+any language) and a module's guidance, a status (approving, deprecating), removing anything, a new class or
+property, a module's stage (promotion), SHACL rules, settings, and files termloom doesn't know. A major change needs the approval of the steward of each module it touches
 (`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
 
 `termloom codeowners` writes .github/CODEOWNERS from the same stewards, so GitHub asks them to review.
@@ -20,11 +20,11 @@ from urllib.parse import quote
 
 import yaml
 from rdflib import Literal, URIRef
-from rdflib.namespace import DCTERMS, RDFS, SKOS
+from rdflib.namespace import DCTERMS, RDF, RDFS, SKOS
 
 from .config import Config
 from .diff import SubjectChange, _entity, _field_name
-from .namespaces import STATUS_NAMES, STATUSES
+from .namespaces import CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 MINOR, MAJOR = "minor", "major"
@@ -34,6 +34,7 @@ MINOR_PREDICATES = {
     SKOS.historyNote: "a history note", SKOS.note: "a note", SKOS.related: "a related term",
     RDFS.seeAlso: "a link", SKOS.exactMatch: "a mapping", SKOS.closeMatch: "a mapping", SKOS.broadMatch: "a mapping",
     SKOS.narrowMatch: "a mapping", SKOS.relatedMatch: "a mapping", DCTERMS.source: "a source",
+    DCAT.contactPoint: "an expert",
 }
 LANGUAGE_PREDICATES = {SKOS.prefLabel: "the name", RDFS.label: "the name", SKOS.definition: "the definition",
                        RDFS.comment: "the description"}
@@ -41,7 +42,8 @@ MAJOR_STATUSES = {STATUSES["approved"], STATUSES["deprecated"], STATUSES["withdr
 MINOR_FOLDERS = ("questions/", "views/", "reviews/")
 CODEOWNERS = ".github/CODEOWNERS"
 LABELS = {MINOR: ("minor change", "C2E0C6", "Adds without changing meaning: one approval"),
-          MAJOR: ("major change", "F9D0C4", "Changes meaning or structure: the module's steward approves")}
+          MAJOR: ("major change", "F9D0C4",
+                  "Changes meaning, structure or what AI assistants are told: the module's steward approves")}
 
 
 @dataclass
@@ -89,7 +91,12 @@ def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange
     for p in sorted(set(ch.added) | set(ch.removed), key=str):
         values = ch.added.get(p, set()) | ch.removed.get(p, set())
         verb = "adds" if p not in ch.removed else "removes" if p not in ch.added else "changes"
-        if p in MINOR_PREDICATES:
+        if p == CMNS_AV.usageNote:  # usage rules steer AI assistants: in every language, a steward approves
+            scheme = (ch.subject, RDF.type, SKOS.ConceptScheme) in project.data
+            what_ = "the guidance of the module" if scheme else "a usage rule"
+            out.append(Reason(MAJOR, f"{verb} {what_} {'to' if verb == 'adds' else 'of'} {name}, which changes what "
+                              "AI assistants are told", module))
+        elif p in MINOR_PREDICATES:
             out.append(Reason(MINOR, f"{verb} {MINOR_PREDICATES[p]} {'to' if verb == 'adds' else 'of'} {name}", module))
         elif p in LANGUAGE_PREDICATES:
             main = [o for o in values if not isinstance(o, Literal) or (o.language or lang) == lang]

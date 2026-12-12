@@ -33,6 +33,7 @@ from rdflib import OWL, RDF, RDFS, SKOS, Literal, URIRef
 from rdflib.namespace import DCTERMS
 
 from .codes import code_systems, codes_of
+from .namespaces import CMNS_AV
 from .ontology import CONCEPT_LINK, _members, is_class, module_of, property_kind, types_of
 from .project import status_of
 
@@ -80,6 +81,15 @@ def _texts(g, s, *preds) -> dict[str, str]:
     return {}
 
 
+def _lists(g, s, p) -> dict[str, list[str]]:
+    """{language: [texts]}, sorted, of a predicate that may have several texts per language (usage rules)."""
+    out: dict[str, list[str]] = {}
+    for o in g.objects(s, p):
+        if isinstance(o, Literal) and str(o).strip():
+            out.setdefault(o.language or "", []).append(" ".join(str(o).split()))
+    return {k: sorted(v) for k, v in sorted(out.items())}
+
+
 def _named(g, node) -> list[str]:
     """The named classes or datatypes a domain or range is about: itself if named; the members of a union;
     the base datatype of a restricted one (xsd:integer for 'whole number, at least 0')."""
@@ -125,6 +135,14 @@ def make(sb: SiteBuilder) -> dict:
             notes = [str(o) for o in g.objects(s, SKOS.historyNote) if isinstance(o, Literal) and WHY.match(str(o))]
             if notes:
                 e["why"] = re.sub(r"^(Deprecated|Withdrawn)(\s+on\s+\S+)?:\s*", "", sorted(notes)[-1])
+        # How to use it (R9.1): usage rules, scope and examples, for tools that pass them on to AI (R11 exports).
+        usage, scope, examples = _lists(g, s, CMNS_AV.usageNote), _texts(g, s, SKOS.scopeNote), _lists(g, s, SKOS.example)
+        if usage:
+            e["usage"] = usage
+        if scope:
+            e["scope"] = scope
+        if examples:
+            e["examples"] = examples
         e["page"] = page
         return e
 

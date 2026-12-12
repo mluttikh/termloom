@@ -20,6 +20,7 @@ const RDF_TYPE = NS.rdf + "type";
 const SKOS = (x) => NS.skos + x;
 const RDFS = (x) => NS.rdfs + x;
 const OWL = (x) => NS.owl + x;
+const USAGE_NOTE = NS.cmnsav + "usageNote"; // a usage rule: how the term is used, and what to use instead
 const CONCEPT_LINK = NS.dcterms + "subject";
 const REPLACED_BY = NS.dcterms + "isReplacedBy";
 const DEPRECATED = OWL("deprecated");
@@ -106,6 +107,8 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     ai: provenance ? aiDrafted(O, key, provenance) : [],
     examples: texts(SKOS("example")),
     scope: first(texts(SKOS("scopeNote"))),
+    // Usage rules, one per literal, by language; sorted, as the file has them (they have no order).
+    usage: Object.fromEntries(Object.entries(texts(USAGE_NOTE)).map(([l, xs]) => [l, [...xs].sort((a, b) => a.localeCompare(b))])),
     notes: [...(texts(SKOS("note"))[lang] || []), ...Object.values(texts(SKOS("changeNote"))).flat(), ...(term ? [] : Object.values(texts(SKOS("scopeNote"))).flat())],
     status: term ? term.status : item.status,
     deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
@@ -198,7 +201,7 @@ function individualFacts(V, O, key, order) {
   const g = O.g, s = node(key);
   const both = (p) => order(uniq([...g.objects(s, p), ...g.subjects(p, s)].filter((x) => named(x) && x.v !== key).map((x) => x.v)));
   const own = new Set([RDF_TYPE, RDFS("label"), SKOS("prefLabel"), SKOS("altLabel"), SKOS("definition"), RDFS("comment"), NS.adms + "status",
-    DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("historyNote"), SKOS("scopeNote"), SKOS("example"), OWL("sameAs"), OWL("differentFrom")]);
+    DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("historyNote"), SKOS("scopeNote"), USAGE_NOTE, SKOS("example"), OWL("sameAs"), OWL("differentFrom")]);
   const values = g.about(s).filter(([, p, o]) => !own.has(p.v) && o.t !== "bnode")
     .map(([, p, o]) => ({ prop: p.v, value: o.t === "iri" ? { key: o.v } : { text: o.v + (o.dt && V.s.datatypeNames?.[o.dt] && o.dt !== NS.xsd + "string" ? ` (${V.s.datatypeNames[o.dt]})` : "") } }));
   values.sort((a, b) => byName(O, a.prop, b.prop) || (a.value.key || a.value.text).localeCompare(b.value.key || b.value.text));
@@ -453,8 +456,17 @@ export function pageHtml(d, ctx) {
   const [syns, synLang] = pick(d.synonyms);
   if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Also called", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
   if (d.codes && d.codes.length) out.push(`<p>${label(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)))}</p>`);
+  // How to use it: what it covers (scope) and the usage rules, with the names of other terms in them linked.
   const [scope, scopeLang] = pick(d.scope);
-  if (scope) out.push(`<p${langAttr(scopeLang)}>${label("Scope", esc(scope))}</p>`);
+  const [rules, rulesLang] = pick(d.usage);
+  if (scope || (rules && rules.length)) {
+    const kind = d.kind === "term" ? "term" : "class";
+    const linked = (text, l) => linkMentions(text, mentionsIn(V, O, text, { lang: l || V.s.defaultLanguage, kind, self: d.key }), (k) => ctx.href(k), esc);
+    out.push('<section class="usage"><h2>How to use</h2>');
+    if (scope) out.push(`<p${langAttr(scopeLang)}>${label("Scope", linked(scope, scopeLang))}</p>`);
+    if (rules && rules.length) out.push(`<h3>Usage rules</h3><ul class="usage-rules"${langAttr(rulesLang)}>${rules.map((r) => `<li>${linked(r, rulesLang)}</li>`).join("")}</ul>`);
+    out.push("</section>");
+  }
 
   // Examples: what the item gives as examples and, for a class, its individuals; non-examples: classes
   // beside it that nothing can be at the same time.
@@ -616,6 +628,7 @@ export function entityText(d, { V, O, page = "" }) {
   const syns = d.synonyms[lang] || d.synonyms[V.s.defaultLanguage] || [];
   if (syns.length) lines.push(`Also called: ${syns.join(", ")}.`);
   if (d.codes && d.codes.length) lines.push(`${d.codes.length === 1 ? "Code" : "Codes"}: ${d.codes.map((c) => (c.system ? `${c.code} (${V.systemName(c.system, lang)})` : c.code)).join("; ")}.`);
+  for (const x of d.usage[lang] || d.usage[V.s.defaultLanguage] || []) lines.push(`Usage: ${x.replace(/\s*\n\s*/g, " ")}`);
   const scope = pick(d.scope);
   if (scope) lines.push(`Scope: ${scope}`);
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);

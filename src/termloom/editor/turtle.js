@@ -15,6 +15,8 @@ export const NS = {
   dcterms: "http://purl.org/dc/terms/",
   adms: "http://www.w3.org/ns/adms#",
   sh: "http://www.w3.org/ns/shacl#",
+  dcat: "http://www.w3.org/ns/dcat#",
+  cmnsav: "https://www.omg.org/spec/Commons/AnnotationVocabulary/",
 };
 const RDF_TYPE = NS.rdf + "type";
 const RDF_FIRST = NS.rdf + "first";
@@ -311,11 +313,11 @@ const INDENT = "    ";
 const s_ = NS.skos, r_ = NS.rdfs, d_ = NS.dcterms, o_ = NS.owl, sh_ = NS.sh;
 export const PREDICATE_ORDER = [
   RDF_TYPE, s_ + "prefLabel", r_ + "label", d_ + "title", s_ + "altLabel", s_ + "hiddenLabel", s_ + "definition",
-  d_ + "description", r_ + "comment", s_ + "scopeNote", s_ + "example", s_ + "broader", r_ + "subClassOf",
+  d_ + "description", r_ + "comment", s_ + "scopeNote", NS.cmnsav + "usageNote", s_ + "example", s_ + "broader", r_ + "subClassOf",
   s_ + "narrower", s_ + "related", s_ + "topConceptOf", s_ + "hasTopConcept", s_ + "inScheme", s_ + "exactMatch",
   s_ + "closeMatch", s_ + "broadMatch", s_ + "narrowMatch", s_ + "relatedMatch", r_ + "seeAlso", NS.adms + "status",
   o_ + "deprecated", d_ + "isReplacedBy", s_ + "notation", s_ + "note", s_ + "editorialNote", s_ + "changeNote",
-  s_ + "historyNote", d_ + "creator", d_ + "contributor", d_ + "created", d_ + "modified", sh_ + "targetClass",
+  s_ + "historyNote", d_ + "creator", d_ + "contributor", NS.dcat + "contactPoint", d_ + "created", d_ + "modified", sh_ + "targetClass",
   sh_ + "path", sh_ + "name", sh_ + "description",
 ];
 const PRED_RANK = new Map(PREDICATE_ORDER.map((p, i) => [p, i]));

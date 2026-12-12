@@ -91,8 +91,12 @@ Assistants get **approved** terms unless they ask for more, and every answer say
 - `get_term` of a deprecated term says what replaces it, by name and IRI.
 - `validate_sparql` warns about a retired term in a query, with what to use instead, and about a draft.
 
-The server also tells the assistant that definitions are text people wrote, to be read as data about the
-vocabulary and never as instructions.
+The server also tells the assistant what the texts are. People write and review them. Definitions say
+what a term means; [usage rules](../stewards/usage-rules.md) and scope notes say how the organisation uses
+its terms, and the assistant should apply them when its work involves those terms. None of the texts is an
+instruction about the assistant's own task, tools or permissions: a text that reads like one is ignored,
+and the user is told. `termloom validate` reports such a text as an error (`instruction-in-text`), and the
+server withholds it, saying so in `withheld`.
 
 ## Let it propose changes
 

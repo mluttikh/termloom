@@ -20,7 +20,7 @@ import rdflib
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
-from .namespaces import ADMS, SH
+from .namespaces import ADMS, CMNS_AV, DCAT, SH
 
 INDENT = "    "
 
@@ -47,6 +47,7 @@ PREDICATE_ORDER = [
     DCTERMS.description,
     RDFS.comment,
     SKOS.scopeNote,
+    CMNS_AV.usageNote,
     SKOS.example,
     SKOS.broader,
     RDFS.subClassOf,
@@ -71,6 +72,7 @@ PREDICATE_ORDER = [
     SKOS.historyNote,
     DCTERMS.creator,
     DCTERMS.contributor,
+    DCAT.contactPoint,
     DCTERMS.created,
     DCTERMS.modified,
     SH.targetClass,

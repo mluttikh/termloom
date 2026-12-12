@@ -563,6 +563,9 @@ class SiteBuilder:
             from .ontology import header
 
             g += header(self.cfg)
+        from .namespaces import declarations
+
+        g += declarations(self.g)
         return g
 
     def render(self, template: str, target: str, **ctx) -> None:

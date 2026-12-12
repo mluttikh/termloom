@@ -1,0 +1,30 @@
+# Usage rules (R9.1): cmns-av:usageNote on a term, in two languages, one rule per literal, with semicolons,
+# quotes and a line break; module guidance on a scheme; experts (dcat:contactPoint) as GitHub profile IRIs.
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix adms: <http://www.w3.org/ns/adms#> .
+@prefix t: <https://example.org/test/> .
+
+t:delivery a skos:Concept ;
+    dcat:contactPoint <https://github.com/orgs/acme/teams/carrier-ops>, <https://github.com/ana-ops> ;
+    skos:prefLabel "Delivery"@en, "Aflevering"@nl ;
+    skos:definition "The handover of a shipment to the consignee."@en ;
+    skos:scopeNote "Covers completed handovers only; a failed attempt is not a delivery. For handing goods to a carrier, see Dispatch."@en ;
+    cmns-av:usageNote "Use the delivery date, not the dispatch date, for on-time performance, because the promise is about the handover."@en,
+        "If someone asks for 'delivery time' without saying which, ask whether they mean the promised or the actual \"handover\" time."@en,
+        "Gebruik de afleverdatum, niet de verzenddatum, voor leverbetrouwbaarheid."@nl,
+        """Count deliveries, not shipments, for driver workload;
+one shipment can arrive in several deliveries."""@en ;
+    skos:example "The driver hands three pallets to the café's manager."@en ;
+    skos:inScheme t:fleet ;
+    skos:topConceptOf t:fleet ;
+    adms:status <http://purl.org/adms/status/Completed> .
+
+t:fleet a skos:ConceptScheme ;
+    skos:prefLabel "Fleet"@en ;
+    cmns-av:usageNote """## Defaults
+- Weights are gross weights in kilograms.
+
+## Ask first
+- If someone asks about "volume" without a unit, ask whether they mean shipments or kilograms."""@en .

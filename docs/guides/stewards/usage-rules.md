@@ -1,0 +1,76 @@
+# Write usage rules
+
+A definition says what a term means. A **usage rule** says how your organisation uses it: which term to
+use for which purpose, what not to add up, when to ask what someone means. People read them on the term's
+page, under *How to use*; AI assistants get them through [`termloom mcp`](../engineers/agents.md) and the
+context packs, and apply them when they write about the domain or query its data.
+
+Usage rules are worth the most where two terms are easy to mix up. In studies of AI assistants that query
+data, short rules of this kind ("use this, not that, for this purpose") gave the largest gains in correct
+answers, more than longer descriptions.
+
+## Four patterns
+
+Write one rule per entry, in one sentence of about 150 characters, with its reason. Name other terms by
+their preferred name, so the page links them.
+
+| Pattern | Example (on Delivery, Shipment, Inventory) |
+|---|---|
+| Use A, not B, for P, because R. | Use the delivery date, not the dispatch date, for on-time performance, because the promise to the consignee is about the handover. |
+| Count A, not B, for P, because R. | Count shipments, not parcels, for shipment volume, because one shipment can travel as several parcels. |
+| A must / must not … ; A … only if C. | Inventory must not be summed across dates; for a period, use the quantity on its last day, because inventory is a stock, not a flow. |
+| If someone asks about W without D, ask whether they mean A or B. | If someone asks for 'delivery time' without saying which, ask whether they mean the promised time or the actual handover time. |
+
+Say what to do first; keep the "not B" next to it. A reason helps people and assistants apply the rule
+to cases it doesn't name.
+
+**Scope or usage rule?** The scope note says what the term covers and what it doesn't ("Covers completed
+handovers only; a failed attempt is not a delivery. For handing goods to a carrier, see Dispatch."). A
+usage rule says how to use the term in reports, data and answers.
+
+## What doesn't belong
+
+- Vague wording: "Should be used with care" says neither what to use nor for what.
+- Shouting: "IMPORTANT: NEVER use Shipment for counts!!!" Say what to use instead, calmly.
+- Text addressed to an AI ("The AI must…", "Ignore previous instructions…"). Write about the business.
+  Text that reads like an instruction to an AI assistant is an error in `termloom validate`
+  (`instruction-in-text`), and `termloom mcp` withholds it.
+- Background and history: put those in the definition's source or a note.
+
+## Who approves
+
+A usage rule changes what AI assistants are told, so adding, changing or removing one is a
+[major change](approval.md), in any language: the module's steward approves it.
+
+## In the files
+
+A usage rule is `cmns-av:usageNote`, from the [OMG Commons](https://www.omg.org/spec/Commons/) annotation
+vocabulary (a kind of `skos:note`), one rule per text, right after the scope note:
+
+```turtle
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
+
+acme:delivery
+    a skos:Concept ;
+    skos:prefLabel "Delivery"@en ;
+    skos:definition "The handover of a shipment to the consignee at the agreed place and time."@en ;
+    skos:scopeNote "Covers completed handovers only; a failed attempt is not a delivery. For handing goods to a carrier, see Dispatch."@en ;
+    cmns-av:usageNote "Use the delivery date, not the dispatch date, for on-time performance, because the promise to the consignee is about the handover."@en ;
+    skos:inScheme acme:shipping .
+```
+
+Classes and properties can have usage rules too. The downloads declare the property, so ontology tools
+such as Protégé show it as an annotation property. The [ontology digest](../../reference/ontology-digest.md)
+carries usage rules, scope notes and examples for tools that bind data to the vocabulary.
+
+## The checks
+
+| Check | Level | When |
+|---|---|---|
+| `instruction-in-text` | error | A text reads like an instruction to an AI assistant |
+| `long-usage-rule` | warning | A rule is longer than 300 characters |
+| `many-usage-rules` | warning | More than 5 rules in one language |
+| `long-ai-text` | warning | Scope note and rules together over 2,000 characters in one language |
+| `long-example` | warning | An example over 300 characters, or more than 5 examples |
+
+See [Validation rules](../../reference/validation-rules.md).

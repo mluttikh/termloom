@@ -6,6 +6,7 @@ what it changes:
 | Minor: one approval is enough | Major: the module's steward approves |
 |---|---|
 | a synonym, an example, a scope note or other note | a name or definition in the main language |
+| an expert to ask about a term | a [usage rule](usage-rules.md), in any language: it changes what AI assistants are told |
 | a related term, a mapping, a link, a source | moving a term or class (its broader terms or classes) |
 | a name or definition in another language | rules and other statements about classes and properties |
 | a new draft term or individual | a new class or property, or an approved term |

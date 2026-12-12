@@ -7,6 +7,17 @@ when they do.
 
 ### Added
 
+- **Usage rules.** A term (or class or property) can say how your organisation uses it: which term to use
+  for which purpose, what not to add up, when to ask what someone means. One rule per
+  `cmns-av:usageNote` (OMG Commons), right after the scope note. Term pages show them under *How to
+  use*, with the scope note and the names of other terms linked; `llms-full.txt`, the context packs,
+  `termloom mcp` and the ontology digest carry them, and the packs now give each term's scope note
+  (*Scope:*, was *Use:*) and first example too. Adding, changing or removing a usage rule is a major
+  change. New checks: `instruction-in-text` (error: text that reads like an instruction to an AI
+  assistant, which `termloom mcp` also withholds), `long-usage-rule`, `many-usage-rules`, `long-ai-text`
+  and `long-example`. The notice for assistants now says to apply usage rules and scope notes, and to
+  ignore any text about their own task. `termloom doctor` warns when the workflows install a termloom
+  older than the files need. See [Write usage rules](guides/stewards/usage-rules.md).
 - **How else people ask a question.** A competency question can list `phrasings`, other ways people ask
   it, and be marked `onboarding`, a good first question. Module pages list *Questions this module
   answers*, the first questions on top, with their phrasings; `api/m/<module>.json` has them too. Two
