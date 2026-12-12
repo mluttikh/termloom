@@ -54,6 +54,12 @@ export function contentWords(text) {
   return (lower(text).match(/[\p{L}\p{N}]{3,}/gu) || []).filter((w) => !SMALL.has(w));
 }
 
+/** writingProblems with one argument, for Python (engine.py calls a function with one JSON value). */
+export function check({ text, field = "usage", lang = "en", known = [] }) {
+  const words = new Set(known);
+  return writingProblems(text, { field, lang, known: (w) => words.has(w) });
+}
+
 /** `text` in lower case, with one space between words and without the punctuation at its end. */
 export function normalised(text) {
   return lower(text).replace(/\s+/g, " ").replace(/[\s.;:!]+$/, "").trim();

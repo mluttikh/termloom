@@ -588,17 +588,17 @@ termloom reason [--reasoner {hermit,elk}] [--robot ROBOT] [--timeout TIMEOUT] [-
 
 ## suggest
 
-Ask AI for drafts (definitions, synonyms, translations, broader terms, duplicates, new terms from a document, competency questions) to review; needs ai in ontology.yaml.
+Ask AI for drafts (definitions, synonyms, translations, broader terms, usage rules that set terms apart, duplicates, new terms from a document, competency questions) to review; needs ai in ontology.yaml.
 
 ```
 termloom suggest [--module MODULE] [--from SOURCE] [--lang LANG] [--limit LIMIT] \
-    [--issues] [--write] {definition,synonyms,translations,broader,duplicates,terms,questions} \
-    [term]
+    [--issues] [--write] \
+    {definition,synonyms,translations,broader,usage,duplicates,terms,questions} [term]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `task` | One of: `definition`, `synonyms`, `translations`, `broader`, `duplicates`, `terms`, `questions`. |
+| `task` | One of: `definition`, `synonyms`, `translations`, `broader`, `usage`, `duplicates`, `terms`, `questions`. |
 | `term` | The term (name or id); without it, every term of --module that lacks it. |
 | `--module` `MODULE` | The module (for duplicates, terms, questions, and without a term) |
 | `--from` `SOURCE` | Terms: the document to find new terms in (text, Markdown, HTML) |

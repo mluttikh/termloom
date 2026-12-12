@@ -37,6 +37,8 @@ termloom suggest definition --module shipping      # every term in the module wi
 termloom suggest synonyms Pallet
 termloom suggest translations --module shipping --lang nl
 termloom suggest broader "Euro pallet"
+termloom suggest usage Dispatch                    # usage rules that set it apart from a look-alike
+termloom suggest usage --module shipping           # every term without a usage rule that has a look-alike
 termloom suggest duplicates --module shipping
 termloom suggest terms --module shipping --from tender.md
 termloom suggest questions --module shipping --write
@@ -57,7 +59,16 @@ termloom checks every answer against the vocabulary before showing it:
 
 - a broader term must exist and must not create a loop;
 - a synonym must not be another term's name;
-- a new term must not already be in the module.
+- a new term must not already be in the module;
+- a usage rule must name one of the terms termloom offered as look-alikes, be at most 300 characters,
+  and pass the [checks on how texts are written](../stewards/usage-rules.md#the-checks): no placeholder,
+  capitals, text to an AI, hedging, link or instruction.
+
+For `usage`, termloom picks the terms people may mix a term up with (one with the same or a similar name,
+one whose notes name it already, a sibling with a similar definition) and asks only for rules that set them
+apart, in the patterns of [Write usage rules](../stewards/usage-rules.md): "Use A, not B, for P, because R".
+The AI is told to use only what the definitions and notes say. A usage rule changes what AI assistants are
+told, so accepting one is a major change, like any usage rule.
 
 Possible duplicates are picked first by shared words in names and definitions. The AI judges only
 those pairs, so the whole vocabulary isn't sent. A document for `terms` may be text, Markdown or HTML,
@@ -81,7 +92,7 @@ There, AI suggestions arrive as feedback issues.
 ## Where AI text came from
 
 When a person accepts text that AI drafted, termloom keeps a record of it: which term and field (name,
-definition, other name, broader term) and language, the exact text, the model, the task, where it came from
+definition, other name, broader term, usage rule) and language, the exact text, the model, the task, where it came from
 and who accepted it, and when. It happens when an AI suggestion's issue is accepted, when a draft used in the
 editor is saved, and when an assistant proposes a change through [`termloom mcp`](agents.md). The records of
 the terms in `vocab/shipping/pallet.ttl` are in `provenance/vocab/shipping/pallet.yaml`, committed with the
@@ -105,7 +116,7 @@ termloom provenance prune    # remove the records of text people have since chan
 
 ## How well it works
 
-`termloom provenance yield` shows, for each of the seven kinds of suggestion, how AI suggestions fare in
+`termloom provenance yield` shows, for each of the eight kinds of suggestion, how AI suggestions fare in
 your project:
 
 | Column | What it counts |

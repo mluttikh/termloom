@@ -2,7 +2,7 @@
 
 When a person accepts text an AI drafted (an AI suggestion's issue turned into a pull request, a draft used in
 the editor, a change an assistant proposed through termloom mcp), termloom writes a record of it: which term,
-which field (name, definition, synonym, broader term) and language, the exact text, the model, the task and
+which field (name, definition, synonym, broader term, usage rule) and language, the exact text, the model, the task and
 prompt, where it came from, who accepted it and when. The records of the terms in vocab/shipping/pallet.ttl are
 in provenance/vocab/shipping/pallet.yaml: a change to a term and its record are in the same commit, and two
 changes to different terms never touch the same record file.
@@ -28,14 +28,16 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import SKOS
 
 from .config import Config
+from .namespaces import CMNS_AV
 
 PROV_DIR = "provenance"
 TRAILER = "Updated-using: AI"
 #: The fields a record can be about, and their predicates (terms are SKOS concepts).
-FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "synonym": SKOS.altLabel, "broader": SKOS.broader}
+FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "synonym": SKOS.altLabel, "broader": SKOS.broader,
+          "usage": CMNS_AV.usageNote}
 BY_PREDICATE = {p: f for f, p in FIELDS.items()}
 #: The kinds of AI suggestion (ai.py Draft.kind), and proposals through termloom mcp.
-TASKS = ("definition", "synonyms", "translation", "broader", "duplicate", "new-term", "question", "proposal")
+TASKS = ("definition", "synonyms", "translation", "broader", "usage", "duplicate", "new-term", "question", "proposal")
 HEADER = ("# Text in this term's file that AI drafted and a person accepted (termloom). A record holds while the "
           "text is\n# exactly as it was: edit the text and it is yours. Written by termloom; see `termloom "
           "provenance`.\n")
@@ -44,7 +46,7 @@ HEADER = ("# Text in this term's file that AI drafted and a person accepted (ter
 @dataclass
 class Record:
     entity: str  # the term's IRI
-    field: str  # name | definition | synonym | broader
+    field: str  # name | definition | synonym | broader | usage
     text: str  # the text as accepted; for broader, the broader term's IRI
     task: str  # one of TASKS
     model: str  # the model, or the assistant that proposed it
@@ -300,9 +302,9 @@ def prune(config: Config, graph: Graph) -> list[Path]:
 
 # -- the yield of AI suggestions ------------------------------------------------------------------------------------
 
-#: The seven kinds of AI suggestion (ai.py), in the order people meet them.
+#: The eight kinds of AI suggestion (ai.py), in the order people meet them.
 KINDS = {"definition": "Definitions", "synonyms": "Other names", "translation": "Translations",
-         "broader": "Broader terms", "duplicate": "Possible duplicates", "new-term": "New terms",
+         "broader": "Broader terms", "usage": "Usage rules", "duplicate": "Possible duplicates", "new-term": "New terms",
          "question": "Competency questions"}
 
 

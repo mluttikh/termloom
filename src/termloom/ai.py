@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from rdflib import Literal, URIRef
-from rdflib.namespace import SKOS
+from rdflib.namespace import OWL, SKOS
 
 from .config import AIConfig
 from .namespaces import CMNS_AV
@@ -262,7 +262,7 @@ def _data(obj) -> str:
 
 @dataclass
 class Draft:
-    """One suggestion. `kind`: definition, synonyms, translation, broader, duplicate, new-term, question."""
+    """One suggestion. `kind`: definition, synonyms, translation, broader, duplicate, new-term, question, usage."""
 
     kind: str
     term: URIRef | None  # the term it is about (for a new term: its broader term, if any)
@@ -270,7 +270,7 @@ class Draft:
     values: list[str] = field(default_factory=list)  # synonyms
     lang: str = ""
     label: str = ""  # a translation's or a new term's name
-    other: URIRef | None = None  # duplicate: the other term
+    other: URIRef | None = None  # duplicate: the other term; usage: the term it sets this one apart from
     why: str = ""
     quote: str = ""  # new term: the passage of the document it comes from
 
@@ -290,6 +290,8 @@ class Draft:
             return f"New term {self.label}: {self.value}" + (f" (under {name})" if name else "")
         if self.kind == "question":
             return f"Question: {self.value}"
+        if self.kind == "usage":
+            return f"Usage rule for {name} (apart from {ctx.p.label(self.other)}): {self.value}"
         return self.value
 
 
@@ -424,6 +426,99 @@ def duplicates(project: LoadedProject, assistant: Assistant, module_id: str, lim
     return out
 
 
+USAGE_LIMIT = 300  # characters: editor/usage.js LIMITS.usage
+USAGE_CANDIDATES = 6  # terms offered as ones people may mix a term up with
+
+
+def confusable(ctx: Context, c: URIRef) -> list[URIRef]:
+    """Terms people may mix `c` up with, most likely first: one with a name or other name of `c`, one that sets
+    itself apart from `c` already, one whose names share a word with `c`'s, a sibling with a similar definition."""
+    from .project import status_of
+
+    def retired(x) -> bool:
+        return status_of(ctx.g, x) in ("deprecated", "withdrawn") or (x, OWL.deprecated, Literal(True)) in ctx.g
+
+    def names(x) -> set:
+        return {n.strip().lower() for p in (SKOS.prefLabel, SKOS.altLabel) for n in ctx.texts(x, p)}
+
+    mine, own_words = names(c), _words(" ".join(names(c)))
+    definition = _words(ctx.text(c, SKOS.definition))
+    siblings = {s for b in ctx.broader(c) for s in ctx.narrower(b)}
+    scored = []
+    for x in ctx.concepts:
+        if x == c or retired(x) or x in ctx.broader(c) or c in ctx.broader(x):
+            continue
+        theirs = names(x)
+        notes = " ".join(ctx.texts(x, SKOS.scopeNote) + ctx.texts(x, CMNS_AV.usageNote)).lower()
+        score = 0.0
+        if mine & theirs:
+            score += 3
+        if any(n in notes for n in mine if len(n) > 3):
+            score += 2
+        shared = own_words & _words(" ".join(theirs))
+        score += len(shared) / max(1, len(own_words))
+        if x in siblings:
+            score += 0.5 + len(definition & _words(ctx.text(x, SKOS.definition))) / max(1, len(definition))
+        if score >= 1:
+            scored.append((-score, str(x), x))
+    return [x for _, _, x in sorted(scored)[:USAGE_CANDIDATES]]
+
+
+def usage_rules(project: LoadedProject, assistant: Assistant, terms: list[URIRef]) -> list[Draft]:
+    """Usage rules that set each of `terms` apart from a term people mix it up with ("Use A, not B, for P,
+    because R"): contrasts, not new facts. A draft that names none of the term's likely look-alikes is dropped,
+    as is one termloom's checks find fault with (a placeholder, capitals, text to an AI, hedging, a link, an
+    instruction), one over 300 characters, and one the term has already."""
+    from .engine import module
+
+    ctx = Context(project)
+    offered = {}
+    items = []
+    for c in terms:
+        others = confusable(ctx, c)
+        if not others:
+            continue
+        offered[ctx.id(c)] = (c, {ctx.id(o): o for o in others})
+        items.append({**ctx.term(c), "may_be_confused_with": [
+            {**ctx.brief(o), **({"other_names": ctx.texts(o, SKOS.altLabel)} if ctx.texts(o, SKOS.altLabel) else {})}
+            for o in others]})
+    if not items:
+        return []
+    prompt = (f"For each term below, write at most two usage rules in {ctx.lang}. Each sets the term apart from one "
+              "of the terms in `may_be_confused_with` that people really mix up with it; give that term's id as "
+              "`contrast`. Use one of these patterns, with both terms' names:\n"
+              "- Use A, not B, for P, because R.\n- Count A, not B, for P, because R.\n"
+              "- If someone asks about W without saying which, ask whether they mean A or B.\n"
+              "Write about the business, in the third person. Use only what the definitions, scope notes and "
+              "examples say: no new facts, figures or systems. No words in capitals for stress, no placeholders, "
+              f"no links. At most {USAGE_LIMIT} characters each. When no term is really confusable, give no rule "
+              "for it.\n\nThe terms:\n" + _data(items))
+    answer = assistant.ask(prompt, _schema({"rules": _list_of({"id": STRING, "contrast": STRING, "rule": STRING,
+                                                               "why": STRING})}))
+    writing, usage = module("writing"), module("usage")
+    known = sorted({w for c in ctx.concepts for p in (SKOS.prefLabel, SKOS.altLabel) for n in ctx.texts(c, p)
+                    for w in re.findall(r"[A-Z][A-Z0-9'’]+", n)} | {str(o).strip() for o in ctx.g.objects(None, SKOS.notation)})
+    out: list[Draft] = []
+    for a in answer.get("rules") or []:
+        term, others = offered.get(str(a.get("id")), (None, {}))
+        other, text = others.get(str(a.get("contrast"))), _clean(a.get("rule"))
+        if term is None or other is None or not text or len(text) > USAGE_LIMIT:
+            continue
+        # It must name the term it sets this one apart from (its name or another name), as a word.
+        if not any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", text, re.IGNORECASE)
+                   for p in (SKOS.prefLabel, SKOS.altLabel) for n in ctx.texts(other, p)):
+            continue
+        have = {x.casefold() for x in ctx.texts(term, CMNS_AV.usageNote)} | {d.value.casefold() for d in out if d.term == term}
+        if text.casefold() in have or usage.call("injection", text):
+            continue
+        found = writing.call("check", {"text": text, "field": "usage", "lang": ctx.lang, "known": known})
+        if any(f["level"] in ("error", "warning") for f in found):
+            continue
+        out.append(Draft("usage", term, value=text, lang=ctx.lang, other=other, why=_clean(a.get("why"))))
+    assistant.count("usage", len(answer.get("rules") or []), len(out))
+    return out
+
+
 def read_document(path: Path) -> str:
     text = path.read_text(encoding="utf-8", errors="replace")
     if path.suffix.lower() in (".html", ".htm"):
@@ -511,7 +606,7 @@ def issue(ctx: Context, d: Draft, model: str, by: str = "", run: str = "", tally
                "broader": f"{ctx.p.label(URIRef(ctx.cfg.base_iri + d.value))} ({ctx.cfg.base_iri + d.value})"
                if d.kind == "broader" else "",
                "translation": f"In `{d.lang}`: {d.label}" + (f"\n\n{d.value}" if d.value else ""),
-               "new-term": f"{d.label}\n{d.value}"}.get(d.kind, "")
+               "new-term": f"{d.label}\n{d.value}", "usage": d.value}.get(d.kind, "")
     # What it drafted, so that accepting it can tell whether a person changed the draft first (provenance.py).
     # And the run's first-pass validity for this kind of draft: answered and kept (the yield, provenance.py).
     counts = f" run={run} answered={tally[0]} kept={tally[1]}" if run and tally else ""
@@ -528,9 +623,10 @@ def issue(ctx: Context, d: Draft, model: str, by: str = "", run: str = "", tally
         return f"{ctx.p.label(c)} ({c})"
 
     why = _quote(d.why)
-    if d.kind in ("definition", "synonyms", "broader"):
-        what = {"definition": "Definition", "synonyms": "Synonyms", "broader": "Broader term (place in the hierarchy)"}[d.kind]
-        text = {"definition": d.value, "synonyms": "; ".join(d.values),
+    if d.kind in ("definition", "synonyms", "broader", "usage"):
+        what = {"definition": "Definition", "synonyms": "Synonyms", "broader": "Broader term (place in the hierarchy)",
+                "usage": "Usage rule"}[d.kind]
+        text = {"definition": d.value, "synonyms": "; ".join(d.values), "usage": d.value,
                 "broader": term_field(URIRef(ctx.cfg.base_iri + d.value))}[d.kind]
         body = sections(("Term", term_field(d.term)), ("Current definition", ctx.text(d.term, SKOS.definition)),
                         ("What should change?", what), ("Your suggestion", _quote(text)), ("Why?", why),

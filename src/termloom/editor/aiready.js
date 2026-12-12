@@ -69,7 +69,7 @@ export function abbreviations(name, known = () => false) {
 
 const lower = (s) => s.trim().toLowerCase();
 const isLit = (t) => t && t.t === "lit";
-const FIELD_PREDICATES = { name: SKOS("prefLabel"), definition: SKOS("definition"), synonym: SKOS("altLabel"), broader: SKOS("broader") };
+const FIELD_PREDICATES = { name: SKOS("prefLabel"), definition: SKOS("definition"), synonym: SKOS("altLabel"), broader: SKOS("broader"), usage: NS.cmnsav + "usageNote" };
 
 /** The rubric as ontology.yaml gives it (settings.readinessAI): {checks, minimum, allow}, with defaults. */
 export function rubricOf(settings) {

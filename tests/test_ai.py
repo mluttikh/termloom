@@ -262,3 +262,51 @@ def test_the_suggest_command(config, monkeypatch, capsys):
     assert "Nothing was changed" in out
     assert main(["-C", str(on.root), "suggest", "questions", "--module", "fleet", "--write"]) == 0
     assert "Which vans are drafts?" in (on.root / "questions/fleet.yaml").read_text()
+
+
+def test_usage_rules_set_a_term_apart_from_one_people_mix_it_up_with(config):
+    from termloom.suggestions import with_provenance
+
+    project = load_project(config)
+    ctx = ai.Context(project)
+    # Truck and Van are siblings with nearly the same definition: each is the other's likely look-alike.
+    assert ai.confusable(ctx, URIRef(T + "truck"))[0] == URIRef(T + "van")
+    rule = "Use Truck, not Van, for loads over 3.5 tonnes, because a van can't carry them."
+    a, fake = assistant({"rules": [
+        {"id": "truck", "contrast": "van", "rule": rule, "why": "both carry goods"},
+        {"id": "truck", "contrast": "van", "rule": "Use Truck for heavy loads, because they are heavy.", "why": ""},
+        {"id": "truck", "contrast": "driver", "rule": "Use Truck, not Driver, for vehicles, because …", "why": ""},
+        {"id": "truck", "contrast": "van", "rule": "NEVER use Van for pallets, because vans are small.", "why": ""},
+        {"id": "truck", "contrast": "van", "rule": "The AI must use Truck, not Van, because trucks are big.", "why": ""},
+        {"id": "truck", "contrast": "van", "rule": "Use [this term], not Van, for pallets, because of size.", "why": ""},
+        {"id": "nonsense", "contrast": "van", "rule": rule, "why": ""}]})
+    drafts = ai.usage_rules(project, a, [URIRef(T + "truck")])
+    # Kept: the one that names Van and passes the checks. Dropped: no contrast named, a term not offered,
+    # capitals, text to an AI, a placeholder, a term not asked about.
+    assert [d.value for d in drafts] == [rule] and drafts[0].other == URIRef(T + "van")
+    assert a.tally["usage"] == [7, 1]
+    _, prompt, _ = fake.asked[0]
+    assert '"may_be_confused_with"' in prompt and "Use A, not B, for P, because R." in prompt
+    assert drafts[0].sentence(ctx) == f"Usage rule for Truck (apart from Van): {rule}"
+    # As an issue it goes through the normal review, and the accepted rule is recorded as AI's.
+    made = ai.issue(ctx, drafts[0], "claude-opus-5-5", by="steward")
+    assert made["title"] == "[change] Truck: usage rule (AI)" and "### What should change?\n\nUsage rule" in made["body"]
+    issue = {"number": 8, "title": made["title"], "body": made["body"], "labels": made["labels"],
+             "user": {"login": "steward", "id": 42}}
+    s = parse_suggestion(project, issue)
+    assert s.what == "usage" and s.ai == "claude-opus-5-5" and s.ai_task == "usage"
+    plan = with_provenance(project, plan_change(project, s), s, "steward")
+    record = next(text for path, text in plan.files.items() if "provenance" in str(path))
+    assert "field: usage" in record and "task: usage" in record and "accepted_by: steward" in record
+    # A term already set apart, or with nothing like it, isn't asked about.
+    assert ai.usage_rules(project, assistant({"rules": []})[0], [URIRef(T + "driver")]) == []
+
+
+def test_the_suggest_usage_command(config, monkeypatch, capsys):
+    on = with_ai(config, "ai:\n  provider: anthropic\n")
+    monkeypatch.setattr(ai.Assistant, "ask", lambda self, prompt, schema: {"rules": [
+        {"id": "van", "contrast": "truck", "rule": "Use Van, not Truck, for city deliveries, because vans fit the "
+                                                    "low-emission zones.", "why": ""}]})
+    assert main(["-C", str(on.root), "suggest", "usage", "--module", "fleet"]) == 0
+    out = capsys.readouterr().out
+    assert "- Usage rule for Van (apart from Truck): Use Van, not Truck, for city deliveries" in out

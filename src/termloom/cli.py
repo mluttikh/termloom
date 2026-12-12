@@ -1048,6 +1048,7 @@ def cmd_suggest(args) -> int:
     from rdflib.namespace import SKOS
 
     from . import ai
+    from .namespaces import CMNS_AV
     from .project import load_project
     from .suggestions import SuggestionError, find_term
 
@@ -1063,7 +1064,7 @@ def cmd_suggest(args) -> int:
                 print("Name the module with --module" + (f" ({', '.join(m.id for m in cfg.modules)})."
                                                          if cfg.modules else "."), file=sys.stderr)
                 return 2
-        if args.task in ("definition", "translations", "synonyms", "broader") and not args.term:
+        if args.task in ("definition", "translations", "synonyms", "broader", "usage") and not args.term:
             # Every term of the module that lacks it (at most --limit).
             def lacks(c) -> bool:
                 if args.task == "definition":
@@ -1072,6 +1073,8 @@ def cmd_suggest(args) -> int:
                     return any(not ctx.text(c, SKOS.prefLabel, lang) for lang in (args.lang or cfg.languages))
                 if args.task == "synonyms":
                     return not ctx.texts(c, SKOS.altLabel)
+                if args.task == "usage":  # no usage rule yet, and a term it may be mixed up with
+                    return not ctx.texts(c, CMNS_AV.usageNote) and bool(ai.confusable(ctx, c))
                 return not ctx.broader(c)
             terms = [c for c in ctx.in_module(module_id) if lacks(c)][:args.limit]
             if not terms:
@@ -1087,6 +1090,8 @@ def cmd_suggest(args) -> int:
             drafts = [d for t in terms for d in ai.synonyms(project, assistant, t)]
         elif args.task == "broader":
             drafts = [d for t in terms for d in ai.broader(project, assistant, t)]
+        elif args.task == "usage":
+            drafts = ai.usage_rules(project, assistant, terms)
         elif args.task == "duplicates":
             drafts = ai.duplicates(project, assistant, module_id, args.limit)
         elif args.task == "terms":
@@ -1553,10 +1558,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_reason)
 
     s = sub.add_parser("suggest", help="ask AI for drafts (definitions, synonyms, translations, broader terms, "
-                                       "duplicates, new terms from a document, competency questions) to review; "
-                                       "needs ai in ontology.yaml")
-    s.add_argument("task", choices=["definition", "synonyms", "translations", "broader", "duplicates", "terms",
-                                    "questions"])
+                                       "usage rules that set terms apart, duplicates, new terms from a document, "
+                                       "competency questions) to review; needs ai in ontology.yaml")
+    s.add_argument("task", choices=["definition", "synonyms", "translations", "broader", "usage", "duplicates",
+                                    "terms", "questions"])
     s.add_argument("term", nargs="?", help="the term (name or id); without it, every term of --module that lacks it")
     s.add_argument("--module", help="the module (for duplicates, terms, questions, and without a term)")
     s.add_argument("--from", dest="source", help="terms: the document to find new terms in (text, Markdown, HTML)")

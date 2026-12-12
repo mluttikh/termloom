@@ -31,6 +31,13 @@ when they do.
   (an `experts` column) and *Suggest changes* on the website can set them. New checks: `many-experts`
   and `expert-not-a-link`; readiness for data and AI has an `expert` check that counts only when
   `readiness.ai.checks` names it. See [Write usage rules](guides/stewards/usage-rules.md#experts).
+- **AI drafts of usage rules.** `termloom suggest usage [term] [--module m]` asks the AI service for usage
+  rules that set a term apart from a look-alike that termloom picks (the same or a similar name, a note
+  that names it, a sibling with a similar definition). A draft that names none of them, is over 300
+  characters or fails the checks on how texts are written is dropped. Off unless `ai` is set; with
+  `--issues` each opens as a feedback issue, and an accepted one is recorded in `provenance/` (field
+  `usage`) and counts in `ai-checked`. `termloom provenance yield` has a row for usage rules. See
+  [AI suggestions](guides/engineers/ai.md#on-the-command-line).
 - **Readiness for AI: three more checks.** `termloom readiness --ai` now also checks that a term with the
   same or a similar name as another says when to use which (`disambiguated`), that texts have no
   placeholders, capitals or text to an AI (`clean-text`), and that each module has guidance within its
