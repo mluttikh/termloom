@@ -495,7 +495,7 @@ export function pageHtml(d, ctx) {
   }
   if (d.summary.length) out.push(summaryHtml(d, ctx));
   const [syns, synLang] = pick(d.synonyms);
-  if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Also called", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
+  if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Other names", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
   if (d.codes && d.codes.length) out.push(`<p>${label(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)))}</p>`);
   // How to use it: what it covers (scope) and the usage rules, with the names of other terms in them linked.
   const [scope, scopeLang] = pick(d.scope);
@@ -544,7 +544,7 @@ export function pageHtml(d, ctx) {
   const languages = (ctx.languages || V.s.languages || []).filter((l) => d.labels[l] || d.definitions[l]);
   if (languages.length > 1) {
     const syn = (l) => (d.synonyms[l] || []).join(", ");
-    out.push(`<h2>Other languages</h2><table class="langs"><thead><tr><th>Language</th><th>Name</th>${d.kind === "term" ? "<th>Synonyms</th>" : ""}<th>Definition</th></tr></thead><tbody>`
+    out.push(`<h2>Other languages</h2><table class="langs"><thead><tr><th>Language</th><th>Name</th>${d.kind === "term" ? "<th>Other names</th>" : ""}<th>Definition</th></tr></thead><tbody>`
       + languages.map((l) => `<tr><td>${esc(langName(l))}</td><td lang="${esc(l)}">${esc(d.labels[l] || "")}</td>${d.kind === "term" ? `<td lang="${esc(l)}">${esc(syn(l))}</td>` : ""}<td lang="${esc(l)}">${esc(d.definitions[l] || "")}</td></tr>`).join("")
       + "</tbody></table>");
   }

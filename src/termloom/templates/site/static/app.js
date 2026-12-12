@@ -29,7 +29,14 @@
     if (found.error) {
       list.innerHTML = '<li class="muted" style="padding:8px 10px">Search isn\'t available here. The module pages list every term.</li>';
     } else if (!found.hits.length) {
-      list.innerHTML = '<li class="muted" style="padding:8px 10px">No matching terms. You can propose a new one from any related term page.</li>';
+      // Nothing found: the next step, not a dead end. Propose it as a new term (the GitHub form, with the
+      // name filled in), or browse.
+      const propose = input.dataset.propose
+        ? '<li><a href="' + escapeHtml(input.dataset.propose + "&title=" + encodeURIComponent("[new term] " + q.trim()) + "&label=" + encodeURIComponent(q.trim())) +
+          '" target="_blank" rel="noopener">Propose “' + escapeHtml(q.trim()) + '” as a new term<span class="r-meta">opens a short form on GitHub</span></a></li>'
+        : "";
+      list.innerHTML = '<li class="muted" style="padding:8px 10px">No term matches “' + escapeHtml(q.trim()) + '”.</li>' + propose +
+        '<li><a href="' + root + 'index.html#modules">Browse the modules<span class="r-meta">every term, module by module</span></a></li>';
     } else {
       list.innerHTML = found.hits.map((e) => {
         const via = e.via === "in the definition" ? "in the definition" : e.via ? "also called " + escapeHtml(e.via) : "";

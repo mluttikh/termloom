@@ -208,7 +208,7 @@ def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
     assert 'Properties from <a href="../o/Vehicle.html">Vehicle</a>' in truck  # inherited property
     assert "Every <strong>Truck</strong> is a <a href=\"../o/Vehicle.html\">Vehicle</a>." in truck  # the summary
     assert "[comment] Truck" in truck.replace("%5B", "[").replace("%5D", "]").replace("+", " ")
-    assert "new-term.yml" not in truck  # no "propose a narrower term" on classes
+    assert "Propose a narrower term" not in truck  # not on classes
     vehicle = page(out / "o/Vehicle.html")
     assert 'href="../o/Person.html"' in vehicle.split("Never also")[1].split("</div>")[0]
     assert "<td>number</td>" in vehicle  # datatypes in words

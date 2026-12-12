@@ -45,7 +45,7 @@ test("a term: where it sits, a summary, examples and its connections", () => {
   assert.deepEqual(d.summary.map(words), ["[pallet] is a kind of [rack] and [unit].", "It is related to [rack].", "In the ontology it is the class [Pallet]."]);
   const html = pageHtml(d, ctx);
   assert.match(html, /<h1 lang="en">Pallet/);
-  assert.match(html, /Also called<\/span> <span class="chip">skid<\/span>/);
+  assert.match(html, /Other names<\/span> <span class="chip">skid<\/span>/);
   assert.match(html, /<h2>Examples<\/h2>\s*<ul lang="en"><li>A Euro pallet.<\/li>/);
   assert.match(html, /Modelled as class<\/span> <a href="..\/o\/Pallet.html"/);
   assert.equal((html.match(/<div><a href="..\/index.html">Home<\/a>/g) || []).length, 2); // a crumb line per path

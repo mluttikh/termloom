@@ -47,7 +47,7 @@ published, and their terms don't appear on the website or in the editor's term l
 - **In the Connections picture** of a class's page, external classes are drawn with dotted borders.
 - **`validate`** warns about a class or property that refers to something the external ontology
   doesn't have, such as `schema:Organisation` (rule `unknown-external`).
-- **Mapping**: the editor's *Map to another vocabulary* shows each term next to similar names in the
+- **Mapping**: the editor's *Match with other vocabularies* shows each term next to similar names in the
   external ontology. See [Link terms to other vocabularies](../stewards/editor.md#link-terms-to-other-vocabularies).
 
 ## Looking terms up outside the project

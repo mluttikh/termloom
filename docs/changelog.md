@@ -58,6 +58,12 @@ when they do.
   *More actions*, which holds *Merge into another term*, *Move with its narrower terms*, *Deprecate*,
   *Change identifier*, *Copy link* and, set apart, *Delete term*. The same menu is next to *Edit* when
   you read a term, and on class and property forms.
+- **Search that finds nothing offers the next step.** On the website: *Propose "…" as a new term* (the
+  GitHub form with the name filled in) and *Browse the modules*. In the editor's sidebar: *Add "…"*,
+  or *Add the first* in an empty module. The search box says to press /.
+- **One name per thing.** *Other names* (was *Also called* and *Synonyms*), *Table view*, *Board*,
+  *Match with other vocabularies* (was *Map to another vocabulary*) and *map of the classes* are used
+  everywhere. The word list is in the contributing guide; a test keeps old names out.
 
 ### Fixed
 

@@ -26,7 +26,7 @@
     {% if c.path %}<p class="muted small">{% for p in c.path %}{{ p.label }}{% if not loop.last %} › {% endif %}{% endfor %} › {{ c.label }}</p>{% endif %}
     {% if c.definition %}<p class="definition">{{ c.definition }}</p>{% else %}<p class="definition muted">No definition yet.</p>{% endif %}
     {% set own_syns = c.synonyms.get(cfg.default_language, []) + c.synonyms.get('', []) %}
-    {% if own_syns %}<p><span class="label">Also called</span> {% for s in own_syns %}<span class="chip">{{ s }}</span>{% endfor %}</p>{% endif %}
+    {% if own_syns %}<p><span class="label">Other names</span> {% for s in own_syns %}<span class="chip">{{ s }}</span>{% endfor %}</p>{% endif %}
     {% if c.example %}<p><span class="label">Example</span> {{ c.example }}</p>{% endif %}
     {% if item.cards %}{% for card in item.cards %}{{ review_card(campaign, c, card) }}{% endfor %}
     {% elif campaign.active() %}{{ verdict_buttons(campaign, c, item.links, root) }}{% endif %}

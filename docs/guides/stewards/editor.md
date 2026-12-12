@@ -405,7 +405,7 @@ on. Two tools help find them.
   also searches Wikidata or a Skosmos vocabulary. Each result can be used as a starting definition,
   or added as a *Same as* link. Outside services are off unless the project's `ontology.yaml` lists
   them. When they are on, the editor says what it sends before you click.
-- **Map to another vocabulary**, on a module's page, lists every term with its links and, next to
+- **Match with other vocabularies**, on a module's page, lists every term with its links and, next to
   it, similar names in the vocabulary you compare with. Mark a suggestion as *Same*, *Close* or
   *Broader*, or remove a link with ×. Save once for all of them. For outside services, *Find* looks
   up one term, and *Find all terms without links* looks up the rest.
@@ -421,7 +421,7 @@ it before saving. Feedback drafted by AI is tagged *AI* under *Open feedback*.
 
 These are each saved as one change, so reviewers see them together.
 
-- **Board.** *Board* (or *Board by status* on a module's page) shows the module's terms in a column
+- **Board.** *Board* (in the sidebar or on a module's page) shows the module's terms in a column
   per status. Drag a term to another column, or choose its status on the card, to change it. Use it
   to approve a batch of drafts after a review.
 - **Merge into another term…** under a term's *More actions*: for two terms that mean the same thing. Choose the term to keep.

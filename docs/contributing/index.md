@@ -213,6 +213,22 @@ language and title, unique ids, headings in order, lists, images) and the contra
 - A change that people notice comes with a line in the [changelog](../changelog.md) and an update to the
   pages it affects.
 
+## One name per thing
+
+The editor and the website call each thing by one name, so people learn it once. Use these names in
+buttons, headings, messages and the guides; `tests/test_words.py` fails when an old name comes back.
+
+| Say | Not |
+| --- | --- |
+| Other names (a term's synonyms) | Also called, Synonyms (in headings) |
+| Table view | Table of all terms |
+| Board | Board by status |
+| Match with other vocabularies | Map to another vocabulary |
+| Map (of the terms or of the classes) | Graph of the classes |
+| Suggest a change | Suggest an edit, Propose a change |
+| Ask or comment | Give feedback, Leave feedback |
+| More actions | More…, Other actions |
+
 ## Releasing termloom
 
 termloom is published on PyPI by `.github/workflows/publish.yml`, with PyPI's trusted publishing: no

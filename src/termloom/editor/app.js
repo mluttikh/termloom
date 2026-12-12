@@ -816,9 +816,9 @@ function renderModule(id) {
   });
   parts.push(h("div", { class: "ed-actions" },
     canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => go(`new=${id}`) }, "+ New term") : null,
-    h("button", { class: "ed-btn", type: "button", onclick: () => go(`table=${id}`) }, "Table of all terms"),
-    h("button", { class: "ed-btn", type: "button", onclick: () => go(`board=${id}`) }, "Board by status"),
-    h("button", { class: "ed-btn", type: "button", onclick: () => go(`mapping=${id}`) }, "Map to another vocabulary"),
+    h("button", { class: "ed-btn", type: "button", onclick: () => go(`table=${id}`) }, "Table view"),
+    h("button", { class: "ed-btn", type: "button", onclick: () => go(`board=${id}`) }, "Board"),
+    h("button", { class: "ed-btn", type: "button", onclick: () => go(`mapping=${id}`) }, "Match with other vocabularies"),
     hasOntology(id) ? h("button", { class: "ed-btn", type: "button", onclick: () => go(`onto=${id}`) }, "Ontology") : null,
     canWrite ? h("button", { class: "ed-btn", type: "button", onclick: () => askReplace(id) }, "Find and replace…") : null),
     sheetSection(id), patternSection(id));
@@ -921,12 +921,12 @@ function termRows() {
   if (q.trim()) {
     const hits = V.find(q, 200);
     return hits.length ? hits.map((x) => ({ v: x.key, depth: 0, kind: "term", sub: [moduleTitle(V.terms.get(x.key).module), reason(x)].filter(Boolean).join(", ") }))
-      : [{ note: "No terms found." }];
+      : [{ note: "No terms found.", action: canWrite ? { label: `Add "${q.trim()}"`, href: `#new=${module}&name=${encodeURIComponent(q.trim())}` } : null }];
   }
   const inModule = (k) => V.terms.get(k)?.module === module;
   const rows = treeRows(V.roots(module), (v) => V.childrenOf(v).filter(inModule), isOpen);
   for (const r of rows) r.kind = "term";
-  return rows.length ? rows : [{ note: "No terms yet." }];
+  return rows.length ? rows : [{ note: "No terms yet.", action: canWrite ? { label: "Add the first", href: `#new=${module}` } : null }];
 }
 
 function ontologyRows() {
@@ -948,7 +948,8 @@ function ontologyRows() {
 
 function drawTreeRow(r) {
   if (r.head) return h("div", { class: "ed-row ed-tree-head", role: "presentation" }, r.head);
-  if (r.note) return h("div", { class: "ed-row muted small", role: "presentation" }, r.note);
+  if (r.note) return h("div", { class: "ed-row muted small", role: "presentation" }, r.note, // an empty list offers the next step
+    r.action ? [" ", h("a", { href: r.action.href, class: "ed-row-action" }, r.action.label)] : "");
   const onto = r.kind !== "term";
   const item = onto ? O.items.get(r.v) : V.terms.get(r.v);
   const current = editor && editor.form.iri === r.v;
@@ -2828,7 +2829,7 @@ function renderMapping(moduleId, sourceId) {
   if (mapDraft.module !== moduleId) mapDraft = { module: moduleId, adds: [], removes: [] };
   const title = moduleTitle(moduleId);
   const sources = lookupSources(S, O);
-  const head = [h("h1", {}, `${title}: map to another vocabulary`)];
+  const head = [h("h1", {}, `${title}: match with other vocabularies`)];
   if (!sources.length) {
     return $("#ed-content").replaceChildren(...head,
       h("p", {}, "Link each term to the same thing in another vocabulary, so data described with both can be joined."),
@@ -3017,14 +3018,14 @@ function actions() {
   add(`New term in ${title}`, () => go(`new=${module}`), "N", canWrite);
   for (const [, { pattern: pt }] of patterns) if (pt) add(`New from a pattern: ${pt.title}`, () => go(`pattern=${encodeURIComponent(pt.id)}&in=${module}`), "", canWrite);
   add(`${title}: overview and stage`, () => go(`module=${module}`));
-  add(`${title}: table of all terms`, () => go(`table=${module}`));
-  add(`${title}: board by status`, () => go(`board=${module}`));
-  add(`${title}: map to another vocabulary`, () => go(`mapping=${module}`));
+  add(`${title}: table view`, () => go(`table=${module}`));
+  add(`${title}: board`, () => go(`board=${module}`));
+  add(`${title}: match with other vocabularies`, () => go(`mapping=${module}`));
   add(`${title}: find and replace…`, () => askReplace(module), "", canWrite);
   add(`${title}: download for Excel`, () => download(`${module}.xlsx`, writeXlsx(exportSheet(V, [module]), columnHelp(S)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
   add(`${title}: import a spreadsheet…`, () => { go(`module=${module}`); setTimeout(() => $("#ed-content .ed-sheet input[type=file]")?.click(), 50); }, "", canWrite);
   add(`${title}: ontology`, () => go(`onto=${module}`), "", hasOntology(module));
-  add(`${title}: graph of the classes`, () => go(`graph=${module}`), "", hasOntology(module));
+  add(`${title}: map of the classes`, () => go(`graph=${module}`), "", hasOntology(module));
   add("New class", () => go(`newclass=${module}`), "", canWrite && hasOntology(module));
   add("New property", () => go(`newproperty=${module}`), "", canWrite && hasOntology(module));
   add("New individual", () => go(`newindividual=${module}`), "", canWrite && O.classes().length > 0);
