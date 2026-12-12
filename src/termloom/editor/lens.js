@@ -562,7 +562,7 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-disjoint { stroke: var(--bad); stroke-dasharray: 1 4; stroke-linecap: round; stroke-width: 2; }
 .lens-head { fill: var(--muted); }
 .lens-head-open { fill: var(--card); stroke: var(--muted); stroke-width: 1.2; }
-.lens-el { fill: var(--muted); font-size: 11px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.lens-el { fill: var(--muted); font-size: 12px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .lens-e.lens-added { stroke: var(--good); stroke-width: 2.5; opacity: 1; stroke-dasharray: none; }
 .lens-e.lens-removed { stroke: var(--bad); stroke-width: 2; opacity: 1; stroke-dasharray: 6 4; }
 .lens-d-added rect { fill: var(--good-soft); stroke: var(--good); stroke-width: 2.5; stroke-dasharray: none; }

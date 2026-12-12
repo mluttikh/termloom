@@ -26,7 +26,7 @@ import { mentionsIn } from "./mentions.js";
 import { LIMITS, length, injection } from "./usage.js";
 import { MAX_EXPERTS, parse as parseExperts } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
-import { $, h, clone, toast, notice, failed, plainError, day } from "./ui.js";
+import { $, h, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
 import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS, termTexts } from "./page.js";
@@ -496,6 +496,18 @@ function route() {
 // -- Read mode: the entity page, as on the website ---------------------------------------------------
 
 const MODE_KEY = "termloom.editor.mode";
+
+/** The terms, classes and individuals opened last (at most 8, newest first), kept in this browser per
+ * vocabulary: the Workspace and the palette offer them, to go back to without searching. */
+const RECENT = 8;
+const recentKey = () => `termloom.editor.recent.${S.baseIri}`;
+function recentlyOpened() {
+  try { return (JSON.parse(localStorage.getItem(recentKey())) || []).filter((v) => V.terms.has(v) || O.items.has(v)); } catch { return []; }
+}
+function remember(v) {
+  try { localStorage.setItem(recentKey(), JSON.stringify([v, ...recentlyOpened().filter((x) => x !== v)].slice(0, RECENT))); } catch { /* private mode */ }
+}
+const recentName = (v) => (V.terms.has(v) ? V.label(v) : O.name(v));
 /** Read or Edit: as the address says (&read, &edit), else as the person last chose (Read at first). Viewers
  * who can't change anything always read. */
 function modeOf(params) {
@@ -515,6 +527,7 @@ function pageHash(v) {
  * with this editor's own additions: Edit, the open feedback and the history of the file. */
 function renderPage(v) {
   editor = null;
+  remember(v);
   renderTree();
   const d = entity(V, O, v, { provenance });
   const kind = d.kind;
@@ -1074,6 +1087,15 @@ function reportChecks(paths) {
   });
 }
 
+/** On the Workspace: the terms and classes opened last, if any. */
+function recentSection() {
+  const list = recentlyOpened();
+  if (!list.length) return [];
+  return [h("h2", {}, "Opened recently"), h("ul", { class: "ed-recent" }, list.map((v) => h("li", {},
+    h("a", { href: `#${pageHash(v)}` }, recentName(v)),
+    h("small", { class: "muted" }, ` ${V.terms.has(v) ? "term" : what(O.items.get(v).kind)} · ${moduleTitle((V.terms.get(v) || O.items.get(v)).module)}`))))];
+}
+
 /** The home screen: what needs doing (queues), the saved views and the modules. */
 function renderWelcome() {
   renderTree();
@@ -1091,6 +1113,7 @@ function renderWelcome() {
         ? "What you save is your own draft, which only you see; nothing changes in the published vocabulary until you submit it for review and a maintainer accepts it."
         : "Changes are saved straight into the project's files."),
     h("h2", {}, "To do"), todo, byRule, wait, saved,
+    ...recentSection(),
     h("h2", {}, "Modules"),
     S.modules.length > 8 ? h("input", { type: "search", class: "module-filter", placeholder: `Filter the ${S.modules.length} modules…`, "aria-label": "Filter the modules",
       oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
@@ -1608,6 +1631,7 @@ function renderSignIn() {
 // -- the term form ----------------------------------------------------------------------------------
 
 async function openTerm(iriValue) {
+  remember(iriValue);
   const t = V.terms.get(iriValue);
   renderTree();
   $("#ed-content").replaceChildren(h("p", { class: "muted" }, `Loading ${V.label(iriValue)}…`));
@@ -2300,7 +2324,7 @@ function matchingNotes(form, lang) {
 function picker(form, key, { single = false, ro = false, source = SOURCES.term, onchange = null, repeat = false } = {}) {
   const box = h("div", { class: "ed-chips" });
   const values = () => (single ? (form[key] ? [form[key]] : []) : form[key]);
-  const input = h("input", { type: "text", disabled: ro, placeholder: source.placeholder, autocomplete: "off", role: "combobox", "aria-expanded": "false" });
+  const input = h("input", { type: "text", disabled: ro, placeholder: source.placeholder, autocomplete: "off", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false" });
   const menu = h("ul", { class: "ed-suggest", role: "listbox", hidden: true });
   let hits = [];
   let active = 0;
@@ -2319,7 +2343,7 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
   }
   function closeMenu() {
     menu.hidden = true;
-    input.setAttribute("aria-expanded", "false");
+    markActive(input, menu, -1);
   }
   function suggest() {
     const self = editor ? editor.form.iri || (editor.onto ? S.ontologyNs : S.baseIri) + editor.id : "";
@@ -2328,7 +2352,7 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
     menu.replaceChildren(...hits.map((i, n) => h("li", { role: "option", class: n === active ? "active" : null, onmousedown: (e) => { e.preventDefault(); pick(i); } },
       source.label(i), h("small", {}, source.sub(i) || ""))));
     menu.hidden = !hits.length;
-    input.setAttribute("aria-expanded", String(!menu.hidden));
+    markActive(input, menu, active);
   }
   input.addEventListener("input", suggest);
   input.addEventListener("blur", () => setTimeout(closeMenu, 100));
@@ -2337,7 +2361,7 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
       if (!hits.length) return;
       e.preventDefault();
       active = (active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
-      [...menu.children].forEach((li, n) => li.classList.toggle("active", n === active));
+      markActive(input, menu, active);
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (hits[active]) pick(hits[active]);
@@ -3096,12 +3120,14 @@ function openPalette() {
       .map((m) => ({ title: m.title, sub: `module · ${(m.stageLabel || m.stage || "").toLowerCase()}`, run: () => go(`module=${m.id}`) })) : [];
     const saved = find ? rank(q, [...views].map(([p, t]) => [p, [readView(t)?.title || p], p, readView(t)?.description || ""]),
       (p) => readView(views.get(p))?.title || p, 3).map((x) => ({ title: readView(views.get(x.key))?.title || x.key, sub: "saved view", run: () => go(`view=${encodeURIComponent(x.key)}`) })) : [];
-    hits = [...mods, ...saved, ...terms, ...items, ...acts].slice(0, 16);
+    const recent = q ? [] : recentlyOpened().slice(0, 5).map((v) => ({ title: recentName(v), sub: "opened recently", run: () => go(pageHash(v)) }));
+    hits = [...recent, ...mods, ...saved, ...terms, ...items, ...acts].slice(0, 16);
     active = Math.min(active, Math.max(hits.length - 1, 0));
     listEl.replaceChildren(...hits.map((x, n) => h("li", { role: "option", class: n === active ? "active" : null, "aria-selected": String(n === active),
       onmousedown: (e) => { e.preventDefault(); run(x); } },
       h("span", {}, x.title), x.sub ? h("small", { class: "muted" }, x.sub) : x.keys ? h("kbd", {}, x.keys) : null)));
-    if (!hits.length) listEl.replaceChildren(h("li", { class: "muted" }, "Nothing found."));
+    if (!hits.length) listEl.replaceChildren(h("li", { class: "muted", role: "presentation" }, "Nothing found."));
+    markActive(input, listEl, active);
   };
   input.addEventListener("input", () => { active = 0; draw(); });
   input.addEventListener("keydown", (e) => {
@@ -3109,7 +3135,7 @@ function openPalette() {
       e.preventDefault();
       if (!hits.length) return;
       active = (active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
-      draw();
+      markActive(input, listEl, active);
       listEl.children[active]?.scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter" && hits[active]) { e.preventDefault(); run(hits[active]); }
   });
@@ -3154,8 +3180,8 @@ function setSide(s) {
   side = s;
   $("#ed-tab-terms").classList.toggle("on", s === "terms");
   $("#ed-tab-onto").classList.toggle("on", s === "ontology");
-  $("#ed-tab-terms").setAttribute("aria-selected", String(s === "terms"));
-  $("#ed-tab-onto").setAttribute("aria-selected", String(s === "ontology"));
+  $("#ed-tab-terms").setAttribute("aria-pressed", String(s === "terms")); // two switches, not tabs: each opens a page
+  $("#ed-tab-onto").setAttribute("aria-pressed", String(s === "ontology"));
   for (const id of ["ed-new", "ed-table", "ed-board"]) $("#" + id).hidden = s !== "terms";
   for (const id of ["ed-new-class", "ed-new-property"]) $("#" + id).hidden = s !== "ontology";
   $("#ed-search").placeholder = s === "terms" ? "Find a term…" : "Find a class, property or individual…";
@@ -3244,6 +3270,7 @@ async function renderMap(moduleId, what, { at = "", colour = "", view: path = nu
 }
 
 async function openItem(v) {
+  remember(v);
   const item = O.items.get(v);
   renderTree();
   $("#ed-content").replaceChildren(h("p", { class: "muted" }, `Loading ${O.name(v)}…`));
@@ -3762,7 +3789,7 @@ function combineMenu(x, set, top, filler = false, datatype = false) {
 
 /** The expression as text in Manchester syntax, checked as people type, with names suggested. */
 function exprText(holder, key, { ro, changed }) {
-  const area = h("textarea", { class: "ed-input ed-expr-text", rows: 2, disabled: ro, spellcheck: "false", "aria-label": "In Manchester syntax",
+  const area = h("textarea", { class: "ed-input ed-expr-text", rows: 2, disabled: ro, spellcheck: "false", "aria-label": "In Manchester syntax", role: "combobox", "aria-autocomplete": "list",
     placeholder: "Vehicle and (hasDriver some Person)" });
   area.value = O.expressionText(holder[key]) || "";
   const message = h("p", { class: "ed-expr-error", role: "status" }, area.value.includes("…") ? "Replace each … with a name." : "");
@@ -3770,7 +3797,7 @@ function exprText(holder, key, { ro, changed }) {
   let hits = [];
   let active = 0;
   const word = () => /(?:'[^']*|[\w:.-]*)$/.exec(area.value.slice(0, area.selectionStart))[0];
-  const close = () => { menu.hidden = true; hits = []; };
+  const close = () => { menu.hidden = true; hits = []; markActive(area, menu, -1); };
   const pick = (v) => {
     const w = word();
     const name = O.manchesterName(v);
@@ -3787,6 +3814,7 @@ function exprText(holder, key, { ro, changed }) {
     menu.replaceChildren(...hits.map((v, n) => h("li", { role: "option", class: n === active ? "active" : null, onmousedown: (e) => { e.preventDefault(); pick(v); } },
       O.manchesterName(v), h("small", {}, O.name(v)))));
     menu.hidden = !hits.length;
+    markActive(area, menu, active);
   };
   // The expression changes as soon as the text makes sense; a mistake is shown after a pause in typing.
   let timer = null;
@@ -3811,7 +3839,7 @@ function exprText(holder, key, { ro, changed }) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       active = (active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
-      [...menu.children].forEach((li, n) => li.classList.toggle("active", n === active));
+      markActive(input, menu, active);
     } else if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
       pick(hits[active]);

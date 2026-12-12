@@ -64,6 +64,13 @@ when they do.
 - **One name per thing.** *Other names* (was *Also called* and *Synonyms*), *Table view*, *Board*,
   *Match with other vocabularies* (was *Map to another vocabulary*) and *map of the classes* are used
   everywhere. The word list is in the contributing guide; a test keeps old names out.
+- **Easier with a keyboard or a screen reader.** The website's search, the editor's command palette
+  and its suggestion lists follow the combobox pattern, so a screen reader names the result the arrow
+  keys are on. A clear focus ring everywhere; a focused field is never hidden under the top bar or the
+  Save bar. The Terms/Ontology switch is two toggle buttons. Small buttons are at least 24 pixels and
+  no text is smaller than 0.8rem.
+- **Opened recently.** The Workspace lists the last eight terms and classes you opened, and the command
+  palette offers them before you type.
 
 ### Fixed
 

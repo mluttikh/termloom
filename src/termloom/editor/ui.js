@@ -93,3 +93,22 @@ export function day(iso) {
   if (same(d, new Date(today.getTime() - 864e5))) return "yesterday";
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
+
+/** The combobox pattern (WAI-ARIA APG): the input stays focused while the arrow keys move through the list,
+ * so a screen reader is told which option is current through aria-activedescendant. Call it after the list
+ * is drawn and whenever the current option changes; -1 for none. */
+let listboxes = 0;
+export function markActive(input, list, active) {
+  if (!list.id) list.id = `ed-listbox-${++listboxes}`;
+  input.setAttribute("aria-controls", list.id);
+  const options = [...list.children].filter((li) => li.getAttribute("role") === "option");
+  options.forEach((li, n) => {
+    if (!li.id) li.id = `${list.id}-${n}`;
+    li.setAttribute("aria-selected", String(n === active));
+    li.classList.toggle("active", n === active);
+  });
+  const current = options[active];
+  if (current && !list.hidden) input.setAttribute("aria-activedescendant", current.id);
+  else input.removeAttribute("aria-activedescendant");
+  input.setAttribute("aria-expanded", String(!list.hidden && options.length > 0));
+}

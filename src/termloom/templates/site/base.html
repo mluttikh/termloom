@@ -43,9 +43,10 @@
       </details>
     </nav>
     <div class="search js-only">
-      <input id="q" type="search" placeholder="Search terms and synonyms (press /)" autocomplete="off" aria-label="Search terms"{% if cfg.github.enabled and not preview %}
+      <input id="q" type="search" placeholder="Search terms and synonyms (press /)" autocomplete="off" aria-label="Search terms"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results"{% if cfg.github.enabled and not preview %}
         data-propose="{{ cfg.github.url }}/issues/new?template=new-term.yml"{% endif %}>
-      <ol id="results" class="results" hidden></ol>
+      <ol id="results" class="results" role="listbox" aria-label="Search results" hidden></ol>
     </div>
   </div>
 </header>

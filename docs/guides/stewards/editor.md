@@ -123,7 +123,8 @@ Click one to see the list in *Find and filter*. *Workspace* in the top bar comes
 the queues, *Waiting for a decision* lists open suggestions and pull requests, longest waiting first,
 with how many working days each has waited; those past the aim stand out (see
 [Waiting too long](approval.md#waiting-too-long)); a pull request opens in the
-[Review room](review-room.md). Then come the project's saved views and its
+[Review room](review-room.md). Then come the project's saved views, the terms and classes you opened
+last (kept in your browser; the command palette offers them too) and its
 modules; a module's page says what it still needs for its next stage.
 
 ## Find and filter

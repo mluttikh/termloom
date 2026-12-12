@@ -9,6 +9,21 @@
   const list = document.getElementById("results");
   let active = -1;
 
+  // The combobox pattern (WAI-ARIA APG): focus stays in the box, aria-activedescendant names the current
+  // result, so a screen reader reads it while the arrow keys move.
+  function mark() {
+    const options = list.querySelectorAll('[role="option"]');
+    options.forEach((li, i) => {
+      li.id = "result-" + i;
+      li.setAttribute("aria-selected", String(i === active));
+      li.querySelector("a").classList.toggle("active", i === active);
+    });
+    if (options[active] && !list.hidden) input.setAttribute("aria-activedescendant", options[active].id);
+    else input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-expanded", String(!list.hidden));
+  }
+  function hide() { list.hidden = true; active = -1; mark(); }
+
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
@@ -17,7 +32,7 @@
   let asked = 0;
   async function render(q) {
     const mine = ++asked;
-    if (!q.trim()) { list.hidden = true; list.innerHTML = ""; return; }
+    if (!q.trim()) { list.innerHTML = ""; hide(); return; }
     let found;
     try {
       found = await window.TermloomSearch.search(q, 12);
@@ -27,25 +42,26 @@
     if (mine !== asked) return; // a later search is on its way
     active = -1;
     if (found.error) {
-      list.innerHTML = '<li class="muted" style="padding:8px 10px">Search isn\'t available here. The module pages list every term.</li>';
+      list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Search isn\'t available here. The module pages list every term.</li>';
     } else if (!found.hits.length) {
       // Nothing found: the next step, not a dead end. Propose it as a new term (the GitHub form, with the
       // name filled in), or browse.
       const propose = input.dataset.propose
-        ? '<li><a href="' + escapeHtml(input.dataset.propose + "&title=" + encodeURIComponent("[new term] " + q.trim()) + "&label=" + encodeURIComponent(q.trim())) +
+        ? '<li role="option"><a tabindex="-1" href="' + escapeHtml(input.dataset.propose + "&title=" + encodeURIComponent("[new term] " + q.trim()) + "&label=" + encodeURIComponent(q.trim())) +
           '" target="_blank" rel="noopener">Propose “' + escapeHtml(q.trim()) + '” as a new term<span class="r-meta">opens a short form on GitHub</span></a></li>'
         : "";
-      list.innerHTML = '<li class="muted" style="padding:8px 10px">No term matches “' + escapeHtml(q.trim()) + '”.</li>' + propose +
-        '<li><a href="' + root + 'index.html#modules">Browse the modules<span class="r-meta">every term, module by module</span></a></li>';
+      list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">No term matches “' + escapeHtml(q.trim()) + '”.</li>' + propose +
+        '<li role="option"><a tabindex="-1" href="' + root + 'index.html#modules">Browse the modules<span class="r-meta">every term, module by module</span></a></li>';
     } else {
       list.innerHTML = found.hits.map((e) => {
         const via = e.via === "in the definition" ? "in the definition" : e.via ? "also called " + escapeHtml(e.via) : "";
-        return '<li><a href="' + root + e.url + '">' + escapeHtml(e.name) +
+        return '<li role="option"><a tabindex="-1" href="' + root + e.url + '">' + escapeHtml(e.name) +
           '<span class="r-meta">' + escapeHtml(e.what) + (via ? " · " + via : "") + "</span>" +
           '<span class="r-def">' + escapeHtml(e.definition) + "</span></a></li>";
-      }).join("") + (found.short ? '<li class="muted" style="padding:8px 10px">Type more letters to see more.</li>' : "");
+      }).join("") + (found.short ? '<li class="muted" role="presentation" style="padding:8px 10px">Type more letters to see more.</li>' : "");
     }
     list.hidden = false;
+    mark();
   }
 
   if (input && list) {
@@ -56,16 +72,17 @@
         if (!links.length) return;
         ev.preventDefault();
         active = (active + (ev.key === "ArrowDown" ? 1 : -1) + links.length) % links.length;
-        links.forEach((a, i) => a.classList.toggle("active", i === active));
+        mark();
+        links[active].scrollIntoView({ block: "nearest" });
       } else if (ev.key === "Enter") {
         const target = links[active >= 0 ? active : 0];
-        if (target) window.location.href = target.href;
+        if (target) target.click(); // a link that opens in a new tab still does
       } else if (ev.key === "Escape") {
-        list.hidden = true;
+        hide();
       }
     });
     document.addEventListener("click", (ev) => {
-      if (!ev.target.closest(".search")) list.hidden = true;
+      if (!ev.target.closest(".search") && !list.hidden) hide();
     });
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "/" && document.activeElement !== input) { ev.preventDefault(); input.focus(); }
