@@ -2,8 +2,8 @@
 
 People who build reports and AI assistants that answer questions about your data both lean on the
 vocabulary: they pick the term whose name fits and trust its definition. They do well when every term has a
-definition, a name that spells its words out, other names that point to that one term only, an owner, and
-an approved status. `termloom readiness --ai` checks exactly that, for every term, class and property, and
+definition, a name that spells its words out, other names that point to that one term only, a note that
+sets it apart from a term with a similar name, texts about the business, an owner, and an approved status. `termloom readiness --ai` checks exactly that, for every term, class and property, and
 says how far each module is.
 
 ## The checks
@@ -17,6 +17,9 @@ says how far each module is.
 | `owner` | Its module has a steward |
 | `approved` | Its status is approved |
 | `ai-checked` | Text that AI drafted and nobody named has checked (a proposal through [`termloom mcp`](../engineers/agents.md)) is checked once the term is approved. Text accepted from an AI suggestion or in the editor was checked by the person who accepted it |
+| `disambiguated` | A term with the same name or other name as another term, or a name with the same words (*Shipping container* and *Containers, shipping*), says in its own scope note or usage rules when to use it rather than the other, so it is [not to be confused](usage-rules.md#not-to-be-confused-with) from its side too |
+| `clean-text` | Its texts are written about the business: no [placeholder, words in capitals, or text written to an AI assistant](usage-rules.md#the-checks) |
+| `guidance` | The module as a whole: it has [guidance](usage-rules.md#module-guidance) in the main language, within its budget (no `long-guidance` or `guidance-too-big`). It counts once in the module's score; it isn't about any one term, so it doesn't decide whether a term is ready |
 | `expert` | Only when `checks` names it: the term has an [expert](usage-rules.md#experts) of its own (`dcat:contactPoint`); experts of broader terms don't count |
 | `prefixes` | The project as a whole: each namespace has one prefix in all files. It shows, but doesn't count in the score |
 

@@ -462,14 +462,16 @@ class SiteBuilder:
             return f"{root}edit/#facets=" + quote(json.dumps(state, ensure_ascii=False, separators=(",", ":")), safe="")
 
         checks = [{**c, "n": m["gaps"][c["key"]], "names": m["items"][c["key"]],
-                   "href": link([c["key"]], c["gap"]) if m["gaps"][c["key"]] else ""} for c in ai["checks"]]
+                   "href": link([c["key"]], c["gap"]) if m["gaps"][c["key"]] and not c.get("module") else ""}
+                  for c in ai["checks"]]
         branches = [{"ref": node.ref, "missing": ai["branches"].get(node.ref.iri, 0)
                      + (1 if node.ref.iri in ai["entities"] else 0)} for node in tree]
         # A retired top term isn't checked: it shows only when something below it isn't ready.
         branches = [b for b in branches if b["ref"].iri in ai["assessed"] or b["missing"]]
         return {"score": m["score"], "ready": m["ready"], "total": m["total"], "complete": m["complete"],
                 "checks": checks, "branches": branches, "minimum": ai.get("minimum"),
-                "all": link([c["key"] for c in ai["checks"]], "not ready for AI") if m["ready"] < m["total"] else ""}
+                "all": link([c["key"] for c in ai["checks"] if not c.get("module")], "not ready for AI")
+                if m["ready"] < m["total"] else ""}
 
     def write_ai_readiness(self, ai: dict) -> None:
         """api/readiness.json (the engine's findings, as termloom readiness --ai --format json gives them) and

@@ -36,13 +36,15 @@ def rubric(config, **ai):
 def test_every_term_gets_a_checklist(config):
     r = ready(config)
     assert [c["key"] for c in r["checks"]] == ["definition", "names", "synonyms", "datatype", "owner", "approved",
-                                               "ai-checked"]
+                                               "ai-checked", "disambiguated", "clean-text", "guidance"]
     assert set(r["assessed"]) == {T + x for x in ("vehicle", "truck", "van", "driver")}
     assert r["entities"] == {T + "van": ["approved"]}  # a draft
     fleet = r["modules"]["fleet"]
-    # Four terms, six checks each (the datatype check is for values only): one of 24 fails.
-    assert (fleet["passed"], fleet["applicable"], fleet["ready"], fleet["total"]) == (23, 24, 3, 4)
-    assert fleet["score"] == r["score"] == 0.958 and not fleet["complete"]
+    # Four terms, eight checks each (the datatype check is for values only), and the module's guidance: Van isn't
+    # approved, and the module has no guidance. A module check doesn't make a term not ready.
+    assert (fleet["passed"], fleet["applicable"], fleet["ready"], fleet["total"]) == (31, 33, 3, 4)
+    assert fleet["score"] == r["score"] == 0.939 and not fleet["complete"]
+    assert fleet["gaps"]["guidance"] == 1 and fleet["items"]["guidance"] == ["no guidance yet"]
     assert fleet["gaps"]["approved"] == 1 and fleet["items"]["approved"] == ["Van (t:van)"]
     assert r["branches"] == {T + "vehicle": 1}  # the roll-up: a term below Vehicle isn't ready
     assert r["project"] == [{"key": "prefixes", "text": "One prefix for each namespace", "ok": True, "items": [],
@@ -111,7 +113,7 @@ def test_ai_text_nobody_checked_until_the_term_is_approved(config):
 def test_retired_terms_are_left_out(config):
     edit(config, "van", "admsstatus:UnderDevelopment", "admsstatus:Deprecated")
     r = ready(config)
-    assert T + "van" not in r["assessed"] and r["score"] == 1.0 and r["modules"]["fleet"]["complete"]
+    assert T + "van" not in r["assessed"] and r["score"] == 0.96 and r["modules"]["fleet"]["complete"]
 
 
 def test_the_rubric(config):
@@ -130,18 +132,19 @@ def test_the_command(config, capsys):
     root = str(config.root)
     assert main(["-C", root, "readiness", "--ai"]) == 0
     out = capsys.readouterr().out
-    assert "Ready for data and AI: 96% of the checks pass; 3 of 4" in out and "✗ Is approved: 1 not approved" in out
+    assert "Ready for data and AI: 94% of the checks pass; 3 of 4" in out and "✗ Is approved: 1 not approved" in out
+    assert "✗ The module has guidance, within its budget: no guidance yet" in out
     assert "Van (t:van)" in out
     # Below the minimum, the exit code says so (for CI).
     assert main(["-C", root, "readiness", "--ai", "--minimum", "99"]) == 1
     assert "The minimum is 99%: not met." in capsys.readouterr().out
-    rubric(config, minimum=95)
+    rubric(config, minimum=90)
     assert main(["-C", root, "readiness", "--ai", "fleet", "--format", "json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["met"] is True and data["entities"][T + "van"] == ["approved"] and data["entities"][T + "truck"] == []
     assert main(["-C", root, "readiness", "--ai", "--format", "markdown"]) == 0
     md = capsys.readouterr().out
-    assert md.startswith("## Ready for data and AI") and "| Fleet | 96% | 3 of 4 | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | ✓ |" in md
+    assert md.startswith("## Ready for data and AI") and "| Fleet | 94% | 3 of 4 | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | ✓ | ✓ | ✓ | ✗ |" in md
     assert main(["-C", root, "readiness", "--format", "markdown"]) == 2  # markdown is for --ai
 
 
@@ -162,7 +165,8 @@ def test_the_website_shows_it(config, tmp_path):
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()
     page = (out / "m" / "fleet.html").read_text()
-    assert "Ready for data and AI: <strong>96%</strong> · 3 of 4" in page
+    assert "Ready for data and AI: <strong>94%</strong> · 3 of 4" in page
+    assert "The module has guidance, within its budget <span class=\"muted small\">· no guidance yet</span>" in page
     # A gap count opens the editor's Find and filter (the site has the editor: the project is on GitHub).
     link = next(x for x in page.split('href="')[1:] if x.startswith("../edit/#facets="))
     state = json.loads(unquote(link[len("../edit/#facets="):link.index('"')]))
@@ -170,10 +174,10 @@ def test_the_website_shows_it(config, tmp_path):
     # Branches: Vehicle's has a term that isn't ready (Van); Driver's is ready.
     branches = page[page.index("<h2>Branches"):]
     assert "Vehicle</a> <span class=\"muted small\">1 not ready" in branches.replace("\n", "")
-    assert "ready for data and AI: 96%" in (out / "index.html").read_text()
+    assert "ready for data and AI: 94%" in (out / "index.html").read_text()
     data = json.loads((out / "api" / "readiness.json").read_text())
-    assert data["score"] == 0.958 and data["entities"][T + "van"] == ["approved"] and data["met"] is None
+    assert data["score"] == 0.939 and data["entities"][T + "van"] == ["approved"] and data["met"] is None
     assert json.loads((out / "api" / "index.json").read_text())["readiness"] == "api/readiness.json"
-    assert "ready for AI: 96%" in (out / "badges" / "ai-ready.svg").read_text()
+    assert "ready for AI: 94%" in (out / "badges" / "ai-ready.svg").read_text()
     assert 'fill="#4c1"' in badge("x", 0.95) and 'fill="#dfb317"' in badge("x", 0.75)
     assert 'fill="#e05d44"' in badge("x", 0.95, minimum=98) and "–" in badge("x", None)

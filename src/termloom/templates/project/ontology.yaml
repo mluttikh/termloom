@@ -40,7 +40,7 @@ prefixes: {}
 # score the Ontology checks workflow accepts, and abbreviations names may use.
 # readiness:
 #   ai:
-#     checks: [definition, names, synonyms, datatype, owner, approved, ai-checked, prefixes]
+#     checks: [definition, names, synonyms, datatype, owner, approved, ai-checked, disambiguated, clean-text, guidance, prefixes]
 #     minimum: 80
 #     allow: [SKU, ETA]
 

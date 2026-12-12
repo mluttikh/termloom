@@ -660,7 +660,7 @@ function aiReadinessSection(id, ai) {
   const m = ai.modules[id];
   if (!m || !m.total) return h("p", { class: "muted small" }, "Nothing to check for data and AI yet.");
   const pct = (x) => (x === null ? "–" : `${Math.round(x * 100)}%`);
-  const link = (key, n, words) => h("a", { href: "#" + facetHash({ title: `${moduleTitle(id)}: ${words}`, filters: { module: [id], ready: key ? [key] : ai.checks.map((c) => c.key) } }) }, String(n));
+  const link = (key, n, words) => h("a", { href: "#" + facetHash({ title: `${moduleTitle(id)}: ${words}`, filters: { module: [id], ready: key ? [key] : ai.checks.filter((c) => !c.module).map((c) => c.key) } }) }, String(n));
   const notReady = m.total - m.ready;
   return h("section", { class: "ed-section" },
     h("h2", {}, `Ready for data and AI: ${pct(m.score)}`),
@@ -669,7 +669,7 @@ function aiReadinessSection(id, ai) {
     h("ul", { class: "checks" }, ai.checks.map((c) => {
       const n = m.gaps[c.key];
       return h("li", { class: n ? "todo" : "ok" }, h("span", { class: "mark", "aria-hidden": "true" }, n ? "✗" : "✓"), c.text,
-        n ? h("span", { class: "muted small" }, " · ", link(c.key, n, c.gap), ` ${c.gap}`) : null);
+        n ? h("span", { class: "muted small" }, " · ", ...(c.module ? [m.items[c.key].join("; ")] : [link(c.key, n, c.gap), ` ${c.gap}`])) : null);
     })),
     h("p", { class: "small muted" }, "The checks and the minimum score are set in ontology.yaml (readiness.ai). termloom readiness --ai shows the same."));
 }

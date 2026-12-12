@@ -135,12 +135,12 @@ def render_ai_readiness(ready: dict, titles: dict[str, str], fmt: str = "text", 
         for mid, m in ready["modules"].items():
             if not m["total"]:
                 continue
-            gaps = [str(m["gaps"][c["key"]]) if m["gaps"][c["key"]] else "✓" for c in checks]
+            gaps = [("✗" if c.get("module") else str(m["gaps"][c["key"]])) if m["gaps"][c["key"]] else "✓" for c in checks]
             lines.append(f"| {titles.get(mid, mid)} | {pct(m['score'])} | {m['ready']} of {m['total']} | "
                          + " | ".join(gaps) + " |")
         for p in ready["project"]:
             lines += ["", f"{'✓' if p['ok'] else '✗'} {p['text']}" + ("" if p["ok"] else ": " + "; ".join(p["items"]))]
-        lines += ["", "A number is how many terms, classes and properties miss that check."]
+        lines += ["", "A number is how many terms, classes and properties miss that check; ✗ a check of the module itself."]
         return "\n".join(lines) + "\n"
     lines += [head, ""]
     for mid, m in ready["modules"].items():
@@ -151,6 +151,9 @@ def render_ai_readiness(ready: dict, titles: dict[str, str], fmt: str = "text", 
         lines += [title, "-" * len(title)]
         for c in checks:
             n = m["gaps"][c["key"]]
+            if c.get("module"):  # a check of the module itself: its reason, not a count
+                lines.append(f"  {'✗' if n else '✓'} {c['text']}" + (f": {'; '.join(m['items'][c['key']])}" if n else ""))
+                continue
             lines.append(f"  {'✗' if n else '✓'} {c['text']}" + (f": {n} {c['gap']}" if n else ""))
             for item in m["items"][c["key"]] if n else []:
                 lines.append(f"      {item}")

@@ -6,6 +6,8 @@
 // website show the same numbers.
 
 import { NS, iri } from "./turtle.js";
+import { graphIndex } from "./contrasts.js";
+import { nameKey } from "./duplicates.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDFS = (n) => NS.rdfs + n;
@@ -24,14 +26,24 @@ export const AI_CHECKS = [
   { key: "owner", text: "Has an owner (its module's steward)", gap: "no owner", kinds: ["term", "class", "property"] },
   { key: "approved", text: "Is approved", gap: "not approved", kinds: ["term", "class", "property"] },
   { key: "ai-checked", text: "AI-drafted text has been checked by a person", gap: "AI text not checked", kinds: ["term", "class", "property"] },
+  { key: "disambiguated", text: "Says when to use it rather than a term with the same or a similar name", gap: "not set apart", kinds: ["term"] },
+  { key: "clean-text", text: "Its texts are written about the business (no placeholders, capitals or text to an AI)", gap: "text to fix", kinds: ["term", "class", "property"] },
   // Only when readiness.ai.checks names it: a project that wants someone to ask about every term.
   { key: "expert", text: "Has an expert to ask (dcat:contactPoint)", gap: "no expert", kinds: ["term"], optional: true },
+];
+/** Checks of a module as a whole: each counts once in its module's score, and in the project's. */
+export const MODULE_CHECKS = [
+  { key: "guidance", text: "The module has guidance, within its budget", gap: "no guidance", module: true },
 ];
 /** Checks of the project as a whole: they show, but don't count in the score. */
 export const PROJECT_CHECKS = [
   { key: "prefixes", text: "One prefix for each namespace" },
 ];
-export const AI_CHECK_KEYS = [...AI_CHECKS, ...PROJECT_CHECKS].map((c) => c.key);
+export const AI_CHECK_KEYS = [...AI_CHECKS, ...MODULE_CHECKS, ...PROJECT_CHECKS].map((c) => c.key);
+/** Findings of checks.js that make a text unfit for AI assistants (clean-text). */
+const UNCLEAN = new Set(["instruction-in-text", "placeholder", "addressed-to-ai", "shouting"]);
+/** Findings that say a module's guidance is over its budget (guidance). */
+const OVER_BUDGET = new Set(["long-guidance", "guidance-too-big"]);
 
 /** Short forms that are well known enough to leave in a name. A project adds its own (readiness.ai.allow). */
 export const ALLOWED = ["API", "CO2", "CSV", "EU", "GPS", "HR", "HTML", "IBAN", "ID", "IRI", "ISO", "IT", "JSON", "PDF",
@@ -78,11 +90,13 @@ export function rubricOf(settings) {
  * aside); a module is complete when all of its are ready, and a term's branch when it and every term
  * below it are.
  */
-export function aiReadiness(P, f, { provenance = [] } = {}) {
+export function aiReadiness(P, f, { provenance = [], issues = [] } = {}) {
   const g = P.data;
   const rubric = rubricOf(P.s);
   const on = new Set(rubric.checks);
   const checks = AI_CHECKS.filter((c) => on.has(c.key));
+  const moduleChecks = MODULE_CHECKS.filter((c) => on.has(c.key));
+  const found = (rules) => new Set(issues.filter((i) => rules.has(i.rule) && i.focus).map((i) => i.focus));
   const allow = new Set(rubric.allow);
   const retired = (s) => g.objects(s, NS.adms + "status").some((o) => RETIRED.includes(o.v)) || g.objects(s, OWL("deprecated")).some((o) => o.v === "true");
 
@@ -124,10 +138,31 @@ export function aiReadiness(P, f, { provenance = [] } = {}) {
     if (holds) unchecked.add(r.entity);
   }
 
+  // Terms with the same name or other name, or names with the same words ("Shipping container", "Containers,
+  // shipping"): each needs a scope note or usage rule that sets it apart from the other.
+  const clash = new Map(); // term -> the other terms it shares a name with
+  if (on.has("disambiguated")) {
+    const terms = entities.filter((e) => e.kind === "term" && !retired(e.node)).map((e) => e.node.v);
+    const byName = new Map();
+    const put = (k, v) => (byName.get(k) || byName.set(k, new Set()).get(k)).add(v);
+    for (const v of terms) {
+      for (const p of [SKOS("prefLabel"), SKOS("altLabel")]) for (const o of g.objects(iri(v), p)) if (isLit(o)) put(`${o.lang || ""}\u0000${lower(o.v)}`, v);
+      for (const o of g.objects(iri(v), SKOS("prefLabel"))) if (isLit(o) && nameKey(o.v)) put(`${o.lang || ""}\u0001${nameKey(o.v)}`, v);
+    }
+    for (const vs of byName.values()) {
+      if (vs.size < 2) continue;
+      for (const v of vs) for (const w of vs) if (v !== w) (clash.get(v) || clash.set(v, new Set()).get(v)).add(w);
+    }
+  }
+  const index = clash.size ? (P.contrasts ? P.contrasts() : graphIndex(g, P.lang)).index : null;
+  const setApart = (v, w) => (index.out.get(v) || []).some((m) => m.iri === w && m.contrast);
+  const unclean = on.has("clean-text") ? found(UNCLEAN) : new Set();
+
   const failing = {};
   const assessed = {};
+  const keys = [...checks, ...moduleChecks];
   const modules = Object.fromEntries(P.s.modules.map((m) => [m.id, { score: null, passed: 0, applicable: 0, ready: 0, total: 0,
-    complete: false, gaps: Object.fromEntries(checks.map((c) => [c.key, 0])), items: Object.fromEntries(checks.map((c) => [c.key, []])) }]));
+    complete: false, gaps: Object.fromEntries(keys.map((c) => [c.key, 0])), items: Object.fromEntries(keys.map((c) => [c.key, []])) }]));
   let passed = 0, applicable = 0, ready = 0;
   for (const e of entities) {
     const s = e.node;
@@ -165,6 +200,12 @@ export function aiReadiness(P, f, { provenance = [] } = {}) {
         case "ai-checked":
           ok = !unchecked.has(s.v) || g.objects(s, NS.adms + "status").some((o) => o.v === APPROVED);
           break;
+        case "disambiguated":
+          ok = [...(clash.get(s.v) || [])].every((w) => setApart(s.v, w));
+          break;
+        case "clean-text":
+          ok = !unclean.has(s.v);
+          break;
       }
       const m = modules[e.module.id];
       m.applicable++; applicable++;
@@ -177,6 +218,21 @@ export function aiReadiness(P, f, { provenance = [] } = {}) {
     m.total++;
     if (fails.length) failing[s.v] = fails;
     else { m.ready++; ready++; }
+  }
+  // The module's own checks: guidance in the default language, within its budget.
+  if (moduleChecks.length) {
+    const over = found(OVER_BUDGET);
+    for (const mod of P.s.modules) {
+      const m = modules[mod.id];
+      if (!m.total) continue;
+      const scheme = P.s.baseIri + mod.id;
+      const text = g.objects(iri(scheme), NS.cmnsav + "usageNote").find((o) => isLit(o) && (o.lang || P.lang) === P.lang && o.v.trim());
+      const why = !text ? "no guidance yet" : over.has(scheme) ? "the guidance is over its budget" : "";
+      m.applicable++; applicable++;
+      if (!why) { m.passed++; passed++; continue; }
+      m.gaps.guidance = 1;
+      m.items.guidance.push(why);
+    }
   }
   const share = (a, b) => (b ? Math.round((a / b) * 1000) / 1000 : null);
   for (const m of Object.values(modules)) {
@@ -211,7 +267,7 @@ export function aiReadiness(P, f, { provenance = [] } = {}) {
     project.push({ key: "prefixes", text: PROJECT_CHECKS[0].text, ok: !clashes.length, items: clashes.slice(0, 5), count: clashes.length });
   }
   return {
-    checks: checks.map(({ key, text, gap }) => ({ key, text, gap })), project, minimum: rubric.minimum,
+    checks: [...checks.map(({ key, text, gap }) => ({ key, text, gap })), ...moduleChecks.map(({ key, text, gap }) => ({ key, text, gap, module: true }))], project, minimum: rubric.minimum,
     score: share(passed, applicable), passed, applicable, ready, total: Object.keys(assessed).length, modules,
     entities: failing, assessed, branches,
   };

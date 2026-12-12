@@ -55,7 +55,7 @@
   <ul class="checks">
     {% for c in a.checks %}
     <li class="{{ 'todo' if c.n else 'ok' }}"><span class="mark" aria-hidden="true">{{ '✗' if c.n else '✓' }}</span>
-      {{ c.text }}{% if c.n %} <span class="muted small">· {% if c.href %}<a href="{{ c.href }}">{{ c.n }}</a>{% else %}{{ c.n }}{% endif %} {{ c.gap }}: {{ c.names|join(", ") }}{% if c.n > c.names|length %} and {{ c.n - c.names|length }} more{% endif %}</span>{% endif %}</li>
+      {{ c.text }}{% if c.n and c.module %} <span class="muted small">· {{ c.names|join("; ") }}</span>{% elif c.n %} <span class="muted small">· {% if c.href %}<a href="{{ c.href }}">{{ c.n }}</a>{% else %}{{ c.n }}{% endif %} {{ c.gap }}: {{ c.names|join(", ") }}{% if c.n > c.names|length %} and {{ c.n - c.names|length }} more{% endif %}</span>{% endif %}</li>
     {% endfor %}
   </ul>
   {% if a.branches %}

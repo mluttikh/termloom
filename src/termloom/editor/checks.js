@@ -132,6 +132,8 @@ export class Project {
     for (const [p, ns] of Object.entries(this.prefixes)) if (s.startsWith(ns) && (best === null || ns.length > best[1].length)) best = [p, ns];
     return best ? `${best[0]}:${s.slice(best[1].length)}` : s;
   }
+  /** What the scope notes and usage rules name (contrasts.js), worked out once. */
+  contrasts() { return (this._contrasts ||= graphIndex(this.data, this.lang)); }
   describe(node) {
     const l = this.label(node), c = this.curie(node);
     return l !== c ? `${l} (${c})` : c;
@@ -214,7 +216,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
   const f = new Facts(P);
   return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, f, questions, cards), tests: cards, reviewCards: review,
-    ai: aiReadiness(P, f, { provenance }) };
+    ai: aiReadiness(P, f, { provenance, issues }) };
 }
 
 // -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------
@@ -932,7 +934,7 @@ function acrossTermChecks(P, add) {
   }
 
   // Names in scope notes and usage rules: of retired terms, or another name instead of the term's own.
-  const { index, label } = graphIndex(g, P.lang);
+  const { index, label } = P.contrasts();
   for (const [from, list] of index.out) {
     if (retired(from)) continue;
     const seen = new Set();
@@ -1018,7 +1020,7 @@ function expertChecks(P, add) {
 function contrastChecks(P, add) {
   const g = P.data;
   const concepts = P.concepts();
-  const { index } = graphIndex(g, P.lang);
+  const { index } = P.contrasts();
   const retired = (v) => g.objects(iri(v), OWL("deprecated")).some((o) => o.v === "true");
   for (const x of oneSided(index)) {
     if (retired(x.to) || retired(x.from)) continue;

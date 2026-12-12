@@ -31,6 +31,12 @@ when they do.
   (an `experts` column) and *Suggest changes* on the website can set them. New checks: `many-experts`
   and `expert-not-a-link`; readiness for data and AI has an `expert` check that counts only when
   `readiness.ai.checks` names it. See [Write usage rules](guides/stewards/usage-rules.md#experts).
+- **Readiness for AI: three more checks.** `termloom readiness --ai` now also checks that a term with the
+  same or a similar name as another says when to use which (`disambiguated`), that texts have no
+  placeholders, capitals or text to an AI (`clean-text`), and that each module has guidance within its
+  budget (`guidance`, counted once per module). They count unless `readiness.ai.checks` names others, so
+  scores of projects without module guidance go down a little. See
+  [Ready for data and AI](guides/stewards/ready-for-ai.md#the-checks).
 - **Checks on how texts are written.** `termloom validate` and the editor now check definitions, scope
   notes, usage rules, examples and module guidance for what makes them less clear to people and AI
   assistants: a pattern not filled in (`placeholder`, an error), text written to an AI
