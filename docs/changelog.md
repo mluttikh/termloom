@@ -3,7 +3,18 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.2.0 (2026-12-12)
+
+Usage rules, module guidance and experts: what people and AI assistants need to use a term well, with
+checks on how those texts are written, and AI drafts of usage rules. Several examples per term, context
+packs, dbt projects as data sources, proposed bindings and other phrasings of competency questions are new
+too.
+
+Upgrading from 0.1: projects made with 0.1 install `termloom~=0.1.0` in their workflows. Once their
+files have usage rules or experts, change that to `termloom~=0.2.0` (`termloom doctor` says so), or an
+older `termloom fmt` in the workflows moves those lines. Readiness for data and AI has three more checks
+(`disambiguated`, `clean-text`, `guidance`), so scores can go down a little; `readiness.ai.checks` picks
+the checks that count.
 
 ### Added
 
