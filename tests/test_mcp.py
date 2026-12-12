@@ -238,14 +238,14 @@ def test_a_context_pack_keeps_to_its_budget(server):
     drafts = tool(server, "get_context_pack", module="shipping", include_drafts=True, max_chars=50000)
     assert drafts["parts"] == [] and "- **Drone delivery** (acme:drone-delivery) (draft): " in drafts["text"]
     # Too big for one pack: the model, and the terms by branch of the tree, each within the size.
-    small = tool(server, "get_context_pack", module="shipping", max_chars=2500)
-    assert small["bytes"] <= 2500 and "## Questions it answers" in small["text"] and "\n## Terms" not in small["text"]
+    small = tool(server, "get_context_pack", module="shipping", max_chars=3000)
+    assert small["bytes"] <= 3000 and "## Questions it answers" in small["text"] and "\n## Terms" not in small["text"]
     assert "shipping--terms--shipment" in small["parts"] and "shipping--classes--Shipment" in small["parts"]
     for name in small["parts"]:
-        part = tool(server, "get_context_pack", module="shipping", part=name, max_chars=2500)
-        assert part["bytes"] <= 2500 and part["left_out"] == 0
+        part = tool(server, "get_context_pack", module="shipping", part=name, max_chars=3000)
+        assert part["bytes"] <= 3000 and part["left_out"] == 0
         assert ("\n## Terms" if "--terms--" in name else "\n## Classes") in part["text"]
-    shipment = tool(server, "get_context_pack", module="shipping", part="shipping--classes--Shipment", max_chars=2500)
+    shipment = tool(server, "get_context_pack", module="shipping", part="shipping--classes--Shipment", max_chars=3000)
     assert [p["name"] for p in shipment["data"]["properties"]] == ["contains unit", "has consignee", "has shipper",
                                                                   "tracking number"]
     assert "no part 'nope'" in failing(server, "get_context_pack", module="shipping", part="nope")

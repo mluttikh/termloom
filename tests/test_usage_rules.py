@@ -277,7 +277,8 @@ def test_the_pull_request_comment_reports_a_contrast_lost_to_a_rename(config, ca
 def test_pages_packs_and_mcp_show_the_contrast_from_both_sides(site, demo):
     delivery = (site / "c" / "delivery.html").read_text(encoding="utf-8")
     hat = delivery[delivery.index('<p class="hatnote">'):]
-    assert hat.startswith('<p class="hatnote">Not to be confused with <a') and ">Dispatch</a>." in hat[:300]
+    assert hat.startswith('<p class="hatnote">Not to be confused with <a') and ">Dispatch</a> or <a" in hat[:300]
+    assert ">Proof of delivery</a>." in hat[:600]
     parcel = (site / "c" / "parcel.html").read_text(encoding="utf-8")
     assert "Not to be confused with" in parcel and "a usage rule of Shipment" in parcel
     carrier = (site / "c" / "carrier.html").read_text(encoding="utf-8")

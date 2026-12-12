@@ -1,6 +1,7 @@
 @prefix acme: <https://example.org/acme/def/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:return-shipment
@@ -12,6 +13,7 @@ acme:return-shipment
         "retour"@nl ;
     skos:definition "A shipment sent back by a customer to one of our facilities."@en,
         "Een zending die een klant terugstuurt naar een van onze locaties."@nl ;
+    cmns-av:usageNote "Use Return shipment, not Inbound shipment, for goods a customer sends back, because an inbound shipment comes from a supplier."@en ;
     skos:broader acme:shipment ;
     skos:inScheme acme:shipping ;
     adms:status admsstatus:Completed .

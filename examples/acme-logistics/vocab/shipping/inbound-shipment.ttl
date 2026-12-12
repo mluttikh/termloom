@@ -1,6 +1,7 @@
 @prefix acme: <https://example.org/acme/def/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:inbound-shipment
@@ -9,6 +10,7 @@ acme:inbound-shipment
         "Inkomende zending"@nl ;
     skos:definition "A shipment that arrives at one of our facilities from a supplier."@en,
         "Een zending die vanaf een leverancier bij een van onze locaties aankomt."@nl ;
+    cmns-av:usageNote "Use Inbound shipment, not Return shipment, for goods from a supplier, because a return shipment comes from a customer."@en ;
     skos:broader acme:shipment ;
     skos:related acme:receiving ;
     skos:inScheme acme:shipping ;

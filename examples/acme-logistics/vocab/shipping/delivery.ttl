@@ -11,7 +11,7 @@ acme:delivery
     skos:altLabel "levering"@nl ;
     skos:definition "The handover of a shipment to the consignee at the agreed place and time."@en,
         "De overdracht van een zending aan de ontvanger op de afgesproken plaats en tijd."@nl ;
-    skos:scopeNote "Covers completed handovers only; a failed attempt is not a delivery. For handing goods to a carrier, see Dispatch."@en ;
+    skos:scopeNote "Covers completed handovers only; a failed attempt is not a delivery. For handing goods to a carrier, see Dispatch. For the record that it happened, see Proof of delivery."@en ;
     cmns-av:usageNote "If someone asks for 'delivery time' without saying which, ask whether they mean the promised time or the actual handover time."@en,
         "Use the delivery date, not the dispatch date, for on-time performance, because the promise to the consignee is about the handover."@en ;
     skos:topConceptOf acme:shipping ;

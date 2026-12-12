@@ -1,6 +1,7 @@
 @prefix acme: <https://example.org/acme/def/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:proof-of-delivery
@@ -10,6 +11,7 @@ acme:proof-of-delivery
     skos:altLabel "POD"@en ;
     skos:definition "A record confirming that the consignee received the shipment, such as a signature or photo."@en,
         "Een vastlegging die bevestigt dat de ontvanger de zending heeft ontvangen, zoals een handtekening of foto."@nl ;
+    cmns-av:usageNote "Use Proof of delivery, not Delivery, as the evidence that the consignee received a shipment, because the delivery is the handover itself and the proof is its record."@en ;
     skos:broader acme:delivery ;
     skos:inScheme acme:shipping ;
     adms:status admsstatus:Completed .

@@ -1,6 +1,7 @@
 @prefix acme: <https://example.org/acme/def/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:shipper
@@ -12,6 +13,7 @@ acme:shipper
         "afzender"@nl ;
     skos:definition "The party that sends a shipment."@en,
         "De partij die een zending verstuurt."@nl ;
+    cmns-av:usageNote "If someone asks about the customer of a shipment without saying which, ask whether they mean the shipper or the consignee."@en ;
     skos:broader acme:party ;
     skos:inScheme acme:shipping ;
     adms:status admsstatus:Completed .

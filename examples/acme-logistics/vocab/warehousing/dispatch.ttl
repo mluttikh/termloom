@@ -1,6 +1,7 @@
 @prefix acme: <https://example.org/acme/def/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:dispatch
@@ -13,6 +14,7 @@ acme:dispatch
     skos:definition "Handing over packed shipping units to a carrier."@en,
         "Het overdragen van verpakte verzendeenheden aan een vervoerder."@nl ;
     skos:scopeNote "Covers handing packed units to a carrier at our facility. For the handover to the consignee, see Delivery."@en ;
+    cmns-av:usageNote "Use the dispatch date, not the delivery date, for warehouse throughput, because dispatch is the handover to the carrier at our facility."@en ;
     skos:broader acme:warehouse-process ;
     skos:related acme:carrier ;
     skos:inScheme acme:warehousing ;
