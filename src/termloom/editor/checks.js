@@ -11,9 +11,10 @@ import { runTests, OUTCOMES } from "./testcards.js";
 import { Reasoner } from "./el.js";
 import { reviewCards } from "./reviewcards.js";
 import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
-import { aiReadiness } from "./aiready.js";
+import { ALLOWED, aiReadiness } from "./aiready.js";
 import { LIMITS, length, injection } from "./usage.js";
-import { graphIndex, oneSided, whereWords } from "./contrasts.js";
+import { graphIndex, notConfusedWith, oneSided, whereWords } from "./contrasts.js";
+import { contentWords, normalised, writingProblems } from "./writing.js";
 import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
 
 const RDF_TYPE = NS.rdf + "type";
@@ -196,6 +197,8 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   stageChecks(P, add);
   textChecks(P, add);
   contrastChecks(P, add);
+  writingChecks(P, add);
+  acrossTermChecks(P, add);
   expertChecks(P, add);
   caseChecks(P, issues, paths);
   // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
@@ -780,6 +783,7 @@ const GUIDANCE_HEADINGS = ["covers", "defaults", "ask first", "common mistakes"]
 const AGENT_TEXTS = [[SKOS("definition"), "definition"], [SKOS("scopeNote"), "scope note"], [USAGE, "usage rule"],
   [SKOS("example"), "example"], [SKOS("altLabel"), "synonym"], [SKOS("note"), "note"], [RDFS("comment"), "description"],
   [SKOS("prefLabel"), "name"], [RDFS("label"), "name"]];
+const PACK_HEAD = 1000; // bytes: a context pack's title, notice and guidance heading (packs.py), about
 const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const quoted = (s) => { const one = s.replace(/\s+/g, " ").trim(); return `"${length(one) > 80 ? [...one].slice(0, 77).join("") + "…" : one}"`; };
 
@@ -820,6 +824,178 @@ function textChecks(P, add) {
       const long = texts.filter((x) => length(x) > LIMITS.example);
       if (long.length) add(WARNING, "long-example", s, `has an example of ${length(long[0])} characters (at most ${LIMITS.example}): ${quoted(long[0])}. Keep examples short and concrete.`);
       if (texts.length > LIMITS.examples) add(WARNING, "long-example", s, `has ${texts.length} examples${lang ? ` in '${lang}'` : ""}. Keep a few (at most ${LIMITS.examples}), the clearest ones.`);
+    }
+  }
+}
+
+// -- how the texts are written (writing.js), and what they say across terms -------------------------------
+
+const FIELD_OF = [[SKOS("definition"), "definition", "definition"], [SKOS("scopeNote"), "scope", "scope note"],
+  [USAGE, "usage", "usage rule"], [SKOS("example"), "example", "example"]];
+const NAME_PREDICATES = [SKOS("prefLabel"), SKOS("altLabel"), SKOS("hiddenLabel"), RDFS("label")];
+const PREFERENCE = {
+  en: /^\s*(?:use|count)\s+(?:the\s+)?(.+?),?\s+(?:not|rather than|instead of)\s+(?:the\s+)?(.+?),?\s+(?:for|when|in)\s+(.+?)(?:,?\s+(?:because|since|so that)\b.*)?[.]?\s*$/i,
+  nl: /^\s*(?:gebruik|tel)\s+(?:de\s+|het\s+)?(.+?),?\s+niet\s+(?:de\s+|het\s+)?(.+?),?\s+(?:voor|bij)\s+(.+?)(?:,?\s+(?:omdat|want|zodat)\b.*)?[.]?\s*$/i,
+};
+const utf8 = (s) => [...s].reduce((n, c) => { const x = c.codePointAt(0); return n + (x < 0x80 ? 1 : x < 0x800 ? 2 : x < 0x10000 ? 3 : 4); }, 0);
+const stem = (w) => w.replace(/(?:es|s)$/, "");
+const words = (s) => (String(s || "").toLowerCase().match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []);
+
+function writingChecks(P, add) {
+  const g = P.data;
+  const isScheme = (s) => P.isA(s, SKOS("ConceptScheme"));
+  // Words in capitals that aren't shouting: codes, abbreviations the project allows, and words in names.
+  const knownWords = new Set([...ALLOWED, ...((P.s.readinessAI && P.s.readinessAI.allow) || []).map(String)]);
+  for (const p of NAME_PREDICATES) for (const [, , o] of g.withPredicate(p)) if (isLit(o)) for (const w of o.v.match(/[A-Z][A-Z0-9'’]+/g) || []) knownWords.add(w);
+  for (const [, , o] of g.withPredicate(NOTATION)) if (isLit(o)) knownWords.add(o.v.trim());
+  const known = (w) => knownWords.has(w);
+  for (const [pred, field, word] of FIELD_OF) {
+    for (const [s, , o] of g.withPredicate(pred)) {
+      if (!isIri(s) || !isLit(o) || o.dt) continue;
+      const kind = pred === USAGE && isScheme(s) ? "guidance" : field;
+      const what = kind === "guidance" ? "guidance" : word;
+      for (const p of writingProblems(o.v, { field: kind, lang: o.lang || P.lang, known })) {
+        const level = p.level === "error" ? ERROR : p.level === "warning" ? WARNING : INFO;
+        add(level, p.rule, s, `${what[0].toUpperCase()}${what.slice(1)}${o.lang && o.lang !== P.lang ? ` (${o.lang})` : ""} ${quoted(o.v)}: ${p.why}.`);
+      }
+    }
+  }
+}
+
+function acrossTermChecks(P, add) {
+  const g = P.data;
+  const isScheme = (s) => P.isA(s, SKOS("ConceptScheme"));
+  const retired = (v) => g.objects(iri(v), OWL("deprecated")).some((o) => o.v === "true")
+    || g.objects(iri(v), NS.adms + "status").some((o) => /\/(Deprecated|Withdrawn)$/.test(o.v));
+  const texts = (s, p) => g.objects(s, p).filter((o) => isLit(o) && !o.dt);
+  const terms = P.concepts();
+
+  // The same usage rule on two terms: keep it in one place, or say what is different.
+  const byText = new Map();
+  for (const [s, , o] of g.withPredicate(USAGE)) {
+    if (!isIri(s) || !isLit(o) || isScheme(s) || retired(s.v)) continue;
+    const k = `${o.lang || ""}\u0000${normalised(o.v)}`;
+    const list = byText.get(k) || byText.set(k, []).get(k);
+    if (!list.some((x) => x.v === s.v)) list.push(s);
+  }
+  for (const [k, list] of byText) {
+    if (list.length < 2) continue;
+    for (const s of list) {
+      const others = list.filter((x) => x.v !== s.v).map((x) => P.label(x)).join(", ");
+      add(WARNING, "duplicate-usage-rule", s, `has the same usage rule as ${others}: ${quoted(k.split("\u0000")[1])}. Keep it on the term it is about, or say what is different for each.`);
+    }
+  }
+  // Module guidance that repeats a term's rule: the term's rule is the one that is kept up to date.
+  for (const [s, , o] of g.withPredicate(USAGE)) {
+    if (!isIri(s) || !isLit(o) || !isScheme(s)) continue;
+    for (const line of o.v.split(/\n/).map((x) => x.replace(/^\s*[-*]\s+/, "")).filter((x) => x.trim())) {
+      const hit = byText.get(`${o.lang || ""}\u0000${normalised(line)}`);
+      if (hit) add(WARNING, "duplicate-usage-rule", s, `has guidance that repeats a usage rule of ${hit.map((x) => P.label(x)).join(", ")}: ${quoted(line)}. Keep it in one place: the term's usage rule.`);
+    }
+  }
+
+  // Two terms that each say to use themselves rather than the other, for overlapping purposes.
+  const termByName = new Map();
+  for (const c of terms) for (const o of texts(c, SKOS("prefLabel"))) termByName.set(`${o.lang || ""}\u0000${stem(normalised(o.v))}`, c.v);
+  const prefs = [];
+  for (const c of terms) {
+    if (retired(c.v)) continue;
+    for (const o of texts(c, USAGE)) {
+      const lang = o.lang || P.lang;
+      const m = o.v.match(PREFERENCE[lang.split("-")[0]] || PREFERENCE.en);
+      if (!m) continue;
+      const find = (name) => termByName.get(`${o.lang || ""}\u0000${stem(normalised(name))}`);
+      const use = find(m[1]), not = find(m[2]);
+      if (use && not && use !== not) prefs.push({ s: c, use, not, purpose: new Set(contentWords(m[3]).map(stem)), text: o.v });
+    }
+  }
+  for (const a of prefs) {
+    for (const b of prefs) {
+      if (a.use !== b.not || a.not !== b.use || a.s.v >= b.s.v) continue;
+      const shared = [...a.purpose].filter((w) => b.purpose.has(w)).length;
+      const union = new Set([...a.purpose, ...b.purpose]).size;
+      if (!union || shared / union < 0.5) continue;
+      for (const [x, y] of [[a, b], [b, a]]) add(WARNING, "conflicting-usage-rules", x.s, `says ${quoted(x.text)}, while ${P.label(y.s)} says ${quoted(y.text)}. For the same purpose, people and AI assistants can't tell which to use: make the purposes different, or keep one rule.`);
+    }
+  }
+
+  // A usage rule that mostly says the definition again.
+  for (const c of terms) {
+    const defs = new Map(texts(c, SKOS("definition")).map((o) => [o.lang || "", new Set(contentWords(o.v).map(stem))]));
+    const own = new Set(texts(c, SKOS("prefLabel")).flatMap((o) => contentWords(o.v).map(stem)));
+    for (const o of texts(c, USAGE)) {
+      const def = defs.get(o.lang || "");
+      if (!def) continue;
+      const ws = [...new Set(contentWords(o.v).map(stem))].filter((w) => !own.has(w));
+      if (ws.length >= 4 && ws.filter((w) => def.has(w)).length / ws.length >= 0.8) add(INFO, "restates-definition", c, `has a usage rule that mostly says what the definition says: ${quoted(o.v)}. A usage rule says how the term is used (what for, and why), not what it is.`);
+    }
+  }
+
+  // Names in scope notes and usage rules: of retired terms, or another name instead of the term's own.
+  const { index, label } = graphIndex(g, P.lang);
+  for (const [from, list] of index.out) {
+    if (retired(from)) continue;
+    const seen = new Set();
+    for (const m of list) {
+      if (!retired(m.iri) || seen.has(m.iri)) continue;
+      seen.add(m.iri);
+      const by = g.objects(iri(m.iri), NS.dcterms + "isReplacedBy").find(isIri);
+      add(WARNING, "names-retired-term", iri(from), `its ${m.field === "scope" ? "scope note" : "usage rule"} names ${label(m.iri, m.lang || P.lang)}, which is retired${by ? `; ${label(by.v, m.lang || P.lang)} replaces it` : ""}. Name the term to use now.`);
+    }
+  }
+  const prefNames = new Set();
+  for (const c of terms) for (const o of texts(c, SKOS("prefLabel"))) prefNames.add(`${o.lang || ""}\u0000${words(o.v).join(" ")}`);
+  const synonyms = new Map(); // lang \0 phrase -> term, or null when two have it
+  for (const c of terms) {
+    if (retired(c.v)) continue;
+    for (const o of texts(c, SKOS("altLabel"))) {
+      const ws = words(o.v);
+      if (!ws.length || (ws.length === 1 && ws[0].length < 4)) continue;
+      const k = `${o.lang || ""}\u0000${ws.join(" ")}`;
+      if (prefNames.has(k)) continue;
+      synonyms.set(k, synonyms.has(k) && synonyms.get(k) !== c.v ? null : c.v);
+    }
+  }
+  for (const c of terms) {
+    if (retired(c.v)) continue;
+    for (const [p, field] of [[SKOS("scopeNote"), "scope note"], [USAGE, "usage rule"]]) {
+      for (const o of texts(c, p)) {
+        const ws = words(o.v);
+        const said = new Set();
+        for (let i = 0; i < ws.length; i++) {
+          for (let n = 4; n >= 1; n--) {
+            if (i + n > ws.length) continue;
+            const phrase = ws.slice(i, i + n).join(" ");
+            const to = synonyms.get(`${o.lang || ""}\u0000${phrase}`);
+            if (!to || to === c.v || said.has(to)) continue;
+            const name = label(to, o.lang || P.lang);
+            if (words(o.v).join(" ").includes(words(name).join(" "))) continue; // it names the term too
+            said.add(to);
+            add(INFO, "names-synonym", c, `its ${field} says "${phrase}", another name of ${name}. Name ${name} itself: then the page links it, and a contrast with it is found.`);
+          }
+        }
+      }
+    }
+  }
+  for (const c of terms) {
+    if (retired(c.v)) continue;
+    const apart = notConfusedWith(index, c.v).filter((x) => !retired(x.key));
+    if (apart.length > LIMITS.contrasts) add(WARNING, "many-contrasts", c, `is set apart from ${apart.length} terms (${apart.map((x) => label(x.key)).sort(compareStrings).join(", ")}). A reader takes in a few; keep the ${LIMITS.contrasts} people really mix up.`);
+  }
+
+  // Guidance that leaves no room in its module's context packs, and the steward named as an expert.
+  const packSize = P.s.packSize || 8000;
+  for (const [s, , o] of g.withPredicate(USAGE)) {
+    if (!isIri(s) || !isLit(o) || !isScheme(s)) continue;
+    const bytes = utf8(o.v) + PACK_HEAD;
+    if (bytes > packSize) add(ERROR, "guidance-too-big", s, `has guidance of ${thousands(utf8(o.v))} bytes; with the head of a context pack that is more than the pack size (site.pack_size, ${thousands(packSize)} bytes), so the module's packs have no room for its terms. Shorten it.`);
+  }
+  for (const [s, , o] of g.withPredicate(NS.dcat + "contactPoint")) {
+    if (!isIri(s) || !isIri(o)) continue;
+    const files = P.subjectFiles.get(s.v) || [];
+    const m = files.length ? P.moduleForPath(files[0]) : null;
+    if (m && m.steward && expertHandle(o.v, P.s.githubWeb).toLowerCase() === String(m.steward).trim().toLowerCase()) {
+      add(INFO, "expert-is-steward", s, `names ${m.steward}, the steward of ${m.title}, as an expert. The steward is asked anyway: name someone else who knows the term, or leave it out.`);
     }
   }
 }

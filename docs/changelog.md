@@ -31,6 +31,18 @@ when they do.
   (an `experts` column) and *Suggest changes* on the website can set them. New checks: `many-experts`
   and `expert-not-a-link`; readiness for data and AI has an `expert` check that counts only when
   `readiness.ai.checks` names it. See [Write usage rules](guides/stewards/usage-rules.md#experts).
+- **Checks on how texts are written.** `termloom validate` and the editor now check definitions, scope
+  notes, usage rules, examples and module guidance for what makes them less clear to people and AI
+  assistants: a pattern not filled in (`placeholder`, an error), text written to an AI
+  (`addressed-to-ai`), words in capitals (`shouting`), hedging (`vague-modality`), a missing reason
+  (`missing-reason`), web addresses (`link-in-text`) and text in the wrong field (`use-in-definition`,
+  `wrong-field`). Across terms: the same rule twice (`duplicate-usage-rule`), rules that contradict each
+  other (`conflicting-usage-rules`), a rule that repeats the definition (`restates-definition`), names of
+  retired terms (`names-retired-term`) or other names of terms (`names-synonym`), more than 3 terms set
+  apart (`many-contrasts`), guidance too big for its context pack (`guidance-too-big`, an error), the
+  steward named as an expert (`expert-is-steward`), and, when a data source is pinned, table and column
+  names it doesn't have (`unknown-data-name`). The editor shows hints (info) too, under the form. See
+  [Write usage rules](guides/stewards/usage-rules.md#the-checks).
 - **Module guidance.** A module can have guidance: what holds across its terms, under the headings
   *Covers*, *Defaults*, *Ask first* and *Common mistakes*, as one `cmns-av:usageNote` per language on the
   module's scheme in `_scheme.ttl`. The module page shows it; each of the module's context packs starts

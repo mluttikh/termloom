@@ -97,6 +97,7 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-problems li { padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; font-size: 0.93rem; }
 .ed-problems .error { background: #fde7e5; color: var(--bad); }
 .ed-problems .warning { background: #fff4dc; color: var(--warn); }
+.ed-problems .info { background: var(--soft, #eef2f7); color: var(--muted, #555); }
 .ed-actions { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 12px 0; background: linear-gradient(transparent, var(--bg) 30%); }
 .ed-actions .ed-status { color: var(--muted); font-size: 0.9rem; }
 .ed-source { margin: 8px 0 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: auto; font-size: 0.82rem; max-height: 360px; }

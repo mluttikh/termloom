@@ -186,5 +186,28 @@ carries usage rules, scope notes and examples for tools that bind data to the vo
 | `guidance-heading` | info | A module's guidance has a heading other than the four |
 | `many-experts` | warning | More than 3 experts on one term |
 | `expert-not-a-link` | warning | An expert written as text rather than a link |
+| `expert-is-steward` | info | The module's steward named as an expert: the steward is asked anyway |
+
+How a text is written is checked too, in definitions, scope notes, usage rules, examples and guidance
+alike, and the editor says it as you type:
+
+| Check | Level | When |
+|---|---|---|
+| `placeholder` | error | A pattern isn't filled in: `…`, `[this term]`, `{x}`, TODO |
+| `guidance-too-big` | error | A module's guidance leaves no room for its terms in a context pack (`site.pack_size`) |
+| `addressed-to-ai` | warning | A text is written to an AI assistant ("the AI must…", "You are a…") rather than about the business |
+| `shouting` | warning | Words stressed in capitals (NEVER, IMPORTANT) or "!!"; codes and abbreviations in names don't count |
+| `vague-modality` | warning | A rule hedges: *should*, *ideally*, *preferably*, *where possible* |
+| `link-in-text` | warning | A web address in a scope note or rule: put it under the term's links |
+| `use-in-definition` | warning | A definition says how to use the term, or what not to confuse it with |
+| `duplicate-usage-rule` | warning | Two terms have the same rule, or guidance repeats a term's rule |
+| `conflicting-usage-rules` | warning | "Use A, not B, for P" on A and "Use B, not A, for P" on B, for overlapping purposes |
+| `names-retired-term` | warning | A scope note or rule names a deprecated term |
+| `many-contrasts` | warning | A term is set apart from more than 3 others |
+| `unknown-data-name` | warning | A table or column name (`shipped_at`, `mart.fct_shipment`) the pinned data sources don't have |
+| `missing-reason` | info | A rule gives no reason (*because*, *so that*); rules that say what to ask don't need one |
+| `wrong-field` | info | A rule says what the term covers, or a scope note tells what to do |
+| `restates-definition` | info | A rule mostly says what the definition says |
+| `names-synonym` | info | A scope note or rule names a term by another name of it |
 
 See [Validation rules](../../reference/validation-rules.md).

@@ -211,6 +211,7 @@ def settings(config) -> dict:
         "datatypeNames": {str(k): v for k, v in DATATYPE_NAMES.items()},
         "readinessAI": config.ai_readiness.to_dict(),
         "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
+        "packSize": config.site_pack_size,  # module guidance must leave room in its context packs
     }
 
 

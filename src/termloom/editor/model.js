@@ -8,6 +8,8 @@ import { Graph, Lookup } from "./store.js";
 import { rank } from "./find.js";
 import { NOTATION, codesFrom, codeLiteral, codeSystems, systemOf, systemName } from "./codes.js";
 import { LIMITS, length, injection } from "./usage.js";
+import { writingProblems } from "./writing.js";
+import { ALLOWED } from "./aiready.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 
 const SKOS = (n) => NS.skos + n;
@@ -600,6 +602,7 @@ export class Vocabulary {
     }
     this.checkCodes(form, self, err, warn);
     this.checkUsage(form, err, warn);
+    this.checkWriting(form, err, warn, (field, message) => problems.push({ level: "info", field, message }));
     const experts = (form.experts || []).map((x) => x.trim()).filter(Boolean);
     for (const x of experts) if (!expertIri(x, this.s.githubWeb)) err("experts", `Not a GitHub user or team, e-mail address or web address: ${x}. Write @name or @organisation/team.`);
     const known = new Set(experts.map((x) => expertIri(x, this.s.githubWeb)).filter(Boolean));
@@ -613,6 +616,38 @@ export class Vocabulary {
 
   /** The form's scope note, usage rules and examples, as termloom validate checks them (checks.js textChecks):
    * nothing that reads like an instruction to an AI assistant, and short enough for an assistant to take in. */
+  /** Words in capitals that aren't shouting (writing.js): codes, allowed abbreviations, words in names. */
+  knownWords() {
+    const memo = (this._known ||= { version: -1 });
+    if (memo.version === this.version) return memo.words;
+    const out = new Set([...ALLOWED, ...((this.s.readinessAI && this.s.readinessAI.allow) || []).map(String)]);
+    for (const t of this.terms.values()) {
+      for (const x of [...Object.values(t.labels), ...t.synonyms]) for (const w of x.match(/[A-Z][A-Z0-9'’]+/g) || []) out.add(w);
+      for (const c of t.codes || []) out.add(String(c.code).trim());
+    }
+    memo.version = this.version;
+    return (memo.words = out);
+  }
+
+  /** How the form's texts are written (writing.js), as termloom validate says it. */
+  checkWriting(form, err, warn, hint) {
+    const known = this.knownWords();
+    const mine = new Set([...Object.values(form.labels), ...Object.values(form.synonyms).flat()].flatMap((x) => x.match(/[A-Z][A-Z0-9'’]+/g) || []));
+    const fields = [["definitions", "definition", "definition"], ["scopeNotes", "scope", "scope note"], ["usage", "usage", "usage rule"], ["examples", "example", "example"]];
+    for (const [key, field, word] of fields) {
+      for (const [lang, value] of Object.entries(form[key] || {})) {
+        const list = Array.isArray(value) ? value : [value];
+        list.forEach((raw, i) => {
+          const where = `${list.length > 1 || Array.isArray(value) ? ` ${i + 1}` : ""}${lang === this.s.defaultLanguage ? "" : ` (${lang})`}`;
+          for (const p of writingProblems(raw, { field, lang, known: (w) => known.has(w) || mine.has(w) })) {
+            const say = p.level === "error" ? err : p.level === "warning" ? warn : hint;
+            say(key === "definitions" ? "definition" : key === "scopeNotes" ? "scope" : key, `${word[0].toUpperCase()}${word.slice(1)}${where}: ${p.why}.`);
+          }
+        });
+      }
+    }
+  }
+
   checkUsage(form, err, warn) {
     const langs = new Set([...Object.keys(form.usage || {}), ...Object.keys(form.scopeNotes), ...Object.keys(form.examples || {})]);
     for (const l of langs) {

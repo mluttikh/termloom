@@ -383,6 +383,102 @@
     "fix": "Write the expert as their GitHub page, such as `<https://github.com/ana-ops>`, or as `<mailto:ana@example.org>`; the editor and spreadsheets take `@ana-ops`.",
     "where": "engine"
   },
+  "placeholder": {
+    "severity": "error",
+    "what": "A definition, scope note, usage rule, example or module guidance still has a placeholder: `[this term]`, `[CUSTOMER_ID]`, `{x}`, TODO, or the `…` a usage-rule pattern starts with.",
+    "fix": "Fill it in, or leave the text out. A half-filled pattern means nothing to people or AI assistants.",
+    "where": "engine"
+  },
+  "addressed-to-ai": {
+    "severity": "warning",
+    "what": "A text is written to an AI assistant (\"the AI must…\", \"You are a…\", \"answer in JSON\") rather than about the business.",
+    "fix": "Write about the business, in the third person: what to use for what, and why. Then it holds for people too, and for any assistant.",
+    "where": "engine"
+  },
+  "shouting": {
+    "severity": "warning",
+    "what": "A text stresses words in capitals (NEVER, IMPORTANT, \"DO NOT COUNT\") or with \"!!\". Codes, abbreviations the project allows and words in names don't count.",
+    "fix": "Write it in plain words. Capitals are read the same by people, and AI assistants take them as more urgent than meant.",
+    "where": "engine"
+  },
+  "vague-modality": {
+    "severity": "warning",
+    "what": "A usage rule or module guidance hedges: should, ideally, preferably, where possible, try to, generally (and the Dutch bij voorkeur, waar mogelijk and the like).",
+    "fix": "Say whether it holds: \"must\", \"use … for …\", or say when it doesn't apply.",
+    "where": "engine"
+  },
+  "missing-reason": {
+    "severity": "info",
+    "what": "A usage rule gives no reason (because, since, so that). Rules that say what to ask don't need one.",
+    "fix": "Add the reason: with it, people and AI assistants can tell when the rule applies and when it doesn't.",
+    "where": "engine"
+  },
+  "link-in-text": {
+    "severity": "warning",
+    "what": "A scope note or usage rule has a web address.",
+    "fix": "Put links under Links to other vocabularies (rdfs:seeAlso), and say in words what the page tells.",
+    "where": "engine"
+  },
+  "use-in-definition": {
+    "severity": "warning",
+    "what": "A definition says how to use the term or what not to confuse it with.",
+    "fix": "Move that to a usage rule or the scope note, so the definition says what the term is and can stand in for it in a sentence.",
+    "where": "engine"
+  },
+  "wrong-field": {
+    "severity": "info",
+    "what": "A usage rule says what the term covers (that is the scope note's), or a scope note tells what to do (that is a usage rule's).",
+    "fix": "Move the text to the field it belongs in.",
+    "where": "engine"
+  },
+  "duplicate-usage-rule": {
+    "severity": "warning",
+    "what": "Two terms have the same usage rule, or a module's guidance repeats a term's usage rule.",
+    "fix": "Keep the rule on the term it is about, or say what is different for each term.",
+    "where": "engine"
+  },
+  "conflicting-usage-rules": {
+    "severity": "warning",
+    "what": "Two terms each say to use themselves rather than the other (\"Use A, not B, for …\" and \"Use B, not A, for …\") for purposes that overlap.",
+    "fix": "Make the purposes different, or keep one rule: as it is, people and AI assistants can't tell which to use.",
+    "where": "engine"
+  },
+  "restates-definition": {
+    "severity": "info",
+    "what": "A usage rule mostly says what the definition says.",
+    "fix": "A usage rule says how the term is used (what for, and why), not what it is. Leave out what the definition says.",
+    "where": "engine"
+  },
+  "names-retired-term": {
+    "severity": "warning",
+    "what": "A scope note or usage rule names a deprecated or withdrawn term.",
+    "fix": "Name the term to use now (the one that replaces it).",
+    "where": "engine"
+  },
+  "names-synonym": {
+    "severity": "info",
+    "what": "A scope note or usage rule names another term by one of its other names (synonyms), not by its own name.",
+    "fix": "Name the term itself: then the page links it, and a contrast with it is found (Not to be confused with).",
+    "where": "engine"
+  },
+  "many-contrasts": {
+    "severity": "warning",
+    "what": "A term is set apart from more than 3 other terms (Not to be confused with).",
+    "fix": "Keep the few people really mix up; a reader takes in a few.",
+    "where": "engine"
+  },
+  "guidance-too-big": {
+    "severity": "error",
+    "what": "A module's guidance, with the head of a context pack, is larger than the pack size (`site.pack_size`), so the module's packs have no room for its terms.",
+    "fix": "Shorten the guidance (aim for about 1,500 characters), or raise `site.pack_size`.",
+    "where": "engine"
+  },
+  "expert-is-steward": {
+    "severity": "info",
+    "what": "A term names its module's steward as an expert.",
+    "fix": "The steward is asked anyway: name someone else who knows the term, or leave the expert out.",
+    "where": "engine"
+  },
   "single-narrower": {
     "severity": "info",
     "what": "From the *taxonomy* stage: a term has exactly one narrower term.",
@@ -441,6 +537,12 @@
     "severity": "warning",
     "what": "A deprecated or withdrawn entity is still used by a data source: a table or column is it or is about it, or a code means it.",
     "fix": "Say what replaces it, and tell the data team; the warning goes when their next manifest no longer uses it.",
+    "where": "python"
+  },
+  "unknown-data-name": {
+    "severity": "warning",
+    "what": "A usage rule, scope note or module guidance names a table or column (snake_case, or table.column) that the pinned data sources don't have. Checked only when a data source is pinned.",
+    "fix": "Check the name against the data source, or say it in words: rules that name data go stale when the data changes.",
     "where": "python"
   }
 }

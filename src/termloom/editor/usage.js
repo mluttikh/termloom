@@ -15,6 +15,7 @@ export const LIMITS = { guidance: 1500,
   usageRules: 5, // per language
   example: 300,
   examples: 5,
+  contrasts: 3, // terms one term is set apart from: Wikipedia's hatnote names ideally one
   aiText: 2000, // scope and usage rules together, per language: Cube cuts its ai_context after about 2,000
 };
 

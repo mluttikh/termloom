@@ -17,6 +17,8 @@ def test_every_rule_validate_can_report_is_described():
     python = set(re.findall(r'(?:add\(\s*(?:"(?:error|warning|info)"|severity),\s*|Issue\([A-Z_ ]+(?:if[^,]+)?,\s*)"([a-z-]+)"', source))
     checks = (ROOT / "src/termloom/editor/checks.js").read_text()
     engine = set(re.findall(r'(?:add\((?:ERROR|WARNING|INFO), |rule: )"([a-z-]+)"', checks))
+    writing = (ROOT / "src/termloom/editor/writing.js").read_text()  # writingChecks reports what these say
+    engine |= set(re.findall(r'say\("([a-z-]+)", (?:ERROR|WARNING|INFO)', writing))
     assert python and engine, "found no rules"
     assert python | engine == set(validate.RULES), ((python | engine) ^ set(validate.RULES))
     catalogue = json.loads(validate.RULES_FILE.read_text())

@@ -4,6 +4,7 @@ language."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -95,6 +96,8 @@ def _data_checks(project: LoadedProject, issues: list) -> None:
     cfg = project.config
     own = (cfg.base_iri, cfg.ontology_ns, cfg.individuals_ns)
     g = project.data
+    known: set[str] = set()  # the tables and columns of the pinned data sources, for unknown-data-name
+    readable = False
     for source, manifest, problem in pinned(cfg):
         where = cfg.rel(file_of(cfg, source))
         if problem:
@@ -106,6 +109,13 @@ def _data_checks(project: LoadedProject, issues: list) -> None:
                                 "checks don't know what it uses. Run 'termloom data pull "
                                 f"{source.name}' and commit {where}.", "", where))
             continue
+        readable = True
+        for table in manifest.get("tables") or []:
+            tname = str(table.get("name", "")).lower()
+            known.update({tname, tname.rsplit(".", 1)[-1]})
+            for column in table.get("columns") or []:
+                cname = str(column.get("name", "")).lower()
+                known.update({cname, f"{tname}.{cname}", f"{tname.rsplit('.', 1)[-1]}.{cname}"})
         name = label(manifest)
         for iri, found in sorted(by_entity(manifest).items()):
             node = URIRef(iri)
@@ -125,6 +135,36 @@ def _data_checks(project: LoadedProject, issues: list) -> None:
             issues.append(Issue(WARNING, "data-retired", f"{project.describe(node)} is {status or 'deprecated'}, but "
                                 f"{name} still uses it: {places(found)}. {then}", iri,
                                 str(cfg.rel(project.file_of(node)))))
+    if readable:
+        _data_name_checks(project, issues, known)
+
+
+DATA_NAME = re.compile(r"(?<![\w.@/-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?:\.[a-z][a-z0-9_]*)*(?![\w@/-])"
+                       r"|(?<![\w.@/-])[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*_[a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?(?![\w@/-])")
+
+
+def _data_name_checks(project: LoadedProject, issues: list, known: set[str]) -> None:
+    """Names of tables and columns (snake_case, or table.column) in usage rules, scope notes and guidance that
+    the pinned data sources don't have: rules about data go stale when the data changes."""
+    from rdflib import Literal
+    from rdflib.namespace import SKOS
+
+    from .namespaces import CMNS_AV
+
+    g = project.data
+    for pred, word in ((CMNS_AV.usageNote, "usage rule"), (SKOS.scopeNote, "scope note")):
+        for s, o in sorted(g.subject_objects(pred), key=lambda x: (str(x[0]), str(x[1]))):
+            if not isinstance(s, URIRef) or not isinstance(o, Literal):
+                continue
+            unknown = sorted({m for m in DATA_NAME.findall(str(o)) if m.lower() not in known})
+            if not unknown:
+                continue
+            what = "guidance" if (s, RDF.type, SKOS.ConceptScheme) in g else f"a {word}"
+            where = project.file_of(s)
+            issues.append(Issue(WARNING, "unknown-data-name", f"{project.describe(s)}: {what} names "
+                                f"{', '.join(unknown)}, which the pinned data sources don't have. Check the name, or "
+                                "say it in words, so the text doesn't go stale when the data changes.", str(s),
+                                str(project.config.rel(where)) if where else ""))
 
 
 # -- pattern forms -----------------------------------------------------------------
