@@ -24,6 +24,7 @@ from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from . import __version__
 from .codes import codes_of
+from .guidance import to_html as guidance_html
 from .config import CONFIG_FILE, STAGES, Config, Module
 from .history import contributors, project_history
 from .packs import essentials
@@ -416,6 +417,15 @@ class SiteBuilder:
         return sorted(tops, key=lambda n: n.ref.label.lower())
 
     # -- context packs -------------------------------------------------------------
+    def guidance(self) -> dict[str, str]:
+        """Each module's guidance (guidance.py), in the default language: module id -> text."""
+        from .guidance import text_of
+
+        if getattr(self, "_guidance", None) is None:
+            self._guidance = {m.id: g for m in self.cfg.modules
+                              if (g := text_of(self.p.data, self.cfg.scheme_iri(m.id), self.cfg.default_language))}
+        return self._guidance
+
     def write_packs(self, items: dict, packdata: dict) -> list:
         """packs/<module>.md and .json (packs.py), from the entities' JSON pages as this build wrote them (what
         `packdata` doesn't have yet is read from the page's JSON file, and kept there)."""
@@ -431,7 +441,7 @@ class SiteBuilder:
                 packdata[k] = essentials(json.loads(path.read_text(encoding="utf-8")))
             entities[k] = packdata[k]
         names = {str(k): v.label for k, v in items.items()}
-        packs = project_packs(self.cfg, entities, names, self.p.prefixes)
+        packs = project_packs(self.cfg, entities, names, self.p.prefixes, guidance=self.guidance())
         write(self.out, packs)
         return packs
 
@@ -638,6 +648,7 @@ class SiteBuilder:
                         ai=self.module_ai_readiness(ai, m, "../", tree), readiness=ready.get(m.id), questions=questions.get(m.id, []), tests=cards.get(m.id, []),
                         answers=answered_questions(questions.get(m.id, [])),
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
+                        guidance=guidance_html(self.guidance().get(m.id, "")),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
                         sheet=sheet)
         # Every page (or, building on the last build, those that may have changed), and next to it the same for
@@ -688,6 +699,11 @@ class SiteBuilder:
             self.render("views.html", "views.html", pictures=[{**v, "href": self.picture_href(v, items)} for v in self.pictures])
         with (self.out / "llms-full.txt").open("w", encoding="utf-8") as words:  # every page in words
             words.write(f"# {self.cfg.title}\n\n> Every term, class, property and individual, in words.\n\n")
+            from .guidance import PRECEDENCE, markdown as guidance_markdown
+
+            for m in self.cfg.modules:  # what holds across a module's terms, before the terms
+                if text := self.guidance().get(m.id):
+                    words.write(f"## Guidance for {m.title}\n\n{PRECEDENCE}\n\n{guidance_markdown(text)}\n")
             for key in items:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")

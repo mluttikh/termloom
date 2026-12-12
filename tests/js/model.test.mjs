@@ -130,3 +130,21 @@ test("usage rules in the form: one text each, saved in order of the file, checke
   form.usage.nl = Array.from({ length: 7 }, (_, i) => `Regel ${i}.`);
   assert.ok(usage().some((m) => m === "warning: 7 usage rules (nl): keep to the 5 that matter most."));
 });
+
+test("a module's guidance is one text per language on its scheme, set and removed in _scheme.ttl", () => {
+  const CMNS = "https://www.omg.org/spec/Commons/AnnotationVocabulary/";
+  const s = { ...settings, languages: ["en", "nl"], prefixes: { ...settings.prefixes, "cmns-av": CMNS } };
+  const scheme = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix t: <${BASE}> .\n\nt:fleet\n    a skos:ConceptScheme ;\n    skos:prefLabel "Fleet"@en .\n`;
+  const V = new Vocabulary(s, { "vocab/fleet/_scheme.ttl": scheme, "vocab/fleet/truck.ttl": term("truck", "Truck") });
+  assert.equal(V.guidance("fleet"), "");
+  const text = "## Covers\r\nTrucks and vans we own.\r\n\r\n## Defaults\r\n- Weights in kilograms.\n";
+  const change = V.guidanceChange("fleet", "en", text);
+  assert.equal(change.path, "vocab/fleet/_scheme.ttl");
+  assert.match(change.text, /@prefix cmns-av: <https:\/\/www\.omg\.org\/spec\/Commons\/AnnotationVocabulary\/> \./);
+  assert.match(change.text, /cmns-av:usageNote """## Covers\nTrucks and vans we own\.\n\n## Defaults\n- Weights in kilograms\."""@en \./);
+  V.setFile(change.path, change.text);
+  assert.equal(V.guidance("fleet"), "## Covers\nTrucks and vans we own.\n\n## Defaults\n- Weights in kilograms.");
+  assert.equal(V.guidance("fleet", "nl"), "");
+  const gone = V.guidanceChange("fleet", "en", "  ");
+  assert.doesNotMatch(gone.text, /usageNote/);
+});

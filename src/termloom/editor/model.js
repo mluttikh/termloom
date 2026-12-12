@@ -323,6 +323,28 @@ export class Vocabulary {
     return all.length === 1 ? all[0].iri : "";
   }
 
+  /** A module's guidance (cmns-av:usageNote on its scheme, one text per language): "" when it has none. */
+  guidance(moduleId, lang = this.s.defaultLanguage) {
+    const m = this.s.modules.find((x) => x.id === moduleId);
+    const file = m && this.files.get(`${m.path}/_scheme.ttl`);
+    const scheme = this.s.baseIri + moduleId;
+    const found = (file ? file.triples : []).filter(([s, p, o]) => s.v === scheme && p.v === USAGE_NOTE && o.t === "lit");
+    return (found.find(([, , o]) => (o.lang || "") === lang) || found.find(([, , o]) => !o.lang) || [, , { v: "" }])[2].v;
+  }
+
+  /** The change that sets a module's guidance in `lang` (empty: removes it): {path, text}. */
+  guidanceChange(moduleId, lang, text) {
+    const m = this.s.modules.find((x) => x.id === moduleId);
+    const path = `${m.path}/_scheme.ttl`;
+    const file = this.files.get(path);
+    const scheme = this.s.baseIri + moduleId;
+    const triples = (file ? file.triples : [[iri(scheme), iri(RDF_TYPE), iri(SKOS("ConceptScheme"))]])
+      .filter(([s, p, o]) => !(s.v === scheme && p.v === USAGE_NOTE && (o.lang || "") === lang));
+    const value = text.replace(/\r\n?/g, "\n").trim();
+    if (value) triples.push([iri(scheme), iri(USAGE_NOTE), lit(value, lang)]);
+    return { path, text: this.write(triples, file ? file.prefixes : {}) };
+  }
+
   /** The change that declares the new code systems a form uses, in its module's _scheme.ttl: {path, text} or
    * null. A new system is a row with `newName` (codes.js says what a code system is). */
   systemChanges(form) {

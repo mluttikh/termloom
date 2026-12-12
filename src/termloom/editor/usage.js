@@ -10,7 +10,7 @@
 //
 // Pure: no DOM, no fetch. Statement shapes, not single words, so "Deleted shipments must not be counted" passes.
 
-export const LIMITS = {
+export const LIMITS = { guidance: 1500,
   usageRule: 300, // one rule; aim for about 150
   usageRules: 5, // per language
   example: 300,

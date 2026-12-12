@@ -23,7 +23,7 @@ import { Graph } from "./store.js";
 import { readPattern, fillPattern } from "./patterns.js";
 import { similarNames } from "./duplicates.js";
 import { mentionsIn } from "./mentions.js";
-import { LIMITS, length } from "./usage.js";
+import { LIMITS, length, injection } from "./usage.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -731,7 +731,49 @@ function renderModule(id) {
     hasOntology(id) ? h("button", { class: "ed-btn", type: "button", onclick: () => go(`onto=${id}`) }, "Ontology") : null,
     canWrite ? h("button", { class: "ed-btn", type: "button", onclick: () => askReplace(id) }, "Find and replace…") : null),
     sheetSection(id), patternSection(id));
+  parts.splice(4, 0, guidanceSection(id));
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" }, ...parts));
+}
+
+/** A module's guidance (cmns-av:usageNote on its scheme): what holds across its terms, for people and AI
+ * assistants, under four headings. Changing it is a major change: the module's steward approves it. */
+const GUIDANCE_TEMPLATE = "## Covers\nWhat the module is about, what it isn't, and where to look instead.\n\n## Defaults\n- \n\n## Ask first\n- If someone asks about … without saying which, ask whether they mean … or ….\n\n## Common mistakes\n- ";
+function guidanceSection(id) {
+  const lang = S.defaultLanguage;
+  const before = V.guidance(id, lang);
+  const count = h("span", { class: "ed-usage-count" });
+  const status = h("span", { class: "ed-status" });
+  const area = h("textarea", { class: "ed-input", rows: 12, disabled: !canWrite, lang, name: "guidance", "aria-label": "Guidance for this module",
+    oninput: () => update() }, before);
+  const save = h("button", { class: "ed-btn primary", type: "button", disabled: true, onclick: async () => {
+    save.disabled = true; status.textContent = "Saving…";
+    const change = V.guidanceChange(id, lang, area.value);
+    try {
+      await B.commit([{ ...change, sha: V.files.has(change.path) ? await blobSha(V.files.get(change.path).text) : null }], `Change the guidance of ${moduleOf(id).title}`);
+      V.setFile(change.path, change.text);
+      await refreshChanges();
+      toast(`Saved the guidance of ${moduleOf(id).title}.`);
+      reportChecks([change.path]);
+      renderModule(id);
+    } catch (e) { status.textContent = ""; save.disabled = false; notice(`Could not save: ${e.message}`, true); }
+  } }, "Save guidance");
+  const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
+  function update() {
+    const text = area.value.trim();
+    const n = length(text);
+    count.textContent = `${n} / ${LIMITS.aiText}`;
+    count.className = `ed-usage-count ${n > LIMITS.aiText ? "over" : n > LIMITS.guidance ? "long" : ""}`;
+    const why = text && injection(text);
+    problems.replaceChildren(...(why ? [h("li", { class: "error" }, `This reads like an instruction to an AI assistant (${why}). Write about the business.`)] : []));
+    save.disabled = !canWrite || text === before.trim() || !!why;
+  }
+  update();
+  return h("section", { class: "ed-section" }, h("h2", {}, "Guidance for this module"),
+    h("p", { class: "ed-hint" }, "What holds across its terms: what it covers, defaults, what to ask first, common mistakes. AI assistants read it before the terms; a term's usage rule comes first where the two differ. About 1,500 characters. A change is approved by the module's steward."),
+    area, h("div", { class: "ed-usage-meta" }, count),
+    problems,
+    canWrite ? h("div", { class: "ed-actions" }, save,
+      before ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { area.value = GUIDANCE_TEMPLATE; update(); area.focus(); } }, "Start with the headings"), status) : null);
 }
 
 function setModule(id) {

@@ -37,7 +37,7 @@ def test_the_website_writes_a_pack_per_module(built):
     assert sorted(p.name for p in (out / "packs").iterdir()) == ["shipping.json", "shipping.md", "warehousing.json",
                                                                   "warehousing.md"]
     md = (out / "packs" / "shipping.md").read_text()
-    assert len(md.encode()) <= 8000 and md.startswith("# Shipping\n\n> The approved vocabulary of the module Shipping")
+    assert len(md.encode()) <= 10000 and md.startswith("# Shipping\n\n> The approved vocabulary of the module Shipping")
     data = json.loads((out / "packs" / "shipping.json").read_text())
     assert data["questions"][0] == {"question": "Which kinds of shipping unit are there?", "onboarding": True,
                                     "phrasings": ["What can goods be shipped in?", "Which shipping units do we use?"]}

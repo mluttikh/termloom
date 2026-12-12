@@ -30,6 +30,11 @@ T = "https://example.org/test/"
 pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:DeprecationWarning")
 
 
+def all_packs(site: Path, module: str) -> str:
+    """Every pack of a module, one after the other (a big module comes in parts)."""
+    return "".join(p.read_text(encoding="utf-8") for p in sorted((site / "packs").glob(f"{module}*.md")))
+
+
 def add_lines(config, name: str, *lines: str) -> None:
     """Adds statements to a term of the test project (vocab/fleet/<name>.ttl), right after its type."""
     path = config.root / "vocab" / "fleet" / f"{name}.ttl"
@@ -164,14 +169,14 @@ def test_downloads_declare_the_property(site):
 
 
 def test_the_pack_gives_the_usage_rules_on_the_term_line(site):
-    pack = (site / "packs" / "shipping.md").read_text(encoding="utf-8")
+    pack = all_packs(site, "shipping")
     assert "usage rules and scope say how this organisation uses its terms: apply them" in pack
-    line = next(x for x in pack.splitlines() if x.startswith("- **Delivery**"))
+    line = next(x for x in pack.splitlines() if x.startswith("- **Delivery** (acme:delivery)"))
     assert ("Usage: If someone asks for 'delivery time' without saying which, ask whether they mean the promised "
             "time or the actual handover time. Usage: Use the delivery date, not the dispatch date") in line
     assert "Scope: Covers completed handovers only" in line and "Use: " not in line
-    data = json.loads((site / "packs" / "shipping.json").read_text(encoding="utf-8"))
-    term = next(t for t in data["terms"] if t["name"] == "Delivery")
+    terms = [t for p in (site / "packs").glob("shipping*.json") for t in json.loads(p.read_text(encoding="utf-8")).get("terms", [])]
+    term = next(t for t in terms if t["name"] == "Delivery")
     assert len(term["usage"]) == 2 and term["scope"].startswith("Covers completed handovers")
 
 
@@ -277,8 +282,8 @@ def test_pages_packs_and_mcp_show_the_contrast_from_both_sides(site, demo):
     assert "Not to be confused with" in parcel and "a usage rule of Shipment" in parcel
     carrier = (site / "c" / "carrier.html").read_text(encoding="utf-8")
     assert '<span class="label">Mentioned in</span> the scope note of <a' in carrier
-    pack = (site / "packs" / "shipping.md").read_text(encoding="utf-8")
-    line = next(x for x in pack.splitlines() if x.startswith("- **Shipment**"))
+    pack = all_packs(site, "shipping")
+    line = next(x for x in pack.splitlines() if x.startswith("- **Shipment** (acme:shipment)"))
     assert "Not to be confused with: Parcel." in line
     server = mcp.Server(load_config(demo))
     try:
@@ -295,3 +300,56 @@ def test_pages_packs_and_mcp_show_the_contrast_from_both_sides(site, demo):
         assert any(e["from"] == ACME + "parcel" and e["to"] == ACME + "shipment" for e in edges)
     finally:
         server.close()
+
+
+# -- a module's guidance (guidance.py) -----------------------------------------------------------------------
+
+
+def test_guidance_heads_the_pack_the_module_page_and_llms_full(site, demo):
+    pack = (site / "packs" / "shipping.md").read_text(encoding="utf-8")
+    head = pack[:pack.index("## Questions it answers")]
+    assert "## Guidance for this module\n\nA term's usage rule comes before this guidance where the two differ." in head
+    assert "### Covers\n\nShipments from our facilities to customers" in head and "### Common mistakes\n\n- Counting parcels" in head
+    data = json.loads((site / "packs" / "shipping.json").read_text(encoding="utf-8"))
+    assert [s["title"] for s in data["guidance"]["sections"]] == ["Covers", "Defaults", "Ask first", "Common mistakes"]
+    page = (site / "m" / "shipping.html").read_text(encoding="utf-8")
+    assert '<h2>Guidance for this module</h2>' in page and "<h3>Defaults</h3>\n<ul><li>Weights are gross weights in kilograms.</li>" in page
+    words = (site / "llms-full.txt").read_text(encoding="utf-8")
+    assert words.index("## Guidance for Shipping") < words.index("## Delivery")
+    server = mcp.Server(load_config(demo))
+    try:
+        answer = mcp.handle(server, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                     "params": {"name": "list_modules", "arguments": {}}})["result"]["structuredContent"]
+        shipping = next(m for m in answer["modules"] if m["id"] == "shipping")
+        assert shipping["guidance"] is True and shipping["covers"].startswith("Shipments from our facilities")
+        term = mcp.handle(server, {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+            "name": "get_term", "arguments": {"term": "https://example.org/acme/def/parcel"}}})["result"]["structuredContent"]
+        assert term["module_guidance"]["module"] == "shipping"
+        assert term["module_guidance"]["sections"][3] == {"title": "Common mistakes", "text": (
+            "- Counting parcels as shipments: one shipment can travel as several parcels.")}
+    finally:
+        server.close()
+
+
+def test_guidance_is_checked_as_guidance_and_routed_to_the_steward(config):
+    scheme = config.root / "vocab" / "fleet" / "_scheme.ttl"
+    text = scheme.read_text(encoding="utf-8")
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", *args], cwd=config.root,
+                       check=True, capture_output=True)
+
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    long = "## Covers\\nTrucks.\\n\\n## Background\\n" + "We bought the fleet over many years. " * 60
+    scheme.write_text("@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .\n" + text.replace(
+        "a skos:ConceptScheme ;", f'a skos:ConceptScheme ;\n    cmns-av:usageNote "{long}"@en ;', 1), encoding="utf-8")
+    [warning] = issues(config, "long-guidance")
+    assert "It goes at the head of every context pack of the module" in warning.message
+    [info] = issues(config, "guidance-heading")
+    assert info.severity == "info" and '"Background"' in info.message
+    assert not issues(config, "long-usage-rule")  # guidance isn't a usage rule
+    base, head = load_project_at_revision(config, "HEAD"), load_project(config)
+    r = route(base, head, compute_changes(base, head), [])
+    assert r.level == MAJOR and any("adds the guidance of the module to Fleet" in x.text for x in r.reasons)

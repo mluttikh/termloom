@@ -61,6 +61,52 @@ Two checks keep this honest:
 When a term is renamed, the notes that name it by its old name no longer set it apart. The pull
 request's comment says so, under *What this change does*, so the notes can be updated.
 
+## Module guidance
+
+Some things hold for every term of a module: what the module covers and where to look instead, units and
+time zones, which words need a question back, the mistakes people keep making. Write those once, as the
+module's guidance, rather than in every term:
+
+```markdown
+## Covers
+Shipments from our facilities to customers, returns from customers, and the parties and carriers
+involved. Warehouse work (receiving, storing, picking, packing, dispatch) is in Warehousing.
+
+## Defaults
+- Weights are gross weights in kilograms.
+- Delivery dates are the consignee's local date.
+
+## Ask first
+- If someone asks about 'volume' without a unit, ask whether they mean shipments, parcels or kilograms.
+
+## Common mistakes
+- Counting parcels as shipments: one shipment can travel as several parcels.
+```
+
+Every heading is optional; keep to these four where they fit, since tools find the sections by heading
+(`list_modules` returns *Covers*). Aim for about 1,500 characters: the guidance goes at the head of every
+context pack of the module, before its terms. What is about one term belongs in that term's usage rules,
+which come first where the two differ.
+
+The module page on the website shows the guidance; `llms-full.txt` gives it before the terms, and
+`termloom mcp` returns it with the context packs and with each of the module's terms. In the editor,
+the module's page has a *Guidance for this module* field (*Start with the headings* fills in the four).
+Changing it is a major change, like a usage rule.
+
+In the files it is one `cmns-av:usageNote` per language on the module's scheme, in
+`vocab/<module>/_scheme.ttl`:
+
+```turtle
+acme:shipping
+    a skos:ConceptScheme ;
+    skos:prefLabel "Shipping"@en ;
+    cmns-av:usageNote """## Covers
+Shipments from our facilities to customers, ...
+
+## Common mistakes
+- Counting parcels as shipments: one shipment can travel as several parcels."""@en .
+```
+
 ## Where to write them
 
 - **In the editor**: under *How to use* in the term's form. *Start from a pattern* fills in one of the
@@ -110,5 +156,8 @@ carries usage rules, scope notes and examples for tools that bind data to the vo
 | `long-example` | warning | An example over 300 characters, or more than 5 examples |
 | `one-sided-contrast` | warning | A term's text sets it apart from another, but not the other way round |
 | `shared-synonym` | warning | Two terms share a synonym, and neither's text says when to use which |
+| `long-guidance` | warning | A module's guidance is longer than 2,000 characters |
+| `guidance-twice` | warning | A module has more than one text of guidance in one language |
+| `guidance-heading` | info | A module's guidance has a heading other than the four |
 
 See [Validation rules](../../reference/validation-rules.md).

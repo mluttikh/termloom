@@ -774,6 +774,7 @@ function stageChecks(P, add) {
 // -- the texts AI assistants read: usage rules, scope, examples (usage.js) ----------------------------
 
 const USAGE = NS.cmnsav + "usageNote";
+const GUIDANCE_HEADINGS = ["covers", "defaults", "ask first", "common mistakes"];
 const AGENT_TEXTS = [[SKOS("definition"), "definition"], [SKOS("scopeNote"), "scope note"], [USAGE, "usage rule"],
   [SKOS("example"), "example"], [SKOS("altLabel"), "synonym"], [SKOS("note"), "note"], [RDFS("comment"), "description"],
   [SKOS("prefLabel"), "name"], [RDFS("label"), "name"]];
@@ -789,7 +790,21 @@ function textChecks(P, add) {
       if (why) add(ERROR, "instruction-in-text", s, `has a ${word} that reads like an instruction to an AI assistant (${why}): ${quoted(o.v)}. Write about the business, not to the assistant.`);
     }
   }
-  const subjects = new Set([...g.withPredicate(USAGE), ...g.withPredicate(SKOS("example"))].map(([s]) => s).filter(isIri));
+  const isScheme = (s) => P.isA(s, SKOS("ConceptScheme"));
+  const subjects = new Set([...g.withPredicate(USAGE), ...g.withPredicate(SKOS("example"))].map(([s]) => s).filter((s) => isIri(s) && !isScheme(s)));
+  // A module's guidance: one text per language on its scheme, with the four headings, short (guidance.py).
+  const schemes = new Set(g.withPredicate(USAGE).map(([s]) => s).filter((s) => isIri(s) && isScheme(s)));
+  for (const s of [...schemes].sort((a, b) => compareStrings(a.v, b.v))) {
+    for (const [lang, texts] of textsOf(g, s, USAGE)) {
+      const where = lang ? ` in '${lang}'` : "";
+      if (texts.length > 1) add(WARNING, "guidance-twice", s, `has ${texts.length} texts of guidance${where}. Keep one, with the headings ## Covers, ## Defaults, ## Ask first and ## Common mistakes.`);
+      for (const text of texts) {
+        if (length(text) > LIMITS.aiText) add(WARNING, "long-guidance", s, `has guidance of ${thousands(length(text))} characters${where} (aim for about ${thousands(LIMITS.guidance)}, at most ${thousands(LIMITS.aiText)}). It goes at the head of every context pack of the module; keep what holds across its terms, and move what is about one term to that term's usage rules.`);
+        const odd = [...text.matchAll(/^#{1,6}\s+(.+?)\s*#*\s*$/gm)].map((m) => m[1]).filter((h) => !GUIDANCE_HEADINGS.includes(h.toLowerCase()));
+        if (odd.length) add(INFO, "guidance-heading", s, `has guidance with the heading${odd.length > 1 ? "s" : ""} ${odd.map((h) => `"${h}"`).join(", ")}. The usual ones are Covers, Defaults, Ask first and Common mistakes; tools that read guidance by heading know those.`);
+      }
+    }
+  }
   for (const s of [...subjects].sort((a, b) => compareStrings(a.v, b.v))) {
     const rules = textsOf(g, s, USAGE), examples = textsOf(g, s, SKOS("example")), scope = textsOf(g, s, SKOS("scopeNote"));
     for (const [lang, texts] of rules) {

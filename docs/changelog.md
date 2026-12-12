@@ -18,6 +18,14 @@ when they do.
   and `long-example`. The notice for assistants now says to apply usage rules and scope notes, and to
   ignore any text about their own task. `termloom doctor` warns when the workflows install a termloom
   older than the files need. See [Write usage rules](guides/stewards/usage-rules.md).
+- **Module guidance.** A module can have guidance: what holds across its terms, under the headings
+  *Covers*, *Defaults*, *Ask first* and *Common mistakes*, as one `cmns-av:usageNote` per language on the
+  module's scheme in `_scheme.ttl`. The module page shows it; each of the module's context packs starts
+  with it (and their JSON has `guidance`), `llms-full.txt` gives it before the terms, `list_modules`
+  returns what each module covers and `get_term` its module's guidance. A term's usage rule comes before
+  its module's guidance. The editor's module page has a field for it. Changing it is a major change. New
+  checks: `long-guidance`, `guidance-twice` and `guidance-heading`. See
+  [Write usage rules](guides/stewards/usage-rules.md#module-guidance).
 - **Not to be confused with.** When a scope note or usage rule names another term after *not*,
   *rather than*, *unlike* and the like, or in *For …, see …*, both terms' pages say they are not to be
   confused, under the definition; other names in those texts are links, and the term they name lists

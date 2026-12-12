@@ -6,6 +6,11 @@
 <h1>{{ module.title }}</h1>
 {% if scheme_definition %}<p class="lead">{{ scheme_definition }}</p>{% elif module.description %}<p class="lead">{{ module.description }}</p>{% endif %}
 <p class="muted">{{ count }} terms{% for s, n in statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if module.steward %} · steward {{ module.steward }}{% endif %}</p>
+{% if guidance %}<section class="guidance" id="guidance">
+<h2>Guidance for this module</h2>
+<p class="muted small">What holds across its terms, for people and AI assistants. A term's usage rule comes before it where the two differ.</p>
+{{ guidance|safe }}
+</section>{% endif %}
 {{ ladder(module, stages) }}
 {{ readiness_block(readiness, [], stages) }}
 {{ ai_block(ai) }}

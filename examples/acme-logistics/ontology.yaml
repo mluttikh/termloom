@@ -23,6 +23,8 @@ site:
   publishing: branch
   # true: the Network page, every term and class as a dot, coloured for what needs attention
   network: true
+  # the largest context pack (packs/<module>.md, get_context_pack) in bytes; a bigger module is split by branch
+  pack_size: 10000
 
 # Feedback without a GitHub account: the address of your feedback bot (see feedback-bot/README.md).
 # When empty, the feedback buttons open GitHub's own issue forms.

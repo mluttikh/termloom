@@ -1,6 +1,16 @@
 @prefix acme: <https://example.org/acme/def/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:warehousing
     a skos:ConceptScheme ;
-    skos:prefLabel "Warehousing"@en .
+    skos:prefLabel "Warehousing"@en ;
+    cmns-av:usageNote """## Covers
+What happens inside our warehouses: receiving, storing, picking, packing and dispatch. Transport to the customer and the parties involved are in Shipping.
+
+## Defaults
+- Stock quantities are in units of the article, not in cartons or pallets.
+- A day ends at midnight in the warehouse's time zone.
+
+## Common mistakes
+- Adding up inventory over several days: inventory is a stock, so use the quantity on the last day."""@en .

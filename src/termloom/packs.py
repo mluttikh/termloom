@@ -13,9 +13,14 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from .guidance import PRECEDENCE
+from .guidance import markdown as guidance_markdown
+from .guidance import sections as guidance_sections
+
 DEFAULT_SIZE = 8000
 MARGIN = 200  # bytes kept free in a pack, for the line that says what was left out
 #: What a pack uses of an entity's JSON page (the build keeps only this between builds).
+
 FIELDS = ("iri", "name", "kind", "id", "module", "status", "deprecated", "definitions", "synonyms", "scope", "usage",
           "examples", "notConfusedWith", "broader",
           "related", "classes", "codes", "superclasses", "rules", "keys", "members", "domain", "range",
@@ -323,9 +328,14 @@ class Builder:
                 f"assistant to read before it writes about the domain or queries its data. {NOTICE}", ""]
         if module.get("description") and not branch:
             head += [module["description"], ""]
+        if module.get("guidance"):  # in every part: it holds for every term of the module
+            head += ["## Guidance for this module", "", PRECEDENCE, "", guidance_markdown(module["guidance"]).rstrip(), ""]
         text = "\n".join(head) + "\n"
         data: dict = {"module": mid, "title": title, "vocabulary": self.title, "version": self.version or None,
                       "language": self.lang, "notice": NOTICE}
+        if module.get("guidance"):
+            data["guidance"] = {"text": module["guidance"], "sections": guidance_sections(module["guidance"]),
+                                "precedence": PRECEDENCE}
         if parts:  # the packs further down: first, so they are never left out for terms
             data["parts"] = [n for n, _, _, _ in parts]
             block = ("More of it is in packs of their own, by branch of its trees:" if not branch else
@@ -376,9 +386,11 @@ def write(out, packs: list[Pack]) -> None:
 
 
 def project_packs(config, entities: dict[str, dict], names: dict[str, str], prefixes: dict[str, str],
-                  module_id: str | None = None, statuses: tuple = SERVED, size: int | None = None) -> list[Pack]:
+                  module_id: str | None = None, statuses: tuple = SERVED, size: int | None = None,
+                  guidance: dict[str, str] | None = None) -> list[Pack]:
     """Every module's packs (or one module's), with its competency questions: what the website writes and
-    termloom mcp serves. `prefixes`: the project's, as its files declare them (the settings' are added)."""
+    termloom mcp serves. `prefixes`: the project's, as its files declare them (the settings' are added).
+    `guidance`: module id -> the module's guidance (guidance.py), at the head of each of its packs."""
     from .ontology import DATATYPE_NAMES
     from .pipeline import load_questions
 
@@ -392,5 +404,6 @@ def project_packs(config, entities: dict[str, dict], names: dict[str, str], pref
             continue
         mq = [{"question": q.question, "phrasings": q.phrasings, "onboarding": q.onboarding}
               for q in questions if q.module == m.id]
-        out += b.packs({"id": m.id, "title": m.title, "description": m.description}, mq)
+        out += b.packs({"id": m.id, "title": m.title, "description": m.description,
+                        "guidance": (guidance or {}).get(m.id, "")}, mq)
     return out

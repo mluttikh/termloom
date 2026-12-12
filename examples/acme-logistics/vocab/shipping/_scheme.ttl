@@ -1,10 +1,24 @@
 @prefix acme: <https://example.org/acme/def/> .
+@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:shipping
     a skos:ConceptScheme ;
-    skos:prefLabel "Shipping"@en .
+    skos:prefLabel "Shipping"@en ;
+    cmns-av:usageNote """## Covers
+Shipments from our facilities to customers, returns from customers, and the parties and carriers involved. Warehouse work (receiving, storing, picking, packing, dispatch) is in Warehousing.
+
+## Defaults
+- Weights are gross weights in kilograms.
+- Delivery dates are the consignee's local date.
+- A month without a year means the current year.
+
+## Ask first
+- If someone asks about 'volume' without a unit, ask whether they mean shipments, parcels or kilograms.
+
+## Common mistakes
+- Counting parcels as shipments: one shipment can travel as several parcels."""@en .
 
 acme:transport-codes
     a rdfs:Datatype ;

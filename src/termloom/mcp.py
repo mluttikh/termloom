@@ -42,6 +42,7 @@ from .packs import NOTICE
 
 if TYPE_CHECKING:
     from .config import Config
+from .guidance import sections as guidance_sections
 
 #: The protocol versions this server speaks, newest last. It answers with the client's when it knows it.
 PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
@@ -75,6 +76,7 @@ class Vocabulary:
     manifests: list[tuple[Any, dict]] = field(default_factory=list)  # (DataSource, manifest)
     prefixes: dict = field(default_factory=dict)  # the project's, as its files declare them
     packs: dict = field(default_factory=dict)  # (module, statuses, size) -> [Pack]: made once per version
+    guidance: dict = field(default_factory=dict)  # module id -> its guidance (guidance.py)
     stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
 
     @classmethod
@@ -85,6 +87,7 @@ class Vocabulary:
         from .site import SiteBuilder
 
         from .config import CACHE_DIR
+        from .guidance import section, text_of
 
         project = load_project(config, cache=Path(config.root) / CACHE_DIR / "parsed.json")  # as termloom build
         sb = SiteBuilder(project, Path(config.root) / "dist" / "site")  # nothing is written: only its views
@@ -106,8 +109,15 @@ class Vocabulary:
                     kind = v.kind
                     count["terms" if kind == "term" else "classes" if kind == "class" else
                           "individuals" if kind == "individual" else "properties"] += 1
+            text = text_of(project.data, config.scheme_iri(m.id), config.default_language)
+            if text and engine.module("usage").call("injection", text):
+                text = ""  # what reads like an instruction to an assistant is withheld (validate: an error)
+            if text:
+                out.guidance[m.id] = text
             out.modules.append({"id": m.id, "title": m.title, "description": getattr(m, "description", "") or "",
-                                "stage": getattr(m, "stage", "") or "", **count})
+                                "stage": getattr(m, "stage", "") or "", **count,
+                                **({"covers": section(text, "Covers")} if section(text, "Covers") else {}),
+                                **({"guidance": True} if text else {})})
         out.manifests = [(s, man) for s, man, _ in pinned(config) if man is not None]
         return out
 
@@ -134,7 +144,8 @@ class Vocabulary:
                     if d is not None:
                         entities[k] = essentials(d["json"])
             names = {k: it.label for k, it in self.items.items()}
-            self.packs[key] = project_packs(self.config, entities, names, self.prefixes, module, statuses, size)
+            self.packs[key] = project_packs(self.config, entities, names, self.prefixes, module, statuses, size,
+                                            guidance=self.guidance)
         return self.packs[key]
 
 
@@ -176,7 +187,8 @@ def signature(config: Config, pause=None) -> tuple:
 TOOLS: list[dict] = [
     {"name": "list_modules",
      "description": "The vocabulary's modules (its parts), each with how many terms, classes, properties and "
-                    "individuals it has, and the data sources bound to it. Start here to see what it covers.",
+                    "individuals it has, what it covers (from its guidance), and the data sources bound to it. Start "
+                    "here to see what it covers.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "search_terms",
      "description": "Find terms, classes, properties and individuals by what you'd call them: names, other "
@@ -194,8 +206,8 @@ TOOLS: list[dict] = [
     {"name": "get_term",
      "description": "One term, class, property or individual, as its page on the website has it: names in each "
                     "language, definition, synonyms, codes, broader and narrower terms, rules, usage rules and "
-                    "scope, the terms it is not to be confused with, status and what replaces it if retired; the names of everything it refers to; and the tables and columns "
-                    "of the data sources that hold it.",
+                    "scope, the terms it is not to be confused with, status and what replaces it if retired; the names of everything it refers to; the tables and columns "
+                    "of the data sources that hold it; and its module's guidance (its own usage rules come first).",
      "inputSchema": {"type": "object", "properties": {
          "term": {"type": "string", "description": "Its IRI, its identifier, or its exact name"},
      }, "required": ["term"]}},
@@ -209,7 +221,8 @@ TOOLS: list[dict] = [
          "depth": {"type": "integer", "minimum": 1, "maximum": MAX_DEPTH, "description": "Steps out (default 1)"},
      }, "required": ["term"]}},
     {"name": "get_context_pack",
-     "description": "A module's approved vocabulary, compact: the questions it answers (with how else people ask "
+     "description": "A module's approved vocabulary, compact: its guidance (what it covers, defaults, what to "
+                    "ask first, common mistakes), the questions it answers (with how else people ask "
                     "them), each term's definition, other names and place in the tree, the classes with their "
                     "rules, the properties, and the code lists, as Markdown (and the same as JSON). Read it before "
                     "writing about the domain or querying its data. A big module comes in parts: the first lists "
@@ -440,6 +453,10 @@ class Server:
         note = self.notice(page.get("status") or "", page.get("replacedBy"), lambda k: names.get(k, k))
         if note:
             out["notice"] = note
+        item = v.items.get(key)
+        if item is not None and item.module and item.module.id in v.guidance:  # what holds across its module
+            out["module_guidance"] = {"module": item.module.id, "sections": guidance_sections(v.guidance[item.module.id]),
+                                      "precedence": "This term's usage rules come before the module's guidance where the two differ."}
         return out
 
     def tool_traverse(self, term: str, relations: list | None = None, depth: int = 1) -> dict:
