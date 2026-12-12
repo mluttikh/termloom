@@ -43,7 +43,8 @@ export function mentionsIn(V, O, text, { lang = V.s.defaultLanguage, kind = "ter
   const out = [];
   for (let i = 0; i < words.length;) {
     let hit = null;
-    for (const c of index.get(words[i].w) || index.get(words[i].w.replace(/(e?s)$/, "")) || []) {
+    const w0 = words[i].w; // a plural: "vehicles" (Vehicle), "boxes" (Box)
+    for (const c of index.get(w0) || (w0.endsWith("s") && index.get(w0.slice(0, -1))) || (w0.endsWith("es") && index.get(w0.slice(0, -2))) || []) {
       if (i + c.words.length > words.length) continue;
       let ok = true;
       for (let j = 0; j < c.words.length && ok; j++) {

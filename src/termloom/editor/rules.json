@@ -341,6 +341,18 @@
     "fix": "Keep the rules that prevent real mistakes, and shorten the scope note.",
     "where": "engine"
   },
+  "one-sided-contrast": {
+    "severity": "warning",
+    "what": "A term's scope note or usage rule sets it apart from another term (\"not …\", \"for …, see …\"), but the other term's scope note and usage rules don't name it. People and AI assistants reading the other term miss the difference.",
+    "fix": "Add the matching note to the other term: a scope note (\"For …, see …\") or a usage rule (\"Use …, not …, for …\"). The editor's *Draft the matching note* starts one.",
+    "where": "engine"
+  },
+  "shared-synonym": {
+    "severity": "warning",
+    "what": "Two terms share a synonym, and neither's scope note or usage rules say when to use which. Whoever uses that word can't tell which term is meant; AI assistants guess.",
+    "fix": "Keep the synonym on one term only, or add a usage rule to each that sets them apart: \"Use …, not …, for …, because …\".",
+    "where": "engine"
+  },
   "single-narrower": {
     "severity": "info",
     "what": "From the *taxonomy* stage: a term has exactly one narrower term.",

@@ -16,6 +16,7 @@ import { classIndex, ownRules, unsatisfiable } from "./ontology.js";
 import { Reasoner } from "./el.js";
 import { runTests, nameIndex, withNames, OUTCOMES } from "./testcards.js";
 import { dataEffects } from "./datause.js";
+import { lostLinks, whereWords } from "./contrasts.js";
 
 const THING = NS.owl + "Thing";
 const RDF_TYPE = NS.rdf + "type";
@@ -183,5 +184,13 @@ export function proposalEffects({ before, after, testsBefore = [], testsAfter = 
     if (!kind || kind !== kindOf(ga, v)) continue; // new or removed: the list of changes says so
     effects.push(...consequences(gb, ga, { self: v, kind, name }));
   }
-  return { tests, data: touched, effects, counts };
+  // Contrasts ("not to be confused with") the change loses: a renamed term that a note still calls by its old
+  // name, or a note rewritten without the contrast.
+  const lost = lostLinks(gb, ga, lang).map((x) => {
+    const where = whereWords(x.field, name(x.from));
+    return { from: x.from, to: x.to, text: x.renamed
+      ? `"${x.name}" is now called "${x.renamed}", but ${where} still says "${x.name}", so it no longer sets ${name(x.from)} apart from it. Update the note.`
+      : `${where[0].toUpperCase()}${where.slice(1)} no longer sets ${name(x.from)} apart from ${name(x.to)}.` };
+  });
+  return { tests, data: touched, effects, counts, lost };
 }

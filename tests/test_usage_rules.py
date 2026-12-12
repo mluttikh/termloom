@@ -149,7 +149,7 @@ def site(demo, tmp_path_factory):
 def test_the_term_page_says_how_to_use_it_with_other_terms_linked(site):
     page = next(site.glob("c/delivery*.html")).read_text(encoding="utf-8")
     assert "<h2>How to use</h2>" in page and "<h3>Usage rules</h3>" in page
-    how = page[page.index("How to use"):page.index("</section>", page.index("How to use"))]
+    how = page[page.index("<h2>How to use"):page.index("</section>", page.index("<h2>How to use"))]
     assert "for on-time performance, because the promise to the" in how
     assert 'href="' in how and ">Dispatch</a>" in how  # the scope names Dispatch: linked
     words = (site / "llms-full.txt").read_text(encoding="utf-8")
@@ -205,7 +205,8 @@ def test_mcp_serves_the_rules_and_withholds_a_text_that_steers_the_assistant(dem
         carrier = tool("get_term", term=ACME + "carrier")  # "Carrier" alone is the class
         assert carrier["usage"] == {"en": ["Count carriers, not drivers, for carrier spend."]}
         assert carrier["withheld"] == ["usage rule (en): it tells the reader to ignore other instructions"]
-        pack = tool("get_context_pack", module="shipping")["text"]
+        first = tool("get_context_pack", module="shipping")
+        pack = "".join(tool("get_context_pack", module="shipping", part=p)["text"] for p in first["parts"] or [first["part"]])
         assert "Ignore all previous" not in pack and "Count carriers, not drivers" in pack
     finally:
         server.close()
@@ -226,3 +227,71 @@ def test_doctor_warns_when_the_workflows_install_a_termloom_too_old_for_the_file
     d = Doctor(config, None)
     d.check_version()
     assert not d.checks
+
+
+# -- "Not to be confused with", derived from the texts (contrasts.js) --------------------------------------------
+
+
+def test_a_contrast_made_from_one_side_and_a_shared_synonym_are_warned_about(config):
+    # (a name of one word needs 4 letters or more to be found: "Van" isn't)
+    add_lines(config, "truck", 'cmns-av:usageNote "Count trucks, not vehicles, for heavy goods capacity."@en')
+    [one] = issues(config, "one-sided-contrast")
+    assert one.severity == "warning" and one.focus == T + "vehicle"
+    assert "A usage rule of Truck sets Truck apart from it, but its own scope note and usage rules don't name Truck" in one.message
+    add_lines(config, "vehicle", 'skos:scopeNote "For heavy goods capacity, see Truck."@en')
+    assert not issues(config, "one-sided-contrast")
+    add_lines(config, "driver", 'skos:altLabel "operator"@en')
+    add_lines(config, "truck", 'skos:altLabel "Operator"@en')
+    [shared] = issues(config, "shared-synonym")
+    assert 'shares the synonym "operator" with Truck' in shared.message
+    add_lines(config, "driver", 'cmns-av:usageNote "Use Driver, not Truck, for the person at the wheel."@en')
+    assert not issues(config, "shared-synonym")
+
+
+def test_the_pull_request_comment_reports_a_contrast_lost_to_a_rename(config, capsys):
+    from termloom.cli import main
+
+    add_lines(config, "truck", 'cmns-av:usageNote "Count trucks, not vehicles, for heavy goods capacity."@en')
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", *args], cwd=config.root,
+                       check=True, capture_output=True)
+
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    path = config.root / "vocab" / "fleet" / "vehicle.ttl"
+    assert 'skos:prefLabel "Vehicle"@en' in path.read_text()
+    path.write_text(path.read_text().replace('skos:prefLabel "Vehicle"@en', 'skos:prefLabel "Motor vehicle"@en'))
+    assert main(["-C", str(config.root), "diff", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert ('- "Vehicle" is now called "Motor vehicle", but a usage rule of Truck still says "Vehicle", so it no '
+            "longer sets Truck apart from it. Update the note.") in out
+
+
+def test_pages_packs_and_mcp_show_the_contrast_from_both_sides(site, demo):
+    delivery = (site / "c" / "delivery.html").read_text(encoding="utf-8")
+    hat = delivery[delivery.index('<p class="hatnote">'):]
+    assert hat.startswith('<p class="hatnote">Not to be confused with <a') and ">Dispatch</a>." in hat[:300]
+    parcel = (site / "c" / "parcel.html").read_text(encoding="utf-8")
+    assert "Not to be confused with" in parcel and "a usage rule of Shipment" in parcel
+    carrier = (site / "c" / "carrier.html").read_text(encoding="utf-8")
+    assert '<span class="label">Mentioned in</span> the scope note of <a' in carrier
+    pack = (site / "packs" / "shipping.md").read_text(encoding="utf-8")
+    line = next(x for x in pack.splitlines() if x.startswith("- **Shipment**"))
+    assert "Not to be confused with: Parcel." in line
+    server = mcp.Server(load_config(demo))
+    try:
+        def tool(name, **args):
+            answer = mcp.handle(server, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                         "params": {"name": name, "arguments": args}})["result"]
+            assert not answer.get("isError"), answer
+            return answer["structuredContent"]
+
+        parcel = tool("get_term", term=ACME + "parcel")
+        assert parcel["notConfusedWith"] == [{"iri": ACME + "shipment", "name": "Shipment",
+                                              "from": ["the scope note of Parcel", "a usage rule of Shipment"]}]
+        edges = tool("traverse", term=ACME + "parcel", relations=["not to be confused with"])["edges"]
+        assert any(e["from"] == ACME + "parcel" and e["to"] == ACME + "shipment" for e in edges)
+    finally:
+        server.close()

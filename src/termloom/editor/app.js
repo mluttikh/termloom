@@ -28,7 +28,8 @@ import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, map
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
-import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS } from "./page.js";
+import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS, termTexts } from "./page.js";
+import { oneSided, whereWords } from "./contrasts.js";
 import { definitionHelp } from "./define.js";
 import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath, viewKind } from "./facets.js";
 
@@ -1624,7 +1625,7 @@ function renderForm() {
       h("div", { class: "ed-field", dataset: { field: "usage" } }, h("span", {}, "Usage rules"),
         h("span", { class: "ed-hint" }, "How your organisation uses it: what to use for what, and why. One rule each, about 150 characters. AI assistants are told these; a steward approves them. ",
           h("a", { href: "https://mluttikh.github.io/termloom/guides/stewards/usage-rules/", target: "_blank", rel: "noopener" }, "How to write them")),
-        usageRules(form, lang, ro)),
+        usageRules(form, lang, ro), ro || form.isNew ? null : matchingNotes(form, lang)),
       field("Example", "", text("examples", lang, { long: true, rows: 2 }), "example")),
     ro && !form.codes.length ? null : h("section", { class: "ed-section" }, h("h2", {}, "Codes"),
       h("div", { class: "ed-field", dataset: { field: "codes" } },
@@ -2098,6 +2099,28 @@ function usageRules(form, lang, ro) {
     h("button", { class: "ed-btn", type: "button", onclick: () => add() }, "+ Add usage rule"),
     h("select", { "aria-label": "Start a usage rule from a pattern", onchange: (e) => { const p = USAGE_PATTERNS[+e.target.value]; e.target.value = ""; if (p) add(p[1](name())); } },
       h("option", { value: "" }, "Start from a pattern…"), USAGE_PATTERNS.map(([label], i) => h("option", { value: String(i) }, label)))));
+  return box;
+}
+
+/** Other terms whose scope note or usage rules set them apart from this one, while this one doesn't name them
+ * (the check one-sided-contrast): each with "Draft the matching note", which starts a usage rule here. */
+function matchingNotes(form, lang) {
+  let found;
+  try { found = oneSided(termTexts(V, O)).filter((x) => x.to === form.iri); } catch { return null; }
+  const mine = (form.usage[lang] || []).join(" ") + " " + (form.scopeNotes[lang] || "");
+  found = found.filter((x) => !mine.toLowerCase().includes(V.label(x.from, lang).toLowerCase()));
+  if (!found.length) return null;
+  const box = h("div", { class: "ed-matching" });
+  const draw = () => box.replaceChildren(...found.map((x) => {
+    const other = V.label(x.from, lang);
+    return h("p", { class: "ed-hint" }, `${whereWords(x.field, other)[0].toUpperCase()}${whereWords(x.field, other).slice(1)} sets ${other} apart from this term, but this term doesn't name ${other}. `,
+      h("button", { class: "ed-btn link", type: "button", onclick: () => {
+        (form.usage[lang] ||= []).push(`Use ${form.labels[lang] || V.label(form.iri, lang)}, not ${other}, for …, because ….`);
+        found = found.filter((y) => y !== x);
+        renderForm(); markDirty();
+      } }, "Draft the matching note"));
+  }));
+  draw();
   return box;
 }
 

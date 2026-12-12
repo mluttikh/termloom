@@ -17,7 +17,7 @@ DEFAULT_SIZE = 8000
 MARGIN = 200  # bytes kept free in a pack, for the line that says what was left out
 #: What a pack uses of an entity's JSON page (the build keeps only this between builds).
 FIELDS = ("iri", "name", "kind", "id", "module", "status", "deprecated", "definitions", "synonyms", "scope", "usage",
-          "examples", "broader",
+          "examples", "notConfusedWith", "broader",
           "related", "classes", "codes", "superclasses", "rules", "keys", "members", "domain", "range",
           "characteristics", "inverse")
 SERVED = ("approved", "")  # as termloom mcp serves: approved, or no status at all
@@ -122,13 +122,16 @@ class Builder:
         lang = self.lang
         out = {"iri": d["iri"], "id": curie(d["iri"], self.prefixes), "name": d["name"],
                "definition": _text(d.get("definitions"), lang), "synonyms": _list(d.get("synonyms"), lang),
-               **self.usage(d), "broader": [self.name(k) for k in d.get("broader") or []],
+               **self.usage(d), "notConfusedWith": [x["name"] for x in d.get("notConfusedWith") or []],
+               "broader": [self.name(k) for k in d.get("broader") or []],
                "related": [self.name(k) for k in d.get("related") or []],
                "classes": [curie(k, self.prefixes) for k in d.get("classes") or []]}
         words = [f"- **{out['name']}** ({out['id']}){self.note(d)}: {out['definition'] or 'no definition yet.'}"]
         if out["synonyms"]:
             words.append(f"Also called: {', '.join(out['synonyms'])}.")
         words += _usage_words(out)
+        if out["notConfusedWith"]:
+            words.append(f"Not to be confused with: {', '.join(out['notConfusedWith'])}.")
         if out["broader"]:
             words.append(f"A kind of: {', '.join(out['broader'])}.")
         if out["related"]:

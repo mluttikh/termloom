@@ -193,8 +193,8 @@ TOOLS: list[dict] = [
      }, "required": ["query"]}},
     {"name": "get_term",
      "description": "One term, class, property or individual, as its page on the website has it: names in each "
-                    "language, definition, synonyms, codes, broader and narrower terms, rules, status and what "
-                    "replaces it if retired; the names of everything it refers to; and the tables and columns "
+                    "language, definition, synonyms, codes, broader and narrower terms, rules, usage rules and "
+                    "scope, the terms it is not to be confused with, status and what replaces it if retired; the names of everything it refers to; and the tables and columns "
                     "of the data sources that hold it.",
      "inputSchema": {"type": "object", "properties": {
          "term": {"type": "string", "description": "Its IRI, its identifier, or its exact name"},

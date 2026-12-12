@@ -70,7 +70,8 @@ const RELATIONS = {
   terms: "models the term", superclasses: "superclass", subclasses: "subclass", disjoint: "never overlaps",
   equivalent: "same as", members: "member", types: "type", domain: "domain", range: "range",
   superproperties: "superproperty", subproperties: "subproperty", inverse: "inverse", replacedBy: "replaced by",
-  properties: "property", nonExamples: "not to be confused with",
+  properties: "property", nonExamples: "not to be confused with", notConfusedWith: "not to be confused with",
+  mentionedIn: "mentioned in",
 };
 
 /** Every entity an entity page names, with the relation: [{relation, key}], each pair once. */

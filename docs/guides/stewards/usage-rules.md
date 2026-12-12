@@ -37,6 +37,30 @@ usage rule says how to use the term in reports, data and answers.
   (`instruction-in-text`), and `termloom mcp` withholds it.
 - Background and history: put those in the definition's source or a note.
 
+## Not to be confused with
+
+When a scope note or usage rule names another term right after *not*, *rather than*, *instead of*,
+*unlike*, *as opposed to*, *other than*, *distinguished from* or *confused with* (in Dutch *niet*,
+*geen*, *in plaats van*, *anders dan*), or in a clause that starts with *For* (*For handing goods to a
+carrier, see Dispatch*), the two terms are set apart. Both pages then say so under the definition:
+
+> *Not to be confused with Dispatch. See How to use, below; the scope note of Dispatch.*
+
+Other names of terms in the text are links, and the term they name lists the text under *Mentioned in*.
+Only preferred names count, and only names that belong to one term; a name of one word needs four
+letters or more. The context packs, `llms-full.txt` and `termloom mcp` (`notConfusedWith`,
+`mentionedIn`, and the relation *not to be confused with* in `traverse`) carry the same.
+
+Two checks keep this honest:
+
+- `one-sided-contrast`: one term's text sets it apart from another, but the other's text doesn't name it.
+  Readers of the other term miss the difference. In the editor, *Draft the matching note* starts a usage
+  rule on the other term.
+- `shared-synonym`: two terms share a synonym, and neither's text says when to use which.
+
+When a term is renamed, the notes that name it by its old name no longer set it apart. The pull
+request's comment says so, under *What this change does*, so the notes can be updated.
+
 ## Where to write them
 
 - **In the editor**: under *How to use* in the term's form. *Start from a pattern* fills in one of the
@@ -84,5 +108,7 @@ carries usage rules, scope notes and examples for tools that bind data to the vo
 | `many-usage-rules` | warning | More than 5 rules in one language |
 | `long-ai-text` | warning | Scope note and rules together over 2,000 characters in one language |
 | `long-example` | warning | An example over 300 characters, or more than 5 examples |
+| `one-sided-contrast` | warning | A term's text sets it apart from another, but not the other way round |
+| `shared-synonym` | warning | Two terms share a synonym, and neither's text says when to use which |
 
 See [Validation rules](../../reference/validation-rules.md).

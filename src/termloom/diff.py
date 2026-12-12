@@ -222,6 +222,8 @@ def render_effects(effects: dict) -> str:
         lines += why(t["why"])
     for d in effects.get("data", []):
         lines.append(f"- {'❗ ' if d['sign'] == '!' else ''}{d['text']}")
+    for x in effects.get("lost", []):  # "not to be confused with" links the change loses
+        lines.append(f"- {x['text']}")
     shown = effects["effects"][:30]
     for e in shown:
         lines.append(f"- {e['text']}")

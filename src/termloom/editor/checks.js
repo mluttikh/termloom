@@ -13,6 +13,7 @@ import { reviewCards } from "./reviewcards.js";
 import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
 import { aiReadiness } from "./aiready.js";
 import { LIMITS, length, injection } from "./usage.js";
+import { graphIndex, oneSided, whereWords } from "./contrasts.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -193,6 +194,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   reasonerChecks(P, add, issues);
   stageChecks(P, add);
   textChecks(P, add);
+  contrastChecks(P, add);
   caseChecks(P, issues, paths);
   // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
   // doesn't answer; one that can't be checked (a name that doesn't exist, a sentence termloom doesn't
@@ -801,6 +803,39 @@ function textChecks(P, add) {
       const long = texts.filter((x) => length(x) > LIMITS.example);
       if (long.length) add(WARNING, "long-example", s, `has an example of ${length(long[0])} characters (at most ${LIMITS.example}): ${quoted(long[0])}. Keep examples short and concrete.`);
       if (texts.length > LIMITS.examples) add(WARNING, "long-example", s, `has ${texts.length} examples${lang ? ` in '${lang}'` : ""}. Keep a few (at most ${LIMITS.examples}), the clearest ones.`);
+    }
+  }
+}
+
+// -- "Not to be confused with" (contrasts.js): from both sides, and where two terms share a name ---------------
+
+function contrastChecks(P, add) {
+  const g = P.data;
+  const concepts = P.concepts();
+  const { index } = graphIndex(g, P.lang);
+  const retired = (v) => g.objects(iri(v), OWL("deprecated")).some((o) => o.v === "true");
+  for (const x of oneSided(index)) {
+    if (retired(x.to) || retired(x.from)) continue;
+    const other = P.label(iri(x.from));
+    const where = whereWords(x.field, other);
+    add(WARNING, "one-sided-contrast", iri(x.to), `${where[0].toUpperCase()}${where.slice(1)} sets ${other} apart from it, but its own scope note and usage rules don't name ${other}. Add the matching note here, so that people and AI assistants reading this term see it too.`);
+  }
+  const apart = (a, b) => (index.out.get(a) || []).some((m) => m.iri === b && m.contrast) || (index.out.get(b) || []).some((m) => m.iri === a && m.contrast);
+  const bySynonym = new Map();
+  for (const c of concepts) {
+    if (retired(c.v)) continue;
+    for (const o of g.objects(c, SKOS("altLabel"))) if (isLit(o)) {
+      const k = `${o.lang || ""}\u0000${o.v.trim().toLowerCase()}`;
+      const list = bySynonym.get(k) || bySynonym.set(k, []).get(k);
+      if (!list.some((x) => x.c.v === c.v)) list.push({ c, text: o.v });
+    }
+  }
+  for (const list of bySynonym.values()) {
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const [a, b] = [list[i], list[j]];
+      if (apart(a.c.v, b.c.v)) continue;
+      const nb = P.label(b.c);
+      add(WARNING, "shared-synonym", a.c, `shares the synonym "${a.text}" with ${nb}, and neither's scope note or usage rules say when to use which. Add a usage rule to each, such as "Use ${P.label(a.c)}, not ${nb}, for …, because …".`);
     }
   }
 }

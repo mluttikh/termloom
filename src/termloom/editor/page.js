@@ -10,6 +10,7 @@
 // HTML. Both are pure: no document, no fetch, so they run in the browser, in V8 and in Node.js alike.
 
 import { mentionsIn, linkMentions } from "./mentions.js";
+import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
 import { NS } from "./turtle.js";
 import { LINK_KINDS } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
@@ -130,6 +131,16 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     d.narrowerCodes = Object.fromEntries(coded.map((k) => [k, V.terms.get(k).codes]));
     d.mappings = Object.keys(LINK_KINDS).flatMap((p) => g.objects(s, p).filter(named).map((o) => ({ kind: LINK_KINDS[p], url: o.v })));
     d.classes = order(g.subjects(CONCEPT_LINK, s).filter((x) => named(x) && O.items.get(x.v)?.kind === "class").map((x) => x.v));
+    // Not to be confused with: the terms its scope note and usage rules set it apart from, and those whose
+    // texts set themselves apart from it (contrasts.js); "Mentioned in": other terms' texts that name it.
+    const index = termTexts(V, O);
+    const apart = notConfusedWith(index, key).filter((x) => V.terms.has(x.key));
+    const rank = new Map(order(apart.map((x) => x.key)).map((k, i) => [k, i]));
+    d.notConfusedWith = apart.sort((a, b) => rank.get(a.key) - rank.get(b.key));
+    const mentioned = new Map();
+    for (const m of index.into.get(key) || []) if (!mentioned.has(m.iri + " " + m.field)) mentioned.set(m.iri + " " + m.field, { iri: m.iri, field: m.field });
+    const by = new Map(order([...new Set([...mentioned.values()].map((m) => m.iri))]).map((k, i) => [k, i]));
+    d.mentionedIn = [...mentioned.values()].sort((a, b) => by.get(a.iri) - by.get(b.iri) || (a.field < b.field ? -1 : 1));
   } else {
     d.terms = order(iris(CONCEPT_LINK));
     if (kind === "class") Object.assign(d, classFacts(V, O, key, order));
@@ -141,6 +152,17 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
   d.examples = { texts: d.examples, items: kind === "class" ? d.members.slice(0, 8) : NONE };
   d.nonExamples = kind === "class" ? d.disjointSiblings : NONE;
   return d;
+}
+
+/** The contrast index of the vocabulary: every term's scope notes and usage rules, by language. */
+export function termTexts(V, O) {
+  return contrastIndex(V, O, (iri) => {
+    const out = [];
+    for (const [p, field] of [[SKOS("scopeNote"), "scope"], [USAGE_NOTE, "usage"]]) {
+      for (const o of O.g.objects(node(iri), p)) if (o.t === "lit" && !o.dt) out.push({ field, lang: o.lang || "", text: o.v });
+    }
+    return out;
+  });
 }
 
 function classFacts(V, O, key, order) {
@@ -452,6 +474,13 @@ export function pageHtml(d, ctx) {
     for (const s of aiSentences(d.ai, { name: nm, langName, lang })) out.push(`<p class="ai-mark small"><span class="chip ai" title="Drafted by AI and accepted by a person; it stays marked until a person edits the text">AI</span> ${esc(s)}</p>`);
   }
 
+  if (d.notConfusedWith && d.notConfusedWith.length) { // a hatnote: where nobody misses it, kept short
+    const names = d.notConfusedWith.map((x) => link(x.key));
+    const others = d.notConfusedWith.flatMap((x) => x.from.filter((f) => f.iri !== d.key).map((f) => whereWords(f.field, name(f.iri))));
+    const mine = d.notConfusedWith.some((x) => x.from.some((f) => f.iri === d.key));
+    const where = [...(mine ? ["How to use, below"] : []), ...new Set(others)];
+    out.push(`<p class="hatnote">Not to be confused with ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0]}. <span class="muted small">See ${esc(where.join("; "))}.</span></p>`);
+  }
   if (d.summary.length) out.push(summaryHtml(d, ctx));
   const [syns, synLang] = pick(d.synonyms);
   if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Also called", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
@@ -487,6 +516,9 @@ export function pageHtml(d, ctx) {
       : list(d.narrower);
     out.push(`<div class="grid3"><div><h3>Broader</h3>${list(d.broader, "Top term of its module")}</div><div><h3>Narrower</h3>${narrower}</div><div><h3>Related</h3>${list(d.related)}</div></div>`);
     if (d.classes.length) out.push(`<p>${label("Modelled as class", links(d.classes))}</p>`);
+    const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
+    const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
+    if (plain.length) out.push(`<p>${label("Mentioned in", plain.map((m) => (m.field === "scope" ? "the scope note of " : "a usage rule of ") + link(m.iri)).join(", "))}</p>`);
   } else {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
     if (d.terms.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
@@ -610,6 +642,9 @@ const sentence = (V, O, parts, lang) => parts.map((p) => (typeof p === "string" 
 export function entityJson(d, { V, O, page = "" }) {
   const { key, summary, lang, narrowerCodes, ...rest } = d;
   const module = rest.module ? { id: rest.module.id, title: rest.module.title } : null;
+  const names = (k) => nameOf(V, O, k, lang);
+  if (rest.notConfusedWith) rest.notConfusedWith = rest.notConfusedWith.map((x) => ({ iri: x.key, name: names(x.key), from: x.from.map((f) => whereWords(f.field, names(f.iri))) }));
+  if (rest.mentionedIn) rest.mentionedIn = rest.mentionedIn.map((m) => ({ iri: m.iri, name: names(m.iri), field: m.field }));
   return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
 }
 
@@ -632,7 +667,8 @@ export function entityText(d, { V, O, page = "" }) {
   const scope = pick(d.scope);
   if (scope) lines.push(`Scope: ${scope}`);
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);
-  if (d.nonExamples.length) lines.push(`Not to be confused with: ${d.nonExamples.map(name).join(", ")}.`);
+  const apart = [...d.nonExamples, ...(d.notConfusedWith || []).map((x) => x.key)];
+  if (apart.length) lines.push(`Not to be confused with: ${apart.map(name).join(", ")}.`);
   if (d.deprecated) lines.push(`Deprecated${d.replacedBy ? `; use ${name(d.replacedBy)} instead` : ""}.`);
   if (d.ai && d.ai.length) lines.push(...aiSentences(d.ai, { name, lang }));
   if (lines.length) out.push("", ...lines.map((x) => `- ${x}`));

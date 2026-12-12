@@ -402,3 +402,4 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 .ed-usage-count.over { color: var(--bad); font-weight: 600; }
 .ed-usage-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ed-usage-add select { max-width: 16em; }
+.ed-page .hatnote { font-style: italic; }

@@ -11,6 +11,7 @@ acme:parcel
         "pakje"@nl ;
     skos:definition "A shipping unit small enough for one person to lift, usually sent through a parcel carrier."@en,
         "Een verzendeenheid die klein genoeg is om door één persoon te worden getild."@nl ;
+    skos:scopeNote "Covers one packed piece. For everything sent to one consignee at one time, which can travel as several parcels, see Shipment."@en ;
     skos:broader acme:shipping-unit ;
     skos:related acme:packing ;
     skos:inScheme acme:shipping ;

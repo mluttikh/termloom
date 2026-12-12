@@ -359,3 +359,6 @@ ul.data-uses, ul.codes { margin: 0.2em 0 0.6em; padding-left: 1.2em; }
 ul.codes { font-size: 0.9rem; }
 table.data-columns td:first-child { white-space: nowrap; }
 table.data-columns tr:target { background: var(--warn-soft); }
+/* "Not to be confused with": a hatnote under the definition */
+.entity .hatnote { font-style: italic; margin-top: -0.3em; }
+.entity .hatnote .muted { font-style: normal; }

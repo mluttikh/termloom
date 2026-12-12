@@ -18,6 +18,14 @@ when they do.
   and `long-example`. The notice for assistants now says to apply usage rules and scope notes, and to
   ignore any text about their own task. `termloom doctor` warns when the workflows install a termloom
   older than the files need. See [Write usage rules](guides/stewards/usage-rules.md).
+- **Not to be confused with.** When a scope note or usage rule names another term after *not*,
+  *rather than*, *unlike* and the like, or in *For …, see …*, both terms' pages say they are not to be
+  confused, under the definition; other names in those texts are links, and the term they name lists
+  them under *Mentioned in*. The packs, `llms-full.txt` and `termloom mcp` carry the same. New checks:
+  `one-sided-contrast` and `shared-synonym`; the editor offers *Draft the matching note*. The pull
+  request's comment says when a rename means a note no longer sets two terms apart. Names of terms in
+  definitions are now found in the plural too when the name ends in *e* (*vehicles*). See
+  [Write usage rules](guides/stewards/usage-rules.md#not-to-be-confused-with).
 - **Usage rules without Git.** The editor's term form has a *How to use* section: the scope note, the
   usage rules (each with its length, and patterns to start from) and the example. *Suggest changes* on
   the website has a *Usage rules* field, and the feedback form a *Usage rule* choice; an accepted
