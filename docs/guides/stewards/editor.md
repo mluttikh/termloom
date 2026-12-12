@@ -24,8 +24,10 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
    [preview](../../concepts/previews.md); when it is merged, the website is updated.
 
 The top bar says where your changes are, in words: **Published version** (no changes yet),
-**Draft · 3 changes**, or **In review · #12**. When changes of yours were accepted in the last two
-weeks, the editor says so when you open it.
+**Draft · 3 changes**, or **In review · #12**. While you have a draft or changes in review, the top bar
+is tinted yellow, with a link to the published version beside the words. When changes of yours were
+accepted in the last two weeks, the editor says so when you open it. **Reviews** in the top bar says
+how many proposals wait for a review and opens the [Review room](review-room.md).
 
 **Ask experts to review.** Once your changes are in review, *Changes* shows a message with a link to
 the preview's *What changes* page, ready to copy into an email or chat. The people you send it to
@@ -234,7 +236,8 @@ The identifier is the last part of a term's IRI (`acme:road-transport`) and the 
 use it: links to its page, data that stores it, other ontologies. So change it only when it is wrong,
 and to change the name people see, edit the **Name** instead.
 
-**Change identifier…** at the bottom of a term's, class's, property's or individual's form asks for the
+**Change identifier…** under *More actions* (at the bottom of a term's, class's, property's or individual's
+form, or next to *Edit* when you read it) asks for the
 new identifier and shows what will change. In one change:
 
 - the term moves to the new identifier and file, with everything it says;
@@ -250,7 +253,7 @@ keeps its identifier.
 
 ## Deprecate a term
 
-**Deprecate…** at the bottom of the form retires a term that others may already use. Its page stays,
+**Deprecate…** under *More actions* retires a term that others may already use. Its page stays,
 so links to it keep working, and it says the term is no longer to be used. The dialog asks:
 
 - **Deprecated or withdrawn.** *Deprecated*: it was right, but shouldn't be used any more.
@@ -269,12 +272,12 @@ Before you confirm, the dialog lists what happens to what points to the term, al
 - Classes that model it, or links from files the editor can't change, stay as they are: the dialog
   names them so you can decide.
 
-Use **Merge into…** instead for two terms that mean the same: it also gives the term's names to the
+Use **Merge into another term…** instead for two terms that mean the same: it also gives the term's names to the
 term you keep.
 
 ## Delete a term
 
-**Delete term…** at the bottom of the form deletes a term that was never approved: one you added, or
+**Delete term…** under *More actions* deletes a term that was never approved: one you added, or
 one that is still a draft in the official vocabulary. Terms that are approved (or deprecated) can't be
 deleted, because others may already use them; deprecate them instead (see
 [Deprecate a term](#deprecate-a-term)). A term that other terms or classes refer to can't be deleted
@@ -421,12 +424,12 @@ These are each saved as one change, so reviewers see them together.
 - **Board.** *Board* (or *Board by status* on a module's page) shows the module's terms in a column
   per status. Drag a term to another column, or choose its status on the card, to change it. Use it
   to approve a batch of drafts after a review.
-- **Merge into…** on a term's form: for two terms that mean the same thing. Choose the term to keep.
+- **Merge into another term…** under a term's *More actions*: for two terms that mean the same thing. Choose the term to keep.
   The other one becomes *deprecated*, replaced by the kept term, so its page and links keep working.
   Its names become other names of the kept term (or its name, in a language the kept term has no
   name in). Everything that pointed to it, such as narrower terms, related terms and classes, now
   points to the kept term. Copy anything worth keeping from its definition first.
-- **Move with narrower terms…** on a term's form: moves the term and all its narrower terms in the
+- **Move with its narrower terms…** under a term's *More actions*: moves the term and all its narrower terms in the
   module to another module, keeping their identifiers.
 - **Find and replace…** on a module's page: in names, other names or definitions, with a preview
   of every change. By default a renamed term keeps its old name as another name, so people still

@@ -45,6 +45,19 @@ when they do.
   lost connection, GitHub limiting requests) say what to do; the original message is under *Details*.
   When the checks can't run in the browser, the command that gives the same answer is folded under *For
   maintainers*.
+- **A draft is hard to miss in the editor.** While you have a draft or changes in review, the top bar is
+  tinted yellow, with *See the published version* next to the state.
+- **Reviews in the editor's top bar.** On GitHub, *Reviews* shows how many proposals wait for a review
+  and opens the Review room; so does *Review room* in the command palette.
+- **Messages stay long enough to read.** The editor's short messages stay at least five seconds (ten
+  with an action), wait while the pointer or focus is on them, and have a close button. Beside *Save*,
+  *Saved 14:02* stays after a save.
+- **Undo after a move on the board.** Changing a term's status on the board offers *Undo* for ten
+  seconds.
+- **Fewer buttons under a form.** A term's form ends with *Save*, *Undo changes*, *+ Narrower term* and
+  *More actions*, which holds *Merge into another term*, *Move with its narrower terms*, *Deprecate*,
+  *Change identifier*, *Copy link* and, set apart, *Delete term*. The same menu is next to *Edit* when
+  you read a term, and on class and property forms.
 
 ### Fixed
 

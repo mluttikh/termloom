@@ -20,12 +20,33 @@ export function h(tag, attrs = {}, ...children) {
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /** A short message at the bottom that disappears by itself. */
-export function toast(text) {
+/** A short message at the bottom of the screen: at least five seconds, longer with an action (such as Undo),
+ * paused while the pointer or focus is on it, and with a close button. Anything that must be acted on goes
+ * in notice() instead. */
+export function toast(text, { action = null, ms = action ? 10000 : 6000 } = {}) {
   const t = $("#ed-toast");
-  t.textContent = text;
+  const s = toast.state || (toast.state = { timer: 0, left: 0, start: 0, paused: false });
+  const hide = () => { clearTimeout(s.timer); t.hidden = true; };
+  const run = (wait) => { s.left = wait; s.start = Date.now(); clearTimeout(s.timer); s.timer = setTimeout(hide, wait); };
+  if (!t.dataset.ready) { // once: pause while someone reads or uses it
+    t.dataset.ready = "1";
+    const pause = () => { if (s.paused) return; s.paused = true; clearTimeout(s.timer); s.left -= Date.now() - s.start; };
+    const resume = () => {
+      if (!s.paused || t.matches(":hover") || t.contains(document.activeElement)) return;
+      s.paused = false;
+      if (!t.hidden) run(Math.max(s.left, 2000));
+    };
+    t.addEventListener("mouseenter", pause);
+    t.addEventListener("focusin", pause);
+    t.addEventListener("mouseleave", resume);
+    t.addEventListener("focusout", () => setTimeout(resume));
+  }
+  s.paused = false;
+  t.replaceChildren(h("span", {}, text),
+    action ? h("button", { type: "button", class: "ed-toast-action", onclick: () => { hide(); action.run(); } }, action.label) : "",
+    h("button", { type: "button", class: "ed-toast-close", "aria-label": "Close", onclick: hide }, "×"));
   t.hidden = false;
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { t.hidden = true; }, 3000);
+  run(Math.max(ms, 5000));
 }
 
 /** A message under the top bar that stays until the next one (text, or a list of elements). */

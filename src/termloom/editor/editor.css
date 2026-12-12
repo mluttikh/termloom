@@ -143,7 +143,12 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 @keyframes ed-attention { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent, #2563eb) 35%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .ed-btn.ed-attention { animation: none; outline: 3px solid var(--accent, #2563eb); } }
 .ed-dialog ul { padding-left: 18px; }
-.ed-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--card); padding: 10px 18px; border-radius: 99px; font-size: 0.93rem; z-index: 20; }
+.ed-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); background: var(--ink); color: var(--card); padding: 8px 8px 8px 18px; border-radius: 99px; font-size: 0.93rem; z-index: 20; }
+.ed-toast[hidden] { display: none; }
+.ed-toast button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-width: 24px; min-height: 24px; border-radius: 99px; }
+.ed-toast .ed-toast-action { font-weight: 600; text-decoration: underline; padding: 2px 8px; }
+.ed-toast .ed-toast-close { font-size: 1.1rem; line-height: 1; opacity: .8; }
+.ed-toast button:hover, .ed-toast button:focus-visible { background: color-mix(in srgb, var(--card) 18%, transparent); opacity: 1; }
 @media (max-width: 760px) {
   /* The top bar may take two rows here: nothing below it is sticky to its height. */
   .ed-top { flex-wrap: wrap; }
@@ -436,3 +441,21 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 .ed-details summary { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; }
 .ed-details[open] { display: block; margin-top: 4px; }
 .ed-details code { overflow-wrap: anywhere; }
+
+/* Changes not yet published (a draft, or in review): the top bar tinted, as the website's preview bar
+   (app.js renderState). */
+body.ed[data-state="draft"] .ed-top, body.ed[data-state="review"] .ed-top { background: var(--warn-soft); border-bottom: 3px solid var(--warn); }
+body.ed[data-state] .ed-pill a { color: inherit; text-decoration: underline; }
+@media (max-width: 900px) { .ed-pill-link { display: none; } }
+
+/* More actions (app.js moreMenu): a menu of buttons under its summary; the destructive one set apart. */
+.ed-menu { position: relative; }
+.ed-menu > summary { list-style: none; cursor: pointer; }
+.ed-menu > summary::-webkit-details-marker { display: none; }
+.ed-menu > summary::after { content: " ▾"; font-size: 0.8em; }
+.ed-menu-list { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 15; min-width: 230px; padding: 4px; display: grid; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.ed-page-bar .ed-menu-list { bottom: auto; top: calc(100% + 6px); }
+.ed-menu-item { text-align: left; font: inherit; font-size: 0.93rem; color: var(--ink); background: none; border: 0; padding: 8px 10px; min-height: 36px; border-radius: 6px; cursor: pointer; }
+.ed-menu-item:hover, .ed-menu-item:focus-visible { background: var(--accent-soft); }
+.ed-menu-item.danger { color: var(--bad); }
+.ed-menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; width: auto; }

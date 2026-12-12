@@ -195,6 +195,7 @@ async function connect() {
     }
     notice(baseNotice.text, baseNotice.error);
     loadFeedback();
+    renderReviewsButton();
   } catch (e) {
     if (B.kind === "github" && (e.status === 401 || e.status === 403)) {
       sessionStorage.removeItem(TOKEN_KEY);
@@ -270,6 +271,33 @@ function renderState() {
   }
   pill.replaceChildren(text);
   pill.title = title;
+  // A second signal besides the pill: the top bar tinted while there are changes not yet published (as the
+  // website's preview bar), with the way back to the published version beside it.
+  const state = B.kind === "local" ? "" : B.pull ? "review" : B.branch && n ? "draft" : "";
+  document.body.dataset.state = state;
+  if (state) pill.append(h("span", { class: "ed-pill-link" }, " · ", h("a", { href: "../index.html", target: "_blank", rel: "noopener" }, "See the published version")));
+}
+
+/** When a term, class or property was last saved in this session (key -> Date): "Saved 14:02" beside the
+ * Save button stays, where a message would go. */
+const savedAt = new Map();
+function savedNote(key) {
+  const at = key && savedAt.get(key);
+  return at ? `Saved ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
+}
+
+/** The top bar's Reviews: how many proposals wait for a review (on GitHub), a way into the Review room. */
+async function renderReviewsButton() {
+  const btn = $("#ed-reviews");
+  if (!B || !B.proposalCount) { btn.hidden = true; return; }
+  try {
+    const n = await B.proposalCount();
+    btn.querySelector(".ed-count").textContent = String(n);
+    btn.title = n ? `${n} proposed change${n === 1 ? "" : "s"} waiting for a review` : "No proposed changes are waiting";
+    btn.hidden = false;
+  } catch (e) {
+    btn.hidden = true; // not important enough to bother anyone
+  }
 }
 
 // -- open feedback ------------------------------------------------------------------------------------
@@ -506,6 +534,7 @@ function renderPage(v) {
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;
   const bar = h("div", { class: "ed-page-bar" },
     editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: () => go(`${pageHash(v)}&edit`) }, "Edit") : null,
+    moreMenu(kind === "term" && editable ? termActions(v, (run) => inForm(v, run)) : [{ label: "Copy link", run: copyLink }]),
     h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website"),
     !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
   const history = historySection(d.path); // before the technical details, as on the website
@@ -513,6 +542,28 @@ function renderPage(v) {
   if (history && expert) expert.before(history);
   $("#ed-content").replaceChildren(bar, feedbackSection(v) || "", article);
 }
+/** A "More actions" menu: the actions not needed every time, out of the way, with the one that destroys
+ * something set apart at the end. items: [{label, run, danger}] (null entries are left out). */
+function moreMenu(items) {
+  const menu = h("details", { class: "ed-menu" });
+  const list = items.filter(Boolean);
+  const plain = list.filter((x) => !x.danger);
+  const danger = list.filter((x) => x.danger);
+  const button = (x) => h("button", { type: "button", class: `ed-menu-item${x.danger ? " danger" : ""}`,
+    onclick: () => { menu.open = false; x.run(); } }, x.label);
+  menu.append(h("summary", { class: "ed-btn" }, "More actions"),
+    h("div", { class: "ed-menu-list" }, ...plain.map(button), danger.length ? h("hr") : "", ...danger.map(button)));
+  menu.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { e.stopPropagation(); menu.open = false; menu.querySelector("summary").focus(); } });
+  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  return menu;
+}
+
+/** An action on a term chosen in Read mode that needs its form (merge, deprecate…): open the form, then run it. */
+let pendingAction = null;
+function inForm(v, run) {
+  return () => { pendingAction = run; go(`${pageHash(v)}&edit`); };
+}
+
 /** How the editor draws page.js's pages and sections: links go to the editor's own pages. */
 const pageCtx = () => ({ V, O, href: (k) => { const x = pageHash(k); return x ? `#${x}` : null; }, home: null });
 
@@ -1676,7 +1727,7 @@ function renderForm() {
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   editor.problemsEl = problems;
   const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: save, disabled: true }, form.isNew ? "Add term" : "Save");
-  const status = h("span", { class: "ed-status" });
+  const status = h("span", { class: "ed-status", role: "status" }, savedNote(form.iri));
   editor.saveBtn = saveBtn;
   editor.statusEl = status;
 
@@ -1754,17 +1805,33 @@ function renderForm() {
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
         form.isNew || !atStage(form.module, "taxonomy") ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`new=${form.module}&under=${encodeURIComponent(editor.id)}`) }, "+ Narrower term"),
         status,
-        form.isNew ? null : h("span", { class: "ed-more" },
-          h("button", { class: "ed-btn link", type: "button", onclick: askMerge }, "Merge into…"),
-          !["deprecated", "withdrawn"].includes(V.terms.get(form.iri)?.status) ? h("button", { class: "ed-btn link", type: "button", onclick: askRename }, "Change identifier…") : null,
-          !["deprecated", "withdrawn"].includes(V.terms.get(form.iri)?.status) ? h("button", { class: "ed-btn link", type: "button", onclick: askDeprecate }, "Deprecate…") : null,
-          S.modules.length > 1 && V.childrenOf(form.iri).some((k) => V.terms.get(k).module === form.home)
-            ? h("button", { class: "ed-btn link", type: "button", onclick: askMoveBranch }, "Move with narrower terms…") : null,
-          h("button", { class: "ed-btn link danger", type: "button", onclick: askDelete }, "Delete term…")))));
+        form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   const hint = $(".ed-form [data-field=status] + .ed-hint");
   hint.textContent = statusHelp[form.status] || "";
   updateFormState();
   renderTree();
+  if (pendingAction && !form.isNew) { const run = pendingAction; pendingAction = null; run(); }
+}
+
+/** The actions on a term besides Save and Edit, for its More actions menu: wrap(run) turns an action that
+ * needs the open form into one that works from where the menu is (Read mode opens the form first). */
+function termActions(v, wrap) {
+  const t = V.terms.get(v);
+  const live = t && !["deprecated", "withdrawn"].includes(t.status);
+  return [
+    canWrite ? { label: "Merge into another term…", run: wrap(askMerge) } : null,
+    canWrite && S.modules.length > 1 && V.childrenOf(v).some((k) => V.terms.get(k).module === t.module)
+      ? { label: "Move with its narrower terms…", run: wrap(askMoveBranch) } : null,
+    canWrite && live ? { label: "Deprecate…", run: wrap(askDeprecate) } : null,
+    canWrite && live ? { label: "Change identifier…", run: wrap(askRename) } : null,
+    { label: "Copy link", run: copyLink },
+    canWrite ? { label: "Delete term…", run: wrap(askDelete), danger: true } : null,
+  ];
+}
+
+/** Copy the address of the page that is open. */
+async function copyLink() {
+  try { await navigator.clipboard.writeText(location.href); toast("Link copied."); } catch { toast(location.href); }
 }
 
 /** On a term's form (termloom edit with ai in ontology.yaml): drafts by AI, to use or ignore. Nothing changes
@@ -1943,7 +2010,7 @@ function updateFormState() {
     document.querySelector(`.ed-form [data-field="${p.field}"] :is(input, textarea, select)`)?.setAttribute("aria-invalid", "true");
   }
   editor.saveBtn.disabled = !editor.dirty;
-  editor.statusEl.textContent = editor.dirty ? "Unsaved changes" : "";
+  editor.statusEl.textContent = editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri);
   if (editor.sourceBox.open) {
     try {
       editor.source.textContent = formTurtle();
@@ -2055,6 +2122,7 @@ async function save() {
     editor.dirty = false;
     editor.saving = false;
     await refreshChanges();
+    savedAt.set(iriValue, new Date());
     toast(isNew ? `Added "${name}".` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".`);
     notice("");
     reportChecks(changes.map((c) => c.path));
@@ -2914,7 +2982,8 @@ async function setStatus(iriValue, status) {
     await B.write(t.path, text, live ? live.sha : null, `Change status of "${name}" from ${before || "none"} to ${status}`);
     V.setFile(t.path, text);
     await refreshChanges();
-    toast(status === "deprecated" ? `"${name}" is deprecated. Say on its form which term replaces it.` : `"${name}" is now ${status}.`);
+    const undo = before ? { label: "Undo", run: () => setStatus(iriValue, before) } : null; // a move is quickly made by mistake
+    toast(status === "deprecated" ? `"${name}" is deprecated. Say on its form which term replaces it.` : `"${name}" is now ${status}.`, { action: undo });
     reportChecks([t.path]);
   } catch (e) {
     e instanceof ConflictError ? notice(`"${name}" was changed elsewhere in the meantime; try again.`, true) : failed("Could not change the status", e);
@@ -2962,6 +3031,7 @@ function actions() {
   add("Workspace: what needs doing", () => go(""));
   add("Find and filter every term, class and property", () => go("facets="));
   add("Your changes", showChanges, "", !!B);
+  add("Review room: proposed changes waiting for a review", () => go("review"), "", !!(B && B.proposals));
   add("Find a term in the sidebar", () => $("#ed-search").focus(), "/");
   for (const m of S.modules) if (m.id !== module) add(`Go to module ${m.title}`, () => go(`module=${m.id}`));
   add("Keyboard shortcuts", showShortcuts, "?");
@@ -3254,7 +3324,7 @@ function renderItemForm() {
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   editor.problemsEl = problems;
   const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: saveItem, disabled: true }, form.isNew ? `Add ${what(form.kind)}` : "Save");
-  const status = h("span", { class: "ed-status" });
+  const status = h("span", { class: "ed-status", role: "status" }, savedNote(form.iri));
   editor.saveBtn = saveBtn;
   editor.statusEl = status;
 
@@ -3390,8 +3460,10 @@ function renderItemForm() {
         form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newclass=${form.module}&under=${encodeURIComponent(editor.id)}`) }, "+ Narrower class"),
         form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newproperty=${form.module}&domain=${encodeURIComponent(editor.id)}`) }, "+ Property"),
         status,
-        form.isNew || ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : h("button", { class: "ed-btn link", type: "button", onclick: askRename }, "Change identifier…"),
-        form.isNew ? null : h("button", { class: "ed-btn link danger", type: "button", onclick: askDeleteItem }, `Delete ${what(form.kind)}…`))));
+        form.isNew ? null : moreMenu([
+          ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : { label: "Change identifier…", run: askRename },
+          { label: "Copy link", run: copyLink },
+          { label: `Delete ${what(form.kind)}…`, run: askDeleteItem, danger: true }]))));
   updateFormState();
   renderTree();
 }
@@ -3884,6 +3956,7 @@ async function saveItem() {
     editor.dirty = false;
     editor.saving = false;
     await refreshChanges();
+    savedAt.set(iriValue, new Date());
     toast(isNew ? `Added "${name}".` : moved ? `Moved "${name}" to ${moduleTitle(form.module)}.` : `Saved "${name}".`);
     notice("");
     reportChecks(changes.map((c) => c.path));
