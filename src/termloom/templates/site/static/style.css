@@ -36,14 +36,26 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 
 /* header */
 .top { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
-.top-inner { display: flex; align-items: center; gap: 20px; min-height: 60px; flex-wrap: wrap; }
-.brand { font-weight: 700; color: var(--ink); }
-.modules { display: flex; gap: 14px; flex: 1; flex-wrap: wrap; }
-.modules a { color: var(--muted); }
+.top-inner { display: flex; align-items: center; gap: 20px; min-height: 60px; }
+.brand { font-weight: 700; color: var(--ink); flex: none; white-space: nowrap; }
+/* The menu: one line. What doesn't fit goes under More (app.js); without JavaScript the line scrolls. */
+.site-nav { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.nav-list { display: flex; gap: 14px; margin: 0; padding: 6px 0; list-style: none; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.nav-list::-webkit-scrollbar { display: none; }
+.site-nav a, .nav-more summary { color: var(--muted); }
+.site-nav a[aria-current="page"] { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.nav-more { position: relative; flex: none; }
+.nav-more summary { cursor: pointer; list-style: none; white-space: nowrap; }
+.nav-more summary::-webkit-details-marker { display: none; }
+.nav-more summary::after { content: " ▾"; font-size: 0.8em; }
+.nav-more[open] summary { color: var(--ink); }
+.nav-more-list { position: absolute; top: calc(100% + 10px); right: 0; z-index: 20; min-width: 200px; max-height: 70vh; overflow: auto; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.nav-more-list a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--ink); white-space: nowrap; }
+.nav-more-list a:hover { background: var(--accent-soft); text-decoration: none; }
 /* Without JavaScript every page still works: what needs it isn't shown, and links take the place of forms. */
 html:not(.js) .js-only { display: none !important; }
 html.js .no-js { display: none !important; }
-.search { position: relative; width: 320px; max-width: 100%; }
+.search { position: relative; flex: 0 1 320px; min-width: 180px; }
 .search input { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 0.95rem; }
 .results { position: absolute; top: 42px; left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 70vh; overflow: auto; }
 .results li a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--ink); }
@@ -193,7 +205,9 @@ ul.tree .count { font-size: 0.75rem; color: var(--muted); margin-left: 8px; }
   .concept, .two { grid-template-columns: 1fr; }
   .feedback { position: static; }
   .grid3 { grid-template-columns: 1fr; }
-  .search { width: 100%; }
+  /* The header in three rows: the name, the menu (still one line), the search. */
+  .top-inner { flex-wrap: wrap; gap: 8px 20px; padding-top: 10px; padding-bottom: 10px; }
+  .site-nav, .search { flex: 1 1 100%; }
 }
 
 /* feedback form (feedback.endpoint) */

@@ -176,6 +176,38 @@
   }
 })();
 
+// ---- the menu: one line, the rest under More ------------------------------------------------
+(function () {
+  const nav = document.querySelector(".site-nav");
+  if (!nav) return;
+  const list = nav.querySelector(".nav-list");
+  const more = nav.querySelector(".nav-more");
+  const extra = nav.querySelector(".nav-more-list");
+  const items = [...list.children];
+  // The page you are on and the reviews stay in view; the others go, last first.
+  const stays = (li) => li.classList.contains("nav-keep") || li.querySelector("[aria-current]");
+  function fit() {
+    for (const li of items) list.appendChild(li);
+    more.hidden = true;
+    if (list.scrollWidth <= list.clientWidth + 1) return;
+    more.hidden = false;
+    const movable = items.filter((li) => !stays(li));
+    while (list.scrollWidth > list.clientWidth + 1 && movable.length) extra.prepend(movable.pop());
+    if (!extra.children.length) more.hidden = true;
+  }
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); }); } };
+  if (window.ResizeObserver) new ResizeObserver(later).observe(nav.parentElement);
+  else window.addEventListener("resize", later);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  fit();
+  // Close More on a click elsewhere, or Escape.
+  document.addEventListener("click", (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && more.open) { more.open = false; more.querySelector("summary").focus(); }
+  });
+})();
+
 // ---- review campaigns ---------------------------------------------------------------
 (function () {
   const today = new Date().toISOString().slice(0, 10);

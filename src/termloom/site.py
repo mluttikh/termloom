@@ -171,6 +171,21 @@ def badge(label: str, score: float | None, minimum: float | None = None) -> str:
             f'<text x="{a / 2}" y="14">{html.escape(label)}</text><text x="{a + b / 2}" y="14">{value}</text></g></svg>\n')
 
 
+NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures",
+             "data": "data", "reviews.html": "reviews", "r": "reviews"}
+
+
+def nav_current(target: str, ctx: dict) -> str:
+    """The menu item of the page at `target` (marked in the menu): "m:<module>" for a module's pages and its
+    terms', or a page's key (map, network, pictures, data, reviews), or ""."""
+    if target.startswith("m/"):
+        return "m:" + Path(target).stem
+    module = getattr(ctx.get("c"), "module", None) or ctx.get("module")
+    if module is not None and getattr(module, "id", None):
+        return f"m:{module.id}"
+    return NAV_PAGES.get(target.split("/")[0], "")
+
+
 class SiteBuilder:
     def __init__(self, project: LoadedProject, out: Path, preview: Preview | None = None, cache: Path | None = None):
         """`cache`: a folder to keep a record of the build in (not `out`, which is published), so that the next
@@ -587,7 +602,7 @@ class SiteBuilder:
             cfg=self.cfg, root=root, stages=STAGES, version=self.version, tool_version=__version__,
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures),
             has_data=bool(self.datasite),
-            built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), **ctx,
+            built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
         )
         path = self.out / target
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -15,13 +15,24 @@
 <header class="top">
   <div class="wrap top-inner">
     <a class="brand" href="{{ root }}index.html">{{ cfg.title }}</a>
-    <nav class="modules">
-      {% for m in cfg.modules %}<a href="{{ root }}m/{{ m.id }}.html">{{ m.title }}</a>{% endfor %}
-      <a href="{{ root }}map.html" class="js-only">Map</a>{% if cfg.site_network %}
-      <a href="{{ root }}network.html" class="js-only">Network</a>{% endif %}{% if has_pictures %}
-      <a href="{{ root }}views.html">Pictures</a>{% endif %}{% if has_data %}
-      <a href="{{ root }}data/index.html">Data</a>{% endif %}
-      {% if active_campaigns %}<a href="{{ root }}reviews.html" class="nav-review">Reviews <span class="count">{{ active_campaigns|length }}</span></a>{% endif %}
+    {#- One line, however many modules: what doesn't fit goes under More (app.js); without JavaScript the line
+        scrolls. The page you are on stays in view, and so do the reviews. -#}
+    {%- macro item(href, key, label, cls="") -%}
+      <li{% if cls %} class="{{ cls }}"{% endif %}><a href="{{ root }}{{ href }}"{% if nav_current == key %} aria-current="page"{% endif %}>{{ label }}</a></li>
+    {%- endmacro %}
+    <nav class="site-nav" aria-label="Modules and pages">
+      <ul class="nav-list">
+        {% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}
+        {{ item("map.html", "map", "Map", "js-only") }}{% if cfg.site_network %}
+        {{ item("network.html", "network", "Network", "js-only") }}{% endif %}{% if has_pictures %}
+        {{ item("views.html", "pictures", "Pictures") }}{% endif %}{% if has_data %}
+        {{ item("data/index.html", "data", "Data") }}{% endif %}{% if active_campaigns %}
+        <li class="nav-keep"><a href="{{ root }}reviews.html" class="nav-review"{% if nav_current == "reviews" %} aria-current="page"{% endif %}>Reviews <span class="count">{{ active_campaigns|length }}</span></a></li>{% endif %}
+      </ul>
+      <details class="nav-more js-only" hidden>
+        <summary>More</summary>
+        <ul class="nav-more-list"></ul>
+      </details>
     </nav>
     <div class="search js-only">
       <input id="q" type="search" placeholder="Search terms and synonyms…" autocomplete="off" aria-label="Search terms">

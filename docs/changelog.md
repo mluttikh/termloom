@@ -3,6 +3,19 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Changed
+
+- **The website's menu stays on one line.** The links to the modules and pages that don't fit go under
+  *More*, so a project with many modules, or a narrow screen, no longer gets a menu of two or more
+  lines. The page you are on, and *Reviews*, stay in view; the page you are on is underlined. Without
+  JavaScript the line scrolls. On a phone the header has three short rows: the name, the menu and the
+  search.
+- **Tidier buttons in the editor.** Button labels stay on one line. In the sidebar, *+ New term* has a
+  row of its own, above *Table view*, *Board* and *Map*. On a narrow screen the project's name in the
+  top bar is shortened rather than the buttons squeezed, and the sidebar keeps its tabs in view.
+
 ## 0.2.0 (2026-12-12)
 
 Usage rules, module guidance and experts: what people and AI assistants need to use a term well, with
