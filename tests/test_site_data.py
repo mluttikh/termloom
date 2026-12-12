@@ -136,7 +136,7 @@ def test_the_term_picker_has_its_data_script_and_page(site):
     assert "Access-Control-Allow-Origin: *" in (site / "_headers").read_text()
     assert "Access-Control-Allow-Origin" in (site / ".htaccess").read_text()
     page = (site / "picker.html").read_text()
-    assert 'src="assets/picker.js"' in page and 'data-termloom-picker="shipping,warehousing"' in page
+    assert 'src="assets/picker.js?v=' in page and 'data-termloom-picker="shipping,warehousing"' in page
     # Found as the editor's Finder finds: by a Dutch name, with a typo; a deprecated term leads to its replacement.
     files = [json.loads((site / p).read_text()) for p in index["picker"]["modules"].values()]
     found = engine.module("picker").call("pickerSearch", {"files": files, "text": "verzendeenheit", "lang": "nl"})

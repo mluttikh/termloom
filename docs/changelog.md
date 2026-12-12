@@ -32,6 +32,14 @@ when they do.
   show their sections beside the form (*On this page*); a click goes to the section. The table view
   fits next to the sidebar on a laptop screen.
 
+### Fixed
+
+- **No more new pages with old styles after a publish.** The website now asks for its stylesheet and
+  scripts with the build's code version (`assets/style.css?v=…`). A browser that kept the old ones
+  (GitHub Pages lets it, for ten minutes) loads the new ones straight away, instead of showing new
+  pages unstyled until then. The published editor's files ask for each other the same way, so a browser
+  never runs a mix of old and new editor code.
+
 ## 0.2.0 (2026-12-12)
 
 Usage rules, module guidance and experts: what people and AI assistants need to use a term well, with

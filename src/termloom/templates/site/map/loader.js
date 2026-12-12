@@ -17,7 +17,7 @@ function show() {
   document.getElementById("map-data")?.remove();
   const s = document.createElement("script");
   s.id = "map-data";
-  s.src = `${root}map/${what}.js`;
+  s.src = `${root}map/${what}.js?v=${document.body.dataset.v || ""}`;
   s.onerror = () => { box.innerHTML = '<p class="muted">The map has nothing to show yet.</p>'; };
   document.head.append(s);
 }

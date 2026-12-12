@@ -272,6 +272,6 @@ def test_term_pages_offer_suggest_mode(config, tmp_path):
     page = (out / "c" / "truck.html").read_text()
     assert "data-suggest-open" in page and 'data-json="../c/truck.json"' in page and 'data-languages="en,nl"' in page
     assert "Describe a change in words" in page and "field=" not in page.split("data-gh=")[1].split('"')[1]
-    assert 'src="../assets/suggest.js"' in page
+    assert 'src="../assets/suggest.js?v=' in page
     script = (out / "assets" / "suggest.js").read_text()
     assert "changeLines" in script and "Several changes (listed)" in script

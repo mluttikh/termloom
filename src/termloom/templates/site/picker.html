@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Use these terms in your own forms · {{ cfg.title }}{% endblock %}
-{% block head %}<script src="{{ root }}assets/picker.js" defer></script>{% endblock %}
+{% block head %}<script src="{{ root }}assets/picker.js?v={{ asset_v }}" defer></script>{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Term picker</nav>
 <h1>Use these terms in your own forms</h1>

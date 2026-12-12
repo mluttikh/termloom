@@ -77,7 +77,7 @@
     {% if repo and not preview %}<p class="muted small edit-link">Maintainer? <a href="{{ root }}edit/#{{ 'term' if c.kind == 'term' else 'individual' if c.kind == 'individual' else 'class' }}={{ c.slug }}">Edit this {{ what }}</a></p>{% endif %}
   </aside>
   {% if cfg.feedback.enabled and not preview %}{% include "feedback-form.html" %}{% endif %}
-  {% if c.kind == "term" and not preview and (cfg.feedback.enabled or feedback) %}<script src="{{ root }}assets/suggest.js" defer></script>{% endif %}
+  {% if c.kind == "term" and not preview and (cfg.feedback.enabled or feedback) %}<script src="{{ root }}assets/suggest.js?v={{ asset_v }}" defer></script>{% endif %}
   {% if (reviews or (preview and preview.number)) and cfg.feedback.enabled %}{% include "review-form.html" %}{% endif %}
 </div>
 {% endblock %}

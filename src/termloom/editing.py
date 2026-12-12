@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -118,17 +119,33 @@ def external_data(config: Config) -> dict:
     return editor_data(config, g)
 
 
-def write_editor(config: Config, out: Path, readiness: dict | None = None) -> None:
-    """Put the editor at <site>/edit/, for editing on GitHub from the published website."""
+def write_editor(config: Config, out: Path, readiness: dict | None = None, version: str = "") -> None:
+    """Put the editor at <site>/edit/, for editing on GitHub from the published website. With a `version`
+    (site.code_version), its files ask for each other with ?v=<version>, so that a browser loads all the new
+    ones after a new build rather than a mix of new and kept old ones (see versioned)."""
     out.mkdir(parents=True, exist_ok=True)
     for name in EDITOR_FILES:
-        shutil.copy(EDITOR_DIR / name, out / name)
+        if version and name.endswith((".html", ".js")):
+            (out / name).write_text(versioned((EDITOR_DIR / name).read_text(encoding="utf-8"), version), encoding="utf-8")
+        else:
+            shutil.copy(EDITOR_DIR / name, out / name)
     (out / "settings.json").write_text(json.dumps(settings(config, "github", readiness), ensure_ascii=False),
                                        encoding="utf-8")
     (out / "snapshot.json").write_text(json.dumps(snapshot(config, published=True), ensure_ascii=False),
                                        encoding="utf-8")
     (out / "external.json").write_text(json.dumps(external_data(config), ensure_ascii=False, separators=(",", ":")),
                                        encoding="utf-8")
+
+
+# The editor's own files as other files name them: "./ui.js" in an import, "checks-worker.js" for the Worker,
+# "rules.json", "app.js" and "editor.css" in index.html, and the site's "../assets/style.css".
+_OWN_FILE = re.compile(r"""(?P<q>["'])(?P<path>(?:\./)?(?:%s)|\.\./assets/style\.css)(?P=q)"""
+                       % "|".join(re.escape(n) for n in EDITOR_FILES if n != "index.html"))
+
+
+def versioned(text: str, version: str) -> str:
+    """`text` (one of the editor's files) with ?v=<version> on the names of the editor's own files."""
+    return _OWN_FILE.sub(lambda m: f"{m['q']}{m['path']}?v={version}{m['q']}", text)
 
 
 def blob_sha(data: bytes) -> str:

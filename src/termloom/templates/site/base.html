@@ -6,12 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% if preview %}<meta name="robots" content="noindex">
 {% endif %}<title>{% if preview %}Preview · {% endif %}{% block title %}{{ cfg.title }}{% endblock %}</title>
-<link rel="stylesheet" href="{{ root }}assets/style.css">
-<script src="{{ root }}assets/search.js" defer></script>
-<script src="{{ root }}assets/app.js" defer></script>
+<link rel="stylesheet" href="{{ root }}assets/style.css?v={{ asset_v }}">
+<script src="{{ root }}assets/search.js?v={{ asset_v }}" defer></script>
+<script src="{{ root }}assets/app.js?v={{ asset_v }}" defer></script>
 {% block head %}{% endblock %}
 </head>
-<body data-root="{{ root }}">
+<body data-root="{{ root }}" data-v="{{ asset_v }}">
 <header class="top">
   <div class="wrap top-inner">
     <a class="brand" href="{{ root }}index.html">{{ cfg.title }}</a>

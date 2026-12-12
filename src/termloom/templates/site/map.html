@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Map · {{ cfg.title }}{% endblock %}
-{% block head %}<script src="{{ root }}assets/map.js" defer></script>{% endblock %}
+{% block head %}<script src="{{ root }}assets/map.js?v={{ asset_v }}" defer></script>{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Map</nav>
 <h1>Map</h1>

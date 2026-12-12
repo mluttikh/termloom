@@ -7,7 +7,7 @@ window.TermloomNetwork = (data) => {
 };
 if (box) {
   const s = document.createElement("script");
-  s.src = `${root}network/data.js`;
+  s.src = `${root}network/data.js?v=${document.body.dataset.v || ""}`;
   s.onerror = () => { box.innerHTML = '<p class="muted">The network has nothing to show yet.</p>'; };
   document.head.append(s);
 }

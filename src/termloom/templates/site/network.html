@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Network · {{ cfg.title }}{% endblock %}
-{% block head %}<script src="{{ root }}assets/network.js" defer></script>{% endblock %}
+{% block head %}<script src="{{ root }}assets/network.js?v={{ asset_v }}" defer></script>{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Network</nav>
 <h1>Network</h1>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import difflib
+import functools
 import hashlib
 import html
 import io
@@ -599,7 +600,7 @@ class SiteBuilder:
         depth = target.count("/")
         root = "../" * depth
         html_text = self.env.get_template(template).render(
-            cfg=self.cfg, root=root, stages=STAGES, version=self.version, tool_version=__version__,
+            cfg=self.cfg, root=root, stages=STAGES, version=self.version, tool_version=__version__, asset_v=code_version(),
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures),
             has_data=bool(self.datasite),
             built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
@@ -744,7 +745,7 @@ class SiteBuilder:
         if self.cfg.github.enabled and not self.preview:
             from .editing import write_editor
 
-            write_editor(self.cfg, self.out / "edit", ready)
+            write_editor(self.cfg, self.out / "edit", ready, version=code_version())
         if self.cache and not self.preview:
             self.save_record({**state, "texts": texts, "deps": deps, "packdata": packdata})
         return len(views)
@@ -754,12 +755,7 @@ class SiteBuilder:
     def fingerprint(self) -> str:
         """What every page depends on: termloom and its templates, the settings, the site's address, the
         external ontologies and the review campaigns (and which are open). When it changes, every page does."""
-        h = hashlib.sha1(__version__.encode())
-        here = Path(__file__).parent
-        for folder in (here / "templates" / "site", here / "editor"):
-            for f in sorted(folder.rglob("*")):
-                if f.is_file() and "__pycache__" not in f.parts:
-                    h.update(f.relative_to(here).as_posix().encode() + b"\0" + f.read_bytes())
+        h = hashlib.sha1(code_version().encode())
         config_file = self.cfg.root / CONFIG_FILE
         h.update(config_file.read_bytes() if config_file.is_file() else b"")
         h.update(self.cfg.site_url.encode())
@@ -1208,6 +1204,21 @@ Header set Access-Control-Allow-Origin "*"
 HEADERS = """/api/*
   Access-Control-Allow-Origin: *
 """
+
+@functools.cache
+def code_version() -> str:
+    """A short hash of termloom's code for the website: its version, the site's templates and scripts and the
+    editor. Added to the addresses of the site's scripts and stylesheet (?v=), so that a browser that keeps
+    them for a while (GitHub Pages: ten minutes) loads the new ones as soon as a page of a new build asks
+    for them, rather than showing new pages with old code."""
+    h = hashlib.sha1(__version__.encode())
+    here = Path(__file__).parent
+    for folder in (here / "templates" / "site", here / "editor"):
+        for f in sorted(folder.rglob("*")):
+            if f.is_file() and "__pycache__" not in f.parts:
+                h.update(f.relative_to(here).as_posix().encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()[:10]
+
 
 RECORD = "build.json"  # in the cache folder: what the last build made, to build on it
 
