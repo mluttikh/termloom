@@ -70,7 +70,7 @@ termloom add --module MODULE --label LABEL [--id ID] [--definition DEFINITION] [
 | `--broader` `BROADER` | Id or name of a broader term. Can be given more than once. |
 | `--related` `RELATED` | Id or name of a related term. Can be given more than once. |
 | `--synonym` `SYNONYM` | Another name people use. Can be given more than once. |
-| `--example` `EXAMPLE` | An example of the term in use. |
+| `--example` `EXAMPLE` | An example of the term in use. Can be given more than once. |
 | `--status` `STATUS` | The term's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 | `--overwrite` | Replace the term's file if it exists. |
 

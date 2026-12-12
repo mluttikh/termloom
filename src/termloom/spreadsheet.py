@@ -45,7 +45,7 @@ FIELDS: dict[str, tuple[str, str]] = {
     "label": ("The preferred name.", "vocabulary"),
     "synonyms": ("Other names, separated by semicolons.", "vocabulary"),
     "definition": ("One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"),
-    "example": ("An example.", "vocabulary"),
+    "examples": ("Examples of the term in use, one per line.", "vocabulary"),
     "scope_note": ("When to use the term, and when not.", "vocabulary"),
     "usage_rules": ("Usage rules: how the term is used (what to use for what, and why), one per line. AI assistants "
                     "are told these; a change is approved by the module's steward.", "vocabulary"),
@@ -61,14 +61,14 @@ FIELDS: dict[str, tuple[str, str]] = {
 }
 TRANSLATED = ("label", "synonyms", "definition")
 ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "scopenote": "scope_note",
-           "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
+           "example": "examples", "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
            "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id",
            "expert": "experts", "contactpoint": "experts", "contact_point": "experts"}
 LIST_FIELDS = {"synonyms", "codes", "broader", "related", "see_also"}
 REF_FIELDS = {"broader", "related", "replaced_by"}
-TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition, "example": SKOS.example,
+TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition,
               "scope_note": SKOS.scopeNote}
-FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "definition": "definition", "example": "example",
+FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "definition": "definition", "examples": "examples",
                "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
                "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts"}
 
@@ -160,7 +160,7 @@ class Terms:
             "label": first(self.texts(c, SKOS.prefLabel, self.lang)),
             "synonyms": SEPARATOR.join(self.texts(c, SKOS.altLabel, self.lang)),
             "definition": first(self.texts(c, SKOS.definition, self.lang)),
-            "example": first(self.texts(c, SKOS.example, self.lang)),
+            "examples": "\n".join(_one_line(x) for x in self.texts(c, SKOS.example, self.lang)),
             "scope_note": first(self.texts(c, SKOS.scopeNote, self.lang)),
             "usage_rules": "\n".join(_one_line(x) for x in self.texts(c, CMNS_AV.usageNote, self.lang)),
             "codes": codes_cell(self.codes(c), self.system_refs),
@@ -332,7 +332,7 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
     return "".join(out)
 
 
-WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "example": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
+WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "examples": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
           "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -521,7 +521,7 @@ def records(table: list[list[str]]) -> list[tuple[int, dict[str, str]]]:
 
 
 def _one_line(text: str) -> str:
-    """A usage rule on one line of its cell: line breaks inside it become spaces."""
+    """A usage rule or example on one line of its cell: line breaks inside it become spaces."""
     return " ".join(text.split())
 
 
@@ -661,15 +661,16 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     g.remove((c, TEXT_PROPS[base], Literal(old[0], lang=col_lang)))
                 if value:
                     g.add((c, TEXT_PROPS[base], Literal(value, lang=col_lang)))
-            elif base == "usage_rules":
+            elif base in ("usage_rules", "examples"):  # one text per line; one written over lines stays as it is
+                prop = CMNS_AV.usageNote if base == "usage_rules" else SKOS.example
                 want = _rules(value)
-                have = terms.texts(c, CMNS_AV.usageNote, col_lang)
+                have = terms.texts(c, prop, col_lang)
                 for x in have:
                     if _one_line(x) not in want:
-                        g.remove((c, CMNS_AV.usageNote, Literal(x, lang=col_lang)))
+                        g.remove((c, prop, Literal(x, lang=col_lang)))
                 for x in want:
                     if x not in {_one_line(h) for h in have}:
-                        g.add((c, CMNS_AV.usageNote, Literal(x, lang=col_lang)))
+                        g.add((c, prop, Literal(x, lang=col_lang)))
             elif base == "synonyms":
                 want = set(_items(value))
                 have = set(terms.texts(c, SKOS.altLabel, col_lang))
@@ -830,7 +831,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         spec = ConceptSpec(
             label=label, module=module.id, id=rid, definition=r.get("definition", ""),
             broader=[str(t) for t in targets["broader"]], related=[str(t) for t in targets["related"]],
-            synonyms=_items(r.get("synonyms", "")), status=status, example=r.get("example", ""),
+            synonyms=_items(r.get("synonyms", "")), status=status, examples=_rules(r.get("examples", "")),
             scope_note=r.get("scope_note", ""), see_also=_items(r.get("see_also", "")),
             replaced_by=str(targets["replaced_by"][0]) if targets["replaced_by"] else "",
             translations=translations)
@@ -867,7 +868,7 @@ def _differs(key: str, cell: str, current: str, resolve, code_key=None, web: str
         mine = {resolve(x) or x for x in _items(cell)}
         theirs = {resolve(x) or x for x in _items(current)}
         return mine != theirs
-    if base == "usage_rules":
+    if base in ("usage_rules", "examples"):  # one text per line
         return _rules(cell) != _rules(current)
     if base == "experts":
         return {expert_iri(x, web) or x for x in _items(cell)} != {expert_iri(x, web) or x for x in _items(current)}

@@ -1669,7 +1669,9 @@ function renderForm() {
         h("span", { class: "ed-hint" }, "How your organisation uses it: what to use for what, and why. One rule each, about 150 characters. AI assistants are told these; a steward approves them. ",
           h("a", { href: "https://mluttikh.github.io/termloom/guides/stewards/usage-rules/", target: "_blank", rel: "noopener" }, "How to write them")),
         usageRules(form, lang, ro), ro || form.isNew ? null : matchingNotes(form, lang)),
-      field("Example", "", text("examples", lang, { long: true, rows: 2 }), "example")),
+      h("div", { class: "ed-field", dataset: { field: "examples" } }, h("span", {}, "Examples"),
+        h("span", { class: "ed-hint" }, "Short, concrete cases of it, one each, such as \"A Euro pallet with 40 cartons\". At most 5."),
+        exampleList(form, lang, ro))),
     ro && !form.codes.length ? null : h("section", { class: "ed-section" }, h("h2", {}, "Codes"),
       h("div", { class: "ed-field", dataset: { field: "codes" } },
         h("p", { class: "ed-hint" }, "What systems and data store for this term, such as ROAD for Road transport. Each code belongs to a code system, and means one term in it."),
@@ -1690,7 +1692,8 @@ function renderForm() {
       others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, langName(l)),
         h("div", { class: "ed-grid2" }, field("Name", "", text("labels", l)), field("Other names", "", chips(form, l, ro))),
         field("Definition", "", text("definitions", l, { long: true, rows: 2 })),
-        ro && !(form.usage[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Usage rules"), usageRules(form, l, ro))))) : null,
+        ro && !(form.usage[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Usage rules"), usageRules(form, l, ro)),
+        ro && !(form.examples[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Examples"), exampleList(form, l, ro))))) : null,
     show.links ? h("section", { class: "ed-section" }, h("h2", {}, "Links to other vocabularies"),
       field("Links", "Web pages or terms in other vocabularies about the same thing.", linkRows, "links"),
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.links.push({ kind: Object.keys(LINK_KINDS)[0], url: "" }); drawLinks(); markDirty(); } }, "+ Add link")) : null,
@@ -2119,21 +2122,33 @@ const USAGE_PATTERNS = [
   ["If someone asks about … , ask …", (n) => `If someone asks about '…' without saying which, ask whether they mean ${n} or ….`],
 ];
 function usageRules(form, lang, ro) {
-  const list = ((form.usage ||= {})[lang] ||= []);
+  return textList(form, "usage", lang, ro, { what: "usage rule", limit: LIMITS.usageRule, aim: 150, patterns: USAGE_PATTERNS });
+}
+
+/** Examples of the term in use, one text each (skos:example), in one language. */
+function exampleList(form, lang, ro) {
+  return textList(form, "examples", lang, ro, { what: "example", limit: LIMITS.example, aim: 150 });
+}
+
+/** A list of short texts of a form, one box each (usage rules, examples): `form[key][lang]`, with each one's
+ * length (`aim`: where it gets long, `limit`: the most), Remove, + Add, and optionally patterns to start from. */
+function textList(form, key, lang, ro, { what, limit, aim, patterns = null }) {
+  const list = ((form[key] ||= {})[lang] ||= []);
   const box = h("div", { class: "ed-usage" });
   const rows = h("ol", { class: "ed-usage-rules" });
   const counter = (x) => {
     const n = length(x.trim());
-    return [`${n} / ${LIMITS.usageRule}`, n > LIMITS.usageRule ? "over" : n > 150 ? "long" : ""];
+    return [`${n} / ${limit}`, n > limit ? "over" : n > aim ? "long" : ""];
   };
+  const title = what[0].toUpperCase() + what.slice(1);
   const draw = (focus = -1) => {
     rows.replaceChildren(...list.map((value, i) => {
       const [words, cls] = counter(value);
       const count = h("span", { class: `ed-usage-count ${cls}`, "aria-live": "polite" }, words);
-      const area = h("textarea", { class: "ed-input", rows: 2, disabled: ro, lang, name: `usage-${lang}-${i}`, "aria-label": `Usage rule ${i + 1} (${langName(lang)})`,
+      const area = h("textarea", { class: "ed-input", rows: 2, disabled: ro, lang, name: `${key}-${lang}-${i}`, "aria-label": `${title} ${i + 1} (${langName(lang)})`,
         oninput: (e) => { list[i] = e.target.value; const [w, c] = counter(e.target.value); count.textContent = w; count.className = `ed-usage-count ${c}`; markDirty(); } }, value);
       return h("li", {}, area, h("span", { class: "ed-usage-meta" }, count,
-        ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove usage rule ${i + 1}`, onclick: () => { list.splice(i, 1); draw(); markDirty(); } }, "Remove")));
+        ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what} ${i + 1}`, onclick: () => { list.splice(i, 1); draw(); markDirty(); } }, "Remove")));
     }));
     if (focus >= 0) rows.querySelectorAll("textarea")[focus]?.focus();
   };
@@ -2142,9 +2157,9 @@ function usageRules(form, lang, ro) {
   draw();
   box.append(rows);
   if (!ro) box.append(h("div", { class: "ed-usage-add" },
-    h("button", { class: "ed-btn", type: "button", onclick: () => add() }, "+ Add usage rule"),
-    h("select", { "aria-label": "Start a usage rule from a pattern", onchange: (e) => { const p = USAGE_PATTERNS[+e.target.value]; e.target.value = ""; if (p) add(p[1](name())); } },
-      h("option", { value: "" }, "Start from a pattern…"), USAGE_PATTERNS.map(([label], i) => h("option", { value: String(i) }, label)))));
+    h("button", { class: "ed-btn", type: "button", onclick: () => add() }, `+ Add ${what}`),
+    patterns ? h("select", { "aria-label": `Start a ${what} from a pattern`, onchange: (e) => { const p = patterns[+e.target.value]; e.target.value = ""; if (p) add(p[1](name())); } },
+      h("option", { value: "" }, "Start from a pattern…"), patterns.map(([label], i) => h("option", { value: String(i) }, label))) : null));
   return box;
 }
 

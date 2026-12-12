@@ -17,7 +17,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `related` | Related terms, by id or by label. |
 | `synonyms` | Other names. Also accepted: `altLabel`. |
 | `status` | `draft` (default), `approved`, `deprecated` or `withdrawn`. |
-| `example` | An example of the term in use. |
+| `examples` | Examples of the term in use, one per line in the cell (not separated by `;`). Also accepted: `example`. |
 | `scope_note` | When to use the term, and when not. |
 | `usage_rules` | [Usage rules](../stewards/usage-rules.md), one per line in the cell (not separated by `;`). |
 | `see_also` | Links to other pages. |

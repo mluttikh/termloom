@@ -70,7 +70,8 @@ class ConceptSpec:
     related: list[str] = field(default_factory=list)
     synonyms: list[str] = field(default_factory=list)
     status: str = "draft"
-    example: str = ""
+    example: str = ""  # one example (a proposal or suggestion has one); `examples` for several
+    examples: list[str] = field(default_factory=list)  # one text each (skos:example)
     scope_note: str = ""
     usage_rules: list[str] = field(default_factory=list)  # one text each (cmns-av:usageNote)
     see_also: list[str] = field(default_factory=list)
@@ -137,8 +138,8 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tup
         g.add((c, SKOS.definition, Literal(spec.definition.strip(), lang=lang)))
     for syn in spec.synonyms:
         g.add((c, SKOS.altLabel, Literal(syn, lang=lang)))
-    if spec.example:
-        g.add((c, SKOS.example, Literal(spec.example.strip(), lang=lang)))
+    for text in dict.fromkeys(x.strip() for x in [spec.example, *spec.examples] if x.strip()):
+        g.add((c, SKOS.example, Literal(text, lang=lang)))
     if spec.scope_note:
         g.add((c, SKOS.scopeNote, Literal(spec.scope_note.strip(), lang=lang)))
     for rule in spec.usage_rules:
@@ -265,7 +266,7 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                 related=_split(row.get("related")),
                 synonyms=_split(row.get("synonyms") or row.get("altlabel")),
                 status=row.get("status") or "draft",
-                example=row.get("example", ""),
+                examples=[x.strip() for x in (row.get("examples") or row.get("example") or "").splitlines() if x.strip()],
                 scope_note=row.get("scope_note") or row.get("scopenote", ""),
                 usage_rules=[x.strip() for x in (row.get("usage_rules") or row.get("usage") or "").splitlines() if x.strip()],
                 see_also=_split(row.get("see_also") or row.get("seealso")),

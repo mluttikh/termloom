@@ -143,7 +143,7 @@ export function fillPattern(V, O, pattern, rows, { module = "", memo = null } = 
         form.related = pattern.related.map((p) => fill(p, (f) => manchester[f])).filter(Boolean).map((r) => findTerm(r) || (problems.push(`Related term: there is no term "${r}".`), null)).filter(Boolean);
         form.labels = texts(pattern.name);
         form.definitions = texts(pattern.definition);
-        form.examples = texts(pattern.example);
+        form.examples = Object.fromEntries(Object.entries(texts(pattern.example)).map(([l, x]) => [l, [x]]));
         form.scopeNotes = texts(pattern.scopeNote);
         form.synonyms = Object.fromEntries(Object.entries(pattern.synonyms).map(([l, ts]) => [l, ts.map(text).filter(Boolean)]).filter(([, ts]) => ts.length));
         form.status = pattern.status;

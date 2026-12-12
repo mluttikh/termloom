@@ -51,7 +51,7 @@ def cmd_add(args) -> int:
     spec = ConceptSpec(
         label=args.label, module=args.module, id=args.id or "", definition=args.definition or "",
         broader=args.broader or [], related=args.related or [], synonyms=args.synonym or [],
-        status=args.status, example=args.example or "",
+        status=args.status, examples=args.example or [],
     )
     path = add_concept(cfg, spec, overwrite=args.overwrite)
     print(f"Added {path.relative_to(cfg.root)}")
@@ -1258,7 +1258,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--broader", action="append", help="id or name of a broader term")
     s.add_argument("--related", action="append", help="id or name of a related term")
     s.add_argument("--synonym", action="append", help="another name people use")
-    s.add_argument("--example", help="an example of the term in use")
+    s.add_argument("--example", action="append", help="an example of the term in use")
     s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
                    help="the term's status")
     s.add_argument("--overwrite", action="store_true", help="replace the term's file if it exists")

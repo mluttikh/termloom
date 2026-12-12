@@ -166,3 +166,21 @@ test("experts are @names in the form and dcat:contactPoint in the file, at most 
   assert.ok(problems.some((p) => p.field === "experts" && p.level === "error" && /Ana from operations/.test(p.message)));
   assert.ok(problems.some((p) => p.field === "experts" && /4 experts/.test(p.message)));
 });
+
+test("examples are a list per language: every one shows, and each is saved as its own text", () => {
+  const ttl = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix t: <${BASE}> .\n\nt:truck\n    a skos:Concept ;\n    skos:prefLabel "Truck"@en ;\n    skos:example "A Volvo FH."@en, "A DAF XF."@en, "Een DAF XF."@nl ;\n    skos:inScheme t:fleet .\n`;
+  const V = new Vocabulary({ ...settings, languages: ["en", "nl"] }, { "vocab/fleet/truck.ttl": ttl });
+  const file = V.files.get("vocab/fleet/truck.ttl");
+  const form = V.toForm(BASE + "truck", file.triples, "fleet");
+  assert.deepEqual(form.examples, { en: ["A DAF XF.", "A Volvo FH."], nl: ["Een DAF XF."] });
+  assert.deepEqual(form.kept, []); // none hidden
+  form.examples.en = ["A DAF XF.", "A Scania R.", " A DAF XF. ", ""];
+  const text = V.write(V.applyForm(file.triples, form), file.prefixes);
+  assert.match(text, /skos:example "A DAF XF\."@en,\n {8}"A Scania R\."@en,\n {8}"Een DAF XF\."@nl ;/);
+  assert.equal(Vocabulary.describe(V.toForm(BASE + "truck", file.triples, "fleet"), form), "examples");
+  const problems = V.check({ ...form, examples: { en: ["A\nB", "x".repeat(301), "1", "2", "3", "4"] } });
+  const said = problems.filter((p) => p.field === "examples").map((p) => p.message).join(" | ");
+  assert.match(said, /Example 1 has more than one line/);
+  assert.match(said, /Example 2 has 301 characters/);
+  assert.match(said, /6 examples: keep the 5 clearest/);
+});

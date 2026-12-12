@@ -28,7 +28,7 @@ export const FIELDS = {
   label: ["The preferred name.", "vocabulary"],
   synonyms: ["Other names, separated by semicolons.", "vocabulary"],
   definition: ["One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"],
-  example: ["An example.", "vocabulary"],
+  examples: ["Examples of the term in use, one per line.", "vocabulary"],
   scope_note: ["When to use the term, and when not.", "vocabulary"],
   usage_rules: ["Usage rules: how the term is used (what to use for what, and why), one per line. AI assistants are told these; a change is approved by the module's steward.", "vocabulary"],
   codes: ["Codes that data stores for the term, separated by semicolons, each with its code system in brackets: ROAD (Transport codes).", "vocabulary"],
@@ -41,11 +41,11 @@ export const FIELDS = {
 };
 const TRANSLATED = ["label", "synonyms", "definition"];
 const ALIASES = { name: "label", preflabel: "label", altlabel: "synonyms", scopenote: "scope_note",
-  usage: "usage_rules", usagenote: "usage_rules", usage_note: "usage_rules", usagerules: "usage_rules", seealso: "see_also", replacedby: "replaced_by", identifier: "id",
+  example: "examples", usage: "usage_rules", usagenote: "usage_rules", usage_note: "usage_rules", usagerules: "usage_rules", seealso: "see_also", replacedby: "replaced_by", identifier: "id",
   expert: "experts", contactpoint: "experts", contact_point: "experts" };
 const LIST_FIELDS = new Set(["synonyms", "codes", "broader", "related", "see_also"]);
-const TEXT_PROPS = { label: SKOS("prefLabel"), definition: SKOS("definition"), example: SKOS("example"), scope_note: SKOS("scopeNote") };
-export const FIELD_WORDS = { label: "name", synonyms: "synonyms", definition: "definition", example: "example", scope_note: "scope note",
+const TEXT_PROPS = { label: SKOS("prefLabel"), definition: SKOS("definition"), scope_note: SKOS("scopeNote") };
+export const FIELD_WORDS = { label: "name", synonyms: "synonyms", definition: "definition", examples: "examples", scope_note: "scope note",
   usage_rules: "usage rules", codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links", experts: "experts" };
 
 /** A short checksum (32-bit FNV-1a of the UTF-8 bytes, 8 hex digits), as spreadsheet.fnv1a. */
@@ -138,7 +138,7 @@ export class SheetTerms {
       label: first(this.texts(c, SKOS("prefLabel"), this.lang)),
       synonyms: this.texts(c, SKOS("altLabel"), this.lang).join(SEP),
       definition: first(this.texts(c, SKOS("definition"), this.lang)),
-      example: first(this.texts(c, SKOS("example"), this.lang)),
+      examples: this.texts(c, SKOS("example"), this.lang).map(oneLine).join("\n"),
       scope_note: first(this.texts(c, SKOS("scopeNote"), this.lang)),
       usage_rules: this.texts(c, USAGE_NOTE, this.lang).map(oneLine).join("\n"),
       codes: codesCell(this.codes(c), this.systemRefs),
@@ -350,7 +350,7 @@ function colName(n) {
 }
 const colIndex = (ref) => [...ref.match(/^[A-Z]+/)[0]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
-const WIDTHS = { id: 18, label: 24, synonyms: 24, definition: 60, example: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, experts: 22, module: 14, [VERSION]: 10 };
+const WIDTHS = { id: 18, label: 24, synonyms: 24, definition: 60, examples: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, experts: 22, module: 14, [VERSION]: 10 };
 const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
@@ -567,7 +567,7 @@ export function planImport(V, table, moduleId = "") {
     const base = key.split("@")[0];
     const asSet = (xs) => JSON.stringify([...new Set(xs)].sort());
     if (["broader", "related", "replaced_by"].includes(base)) return asSet(items(cell).map((x) => resolve(x) || x)) !== asSet(items(current).map((x) => resolve(x) || x));
-    if (base === "usage_rules") return JSON.stringify(rules(cell)) !== JSON.stringify(rules(current));
+    if (base === "usage_rules" || base === "examples") return JSON.stringify(rules(cell)) !== JSON.stringify(rules(current)); // one text per line
     if (base === "experts") return asSet(items(cell).map((x) => expertIri(x, S.githubWeb) || x)) !== asSet(items(current).map((x) => expertIri(x, S.githubWeb) || x));
     if (base === "codes") return codeKeys(cell) !== codeKeys(current);
     if (LIST_FIELDS.has(base)) return asSet(items(cell)) !== asSet(items(current));
@@ -617,12 +617,13 @@ export function planImport(V, table, moduleId = "") {
         const old = terms.texts(c, TEXT_PROPS[base], colLang);
         if (old.length) remove(TEXT_PROPS[base], lit(old[0], colLang));
         if (value) add(TEXT_PROPS[base], lit(value, colLang));
-      } else if (base === "usage_rules") {
+      } else if (base === "usage_rules" || base === "examples") { // one text per line; one written over lines stays as it is
+        const prop = base === "usage_rules" ? USAGE_NOTE : SKOS("example");
         const want = rules(value);
-        const have = terms.texts(c, USAGE_NOTE, colLang);
-        for (const x of have) if (!want.includes(oneLine(x))) remove(USAGE_NOTE, lit(x, colLang));
+        const have = terms.texts(c, prop, colLang);
+        for (const x of have) if (!want.includes(oneLine(x))) remove(prop, lit(x, colLang));
         const kept = new Set(have.map(oneLine));
-        for (const x of want) if (!kept.has(x)) add(USAGE_NOTE, lit(x, colLang));
+        for (const x of want) if (!kept.has(x)) add(prop, lit(x, colLang));
       } else if (base === "synonyms") {
         const want = new Set(items(value));
         const have = new Set(terms.texts(c, SKOS("altLabel"), colLang));
@@ -729,7 +730,7 @@ export function planImport(V, table, moduleId = "") {
     add(SKOS("prefLabel"), lit(label, lang));
     if (r.definition) add(SKOS("definition"), lit(r.definition, lang));
     for (const x of items(r.synonyms)) add(SKOS("altLabel"), lit(x, lang));
-    if (r.example) add(SKOS("example"), lit(r.example, lang));
+    for (const x of rules(r.examples)) add(SKOS("example"), lit(x, lang));
     if (r.scope_note) add(SKOS("scopeNote"), lit(r.scope_note, lang));
     for (const x of rules(r.usage_rules)) add(USAGE_NOTE, lit(x, lang));
     for (const l of S.languages) {

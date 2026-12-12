@@ -18,6 +18,12 @@ when they do.
   and `long-example`. The notice for assistants now says to apply usage rules and scope notes, and to
   ignore any text about their own task. `termloom doctor` warns when the workflows install a termloom
   older than the files need. See [Write usage rules](guides/stewards/usage-rules.md).
+- **Several examples per term.** The editor's term form lists the examples one by one, each with its
+  length, *Remove* and *+ Add example*, in every language. Before, it showed only the first: a second
+  example in the file was kept but hidden, and two lines in the box were saved as one example. The
+  spreadsheet column is now `examples`, one per line in the cell (sheets with the `example` column still
+  import); `termloom add --example` can be given more than once, and CSV imports take one example per
+  line. AI drafts see every example of a term.
 - **Experts.** A term can name up to three experts to ask about it, as `dcat:contactPoint
   <https://github.com/name>`. Its page says whom to ask (the experts and the module's steward), and
   `termloom mcp` returns them. Feedback on the term mentions its experts, and a pull request that

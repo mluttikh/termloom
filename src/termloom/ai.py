@@ -229,7 +229,7 @@ class Context:
         """A term with its neighbours: what the service needs to draft something for it."""
         m = self.module(c)
         out = {**self.brief(c), "other_names": self.texts(c, SKOS.altLabel),
-               "example": self.text(c, SKOS.example), "scope_note": self.text(c, SKOS.scopeNote),
+               "examples": self.texts(c, SKOS.example), "scope_note": self.text(c, SKOS.scopeNote),
                "usage_rules": self.texts(c, CMNS_AV.usageNote),
                "module": {"title": m.title, "description": m.description} if m else {},
                "broader": [self.brief(b) for b in self.broader(c)],

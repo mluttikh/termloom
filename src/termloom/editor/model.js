@@ -32,10 +32,11 @@ export const LINK_KINDS = {
   [SKOS("narrowMatch")]: "Narrower match",
   [SKOS("relatedMatch")]: "Related match",
 };
-const TEXT_FIELDS = { labels: SKOS("prefLabel"), definitions: SKOS("definition"), scopeNotes: SKOS("scopeNote"), examples: SKOS("example") };
+const TEXT_FIELDS = { labels: SKOS("prefLabel"), definitions: SKOS("definition"), scopeNotes: SKOS("scopeNote") };
+const EXAMPLE = SKOS("example"); // an example: one per text, any number per language
 // Everything the form manages; any other triple of the term is kept as it is.
 const MANAGED = new Set([
-  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), USAGE_NOTE, CONTACT, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
+  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), EXAMPLE, USAGE_NOTE, CONTACT, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
   STATUS, DEPRECATED, REPLACED_BY, NOTATION, ...Object.keys(LINK_KINDS),
 ]);
 
@@ -393,8 +394,8 @@ export class Vocabulary {
       } else if (p.v === SKOS("altLabel")) {
         if (o.t === "lit" && !o.dt) (form.synonyms[lang] ||= []).push(o.v);
         else keep(t);
-      } else if (p.v === USAGE_NOTE) {
-        if (o.t === "lit" && !o.dt) (form.usage[lang] ||= []).push(o.v);
+      } else if (p.v === USAGE_NOTE || p.v === EXAMPLE) {
+        if (o.t === "lit" && !o.dt) (form[p.v === EXAMPLE ? "examples" : "usage"][lang] ||= []).push(o.v);
         else keep(t);
       } else if (p.v === CONTACT) {
         if (o.t === "iri") form.experts.push(expertHandle(o.v, this.s.githubWeb));
@@ -424,7 +425,7 @@ export class Vocabulary {
     if (form.status === "deprecated") form.kept = form.kept.filter(([, p, o]) => !(p.v === DEPRECATED && o.v === "true" && o.dt === BOOLEAN));
     form.placed = form.top || form.broader.length > 0;
     for (const list of Object.values(form.synonyms)) list.sort(compareStrings);
-    for (const list of Object.values(form.usage)) list.sort(compareStrings);
+    for (const list of [...Object.values(form.usage), ...Object.values(form.examples)]) list.sort(compareStrings);
     form.experts.sort(compareStrings);
     form.codes.sort((a, b) => compareStrings(a.system, b.system) || compareStrings(a.code, b.code));
     return form;
@@ -458,9 +459,11 @@ export class Vocabulary {
     for (const [lang, values] of Object.entries(form.synonyms)) {
       for (const v of values) if (v.trim()) add(SKOS("altLabel"), lit(v.trim(), lang));
     }
-    for (const [lang, values] of Object.entries(form.usage || {})) {
-      const seen = new Set();
-      for (const v of values) if (v.trim() && !seen.has(v.trim())) { seen.add(v.trim()); add(USAGE_NOTE, lit(v.trim(), lang)); }
+    for (const [key, pred] of [["examples", EXAMPLE], ["usage", USAGE_NOTE]]) {
+      for (const [lang, values] of Object.entries(form[key] || {})) {
+        const seen = new Set();
+        for (const v of values) if (v.trim() && !seen.has(v.trim())) { seen.add(v.trim()); add(pred, lit(v.trim(), lang)); }
+      }
     }
     const experts = new Set((form.experts || []).map((x) => expertIri(x, this.s.githubWeb)).filter(Boolean));
     for (const e of experts) add(CONTACT, iri(e));
@@ -608,15 +611,16 @@ export class Vocabulary {
     return problems;
   }
 
-  /** The form's scope note, usage rules and example, as termloom validate checks them (checks.js textChecks):
+  /** The form's scope note, usage rules and examples, as termloom validate checks them (checks.js textChecks):
    * nothing that reads like an instruction to an AI assistant, and short enough for an assistant to take in. */
   checkUsage(form, err, warn) {
-    const langs = new Set([...Object.keys(form.usage || {}), ...Object.keys(form.scopeNotes), ...Object.keys(form.examples)]);
+    const langs = new Set([...Object.keys(form.usage || {}), ...Object.keys(form.scopeNotes), ...Object.keys(form.examples || {})]);
     for (const l of langs) {
       const rules = (form.usage?.[l] || []).map((x) => x.trim()).filter(Boolean);
       const scope = (form.scopeNotes[l] || "").trim();
       const where = l === this.s.defaultLanguage ? "" : ` (${l})`;
-      for (const [field, what, texts] of [["usage", "usage rule", rules], ["scope", "scope note", [scope]], ["example", "example", [(form.examples[l] || "").trim()]]]) {
+      const examples = (form.examples?.[l] || []).map((x) => x.trim()).filter(Boolean);
+      for (const [field, what, texts] of [["usage", "usage rule", rules], ["scope", "scope note", [scope]], ["examples", "example", examples]]) {
         for (const x of texts) {
           const why = x && injection(x);
           if (why) err(field, `This ${what}${where} reads like an instruction to an AI assistant (${why}). Write about the business: what to use, and why.`);
@@ -628,6 +632,13 @@ export class Vocabulary {
       });
       if (rules.length > LIMITS.usageRules) warn("usage", `${rules.length} usage rules${where}: keep to the ${LIMITS.usageRules} that matter most.`);
       if (new Set(rules).size < rules.length) warn("usage", `A usage rule${where} is there twice.`);
+      (form.examples?.[l] || []).forEach((raw, i) => {
+        const x = raw.trim();
+        if (length(x) > LIMITS.example) warn("examples", `Example ${i + 1}${where} has ${length(x)} characters (at most ${LIMITS.example}). Keep examples short and concrete.`);
+        if (/\n/.test(x)) warn("examples", `Example ${i + 1}${where} has more than one line. For another example, use + Add example.`);
+      });
+      if (examples.length > LIMITS.examples) warn("examples", `${examples.length} examples${where}: keep the ${LIMITS.examples} clearest.`);
+      if (new Set(examples).size < examples.length) warn("examples", `An example${where} is there twice.`);
       const total = rules.reduce((n, x) => n + length(x), length(scope));
       if (total > LIMITS.aiText) warn("usage", `Scope note and usage rules${where} have ${total} characters together: keep them under ${LIMITS.aiText}, so an assistant takes them all in.`);
     }
@@ -669,7 +680,7 @@ export class Vocabulary {
     if (!before) return "added";
     const fields = [];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const names = { labels: "name", synonyms: "synonyms", definitions: "definition", scopeNotes: "scope note", examples: "example",
+    const names = { labels: "name", synonyms: "synonyms", definitions: "definition", scopeNotes: "scope note", examples: "examples",
       usage: "usage rules", experts: "experts", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
       module: "module" };
     for (const [k, label] of Object.entries(names)) {
