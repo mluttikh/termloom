@@ -16,7 +16,10 @@ const NS = {
   rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#", rdfs: "http://www.w3.org/2000/01/rdf-schema#",
   owl: "http://www.w3.org/2002/07/owl#", skos: "http://www.w3.org/2004/02/skos/core#",
   dct: "http://purl.org/dc/terms/", adms: "http://www.w3.org/ns/adms#",
+  cmnsav: "https://www.omg.org/spec/Commons/AnnotationVocabulary/", dcat: "http://www.w3.org/ns/dcat#",
 };
+/** Statements that change what AI assistants are told (routing.py: a major change in any language). */
+const TOLD = new Set([NS.cmnsav + "usageNote"]);
 
 /** How each statement is named in the list of changes (as termloom diff names them). */
 export const FIELDS = {
@@ -27,6 +30,7 @@ export const FIELDS = {
   [NS.skos + "exactMatch"]: "Exact match", [NS.skos + "closeMatch"]: "Close match", [NS.skos + "broadMatch"]: "Broader match",
   [NS.skos + "narrowMatch"]: "Narrower match", [NS.skos + "relatedMatch"]: "Related match", [NS.skos + "editorialNote"]: "Editorial note",
   [NS.skos + "changeNote"]: "Change note", [NS.skos + "historyNote"]: "History note", [NS.skos + "notation"]: "Code",
+  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcat + "contactPoint"]: "Expert",
   [NS.rdfs + "comment"]: "Comment", [NS.rdfs + "seeAlso"]: "See also", [NS.rdfs + "subClassOf"]: "Is a kind of",
   [NS.owl + "equivalentClass"]: "Is exactly", [NS.owl + "disjointWith"]: "Never overlaps with", [NS.rdfs + "domain"]: "Used for",
   [NS.rdfs + "range"]: "Value", [NS.rdfs + "subPropertyOf"]: "Is a kind of", [NS.owl + "inverseOf"]: "Other direction",
@@ -139,6 +143,7 @@ export function proposalChanges(before, after, { name: nameOf = localName, descr
         text: `${verb}, with ${all.filter((c) => c.field !== "Type").map((c) => c.text).join("; ") || "nothing else"}`,
         removed: all.flatMap((c) => c.removed), added: all.flatMap((c) => c.added) });
     }
+    for (const c of changes) if ([...c.removed, ...c.added].some((x) => TOLD.has(x.p))) c.told = true;
     const ORDER = { change: 0, add: 1, remove: 2, move: 3 };
     changes.sort((x, y) => ORDER[x.op] - ORDER[y.op] || compareStrings(x.text, y.text));
     entities.push({ subject: s, name: name(s), kind: !a.size ? "added" : !b.size ? "removed" : "changed", paths: is.length ? is : was, changes });

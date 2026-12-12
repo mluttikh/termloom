@@ -6,6 +6,7 @@ const JSON_ = {
   labels: { en: "Pallet", nl: "Pallet" }, definitions: { en: "A flat structure." }, scope: {},
   synonyms: { en: ["skid"] }, examples: { texts: { en: ["A Euro pallet."] }, items: [] },
   broader: ["https://e.org/shipping-unit"], related: [],
+  usage: { en: ["Count pallets, not cartons, for storage costs."] },
 };
 
 test("Suggest mode: each change as a line suggestions.py reads", () => {
@@ -19,12 +20,14 @@ test("Suggest mode: each change as a line suggestions.py reads", () => {
   after.examples.en = [];
   after.broader = ["Load carrier"];
   after.related = ["Container"];
+  after.usage.en = ["Count pallets, not cartons, for storage costs.", "Use Pallet, not Skid, in contracts; skid is the old word."];
   assert.deepEqual(changeLines(before, after, ["en", "nl"]), [
     '- Definition (en): "A flat structure that \\"supports\\" goods."',
     '- Scope note (en): "Not boxes."',
     "- Name (nl): none",
     '- Add synonym (en): "dolly"',
     '- Remove example (en): "A Euro pallet."',
+    '- Add usage rule (en): "Use Pallet, not Skid, in contracts; skid is the old word."',
     '- Add broader term: "Load carrier"',
     '- Remove broader term: "Shipping unit"',
     '- Add related term: "Container"',

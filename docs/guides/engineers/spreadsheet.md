@@ -19,6 +19,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `status` | `draft` (default), `approved`, `deprecated` or `withdrawn`. |
 | `example` | An example of the term in use. |
 | `scope_note` | When to use the term, and when not. |
+| `usage_rules` | [Usage rules](../stewards/usage-rules.md), one per line in the cell (not separated by `;`). |
 | `see_also` | Links to other pages. |
 | `replaced_by` | For deprecated terms: the term to use instead. |
 | `label@nl`, `definition@nl`, `synonyms@nl` | The same in another language (any language code). |

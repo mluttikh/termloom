@@ -40,7 +40,7 @@ def snapshot(root):
 def test_export_shows_the_module_in_tree_order_with_the_columns_of_its_stage(config):
     sheet = export(load_project(config), ["fleet"])
     assert [r[0] for r in sheet.rows] == ["driver", "vehicle", "truck", "van"]
-    assert sheet.columns == ["id", "label", "synonyms", "definition", "example", "scope_note", "broader", "related",
+    assert sheet.columns == ["id", "label", "synonyms", "definition", "example", "scope_note", "usage_rules", "broader", "related",
                              "status", "replaced_by", "label@nl", "synonyms@nl", "definition@nl", VERSION]
     tbl = table(sheet)
     assert cell(tbl, "truck", "broader") == "Vehicle"  # by name: no other term has it
@@ -99,6 +99,33 @@ def test_changed_cells_change_only_those_fields_and_new_rows_become_terms(config
     # The changed files are as `termloom fmt` writes them, and a new export is clean.
     assert main(["-C", str(config.root), "fmt", "--check"]) == 0
     assert not plan_import(load_project(load_config(config.root)), table(export(load_project(config), ["fleet"])), "fleet").changes
+
+
+def test_usage_rules_are_one_per_line_and_older_sheets_still_import(config):
+    truck = config.root / "vocab/fleet/truck.ttl"
+    text = truck.read_text()
+    truck.write_text("@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .\n" + text[:-3] +
+                     ' ;\n    cmns-av:usageNote "Count trucks, not vans,\\nfor fleet size."@en, "Ask which trucks."@en .\n')
+    project = load_project(config)
+    tbl = table(export(project, ["fleet"]))
+    assert cell(tbl, "truck", "usage_rules") == "Ask which trucks.\nCount trucks, not vans, for fleet size."
+    assert not plan_import(project, tbl, "fleet").changes  # the line break in the file isn't a change
+    old = [[c for c, k in zip(row, tbl[0]) if k != "usage_rules"] for row in tbl]  # a sheet from termloom 0.1
+    old_van = old[[r[0] for r in old].index("van")]
+    van = table(export(project, ["fleet"]))
+    assert old_van[-1] == cell(van, "van", VERSION)  # without usage rules, the checksum is the same as before
+    assert not plan_import(project, old, "fleet").changes
+    cell(tbl, "truck", "usage_rules", "Count trucks, not vans, for fleet size.\r\nAsk whether trucks are owned or hired.")
+    cell(tbl, "van", "usage_rules", "Use Van, not Truck, for city deliveries; it fits the low-emission zones.")
+    plan = plan_import(project, tbl, "fleet")
+    assert [c.sentence() for c in plan.changes] == ["Truck: usage rules changed", "Van: usage rules changed"]
+    apply_import(plan)
+    g = load_project(load_config(config.root)).data
+    from termloom.namespaces import CMNS_AV
+    assert {str(o) for o in g.objects(URIRef(T + "truck"), CMNS_AV.usageNote)} == {
+        "Count trucks, not vans,\nfor fleet size.", "Ask whether trucks are owned or hired."}  # unchanged: kept as written
+    assert [str(o) for o in g.objects(URIRef(T + "van"), CMNS_AV.usageNote)] == [
+        "Use Van, not Truck, for city deliveries; it fits the low-emission zones."]
 
 
 def test_a_term_changed_after_the_export_is_not_overwritten(config):
@@ -187,10 +214,13 @@ def _edited(tbl):
     for i, col, value in [("truck", "definition", "A heavy motor vehicle for goods."), ("truck", "synonyms", "lorry; HGV"),
                           ("van", "broader", ""), ("van", "status", "Deprecated"), ("van", "replaced_by", "Small truck"),
                           ("driver", "label@nl", "Chauffeur"), ("driver", "related", "Truck"),
-                          ("vehicle", "synonyms@nl", "vervoermiddel")]:
+                          ("vehicle", "synonyms@nl", "vervoermiddel"),
+                          ("truck", "usage_rules", "Count trucks, not vans, for fleet size; vans are counted apart.\n"
+                                                   "Ask whether 'trucks' means owned or hired ones.")]:
         row(i)[cols.index(col)] = value
     new = dict.fromkeys(cols, "")
     new.update(label="Small truck", definition="A truck under 7.5 tonnes.", broader="truck", synonyms="pickup",
+               usage_rules="Use Small truck, not Van, for vehicles with a tipper.",
                **{"label@nl": "Kleine vrachtwagen"})
     tbl.append([new[c] for c in cols])
     return tbl

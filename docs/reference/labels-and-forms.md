@@ -53,14 +53,14 @@ File: `review.yml`. Your verdict on a term in a review campaign. Labels: `feedba
 
 ### Suggest a change to a term
 
-File: `suggest-change.yml`. Propose a better name, definition, synonym or place in the hierarchy. Labels: `feedback`, `change`.
+File: `suggest-change.yml`. Propose a better name, definition, synonym, usage rule or place in the hierarchy. Labels: `feedback`, `change`.
 
 | Field | Required | Notes |
 | --- | --- | --- |
 | Term |  | Filled in automatically when you come from the website. |
 | Current definition |  | Filled in automatically; no need to change this. |
-| What should change? | yes | Choices: Definition, Name, Synonyms, Broader term (place in the hierarchy), Related terms, Translation, Other, Several changes (listed). |
-| Your suggestion | yes | The new text, or what should be different. |
+| What should change? | yes | Choices: Definition, Name, Synonyms, Broader term (place in the hierarchy), Related terms, Usage rule, Translation, Other, Several changes (listed). |
+| Your suggestion | yes | The new text, or what should be different. For a usage rule: Use [this term], not [other term], for [purpose], because [reason]. |
 | Why? |  | Context, examples or sources that support the change. |
 | Page |  | Filled in automatically; no need to change this. |
 | Version |  | Filled in automatically; no need to change this. |

@@ -25,6 +25,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import SKOS
 
 from .config import Config
+from .namespaces import CMNS_AV
 from .project import LoadedProject
 from .reviews import parse_sections
 from .triage import WEBSITE_MARKER, triage
@@ -33,7 +34,7 @@ ACCEPT_LABEL = "accepted"
 MARKER = "suggestion"  # the sticky comment on the issue
 WORKFLOWS_TO_START = ("ontology-checks.yml", "pr-preview.yml")
 APPLICABLE = {"definition": "Definition", "name": "Name", "synonyms": "Synonyms",
-              "broader": "Broader term (place in the hierarchy)", "related": "Related terms",
+              "broader": "Broader term (place in the hierarchy)", "related": "Related terms", "usage": "Usage rule",
               "several": "Several changes (listed)"}  # from the website's Suggest mode (editor/suggest.js)
 
 
@@ -205,16 +206,16 @@ class Change:
     """One line of a list of changes (editor/suggest.js changeLines): set a text, or add or remove a value."""
 
     op: str  # set | add | remove
-    field: str  # name, definition, scope note, synonym, example, broader term, related term
+    field: str  # name, definition, scope note, synonym, example, usage rule, broader term, related term
     lang: str = ""
     value: str = ""  # "" with set: remove the text in that language
     line: str = ""
 
 
 SET_FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "scope note": SKOS.scopeNote}
-LIST_FIELDS = {"synonym": SKOS.altLabel, "example": SKOS.example}
+LIST_FIELDS = {"synonym": SKOS.altLabel, "example": SKOS.example, "usage rule": CMNS_AV.usageNote}
 REF_FIELDS = {"broader term": SKOS.broader, "related term": SKOS.related}
-_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|broader term|related term)'
+_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|usage rule|broader term|related term)'
                      r'(?: \(([A-Za-z][A-Za-z0-9-]*)\))?: (.+)$', re.IGNORECASE)
 
 
@@ -411,6 +412,17 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
             g.add((t, SKOS.altLabel, Literal(x, lang=lang)))
         title = f'Add {"synonyms" if len(added) > 1 else "a synonym"} to "{name}"'
         details += ["**Synonyms added**", "", *(f"- {x}" for x in added)]
+    elif s.what == "usage":  # one rule per line
+        have = {str(o).casefold() for o in _literals(g, t, CMNS_AV.usageNote, lang)}
+        added = [x for x in dict.fromkeys(_one_line(line) for line in _clean(s.text).splitlines()) if x and x.casefold() not in have]
+        if not added:
+            raise SuggestionError("Write the usage rule in *Your suggestion*." if not _clean(s.text)
+                                  else "The suggested usage rule is already there.")
+        for x in added:
+            g.add((t, CMNS_AV.usageNote, Literal(x, lang=lang)))
+        title = f'Add {"usage rules" if len(added) > 1 else "a usage rule"} to "{name}"'
+        details += ["**Usage rules added**", "", *(f"- {x}" for x in added),
+                    "", "A usage rule changes what AI assistants are told: the module's steward approves it."]
     elif s.what == "broader":
         refs = _items(s.text)
         if not refs:

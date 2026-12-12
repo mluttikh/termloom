@@ -18,7 +18,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
 from .config import ID_PATTERN, RESERVED_PREFIX, Config, ConfigError, Module, reserved_id
-from .namespaces import ADMS, STATUSES
+from .namespaces import ADMS, CMNS_AV, STATUSES
 from .project import iter_ttl_files, label_of
 from .turtle import parse_turtle, serialize
 
@@ -72,6 +72,7 @@ class ConceptSpec:
     status: str = "draft"
     example: str = ""
     scope_note: str = ""
+    usage_rules: list[str] = field(default_factory=list)  # one text each (cmns-av:usageNote)
     see_also: list[str] = field(default_factory=list)
     replaced_by: str = ""
     translations: dict[str, dict[str, object]] = field(default_factory=dict)  # lang -> {label, definition, synonyms}
@@ -140,6 +141,9 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tup
         g.add((c, SKOS.example, Literal(spec.example.strip(), lang=lang)))
     if spec.scope_note:
         g.add((c, SKOS.scopeNote, Literal(spec.scope_note.strip(), lang=lang)))
+    for rule in spec.usage_rules:
+        if rule.strip():
+            g.add((c, CMNS_AV.usageNote, Literal(rule.strip(), lang=lang)))
     for other_lang, values in spec.translations.items():
         if values.get("label"):
             g.add((c, SKOS.prefLabel, Literal(str(values["label"]).strip(), lang=other_lang)))
@@ -263,6 +267,7 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                 status=row.get("status") or "draft",
                 example=row.get("example", ""),
                 scope_note=row.get("scope_note") or row.get("scopenote", ""),
+                usage_rules=[x.strip() for x in (row.get("usage_rules") or row.get("usage") or "").splitlines() if x.strip()],
                 see_also=_split(row.get("see_also") or row.get("seealso")),
                 replaced_by=row.get("replaced_by", ""),
                 translations={k: v for k, v in translations.items() if k != config.default_language},

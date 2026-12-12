@@ -1,5 +1,5 @@
 name: Suggest a change to a term
-description: Propose a better name, definition, synonym or place in the hierarchy.
+description: Propose a better name, definition, synonym, usage rule or place in the hierarchy.
 title: "[change] "
 labels: [feedback, change]
 body:
@@ -26,6 +26,7 @@ body:
         - Synonyms
         - Broader term (place in the hierarchy)
         - Related terms
+        - Usage rule
         - Translation
         - Other
         - Several changes (listed)
@@ -35,7 +36,7 @@ body:
     id: proposed
     attributes:
       label: Your suggestion
-      description: The new text, or what should be different.
+      description: "The new text, or what should be different. For a usage rule: Use [this term], not [other term], for [purpose], because [reason]."
     validations:
       required: true
   - type: textarea

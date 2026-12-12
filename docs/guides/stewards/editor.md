@@ -12,7 +12,7 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
    on the repository (and *Issues: read*, to see open feedback). You need write access to the
    repository.
 2. **Edit.** Pick a module and a term in the tree, or search. The form has the name, synonyms,
-   definition, example, scope note, broader and related terms (type to search), translations, status
+   definition, scope note, [usage rules](usage-rules.md), example, broader and related terms (type to search), translations, status
    and links. To change many terms at once, use the **table**, the **board** or the actions in
    [Many terms at once](#many-terms-at-once).
    If you go to another term or class before saving, the editor asks whether to save your changes

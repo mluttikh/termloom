@@ -138,15 +138,15 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     config = load_config(demo)
     sheet = table(export(load_project(config), ["shipping"]))
     cols = sheet[0]
-    assert cols.index("codes") == cols.index("scope_note") + 1
+    assert cols.index("codes") == cols.index("usage_rules") + 1 == cols.index("scope_note") + 2
     assert row(sheet, "road-transport")[cols.index("codes")] == "ROAD (Transport codes)"
     assert row(sheet, "transport-mode")[cols.index("codes")] == ""
-    # Without codes, the checksum leaves the column out, as before the column existed.
+    # Without codes (or usage rules), the checksum leaves the column out, as before the column existed.
     project = load_project(config)
     from termloom.spreadsheet import Terms, all_columns
     values = Terms(project).values(URIRef(ACME + "transport-mode"))
     assert row(sheet, "transport-mode")[cols.index(VERSION)] == \
-        fnv1a("\x1f".join(values[k] for k in all_columns(config) if k != "codes"))
+        fnv1a("\x1f".join(values[k] for k in all_columns(config) if k not in ("codes", "usage_rules")))
 
     row(sheet, "road-transport")[cols.index("codes")] = "RD (transport-codes); R"
     row(sheet, "rail-transport")[cols.index("codes")] = "RAIL (Transport codes)"  # the same, written as it was

@@ -6,6 +6,8 @@
 //   broader     its broader terms ("Is a Pallet a kind of Shipping unit?")
 //   overlap     the classes its class never overlaps with ("Can something be both a Pallet and a Container?")
 //   definition  its definition ("Does the definition say what you mean by Pallet?")
+//   usage       each of its usage rules, at most 3 ("Is this how we use Pallet: "Count pallets, not ...?"?");
+//               the rule is in the question, so each rule has its own verdict
 // Each card says which answer agrees with the vocabulary (`expect`): an answer that agrees counts as
 // "Looks good", one that doesn't as "Needs a change" (reviews.py).
 
@@ -60,6 +62,11 @@ export function reviewCards(g, terms, { name, lang = "en" }) {
     cards.push(...overlaps);
     const def = text(g, node, NS.skos + "definition", lang);
     if (def) cards.push({ id: "definition", kind: "definition", question: `Does the definition say what you mean by ${name(t)}?`, expect: "yes", text: def });
+    const rules = g.objects(node, NS.cmnsav + "usageNote").filter((o) => o.t === "lit" && (o.lang || lang) === lang).map((o) => o.v.replace(/\s+/g, " ").trim()).sort(compareStrings);
+    for (const [i, rule] of rules.slice(0, MAX).entries()) {
+      cards.push({ id: `usage:${i}`, kind: "usage", question: `Is this how we use ${name(t)}: "${rule}"?`, expect: "yes",
+        text: "AI assistants are told this usage rule." });
+    }
     out[t] = cards;
   }
   return out;

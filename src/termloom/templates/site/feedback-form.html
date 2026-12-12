@@ -27,7 +27,7 @@
           <option value="">Choose…</option>
           {% if c.kind == "term" %}
           <option>Definition</option><option>Name</option><option>Synonyms</option><option>Broader term (place in the hierarchy)</option>
-          <option>Related terms</option><option>Translation</option><option>Other</option>
+          <option>Related terms</option><option>Usage rule</option><option>Translation</option><option>Other</option>
           <option>Several changes (listed)</option>
           {% elif c.kind == "class" %}
           <option>Definition</option><option>Name</option><option>Superclass (what it is a kind of)</option><option>Rules</option>
@@ -37,7 +37,7 @@
           <option>Translation</option><option>Other</option>
           {% endif %}
         </select></label>
-      <label>Your suggestion <span class="muted">The new text, or what should be different.</span>
+      <label>Your suggestion <span class="muted">The new text, or what should be different. For a usage rule: Use [this term], not [other term], for [purpose], because [reason].</span>
         <textarea name="proposed" rows="4" maxlength="4000" required></textarea></label>
       <label>Why? <span class="muted">Optional: context, examples or sources.</span>
         <textarea name="why" rows="3" maxlength="4000"></textarea></label>

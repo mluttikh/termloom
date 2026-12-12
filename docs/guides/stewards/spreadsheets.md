@@ -24,6 +24,7 @@ is always included.
 | --- | --- |
 | `id` | The identifier. Leave it as it is. To add a new term, leave it empty. |
 | `label`, `synonyms`, `definition`, `example`, `scope_note` | The texts in the default language. |
+| `usage_rules` | The term's [usage rules](usage-rules.md) in the default language, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). |
 | `codes` | The term's [codes](editor.md#codes), each with its code system in brackets: `ROAD (Transport codes)`. A code in no system has no brackets. Shown when the project has code systems, or a term has a code. |
 | `broader`, `related`, `replaced_by` | Other terms, by name or identifier. |
 | `status` | `draft`, `approved`, `deprecated` or `withdrawn`. |

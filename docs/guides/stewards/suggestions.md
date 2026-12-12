@@ -35,6 +35,7 @@ accept them. Their pull request says they were drafted by AI.
 | Synonyms | Adds the suggested synonyms (separated by semicolons) that the term doesn't have yet. |
 | Broader term | Moves the term under the named term. |
 | Related terms | Adds links to the named terms. |
+| Usage rule | Adds the suggested [usage rules](usage-rules.md), one per line. A major change: the module's steward approves the pull request. |
 | New term | Adds the term as a draft, under the broader term from the form. |
 | Several changes (listed) | From *Suggest changes* on the website: makes every change in the list, in one pull request. |
 
@@ -46,6 +47,7 @@ example to leave one out:
 - Name (nl): "Pallet"
 - Add synonym (en): "dolly"
 - Remove example (en): "A Euro pallet."
+- Add usage rule (en): "Count pallets, not cartons, for storage costs, because we pay per pallet place."
 - Scope note (en): none
 - Add broader term: "Load carrier"
 - Remove related term: "Container"

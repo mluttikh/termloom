@@ -29,10 +29,11 @@ from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
 from .codes import NOTATION, Code, code_literal, code_systems, codes_cell, codes_from, parse_codes, system_refs, system_resolver
 from .config import STAGES, Config, ConfigError, Module
-from .namespaces import ADMS, STATUS_NAMES, STATUSES
+from .namespaces import ADMS, CMNS_AV, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 VERSION = "_version"
+OPTIONAL = ("codes", "usage_rules")  # columns left out of the checksum while empty (added after the first sheets)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
@@ -44,6 +45,8 @@ FIELDS: dict[str, tuple[str, str]] = {
     "definition": ("One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"),
     "example": ("An example.", "vocabulary"),
     "scope_note": ("When to use the term, and when not.", "vocabulary"),
+    "usage_rules": ("Usage rules: how the term is used (what to use for what, and why), one per line. AI assistants "
+                    "are told these; a change is approved by the module's steward.", "vocabulary"),
     "codes": ("Codes that data stores for the term, separated by semicolons, each with its code system in brackets: "
               "ROAD (Transport codes).", "vocabulary"),
     "broader": ("The broader term(s), by name or identifier, separated by semicolons. Empty for a top term.", "taxonomy"),
@@ -54,13 +57,14 @@ FIELDS: dict[str, tuple[str, str]] = {
 }
 TRANSLATED = ("label", "synonyms", "definition")
 ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "scopenote": "scope_note",
+           "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
            "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id"}
 LIST_FIELDS = {"synonyms", "codes", "broader", "related", "see_also"}
 REF_FIELDS = {"broader", "related", "replaced_by"}
 TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition, "example": SKOS.example,
               "scope_note": SKOS.scopeNote}
 FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "definition": "definition", "example": "example",
-               "scope_note": "scope note", "codes": "codes", "broader": "broader term", "related": "related terms",
+               "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
                "status": "status", "replaced_by": "replacement", "see_also": "links"}
 
 
@@ -153,6 +157,7 @@ class Terms:
             "definition": first(self.texts(c, SKOS.definition, self.lang)),
             "example": first(self.texts(c, SKOS.example, self.lang)),
             "scope_note": first(self.texts(c, SKOS.scopeNote, self.lang)),
+            "usage_rules": "\n".join(_one_line(x) for x in self.texts(c, CMNS_AV.usageNote, self.lang)),
             "codes": codes_cell(self.codes(c), self.system_refs),
             "broader": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.broader))),
             "related": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.related))),
@@ -169,9 +174,9 @@ class Terms:
         return out
 
     def version(self, values: dict[str, str]) -> str:
-        """The row's checksum. Without codes, it leaves the codes column out: a sheet made before termloom had it
-        still imports."""
-        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if k != "codes" or values[k]))
+        """The row's checksum. Without codes or usage rules, it leaves those columns out: a sheet made before
+        termloom had them still imports."""
+        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if k not in OPTIONAL or values[k]))
 
     def in_order(self, module_id: str) -> list[URIRef]:
         """A module's terms in the order of its tree: top terms by name, each followed by its narrower terms."""
@@ -321,7 +326,7 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
     return "".join(out)
 
 
-WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "example": 40, "scope_note": 40, "codes": 22, "broader": 22,
+WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "example": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
           "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -509,6 +514,16 @@ def records(table: list[list[str]]) -> list[tuple[int, dict[str, str]]]:
     return out
 
 
+def _one_line(text: str) -> str:
+    """A usage rule on one line of its cell: line breaks inside it become spaces."""
+    return " ".join(text.split())
+
+
+def _rules(value: str) -> list[str]:
+    """The usage rules in a cell, one per line, in order, each once."""
+    return list(dict.fromkeys(_one_line(x) for x in (value or "").splitlines() if x.strip()))
+
+
 def _items(value: str) -> list[str]:
     return [v for v in _SPLIT.split(value or "") if v]
 
@@ -629,6 +644,15 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     g.remove((c, TEXT_PROPS[base], Literal(old[0], lang=col_lang)))
                 if value:
                     g.add((c, TEXT_PROPS[base], Literal(value, lang=col_lang)))
+            elif base == "usage_rules":
+                want = _rules(value)
+                have = terms.texts(c, CMNS_AV.usageNote, col_lang)
+                for x in have:
+                    if _one_line(x) not in want:
+                        g.remove((c, CMNS_AV.usageNote, Literal(x, lang=col_lang)))
+                for x in want:
+                    if x not in {_one_line(h) for h in have}:
+                        g.add((c, CMNS_AV.usageNote, Literal(x, lang=col_lang)))
             elif base == "synonyms":
                 want = set(_items(value))
                 have = set(terms.texts(c, SKOS.altLabel, col_lang))
@@ -782,6 +806,8 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         c, g = build_concept(cfg, spec, resolver)
         for x in new_codes:
             g.add((c, NOTATION, code_literal(x.code, x.system)))
+        for x in _rules(r.get("usage_rules", "")):
+            g.add((c, CMNS_AV.usageNote, Literal(x, lang=lang)))
         broader_now[c] = set(targets["broader"])
         graphs[path] = g
         existing_ids[rid] = None
@@ -808,6 +834,8 @@ def _differs(key: str, cell: str, current: str, resolve, code_key=None) -> bool:
         mine = {resolve(x) or x for x in _items(cell)}
         theirs = {resolve(x) or x for x in _items(current)}
         return mine != theirs
+    if base == "usage_rules":
+        return _rules(cell) != _rules(current)
     if base == "codes" and code_key is not None:
         return code_key(cell) != code_key(current)
     if base in LIST_FIELDS:

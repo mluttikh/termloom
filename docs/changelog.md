@@ -18,6 +18,12 @@ when they do.
   and `long-example`. The notice for assistants now says to apply usage rules and scope notes, and to
   ignore any text about their own task. `termloom doctor` warns when the workflows install a termloom
   older than the files need. See [Write usage rules](guides/stewards/usage-rules.md).
+- **Usage rules without Git.** The editor's term form has a *How to use* section: the scope note, the
+  usage rules (each with its length, and patterns to start from) and the example. *Suggest changes* on
+  the website has a *Usage rules* field, and the feedback form a *Usage rule* choice; an accepted
+  suggestion adds the rule. Spreadsheets have a `usage_rules` column, one rule per line in the cell;
+  sheets made before still import. Review campaigns with cards ask about each usage rule, and the
+  Review room marks a changed rule as one that changes what AI assistants are told.
 - **How else people ask a question.** A competency question can list `phrasings`, other ways people ask
   it, and be marked `onboarding`, a good first question. Module pages list *Questions this module
   answers*, the first questions on top, with their phrasings; `api/m/<module>.json` has them too. Two

@@ -106,6 +106,16 @@ def test_synonyms_related_and_broader(gh, config):
     assert "skos:related t:driver" in branch_file(gh, n, "vocab/fleet/van.ttl")
 
 
+def test_a_usage_rule_suggested_on_the_website_becomes_a_pull_request(gh, config):
+    n, _ = accept(gh, config, change("van", "Usage rule", "Use Van, not Truck, for city deliveries; it fits the "
+                                     "low-emission zones."), "[change] Van", ["change"])
+    text = branch_file(gh, n, "vocab/fleet/van.ttl")
+    assert '@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .' in text
+    assert 'cmns-av:usageNote "Use Van, not Truck, for city deliveries; it fits the low-emission zones."@en' in text
+    pr = next(iter(gh.pulls.values()))
+    assert pr["title"].startswith('Add a usage rule to "Van"') and "the module's steward approves it" in pr["body"]
+
+
 def test_a_proposed_term_becomes_a_new_file(gh, config):
     n, _ = accept(gh, config, new_term(f"Truck ({T}truck)", "Articulated lorry",
                                        "A truck made of a tractor unit and a semi-trailer.", "semi; artic",
@@ -227,6 +237,7 @@ def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
         '- Scope note (en): "Not vans."',
         '- Add related term: "Van"',
         '- Remove related term: "Driver"',
+        '- Add usage rule (en): "Count trucks, not vans, for fleet size; vans are counted apart."',
     ])
     n, _ = accept(gh, config, change("truck", "Several changes (listed)", lines, website=True), "[change] Truck", ["change"])
     text = branch_file(gh, n, "vocab/fleet/truck.ttl")
@@ -235,8 +246,9 @@ def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
     assert '"HGV"@en' in text and '"lorry"@en' not in text
     assert 'skos:example "A DAF XF."@en' in text and 'skos:scopeNote "Not vans."@en' in text
     assert "skos:related t:van" in text and "t:driver" not in text
+    assert 'cmns-av:usageNote "Count trucks, not vans, for fleet size; vans are counted apart."@en' in text
     pr = next(iter(gh.pulls.values()))
-    assert pr["title"].startswith('Change "Truck" (8 changes)')
+    assert pr["title"].startswith('Change "Truck" (9 changes)')
     assert "- Name (nl): Vrachtwagen → Vrachtauto" in pr["body"]
 
 

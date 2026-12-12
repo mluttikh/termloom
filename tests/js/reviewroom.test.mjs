@@ -63,3 +63,12 @@ test("Review room: other proposals on the same entities; comments per entity; th
   assert.equal(reviewBody(es, new Set([pallet[2].id]), { [pallet[2].id]: "not a synonym" }),
     "Reviewed in termloom's Review room: 6 changes accepted, 1 change left out.\n\nPlease leave out:\n\n- **Pallet**: Other name (en): \"dolly\" (not a synonym)");
 });
+
+test("Review room: a usage rule is named so and says it changes what AI assistants are told", () => {
+  const C = "@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .\n";
+  const was = { "vocab/pallet.ttl": C + P + 't:pallet a skos:Concept ;\n  skos:prefLabel "Pallet"@en ;\n  skos:example "A Euro pallet."@en .\n' };
+  const is = { "vocab/pallet.ttl": C + P + 't:pallet a skos:Concept ;\n  skos:prefLabel "Pallet"@en ;\n  skos:example "A Euro pallet."@en ;\n  cmns-av:usageNote "Tel pallets, geen dozen."@nl ;\n  skos:altLabel "skid"@en .\n' };
+  const [e] = proposalChanges(was, is, { name });
+  assert.deepEqual(e.changes.map((c) => [c.text, !!c.told]), [
+    ['Other name (en): "skid"', false], ['Usage rule (nl): "Tel pallets, geen dozen."', true]]);
+});

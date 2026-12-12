@@ -56,10 +56,10 @@ function open(button) {
   if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", "");
 
   const after = () => {
-    const f = { labels: {}, definitions: {}, scope: {}, synonyms: {}, examples: {}, broader: [], related: [] };
+    const f = { labels: {}, definitions: {}, scope: {}, synonyms: {}, examples: {}, usage: {}, broader: [], related: [] };
     for (const [key, lang, input] of inputs) {
       if (key === "broader" || key === "related") f[key] = lines(input.value);
-      else if (key === "synonyms" || key === "examples") f[key][lang] = lines(input.value);
+      else if (key === "synonyms" || key === "examples" || key === "usage") f[key][lang] = lines(input.value);
       else f[key][lang] = input.value;
     }
     return f;
@@ -88,6 +88,7 @@ function open(button) {
       field("Other names", "one per line", "synonyms", lang, (fields.synonyms[lang] || []).join("\n"), 2),
       field("Examples", "one per line", "examples", lang, (fields.examples[lang] || []).join("\n"), 2),
       field("Scope note", "what it includes or excludes", "scope", lang, fields.scope[lang] || "", 2),
+      field("Usage rules", "how it is used: what to use for what, and why; one per line", "usage", lang, (fields.usage[lang] || []).join("\n"), 3),
     ];
     const [first, ...others] = languages;
     body.replaceChildren(

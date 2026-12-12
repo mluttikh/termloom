@@ -37,6 +37,18 @@ usage rule says how to use the term in reports, data and answers.
   (`instruction-in-text`), and `termloom mcp` withholds it.
 - Background and history: put those in the definition's source or a note.
 
+## Where to write them
+
+- **In the editor**: under *How to use* in the term's form. *Start from a pattern* fills in one of the
+  four patterns, with the term's name; the counter shows the length of each rule. Other languages have
+  their own rules, under *Other languages*.
+- **On the website**: *Suggest changes* on a term's page has a *Usage rules* field, one rule per line;
+  the feedback form has *Usage rule* under *What should change?*. Both become a suggestion a
+  maintainer accepts into a pull request (see [Suggestions](suggestions.md)).
+- **In a spreadsheet**: the `usage_rules` column, one rule per line in the cell (see
+  [Spreadsheets](spreadsheets.md)).
+- **In the files**: see [In the files](#in-the-files).
+
 ## Who approves
 
 A usage rule changes what AI assistants are told, so adding, changing or removing one is a
