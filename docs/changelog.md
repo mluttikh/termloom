@@ -15,6 +15,22 @@ when they do.
 - **Tidier buttons in the editor.** Button labels stay on one line. In the sidebar, *+ New term* has a
   row of its own, above *Table view*, *Board* and *Map*. On a narrow screen the project's name in the
   top bar is shortened rather than the buttons squeezed, and the sidebar keeps its tabs in view.
+- **Many modules under one menu.** With more than four modules, the website's menu has one *Modules*
+  menu (in columns when there are many, with a link to all of them) instead of a link per module, so
+  *Map*, *Network*, *Pictures*, *Data* and *Reviews* stay in view. On a module's or term's page,
+  *Modules* is underlined and the module is marked in it.
+- **A shorter home page.** *Help review* comes before the modules. Each module card shows its stage as
+  a slim bar instead of six labels, and with more than eight modules a box filters them by name. The
+  editor's Workspace has the same filter.
+- **A module's page starts with its terms.** The stage, the checks for the next stage, readiness for
+  data and AI, the competency questions and the test cards are now together under *Progress*, at the
+  end; the line under the title links to it.
+- **Fits a phone.** On a narrow screen a term's *Other languages* table and the property tables scroll
+  in their own box instead of making the whole page scroll sideways. On the *Use these terms in your
+  forms* page, the list of module identifiers is folded away when there are many.
+- **Long editor forms list their sections.** On a wide screen, the term, class and property forms
+  show their sections beside the form (*On this page*); a click goes to the section. The table view
+  fits next to the sidebar on a laptop screen.
 
 ## 0.2.0 (2026-12-12)
 

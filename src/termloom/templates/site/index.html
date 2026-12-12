@@ -1,26 +1,10 @@
 {% extends "base.html" %}
-{% from "macros.html" import ladder %}
+{% from "macros.html" import stage_bar %}
 {% block content %}
 <section class="hero">
   <h1>{{ cfg.title }}</h1>
   {% if cfg.description %}<p class="lead">{{ cfg.description }}</p>{% endif %}
   <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}{% if ai_score is not none %} · <a href="api/readiness.json" title="The share of the checks of readiness for data and AI that pass">ready for data and AI: {{ (ai_score * 100)|round|int }}%</a>{% endif %}</p>
-</section>
-
-<section>
-  <h2>Modules</h2>
-  <div class="cards">
-    {% for item in modules %}
-    {% set m = item.module %}
-    <a class="card" href="m/{{ m.id }}.html">
-      <h3>{{ m.title }}</h3>
-      {% if m.description %}<p>{{ m.description }}</p>{% endif %}
-      <p class="muted">{{ item.count }} terms{% for s, n in item.statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if item.classes %} · {{ item.classes }} classes{% endif %}{% if item.properties %} · {{ item.properties }} properties{% endif %}</p>
-      <p class="muted">Stage: <strong>{{ m.stage_label }}</strong>{% if m.steward %} · steward {{ m.steward }}{% endif %}</p>
-      {{ ladder(m, stages) }}
-    </a>
-    {% endfor %}
-  </div>
 </section>
 
 {% if active_campaigns %}
@@ -31,6 +15,24 @@
   {% endfor %}
 </section>
 {% endif %}
+
+<section id="modules">
+  <h2>Modules</h2>
+  {% if modules|length > 8 %}<input type="search" class="module-filter js-only" placeholder="Filter the {{ modules|length }} modules…" aria-label="Filter the modules">{% endif %}
+  <div class="cards">
+    {% for item in modules %}
+    {% set m = item.module %}
+    <a class="card" href="m/{{ m.id }}.html">
+      <h3>{{ m.title }}</h3>
+      {% if m.description %}<p>{{ m.description }}</p>{% endif %}
+      <p class="muted">{{ item.count }} terms{% for s, n in item.statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if item.classes %} · {{ item.classes }} classes{% endif %}{% if item.properties %} · {{ item.properties }} properties{% endif %}</p>
+      <p class="muted">Stage: <strong>{{ m.stage_label }}</strong>{% if m.steward %} · steward {{ m.steward }}{% endif %}</p>
+      {{ stage_bar(m, stages) }}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
 
 <section class="two">
   <div class="panel">

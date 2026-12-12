@@ -201,10 +201,24 @@
   else window.addEventListener("resize", later);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
   fit();
-  // Close More on a click elsewhere, or Escape.
-  document.addEventListener("click", (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
+  // The menus (Modules, More): one open at a time; a click elsewhere or Escape closes them.
+  const menus = [...nav.querySelectorAll(".nav-menu")];
+  for (const m of menus) m.addEventListener("toggle", () => { if (m.open) for (const o of menus) if (o !== m) o.open = false; });
+  document.addEventListener("click", (e) => { for (const m of menus) if (m.open && !m.contains(e.target)) m.open = false; });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && more.open) { more.open = false; more.querySelector("summary").focus(); }
+    if (e.key !== "Escape") return;
+    for (const m of menus) if (m.open) { m.open = false; m.querySelector("summary").focus(); }
+  });
+})();
+
+// ---- the home page: filter the modules -------------------------------------------------------
+(function () {
+  const box = document.querySelector(".module-filter");
+  if (!box) return;
+  const cards = [...document.querySelectorAll("#modules .card")];
+  box.addEventListener("input", () => {
+    const q = box.value.trim().toLowerCase();
+    for (const c of cards) c.hidden = !!q && !c.textContent.toLowerCase().includes(q);
   });
 })();
 

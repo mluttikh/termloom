@@ -22,16 +22,24 @@
     {%- endmacro %}
     <nav class="site-nav" aria-label="Modules and pages">
       <ul class="nav-list">
-        {% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}
+        {% if cfg.modules|length > 4 %}{#- Many modules: one menu of them, so the other pages stay in view. -#}
+        <li class="nav-keep"><details class="nav-menu nav-modules">
+          <summary{% if nav_current.startswith("m:") %} aria-current="page"{% endif %}>Modules</summary>
+          <ul class="nav-menu-list{% if cfg.modules|length > 12 %} columns{% endif %}">
+            {% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}
+            <li class="nav-all"><a href="{{ root }}index.html#modules">All {{ cfg.modules|length }} modules, with their progress</a></li>
+          </ul>
+        </details></li>
+        {% else %}{% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}{% endif %}
         {{ item("map.html", "map", "Map", "js-only") }}{% if cfg.site_network %}
         {{ item("network.html", "network", "Network", "js-only") }}{% endif %}{% if has_pictures %}
         {{ item("views.html", "pictures", "Pictures") }}{% endif %}{% if has_data %}
         {{ item("data/index.html", "data", "Data") }}{% endif %}{% if active_campaigns %}
         <li class="nav-keep"><a href="{{ root }}reviews.html" class="nav-review"{% if nav_current == "reviews" %} aria-current="page"{% endif %}>Reviews <span class="count">{{ active_campaigns|length }}</span></a></li>{% endif %}
       </ul>
-      <details class="nav-more js-only" hidden>
+      <details class="nav-menu nav-more js-only" hidden>
         <summary>More</summary>
-        <ul class="nav-more-list"></ul>
+        <ul class="nav-menu-list nav-more-list"></ul>
       </details>
     </nav>
     <div class="search js-only">

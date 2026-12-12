@@ -28,7 +28,10 @@
 <h2>Options</h2>
 <table class="plain">
   <tr><th>On the field</th><th>What it does</th></tr>
-  <tr><td><code>data-termloom-picker="{{ modules|map(attribute='id')|join(',') }}"</code></td><td>The modules to choose from, by identifier ({% for m in modules %}<code>{{ m.id }}</code> {{ m.title }}{{ ", " if not loop.last }}{% endfor %}). Leave it empty for all.</td></tr>
+  <tr><td><code>data-termloom-picker="{{ modules[:2]|map(attribute='id')|join(',') }}"</code></td><td>The modules to choose from, by identifier, separated by commas. Leave it empty for all.
+    {% if modules|length > 6 %}<details><summary>The {{ modules|length }} modules' identifiers</summary>{% endif %}
+    <ul class="plain small">{% for m in modules %}<li><code>{{ m.id }}</code> {{ m.title }}</li>{% endfor %}</ul>
+    {% if modules|length > 6 %}</details>{% endif %}</td></tr>
   <tr><td><code>data-under="…"</code></td><td>Only terms below this one: its identifier, as in its page's address.</td></tr>
   <tr><td><code>data-lang="{{ cfg.languages[-1] }}"</code></td><td>The language of the names shown ({{ cfg.languages|join(", ") }}). Without it, the page's language.</td></tr>
   <tr><td><code>data-store="id"</code></td><td>Send the identifier (<code>id</code>) or the name (<code>name</code>) instead of the IRI.</td></tr>

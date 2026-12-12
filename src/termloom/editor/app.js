@@ -68,6 +68,34 @@ function termUrl(id) {
   return S.siteUrl ? `${S.siteUrl}c/${id}.html` : `../c/${id}.html`;
 }
 
+// -- a long form's sections, as links beside it ---------------------------------------------------
+
+/** On a wide screen, list a long form's sections beside it, so that "Status" or "Other languages" is one
+ * click away rather than a long scroll. Runs whenever the page changes. */
+function sectionIndex() {
+  const content = $("#ed-content");
+  if (content.querySelector(":scope > .ed-index")) return; // already there: adding it was the change
+  content.classList.remove("with-index");
+  const form = content.querySelector(":scope > .ed-form");
+  const heads = form ? [...form.querySelectorAll(":scope > .ed-section > h2, :scope > details.ed-section > summary")] : [];
+  if (heads.length < 4) return;
+  const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const links = heads.map((hd) => {
+    const sec = hd.closest(".ed-section");
+    const label = hd.textContent.replace(/^[▸▾\s]+/, "").trim();
+    if (!sec.id) sec.id = slug(label);
+    return h("li", {}, h("a", { href: `#${sec.id}`, onclick: (e) => {
+      e.preventDefault();
+      if (sec.tagName === "DETAILS") sec.open = true;
+      sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      sec.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
+    } }, label));
+  });
+  content.append(h("nav", { class: "ed-index", "aria-label": "Sections of this form" },
+    h("p", { class: "ed-index-head" }, "On this page"), h("ul", {}, links)));
+  content.classList.add("with-index");
+}
+
 // -- start ----------------------------------------------------------------------------------------
 
 async function main() {
@@ -92,6 +120,9 @@ async function main() {
   $("#ed-title").title = `${S.title} · Editor`; // the name is cut short on a narrow screen
   if (S.mode === "local") $("#ed-title").removeAttribute("href");
   module = S.modules[0] ? S.modules[0].id : "";
+
+  // A new page in the content area: list a long form's sections beside it.
+  new MutationObserver(sectionIndex).observe($("#ed-content"), { childList: true });
 
   const sel = $("#ed-module");
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
@@ -1002,6 +1033,8 @@ function renderWelcome() {
         : "Changes are saved straight into the project's files."),
     h("h2", {}, "To do"), todo, byRule, wait, saved,
     h("h2", {}, "Modules"),
+    S.modules.length > 8 ? h("input", { type: "search", class: "module-filter", placeholder: `Filter the ${S.modules.length} modules…`, "aria-label": "Filter the modules",
+      oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
     h("div", { class: "cards" }, S.modules.map((m) => h("a", { class: "card", href: `#module=${m.id}` },
       h("h3", {}, m.title), h("p", { class: "muted" }, `${m.stageLabel || ""}${m.stageLabel ? " · " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""}`))))));
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);

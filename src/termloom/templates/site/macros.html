@@ -8,6 +8,12 @@
 </ol>
 {% endmacro %}
 
+{% macro stage_bar(module, stages) %}
+<ol class="stage-bar" aria-hidden="true" title="Stage {{ module.stage_index + 1 }} of {{ stages|length }}: {{ module.stage_label }}">
+  {% for key, label in stages.items() %}<li class="{% if loop.index0 < module.stage_index %}done{% elif loop.index0 == module.stage_index %}current{% endif %}"></li>{% endfor %}
+</ol>
+{% endmacro %}
+
 {% macro tree(nodes, depth=0) %}
 <ul class="tree{% if depth == 0 %} root{% endif %}">
   {% for n in nodes %}

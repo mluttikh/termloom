@@ -59,9 +59,21 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-crumbs a { color: var(--muted); }
 .ed-crumbs a:hover { color: var(--accent); }
 .ed-content h1 { margin: 0 0 4px; font-size: 1.6rem; }
+/* A long form's sections beside it (sectionIndex in app.js), only where there is room. */
+.ed-index { display: none; }
+@media (min-width: 1240px) {
+  .ed-content.with-index { display: grid; grid-template-columns: minmax(0, 780px) 190px; gap: 0 40px; align-items: start; }
+  .ed-content.with-index > :not(.ed-index) { grid-column: 1; }
+  .ed-content.with-index > .ed-index { display: block; grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 73px; font-size: 0.88rem; }
+}
+.ed-index-head { margin: 0 0 6px; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; }
+.ed-index ul { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--line); }
+.ed-index li { margin: 0 0 6px; }
+.ed-index a { color: var(--muted); }
+.ed-index a:hover { color: var(--accent); }
 .ed-sub { color: var(--muted); margin: 0 0 20px; font-size: 0.92rem; }
 .ed-form { max-width: 780px; }
-.ed-section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin: 0 0 16px; }
+.ed-section { scroll-margin-top: 64px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin: 0 0 16px; }
 .ed-section > h2 { font-size: 1rem; margin: 0 0 12px; }
 .ed-field { display: block; margin: 0 0 14px; }
 .ed-field:last-child { margin-bottom: 0; }
@@ -111,13 +123,15 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-signin { max-width: 560px; }
 .ed-signin details { margin-top: 16px; }
 .ed-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
-.ed-table { border-collapse: collapse; width: 100%; min-width: 980px; font-size: 0.92rem; }
+/* Fits next to the sidebar on a laptop (about 900px); the definition takes what is left. */
+.ed-table { border-collapse: collapse; width: 100%; min-width: 780px; font-size: 0.92rem; }
 .ed-table th { text-align: left; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; padding: 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
 .ed-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.ed-table td:first-child { white-space: nowrap; min-width: 230px; }
+.ed-table td:first-child { white-space: nowrap; min-width: 180px; }
 .ed-table td:first-child input { width: calc(100% - 24px); }
-.ed-table td:nth-child(2) { min-width: 190px; }
-.ed-table td:nth-child(4) { min-width: 170px; }
+.ed-table td:nth-child(2) { min-width: 140px; }
+.ed-table td:nth-child(4) { min-width: 140px; }
+.ed-table:not(.ed-map) td:nth-child(5) { min-width: 115px; }
 .ed-table tr.dirty td { background: #fffbe8; }
 .ed-table tr.failed td { background: #fde7e5; }
 .ed-table textarea { min-height: 2.4em; resize: vertical; }
