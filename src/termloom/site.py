@@ -891,12 +891,17 @@ class SiteBuilder:
         if not items:
             return
 
+        # On a phone the feedback panel comes after the whole page: a line under the definition leads to it.
+        jump = ("" if self.preview or not (self.cfg.feedback.enabled or self.cfg.github.enabled) else
+                '<p class="fb-jump">Is this right? <a href="#fb-title">Ask or comment</a> · '
+                '<a href="#fb-title">Suggest a change</a></p>')
+
         def request(v) -> dict:
             change = self.preview.by_subject.get(v.iri) if self.preview else None
             top = self.env.get_template("what-changed.html").render(change=change) if change else ""
             return {"key": v.iri, "history": [c.to_dict() for c in self.history.get(v.file, [])],
                     "repo": self.repo_links(v) or None, "file": v.file,
-                    "slots": {"top": top}}
+                    "slots": {"top": top, "afterDefinition": jump}}
 
         keys = list(items)
         for i in range(0, len(keys), 500):

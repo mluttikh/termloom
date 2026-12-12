@@ -37,7 +37,7 @@ accept them. Their pull request says they were drafted by AI.
 | Related terms | Adds links to the named terms. |
 | Usage rule | Adds the suggested [usage rules](usage-rules.md), one per line. A major change: the module's steward approves the pull request. |
 | New term | Adds the term as a draft, under the broader term from the form. |
-| Several changes (listed) | From *Suggest changes* on the website: makes every change in the list, in one pull request. |
+| Several changes (listed) | From *Suggest a change* › *Change the text fields* on the website: makes every change in the list, in one pull request. |
 
 A list of changes has one change per line, and you can edit it in the issue before you accept it, for
 example to leave one out:

@@ -46,7 +46,7 @@ function open(button) {
   const body = el("div", { class: "sg-fields" });
   const dialog = el("dialog", { class: "fb-dialog sg-dialog", "aria-labelledby": "sg-heading" },
     el("div", { class: "fb-form" }, // the feedback form's look
-      el("div", { class: "fb-head" }, el("h2", { id: "sg-heading" }, `Suggest changes to ${d.label}`),
+      el("div", { class: "fb-head" }, el("h2", { id: "sg-heading" }, `Suggest a change to ${d.label}`),
         el("button", { type: "button", class: "fb-close", "aria-label": "Close", onclick: () => dialog.close() }, "×")),
       el("p", { class: "muted small" }, "Change anything below. Nothing changes on the website until the people who maintain it accept your suggestion."),
       body, el("h3", {}, "Your changes"), list, status,
@@ -103,7 +103,7 @@ function open(button) {
     if (firstInput) firstInput.focus();
   }).catch(() => {
     status.className = "fb-status error";
-    status.textContent = "This term's details couldn't be loaded. Use the other buttons to describe your suggestion in words.";
+    status.textContent = "This term's details couldn't be loaded. Choose Describe it in words instead.";
   });
 
   next.addEventListener("click", () => {

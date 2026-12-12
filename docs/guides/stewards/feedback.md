@@ -1,13 +1,14 @@
 # Handle feedback
 
-Every term page on the website has three buttons. Each opens a GitHub issue (or, with the
+Every term page on the website has two buttons, *Ask or comment* and *Suggest a change*; the second
+offers *Change the text fields*, *Describe it in words* and *Propose a narrower term*. Each opens a GitHub issue (or, with the
 [feedback bot](../admins/feedback-bot.md), a form on the page that files the issue for the visitor):
 
 | Button | Issue label | What the visitor fills in |
 | --- | --- | --- |
-| **Comment or ask a question** | `comment` | Whether the description is right, and a comment. |
-| **Suggest a change** | `change` | What should change (definition, name, synonyms, broader term, related terms, translation, other), the suggestion and why. |
-| **Propose a narrower term** | `new-term` | Name, meaning, other names, an example. |
+| **Ask or comment** | `comment` | Whether the description is right, and a comment. |
+| **Suggest a change** › *Describe it in words* | `change` | What should change (definition, name, synonyms, broader term, related terms, translation, other), the suggestion and why. |
+| **Suggest a change** › *Propose a narrower term* | `new-term` | Name, meaning, other names, an example. |
 
 The term, its current definition, the page and the website's version are filled in automatically,
 so you always know what the visitor was looking at.

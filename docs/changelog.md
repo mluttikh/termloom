@@ -31,6 +31,20 @@ when they do.
 - **Long editor forms list their sections.** On a wide screen, the term, class and property forms
   show their sections beside the form (*On this page*); a click goes to the section. The table view
   fits next to the sidebar on a laptop screen.
+- **Who looks after a term, under its name.** A term's page (on the website and in the editor's Read
+  mode) says under its name when it last changed and who its steward is, with *Ask a question*, which
+  jumps to whom to ask.
+- **Two feedback buttons, one set of names.** A term page offers *Ask or comment* and *Suggest a
+  change*; the second offers *Change the text fields*, *Describe it in words* and *Propose a narrower
+  term*. The same names are used without JavaScript, on the feedback page and in the guides. On a phone a
+  line *Is this right?* under the definition leads to them.
+- **Nothing for maintainers on public pages.** Without feedback set up, term pages have no feedback panel
+  (they used to tell every reader to edit `ontology.yaml`); `termloom build` says how to set it up. The
+  module page no longer tells readers how to change its stage.
+- **Plain words when something fails in the editor.** Common errors (an expired sign-in, no access, a
+  lost connection, GitHub limiting requests) say what to do; the original message is under *Details*.
+  When the checks can't run in the browser, the command that gives the same answer is folded under *For
+  maintainers*.
 
 ### Fixed
 

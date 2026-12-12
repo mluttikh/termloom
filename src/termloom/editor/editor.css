@@ -430,3 +430,9 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 .ed-usage-add select { max-width: 16em; }
 .ed-page .hatnote { font-style: italic; }
 .ed-page .ask { margin-top: 1.5em; }
+
+/* "Details" under a message: the raw error, or the command for maintainers (ui.js failed, app.js cantCheck). */
+.ed-details { display: inline-block; vertical-align: top; }
+.ed-details summary { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; }
+.ed-details[open] { display: block; margin-top: 4px; }
+.ed-details code { overflow-wrap: anywhere; }

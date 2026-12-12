@@ -25,15 +25,17 @@
   {% endif %}
   </div>
 
-  <aside class="feedback" aria-labelledby="fb-title">
+  {#- Nothing to offer (no feedback set up, no reviews): no panel. `termloom build` says how to set it up. -#}
+  {% if reviews or preview or cfg.feedback.enabled or feedback or (repo and not preview) %}
+  <aside class="feedback" aria-labelledby="{{ 'fb-title' if (preview or cfg.feedback.enabled or feedback) else 'rv-title' }}">
     {% for r in reviews %}
     <div class="rv-banner"{% if r.campaign.deadline %} data-until="{{ r.campaign.deadline.isoformat() }}"{% endif %}>
-      <h2>Under review</h2>
+      <h2{% if loop.first %} id="rv-title"{% endif %}>Under review</h2>
       <p>This {{ what }} is part of <a href="{{ root }}{{ r.campaign.page }}">{{ r.campaign.title }}</a>{% if r.campaign.deadline %}, until {{ r.campaign.deadline|day(false) }}{% endif %}. Does it look good to you?</p>
       {{ verdict_buttons(r.campaign, c, r.links, root) }}
     </div>
     {% endfor %}
-    <h2 id="fb-title">Is this right?</h2>
+    {% if preview or cfg.feedback.enabled or feedback %}<h2 id="fb-title">Is this right?</h2>{% endif %}
     {% if preview %}
     <p>This page shows a <strong>proposed</strong> version. Tell the authors what you think of it before it is accepted.</p>
     {% if preview.number and cfg.feedback.enabled and change %}{{ proposal_buttons(c) }}
@@ -41,41 +43,44 @@
     {% elif preview.discussion_url %}<a class="btn primary" href="{{ preview.discussion_url }}" target="_blank" rel="noopener">Discuss this proposal</a>{% endif %}
     <a class="btn" href="{{ root }}changes.html">See everything that changes</a>
     {% if preview.official_url and not (change and change.kind == "added") %}<a class="btn" href="{{ preview.official_url }}{{ c.url }}">Official version of this page</a>{% endif %}
-    {% elif cfg.feedback.enabled %}
+    {% elif cfg.feedback.enabled or feedback %}
+    {#- Two buttons, the same names everywhere (docs/guides/domain-experts.md, feedback.html): Ask or comment,
+        and Suggest a change, which offers its kinds when there is more than one. -#}
+    {% set bot = cfg.feedback.enabled %}
     <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
-    <div class="js-only">
-    <button type="button" class="btn primary" data-fb-open="comment">Comment or ask a question</button>
-    {% if c.kind == "term" %}<button type="button" class="btn js-only" hidden data-suggest-open data-json="{{ root }}{{ c.url[:-5] }}.json" data-root="{{ root }}"
-      data-base="{{ cfg.base_iri }}" data-languages="{{ cfg.languages|join(',') }}" data-label="{{ c.label }}" data-bot="1"
-      data-gh="{{ feedback.change if feedback else '' }}">Suggest changes</button>{% endif %}
-    <button type="button" class="btn" data-fb-open="change"{% if c.kind == "term" %} data-sg-words{% endif %}>{% if c.kind == "term" %}Describe a change in words{% else %}Suggest a change{% endif %}</button>
-    {% if c.kind == "term" %}<button type="button" class="btn" data-fb-open="new">Propose a narrower term</button>{% endif %}
-    <p class="muted small">A short form on this page; no account needed. <a href="{{ root }}feedback.html">More about feedback</a></p>
+    <div class="fb-buttons{% if bot %} js-only{% endif %}">
+    {% if bot %}<button type="button" class="btn primary" data-fb-open="comment">Ask or comment</button>
+    {% else %}<a class="btn primary" href="{{ feedback.comment }}" target="_blank" rel="noopener">Ask or comment</a>{% endif %}
+    {% if c.kind == "term" %}
+    <details class="fb-more">
+      <summary class="btn">Suggest a change</summary>
+      <div class="fb-choices">
+        <button type="button" class="btn js-only" hidden data-suggest-open data-json="{{ root }}{{ c.url[:-5] }}.json" data-root="{{ root }}"
+          data-base="{{ cfg.base_iri }}" data-languages="{{ cfg.languages|join(',') }}" data-label="{{ c.label }}"{% if bot %} data-bot="1"{% endif %}
+          data-gh="{{ feedback.change if feedback else '' }}">Change the text fields</button>
+        {% if bot %}<button type="button" class="btn" data-fb-open="change" data-sg-words>Describe it in words</button>
+        <button type="button" class="btn" data-fb-open="new">Propose a narrower term</button>
+        {% else %}<a class="btn" href="{{ feedback.change }}" target="_blank" rel="noopener">Describe it in words</a>
+        {% if feedback.new %}<a class="btn" href="{{ feedback.new }}" target="_blank" rel="noopener">Propose a narrower term</a>{% endif %}{% endif %}
+      </div>
+    </details>
+    {% elif bot %}<button type="button" class="btn" data-fb-open="change">Suggest a change</button>
+    {% else %}<a class="btn" href="{{ feedback.change }}" target="_blank" rel="noopener">Suggest a change</a>{% endif %}
+    <p class="muted small">{% if bot %}A short form on this page; no account needed.{% else %}Opens a short form on GitHub with this {{ what }} already filled in.{% endif %} <a href="{{ root }}feedback.html">More about feedback</a></p>
     </div>
-    <div class="no-js">{# the form needs JavaScript: GitHub's form instead, if there is one #}
+    {% if bot %}<div class="no-js">{# the form needs JavaScript: GitHub's form instead, if there is one #}
     {% if feedback %}
-    <a class="btn primary" href="{{ feedback.comment }}">Comment or ask a question</a>
+    <a class="btn primary" href="{{ feedback.comment }}">Ask or comment</a>
     <a class="btn" href="{{ feedback.change }}">Suggest a change</a>
     {% if feedback.new %}<a class="btn" href="{{ feedback.new }}">Propose a narrower term</a>{% endif %}
     <p class="muted small">Opens a short form on GitHub with this {{ what }} already filled in. <a href="{{ root }}feedback.html">More about feedback</a></p>
     {% else %}
     <p class="muted small">The feedback form needs JavaScript in your browser. <a href="{{ root }}feedback.html">Other ways to give feedback</a></p>
     {% endif %}
-    </div>
-    {% elif feedback %}
-    <p>Your input goes straight to the people who maintain this {{ what }}{% if c.module and c.module.steward %} ({{ c.module.steward }}){% endif %}.</p>
-    <a class="btn primary" href="{{ feedback.comment }}" target="_blank" rel="noopener">Comment or ask a question</a>
-    {% if c.kind == "term" %}<button type="button" class="btn js-only" hidden data-suggest-open data-json="{{ root }}{{ c.url[:-5] }}.json" data-root="{{ root }}"
-      data-base="{{ cfg.base_iri }}" data-languages="{{ cfg.languages|join(',') }}" data-label="{{ c.label }}"
-      data-gh="{{ feedback.change if feedback else '' }}">Suggest changes</button>{% endif %}
-    <a class="btn" href="{{ feedback.change }}" target="_blank" rel="noopener">{% if c.kind == "term" %}Describe a change in words{% else %}Suggest a change{% endif %}</a>
-    {% if feedback.new %}<a class="btn" href="{{ feedback.new }}" target="_blank" rel="noopener">Propose a narrower term</a>{% endif %}
-    <p class="muted small">Opens a short form on GitHub with this {{ what }} already filled in. <a href="{{ root }}feedback.html">More about feedback</a></p>
-    {% else %}
-    <p class="muted">Feedback is not set up yet. Add <code>github.repo</code> to <code>ontology.yaml</code> to enable the feedback buttons.</p>
+    </div>{% endif %}
     {% endif %}
     {% if repo and not preview %}<p class="muted small edit-link">Maintainer? <a href="{{ root }}edit/#{{ 'term' if c.kind == 'term' else 'individual' if c.kind == 'individual' else 'class' }}={{ c.slug }}">Edit this {{ what }}</a></p>{% endif %}
-  </aside>
+  </aside>{% endif %}
   {% if cfg.feedback.enabled and not preview %}{% include "feedback-form.html" %}{% endif %}
   {% if c.kind == "term" and not preview and (cfg.feedback.enabled or feedback) %}<script src="{{ root }}assets/suggest.js?v={{ asset_v }}" defer></script>{% endif %}
   {% if (reviews or (preview and preview.number)) and cfg.feedback.enabled %}{% include "review-form.html" %}{% endif %}

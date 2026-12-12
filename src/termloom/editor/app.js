@@ -26,7 +26,7 @@ import { mentionsIn } from "./mentions.js";
 import { LIMITS, length, injection } from "./usage.js";
 import { MAX_EXPERTS, parse as parseExperts } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
-import { $, h, clone, toast, notice, day } from "./ui.js";
+import { $, h, clone, toast, notice, failed, plainError, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
 import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS, termTexts } from "./page.js";
@@ -66,6 +66,13 @@ const hasOntology = (id) => atStage(id, "ontology") || O.classes(id).length > 0 
 
 function termUrl(id) {
   return S.siteUrl ? `${S.siteUrl}c/${id}.html` : `../c/${id}.html`;
+}
+
+/** A note that something couldn't be worked out in the browser: what to try, and the command that gives the
+ * same answer folded away for maintainers. */
+function cantCheck(what, command) {
+  return h("p", { class: "muted small" }, `${what} couldn't be worked out in this browser. Reload the page to try again. `,
+    h("details", { class: "ed-details" }, h("summary", {}, "For maintainers"), "The same answer on the command line: ", h("code", {}, command)));
 }
 
 // -- a long form's sections, as links beside it ---------------------------------------------------
@@ -196,7 +203,7 @@ async function connect() {
       await connect();
       return;
     }
-    notice(`Could not connect: ${e.message}`, true);
+    failed("Could not connect", e);
     canWrite = false;
   }
 }
@@ -327,7 +334,7 @@ function historySection(path) {
       if (commits.length) list.innerHTML = historyHtml(commits).replace("<h2>History</h2>", ""); // as on the website
       else list.replaceChildren(h("p", { class: "muted small" }, "No earlier changes."));
     } catch (err) {
-      list.replaceChildren(h("p", { class: "muted small" }, `Could not read the history: ${err.message}`));
+      list.replaceChildren(h("p", { class: "muted small" }, `Could not read the history. ${plainError(err)}`));
     }
   } }, h("summary", {}, "History"), list);
   return box;
@@ -745,7 +752,7 @@ function renderModule(id) {
       if (lastHash !== here || !box.isConnected) return;
       const raw = result && result.readiness[id];
       const r = raw && raw.next ? { ...raw, nextLabel: stages[raw.next] || raw.next, ready: raw.checks.every((c) => c.ok || c.advice) } : null;
-      box.replaceWith(r ? readinessSection(m, r, true) : h("p", { class: "muted small" }, "What it needs for the next stage couldn't be worked out in this browser; run termloom status."));
+      box.replaceWith(r ? readinessSection(m, r, true) : cantCheck("What it needs for the next stage", "termloom status"));
     })();
   }
   // Ready for data and AI (aiready.js): worked out with the checks engine, for the files as they are now.
@@ -754,7 +761,7 @@ function renderModule(id) {
   const hereAi = lastHash;
   projectChecks().then((result) => {
     if (lastHash !== hereAi || !aiBox.isConnected) return;
-    aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : h("p", { class: "muted small" }, "Readiness for data and AI couldn't be worked out in this browser; run termloom readiness --ai."));
+    aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : cantCheck("Readiness for data and AI", "termloom readiness --ai"));
   });
   parts.push(h("div", { class: "ed-actions" },
     canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => go(`new=${id}`) }, "+ New term") : null,
@@ -788,7 +795,7 @@ function guidanceSection(id) {
       toast(`Saved the guidance of ${moduleOf(id).title}.`);
       reportChecks([change.path]);
       renderModule(id);
-    } catch (e) { status.textContent = ""; save.disabled = false; notice(`Could not save: ${e.message}`, true); }
+    } catch (e) { status.textContent = ""; save.disabled = false; failed("Could not save", e); }
   } }, "Save guidance");
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   function update() {
@@ -1050,7 +1057,7 @@ function renderWelcome() {
       h("span", { class: "ed-queue-n" }, String(q.count)), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
     todo.removeAttribute("aria-busy");
     todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card),
-      ...(issues === null ? [h("p", { class: "muted small" }, "The problems couldn't be checked in this browser; run termloom validate.")] : []));
+      ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
     byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems by rule (${rq.length})`),
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),
         h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`))))) : "");
@@ -1113,7 +1120,7 @@ async function renderProposals() {
   const at = lastHash;
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposals…")));
   let list;
-  try { list = await B.proposals(); } catch (e) { if (lastHash === at) renderMessage("Review room", `The proposals couldn't be loaded: ${e.message}`); return; }
+  try { list = await B.proposals(); } catch (e) { if (lastHash === at) renderMessage("Review room", `The proposals couldn't be loaded. ${plainError(e)}`); return; }
   if (lastHash !== at) return;
   const age = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
@@ -1142,7 +1149,7 @@ async function renderReviewRoom(n) {
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposal…")));
   let p, others;
   try { [p, others] = await Promise.all([B.proposal(n), B.proposals()]); } catch (e) {
-    if (lastHash === at) renderMessage("Review room", `Proposal #${n} couldn't be loaded: ${e.message}`);
+    if (lastHash === at) renderMessage("Review room", `Proposal #${n} couldn't be loaded. ${plainError(e)}`);
     return;
   }
   if (lastHash !== at) return;
@@ -1164,7 +1171,7 @@ async function renderReviewRoom(n) {
         const c = await B.comment(n, iri ? aboutComment(iri, name, text) : text);
         list.append(comment({ ...c, text }));
         box.value = "";
-      } catch (e) { notice(`The comment couldn't be sent: ${e.message}`, true); }
+      } catch (e) { failed("The comment couldn't be sent", e); }
       send.disabled = false; send.textContent = "Comment";
     } }, "Comment");
     return h("div", { class: "ed-thread-box" }, list, h("div", { class: "ed-thread-new" }, box, send));
@@ -1207,7 +1214,7 @@ async function renderReviewRoom(n) {
       toast(event === "APPROVE" ? "Approved." : event === "REQUEST_CHANGES" ? "Changes asked for." : "Review added.");
       renderReviewRoom(n);
     } catch (e) {
-      notice(`The review couldn't be added: ${e.message}`, true);
+      failed("The review couldn't be added", e);
       if (e instanceof ConflictError) renderReviewRoom(n);
       else for (const b of finish.querySelectorAll("button")) b.disabled = false;
     }
@@ -1372,7 +1379,7 @@ function renderPattern(id, moduleId) {
       reportChecks(plan.changes.map((c) => c.path));
       toast(`Created ${plural(n, what).replace("classs", "classes")}.`);
       go(what === "class" ? `onto=${mod}` : `module=${mod}`);
-    } catch (e) { notice(`Nothing was created: ${e.message}`, true); update(); }
+    } catch (e) { failed("Nothing was created", e); update(); }
   };
   const moduleSel = h("select", { onchange: () => { mod = moduleSel.value; setModule(mod); update(); } }, mods.map((m) => h("option", { value: m.id, selected: m.id === mod }, m.title)));
   $("#ed-content").replaceChildren(h("div", { class: "ed-pattern" },
@@ -1560,7 +1567,7 @@ async function openTerm(iriValue) {
     const parsed = V.files.get(t.path);
     file = { path: t.path, sha: live ? live.sha : null, text, prefixes: parsed.prefixes, triples: parsed.triples, error: parsed.error };
   } catch (e) {
-    return renderMessage("Could not load the term", e.message);
+    return renderMessage("Could not load the term", plainError(e));
   }
   const form = V.toForm(iriValue, file.triples, t.module);
   editor = { form, original: clone(form), file, id: t.id, dirty: false, readOnly: !canWrite || !!file.error };
@@ -2063,7 +2070,7 @@ async function save() {
     }
     editor.statusEl.textContent = "";
     editor.saveBtn.disabled = false;
-    notice(`Could not save: ${e.message}`, true);
+    failed("Could not save", e);
   }
 }
 
@@ -2083,7 +2090,7 @@ async function askDelete() {
     original = await B.original(t.path);
     verdict = dataVerdict(t.iri, name) || V.deletable(t, [...snapshotFiles.values(), ...(original ? [original.text] : [])]);
   } catch (e) {
-    return notice(`Could not check the term: ${e.message}`, true);
+    return failed("Could not check the term", e);
   }
   if (!verdict.ok) {
     dlg.replaceChildren(h("h2", {}, `"${name}" can't be deleted`), h("p", {}, verdict.reason),
@@ -2103,7 +2110,7 @@ async function askDelete() {
         go(`module=${t.module}`);
       } catch (e) {
         dlg.close();
-        notice(e instanceof ConflictError ? e.message : `Could not delete: ${e.message}`, true);
+        failed("Could not delete", e);
         if (e instanceof ConflictError) openTerm(t.iri);
       }
     } }, "Delete");
@@ -2408,7 +2415,7 @@ async function commitAll(changes, message, done) {
     return true;
   } catch (e) {
     dlg.close();
-    notice(e instanceof ConflictError ? "Some of these files were changed elsewhere in the meantime. Reload the editor and try again." : `Could not save: ${e.message}`, true);
+    e instanceof ConflictError ? notice("Some of these files were changed elsewhere in the meantime. Reload the editor and try again.", true) : failed("Could not save", e);
     return false;
   }
 }
@@ -2910,7 +2917,7 @@ async function setStatus(iriValue, status) {
     toast(status === "deprecated" ? `"${name}" is deprecated. Say on its form which term replaces it.` : `"${name}" is now ${status}.`);
     reportChecks([t.path]);
   } catch (e) {
-    notice(e instanceof ConflictError ? `"${name}" was changed elsewhere in the meantime; try again.` : `Could not change the status: ${e.message}`, true);
+    e instanceof ConflictError ? notice(`"${name}" was changed elsewhere in the meantime; try again.`, true) : failed("Could not change the status", e);
   }
   route();
 }
@@ -3177,7 +3184,7 @@ async function openItem(v) {
     const parsed = V.files.get(item.path);
     file = { path: item.path, sha: live ? live.sha : null, text, prefixes: parsed.prefixes, triples: parsed.triples, error: parsed.error };
   } catch (e) {
-    return renderMessage(`Could not load the ${what(item.kind)}`, e.message);
+    return renderMessage(`Could not load the ${what(item.kind)}`, plainError(e));
   }
   const form = O.toForm(v, file.triples, item.module);
   let shapeSha = null;
@@ -3190,7 +3197,7 @@ async function openItem(v) {
         shapeSha = live ? live.sha : null;
       }
     } catch (e) {
-      return renderMessage("Could not load the class's checks", e.message);
+      return renderMessage("Could not load the class's checks", plainError(e));
     }
     form.checks = SHP.toForm(v, item.id);
   }
@@ -3891,7 +3898,7 @@ async function saveItem() {
     }
     editor.statusEl.textContent = "";
     editor.saveBtn.disabled = false;
-    notice(`Could not save: ${e.message}`, true);
+    failed("Could not save", e);
   }
 }
 
@@ -3907,7 +3914,7 @@ async function askDeleteItem() {
     original = await B.original(item.path);
     verdict = dataVerdict(item.iri, name) || O.deletable(item, [...snapshotFiles.values(), ...(original ? [original.text] : [])]);
   } catch (e) {
-    return notice(`Could not check the ${what(item.kind)}: ${e.message}`, true);
+    return failed(`Could not check the ${what(item.kind)}`, e);
   }
   if (!verdict.ok) {
     dlg.replaceChildren(h("h2", {}, `"${name}" can't be deleted`), h("p", {}, verdict.reason),
@@ -3927,7 +3934,7 @@ async function askDeleteItem() {
         go(`onto=${item.module}`);
       } catch (e) {
         dlg.close();
-        notice(e instanceof ConflictError ? e.message : `Could not delete: ${e.message}`, true);
+        failed("Could not delete", e);
         if (e instanceof ConflictError) openItem(item.iri);
       }
     } }, "Delete");
@@ -4021,7 +4028,7 @@ async function showChanges() {
       } catch (e) {
         submit.disabled = false;
         submit.textContent = "Submit for review";
-        notice(`Could not submit: ${e.message}`, true);
+        failed("Could not submit", e);
       }
     } }, "Submit for review");
     parts.push(h("p", { class: "small" }, "When you're done, submit your changes. The maintainers review them, and the checks and a preview website show what changes."),
@@ -4070,12 +4077,12 @@ async function undo(path) {
     showChanges();
     if (!isDirty()) route();
   } catch (e) {
-    notice(`Could not undo: ${e.message}`, true);
+    failed("Could not undo", e);
     showChanges();
   }
 }
 
 main().catch((e) => {
   console.error(e);
-  notice(`The editor could not start: ${e.message}`, true);
+  failed("The editor could not start", e);
 });

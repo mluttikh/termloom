@@ -120,7 +120,7 @@ knows what a *Delivery* is in practice. Name at most three per term, as GitHub u
 - Experts belong to one term: narrower terms don't take them over.
 
 In the editor they are under *Status*, as `@ana-ops; @acme/fleet`; in spreadsheets they are the
-`experts` column; on the website, *Suggest changes* has an *Experts* field. In the files:
+`experts` column; on the website, *Change the text fields* (under *Suggest a change*) has an *Experts* field. In the files:
 
 ```turtle
 acme:delivery
@@ -137,7 +137,7 @@ removing an expert is a minor change. To ask for an expert on every term, add `e
 - **In the editor**: under *How to use* in the term's form. *Start from a pattern* fills in one of the
   four patterns, with the term's name; the counter shows the length of each rule. Other languages have
   their own rules, under *Other languages*.
-- **On the website**: *Suggest changes* on a term's page has a *Usage rules* field, one rule per line;
+- **On the website**: *Change the text fields* on a term's page has a *Usage rules* field, one rule per line;
   the feedback form has *Usage rule* under *What should change?*. Both become a suggestion a
   maintainer accepts into a pull request (see [Suggestions](suggestions.md)).
 - **In a spreadsheet**: the `usage_rules` column, one rule per line in the cell (see

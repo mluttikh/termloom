@@ -12,7 +12,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
-from .config import CACHE_DIR, STAGES, ConfigError, load_config
+from .config import CACHE_DIR, CONFIG_FILE, STAGES, ConfigError, load_config
 
 
 def _config(args):
@@ -596,6 +596,9 @@ def _build(args):
     total = n + builder.ontology_pages
     redone = f" ({builder.rendered} of them made again, the rest unchanged)" if builder.rendered < total else ""
     print(f"Built {n} term pages{extra} in {out}{redone}")
+    if not preview and not cfg.github.enabled and not cfg.feedback.enabled:  # said here, not to the site's readers
+        print("Note: the term pages have no feedback buttons. Add github.repo (or feedback.endpoint) to "
+              f"{CONFIG_FILE} to let readers comment and suggest changes.", file=sys.stderr)
     return out
 
 

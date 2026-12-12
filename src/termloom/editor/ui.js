@@ -33,7 +33,33 @@ export function notice(text, error = false) {
   const n = $("#ed-notice");
   n.replaceChildren(...(Array.isArray(text) ? text : [text || ""]));
   n.className = "ed-notice" + (error ? " error" : "");
+  n.setAttribute("role", error ? "alert" : "status");
   n.hidden = !text;
+}
+
+/** What went wrong, in plain words, for an error from saving, loading or GitHub: what to do about it rather
+ * than a status code. The raw message is kept for "Details" (failed). */
+export function plainError(e) {
+  const raw = String((e && e.message) || e || "");
+  if (e && e.name === "ConflictError") return raw; // already written for people (backends.js)
+  if (e instanceof TypeError && /fetch|network|load failed/i.test(raw)) return "The connection failed. Check your internet connection and try again.";
+  const status = e && e.status;
+  if (status === 401) return "Your sign-in has expired. Sign in again; your changes are kept.";
+  if (status === 403 && /rate limit/i.test(raw)) return "GitHub is limiting requests for a while. Wait a few minutes and try again.";
+  if (status === 403) return "Your account isn't allowed to do this here. Ask a maintainer for access.";
+  if (status === 404) return "It wasn't found: it may have been moved or deleted. Reload the editor and try again.";
+  if (status === 422) return "GitHub didn't accept the change. Reload the editor and try again.";
+  if (status >= 500) return "The server had a problem. Try again in a minute.";
+  return raw;
+}
+
+/** notice() for a failure: "<what>. <plainError>", with the raw message under Details when it says more. */
+export function failed(what, e) {
+  const plain = plainError(e);
+  const raw = String((e && e.message) || e || "");
+  const parts = [`${what}. ${plain}`];
+  if (raw && raw !== plain) parts.push(" ", h("details", { class: "ed-details" }, h("summary", {}, "Details"), h("code", {}, raw)));
+  notice(parts, true);
 }
 
 /** "3 March 2026", or "today" / "yesterday". */

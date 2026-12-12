@@ -63,11 +63,11 @@ def test_the_page_says_whom_to_ask_and_the_json_has_experts_and_stewards(config,
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()
     page = (out / "c" / "truck.html").read_text(encoding="utf-8")
-    assert ('<p class="ask"><span class="label">Ask about this term</span> <a href="https://github.com/ana-ops" '
+    assert ('<p class="ask" id="ask"><span class="label">Ask about this term</span> <a href="https://github.com/ana-ops" '
             'rel="noopener">@ana-ops</a> (expert) · <a href="https://github.com/fleet-owner" rel="noopener">@fleet-owner</a> '
             "(steward of Fleet)</p>") in page
     van = (out / "c" / "van.html").read_text(encoding="utf-8")
-    assert '<p class="ask muted small">' in van and "@ana-ops" not in van  # not taken over by narrower terms
+    assert '<p class="ask muted small" id="ask">' in van and "@ana-ops" not in van  # not taken over by narrower terms
     server = mcp.Server(load_config(config.root))
     try:
         term = mcp.handle(server, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {

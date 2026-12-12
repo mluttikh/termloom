@@ -219,11 +219,22 @@ ul.tree .leaf { display: inline-block; padding: 3px 0 3px 18px; }
 ul.tree .count { font-size: 0.75rem; color: var(--muted); margin-left: 8px; }
 .steps li { margin-bottom: 10px; }
 
+/* The term page: the line under the name, the feedback buttons and the phone's jump to them (entity.html) */
+.entity .meta { margin: -4px 0 12px; }
+.fb-jump { display: none; }
+.fb-buttons { display: grid; gap: 8px; }
+.fb-more > summary { list-style: none; cursor: pointer; text-align: center; }
+.fb-more > summary::-webkit-details-marker { display: none; }
+.fb-more > summary::after { content: " ▾"; font-size: 0.8em; }
+.fb-more[open] > summary::after { content: " ▴"; }
+.fb-choices { display: grid; gap: 6px; margin: 8px 0 0 12px; padding-left: 10px; border-left: 2px solid var(--line); }
+.fb-choices .btn { font-size: 0.92rem; }
 @media (max-width: 860px) {
   /* minmax(0, …): a wide table or long identifier scrolls in its own box, not the whole page sideways. */
   .concept, .two { grid-template-columns: minmax(0, 1fr); }
   .langs, .props { display: block; overflow-x: auto; }
   .feedback { position: static; }
+  .fb-jump { display: block; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
   .grid3 { grid-template-columns: 1fr; }
   /* The header in three rows: the name, the menu (still one line), the search. */
   .top-inner { flex-wrap: wrap; gap: 8px 20px; padding-top: 10px; padding-bottom: 10px; }

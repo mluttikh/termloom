@@ -24,14 +24,17 @@ their editor. A term's **status** says how settled it is:
 
 ## Giving feedback
 
-Every term page has three buttons:
+Every term page has two buttons, on the right (on a phone: below the page; the line *Is this right?* under
+the definition takes you there):
 
-- **Comment or ask a question**: something is unclear, wrong or missing, or you have a question.
-- **Suggest changes**: every field of the term opens for editing: its name, definition, other
-  names, examples and scope note, in each language, and its broader and related terms. Change them as
-  you would like them to read; *Your changes* lists what you changed. Then say why, and send it all as
-  one suggestion. (Rather say it in your own words? Use **Describe a change in words**.)
-- **Propose a narrower term**: a more specific term that is missing.
+- **Ask or comment**: something is unclear, wrong or missing, or you have a question.
+- **Suggest a change** offers three ways:
+    - **Change the text fields**: every field of the term opens for editing: its name, definition,
+      other names, examples and scope note, in each language, and its broader and related terms. Change
+      them as you would like them to read; *Your changes* lists what you changed. Then say why, and send
+      it all as one suggestion.
+    - **Describe it in words**: say what should change in your own words.
+    - **Propose a narrower term**: a more specific term that is missing.
 
 The form already knows which term you were looking at. Depending on how your organisation set it up,
 the form opens on the page itself, or on GitHub (then you need a GitHub account).
