@@ -41,7 +41,7 @@ def test_export_shows_the_module_in_tree_order_with_the_columns_of_its_stage(con
     sheet = export(load_project(config), ["fleet"])
     assert [r[0] for r in sheet.rows] == ["driver", "vehicle", "truck", "van"]
     assert sheet.columns == ["id", "label", "synonyms", "definition", "example", "scope_note", "usage_rules", "broader", "related",
-                             "status", "replaced_by", "label@nl", "synonyms@nl", "definition@nl", VERSION]
+                             "status", "replaced_by", "experts", "label@nl", "synonyms@nl", "definition@nl", VERSION]
     tbl = table(sheet)
     assert cell(tbl, "truck", "broader") == "Vehicle"  # by name: no other term has it
     assert cell(tbl, "truck", "related") == "Driver"  # a taxonomy has no related column, but a term uses it

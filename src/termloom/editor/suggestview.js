@@ -56,9 +56,9 @@ function open(button) {
   if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", "");
 
   const after = () => {
-    const f = { labels: {}, definitions: {}, scope: {}, synonyms: {}, examples: {}, usage: {}, broader: [], related: [] };
+    const f = { labels: {}, definitions: {}, scope: {}, synonyms: {}, examples: {}, usage: {}, broader: [], related: [], experts: [] };
     for (const [key, lang, input] of inputs) {
-      if (key === "broader" || key === "related") f[key] = lines(input.value);
+      if (key === "broader" || key === "related" || key === "experts") f[key] = lines(input.value);
       else if (key === "synonyms" || key === "examples" || key === "usage") f[key][lang] = lines(input.value);
       else f[key][lang] = input.value;
     }
@@ -96,7 +96,8 @@ function open(button) {
       ...others.map((l) => el("details", {}, el("summary", {}, `In ${languageName(l)}`), el("fieldset", {}, group(l)))),
       el("fieldset", {}, el("legend", { class: "label" }, "Place and links"),
         field("Broader terms", "names, one per line", "broader", "", fields.broader.join("\n"), 2),
-        field("Related terms", "names, one per line", "related", "", fields.related.join("\n"), 2)));
+        field("Related terms", "names, one per line", "related", "", fields.related.join("\n"), 2),
+        field("Experts", "who to ask about it: GitHub users such as @ana-ops, one per line", "experts", "", fields.experts.join("\n"), 2)));
     update();
     const firstInput = body.querySelector("input, textarea");
     if (firstInput) firstInput.focus();

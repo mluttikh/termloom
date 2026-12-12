@@ -11,7 +11,8 @@
 
 import { mentionsIn, linkMentions } from "./mentions.js";
 import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
-import { NS } from "./turtle.js";
+import { NS, compareStrings } from "./turtle.js";
+import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
 import { pathsTo } from "./tree.js";
@@ -117,6 +118,8 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     // why it was deprecated or withdrawn (the editor's Deprecate writes it as a history note)
     why: (Object.values(texts(SKOS("historyNote"))).flat().filter((t) => /^(Deprecated|Withdrawn)\b/.test(t)).pop() || ""),
     paths: [],
+    // The people to ask about it (dcat:contactPoint): not inherited from broader terms.
+    experts: iris(NS.dcat + "contactPoint").map((v) => ({ iri: v, handle: expertHandle(v, V.s.githubWeb) })).sort((a, b) => compareStrings(a.handle, b.handle)),
   };
   const order = (xs) => sortedKeys(V, O, xs, lang);
   if (term) {
@@ -540,6 +543,10 @@ export function pageHtml(d, ctx) {
     out.push(`<h2>Links to other vocabularies</h2><ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(m.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a></li>`).join("")}</ul>`);
   }
   if (d.notes.length) out.push(`<h2>Notes</h2><ul>${d.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`);
+  const ask = [...d.experts.map((x) => `<a href="${esc(x.iri)}" rel="noopener">${esc(x.handle)}</a> (expert)`),
+    ...(d.module && d.module.steward ? [`${stewardHref(d.module.steward, V.s.githubWeb) ? `<a href="${esc(stewardHref(d.module.steward, V.s.githubWeb))}" rel="noopener">${esc(d.module.steward)}</a>` : esc(d.module.steward)} (steward of ${esc(d.module.title)})`] : [])];
+  if (d.experts.length) out.push(`<p class="ask">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
+  else if (ask.length) out.push(`<p class="ask muted small">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
   if (ctx.history) out.push(historyHtml(ctx.history, ctx.historyMore));
 
   out.push('<details class="expert"><summary>Technical details</summary>'
@@ -645,6 +652,9 @@ export function entityJson(d, { V, O, page = "" }) {
   const names = (k) => nameOf(V, O, k, lang);
   if (rest.notConfusedWith) rest.notConfusedWith = rest.notConfusedWith.map((x) => ({ iri: x.key, name: names(x.key), from: x.from.map((f) => whereWords(f.field, names(f.iri))) }));
   if (rest.mentionedIn) rest.mentionedIn = rest.mentionedIn.map((m) => ({ iri: m.iri, name: names(m.iri), field: m.field }));
+  rest.experts = rest.experts.map((x) => x.handle);
+  if (!rest.experts.length) delete rest.experts;
+  if (d.module && d.module.steward) rest.stewards = [d.module.steward];
   return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
 }
 

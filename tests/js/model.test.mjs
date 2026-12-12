@@ -148,3 +148,21 @@ test("a module's guidance is one text per language on its scheme, set and remove
   const gone = V.guidanceChange("fleet", "en", "  ");
   assert.doesNotMatch(gone.text, /usageNote/);
 });
+
+test("experts are @names in the form and dcat:contactPoint in the file, at most three", () => {
+  const s = { ...settings, prefixes: { ...settings.prefixes, dcat: "http://www.w3.org/ns/dcat#" } };
+  const V = new Vocabulary(s, { "vocab/fleet/truck.ttl": term("truck", "Truck") });
+  const file = V.files.get("vocab/fleet/truck.ttl");
+  const form = V.toForm(BASE + "truck", file.triples, "fleet");
+  assert.deepEqual(form.experts, []);
+  form.experts = ["@ana-ops", "@acme/fleet", "@ana-ops"];
+  const text = V.write(V.applyForm(file.triples, form), file.prefixes);
+  assert.match(text, /dcat:contactPoint <https:\/\/github\.com\/ana-ops>,\n {8}<https:\/\/github\.com\/orgs\/acme\/teams\/fleet>/);
+  V.setFile("vocab/fleet/truck.ttl", text);
+  const again = V.toForm(BASE + "truck", V.files.get("vocab/fleet/truck.ttl").triples, "fleet");
+  assert.deepEqual(again.experts, ["@acme/fleet", "@ana-ops"]);
+  assert.equal(Vocabulary.describe(form, { ...form, experts: ["@bo"] }), "experts");
+  const problems = V.check({ ...again, experts: ["@a", "@b", "@c", "@d", "Ana from operations"] });
+  assert.ok(problems.some((p) => p.field === "experts" && p.level === "error" && /Ana from operations/.test(p.message)));
+  assert.ok(problems.some((p) => p.field === "experts" && /4 experts/.test(p.message)));
+});

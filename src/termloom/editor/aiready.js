@@ -24,6 +24,8 @@ export const AI_CHECKS = [
   { key: "owner", text: "Has an owner (its module's steward)", gap: "no owner", kinds: ["term", "class", "property"] },
   { key: "approved", text: "Is approved", gap: "not approved", kinds: ["term", "class", "property"] },
   { key: "ai-checked", text: "AI-drafted text has been checked by a person", gap: "AI text not checked", kinds: ["term", "class", "property"] },
+  // Only when readiness.ai.checks names it: a project that wants someone to ask about every term.
+  { key: "expert", text: "Has an expert to ask (dcat:contactPoint)", gap: "no expert", kinds: ["term"], optional: true },
 ];
 /** Checks of the project as a whole: they show, but don't count in the score. */
 export const PROJECT_CHECKS = [
@@ -60,7 +62,8 @@ const FIELD_PREDICATES = { name: SKOS("prefLabel"), definition: SKOS("definition
 /** The rubric as ontology.yaml gives it (settings.readinessAI): {checks, minimum, allow}, with defaults. */
 export function rubricOf(settings) {
   const r = (settings && settings.readinessAI) || {};
-  const checks = Array.isArray(r.checks) && r.checks.length ? AI_CHECK_KEYS.filter((k) => r.checks.includes(k)) : [...AI_CHECK_KEYS];
+  const optional = new Set(AI_CHECKS.filter((c) => c.optional).map((c) => c.key));
+  const checks = Array.isArray(r.checks) && r.checks.length ? AI_CHECK_KEYS.filter((k) => r.checks.includes(k)) : AI_CHECK_KEYS.filter((k) => !optional.has(k));
   return { checks, minimum: typeof r.minimum === "number" ? r.minimum : null, allow: [...ALLOWED, ...(r.allow || []).map(String)] };
 }
 
@@ -152,6 +155,9 @@ export function aiReadiness(P, f, { provenance = [] } = {}) {
           break;
         case "owner":
           ok = !!(e.module.steward && String(e.module.steward).trim());
+          break;
+        case "expert": // its own: experts aren't taken over from broader terms
+          ok = g.objects(s, NS.dcat + "contactPoint").length > 0;
           break;
         case "approved":
           ok = g.objects(s, NS.adms + "status").some((o) => o.v === APPROVED);

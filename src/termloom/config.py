@@ -113,7 +113,8 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("ai.key", "`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`", "The name of the environment variable that holds the API key "
      "(on GitHub: a repository secret). Never the key itself. For anthropic, `ant auth login` also works."),
     ("readiness.ai.checks", "every check", "The checks of readiness for data and AI that count (`termloom readiness "
-     "--ai`): definition, names, synonyms, datatype, owner, approved, ai-checked and prefixes."),
+     "--ai`): definition, names, synonyms, datatype, owner, approved, ai-checked and prefixes; expert only when "
+     "named."),
     ("readiness.ai.minimum", "none", "The lowest score (a percentage) `termloom readiness --ai` accepts; below it the "
      "exit code is 1, so the Ontology checks workflow fails."),
     ("readiness.ai.allow", "[]", "Abbreviations names may use, such as `[SKU, ETA]`, besides well-known ones such as "
@@ -254,7 +255,8 @@ class AIReadinessConfig:
         return {"checks": self.checks, "minimum": self.minimum, "allow": self.allow}
 
 
-AI_READINESS_CHECKS = ("definition", "names", "synonyms", "datatype", "owner", "approved", "ai-checked", "prefixes")
+AI_READINESS_CHECKS = ("definition", "names", "synonyms", "datatype", "owner", "approved", "ai-checked", "prefixes",
+                       "expert")
 
 
 @dataclass

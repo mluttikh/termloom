@@ -21,6 +21,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `scope_note` | When to use the term, and when not. |
 | `usage_rules` | [Usage rules](../stewards/usage-rules.md), one per line in the cell (not separated by `;`). |
 | `see_also` | Links to other pages. |
+| `experts` | [Experts](../stewards/usage-rules.md#experts) to ask about the term: `@name` or `@organisation/team`. |
 | `replaced_by` | For deprecated terms: the term to use instead. |
 | `label@nl`, `definition@nl`, `synonyms@nl` | The same in another language (any language code). |
 

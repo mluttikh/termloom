@@ -7,6 +7,7 @@
 
 import { NS, iri, lit, termKey, compareStrings } from "./turtle.js";
 import { slugify } from "./model.js";
+import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { NOTATION, codesFrom, codesCell, codeLiteral, parseCodes, systemRefs, systemResolver } from "./codes.js";
 
 export const VERSION = "_version";
@@ -18,6 +19,7 @@ const STATUS = NS.adms + "status";
 const DEPRECATED = NS.owl + "deprecated";
 const REPLACED_BY = NS.dcterms + "isReplacedBy";
 const SEE_ALSO = NS.rdfs + "seeAlso";
+const CONTACT = NS.dcat + "contactPoint";
 const BOOLEAN = NS.xsd + "boolean";
 const STAGE_ORDER = ["vocabulary", "metadata", "taxonomy", "thesaurus", "ontology", "knowledge-graph"];
 
@@ -35,14 +37,16 @@ export const FIELDS = {
   status: ["draft, approved, deprecated or withdrawn.", "vocabulary"],
   replaced_by: ["For a deprecated term: the term to use instead.", "vocabulary"],
   see_also: ["Web addresses about the same thing, separated by semicolons.", "thesaurus"],
+  experts: ["Who to ask about the term: GitHub users or teams (@name, @organisation/team), separated by semicolons. Not taken over by narrower terms.", "vocabulary"],
 };
 const TRANSLATED = ["label", "synonyms", "definition"];
 const ALIASES = { name: "label", preflabel: "label", altlabel: "synonyms", scopenote: "scope_note",
-  usage: "usage_rules", usagenote: "usage_rules", usage_note: "usage_rules", usagerules: "usage_rules", seealso: "see_also", replacedby: "replaced_by", identifier: "id" };
+  usage: "usage_rules", usagenote: "usage_rules", usage_note: "usage_rules", usagerules: "usage_rules", seealso: "see_also", replacedby: "replaced_by", identifier: "id",
+  expert: "experts", contactpoint: "experts", contact_point: "experts" };
 const LIST_FIELDS = new Set(["synonyms", "codes", "broader", "related", "see_also"]);
 const TEXT_PROPS = { label: SKOS("prefLabel"), definition: SKOS("definition"), example: SKOS("example"), scope_note: SKOS("scopeNote") };
 export const FIELD_WORDS = { label: "name", synonyms: "synonyms", definition: "definition", example: "example", scope_note: "scope note",
-  usage_rules: "usage rules", codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links" };
+  usage_rules: "usage rules", codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links", experts: "experts" };
 
 /** A short checksum (32-bit FNV-1a of the UTF-8 bytes, 8 hex digits), as spreadsheet.fnv1a. */
 export function fnv1a(text) {
@@ -53,9 +57,19 @@ export function fnv1a(text) {
 
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
-const OPTIONAL = ["codes", "usage_rules"]; // columns left out of the checksum while empty (added after the first sheets)
+const OPTIONAL = ["codes", "usage_rules", "experts"]; // columns left out of the checksum while empty (added after the first sheets)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once (as spreadsheet._rules). */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
+/** The experts in a cell ("@ana-ops; @acme/fleet"), as IRIs, and what is wrong with it ("" when nothing). */
+function expertsOf(value, web) {
+  const want = [];
+  for (const x of items(value)) {
+    const v = expertIri(x, web);
+    if (!v) return { want: [], bad: `not a GitHub user or team, e-mail address or web address in 'experts': ${x}. Write @name.` };
+    if (!want.includes(v)) want.push(v);
+  }
+  return { want, bad: "" };
+}
 const rules = (value) => [...new Set((value || "").split(/\r?\n|\r/).filter((x) => x.trim()).map(oneLine))];
 const sorted = (xs) => [...xs].sort(compareStrings);
 
@@ -133,6 +147,7 @@ export class SheetTerms {
       status: status[0] || "",
       replaced_by: first(sorted(this.iris(c, REPLACED_BY).map((o) => this.ref(o)))),
       see_also: sorted(this.iris(c, SEE_ALSO)).join(SEP),
+      experts: sorted(this.iris(c, CONTACT).map((v) => expertHandle(v, this.S.githubWeb))).join(SEP),
     };
     for (const l of this.S.languages) {
       if (l === this.lang) continue;
@@ -335,7 +350,7 @@ function colName(n) {
 }
 const colIndex = (ref) => [...ref.match(/^[A-Z]+/)[0]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
-const WIDTHS = { id: 18, label: 24, synonyms: 24, definition: 60, example: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, module: 14, [VERSION]: 10 };
+const WIDTHS = { id: 18, label: 24, synonyms: 24, definition: 60, example: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, experts: 22, module: 14, [VERSION]: 10 };
 const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
@@ -553,6 +568,7 @@ export function planImport(V, table, moduleId = "") {
     const asSet = (xs) => JSON.stringify([...new Set(xs)].sort());
     if (["broader", "related", "replaced_by"].includes(base)) return asSet(items(cell).map((x) => resolve(x) || x)) !== asSet(items(current).map((x) => resolve(x) || x));
     if (base === "usage_rules") return JSON.stringify(rules(cell)) !== JSON.stringify(rules(current));
+    if (base === "experts") return asSet(items(cell).map((x) => expertIri(x, S.githubWeb) || x)) !== asSet(items(current).map((x) => expertIri(x, S.githubWeb) || x));
     if (base === "codes") return codeKeys(cell) !== codeKeys(current);
     if (LIST_FIELDS.has(base)) return asSet(items(cell)) !== asSet(items(current));
     if (base === "status") return cell.toLowerCase() !== current.toLowerCase();
@@ -651,6 +667,11 @@ export function planImport(V, table, moduleId = "") {
         }
         removeAll(REPLACED_BY);
         for (const o of targets) add(REPLACED_BY, iri(o));
+      } else if (base === "experts") {
+        const { want, bad } = expertsOf(value, S.githubWeb);
+        if (bad) { plan.problems.push(`Row ${n} (${name}): ${bad}`); ok = false; continue; }
+        for (const o of terms.iris(c, CONTACT)) if (!want.includes(o)) remove(CONTACT, iri(o));
+        for (const o of want) add(CONTACT, iri(o));
       } else if (base === "see_also") {
         const urls = items(value);
         const bad = urls.filter((u) => !isUrl(u));
@@ -697,6 +718,8 @@ export function planImport(V, table, moduleId = "") {
     if (bad.length) { plan.problems.push(`Row ${n} (${label}): not a web address: ${bad[0]}`); continue; }
     const newCodes = codesOfCell(r.codes || "");
     if (newCodes.error !== undefined) { codeProblem(n, label, newCodes); continue; }
+    const experts = expertsOf(r.experts || "", S.githubWeb);
+    if (experts.bad) { plan.problems.push(`Row ${n} (${label}): ${experts.bad}`); continue; }
     const c = S.baseIri + rid;
     const s = iri(c);
     const scheme = iri(S.baseIri + mid);
@@ -720,6 +743,7 @@ export function planImport(V, table, moduleId = "") {
     if (!targets.broader.length) add(SKOS("topConceptOf"), scheme);
     for (const x of targets.related) add(SKOS("related"), iri(x));
     for (const u of items(r.see_also)) add(SEE_ALSO, iri(u));
+    for (const o of experts.want) add(CONTACT, iri(o));
     add(STATUS, iri(S.statuses[status]));
     if (status === "deprecated") add(DEPRECATED, lit("true", "", BOOLEAN));
     if (targets.replaced_by.length) add(REPLACED_BY, iri(targets.replaced_by[0]));

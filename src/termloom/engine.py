@@ -210,6 +210,7 @@ def settings(config) -> dict:
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         "datatypeNames": {str(k): v for k, v in DATATYPE_NAMES.items()},
         "readinessAI": config.ai_readiness.to_dict(),
+        "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
     }
 
 

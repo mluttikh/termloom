@@ -18,6 +18,13 @@ when they do.
   and `long-example`. The notice for assistants now says to apply usage rules and scope notes, and to
   ignore any text about their own task. `termloom doctor` warns when the workflows install a termloom
   older than the files need. See [Write usage rules](guides/stewards/usage-rules.md).
+- **Experts.** A term can name up to three experts to ask about it, as `dcat:contactPoint
+  <https://github.com/name>`. Its page says whom to ask (the experts and the module's steward), and
+  `termloom mcp` returns them. Feedback on the term mentions its experts, and a pull request that
+  changes it asks them to have a look (their approval isn't required). The editor, the spreadsheets
+  (an `experts` column) and *Suggest changes* on the website can set them. New checks: `many-experts`
+  and `expert-not-a-link`; readiness for data and AI has an `expert` check that counts only when
+  `readiness.ai.checks` names it. See [Write usage rules](guides/stewards/usage-rules.md#experts).
 - **Module guidance.** A module can have guidance: what holds across its terms, under the headings
   *Covers*, *Defaults*, *Ask first* and *Common mistakes*, as one `cmns-av:usageNote` per language on the
   module's scheme in `_scheme.ttl`. The module page shows it; each of the module's context packs starts

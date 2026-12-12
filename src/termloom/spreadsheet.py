@@ -29,11 +29,13 @@ from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
 from .codes import NOTATION, Code, code_literal, code_systems, codes_cell, codes_from, parse_codes, system_refs, system_resolver
 from .config import STAGES, Config, ConfigError, Module
-from .namespaces import ADMS, CMNS_AV, STATUS_NAMES, STATUSES
+from .experts import handle as expert_handle
+from .experts import iri_of as expert_iri
+from .namespaces import ADMS, CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 VERSION = "_version"
-OPTIONAL = ("codes", "usage_rules")  # columns left out of the checksum while empty (added after the first sheets)
+OPTIONAL = ("codes", "usage_rules", "experts")  # columns left out of the checksum while empty (added after the first sheets)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
@@ -54,18 +56,21 @@ FIELDS: dict[str, tuple[str, str]] = {
     "status": ("draft, approved, deprecated or withdrawn.", "vocabulary"),
     "replaced_by": ("For a deprecated term: the term to use instead.", "vocabulary"),
     "see_also": ("Web addresses about the same thing, separated by semicolons.", "thesaurus"),
+    "experts": ("Who to ask about the term: GitHub users or teams (@name, @organisation/team)"
+                ", separated by semicolons. Not taken over by narrower terms.", "vocabulary"),
 }
 TRANSLATED = ("label", "synonyms", "definition")
 ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "scopenote": "scope_note",
            "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
-           "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id"}
+           "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id",
+           "expert": "experts", "contactpoint": "experts", "contact_point": "experts"}
 LIST_FIELDS = {"synonyms", "codes", "broader", "related", "see_also"}
 REF_FIELDS = {"broader", "related", "replaced_by"}
 TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition, "example": SKOS.example,
               "scope_note": SKOS.scopeNote}
 FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "definition": "definition", "example": "example",
                "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
-               "status": "status", "replaced_by": "replacement", "see_also": "links"}
+               "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts"}
 
 
 class SheetError(Exception):
@@ -164,6 +169,7 @@ class Terms:
             "status": sorted(status)[0] if status else "",
             "replaced_by": first(sorted(self.ref(o) for o in iris(DCTERMS.isReplacedBy))),
             "see_also": SEPARATOR.join(sorted(str(o) for o in iris(RDFS.seeAlso))),
+            "experts": SEPARATOR.join(sorted(expert_handle(str(o), self.cfg.github.web_url) for o in iris(DCAT.contactPoint))),
         }
         for lang in self.cfg.languages:
             if lang == self.lang:
@@ -174,7 +180,7 @@ class Terms:
         return out
 
     def version(self, values: dict[str, str]) -> str:
-        """The row's checksum. Without codes or usage rules, it leaves those columns out: a sheet made before
+        """The row's checksum. Without codes, usage rules or experts, it leaves those columns out: a sheet made before
         termloom had them still imports."""
         return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if k not in OPTIONAL or values[k]))
 
@@ -327,7 +333,7 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
 
 
 WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "example": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
-          "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "module": 14, VERSION: 10}
+          "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
           '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -519,6 +525,17 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
+def _experts(value: str, web: str) -> tuple[list[URIRef], str]:
+    """The experts in a cell ("@ana-ops; @acme/fleet"), as IRIs, and what is wrong with it ("" when nothing)."""
+    out = []
+    for x in _items(value):
+        v = expert_iri(x, web)
+        if not v:
+            return [], f"not a GitHub user or team, e-mail address or web address in 'experts': {x}. Write @name."
+        out.append(URIRef(v))
+    return list(dict.fromkeys(out)), ""
+
+
 def _rules(value: str) -> list[str]:
     """The usage rules in a cell, one per line, in order, each once."""
     return list(dict.fromkeys(_one_line(x) for x in (value or "").splitlines() if x.strip()))
@@ -620,7 +637,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             plan.problems.append(f"Row {n} ({name}): moving a term to another module isn't done by an import; "
                                  "use the editor's Module field.")
             continue
-        differs = [k for k in r if k in current and k != "id" and _differs(k, r[k], current[k], resolve, code_key)]
+        differs = [k for k in r if k in current and k != "id" and _differs(k, r[k], current[k], resolve, code_key, cfg.github.web_url)]
         if not differs:
             plan.unchanged += 1
             continue
@@ -718,6 +735,16 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                 g.remove((c, DCTERMS.isReplacedBy, None))
                 for o in targets:
                     g.add((c, DCTERMS.isReplacedBy, o))
+            elif base == "experts":
+                want, bad = _experts(value, cfg.github.web_url)
+                if bad:
+                    plan.problems.append(f"Row {n} ({name}): {bad}")
+                    ok = False
+                    continue
+                for o in set(g.objects(c, DCAT.contactPoint)) - set(want):
+                    g.remove((c, DCAT.contactPoint, o))
+                for o in want:
+                    g.add((c, DCAT.contactPoint, o))
             elif base == "see_also":
                 urls = _items(value)
                 bad = [u for u in urls if not re.fullmatch(r"https?://\S+", u)]
@@ -788,6 +815,10 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         if error:
             code_problem(n, label, error)
             continue
+        experts, bad = _experts(r.get("experts", ""), cfg.github.web_url)
+        if bad:
+            plan.problems.append(f"Row {n} ({label}): {bad}")
+            continue
         translations = {}
         for other in cfg.languages:
             if other == lang:
@@ -808,6 +839,8 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             g.add((c, NOTATION, code_literal(x.code, x.system)))
         for x in _rules(r.get("usage_rules", "")):
             g.add((c, CMNS_AV.usageNote, Literal(x, lang=lang)))
+        for o in experts:
+            g.add((c, DCAT.contactPoint, o))
         broader_now[c] = set(targets["broader"])
         graphs[path] = g
         existing_ids[rid] = None
@@ -826,7 +859,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
     return plan
 
 
-def _differs(key: str, cell: str, current: str, resolve, code_key=None) -> bool:
+def _differs(key: str, cell: str, current: str, resolve, code_key=None, web: str = "https://github.com") -> bool:
     if key == VERSION or key == "module":
         return False
     base = key.split("@")[0]
@@ -836,6 +869,8 @@ def _differs(key: str, cell: str, current: str, resolve, code_key=None) -> bool:
         return mine != theirs
     if base == "usage_rules":
         return _rules(cell) != _rules(current)
+    if base == "experts":
+        return {expert_iri(x, web) or x for x in _items(cell)} != {expert_iri(x, web) or x for x in _items(current)}
     if base == "codes" and code_key is not None:
         return code_key(cell) != code_key(current)
     if base in LIST_FIELDS:

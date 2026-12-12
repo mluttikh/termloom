@@ -371,6 +371,18 @@
     "fix": "Use those headings where they fit; another heading is fine when none does.",
     "where": "engine"
   },
+  "many-experts": {
+    "severity": "warning",
+    "what": "A term (or class or property) names more than 3 experts (`dcat:contactPoint`).",
+    "fix": "Keep the people who know it best. The module's steward is asked anyway; with many experts, nobody feels asked.",
+    "where": "engine"
+  },
+  "expert-not-a-link": {
+    "severity": "warning",
+    "what": "An expert (`dcat:contactPoint`) is text, not a link, so it can't be mentioned or followed.",
+    "fix": "Write the expert as their GitHub page, such as `<https://github.com/ana-ops>`, or as `<mailto:ana@example.org>`; the editor and spreadsheets take `@ana-ops`.",
+    "where": "engine"
+  },
   "single-narrower": {
     "severity": "info",
     "what": "From the *taxonomy* stage: a term has exactly one narrower term.",

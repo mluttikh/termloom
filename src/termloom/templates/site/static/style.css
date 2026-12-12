@@ -362,6 +362,8 @@ table.data-columns tr:target { background: var(--warn-soft); }
 /* "Not to be confused with": a hatnote under the definition */
 .entity .hatnote { font-style: italic; margin-top: -0.3em; }
 .entity .hatnote .muted { font-style: normal; }
+/* Whom to ask: the experts and the module's steward */
+.entity .ask { margin-top: 1.5em; }
 /* A module's guidance (guidance.py) */
 .guidance { border-left: 3px solid var(--accent); padding: 0.2em 0 0.2em 1em; margin: 1em 0 1.5em; }
 .guidance h3 { font-size: 1rem; margin: 0.8em 0 0.2em; }

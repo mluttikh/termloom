@@ -107,6 +107,31 @@ Shipments from our facilities to customers, ...
 - Counting parcels as shipments: one shipment can travel as several parcels."""@en .
 ```
 
+## Experts
+
+An expert is someone to ask about a term, besides the module's steward: the person in operations who
+knows what a *Delivery* is in practice. Name at most three per term, as GitHub users or teams:
+
+- The term's page says *Ask about this term: @ana-ops (expert) · @mluttikh (steward of Shipping)*, and
+  `termloom mcp` returns `experts` and `stewards` with the term, so an assistant can say whom to ask.
+- Feedback on the term mentions the experts in its first reply; the steward is still assigned.
+- A pull request that changes the term asks its experts to have a look. Their approval isn't required:
+  the steward still approves a major change.
+- Experts belong to one term: narrower terms don't take them over.
+
+In the editor they are under *Status*, as `@ana-ops; @acme/fleet`; in spreadsheets they are the
+`experts` column; on the website, *Suggest changes* has an *Experts* field. In the files:
+
+```turtle
+acme:delivery
+    dcat:contactPoint <https://github.com/ana-ops> .
+```
+
+A team is `<https://github.com/orgs/acme/teams/fleet>`, shown as `@acme/fleet`; someone without a GitHub
+account can be `<mailto:ana@example.org>`, though then they are only shown, not mentioned. Adding or
+removing an expert is a minor change. To ask for an expert on every term, add `expert` to
+`readiness.ai.checks` (see [Ready for data and AI](ready-for-ai.md)).
+
 ## Where to write them
 
 - **In the editor**: under *How to use* in the term's form. *Start from a pattern* fills in one of the
@@ -159,5 +184,7 @@ carries usage rules, scope notes and examples for tools that bind data to the vo
 | `long-guidance` | warning | A module's guidance is longer than 2,000 characters |
 | `guidance-twice` | warning | A module has more than one text of guidance in one language |
 | `guidance-heading` | info | A module's guidance has a heading other than the four |
+| `many-experts` | warning | More than 3 experts on one term |
+| `expert-not-a-link` | warning | An expert written as text rather than a link |
 
 See [Validation rules](../../reference/validation-rules.md).

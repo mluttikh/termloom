@@ -25,7 +25,9 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import SKOS
 
 from .config import Config
-from .namespaces import CMNS_AV
+from .experts import handle as expert_handle
+from .experts import iri_of as expert_iri
+from .namespaces import CMNS_AV, DCAT
 from .project import LoadedProject
 from .reviews import parse_sections
 from .triage import WEBSITE_MARKER, triage
@@ -206,7 +208,7 @@ class Change:
     """One line of a list of changes (editor/suggest.js changeLines): set a text, or add or remove a value."""
 
     op: str  # set | add | remove
-    field: str  # name, definition, scope note, synonym, example, usage rule, broader term, related term
+    field: str  # name, definition, scope note, synonym, example, usage rule, broader term, related term, expert
     lang: str = ""
     value: str = ""  # "" with set: remove the text in that language
     line: str = ""
@@ -215,7 +217,7 @@ class Change:
 SET_FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "scope note": SKOS.scopeNote}
 LIST_FIELDS = {"synonym": SKOS.altLabel, "example": SKOS.example, "usage rule": CMNS_AV.usageNote}
 REF_FIELDS = {"broader term": SKOS.broader, "related term": SKOS.related}
-_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|usage rule|broader term|related term)'
+_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|usage rule|broader term|related term|expert)'
                      r'(?: \(([A-Za-z][A-Za-z0-9-]*)\))?: (.+)$', re.IGNORECASE)
 
 
@@ -233,7 +235,7 @@ def parse_changes(text: str) -> list[Change]:
             raise SuggestionError(f"I don't understand the change *{line}*. Each line should look like "
                                   '`- Definition (en): "..."` or `- Add synonym (en): "..."`.')
         op, fld, lang, value = (m.group(1) or "set").lower(), m.group(2).lower(), m.group(3) or "", m.group(4).strip()
-        if (op == "set") != (fld in SET_FIELDS) or (fld not in REF_FIELDS and not lang):
+        if (op == "set") != (fld in SET_FIELDS) or (fld not in REF_FIELDS and fld != "expert" and not lang):
             raise SuggestionError(f"I don't understand the change *{line}*.")
         if value.lower() == "none" and op == "set":
             value = ""
@@ -304,6 +306,19 @@ def _plan_several(project: LoadedProject, s: Suggestion, path: Path, g: Graph) -
                 for o in have:
                     g.remove((t, p, o))
             details.append(f"- {c.op.capitalize()} {c.field} ({c.lang}): {c.value}")
+        elif c.field == "expert":
+            who = expert_iri(c.value, cfg.github.web_url)
+            if not who:
+                raise SuggestionError(f"*{c.line}*: '{c.value}' isn't a GitHub user or team. Write @name.")
+            if c.op == "add":
+                if (t, DCAT.contactPoint, URIRef(who)) in g:
+                    continue
+                g.add((t, DCAT.contactPoint, URIRef(who)))
+            else:
+                if (t, DCAT.contactPoint, URIRef(who)) not in g:
+                    raise SuggestionError(f"*{c.line}*: {c.value} isn't an expert of {name}.")
+                g.remove((t, DCAT.contactPoint, URIRef(who)))
+            details.append(f"- {c.op.capitalize()} expert: {expert_handle(who, cfg.github.web_url)}")
         else:
             p = REF_FIELDS[c.field]
             other = find_term(project, c.value)

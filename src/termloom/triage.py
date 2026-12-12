@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from rdflib import URIRef
 
+from .experts import experts_of, mentions
 from .project import LoadedProject
 
 
@@ -23,6 +24,7 @@ class TriageResult:
     module: str = ""
     steward: str = ""
     message: str = ""
+    experts: list[str] = field(default_factory=list)  # the term's experts (@name), mentioned in the message
 
     @property
     def assignee(self) -> str:
@@ -58,6 +60,10 @@ def _from_title(project: LoadedProject, concepts: set, title: str) -> list[URIRe
                    if s in concepts and str(o).strip().casefold() == name})
 
 
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
 def triage(project: LoadedProject, body: str, title: str = "") -> TriageResult:
     from .ontology import classes, module_of, properties
 
@@ -87,13 +93,16 @@ def triage(project: LoadedProject, body: str, title: str = "") -> TriageResult:
         parts = [f"Thanks for your feedback on **{label}**."]
         if module:
             parts.append(f"It belongs to the *{module.title}* module" + (f", maintained by {steward}." if steward else "."))
+        experts = [x for x in mentions(experts_of(project.data, node, cfg.github.web_url)) if x.casefold() != steward.strip().casefold()]
+        if experts:
+            parts.append(f"{_and(experts)}, who know{'s' if len(experts) == 1 else ''} this term well: could you have a look?")
         if WEBSITE_MARKER in body and EMAILED in body:
             parts.append("We'll reply on this page, and you'll get an email for each reply and when it is closed.")
         elif WEBSITE_MARKER in body:
             parts.append("We'll reply on this page; bookmark it to check back, as you won't get a notification.")
         else:
             parts.append("We'll follow up here; you'll be notified of replies and when a change is published.")
-        return TriageResult(True, str(node), label, module.id if module else "", steward, " ".join(parts))
+        return TriageResult(True, str(node), label, module.id if module else "", steward, " ".join(parts), experts)
     return TriageResult(False, message="No known term found in this issue.")
 
 

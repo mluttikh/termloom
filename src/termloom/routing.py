@@ -24,6 +24,7 @@ from rdflib.namespace import DCTERMS, RDF, RDFS, SKOS
 
 from .config import Config
 from .diff import SubjectChange, _entity, _field_name
+from .experts import experts_of, mentions
 from .namespaces import CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
@@ -56,6 +57,7 @@ class Reason:
 @dataclass
 class Route:
     reasons: list[Reason] = field(default_factory=list)
+    experts: dict[str, list[str]] = field(default_factory=dict)  # @name -> the changed terms they know
 
     @property
     def level(self) -> str:
@@ -66,7 +68,7 @@ class Route:
 
     def to_dict(self, config: Config) -> dict:
         return {"level": self.level, "reasons": [r.__dict__ for r in self.reasons],
-                "stewards": {m: config.module(m).steward for m in self.modules()}}
+                "stewards": {m: config.module(m).steward for m in self.modules()}, "experts": self.experts}
 
 
 def _module(project: LoadedProject, s: URIRef) -> str:
@@ -159,7 +161,15 @@ def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]
         if (r.level, r.text) not in seen:
             seen.add((r.level, r.text))
             unique.append(r)
-    return Route(unique)
+    # The experts of what changed (as it is now, or was, when removed), to ask: their approval isn't needed.
+    stewards = {m.steward.strip().casefold() for m in head.config.modules if m.steward}
+    experts: dict[str, list[str]] = {}
+    for ch in changes:
+        project = base if ch.kind == "removed" else head
+        for who in mentions(experts_of(project.data, ch.subject, head.config.github.web_url)):
+            if who.casefold() not in stewards:
+                experts.setdefault(who, []).append(project.label(ch.subject))
+    return Route(unique, {k: sorted(set(v), key=str.casefold) for k, v in sorted(experts.items())})
 
 
 def render_route(config: Config, r: Route) -> str:
@@ -183,6 +193,10 @@ def render_route(config: Config, r: Route) -> str:
     lines += [f"- It {x.text}." for x in shown[:12]]
     if len(shown) > 12:
         lines.append(f"- And {len(shown) - 12} more.")
+    if r.experts:
+        asked = "; ".join(f"{who} ({', '.join(terms[:3])}{' and more' if len(terms) > 3 else ''})"
+                          for who, terms in list(r.experts.items())[:8])
+        lines += ["", f"Experts on these terms, could you have a look? {asked}. Your approval isn't required."]
     return "\n".join(lines) + "\n"
 
 

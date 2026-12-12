@@ -24,6 +24,7 @@ import { readPattern, fillPattern } from "./patterns.js";
 import { similarNames } from "./duplicates.js";
 import { mentionsIn } from "./mentions.js";
 import { LIMITS, length, injection } from "./usage.js";
+import { MAX_EXPERTS, parse as parseExperts } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, day } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -1696,7 +1697,10 @@ function renderForm() {
     h("section", { class: "ed-section" }, h("h2", {}, "Status"),
       field("Status", "", h("select", { disabled: ro, name: "status", onchange: (e) => { form.status = e.target.value; replaced.hidden = form.status !== "deprecated"; hint.textContent = statusHelp[form.status] || ""; markDirty(); } },
         Object.keys(S.statuses).map((k) => h("option", { value: k, selected: k === form.status }, k[0].toUpperCase() + k.slice(1)))), "status"),
-      h("p", { class: "ed-hint" }), replaced),
+      h("p", { class: "ed-hint" }), replaced,
+      field("Experts", `Who to ask about this term: GitHub users or teams, such as @ana-ops or @acme/fleet, separated by ";". At most ${MAX_EXPERTS}; the module's steward${moduleOf(form.module).steward ? ` (${moduleOf(form.module).steward})` : ""} is asked anyway. Not taken over by narrower terms.`,
+        h("input", { class: "ed-input", name: "experts", disabled: ro, value: (form.experts || []).join("; "), placeholder: "@name",
+          oninput: (e) => { form.experts = parseExperts(e.target.value); markDirty(); } }), "experts")),
     form.isNew ? null : historySection(editor.file.path),
     sourceBox,
     effectsBox(),

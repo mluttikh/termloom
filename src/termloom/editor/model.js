@@ -8,6 +8,7 @@ import { Graph, Lookup } from "./store.js";
 import { rank } from "./find.js";
 import { NOTATION, codesFrom, codeLiteral, codeSystems, systemOf, systemName } from "./codes.js";
 import { LIMITS, length, injection } from "./usage.js";
+import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDF_TYPE = NS.rdf + "type";
@@ -19,6 +20,7 @@ const NOTHING = Object.freeze([]);
 const none = (list) => (list.length ? list : NOTHING);
 const SEE_ALSO = NS.rdfs + "seeAlso";
 const USAGE_NOTE = NS.cmnsav + "usageNote"; // a usage rule: one per text, any number per language
+const CONTACT = NS.dcat + "contactPoint"; // an expert: a GitHub user or team (experts.js)
 const BOOLEAN = NS.xsd + "boolean";
 const DATATYPE = NS.rdfs + "Datatype";
 
@@ -33,7 +35,7 @@ export const LINK_KINDS = {
 const TEXT_FIELDS = { labels: SKOS("prefLabel"), definitions: SKOS("definition"), scopeNotes: SKOS("scopeNote"), examples: SKOS("example") };
 // Everything the form manages; any other triple of the term is kept as it is.
 const MANAGED = new Set([
-  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), USAGE_NOTE, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
+  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), USAGE_NOTE, CONTACT, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
   STATUS, DEPRECATED, REPLACED_BY, NOTATION, ...Object.keys(LINK_KINDS),
 ]);
 
@@ -377,7 +379,7 @@ export class Vocabulary {
     const mine = triples.filter(([s]) => s.v === iriValue);
     const scheme = this.s.baseIri + moduleId;
     const form = {
-      iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {},
+      iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
       broader: [], related: [], codes: [], status: "", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
     const keep = (t) => form.kept.push(t);
@@ -393,6 +395,9 @@ export class Vocabulary {
         else keep(t);
       } else if (p.v === USAGE_NOTE) {
         if (o.t === "lit" && !o.dt) (form.usage[lang] ||= []).push(o.v);
+        else keep(t);
+      } else if (p.v === CONTACT) {
+        if (o.t === "iri") form.experts.push(expertHandle(o.v, this.s.githubWeb));
         else keep(t);
       } else if (p.v === SKOS("broader") || p.v === SKOS("related")) {
         if (o.t === "iri") form[p.v === SKOS("broader") ? "broader" : "related"].push(o.v);
@@ -420,6 +425,7 @@ export class Vocabulary {
     form.placed = form.top || form.broader.length > 0;
     for (const list of Object.values(form.synonyms)) list.sort(compareStrings);
     for (const list of Object.values(form.usage)) list.sort(compareStrings);
+    form.experts.sort(compareStrings);
     form.codes.sort((a, b) => compareStrings(a.system, b.system) || compareStrings(a.code, b.code));
     return form;
   }
@@ -427,7 +433,7 @@ export class Vocabulary {
   /** A new, empty form for a term in `moduleId`. */
   newForm(moduleId, broader = []) {
     return {
-      iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {},
+      iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
       broader, related: [], codes: [], status: "draft", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
   }
@@ -456,6 +462,8 @@ export class Vocabulary {
       const seen = new Set();
       for (const v of values) if (v.trim() && !seen.has(v.trim())) { seen.add(v.trim()); add(USAGE_NOTE, lit(v.trim(), lang)); }
     }
+    const experts = new Set((form.experts || []).map((x) => expertIri(x, this.s.githubWeb)).filter(Boolean));
+    for (const e of experts) add(CONTACT, iri(e));
     for (const b of form.broader) add(SKOS("broader"), iri(b));
     // A term without a broader term is a top term, unless it had no place at all (a file written elsewhere).
     if (!form.broader.length && (form.isNew || form.placed !== false || oldScheme)) add(SKOS("topConceptOf"), iri(scheme));
@@ -589,6 +597,10 @@ export class Vocabulary {
     }
     this.checkCodes(form, self, err, warn);
     this.checkUsage(form, err, warn);
+    const experts = (form.experts || []).map((x) => x.trim()).filter(Boolean);
+    for (const x of experts) if (!expertIri(x, this.s.githubWeb)) err("experts", `Not a GitHub user or team, e-mail address or web address: ${x}. Write @name or @organisation/team.`);
+    const known = new Set(experts.map((x) => expertIri(x, this.s.githubWeb)).filter(Boolean));
+    if (known.size > MAX_EXPERTS) warn("experts", `${known.size} experts: name at most ${MAX_EXPERTS}, the people who know the term best.`);
     if (form.status === "deprecated" && !form.replacedBy) warn("replacedBy", "Say which term replaces this one, if any.");
     for (const { url } of form.links) {
       if (url.trim() && !/^https?:\/\/\S+$/.test(url.trim())) err("links", `Not a web address: ${url}`);
@@ -658,7 +670,7 @@ export class Vocabulary {
     const fields = [];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const names = { labels: "name", synonyms: "synonyms", definitions: "definition", scopeNotes: "scope note", examples: "example",
-      usage: "usage rules", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
+      usage: "usage rules", experts: "experts", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
       module: "module" };
     for (const [k, label] of Object.entries(names)) {
       if (!same(norm(before[k]), norm(after[k]))) fields.push(label);

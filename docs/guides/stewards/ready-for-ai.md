@@ -17,6 +17,7 @@ says how far each module is.
 | `owner` | Its module has a steward |
 | `approved` | Its status is approved |
 | `ai-checked` | Text that AI drafted and nobody named has checked (a proposal through [`termloom mcp`](../engineers/agents.md)) is checked once the term is approved. Text accepted from an AI suggestion or in the editor was checked by the person who accepted it |
+| `expert` | Only when `checks` names it: the term has an [expert](usage-rules.md#experts) of its own (`dcat:contactPoint`); experts of broader terms don't count |
 | `prefixes` | The project as a whole: each namespace has one prefix in all files. It shows, but doesn't count in the score |
 
 Retired terms (deprecated or withdrawn) aren't checked. Well-known short forms such as *ID*, *ISO*, *URL*

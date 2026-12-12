@@ -14,6 +14,7 @@ import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
 import { aiReadiness } from "./aiready.js";
 import { LIMITS, length, injection } from "./usage.js";
 import { graphIndex, oneSided, whereWords } from "./contrasts.js";
+import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -195,6 +196,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   stageChecks(P, add);
   textChecks(P, add);
   contrastChecks(P, add);
+  expertChecks(P, add);
   caseChecks(P, issues, paths);
   // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
   // doesn't answer; one that can't be checked (a name that doesn't exist, a sentence termloom doesn't
@@ -823,6 +825,19 @@ function textChecks(P, add) {
 }
 
 // -- "Not to be confused with" (contrasts.js): from both sides, and where two terms share a name ---------------
+
+/** Experts (dcat:contactPoint, experts.js): a few people who know the term best, as GitHub users or teams. */
+function expertChecks(P, add) {
+  const g = P.data;
+  const by = new Map();
+  for (const [s, , o] of g.withPredicate(NS.dcat + "contactPoint")) if (isIri(s)) (by.get(s.v) || by.set(s.v, []).get(s.v)).push(o);
+  for (const k of [...by.keys()].sort(compareStrings)) {
+    const os = by.get(k);
+    const handles = os.filter(isIri).map((o) => expertHandle(o.v, P.s.githubWeb));
+    if (handles.length > MAX_EXPERTS) add(WARNING, "many-experts", iri(k), `has ${handles.length} experts (${handles.join(", ")}). Name at most ${MAX_EXPERTS}, the people who know it best: with more, nobody feels asked.`);
+    if (os.some((o) => !isIri(o))) add(WARNING, "expert-not-a-link", iri(k), "has an expert that is text, not a link. Write the expert as their GitHub page, <https://github.com/name>, or <mailto:name@example.org>.");
+  }
+}
 
 function contrastChecks(P, add) {
   const g = P.data;

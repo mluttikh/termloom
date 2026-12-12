@@ -29,6 +29,7 @@ is always included.
 | `broader`, `related`, `replaced_by` | Other terms, by name or identifier. |
 | `status` | `draft`, `approved`, `deprecated` or `withdrawn`. |
 | `see_also` | Web addresses. |
+| `experts` | Who to ask about the term ([experts](usage-rules.md#experts)): `@name` or `@organisation/team`. |
 | `label@nl`, `synonyms@nl`, `definition@nl` | The same in another language. |
 | `_version` | Leave it as it is (see below). |
 
