@@ -104,6 +104,10 @@ when they do.
   explains reviews. A test checks every link leads to a page and heading that exist.
 - **[Your first five minutes](guides/first-five-minutes.md)**: five steps on the website for a
   domain expert who has never seen it, linked from *Taking part*.
+- **Signing in with a token, in three steps.** Without *Sign in with GitHub*, the editor's sign-in
+  page links to GitHub's token form with the name and permissions filled in, says in plain words
+  what each permission lets the editor do, and checks a pasted token before keeping it: not
+  accepted, can't see the repository, or the account can't write to it.
 
 ### Fixed
 

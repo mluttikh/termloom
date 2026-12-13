@@ -8,7 +8,7 @@ import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex 
 import { NS } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
 import { Shapes, SEVERITIES } from "./shapes.js";
-import { LocalBackend, GitHubBackend, ConflictError, blobSha } from "./backends.js";
+import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkToken } from "./backends.js";
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
 import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, renamePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
@@ -1662,25 +1662,49 @@ function renderFacets(state) {
 
 function renderSignIn() {
   const gh = S.github;
-  const tokenUrl = `${gh.webUrl}/settings/personal-access-tokens/new`;
   const content = h("div", { class: "ed-signin" },
     h("h1", {}, "Sign in to edit"),
     h("p", {}, "What you change is saved as your own draft, on GitHub. When you're done, you submit it for review; a maintainer then accepts it into the published vocabulary."));
   const loginBox = h("p", {}, h("span", { class: "muted" }, "Checking sign-in options…"));
   content.append(loginBox);
-  const tokenInput = h("input", { class: "ed-input", type: "password", autocomplete: "off", placeholder: "github_pat_…", "aria-label": "Access token" });
+  // Without the sign-in service: a token, in three steps. GitHub's form opens with everything filled
+  // in; the pasted token is checked before it is kept, and a problem is said in plain words.
+  const tokenInput = h("input", { id: "ed-token", class: "ed-input", type: "password", autocomplete: "off", placeholder: "github_pat_…" });
+  const result = h("p", { class: "ed-token-result", role: "status" });
+  const signIn = h("button", { class: "ed-btn primary", type: "button", onclick: async () => {
+    signIn.disabled = true;
+    result.className = "ed-token-result muted";
+    result.textContent = "Checking the token with GitHub…";
+    const check = await checkToken(gh, tokenInput.value);
+    signIn.disabled = false;
+    if (!check.ok) {
+      result.className = "ed-token-result ed-bad";
+      result.textContent = check.problem;
+      tokenInput.focus();
+      return;
+    }
+    result.className = "ed-token-result";
+    result.textContent = `Signed in as ${check.login}.`;
+    sessionStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
+    await connect();
+    go("");
+  } }, "Check and sign in");
+  tokenInput.addEventListener("keydown", (ev) => { if (ev.key === "Enter") signIn.click(); });
   content.append(h("details", { open: !S.feedbackEndpoint },
-    h("summary", {}, "Sign in with an access token"),
-    h("p", { class: "small" }, "Create a ", h("a", { href: tokenUrl, target: "_blank", rel: "noopener" }, "fine-grained access token"),
-      ` for the repository ${gh.repo} with the permissions `, h("strong", {}, "Contents: read and write"), " and ",
-      h("strong", {}, "Pull requests: read and write"), " (and ", h("strong", {}, "Issues: read"), ", to see open feedback), then paste it here. It is kept only in this browser tab."),
-    h("p", {}, tokenInput),
-    h("button", { class: "ed-btn primary", type: "button", onclick: async () => {
-      if (!tokenInput.value.trim()) return;
-      sessionStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
-      await connect();
-      go("");
-    } }, "Sign in")));
+    h("summary", {}, S.feedbackEndpoint ? "Or sign in with an access token" : "Sign in with an access token"),
+    h("ol", { class: "ed-steps" },
+      h("li", {}, h("strong", {}, "Open GitHub's form. "),
+        h("a", { href: tokenUrl(gh, S.title), target: "_blank", rel: "noopener" }, "Create a token on GitHub"),
+        ". It opens with the name and permissions filled in. Under ", h("em", {}, "Repository access"), ", choose ",
+        h("em", {}, "Only select repositories"), " and pick ", h("strong", {}, gh.repo), "."),
+      h("li", {}, h("strong", {}, "Check what it allows, and create it. "), "It lets the editor:",
+        h("ul", {},
+          h("li", {}, h("em", {}, "Contents: read and write"), ": read the vocabulary and save your changes as a draft"),
+          h("li", {}, h("em", {}, "Pull requests: read and write"), ": submit your draft for review"),
+          h("li", {}, h("em", {}, "Issues: read"), ": show the feedback people left")),
+        "Nothing else, and only in this repository. It stops working after 90 days. Click ", h("em", {}, "Generate token"), " and copy it."),
+      h("li", {}, h("label", { for: "ed-token" }, h("strong", {}, "Paste it here. ")), "It is kept only in this browser tab.",
+        h("p", {}, tokenInput), signIn, result))));
   $("#ed-content").replaceChildren(content);
   if (S.feedbackEndpoint) {
     fetch(S.feedbackEndpoint.replace(/\/+$/, "") + "/auth/config").then((r) => r.json()).then((c) => {

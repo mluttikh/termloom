@@ -16,6 +16,40 @@ import { waitingItems } from "./waiting.js";
 // GitHub only: submit(title, body); after start(), `pull` (the open pull request) and `published` (a
 // pull request of this person's that was merged in the last two weeks).
 
+/** GitHub's page for a new fine-grained token, with name, description, owner, lifetime and the three
+ *  permissions the editor needs already filled in (GitHub's template URLs); the person picks the
+ *  repository and clicks Generate. */
+export function tokenUrl(gh, title) {
+  const owner = gh.repo.split("/")[0];
+  const q = new URLSearchParams({
+    name: `${title || "Vocabulary"} editor`.slice(0, 40),
+    description: `For the editor of ${gh.repo}: save drafts and submit them for review.`,
+    target_name: owner, expires_in: "90", contents: "write", pull_requests: "write", issues: "read",
+  });
+  return `${gh.webUrl}/settings/personal-access-tokens/new?${q}`;
+}
+
+/** Whether a pasted token will do, before it is kept: { ok, login } or { ok: false, problem } in plain
+ *  words. It checks the token works and can see the repository, and that the account may write to it.
+ *  (GitHub doesn't say which permissions a token was given; a missing one shows when saving.) */
+export async function checkToken(gh, token, fetchFn = fetch) {
+  token = (token || "").trim();
+  if (!token) return { ok: false, problem: "Paste the token first." };
+  if (/\s/.test(token)) return { ok: false, problem: "That has spaces in it; copy just the token, which starts with github_pat_." };
+  const get = (url) => fetchFn(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
+  let r;
+  try { r = await get(`${gh.apiUrl}/user`); } catch { return { ok: false, problem: "Could not reach GitHub. Check your connection and try again." }; }
+  if (r.status === 401) return { ok: false, problem: "GitHub doesn't accept this token. Check you copied all of it and that it hasn't expired." };
+  if (!r.ok) return { ok: false, problem: `GitHub answered with an error (${r.status}). Try again in a minute.` };
+  const login = (await r.json()).login;
+  r = await get(`${gh.apiUrl}/repos/${gh.repo}`);
+  if (r.status === 404 || r.status === 403) return { ok: false, problem: `This token can't see ${gh.repo}. On GitHub, edit the token and choose that repository under Repository access.` };
+  if (!r.ok) return { ok: false, problem: `GitHub answered with an error (${r.status}). Try again in a minute.` };
+  const repo = await r.json();
+  if (repo.permissions && !repo.permissions.push) return { ok: false, login, problem: `Your account (${login}) may read ${gh.repo} but not change it. Ask a maintainer to add you; your token is fine.` };
+  return { ok: true, login };
+}
+
 /** The term or class a feedback issue is about: the IRI in its "Term" (or "Broader term") answer. */
 export function feedbackTarget(body) {
   const m = /^###\s+(?:Term|Broader term)\s*\n+([^\n]*)/m.exec(body || "");

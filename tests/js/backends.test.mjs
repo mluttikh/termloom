@@ -173,3 +173,21 @@ test("the Review room: a proposal's files before and after; leaving changes out 
   await assert.rejects(b.review(p, { event: "APPROVE", body: "ok", files: { "vocab/a.ttl": "A\n" } }), ConflictError);
   assert.equal(gh.reviews.length, 1);
 });
+
+test("the token page comes filled in, and a pasted token is checked in plain words", async () => {
+  const { tokenUrl, checkToken } = await import("../../src/termloom/editor/backends.js");
+  const gh = { repo: "acme/vocab", webUrl: "https://github.com", apiUrl: "https://api.github.com" };
+  const url = new URL(tokenUrl(gh, "Acme Logistics Vocabulary"));
+  assert.equal(url.pathname, "/settings/personal-access-tokens/new");
+  assert.equal(url.searchParams.get("target_name"), "acme");
+  assert.equal(url.searchParams.get("contents"), "write");
+  assert.equal(url.searchParams.get("pull_requests"), "write");
+  assert.ok(url.searchParams.get("name").length <= 40);
+  const answers = (user, repo) => async (u) => (u.endsWith("/user") ? user : repo);
+  const res = (status, body = {}) => ({ status, ok: status < 300, json: async () => body });
+  assert.match((await checkToken(gh, "")).problem, /Paste/);
+  assert.match((await checkToken(gh, "x", answers(res(401)))).problem, /doesn't accept/);
+  assert.match((await checkToken(gh, "x", answers(res(200, { login: "ann" }), res(404)))).problem, /can't see acme\/vocab/);
+  assert.match((await checkToken(gh, "x", answers(res(200, { login: "ann" }), res(200, { permissions: { push: false } })))).problem, /not change it/);
+  assert.deepEqual(await checkToken(gh, " x ", answers(res(200, { login: "ann" }), res(200, { permissions: { push: true } }))), { ok: true, login: "ann" });
+});

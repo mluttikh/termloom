@@ -139,6 +139,11 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-welcome .cards { margin-top: 16px; }
 .ed-signin { max-width: 560px; }
 .ed-signin details { margin-top: 16px; }
+.ed-signin .ed-steps { padding-left: 1.4em; }
+.ed-signin .ed-steps > li { margin: 0 0 14px; }
+.ed-signin .ed-steps ul { margin: 6px 0; }
+.ed-token-result { margin: 8px 0 0; }
+.ed-token-result.ed-bad { color: var(--bad, #b42318); }
 .ed-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 /* Fits next to the sidebar on a laptop (about 900px); the definition takes what is left. */
 .ed-table { border-collapse: collapse; width: 100%; min-width: 780px; font-size: 0.92rem; }

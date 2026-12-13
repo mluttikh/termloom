@@ -7,9 +7,13 @@ computer.
 
 Open `<website>/edit/`, or click **Edit this term** on a term page.
 
-1. **Sign in.** Either click *Sign in with GitHub* (when the [feedback bot](../admins/feedback-bot.md)
-   offers it), or paste a fine-grained access token with *Contents* and *Pull requests: read and write*
-   on the repository (and *Issues: read*, to see open feedback). You need write access to the
+1. **Sign in.** Click *Sign in with GitHub* when the [feedback bot](../admins/feedback-bot.md) offers
+   it: nothing to copy or paste, so set it up if you can. Otherwise the page takes you through an
+   access token in three steps: *Create a token on GitHub* opens GitHub's form with the name and the
+   three permissions already filled in (*Contents* and *Pull requests: read and write*, *Issues:
+   read*), you pick the repository and generate it, and you paste it back. The editor checks the
+   token before keeping it and says what is wrong if it can't be used: not all of it copied, expired,
+   not given this repository, or your account can't write to it. You need write access to the
    repository.
 2. **Edit.** Pick a module and a term in the tree, or search. The form has the name, synonyms,
    definition, scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), broader and related terms (type to search), translations, status
