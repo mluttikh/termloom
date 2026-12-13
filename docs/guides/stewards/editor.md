@@ -198,6 +198,19 @@ and **Download as SVG** saves it as a picture for a document or slide.
 If someone else changed a term while you were editing it, your save is refused and the form shows the
 latest version, so no work is overwritten silently.
 
+## Add a term
+
+**+ New term** (or `N`) and **+ Narrower term** open a short panel at the side with four fields: the
+name, the definition, the broader term (filled in when you started from a term) and other names. Under
+them, *In short* reads the term back as you type ("Block pallet is a kind of Pallet"), and terms that
+may be the same one are listed. **Add term** saves it as a draft; **Add and open the full form** saves
+it and opens the form with every section. *New term with every field* in the command palette opens
+the full form at once.
+
+**A term that doesn't exist yet**, typed in a *Broader term* or *Related terms* field, can be made
+from there: the last choice is *+ Add "Pallet wrap"*. It opens the same panel with the name filled in;
+after *Add term* the new term is linked, and you are still on the form you were filling in.
+
 ## Is it there already?
 
 While you type a new term's name (or a new class's), the form lists terms that may be the same one:

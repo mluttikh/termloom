@@ -78,6 +78,12 @@ when they do.
 - **Problems next to their fields.** Each problem shows under its field once you leave it; the line
   above *Save* links to them. Saving with problems puts a linked summary at the top. A deprecated
   broader term offers its replacement in one click.
+- **Add a term in a short panel.** *+ New term*, `N` and *+ Narrower term* open a panel with the name,
+  definition, broader term and other names, the *In short* read-back and the near-duplicate check:
+  *Add term*, or *Add and open the full form*.
+- **Make a missing term from the picker.** In *Broader term* and *Related terms*, a name that isn't a
+  term yet offers *+ Add "…"*: the panel opens with the name filled in, and the new term is linked
+  without leaving the form.
 
 ### Fixed
 

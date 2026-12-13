@@ -166,7 +166,7 @@ async function main() {
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
   sel.addEventListener("change", () => go(`module=${sel.value}`));
   $("#ed-search").addEventListener("input", renderTree);
-  $("#ed-new").addEventListener("click", () => go(`new=${module}`));
+  $("#ed-new").addEventListener("click", () => quickAdd({ module }));
   $("#ed-table").addEventListener("click", () => go(`table=${module}`));
   $("#ed-board").addEventListener("click", () => go(`board=${module}`));
   $("#ed-palette-btn").addEventListener("click", openPalette);
@@ -859,7 +859,7 @@ function renderModule(id) {
     aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : cantCheck("Readiness for data and AI", "termloom readiness --ai"));
   });
   parts.push(h("div", { class: "ed-actions" },
-    canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => go(`new=${id}`) }, "+ New term") : null,
+    canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => quickAdd({ module: id }) }, "+ New term") : null,
     h("button", { class: "ed-btn", type: "button", onclick: () => go(`table=${id}`) }, "Table view"),
     h("button", { class: "ed-btn", type: "button", onclick: () => go(`board=${id}`) }, "Board"),
     h("button", { class: "ed-btn", type: "button", onclick: () => go(`mapping=${id}`) }, "Match with other vocabularies"),
@@ -1690,6 +1690,92 @@ function openNew(moduleId, broader, start = {}) {
   renderForm();
 }
 
+/** "Add a term": a short panel beside the page with the four fields most new terms need (name, definition,
+ * broader, other names), the "In short" read-back and the near-duplicate guard. Add term saves it as it
+ * is; Add and open the full form saves it and opens it. From a Broader or Related picker (onAdded) the new
+ * term is linked there, without leaving the form. */
+function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } = {}) {
+  const lang = S.defaultLanguage;
+  const form = V.newForm(moduleId, broader);
+  form.labels[lang] = name;
+  let attempted = false;
+  const panel = document.getElementById("ed-panel") || document.body.appendChild(h("dialog", { id: "ed-panel", class: "ed-panel", "aria-labelledby": "ed-panel-title" }));
+  const idOf = () => slugify(form.labels[lang] || "");
+  const nameIn = h("input", { class: "ed-input", name: "name", value: name, autocomplete: "off", oninput: (e) => { form.labels[lang] = e.target.value; update(); } });
+  const defIn = h("textarea", { class: "ed-input", name: "definition", rows: 3, oninput: (e) => { form.definitions[lang] = e.target.value; update(); } });
+  const otherIn = h("input", { class: "ed-input", name: "other-names", autocomplete: "off", placeholder: "skid; pallet board",
+    oninput: (e) => { form.synonyms[lang] = e.target.value.split(";").map((x) => x.trim()).filter(Boolean); update(); } });
+  const readBack = h("div", { class: "entity ed-live", "aria-live": "polite", "aria-label": "In short" });
+  const notes = h("ul", { class: "ed-problems", "aria-live": "polite" });
+  const field = (label, hint, control) => h("label", { class: "ed-field" }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control);
+  const add = h("button", { class: "ed-btn primary", type: "submit" }, "Add term");
+  const addOpen = h("button", { class: "ed-btn", type: "button", onclick: () => submit(true) }, "Add and open the full form");
+  function update() {
+    const id = idOf();
+    const iriValue = S.baseIri + (id || "new");
+    const path = V.pathFor(moduleId, id || "new");
+    const before = V.files.has(path) ? V.files.get(path).text : null;
+    let html = "";
+    const clash = V.check(form, id).some((p) => p.field === "id" && p.level === "error"); // the preview would replace that term
+    if (form.labels[lang].trim() && !clash) {
+      try {
+        V.setFile(path, V.write(V.applyForm([], { ...form, iri: iriValue }), {}));
+        const d = entity(V, O, iriValue);
+        html = d ? summaryHtml(d, pageCtx()) : "";
+      } catch { html = ""; } finally { V.setFile(path, before); }
+    }
+    readBack.innerHTML = html;
+    readBack.hidden = !html;
+    const problems = V.check(form, id).filter((p) => p.level === "error" && (attempted || p.field !== "label" || form.labels[lang].trim()));
+    const names = [...Object.values(form.labels), ...Object.values(form.synonyms).flat()].filter(Boolean);
+    const found = names.length ? similarNames(V, O, names, { kind: "term", module: moduleId }) : [];
+    notes.replaceChildren(...problems.map((p) => h("li", { class: "error" }, p.message)),
+      found.length ? h("li", { class: "warning" }, "Is it one of these? There is already: ",
+        ...found.flatMap((x, k) => [k ? "; " : "", h("a", { href: `#${pageHash(x.iri)}&read`, target: "_blank" }, x.name), ` (${x.why})`]), ".") : "");
+    return problems;
+  }
+  async function submit(openFull) {
+    attempted = true;
+    if (update().length) { nameIn.focus(); return; }
+    const id = idOf();
+    const iriValue = S.baseIri + id;
+    const path = V.pathFor(moduleId, id);
+    const label = form.labels[lang].trim();
+    busy(add, "Adding…");
+    addOpen.disabled = true;
+    try {
+      if (B.kind === "local" && await B.read(path)) throw new ConflictError(`A file ${path} already exists.`);
+      const text = V.write(V.applyForm([], { ...form, iri: iriValue }), {});
+      await B.commit([{ path, text, sha: null }], `Add term "${label}"`);
+      V.setFile(path, text);
+      savedAt.set(iriValue, new Date());
+      panel.close();
+      await refreshChanges();
+      toast(`Added "${label}".`);
+      if (openFull) go(`term=${encodeURIComponent(id)}&edit`);
+      else if (onAdded) onAdded(iriValue);
+      else renderTree();
+    } catch (e) {
+      add.disabled = false; add.textContent = "Add term"; addOpen.disabled = false;
+      notes.replaceChildren(h("li", { class: "error" }, plainError(e)));
+    }
+  }
+  const broaderBox = picker(form, "broader", { onchange: update });
+  panel.replaceChildren(h("form", { method: "dialog", onsubmit: (e) => { e.preventDefault(); submit(false); } },
+    h("h2", { id: "ed-panel-title" }, `Add a term to ${moduleTitle(moduleId)}`),
+    field("Name", "The preferred name, as people in the domain say it.", nameIn),
+    field("Definition", "One or two sentences: what kind of thing it is, and what makes it different.", defIn),
+    atStage(moduleId, "taxonomy") || broader.length ? h("div", { class: "ed-field" }, h("span", {}, "Broader term"),
+      h("span", { class: "ed-hint" }, "The more general term it is a kind or part of. Leave empty for a top term."), broaderBox) : null,
+    field("Other names", "Synonyms or abbreviations, separated by ;", otherIn),
+    readBack, notes,
+    h("div", { class: "ed-actions" }, add, addOpen, h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel"))));
+  update();
+  panel.showModal();
+  nameIn.focus();
+  if (name) nameIn.setSelectionRange(name.length, name.length);
+}
+
 /** A form value as JSON, without empty texts and lists: an emptied field is no change. */
 const sameJson = (x) => JSON.stringify(x, (k, v) => {
   if (!v || typeof v !== "object" || Array.isArray(v)) return v;
@@ -1859,7 +1945,7 @@ function renderForm() {
     ro ? h("p", { class: "muted" }, B ? "You can't change this term here." : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, saveBtn,
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
-        form.isNew || !atStage(form.module, "taxonomy") ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`new=${form.module}&under=${encodeURIComponent(editor.id)}`) }, "+ Narrower term"),
+        form.isNew || !atStage(form.module, "taxonomy") ? null : h("button", { class: "ed-btn", type: "button", onclick: () => quickAdd({ module: form.module, broader: [form.iri] }) }, "+ Narrower term"),
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
@@ -2444,6 +2530,7 @@ function matchingNotes(form, lang) {
 
 /** Choose terms (broader, related, replacedBy), or classes and properties (`source`), by typing part of
  * their name. Classes and properties of other ontologies can be given as prefix:name or a full IRI. */
+const CREATE = "\u0000create"; // the picker's "+ Add …" option
 function picker(form, key, { single = false, ro = false, source = SOURCES.term, onchange = null, repeat = false } = {}) {
   const box = h("div", { class: "ed-chips" });
   const values = () => (single ? (form[key] ? [form[key]] : []) : form[key]);
@@ -2459,6 +2546,12 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
     else markDirty();
   }
   function pick(iriValue) {
+    if (iriValue === CREATE) {
+      const typed = input.value.trim();
+      closeMenu();
+      input.value = "";
+      return quickAdd({ module: editor.form.module, name: typed, onAdded: (made) => { pick(made); } });
+    }
     if (repeat || !values().includes(iriValue)) set(single ? [iriValue] : [...values(), iriValue]);
     input.value = "";
     closeMenu();
@@ -2471,9 +2564,15 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
   function suggest() {
     const self = editor ? editor.form.iri || (editor.onto ? S.ontologyNs : S.baseIri) + editor.id : "";
     hits = source.find(input.value).filter((i) => (repeat || i !== self) && (repeat || !values().includes(i)));
+    // A term that doesn't exist yet can be made from here, in a short panel, and is linked at once.
+    const typed = input.value.trim();
+    const creatable = source === SOURCES.term && canWrite && !ro && editor && !editor.onto && typed.length > 1 && !box.closest(".ed-panel")
+      && !hits.some((i) => V.label(i).toLowerCase() === typed.toLowerCase());
+    if (creatable) hits = [...hits, CREATE];
     active = 0;
-    menu.replaceChildren(...hits.map((i, n) => h("li", { role: "option", class: n === active ? "active" : null, onmousedown: (e) => { e.preventDefault(); pick(i); } },
-      source.label(i), h("small", {}, source.sub(i) || ""))));
+    menu.replaceChildren(...hits.map((i, n) => h("li", { role: "option", class: [n === active ? "active" : "", i === CREATE ? "ed-create" : ""].join(" ").trim() || null,
+      onmousedown: (e) => { e.preventDefault(); pick(i); } },
+      i === CREATE ? [`+ Add "${typed}"`, h("small", {}, `as a new term in ${moduleTitle(editor.form.module)}`)] : [source.label(i), h("small", {}, source.sub(i) || "")])));
     menu.hidden = !hits.length;
     markActive(input, menu, active);
   }
@@ -3154,7 +3253,7 @@ function actions() {
   if (editor && editor.saveBtn && !editor.readOnly) add(form && form.isNew ? "Add this term" : "Save", () => (editor.onto ? saveItem() : save()), `${MOD}S`);
   if (form && !form.isNew) {
     add("Show the Turtle of this term", showSource, "");
-    add("Add a narrower term", () => go(`new=${form.module}&under=${encodeURIComponent(editor.id)}`), "", canWrite);
+    add("Add a narrower term", () => quickAdd({ module: form.module, broader: [form.iri] }), "", canWrite);
     add("Merge this term into another…", askMerge, "", canWrite);
     add("Deprecate this term…", askDeprecate, "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(form.iri)?.status));
     add("Move this term with its narrower terms…", askMoveBranch, "", canWrite && S.modules.length > 1);
@@ -3163,7 +3262,8 @@ function actions() {
   }
   if (item && !item.isNew) add(`Show the Turtle of this ${what(O.items.get(item.iri)?.kind)}`, showSource);
   const title = moduleTitle(module);
-  add(`New term in ${title}`, () => go(`new=${module}`), "N", canWrite);
+  add(`New term in ${title}`, () => quickAdd({ module }), "N", canWrite);
+  add(`New term in ${title}, with every field`, () => go(`new=${module}`), "", canWrite);
   for (const [, { pattern: pt }] of patterns) if (pt) add(`New from a pattern: ${pt.title}`, () => go(`pattern=${encodeURIComponent(pt.id)}&in=${module}`), "", canWrite);
   add(`${title}: overview and stage`, () => go(`module=${module}`));
   add(`${title}: table view`, () => go(`table=${module}`));
@@ -3217,7 +3317,7 @@ function shortcut(e) {
   if (mod || e.altKey || typing(document.activeElement) || document.querySelector("dialog[open]")) return;
   if (e.key === "/") { e.preventDefault(); $("#ed-search").focus(); }
   else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
-  else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); go(`new=${module}`); }
+  else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); quickAdd({ module }); }
   else if (e.key === "e" && !editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
 }
 

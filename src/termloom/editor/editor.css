@@ -497,3 +497,11 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-error-summary:focus { outline: 3px solid color-mix(in srgb, var(--bad) 40%, transparent); }
 .ed-error-summary h2 { font-size: 1rem; margin: 0 0 6px; color: var(--bad); }
 .ed-error-summary ul { margin: 0; padding-left: 18px; }
+
+/* "Add a term" (quickAdd in app.js): a panel at the right, over the page. */
+.ed-panel { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(460px, 100vw); padding: 20px 24px; border: 0; border-left: 1px solid var(--line); background: var(--card); color: var(--ink); box-shadow: -12px 0 40px rgba(0,0,0,.18); overflow: auto; }
+.ed-panel::backdrop { background: rgba(15, 20, 30, .3); }
+.ed-panel h2 { margin: 0 0 14px; font-size: 1.2rem; }
+.ed-panel .ed-actions { position: static; background: none; }
+.ed-panel .ed-live { margin: 4px 0 12px; }
+.ed-suggest .ed-create { border-top: 1px solid var(--line); font-weight: 600; color: var(--accent); }
