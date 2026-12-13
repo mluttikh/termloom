@@ -62,7 +62,9 @@ Warehousing: Taxonomy, next thesaurus
   Ready for the thesaurus stage. Change the module's stage in ontology.yaml.
 ```
 
-The same list is on the module's page on the website and in the editor. Checks marked *advice* are
+The same list is on the module's *How far it is* page on the website (`m/<module>/progress.html`, linked
+from the stage on the module's page) and in the editor. `progress.html` shows every module's stage side
+by side. Checks marked *advice* are
 worth doing but don't hold a module back. What each stage checks:
 
 - **Metadata standard:** every term has a definition and a status; no definition repeats the term's

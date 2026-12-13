@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "macros.html" import ai_block, ladder, readiness_block, tree as render_tree %}
+{% from "macros.html" import tree as render_tree %}
 {% block title %}{{ module.title }} · {{ cfg.title }}{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › {{ module.title }}</nav>
 <h1>{{ module.title }}</h1>
 {% if scheme_definition %}<p class="lead">{{ scheme_definition }}</p>{% elif module.description %}<p class="lead">{{ module.description }}</p>{% endif %}
-<p class="muted">{{ count }} terms{% for s, n in statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if module.steward %} · steward {{ module.steward }}{% endif %} · stage <a href="#progress">{{ module.stage_label }}</a></p>
+<p class="muted">{{ count }} terms{% for s, n in statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if module.steward %} · steward {{ module.steward }}{% endif %} · stage <a href="{{ module.id }}/progress.html" title="How far this module is">{{ module.stage_label }}</a>: {{ stage_help[module.stage] }}</p>
 {% if guidance %}<section class="guidance" id="guidance">
 <h2>Guidance for this module</h2>
 <p class="muted small">What holds across its terms, for people and AI assistants. A term's usage rule comes before it where the two differ.</p>
@@ -28,8 +28,9 @@
 </ul>
 {% endif %}
 {% if class_tree or properties or individuals %}
-<h2 id="classes">Ontology</h2>
-<p class="muted">{{ n_classes }} classes · {{ properties|length }} properties. Classes say what things are and what they have; they model the terms above.</p>
+<details class="onto-more" id="classes">
+<summary><h2>Ontology</h2> <span class="muted">{{ n_classes }} class{{ "es" if n_classes != 1 }} and {{ properties|length }} propert{{ "ies" if properties|length != 1 else "y" }}{% if individuals %}, {{ individuals|length }} individual{{ "s" if individuals|length != 1 }}{% endif %}: for data and AI teams</span></summary>
+<p class="muted">Classes say what things are and what they have; they model the terms above.</p>
 {% if class_tree %}<h3>Classes</h3>{{ render_tree(class_tree) }}<p class="small js-only"><a href="{{ root }}map.html#classes&amp;m={{ module.id }}">See the classes on the map</a></p>{% endif %}
 {% if properties %}
 <h3>Properties</h3>
@@ -53,13 +54,7 @@
   </tbody>
 </table>
 {% endif %}
+</details>
 {% endif %}
-<section class="progress" id="progress">
-<h2>Progress</h2>
-<p class="muted">Stage: <strong>{{ module.stage_label }}</strong>. What the module has, and what it still needs; for its steward and the people who help.</p>
-{{ ladder(module, stages) }}
-{{ readiness_block(readiness, [], stages) }}
-{{ ai_block(ai) }}
-{{ readiness_block(None, questions, stages, tests) }}
-</section>
+<p class="muted small"><a href="{{ module.id }}/progress.html">How far this module is</a>: its stage, what it still needs, its readiness for data and AI, and its test cards.</p>
 {% endblock %}

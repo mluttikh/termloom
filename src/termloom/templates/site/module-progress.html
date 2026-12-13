@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "macros.html" import ai_block, ladder, readiness_block %}
+{% block title %}How far {{ module.title }} is · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › <a href="../{{ module.id }}.html">{{ module.title }}</a> › How far it is</nav>
+<h1>How far {{ module.title }} is</h1>
+<p class="lead">Stage: <strong>{{ module.stage_label }}</strong>: {{ stage_help[module.stage] }}. What the module has, and what it still needs; for its steward and the people who help.</p>
+{{ ladder(module, stages) }}
+<p class="muted small">{% for key, label in stages.items() %}<strong>{{ label }}</strong>: {{ stage_help[key] }}{% if not loop.last %} · {% endif %}{% endfor %}. <a href="{{ root }}progress.html">All modules</a></p>
+{{ readiness_block(readiness, [], stages) }}
+{{ ai_block(ai) }}
+{{ readiness_block(None, questions, stages, tests) }}
+{% endblock %}

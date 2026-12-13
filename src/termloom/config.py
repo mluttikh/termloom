@@ -21,6 +21,15 @@ STAGES: dict[str, str] = {
     "ontology": "Ontology",
     "knowledge-graph": "Knowledge graph",
 }
+# What each stage means, in one line, wherever its name is shown to readers.
+STAGE_HELP: dict[str, str] = {
+    "vocabulary": "terms have agreed names and definitions",
+    "metadata": "terms also have a status, and the module a steward",
+    "taxonomy": "terms are arranged as broader and narrower",
+    "thesaurus": "terms also have other names, related terms, translations and links",
+    "ontology": "classes and properties with rules describe things in data",
+    "knowledge-graph": "real data answers the module's questions",
+}
 
 
 # Every setting in ontology.yaml: (key, default, description). The documentation's settings reference

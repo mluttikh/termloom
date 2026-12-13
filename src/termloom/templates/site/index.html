@@ -4,7 +4,7 @@
 <section class="hero">
   <h1>{{ cfg.title }}</h1>
   {% if cfg.description %}<p class="lead">{{ cfg.description }}</p>{% endif %}
-  <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}{% if ai_score is not none %} · <a href="api/readiness.json" title="The share of the checks of readiness for data and AI that pass">ready for data and AI: {{ (ai_score * 100)|round|int }}%</a>{% endif %}</p>
+  <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}{% if ai_score is not none %} · <a href="progress.html" title="How far each module is, and the share of the checks of readiness for data and AI that pass">ready for data and AI: {{ (ai_score * 100)|round|int }}%</a>{% endif %}</p>
 </section>
 
 {% if active_campaigns %}
@@ -26,7 +26,7 @@
       <h3>{{ m.title }}</h3>
       {% if m.description %}<p>{{ m.description }}</p>{% endif %}
       <p class="muted">{{ item.count }} terms{% for s, n in item.statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if item.classes %} · {{ item.classes }} classes{% endif %}{% if item.properties %} · {{ item.properties }} properties{% endif %}</p>
-      <p class="muted">Stage: <strong>{{ m.stage_label }}</strong>{% if m.steward %} · steward {{ m.steward }}{% endif %}</p>
+      <p class="muted">Stage: <strong title="{{ stage_help[m.stage] }}">{{ m.stage_label }}</strong>{% if m.steward %} · steward {{ m.steward }}{% endif %}</p>
       {{ stage_bar(m, stages) }}
     </a>
     {% endfor %}

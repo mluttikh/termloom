@@ -87,6 +87,12 @@ when they do.
 - **One search box in the editor.** The top bar has one box, *Find a term, class or action…* (⌘K or
   `/`), whose results end with *See all n in Find and filter*. The sidebar's box is now *Filter this
   tree*, and the separate *Find and filter* button is gone from the top bar.
+- **A module's page is for readers; how far it is has its own page.** The module page keeps the
+  guidance, the terms and the questions it answers; the ontology is folded, with a one-line summary.
+  The stage, what the module still needs, readiness for data and AI, competency questions and test
+  cards are on `m/<module>/progress.html` (*How far it is*), linked from the stage. The home page's
+  *ready for data and AI* links to a new *How far the vocabulary is* page (`progress.html`) instead of
+  the JSON. Each stage name comes with a line saying what it means.
 
 ### Fixed
 

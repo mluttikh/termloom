@@ -827,7 +827,8 @@ function renderModule(id) {
   const n = [...V.terms.values()].filter((t) => t.module === id).length;
   const parts = [
     h("h1", {}, m.title),
-    h("p", { class: "ed-sub" }, `${n} terms${O.classes(id).length ? `, ${O.classes(id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""}`),
+    h("p", { class: "ed-sub" }, `${n} terms${O.classes(id).length ? `, ${O.classes(id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""} · `,
+      h("a", { href: `${S.siteUrl || "../"}m/${encodeURIComponent(id)}/progress.html`, target: "_blank", rel: "noopener" }, "How far it is, on the website")),
     h("ol", { class: "ladder", "aria-label": `Stage: ${m.stageLabel || m.stage}` }, keys.map((k, i) =>
       h("li", { class: i < at ? "done" : i === at ? "current" : null }, stages[k]))),
     h("p", {}, `This module is a `, h("strong", {}, (m.stageLabel || m.stage || "").toLowerCase()), `. The forms offer ${offers[m.stage] || offers.ontology}; fields of later stages appear when a term already uses them.`),

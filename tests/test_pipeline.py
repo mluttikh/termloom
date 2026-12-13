@@ -127,7 +127,7 @@ def test_module_page_and_editor_show_the_stage_and_what_is_missing(project_dir, 
         "- question: Who maintains a vehicle?\n")
     out = tmp_path_factory.mktemp("site")
     assert main(["-C", str(cfg.root), "build", "--out", str(out)]) == 0
-    page = (out / "m" / "fleet.html").read_text()
+    page = (out / "m" / "fleet" / "progress.html").read_text()  # how far it is: a page of its own
     assert "Before the next stage, <strong>Knowledge graph</strong>" in page
     assert "Competency questions are written down" in page and "The ontology has classes" in page
     assert "<h2 id=\"questions\">Competency questions</h2>" in page and "no query yet" in page
@@ -181,9 +181,9 @@ def test_test_cards(project_dir, tmp_path_factory):
     assert not check.ok and check.detail == "1 of 3 hold"
     out = tmp_path_factory.mktemp("site")
     assert main(["-C", str(cfg.root), "build", "--out", str(out)]) == 0
-    page = (out / "m" / "fleet.html").read_text()
+    page = (out / "m" / "fleet" / "progress.html").read_text()
     assert '<h2 id="tests">Test cards</h2>' in page and "doesn&#39;t follow yet" in page
-    assert "Lorry is a kind of Vehicle." in page and 'href="../o/' in page  # the why, linked
+    assert "Lorry is a kind of Vehicle." in page and 'href="../../o/' in page  # the why, linked
     snapshot = json.loads((out / "edit" / "snapshot.json").read_text())
     assert [t["text"] for t in snapshot["tests"]][0] == "Every Lorry is a Vehicle"
 

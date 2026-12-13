@@ -37,10 +37,10 @@ ready only when every term in it is.
 - **Editor**: each module's page shows its score and, per check, how many miss it. Each number opens
   **Find and filter** showing them; the filter *Ready for AI* is there too, and the Workspace has a queue
   *Not ready for AI*.
-- **Website**: each module's page has a panel *Ready for data and AI* with the same checks; each number
+- **Website**: each module's *How far it is* page has a panel *Ready for data and AI* with the same checks; each number
   opens Find and filter in the website's editor. It also lists the module's branches (each top term with
   everything below it) and how many terms in each aren't ready. The home page shows the project's score,
-  and `api/readiness.json` has the checks each term, class and property misses, for tools.
+  linked to *How far the vocabulary is* (`progress.html`), and `api/readiness.json` has the checks each term, class and property misses, for tools.
 - **Pull requests**: the *Ontology checks* workflow adds the table to its summary.
 
 The editor, the command line and the website use the same checks, so they show the same numbers.

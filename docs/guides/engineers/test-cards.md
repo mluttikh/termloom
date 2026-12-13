@@ -52,7 +52,7 @@ On a pull request, the checks' comment lists the tests whose outcome the change 
 tests with their outcome (`termloom diff`). While you edit a class in the editor, *What this change does* says when your change makes a test hold,
 contradict the ontology, or no longer follow. `termloom readiness` and readiness for the *ontology* stage
 ask that every test card holds. The
-module's page on the website lists the tests with their outcome and why.
+module's *How far it is* page on the website (`m/<module>/progress.html`) lists the tests with their outcome and why.
 
 ## How far the checks go
 

@@ -164,17 +164,20 @@ def test_the_website_shows_it(config, tmp_path):
 
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()
-    page = (out / "m" / "fleet.html").read_text()
+    page = (out / "m" / "fleet" / "progress.html").read_text()
     assert "Ready for data and AI: <strong>94%</strong> · 3 of 4" in page
     assert "The module has guidance, within its budget <span class=\"muted small\">· no guidance yet</span>" in page
     # A gap count opens the editor's Find and filter (the site has the editor: the project is on GitHub).
-    link = next(x for x in page.split('href="')[1:] if x.startswith("../edit/#facets="))
-    state = json.loads(unquote(link[len("../edit/#facets="):link.index('"')]))
+    link = next(x for x in page.split('href="')[1:] if x.startswith("../../edit/#facets="))
+    state = json.loads(unquote(link[len("../../edit/#facets="):link.index('"')]))
     assert state == {"title": "Fleet: not approved", "filters": {"module": ["fleet"], "ready": ["approved"]}}
     # Branches: Vehicle's has a term that isn't ready (Van); Driver's is ready.
     branches = page[page.index("<h2>Branches"):]
     assert "Vehicle</a> <span class=\"muted small\">1 not ready" in branches.replace("\n", "")
     assert "ready for data and AI: 94%" in (out / "index.html").read_text()
+    overview = (out / "progress.html").read_text()  # the home page links here, not to the JSON
+    assert 'href="m/fleet/progress.html">Fleet</a>' in overview and "94%" in overview
+    assert 'href="fleet/progress.html"' in (out / "m" / "fleet.html").read_text()
     data = json.loads((out / "api" / "readiness.json").read_text())
     assert data["score"] == 0.939 and data["entities"][T + "van"] == ["approved"] and data["met"] is None
     assert json.loads((out / "api" / "index.json").read_text())["readiness"] == "api/readiness.json"

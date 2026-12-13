@@ -71,7 +71,7 @@ Add a SPARQL query that answers the question, and what you expect:
 
 `termloom validate` runs every query (rule `competency-question`): a question that isn't answered
 as expected is a warning, and a query that can't run is an error. `termloom readiness` and the
-module's page show each question as answered (✓), not answered (✗), failing (!) or without a query
+module's *How far it is* page on the website show each question as answered (✓), not answered (✗), failing (!) or without a query
 yet (–).
 
 The same file holds the module's [test cards](test-cards.md): plain sentences about what the

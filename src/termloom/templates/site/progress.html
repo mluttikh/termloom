@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import stage_bar %}
+{% block title %}How far the vocabulary is · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › How far it is</nav>
+<h1>How far the vocabulary is</h1>
+<p class="lead">Each module climbs its own ladder, from agreed names to data that answers questions.{% if ai_score is not none %} Ready for data and AI, over all modules: <strong>{{ (ai_score * 100)|round|int }}%</strong> of the checks pass.{% endif %}</p>
+<table class="progress-table">
+  <thead><tr><th>Module</th><th>Stage</th><th>Ready for the next stage</th><th>Ready for data and AI</th></tr></thead>
+  <tbody>
+  {% for item in modules %}{% set m = item.module %}{% set a = ai_modules[m.id] %}{% set r = ready[m.id] %}
+    <tr>
+      <td><a href="m/{{ m.id }}/progress.html">{{ m.title }}</a><br><span class="muted small">{{ item.count }} terms</span></td>
+      <td>{{ stage_bar(m, stages) }}<strong>{{ m.stage_label }}</strong><br><span class="muted small">{{ stage_help[m.stage] }}</span></td>
+      <td>{% if r and r.next %}{% if r.ready %}Yes: {{ stages[r.next] }}{% else %}{{ r.checks | rejectattr("ok") | rejectattr("advice") | list | length }} to do for {{ stages[r.next] }}{% endif %}{% else %}<span class="muted">Last stage</span>{% endif %}</td>
+      <td>{% if a and a.total %}{{ (a.score * 100)|round|int }}% <span class="muted small">· {{ a.ready }} of {{ a.total }}</span>{% else %}<span class="muted">Not checked</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted small">For machines: <a href="api/readiness.json">api/readiness.json</a>.</p>
+{% endblock %}

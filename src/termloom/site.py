@@ -26,7 +26,7 @@ from rdflib.namespace import OWL, RDF, RDFS, SKOS
 from . import __version__
 from .codes import codes_of
 from .guidance import to_html as guidance_html
-from .config import CONFIG_FILE, STAGES, Config, Module
+from .config import CONFIG_FILE, STAGE_HELP, STAGES, Config, Module
 from .history import contributors, project_history
 from .packs import essentials
 from .project import SITE_MARKER, LoadedProject, is_tombstone, status_of
@@ -179,8 +179,8 @@ NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictur
 def nav_current(target: str, ctx: dict) -> str:
     """The menu item of the page at `target` (marked in the menu): "m:<module>" for a module's pages and its
     terms', or a page's key (map, network, pictures, data, reviews), or ""."""
-    if target.startswith("m/"):
-        return "m:" + Path(target).stem
+    if target.startswith("m/"):  # m/<id>.html, and m/<id>/progress.html
+        return "m:" + target[2:].split("/")[0].removesuffix(".html")
     module = getattr(ctx.get("c"), "module", None) or ctx.get("module")
     if module is not None and getattr(module, "id", None):
         return f"m:{module.id}"
@@ -392,14 +392,14 @@ class SiteBuilder:
             v.range = [self.in_words(r, root) for r in sorted(g.objects(s, RDFS.range), key=str)]
         return v
 
-    def test_cards(self) -> dict[str, list[dict]]:
+    def test_cards(self, root: str = "../../") -> dict[str, list[dict]]:
         """Per module, its test cards as the engine checked them (editor/testcards.js), each step of the why linked
-        to the page of what it is about."""
+        to the page of what it is about (from a module's progress page: `root`)."""
         from .engine import analyze
 
         out: dict[str, list[dict]] = {}
         for r in analyze(self.p).get("tests", []):
-            why = [{"text": w["text"], "url": self.ref(URIRef(w["focus"]), "../").url if w.get("focus") else ""} for w in r["why"]]
+            why = [{"text": w["text"], "url": self.ref(URIRef(w["focus"]), root).url if w.get("focus") else ""} for w in r["why"]]
             out.setdefault(r["module"], []).append({**r, "why": why})
         return out
 
@@ -480,7 +480,7 @@ class SiteBuilder:
         checks = [{**c, "n": m["gaps"][c["key"]], "names": m["items"][c["key"]],
                    "href": link([c["key"]], c["gap"]) if m["gaps"][c["key"]] and not c.get("module") else ""}
                   for c in ai["checks"]]
-        branches = [{"ref": node.ref, "missing": ai["branches"].get(node.ref.iri, 0)
+        branches = [{"ref": self.ref(URIRef(node.ref.iri), root), "missing": ai["branches"].get(node.ref.iri, 0)
                      + (1 if node.ref.iri in ai["entities"] else 0)} for node in tree]
         # A retired top term isn't checked: it shows only when something below it isn't ready.
         branches = [b for b in branches if b["ref"].iri in ai["assessed"] or b["missing"]]
@@ -600,7 +600,7 @@ class SiteBuilder:
         depth = target.count("/")
         root = "../" * depth
         html_text = self.env.get_template(template).render(
-            cfg=self.cfg, root=root, stages=STAGES, version=self.version, tool_version=__version__, asset_v=code_version(),
+            cfg=self.cfg, root=root, stages=STAGES, stage_help=STAGE_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures),
             has_data=bool(self.datasite),
             built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
@@ -650,6 +650,11 @@ class SiteBuilder:
         self.render("index.html", "index.html", modules=modules, total=len(views),
                     n_classes=len(self.classes), n_properties=len(self.properties), downloads=downloads,
                     ai_score=ai["score"])
+        # How far the vocabulary is: each module's stage and readiness for data and AI, for people (the
+        # home page links here; api/readiness.json says the same for machines).
+        self.render("progress.html", "progress.html", modules=modules, ai_score=ai["score"],
+                    ai_modules={m["module"].id: ai["modules"].get(m["module"].id) for m in modules},
+                    ready={m["module"].id: ready.get(m["module"].id) for m in modules})
         cards = self.test_cards()
         from .spreadsheet import column_help, export, write_xlsx
 
@@ -662,8 +667,12 @@ class SiteBuilder:
             inds = sorted((o for o in onto.values() if o.kind == "individual" and o.module and o.module.id == m.id),
                           key=lambda o: o.label.lower())
             tree = self.tree(m, "../")
+            # The module's page is for readers; how far it is (stage, readiness, questions, test cards) is a
+            # page of its own, for its steward and the people who help.
+            self.render("module-progress.html", f"m/{m.id}/progress.html", module=m, count=item["count"],
+                        ai=self.module_ai_readiness(ai, m, "../../", tree), readiness=ready.get(m.id),
+                        questions=questions.get(m.id, []), tests=cards.get(m.id, []))
             self.render("module.html", f"m/{m.id}.html", module=m, tree=tree, count=item["count"],
-                        ai=self.module_ai_readiness(ai, m, "../", tree), readiness=ready.get(m.id), questions=questions.get(m.id, []), tests=cards.get(m.id, []),
                         answers=answered_questions(questions.get(m.id, [])),
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         guidance=guidance_html(self.guidance().get(m.id, "")),

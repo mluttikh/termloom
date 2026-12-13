@@ -418,3 +418,17 @@ table.data-columns tr:target { background: var(--warn-soft); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 html { scroll-padding-top: 80px; }
 .copy, .btn, .nav-menu > summary, [data-tree] { min-height: 24px; }
+
+/* A module's Ontology section, folded for readers (module.html). */
+details.onto-more { margin: 28px 0 12px; }
+details.onto-more > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+details.onto-more > summary::-webkit-details-marker { display: none; }
+details.onto-more > summary::before { content: "▸"; color: var(--muted); }
+details.onto-more[open] > summary::before { content: "▾"; }
+details.onto-more > summary h2 { display: inline; margin: 0; }
+/* How far the vocabulary is (progress.html). */
+.progress-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+.progress-table th, .progress-table td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.progress-table th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.progress-table .stage-bar { margin: 0 0 6px; max-width: 180px; }
+@media (max-width: 860px) { .progress-table { display: block; overflow-x: auto; } }
