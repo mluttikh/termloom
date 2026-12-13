@@ -108,6 +108,10 @@ when they do.
   page links to GitHub's token form with the name and permissions filled in, says in plain words
   what each permission lets the editor do, and checks a pasted token before keeping it: not
   accepted, can't see the repository, or the account can't write to it.
+- **Big modules open quickly in the table view and on the board.** Measured on 5,000 terms: the
+  table view took over two seconds and now shows 200 rows at a time (0.2 s), the board took a second
+  and now shows 50 cards per column (under 0.1 s), each with *Show more*. The tree, the module page
+  and the map were already quick.
 
 ### Fixed
 

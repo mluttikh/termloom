@@ -22,6 +22,13 @@ left where they are; [`termloom tidy`](tidy.md) gives their terms files of their
 
 The editor on the website asks GitHub for files folder by folder, so it stays quick with sub-folders.
 
+## In the editor
+
+Measured on a module of 5,000 terms: the tree draws only the rows in view, the module page and the
+map open at once, and the checks run in the background (a few seconds, the first time) without
+holding up the page. The **table view** shows 200 rows at a time and the **board** 50 cards per
+column, each with *Show more*; to work on a part of a big module, use *Find and filter* instead.
+
 ## Splitting a module
 
 A module is also a unit of ownership: one steward, one section of the website, one review campaign at

@@ -520,3 +520,4 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-help { float: right; margin-left: 12px; font-size: 0.85rem; font-weight: 400; }
 .ed-fold > summary .ed-help { float: none; margin-left: auto; }
 .ed-content h1 .ed-help { font-size: 0.9rem; position: relative; top: 0.6em; }
+.ed-more { margin: 10px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

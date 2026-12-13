@@ -2661,6 +2661,9 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
 
 // -- the table ---------------------------------------------------------------------------------------
 
+const TABLE_PAGE = 200; // rows of the table view drawn at a time
+const BOARD_PAGE = 50; // cards per board column drawn at a time
+
 function renderTable(moduleId) {
   renderTree();
   const m = S.modules.find((x) => x.id === moduleId);
@@ -2684,7 +2687,9 @@ function renderTable(moduleId) {
     saveBtn.textContent = n ? `Save ${n} change${n > 1 ? "s" : ""}` : "Save changes";
     editor = n ? { dirty: true, form: { labels: { [lang]: `${n} row(s) in the table` } } } : null;
   };
-  const tbody = h("tbody", {}, order.map(({ iri: i, depth }) => {
+  // A big module's rows are drawn 200 at a time (5,000 at once took seconds): rows that were never
+  // shown can't have changed, so saving only looks at the drawn ones.
+  const makeRow = ({ iri: i, depth }) => {
     const t = V.terms.get(i);
     const values = {
       label: t.labels[lang] || "",
@@ -2708,7 +2713,18 @@ function renderTable(moduleId) {
     row.tr.lastChild.append(row.msg);
     rows.push(row);
     return row.tr;
-  }));
+  };
+  const tbody = h("tbody", {});
+  const moreBox = h("p", { class: "ed-more" });
+  const showMore = (n = TABLE_PAGE) => {
+    tbody.append(...order.slice(rows.length, rows.length + n).map(makeRow));
+    const left = order.length - rows.length;
+    moreBox.replaceChildren(...(left ? [
+      h("span", { class: "muted" }, `Showing ${rows.length.toLocaleString("en")} of ${order.length.toLocaleString("en")} terms. `),
+      h("button", { class: "ed-btn", type: "button", onclick: () => showMore() }, `Show ${Math.min(left, TABLE_PAGE)} more`), " ",
+      h("a", { href: "#" + facetHash({ title: `${m.title}: all terms`, filters: { module: [moduleId] } }) }, "Find and filter instead")] : []));
+  };
+  showMore();
 
   async function saveRows() {
     const todo = rows.filter((r) => r.dirty);
@@ -2765,6 +2781,7 @@ function renderTable(moduleId) {
     datalist,
     h("div", { class: "ed-table-wrap" }, h("table", { class: "ed-table" },
       h("thead", {}, h("tr", {}, ["Name", "Other names", "Definition", "Broader term", "Status"].map((x) => h("th", {}, x)))), tbody)),
+    moreBox,
     ro ? h("p", { class: "muted" }, "Viewing only.") : h("div", { class: "ed-actions" }, saveBtn, status),
     sheetSection(moduleId));
 }
@@ -3261,7 +3278,20 @@ function renderBoard(moduleId) {
     ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over"); const i = e.dataTransfer.getData("text/plain"); if (i && V.terms.get(i)?.status !== k) setStatus(i, k); } },
     h("h2", {}, title, " ", h("span", { class: "muted small" }, String(list.length))),
     h("p", { class: "small muted" }, STATUS_HELP[k] || "Without a status."),
-    h("ul", {}, list.map(card)));
+    pagedCards(list));
+  // A column shows 50 cards at a time; dragging onto a column works whatever it shows.
+  const pagedCards = (list) => {
+    const ul = h("ul", {});
+    const more = h("p", { class: "ed-more" });
+    let shown = 0;
+    const step = () => {
+      ul.append(...list.slice(shown, shown + BOARD_PAGE).map(card));
+      shown = Math.min(list.length, shown + BOARD_PAGE);
+      more.replaceChildren(...(shown < list.length ? [h("button", { class: "ed-btn", type: "button", onclick: step }, `Show ${Math.min(BOARD_PAGE, list.length - shown)} more of ${list.length.toLocaleString("en")}`)] : []));
+    };
+    step();
+    return h("div", {}, ul, more);
+  };
   $("#ed-content").replaceChildren(
     h("h1", {}, `${m.title}: by status`),
     h("p", { class: "ed-sub" }, canWrite ? "Drag a term to another column, or choose its status on the card, to change it. Each change is saved at once. " : "",
