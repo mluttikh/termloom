@@ -114,6 +114,11 @@ when they do.
   and the map were already quick.
 
 ### Fixed
+- The editor's Workspace: a count of a thousand or more no longer runs into the text beside it, and
+  is written with a thousands separator (*5,000*).
+- When the editor's checks fail once (the background worker stopped), they are tried again, and the
+  next page tries afresh instead of saying they couldn't be worked out until the page was reloaded.
+  The reason is written to the browser's console.
 
 - **No more new pages with old styles after a publish.** The website now asks for its stylesheet and
   scripts with the build's code version (`assets/style.css?v=…`). A browser that kept the old ones

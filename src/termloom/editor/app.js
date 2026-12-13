@@ -1099,26 +1099,39 @@ function projectChecks() {
   const shapeDirs = ((S.shapes && S.shapes.dirs) || []).map((d) => d + "/");
   const files = {};
   for (const [p, f] of V.files) if (!shapeDirs.some((d) => p.startsWith(d))) files[p] = f.text;
-  const promise = new Promise((resolve) => {
+  const payload = { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance };
+  // One try in the worker; null when it fails (said in the console, so it can be looked into). A worker
+  // that crashed is replaced, and a failure is tried once more before the page says so.
+  const once = () => new Promise((resolve) => {
     try {
-      if (!checksWorker) {
-        checksWorker = new Worker("checks-worker.js", { type: "module" });
-        checksWorker.onerror = () => { checksWorker = null; resolve(null); };
-      }
+      if (!checksWorker) checksWorker = new Worker("checks-worker.js", { type: "module" });
+      const worker = checksWorker;
       const id = `${Date.now()}-${Math.random()}`;
-      const answer = (e) => {
-        if (e.data.id !== id) return;
-        checksWorker.removeEventListener("message", answer);
-        resolve(e.data.error ? null : e.data.result);
+      const done = (result, why) => {
+        worker.removeEventListener("message", answer);
+        worker.removeEventListener("error", crashed);
+        if (why) console.warn(`termloom: the checks could not run: ${why}`);
+        resolve(result);
       };
-      checksWorker.addEventListener("message", answer);
-      checksWorker.postMessage({ id, payload: { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance } });
-    } catch {
+      const answer = (e) => { if (e.data.id === id) done(e.data.error ? null : e.data.result, e.data.error); };
+      const crashed = (e) => {
+        if (checksWorker === worker) { worker.terminate(); checksWorker = null; }
+        done(null, (e && e.message) || "the worker stopped");
+      };
+      worker.addEventListener("message", answer);
+      worker.addEventListener("error", crashed);
+      worker.postMessage({ id, payload });
+    } catch (err) {
+      console.warn(`termloom: the checks could not run: ${err.message || err}`);
       resolve(null);
     }
   });
+  const promise = once().then((result) => (result === null ? once() : result));
   const run = { version: V.version, promise };
-  promise.then((result) => { run.result = result; }); // for what needs it at once: the Ready for AI facet
+  promise.then((result) => {
+    run.result = result; // for what needs it at once: the Ready for AI facet
+    if (result === null && checksRun === run) checksRun = null; // not kept: the next page tries again
+  });
   checksRun = run;
   return promise;
 }
@@ -1192,7 +1205,7 @@ function renderWelcome() {
     const rows = currentRows(issues);
     const { queues: qs, rules: rq } = queues(rows, rules, { languages: S.languages });
     const card = (q) => h("a", { class: ["ed-queue", q.count ? "" : "empty", q.severity || ""].join(" ").trim(), href: "#" + facetHash({ title: q.title, filters: q.filters }) },
-      h("span", { class: "ed-queue-n" }, String(q.count)), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
+      h("span", { class: "ed-queue-n" }, q.count.toLocaleString("en")), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
     todo.removeAttribute("aria-busy");
     todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card),
       ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
