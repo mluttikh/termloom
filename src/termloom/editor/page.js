@@ -455,6 +455,9 @@ export function pageHtml(d, ctx) {
   out.push(`<nav class="crumbs" aria-label="${d.paths.length > 1 ? `Where it sits (it has ${d.paths.length} broader ones)` : "Where it sits"}">`
     + paths.map((p) => `<div>${[...crumbStart, ...p.map(link)].join(" › ")}</div>`).join("") + "</nav>");
 
+  // The page in three parts: a card with what most readers need (name, status, definition, other names,
+  // In short); then how to use it; then reference, lighter and partly folded.
+  out.push('<div class="card-top">');
   const [title, titleLang] = pick(d.labels);
   out.push(`<p class="kind">${esc(PAGE_KINDS[d.kind] || "Property")}</p>`);
   out.push(`<h1${langAttr(titleLang)}>${esc(title || d.id)}${status}</h1>`);
@@ -493,10 +496,11 @@ export function pageHtml(d, ctx) {
     const where = [...(mine ? ["How to use, below"] : []), ...new Set(others)];
     out.push(`<p class="hatnote">Not to be confused with ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0]}. <span class="muted small">See ${esc(where.join("; "))}.</span></p>`);
   }
-  if (d.summary.length) out.push(summaryHtml(d, ctx));
   const [syns, synLang] = pick(d.synonyms);
   if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Other names", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
-  if (d.codes && d.codes.length) out.push(`<p>${label(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)))}</p>`);
+  if (d.summary.length) out.push(summaryHtml(d, ctx));
+  out.push("</div>");
+  out.push(`<div class="part part-use"><p class="part-head">Using this ${esc(w)}</p>`);
   // How to use it: what it covers (scope) and the usage rules, with the names of other terms in them linked.
   const [scope, scopeLang] = pick(d.scope);
   const [rules, rulesLang] = pick(d.usage);
@@ -539,23 +543,36 @@ export function pageHtml(d, ctx) {
     else propertyHtml(d, out, { link, links, parts });
   }
 
-  if (d.usedBy.length) out.push(usedByHtml(d, ctx));
+  const ask = [...d.experts.map((x) => `<a href="${esc(x.iri)}" rel="noopener">${esc(x.handle)}</a> (expert)`),
+    ...(d.module && d.module.steward ? [`${stewardHref(d.module.steward, V.s.githubWeb) ? `<a href="${esc(stewardHref(d.module.steward, V.s.githubWeb))}" rel="noopener">${esc(d.module.steward)}</a>` : esc(d.module.steward)} (steward of ${esc(d.module.title)})`] : [])];
+  if (ctx.slots?.inData) out.push(ctx.slots.inData); // the website: where data uses it
+  if (d.experts.length) out.push(`<p class="ask" id="ask">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
+  else if (ask.length) out.push(`<p class="ask muted small" id="ask">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
+  out.push("</div>");
+
+  // Reference: looked up now and then. A long section is folded to its heading and a count.
+  const fold = (title, count, body, open) => (open
+    ? `<h2>${title}</h2>${body}`
+    : `<details class="ref-fold"><summary><h2>${title}</h2> <span class="muted small">${esc(count)}</span></summary>${body}</details>`);
+  out.push('<div class="part part-ref"><p class="part-head">Reference</p>');
+  if (d.codes && d.codes.length) out.push(`<p>${label(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)))}</p>`);
+  if (d.usedBy.length) {
+    const n = d.usedBy.reduce((s, u) => s + u.keys.length, 0);
+    out.push(fold("Used by", `${n} place${n === 1 ? "" : "s"}`, usedByHtml(d, ctx, { heading: false }), n <= 8));
+  }
 
   const languages = (ctx.languages || V.s.languages || []).filter((l) => d.labels[l] || d.definitions[l]);
   if (languages.length > 1) {
     const syn = (l) => (d.synonyms[l] || []).join(", ");
-    out.push(`<h2>Other languages</h2><table class="langs"><thead><tr><th>Language</th><th>Name</th>${d.kind === "term" ? "<th>Other names</th>" : ""}<th>Definition</th></tr></thead><tbody>`
+    out.push(fold("Other languages", languages.filter((l) => l !== lang).map(langName).join(", "),
+      `<table class="langs"><thead><tr><th>Language</th><th>Name</th>${d.kind === "term" ? "<th>Other names</th>" : ""}<th>Definition</th></tr></thead><tbody>`
       + languages.map((l) => `<tr><td>${esc(langName(l))}</td><td lang="${esc(l)}">${esc(d.labels[l] || "")}</td>${d.kind === "term" ? `<td lang="${esc(l)}">${esc(syn(l))}</td>` : ""}<td lang="${esc(l)}">${esc(d.definitions[l] || "")}</td></tr>`).join("")
-      + "</tbody></table>");
+      + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {
     out.push(`<h2>Links to other vocabularies</h2><ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(m.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a></li>`).join("")}</ul>`);
   }
   if (d.notes.length) out.push(`<h2>Notes</h2><ul>${d.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`);
-  const ask = [...d.experts.map((x) => `<a href="${esc(x.iri)}" rel="noopener">${esc(x.handle)}</a> (expert)`),
-    ...(d.module && d.module.steward ? [`${stewardHref(d.module.steward, V.s.githubWeb) ? `<a href="${esc(stewardHref(d.module.steward, V.s.githubWeb))}" rel="noopener">${esc(d.module.steward)}</a>` : esc(d.module.steward)} (steward of ${esc(d.module.title)})`] : [])];
-  if (d.experts.length) out.push(`<p class="ask" id="ask">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
-  else if (ask.length) out.push(`<p class="ask muted small" id="ask">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
   if (ctx.history) out.push(historyHtml(ctx.history, ctx.historyMore));
 
   out.push('<details class="expert"><summary>Technical details</summary>'
@@ -564,6 +581,7 @@ export function pageHtml(d, ctx) {
     + (ctx.repo ? `<p><a href="${esc(ctx.repo.view)}">View on GitHub</a> · <a href="${esc(ctx.repo.history)}">Change history</a> · <a href="${esc(ctx.repo.edit)}">Edit file</a></p>` : "")
     + (ctx.source ? `<pre class="source"><code>${esc(ctx.source)}</code></pre>` : "")
     + "</details>");
+  out.push("</div>");
   return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
 }
 

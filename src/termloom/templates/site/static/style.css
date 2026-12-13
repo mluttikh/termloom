@@ -432,3 +432,19 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .progress-table th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .progress-table .stage-bar { margin: 0 0 6px; max-width: 180px; }
 @media (max-width: 860px) { .progress-table { display: block; overflow-x: auto; } }
+
+/* A term's page in three parts (editor/page.js pageHtml): the card, how to use it, reference. */
+.entity .card-top { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px 8px; margin: 8px 0 8px; }
+.entity .card-top > .kind { margin-top: 0; }
+.entity .card-top h1 { margin-top: 0.1em; }
+.entity .part { margin-top: 28px; }
+.entity .part-head { margin: 0 0 -0.6em; font-size: 0.8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.entity .part-ref { border-top: 1px solid var(--line); padding-top: 14px; color: var(--ink); }
+.entity .part-ref h2 { font-size: 1rem; margin-top: 1.4em; }
+.entity .part-ref .part-head + * { margin-top: 1.4em; }
+.entity details.ref-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; margin-top: 1.4em; }
+.entity details.ref-fold > summary::-webkit-details-marker { display: none; }
+.entity details.ref-fold > summary::before { content: "▸"; color: var(--muted); }
+.entity details.ref-fold[open] > summary::before { content: "▾"; }
+.entity details.ref-fold > summary h2 { margin: 0; }
+@media (max-width: 860px) { .entity .card-top { padding: 14px 14px 4px; } }

@@ -130,3 +130,21 @@ test("JSON-LD of a file: a node per subject, short IRIs, languages and datatypes
   assert.deepEqual(p1["@type"], ["owl:NamedIndividual", "to:Pallet"]);
   assert.deepEqual(p1["to:weight"], { "@value": "12.5", "@type": "xsd:decimal" });
 });
+
+test("a term's page comes in three parts: the card, how to use it, reference", () => {
+  const { V, O, ctx } = setup();
+  const html = pageHtml(entity(V, O, T + "pallet"), { ...ctx, slots: { inData: "<!--in-data-->" } });
+  const card = html.slice(html.indexOf('<div class="card-top">'), html.indexOf('<div class="part part-use">'));
+  assert.match(card, /<h1 lang="en">Pallet/);
+  assert.match(card, /class="definition"/);
+  assert.ok(card.indexOf("Other names") < card.indexOf('class="summary"'), "other names before In short");
+  const use = html.slice(html.indexOf('<div class="part part-use">'), html.indexOf('<div class="part part-ref">'));
+  assert.match(use, /Using this term/);
+  assert.match(use, /<h2>Examples<\/h2>/);
+  assert.match(use, /<h2>Connections<\/h2>/);
+  assert.match(use, /<!--in-data-->/); // the website's In the data goes here
+  const ref = html.slice(html.indexOf('<div class="part part-ref">'));
+  assert.match(ref, /Reference/);
+  assert.match(ref, /<h2>Other languages<\/h2>/); // two languages: open
+  assert.match(ref, /Technical details/);
+});

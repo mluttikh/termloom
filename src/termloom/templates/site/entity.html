@@ -11,8 +11,7 @@
    template adds what only the website has: the feedback panel, review campaigns and proposals. #}
 <div class="concept">
   <div>
-  {{ article }}
-  {% if in_data %}
+  {% set data_html %}{% if in_data %}
   <section class="in-data" aria-labelledby="data-title">
     <h2 id="data-title">In the data</h2>
     {% for d in in_data %}
@@ -22,7 +21,8 @@
     </ul>{% endif %}
     {% endfor %}
   </section>
-  {% endif %}
+  {% endif %}{% endset %}
+  {{ article }}{{ data_html }}{{ article_end }}
   </div>
 
   {#- Nothing to offer (no feedback set up, no reviews): no panel. `termloom build` says how to set it up. -#}

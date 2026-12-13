@@ -172,6 +172,10 @@ def badge(label: str, score: float | None, minimum: float | None = None) -> str:
             f'<text x="{a / 2}" y="14">{html.escape(label)}</text><text x="{a + b / 2}" y="14">{value}</text></g></svg>\n')
 
 
+# Where a term page's "In the data" goes (under Using this term): the page engine leaves this mark, and
+# entity.html puts the section there.
+IN_DATA = "<!--in-data-->"
+
 NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures",
              "data": "data", "reviews.html": "reviews", "r": "reviews"}
 
@@ -699,7 +703,9 @@ class SiteBuilder:
                 version, changed = (changes[0].sha[:7], _day(changes[0].date)) if changes else ("", "")
                 change = self.preview.by_subject.get(v.iri) if self.preview else None
                 reviews = [{"campaign": rc, "links": self.review_links(v, rc)} for rc in self.reviews_of.get(key, [])]
-                self.render("entity.html", v.url, c=v, article=Markup(page["html"] if page else ""),
+                # "In the data" goes where the page engine left its mark (under Using this term).
+                before, _, after = (page["html"] if page else "").partition(IN_DATA)
+                self.render("entity.html", v.url, c=v, article=Markup(before), article_end=Markup(after),
                             feedback=self.feedback_links(v, version), repo=self.repo_links(v), change=change,
                             reviews=reviews, what=WHAT.get(v.kind, "property"), page_version=version, page_changed=changed,
                             in_data=self.datasite.for_entity(str(key), "../"))
@@ -910,7 +916,7 @@ class SiteBuilder:
             top = self.env.get_template("what-changed.html").render(change=change) if change else ""
             return {"key": v.iri, "history": [c.to_dict() for c in self.history.get(v.file, [])],
                     "repo": self.repo_links(v) or None, "file": v.file,
-                    "slots": {"top": top, "afterDefinition": jump}}
+                    "slots": {"top": top, "afterDefinition": jump, "inData": IN_DATA}}
 
         keys = list(items)
         for i in range(0, len(keys), 500):

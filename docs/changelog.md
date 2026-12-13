@@ -93,6 +93,11 @@ when they do.
   cards are on `m/<module>/progress.html` (*How far it is*), linked from the stage. The home page's
   *ready for data and AI* links to a new *How far the vocabulary is* page (`progress.html`) instead of
   the JSON. Each stage name comes with a line saying what it means.
+- **A term's page reads as a card first.** At the top, a card with the name, status, who looks after
+  it, the definition, other names and *In short*. Then *Using this term*: how to use it, examples,
+  connections and where data uses it. Then *Reference*, lighter: codes, used by, other languages,
+  links, notes, history and technical details; a long *Used by* or a table of more than three
+  languages is folded to one line. The editor's Read mode shows the same.
 
 ### Fixed
 
