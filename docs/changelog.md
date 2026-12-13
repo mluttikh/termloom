@@ -5,6 +5,22 @@ when they do.
 
 ## Unreleased
 
+## 0.3.0 (2026-12-13)
+
+Easier to use, for the people who read the vocabulary and for those who edit it. A term's page now
+reads as a card first: name, status, definition and other names, then how to use the term, then
+reference. The editor's forms open with only the essentials, show each problem at its field, and add
+a term in a short side panel, also from the term pickers. One search box finds terms, classes and
+actions; the Workspace lists the terms opened recently; a move can be undone. Signing in with a token
+takes three guided steps, and big modules open quickly in the table view and on the board. The
+guides have pictures and a new page, *Your first five minutes*, for domain experts.
+
+Upgrading from 0.2: nothing in the files changes, so projects can stay on `termloom~=0.2.0`. To get
+the new website and editor, change the default `termloom~=…` in `.github/workflows/*.yml` to
+`termloom~=0.3.0` (or set the repository variable `TERMLOOM_SPEC`). A module's progress, its checks
+for the next stage and its readiness for data and AI moved from the module page to
+`m/<module>/progress.html`; a link to the old place opens the module page.
+
 ### Changed
 
 - **The website's menu stays on one line.** The links to the modules and pages that don't fit go under

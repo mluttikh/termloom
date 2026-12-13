@@ -262,8 +262,8 @@ token is stored anywhere. Once, a maintainer:
 
 Then, for each release:
 
-1. set `version` in `pyproject.toml` and move the *Unreleased* part of `docs/changelog.md` under a
-   heading with the version and date, and run `scripts/screens.py` (see [Screenshots](#screenshots)),
+1. set `version` in `pyproject.toml` and `__version__` in `src/termloom/__init__.py`, move the
+   *Unreleased* part of `docs/changelog.md` under a heading with the version and date, and run `scripts/screens.py` (see [Screenshots](#screenshots)),
    in a pull request;
 2. after it is merged, tag it and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
