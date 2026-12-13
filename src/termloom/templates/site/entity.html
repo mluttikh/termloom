@@ -66,14 +66,14 @@
     </details>
     {% elif bot %}<button type="button" class="btn" data-fb-open="change">Suggest a change</button>
     {% else %}<a class="btn" href="{{ feedback.change }}" target="_blank" rel="noopener">Suggest a change</a>{% endif %}
-    <p class="muted small">{% if bot %}A short form on this page; no account needed.{% else %}Opens a short form on GitHub with this {{ what }} already filled in.{% endif %} <a href="{{ root }}feedback.html">More about feedback</a></p>
+    <p class="muted small">{% if bot %}A short form on this page; no account needed.{% else %}Opens a short form on GitHub with this {{ what }} already filled in.{% endif %} <a href="{{ root }}feedback.html">How this works</a></p>
     </div>
     {% if bot %}<div class="no-js">{# the form needs JavaScript: GitHub's form instead, if there is one #}
     {% if feedback %}
     <a class="btn primary" href="{{ feedback.comment }}">Ask or comment</a>
     <a class="btn" href="{{ feedback.change }}">Suggest a change</a>
     {% if feedback.new %}<a class="btn" href="{{ feedback.new }}">Propose a narrower term</a>{% endif %}
-    <p class="muted small">Opens a short form on GitHub with this {{ what }} already filled in. <a href="{{ root }}feedback.html">More about feedback</a></p>
+    <p class="muted small">Opens a short form on GitHub with this {{ what }} already filled in. <a href="{{ root }}feedback.html">How this works</a></p>
     {% else %}
     <p class="muted small">The feedback form needs JavaScript in your browser. <a href="{{ root }}feedback.html">Other ways to give feedback</a></p>
     {% endif %}

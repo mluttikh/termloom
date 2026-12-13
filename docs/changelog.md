@@ -98,6 +98,12 @@ when they do.
   connections and where data uses it. Then *Reference*, lighter: codes, used by, other languages,
   links, notes, history and technical details; a long *Used by* or a table of more than three
   languages is folded to one line. The editor's Read mode shows the same.
+- **"How this works", in the same place everywhere.** In the editor, at the right of each form
+  section's heading and of the Workspace title, a link to the part of the guide that explains it. On
+  the website, the feedback panel and each review page link to the feedback page, which now also
+  explains reviews. A test checks every link leads to a page and heading that exist.
+- **[Your first five minutes](guides/first-five-minutes.md)**: five steps on the website for a
+  domain expert who has never seen it, linked from *Taking part*.
 
 ### Fixed
 

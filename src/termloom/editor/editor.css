@@ -510,3 +510,8 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-find { display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 260px; min-height: 34px; padding: 6px 10px; font: inherit; font-size: 0.9rem; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; cursor: text; text-align: left; }
 .ed-find:hover { border-color: var(--accent); }
 @media (max-width: 1000px) { .ed-find { min-width: 0; } .ed-find span { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+
+/* "How this works" (app.js addHelp): always at the right of a section's heading. */
+.ed-help { float: right; margin-left: 12px; font-size: 0.85rem; font-weight: 400; }
+.ed-fold > summary .ed-help { float: none; margin-left: auto; }
+.ed-content h1 .ed-help { font-size: 0.9rem; position: relative; top: 0.6em; }

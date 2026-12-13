@@ -51,7 +51,8 @@ always shown. Pick a module in the sidebar to see its stage and what it still ne
 open. The other sections show one line that says what they hold, such as *Codes · 1 code* or *Other
 languages · nl · fr missing*; click one to open it. A section you open stays open next time (kept in
 your browser), and a section with a problem opens by itself. The links under the title, or beside the
-form on a wide screen, jump to each section.
+form on a wide screen, jump to each section. **How this works**, at the right of a section's heading, opens
+the part of this guide (or the ontology guide) that explains it.
 
 The editor checks while you type: a missing name or definition, a name another term in the module
 already has, a loop in the hierarchy, related terms in the same branch, malformed links. Each problem

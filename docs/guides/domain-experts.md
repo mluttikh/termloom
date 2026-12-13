@@ -1,7 +1,8 @@
 # Taking part
 
 *This page is for the people who know the subject: you were asked to look at terms, comment on them,
-or review them. You don't need to know anything about ontologies or Git.*
+or review them. You don't need to know anything about ontologies or Git. New here? Start with
+[Your first five minutes](first-five-minutes.md).*
 
 ## What the website is
 

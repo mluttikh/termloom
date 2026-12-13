@@ -11,7 +11,8 @@
   <p class="rv-open">{% if campaign.deadline %}<strong>Please respond by {{ campaign.deadline|day }}.</strong> {% endif %}
     {% if campaign.cards %}Answer each question below with <em>Yes</em>, <em>No</em> or <em>Not sure</em>; a comment is welcome, but not needed.
     {% else %}Read each term below. If it is right, click <em>Looks good</em>; if not, click <em>Needs a change</em> and say what should be different.{% endif %}
-    {% if not cfg.feedback.enabled %}Each button opens a short form on GitHub with everything filled in; submit it to send your verdict.{% endif %}</p>
+    {% if not cfg.feedback.enabled %}Each button opens a short form on GitHub with everything filled in; submit it to send your verdict.{% endif %}
+    <a href="{{ root }}feedback.html#reviews">How this works</a></p>
   {% set questions = items|sum(attribute="cards", start=[])|length if campaign.cards else 0 %}
   <p class="rv-progress muted" data-rv-progress="{{ campaign.id }}" data-total="{{ questions or items|length }}" data-unit="{{ 'questions' if questions else 'terms' }}" hidden></p>
   {% endif %}

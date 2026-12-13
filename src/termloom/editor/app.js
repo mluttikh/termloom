@@ -89,7 +89,8 @@ function sectionIndex() {
   const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const targets = heads.map((hd) => {
     const sec = hd.closest(".ed-section");
-    const label = (hd.querySelector("h2") || hd).textContent.replace(/^[▸▾\s]+/, "").trim();
+    const label = [...(hd.querySelector("h2") || hd).childNodes].filter((n) => !n.classList?.contains("ed-help")) // not "How this works"
+      .map((n) => n.textContent).join("").replace(/^[▸▾\s]+/, "").trim();
     if (!sec.id) sec.id = slug(label);
     return { sec, label };
   });
@@ -110,6 +111,36 @@ function sectionIndex() {
  * essentials stay open. A section opens on click and stays open next time (kept in this browser), and opens
  * by itself when it has a problem (updateFormState). summaries: {section title: () => text}; the sections
  * named there are the ones folded. */
+/** termloom's guides, and which part of them explains each section of the forms (addHelp). */
+const DOCS = "https://mluttikh.github.io/termloom/";
+const HELP = {
+  "Name and definition": "guides/stewards/editor/#the-definition-assistant",
+  "How to use": "guides/stewards/usage-rules/",
+  Codes: "guides/stewards/editor/#codes",
+  Connections: "guides/stewards/editor/#connections-the-picture",
+  "In the ontology": "concepts/terms-and-classes/",
+  "Used by": "guides/engineers/data/",
+  "Links to other vocabularies": "guides/stewards/editor/#link-terms-to-other-vocabularies",
+  Status: "concepts/statuses/",
+  "Place among the classes": "guides/engineers/ontology/#add-classes-for-your-terms",
+  Rules: "guides/engineers/ontology/#add-rules",
+  "Full definition": "guides/engineers/ontology/#full-definitions",
+  Identity: "guides/engineers/ontology/#keys-and-kinds-without-overlap",
+  Individuals: "guides/engineers/ontology/#add-individuals",
+  "Checks on data": "guides/engineers/shacl/",
+  Workspace: "guides/stewards/editor/#the-workspace",
+};
+const helpLink = (key) => (HELP[key] ? h("a", { class: "ed-help", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "How this works") : null);
+/** "How this works", in the same place on every section that has a guide: at the right of its heading. */
+function addHelp(formEl) {
+  for (const head of formEl.querySelectorAll(":scope > section.ed-section > h2, :scope > details.ed-fold > summary > h2")) {
+    const link = helpLink(head.textContent);
+    if (!link) continue;
+    if (head.parentElement.tagName === "SUMMARY") head.parentElement.append(link);
+    else head.append(link);
+  }
+}
+
 const FOLD_KEY = "termloom.editor.open";
 function openedSections() {
   try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY)) || []); } catch { return new Set(); }
@@ -1139,7 +1170,7 @@ function renderWelcome() {
   const saved = h("div", {});
   const wait = h("div", {});
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" },
-    h("h1", {}, "Workspace"),
+    h("h1", {}, "Workspace", helpLink("Workspace")),
     h("p", { class: "ed-sub" }, "What needs doing, the saved views and the modules. Press ", h("kbd", {}, `${MOD}K`), " to find anything. ",
       !B ? "Sign in to make changes." : B.kind === "github"
         ? "What you save is your own draft, which only you see; nothing changes in the published vocabulary until you submit it for review and a maintainer accepts it."
@@ -1950,6 +1981,7 @@ function renderForm() {
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
+  addHelp($(".ed-form"));
   trackVisits($(".ed-form"));
   const hint = $(".ed-form [data-field=status] + .ed-hint");
   hint.textContent = statusHelp[form.status] || "";
@@ -3721,6 +3753,7 @@ function renderItemForm() {
           { label: "Copy link", run: copyLink },
           { label: `Delete ${what(form.kind)}…`, run: askDeleteItem, danger: true }]))));
   foldSections($(".ed-form"), itemSummaries(form, others));
+  addHelp($(".ed-form"));
   trackVisits($(".ed-form"));
   updateFormState();
   renderTree();

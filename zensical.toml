@@ -65,6 +65,7 @@ nav = [
       "guides/admins/feedback-bot.md",
     ] },
     { "Domain experts" = [
+      "guides/first-five-minutes.md",
       "guides/domain-experts.md",
     ] },
   ] },

@@ -38,4 +38,6 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 
 ## Domain experts
 
+- [Your first five minutes](first-five-minutes.md): five steps on the website, for someone who has
+  never seen it.
 - [Taking part](domain-experts.md): the page to send to the people you ask for feedback.

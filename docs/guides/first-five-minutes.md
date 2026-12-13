@@ -1,0 +1,26 @@
+# Your first five minutes
+
+*For the people who know the subject. Five steps on the website; no account, no Git, nothing to
+install.*
+
+1. **Find a word you use every day.** Type it in the search box at the top (or press `/`). The
+   website looks in names, other names and definitions, and forgives a typo. Nothing found? The
+   search offers to propose it as a new term.
+
+2. **Read its card.** At the top of the term's page: the name, how settled it is (*draft*,
+   *approved*, *deprecated*), who looks after it, the definition, the other names people use, and a
+   few sentences in plain words: *Pallet is a kind of Shipping unit.*
+
+3. **Check it against your work.** Under *Using this term*: what it covers, how your organisation
+   uses it, examples, and the terms next to it. Is that how you would explain it to a new colleague?
+
+4. **Say so.** On the right (on a phone, under *Is this right?*), **Ask or comment** if something is
+   unclear or wrong, or **Suggest a change** with your better wording. A short form opens with the
+   term filled in. The person who looks after the term answers, and you are credited when your
+   suggestion is used.
+
+5. **Help a review, if you were asked to.** A term under review shows **Looks good** and **Needs a
+   change**. One click per term is enough; add a sentence when something needs a change.
+
+That's all. [Taking part](domain-experts.md) has the details: what happens with your feedback,
+review campaigns, and how to look at a proposed change before it is accepted.
