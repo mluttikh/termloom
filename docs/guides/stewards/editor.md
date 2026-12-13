@@ -47,8 +47,17 @@ has names, synonyms, definitions and status; a taxonomy adds the broader term; a
 related terms and links; an ontology gets the *Ontology* tab. A field that a term already uses is
 always shown. Pick a module in the sidebar to see its stage and what it still needs for the next one.
 
+**The essentials are open, the rest folded.** *Name and definition*, *Connections* and *Status* are
+open. The other sections show one line that says what they hold, such as *Codes · 1 code* or *Other
+languages · nl · fr missing*; click one to open it. A section you open stays open next time (kept in
+your browser), and a section with a problem opens by itself. The links under the title, or beside the
+form on a wide screen, jump to each section.
+
 The editor checks while you type: a missing name or definition, a name another term in the module
-already has, a loop in the hierarchy, related terms in the same branch, malformed links. After you
+already has, a loop in the hierarchy, related terms in the same branch, malformed links. Each problem
+shows under its field once you leave the field, and the line above *Save* links to them. When an
+obvious fix exists, it is one click: a broader term that was deprecated offers the term that replaced
+it. If you save with problems, a box at the top lists them, each linked to its field. After you
 save, it checks the whole project with the same [rules](../../reference/validation-rules.md) as
 `termloom validate` and the pull request's checks, and says when what you saved has a problem. (The
 SHACL rules and competency questions run in the pull request's checks.)

@@ -71,6 +71,13 @@ when they do.
   no text is smaller than 0.8rem.
 - **Opened recently.** The Workspace lists the last eight terms and classes you opened, and the command
   palette offers them before you type.
+- **Shorter forms.** On a term's, class's or property's form only the essentials are open; the other
+  sections show one line saying what they hold (*Codes · 1 code*, *Other languages · nl · fr missing*)
+  and open on click. What you open stays open next time, and a section with a problem opens by itself.
+  On narrower screens the list of sections sits under the title.
+- **Problems next to their fields.** Each problem shows under its field once you leave it; the line
+  above *Save* links to them. Saving with problems puts a linked summary at the top. A deprecated
+  broader term offers its replacement in one click.
 
 ### Fixed
 

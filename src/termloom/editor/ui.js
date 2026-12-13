@@ -19,7 +19,6 @@ export function h(tag, attrs = {}, ...children) {
 
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 
-/** A short message at the bottom that disappears by itself. */
 /** A short message at the bottom of the screen: at least five seconds, longer with an action (such as Undo),
  * paused while the pointer or focus is on it, and with a close button. Anything that must be acted on goes
  * in notice() instead. */

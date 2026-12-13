@@ -187,3 +187,17 @@ test("examples are a list per language: every one shows, and each is saved as it
   assert.match(said, /Example 2 has 301 characters/);
   assert.match(said, /6 examples: keep the 5 clearest/);
 });
+
+test("a retired broader term is pointed out, with its replacement as a one-click fix", () => {
+  const s = { ...settings, statuses: { ...settings.statuses, deprecated: "http://purl.org/adms/status/Deprecated" } };
+  const old = term("skid", "Skid").replace("skos:inScheme t:fleet .", "skos:inScheme t:fleet ;\n    <http://www.w3.org/ns/adms#status> <http://purl.org/adms/status/Deprecated> ;\n    <http://purl.org/dc/terms/isReplacedBy> t:pallet .");
+  const V = new Vocabulary(s, { "vocab/fleet/skid.ttl": old, "vocab/fleet/pallet.ttl": term("pallet", "Pallet") });
+  const form = V.newForm("fleet", [BASE + "skid"]);
+  form.labels.en = "Block skid";
+  const p = V.check(form, "block-skid").find((x) => x.field === "broader");
+  assert.equal(p.level, "warning");
+  assert.match(p.message, /Skid is deprecated\. Use "Pallet" instead\?/);
+  assert.deepEqual(p.fix, { label: "Use Pallet", field: "broader", from: BASE + "skid", to: BASE + "pallet" });
+  form.broader = [BASE + "pallet"];
+  assert.equal(V.check(form, "block-skid").filter((x) => x.field === "broader").length, 0);
+});

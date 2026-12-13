@@ -596,6 +596,13 @@ export class Vocabulary {
     if (form.broader.includes(self)) err("broader", "A term can't be its own broader term.");
     else if (this.ancestors(self, form.broader).has(self)) err("broader", "This would make a loop in the hierarchy.");
     for (const b of form.broader) if (!this.terms.has(b)) err("broader", `Unknown broader term: ${b}`);
+    for (const b of form.broader) { // a retired broader term: say what replaced it, as a one-click fix
+      const old = this.terms.get(b);
+      if (!old || !["deprecated", "withdrawn"].includes(old.status)) continue;
+      const to = (old.replacedBy || []).find((r) => this.terms.has(r) && r !== self && !form.broader.includes(r));
+      warn("broader", `${this.label(b)} is ${old.status}.${to ? ` Use "${this.label(to)}" instead?` : " Choose another broader term."}`);
+      if (to) problems[problems.length - 1].fix = { label: `Use ${this.label(to)}`, field: "broader", from: b, to };
+    }
     const ancestors = this.ancestors(self, form.broader);
     for (const r of form.related) {
       if (ancestors.has(r) || this.ancestors(r).has(self)) warn("related", `${this.label(r)} is in the same branch; use "related" only for terms in other branches.`);

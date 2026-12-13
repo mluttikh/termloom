@@ -87,20 +87,51 @@ function sectionIndex() {
   const heads = form ? [...form.querySelectorAll(":scope > .ed-section > h2, :scope > details.ed-section > summary")] : [];
   if (heads.length < 4) return;
   const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const links = heads.map((hd) => {
+  const targets = heads.map((hd) => {
     const sec = hd.closest(".ed-section");
-    const label = hd.textContent.replace(/^[▸▾\s]+/, "").trim();
+    const label = (hd.querySelector("h2") || hd).textContent.replace(/^[▸▾\s]+/, "").trim();
     if (!sec.id) sec.id = slug(label);
-    return h("li", {}, h("a", { href: `#${sec.id}`, onclick: (e) => {
-      e.preventDefault();
-      if (sec.tagName === "DETAILS") sec.open = true;
-      sec.scrollIntoView({ behavior: "smooth", block: "start" });
-      sec.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
-    } }, label));
+    return { sec, label };
   });
+  const link = ({ sec, label }) => h("a", { href: `#${sec.id}`, onclick: (e) => {
+    e.preventDefault();
+    if (sec.tagName === "DETAILS") sec.open = true;
+    sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    sec.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
+  } }, label);
+  // Narrower screens: the same links as a compact list under the title (hidden where the column shows).
+  form.querySelector(":scope > .ed-sub")?.after(h("nav", { class: "ed-index-mini", "aria-label": "Jump to a section" }, targets.map(link)));
   content.append(h("nav", { class: "ed-index", "aria-label": "Sections of this form" },
-    h("p", { class: "ed-index-head" }, "On this page"), h("ul", {}, links)));
+    h("p", { class: "ed-index-head" }, "On this page"), h("ul", {}, targets.map((x) => h("li", {}, link(x))))));
   content.classList.add("with-index");
+}
+
+/** A form's less used sections, folded to one line that says what they hold ("Codes · 1 code"): only the
+ * essentials stay open. A section opens on click and stays open next time (kept in this browser), and opens
+ * by itself when it has a problem (updateFormState). summaries: {section title: () => text}; the sections
+ * named there are the ones folded. */
+const FOLD_KEY = "termloom.editor.open";
+function openedSections() {
+  try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY)) || []); } catch { return new Set(); }
+}
+function foldSections(formEl, summaries) {
+  const opened = openedSections();
+  for (const sec of [...formEl.querySelectorAll(":scope > section.ed-section")]) {
+    const head = sec.querySelector(":scope > h2");
+    const title = head && head.textContent;
+    if (!title || !summaries[title]) continue;
+    const say = h("span", { class: "ed-fold-sum" }, summaries[title]());
+    const summary = h("summary", {}, h("h2", {}, title), say);
+    const box = h("details", { class: "ed-section ed-fold", open: opened.has(title) });
+    box.refresh = () => { say.textContent = summaries[title](); };
+    summary.addEventListener("click", () => setTimeout(() => { // only what the person opens or closes is kept
+      const now = openedSections();
+      if (box.open) now.add(title); else now.delete(title);
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify([...now])); } catch { /* private mode */ }
+    }));
+    box.append(summary, ...[...sec.childNodes].filter((n) => n !== head));
+    sec.replaceWith(box);
+  }
 }
 
 // -- start ----------------------------------------------------------------------------------------
@@ -1831,6 +1862,8 @@ function renderForm() {
         form.isNew || !atStage(form.module, "taxonomy") ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`new=${form.module}&under=${encodeURIComponent(editor.id)}`) }, "+ Narrower term"),
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
+  foldSections($(".ed-form"), termSummaries(form, lang, others));
+  trackVisits($(".ed-form"));
   const hint = $(".ed-form [data-field=status] + .ed-hint");
   hint.textContent = statusHelp[form.status] || "";
   updateFormState();
@@ -1996,6 +2029,33 @@ function narrowerList(form) {
       : h("span", { class: "muted small" }, "None yet."));
 }
 
+/** What a term form's folded sections hold, in a few words (foldSections). */
+function termSummaries(form, lang, others) {
+  const has = (x) => (x || "").trim() !== "";
+  return {
+    "How to use": () => {
+      const parts = [has(form.scopeNotes[lang]) ? "scope" : "", (form.usage[lang] || []).length ? plural(form.usage[lang].length, "rule") : "",
+        (form.examples[lang] || []).length ? plural(form.examples[lang].length, "example") : ""].filter(Boolean);
+      return parts.length ? parts.join(" · ") : "empty · add its scope or usage rules";
+    },
+    Codes: () => (form.codes.length ? plural(form.codes.length, "code") : "none"),
+    "In the ontology": () => { const c = O.classesOfTerm(form.iri); return c.length ? `modelled by ${c.map((k) => O.name(k)).join(", ")}` : "no class yet"; },
+    "Used by": () => "where it is used: check before changing what it means",
+    "Other languages": () => others.map((l) => (has(form.labels[l]) ? l : `${l} missing`)).join(" · "),
+    "Links to other vocabularies": () => (form.links.length ? plural(form.links.length, "link") : "none"),
+  };
+}
+
+/** What a class's, property's or individual's folded sections hold (foldSections). */
+function itemSummaries(form, others) {
+  const has = (x) => (x || "").trim() !== "";
+  return {
+    "Other languages": () => others.map((l) => (has(form.labels[l]) ? l || "no language" : `${l || "no language"} missing`)).join(" · "),
+    "Also in the file": () => plural(form.kept.length, "statement"),
+    Individuals: () => "its members",
+  };
+}
+
 /** On a term's form: the classes that model it, and a button to add one. */
 function ontologySection(form, ro) {
   const classes = O.classesOfTerm(form.iri);
@@ -2019,20 +2079,82 @@ function similarWarning(form) {
     ". If so, add to that one instead of making a new one.")];
 }
 
+/** A problem's one-click fix (model.js check: {field, from, to}), such as a retired broader term replaced
+ * by the term that replaces it. */
+function applyFix(fix) {
+  const { form } = editor;
+  if (Array.isArray(form[fix.field])) form[fix.field] = form[fix.field].map((x) => (x === fix.from ? fix.to : x));
+  else if (form[fix.field] === fix.from) form[fix.field] = fix.to;
+  document.querySelector(`.ed-form [data-field="${fix.field}"] .ed-chips`)?.redraw?.();
+  markDirty();
+}
+
+/** A field counts as visited once focus leaves it: its errors show from then on (updateFormState). */
+function trackVisits(formEl) {
+  editor.touched = new Set();
+  formEl.addEventListener("focusout", (e) => {
+    const f = e.target.closest?.("[data-field]")?.dataset.field;
+    if (f && !editor.touched.has(f)) { editor.touched.add(f); updateFormState(); }
+  });
+}
+
 function updateFormState() {
   if (!editor || !editor.saveBtn) return;
   const problems = (editor.onto ? ontoProblems() : V.check(editor.form, editor.id)).filter((p) => editor.dirty || p.level === "error" || !editor.form.isNew);
   const shown = editor.dirty || editor.attempted ? problems : problems.filter((p) => p.level === "warning" && !editor.form.isNew);
-  editor.problemsEl.replaceChildren(...shown.map((p) => h("li", { class: p.level }, p.message)));
   const nameField = document.querySelector('.ed-form [data-field="label"]');
   if (nameField) { // under the name, where it is seen while the name is typed
     let box = nameField.parentElement.querySelector(":scope > .ed-similar-box");
     if (!box) { box = h("ul", { class: "ed-problems ed-similar-box", "aria-live": "polite" }); nameField.after(box); }
     box.replaceChildren(...similarWarning(editor.form));
   }
+  // Each problem under its field (linked with aria-describedby), the rest in the list above Save. A field's
+  // errors show once it was left or Save was tried, and then follow the typing.
+  const visible = (p) => editor.attempted || editor.touched?.has(p.field) || (p.level === "warning" && !editor.form.isNew);
+  document.querySelectorAll(".ed-form .ed-field-msg").forEach((x) => x.remove());
+  document.querySelectorAll(".ed-form [data-described]").forEach((x) => { x.removeAttribute("aria-describedby"); x.removeAttribute("data-described"); });
   document.querySelectorAll(".ed-form [aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
-  for (const p of shown.filter((x) => x.level === "error")) {
-    document.querySelector(`.ed-form [data-field="${p.field}"] :is(input, textarea, select)`)?.setAttribute("aria-invalid", "true");
+  const atField = [];
+  const elsewhere = [];
+  shown.forEach((p, n) => {
+    const el = p.field && document.querySelector(`.ed-form [data-field="${p.field}"]`);
+    if (!el || el.closest("[hidden]")) return elsewhere.push(p);
+    if (!visible(p)) return;
+    const msg = h("p", { class: `ed-field-msg ${p.level}`, id: `ed-msg-${n}` }, p.message,
+      p.fix && !editor.readOnly ? [" ", h("button", { type: "button", class: "ed-btn small", onclick: () => applyFix(p.fix) }, p.fix.label)] : null);
+    if (el.tagName === "LABEL") el.after(msg); else el.append(msg);
+    const control = el.querySelector("input, textarea, select");
+    if (control) { control.setAttribute("aria-describedby", msg.id); control.dataset.described = "1"; }
+    if (p.level === "error") control?.setAttribute("aria-invalid", "true");
+    atField.push({ p, el });
+  });
+  const fieldName = (el) => (el.querySelector(":scope > span")?.textContent || "").trim() || "a field";
+  const jump = (el) => h("a", { href: "#", onclick: (e) => {
+    e.preventDefault();
+    const box = el.closest("details"); if (box) box.open = true;
+    el.scrollIntoView({ block: "center" });
+    el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
+  } }, fieldName(el));
+  const worst = (list) => (list.some((p) => p.level === "error") ? "error" : list.some((p) => p.level === "warning") ? "warning" : "info");
+  editor.problemsEl.replaceChildren(...elsewhere.map((p) => h("li", { class: p.level }, p.message)),
+    atField.length ? h("li", { class: worst(atField.map((x) => x.p)) },
+      `${plural(atField.length, "note")} at ${atField.length === 1 ? "its field" : "their fields"}: `, ...atField.map(({ el }, i) => [i ? " · " : "", jump(el)])) : "");
+  // After Save was tried with errors: a summary at the top, with a link to each, which takes focus.
+  const errors = [...atField.filter((x) => x.p.level === "error"), ...elsewhere.filter((p) => p.level === "error").map((p) => ({ p, el: null }))];
+  if (editor.attempted && errors.length) { // updated in place, so that it keeps focus
+    const box = editor.errorSummaryEl?.isConnected ? editor.errorSummaryEl : h("div", { class: "ed-error-summary", role: "alert", tabindex: "-1" });
+    box.replaceChildren(h("h2", {}, `${plural(errors.length, "problem")} to fix before saving`),
+      h("ul", {}, errors.map(({ p, el }) => h("li", {}, el ? [jump(el), `: ${p.message}`] : p.message))));
+    if (!box.isConnected) ($(".ed-form > .ed-index-mini") || $(".ed-form > .ed-sub"))?.after(box);
+    editor.errorSummaryEl = box;
+  } else {
+    editor.errorSummaryEl?.remove();
+    editor.errorSummaryEl = null;
+  }
+  for (const box of document.querySelectorAll(".ed-form > details.ed-fold")) box.refresh();
+  for (const p of shown) { // a folded section with a problem opens by itself
+    const box = document.querySelector(`.ed-form [data-field="${p.field}"]`)?.closest("details.ed-fold");
+    if (box) box.open = true;
   }
   editor.saveBtn.disabled = !editor.dirty;
   editor.statusEl.textContent = editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri);
@@ -2108,7 +2230,8 @@ async function save() {
   if (problems.some((p) => p.level === "error")) {
     editor.dirty = true;
     updateFormState();
-    editor.problemsEl.scrollIntoView({ block: "center" });
+    (editor.errorSummaryEl || editor.problemsEl).scrollIntoView({ block: "center" });
+    editor.errorSummaryEl?.focus({ preventScroll: true });
     return;
   }
   const isNew = !!form.isNew;
@@ -2376,6 +2499,7 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
     ...(single && values().length ? [] : [input]), menu);
   }
   draw();
+  box.redraw = draw; // after a change made elsewhere, such as a one-click fix
   return box;
 }
 
@@ -3492,6 +3616,8 @@ function renderItemForm() {
           ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : { label: "Change identifier…", run: askRename },
           { label: "Copy link", run: copyLink },
           { label: `Delete ${what(form.kind)}…`, run: askDeleteItem, danger: true }]))));
+  foldSections($(".ed-form"), itemSummaries(form, others));
+  trackVisits($(".ed-form"));
   updateFormState();
   renderTree();
 }
@@ -3947,7 +4073,8 @@ async function saveItem() {
   if (ontoProblems().some((p) => p.level === "error")) {
     editor.dirty = true;
     updateFormState();
-    editor.problemsEl.scrollIntoView({ block: "center" });
+    (editor.errorSummaryEl || editor.problemsEl).scrollIntoView({ block: "center" });
+    editor.errorSummaryEl?.focus({ preventScroll: true });
     return;
   }
   const isNew = !!form.isNew;

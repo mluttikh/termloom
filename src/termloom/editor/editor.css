@@ -75,6 +75,23 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-form { max-width: 780px; }
 .ed-section { scroll-margin-top: 64px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin: 0 0 16px; }
 .ed-section > h2 { font-size: 1rem; margin: 0 0 12px; }
+/* A folded section (foldSections in app.js): one line that says what it holds; opens on click. */
+details.ed-fold { padding: 0; }
+details.ed-fold > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 12px 20px; cursor: pointer; list-style: none; }
+details.ed-fold > summary::-webkit-details-marker { display: none; }
+details.ed-fold > summary::before { content: "▸"; color: var(--muted); width: 10px; }
+details.ed-fold[open] > summary::before { content: "▾"; }
+details.ed-fold > summary h2 { font-size: 1rem; margin: 0; }
+details.ed-fold > summary .ed-fold-sum { color: var(--muted); font-size: 0.88rem; }
+details.ed-fold[open] > summary { padding-bottom: 6px; }
+details.ed-fold[open] > summary .ed-fold-sum { display: none; }
+details.ed-fold > :not(summary) { margin-left: 20px; margin-right: 20px; }
+details.ed-fold[open] { padding-bottom: 16px; }
+/* The sections as a compact list under the title, where the column beside the form doesn't fit. */
+.ed-index-mini { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: -10px 0 18px; font-size: 0.88rem; }
+.ed-index-mini a { color: var(--muted); }
+.ed-index-mini a:hover { color: var(--accent); }
+@media (min-width: 1240px) { .ed-index-mini { display: none; } }
 .ed-field { display: block; margin: 0 0 14px; }
 .ed-field:last-child { margin-bottom: 0; }
 .ed-field > span:first-child { display: block; font-weight: 600; font-size: 0.93rem; }
@@ -469,3 +486,14 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-btn.link { min-height: 24px; }
 .ed-recent { margin: 0 0 8px; padding-left: 20px; }
 .ed-recent li { padding: 2px 0; }
+
+/* Problems at their fields (updateFormState), and the summary at the top after Save was tried. */
+.ed-field-msg { margin: -6px 0 12px; padding: 6px 10px; border-radius: 6px; font-size: 0.88rem; }
+.ed-field-msg.error { background: #fde7e5; color: var(--bad); }
+.ed-field-msg.warning { background: #fff4dc; color: var(--warn); }
+.ed-field-msg.info { background: var(--soft, #eef2f7); color: var(--muted, #555); }
+.ed-field-msg .ed-btn { margin-left: 4px; }
+.ed-error-summary { border: 2px solid var(--bad); border-radius: var(--radius); background: var(--card); padding: 12px 18px; margin: 0 0 16px; }
+.ed-error-summary:focus { outline: 3px solid color-mix(in srgb, var(--bad) 40%, transparent); }
+.ed-error-summary h2 { font-size: 1rem; margin: 0 0 6px; color: var(--bad); }
+.ed-error-summary ul { margin: 0; padding-left: 18px; }
