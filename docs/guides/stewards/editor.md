@@ -138,8 +138,8 @@ modules; a module's page says what it still needs for its next stage.
 
 ## Find and filter
 
-**Find and filter** (in the top bar) lists every term, class, property and individual in a table you
-can narrow down. Tick values on the left: kind, module, status, problems, rule, definition, place in
+**Find and filter** (the last line of a search, a Workspace queue, or *Find and filter* in ⌘K) lists
+every term, class, property and individual in a table you can narrow down. Tick values on the left: kind, module, status, problems, rule, definition, place in
 the hierarchy, missing language, feedback, your changes. Values of one filter add up (*draft* or
 *approved*); different filters narrow down together (*draft* and *class*). The number next to a
 value is how many you would see if you ticked it. Type in the box above the table to narrow down by
@@ -462,15 +462,17 @@ These are each saved as one change, so reviewers see them together.
 
 ## Find anything, and keyboard shortcuts
 
-**⌘K** (Ctrl+K on Windows and Linux), or *Find or do…* in the top bar, opens one search box for
+The search box in the top bar, *Find a term, class or action…* (or **⌘K**, Ctrl+K on Windows and
+Linux, or `/`), opens one search for
 modules, terms, classes, properties and individuals, and everything the editor can do from where you
 are: *New term*, *Board*, *Merge this term into another…*, *Show the Turtle of this term*, another
-module, and so on. Type a few letters, choose with the arrow keys, and press Enter.
+module, and so on. Type a few letters, choose with the arrow keys, and press Enter. The last line,
+*See all n in Find and filter*, opens every match in a table you can filter.
 
 It finds what you type in names, other names, identifiers and definitions, and forgives a typo
 (*palet* finds *Pallet*). Exact names come first, then names that start with what you typed, then
 the rest; when a hit was found by another name or its definition, it says so. Start with `/` to see
-only actions. The search box in the sidebar works the same way.
+only actions. The box in the sidebar, *Filter this tree*, narrows down the tree the same way.
 
 **The tree** shows the module's terms (or classes) by their broader ones. A term with several
 broader terms is shown under each of them, in italics after the first place. Use the arrow keys in the
@@ -482,7 +484,7 @@ several broader ones. The tree stays quick with tens of thousands of terms.
 | --- | --- |
 | ⌘K / Ctrl+K | Find a term, class or action |
 | ⌘S / Ctrl+S | Save the open form |
-| `/` | Find a term in the sidebar |
+| `/` | Find a term, class or action |
 | `N` | New term in this module |
 | `E` | Edit the page you're reading |
 | `?` | Show the shortcuts |

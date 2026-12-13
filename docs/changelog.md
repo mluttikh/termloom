@@ -84,6 +84,9 @@ when they do.
 - **Make a missing term from the picker.** In *Broader term* and *Related terms*, a name that isn't a
   term yet offers *+ Add "…"*: the panel opens with the name filled in, and the new term is linked
   without leaving the form.
+- **One search box in the editor.** The top bar has one box, *Find a term, class or action…* (⌘K or
+  `/`), whose results end with *See all n in Find and filter*. The sidebar's box is now *Filter this
+  tree*, and the separate *Find and filter* button is gone from the top bar.
 
 ### Fixed
 

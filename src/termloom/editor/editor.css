@@ -505,3 +505,8 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-panel .ed-actions { position: static; background: none; }
 .ed-panel .ed-live { margin: 4px 0 12px; }
 .ed-suggest .ed-create { border-top: 1px solid var(--line); font-weight: 600; color: var(--accent); }
+
+/* The top bar's one search box (app.js openPalette): looks like a field, opens the palette. */
+.ed-find { display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 260px; min-height: 34px; padding: 6px 10px; font: inherit; font-size: 0.9rem; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; cursor: text; text-align: left; }
+.ed-find:hover { border-color: var(--accent); }
+@media (max-width: 1000px) { .ed-find { min-width: 0; } .ed-find span { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }

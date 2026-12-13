@@ -3281,7 +3281,7 @@ function actions() {
   add("Find and filter every term, class and property", () => go("facets="));
   add("Your changes", showChanges, "", !!B);
   add("Review room: proposed changes waiting for a review", () => go("review"), "", !!(B && B.proposals));
-  add("Find a term in the sidebar", () => $("#ed-search").focus(), "/");
+  add("Filter the tree in the sidebar", () => $("#ed-search").focus());
   for (const m of S.modules) if (m.id !== module) add(`Go to module ${m.title}`, () => go(`module=${m.id}`));
   add("Keyboard shortcuts", showShortcuts, "?");
   add("Sign in", () => go("signin"), "", !B && S.mode !== "local");
@@ -3299,7 +3299,7 @@ function showSource() {
 function showShortcuts() {
   dialog(h("h2", {}, "Keyboard shortcuts"),
     h("table", { class: "ed-keys" }, h("tbody", {}, [
-      [`${MOD}K`, "Find a term, class or action"], [`${MOD}S`, "Save the open form"], ["/", "Find a term in the sidebar"],
+      [`${MOD}K`, "Find a term, class or action"], [`${MOD}S`, "Save the open form"], ["/", "Find a term, class or action"],
       ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["?", "These shortcuts"], ["Esc", "Close a dialog"],
     ].map(([k, t]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, t))))),
     h("div", { class: "ed-actions" }, closeButton("Close")));
@@ -3315,7 +3315,7 @@ function shortcut(e) {
     return;
   }
   if (mod || e.altKey || typing(document.activeElement) || document.querySelector("dialog[open]")) return;
-  if (e.key === "/") { e.preventDefault(); $("#ed-search").focus(); }
+  if (e.key === "/") { e.preventDefault(); openPalette(); } // as on the website: / finds
   else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
   else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); quickAdd({ module }); }
   else if (e.key === "e" && !editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
@@ -3324,7 +3324,7 @@ function shortcut(e) {
 function openPalette() {
   const dlg = $("#ed-palette");
   if (dlg.open) return dlg.close();
-  const input = h("input", { class: "ed-input", type: "search", placeholder: "Find a term or class, or type what you want to do…", "aria-label": "Find or do", autocomplete: "off",
+  const input = h("input", { class: "ed-input", type: "search", placeholder: "Find a term, class or action…", "aria-label": "Find a term, class or action", autocomplete: "off",
     role: "combobox", "aria-controls": "ed-palette-list", "aria-expanded": "true" });
   const listEl = h("ul", { id: "ed-palette-list", role: "listbox" });
   let hits = [];
@@ -3346,6 +3346,10 @@ function openPalette() {
       (p) => readView(views.get(p))?.title || p, 3).map((x) => ({ title: readView(views.get(x.key))?.title || x.key, sub: "saved view", run: () => go(`view=${encodeURIComponent(x.key)}`) })) : [];
     const recent = q ? [] : recentlyOpened().slice(0, 5).map((v) => ({ title: recentName(v), sub: "opened recently", run: () => go(pageHash(v)) }));
     hits = [...recent, ...mods, ...saved, ...terms, ...items, ...acts].slice(0, 16);
+    if (find) { // the way on to every match, with filters
+      const all = filterRows(currentRows(null), {}, queryOrder(V, O, raw)).length; // as Find and filter counts them
+      if (all) hits.push({ title: `See all ${all} in Find and filter`, sub: "with filters by module, status, kind and problems", run: () => go(facetHash({ query: raw })) });
+    }
     active = Math.min(active, Math.max(hits.length - 1, 0));
     listEl.replaceChildren(...hits.map((x, n) => h("li", { role: "option", class: n === active ? "active" : null, "aria-selected": String(n === active),
       onmousedown: (e) => { e.preventDefault(); run(x); } },
@@ -3408,8 +3412,7 @@ function setSide(s) {
   $("#ed-tab-onto").setAttribute("aria-pressed", String(s === "ontology"));
   for (const id of ["ed-new", "ed-table", "ed-board"]) $("#" + id).hidden = s !== "terms";
   for (const id of ["ed-new-class", "ed-new-property"]) $("#" + id).hidden = s !== "ontology";
-  $("#ed-search").placeholder = s === "terms" ? "Find a term…" : "Find a class, property or individual…";
-  $("#ed-search").setAttribute("aria-label", $("#ed-search").placeholder.replace("…", ""));
+  $("#ed-search").placeholder = "Filter this tree…"; // finding anything is the box in the top bar
 }
 
 function renderOntoWelcome(moduleId) {
