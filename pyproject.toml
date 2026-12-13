@@ -41,6 +41,8 @@ termloom = "termloom.cli:main"
 [dependency-groups]
 dev = ["pytest>=8", "anthropic>=2.17"]
 docs = ["zensical==0.1.5"]
+# scripts/screens.py: the docs' screenshots and the overflow check (never installed for users)
+screens = ["playwright>=1.50"]
 
 [build-system]
 requires = ["hatchling"]

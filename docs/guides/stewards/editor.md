@@ -15,6 +15,12 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
    token before keeping it and says what is wrong if it can't be used: not all of it copied, expired,
    not given this repository, or your account can't write to it. You need write access to the
    repository.
+
+    ![Signing in to the editor on the website with an access token, in three steps](../../assets/screens/sign-in.png)
+
+    **1** *Create a token on GitHub* opens GitHub's form with the name and permissions filled in.
+    **2** What each permission lets the editor do. **3** Paste the token; it is checked before it is kept.
+
 2. **Edit.** Pick a module and a term in the tree, or search. The form has the name, synonyms,
    definition, scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), broader and related terms (type to search), translations, status
    and links. To change many terms at once, use the **table**, the **board** or the actions in
@@ -57,6 +63,11 @@ languages · nl · fr missing*; click one to open it. A section you open stays o
 your browser), and a section with a problem opens by itself. The links under the title, or beside the
 form on a wide screen, jump to each section. **How this works**, at the right of a section's heading, opens
 the part of this guide (or the ontology guide) that explains it.
+
+![The editor's form for a term: the essentials open, the other sections folded to one line](../../assets/screens/editor-form.png)
+
+**1** A section. **2** *How this works* for it. **3** Find a term, a class or an action (⌘K or `/`).
+**4** Pick a module; the tree below has its terms, from general to specific.
 
 The editor checks while you type: a missing name or definition, a name another term in the module
 already has, a loop in the hierarchy, related terms in the same branch, malformed links. Each problem
@@ -132,6 +143,8 @@ out from the files as they are now, with your changes:
 - **On their own**: terms and classes with no broader and no narrower ones;
 - **Drafts**, **Open feedback**, **Your changes**;
 - **No name in** each other language, when the project has several.
+
+![The Workspace: what needs doing, what waits for a decision, and the saved views](../../assets/screens/workspace.png)
 
 Click one to see the list in *Find and filter*. *Workspace* in the top bar comes back here. Below
 the queues, *Waiting for a decision* lists open suggestions and pull requests, longest waiting first,
@@ -211,6 +224,11 @@ them, *In short* reads the term back as you type ("Block pallet is a kind of Pal
 may be the same one are listed. **Add term** saves it as a draft; **Add and open the full form** saves
 it and opens the form with every section. *New term with every field* in the command palette opens
 the full form at once.
+
+![Adding a term: a short panel with name, definition and broader term](../../assets/screens/quick-add.png){ width="360" }
+
+**1** The name; the panel says when a term with a close name exists. **2** *In short*: how the term
+will read. **3** Add it, or add it and open the full form.
 
 **A term that doesn't exist yet**, typed in a *Broader term* or *Related terms* field, can be made
 from there: the last choice is *+ Add "Pallet wrap"*. It opens the same panel with the name filled in;
@@ -452,6 +470,9 @@ These are each saved as one change, so reviewers see them together.
 - **Board.** *Board* (in the sidebar or on a module's page) shows the module's terms in a column
   per status. Drag a term to another column, or choose its status on the card, to change it. Use it
   to approve a batch of drafts after a review.
+
+    ![The board: the module's terms by status](../../assets/screens/board.png)
+
 - **Merge into another term…** under a term's *More actions*: for two terms that mean the same thing. Choose the term to keep.
   The other one becomes *deprecated*, replaced by the kept term, so its page and links keep working.
   Its names become other names of the kept term (or its name, in a language the kept term has no

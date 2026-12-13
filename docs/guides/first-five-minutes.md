@@ -11,6 +11,11 @@ install.*
    *approved*, *deprecated*), who looks after it, the definition, the other names people use, and a
    few sentences in plain words: *Pallet is a kind of Shipping unit.*
 
+    ![A term's page on the website: a card with the name and definition, then how to use the term, and the feedback panel on the right](../assets/screens/term-page.png)
+
+    **1** The card. **2** *Using this term*. **3** Feedback, and the review buttons when the term is
+    under review. **4** Search.
+
 3. **Check it against your work.** Under *Using this term*: what it covers, how your organisation
    uses it, examples, and the terms next to it. Is that how you would explain it to a new colleague?
 
@@ -19,8 +24,14 @@ install.*
    term filled in. The person who looks after the term answers, and you are credited when your
    suggestion is used.
 
+    ![The feedback panel on a term's page](../assets/screens/feedback-panel.png){ width="300" }
+
 5. **Help a review, if you were asked to.** A term under review shows **Looks good** and **Needs a
    change**. One click per term is enough; add a sentence when something needs a change.
+
+    ![A review page: the terms to look at, each with Looks good and Needs a change](../assets/screens/review-page.png)
+
+    **1** What is asked, and by when. **2** One click per term.
 
 That's all. [Taking part](domain-experts.md) has the details: what happens with your feedback,
 review campaigns, and how to look at a proposed change before it is accepted.

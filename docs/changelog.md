@@ -112,8 +112,15 @@ when they do.
   table view took over two seconds and now shows 200 rows at a time (0.2 s), the board took a second
   and now shows 50 cards per column (under 0.1 s), each with *Show more*. The tree, the module page
   and the map were already quick.
+- **Pictures in the guides.** *Your first five minutes* and the editor guide show the screens they
+  describe, with numbered marks. `scripts/screens.py` makes them from the demo project; its `--check`
+  looks for text that runs out of its box, also on a module of 5,000 terms and on a phone-sized window.
 
 ### Fixed
+- On a phone, a long table and column name under *In the data* on a term's page no longer makes the
+  page wider than the screen.
+- A review page's instructions read "…should be different. Each button…", with the space that was
+  missing.
 - The editor's Workspace: a count of a thousand or more no longer runs into the text beside it, and
   is written with a thousands separator (*5,000*).
 - When the editor's checks fail once (the background worker stopped), they are tried again, and the

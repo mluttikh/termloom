@@ -34,6 +34,27 @@ doesn't describe, or when `ontology.yaml` has a setting `SETTINGS` doesn't descr
 Commands in the tutorial marked `<!-- test -->` run in the tests too (`<!-- test: fails -->` must fail),
 so keep their output in the page in step.
 
+### Screenshots
+
+The pictures in the guides (`docs/assets/screens/`) are made by a script, from the demo project, so
+they show what the current version looks like:
+
+```bash
+uv run --group screens python scripts/screens.py              # the pictures, then the check below
+uv run --group screens python scripts/screens.py --only board  # one picture
+```
+
+Each picture has numbered marks; what they point at is listed in `SHOTS` in `scripts/screens.py`, and
+the page under the picture says what each number is. When a screen changes so that a mark points at
+nothing, the script stops and says which; update `SHOTS` and the words under the picture together.
+It uses Google Chrome when installed, otherwise run `uv run --group screens playwright install
+chromium` once. Run it before a release and commit the pictures that changed.
+
+The same script, with `--check`, opens the website's and the editor's main pages for the demo and for
+a copy with a module of 5,000 terms, on a laptop-sized window and (the website) a phone-sized one, and
+fails when text is wider than its box, such as a count running into the words beside it, or a page
+is wider than the window. Run it after changing how a page looks.
+
 ### Speed
 
 The editor must stay fast on big vocabularies. `tests/js/perf.test.mjs` times its model on a synthetic
@@ -242,7 +263,8 @@ token is stored anywhere. Once, a maintainer:
 Then, for each release:
 
 1. set `version` in `pyproject.toml` and move the *Unreleased* part of `docs/changelog.md` under a
-   heading with the version and date, in a pull request;
+   heading with the version and date, and run `scripts/screens.py` (see [Screenshots](#screenshots)),
+   in a pull request;
 2. after it is merged, tag it and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
 The workflow checks that the tag matches the version and that the changelog has it, runs the tests,
