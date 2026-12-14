@@ -4,7 +4,8 @@ The module and SHACL files change as the editor's "Change identifier…" changes
 renamePlan, run in the engine): the entity moves to its new IRI and file, what referred to it refers to the
 new IRI, and the old IRI stays as a tombstone, deprecated and replaced by the new one, with a history note
 that says it was renamed. The command also updates what the editor doesn't see: the project's other
-Turtle files (such as example data), saved views, and the queries of competency questions and patterns.
+Turtle files (such as example data), saved views, the queries of competency questions and patterns, and the
+articles' `about` and [[wikilinks]].
 """
 
 from __future__ import annotations
@@ -103,6 +104,14 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
             changed = _in_text(text, out.old, out.new, prefixes)
             if changed != text:
                 out.changes[p.relative_to(cfg.root).as_posix()] = changed
+
+    from .articles import find, rename_forms, rename_in
+
+    forms = rename_forms(cfg, out.old, out.new)  # articles: about and [[wikilinks]] (articles.py)
+    for path, text in find(cfg).texts.items():
+        changed = rename_in(text, forms)
+        if changed != text:
+            out.changes[path] = changed
     return out
 
 

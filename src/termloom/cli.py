@@ -446,6 +446,12 @@ def cmd_diff(args) -> int:
     effects = render_effects(proposal_effects(base, head, changes, tests_before, tests_after))
     if effects:
         print(effects)
+    if not args.head:  # the articles as they are in the working tree, as head is
+        from .articles import pr_section
+        from .project import changed_paths
+
+        if articles := pr_section(head, changes, changed_paths(cfg, args.base)):
+            print(articles)
     print(render_route(cfg, _route(cfg, base, head, changes, args.base, args.head)))
     return 0
 
@@ -588,6 +594,14 @@ def _build(args):
         then = {cfg.rel(p): t for p, t in base.texts.items()}
         before = {p: then.get(p) for p in sorted(set(now) | set(then)) if now.get(p) != then.get(p)}
         preview = Preview(number, describe_changes(base, project, compute_changes(base, project)), official, discussion, before)
+        if cfg.articles_path:  # the articles it adds, changes or deletes, listed on changes.html
+            from .project import changed_paths
+
+            try:
+                paths = changed_paths(cfg, args.preview_base)
+            except Exception:  # noqa: BLE001 (no Git: no list)
+                paths = []
+            preview.articles = [p for p in paths if p.startswith(cfg.articles_path + "/") and p.lower().endswith(".md")]
         if official and number:
             cfg.site_url = f"{official}{preview_path(number)}/"
     builder = SiteBuilder(project, out, preview=preview, cache=cache)

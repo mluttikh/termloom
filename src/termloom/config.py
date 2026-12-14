@@ -66,6 +66,9 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("articles.path", "articles", "Folder of the articles: Markdown pages about the terms, with pictures, formulas "
      "and diagrams, which an article's `about` links to the terms it explains. Empty: no articles. See "
      "[Write articles](../guides/stewards/articles.md)."),
+    ("articles.mermaid", "cdn", "Where the website's pages load Mermaid from, to draw the articles' diagrams: `cdn` "
+     "(jsDelivr, version 12.4.1, checked against a pinned hash), `off` (diagrams are shown as their text), or a "
+     "file of the project such as `vendor/mermaid.min.js`, served from the website."),
     ("ontology.iri", "<base_iri>ontology/", "Namespace of the ontology's classes and properties: a class's IRI is "
      "this + its id, e.g. `…/def/ontology/Pallet`. Must end with `/` or `#`. Choose it before adding the first "
      "class."),
@@ -372,6 +375,7 @@ class Config:
     site_network: bool = False  # the Network on the website (network.html)
     site_pack_size: int = 8000  # bytes: the largest context pack (packs.py); a bigger module is split
     articles_path: str = "articles"  # folder of the articles (articles.py); "" means no articles
+    articles_mermaid: str = "cdn"  # where pages load Mermaid from: cdn, off, or a .js file of the project
     feedback: FeedbackConfig = field(default_factory=FeedbackConfig)
     review: ReviewConfig = field(default_factory=ReviewConfig)
     ontology: OntologyConfig = field(default_factory=OntologyConfig)
@@ -597,6 +601,7 @@ def load_config(root: Path | None = None) -> Config:
     if waiting < 1:
         raise ConfigError("review.waiting_days must be a whole number of working days, 1 or more")
     review = ReviewConfig(waiting_days=waiting, escalate_to=str(rv.get("escalate_to") or "").strip())
+    articles = _articles(raw.get("articles"), modules)
     reasoner = str(raw.get("reasoner") or "").strip().lower()
     if reasoner not in ("", "hermit", "elk"):
         raise ConfigError(f"reasoner must be 'hermit' or 'elk', not '{reasoner}'")
@@ -619,7 +624,8 @@ def load_config(root: Path | None = None) -> Config:
         site_publishing=_publishing(site.get("publishing", "branch")),
         site_network=site.get("network", False) is True,
         site_pack_size=_pack_size(site.get("pack_size", 8000)),
-        articles_path=_articles_path(raw.get("articles"), modules),
+        articles_path=articles[0],
+        articles_mermaid=articles[1],
         feedback=FeedbackConfig(endpoint=str(fb.get("endpoint", "") or ""),
                                 turnstile_site_key=str(fb.get("turnstile_site_key", "") or ""),
                                 notify=bool(fb.get("notify", False))),
@@ -639,14 +645,21 @@ OTHER_FOLDERS = ("vocab", "shapes", "views", "questions", "reviews", "external",
                  "tests", "site", "_site", "docs")
 
 
-def _articles_path(raw, modules) -> str:
+def _articles(raw, modules) -> tuple[str, str]:
+    """(path, mermaid) of the articles setting."""
     if raw is None:
-        return "articles"
+        return "articles", "cdn"
     if not isinstance(raw, dict):
         raise ConfigError("articles has a 'path': the folder of the articles, such as articles")
-    path = str(raw.get("path", "articles") if raw.get("path") is not None else "").strip().strip("/")
+    mermaid = str(raw.get("mermaid") or "cdn").strip()
+    if mermaid not in ("cdn", "off") and (not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.js", mermaid)
+                                          or ".." in mermaid.split("/")):
+        raise ConfigError("articles.mermaid is cdn (the default), off, or a .js file of the project, such as "
+                          f"vendor/mermaid.min.js, not '{mermaid}'")
+    path = raw.get("path", "articles")
+    path = "" if path is None else str(path).strip().strip("/")
     if not path:
-        return ""
+        return "", mermaid
     parts = path.split("/")
     if (any(p in ("", ".", "..") or p.startswith((".", "_")) for p in parts) or "\\" in path
             or not re.fullmatch(r"[A-Za-z0-9._/-]+", path)):
@@ -655,7 +668,7 @@ def _articles_path(raw, modules) -> str:
     clash = next((t for t in taken if path == t or path.startswith(t + "/") or t.startswith(path + "/")), "")
     if clash:
         raise ConfigError(f"articles.path '{path}' overlaps the folder {clash}: give the articles a folder of their own")
-    return path
+    return path, mermaid
 
 
 def _pack_size(value) -> int:

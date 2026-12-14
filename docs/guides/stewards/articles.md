@@ -9,8 +9,9 @@ Articles explain; they never change what a term means. So a change to an article
 [minor change](approval.md): it needs one approval, not the steward's. The definition stays the
 authority, and the article's checks tell you when it no longer fits the terms it is about.
 
-!!! note "In this version"
-    `termloom validate` checks articles. The website and the editor show them in a later version.
+!!! note "A preview"
+    Articles are new. `termloom validate` checks them and the website shows them; writing them in the
+    editor comes in a later version. Until then, write them in a text editor, in Obsidian or on GitHub.
 
 ## Where they go
 
@@ -75,6 +76,39 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
 
 HTML in an article is shown as text, not used. That keeps articles safe to publish: an article can't
 run anything in a reader's browser, whoever wrote it.
+
+## On the website
+
+- Each article has a page, `a/<path>.html`, with the terms it is about at the top, a table of contents
+  when it has three headings or more, and the articles that link to it at the bottom. Its Markdown is
+  next to it (`.md`), for AI assistants and anyone who wants the source.
+- The page of its **main subject** shows the article under *Article · not part of the definition*,
+  after how to use the term: its first part, and the rest folded under *Show the whole article*. The
+  page of every other term in `about` lists it under *More about this*, and the pages of terms it only
+  links to or mentions under *Mentioned in*.
+- *Articles* in the menu lists them by module; a module's page lists its own. The search box finds
+  them by title, alias and heading.
+- `downloads/articles.ttl` describes each article as a `schema:Article` about its terms, and each
+  term's own `.ttl` and `.jsonld` say `schema:subjectOf` the article. The vocabulary's downloads don't
+  change. Both need the website's address (`site.url`).
+- An article that moved (renamed in Git) keeps its old address, which forwards to the new one.
+
+Diagrams are drawn by Mermaid in the reader's browser. Mermaid is too big to ship with termloom, so
+pages load a pinned version from jsDelivr, which the browser checks against a fixed hash. If your
+organisation doesn't allow that, set [`articles.mermaid`](../../reference/settings.md#articles) to
+`off` (diagrams show as their text) or to a copy of `mermaid.min.js` in the project.
+
+## May be out of date
+
+An article explains terms as they were when it was written. When the name, definition, usage rule,
+scope note or broader term of a term in its `about` changes later, or the term is deprecated, the
+article's page and the term's page say *May be out of date*, with what changed and when. The pull
+request that makes such a change lists the articles to check in its comment.
+
+When you have checked an article and it still holds, set `checked` to today's date in its front
+matter: the mark goes until the next change.
+
+`termloom rename` changes the term's identifier in the articles' `about` and `[[links]]` too.
 
 ## What validate checks
 

@@ -11,12 +11,16 @@ import { beforeModel, changesBetween } from "./compare.js";
 import { networkGraph, networkLayout, networkData } from "./network.js";
 import { search as agentSearch, neighbours as agentNeighbours } from "./agent.js";
 import { withhold } from "./usage.js";
+import { indexArticles, renderArticle, articlesFor, articleText, curieOf } from "./articles.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null, provenance = [];
+// The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},
+// info: {id: {updated, stale}}}, or null when the project has none.
+let A = null;
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [] }) {
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null }) {
   V = new Vocabulary(settings, files);
   provenance = records; // what AI drafted (provenance.py): marked on the pages while it holds
   O = new Ontology(V);
@@ -29,6 +33,7 @@ export function load({ settings, files, external, urls: pageUrls, site: siteUrl 
     const was = beforeModel(V, O, before);
     diff = { before: was, changes: changesBetween(was, { V, O }, Object.keys(before)) };
   }
+  A = articles ? loadArticles(articles) : null;
   return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
 }
 
@@ -131,7 +136,7 @@ function nameOfKey(k) {
 
 /** Forget the project (after the last render), so its memory can be given back. */
 export function unload() {
-  V = O = diff = null;
+  V = O = diff = A = null;
   provenance = [];
   urls = {};
 }
@@ -163,6 +168,7 @@ export function render({ pages }) {
     const d = entity(V, O, p.key, { provenance });
     if (!d) return null;
     const file = V.files.get(d.path);
+    const section = articleSection(p.key);
     const html = pageHtml(d, {
       V, O, href,
       home: { href: "../index.html", label: "Home" },
@@ -170,15 +176,121 @@ export function render({ pages }) {
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: file?.text || "",
       slots: { connections: lensFigure(V, O, p.key, { href, ...(diff || {}) }), ...(p.slots || {}) },
+      articles: section,
     });
     const page = urls[p.key] || "";
+    const about = subjectOf(p.key); // the articles about it, as schema:subjectOf (only with the site's address)
     return {
       html,
-      ttl: file?.text || "",
+      math: section ? section.math : 0,
+      mermaid: section ? section.mermaid : 0,
+      ttl: (file?.text || "") + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(([s, pr, o]) => `<${s.v}> <${pr.v}> <${o.v}> .`).join("\n")}\n` : ""),
       json: JSON.stringify(entityJson(d, { V, O, page }), null, 1) + "\n",
-      jsonld: JSON.stringify(toJsonLd(file ? file.triples : [], { ...V.s.prefixes, ...(file?.prefixes || {}) }), null, 1) + "\n",
+      jsonld: JSON.stringify(toJsonLd([...(file ? file.triples : []), ...about], { ...V.s.prefixes, ...(file?.prefixes || {}), schema: SCHEMA() }), null, 1) + "\n",
       text: entityText(d, { V, O, page: page && site + page }),
       deps: dependencies(d),
     };
+  });
+}
+
+// -- articles (articles.js) ----------------------------------------------------------------------------------------
+
+const MENTIONS_SHOWN = 5; // on a term's page: the articles that mention it, most recently changed first
+const SCHEMA = () => (V.s.prefixes && V.s.prefixes.schema) || "https://schema.org/";
+
+/** The articles from articles.py: {folder, articles: {path: {text, data|yamlError}}, assets: {path: {size}},
+ * urls: {id: "a/x.html"}, assetUrls: {path: "a/x.png"}, info: {id: {updated, stale}}}. */
+function loadArticles({ folder, articles, assets = {}, urls: pages = {}, assetUrls = {}, info = {} }) {
+  const index = indexArticles(V, O, articles, { folder, assets });
+  const texts = Object.fromEntries(Object.entries(articles).map(([path, f]) => [path, f.text]));
+  return { index, texts, url: pages, assets: assetUrls, info, byId: new Map(index.articles.map((a) => [a.id, a])) };
+}
+
+/** The links of article HTML on a page `root` (such as "../") below the site's root. */
+function articleLinks(root) {
+  return {
+    href: (k) => (urls[k] ? root + urls[k] : null),
+    articleHref: (id) => (A.url[id] ? root + A.url[id] : null),
+    assetHref: (path) => (A.assets[path] ? root + A.assets[path].split("/").map(encodeURIComponent).join("/") : null),
+  };
+}
+
+const updated = (id) => (A.info[id] && A.info[id].updated) || "";
+const staleOf = (id) => (A.info[id] && A.info[id].stale) || "";
+
+/** The article section of an entity's page (page.js articlesHtml), or null when no article is about it or mentions it. */
+function articleSection(key) {
+  if (!A) return null;
+  const f = articlesFor(A.index, key);
+  if (!f.main && !f.about.length && !f.mentions.length) return null;
+  const links = articleLinks("../");
+  const entry = (id) => { const a = A.byId.get(id); return { title: a.title, href: links.articleHref(id), summary: a.summary, stale: staleOf(id) }; };
+  const out = { main: null, about: f.about.map(entry), mentions: [], more: 0, math: 0, mermaid: 0 };
+  if (f.main) {
+    const a = A.byId.get(f.main);
+    const r = renderArticle(V, O, A.index, a.id, A.texts[a.path], { ...links, self: key, dropTitle: true, shift: 1, idPrefix: "article-" });
+    out.main = { title: a.title, href: links.articleHref(a.id), lead: r.lead, rest: r.rest, stale: staleOf(a.id), lang: a.lang !== V.s.defaultLanguage ? a.lang : "" };
+    out.math = r.math;
+    out.mermaid = r.mermaid;
+  }
+  const mentions = [...f.mentions].sort((x, y) => (updated(y) < updated(x) ? -1 : updated(y) > updated(x) ? 1 : 0) || (A.byId.get(x).title < A.byId.get(y).title ? -1 : 1));
+  out.mentions = mentions.slice(0, MENTIONS_SHOWN).map((id) => ({ title: A.byId.get(id).title, href: links.articleHref(id) }));
+  out.more = Math.max(0, mentions.length - MENTIONS_SHOWN);
+  return out;
+}
+
+/** schema:subjectOf triples for the articles about `key`, with their addresses on the site (none without it). */
+function subjectOf(key) {
+  if (!A || !site) return [];
+  const iri = (v) => ({ t: "iri", v });
+  return A.index.articles.filter((a) => a.about.includes(key) && A.url[a.id])
+    .map((a) => [iri(key), iri(SCHEMA() + "subjectOf"), iri(site + A.url[a.id].replace(/\.html$/, ""))]);
+}
+
+/** The module an article is listed under: its main subject's, else its first folder when that is a module's id. */
+function moduleOfArticle(a) {
+  const m = a.main && (V.terms.get(a.main) || O.items.get(a.main));
+  if (m && m.module) return m.module;
+  const mod = (V.s.modules || []).find((x) => V.s.baseIri + x.id === a.main);
+  if (mod) return mod.id;
+  const first = a.id.includes("/") ? a.id.split("/")[0] : "";
+  return (V.s.modules || []).some((x) => x.id === first) ? first : "";
+}
+
+/** Every article, for the index page, module pages and search: [{id, url, title, summary, lang, module, main (name),
+ * about: [{key, name, href}], updated, stale, headings, aliases}], by title. */
+export function articleList() {
+  if (!A) return [];
+  return A.index.articles.map((a) => ({
+    id: a.id, url: A.url[a.id] || "", title: a.title, summary: a.summary, lang: a.lang, module: moduleOfArticle(a),
+    main: a.main ? nameOfAny(a.main) : "",
+    about: a.about.map((k) => ({ key: k, name: nameOfAny(k), href: urls[k] || "" })),
+    updated: updated(a.id), stale: staleOf(a.id), headings: a.headings, aliases: a.aliases,
+  })).sort((x, y) => (x.title.toLowerCase() < y.title.toLowerCase() ? -1 : x.title.toLowerCase() > y.title.toLowerCase() ? 1 : 0));
+}
+
+function nameOfAny(k) {
+  const mod = (V.s.modules || []).find((x) => V.s.baseIri + x.id === k);
+  return mod ? mod.title || mod.id : nameOfKey(k) || k;
+}
+
+/** The article pages, for ids: [{id, html, toc, math, mermaid, about: [{key, name, href, kind}], backlinks: [{title,
+ * href}], json, text}] (null for an id that isn't one). Links are relative to the page (a/<slug>.html). */
+export function articlePages({ ids }) {
+  return ids.map((id) => {
+    const a = A && A.byId.get(id);
+    if (!a || !A.url[id]) return null;
+    const root = "../".repeat(A.url[id].split("/").length - 1);
+    const links = articleLinks(root);
+    const r = renderArticle(V, O, A.index, id, A.texts[a.path], { ...links, dropTitle: true });
+    const about = a.about.map((k) => ({ key: k, name: nameOfAny(k), href: links.href(k) || ((V.s.modules || []).some((m) => V.s.baseIri + m.id === k) ? `${root}m/${k.slice(V.s.baseIri.length)}.html` : null),
+      deprecated: ["deprecated", "withdrawn"].includes((V.terms.get(k) || O.items.get(k) || {}).status) }));
+    const backlinks = A.index.articles.filter((b) => b.articleLinks.includes(id)).map((b) => ({ title: b.title, href: links.articleHref(b.id) }));
+    const absolute = site ? site + A.url[id].replace(/\.html$/, "") : "";
+    const json = { title: a.title, url: A.url[id], lang: a.lang, summary: a.summary, about: a.about, main: a.main, links: a.links,
+      mentions: a.mentions, articles: a.articleLinks, updated: updated(id), stale: staleOf(id), markdown: A.url[id].replace(/\.html$/, ".md") };
+    const t = articleText(V, O, A.index, id, A.texts[a.path]);
+    return { id, html: r.html, toc: r.toc, math: r.math, mermaid: r.mermaid, about, backlinks, json: JSON.stringify(json, null, 1) + "\n",
+      text: t.text, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
   });
 }

@@ -24,6 +24,10 @@ Configuration is in `ontology.yaml`; the published website is generated from the
   a Connections picture (`connections`: the IRI it is about, those opened, kinds hidden) or the Map (`map`).
 - `patterns/<name>.yaml`: pattern forms, to make many similar terms or classes (fields, and the name,
   definition, parents and rules with `{field}` in them); used by the editor and `termloom new-from-pattern`.
+- `articles/<module>/<name>.md`: articles, longer explanations in Markdown with pictures next to them. The
+  front matter's `about` lists the terms one explains (by id; the first is its main subject); link terms in
+  the text as `[[id]]` or `[[id|text]]`. An article explains a definition and never replaces it: write the
+  definition first. Files and folders starting with `_` or `.` aren't articles (`.obsidian/`).
 - Branches `edit/<user>-<time>` come from the browser editor (one commit per saved term).
 - `dist/`: generated output. Never edit it.
 

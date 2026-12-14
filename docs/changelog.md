@@ -11,8 +11,22 @@ when they do.
   terms they explain (`about`), `[[wikilinks]]` link terms and other articles, and they can have
   pictures, formulas (LaTeX), Mermaid diagrams, callouts and footnotes. `termloom validate` checks them:
   what they are about, their links and pictures, deprecated terms, formulas, and text addressed to an
-  AI assistant. A change to an article is a minor change. The website and the editor show them in a
-  later version. See [Write articles](guides/stewards/articles.md) and the new setting `articles.path`.
+  AI assistant. A change to an article is a minor change. A preview: writing them in the editor comes in
+  a later version. See [Write articles](guides/stewards/articles.md) and the new settings `articles.path`
+  and `articles.mermaid`.
+- **Articles on the website.** Each article has a page (`a/<path>.html`, with its Markdown next to it),
+  and the page of its main subject shows it, folded after its first part, under *Article · not part of
+  the definition*; other terms' pages list the articles about them or that mention them. *Articles* in
+  the menu lists them by module, module pages list their own, and the search finds them. Formulas are
+  drawn when the website is built (KaTeX); diagrams by Mermaid in the browser, from jsDelivr at a pinned
+  version checked against its hash (`articles.mermaid: off` or a local copy if that isn't allowed).
+  Article pages run scripts only from the website. `downloads/articles.ttl` describes the articles as
+  `schema:Article` about the terms, and the terms' `.ttl` and `.jsonld` pages say `schema:subjectOf`; the
+  vocabulary's downloads don't change. A moved article's old address forwards to the new one.
+- **"May be out of date".** When a term's name, definition, usage rule, scope note or broader term
+  changes, or it is deprecated, after an article about it last changed (or was `checked`), the article
+  says so, on its page and the term's. The pull request's comment lists the articles to check, and a
+  preview lists the articles it changes. `termloom rename` changes ids in articles too.
   Once a project has an `articles/` folder, `termloom codeowners` gives each module's steward its
   `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says CODEOWNERS is out of
   date.

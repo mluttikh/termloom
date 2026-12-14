@@ -557,7 +557,7 @@ function md() {
   };
   r.heading_open = (tokens, i, options, env) => {
     const text = headingText(tokens, i);
-    let id = slugPart(text) || "section";
+    let id = (env.idPrefix || "") + (slugPart(text) || "section");
     if (env.ids) { let n = 1; const base = id; while (env.ids.has(id)) id = `${base}-${++n}`; env.ids.add(id); }
     if (env.out) env.out.toc.push({ level: Number(tokens[i].tag.slice(1)), text, id });
     return `<${tokens[i].tag} id="${esc(id)}">`;
@@ -598,6 +598,7 @@ function formula(tex, display, env) {
 }
 
 function termLink(env, key, text, cls) {
+  if (env.ctx.self === key) return `<strong class="self">${esc(text)}</strong>`; // on the page it would link to
   const href = env.ctx.href ? env.ctx.href(key) : null;
   const status = statusOf(env.V, env.O, key);
   const def = definitionOf(env.V, env.O, key);
@@ -853,17 +854,31 @@ export function articlesFor(index, key) {
 
 // -- rendering ------------------------------------------------------------------------------------------------------
 
-/** The article `id` (its file's `text`) as HTML for a page: {html, toc: [{level, text, id}], math, mermaid}. ctx:
- * {href(key) the page of a term, class or module, articleHref(id), assetHref(path)}; what has no address is shown as
- * text. Formulas are rendered here (KaTeX); diagrams are left for Mermaid in the browser (pre.mermaid). */
+/** The article `id` (its file's `text`) as HTML for a page: {html, lead, rest, toc: [{level, text, id}], math, mermaid}.
+ * ctx: {href(key) the page of a term, class or module, articleHref(id), assetHref(path), self (the key of the page it is
+ * on: not linked)}; what has no address is shown as text. Formulas are rendered here (KaTeX); diagrams are left for Mermaid in the browser (pre.mermaid). For an
+ * article inside another page (a term's): ctx.dropTitle leaves out a first # heading, ctx.shift moves headings down
+ * (1: # becomes h2) and ctx.idPrefix starts their ids; `lead` is the HTML before the second section, `rest` the
+ * remainder, to fold. */
 export function renderArticle(V, O, index, id, text, ctx = {}) {
   const article = index.articles.find((a) => a.id === id);
   if (!article) return null;
   const fm = readFrontMatter(text);
   const out = { toc: [], math: 0, mermaid: 0 };
-  const env = { V, O, index, article, ctx, lang: article.lang, main: article.main, linked: new Set(), mentions: new Set(), ids: new Set(), out, docId: slugPart(id) };
-  const html = md().render(fm.body, env);
-  return { html, toc: out.toc, math: out.math, mermaid: out.mermaid };
+  const env = { V, O, index, article, ctx, lang: article.lang, main: article.main, linked: new Set(), mentions: new Set(), ids: new Set(),
+    out, docId: (ctx.idPrefix || "") + slugPart(id), idPrefix: ctx.idPrefix || "" };
+  const m = md();
+  const tokens = m.parse(fm.body, env);
+  if (ctx.dropTitle && tokens[0] && tokens[0].type === "heading_open" && tokens[0].tag === "h1") tokens.splice(0, 3);
+  if (ctx.shift) {
+    for (const t of tokens) if (t.type === "heading_open" || t.type === "heading_close") t.tag = `h${Math.min(6, Number(t.tag.slice(1)) + ctx.shift)}`;
+  }
+  // The lead: up to the second heading at the top (the first, when the text comes before any heading).
+  const heads = tokens.map((t, i) => (t.type === "heading_open" && t.level === 0 ? i : -1)).filter((i) => i >= 0);
+  const cut = heads.length ? (heads[0] > 0 ? heads[0] : heads[1] ?? tokens.length) : tokens.length;
+  const lead = m.renderer.render(tokens.slice(0, cut), m.options, env);
+  const rest = cut < tokens.length ? m.renderer.render(tokens.slice(cut), m.options, env) : "";
+  return { html: lead + rest, lead, rest, toc: out.toc, math: out.math, mermaid: out.mermaid };
 }
 
 // -- for AI ---------------------------------------------------------------------------------------------------------

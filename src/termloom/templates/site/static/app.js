@@ -395,3 +395,26 @@
     }
   });
 })();
+
+// Diagrams in articles (```mermaid): Mermaid draws them, loaded only on a page that has one. From the address
+// the website names (body data-mermaid), checked against its hash when it comes from elsewhere; in strict mode,
+// which cleans the labels and turns off click handlers. Without JavaScript, or when it can't load, the diagram's
+// text stays readable.
+(function () {
+  "use strict";
+  const blocks = document.querySelectorAll("pre.mermaid");
+  const src = document.body.dataset.mermaid;
+  if (!blocks.length || !src) return;
+  const script = document.createElement("script");
+  script.src = src;
+  if (document.body.dataset.mermaidSri) {
+    script.integrity = document.body.dataset.mermaidSri;
+    script.crossOrigin = "anonymous";
+  }
+  script.onload = function () {
+    const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default" });
+    window.mermaid.run({ nodes: blocks }).catch(function () { /* the text stays */ });
+  };
+  document.head.appendChild(script);
+})();

@@ -91,6 +91,28 @@ def project_history(root: Path, folders: list[str]) -> dict[str, list[Change]]:
     return history
 
 
+def renames(root: Path, folder: str) -> dict[str, str]:
+    """Files under `folder` that Git saw renamed: {old path: current path}, relative to `root`. A path that is
+    there again is left out. Empty without Git."""
+    top = _git(root, "rev-parse", "--show-toplevel")
+    if top is None:
+        return {}
+    prefix = Path(root).resolve().relative_to(Path(top.strip()).resolve()).as_posix()
+    prefix = "" if prefix == "." else prefix + "/"
+    out = _git(root, "log", "--name-status", "-M", "--diff-filter=R", "--format=", "--", folder)
+    found: dict[str, str] = {}
+    for line in (out or "").splitlines():  # newest first: a later rename of the new name is already known
+        parts = line.split("\t")
+        if len(parts) != 3 or not parts[0].startswith("R"):
+            continue
+        old, new = parts[1], parts[2]
+        if not (old.startswith(prefix) and new.startswith(prefix)):
+            continue
+        old, new = old[len(prefix):], new[len(prefix):]
+        found.setdefault(old, found.get(new, new))
+    return {old: new for old, new in found.items() if old != new and not (Path(root) / old).exists()}
+
+
 def contributors(changes: list[Change]) -> list[str]:
     """Everyone who wrote or co-wrote one of the changes, most changes first, without bots."""
     count: dict[str, int] = {}

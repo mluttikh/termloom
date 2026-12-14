@@ -8,7 +8,7 @@ import {
   readFrontMatter, writeFrontMatter, isArticlePath, articleId, slugOf, indexArticles, resolveLink, renderArticle,
   articleText, checkArticles, articlesFor, svgProblem, checkProjectArticles,
 } from "../../src/termloom/editor/articles.js";
-import { SETTINGS } from "./fixtures/synthetic.mjs";
+import { SETTINGS, syntheticFiles } from "./fixtures/synthetic.mjs";
 
 const T = SETTINGS.baseIri;
 const HEAD = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> . @prefix t: <${T}> . @prefix adms: <http://www.w3.org/ns/adms#> .
@@ -260,4 +260,22 @@ test("checkProjectArticles loads the project as validate does", () => {
   assert.deepEqual(out.issues.map((i) => i.rule), ["article-front-matter"]);
   const differs = checkProjectArticles({ settings: SET, files: FILES, folder: "articles", articles: { "articles/m/a.md": { text: "---\nchecked: yes\n---\n", data: { checked: "true" } } } });
   assert.match(differs.issues[0].message, /reads "checked" differently/);
+});
+
+test("1,000 articles on a 5,000-term project: indexed, checked and rendered in a few seconds", () => {
+  const V = new Vocabulary(SETTINGS, syntheticFiles(5000, 0, 0));
+  const O = new Ontology(V);
+  O.setExternal({});
+  const files = {};
+  for (let i = 0; i < 1000; i++) {
+    files[`articles/m/a${i}.md`] = { text: `---\nabout: [t${i}, t${i + 1}]\n---\n# Article ${i}\n\nAbout term number ${i} and [[t${(i * 7) % 5000}]], `
+      + `see [[a${(i + 1) % 1000}]]. $x^${i % 9}$\n\n## Part\n\n${"Some words about term number 12 and more text. ".repeat(20)}\n\n> [!note] A note\n> text[^1]\n\n[^1]: foot\n` };
+  }
+  const start = performance.now();
+  const index = indexArticles(V, O, files, { folder: "articles", assets: {} });
+  assert.deepEqual(checkArticles(V, O, index), []);
+  for (const a of index.articles) renderArticle(V, O, index, a.id, files[a.path].text, { href: (k) => k });
+  const ms = performance.now() - start;
+  assert.ok(ms < 5000, `${Math.round(ms)} ms`); // about 300 ms on an M-series laptop
+  assert.deepEqual(index.articles[1].articleLinks, ["m/a2"]);
 });

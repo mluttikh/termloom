@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title }} · {{ cfg.title }}{% endblock %}
+{#- Articles come from pull requests and are served where the editor keeps its GitHub token: besides HTML that is
+    safe by construction (articles.js), a policy that runs scripts only from this website (article_site.py). -#}
+{% block csp %}<meta http-equiv="Content-Security-Policy" content="{{ csp }}">
+{% endblock %}
+{% block head %}
+<link rel="alternate" type="text/markdown" href="{{ stem }}.md">
+<link rel="alternate" type="application/json" href="{{ stem }}.json">
+{% if page.math %}<link rel="stylesheet" href="{{ root }}assets/katex/katex.css?v={{ asset_v }}">{% endif %}
+{% endblock %}
+{% block content %}
+<article class="article-page"{% if lang_name %} lang="{{ a.lang }}"{% endif %}>
+<nav class="crumbs" aria-label="Where it sits"><a href="{{ root }}a/index.html">Articles</a>{% if module %} › <a href="{{ root }}m/{{ module.id }}.html">{{ module.title }}</a>{% endif %}</nav>
+<p class="kind">Article{% if lang_name %} · {{ lang_name }}{% endif %}</p>
+<h1>{{ a.title }}</h1>
+{% if page.about %}<p class="about-chips"><span class="label">About</span> {% for x in page.about %}{% if x.href %}<a class="chip{% if x.deprecated %} retired{% endif %}" href="{{ x.href }}">{{ x.name }}</a>{% else %}<span class="chip">{{ x.name }}</span>{% endif %}{% endfor %}</p>{% endif %}
+<p class="meta muted small">{% if updated %}Changed {{ updated }}{% if info.author %} by {{ info.author }}{% endif %}{% else %}Not published in Git yet{% endif %}{% if a.checked %} · checked {{ a.checked|isoday }}{% endif %} · explains the terms; their definitions decide</p>
+{% if info.stale %}<p class="notice warn">May be out of date: {{ info.stale }}. Check it against {% if page.about|length == 1 %}the term{% else %}the terms{% endif %}, and set <code>checked</code> to today's date when it still holds.</p>{% endif %}
+{% if page.toc|length >= 3 %}
+<nav class="toc" aria-label="On this page"><p class="toc-head">On this page</p><ol>
+{% for h in page.toc if h.level <= 3 %}<li class="toc-{{ h.level }}"><a href="#{{ h.id }}">{{ h.text }}</a></li>{% endfor %}
+</ol></nav>
+{% endif %}
+<div class="article-body">
+{{ page.html|safe }}
+</div>
+{% if page.backlinks %}
+<section class="backlinks"><h2>Linked from</h2><ul class="refs">{% for b in page.backlinks %}<li><a href="{{ b.href }}">{{ b.title }}</a></li>{% endfor %}</ul></section>
+{% endif %}
+<p class="article-foot muted small">
+  {% if a.credit %}{{ a.credit }} · {% endif %}
+  {% if feedback %}<a href="{{ feedback.comment }}" target="_blank" rel="noopener">Ask or comment</a> · <a href="{{ feedback.change }}" target="_blank" rel="noopener">Suggest a change</a> · {% endif %}
+  {% if repo and not preview %}<a href="{{ repo.view }}">View on GitHub</a> · <a href="{{ repo.history }}">Change history</a> · {% endif %}
+  <a href="{{ stem }}.md">Markdown</a> · <code>{{ a.path }}</code>
+</p>
+</article>
+{% endblock %}

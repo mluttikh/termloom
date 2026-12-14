@@ -1,4 +1,5 @@
-"""The JavaScript libraries termloom ships, written into src/termloom/editor/ as modules the engine can run.
+"""The JavaScript libraries termloom ships, written into src/termloom/editor/ as modules the engine can run, and
+KaTeX's style sheet and fonts for the website's pages with formulas (src/termloom/templates/site/katex/).
 
     python scripts/vendor_js.py            # download the pinned versions and write the modules
     python scripts/vendor_js.py --check    # the modules are what this script writes (no download)
@@ -16,6 +17,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import sys
 import tarfile
 import urllib.request
@@ -45,6 +47,15 @@ LIBRARIES = {
     },
 }
 
+# KaTeX's style sheet and fonts, for website pages with formulas (copied to assets/katex/ when a page has one).
+# Only the WOFF2 fonts: every browser that runs the website reads them, so the sheet names no others.
+KATEX_ASSETS = {
+    "package": "katex", "version": "0.19.1",
+    "css_sha256": "00e0b094171b07f58422075f469b4feac2b2f7bce1aeec943c08da4d697f4dcf",
+    "fonts_sha256": "7db974c90fb8dc1f8f91200df97031eda244129687f187fa7b79f176092a237b",  # names and bytes, sorted
+}
+KATEX_DIR = ROOT / "src" / "termloom" / "templates" / "site" / "katex"
+
 HEADER = re.compile(r"^// (\S+) (\S+) from npm \(sha256 ([0-9a-f]{64})\)", re.MULTILINE)
 
 
@@ -67,13 +78,56 @@ def module_text(name: str, lib: dict, source: str, licence: str) -> str:
     )
 
 
+def tarball(package: str, version: str) -> tarfile.TarFile:
+    with urllib.request.urlopen(f"https://registry.npmjs.org/{package}/{version}") as r:
+        url = json.load(r)["dist"]["tarball"]
+    with urllib.request.urlopen(url) as r:
+        return tarfile.open(fileobj=io.BytesIO(r.read()), mode="r:gz")
+
+
+def fonts_digest(fonts: dict[str, bytes]) -> str:
+    h = hashlib.sha256()
+    for name in sorted(fonts):
+        h.update(name.encode() + b"\0" + fonts[name])
+    return h.hexdigest()
+
+
+def katex_assets() -> None:
+    """KaTeX's style sheet (naming only the WOFF2 fonts) and the WOFF2 fonts, checked against the pinned hashes."""
+    a = KATEX_ASSETS
+    with tarball(a["package"], a["version"]) as tar:
+        css = tar.extractfile("package/dist/katex.min.css").read()
+        fonts = {m.name.rsplit("/", 1)[1]: tar.extractfile(m).read() for m in tar.getmembers()
+                 if m.isfile() and m.name.startswith("package/dist/fonts/") and m.name.endswith(".woff2")}
+        licence = tar.extractfile("package/LICENSE").read().decode("utf-8")
+    if hashlib.sha256(css).hexdigest() != a["css_sha256"] or fonts_digest(fonts) != a["fonts_sha256"]:
+        raise SystemExit(f"katex {a['version']}: the style sheet or fonts aren't the pinned ones. Check the release.")
+    sheet = re.sub(r',url\(fonts/[^)]+\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)', "", css.decode("utf-8"))
+    shutil.rmtree(KATEX_DIR, ignore_errors=True)
+    (KATEX_DIR / "fonts").mkdir(parents=True)
+    notice = licence.strip().replace("*/", "* /")
+    (KATEX_DIR / "katex.css").write_text(
+        f"/* katex {a['version']} from npm (sha256 {a['css_sha256']}, fonts {a['fonts_sha256']}), https://katex.org\n"
+        f"   Written by scripts/vendor_js.py: don't edit. Only the WOFF2 fonts. Its licence:\n\n{notice}\n*/\n{sheet}\n",
+        encoding="utf-8")
+    for name, data in fonts.items():
+        (KATEX_DIR / "fonts" / name).write_bytes(data)
+
+
+def katex_problems() -> list[str]:
+    a = KATEX_ASSETS
+    css = KATEX_DIR / "katex.css"
+    head = css.read_text(encoding="utf-8").split("\n", 1)[0] if css.is_file() else ""
+    fonts = {p.name: p.read_bytes() for p in (KATEX_DIR / "fonts").glob("*")} if (KATEX_DIR / "fonts").is_dir() else {}
+    if f"katex {a['version']} from npm (sha256 {a['css_sha256']}, fonts {a['fonts_sha256']})" not in head \
+            or fonts_digest(fonts) != a["fonts_sha256"]:
+        return [f"templates/site/katex/ isn't katex {a['version']}'s style sheet and fonts: run scripts/vendor_js.py"]
+    return []
+
+
 def download(lib: dict) -> tuple[str, str]:
     """(the library's file, its licence) from the npm registry, checked against the pinned hash."""
-    with urllib.request.urlopen(f"https://registry.npmjs.org/{lib['package']}/{lib['version']}") as r:
-        tarball = json.load(r)["dist"]["tarball"]
-    with urllib.request.urlopen(tarball) as r:
-        data = r.read()
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+    with tarball(lib["package"], lib["version"]) as tar:
         def read(name: str) -> bytes:
             member = tar.getmember(f"package/{name}")
             if not member.isfile():
@@ -100,7 +154,7 @@ def check() -> list[str]:
         m = HEADER.search(path.read_text(encoding="utf-8"))
         if not m or (m.group(1), m.group(2), m.group(3)) != (lib["package"], lib["version"], lib["sha256"]):
             problems.append(f"{path.name} isn't {lib['package']} {lib['version']}: run scripts/vendor_js.py")
-    return problems
+    return problems + katex_problems()
 
 
 def main(argv: list[str]) -> int:
@@ -113,6 +167,8 @@ def main(argv: list[str]) -> int:
         source, licence = download(lib)
         (EDITOR / f"{name}.js").write_text(module_text(name, lib, source, licence), encoding="utf-8")
         print(f"editor/{name}.js: {lib['package']} {lib['version']}")
+    katex_assets()
+    print(f"templates/site/katex/: katex {KATEX_ASSETS['version']} style sheet and fonts")
     return 0
 
 

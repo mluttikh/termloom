@@ -43,6 +43,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `articles.path` | `articles` | Folder of the articles: Markdown pages about the terms, with pictures, formulas and diagrams, which an article's `about` links to the terms it explains. Empty: no articles. See [Write articles](../guides/stewards/articles.md). |
+| `articles.mermaid` | `cdn` | Where the website's pages load Mermaid from, to draw the articles' diagrams: `cdn` (jsDelivr, version 12.4.1, checked against a pinned hash), `off` (diagrams are shown as their text), or a file of the project such as `vendor/mermaid.min.js`, served from the website. |
 
 ## Feedback without a GitHub account
 

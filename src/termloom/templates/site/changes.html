@@ -42,6 +42,13 @@
 </ul>
 {% endif %}
 {% endfor %}
-{% if not items %}<p>This proposal changes only the formatting, not the content.</p>{% endif %}
+{% if articles %}
+<h2>Articles ({{ articles|length }})</h2>
+<ul class="article-list">
+{% for a in articles %}<li>{% if a.href %}<a href="{{ root }}{{ a.href }}">{{ a.title }}</a>{% else %}{{ a.title }} <span class="muted small">(deleted)</span>{% endif %} <code class="small">{{ a.path }}</code></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if not items and not articles %}<p>This proposal changes only the formatting, not the content.</p>{% endif %}
 {% if preview.number and cfg.feedback.enabled %}{% include "review-form.html" %}{% endif %}
 {% endblock %}

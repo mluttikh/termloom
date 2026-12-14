@@ -32,12 +32,12 @@ $$
 n = 3 \times \left\lfloor \frac{13.6\ \text{m}}{1.2\ \text{m}} \right\rfloor = 3 \times 11 = 33
 $$
 
-So a full trailer carries 33 Euro pallets. A [[forty-foot-container]] takes fewer, because it is
+So a full trailer carries 33 Euro pallets. A [[forty-foot-container|forty-foot container]] takes fewer, because it is
 narrower: plan those loads by pallet, not by floor area.
 
 > [!tip] Swapping pallets
 > When a carrier delivers goods on Euro pallets, the receiving site usually hands back the same number
-> of empty ones. Record the swap on the [[proof-of-delivery]], or the pallets are lost to us.
+> of empty ones. Record the swap on the [[proof-of-delivery|proof of delivery]], or the pallets are lost to us.
 
 ## Not every pallet is a Euro pallet
 

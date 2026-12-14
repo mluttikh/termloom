@@ -134,3 +134,237 @@ def check(project) -> dict:
                 files[path] = serialize(project.files[by_rel[path]], project.prefixes, cfg.languages)
         out = engine.module("articles").call("checkProjectArticles", request)
     return out
+
+
+# -- addresses (as articles.js makes them) -------------------------------------------------------------------------
+
+def article_id(config: Config, path: str) -> str:
+    """An article's id: its path in the folder, without .md."""
+    return path[len(config.articles_path) + 1:][:-3]
+
+
+def _slug_part(text: str) -> str:
+    import re
+    import unicodedata
+
+    s = re.sub("[̀-ͯ]", "", unicodedata.normalize("NFKD", text))
+    s = re.sub(r"[^\x00-\x7f]", "", s)
+    return re.sub(r"[^A-Za-z0-9]+", "-", s).strip("-").lower()
+
+
+def slug_of(article: str) -> str:
+    """The slug of an article's address (a/<slug>.html), as articles.js slugOf."""
+    return "/".join(_slug_part(p) or "article" for p in article.split("/"))
+
+
+def page_of(config: Config, path: str) -> str:
+    """The website address of an article (a/<slug>.html) or of a picture or file next to it (its folders as slugs,
+    its name as it is), relative to the website's root."""
+    rel = path[len(config.articles_path) + 1:]
+    if rel.lower().endswith(".md"):
+        return f"a/{slug_of(rel[:-3])}.html"
+    folders, _, name = rel.rpartition("/")
+    return f"a/{slug_of(folders) + '/' if folders else ''}{name}"
+
+
+# -- "May be out of date" (D11) ------------------------------------------------------------------------------------
+
+def _when(iso: str):
+    try:
+        d = dt.datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
+def _checked(text: str):
+    try:
+        d = dt.date.fromisoformat(str(text)[:10])
+    except ValueError:
+        return None
+    return dt.datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=dt.timezone.utc)
+
+
+def _day(when) -> str:
+    return f"{when.day} {when.strftime('%b')} {when.year}"
+
+
+def _meaning(g, node, lang: str) -> dict:
+    """The fields of an entity that carry its meaning, to compare two versions: its name (in the main language),
+    definitions, usage rules and scope notes (in any language), broader ones, and whether it is retired."""
+    from rdflib import Literal
+    from rdflib.namespace import OWL, RDFS, SKOS
+
+    from .namespaces import CMNS_AV
+    from .project import status_of
+
+    def texts(p) -> set:
+        return {(o.language or "", str(o)) for o in g.objects(node, p) if isinstance(o, Literal)}
+
+    names = {t for t in texts(SKOS.prefLabel) | texts(RDFS.label) if t[0] in (lang, "")}
+    return {"name": names, "definition": texts(SKOS.definition), "usage rule": texts(CMNS_AV.usageNote),
+            "scope note": texts(SKOS.scopeNote),
+            "broader": {str(o) for p in (SKOS.broader, RDFS.subClassOf) for o in g.objects(node, p)},
+            "status": status_of(g, node) in ("deprecated", "withdrawn") or (node, OWL.deprecated, Literal(True)) in g}
+
+
+def out_of_date(project, articles: list[dict], history: dict) -> dict[str, str]:
+    """For each article that may be out of date, why: a term (or class) it is about had its name, definition, usage
+    rule, scope note or broader one changed, or was deprecated, after the article last changed or was checked (its
+    `checked` date). {id: "the definition of Pallet changed on 20 Dec 2026"}. From Git: without history (a shallow
+    clone), or for an article that isn't committed yet, nothing is out of date."""
+    from rdflib import Graph, URIRef
+
+    from .history import _git
+
+    cfg = project.config
+    prefix = (_git(cfg.root, "rev-parse", "--show-prefix") or "").strip()
+    out: dict[str, str] = {}
+    old_graphs: dict[tuple[str, str], Graph | None] = {}
+    for a in articles:
+        own = history.get(a["path"])
+        if not own:
+            continue
+        ref = max(filter(None, [_when(own[0].date), _checked(a.get("checked", ""))]))
+        reasons = []
+        for key in a["about"]:
+            node = URIRef(key)
+            file = project.file_of(node)
+            if file is None:
+                continue
+            rel = cfg.rel(file)
+            changes = history.get(rel, [])
+            newer = [c for c in changes if (_when(c.date) or ref) > ref]
+            base = next((c for c in changes if (_when(c.date) or ref) <= ref), None)
+            if not newer or base is None:
+                continue
+            if (base.sha, rel) not in old_graphs:
+                text = _git(cfg.root, "show", f"{base.sha}:{prefix}{rel}")
+                g = None
+                if text is not None:
+                    try:
+                        g = Graph().parse(data=text, format="turtle")
+                    except Exception:  # a file that couldn't be read then: no comparison
+                        g = None
+                old_graphs[(base.sha, rel)] = g
+            old = old_graphs[(base.sha, rel)]
+            if old is None:
+                continue
+            was, now = _meaning(old, node, cfg.default_language), _meaning(project.data, node, cfg.default_language)
+            fields = [f for f in was if was[f] != now[f]]
+            if not fields:
+                continue
+            name = project.label(node)
+            if fields == ["status"]:
+                reasons.append(f"{name} was deprecated on {_day(_when(newer[0].date))}" if now["status"] else
+                               f"{name} changed status on {_day(_when(newer[0].date))}")
+                continue
+            words = [f for f in fields if f != "status"]
+            said = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+            reasons.append(f"the {said} of {name} changed on {_day(_when(newer[0].date))}")
+        if reasons:
+            out[a["id"]] = "; ".join(reasons)
+    return out
+
+
+# -- in a pull request's comment (termloom diff) ---------------------------------------------------------------------
+
+def pr_section(project, changes: list, paths: list[str]) -> str:
+    """The section 'Articles' of a pull request's comment (markdown), or "": the articles it adds, changes or
+    deletes, and the articles about what it changes the meaning of (name, definition, usage rule, scope note,
+    broader one, status), to check before it is merged: the earliest moment they can go out of date."""
+    from rdflib import Literal
+    from rdflib.namespace import OWL, RDFS, SKOS
+
+    from .namespaces import ADMS, CMNS_AV
+
+    cfg = project.config
+    if not cfg.articles_path:
+        return ""
+    folder = cfg.articles_path + "/"
+    index = check(project)["articles"] if find(cfg).texts else []
+    by_path = {a["path"]: a for a in index}
+    lines = []
+    for path in paths:
+        if not path.startswith(folder) or not path.lower().endswith(".md") or _reserved(Path(path[len(folder):])):
+            continue
+        a = by_path.get(path)
+        lines.append(f"- {'Changes' if a else 'Deletes'} the article {'*' + a['title'] + '* ' if a else ''}(`{path}`)")
+    meaning = {SKOS.prefLabel, RDFS.label, SKOS.definition, CMNS_AV.usageNote, SKOS.scopeNote, SKOS.broader,
+               RDFS.subClassOf, ADMS.status, OWL.deprecated}
+    lang = cfg.default_language
+    touched = set(paths)
+    check_lines = []
+    for ch in changes:
+        if ch.kind != "changed":
+            continue
+        preds = {p for p in set(ch.added) | set(ch.removed) if p in meaning}
+        for p in {SKOS.prefLabel, RDFS.label} & preds:  # a translation of a name doesn't change the meaning
+            objects = ch.added.get(p, set()) | ch.removed.get(p, set())
+            if not any(isinstance(o, Literal) and o.language in (None, lang) for o in objects):
+                preds.discard(p)
+        if not preds:
+            continue
+        about = [a for a in index if str(ch.subject) in a["about"] and a["path"] not in touched]
+        if about:
+            names = ", ".join(f"*{a['title']}* (`{a['path']}`)" for a in about)
+            n = len(about)
+            check_lines.append(f"- {n} article{'s' if n > 1 else ''} explain{'' if n > 1 else 's'} "
+                               f"**{project.label(ch.subject)}**: {names}. Check whether {'they' if n > 1 else 'it'} still hold"
+                               f"{'' if n > 1 else 's'}, and set `checked` to today's date in {'each' if n > 1 else 'it'}.")
+    if not lines and not check_lines:
+        return ""
+    out = ["### Articles", ""]
+    if lines:
+        out += lines + [""]
+    if check_lines:
+        out += ["This changes the meaning of terms that articles explain:", "", *check_lines, ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+# -- termloom rename ----------------------------------------------------------------------------------------------
+
+def rename_in(text: str, forms: dict[str, str]) -> str:
+    """An article with the names in `forms` ({old: new}: an IRI, prefix:id or id) changed where they name an entity:
+    in `about` in the front matter and as the target of [[wikilinks]]. Other text is left as it is."""
+    import re
+
+    def wikilink(m) -> str:
+        target, rest = m.group(2), m.group(3) or ""
+        head, sep, heading = target.partition("#")
+        new = forms.get(head.strip())
+        return f"{m.group(1)}{new}{sep}{heading}{rest}]]" if new else m.group(0)
+
+    lines = text.split("\n")
+    in_fm = bool(lines) and lines[0].strip() == "---"
+    in_about = False
+    out = []
+    for i, line in enumerate(lines):
+        if in_fm and i > 0 and line.rstrip() in ("---", "..."):
+            in_fm = False
+            out.append(line)
+            continue
+        if in_fm and i > 0:
+            key = re.match(r"^([A-Za-z_][\w-]*)\s*:", line)
+            if key:
+                in_about = key.group(1) == "about"
+            if in_about:
+                for old, new in forms.items():
+                    line = re.sub(r"(?<=[\s\[,'\"])" + re.escape(old) + r"(?=['\"]?\s*(?:[,\]#]|$))", new, line)
+            out.append(line)
+            continue
+        out.append(re.sub(r"(!?\[\[)([^\[\]\n|]+)(\|[^\[\]\n]*)?\]\]", wikilink, line))
+    return "\n".join(out)
+
+
+def rename_forms(config: Config, old: str, new: str) -> dict[str, str]:
+    """The ways an article may name the entity `old` (an IRI), with what they become when it is `new`."""
+    forms = {old: new}
+    for prefix, ns in config.all_prefixes().items():
+        if prefix and old.startswith(ns) and new.startswith(ns):
+            forms[f"{prefix}:{old[len(ns):]}"] = f"{prefix}:{new[len(ns):]}"
+    for ns in (config.base_iri, config.ontology_ns, config.individuals_ns):
+        if old.startswith(ns) and new.startswith(ns):
+            forms[old[len(ns):]] = new[len(ns):]
+            break
+    return forms
