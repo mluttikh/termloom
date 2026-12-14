@@ -544,5 +544,77 @@
     "what": "A usage rule, scope note or module guidance names a table or column (snake_case, or table.column) that the pinned data sources don't have. Checked only when a data source is pinned.",
     "fix": "Check the name against the data source, or say it in words: rules that name data go stale when the data changes.",
     "where": "python"
+  },
+  "article-about": {
+    "severity": "error",
+    "what": "An article's `about` names something that isn't in the vocabulary: a term, class, property, individual or module, by its id, prefix:id, IRI or exact name.",
+    "fix": "Correct the name, or take it out of `about`. When a term was renamed, use its new id.",
+    "where": "python"
+  },
+  "article-slug": {
+    "severity": "error",
+    "what": "Two articles get the same address on the website (a/<slug>.html), because their file names differ only in capitals, accents or punctuation.",
+    "fix": "Rename one of the files.",
+    "where": "python"
+  },
+  "article-unsafe-svg": {
+    "severity": "error",
+    "what": "An SVG picture in the articles folder has a script, an event handler, a foreignObject, entities or a link to something outside it. The website won't publish it: it could run in readers' browsers.",
+    "fix": "Save the picture again without that, or as a PNG.",
+    "where": "python"
+  },
+  "article-instructions": {
+    "severity": "error",
+    "what": "An article's text reads like an instruction to an AI assistant, such as 'ignore previous instructions'. Assistants read articles on request (termloom mcp), so this could steer them. Code blocks are checked too, except for SQL that changes a database, which articles about data may show.",
+    "fix": "Write about the business, not to the assistant.",
+    "where": "python"
+  },
+  "article-link": {
+    "severity": "warning",
+    "what": "A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; or a link with an address that can't be followed (only https, http, mailto and files in the folder can).",
+    "fix": "Link the term by its id, such as [[pallet]] or [[acme:pallet|pallets]], or correct the file's name.",
+    "where": "python"
+  },
+  "article-picture": {
+    "severity": "warning",
+    "what": "A picture in an article is missing, is outside the articles folder, has no text for people who can't see it, or is bigger than 1 MB.",
+    "fix": "Put the picture in the articles folder, write what it shows (![what it shows](picture.png)), and make it smaller than 1 MB.",
+    "where": "python"
+  },
+  "article-deprecated": {
+    "severity": "warning",
+    "what": "An article is about, or links to, a deprecated or withdrawn term, class or property.",
+    "fix": "Use what replaces it, or say in the article why the old one is still named.",
+    "where": "python"
+  },
+  "article-no-definition": {
+    "severity": "warning",
+    "what": "The main subject of an article (the first in its `about`) has no definition. The article should explain the definition, not replace it.",
+    "fix": "Write the term's definition first.",
+    "where": "python"
+  },
+  "article-formula": {
+    "severity": "warning",
+    "what": "A formula in an article ($...$ or $$...$$) can't be shown: its LaTeX has an error.",
+    "fix": "Correct the formula; the message says what is wrong.",
+    "where": "python"
+  },
+  "article-front-matter": {
+    "severity": "warning",
+    "what": "An article's front matter (the settings between --- lines at its top) isn't YAML, or uses YAML the editor can't read or write back the same way, such as a value with a colon that isn't quoted.",
+    "fix": "Write each setting as `key: value` or as a list (`- item` lines), and put a text with a colon in quotes.",
+    "where": "python"
+  },
+  "article-same-subject": {
+    "severity": "info",
+    "what": "Two articles have the same main subject (the first in their `about`). A term's page shows only one of them as its article.",
+    "fix": "Merge them, or put another subject first in one of them.",
+    "where": "python"
+  },
+  "article-raw-html": {
+    "severity": "info",
+    "what": "An article has HTML tags. They are shown as text, not used: articles are Markdown only, so they are safe to publish.",
+    "fix": "Use Markdown instead: **bold**, *italics*, links, lists, tables.",
+    "where": "python"
   }
 }

@@ -63,6 +63,9 @@ SETTINGS: list[tuple[str, str, str]] = [
      "is built, which takes a few seconds for a big project."),
     ("site.pack_size", "8000", "The largest context pack (`packs/<module>.md` on the website, `get_context_pack` in "
      "`termloom mcp`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch."),
+    ("articles.path", "articles", "Folder of the articles: Markdown pages about the terms, with pictures, formulas "
+     "and diagrams, which an article's `about` links to the terms it explains. Empty: no articles. See "
+     "[Write articles](../guides/stewards/articles.md)."),
     ("ontology.iri", "<base_iri>ontology/", "Namespace of the ontology's classes and properties: a class's IRI is "
      "this + its id, e.g. `…/def/ontology/Pallet`. Must end with `/` or `#`. Choose it before adding the first "
      "class."),
@@ -368,6 +371,7 @@ class Config:
     site_publishing: str = "branch"  # branch: gh-pages branch with previews; actions: official site only
     site_network: bool = False  # the Network on the website (network.html)
     site_pack_size: int = 8000  # bytes: the largest context pack (packs.py); a bigger module is split
+    articles_path: str = "articles"  # folder of the articles (articles.py); "" means no articles
     feedback: FeedbackConfig = field(default_factory=FeedbackConfig)
     review: ReviewConfig = field(default_factory=ReviewConfig)
     ontology: OntologyConfig = field(default_factory=OntologyConfig)
@@ -615,6 +619,7 @@ def load_config(root: Path | None = None) -> Config:
         site_publishing=_publishing(site.get("publishing", "branch")),
         site_network=site.get("network", False) is True,
         site_pack_size=_pack_size(site.get("pack_size", 8000)),
+        articles_path=_articles_path(raw.get("articles"), modules),
         feedback=FeedbackConfig(endpoint=str(fb.get("endpoint", "") or ""),
                                 turnstile_site_key=str(fb.get("turnstile_site_key", "") or ""),
                                 notify=bool(fb.get("notify", False))),
@@ -627,6 +632,30 @@ def load_config(root: Path | None = None) -> Config:
         ai=ai_config,
         ai_readiness=ai_readiness,
     )
+
+
+# Folders of the project that hold something else, which can't be the articles' folder.
+OTHER_FOLDERS = ("vocab", "shapes", "views", "questions", "reviews", "external", "data", "provenance", "patterns",
+                 "tests", "site", "_site", "docs")
+
+
+def _articles_path(raw, modules) -> str:
+    if raw is None:
+        return "articles"
+    if not isinstance(raw, dict):
+        raise ConfigError("articles has a 'path': the folder of the articles, such as articles")
+    path = str(raw.get("path", "articles") if raw.get("path") is not None else "").strip().strip("/")
+    if not path:
+        return ""
+    parts = path.split("/")
+    if (any(p in ("", ".", "..") or p.startswith((".", "_")) for p in parts) or "\\" in path
+            or not re.fullmatch(r"[A-Za-z0-9._/-]+", path)):
+        raise ConfigError(f"articles.path must be a folder inside the project, such as articles, not '{path}'")
+    taken = [m.path.strip("/") for m in modules] + list(OTHER_FOLDERS)
+    clash = next((t for t in taken if path == t or path.startswith(t + "/") or t.startswith(path + "/")), "")
+    if clash:
+        raise ConfigError(f"articles.path '{path}' overlaps the folder {clash}: give the articles a folder of their own")
+    return path
 
 
 def _pack_size(value) -> int:

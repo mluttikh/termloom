@@ -5,6 +5,18 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **Articles.** Markdown pages about the terms, in the `articles/` folder: their front matter says which
+  terms they explain (`about`), `[[wikilinks]]` link terms and other articles, and they can have
+  pictures, formulas (LaTeX), Mermaid diagrams, callouts and footnotes. `termloom validate` checks them:
+  what they are about, their links and pictures, deprecated terms, formulas, and text addressed to an
+  AI assistant. A change to an article is a minor change. The website and the editor show them in a
+  later version. See [Write articles](guides/stewards/articles.md) and the new setting `articles.path`.
+  Once a project has an `articles/` folder, `termloom codeowners` gives each module's steward its
+  `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says CODEOWNERS is out of
+  date.
+
 ## 0.3.0 (2026-12-13)
 
 Easier to use, for the people who read the vocabulary and for those who edit it. A term's page now

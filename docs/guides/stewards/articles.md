@@ -1,0 +1,86 @@
+# Write articles
+
+A definition says what a term means, in one or two sentences. Some things need more: how a pallet
+is built and why its size matters, how a shipment moves through the warehouse, the formula behind a
+measure, a diagram of a process. An **article** holds that: a Markdown page about one or more terms,
+with headings, lists, tables, pictures, formulas, diagrams and footnotes.
+
+Articles explain; they never change what a term means. So a change to an article is a
+[minor change](approval.md): it needs one approval, not the steward's. The definition stays the
+authority, and the article's checks tell you when it no longer fits the terms it is about.
+
+!!! note "In this version"
+    `termloom validate` checks articles. The website and the editor show them in a later version.
+
+## Where they go
+
+Articles are `.md` files in the `articles/` folder of the project, usually one folder per module:
+`articles/shipping/euro-pallet.md`. The file's path is the article's identifier; its address on the
+website will be `a/shipping/euro-pallet.html`. Pictures go in the same folder, next to the article.
+
+Names that start with `_` or `.` are not articles: `.obsidian/` is the settings of
+[Obsidian](https://obsidian.md), which can open the folder as a vault, and `_terms/` is kept for
+termloom. To use another folder, or none, set [`articles.path`](../../reference/settings.md#articles)
+in `ontology.yaml`.
+
+## What it is about
+
+The **front matter**, between two `---` lines at the top, says which terms the article explains:
+
+```markdown
+---
+title: Euro pallets in practice
+about:
+  - euro-pallet
+  - pallet
+summary: How a Euro pallet is built, loaded and swapped.
+---
+# Euro pallets in practice
+
+A [[euro-pallet]] measures 1200 × 800 mm …
+```
+
+| Key | What it is |
+| --- | --- |
+| `about` | The terms, classes or modules the article explains: by id (`euro-pallet`), `prefix:id`, or exact name. The first is its **main subject**: the article will be shown on that term's page. |
+| `title` | Its title. Without one, the first `#` heading, else the file's name. |
+| `summary` | A sentence for lists and search. Without one, the start of the first paragraph. |
+| `lang` | Its language, when it isn't the project's first. |
+| `checked` | The date someone last checked it against the terms, such as `2026-12-14`. |
+| `aliases` | Other titles to link it by. |
+| `credit` | Who wrote it, or where it comes from. |
+
+Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no harm.
+
+## Links
+
+- `[[euro-pallet]]` links a term, class, property or module by its id; `[[acme:pallet|pallets]]`
+  shows other text. A unique name or synonym works too (`[[Euro pallet]]`); when a name belongs to
+  two terms, `termloom validate` says which ids to choose from.
+- `[[Loading docks]]` links another article by its title, file name or alias; `[[euro-pallet#Sizes]]`
+  a heading in it.
+- `[text](https://example.org)` links a web page; `[text](other.md)` an article and `[text](sheet.pdf)`
+  a file in the articles folder. Other kinds of address are not followed.
+- Names of terms in the text that you didn't link are linked on the page, the first time each appears,
+  as in definitions.
+
+## Pictures, formulas, diagrams
+
+- **Pictures**: `![What it shows](euro-pallet.png)` or `![[euro-pallet.png]]`, from the articles folder.
+  Always say what a picture shows, for people who can't see it; keep it under 1 MB.
+- **Formulas**: `$a \times b$` in a line, `$$ … $$` on lines of their own, in LaTeX.
+- **Diagrams**: a ` ```mermaid ` code block, drawn with [Mermaid](https://mermaid.js.org).
+- **Callouts**: a quote that starts with `[!note]`, `[!tip]`, `[!warning]` and so on, as in Obsidian.
+- **Footnotes**: `text[^1]` and, anywhere below, `[^1]: The note.`
+
+HTML in an article is shown as text, not used. That keeps articles safe to publish: an article can't
+run anything in a reader's browser, whoever wrote it.
+
+## What validate checks
+
+[`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that
+names nothing in the vocabulary (`article-about`), links that lead nowhere (`article-link`),
+pictures that are missing or lack a description (`article-picture`), articles about deprecated
+terms (`article-deprecated`), a main subject without a definition (`article-no-definition`), and text
+addressed to an AI assistant (`article-instructions`). An SVG picture with a script in it is an error
+(`article-unsafe-svg`): save it again without the script, or as a PNG.

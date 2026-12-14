@@ -76,10 +76,19 @@ def validate(project: LoadedProject) -> list[Issue]:
     _view_checks(project, issues)
     _pattern_checks(project, issues)
     _data_checks(project, issues)
+    _article_checks(project, issues)
 
     order = {ERROR: 0, WARNING: 1, INFO: 2}
     issues.sort(key=lambda i: (order[i.severity], i.file, i.message))
     return issues
+
+
+# -- articles -----------------------------------------------------------------------
+def _article_checks(project: LoadedProject, issues: list) -> None:
+    """The articles' problems (articles.py, editor/articles.js): what they are about, their links and pictures."""
+    from .articles import check
+
+    issues += [Issue(**i) for i in check(project)["issues"]]
 
 
 # -- data that uses the vocabulary ---------------------------------------------------

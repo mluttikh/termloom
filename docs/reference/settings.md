@@ -38,6 +38,12 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `site.network` | `false` | `true` adds the *Network* to the website: every term and class as a dot, linked as they are connected and grouped by module, coloured for what needs attention. It is laid out when the website is built, which takes a few seconds for a big project. |
 | `site.pack_size` | `8000` | The largest context pack (`packs/&lt;module&gt;.md` on the website, `get_context_pack` in `termloom mcp`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch. |
 
+## Articles
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `articles.path` | `articles` | Folder of the articles: Markdown pages about the terms, with pictures, formulas and diagrams, which an article's `about` links to the terms it explains. Empty: no articles. See [Write articles](../guides/stewards/articles.md). |
+
 ## Feedback without a GitHub account
 
 | Key | Default | Meaning |
