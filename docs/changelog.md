@@ -11,8 +11,7 @@ when they do.
   terms they explain (`about`), `[[wikilinks]]` link terms and other articles, and they can have
   pictures, formulas (LaTeX), Mermaid diagrams, callouts and footnotes. `termloom validate` checks them:
   what they are about, their links and pictures, deprecated terms, formulas, and text addressed to an
-  AI assistant. A change to an article is a minor change. A preview: writing them in the editor comes in
-  a later version. See [Write articles](guides/stewards/articles.md) and the new settings `articles.path`
+  AI assistant. A change to an article is a minor change. A preview: what articles can do may still change. See [Write articles](guides/stewards/articles.md) and the new settings `articles.path`
   and `articles.mermaid`.
 - **Articles on the website.** Each article has a page (`a/<path>.html`, with its Markdown next to it),
   and the page of its main subject shows it, folded after its first part, under *Article · not part of
@@ -27,6 +26,15 @@ when they do.
   changes, or it is deprecated, after an article about it last changed (or was `checked`), the article
   says so, on its page and the term's. The pull request's comment lists the articles to check, and a
   preview lists the articles it changes. `termloom rename` changes ids in articles too.
+- **Articles in the editor.** An *Articles* tab beside *Terms* and *Ontology*, and *Write an article
+  about it* on a term's page. The article screen has what it is about and its other front matter as
+  fields, the text with a toolbar (bold, headings, lists, links, formulas, diagrams, callouts, tables)
+  and a live preview drawn as the website draws it, with its problems under it. `[[` offers terms,
+  classes and articles and writes `[[id|Name]]`. Pictures can be pasted or dropped; the editor asks what
+  they show and saves them next to the article (PNG, JPEG, GIF, WebP and checked SVG, up to 5 MB).
+  *Still correct* clears "May be out of date". Article changes are in Your changes, Undo and Submit, and
+  the Review room shows a changed article's text word by word beside how it will read. Works with
+  `termloom edit` and on the website; signed out, the website's editor shows articles read-only.
   Once a project has an `articles/` folder, `termloom codeowners` gives each module's steward its
   `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says CODEOWNERS is out of
   date.

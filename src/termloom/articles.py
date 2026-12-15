@@ -54,6 +54,50 @@ def find(config: Config) -> ArticleFiles:
     return out
 
 
+# Pictures the editor may save next to an article, and how big (articles.js PICTURE_LIMIT).
+PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
+PICTURE_LIMIT = 5 * 1024 * 1024
+_MAGIC = {".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
+          ".gif": (b"GIF87a", b"GIF89a")}
+
+
+def svg_problem(text: str) -> str:
+    """What makes an SVG unsafe to publish, or "" (as articles.js svgProblem): a picture may draw, never run a
+    script or load something from elsewhere."""
+    import re
+
+    checks = [(r"<script\b", "it has a script"), (r"\son[a-z]+\s*=", "it has an event handler (on...)"),
+              (r"<foreignObject\b", "it has a foreignObject"),
+              (r"""(?:href|src)\s*=\s*["']?\s*(?:javascript|data|https?|//)""", "it refers to something outside it"),
+              (r"""url\(\s*["']?\s*(?:javascript|data|https?|//)""", "it refers to something outside it"),
+              (r"<!ENTITY", "it declares entities"), (r"@import", "its style imports something")]
+    return next((why for pattern, why in checks if re.search(pattern, text, re.I)), "")
+
+
+def picture_problem(path: str, data: bytes) -> str:
+    """Why `data` can't be saved as the picture `path`, or "": its kind matches its name, it isn't too big, and an
+    SVG passes svg_problem."""
+    suffix = Path(path).suffix.lower()
+    if suffix not in PICTURE_SUFFIXES:
+        return "only PNG, JPEG, GIF, WebP and SVG pictures can be added"
+    if len(data) > PICTURE_LIMIT:
+        return f"it is {len(data) / 1048576:.1f} MB; pictures can be at most 5 MB"
+    if suffix == ".webp":
+        ok = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    elif suffix == ".svg":
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            return "it isn't an SVG"
+        if "<svg" not in text:
+            return "it isn't an SVG"
+        why = svg_problem(text)
+        return f"{why}; save it again without that (or as a PNG)" if why else ""
+    else:
+        ok = data.startswith(_MAGIC[suffix])
+    return "" if ok else f"it isn't a {suffix[1:].upper()} picture"
+
+
 def front_matter_yaml(text: str) -> dict:
     """The front matter as YAML reads it, as texts and lists of texts (as articles.js reads its subset): {data} or
     {yamlError}. {} without front matter."""

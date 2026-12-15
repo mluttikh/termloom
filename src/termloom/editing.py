@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
@@ -20,7 +21,8 @@ from .namespaces import STATUSES
 
 EDITOR_DIR = Path(__file__).parent / "editor"
 SITE_STATIC = Path(__file__).parent / "templates" / "site" / "static"
-EDITOR_FILES = ["index.html", "app.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "datause.js", "agent.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "aiready.js", "usage.js", "writing.js", "contrasts.js", "experts.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "articles.js", "markdownit.js", "mdfootnote.js", "katex.js", "editor.css"]
+KATEX_DIR = Path(__file__).parent / "templates" / "site" / "katex"  # served as edit/katex/, for the article preview
+EDITOR_FILES = ["index.html", "app.js", "articleview.js", "articleedit.js", "caret.js", "ui.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "bulk.js", "lens.js", "lensview.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "datause.js", "agent.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "aiready.js", "usage.js", "writing.js", "contrasts.js", "experts.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "expressions.js", "articles.js", "markdownit.js", "mdfootnote.js", "katex.js", "editor.css"]
 
 
 def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
@@ -69,7 +71,20 @@ def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
         if config.ai.enabled and mode == "local" else None,
         "github": {"repo": gh.repo, "branch": gh.branch, "path": gh.path.strip("/"), "apiUrl": gh.api_url,
                    "webUrl": gh.web_url} if gh.enabled else None,
+        # Articles (articles.py): their folder, and where the preview loads Mermaid from (None: diagrams as text).
+        "articles": {"path": config.articles_path, "mermaid": _mermaid(config, mode)} if config.articles_path else None,
     }
+
+
+def _mermaid(config: Config, mode: str) -> dict | None:
+    """Where the editor's article preview loads Mermaid from: as the website's pages do (article_site.py)."""
+    from .article_site import MERMAID_CDN, MERMAID_SRI
+
+    if config.articles_mermaid == "off":
+        return None
+    if config.articles_mermaid == "cdn":
+        return {"src": MERMAID_CDN, "sri": MERMAID_SRI}
+    return {"src": "api/mermaid.js" if mode == "local" else "../assets/mermaid.js", "sri": ""}
 
 
 def module_files(config: Config) -> list[Path]:
@@ -82,11 +97,13 @@ def module_files(config: Config) -> list[Path]:
     return files
 
 
-def snapshot(config: Config, published: bool = False) -> dict:
+def snapshot(config: Config, published: bool = False, articles=None) -> dict:
     """The Turtle of every module file, the saved views, the test cards, the Turtle of the external
     ontologies, which the checks engine needs to run in the browser, and where data uses each entity
     (snapshot.json). `published`: for the editor on the website, which shows of each data source only what
-    the website may."""
+    the website may. And the articles: on this computer their texts; on the website (`articles`: the build's
+    article_site.ArticleSite) only their index and what may be out of date, as an article's text is read when
+    it is opened (design D13)."""
     from .data import for_editor
     from .patterns import read_patterns
     from .provenance import load as load_provenance
@@ -101,7 +118,22 @@ def snapshot(config: Config, published: bool = False) -> dict:
     return {"files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
             "views": read_views(config), "tests": load_tests(config), "external": external,
             "patterns": read_patterns(config), "data": for_editor(config, published),
-            "provenance": [r.to_dict() for r in load_provenance(config) if not r.edited]}
+            "provenance": [r.to_dict() for r in load_provenance(config) if not r.edited],
+            **({"articles": _articles(config, published, articles)} if config.articles_path else {})}
+
+
+def _articles(config: Config, published: bool, site) -> dict:
+    from .articles import find, payload
+
+    found = find(config)
+    if not published:
+        p = payload(config, found)
+        return {"folder": found.folder, "texts": {path: a["text"] for path, a in p["articles"].items()},
+                "assets": p["assets"]}
+    index = site.articles if site else []
+    return {"folder": found.folder, "index": index, "assets": {path: {"size": n} for path, n in found.assets.items()},
+            "stale": {a["id"]: site.info.get(a["id"], {}).get("stale", "") for a in index if site.info.get(a["id"], {}).get("stale")}
+            if site else {}}
 
 
 def external_data(config: Config) -> dict:
@@ -119,7 +151,7 @@ def external_data(config: Config) -> dict:
     return editor_data(config, g)
 
 
-def write_editor(config: Config, out: Path, readiness: dict | None = None, version: str = "") -> None:
+def write_editor(config: Config, out: Path, readiness: dict | None = None, version: str = "", articles=None) -> None:
     """Put the editor at <site>/edit/, for editing on GitHub from the published website. With a `version`
     (site.code_version), its files ask for each other with ?v=<version>, so that a browser loads all the new
     ones after a new build rather than a mix of new and kept old ones (see versioned)."""
@@ -131,8 +163,11 @@ def write_editor(config: Config, out: Path, readiness: dict | None = None, versi
             shutil.copy(EDITOR_DIR / name, out / name)
     (out / "settings.json").write_text(json.dumps(settings(config, "github", readiness), ensure_ascii=False),
                                        encoding="utf-8")
-    (out / "snapshot.json").write_text(json.dumps(snapshot(config, published=True), ensure_ascii=False),
+    (out / "snapshot.json").write_text(json.dumps(snapshot(config, published=True, articles=articles), ensure_ascii=False),
                                        encoding="utf-8")
+    shutil.rmtree(out / "katex", ignore_errors=True)
+    if config.articles_path:  # for formulas in the article preview
+        shutil.copytree(KATEX_DIR, out / "katex")
     (out / "external.json").write_text(json.dumps(external_data(config), ensure_ascii=False, separators=(",", ":")),
                                        encoding="utf-8")
 
@@ -155,6 +190,9 @@ def blob_sha(data: bytes) -> str:
 
 # -- the local server -------------------------------------------------------------------------------
 
+ARTICLE_LIMIT = 1024 * 1024  # bytes of an article's text
+
+
 class EditError(Exception):
     def __init__(self, status: int, message: str):
         super().__init__(message)
@@ -171,7 +209,8 @@ class LocalEditor:
         """Only term and ontology files may be read or written: .ttl files inside a module folder, but not the
         module's other own files. Ontology files: _ontology/<Id>.ttl, _ontology.ttl and _individuals/<id>.ttl.
         A module's _scheme.ttl, where its code systems are declared (codes.py), may be changed, never deleted.
-        And saved views: views/<name>.json."""
+        And saved views: views/<name>.json; and articles: .md files and pictures in the articles folder, not in a
+        folder or with a name that starts with _ or . (articles.py)."""
         from .authoring import SCHEME_FILE
         from .config import reserved_name
         from .ontology import INDIVIDUALS_DIR
@@ -181,6 +220,8 @@ class LocalEditor:
         root = self.cfg.root.resolve()
         path = (root / rel).resolve()
         if is_view_path(rel) and path.parent == (root / "views").resolve():
+            return path
+        if self.article_path(rel):
             return path
         for folder in ((root / d.strip("/")).resolve() for d in self.cfg.shapes):  # SHACL rules
             if path.suffix == ".ttl" and folder in path.parents:
@@ -192,14 +233,41 @@ class LocalEditor:
             if not reserved_name(parts[0]) or (parts[0] in (ONTOLOGY_DIR, INDIVIDUALS_DIR) and len(parts) == 2) \
                     or parts == (ONTOLOGY_FILE,) or (parts == (SCHEME_FILE,) and not deleting):
                 return path
-        raise EditError(403, f"Not a term, ontology or SHACL file of this project: {rel}")
+        raise EditError(403, f"Not a term, ontology, SHACL or article file of this project: {rel}")
+
+    def article_path(self, rel: str) -> bool:
+        """Whether `rel` is an article (.md) or a picture of one, below the articles folder and not reserved."""
+        from .articles import PICTURE_SUFFIXES
+
+        folder = self.cfg.articles_path
+        if not folder or not rel.startswith(folder + "/") or "\\" in rel:
+            return False
+        parts = rel[len(folder) + 1:].split("/")
+        if any(not p or p.startswith(("_", ".")) for p in parts):
+            return False
+        root = self.cfg.root.resolve()
+        if (root / folder).resolve() not in (root / rel).resolve().parents:
+            return False
+        return Path(rel).suffix.lower() in (".md", *PICTURE_SUFFIXES)
+
+    @staticmethod
+    def is_picture(rel: str) -> bool:
+        from .articles import PICTURE_SUFFIXES
+
+        return Path(rel).suffix.lower() in PICTURE_SUFFIXES
+
+    def contents(self, rel: str, data: bytes) -> dict:
+        """A file's content for the editor: its text, or a picture's bytes as base64."""
+        if self.is_picture(rel):
+            return {"base64": base64.b64encode(data).decode("ascii"), "size": len(data)}
+        return {"text": data.decode("utf-8")}
 
     def read(self, rel: str) -> dict:
         path = self.resolve(rel)
         if not path.exists():
             return {"exists": False}
         data = path.read_bytes()
-        return {"exists": True, "text": data.decode("utf-8"), "sha": blob_sha(data)}
+        return {"exists": True, **self.contents(rel, data), "sha": blob_sha(data)}
 
     def write(self, rel: str, text: str, sha: str | None) -> dict:
         result = self.commit([{"path": rel, "text": text, "sha": sha}])
@@ -214,6 +282,10 @@ class LocalEditor:
 
         plan = []
         for c in changes:
+            if c.get("base64") is not None:  # a picture of an article
+                path = self.picture(c)
+                plan.append((path, c["base64"]))
+                continue
             path, text, sha = self.resolve(c["path"], deleting=c["text"] is None), c["text"], c.get("sha")
             if sha is None and text is not None and path.parent.is_dir():
                 clash = next((p.name for p in path.parent.iterdir()
@@ -225,7 +297,15 @@ class LocalEditor:
             if (current is None) != (sha is None) or (current is not None and blob_sha(current) != sha):
                 raise EditError(409, "This term was changed outside the editor in the meantime. It has been "
                                      "reloaded; please make your change again.")
-            if text is not None and path.suffix == ".json":  # a saved view
+            if self.is_picture(c["path"]) and text is not None:
+                raise EditError(400, "A picture is sent as base64.")
+            if text is not None and path.suffix.lower() == ".md":  # an article: as articles.js writes it
+                if "\r" in text or "\0" in text or (text and not text.endswith("\n")):
+                    raise EditError(500, "The editor wrote the article with unusual line endings. Please report this; "
+                                         "nothing was saved.")
+                if len(text.encode("utf-8")) > ARTICLE_LIMIT:
+                    raise EditError(400, "This article is longer than 1 MB. Split it into several articles.")
+            elif text is not None and path.suffix == ".json":  # a saved view
                 from .views import ViewError, canonical, check
 
                 try:
@@ -245,11 +325,15 @@ class LocalEditor:
                                          "nothing was saved.")
             plan.append((path, text))
         folders = [(self.cfg.root / m.path).resolve() for m in self.cfg.modules]
+        articles = (self.cfg.root / (self.cfg.articles_path or "views")).resolve()
         for path, text in plan:
-            if text is None:
+            if isinstance(text, bytes):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(text)
+            elif text is None:
                 path.unlink(missing_ok=True)
                 parent = path.parent  # remove folders left empty (by-letter layout), not the module's own
-                while parent not in folders and parent.is_dir() and not any(parent.iterdir()):
+                while parent not in folders and parent != articles and parent.is_dir() and not any(parent.iterdir()):
                     parent.rmdir()
                     parent = parent.parent
             else:
@@ -260,6 +344,51 @@ class LocalEditor:
         # The editor checks what was saved itself, with the checks engine (in a worker): validating the whole
         # project here would make every save as slow as `termloom validate`.
         return {"issues": []}
+
+    def picture(self, c: dict) -> Path:
+        """A picture to write (`base64`), checked: its path, its sha (it must be new, or unchanged since read), its
+        kind and size (articles.picture_problem). Returns its path; its bytes replace c["base64"] in the plan."""
+        from .articles import picture_problem
+
+        rel = str(c.get("path", ""))
+        path = self.resolve(rel)
+        if not self.is_picture(rel):
+            raise EditError(403, f"Not a picture of an article: {rel}")
+        try:
+            data = base64.b64decode(str(c["base64"]), validate=True)
+        except (ValueError, TypeError) as e:
+            raise EditError(400, f"The picture {rel} can't be read: {e}") from e
+        why = picture_problem(rel, data)
+        if why:
+            raise EditError(400, f"The picture {Path(rel).name} can't be added: {why}.")
+        current = path.read_bytes() if path.exists() else None
+        sha = c.get("sha")
+        if (current is None) != (sha is None) or (current is not None and blob_sha(current) != sha):
+            raise EditError(409, f"The picture {Path(rel).name} was changed outside the editor in the meantime.")
+        c["base64"] = data
+        return path
+
+    def raw(self, rel: str) -> tuple[bytes, str]:
+        """A picture of an article, for the preview: its bytes and content type."""
+        path = self.resolve(rel)
+        if not self.is_picture(rel) or not path.is_file():
+            raise EditError(404, f"No picture {rel}")
+        types = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+                 ".webp": "image/webp", ".svg": "image/svg+xml"}
+        return path.read_bytes(), types[path.suffix.lower()]
+
+    def stale(self) -> dict:
+        """{article id: why it may be out of date} (articles.out_of_date), from the project's Git history."""
+        from .articles import check, out_of_date
+        from .history import project_history
+        from .project import load_project
+
+        project = load_project(self.cfg)
+        listed = check(project)["articles"]
+        if not listed:
+            return {}
+        folders = [m.path for m in self.cfg.modules] + [self.cfg.articles_path]
+        return out_of_date(project, listed, project_history(self.cfg.root, folders))
 
     def record_ai(self, plan: list, used: list) -> None:
         """Records of the AI drafts that were saved as they were drafted (a person's edit makes them theirs)."""
@@ -293,7 +422,7 @@ class LocalEditor:
                            cwd=self.cfg.root, capture_output=True)
         if r.returncode != 0:
             return {"exists": False}
-        return {"exists": True, "text": r.stdout.decode("utf-8")}
+        return {"exists": True, **self.contents(rel, r.stdout)}
 
     def history(self, rel: str) -> list[dict]:
         """The commits that changed a file, newest first; uncommitted changes are not in it."""
@@ -353,7 +482,8 @@ class LocalEditor:
     def changes(self) -> list[dict]:
         from .views import VIEWS_DIR, is_view_path
 
-        folders = [m.path for m in self.cfg.modules] + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else [])
+        folders = [m.path for m in self.cfg.modules] + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else []) \
+            + ([self.cfg.articles_path] if self.cfg.articles_path and (self.cfg.root / self.cfg.articles_path).is_dir() else [])
         r = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all", "--", *folders],
                            cwd=self.cfg.root, capture_output=True, text=True)
         if r.returncode != 0:
@@ -368,7 +498,7 @@ class LocalEditor:
                 rel = path.relative_to(self.cfg.root.resolve()).as_posix()
             except ValueError:
                 continue
-            if not rel.endswith(".ttl") and not is_view_path(rel):
+            if not rel.endswith(".ttl") and not is_view_path(rel) and not self.article_path(rel):
                 continue
             status = "added" if "?" in code or "A" in code else "removed" if "D" in code else "modified"
             out.append({"path": rel, "status": status})
@@ -427,6 +557,17 @@ def make_handler(editor: LocalEditor, port: int):
             self.end_headers()
             self.wfile.write(body)
 
+        def send_raw(self, data: bytes, kind: str) -> None:
+            # A picture for an <img>: an SVG opened on its own can't run a script on this origin.
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+            self.end_headers()
+            self.wfile.write(data)
+
         def send_json(self, data, status: int = 200) -> None:
             self.send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
@@ -469,6 +610,16 @@ def make_handler(editor: LocalEditor, port: int):
                     self.send_json(editor.feedback())
                 elif p == "/edit/api/waiting":
                     self.send_json(editor.waiting())
+                elif p == "/edit/api/stale":
+                    self.send_json(editor.stale())
+                elif p == "/edit/api/raw":
+                    data, kind = editor.raw(parse_qs(url.query).get("path", [""])[0])
+                    self.send_raw(data, kind)
+                elif p == "/edit/api/mermaid.js":
+                    m = editor.cfg.articles_mermaid
+                    if m in ("cdn", "off") or not (editor.cfg.root / m).is_file():
+                        raise EditError(404, "Not found")
+                    self.send(HTTPStatus.OK, (editor.cfg.root / m).read_bytes(), "text/javascript; charset=utf-8")
                 else:
                     self.static(p)
             except EditError as e:
@@ -513,9 +664,11 @@ def make_handler(editor: LocalEditor, port: int):
 
         def static(self, p: str) -> None:
             types = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-                     ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
+                     ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
             if p.startswith("/edit/") and p[6:] in (EDITOR_FILES + [""]):
                 f = EDITOR_DIR / (p[6:] or "index.html")
+            elif p.startswith("/edit/katex/") and ".." not in p and (KATEX_DIR / p[12:]).is_file():
+                f = KATEX_DIR / p[12:]
             elif p.startswith("/assets/") and "/" not in p[8:] and (SITE_STATIC / p[8:]).is_file():
                 f = SITE_STATIC / p[8:]
             else:

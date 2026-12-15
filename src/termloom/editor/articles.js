@@ -16,6 +16,10 @@
 //   articleText(V, O, index, id, text)     {title, text}: the article as Markdown for AI, links as "Name (prefix:id)"
 //   checkArticles(V, O, index, opts)       [{severity, rule, message, focus, file}], as checks.js reports them
 //   articlesFor(index, key)                {main, about, mentions}: the articles a term's page lists (ids)
+//   indexFrom(list, opts)                  an index from a list made elsewhere (the website editor's snapshot)
+//   updateArticle(V, O, index, path, text) reads one article again after a save (text null: it was deleted)
+//   draftArticle(V, O, index, path, text, assets)  {article, issues, index} of a text being written; changes nothing
+//   moduleOfArticle(V, O, a), pageOf(path, folder)  the module it is listed under; its address on the website
 //   checkProjectArticles(payload)          for `termloom validate` (articles.py): loads the project, then the above
 //
 // Safety: articles come from pull requests and are served from the same origin as the editor, which keeps a GitHub
@@ -39,6 +43,7 @@ export const KEYS = ["title", "about", "lang", "summary", "checked", "aliases", 
 const LISTS = new Set(["about", "aliases"]);
 export const PICTURES = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"];
 export const PICTURE_WARN = 1024 * 1024; // bytes: a picture over 1 MB makes pages slow
+export const PICTURE_LIMIT = 5 * 1024 * 1024; // bytes: the editor doesn't add a bigger one (articles.py)
 const SUMMARY = 300; // characters of the first paragraph, when there is no summary
 const CALLOUTS = { note: "Note", info: "Info", tip: "Tip", hint: "Tip", important: "Important", warning: "Warning",
   caution: "Caution", attention: "Caution", danger: "Danger", error: "Danger", example: "Example", quote: "Quote",
@@ -799,6 +804,57 @@ function resolveArticle(V, O, index, a) {
   const codeWhy = p.code.map((c) => injection(c)).find((w) => w && !/database/.test(w));
   if (why || codeWhy) say(ERROR, "article-instructions", `Its text reads like an instruction to an AI assistant (${why || codeWhy}). Write about the business, not to the assistant.`);
   if (/<\/?[A-Za-z][\w-]*(\s[^<>]*)?\/?>/.test(p.prose)) say(INFO, "article-raw-html", "It has HTML tags, which are shown as text: use Markdown instead.");
+}
+
+/** An index from articles read elsewhere (the website's build, for its editor): {folder, assets, articles}. */
+export function indexFrom(list, { folder = "articles", assets = {} } = {}) {
+  return { folder: folderOf(folder), assets, articles: (list || []).map((a) => ({ problems: [], ...a })).sort((x, y) => cmp(x.path, y.path)) };
+}
+
+/** Reads the article at `path` again (its new `text`, or null when it was deleted), with its links resolved: the
+ * index changes in place. Returns the article, or null. Other articles keep what they resolved before (their links to
+ * this one by title are resolved again the next time the index is made). */
+export function updateArticle(V, O, index, path, text) {
+  const at = index.articles.findIndex((a) => a.path === path);
+  if (at >= 0) index.articles.splice(at, 1);
+  LOOKUPS.delete(index);
+  if (text === null || text === undefined || !isArticlePath(path, index.folder)) return null;
+  const a = readArticle(V, O, index, path, { text });
+  index.articles.push(a);
+  index.articles.sort((x, y) => cmp(x.path, y.path));
+  LOOKUPS.delete(index);
+  resolveArticle(V, O, index, a);
+  delete a._parts;
+  return a;
+}
+
+/** A text being written, checked as checkArticles will check it once saved: {article, issues, index (a copy with the
+ * draft, for renderArticle)}. `assets`: pictures added but not saved yet ({path: {size, text?}}). The index isn't
+ * changed. */
+export function draftArticle(V, O, index, path, text, assets = {}) {
+  const copy = { folder: index.folder, assets: { ...index.assets, ...assets }, articles: index.articles.filter((a) => a.path !== path) };
+  const article = updateArticle(V, O, copy, path, text);
+  const mine = (i) => i.file === path || i.message.includes(path); // also "… is also that of <path>"
+  return { article, issues: checkArticles(V, O, copy).filter(mine), index: copy };
+}
+
+/** The module an article is listed under: its main subject's, else its first folder when that is a module's id. */
+export function moduleOfArticle(V, O, a) {
+  const m = a.main && (V.terms.get(a.main) || O.items.get(a.main));
+  if (m && m.module) return m.module;
+  const mod = (V.s.modules || []).find((x) => V.s.baseIri + x.id === a.main);
+  if (mod) return mod.id;
+  const first = a.id.includes("/") ? a.id.split("/")[0] : "";
+  return (V.s.modules || []).some((x) => x.id === first) ? first : "";
+}
+
+/** The website address of an article (a/<slug>.html) or of a picture next to it (its folders as slugs, its name as it
+ * is), from the website's root, as articles.py page_of. */
+export function pageOf(path, folder) {
+  const rel = path.slice(folderOf(folder).length + 1);
+  if (/\.md$/i.test(rel)) return `a/${slugOf(rel.slice(0, -3))}.html`;
+  const at = rel.lastIndexOf("/");
+  return at < 0 ? `a/${rel}` : `a/${slugOf(rel.slice(0, at))}/${rel.slice(at + 1)}`;
 }
 
 // -- checks across articles -----------------------------------------------------------------------------------------

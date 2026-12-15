@@ -1,11 +1,13 @@
 import { waitingItems } from "./waiting.js";
 // Where the editor reads and writes files. Both backends offer the same calls:
 //   start()                 -> { user, canWrite, note }
-//   read(path)              -> { text, sha } or null if the file doesn't exist
+//   read(path)              -> { text, sha } or null if the file doesn't exist; a picture of an article: { base64, sha }
 //   write(path, text, sha, message) -> { sha }   (sha null: create; a stale sha is refused)
 //   commit(changes, message) -> {}  several files in one commit (a move, a deletion, an undo);
-//                              changes: [{ path, text (null: delete), sha (what the file must be now) }]
-//   original(path)          -> { text } or null: the file in the official version (before this session)
+//                              changes: [{ path, text (null: delete), sha (what the file must be now) }]; a picture
+//                              of an article has `base64` instead of `text`
+//   original(path)          -> { text } (a picture: { base64 }) or null: the file in the official version
+//   stale()                 -> { article id: why it may be out of date }, or null when the snapshot has it
 //   changes()               -> [{ path, status }]           files changed in this editing session
 //   overlay()               -> { path: text | null }       current versions of the changed files
 //   history(path)           -> [{ date, author, message, url, draft }]  the file's changes, newest first
@@ -15,6 +17,18 @@ import { waitingItems } from "./waiting.js";
 //                              pull requests, longest waiting first (waiting.js), or null as for feedback()
 // GitHub only: submit(title, body); after start(), `pull` (the open pull request) and `published` (a
 // pull request of this person's that was merged in the last two weeks).
+// Local only: rawUrl(path), the address of a picture of an article for the preview.
+
+const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
+const VIEW = /^views\/[a-z0-9][a-z0-9-]*\.json$/;
+
+/** Whether `path` is an article or a picture of one (in the articles folder, not reserved: articles.js). */
+export function articleFile(settings, path) {
+  const folder = settings.articles && settings.articles.path;
+  if (!folder || !path.startsWith(folder + "/") || !(/\.md$/i.test(path) || PICTURE.test(path))) return false;
+  return !path.slice(folder.length + 1).split("/").some((p) => !p || p.startsWith("_") || p.startsWith("."));
+}
+export const isPicture = (path) => PICTURE.test(path);
 
 /** GitHub's page for a new fine-grained token, with name, description, owner, lifetime and the three
  *  permissions the editor needs already filled in (GitHub's template URLs); the person picks the
@@ -100,7 +114,15 @@ export class LocalBackend {
 
   async read(path) {
     const r = await this.call("GET", "file?path=" + encodeURIComponent(path));
-    return r.exists ? { text: r.text, sha: r.sha } : null;
+    return r.exists ? (r.base64 !== undefined ? { base64: r.base64, sha: r.sha } : { text: r.text, sha: r.sha }) : null;
+  }
+
+  rawUrl(path) {
+    return "api/raw?path=" + encodeURIComponent(path);
+  }
+
+  async stale() {
+    return this.call("GET", "stale");
   }
 
   async write(path, text, sha, message) {
@@ -114,7 +136,7 @@ export class LocalBackend {
 
   async original(path) {
     const r = await this.call("GET", "original?path=" + encodeURIComponent(path));
-    return r.exists ? { text: r.text } : null;
+    return r.exists ? (r.base64 !== undefined ? { base64: r.base64 } : { text: r.text }) : null;
   }
 
   async changes() {
@@ -308,8 +330,8 @@ export class GitHubBackend {
           expectedHeadOid: head,
           message: { headline: message },
           fileChanges: {
-            additions: changes.filter((c) => c.text !== null).map((c) => ({ path: this.repoPath(c.path), contents: toBase64(c.text) })),
-            deletions: changes.filter((c) => c.text === null).map((c) => ({ path: this.repoPath(c.path) })),
+            additions: changes.filter((c) => c.text !== null || c.base64).map((c) => ({ path: this.repoPath(c.path), contents: c.base64 || toBase64(c.text) })),
+            deletions: changes.filter((c) => c.text === null && !c.base64).map((c) => ({ path: this.repoPath(c.path) })),
           },
         } },
       }),
@@ -320,7 +342,11 @@ export class GitHubBackend {
 
   async original(path) {
     const file = await this.readAt(path, this.base);
-    return file ? { text: file.text } : null;
+    return file ? (file.base64 !== undefined ? { base64: file.base64 } : { text: file.text }) : null;
+  }
+
+  async stale() {
+    return null; // the website's snapshot has it, from the build
   }
 
   async readAt(path, ref) {
@@ -330,6 +356,11 @@ export class GitHubBackend {
     });
     if (r.status === 404) return null;
     const data = await (await check(r, "Reading " + path)).json();
+    if (isPicture(path)) {
+      let b64 = (data.content || "").replace(/\s/g, "");
+      if (!b64 && data.size) b64 = (await this.api("GET", `git/blobs/${data.sha}`)).content.replace(/\s/g, ""); // over 1 MB
+      return { base64: b64, sha: data.sha };
+    }
     return { text: fromBase64(data.content), sha: data.sha };
   }
 
@@ -339,13 +370,16 @@ export class GitHubBackend {
     return (c.files || []).map((f) => ({ path: this.fromRepoPath(f.filename), status: f.status })).filter((f) => f.path);
   }
 
+  /** The vocabulary's files, views and articles changed on the branch (not other files a person changed by hand). */
   async changes() {
-    return (await this.compare()).filter((f) => f.path.endsWith(".ttl"));
+    return (await this.compare()).filter((f) => f.path.endsWith(".ttl") || VIEW.test(f.path) || articleFile(this.s, f.path));
   }
 
+  /** The changed files' texts; a picture is "" (it is there; its bytes are read when it is shown). */
   async overlay() {
     const out = {};
     for (const f of await this.changes()) {
+      if (isPicture(f.path)) { out[f.path] = f.status === "removed" ? null : ""; continue; }
       const file = f.status === "removed" ? null : await this.read(f.path);
       out[f.path] = file ? file.text : null;
     }
@@ -411,7 +445,8 @@ export class GitHubBackend {
     }
     return Promise.all(pulls.slice(0, 60).map(async (p) => ({
       number: p.number, title: p.title, url: p.html_url, author: (p.user && p.user.login) || "", created: p.created_at, draft: !!p.draft,
-      files: (await this.api("GET", `pulls/${p.number}/files?per_page=100`)).map((f) => this.fromRepoPath(f.filename)).filter((f) => f && f.endsWith(".ttl")),
+      files: (await this.api("GET", `pulls/${p.number}/files?per_page=100`)).map((f) => this.fromRepoPath(f.filename))
+        .filter((f) => f && (f.endsWith(".ttl") || (articleFile(this.s, f) && !isPicture(f)))),
     })));
   }
 
@@ -420,10 +455,16 @@ export class GitHubBackend {
     const p = await this.api("GET", `pulls/${number}`);
     const cmp = await this.api("GET", `compare/${encodeURIComponent(p.base.sha)}...${encodeURIComponent(p.head.sha)}`);
     const start = (cmp.merge_base_commit && cmp.merge_base_commit.sha) || p.base.sha;
-    const before = {}, after = {};
+    const before = {}, after = {}, articles = [];
     for (const f of await this.api("GET", `pulls/${number}/files?per_page=100`)) {
       const path = this.fromRepoPath(f.filename);
       const was = f.previous_filename ? this.fromRepoPath(f.previous_filename) : path;
+      if (path && articleFile(this.s, path) && !isPicture(path)) { // an article: its text before and after
+        articles.push({ path, was: was !== path ? was : "", status: f.status,
+          before: f.status === "added" ? null : ((await this.readAt(was || path, start)) || {}).text ?? null,
+          after: f.status === "removed" ? null : ((await this.readAt(path, p.head.sha)) || {}).text ?? null });
+        continue;
+      }
       if (path && path.endsWith(".ttl")) after[path] = f.status === "removed" ? null : ((await this.readAt(path, p.head.sha)) || {}).text ?? null;
       if (was && was.endsWith(".ttl")) {
         before[was] = f.status === "added" ? null : ((await this.readAt(was, start)) || {}).text ?? null;
@@ -438,7 +479,7 @@ export class GitHubBackend {
       number: p.number, title: p.title, url: p.html_url, body: p.body || "", author: login(p.user), created: p.created_at,
       open: p.state === "open", merged: !!p.merged, draft: !!p.draft, mine: login(p.user) === this.login,
       head: { ref: p.head.ref, sha: p.head.sha }, sameRepo: !!(p.head.repo && p.head.repo.full_name === this.gh.repo),
-      before, after,
+      before, after, articles,
       comments: comments.map((c) => ({ id: c.id, author: login(c.user), body: c.body || "", created: c.created_at, url: c.html_url })),
       reviews: reviews.map((r) => ({ author: login(r.user), state: r.state, body: r.body || "", created: r.submitted_at })),
     };

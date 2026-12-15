@@ -54,7 +54,8 @@ whom, with your draft's changes marked.
 
 **What the form shows depends on the module's [stage](../../concepts/pipeline.md).** A vocabulary
 has names, synonyms, definitions and status; a taxonomy adds the broader term; a thesaurus adds
-related terms and links; an ontology gets the *Ontology* tab. A field that a term already uses is
+related terms and links; an ontology gets the *Ontology* tab. The *Articles* tab has the module's
+[articles](articles.md#write-one-in-the-editor). A field that a term already uses is
 always shown. Pick a module in the sidebar to see its stage and what it still needs for the next one.
 
 **The essentials are open, the rest folded.** *Name and definition*, *Connections* and *Status* are

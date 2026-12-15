@@ -247,28 +247,6 @@ function subjectOf(key) {
     .map((a) => [iri(key), iri(SCHEMA() + "subjectOf"), iri(site + A.url[a.id].replace(/\.html$/, ""))]);
 }
 
-/** The module an article is listed under: its main subject's, else its first folder when that is a module's id. */
-function moduleOfArticle(a) {
-  const m = a.main && (V.terms.get(a.main) || O.items.get(a.main));
-  if (m && m.module) return m.module;
-  const mod = (V.s.modules || []).find((x) => V.s.baseIri + x.id === a.main);
-  if (mod) return mod.id;
-  const first = a.id.includes("/") ? a.id.split("/")[0] : "";
-  return (V.s.modules || []).some((x) => x.id === first) ? first : "";
-}
-
-/** Every article, for the index page, module pages and search: [{id, url, title, summary, lang, module, main (name),
- * about: [{key, name, href}], updated, stale, headings, aliases}], by title. */
-export function articleList() {
-  if (!A) return [];
-  return A.index.articles.map((a) => ({
-    id: a.id, url: A.url[a.id] || "", title: a.title, summary: a.summary, lang: a.lang, module: moduleOfArticle(a),
-    main: a.main ? nameOfAny(a.main) : "",
-    about: a.about.map((k) => ({ key: k, name: nameOfAny(k), href: urls[k] || "" })),
-    updated: updated(a.id), stale: staleOf(a.id), headings: a.headings, aliases: a.aliases,
-  })).sort((x, y) => (x.title.toLowerCase() < y.title.toLowerCase() ? -1 : x.title.toLowerCase() > y.title.toLowerCase() ? 1 : 0));
-}
-
 function nameOfAny(k) {
   const mod = (V.s.modules || []).find((x) => V.s.baseIri + x.id === k);
   return mod ? mod.title || mod.id : nameOfKey(k) || k;

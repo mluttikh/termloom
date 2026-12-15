@@ -10,8 +10,8 @@ Articles explain; they never change what a term means. So a change to an article
 authority, and the article's checks tell you when it no longer fits the terms it is about.
 
 !!! note "A preview"
-    Articles are new. `termloom validate` checks them and the website shows them; writing them in the
-    editor comes in a later version. Until then, write them in a text editor, in Obsidian or on GitHub.
+    Articles are new: what they can do may still change. Write them in the editor, in a text editor,
+    in Obsidian or on GitHub; `termloom validate` checks them and the website shows them.
 
 ## Where they go
 
@@ -98,6 +98,38 @@ pages load a pinned version from jsDelivr, which the browser checks against a fi
 organisation doesn't allow that, set [`articles.mermaid`](../../reference/settings.md#articles) to
 `off` (diagrams show as their text) or to a copy of `mermaid.min.js` in the project.
 
+## Write one in the editor
+
+The editor's sidebar has an **Articles** tab beside *Terms* and *Ontology*: the module's articles,
+and *+ New article*. On a term's page, *More actions* offers *Write an article about it*, which starts
+`articles/<module>/<id>.md` with the term in `about` and its name as the title. A term that has an
+article shows it, as on the website, with *Edit the article*.
+
+![Writing an article in the editor: what it is about, the text with a toolbar, and the preview as on the website](../../assets/screens/article-editor.png)
+
+1. **About**: the terms it explains. Type to add one; the first is its main subject, whose page shows
+   the article. *Title, summary, other names and credit* holds the rest of the front matter; keys the
+   form doesn't show, such as Obsidian's `tags`, are kept as they are.
+2. **The toolbar** puts Markdown around what you selected: bold (**⌘B**), italic (**⌘I**), a heading,
+   lists, links, a formula, a diagram, a callout or a table. The text stays plain Markdown, so the
+   file reads well on GitHub and in Obsidian.
+3. **Write, Preview or Both**: the preview is drawn as the website draws it, formulas and diagrams
+   included. The problems `termloom validate` would find are listed under it as you type.
+4. **Link to a term**: type `[[` (or **⌘K**, or the toolbar's *[[ Link to term*) and part of a name.
+   The list offers terms first, then classes and properties, then articles; Enter writes the link as
+   `[[euro-pallet|Euro pallet]]`, by identifier, so it keeps working when the name changes.
+
+**Pictures**: paste one, drop it on the text, or use *Picture*. The editor asks what it shows (for
+people who can't see it, and for search), saves it as `assets/<article>-1.png` next to the article,
+and puts `![what it shows](assets/<article>-1.png)` in the text. PNG, JPEG, GIF, WebP and SVG are
+accepted, up to 5 MB; under 1 MB keeps pages quick. An SVG with a script, an event handler or a link
+to something outside it is refused.
+
+**Save** (**⌘S**) saves the text and its new pictures in one change. Your changes and *Undo* list
+articles with the terms, and *Submit for review* sends them in the same pull request. In the Review
+room, a changed article shows what changed in its text, word by word, beside how it will read.
+*More actions* has *Delete this article*, which also deletes the pictures only it shows.
+
 ## May be out of date
 
 An article explains terms as they were when it was written. When the name, definition, usage rule,
@@ -105,8 +137,9 @@ scope note or broader term of a term in its `about` changes later, or the term i
 article's page and the term's page say *May be out of date*, with what changed and when. The pull
 request that makes such a change lists the articles to check in its comment.
 
-When you have checked an article and it still holds, set `checked` to today's date in its front
-matter: the mark goes until the next change.
+When you have checked an article and it still holds, click **Still correct** on it in the editor, or
+set `checked` to today's date in its front matter: the mark goes until the next change. The Articles
+tab marks these articles with *check*, and its list can show only them.
 
 `termloom rename` changes the term's identifier in the articles' `about` and `[[links]]` too.
 

@@ -776,7 +776,7 @@ class SiteBuilder:
         if self.cfg.github.enabled and not self.preview:
             from .editing import write_editor
 
-            write_editor(self.cfg, self.out / "edit", ready, version=code_version())
+            write_editor(self.cfg, self.out / "edit", ready, version=code_version(), articles=self.articles)
         if self.cache and not self.preview:
             self.save_record({**state, "texts": texts, "deps": deps, "packdata": packdata})
         return len(views)
