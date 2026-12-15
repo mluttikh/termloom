@@ -571,8 +571,8 @@
   },
   "article-link": {
     "severity": "warning",
-    "what": "A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; or a link with an address that can't be followed (only https, http, mailto and files in the folder can).",
-    "fix": "Link the term by its id, such as [[pallet]] or [[acme:pallet|pallets]], or correct the file's name.",
+    "what": "A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; or a link with an address that can't be followed (only https, http, mailto and files in the folder can). When a term had that name before (Git's history says so), the message names the term: did you mean …?",
+    "fix": "Link the term by its id, such as [[pallet]] or [[acme:pallet|pallets]], or correct the file's name. In the editor, the problem's button changes every link by the old name.",
     "where": "python"
   },
   "article-picture": {

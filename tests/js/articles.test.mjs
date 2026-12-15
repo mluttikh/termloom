@@ -6,7 +6,7 @@ import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import {
   readFrontMatter, writeFrontMatter, isArticlePath, articleId, slugOf, indexArticles, resolveLink, renderArticle,
-  articleText, checkArticles, articlesFor, svgProblem, checkProjectArticles, namesToDefine,
+  articleText, checkArticles, articlesFor, svgProblem, checkProjectArticles, namesToDefine, nameKeys, draftArticle,
 } from "../../src/termloom/editor/articles.js";
 import { SETTINGS, syntheticFiles } from "./fixtures/synthetic.mjs";
 
@@ -289,4 +289,32 @@ test("names articles use that aren't terms, for the to-do list", () => {
     { name: "cross-dock", articles: ["m/note", "m/other"], link: false },
     { name: "Loading bay", articles: ["m/note"], link: true },
   ]);
+});
+
+test("a link by a name a term had: did you mean, with a fix; not a name to define", () => {
+  const { V, O } = project();
+  const former = { "wooden pallet": { key: T + "pallet", until: "20 Dec 2026" }, "old box": { key: T + "box-a", until: "" },
+    "gone": { key: T + "nothing", until: "" } };
+  const text = "# Note\n\nA [[wooden pallet]], [[Wooden pallet|those]], an [[old box#Size]] and [[gone]].\n";
+  const index = indexArticles(V, O, { "articles/m/note.md": { text } }, { folder: "articles", former });
+  const issues = checkArticles(V, O, index).filter((i) => i.rule === "article-link");
+  assert.deepEqual(issues.map((i) => [i.message.replace(/^Article "Note": /, ""), i.fix]).sort((x, y) => (x[0] < y[0] ? -1 : 1)), [
+    ["The link [[Wooden pallet]] matches no term, class, article or name: Pallet was called that until 20 Dec 2026. Did you mean [[Pallet]]?",
+      { from: "Wooden pallet", to: "Pallet" }],
+    ["The link [[gone]] matches no term, class, article or name.", undefined], // the entity is gone too
+    // Two things are called Box: linked by its identifier, the heading kept.
+    ["The link [[old box#Size]] matches no term, class, article or name: Box was called that before the latest change. Did you mean [[t:box-a#Size]]?",
+      { from: "old box#Size", to: "t:box-a#Size" }],
+    ["The link [[wooden pallet]] matches no term, class, article or name: Pallet was called that until 20 Dec 2026. Did you mean [[pallet]]?",
+      { from: "wooden pallet", to: "pallet" }],
+  ]);
+  assert.deepEqual(index.articles[0].names.map((n) => n.name), ["gone"]);
+  // A draft keeps the names (the editor's article screen), and the project check leaves the fix out.
+  assert.equal(draftArticle(V, O, index, "articles/m/note.md", text).issues.filter((i) => i.fix).length, 3);
+  const out = checkProjectArticles({ settings: SET, files: FILES, folder: "articles", articles: { "articles/m/note.md": { text } }, former });
+  assert.ok(out.issues.some((i) => /Did you mean \[\[pallet\]\]/.test(i.message)) && out.issues.every((i) => !("fix" in i)));
+  // What the editor knew when it opened: the names that name one thing.
+  const known = nameKeys(V, O);
+  assert.equal(known.skid, T + "pallet");
+  assert.equal(known.box, undefined, "two things are called Box");
 });

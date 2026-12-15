@@ -10,11 +10,15 @@
 //   isArticlePath(path, folder)            whether a project file is an article (.md below the folder; names that
 //                                          start with _ or . are reserved, such as _terms/ and .obsidian/)
 //   articleId(path, folder), slugOf(id)    an article's id (its path in the folder, without .md) and its address' slug
-//   indexArticles(V, O, files, opts)       {folder, articles: [{id, path, slug, title, about, main, ...}]}
+//   indexArticles(V, O, files, opts)       {folder, articles: [{id, path, slug, title, about, main, ...}]}; opts.former:
+//                                          names entities had before ({lower-case name: {key, until}}, from Git), so a
+//                                          link by an old name gets "did you mean" and a fix
+//   nameKeys(V, O)                         {lower-case name: key} of the names that name one thing now
 //   resolveLink(V, O, index, target)       what a wikilink's target names: {kind, key|id|path, heading} or {problem}
 //   renderArticle(V, O, index, id, text, ctx)  {html, toc, math, mermaid}: safe HTML, formulas already rendered
 //   articleText(V, O, index, id, text)     {title, text}: the article as Markdown for AI, links as "Name (prefix:id)"
-//   checkArticles(V, O, index, opts)       [{severity, rule, message, focus, file}], as checks.js reports them
+//   checkArticles(V, O, index, opts)       [{severity, rule, message, focus, file, fix?}], as checks.js reports them;
+//                                          fix: {from, to}, a link target to change (relinkText in articleedit.js)
 //   articlesFor(index, key)                {main, about, mentions}: the articles a term's page lists (ids)
 //   indexFrom(list, opts)                  an index from a list made elsewhere (the website editor's snapshot)
 //   updateArticle(V, O, index, path, text) reads one article again after a save (text null: it was deleted)
@@ -248,6 +252,29 @@ function names(V, O) {
   }
   for (const i of O.items.values()) for (const l of Object.values(i.labels || {})) add(l, i.iri);
   return memo;
+}
+
+/** {lower-case name: key} of every name or synonym that names one thing: what the editor knew when it opened, to
+ * suggest the new name of a link that a rename in this session broke. */
+export function nameKeys(V, O) {
+  const out = {};
+  for (const [k, keys] of names(V, O).byName) if (keys.size === 1) out[k] = [...keys][0];
+  return out;
+}
+
+/** What a link to nothing may have meant: an entity that was called that before ({key, name, until, to}, `to` the
+ * target to link it by now: its name when that names it alone, else prefix:id), or null. */
+function formerOf(V, O, index, target) {
+  const hash = target.indexOf("#");
+  const t = (hash < 0 ? target : target.slice(0, hash)).trim();
+  const x = (index.former || {})[t.toLowerCase()];
+  if (!x || !kindOf(V, O, x.key) || kindOf(V, O, x.key) === "external") return null;
+  const name = nameOf(V, O, x.key);
+  const one = names(V, O).byName.get(name.toLowerCase());
+  // In a sentence, "pallet ring" becomes "pallet collar", not "Pallet collar"; names like "EUR-pallet" stay as they are.
+  const cased = /^\p{Ll}/u.test(t) && /^\p{Lu}[^\p{Lu}]*$/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
+  const to = (one && one.size === 1 ? cased : curieOf(V, x.key)) + (hash < 0 ? "" : target.slice(hash));
+  return { key: x.key, name, until: x.until || "", to };
 }
 
 function kindOf(V, O, key) {
@@ -762,8 +789,8 @@ function readArticle(V, O, index, path, file) {
  * it, from articles.py; without it the subset reader's); opts: {folder, assets: {path: {size, text?}}}. Returns
  * {folder, assets, articles: [...]}, each article with its links resolved and its own problems (checkArticles adds
  * those across articles). Paths that aren't articles are left out. */
-export function indexArticles(V, O, files, { folder = "articles", assets = {} } = {}) {
-  const index = { folder: folderOf(folder), assets, articles: [] };
+export function indexArticles(V, O, files, { folder = "articles", assets = {}, former = {} } = {}) {
+  const index = { folder: folderOf(folder), assets, former, articles: [] };
   for (const path of Object.keys(files).sort(cmp)) {
     if (isArticlePath(path, index.folder)) index.articles.push(readArticle(V, O, index, path, files[path]));
   }
@@ -775,7 +802,7 @@ export function indexArticles(V, O, files, { folder = "articles", assets = {} } 
 
 function resolveArticle(V, O, index, a) {
   const p = a._parts;
-  const say = (severity, rule, message, focus = "") => a.problems.push({ severity, rule, message, focus });
+  const say = (severity, rule, message, focus = "", fix = null) => a.problems.push({ severity, rule, message, focus, ...(fix ? { fix } : {}) });
   const linked = new Set();
   for (const text of a.aboutText) {
     const e = entityKey(V, O, text) || (() => { const n = names(V, O).byName.get(text.toLowerCase()); return n && n.size === 1 ? { key: [...n][0], kind: kindOf(V, O, [...n][0]) } : null; })();
@@ -786,6 +813,12 @@ function resolveArticle(V, O, index, a) {
   const unknown = new Map(); // lower case -> {name, link}: names it uses that name nothing (namesToDefine)
   for (const w of p.wikilinks) {
     const r = resolveLink(V, O, index, w.target);
+    const was = r.problem === NO_MATCH ? formerOf(V, O, index, w.target) : null;
+    if (was) { // a name it had: not a name to define, but a link to change
+      say(WARNING, "article-link", `The link [[${w.target}]] ${r.problem}: ${was.name} was called that ${was.until ? `until ${was.until}` : "before the latest change"}. Did you mean [[${was.to}]]?`,
+        was.key, { from: w.target, to: was.to });
+      continue;
+    }
     if (r.problem === NO_MATCH && !w.target.includes("#") && looksLikeName(w.target)) unknown.set(w.target.trim().toLowerCase(), { name: w.target.trim(), link: true });
     if (r.problem) say(WARNING, "article-link", `The link [[${w.target}]] ${r.problem}.`);
     else if (r.key) linked.add(r.key);
@@ -843,8 +876,8 @@ function resolveArticle(V, O, index, a) {
 }
 
 /** An index from articles read elsewhere (the website's build, for its editor): {folder, assets, articles}. */
-export function indexFrom(list, { folder = "articles", assets = {} } = {}) {
-  return { folder: folderOf(folder), assets, articles: (list || []).map((a) => ({ problems: [], ...a })).sort((x, y) => cmp(x.path, y.path)) };
+export function indexFrom(list, { folder = "articles", assets = {}, former = {} } = {}) {
+  return { folder: folderOf(folder), assets, former, articles: (list || []).map((a) => ({ problems: [], ...a })).sort((x, y) => cmp(x.path, y.path)) };
 }
 
 /** Reads the article at `path` again (its new `text`, or null when it was deleted), with its links resolved: the
@@ -868,7 +901,7 @@ export function updateArticle(V, O, index, path, text) {
  * draft, for renderArticle)}. `assets`: pictures added but not saved yet ({path: {size, text?}}). The index isn't
  * changed. */
 export function draftArticle(V, O, index, path, text, assets = {}) {
-  const copy = { folder: index.folder, assets: { ...index.assets, ...assets }, articles: index.articles.filter((a) => a.path !== path) };
+  const copy = { folder: index.folder, assets: { ...index.assets, ...assets }, former: index.former, articles: index.articles.filter((a) => a.path !== path) };
   const article = updateArticle(V, O, copy, path, text);
   const mine = (i) => i.file === path || i.message.includes(path); // also "… is also that of <path>"
   return { article, issues: checkArticles(V, O, copy).filter(mine), index: copy };
@@ -912,7 +945,7 @@ export function svgProblem(text) {
 export function checkArticles(V, O, index) {
   const issues = [];
   for (const a of index.articles) {
-    for (const p of a.problems) issues.push({ severity: p.severity, rule: p.rule, message: `Article "${a.title}": ${p.message}`, focus: p.focus || "", file: a.path });
+    for (const p of a.problems) issues.push({ severity: p.severity, rule: p.rule, message: `Article "${a.title}": ${p.message}`, focus: p.focus || "", file: a.path, ...(p.fix ? { fix: p.fix } : {}) });
   }
   const bySlug = new Map();
   for (const a of index.articles) (bySlug.get(a.slug) || bySlug.set(a.slug, []).get(a.slug)).push(a);
@@ -1010,12 +1043,12 @@ export function articleText(V, O, index, id, text) {
  * external ontologies), then indexArticles and checkArticles. articles: {path: {text, data?, yamlError?}}; assets:
  * {path: {size, text? (SVG)}}. Returns {issues, unreadable (Turtle files the parser can't read), articles (the index,
  * without problems)}. */
-export function checkProjectArticles({ settings, files, external = {}, folder, articles = {}, assets = {} }) {
+export function checkProjectArticles({ settings, files, external = {}, folder, articles = {}, assets = {}, former = {} }) {
   const V = new Vocabulary(settings, files);
   const O = new Ontology(V);
   O.setExternal(external);
-  const index = indexArticles(V, O, articles, { folder, assets });
-  const issues = checkArticles(V, O, index);
+  const index = indexArticles(V, O, articles, { folder, assets, former });
+  const issues = checkArticles(V, O, index).map(({ fix, ...i }) => i); // a fix is for the editor
   const unreadable = [...V.files].filter(([, f]) => f.error).map(([path]) => path);
   return { issues, unreadable, articles: index.articles.map(({ problems, ...a }) => a) };
 }

@@ -133,7 +133,7 @@ def _articles(config: Config, published: bool, site) -> dict:
     index = site.articles if site else []
     return {"folder": found.folder, "index": index, "assets": {path: {"size": n} for path, n in found.assets.items()},
             "stale": {a["id"]: site.info.get(a["id"], {}).get("stale", "") for a in index if site.info.get(a["id"], {}).get("stale")}
-            if site else {}}
+            if site else {}, "former": site.former if site else {}}
 
 
 def external_data(config: Config) -> dict:
@@ -378,17 +378,19 @@ class LocalEditor:
         return path.read_bytes(), types[path.suffix.lower()]
 
     def stale(self) -> dict:
-        """{article id: why it may be out of date} (articles.out_of_date), from the project's Git history."""
+        """From the project's Git history: {stale: {article id: why it may be out of date} (articles.out_of_date),
+        former: names terms had that links still use (articles.former_names)}."""
         from .articles import check, out_of_date
         from .history import project_history
         from .project import load_project
 
         project = load_project(self.cfg)
-        listed = check(project)["articles"]
-        if not listed:
-            return {}
         folders = [m.path for m in self.cfg.modules] + [self.cfg.articles_path]
-        return out_of_date(project, listed, project_history(self.cfg.root, folders))
+        history = project_history(self.cfg.root, folders)
+        found = check(project, history)
+        if not found["articles"]:
+            return {"stale": {}, "former": {}}
+        return {"stale": out_of_date(project, found["articles"], history), "former": found["former"]}
 
     def record_ai(self, plan: list, used: list) -> None:
         """Records of the AI drafts that were saved as they were drafted (a person's edit makes them theirs)."""

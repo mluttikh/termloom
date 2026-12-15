@@ -34,6 +34,7 @@ import { oneSided, whereWords } from "./contrasts.js";
 import { definitionHelp } from "./define.js";
 import { setupArticles, articlesOn, isArticleFile, overlayArticle, loadStale, articleRows, drawArticleRow, articleHits, renderArticles,
   newArticleDialog, openNewArticle, openArticle, articleSection, fillArticleSection, writeAction, describePath, undoGroup, articleChanges, articleTodo, renderArticleTodo, staleKnown } from "./articleview.js";
+import { articlesLeftOut, articlesReviewLines } from "./articleedit.js";
 import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath, viewKind } from "./facets.js";
 
 const TOKEN_KEY = "termloom-editor-token";
@@ -1345,6 +1346,7 @@ async function renderReviewRoom(n) {
   const same = overlaps(entities, others.filter((o) => o.number !== n));
   const talk = threads(p.comments);
   const leftOut = new Set(), reasons = {};
+  const articles = p.articles || [], articlesOut = new Set(), articleReasons = {}; // an article's change: accepted or left out
   const link = (v, text) => (pageHash(v) ? h("a", { href: `#${pageHash(v)}&read` }, text) : text);
   const when = (iso) => (iso ? day(iso) : "");
   const comment = (c) => h("li", {}, h("small", { class: "muted" }, `@${c.author} · ${when(c.created)}`), h("p", { class: "ed-comment" }, c.text));
@@ -1367,6 +1369,36 @@ async function renderReviewRoom(n) {
   const counter = h("p", { class: "ed-review-count", role: "status" });
   const finish = h("div", { class: "ed-review-finish" });
   const SIGN = { add: "+", remove: "−", change: "~", move: "→" };
+  /** Accept / Leave out, with an optional reason: for one change, or for one article's change. */
+  const choice = (label, setOut) => {
+    const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${label}`, hidden: true });
+    const keep = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "true" }, "Accept");
+    const drop = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "false" }, "Leave out");
+    const set = (out) => {
+      keep.setAttribute("aria-pressed", String(!out));
+      drop.setAttribute("aria-pressed", String(out));
+      reason.hidden = !out;
+      setOut(out, reason);
+      if (out) reason.focus();
+      drawFinish();
+    };
+    keep.onclick = () => set(false);
+    drop.onclick = () => set(true);
+    return [h("span", { class: "ed-choice", role: "group", "aria-label": label }, keep, drop), reason];
+  };
+  const articleReview = {
+    decide: (x, title) => {
+      if (!p.open) return null;
+      const [group, reason] = choice(`the article ${title}`, (out, r) => {
+        if (out) articlesOut.add(x.path); else articlesOut.delete(x.path);
+        r.closest(".ed-review-entity").classList.toggle("left-out", out);
+      });
+      reason.oninput = () => { articleReasons[x.path] = reason.value; };
+      return h("div", { class: "ed-art-choice" }, h("span", { class: "muted small" },
+        x.status === "added" ? "Leave out: the new article isn't added. " : x.status === "removed" ? "Leave out: the article stays. " : x.was ? "Leave out: it stays where it was, as it was. " : "Leave out: its text stays as it was. "), group, reason);
+    },
+    thread: (x, title) => thread(`article:${encodeURIComponent(x.path)}`, `the article ${title}`),
+  };
   const changeRow = (e, c) => {
     const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${c.text}`, hidden: true,
       oninput: () => { reasons[c.id] = reason.value; } });
@@ -1391,14 +1423,17 @@ async function renderReviewRoom(n) {
   };
   const canPush = canWrite && p.sameRepo && p.open;
   const all = entities.flatMap((e) => e.changes.filter((c) => !c.fixed));
+  const taken = () => leftOut.size + articlesOut.size;
   const note = h("textarea", { rows: 2, "aria-label": "A note with your review", placeholder: "A note with your review (optional)" });
   async function finishWith(event, takeOut) {
     const chosen = all.filter((c) => leftOut.has(c.id));
-    const files = takeOut ? leaveOut(p.before, p.after, chosen, { prefixes: S.prefixes || {}, languages: S.languages }) : {};
-    const body = [reviewBody(entities, leftOut, reasons, { committed: takeOut }), note.value.trim()].filter(Boolean).join("\n\n");
+    const files = takeOut ? { ...leaveOut(p.before, p.after, chosen, { prefixes: S.prefixes || {}, languages: S.languages }),
+      ...articlesLeftOut(articles, articlesOut, p.pictures || []) } : {};
+    const body = [all.length || !articles.length ? reviewBody(entities, leftOut, reasons, { committed: takeOut }) : "",
+      articlesReviewLines(articles, articlesOut, articleReasons, { committed: takeOut }).join("\n"), note.value.trim()].filter(Boolean).join("\n\n");
     for (const b of finish.querySelectorAll("button")) b.disabled = true;
     try {
-      await B.review(p, { event, body, files, message: `Leave out ${plural(chosen.length, "change")} (review of #${n})` });
+      await B.review(p, { event, body, files, message: `Leave out ${[chosen.length ? plural(chosen.length, "change") : "", articlesOut.size ? plural(articlesOut.size, "article change") : ""].filter(Boolean).join(" and ")} (review of #${n})` });
       toast(event === "APPROVE" ? "Approved." : event === "REQUEST_CHANGES" ? "Changes asked for." : "Review added.");
       renderReviewRoom(n);
     } catch (e) {
@@ -1408,8 +1443,9 @@ async function renderReviewRoom(n) {
     }
   }
   function drawFinish() {
-    const k = leftOut.size;
-    counter.textContent = all.length ? `${plural(all.length - k, "change")} accepted${k ? `, ${k} left out` : ""}.` : "";
+    const k = taken();
+    const total = all.length + articles.length;
+    counter.textContent = total ? `${plural(total - k, "change")} accepted${k ? `, ${k} left out` : ""}.` : "";
     const btn = (text, primary, run, hint) => h("button", { class: `ed-btn${primary ? " primary" : ""}`, type: "button", title: hint || null, onclick: run }, text);
     const buttons = [];
     if (!p.open) buttons.push(h("p", { class: "muted" }, p.merged ? "This proposal was accepted." : "This proposal was closed."));
@@ -1435,7 +1471,7 @@ async function renderReviewRoom(n) {
     p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",
     reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
     effects,
-    h("h2", {}, `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities")),
+    h("h2", {}, entities.length ? `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities") : "What it changes"),
     entities.length ? "" : h("p", { class: "muted" }, (p.articles || []).length ? "It changes no terms, classes or properties: only articles." : "It changes no vocabulary or ontology files."),
     ...entities.map((e) => h("section", { class: `ed-review-entity ${e.kind}` },
       h("h3", {}, link(e.subject, e.name), h("span", { class: `ed-badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`)),
@@ -1443,7 +1479,7 @@ async function renderReviewRoom(n) {
         ": whichever is accepted second may need to be brought up to date.") : "",
       h("ul", { class: "ed-rv-changes" }, e.changes.map((c) => changeRow(e, c))),
       thread(e.subject, e.name))),
-    ...(articleChanges(p.articles) || []),
+    ...(articleChanges(articles, articleReview) || []),
     h("h2", {}, "Conversation"), thread("", ""),
     h("h2", {}, "Your decision"), counter, note, finish));
   drawFinish();

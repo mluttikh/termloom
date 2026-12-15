@@ -7,7 +7,8 @@ import { waitingItems } from "./waiting.js";
 //                              changes: [{ path, text (null: delete), sha (what the file must be now) }]; a picture
 //                              of an article has `base64` instead of `text`
 //   original(path)          -> { text } (a picture: { base64 }) or null: the file in the official version
-//   stale()                 -> { article id: why it may be out of date }, or null when the snapshot has it
+//   stale()                 -> {stale: {article id: why it may be out of date}, former: {old name: {key, until}}}
+//                              (from Git), or null when the snapshot has them
 //   changes()               -> [{ path, status }]           files changed in this editing session
 //   overlay()               -> { path: text | null }       current versions of the changed files
 //   history(path)           -> [{ date, author, message, url, draft }]  the file's changes, newest first
@@ -455,10 +456,11 @@ export class GitHubBackend {
     const p = await this.api("GET", `pulls/${number}`);
     const cmp = await this.api("GET", `compare/${encodeURIComponent(p.base.sha)}...${encodeURIComponent(p.head.sha)}`);
     const start = (cmp.merge_base_commit && cmp.merge_base_commit.sha) || p.base.sha;
-    const before = {}, after = {}, articles = [];
+    const before = {}, after = {}, articles = [], pictures = [];
     for (const f of await this.api("GET", `pulls/${number}/files?per_page=100`)) {
       const path = this.fromRepoPath(f.filename);
       const was = f.previous_filename ? this.fromRepoPath(f.previous_filename) : path;
+      if (path && isPicture(path) && articleFile(this.s, path) && f.status === "added") pictures.push(path); // for the Review room
       if (path && articleFile(this.s, path) && !isPicture(path)) { // an article: its text before and after
         articles.push({ path, was: was !== path ? was : "", status: f.status,
           before: f.status === "added" ? null : ((await this.readAt(was || path, start)) || {}).text ?? null,
@@ -479,7 +481,7 @@ export class GitHubBackend {
       number: p.number, title: p.title, url: p.html_url, body: p.body || "", author: login(p.user), created: p.created_at,
       open: p.state === "open", merged: !!p.merged, draft: !!p.draft, mine: login(p.user) === this.login,
       head: { ref: p.head.ref, sha: p.head.sha }, sameRepo: !!(p.head.repo && p.head.repo.full_name === this.gh.repo),
-      before, after, articles,
+      before, after, articles, pictures,
       comments: comments.map((c) => ({ id: c.id, author: login(c.user), body: c.body || "", created: c.created_at, url: c.html_url })),
       reviews: reviews.map((r) => ({ author: login(r.user), state: r.state, body: r.body || "", created: r.submitted_at })),
     };

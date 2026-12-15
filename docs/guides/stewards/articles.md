@@ -152,6 +152,12 @@ tab marks these articles with *check*, and its list can show only them.
 
 `termloom rename` changes the term's identifier in the articles' `about` and `[[links]]` too.
 
+A link by name, such as `[[skid]]`, leads nowhere once the term is no longer called that. The check then
+says which term had that name, and until when: *Pallet was called that until 12 Dec 2026. Did you mean
+[[pallet]]?* It looks in Git's history, only for links that lead nowhere. In the editor the problem has a
+button, *Link [[pallet]]*, which changes every link by the old name in the article; that works too for a
+name you changed in the editor a moment ago.
+
 ## What validate checks
 
 [`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that

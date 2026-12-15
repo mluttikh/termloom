@@ -12,6 +12,9 @@
 //   articlePathFor(folder, module, title, taken)  the path of a new article
 //   newArticleText({title, about})           the first text of a new article
 //   textDiff(before, after)                  [{op: "=" | "-" | "+", text}]: by line, and by word inside changed lines
+//   relinkText(text, from, to)               the text with each [[from]] and [[from|text]] linking to `to` instead
+//   articlesLeftOut(list, out, pictures)     {path: text | null}: a proposal without the article changes left out
+//   articlesReviewLines(list, out, reasons, {committed})  the review's lines about them
 import { readFrontMatter, writeFrontMatter, curieOf, slugOf } from "./articles.js";
 
 const lineStart = (text, i) => text.lastIndexOf("\n", i - 1) + 1;
@@ -227,6 +230,14 @@ function diffLists(a, b, max = 4e6) {
 
 /** What changed from `before` to `after` (texts; null for none): [{op, text}], by line, and inside a run of changed
  * lines by word, so that a changed word in a long paragraph shows as that word. */
+/** The text with each link to `from` ([[from]], [[from|its text]], not a picture's ![[…]]) linking to `to`: the
+ * fix of a link by a name a term no longer has (articles.js formerOf). */
+export function relinkText(text, from, to) {
+  const want = from.trim().toLowerCase();
+  return String(text).replace(/(?<!!)\[\[([^\[\]\n|]+)(\|[^\[\]\n]*)?\]\]/g,
+    (all, target, shown) => (target.trim().toLowerCase() === want ? `[[${to}${shown || ""}]]` : all));
+}
+
 export function textDiff(before, after) {
   const a = String(before ?? ""), b = String(after ?? "");
   const out = [];
@@ -244,4 +255,50 @@ export function textDiff(before, after) {
     } else push(hk.op, hk.items.join(""));
   }
   return out;
+}
+
+// -- the Review room: an article's change accepted or left out -----------------------------------------------------
+
+const dirOfPath = (path) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "");
+const titleOf = (x) => {
+  const text = x.after ?? x.before ?? "";
+  return fieldsOf(text).fields.title || (/^#\s+(.+)$/m.exec(text) || [])[1] || x.path.split("/").pop().replace(/\.md$/i, "");
+};
+
+/** The files that take the article changes left out of a proposal: {path: text, or null to delete}. list: the
+ * proposal's articles ({path, was, status, before, after}); out: a Set of their paths; pictures: the paths of the
+ * pictures the proposal adds, which go too when only a text left out shows them. A new article goes, a deleted one
+ * comes back, a moved one goes back, a changed one gets its text from before. */
+export function articlesLeftOut(list, out, pictures = []) {
+  const files = {};
+  const shows = (text, picture, dir) => {
+    if (!text) return false;
+    const rel = picture.startsWith(dir) ? picture.slice(dir.length) : "";
+    const name = picture.split("/").pop();
+    return (rel && text.includes(rel)) || text.includes(`[[${name}`);
+  };
+  for (const x of list) {
+    if (!out.has(x.path)) continue;
+    if (x.was) { files[x.was] = x.before; files[x.path] = null; } else files[x.path] = x.before;
+    for (const p of pictures) {
+      const dir = dirOfPath(x.path);
+      if (!shows(x.after, p, dir) || shows(x.before, p, dir)) continue;
+      if (list.some((y) => !out.has(y.path) && shows(y.after, p, dirOfPath(y.path)))) continue; // an accepted one shows it
+      files[p] = null;
+    }
+  }
+  return files;
+}
+
+/** The lines of the review's text about the articles: how many were accepted, and those left out, with why. */
+export function articlesReviewLines(list, out, reasons = {}, { committed = false } = {}) {
+  if (!list.length) return [];
+  const left = list.filter((x) => out.has(x.path));
+  const n = (k) => `${k} ${k === 1 ? "article" : "articles"}`;
+  const lines = [`Articles: ${n(list.length - left.length)} accepted${left.length ? `, ${n(left.length)} left out` : ""}.`];
+  if (left.length) {
+    lines.push("", committed ? "Articles left out (taken out of this proposal):" : "Please leave out these articles' changes:", "");
+    for (const x of left) lines.push(`- **${titleOf(x)}** (\`${x.path}\`)${reasons[x.path] ? `: ${reasons[x.path].trim()}` : ""}`);
+  }
+  return lines;
 }

@@ -196,6 +196,43 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
     assert stale() == {}
 
 
+def test_a_link_by_a_name_the_term_had_says_which_term_it_was(config):
+    root = config.root
+    git(root, "init", "-q", "-b", "main")
+    write(root, "articles/fleet/trucks.md", "---\nabout: truck\n---\n# Trucks\n\nA [[lorry]], or [[Lorry|lorries]]; a [[hovercraft]].\n")
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "Start", date="2026-12-01T12:00:00+00:00")
+    truck = root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text().replace('"lorry"@en', '"heavy goods vehicle"@en'))
+    git(root, "commit", "-qam", "Lorry is British", date="2026-12-20T12:00:00+00:00")
+
+    from termloom.articles import check
+
+    def links():
+        out = check(load_project(load_config(root)))
+        return out["former"], sorted(i["message"] for i in out["issues"] if i["rule"] == "article-link"), out
+
+    former, messages, out = links()
+    assert former == {"lorry": {"key": T + "truck", "until": "20 Dec 2026"}}
+    assert messages == [
+        'Article "Trucks": The link [[Lorry]] matches no term, class, article or name: Truck was called that until 20 Dec 2026. '
+        "Did you mean [[Truck]]?",
+        'Article "Trucks": The link [[hovercraft]] matches no term, class, article or name.',
+        'Article "Trucks": The link [[lorry]] matches no term, class, article or name: Truck was called that until 20 Dec 2026. '
+        "Did you mean [[truck]]?"]
+    assert "fix" not in out["issues"][0], "the fix is for the editor"
+    names = [n["name"] for a in out["articles"] for n in a["names"]]
+    assert names == ["hovercraft"], "a former name isn't a name to define"
+
+    # A rename not committed yet: the name it had in the last commit.
+    (root / "articles/fleet/trucks.md").write_text("---\nabout: truck\n---\n# Trucks\n\nA [[heavy goods vehicle]].\n")
+    truck.write_text(truck.read_text().replace('"heavy goods vehicle"@en', '"HGV"@en'))
+    former, messages, _ = links()
+    assert former == {"heavy goods vehicle": {"key": T + "truck", "until": ""}}
+    assert messages == ['Article "Trucks": The link [[heavy goods vehicle]] matches no term, class, article or name: '
+                        "Truck was called that before the latest change. Did you mean [[truck]]?"]
+
+
 def test_a_moved_article_leaves_a_redirect(config, tmp_path):
     root = config.root
     git(root, "init", "-q", "-b", "main")

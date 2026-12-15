@@ -13,14 +13,14 @@ import { blobSha, ConflictError, articleFile, isPicture } from "./backends.js";
 import { rank } from "./find.js";
 import { articlesHtml } from "./page.js";
 import { indexArticles, indexFrom, updateArticle, draftArticle, renderArticle, articlesFor, moduleOfArticle, pageOf,
-  isArticlePath, resolveLink, svgProblem, curieOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, namesToDefine } from "./articles.js";
+  isArticlePath, resolveLink, svgProblem, curieOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, namesToDefine, nameKeys } from "./articles.js";
 import { TOOLS, applyTool, linkQuery, linkChoices, completeLink, pictureExtension, pictureTarget, composeArticle,
-  fieldsOf, articlePathFor, newArticleText, textDiff } from "./articleedit.js";
+  fieldsOf, articlePathFor, newArticleText, textDiff, relinkText } from "./articleedit.js";
 import { caretPoint } from "./caret.js";
 
 let E = null; // what app.js shares: {S, V, O, B(), canWrite(), go, pageHash, changed(), refreshChanges, renderTree,
 // setEditor, dialog, closeButton, moreMenu, moduleTitle, MOD}
-const X = { on: false, index: null, texts: new Map(), stale: {}, blobs: new Map(), loading: new Map() };
+const X = { on: false, index: null, texts: new Map(), stale: {}, blobs: new Map(), loading: new Map(), former: {} };
 const VIEW_KEY = "termloom.editor.articleView";
 const GUIDE = "https://mluttikh.github.io/termloom/guides/stewards/articles/";
 
@@ -30,11 +30,20 @@ export function setupArticles(env, snapshot) {
   const a = snapshot.articles;
   X.on = !!(E.S.articles && E.S.articles.path && a);
   if (!X.on) return;
+  // Names a link may still use after a rename: those of the entities as the editor opened (a rename in this session),
+  // and the ones Git knows (the build's, or on this computer loadStale's).
+  X.former = Object.fromEntries(Object.entries(nameKeys(E.V, E.O)).map(([n, key]) => [n, { key, until: "" }]));
+  Object.assign(X.former, a.former || {});
   if (a.texts) {
-    X.index = indexArticles(E.V, E.O, Object.fromEntries(Object.entries(a.texts).map(([p, t]) => [p, { text: t }])), { folder: a.folder, assets: a.assets || {} });
     for (const [p, t] of Object.entries(a.texts)) X.texts.set(p, t);
-  } else X.index = indexFrom(a.index, { folder: a.folder, assets: a.assets || {} });
+    reindex(a.folder, a.assets || {});
+  } else X.index = indexFrom(a.index, { folder: a.folder, assets: a.assets || {}, former: X.former });
   X.stale = a.stale || {};
+}
+
+/** The index made again from the texts (on this computer, where the editor has them all). */
+function reindex(folder, assets) {
+  X.index = indexArticles(E.V, E.O, Object.fromEntries([...X.texts].map(([p, t]) => [p, { text: t }])), { folder, assets, former: X.former });
 }
 
 export const articlesOn = () => X.on;
@@ -58,8 +67,14 @@ export function loadStale() {
     const B = E.B();
     if (!X.on || !B || !B.stale || !X.index.articles.length) return;
     try {
-      const found = await B.stale();
-      if (found) { X.stale = found; E.renderTree(); }
+      const found = await B.stale(); // {stale, former}, from Git
+      if (!found) return;
+      X.stale = found.stale || {};
+      if (found.former && Object.keys(found.former).length) {
+        Object.assign(X.former, found.former);
+        reindex(X.index.folder, X.index.assets);
+      }
+      E.renderTree();
     } catch (e) { /* no Git: no marks */ }
   })();
   return X.staleRead;
@@ -565,7 +580,15 @@ function articleScreen({ path, text, isNew, module }) {
     }
     const list = d.issues;
     problems.replaceChildren(...(list.length ? [h("p", { class: "small" }, list.length === 1 ? "1 problem:" : `${list.length} problems:`),
-      h("ul", {}, list.map((i) => h("li", { class: `ed-field-msg ${i.severity}` }, i.message.replace(/^Article "[^"]*": /, ""))))] : []));
+      h("ul", {}, list.map((i) => h("li", { class: `ed-field-msg ${i.severity}` }, i.message.replace(/^Article "[^"]*": /, ""),
+        i.fix && !ro ? [" ", h("button", { type: "button", class: "ed-btn small", onclick: () => relink(i.fix) }, `Link [[${i.fix.to}]]`)] : null)))] : []));
+  }
+
+  /** A link by a name the term no longer has: every such link in the text gets the target it has now. */
+  function relink({ from, to }) {
+    area.value = relinkText(area.value, from, to);
+    dirty();
+    draw();
   }
 
   // Saving: the text and the pictures it shows, in one commit.
@@ -668,6 +691,8 @@ function articleScreen({ path, text, isNew, module }) {
   if (ro) { mode = "preview"; preview.classList.add("ro"); }
   status.textContent = isNew ? "Not saved yet" : "";
   draw();
+  // The names Git knows a term had (on this computer, read after the editor opened): its problems again with them.
+  staleKnown().then(() => { if (problems.isConnected) draw(); });
   if (!ro && isNew) area.focus();
 }
 
@@ -756,7 +781,7 @@ export function undoGroup(path, changedPaths) {
 // -- the Review room ------------------------------------------------------------------------------------------------
 
 /** A proposal's changed articles: for each, what changed in its text (by word) beside how it reads now. */
-export function articleChanges(list) {
+export function articleChanges(list, review = null) {
   if (!list || !list.length) return null;
   const { V, O } = E;
   const index = X.index || indexFrom([], { folder: (E.S.articles || {}).path || "articles" });
@@ -779,7 +804,9 @@ export function articleChanges(list) {
       }
       return h("section", { class: "ed-review-entity article" },
         h("h3", {}, title, h("span", { class: "ed-badge" }, "article"), h("small", { class: "muted" }, ` ${x.path} · ${kind}`)),
-        h("div", { class: "ed-art-review" }, diff, shown));
+        review ? review.decide(x, title) : null,
+        h("div", { class: "ed-art-review" }, diff, shown),
+        review ? review.thread(x, title) : null);
     })];
 }
 

@@ -124,3 +124,35 @@ test("the review room's diff: by line, and by word inside a changed line", () =>
   const changed = textDiff(long, long.replace("line 1500", "line fifteen hundred"));
   assert.equal(changed.filter((x) => x.op === "-").map((x) => x.text).join(""), "1500");
 });
+
+test("an article's change left out of a proposal, and what the review says", async () => {
+  const { articlesLeftOut, articlesReviewLines } = await import("../../src/termloom/editor/articleedit.js");
+  const list = [
+    { path: "articles/m/new.md", was: "", status: "added", before: null, after: "# New\n\n![A pallet](assets/new-1.png)\n" },
+    { path: "articles/m/old.md", was: "", status: "removed", before: "# Old\n", after: null },
+    { path: "articles/m/b.md", was: "articles/m/a.md", status: "renamed", before: "# A\n", after: "# A\n\nMore.\n" },
+    { path: "articles/m/kept.md", was: "", status: "modified", before: "# Kept\n", after: "---\ntitle: Kept one\n---\n# Kept\n\n![[shared.png]]\n" },
+  ];
+  const pictures = ["articles/m/assets/new-1.png", "articles/m/shared.png"];
+  const out = new Set(["articles/m/new.md", "articles/m/old.md", "articles/m/b.md"]);
+  assert.deepEqual(articlesLeftOut(list, out, pictures), {
+    "articles/m/new.md": null, "articles/m/assets/new-1.png": null, // its picture goes with it
+    "articles/m/old.md": "# Old\n",
+    "articles/m/a.md": "# A\n", "articles/m/b.md": null,
+  });
+  // A picture an accepted article shows stays; one only a left-out one shows goes.
+  assert.deepEqual(articlesLeftOut(list, new Set(["articles/m/kept.md"]), pictures),
+    { "articles/m/kept.md": "# Kept\n", "articles/m/shared.png": null });
+  assert.deepEqual(articlesReviewLines(list, new Set(["articles/m/kept.md"]), { "articles/m/kept.md": "Wait for the decision." }, { committed: true }), [
+    "Articles: 3 articles accepted, 1 article left out.", "",
+    "Articles left out (taken out of this proposal):", "",
+    "- **Kept one** (`articles/m/kept.md`): Wait for the decision.",
+  ]);
+  assert.deepEqual(articlesReviewLines([], new Set()), []);
+});
+
+test("relinkText: each link to the old name, whatever its case or text; not pictures or other links", async () => {
+  const { relinkText } = await import("../../src/termloom/editor/articleedit.js");
+  assert.equal(relinkText("A [[wooden pallet]][[Wooden Pallet|those]], [[wooden pallets]], ![[wooden pallet]] and [[ wooden pallet ]].", "wooden pallet", "pallet"),
+    "A [[pallet]][[pallet|those]], [[wooden pallets]], ![[wooden pallet]] and [[pallet]].");
+});

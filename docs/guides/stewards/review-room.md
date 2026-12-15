@@ -20,11 +20,15 @@ It needs the editor on GitHub; on your own computer, `termloom diff` lists what 
   need to be brought up to date.
 - **Comments per term**: a question about one term stays with that term. On GitHub it is an ordinary
   comment on the pull request, headed *About Pallet*.
+- **Articles**: each article it adds, changes, moves or deletes, with what changed in its text beside
+  how it will read. Each has its own comments, and you accept or leave out the article's change as a
+  whole: left out, a new article isn't added (nor the pictures only it shows), a deleted one stays, a
+  moved one stays where it was, and a changed one keeps its old text.
 
 ## Deciding
 
-Every change starts as *Accept*. Press **Leave out** on the ones you don't want, and say why if you
-like. Then:
+Every change starts as *Accept*, each article's too. Press **Leave out** on the ones you don't want, and
+say why if you like. Then:
 
 | Button | What happens |
 |---|---|

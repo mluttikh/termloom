@@ -212,4 +212,5 @@ test("articles: a picture is committed as its bytes; articles and pictures are c
   const p = await b.proposal(4);
   assert.deepEqual(p.articles, [{ path: "articles/m/a.md", was: "", status: "added", before: null, after: "# A\n\n![dot](assets/a-1.png)\n" }]);
   assert.deepEqual(p.after, {}, "articles aren't Turtle");
+  assert.deepEqual(p.pictures, ["articles/m/assets/a-1.png"], "the pictures it adds: they go with a left-out article");
 });

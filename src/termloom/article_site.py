@@ -61,9 +61,11 @@ class ArticleSite:
         self.asset_urls: dict[str, str] = {}  # path -> a/.../<name>
         self.info: dict[str, dict] = {}  # id -> {updated, author, stale}
         self.pages_written = 0
+        self.former: dict = {}
         if not self.found.texts:
             return
-        result = check(sb.p)
+        result = check(sb.p, getattr(sb, "history", None))
+        self.former = result.get("former", {})  # names terms had, that links still use (for the website's editor)
         taken = set()
         for a in sorted(result["articles"], key=lambda a: a["path"]):
             url = page_of(cfg, a["path"])

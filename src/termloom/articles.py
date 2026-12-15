@@ -155,9 +155,11 @@ def payload(config: Config, found: ArticleFiles) -> dict:
     return {"folder": found.folder, "articles": articles, "assets": assets}
 
 
-def check(project) -> dict:
-    """{issues: [{severity, rule, message, focus, file}], articles: [...]} of a loaded project's articles (articles.js
-    checkProjectArticles, run by the checks engine). Nothing when the project has no articles."""
+def check(project, history: dict | None = None) -> dict:
+    """{issues: [{severity, rule, message, focus, file}], articles: [...], former: {...}} of a loaded project's articles
+    (articles.js checkProjectArticles, run by the checks engine). Nothing when the project has no articles. A link by a
+    name that names nothing gets "did you mean" when Git knows an entity that was called that (former_names, from
+    `history`, or the project's history read when there is such a link)."""
     cfg = project.config
     found = find(cfg)
     if not found.texts and not found.assets:
@@ -177,7 +179,60 @@ def check(project) -> dict:
             if path in by_rel and by_rel[path] in project.files:
                 files[path] = serialize(project.files[by_rel[path]], project.prefixes, cfg.languages)
         out = engine.module("articles").call("checkProjectArticles", request)
+    # Links that name nothing (articles.js names, link: true): perhaps by a name a term had before.
+    dead = {n["name"].strip().lower() for a in out["articles"] for n in a.get("names", []) if n.get("link")}
+    out["former"] = {}
+    if dead:
+        if history is None:
+            from .history import project_history
+            history = project_history(cfg.root, [m.path.strip("/") for m in cfg.modules])
+        former = former_names(project, history, dead)
+        if former:
+            request["former"] = former
+            out = engine.module("articles").call("checkProjectArticles", request)
+            out["former"] = former
     return out
+
+
+NAMES_IN_HISTORY = 30  # the versions of each file read for names it had: the most recent
+
+
+def former_names(project, history: dict, wanted: set[str]) -> dict[str, dict]:
+    """Of the names in `wanted` (lower case), those that were a name or other name of an entity that is still in the
+    vocabulary: {name: {key, until}}, `until` the day the name went (in the commit after the last version that had it;
+    "" when that change isn't committed yet). From Git, most recent first; empty without history."""
+    from rdflib import Graph, Literal, URIRef
+    from rdflib.namespace import RDFS, SKOS
+
+    from .history import _git
+
+    cfg = project.config
+    prefix = (_git(cfg.root, "rev-parse", "--show-prefix") or "").strip()
+    found: dict[str, dict] = {}
+    for path in project.texts:
+        rel = cfg.rel(path)
+        newer = None  # the commit after the version being read: the one that changed it
+        for change in history.get(rel, [])[:NAMES_IN_HISTORY]:
+            left = wanted - found.keys()
+            if not left:
+                return found
+            text = _git(cfg.root, "show", f"{change.sha}:{prefix}{rel}")
+            low = (text or "").lower()
+            if text is not None and any(name in low for name in left):
+                g = Graph()
+                try:
+                    g.parse(data=text, format="turtle")
+                except Exception:  # a version that couldn't be read
+                    g = Graph()
+                for p in (SKOS.prefLabel, RDFS.label, SKOS.altLabel):
+                    for node, name in g.subject_objects(p):
+                        key = str(name).strip().lower()
+                        if (isinstance(name, Literal) and isinstance(node, URIRef) and key in left and key not in found
+                                and (node, None, None) in project.data):
+                            when = _when(newer.date) if newer else None
+                            found[key] = {"key": str(node), "until": _day(when) if when else ""}
+            newer = change
+    return found
 
 
 # -- addresses (as articles.js makes them) -------------------------------------------------------------------------

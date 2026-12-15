@@ -5,6 +5,24 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **The Review room: accept or leave out an article's change.** Each article a proposal adds, changes,
+  moves or deletes now has *Accept* and *Leave out*, a reason, and its own comments. *Take them out and
+  approve the rest* takes the left-out articles out in the same commit as the left-out term changes: a
+  new article goes (with the pictures only it shows), a deleted one comes back, a moved one goes back,
+  and a changed one gets its old text again. The review says which articles were left out and why.
+- **Did you mean …, for a link by a name a term no longer has.** When `[[skid]]` leads nowhere because
+  Pallet isn't called that any more, `termloom validate` says so: *Pallet was called that until 12 Dec
+  2026. Did you mean [[pallet]]?* The names come from Git's history, read only when an article has a link
+  that leads nowhere. In the editor the problem has a button that changes the links, which also works
+  for a name changed in the editor a moment ago.
+
+### Fixed
+
+- The Review room's text boxes use the editor's font, and its heading no longer reads "0 entities" for
+  a proposal that only changes articles.
+
 ## 0.4.0 (2026-12-15)
 
 Articles: Markdown pages that explain terms at more length than a definition can, with pictures,

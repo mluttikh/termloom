@@ -111,7 +111,7 @@ def test_the_editor_is_told_where_articles_are_and_gets_their_texts(server, conf
     assert status == 200 and b"@font-face" in css
     assert call(server + "/edit/katex/../../ontology.yaml")[0] == 404
     status, stale = call(server + "/edit/api/stale")
-    assert status == 200 and stale == {}  # no Git history: never a false mark
+    assert status == 200 and stale == {"stale": {}, "former": {}}  # no Git history: never a false mark
 
 
 def test_changes_list_articles_and_their_pictures(config):
