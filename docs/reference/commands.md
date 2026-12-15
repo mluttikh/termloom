@@ -412,6 +412,16 @@ termloom mcp [--allow-proposals]
 | --- | --- |
 | `--allow-proposals` | Offer propose_change: the assistant may commit a proposed change on a new local branch proposal/... (never the checked-out or default branch; nothing is pushed) |
 
+## vault
+
+Make the articles folder an Obsidian vault: a card per term, so [[links]] to terms open and complete there.
+
+Writes &lt;articles&gt;/_terms/&lt;id&gt;.md for every term (its names, definition, broader and related terms), which Git ignores and termloom never reads; adds Obsidian's personal files to .gitignore; and, when the folder has no Obsidian settings yet, writes those that fit termloom.
+
+```
+termloom vault
+```
+
 ## edit
 
 Open the editor in your browser; changes are saved to the project's files.

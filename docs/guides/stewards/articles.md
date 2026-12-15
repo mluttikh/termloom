@@ -20,8 +20,8 @@ Articles are `.md` files in the `articles/` folder of the project, usually one f
 website will be `a/shipping/euro-pallet.html`. Pictures go in the same folder, next to the article.
 
 Names that start with `_` or `.` are not articles: `.obsidian/` is the settings of
-[Obsidian](https://obsidian.md), which can open the folder as a vault, and `_terms/` is kept for
-termloom. To use another folder, or none, set [`articles.path`](../../reference/settings.md#articles)
+[Obsidian](https://obsidian.md), which can open the folder as a vault (see
+[Write articles in Obsidian](obsidian.md)), and `_terms/` holds the term cards `termloom vault` makes for it. To use another folder, or none, set [`articles.path`](../../reference/settings.md#articles)
 in `ontology.yaml`.
 
 ## What it is about

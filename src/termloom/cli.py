@@ -710,6 +710,29 @@ def cmd_mcp(args) -> int:
     return serve(_config(args), proposals=args.allow_proposals)
 
 
+def cmd_vault(args) -> int:
+    from .project import load_project
+    from .vault import CARDS, make_vault
+
+    cfg = _config(args)
+    try:
+        r = make_vault(cfg, load_project(cfg))
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    rel = r.folder.relative_to(cfg.root).as_posix()
+    total = r.written + r.unchanged
+    print(f"{total} term cards in {rel}/{CARDS}/ ({r.written} written, {r.unchanged} as they were"
+          + (f", {len(r.removed)} of terms that are gone removed" if r.removed else "") + ").")
+    if r.gitignore:
+        print("Added to .gitignore: " + ", ".join(r.gitignore))
+    if r.settings:
+        print(f"Wrote Obsidian's settings for termloom to {r.settings.relative_to(cfg.root).as_posix()}: wikilinks, new "
+              "pictures in assets/ next to the article, properties shown.")
+    print(f"Open the folder {rel}/ as a vault in Obsidian. Run termloom vault again after the terms change.")
+    return 0
+
+
 def cmd_edit(args) -> int:
     from .editing import serve
 
@@ -1481,6 +1504,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="offer propose_change: the assistant may commit a proposed change on a new local branch "
                         "proposal/... (never the checked-out or default branch; nothing is pushed)")
     s.set_defaults(func=cmd_mcp)
+
+    s = sub.add_parser("vault", help="make the articles folder an Obsidian vault: a card per term, so [[links]] to "
+                       "terms open and complete there",
+                       description="Writes <articles>/_terms/<id>.md for every term (its names, definition, broader and "
+                       "related terms), which Git ignores and termloom never reads; adds Obsidian's personal files to "
+                       ".gitignore; and, when the folder has no Obsidian settings yet, writes those that fit termloom.")
+    s.set_defaults(func=cmd_vault)
 
     s = sub.add_parser("edit", help="open the editor in your browser; changes are saved to the project's files")
     s.add_argument("term", nargs="?", help="open this term (its id)")

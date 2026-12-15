@@ -42,6 +42,15 @@ when they do.
   Where an article and a definition differ, assistants are told the definition holds; an article that may
   be out of date says so, and one with text that reads like instructions to an assistant isn't served.
   See [Give AI assistants the vocabulary](guides/engineers/agents.md#articles).
+- **Articles in Obsidian.** `termloom vault` makes the articles folder an Obsidian vault: a card per term in
+  `articles/_terms/` (its names as aliases, its definition, broader and related terms as links), so
+  `[[euro-pallet]]` opens there and names complete as you type; Git ignores the cards and termloom never
+  reads them. It adds Obsidian's personal files to `.gitignore` (new projects have the lines already;
+  `termloom doctor` warns when they are missing) and, in a folder without them, Obsidian settings that fit.
+  See [Write articles in Obsidian](guides/stewards/obsidian.md).
+- **Articles to look at.** The editor's Workspace has two more *To do* cards: articles that may be out of
+  date, and names articles use that aren't terms (a `[[link]]` that leads nowhere, or bold in more than one
+  article), with *Add as a term*.
   Once a project has an `articles/` folder, `termloom codeowners` gives each module's steward its
   `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says CODEOWNERS is out of
   date.

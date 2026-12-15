@@ -128,7 +128,7 @@ SHOTS = [
 CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "progress.html",
               "reviews.html", "map.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
-                "#term={term}&read", "#map={module}", "#articles={module}"]
+                "#term={term}&read", "#map={module}", "#articles={module}", "#articletodo"]
 
 CALLOUTS_JS = """(items) => {
   document.querySelectorAll('.tl-callout').forEach((e) => e.remove());

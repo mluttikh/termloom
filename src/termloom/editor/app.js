@@ -33,7 +33,7 @@ import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS, ter
 import { oneSided, whereWords } from "./contrasts.js";
 import { definitionHelp } from "./define.js";
 import { setupArticles, articlesOn, isArticleFile, overlayArticle, loadStale, articleRows, drawArticleRow, articleHits, renderArticles,
-  newArticleDialog, openNewArticle, openArticle, articleSection, fillArticleSection, writeAction, describePath, undoGroup, articleChanges } from "./articleview.js";
+  newArticleDialog, openNewArticle, openArticle, articleSection, fillArticleSection, writeAction, describePath, undoGroup, articleChanges, articleTodo, renderArticleTodo, staleKnown } from "./articleview.js";
 import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath, viewKind } from "./facets.js";
 
 const TOKEN_KEY = "termloom-editor-token";
@@ -526,8 +526,9 @@ function route() {
   editor = null;
   if (params.graph) { params.map = params.graph; params.classes = ""; } // the old whole-module graph's address
   const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "classes"].some((k) => params[k] !== undefined);
-  if (articlesOn() && ["article", "newarticle", "articles"].some((k) => params[k] !== undefined)) {
+  if (articlesOn() && ["article", "newarticle", "articles", "articletodo"].some((k) => params[k] !== undefined)) {
     setSide("articles");
+    if (params.articletodo !== undefined) return renderArticleTodo();
     if (params.articles !== undefined) { setModule(params.articles || module); return renderArticles(params.articles || module); }
     if (params.newarticle !== undefined) {
       setModule(params.newarticle || module);
@@ -1234,7 +1235,7 @@ function renderWelcome() {
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
   drawSavedViews(saved, rowsNow);
   drawWaiting(wait);
-  Promise.all([projectChecks(), loadRules()]).then(([result, rules]) => {
+  Promise.all([projectChecks(), loadRules(), staleKnown()]).then(([result, rules]) => {
     const issues = result ? result.issues : null;
     if (lastHash !== at || !todo.isConnected) return;
     if (checksRun) checksRun.done = issues;
@@ -1243,7 +1244,7 @@ function renderWelcome() {
     const card = (q) => h("a", { class: ["ed-queue", q.count ? "" : "empty", q.severity || ""].join(" ").trim(), href: "#" + facetHash({ title: q.title, filters: q.filters }) },
       h("span", { class: "ed-queue-n" }, q.count.toLocaleString("en")), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
     todo.removeAttribute("aria-busy");
-    todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card),
+    todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card), ...articleTodo(),
       ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
     byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems by rule (${rq.length})`),
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),

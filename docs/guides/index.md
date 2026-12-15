@@ -13,6 +13,8 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 - [Run a review campaign](stewards/reviews.md)
 - [Approve major changes](stewards/approval.md): minor changes need one approval, major ones the module's steward; and what waited too long
 - [Ready for data and AI](stewards/ready-for-ai.md): a checklist per term (definition, names without abbreviations, unique other names, owner, approved) and a score per module
+- [Write articles](stewards/articles.md): Markdown pages that explain terms at more length, with pictures, formulas and diagrams
+- [Write articles in Obsidian](stewards/obsidian.md): the articles folder as a vault, with a card per term
 - [Use the editor](stewards/editor.md)
 - [Work in a spreadsheet](stewards/spreadsheets.md): export a module, change it in Excel, import the changes
 - [Publish and preview](stewards/publishing.md)

@@ -6,7 +6,7 @@ import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import {
   readFrontMatter, writeFrontMatter, isArticlePath, articleId, slugOf, indexArticles, resolveLink, renderArticle,
-  articleText, checkArticles, articlesFor, svgProblem, checkProjectArticles,
+  articleText, checkArticles, articlesFor, svgProblem, checkProjectArticles, namesToDefine,
 } from "../../src/termloom/editor/articles.js";
 import { SETTINGS, syntheticFiles } from "./fixtures/synthetic.mjs";
 
@@ -278,4 +278,15 @@ test("1,000 articles on a 5,000-term project: indexed, checked and rendered in a
   const ms = performance.now() - start;
   assert.ok(ms < 5000, `${Math.round(ms)} ms`); // about 300 ms on an M-series laptop
   assert.deepEqual(index.articles[1].articleLinks, ["m/a2"]);
+});
+
+test("names articles use that aren't terms, for the to-do list", () => {
+  const { index, a } = one("# Note\n\nA **cross-dock** moves [[Pallet]]s through a [[Loading bay]]. **Skid** and **Forklift** are known; "
+    + "**a whole sentence. Not a name** isn't; neither is [[nowhere#heading]] or [[forklift]].\n",
+  { others: { "articles/m/other.md": "# Other\n\nThe **Cross-dock**, again, and **once only**.\n" } });
+  assert.deepEqual(a.names, [{ name: "Loading bay", link: true }, { name: "cross-dock", link: false }]);
+  assert.deepEqual(namesToDefine(index), [
+    { name: "cross-dock", articles: ["m/note", "m/other"], link: false },
+    { name: "Loading bay", articles: ["m/note"], link: true },
+  ]);
 });

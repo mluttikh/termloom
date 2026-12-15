@@ -20,6 +20,8 @@
 //   updateArticle(V, O, index, path, text) reads one article again after a save (text null: it was deleted)
 //   draftArticle(V, O, index, path, text, assets)  {article, issues, index} of a text being written; changes nothing
 //   moduleOfArticle(V, O, a), pageOf(path, folder)  the module it is listed under; its address on the website
+//   namesToDefine(index)                   names articles use that aren't in the vocabulary (unresolved [[links]],
+//                                          **bold** names in more than one article), for the steward's to-do list
 //   checkProjectArticles(payload)          for `termloom validate` (articles.py): loads the project, then the above
 //
 // Safety: articles come from pull requests and are served from the same origin as the editor, which keeps a GitHub
@@ -324,7 +326,28 @@ export function resolveLink(V, O, index, target) {
     return { problem: `names ${named.size} things: ${which.join(", ")}; link one by its identifier, such as [[${curieOf(V, [...named].sort()[0])}|${t}]]` };
   }
   if (article) return article;
-  return { problem: "matches no term, class, article or name" };
+  return { problem: NO_MATCH };
+}
+
+const NO_MATCH = "matches no term, class, article or name";
+
+/** Whether a phrase could be the name of a term: some letters, at most five words, not a sentence. */
+const looksLikeName = (s) => { const t = String(s).trim(); return t.length >= 3 && t.length <= 60 && /\p{L}{2}/u.test(t) && t.split(/\s+/).length <= 5 && !/[.!?]\s/.test(t); };
+
+/** The names articles use that aren't in the vocabulary, for the to-do list: those written as a [[link]] that leads
+ * nowhere, and **bold** ones that more than one article uses. [{name, articles: [id], link}], most used first. */
+export function namesToDefine(index) {
+  const all = new Map();
+  for (const a of index.articles) {
+    for (const n of a.names || []) {
+      const low = n.name.toLowerCase();
+      const x = all.get(low) || all.set(low, { name: n.name, articles: [], link: false }).get(low);
+      if (!x.articles.includes(a.id)) x.articles.push(a.id);
+      x.link = x.link || n.link;
+    }
+  }
+  return [...all.values()].filter((x) => x.link || x.articles.length > 1)
+    .sort((x, y) => y.articles.length - x.articles.length || Number(y.link) - Number(x.link) || cmp(x.name.toLowerCase(), y.name.toLowerCase()));
 }
 
 /** prefix:id for an IRI, with the longest namespace that fits, else the IRI. */
@@ -699,7 +722,7 @@ function readArticle(V, O, index, path, file) {
   const env = { V, O, index, article: { path }, ctx: {}, lang, main: "", linked: new Set(), mentions: new Set() };
   const tokens = md().parse(fm.body, env);
   let h1 = "", first = "";
-  const wikilinks = [], links = [], images = [], headings = [], prose = [], code = [], math = [];
+  const wikilinks = [], links = [], images = [], headings = [], prose = [], code = [], math = [], bold = [];
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.type === "heading_open") { const text = headingText(tokens, i); headings.push(text); if (t.tag === "h1" && !h1) h1 = text; }
@@ -707,7 +730,11 @@ function readArticle(V, O, index, path, file) {
     if (t.type === "fence" || t.type === "code_block") code.push(t.content);
     if (t.type === "math_block") math.push({ tex: t.content, display: true });
     if (t.type !== "inline") continue;
+    let strong = null; // the text of a **bold** phrase being read; null when it holds a link or a known name
     for (const c of t.children || []) {
+      if (c.type === "strong_open") strong = "";
+      else if (c.type === "strong_close") { if (strong) bold.push(strong); strong = null; }
+      else if (strong !== null) strong = c.type === "text" ? strong + c.content : c.type === "softbreak" ? strong + " " : null;
       if (c.type === "wikilink") (c.meta.embed ? images : wikilinks).push(c.meta.embed ? { embed: true, ref: c.meta.target, alt: c.meta.text } : c.meta);
       else if (c.type === "link_open") links.push(c.attrGet("href") || "");
       else if (c.type === "image") images.push({ ref: c.attrGet("src") || "", alt: textOf(c.children) });
@@ -727,7 +754,7 @@ function readArticle(V, O, index, path, file) {
     aliases: list(data.aliases), checked: data.checked ? String(data.checked) : "", credit: data.credit ? String(data.credit) : "",
     headings, links: [], articleLinks: [], mentions: [...env.mentions].sort(), assets: [],
     stats: { math: math.length, mermaid: tokens.filter((t) => t.type === "fence" && /^mermaid\b/i.test((t.info || "").trim())).length },
-    problems, _parts: { wikilinks, links, images, prose: prose.join(""), code, math, summary: String(data.summary || "") },
+    problems, _parts: { wikilinks, links, images, prose: prose.join(""), code, math, bold, summary: String(data.summary || "") },
   };
 }
 
@@ -756,8 +783,10 @@ function resolveArticle(V, O, index, a) {
     if (!a.about.includes(e.key)) a.about.push(e.key);
   }
   a.main = a.about[0] || "";
+  const unknown = new Map(); // lower case -> {name, link}: names it uses that name nothing (namesToDefine)
   for (const w of p.wikilinks) {
     const r = resolveLink(V, O, index, w.target);
+    if (r.problem === NO_MATCH && !w.target.includes("#") && looksLikeName(w.target)) unknown.set(w.target.trim().toLowerCase(), { name: w.target.trim(), link: true });
     if (r.problem) say(WARNING, "article-link", `The link [[${w.target}]] ${r.problem}.`);
     else if (r.key) linked.add(r.key);
     else if (r.kind === "article" && !a.articleLinks.includes(r.id)) a.articleLinks.push(r.id);
@@ -787,6 +816,13 @@ function resolveArticle(V, O, index, a) {
     if (size > PICTURE_WARN) say(WARNING, "article-picture", `The picture ${img.ref} is ${(size / 1048576).toFixed(1)} MB: make it smaller than 1 MB, so the page stays quick.`);
   }
   a.links = [...linked].sort();
+  for (const b of p.bold) {
+    const name = b.trim().replace(/[.,:;!?]+$/, "");
+    const low = name.toLowerCase();
+    if (!looksLikeName(name) || unknown.has(low) || names(V, O).byName.has(low) || articleKey(index, name)) continue;
+    unknown.set(low, { name, link: false });
+  }
+  a.names = [...unknown.values()].slice(0, 20);
   for (const key of new Set([...a.about, ...a.links])) {
     const status = statusOf(V, O, key);
     if (!RETIRED.has(status)) continue;

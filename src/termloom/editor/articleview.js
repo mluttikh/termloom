@@ -13,7 +13,7 @@ import { blobSha, ConflictError, articleFile, isPicture } from "./backends.js";
 import { rank } from "./find.js";
 import { articlesHtml } from "./page.js";
 import { indexArticles, indexFrom, updateArticle, draftArticle, renderArticle, articlesFor, moduleOfArticle, pageOf,
-  isArticlePath, resolveLink, svgProblem, curieOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter } from "./articles.js";
+  isArticlePath, resolveLink, svgProblem, curieOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, namesToDefine } from "./articles.js";
 import { TOOLS, applyTool, linkQuery, linkChoices, completeLink, pictureExtension, pictureTarget, composeArticle,
   fieldsOf, articlePathFor, newArticleText, textDiff } from "./articleedit.js";
 import { caretPoint } from "./caret.js";
@@ -53,14 +53,20 @@ export function overlayArticle(path, text) {
 }
 
 /** What may be out of date, from the backend when the snapshot doesn't have it (on this computer, from Git). */
-export async function loadStale() {
-  const B = E.B();
-  if (!X.on || !B || !B.stale || !X.index.articles.length) return;
-  try {
-    const found = await B.stale();
-    if (found) { X.stale = found; E.renderTree(); }
-  } catch (e) { /* no Git: no marks */ }
+export function loadStale() {
+  X.staleRead = (async () => {
+    const B = E.B();
+    if (!X.on || !B || !B.stale || !X.index.articles.length) return;
+    try {
+      const found = await B.stale();
+      if (found) { X.stale = found; E.renderTree(); }
+    } catch (e) { /* no Git: no marks */ }
+  })();
+  return X.staleRead;
 }
+
+/** Once what may be out of date is known (the Workspace's To do waits for it). */
+export const staleKnown = () => X.staleRead || Promise.resolve();
 
 const byId = (id) => X.index.articles.find((a) => a.id === id);
 const siteRoot = () => E.S.siteUrl || "../"; // for links to the published website
@@ -224,7 +230,51 @@ export function renderArticles(moduleId) {
       stale.length ? h("a", { href: `#articles=${encodeURIComponent(moduleId)}${onlyStale ? "" : "&stale"}`, class: "small" },
         onlyStale ? "Show all" : `Show only the ${stale.length} that may be out of date`) : null),
     mine.length ? list(mine) : h("p", { class: "muted" }, `No article is about a term of ${E.moduleTitle(moduleId)} yet.`),
-    general.length ? [h("h2", {}, "Not in a module"), h("p", { class: "muted small" }, "Articles whose main subject isn't a term of a module, such as a topic of their own."), list(general)] : null);
+    ...(general.length ? [h("h2", {}, "Not in a module"), h("p", { class: "muted small" }, "Articles whose main subject isn't a term of a module, such as a topic of their own."), list(general)] : []));
+}
+
+// -- to do: articles that may be out of date, names that aren't terms ---------------------------------------------------
+
+/** The Workspace's To do cards about articles (none when there is nothing to do). */
+export function articleTodo() {
+  if (!X.on) return [];
+  const stale = X.index.articles.filter((a) => X.stale[a.id]).length;
+  const names = namesToDefine(X.index).length;
+  const card = (n, title, hint) => h("a", { class: "ed-queue", href: "#articletodo" },
+    h("span", { class: "ed-queue-n" }, n.toLocaleString("en")), h("span", {}, h("strong", {}, title), h("small", { class: "muted" }, hint)));
+  return [
+    stale ? card(stale, stale === 1 ? "Article may be out of date" : "Articles may be out of date", "A term they explain changed since they were checked.") : null,
+    names ? card(names, names === 1 ? "Name in articles that isn't a term" : "Names in articles that aren't terms", "Used in articles, but not in the vocabulary: add them, or link the term meant.") : null,
+  ].filter(Boolean);
+}
+
+/** The page the cards open: the articles to check, and the names articles use that aren't terms. */
+export function renderArticleTodo() {
+  E.renderTree();
+  const stale = sorted(X.index.articles.filter((a) => X.stale[a.id]));
+  const names = namesToDefine(X.index);
+  const byId = (id) => X.index.articles.find((a) => a.id === id);
+  const articleLinks = (ids) => ids.flatMap((id, i) => [i ? ", " : "", h("a", { href: articleHash(id) }, byId(id).title)]);
+  $("#ed-content").replaceChildren(
+    h("p", { class: "ed-crumbs" }, h("a", { href: "#workspace" }, "Workspace")),
+    h("h1", {}, "Articles to look at"),
+    h("p", { class: "ed-sub" }, "What the articles need: a check after a term they explain changed, and the names they use that the vocabulary doesn't have. ",
+      h("a", { href: GUIDE + "#may-be-out-of-date", target: "_blank", rel: "noopener" }, "How this works")),
+    h("h2", {}, `May be out of date (${stale.length})`),
+    stale.length ? h("ul", { class: "ed-article-list" }, stale.map((a) => h("li", {},
+      h("a", { href: articleHash(a.id) }, h("strong", {}, a.title)), h("p", { class: "muted small" }, X.stale[a.id]))))
+      : h("p", { class: "muted" }, "None: every article was written or checked after the last change to the terms it explains."),
+    h("p", { class: "muted small" }, "Open one, read it against the terms, and click Still correct when it holds; or change it."),
+    h("h2", {}, `Names that aren't terms (${names.length})`),
+    ...(names.length ? [
+      h("p", { class: "muted small" }, "Written as a [[link]] that leads nowhere, or in bold in more than one article. When the vocabulary needs the term, add it; when it has it under another name, add that name as a synonym or link the term in the article."),
+      h("ul", { class: "ed-article-list" }, names.map((n) => {
+        const mod = moduleOf(byId(n.articles[0])) || E.S.modules[0]?.id || "";
+        return h("li", {}, h("strong", {}, n.name), n.link ? h("span", { class: "ed-tag", title: "Written as a [[link]] that leads nowhere" }, "[[link]]") : null,
+          h("p", { class: "small" }, `In ${n.articles.length === 1 ? "" : n.articles.length + " articles: "}`, ...articleLinks(n.articles)),
+          E.canWrite() && mod ? h("a", { class: "ed-btn small", href: `#new=${encodeURIComponent(mod)}&name=${encodeURIComponent(n.name)}` }, "Add as a term…") : null);
+      }))]
+      : [h("p", { class: "muted" }, "None: the articles use the vocabulary's names.")]));
 }
 
 // -- a new article --------------------------------------------------------------------------------------------------
