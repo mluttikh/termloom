@@ -19,6 +19,14 @@
 </div>
 {% if tree %}{{ render_tree(tree) }}{% else %}<p class="muted">No terms yet.</p>{% endif %}
 {% if sheet and tree %}<p class="muted small">Easier in a spreadsheet? <a href="{{ root }}{{ sheet }}" download>Download the terms for Excel</a>, change them or add new ones, and send the file to {{ module.steward or "the vocabulary's maintainers" }}. Changed cells are imported as one proposed change.</p>{% endif %}
+{% if articles %}
+<h2 id="articles">Articles</h2>
+<p class="muted small">Longer explanations, with pictures, formulas and diagrams. They explain the terms; the definitions decide.</p>
+<ul class="article-list">
+  {% for a in articles %}<li><a href="{{ a.href }}">{{ a.title }}</a>{% if a.stale %} <span class="chip stale" title="{{ a.stale }}">may be out of date</span>{% endif %}{% if a.summary %}<br><span class="muted small">{{ a.summary }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% if answers %}
 <h2 id="answers">Questions this module answers</h2>
 <ul class="answers">

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Articles · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Articles</nav>
+<h1>Articles</h1>
+<p class="lead">{{ total }} longer explanation{{ "s" if total != 1 }} of the terms, with pictures, formulas and diagrams. They explain the terms; where they differ, the definitions decide.</p>
+{% if recent and total > 5 %}
+<section class="recent"><h2>Recently changed</h2>
+<ul class="refs">{% for a in recent %}<li><a href="{{ a.href }}">{{ a.title }}</a> <span class="muted small">{{ a.updated }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% for g in groups %}
+<section>
+<h2>{% if g.href %}<a href="{{ g.href }}">{{ g.title }}</a>{% else %}{{ g.title }}{% endif %}</h2>
+<ul class="article-list">
+  {% for a in g.articles %}<li><a href="{{ a.href }}">{{ a.title }}</a>{% if a.main %} <span class="muted small">· about {{ a.main }}</span>{% endif %}{% if a.stale %} <span class="chip stale" title="{{ a.stale }}">may be out of date</span>{% endif %}{% if a.summary %}<br><span class="muted small">{{ a.summary }}</span>{% endif %}{% if a.updated %} <span class="muted small">· {{ a.updated }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+</section>
+{% endfor %}
+{% endblock %}

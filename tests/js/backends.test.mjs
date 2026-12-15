@@ -16,7 +16,7 @@ function fakeGitHub({ login = "ann", push = true } = {}) {
       const branch = input.branch.branchName;
       if (gh.refs[branch] !== input.expectedHeadOid) return json({ errors: [{ message: "Expected branch to point to x" }] });
       const files = { ...gh.commits[gh.refs[branch]] };
-      for (const a of input.fileChanges.additions) files[a.path] = Buffer.from(a.contents, "base64").toString("utf8");
+      for (const a of input.fileChanges.additions) files[a.path] = /\.png$/.test(a.path) ? { b64: a.contents } : Buffer.from(a.contents, "base64").toString("utf8");
       for (const d of input.fileChanges.deletions || []) delete files[d.path];
       const oid = "c" + ++gh.n;
       gh.commits[oid] = files;
@@ -52,6 +52,7 @@ function fakeGitHub({ login = "ann", push = true } = {}) {
       const files = gh.commits[gh.refs[ref] || ref];
       const text = files && files[decodeURIComponent(m[1])];
       if (text === undefined) return json({ message: "Not Found" }, 404);
+      if (typeof text === "object") return json({ content: text.b64, sha: `png-${text.b64.length}`, size: text.b64.length });
       return json({ content: Buffer.from(text).toString("base64"), sha: await blobSha(text) });
     }
     m = rest.match(/^\/pulls\/(\d+)(\/files|\/reviews)?$/);
@@ -190,4 +191,25 @@ test("the token page comes filled in, and a pasted token is checked in plain wor
   assert.match((await checkToken(gh, "x", answers(res(200, { login: "ann" }), res(404)))).problem, /can't see acme\/vocab/);
   assert.match((await checkToken(gh, "x", answers(res(200, { login: "ann" }), res(200, { permissions: { push: false } })))).problem, /not change it/);
   assert.deepEqual(await checkToken(gh, " x ", answers(res(200, { login: "ann" }), res(200, { permissions: { push: true } }))), { ok: true, login: "ann" });
+});
+
+test("articles: a picture is committed as its bytes; articles and pictures are changes; a proposal's articles before and after", async () => {
+  const gh = fakeGitHub();
+  const s = { ...settings(), articles: { path: "articles" } };
+  const b = new GitHubBackend(s, "t");
+  await b.start();
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00]).toString("base64");
+  await b.commit([{ path: "articles/m/a.md", text: "# A\n\n![dot](assets/a-1.png)\n", sha: null },
+    { path: "articles/m/assets/a-1.png", base64: png, sha: null }, { path: "notes/other.txt", text: "x", sha: null }], "Add the article");
+  const files = gh.commits[gh.refs[b.branch]];
+  assert.deepEqual(files["articles/m/assets/a-1.png"], { b64: png }, "the bytes, not text");
+  assert.deepEqual((await b.changes()).map((f) => f.path), ["articles/m/a.md", "articles/m/assets/a-1.png"], "not other files");
+  assert.deepEqual(await b.overlay(), { "articles/m/a.md": "# A\n\n![dot](assets/a-1.png)\n", "articles/m/assets/a-1.png": "" });
+  assert.deepEqual(await b.read("articles/m/assets/a-1.png"), { base64: png, sha: `png-${png.length}` });
+  gh.pulls.push({ number: 4, title: "An article", state: "open", html_url: "u", user: { login: "bo" }, created_at: "2026-12-01T09:00:00Z",
+    head: { ref: b.branch, repo: { full_name: "acme/vocab" } }, baseSha: "c0" });
+  assert.deepEqual((await b.proposals())[0].files, ["articles/m/a.md"]);
+  const p = await b.proposal(4);
+  assert.deepEqual(p.articles, [{ path: "articles/m/a.md", was: "", status: "added", before: null, after: "# A\n\n![dot](assets/a-1.png)\n" }]);
+  assert.deepEqual(p.after, {}, "articles aren't Turtle");
 });

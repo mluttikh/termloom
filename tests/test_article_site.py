@@ -1,0 +1,236 @@
+"""Articles on the website (article_site.py, sitepages.js): their pages, the section on the pages of the terms they are
+about, the index and module pages, search, llms.txt, RDF, KaTeX and Mermaid, redirects of moved articles, "May be out
+of date" from Git, the pull request's comment and termloom rename."""
+
+import html
+import json
+import subprocess
+
+import pytest
+import yaml
+from rdflib import Graph, URIRef
+
+from termloom.article_site import MERMAID_CDN, MERMAID_SRI
+from termloom.articles import out_of_date, page_of, pr_section, slug_of
+from termloom.config import ConfigError, load_config
+from termloom.diff import SubjectChange
+from termloom.project import load_project
+from termloom.site import SiteBuilder
+
+T = "https://example.org/test/"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 100
+ARTICLE = """---
+about: [truck, driver]
+summary: How trucks are used.
+---
+# Trucks in practice
+
+A truck carries goods; a [[driver]] drives it. The load is $m \\times g$.
+
+## Loading
+
+![A truck at a dock](truck.png)
+
+```mermaid
+graph LR; A-->B
+```
+"""
+
+
+def write(root, path: str, data) -> None:
+    p = root / path
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data) if isinstance(data, bytes) else p.write_text(data, encoding="utf-8")
+
+
+def settings(root, **changes) -> None:
+    raw = yaml.safe_load((root / "ontology.yaml").read_text())
+    for k, v in changes.items():
+        raw[k] = v
+    (root / "ontology.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
+
+
+def git(root, *args, date: str = "2026-12-01T12:00:00+00:00"):
+    env = {"GIT_AUTHOR_NAME": "Ann", "GIT_AUTHOR_EMAIL": "ann@example.org", "GIT_COMMITTER_NAME": "Ann",
+           "GIT_COMMITTER_EMAIL": "ann@example.org", "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date,
+           "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(root)}
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, env=env)
+
+
+def build(root, tmp_path, site_url="https://example.org/site/"):
+    settings(root, site={"url": site_url})
+    out = tmp_path / "site"
+    builder = SiteBuilder(load_project(load_config(root)), out)
+    builder.build()
+    return out, builder
+
+
+@pytest.fixture
+def site(config, tmp_path):
+    write(config.root, "articles/fleet/trucks.md", ARTICLE)
+    write(config.root, "articles/fleet/truck.png", PNG)
+    write(config.root, "articles/fleet/drivers.md", "---\nabout: driver\n---\n# Drivers\n\nSee [[trucks]].\n")
+    out, _ = build(config.root, tmp_path)
+    return out
+
+
+def test_slugs_and_addresses_are_those_of_articles_js(config):
+    assert slug_of("Fleet/Über trucks") == "fleet/uber-trucks"
+    assert page_of(config, "articles/Fleet/Über trucks.md") == "a/fleet/uber-trucks.html"
+    assert page_of(config, "articles/Fleet/My truck.png") == "a/fleet/My truck.png"
+
+
+def test_an_article_has_a_page_its_markdown_and_its_data(site):
+    page = (site / "a/fleet/trucks.html").read_text(encoding="utf-8")
+    assert "<h1>Trucks in practice</h1>" in page and page.count("<h1") == 1  # its # heading is the page's title
+    assert '<a class="chip" href="../../c/truck.html">Truck</a>' in page
+    assert 'href="../../c/driver.html"' in page
+    assert '<img src="../../a/fleet/truck.png" alt="A truck at a dock" loading="lazy">' in page
+    assert (site / "a/fleet/truck.png").read_bytes() == PNG
+    assert 'class="katex"' in page and "assets/katex/katex.css" in page
+    assert '<pre class="mermaid">graph LR; A--&gt;B' in page
+    assert f'data-mermaid="{MERMAID_CDN}" data-mermaid-sri="{MERMAID_SRI}"' in page
+    csp = html.unescape(page.split('http-equiv="Content-Security-Policy" content="')[1].split('"')[0])
+    assert "script-src 'self' 'sha256-" in csp and "https://cdn.jsdelivr.net" in csp and "object-src 'none'" in csp
+    assert page.index("Content-Security-Policy") < page.index("<script")  # before any script
+    assert "Linked from" in page and "../../a/fleet/drivers.html" in page
+    assert (site / "a/fleet/trucks.md").read_text(encoding="utf-8") == ARTICLE
+    data = json.loads((site / "a/fleet/trucks.json").read_text(encoding="utf-8"))
+    assert data["about"] == [T + "truck", T + "driver"] and data["main"] == T + "truck"
+    assert (site / "assets/katex/katex.css").is_file() and any((site / "assets/katex/fonts").glob("*.woff2"))
+
+
+def test_the_term_page_shows_its_main_article_folded(site):
+    page = (site / "c/truck.html").read_text(encoding="utf-8")
+    section = page[page.index('class="part part-articles"'):]
+    assert "Article · not part of the definition" in section and "<h2>Trucks in practice</h2>" in section
+    assert '<details class="article-more"><summary>Show the whole article</summary>' in section
+    assert '<h3 id="article-loading">Loading</h3>' in section  # a ## heading, below the page's h2
+    assert "assets/katex/katex.css" in page
+    assert page.index("part-articles") < page.index("part-ref")  # before reference
+    driver = (site / "c/driver.html").read_text(encoding="utf-8")
+    assert "<h2>Drivers</h2>" in driver and "More about this" in driver and "../a/fleet/trucks.html" in driver
+    assert "part-articles" not in (site / "c/van.html").read_text(encoding="utf-8")
+
+
+def test_the_index_module_page_search_and_llms_txt_list_them(site):
+    index = (site / "a/index.html").read_text(encoding="utf-8")
+    assert '<a href="../m/fleet.html">Fleet</a>' in index and "Trucks in practice" in index and "Drivers" in index
+    assert "Articles" in (site / "index.html").read_text(encoding="utf-8")
+    module = (site / "m/fleet.html").read_text(encoding="utf-8")
+    assert '<h2 id="articles">Articles</h2>' in module and "../a/fleet/trucks.html" in module
+    search = "".join(p.read_text(encoding="utf-8") for p in (site / "search").rglob("*.js*"))
+    assert "Trucks in practice" in search and "a/fleet/trucks.html" in search
+    llms = (site / "llms.txt").read_text(encoding="utf-8")
+    assert "## Articles" in llms and "https://example.org/site/a/fleet/trucks.md" in llms
+
+
+def test_rdf_says_what_the_articles_are_about(site):
+    g = Graph().parse(site / "downloads/articles.ttl")
+    article = URIRef("https://example.org/site/a/fleet/trucks")
+    S = "https://schema.org/"
+    assert (article, URIRef(S + "about"), URIRef(T + "truck")) in g
+    assert (article, URIRef(S + "mainEntity"), URIRef(T + "truck")) in g
+    term = Graph().parse(site / "c/truck.ttl")
+    assert (URIRef(T + "truck"), URIRef(S + "subjectOf"), article) in term
+    assert "schema:subjectOf" in (site / "c/truck.jsonld").read_text(encoding="utf-8")
+    # The vocabulary's own downloads don't change.
+    assert "subjectOf" not in (site / "downloads/t.ttl").read_text(encoding="utf-8")
+
+
+def test_without_the_sites_address_no_rdf_of_articles(config, tmp_path):
+    write(config.root, "articles/fleet/trucks.md", ARTICLE)
+    out, _ = build(config.root, tmp_path, site_url="")
+    assert not (out / "downloads/articles.ttl").exists()
+    assert "subjectOf" not in (out / "c/truck.ttl").read_text(encoding="utf-8")
+    assert (out / "a/fleet/trucks.html").is_file()
+
+
+def test_mermaid_off_or_served_from_the_website(config, tmp_path):
+    write(config.root, "articles/fleet/trucks.md", ARTICLE)
+    settings(config.root, articles={"mermaid": "off"})
+    out, _ = build(config.root, tmp_path)
+    assert "data-mermaid" not in (out / "a/fleet/trucks.html").read_text(encoding="utf-8")
+    write(config.root, "vendor/mermaid.min.js", "window.mermaid = {};")
+    settings(config.root, articles={"mermaid": "vendor/mermaid.min.js"})
+    out, _ = build(config.root, tmp_path)
+    page = (out / "a/fleet/trucks.html").read_text(encoding="utf-8")
+    assert 'data-mermaid="../../assets/mermaid.js"' in page and "cdn.jsdelivr.net" not in page
+    assert (out / "assets/mermaid.js").read_text() == "window.mermaid = {};"
+    settings(config.root, articles={"mermaid": "https://evil.example/m.js"})
+    with pytest.raises(ConfigError, match="articles.mermaid"):
+        load_config(config.root)
+
+
+def test_no_articles_no_section_menu_or_assets(config, tmp_path):
+    out, _ = build(config.root, tmp_path)
+    assert not (out / "a").exists() and not (out / "assets/katex").exists()
+    assert "a/index.html" not in (out / "index.html").read_text(encoding="utf-8")
+
+
+def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
+    root = config.root
+    git(root, "init", "-q", "-b", "main")
+    write(root, "articles/fleet/trucks.md", ARTICLE)
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "Start", date="2026-12-01T12:00:00+00:00")
+    truck = root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text().replace("A large motor vehicle for transporting goods.", "A heavy goods vehicle."))
+    git(root, "commit", "-qam", "Redefine truck", date="2026-12-20T12:00:00+00:00")
+    van = root / "vocab/fleet/van.ttl"
+    van.write_text(van.read_text().replace("Bestelbus", "Busje"))  # a translation: not about the article's terms
+    git(root, "commit", "-qam", "Dutch", date="2026-12-21T12:00:00+00:00")
+
+    def stale():
+        from termloom.articles import check
+        from termloom.history import project_history
+
+        project = load_project(load_config(root))
+        history = project_history(root, ["vocab/fleet", "articles"])
+        return out_of_date(project, check(project)["articles"], history)
+
+    assert stale() == {"fleet/trucks": "the definition of Truck changed on 20 Dec 2026"}
+    text = (root / "articles/fleet/trucks.md").read_text()
+    (root / "articles/fleet/trucks.md").write_text(text.replace("summary:", "checked: 2026-12-22\nsummary:"))
+    git(root, "commit", "-qam", "Checked", date="2026-12-01T13:00:00+00:00")  # committed early, checked later
+    assert stale() == {}
+
+
+def test_a_moved_article_leaves_a_redirect(config, tmp_path):
+    root = config.root
+    git(root, "init", "-q", "-b", "main")
+    write(root, "articles/fleet/trucks.md", ARTICLE)
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "Start")
+    (root / "articles/fleet/lorries.md").write_text(ARTICLE)
+    (root / "articles/fleet/trucks.md").unlink()
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "Move", date="2026-12-02T12:00:00+00:00")
+    out, _ = build(root, tmp_path)
+    redirect = (out / "a/fleet/trucks.html").read_text(encoding="utf-8")
+    assert 'http-equiv="refresh" content="0; url=../../a/fleet/lorries.html"' in redirect
+    assert (out / "a/fleet/lorries.html").is_file()
+
+
+def test_the_pull_requests_comment_names_the_articles_to_check(config):
+    write(config.root, "articles/fleet/trucks.md", ARTICLE)
+    project = load_project(load_config(config.root))
+    from rdflib import Literal
+    from rdflib.namespace import SKOS
+
+    change = SubjectChange(URIRef(T + "truck"), "changed", added={SKOS.definition: {Literal("New", lang="en")}})
+    text = pr_section(project, [change], ["vocab/fleet/truck.ttl"])
+    assert "### Articles" in text and "1 article explains **Truck**: *Trucks in practice* (`articles/fleet/trucks.md`)" in text
+    dutch = SubjectChange(URIRef(T + "truck"), "changed", added={SKOS.prefLabel: {Literal("Wagen", lang="nl")}})
+    assert pr_section(project, [dutch], []) == ""
+    assert "Changes the article *Trucks in practice*" in pr_section(project, [], ["articles/fleet/trucks.md"])
+    assert "Deletes the article (`articles/fleet/gone.md`)" in pr_section(project, [], ["articles/fleet/gone.md"])
+
+
+def test_rename_changes_about_and_links_in_articles(config):
+    from termloom.rename import rename
+
+    write(config.root, "articles/fleet/trucks.md", ARTICLE)
+    result = rename(load_config(config.root), "driver", "operator")
+    text = result.changes["articles/fleet/trucks.md"]
+    assert "about: [truck, operator]" in text and "a [[operator]] drives it" in text

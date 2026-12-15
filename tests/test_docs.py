@@ -19,6 +19,8 @@ def test_every_rule_validate_can_report_is_described():
     engine = set(re.findall(r'(?:add\((?:ERROR|WARNING|INFO), |rule: )"([a-z-]+)"', checks))
     writing = (ROOT / "src/termloom/editor/writing.js").read_text()  # writingChecks reports what these say
     engine |= set(re.findall(r'say\("([a-z-]+)", (?:ERROR|WARNING|INFO)', writing))
+    articles = (ROOT / "src/termloom/editor/articles.js").read_text()  # run by articles.py for validate
+    python |= set(re.findall(r'(?:say\((?:ERROR|WARNING|INFO), |severity: (?:ERROR|WARNING|INFO), rule: )"([a-z-]+)"', articles))
     assert python and engine, "found no rules"
     assert python | engine == set(validate.RULES), ((python | engine) ^ set(validate.RULES))
     catalogue = json.loads(validate.RULES_FILE.read_text())
@@ -34,8 +36,9 @@ def test_every_setting_load_config_reads_is_described():
               "e": "external[].", "d": "data[].", "lk": "lookups.", "ai": "ai.", "ind": "individuals.", "rv": "review."}
     used = {scopes[v] + k for v, k in re.findall(r'\b(raw|m|gh|site|fb|onto|e|d|lk|ai|ind|rv)(?:\.get\(|\[)"([a-z_]+)"', source)}
     used -= {"github", "site", "feedback", "modules", "ontology", "external", "data", "lookups", "ai", "individuals", "review",
-             "readiness"}
+             "readiness", "articles"}
     used |= {"readiness.ai." + k for k in re.findall(r'\braw\.get\("([a-z_]+)"', inspect.getsource(config._ai_readiness))}
+    used |= {"articles." + k for k in re.findall(r'\braw\.get\("([a-z_]+)"', inspect.getsource(config._articles))}
     documented = {k for k, _, _ in config.SETTINGS}
     assert used == documented, (used ^ documented)
 

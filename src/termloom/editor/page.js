@@ -550,6 +550,8 @@ export function pageHtml(d, ctx) {
   else if (ask.length) out.push(`<p class="ask muted small" id="ask">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
   out.push("</div>");
 
+  if (ctx.articles) out.push(articlesHtml(ctx.articles));
+
   // Reference: looked up now and then. A long section is folded to its heading and a count.
   const fold = (title, count, body, open) => (open
     ? `<h2>${title}</h2>${body}`
@@ -583,6 +585,33 @@ export function pageHtml(d, ctx) {
     + "</details>");
   out.push("</div>");
   return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
+}
+
+/** The articles about an entity (articles.js articlesFor, made into links by the caller), between how to use it and
+ * reference: its main article, its lead shown and the rest folded (so the page works without JavaScript), under a
+ * line that says it isn't part of the definition; then the other articles about it and those that mention it.
+ * a: {main: {title, href, lead, rest, stale, lang}, about: [{title, href, summary}], mentions: [{title, href}], more}.
+ * The article HTML is articles.js renderArticle's, safe by construction. */
+export function articlesHtml(a) {
+  const out = ['<section class="part part-articles" aria-labelledby="articles-head">'];
+  const item = (x) => `<li>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}${x.summary ? ` <span class="muted small">${esc(x.summary)}</span>` : ""}${x.stale ? ' <span class="chip stale" title="${esc(x.stale)}">may be out of date</span>' : ""}</li>`;
+  if (a.main) {
+    const m = a.main;
+    out.push('<p class="part-head" id="articles-head">Article · not part of the definition</p>');
+    out.push(`<div class="article-main"${m.lang ? ` lang="${esc(m.lang)}"` : ""}><h2>${esc(m.title)}</h2>`);
+    if (m.stale) out.push(`<p class="notice warn small">May be out of date: ${esc(m.stale)}.</p>`);
+    out.push(`<div class="article-body">${m.lead}</div>`);
+    if (m.rest) out.push(`<details class="article-more"><summary>Show the whole article</summary><div class="article-body">${m.rest}</div></details>`);
+    if (m.href) out.push(`<p class="small"><a href="${esc(m.href)}">Open the article as a page</a></p>`);
+    out.push("</div>");
+  } else out.push('<p class="part-head" id="articles-head">Articles</p>');
+  if (a.about.length) out.push(`<h3>More about this</h3><ul class="refs">${a.about.map(item).join("")}</ul>`);
+  if (a.mentions.length) {
+    out.push(`<h3>Mentioned in</h3><ul class="refs">${a.mentions.map(item).join("")}</ul>`);
+    if (a.more) out.push(`<p class="muted small">and ${esc(a.more)} more article${a.more === 1 ? "" : "s"}</p>`);
+  }
+  out.push("</section>");
+  return out.join("\n");
 }
 
 /** Codes as "ROAD in Transport codes; R": each code, and the name of its system. */

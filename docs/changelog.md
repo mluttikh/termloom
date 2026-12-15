@@ -5,6 +5,56 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **Articles.** Markdown pages about the terms, in the `articles/` folder: their front matter says which
+  terms they explain (`about`), `[[wikilinks]]` link terms and other articles, and they can have
+  pictures, formulas (LaTeX), Mermaid diagrams, callouts and footnotes. `termloom validate` checks them:
+  what they are about, their links and pictures, deprecated terms, formulas, and text addressed to an
+  AI assistant. A change to an article is a minor change. A preview: what articles can do may still change. See [Write articles](guides/stewards/articles.md) and the new settings `articles.path`
+  and `articles.mermaid`.
+- **Articles on the website.** Each article has a page (`a/<path>.html`, with its Markdown next to it),
+  and the page of its main subject shows it, folded after its first part, under *Article · not part of
+  the definition*; other terms' pages list the articles about them or that mention them. *Articles* in
+  the menu lists them by module, module pages list their own, and the search finds them. Formulas are
+  drawn when the website is built (KaTeX); diagrams by Mermaid in the browser, from jsDelivr at a pinned
+  version checked against its hash (`articles.mermaid: off` or a local copy if that isn't allowed).
+  Article pages run scripts only from the website. `downloads/articles.ttl` describes the articles as
+  `schema:Article` about the terms, and the terms' `.ttl` and `.jsonld` pages say `schema:subjectOf`; the
+  vocabulary's downloads don't change. A moved article's old address forwards to the new one.
+- **"May be out of date".** When a term's name, definition, usage rule, scope note or broader term
+  changes, or it is deprecated, after an article about it last changed (or was `checked`), the article
+  says so, on its page and the term's. The pull request's comment lists the articles to check, and a
+  preview lists the articles it changes. `termloom rename` changes ids in articles too.
+- **Articles in the editor.** An *Articles* tab beside *Terms* and *Ontology*, and *Write an article
+  about it* on a term's page. The article screen has what it is about and its other front matter as
+  fields, the text with a toolbar (bold, headings, lists, links, formulas, diagrams, callouts, tables)
+  and a live preview drawn as the website draws it, with its problems under it. `[[` offers terms,
+  classes and articles and writes `[[id|Name]]`. Pictures can be pasted or dropped; the editor asks what
+  they show and saves them next to the article (PNG, JPEG, GIF, WebP and checked SVG, up to 5 MB).
+  *Still correct* clears "May be out of date". Article changes are in Your changes, Undo and Submit, and
+  the Review room shows a changed article's text word by word beside how it will read. Works with
+  `termloom edit` and on the website; signed out, the website's editor shows articles read-only.
+- **Articles for AI assistants.** `termloom mcp` has two more tools when a project has articles:
+  `search_articles` (by words or by the term they are about; titles and summaries) and `get_article` (one
+  article's text, links to terms written as "Name (prefix:id)", cut at a heading past 40,000 characters).
+  `get_term` names a term's articles without their text, and a context pack has a line per main article.
+  Where an article and a definition differ, assistants are told the definition holds; an article that may
+  be out of date says so, and one with text that reads like instructions to an assistant isn't served.
+  See [Give AI assistants the vocabulary](guides/engineers/agents.md#articles).
+- **Articles in Obsidian.** `termloom vault` makes the articles folder an Obsidian vault: a card per term in
+  `articles/_terms/` (its names as aliases, its definition, broader and related terms as links), so
+  `[[euro-pallet]]` opens there and names complete as you type; Git ignores the cards and termloom never
+  reads them. It adds Obsidian's personal files to `.gitignore` (new projects have the lines already;
+  `termloom doctor` warns when they are missing) and, in a folder without them, Obsidian settings that fit.
+  See [Write articles in Obsidian](guides/stewards/obsidian.md).
+- **Articles to look at.** The editor's Workspace has two more *To do* cards: articles that may be out of
+  date, and names articles use that aren't terms (a `[[link]]` that leads nowhere, or bold in more than one
+  article), with *Add as a term*.
+  Once a project has an `articles/` folder, `termloom codeowners` gives each module's steward its
+  `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says CODEOWNERS is out of
+  date.
+
 ## 0.3.0 (2026-12-13)
 
 Easier to use, for the people who read the vocabulary and for those who edit it. A term's page now

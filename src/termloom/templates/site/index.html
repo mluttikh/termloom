@@ -4,7 +4,7 @@
 <section class="hero">
   <h1>{{ cfg.title }}</h1>
   {% if cfg.description %}<p class="lead">{{ cfg.description }}</p>{% endif %}
-  <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}{% if ai_score is not none %} · <a href="progress.html" title="How far each module is, and the share of the checks of readiness for data and AI that pass">ready for data and AI: {{ (ai_score * 100)|round|int }}%</a>{% endif %}</p>
+  <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}{% if n_articles %} · <a href="a/index.html"><strong>{{ n_articles }}</strong> article{{ "s" if n_articles != 1 }}</a>{% endif %}{% if ai_score is not none %} · <a href="progress.html" title="How far each module is, and the share of the checks of readiness for data and AI that pass">ready for data and AI: {{ (ai_score * 100)|round|int }}%</a>{% endif %}</p>
 </section>
 
 {% if active_campaigns %}

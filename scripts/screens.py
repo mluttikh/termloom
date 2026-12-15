@@ -110,6 +110,12 @@ SHOTS = [
          "The board: the module's terms by status.",
          [(".ed-col h2", "A column per status, with how many terms it has."),
           (".ed-card .ed-card-move", "Drag a card to another column, or choose its status here.", "right")]),
+    Shot("article-editor", "editor", "#article=shipping/euro-pallet", ".ed-article-preview h1",
+         "Writing an article in the editor: what it is about, the text with a toolbar, and the preview as on the website.",
+         [(".ed-art-about .ed-chips", "What it is about: the first term is its main subject, whose page shows the article.", "below"),
+          (".ed-art-toolbar", "Insert Markdown: links to terms ([[), pictures, formulas, diagrams, callouts and tables.", "below"),
+          (".ed-art-modes", "Write, Preview or Both side by side.", "below"),
+          (".ed-article-preview", "The preview, drawn as the website draws it, with the problems the checks find under it.", "corner")]),
     Shot("sign-in", "site-editor", "edit/#signin", ".ed-steps",
          "Signing in to the editor on the website with an access token, in three steps.",
          [(".ed-steps > li:nth-child(1)", "Create a token on GitHub opens GitHub's form with the name and permissions filled in.", "right"),
@@ -122,7 +128,7 @@ SHOTS = [
 CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "progress.html",
               "reviews.html", "map.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
-                "#term={term}&read", "#map={module}"]
+                "#term={term}&read", "#map={module}", "#articles={module}", "#articletodo"]
 
 CALLOUTS_JS = """(items) => {
   document.querySelectorAll('.tl-callout').forEach((e) => e.remove());

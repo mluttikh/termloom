@@ -28,7 +28,7 @@ from .codes import codes_of
 from .guidance import to_html as guidance_html
 from .config import CONFIG_FILE, STAGE_HELP, STAGES, Config, Module
 from .history import contributors, project_history
-from .packs import essentials
+from .packs import SERVED, essentials
 from .project import SITE_MARKER, LoadedProject, is_tombstone, status_of
 from .turtle import serialize, to_jsonld
 
@@ -115,6 +115,7 @@ class Preview:
     official_url: str = ""  # address of the official site
     discussion_url: str = ""  # where to comment on the proposal
     before: dict = field(default_factory=dict)  # changed files as they were: {path: text, or None if new}
+    articles: list = field(default_factory=list)  # the paths of the articles it adds, changes or deletes
 
     @property
     def by_subject(self) -> dict:
@@ -185,6 +186,8 @@ def nav_current(target: str, ctx: dict) -> str:
     terms', or a page's key (map, network, pictures, data, reviews), or ""."""
     if target.startswith("m/"):  # m/<id>.html, and m/<id>/progress.html
         return "m:" + target[2:].split("/")[0].removesuffix(".html")
+    if target.startswith("a/"):  # the articles and their index
+        return "articles"
     module = getattr(ctx.get("c"), "module", None) or ctx.get("module")
     if module is not None and getattr(module, "id", None):
         return f"m:{module.id}"
@@ -236,6 +239,9 @@ class SiteBuilder:
         from .data_site import DataSite
 
         self.datasite = DataSite(self)  # the data that uses the vocabulary, as much as each source publishes
+        from .article_site import ArticleSite
+
+        self.articles = ArticleSite(self, load=False)  # read by build(): Markdown pages about the terms
         self.reviews_of: dict[URIRef, list] = {}
         for c in self.campaigns:
             if c.active():
@@ -446,7 +452,7 @@ class SiteBuilder:
                               if (g := text_of(self.p.data, self.cfg.scheme_iri(m.id), self.cfg.default_language))}
         return self._guidance
 
-    def write_packs(self, items: dict, packdata: dict) -> list:
+    def write_packs(self, items: dict, packdata: dict, articles: dict | None = None) -> list:
         """packs/<module>.md and .json (packs.py), from the entities' JSON pages as this build wrote them (what
         `packdata` doesn't have yet is read from the page's JSON file, and kept there)."""
         from .packs import project_packs, write
@@ -461,7 +467,7 @@ class SiteBuilder:
                 packdata[k] = essentials(json.loads(path.read_text(encoding="utf-8")))
             entities[k] = packdata[k]
         names = {str(k): v.label for k, v in items.items()}
-        packs = project_packs(self.cfg, entities, names, self.p.prefixes, guidance=self.guidance())
+        packs = project_packs(self.cfg, entities, names, self.p.prefixes, guidance=self.guidance(), articles=articles)
         write(self.out, packs)
         return packs
 
@@ -606,7 +612,8 @@ class SiteBuilder:
         html_text = self.env.get_template(template).render(
             cfg=self.cfg, root=root, stages=STAGES, stage_help=STAGE_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures),
-            has_data=bool(self.datasite),
+            has_data=bool(self.datasite), has_articles=bool(self.articles),
+            mermaid=self.articles.mermaid if self.articles else None,
             built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
         )
         path = self.out / target
@@ -629,7 +636,12 @@ class SiteBuilder:
             shutil.copy(f, self.out / "assets" / f.name)
 
         views = {c: self.view(c) for c in self.concepts}
-        self.history = project_history(self.cfg.root, [m.path.strip("/") for m in self.cfg.modules])
+        self.history = project_history(self.cfg.root, [m.path.strip("/") for m in self.cfg.modules]
+                                       + ([self.cfg.articles_path] if self.cfg.articles_path else []))
+        from .article_site import ArticleSite
+
+        self.articles = ArticleSite(self)  # Markdown pages about the terms (articles.py)
+        self.articles.load_history(self.history)
         modules = []
         for m in self.cfg.modules:
             members = [v for v in views.values() if v.module and v.module.id == m.id]
@@ -644,6 +656,8 @@ class SiteBuilder:
             item["classes"] = sum(1 for o in onto.values() if o.is_class and o.module and o.module.id == m.id)
             item["properties"] = sum(1 for o in onto.values() if not o.is_class and o.module and o.module.id == m.id)
         downloads = self.write_downloads()
+        if extra := self.articles.download(self.out / "downloads"):
+            downloads.append(extra)
         from .engine import analyze
         from .pipeline import readiness, run_questions
 
@@ -653,7 +667,7 @@ class SiteBuilder:
         self.write_ai_readiness(ai)
         self.render("index.html", "index.html", modules=modules, total=len(views),
                     n_classes=len(self.classes), n_properties=len(self.properties), downloads=downloads,
-                    ai_score=ai["score"])
+                    ai_score=ai["score"], n_articles=len(self.articles.articles))
         # How far the vocabulary is: each module's stage and readiness for data and AI, for people (the
         # home page links here; api/readiness.json says the same for machines).
         self.render("progress.html", "progress.html", modules=modules, ai_score=ai["score"],
@@ -681,7 +695,7 @@ class SiteBuilder:
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         guidance=guidance_html(self.guidance().get(m.id, "")),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
-                        sheet=sheet)
+                        sheet=sheet, articles=self.articles.for_module(m.id, "../"))
         # Every page (or, building on the last build, those that may have changed), and next to it the same for
         # machines: <page>.json, .ttl and .jsonld.
         items = {**views, **onto}
@@ -697,7 +711,7 @@ class SiteBuilder:
         self.rendered = 0
         # The map's data is made again when a file changed (or it isn't there yet), with the pages.
         new_map = record is None or state["files"] != record.get("files") or not (self.out / "map").is_dir()
-        with self.pages_engine(items, needed=bool(todo) or new_map) as pages:
+        with self.pages_engine(items, needed=bool(todo) or new_map or bool(self.articles)) as pages:
             for key, v, page in self.entity_pages(todo, pages):
                 changes = self.history.get(v.file) if v.file else None
                 version, changed = (changes[0].sha[:7], _day(changes[0].date)) if changes else ("", "")
@@ -708,7 +722,7 @@ class SiteBuilder:
                 self.render("entity.html", v.url, c=v, article=Markup(before), article_end=Markup(after),
                             feedback=self.feedback_links(v, version), repo=self.repo_links(v), change=change,
                             reviews=reviews, what=WHAT.get(v.kind, "property"), page_version=version, page_changed=changed,
-                            in_data=self.datasite.for_entity(str(key), "../"))
+                            in_data=self.datasite.for_entity(str(key), "../"), math=bool(page and page.get("math")))
                 self.rendered += 1
                 if page:
                     stem = self.out / v.url[:-len(".html")]
@@ -721,6 +735,8 @@ class SiteBuilder:
                 self.write_picture_views(pages, items)
                 if self.cfg.site_network:
                     self.write_network_data(pages, items)
+            self.articles.write(pages)  # every article page: they show the names and definitions of terms
+            main_articles = self.articles.pack_lines(pages.call, SERVED) if pages else {}  # a line in the packs
         self.write_map_page()
         self.write_suggest_script()
         picker = self.write_picker(views)
@@ -740,7 +756,7 @@ class SiteBuilder:
             for key in items:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
-        packs = self.write_packs(items, packdata)
+        packs = self.write_packs(items, packdata, main_articles)
         self.write_machine_files(modules, views, onto, downloads, picker, questions, packs)
         shutil.rmtree(self.out / "data", ignore_errors=True)  # a source that is gone, or shows less: its pages too
         self.datasite.write()
@@ -754,13 +770,14 @@ class SiteBuilder:
                 self.render("review.html", rc.page, campaign=rc, items=self.review_items(views, rc))
         if self.preview:
             self.render("changes.html", "changes.html", items=self.preview.items,
-                        urls={**{c: v.url for c, v in views.items()}, **{s: o.url for s, o in onto.items()}})
+                        urls={**{c: v.url for c, v in views.items()}, **{s: o.url for s, o in onto.items()}},
+                        articles=self.articles.changed(self.preview.articles))
         self.write_search_index(views, onto)
         self.ontology_pages = len(onto)
         if self.cfg.github.enabled and not self.preview:
             from .editing import write_editor
 
-            write_editor(self.cfg, self.out / "edit", ready, version=code_version())
+            write_editor(self.cfg, self.out / "edit", ready, version=code_version(), articles=self.articles)
         if self.cache and not self.preview:
             self.save_record({**state, "texts": texts, "deps": deps, "packdata": packdata})
         return len(views)
@@ -793,7 +810,7 @@ class SiteBuilder:
     def build_state(self, items: dict) -> dict:
         """What the site is built from, file by file: the content and last commit of each file (`files`), the
         entities it is about (`subjects`) and those it mentions (`mentions`), and each entity's page (`urls`)."""
-        files, subjects, mentions = {}, {}, {}
+        files, subjects, mentions = self.articles.state()
         for path, text in self.p.texts.items():
             rel = self.cfg.rel(path)
             changes = self.history.get(rel)
@@ -878,7 +895,9 @@ class SiteBuilder:
         payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
                    "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
                    "before": self.preview.before if self.preview else {},  # a proposal: Lens and Map show what it does
-                   "provenance": self.provenance()}  # what AI drafted, marked while it holds (provenance.py)
+                   "provenance": self.provenance(),  # what AI drafted, marked while it holds (provenance.py)
+                   # the articles, for the article section of term pages and the article pages (article_site.py)
+                   "articles": self.articles.engine_payload()}
         unreadable = pages.call("load", payload)["unreadable"]
         if unreadable:  # Turtle the editor's parser can't read: as termloom writes it (as engine.analyze)
             by_rel = {rel(path): path for path in self.p.texts}
@@ -1122,6 +1141,7 @@ class SiteBuilder:
             lines += [f"- [{p.title}]({site}packs/{p.name}.md)" + (" (JSON: " f"{site}packs/{p.name}.json)") for p in packs]
             lines.append("")
         lines += self.datasite.llms(site)
+        lines += self.articles.llms(site)
         (self.out / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
         (self.out / ".htaccess").write_text(HTACCESS, encoding="utf-8")
 
@@ -1187,6 +1207,7 @@ class SiteBuilder:
                             "d": o.definition, "u": o.url, "x": o.status,
                             "m": (o.module.title + " · " if o.module else "") + o.kind_name.split(" (")[0].lower()})
         entries += self.datasite.search_entries()  # tables and columns: "where is shipment weight stored?"
+        entries += self.articles.search_entries()
         shutil.rmtree(self.out / "search", ignore_errors=True)  # the last build's files: their keys may have changed
         for path, text in engine.module("sitesearch").call("indexFiles", {"entries": entries}).items():
             target = self.out / path

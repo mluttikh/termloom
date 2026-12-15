@@ -6,3 +6,6 @@ __pycache__/
 node_modules/
 .wrangler/
 .termloom/
+# Obsidian: what it keeps for one person, and termloom vault's term cards
+**/.obsidian/workspace*.json
+/articles/_terms/

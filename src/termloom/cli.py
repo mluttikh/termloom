@@ -446,6 +446,12 @@ def cmd_diff(args) -> int:
     effects = render_effects(proposal_effects(base, head, changes, tests_before, tests_after))
     if effects:
         print(effects)
+    if not args.head:  # the articles as they are in the working tree, as head is
+        from .articles import pr_section
+        from .project import changed_paths
+
+        if articles := pr_section(head, changes, changed_paths(cfg, args.base)):
+            print(articles)
     print(render_route(cfg, _route(cfg, base, head, changes, args.base, args.head)))
     return 0
 
@@ -588,6 +594,14 @@ def _build(args):
         then = {cfg.rel(p): t for p, t in base.texts.items()}
         before = {p: then.get(p) for p in sorted(set(now) | set(then)) if now.get(p) != then.get(p)}
         preview = Preview(number, describe_changes(base, project, compute_changes(base, project)), official, discussion, before)
+        if cfg.articles_path:  # the articles it adds, changes or deletes, listed on changes.html
+            from .project import changed_paths
+
+            try:
+                paths = changed_paths(cfg, args.preview_base)
+            except Exception:  # noqa: BLE001 (no Git: no list)
+                paths = []
+            preview.articles = [p for p in paths if p.startswith(cfg.articles_path + "/") and p.lower().endswith(".md")]
         if official and number:
             cfg.site_url = f"{official}{preview_path(number)}/"
     builder = SiteBuilder(project, out, preview=preview, cache=cache)
@@ -694,6 +708,29 @@ def cmd_mcp(args) -> int:
     from .mcp import serve
 
     return serve(_config(args), proposals=args.allow_proposals)
+
+
+def cmd_vault(args) -> int:
+    from .project import load_project
+    from .vault import CARDS, make_vault
+
+    cfg = _config(args)
+    try:
+        r = make_vault(cfg, load_project(cfg))
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    rel = r.folder.relative_to(cfg.root).as_posix()
+    total = r.written + r.unchanged
+    print(f"{total} term cards in {rel}/{CARDS}/ ({r.written} written, {r.unchanged} as they were"
+          + (f", {len(r.removed)} of terms that are gone removed" if r.removed else "") + ").")
+    if r.gitignore:
+        print("Added to .gitignore: " + ", ".join(r.gitignore))
+    if r.settings:
+        print(f"Wrote Obsidian's settings for termloom to {r.settings.relative_to(cfg.root).as_posix()}: wikilinks, new "
+              "pictures in assets/ next to the article, properties shown.")
+    print(f"Open the folder {rel}/ as a vault in Obsidian. Run termloom vault again after the terms change.")
+    return 0
 
 
 def cmd_edit(args) -> int:
@@ -1467,6 +1504,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="offer propose_change: the assistant may commit a proposed change on a new local branch "
                         "proposal/... (never the checked-out or default branch; nothing is pushed)")
     s.set_defaults(func=cmd_mcp)
+
+    s = sub.add_parser("vault", help="make the articles folder an Obsidian vault: a card per term, so [[links]] to "
+                       "terms open and complete there",
+                       description="Writes <articles>/_terms/<id>.md for every term (its names, definition, broader and "
+                       "related terms), which Git ignores and termloom never reads; adds Obsidian's personal files to "
+                       ".gitignore; and, when the folder has no Obsidian settings yet, writes those that fit termloom.")
+    s.set_defaults(func=cmd_vault)
 
     s = sub.add_parser("edit", help="open the editor in your browser; changes are saved to the project's files")
     s.add_argument("term", nargs="?", help="open this term (its id)")

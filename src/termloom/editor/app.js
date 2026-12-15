@@ -32,6 +32,8 @@ import { rank, reason } from "./find.js";
 import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS, termTexts } from "./page.js";
 import { oneSided, whereWords } from "./contrasts.js";
 import { definitionHelp } from "./define.js";
+import { setupArticles, articlesOn, isArticleFile, overlayArticle, loadStale, articleRows, drawArticleRow, articleHits, renderArticles,
+  newArticleDialog, openNewArticle, openArticle, articleSection, fillArticleSection, writeAction, describePath, undoGroup, articleChanges, articleTodo, renderArticleTodo, staleKnown } from "./articleview.js";
 import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath, viewKind } from "./facets.js";
 
 const TOKEN_KEY = "termloom-editor-token";
@@ -40,7 +42,7 @@ let S; // settings
 let V; // vocabulary
 let O; // its ontology
 let SHP; // its SHACL rules ("checks on data")
-let side = "terms"; // what the sidebar shows: terms or ontology
+let side = "terms"; // what the sidebar shows: terms, ontology or articles
 let B = null; // backend, null while not signed in
 let canWrite = false;
 let changed = new Map(); // path -> status, files changed in this session
@@ -184,6 +186,9 @@ async function main() {
   dataUse = snapshot.data || [];
   provenance = snapshot.provenance || []; // what AI drafted (provenance.py): marked on pages while it holds
   patterns = new Map(Object.entries(snapshot.patterns || {}).map(([path, raw]) => [path, readPattern(raw, path, S)]));
+  setupArticles({ S, V, O, B: () => B, canWrite: () => canWrite, go, pageHash, changed: () => changed, refreshChanges, renderTree,
+    setEditor: (x) => { editor = x; }, dialog, closeButton, moreMenu, moduleTitle, langName, MOD }, snapshot);
+  $("#ed-tab-articles").hidden = !articlesOn();
   document.title = `Editor · ${S.title}`;
   $("#ed-title").textContent = `${S.title} · Editor`;
   $("#ed-title").title = `${S.title} · Editor`; // the name is cut short on a narrow screen
@@ -195,7 +200,7 @@ async function main() {
 
   const sel = $("#ed-module");
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
-  sel.addEventListener("change", () => go(`module=${sel.value}`));
+  sel.addEventListener("change", () => go(`${side === "articles" ? "articles" : "module"}=${sel.value}`));
   $("#ed-search").addEventListener("input", renderTree);
   $("#ed-new").addEventListener("click", () => quickAdd({ module }));
   $("#ed-table").addEventListener("click", () => go(`table=${module}`));
@@ -208,6 +213,8 @@ async function main() {
   $("#ed-map").addEventListener("click", () => go(`map=${module}${side === "ontology" ? "&classes" : ""}`));
   $("#ed-tab-terms").addEventListener("click", () => go(`module=${module}`));
   $("#ed-tab-onto").addEventListener("click", () => go(`onto=${module}`));
+  $("#ed-tab-articles").addEventListener("click", () => go(`articles=${module}`));
+  $("#ed-new-article").addEventListener("click", () => newArticleDialog(module));
   $("#ed-changes").addEventListener("click", showChanges);
   window.addEventListener("hashchange", route);
   window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
@@ -242,9 +249,11 @@ async function connect() {
     const overlay = await B.overlay();
     for (const [path, text] of Object.entries(overlay)) {
       if (isViewPath(path)) text === null ? views.delete(path) : views.set(path, text);
+      else if (isArticleFile(path)) overlayArticle(path, text);
       else V.setFile(path, text);
     }
     await refreshChanges();
+    loadStale();
     renderState();
     if (B.kind === "github") {
       $("#ed-user").replaceChildren(`@${info.user} `, h("button", { class: "ed-btn link", type: "button", onclick: signOut }, "Sign out"));
@@ -443,6 +452,7 @@ function isDirty() {
 
 /** What the open, changed form is about, for messages: "the class Shipment", "a new term". */
 function editorSubject() {
+  if (editor.article) return editor.subject();
   const kind = editor.onto ? what(editor.form.kind) : "term";
   const name = (editor.form.labels?.[S.defaultLanguage] || "").trim();
   return editor.form.isNew ? (name ? `the new ${kind} "${name}"` : `a new ${kind}`) : `the ${kind} "${name || editor.id}"`;
@@ -454,9 +464,17 @@ function askLeave(hash) {
   const table = !editor.saveBtn; // changed rows in the table view
   const canSave = !table && !editor.readOnly;
   const fields = editor.onto && editor.original ? changedFields(editor.original, editor.form) : [];
+  if (editor.article) { // an article: its own words
+    const saveAndGo = h("button", { class: "ed-btn primary", type: "button", onclick: async () => { $("#ed-dialog").close(); await saveOpen(); if (!isDirty()) go(hash); } }, "Save and go on");
+    dialog(h("h2", {}, "Unsaved changes"), h("p", {}, `You changed ${editorSubject()} and haven't saved it yet.`),
+      h("div", { class: "ed-actions" }, editor.readOnly ? null : saveAndGo,
+        h("button", { class: "ed-btn", type: "button", onclick: () => { $("#ed-dialog").close(); editor.dirty = false; go(hash); } }, "Discard changes"),
+        closeButton("Keep editing")));
+    return (editor.readOnly ? $("#ed-dialog").querySelector("button") : saveAndGo).focus();
+  }
   const saveAndGo = h("button", { class: "ed-btn primary", type: "button", onclick: async () => {
     $("#ed-dialog").close();
-    await (editor.onto ? saveItem() : save());
+    await saveOpen();
     if (!isDirty()) go(hash); // not saved (a problem to fix first): the form shows why
   } }, "Save and go on");
   dialog(h("h2", {}, "Unsaved changes"),
@@ -468,6 +486,9 @@ function askLeave(hash) {
       closeButton("Keep editing")));
   (canSave ? saveAndGo : $("#ed-dialog").querySelector("button")).focus();
 }
+
+/** Save what is open: a term's or class's form, or an article. */
+const saveOpen = () => (editor.article ? editor.save() : editor.onto ? saveItem() : save());
 
 /** An action that needs the changes saved first: say so where it is seen, and point at the Save button. */
 function saveFirst() {
@@ -505,6 +526,19 @@ function route() {
   editor = null;
   if (params.graph) { params.map = params.graph; params.classes = ""; } // the old whole-module graph's address
   const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "classes"].some((k) => params[k] !== undefined);
+  if (articlesOn() && ["article", "newarticle", "articles", "articletodo"].some((k) => params[k] !== undefined)) {
+    setSide("articles");
+    if (params.articletodo !== undefined) return renderArticleTodo();
+    if (params.articles !== undefined) { setModule(params.articles || module); return renderArticles(params.articles || module); }
+    if (params.newarticle !== undefined) {
+      setModule(params.newarticle || module);
+      if (!canWrite) return renderMessage("New article", B ? "You can't change this vocabulary." : "Sign in to write an article.");
+      renderTree();
+      return openNewArticle(params.newarticle || module, { about: params.about || "", title: params.title || "" });
+    }
+    renderTree();
+    return openArticle(params.article);
+  }
   if (onto || params.term || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return renderOntoWelcome(params.onto); }
@@ -600,7 +634,9 @@ function renderPage(v) {
     moduleHref: (m) => `#${kind === "term" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
     history: null, file: d.path, source: V.files.get(d.path)?.text || "",
     slots: { connections: '<div class="lens-slot"></div>' },
+    articles: articleSection(v),
   });
+  fillArticleSection(article, v, { editable });
   const slot = article.querySelector(".lens-slot");
   const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, ...pictureSaving() });
   if (lens) slot.replaceWith(lens);
@@ -609,7 +645,7 @@ function renderPage(v) {
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;
   const bar = h("div", { class: "ed-page-bar" },
     editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: () => go(`${pageHash(v)}&edit`) }, "Edit") : null,
-    moreMenu(kind === "term" && editable ? termActions(v, (run) => inForm(v, run)) : [{ label: "Copy link", run: copyLink }]),
+    moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))] : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
     h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website"),
     !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
   const history = historySection(d.path); // before the technical details, as on the website
@@ -983,7 +1019,7 @@ function renderTree() {
   }
   const current = editor && editor.form.iri;
   if (current && current !== treeCurrent) openAbove(current);
-  const rows = side === "ontology" ? ontologyRows() : termRows();
+  const rows = side === "ontology" ? ontologyRows() : side === "articles" ? articleRows(module, $("#ed-search").value) : termRows();
   const at = current && current !== treeCurrent ? rows.findIndex((r) => r.v === current && !r.again) : -1;
   treeCurrent = current;
   tree.show(rows, at);
@@ -1026,6 +1062,7 @@ function drawTreeRow(r) {
   if (r.head) return h("div", { class: "ed-row ed-tree-head", role: "presentation" }, r.head);
   if (r.note) return h("div", { class: "ed-row muted small", role: "presentation" }, r.note, // an empty list offers the next step
     r.action ? [" ", h("a", { href: r.action.href, class: "ed-row-action" }, r.action.label)] : "");
+  if (r.kind === "article") return drawArticleRow(r, !!(editor && editor.form && editor.form.iri === r.v));
   const onto = r.kind !== "term";
   const item = onto ? O.items.get(r.v) : V.terms.get(r.v);
   const current = editor && editor.form.iri === r.v;
@@ -1198,7 +1235,7 @@ function renderWelcome() {
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
   drawSavedViews(saved, rowsNow);
   drawWaiting(wait);
-  Promise.all([projectChecks(), loadRules()]).then(([result, rules]) => {
+  Promise.all([projectChecks(), loadRules(), staleKnown()]).then(([result, rules]) => {
     const issues = result ? result.issues : null;
     if (lastHash !== at || !todo.isConnected) return;
     if (checksRun) checksRun.done = issues;
@@ -1207,7 +1244,7 @@ function renderWelcome() {
     const card = (q) => h("a", { class: ["ed-queue", q.count ? "" : "empty", q.severity || ""].join(" ").trim(), href: "#" + facetHash({ title: q.title, filters: q.filters }) },
       h("span", { class: "ed-queue-n" }, q.count.toLocaleString("en")), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
     todo.removeAttribute("aria-busy");
-    todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card),
+    todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card), ...articleTodo(),
       ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
     byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems by rule (${rq.length})`),
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),
@@ -1399,13 +1436,14 @@ async function renderReviewRoom(n) {
     reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
     effects,
     h("h2", {}, `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities")),
-    entities.length ? "" : h("p", { class: "muted" }, "It changes no vocabulary or ontology files."),
+    entities.length ? "" : h("p", { class: "muted" }, (p.articles || []).length ? "It changes no terms, classes or properties: only articles." : "It changes no vocabulary or ontology files."),
     ...entities.map((e) => h("section", { class: `ed-review-entity ${e.kind}` },
       h("h3", {}, link(e.subject, e.name), h("span", { class: `ed-badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`)),
       same.has(e.subject) ? h("p", { class: "ed-overlap" }, "Also changed in ", ...same.get(e.subject).flatMap((o, i) => [i ? ", " : "", h("a", { href: `#review=${o.number}` }, `#${o.number} ${o.title}`)]),
         ": whichever is accepted second may need to be brought up to date.") : "",
       h("ul", { class: "ed-rv-changes" }, e.changes.map((c) => changeRow(e, c))),
       thread(e.subject, e.name))),
+    ...(articleChanges(p.articles) || []),
     h("h2", {}, "Conversation"), thread("", ""),
     h("h2", {}, "Your decision"), counter, note, finish));
   drawFinish();
@@ -3350,7 +3388,7 @@ function actions() {
   const add = (title, run, keys = "", when = true) => { if (when) list.push({ title, run, keys }); };
   const form = editor && editor.file && !editor.onto ? editor.form : null; // the term form (not the table)
   const item = editor && editor.file && editor.onto ? editor.form : null;
-  if (editor && editor.saveBtn && !editor.readOnly) add(form && form.isNew ? "Add this term" : "Save", () => (editor.onto ? saveItem() : save()), `${MOD}S`);
+  if (editor && editor.saveBtn && !editor.readOnly) add(form && form.isNew ? "Add this term" : "Save", saveOpen, `${MOD}S`);
   if (form && !form.isNew) {
     add("Show the Turtle of this term", showSource, "");
     add("Add a narrower term", () => quickAdd({ module: form.module, broader: [form.iri] }), "", canWrite);
@@ -3411,7 +3449,7 @@ function shortcut(e) {
   const mod = MAC ? e.metaKey : e.ctrlKey;
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); return openPalette(); }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
-    if (editor && editor.saveBtn && !editor.readOnly) { e.preventDefault(); editor.onto ? saveItem() : save(); }
+    if (editor && editor.saveBtn && !editor.readOnly) { e.preventDefault(); saveOpen(); }
     return;
   }
   if (mod || e.altKey || typing(document.activeElement) || document.querySelector("dialog[open]")) return;
@@ -3445,7 +3483,8 @@ function openPalette() {
     const saved = find ? rank(q, [...views].map(([p, t]) => [p, [readView(t)?.title || p], p, readView(t)?.description || ""]),
       (p) => readView(views.get(p))?.title || p, 3).map((x) => ({ title: readView(views.get(x.key))?.title || x.key, sub: "saved view", run: () => go(`view=${encodeURIComponent(x.key)}`) })) : [];
     const recent = q ? [] : recentlyOpened().slice(0, 5).map((v) => ({ title: recentName(v), sub: "opened recently", run: () => go(pageHash(v)) }));
-    hits = [...recent, ...mods, ...saved, ...terms, ...items, ...acts].slice(0, 16);
+    const articles = find ? articleHits(q) : [];
+    hits = [...recent, ...mods, ...saved, ...terms, ...items, ...articles, ...acts].slice(0, 16);
     if (find) { // the way on to every match, with filters
       const all = filterRows(currentRows(null), {}, queryOrder(V, O, raw)).length; // as Find and filter counts them
       if (all) hits.push({ title: `See all ${all} in Find and filter`, sub: "with filters by module, status, kind and problems", run: () => go(facetHash({ query: raw })) });
@@ -3510,8 +3549,12 @@ function setSide(s) {
   $("#ed-tab-onto").classList.toggle("on", s === "ontology");
   $("#ed-tab-terms").setAttribute("aria-pressed", String(s === "terms")); // two switches, not tabs: each opens a page
   $("#ed-tab-onto").setAttribute("aria-pressed", String(s === "ontology"));
+  $("#ed-tab-articles").classList.toggle("on", s === "articles");
+  $("#ed-tab-articles").setAttribute("aria-pressed", String(s === "articles"));
   for (const id of ["ed-new", "ed-table", "ed-board"]) $("#" + id).hidden = s !== "terms";
   for (const id of ["ed-new-class", "ed-new-property"]) $("#" + id).hidden = s !== "ontology";
+  $("#ed-new-article").hidden = s !== "articles" || !canWrite;
+  $("#ed-map").hidden = s === "articles";
   $("#ed-search").placeholder = "Filter this tree…"; // finding anything is the box in the top bar
 }
 
@@ -4389,7 +4432,7 @@ async function showChanges() {
   const byPath = new Map([...V.terms.values(), ...O.items.values()].map((t) => [t.path, t]));
   const labelOf = (t) => (V.terms.has(t.iri) ? V.label(t.iri) : O.name(t.iri));
   const hrefOf = (t) => (V.terms.has(t.iri) ? `#term=${encodeURIComponent(t.id)}` : itemHref(t.iri));
-  const fileId = (p) => (isViewPath(p) ? `view "${readView(views.get(p) || "")?.title || p}"` : p.split("/").pop().replace(/\.ttl$/, ""));
+  const fileId = (p) => (isViewPath(p) ? `view "${readView(views.get(p) || "")?.title || p}"` : describePath(p) ? describePath(p).label : p.split("/").pop().replace(/\.ttl$/, ""));
   const isRemoved = (st) => st === "removed" || st === "deleted";
   // A moved term: its old file is removed and a file with the same name was added in another module.
   const movedFrom = new Map();
@@ -4408,7 +4451,8 @@ async function showChanges() {
     const kind = from ? `moved from ${from.title}` : st === "added" || st === "untracked" ? "new" : isRemoved(st) ? "deleted" : "changed";
     const undoBtn = canWrite ? h("button", { class: "ed-btn link", type: "button", title: "Put back the official version",
       onclick: async () => { undoBtn.disabled = true; await undo(path); } }, "Undo") : null;
-    return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : h("span", {}, label),
+    const other = !t && describePath(path);
+    return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : other && other.href ? h("a", { href: other.href, onclick: () => dlg.close() }, label) : h("span", {}, label),
       h("span", { class: "muted small" }, ` · ${kind}`), undoBtn);
   });
   const close = h("button", { class: "ed-btn", type: "button", onclick: () => dlg.close() }, "Close");
@@ -4451,7 +4495,9 @@ async function showChanges() {
       try {
         const list = [...changed.entries()].map(([path, st]) => {
           const t = byPath.get(path);
-          return `- ${st === "added" ? "New" : "Changed"}: ${t ? `**${labelOf(t)}** (\`${path}\`)` : `\`${path}\``}`;
+          const other = describePath(path);
+          const what = t ? `**${labelOf(t)}** (\`${path}\`)` : other ? `${other.label} (\`${path}\`)` : `\`${path}\``;
+          return `- ${st === "added" ? "New" : isRemoved(st) ? "Deleted" : "Changed"}: ${what}`;
         }).join("\n");
         const closes = answered.filter((a) => a.box.checked).map((a) => `Closes #${a.f.number}`).join("\n");
         await B.submit(title.value.trim() || "Vocabulary changes",
@@ -4484,28 +4530,34 @@ async function undo(path) {
     const load = async (p) => {
       if (!files.has(p)) {
         const [original, live] = await Promise.all([B.original(p), B.read(p)]);
-        files.set(p, { official: original ? original.text : null, live });
+        files.set(p, { official: original ? (original.base64 !== undefined ? original : original.text) : null, live });
       }
       return files.get(p);
     };
     const termsOf = (f) => [...V.termsIn(f.official), ...V.termsIn(f.live && f.live.text)];
-    const view = isViewPath(path); // a saved view: only its own file
+    const article = isArticleFile(path); // an article: it and the pictures only it shows
+    const view = isViewPath(path) || article; // a saved view: only its own file
+    const described = article ? describePath(path).label : "";
     const terms = new Set(view ? [] : termsOf(await load(path)));
-    if (view) await load(path);
-    const paths = [path];
+    const paths = article ? undoGroup(path, [...changed.keys()]) : [path];
+    for (const p of paths) await load(p);
     for (const p of view ? [] : changed.keys()) {
-      if (p !== path && !isViewPath(p) && termsOf(await load(p)).some((x) => terms.has(x))) paths.push(p);
+      if (p !== path && p.endsWith(".ttl") && termsOf(await load(p)).some((x) => terms.has(x))) paths.push(p);
     }
-    const changes = paths.map((p) => ({ path: p, text: files.get(p).official, sha: files.get(p).live ? files.get(p).live.sha : null }))
-      .filter((c) => c.text !== null || c.sha !== null);
-    const viewTitle = view ? readView(files.get(path).live?.text || files.get(path).official || "")?.title : "";
-    const names = view ? `the view "${viewTitle || path}"` : [...terms].map((x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x.split(/[/#]/).pop())).join(", ") || path;
+    const changes = paths.map((p) => {
+      const f = files.get(p), sha = f.live ? f.live.sha : null;
+      return f.official && f.official.base64 !== undefined ? { path: p, base64: f.official.base64, sha } : { path: p, text: f.official ? f.official.text ?? f.official : null, sha };
+    }).filter((c) => c.text !== null || c.base64 || c.sha !== null);
+    const viewTitle = isViewPath(path) ? readView(files.get(path).live?.text || files.get(path).official || "")?.title : "";
+    const names = article ? `the ${described}` : view ? `the view "${viewTitle || path}"` : [...terms].map((x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x.split(/[/#]/).pop())).join(", ") || path;
     if (changes.length) await B.commit(changes, `Undo changes to ${names}`);
     for (const c of changes) {
       if (isViewPath(c.path)) c.text === null ? views.delete(c.path) : views.set(c.path, c.text);
+      else if (isArticleFile(c.path)) overlayArticle(c.path, c.base64 ? "" : c.text);
       else V.setFile(c.path, c.text);
     }
     await refreshChanges();
+    if (article) loadStale(); // "Still correct" undone: the mark may be back
     toast(`Undid the changes to ${names}.`);
     showChanges();
     if (!isDirty()) route();

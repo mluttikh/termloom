@@ -107,7 +107,7 @@ def commands() -> str:
 # -- settings ---------------------------------------------------------------------------------------
 
 def settings() -> str:
-    groups = {"": "Project", "github.": "GitHub", "site.": "Website", "feedback.": "Feedback without a GitHub account",
+    groups = {"": "Project", "github.": "GitHub", "site.": "Website", "articles.": "Articles", "feedback.": "Feedback without a GitHub account",
               "ontology.": "Ontology (OWL classes and properties)", "modules[].": "Modules",
               "data[].": "Data that uses the vocabulary"}
     out = [header("SETTINGS in src/termloom/config.py"), "# `ontology.yaml` settings", "",

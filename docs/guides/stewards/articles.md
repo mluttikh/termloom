@@ -1,0 +1,162 @@
+# Write articles
+
+A definition says what a term means, in one or two sentences. Some things need more: how a pallet
+is built and why its size matters, how a shipment moves through the warehouse, the formula behind a
+measure, a diagram of a process. An **article** holds that: a Markdown page about one or more terms,
+with headings, lists, tables, pictures, formulas, diagrams and footnotes.
+
+Articles explain; they never change what a term means. So a change to an article is a
+[minor change](approval.md): it needs one approval, not the steward's. The definition stays the
+authority, and the article's checks tell you when it no longer fits the terms it is about.
+
+!!! note "A preview"
+    Articles are new: what they can do may still change. Write them in the editor, in a text editor,
+    in Obsidian or on GitHub; `termloom validate` checks them and the website shows them.
+
+## Where they go
+
+Articles are `.md` files in the `articles/` folder of the project, usually one folder per module:
+`articles/shipping/euro-pallet.md`. The file's path is the article's identifier; its address on the
+website will be `a/shipping/euro-pallet.html`. Pictures go in the same folder, next to the article.
+
+Names that start with `_` or `.` are not articles: `.obsidian/` is the settings of
+[Obsidian](https://obsidian.md), which can open the folder as a vault (see
+[Write articles in Obsidian](obsidian.md)), and `_terms/` holds the term cards `termloom vault` makes for it. To use another folder, or none, set [`articles.path`](../../reference/settings.md#articles)
+in `ontology.yaml`.
+
+## What it is about
+
+The **front matter**, between two `---` lines at the top, says which terms the article explains:
+
+```markdown
+---
+title: Euro pallets in practice
+about:
+  - euro-pallet
+  - pallet
+summary: How a Euro pallet is built, loaded and swapped.
+---
+# Euro pallets in practice
+
+A [[euro-pallet]] measures 1200 × 800 mm …
+```
+
+| Key | What it is |
+| --- | --- |
+| `about` | The terms, classes or modules the article explains: by id (`euro-pallet`), `prefix:id`, or exact name. The first is its **main subject**: the article will be shown on that term's page. |
+| `title` | Its title. Without one, the first `#` heading, else the file's name. |
+| `summary` | A sentence for lists and search. Without one, the start of the first paragraph. |
+| `lang` | Its language, when it isn't the project's first. |
+| `checked` | The date someone last checked it against the terms, such as `2026-12-14`. |
+| `aliases` | Other titles to link it by. |
+| `credit` | Who wrote it, or where it comes from. |
+
+Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no harm.
+
+## Links
+
+- `[[euro-pallet]]` links a term, class, property or module by its id; `[[acme:pallet|pallets]]`
+  shows other text. A unique name or synonym works too (`[[Euro pallet]]`); when a name belongs to
+  two terms, `termloom validate` says which ids to choose from.
+- `[[Loading docks]]` links another article by its title, file name or alias; `[[euro-pallet#Sizes]]`
+  a heading in it.
+- `[text](https://example.org)` links a web page; `[text](other.md)` an article and `[text](sheet.pdf)`
+  a file in the articles folder. Other kinds of address are not followed.
+- Names of terms in the text that you didn't link are linked on the page, the first time each appears,
+  as in definitions.
+
+## Pictures, formulas, diagrams
+
+- **Pictures**: `![What it shows](euro-pallet.png)` or `![[euro-pallet.png]]`, from the articles folder.
+  Always say what a picture shows, for people who can't see it; keep it under 1 MB.
+- **Formulas**: `$a \times b$` in a line, `$$ … $$` on lines of their own, in LaTeX.
+- **Diagrams**: a ` ```mermaid ` code block, drawn with [Mermaid](https://mermaid.js.org).
+- **Callouts**: a quote that starts with `[!note]`, `[!tip]`, `[!warning]` and so on, as in Obsidian.
+- **Footnotes**: `text[^1]` and, anywhere below, `[^1]: The note.`
+
+HTML in an article is shown as text, not used. That keeps articles safe to publish: an article can't
+run anything in a reader's browser, whoever wrote it.
+
+## On the website
+
+- Each article has a page, `a/<path>.html`, with the terms it is about at the top, a table of contents
+  when it has three headings or more, and the articles that link to it at the bottom. Its Markdown is
+  next to it (`.md`), for AI assistants and anyone who wants the source.
+- The page of its **main subject** shows the article under *Article · not part of the definition*,
+  after how to use the term: its first part, and the rest folded under *Show the whole article*. The
+  page of every other term in `about` lists it under *More about this*, and the pages of terms it only
+  links to or mentions under *Mentioned in*.
+- *Articles* in the menu lists them by module; a module's page lists its own. The search box finds
+  them by title, alias and heading.
+- `downloads/articles.ttl` describes each article as a `schema:Article` about its terms, and each
+  term's own `.ttl` and `.jsonld` say `schema:subjectOf` the article. The vocabulary's downloads don't
+  change. Both need the website's address (`site.url`).
+- An article that moved (renamed in Git) keeps its old address, which forwards to the new one.
+
+Diagrams are drawn by Mermaid in the reader's browser. Mermaid is too big to ship with termloom, so
+pages load a pinned version from jsDelivr, which the browser checks against a fixed hash. If your
+organisation doesn't allow that, set [`articles.mermaid`](../../reference/settings.md#articles) to
+`off` (diagrams show as their text) or to a copy of `mermaid.min.js` in the project.
+
+## Write one in the editor
+
+The editor's sidebar has an **Articles** tab beside *Terms* and *Ontology*: the module's articles,
+and *+ New article*. On a term's page, *More actions* offers *Write an article about it*, which starts
+`articles/<module>/<id>.md` with the term in `about` and its name as the title. A term that has an
+article shows it, as on the website, with *Edit the article*.
+
+![Writing an article in the editor: what it is about, the text with a toolbar, and the preview as on the website](../../assets/screens/article-editor.png)
+
+1. **About**: the terms it explains. Type to add one; the first is its main subject, whose page shows
+   the article. *Title, summary, other names and credit* holds the rest of the front matter; keys the
+   form doesn't show, such as Obsidian's `tags`, are kept as they are.
+2. **The toolbar** puts Markdown around what you selected: bold (**⌘B**), italic (**⌘I**), a heading,
+   lists, links, a formula, a diagram, a callout or a table. The text stays plain Markdown, so the
+   file reads well on GitHub and in Obsidian.
+3. **Write, Preview or Both**: the preview is drawn as the website draws it, formulas and diagrams
+   included. The problems `termloom validate` would find are listed under it as you type.
+4. **Link to a term**: type `[[` (or **⌘K**, or the toolbar's *[[ Link to term*) and part of a name.
+   The list offers terms first, then classes and properties, then articles; Enter writes the link as
+   `[[euro-pallet|Euro pallet]]`, by identifier, so it keeps working when the name changes.
+
+**Pictures**: paste one, drop it on the text, or use *Picture*. The editor asks what it shows (for
+people who can't see it, and for search), saves it as `assets/<article>-1.png` next to the article,
+and puts `![what it shows](assets/<article>-1.png)` in the text. PNG, JPEG, GIF, WebP and SVG are
+accepted, up to 5 MB; under 1 MB keeps pages quick. An SVG with a script, an event handler or a link
+to something outside it is refused.
+
+**Save** (**⌘S**) saves the text and its new pictures in one change. Your changes and *Undo* list
+articles with the terms, and *Submit for review* sends them in the same pull request. In the Review
+room, a changed article shows what changed in its text, word by word, beside how it will read.
+*More actions* has *Delete this article*, which also deletes the pictures only it shows.
+
+## For AI assistants
+
+An assistant that uses the vocabulary through [`termloom mcp`](../engineers/agents.md#articles) sees a
+term's articles by title and summary, and reads one only when it asks for it: so write a summary that
+says what the article answers. It is told that where an article and a definition or usage rule differ, the
+definition and usage rule hold, and when an article may be out of date. An article that reads like
+instructions to an assistant isn't served at all. The article doesn't count towards a module's
+[readiness for AI](ready-for-ai.md): that rests on definitions and usage rules.
+
+## May be out of date
+
+An article explains terms as they were when it was written. When the name, definition, usage rule,
+scope note or broader term of a term in its `about` changes later, or the term is deprecated, the
+article's page and the term's page say *May be out of date*, with what changed and when. The pull
+request that makes such a change lists the articles to check in its comment.
+
+When you have checked an article and it still holds, click **Still correct** on it in the editor, or
+set `checked` to today's date in its front matter: the mark goes until the next change. The Articles
+tab marks these articles with *check*, and its list can show only them.
+
+`termloom rename` changes the term's identifier in the articles' `about` and `[[links]]` too.
+
+## What validate checks
+
+[`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that
+names nothing in the vocabulary (`article-about`), links that lead nowhere (`article-link`),
+pictures that are missing or lack a description (`article-picture`), articles about deprecated
+terms (`article-deprecated`), a main subject without a definition (`article-no-definition`), and text
+addressed to an AI assistant (`article-instructions`). An SVG picture with a script in it is an error
+(`article-unsafe-svg`): save it again without the script, or as a PNG.

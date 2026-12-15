@@ -140,6 +140,12 @@ def classify_files(config: Config, paths: list[str], settings_before: str = "", 
             if settings_before != settings_after and not any(r.text.startswith("moves the module") for r in out):
                 out.append(Reason(MAJOR, "changes the settings (ontology.yaml)"))
             continue
+        articles = config.articles_path + "/" if config.articles_path else ""
+        if articles and path.startswith(articles):  # articles explain; they never change a term's meaning
+            first = path[len(articles):].split("/")[0]
+            out.append(Reason(MINOR, f"changes the article {path}" if path.lower().endswith(".md") else f"changes {path}",
+                              first if "/" in path[len(articles):] and any(m.id == first for m in config.modules) else ""))
+            continue
         folder = next((f for f in MINOR_FOLDERS if path.startswith(f)), "")
         if folder:
             stem = Path(path).stem
@@ -257,7 +263,7 @@ def set_label(api, number: int | str, level: str) -> None:
 # -- CODEOWNERS -----------------------------------------------------------------------------------------
 
 def codeowners(config: Config) -> str:
-    """.github/CODEOWNERS: each module's folder and questions file, owned by its steward."""
+    """.github/CODEOWNERS: each module's folder, questions file and articles folder, owned by its steward."""
     lines = ["# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again.",
              "# GitHub asks a module's steward to review a pull request that touches the module. Which changes",
              "# need the steward's approval (major ones) is the 'Steward approval' check's (termloom route).", ""]
@@ -267,4 +273,6 @@ def codeowners(config: Config) -> str:
         owner = m.steward if m.steward.startswith("@") else "@" + m.steward
         lines.append(f"/{m.path.strip('/')}/ {owner}")
         lines.append(f"/questions/{m.id}.yaml {owner}")
+        if config.articles_path and (config.root / config.articles_path).is_dir():  # only once there are articles
+            lines.append(f"/{config.articles_path}/{m.id}/ {owner}")
     return "\n".join(lines) + "\n"

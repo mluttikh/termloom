@@ -1,0 +1,247 @@
+// Writing an article in the editor, without the DOM (articleview.js draws the screen): what the toolbar does to the
+// text, the [[ completion, where a pasted picture goes, the text saved from the form, and the word diff the review
+// room shows. The text stays plain Markdown; the toolbar is for finding out what Markdown can do.
+//
+//   applyTool(text, start, end, tool)        {text, start, end}: the text with the tool applied to the selection
+//   linkQuery(text, caret)                   {from, query} while a [[ link is being typed before the caret, else null
+//   linkChoices(V, O, index, query, limit)   [{target, name, sub, kind}]: terms first, then classes and properties,
+//                                            then articles (design D8)
+//   completeLink(text, from, caret, choice)  {text, caret}: the typed [[… replaced with [[target|Name]]
+//   pictureTarget(articlePath, name, taken)  {path, ref}: assets/<article>-<n>.<ext> next to the article
+//   composeArticle(fm, fields, body)         the file's text: the front matter (articles.js writeFrontMatter) and body
+//   articlePathFor(folder, module, title, taken)  the path of a new article
+//   newArticleText({title, about})           the first text of a new article
+//   textDiff(before, after)                  [{op: "=" | "-" | "+", text}]: by line, and by word inside changed lines
+import { readFrontMatter, writeFrontMatter, curieOf, slugOf } from "./articles.js";
+
+const lineStart = (text, i) => text.lastIndexOf("\n", i - 1) + 1;
+const lineEnd = (text, i) => { const e = text.indexOf("\n", i); return e < 0 ? text.length : e; };
+
+/** Puts `before` and `after` around the selection (or around `placeholder`, selected), or takes them away when they
+ * are already there. */
+function wrap(text, start, end, before, after, placeholder) {
+  const sel = text.slice(start, end);
+  if (sel && sel.startsWith(before) && sel.endsWith(after) && sel.length >= before.length + after.length) {
+    const inner = sel.slice(before.length, sel.length - after.length);
+    return { text: text.slice(0, start) + inner + text.slice(end), start, end: start + inner.length };
+  }
+  if (text.slice(start - before.length, start) === before && text.slice(end, end + after.length) === after) {
+    return { text: text.slice(0, start - before.length) + sel + text.slice(end + after.length), start: start - before.length, end: end - before.length };
+  }
+  const inner = sel || placeholder;
+  return { text: text.slice(0, start) + before + inner + after + text.slice(end), start: start + before.length, end: start + before.length + inner.length };
+}
+
+/** Adds `prefix(n)` to each line of the selection, or takes it away when every line has it. */
+function prefixLines(text, start, end, prefix, test) {
+  const from = lineStart(text, start), to = lineEnd(text, Math.max(start, end - (end > start && text[end - 1] === "\n" ? 1 : 0)));
+  const lines = text.slice(from, to).split("\n");
+  const all = lines.every((l) => test.test(l));
+  const out = lines.map((l, n) => (all ? l.replace(test, "") : prefix(n) + l)).join("\n");
+  return { text: text.slice(0, from) + out + text.slice(to), start: from, end: from + out.length };
+}
+
+/** A block (a diagram, a table) on its own lines, with an empty line before and after; `select` is the part of it
+ * to select. */
+function block(text, start, end, body, select) {
+  const before = text.slice(0, start), after = text.slice(end);
+  const lead = !before ? "" : before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+  const tail = !after ? "\n" : after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+  const at = before.length + lead.length + Math.max(0, body.indexOf(select));
+  return { text: before + lead + body + tail + after, start: at, end: at + (body.includes(select) ? select.length : 0) };
+}
+
+export const TOOLS = {
+  bold: { label: "B", title: "Bold", keys: "B" },
+  italic: { label: "I", title: "Italic", keys: "I" },
+  heading: { label: "H", title: "Heading: a new section" },
+  term: { label: "[[ Link to term", title: "Link to a term, class or article", keys: "K" },
+  link: { label: "Link", title: "Link to a web page" },
+  list: { label: "List", title: "A list" },
+  numbered: { label: "1. List", title: "A numbered list" },
+  picture: { label: "Picture", title: "Add a picture (or paste or drop one in the text)" },
+  formula: { label: "Formula", title: "A formula, in LaTeX: $E = mc^2$" },
+  diagram: { label: "Diagram", title: "A diagram, drawn by Mermaid" },
+  callout: { label: "Callout", title: "A note, tip or warning in a box" },
+  table: { label: "Table", title: "A table" },
+};
+
+/** The text after a toolbar button (or its shortcut): {text, start, end} with what to type next selected. */
+export function applyTool(text, start, end, tool) {
+  switch (tool) {
+    case "bold": return wrap(text, start, end, "**", "**", "bold text");
+    case "italic": return wrap(text, start, end, "*", "*", "text");
+    case "formula": return wrap(text, start, end, "$", "$", "x^2");
+    case "link": {
+      const sel = text.slice(start, end) || "text";
+      const out = `[${sel}](https://)`;
+      const at = start + sel.length + 3;
+      return { text: text.slice(0, start) + out + text.slice(end), start: at, end: at + 8 };
+    }
+    case "term": {
+      const sel = text.slice(start, end);
+      const out = `[[${sel}`;
+      return { text: text.slice(0, start) + out + text.slice(end), start: start + out.length, end: start + out.length };
+    }
+    case "heading": {
+      const from = lineStart(text, start), to = lineEnd(text, start);
+      const line = text.slice(from, to), m = /^(#{1,6})\s+/.exec(line);
+      const out = m ? (m[1].length >= 4 ? line.slice(m[0].length) : `#${line}`) : `## ${line}`;
+      return { text: text.slice(0, from) + out + text.slice(to), start: from + out.length, end: from + out.length };
+    }
+    case "list": return prefixLines(text, start, end, () => "- ", /^[-*+]\s+/);
+    case "numbered": return prefixLines(text, start, end, (n) => `${n + 1}. `, /^\d+[.)]\s+/);
+    case "diagram": return block(text, start, end, "```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```", "A[Start] --> B[End]");
+    case "callout": return block(text, start, end, `> [!note] Note\n> ${text.slice(start, end) || "What to remember."}`, text.slice(start, end) || "What to remember.");
+    case "table": return block(text, start, end, "| Column | Column |\n| --- | --- |\n| Text | Text |", "Column");
+    default: return { text, start, end };
+  }
+}
+
+/** The link being typed: "[[" before the caret on the same line, not closed, without "|". {from, query} or null. */
+export function linkQuery(text, caret) {
+  const line = text.slice(lineStart(text, caret), caret);
+  const at = line.lastIndexOf("[[");
+  if (at < 0) return null;
+  const query = line.slice(at + 2);
+  if (query.includes("]]") || query.includes("|") || query.includes("[") || query.length > 60) return null;
+  const from = caret - line.length + at;
+  if (text[from - 1] === "!") return null; // ![[picture]]
+  return { from, query };
+}
+
+/** What [[ offers for `query`: terms, then classes and properties, then articles. Terms are linked by id, others
+ * by their short form (prefix:Name), articles by their id (their path in the folder, which has a /). */
+export function linkChoices(V, O, index, query, limit = 8) {
+  const q = query.trim();
+  if (!q) return [];
+  const out = [];
+  for (const x of V.find(q, limit)) {
+    const t = V.terms.get(x.key);
+    if (t) out.push({ target: t.id, name: V.label(x.key), sub: `term${t.status === "deprecated" ? " · deprecated" : ""}`, kind: "term", key: x.key });
+  }
+  for (const x of O.find(q, { limit: Math.max(2, limit - out.length), external: false })) {
+    const item = O.items.get(x.key);
+    if (!item) continue;
+    out.push({ target: curieOf(V, x.key), name: O.name(x.key), sub: item.kind === "class" ? "class" : item.kind === "individual" ? "individual" : "property", kind: "item", key: x.key });
+  }
+  const words = q.toLowerCase().split(/\s+/);
+  const articles = (index ? index.articles : []).filter((a) => words.every((w) => [a.title, ...a.aliases, a.id].join(" ").toLowerCase().includes(w)));
+  for (const a of articles.slice(0, 3)) out.push({ target: a.id.includes("/") ? a.id : `${a.id}.md`, name: a.title, sub: "article", kind: "article", id: a.id });
+  return out.slice(0, limit + 3);
+}
+
+/** The typed "[[query" (and a "]]" right after the caret) replaced with the chosen link. */
+export function completeLink(text, from, caret, choice) {
+  const close = text.slice(caret, caret + 2) === "]]" ? 2 : 0;
+  const same = choice.name.toLowerCase() === choice.target.toLowerCase();
+  const link = same ? `[[${choice.target}]]` : `[[${choice.target}|${choice.name}]]`;
+  return { text: text.slice(0, from) + link + text.slice(caret + close), caret: from + link.length };
+}
+
+const EXTENSIONS = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "image/svg+xml": ".svg" };
+
+/** The extension for a picture, from its name or its type: "" when it isn't a picture the editor adds. */
+export function pictureExtension(name, type = "") {
+  const m = /\.(png|jpe?g|gif|webp|svg)$/i.exec(name || "");
+  return m ? `.${m[1].toLowerCase()}` : EXTENSIONS[type] || "";
+}
+
+/** Where a picture for the article at `articlePath` goes: assets/<article>-<n>.<ext> in its folder; `ref` is how
+ * the article links to it. `taken`: the paths in use. */
+export function pictureTarget(articlePath, ext, taken) {
+  const dir = articlePath.slice(0, articlePath.lastIndexOf("/"));
+  const stem = slugOf(articlePath.slice(dir.length + 1).replace(/\.md$/i, ""));
+  for (let n = 1; ; n++) {
+    const ref = `assets/${stem}-${n}${ext}`;
+    if (!taken.has(`${dir}/${ref}`)) return { path: `${dir}/${ref}`, ref };
+  }
+}
+
+/** The file's text: the front matter `fm` (readFrontMatter's result) with the form's `fields` ({title, about, lang,
+ * summary, aliases, credit, checked}; "" or [] takes a key away), then the body; \n line endings and a final newline. */
+export function composeArticle(fm, fields, body) {
+  const data = { ...(fm.data || {}) };
+  for (const [k, v] of Object.entries(fields)) data[k] = Array.isArray(v) ? v.filter(Boolean) : v;
+  // Keys the form doesn't show (Obsidian's tags, cssclasses) keep their lines as they were.
+  const unsupported = [...new Set([...(fm.unsupported || []), ...Object.keys(fm.raw || {})])].filter((k) => !(k in fields));
+  const front = writeFrontMatter({ ...fm, data, unsupported });
+  const text = (front + String(body || "")).replace(/\r\n?/g, "\n");
+  return text.trim() ? text.replace(/\n*$/, "\n") : "";
+}
+
+/** The front matter's fields as the form shows them, from a file's text. */
+export function fieldsOf(text) {
+  const fm = readFrontMatter(text);
+  const str = (v) => (v === null || v === undefined || Array.isArray(v) ? "" : String(v));
+  const arr = (v) => (v === null || v === undefined ? [] : [].concat(v).map(String));
+  return { fm, body: fm.body, fields: { title: str(fm.data.title), about: arr(fm.data.about), lang: str(fm.data.lang), summary: str(fm.data.summary),
+    aliases: arr(fm.data.aliases), credit: str(fm.data.credit), checked: str(fm.data.checked) } };
+}
+
+/** The path of a new article: <folder>/<module>/<slug of the title>.md, with -2, -3… when taken. */
+export function articlePathFor(folder, module, title, taken) {
+  const base = `${folder}/${module ? module + "/" : ""}${slugOf(title.trim() || "article")}`;
+  for (let n = 1; ; n++) {
+    const path = `${base}${n === 1 ? "" : `-${n}`}.md`;
+    if (![...taken].some((p) => p.toLowerCase() === path.toLowerCase())) return path;
+  }
+}
+
+/** The first text of a new article: what it is about, and its title as its # heading. */
+export function newArticleText({ title = "", about = [] } = {}) {
+  const front = writeFrontMatter({ data: about.length ? { about } : {} });
+  return `${front}# ${title.trim() || "New article"}\n\n`;
+}
+
+// -- the review room's diff -----------------------------------------------------------------------------------------
+
+/** The longest common subsequence's edit script of two lists: [{op, items}]. Lists too long for it (their product
+ * over `max`) are one removal and one addition. */
+function diffLists(a, b, max = 4e6) {
+  let pre = 0;
+  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+  let suf = 0;
+  while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+  const x = a.slice(pre, a.length - suf), y = b.slice(pre, b.length - suf);
+  const out = [];
+  const push = (op, item) => { const last = out[out.length - 1]; if (last && last.op === op) last.items.push(item); else out.push({ op, items: [item] }); };
+  for (const item of a.slice(0, pre)) push("=", item);
+  if (x.length * y.length > max) {
+    for (const item of x) push("-", item);
+    for (const item of y) push("+", item);
+  } else {
+    const n = x.length, m = y.length, w = m + 1;
+    const L = new Uint32Array((n + 1) * w);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * w + j] = x[i] === y[j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (x[i] === y[j]) { push("=", x[i]); i++; j++; } else if (L[(i + 1) * w + j] >= L[i * w + j + 1]) push("-", x[i++]); else push("+", y[j++]);
+    }
+    while (i < n) push("-", x[i++]);
+    while (j < m) push("+", y[j++]);
+  }
+  for (const item of a.slice(a.length - suf)) push("=", item);
+  return out;
+}
+
+/** What changed from `before` to `after` (texts; null for none): [{op, text}], by line, and inside a run of changed
+ * lines by word, so that a changed word in a long paragraph shows as that word. */
+export function textDiff(before, after) {
+  const a = String(before ?? ""), b = String(after ?? "");
+  const out = [];
+  const push = (op, text) => { if (!text) return; const last = out[out.length - 1]; if (last && last.op === op) last.text += text; else out.push({ op, text }); };
+  const lines = (s) => (s ? s.replace(/\n$/, "").split("\n").map((l) => l + "\n") : []);
+  const hunks = diffLists(lines(a), lines(b));
+  for (let k = 0; k < hunks.length; k++) {
+    const hk = hunks[k];
+    if (hk.op === "=") { push("=", hk.items.join("")); continue; }
+    const next = hunks[k + 1];
+    if (hk.op === "-" && next && next.op === "+") {
+      const words = (s) => s.split(/(\s+)/).filter((t) => t !== "");
+      for (const d of diffLists(words(hk.items.join("")), words(next.items.join("")), 1e6)) push(d.op, d.items.join(""));
+      k++;
+    } else push(hk.op, hk.items.join(""));
+  }
+  return out;
+}

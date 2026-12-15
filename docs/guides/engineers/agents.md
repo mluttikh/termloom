@@ -52,6 +52,8 @@ then: the server notices changed files and answers from them at the next questio
 | `validate_sparql` | Whether a query parses, whether every IRI of the vocabulary in it exists and is still in use, and whether its properties are used with the classes their domains and ranges allow |
 | `list_tables` | The tables of the data sources, with what a row of each is |
 | `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, and what it joins |
+| `search_articles` | With [articles](../stewards/articles.md): those matching some words, or about a term; titles and summaries, not the text |
+| `get_article` | One article's text, as Markdown an assistant can read, with the terms it is about (see below) |
 | `propose_change` | Only with `--allow-proposals`: a change to a term, or a new term, committed on a branch of its own (see below) |
 
 The answers are the website's: `get_term` gives what the entity's `<page>.json` has, and every name is the
@@ -81,6 +83,28 @@ The website has the same packs, as `packs/<module>.md` and `packs/<module>.json`
 and `llms.txt` links to them. Pack and part are made from the same files the same way, so a pack from the
 server and the one on the website are the same, byte for byte. Drafts are left out unless the assistant
 asks with `include_drafts`, and then each is marked *(draft)*.
+
+## Articles
+
+[Articles](../stewards/articles.md) explain terms at more length than a definition can. An assistant gets
+their text only when it asks for one, so a long article never fills its context unasked:
+
+- `get_term` names a term's articles: its main article (id, title, summary), the others about it, and how
+  many more mention it. Never their text.
+- `search_articles` finds articles by words (titles, headings, other names, summaries and text) or by the
+  term they are about, and gives each one's id, title, summary and terms.
+- `get_article` gives one article's text. Links to terms read *Euro pallet (acme:euro-pallet)*, pictures
+  as what they show, formulas stay LaTeX and diagrams Mermaid source. An article over 40,000 characters is
+  cut at a heading and marked `truncated` (ask with `max_chars` for more, up to 200,000).
+- A context pack gives a term with a main article one more sentence: *Article: Euro pallets in practice
+  (get_article shipping/euro-pallet, or https://…/a/shipping/euro-pallet.md)*.
+
+The server says what articles are: *Articles explain terms; where an article and a definition or usage
+rule differ, the definition and usage rule hold.* An article that may be out of date, because a term it is
+about changed since it was last checked, comes with `stale`, which says what changed and when, so the
+assistant can say so. Articles about a draft term are served only when asked for with `include_drafts`,
+those about a deprecated term with a notice; an article with text that reads like an instruction to an
+assistant (`article-instructions`) is never served.
 
 ## Drafts and retired terms
 

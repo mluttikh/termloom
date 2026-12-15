@@ -450,3 +450,38 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .entity details.ref-fold[open] > summary::before { content: "▾"; }
 .entity details.ref-fold > summary h2 { margin: 0; }
 @media (max-width: 860px) { .entity .card-top { padding: 14px 14px 4px; } }
+
+/* articles (article.html, and the article section of a term page: page.js articlesHtml) */
+.notice.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.stale { padding: 0 8px; font-size: 0.8rem; background: var(--warn-soft); color: var(--warn); }
+.chip.retired { text-decoration: line-through; }
+.article-page { max-width: 760px; }
+.article-page .kind, .entity .kind { margin: 0; }
+.about-chips .label { margin-right: 2px; }
+.article-body { line-height: 1.6; overflow-wrap: break-word; }
+.article-body img { max-width: 100%; height: auto; }
+.article-body table { border-collapse: collapse; margin: 1em 0; display: block; overflow-x: auto; }
+.article-body th, .article-body td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+.article-body blockquote { margin: 1em 0; padding: 4px 14px; border-left: 3px solid var(--line); color: var(--muted); }
+.article-body .callout { color: var(--ink); background: var(--accent-soft); border-left-color: var(--accent); border-radius: 0 8px 8px 0; }
+.article-body .callout-title { font-weight: 600; margin: 6px 0; }
+.article-body .callout-warning, .article-body .callout-caution { background: var(--warn-soft); border-left-color: var(--warn); }
+.article-body .callout-danger, .article-body .callout-failure, .article-body .callout-bug { background: var(--bad-soft); border-left-color: var(--bad); }
+.article-body .callout-tip, .article-body .callout-success { background: var(--good-soft); border-left-color: var(--good); }
+.article-body .math { overflow-x: auto; overflow-y: hidden; }
+.article-body pre.mermaid { background: transparent; border: 0; text-align: center; }
+.article-body pre.mermaid:not([data-processed]) { text-align: left; background: var(--bg); border: 1px solid var(--line); }
+.article-body a.mention { color: inherit; text-decoration: underline dotted var(--muted); }
+.article-body a.retired { text-decoration: line-through; }
+.article-body .broken-link { text-decoration: underline dotted var(--bad); }
+.article-body .missing-picture { color: var(--muted); font-style: italic; }
+.article-body .footnotes { font-size: 0.9rem; color: var(--muted); }
+.toc { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; margin: 1em 0; font-size: 0.92rem; }
+.toc-head { margin: 0 0 4px; font-weight: 600; }
+.toc ol { margin: 0; padding-left: 1.2em; }
+.toc .toc-3 { margin-left: 1em; list-style: circle; }
+ul.article-list { padding-left: 1.2em; }
+ul.article-list li { margin-bottom: 0.5em; }
+.entity .part-articles { border-top: 1px solid var(--line); padding-top: 14px; }
+.entity .part-articles .part-head + * { margin-top: 1.4em; }
+.entity details.article-more > summary { cursor: pointer; color: var(--accent); margin: 0.6em 0; }

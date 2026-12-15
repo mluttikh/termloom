@@ -106,6 +106,7 @@ class Doctor:
     def run(self) -> list[Check]:
         self.check_settings()
         self.check_version()
+        self.check_obsidian()
         if self.api is None or not self.cfg.github.enabled:
             return self.checks
         if not self.check_repository():
@@ -139,6 +140,25 @@ class Doctor:
         if self.api is None:
             self.add("GitHub", SKIP, "Not checked: no GitHub login found.",
                      f"Log in with 'gh auth login --hostname {cfg.github.hostname}', or set GITHUB_TOKEN.")
+
+    def check_obsidian(self):
+        """An Obsidian vault in the project: what Obsidian keeps for one person (open tabs, the layout) and the term
+        cards (termloom vault) stay out of Git."""
+        cfg = self.cfg
+        art = cfg.root / cfg.articles_path if cfg.articles_path else None
+        if not any(p is not None and (p / ".obsidian").is_dir() for p in (cfg.root, art)):
+            return
+        from .vault import CARDS, IGNORED
+
+        ignore = cfg.root / ".gitignore"  # where termloom vault writes them (its patterns start at the project)
+        have = {x.strip() for x in ignore.read_text(encoding="utf-8").splitlines()} if ignore.is_file() else set()
+        want = [*IGNORED, *([f"/{cfg.articles_path.strip('/')}/{CARDS}/"] if art and (art / CARDS).is_dir() else [])]
+        missing = [w for w in want if w not in have]
+        if missing:
+            self.add("Settings", WARN, "The project is an Obsidian vault, but Git doesn't ignore " + ", ".join(missing) + ".",
+                     "Run 'termloom vault', which adds them to .gitignore, or add them yourself.")
+        else:
+            self.add("Settings", OK, "Obsidian: its files for one person and the term cards are left out of Git.")
 
     def check_version(self):
         """The workflows must install a termloom that knows what the files hold: an older `termloom fmt` would put
