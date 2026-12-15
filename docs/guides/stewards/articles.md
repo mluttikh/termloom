@@ -130,6 +130,15 @@ articles with the terms, and *Submit for review* sends them in the same pull req
 room, a changed article shows what changed in its text, word by word, beside how it will read.
 *More actions* has *Delete this article*, which also deletes the pictures only it shows.
 
+## For AI assistants
+
+An assistant that uses the vocabulary through [`termloom mcp`](../engineers/agents.md#articles) sees a
+term's articles by title and summary, and reads one only when it asks for it: so write a summary that
+says what the article answers. It is told that where an article and a definition or usage rule differ, the
+definition and usage rule hold, and when an article may be out of date. An article that reads like
+instructions to an assistant isn't served at all. The article doesn't count towards a module's
+[readiness for AI](ready-for-ai.md): that rests on definitions and usage rules.
+
 ## May be out of date
 
 An article explains terms as they were when it was written. When the name, definition, usage rule,

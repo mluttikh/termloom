@@ -275,6 +275,23 @@ class ArticleSite:
         return [{"path": p, "title": by_path[p]["title"] if p in by_path else p.rsplit("/", 1)[-1][:-3],
                  "href": self.urls[by_path[p]["id"]] if p in by_path else ""} for p in paths]
 
+    def pack_lines(self, call, statuses: tuple | list) -> dict[str, tuple[str, str]]:
+        """For the context packs (packs.py): key -> (title, where to read it) of each term's main article that
+        agents are served (sitepages.js mainArticles, through `call`). The same in the website's packs and termloom
+        mcp's, which are byte for byte the same: get_article, and the Markdown's address when the website's is known."""
+        if not self:
+            return {}
+        from .pages import public_url
+
+        cfg = self.sb.cfg
+        site = public_url(cfg) if cfg.site_url or cfg.github.enabled else ""
+        out = {}
+        for k, a in call("mainArticles", {"statuses": list(statuses)}).items():
+            if a["id"] in self.urls:
+                md = self.urls[a["id"]][:-len(".html")] + ".md"
+                out[k] = (a["title"], f"get_article {a['id']}" + (f", or {site}{md}" if site else ""))
+        return out
+
     # -- search, llms.txt, RDF -------------------------------------------------------------------------------------
 
     def search_entries(self) -> list[dict]:

@@ -28,7 +28,7 @@ from .codes import codes_of
 from .guidance import to_html as guidance_html
 from .config import CONFIG_FILE, STAGE_HELP, STAGES, Config, Module
 from .history import contributors, project_history
-from .packs import essentials
+from .packs import SERVED, essentials
 from .project import SITE_MARKER, LoadedProject, is_tombstone, status_of
 from .turtle import serialize, to_jsonld
 
@@ -452,7 +452,7 @@ class SiteBuilder:
                               if (g := text_of(self.p.data, self.cfg.scheme_iri(m.id), self.cfg.default_language))}
         return self._guidance
 
-    def write_packs(self, items: dict, packdata: dict) -> list:
+    def write_packs(self, items: dict, packdata: dict, articles: dict | None = None) -> list:
         """packs/<module>.md and .json (packs.py), from the entities' JSON pages as this build wrote them (what
         `packdata` doesn't have yet is read from the page's JSON file, and kept there)."""
         from .packs import project_packs, write
@@ -467,7 +467,7 @@ class SiteBuilder:
                 packdata[k] = essentials(json.loads(path.read_text(encoding="utf-8")))
             entities[k] = packdata[k]
         names = {str(k): v.label for k, v in items.items()}
-        packs = project_packs(self.cfg, entities, names, self.p.prefixes, guidance=self.guidance())
+        packs = project_packs(self.cfg, entities, names, self.p.prefixes, guidance=self.guidance(), articles=articles)
         write(self.out, packs)
         return packs
 
@@ -736,6 +736,7 @@ class SiteBuilder:
                 if self.cfg.site_network:
                     self.write_network_data(pages, items)
             self.articles.write(pages)  # every article page: they show the names and definitions of terms
+            main_articles = self.articles.pack_lines(pages.call, SERVED) if pages else {}  # a line in the packs
         self.write_map_page()
         self.write_suggest_script()
         picker = self.write_picker(views)
@@ -755,7 +756,7 @@ class SiteBuilder:
             for key in items:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
-        packs = self.write_packs(items, packdata)
+        packs = self.write_packs(items, packdata, main_articles)
         self.write_machine_files(modules, views, onto, downloads, picker, questions, packs)
         shutil.rmtree(self.out / "data", ignore_errors=True)  # a source that is gone, or shows less: its pages too
         self.datasite.write()

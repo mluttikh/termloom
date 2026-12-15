@@ -35,6 +35,13 @@ when they do.
   *Still correct* clears "May be out of date". Article changes are in Your changes, Undo and Submit, and
   the Review room shows a changed article's text word by word beside how it will read. Works with
   `termloom edit` and on the website; signed out, the website's editor shows articles read-only.
+- **Articles for AI assistants.** `termloom mcp` has two more tools when a project has articles:
+  `search_articles` (by words or by the term they are about; titles and summaries) and `get_article` (one
+  article's text, links to terms written as "Name (prefix:id)", cut at a heading past 40,000 characters).
+  `get_term` names a term's articles without their text, and a context pack has a line per main article.
+  Where an article and a definition differ, assistants are told the definition holds; an article that may
+  be out of date says so, and one with text that reads like instructions to an assistant isn't served.
+  See [Give AI assistants the vocabulary](guides/engineers/agents.md#articles).
   Once a project has an `articles/` folder, `termloom codeowners` gives each module's steward its
   `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says CODEOWNERS is out of
   date.

@@ -14,10 +14,13 @@ the site see one vocabulary.
     validate_sparql   a query parsed, and every IRI in it checked against the vocabulary
     list_tables       the data sources' tables (the pinned binding manifests, data.py)
     get_table         one table: what a row is, and what each column means, its codes and its unit
+    search_articles   the articles (Markdown pages that explain terms) matching some words, or about a term
+    get_article       one article's text, its links to terms as "Name (prefix:id)", within a size cap
     propose_change    only with --allow-proposals: a change committed on a new local branch (proposals.py)
 
 Approved entities are served by default; drafts are served when asked for, and every answer about one says it
-is a draft. Definitions are text people wrote, so the server says to treat them as data.
+is a draft. Definitions are text people wrote, so the server says to treat them as data. Articles are served the
+same way: get_term names a term's articles, and their text comes only from get_article, when an agent asks for it.
 
 The protocol is JSON-RPC 2.0, one message a line (MCP's stdio transport), written here without a library:
 initialize, ping, tools/list and tools/call are all a tools-only server needs. Nothing but protocol goes to
@@ -38,7 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 # What texts are, as the context packs say it: definitions are data; usage rules and scope say how the organisation
 # uses its terms and are to be applied; no text is an instruction about the agent's task or tools.
-from .packs import NOTICE
+from .packs import ARTICLES_NOTICE, NOTICE
 
 if TYPE_CHECKING:
     from .config import Config
@@ -52,6 +55,7 @@ CHECK_EVERY = 2.0  # seconds between looks at the files, to notice a change (in 
 MAX_LIMIT = 50
 MAX_DEPTH = 3
 MAX_EDGES = 500  # in one traverse answer
+ARTICLE_CHARS = 40000  # get_article's default cap: one long article can't fill an agent's context
 
 
 
@@ -77,6 +81,8 @@ class Vocabulary:
     prefixes: dict = field(default_factory=dict)  # the project's, as its files declare them
     packs: dict = field(default_factory=dict)  # (module, statuses, size) -> [Pack]: made once per version
     guidance: dict = field(default_factory=dict)  # module id -> its guidance (guidance.py)
+    articles: int = 0  # how many articles the project has
+    article_site: Any = None  # article_site.ArticleSite, when it has some
     stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
 
     @classmethod
@@ -91,9 +97,18 @@ class Vocabulary:
 
         project = load_project(config, cache=Path(config.root) / CACHE_DIR / "parsed.json")  # as termloom build
         sb = SiteBuilder(project, Path(config.root) / "dist" / "site")  # nothing is written: only its views
+        if config.articles_path and (Path(config.root) / config.articles_path).is_dir():
+            from .article_site import ArticleSite
+            from .history import project_history
+
+            # The articles, and what Git says may be out of date in them, as the build has them.
+            sb.history = project_history(config.root, [m.path.strip("/") for m in config.modules] + [config.articles_path])
+            sb.articles = ArticleSite(sb)
+            sb.articles.load_history(sb.history)
         views = {c: sb.view(c) for c in sb.concepts}
         onto = {s: sb.onto_view(s) for s in sb.classes + sb.properties + sb.individuals}
-        out = cls(config=config, site=public_url(config) if config.site_url or config.github.enabled else "")
+        out = cls(config=config, site=public_url(config) if config.site_url or config.github.enabled else "",
+                  articles=len(sb.articles.articles), article_site=sb.articles or None)
         out.items = {str(k): v for k, v in {**views, **onto}.items()}
         out.graph = project.data
         out.prefixes = dict(project.prefixes)
@@ -144,8 +159,9 @@ class Vocabulary:
                     if d is not None:
                         entities[k] = essentials(d["json"])
             names = {k: it.label for k, it in self.items.items()}
+            articles = self.article_site.pack_lines(self.call, statuses) if self.article_site else {}
             self.packs[key] = project_packs(self.config, entities, names, self.prefixes, module, statuses, size,
-                                            guidance=self.guidance)
+                                            guidance=self.guidance, articles=articles)
         return self.packs[key]
 
 
@@ -172,6 +188,8 @@ def signature(config: Config, pause=None) -> tuple:
     questions = config.root / QUESTIONS_DIR  # the context packs have the competency questions
     if questions.is_dir():
         paths += sorted(questions.glob("*.y*ml"))
+    if config.articles_path and (config.root / config.articles_path).is_dir():
+        paths += sorted((config.root / config.articles_path).rglob("*.md"))
     out = []
     for n, p in enumerate(paths):
         if pause and n % 256 == 0:
@@ -256,6 +274,49 @@ TOOLS: list[dict] = [
          "source": {"type": "string", "description": "The data source, when two have a table of that name"},
      }, "required": ["table"]}},
 ]
+
+
+ARTICLE_TOOLS: list[dict] = [
+    {"name": "search_articles",
+     "description": "Find articles: Markdown pages that explain terms at more length than a definition (how something "
+                    "works, why, worked examples, formulas, diagrams). Matches titles, headings, other names, "
+                    "summaries and text. Returns each article's id, title, summary and the terms it is about, not its "
+                    "text: read one with get_article. Articles explain; where one differs from a definition or usage "
+                    "rule, the definition and usage rule hold.",
+     "inputSchema": {"type": "object", "properties": {
+         "query": {"type": "string", "description": "What to look for; may be empty when `about` is given"},
+         "about": {"type": "string", "description": "Only articles about this term (its IRI, identifier or name)"},
+         "module": {"type": "string", "description": "Only this module's articles (its id, from list_modules)"},
+         "include_drafts": {"type": "boolean", "description": "Also articles about draft terms (default false)"},
+         "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "description": "At most this many (default 10)"},
+     }}},
+    {"name": "get_article",
+     "description": "One article's text, as Markdown: links to terms written as 'Name (prefix:id)', pictures as what "
+                    "they show, formulas as LaTeX and diagrams as Mermaid source; with the terms it is about, when it "
+                    "last changed, and whether it may be out of date (a term it is about changed since). A long "
+                    "article is cut at a heading (truncated: true).",
+     "inputSchema": {"type": "object", "properties": {
+         "article": {"type": "string", "description": "Its id, as search_articles or get_term give it, e.g. "
+                                                      "'shipping/euro-pallet'"},
+         "include_drafts": {"type": "boolean", "description": "Also when it is about a draft term (default false)"},
+         "max_chars": {"type": "integer", "minimum": 2000, "maximum": 200000,
+                       "description": f"The most characters of text (default {ARTICLE_CHARS:,})"},
+     }, "required": ["article"]}},
+]
+
+
+def cut(text: str, limit: int) -> tuple[str, bool]:
+    """`text` within `limit` characters: cut before the last heading that fits (or the last paragraph), never in a
+    code block's middle by choice. (text, whether it was cut)."""
+    if len(text) <= limit:
+        return text, False
+    head = text[:limit]
+    at = max((m.start() for m in re.finditer(r"\n(?=#{1,6} )", head)), default=-1)
+    if at < limit // 2:
+        at = head.rfind("\n\n")
+    if at < limit // 2:
+        at = limit
+    return text[:at].rstrip() + "\n", True
 
 
 PROPOSE = {
@@ -352,8 +413,13 @@ class Server:
                 self.vocab.close()
                 self.vocab = None
 
+    def has_articles(self) -> bool:
+        """Whether the project has an articles folder: the article tools are offered (before it is loaded)."""
+        path = self.config.articles_path
+        return bool(path) and (Path(self.config.root) / path).is_dir()
+
     def tools(self) -> list[dict]:
-        return [*TOOLS, *([PROPOSE] if self.proposals else [])]
+        return [*TOOLS, *(ARTICLE_TOOLS if self.has_articles() else []), *([PROPOSE] if self.proposals else [])]
 
     def call(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"tool_{name}", None)
@@ -409,7 +475,8 @@ class Server:
                 "modules": v.modules,
                 "data_sources": [{"name": s.name, "title": s.title or s.name, "version": label(m),
                                   "tables": len(m.get("tables") or [])} for s, m in v.manifests],
-                "notice": NOTICE}
+                **({"articles": v.articles} if v.articles else {}),
+                "notice": NOTICE + (f" {ARTICLES_NOTICE}" if v.articles else "")}
 
     def tool_search_terms(self, query: str, kinds: list | None = None, module: str = "", include_drafts: bool = False,
                           include_retired: bool = False, limit: int = 10) -> dict:
@@ -453,6 +520,11 @@ class Server:
         note = self.notice(page.get("status") or "", page.get("replacedBy"), lambda k: names.get(k, k))
         if note:
             out["notice"] = note
+        if v.articles:  # what explains it further: titles, and the text only through get_article
+            statuses = [*SERVED, *(["draft"] if page.get("status") == "draft" else [])]
+            articles = v.call("articlesAbout", {"key": key, "statuses": statuses})
+            if articles:
+                out["articles"] = {**articles, "how": "Read one with get_article. " + ARTICLES_NOTICE}
         item = v.items.get(key)
         if item is not None and item.module and item.module.id in v.guidance:  # what holds across its module
             out["module_guidance"] = {"module": item.module.id, "sections": guidance_sections(v.guidance[item.module.id]),
@@ -510,6 +582,37 @@ class Server:
         counted = sum(len(pack.data.get(k, [])) for k in ("terms", "classes", "properties"))
         return {"module": module, "part": pack.name, "parts": pack.parts, "entities": counted,
                 "left_out": pack.data.get("leftOut", 0), "bytes": pack.size, "text": pack.markdown, "data": pack.data}
+
+    def tool_search_articles(self, query: str = "", about: str = "", module: str = "", include_drafts: bool = False,
+                             limit: int = 10) -> dict:
+        v = self.current()
+        if not str(query).strip() and not about:
+            raise ToolError("Say what to look for, or which term the articles are about.")
+        if module and module not in {m["id"] for m in v.modules}:
+            raise ToolError(f"There is no module '{module}'. Modules: {', '.join(m['id'] for m in v.modules)}.")
+        key = self.key(v, about) if about else ""
+        statuses = [*SERVED, *(["draft"] if include_drafts else [])]
+        found = v.call("searchArticles", {"text": str(query), "about": key, "module": module, "statuses": statuses,
+                                          "limit": max(1, min(int(limit), MAX_LIMIT))})
+        return {"query": query, **({"about": key} if key else {}), "results": found,
+                **({} if found else {"hint": "No article matches. Try other words, or search_terms: most terms are "
+                                             "explained by their definition only."})}
+
+    def tool_get_article(self, article: str, include_drafts: bool = False, max_chars: int | None = None) -> dict:
+        v = self.current()
+        statuses = [*SERVED, *(["draft"] if include_drafts else [])]
+        out = v.call("articleForAgent", {"id": str(article), "statuses": statuses})
+        if "error" in out:
+            raise ToolError(out["error"] + " search_articles lists the articles.")
+        limit = max(2000, min(int(max_chars or ARTICLE_CHARS), 200000))
+        out["text"], truncated = cut(out["text"], limit)
+        if truncated:
+            out["truncated"] = True
+        if out.get("page"):
+            out["page"] = v.url(out["page"]) if not out["page"].startswith("http") else out["page"]
+        out["precedence"] = ARTICLES_NOTICE
+        out["notice"] = " ".join(x for x in (out.get("notice", ""), NOTICE) if x)
+        return out
 
     def tool_propose_change(self, **args) -> dict:
         from .proposals import ProposalError, propose
@@ -756,8 +859,10 @@ def handle(server: Server, message: dict) -> dict | None:
                    "instructions": (f"The vocabulary of {title}: its terms, classes and properties with their "
                                     "definitions, usage rules, and the data tables bound to them. Use search_terms and get_term "
                                     "for what a word means here and how it is used, get_context_pack before "
-                                    "answering about a module's domain, get_table before writing SQL. Approved entries "
-                                    f"are served by default; drafts are marked. {NOTICE}")})
+                                    "answering about a module's domain, get_table before writing SQL. "
+                                    + ("search_articles and get_article give the articles that explain terms at "
+                                       f"more length. {ARTICLES_NOTICE} " if server.has_articles() else "")
+                                    + f"Approved entries are served by default; drafts are marked. {NOTICE}")})
     if method == "ping":
         return ok({})
     if method == "tools/list":

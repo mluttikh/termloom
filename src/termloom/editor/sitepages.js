@@ -10,8 +10,9 @@ import { mapTree, mapData } from "./map.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { networkGraph, networkLayout, networkData } from "./network.js";
 import { search as agentSearch, neighbours as agentNeighbours } from "./agent.js";
-import { withhold } from "./usage.js";
-import { indexArticles, renderArticle, articlesFor, articleText, curieOf } from "./articles.js";
+import { withhold, injection } from "./usage.js";
+import { indexArticles, renderArticle, articlesFor, articleText, curieOf, moduleOfArticle } from "./articles.js";
+import { rank } from "./find.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null, provenance = [];
 // The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},
@@ -271,4 +272,110 @@ export function articlePages({ ids }) {
     return { id, html: r.html, toc: r.toc, math: r.math, mermaid: r.mermaid, about, backlinks, json: JSON.stringify(json, null, 1) + "\n",
       text: t.text, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
   });
+}
+
+// -- articles for agents (termloom mcp, context packs) -----------------------------------------------------------------
+//
+// An agent gets an article's text only when it asks for that article (get_article); otherwise its title, summary and
+// what it is about. Served are the articles whose main subject is served (approved, or without a status; drafts when
+// asked for; retired ones with a notice) and topic articles (about a module, or about nothing). An article whose text
+// reads like instructions to an assistant (validate: article-instructions) is never served.
+
+const RETIRED = ["deprecated", "withdrawn"];
+const SEARCHED_TEXT = 20000; // characters of an article's text that search_articles looks in
+
+/** The status of an entity ("" when none is set), or null for what isn't one (a module, an external term). */
+function statusOfKey(k) {
+  const t = V.terms.get(k);
+  if (t) return t.status || "";
+  const i = O.items.get(k);
+  if (i) return i.status || (i.deprecated ? "deprecated" : "");
+  return null;
+}
+
+const agentText = (a) => articleText(V, O, A.index, a.id, A.texts[a.path]).text;
+
+/** Whether agents may read the article, with these statuses of its main subject served (retired ones always). */
+function servedArticle(a, statuses) {
+  if (!a.main) return true;
+  const s = statusOfKey(a.main);
+  if (s !== null && !statuses.includes(s) && !RETIRED.includes(s)) return false;
+  if (!("withheld" in a)) a.withheld = injection([a.title, a.summary, ...a.aliases, agentText(a)].join("\n")); // kept: the index is loaded once
+  return !a.withheld;
+}
+
+/** What an agent is told about an article whose main subject isn't approved, or "". */
+function articleNotice(a) {
+  const s = a.main ? statusOfKey(a.main) : null;
+  if (s === "draft") return `Its main subject, ${nameOfAny(a.main)}, is a draft: not yet approved, so it may still change.`;
+  if (RETIRED.includes(s)) return `Its main subject, ${nameOfAny(a.main)}, is ${s}: what it explains is no longer to be used.`;
+  return "";
+}
+
+function articleBrief(a) {
+  const out = { id: a.id, title: a.title, summary: a.summary, about: a.about.map((k) => ({ iri: k, name: nameOfAny(k) })),
+    lang: a.lang, module: moduleOfArticle(V, O, a) };
+  if (staleOf(a.id)) out.stale = staleOf(a.id);
+  const note = articleNotice(a);
+  if (note) out.notice = note;
+  return out;
+}
+
+/** The articles about an entity, for get_term: {main: {id, title, summary, stale?}, more: [{id, title}], mentioned_in:
+ * how many others link to it or mention it}, or null when none does. */
+export function articlesAbout({ key, statuses }) {
+  if (!A) return null;
+  const f = articlesFor(A.index, key);
+  const served = (id) => servedArticle(A.byId.get(id), statuses);
+  const main = f.main && served(f.main) ? A.byId.get(f.main) : null;
+  const more = f.about.filter(served).map((id) => ({ id, title: A.byId.get(id).title }));
+  const mentioned = f.mentions.filter(served).length;
+  if (!main && !more.length && !mentioned) return null;
+  return { ...(main ? { main: { id: main.id, title: main.title, summary: main.summary, ...(staleOf(main.id) ? { stale: staleOf(main.id) } : {}) } } : {}),
+    more, mentioned_in: mentioned };
+}
+
+/** Articles that match `text` (titles, other names, headings, then summaries and text), best first. about: an entity's
+ * key (only articles about it); module: a module's id. [article brief + matched]. */
+export function searchArticles({ text, about = "", module = "", statuses, limit = 10 }) {
+  if (!A) return [];
+  const keep = A.index.articles.filter((a) => servedArticle(a, statuses) && (!about || a.about.includes(about))
+    && (!module || moduleOfArticle(V, O, a) === module));
+  const byId = new Map(keep.map((a) => [a.id, a]));
+  const candidates = keep.map((a) => [a.id, [a.title, ...a.aliases, ...a.headings.filter((h) => h !== a.title)], a.id,
+    [a.summary, agentText(a).slice(0, SEARCHED_TEXT)].join("\n")]);
+  const hits = String(text || "").trim() ? rank(text, candidates, (id) => byId.get(id).title, limit)
+    : keep.slice(0, limit).map((a) => ({ key: a.id, tier: 0, via: "" })); // no words: the articles about it, by path
+  return hits.map((h) => ({ ...articleBrief(byId.get(h.key)),
+    ...(h.via ? { matched: h.tier === 6 ? "in the text" : h.tier === 4 ? "its path" : `heading or other name: ${h.via}` } : {}) }));
+}
+
+/** One article for an agent: {id, title, about: [{iri, name, curie}], lang, updated, stale?, notice?, text: Markdown
+ * (articles.js articleText)}, or {error} when there is none or it isn't served. */
+export function articleForAgent({ id, statuses }) {
+  if (!A) return { error: "This vocabulary has no articles." };
+  const want = String(id || "").trim().replace(/\.md$/i, "").replace(/^\/+/, "");
+  const a = A.byId.get(want) || A.index.articles.find((x) => x.path === id || x.path.endsWith("/" + want + ".md")
+    || A.url[x.id] === want || A.url[x.id] === want + ".html");
+  if (!a) return { error: `There is no article '${id}'.` };
+  if (!servedArticle(a, statuses)) {
+    return { error: a.withheld ? `The article '${a.id}' is withheld: ${a.withheld}.` : `The article '${a.id}' is about a draft. Ask with include_drafts to read it.` };
+  }
+  const out = { ...articleBrief(a), about: a.about.map((k) => ({ iri: k, name: nameOfAny(k), curie: curieOf(V, k) })) };
+  if (updated(a.id)) out.updated = updated(a.id).slice(0, 10);
+  if (A.url[a.id]) out.page = site ? site + A.url[a.id] : A.url[a.id];
+  out.text = agentText(a);
+  return out;
+}
+
+/** For the context packs: {key: {id, title}} of the served main articles. */
+export function mainArticles({ statuses }) {
+  const out = {};
+  const seen = new Set(); // a term's main article is the first about it (articlesFor), served or not
+  if (A) for (const a of A.index.articles) {
+    if (!a.main || seen.has(a.main)) continue;
+    seen.add(a.main);
+    if (servedArticle(a, statuses)) out[a.main] = { id: a.id, title: a.title };
+  }
+  return out;
 }
