@@ -165,13 +165,14 @@ def test_cut():
 
 
 def test_the_packs_name_each_terms_main_article(server, project, tmp_path):
-    pack = tool(server, "get_context_pack", module="shipping")
-    line = next(x for x in pack["text"].splitlines() if x.startswith("- **Euro pallet**"))
-    assert line.endswith("Article: Euro pallets in practice (get_article shipping/euro-pallet, or "
-                         "https://mluttikh.github.io/acme-logistics-demo/a/shipping/euro-pallet.md).")
+    part = "shipping--terms--shipping-unit"  # the module is too big for one pack: the branch with the containers
+    pack = tool(server, "get_context_pack", module="shipping", part=part)
+    line = next(x for x in pack["text"].splitlines() if x.startswith("- **Container**"))
+    assert line.endswith("Article: Decision: one term per container size (get_article shipping/two-container-terms, "
+                         "or https://mluttikh.github.io/acme-logistics-demo/a/shipping/two-container-terms.md).")
     assert ARTICLES_NOTICE in pack["text"].split("\n\n")[1] and ARTICLES_NOTICE in pack["data"]["notice"]
-    entry = next(t for t in pack["data"]["terms"] if t["name"] == "Euro pallet")
-    assert entry["article"]["title"] == "Euro pallets in practice"
+    entry = next(t for t in pack["data"]["terms"] if t["name"] == "Container")
+    assert entry["article"]["title"] == "Decision: one term per container size"
     assert "Containers, again" not in pack["text"] and "Drones" not in pack["text"]
     with_drafts = tool(server, "get_context_pack", module="shipping", include_drafts=True, max_chars=200000)
     assert "(get_article shipping/drones" in with_drafts["text"]
@@ -180,4 +181,4 @@ def test_the_packs_name_each_terms_main_article(server, project, tmp_path):
     from termloom.site import SiteBuilder
 
     SiteBuilder(load_project(load_config(project)), tmp_path / "site").build()
-    assert (tmp_path / "site/packs/shipping.md").read_text(encoding="utf-8") == pack["text"]
+    assert (tmp_path / f"site/packs/{part}.md").read_text(encoding="utf-8") == pack["text"]

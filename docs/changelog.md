@@ -5,14 +5,33 @@ when they do.
 
 ## Unreleased
 
+## 0.4.0 (2026-12-15)
+
+Articles: Markdown pages that explain terms at more length than a definition can, with pictures,
+formulas, diagrams and footnotes, linked to the terms they are about. The definition stays the
+authority: an article explains it, a change to one is minor, and when a term it explains changes, the
+article says it may be out of date until someone checks it. Write them in the editor, with a live
+preview and `[[` to link a term, or in Obsidian (`termloom vault`), or on GitHub. The website gives each
+article a page and shows it on its main term's page; AI assistants find them through `termloom mcp` and
+read one only when they ask for it. Articles are a preview: what they can do may still change.
+
+Upgrading from 0.3: nothing in the files changes, and a project without an `articles/` folder works as
+before. To get articles, change the default `termloom~=…` in `.github/workflows/*.yml` to
+`termloom~=0.4.0` (or set the repository variable `TERMLOOM_SPEC`), add an `articles/` folder, and run
+`termloom codeowners` so each module's steward owns its articles. Obsidian users: run `termloom vault`,
+which adds two lines to `.gitignore`.
+
 ### Added
 
 - **Articles.** Markdown pages about the terms, in the `articles/` folder: their front matter says which
   terms they explain (`about`), `[[wikilinks]]` link terms and other articles, and they can have
   pictures, formulas (LaTeX), Mermaid diagrams, callouts and footnotes. `termloom validate` checks them:
   what they are about, their links and pictures, deprecated terms, formulas, and text addressed to an
-  AI assistant. A change to an article is a minor change. A preview: what articles can do may still change. See [Write articles](guides/stewards/articles.md) and the new settings `articles.path`
-  and `articles.mermaid`.
+  AI assistant. A change to an article is a minor change. A preview: what articles can do may still
+  change. See [Write articles](guides/stewards/articles.md) and the new settings `articles.path` and
+  `articles.mermaid`. Once a project has an `articles/` folder, `termloom codeowners` gives each
+  module's steward its `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says
+  CODEOWNERS is out of date.
 - **Articles on the website.** Each article has a page (`a/<path>.html`, with its Markdown next to it),
   and the page of its main subject shows it, folded after its first part, under *Article · not part of
   the definition*; other terms' pages list the articles about them or that mention them. *Articles* in
@@ -51,9 +70,14 @@ when they do.
 - **Articles to look at.** The editor's Workspace has two more *To do* cards: articles that may be out of
   date, and names articles use that aren't terms (a `[[link]]` that leads nowhere, or bold in more than one
   article), with *Add as a term*.
-  Once a project has an `articles/` folder, `termloom codeowners` gives each module's steward its
-  `articles/<module>/` folder: run it again, or the *Ontology checks* workflow says CODEOWNERS is out of
-  date.
+
+### Fixed
+
+- **`termloom edit` could stay at "Loading the vocabulary…".** The browser fetches the editor's modules
+  all at once, and the local server reset the connections beyond the fifth waiting one. It now takes many
+  at once, as does `termloom serve`.
+- **`termloom edit` could stop when it opened.** Two requests that both needed the checks engine for the
+  first time could start it at the same moment, which ends the process. They now take turns.
 
 ## 0.3.0 (2026-12-13)
 

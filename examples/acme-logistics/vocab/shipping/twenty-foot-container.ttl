@@ -9,7 +9,7 @@ acme:twenty-foot-container
         "Twintigvoetscontainer"@nl ;
     skos:altLabel "20ft container"@en,
         "TEU"@en ;
-    skos:definition "A container 20 feet long, equal to one twenty-foot equivalent unit (TEU)."@en,
+    skos:definition "A container 20 feet (6.06 m) long on the outside, counted as one twenty-foot equivalent unit (TEU)."@en,
         "Een container van 20 voet lang, gelijk aan één TEU."@nl ;
     skos:broader acme:container ;
     skos:inScheme acme:shipping ;

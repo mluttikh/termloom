@@ -678,9 +678,18 @@ def make_handler(editor: LocalEditor, port: int):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    """A local server for a browser that asks for many files at once: the editor is some 60 JavaScript modules,
+    which a browser fetches in parallel. With socketserver's queue of 5 waiting connections, the rest were reset
+    and a page could stay at "Loading the vocabulary…"."""
+
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def serve(config: Config, port: int = 8001, open_browser: bool = True, term: str = "") -> None:
     editor = LocalEditor(config)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(editor, port))
+    server = Server(("127.0.0.1", port), make_handler(editor, port))
     url = f"http://127.0.0.1:{port}/edit/" + (f"#term={term}" if term else "")
     print(f"Editor for {config.title} at {url}  (Ctrl+C to stop)")
     print("Changes are saved straight into the project's files; commit them with Git as usual.")

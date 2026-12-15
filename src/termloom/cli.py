@@ -6,7 +6,6 @@ import argparse
 import functools
 import http.server
 import os
-import socketserver
 import sys
 import webbrowser
 from pathlib import Path
@@ -624,9 +623,11 @@ def cmd_serve(args) -> int:
     out = _build(args)
     if not out:
         return 1
+    from .editing import Server
+
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("127.0.0.1", args.port), handler) as httpd:
+    Server.allow_reuse_address = True
+    with Server(("127.0.0.1", args.port), handler) as httpd:
         url = f"http://127.0.0.1:{args.port}/index.html"
         print(f"Serving {out} at {url}  (Ctrl+C to stop)")
         if not args.no_browser:

@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from functools import cache
 from pathlib import Path
 
@@ -106,20 +107,29 @@ class Module:
         self.name = name
         self.v8 = None
         self.process: subprocess.Popen | None = None
+        # One call at a time: a module keeps what a call loaded, and a server (termloom edit) answers in threads.
+        self.lock = threading.RLock()
         if os.environ.get("TERMLOOM_ENGINE") != "node":
-            try:
-                from py_mini_racer import MiniRacer
-            except ImportError:
-                MiniRacer = None
-            if MiniRacer is not None:
-                self.v8 = MiniRacer()
-                self.v8.eval(bundle(name) + f"""
+            with _STARTING:  # V8 aborts the process when two threads start an engine at once
+                self._start_v8(name)
+
+    def _start_v8(self, name: str) -> None:
+        try:
+            from py_mini_racer import MiniRacer
+        except ImportError:
+            return  # Node.js instead, at the first call
+        self.v8 = MiniRacer()
+        self.v8.eval(bundle(name) + f"""
 function __call(fn, input) {{
   const out = __m_{name}[fn](JSON.parse(input));
   return out === undefined ? "null" : JSON.stringify(out);
 }}""")
 
     def call(self, fn: str, arg):
+        with self.lock:
+            return self._call(fn, arg)
+
+    def _call(self, fn: str, arg):
         text = json.dumps(arg, ensure_ascii=False)
         if self.v8 is not None:
             from py_mini_racer import JSEvalException
@@ -163,13 +173,16 @@ function __call(fn, input) {{
 
 
 _MODULES: dict[str, Module] = {}
+_STARTING = threading.Lock()  # around starting V8: see Module
+_LOADING = threading.Lock()  # around module(): one Module per name, also when threads ask at once
 
 
 def module(name: str) -> Module:
     """The editor's module `name`, loaded (kept for the run)."""
-    if name not in _MODULES:
-        _MODULES[name] = Module(name)
-    return _MODULES[name]
+    with _LOADING:
+        if name not in _MODULES:
+            _MODULES[name] = Module(name)
+        return _MODULES[name]
 
 
 @atexit.register
