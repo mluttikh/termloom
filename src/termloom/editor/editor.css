@@ -451,6 +451,8 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 .ed-usage-rules { margin: 0 0 6px; padding-left: 1.4em; }
 .ed-usage-rules li { margin-bottom: 6px; }
 .ed-usage-meta { display: flex; gap: 10px; align-items: center; justify-content: flex-end; font-size: 0.8rem; }
+.ed-other-facts { margin-top: 14px; }
+.ed-other-facts h3 { font-size: 0.95rem; margin: 0; }
 .ed-source-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; }
 .ed-usage-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ed-usage-count.long { color: var(--warn); }

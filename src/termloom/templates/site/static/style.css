@@ -449,6 +449,10 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .entity details.ref-fold > summary::before { content: "▸"; color: var(--muted); }
 .entity details.ref-fold[open] > summary::before { content: "▾"; }
 .entity details.ref-fold > summary h2 { margin: 0; }
+.more-facts { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 18px; margin: 0.8em 0 0; font-size: 0.93rem; }
+.more-facts dt { color: var(--muted); }
+.more-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .more-facts { grid-template-columns: 1fr; gap: 2px; } .more-facts dd { margin-bottom: 8px; } }
 @media (max-width: 860px) { .entity .card-top { padding: 14px 14px 4px; } }
 
 /* articles (article.html, and the article section of a term page: page.js articlesHtml) */

@@ -563,7 +563,9 @@ several broader ones. The tree stays quick with tens of thousands of terms.
 
 **The Turtle of a term or class.** *Technical details* at the bottom of a form (or *Show the Turtle*
 in ⌘K) shows its file as it will be saved, updated while you type. It is read-only; change the
-file itself for anything the form can't do.
+file itself for anything the form can't do. Above it, for a term, *Other facts* lists what the file says
+that the form has no field for (as the term's page does: see [Other facts](publishing.md#other-facts));
+its line says how many there are. Saving keeps them as they are.
 
 ## Undo saved changes
 

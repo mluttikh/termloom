@@ -29,7 +29,7 @@ import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, map
 import { $, h, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
-import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, PAGE_KINDS, termTexts } from "./page.js";
+import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, moreHtml, PAGE_KINDS, termTexts } from "./page.js";
 import { oneSided, whereWords } from "./contrasts.js";
 import { definitionHelp } from "./define.js";
 import { setupArticles, articlesOn, isArticleFile, overlayArticle, loadStale, articleRows, drawArticleRow, articleHits, renderArticles,
@@ -92,7 +92,7 @@ function sectionIndex() {
   const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const targets = heads.map((hd) => {
     const sec = hd.closest(".ed-section");
-    const label = [...(hd.querySelector("h2") || hd).childNodes].filter((n) => !n.classList?.contains("ed-help")) // not "How this works"
+    const label = [...(hd.querySelector("h2") || hd).childNodes].filter((n) => !n.classList?.contains("ed-help") && !n.classList?.contains("ed-fold-sum")) // not "How this works" or what it holds
       .map((n) => n.textContent).join("").replace(/^[▸▾\s]+/, "").trim();
     if (!sec.id) sec.id = slug(label);
     return { sec, label };
@@ -2001,11 +2001,21 @@ function renderForm() {
     field("Replaced by", "The term to use instead.", picker(form, "replacedBy", { single: true, ro }), "replacedBy"));
 
   const source = h("pre", { class: "ed-source" });
+  // What the form has no field for, as the page lists it under "Other facts": kept as the file has it.
+  const known = !form.isNew && V.terms.has(form.iri) ? entity(V, O, form.iri) : null;
+  let more = null;
+  const facts = known ? known.more.reduce((s, m) => s + m.values.length, 0) : 0;
+  if (facts) {
+    more = h("div", { class: "ed-other-facts" });
+    more.innerHTML = moreHtml(known, pageCtx(), { bare: true });
+    more.append(h("p", { class: "ed-hint" }, "The form has no field for these: they stay as they are when you save. To change one, edit the file."));
+  }
   const sourceBox = h("details", { class: "ed-section", ontoggle: updateFormState },
-    h("summary", {}, h("strong", {}, "Technical details")),
+    h("summary", {}, h("strong", {}, "Technical details"), more ? h("span", { class: "ed-fold-sum" }, ` ${facts} other fact${facts === 1 ? "" : "s"}`) : null),
     h("div", { class: "ed-grid2", style: "margin-top:12px" },
       field("Identifier", form.isNew ? "Part of the term's web address; can't be changed later." : "Part of the term's web address.", idInput, "id"),
       field("File", "", h("input", { class: "ed-input", value: editor.file.path || "(new file)", disabled: true }))),
+    more,
     h("span", { class: "ed-hint", style: "margin-top:10px" }, "The file as it will be saved (Turtle):"), source);
   editor.source = source;
   editor.sourceBox = sourceBox;

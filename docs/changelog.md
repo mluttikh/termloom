@@ -23,6 +23,15 @@ when they do.
   mode on the website has a *Sources* field (`- Add source: "..."` in a list of changes), and spreadsheets
   a `sources` column, one per line, when a term has sources. A change to one is minor. In the demo, Euro
   pallet's sources.
+- **Other facts, and Member of.** A term's page lists everything else its file says about it under
+  *Other facts* (folded, at the bottom): `dcterms:created`, a SKOS-XL label, a property of your own, each
+  by name (from a list of common properties, then its label in an external ontology or your files, then
+  its short form), with terms and classes linked and dates written out. The editor's form lists them in
+  *Technical details*, which says how many there are; the page's `.json`, `llms-full.txt` and
+  `termloom mcp`'s `get_term` have them (`more`), and their texts are checked for instructions to AI
+  assistants. A group of terms (`skos:Collection`, `skos:OrderedCollection`) shows on each member's page
+  as *Member of: Load carriers* (`memberOf` in the `.json`); it was *Mentioned by acme:load-carriers*. In
+  the demo: the group Load carriers, and the date Pallet was first defined.
 - **Search-only names.** A term can have names that searches find it by but pages never show: *palet*
   for *Pallet*, an old spelling, a word people use that isn't right as a name (`skos:hiddenLabel`). The
   editor's form has *Search-only names* under *Other names* from the thesaurus stage on, or when a term

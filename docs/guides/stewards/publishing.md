@@ -17,7 +17,9 @@ The website has:
   each picture on a page of its own, with an SVG file to download and the same picture as Mermaid;
 - a page per term, class, property and individual, the same page as the editor's Read mode: names in
   all languages, definition, a summary in plain words, examples, connections (with a picture of
-  them, and the picture in words), what uses it, its history on GitHub, and the feedback buttons;
+  them, and the picture in words), the groups it is a member of, what uses it, its history on GitHub,
+  *Other facts* (everything else its file says about it, such as `dcterms:created` or a property of
+  your own, by name: [below](#other-facts)), and the feedback buttons;
 - a search box that finds as the editor does: names, other names and other languages, with a typo,
   and definitions. It loads only the parts of the index a search needs, so it stays quick on a site of
   tens of thousands of terms; it also works when the site is opened from disk;
@@ -77,6 +79,21 @@ zoom; click a dot to see what it is and what it is connected to, double-click to
 keyboard: Tab to it and press Enter for the most connected one, then Right and Left go through its
 connections one by one and Enter goes to the one said. Under it, *What needs attention, in words* lists
 the ones on their own, without a definition and not approved yet, each linked to its page.
+
+### Other facts
+
+A term's page shows what termloom has a field for in its own sections. Everything else its file says
+about it is listed under *Other facts*, folded, at the bottom: one line per property, with its name and
+its values. The name comes from termloom's list of common properties (Dublin Core, SKOS, OWL, PROV,
+DCAT, schema.org), then from the label the property has in an [external ontology](../engineers/external.md)
+or in your files, and otherwise from its short form (`ex:loadLimit`). A value that is a term or class
+links to its page; a date reads as *4 March 2019*; a text in another language than the page's is left
+out when there is one in the page's language. Search-only names and notes for editors aren't listed:
+they aren't meant for the page. The page's `.json`, `llms-full.txt` and `termloom mcp`'s `get_term` have
+the same facts.
+
+A group of terms (a `skos:Collection` or `skos:OrderedCollection`, in a file of the module) is shown on
+each member's page as *Member of*, by the group's name.
 
 ## Previews of pull requests
 

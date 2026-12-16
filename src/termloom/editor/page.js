@@ -152,6 +152,8 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     for (const m of index.into.get(key) || []) if (!mentioned.has(m.iri + " " + m.field)) mentioned.set(m.iri + " " + m.field, { iri: m.iri, field: m.field });
     const by = new Map(order([...new Set([...mentioned.values()].map((m) => m.iri))]).map((k, i) => [k, i]));
     d.mentionedIn = [...mentioned.values()].sort((a, b) => by.get(a.iri) - by.get(b.iri) || (a.field < b.field ? -1 : 1));
+    d.memberOf = order(groupsOf(O, key));
+    d.more = moreAbout(V, O, key, lang);
   } else {
     d.terms = order(iris(CONCEPT_LINK));
     if (kind === "class") Object.assign(d, classFacts(V, O, key, order));
@@ -283,6 +285,84 @@ function membersIndex(O, k) {
   });
 }
 
+const SKOSXL = "http://www.w3.org/2008/05/skos-xl#";
+// SKOS-XL: a label as a thing of its own, with its text in skosxl:literalForm
+const literalForm = (g, x) => g.objects(x, SKOSXL + "literalForm").find((o) => o.t === "lit");
+
+// What a term's page shows in its own sections (or, for search-only names and notes for editors, on purpose
+// not at all): "Other facts" lists every other statement about it.
+const TERM_SHOWN = new Set([SKOS("prefLabel"), SKOS("altLabel"), SKOS("hiddenLabel"), SKOS("definition"), SKOS("scopeNote"), SKOS("example"),
+  USAGE_NOTE, SKOS("note"), SKOS("historyNote"), SKOS("changeNote"), SKOS("editorialNote"), NS.dcterms + "source", SKOS("broader"),
+  SKOS("narrower"), SKOS("related"), SKOS("inScheme"), SKOS("topConceptOf"), SKOS("notation"), ...Object.keys(LINK_KINDS), NS.adms + "status",
+  DEPRECATED, REPLACED_BY, NS.dcat + "contactPoint", SKOSXL + "hiddenLabel"]);
+
+/** Names for the properties people meet in vocabularies, for "Other facts"; others are named by
+ * their label in the external ontologies or the files, or else by their short form (Ontology.name). */
+export const PROPERTY_NAMES = Object.fromEntries(Object.entries({
+  [RDF_TYPE]: "Also a", [RDFS("label")]: "Label",
+  [SKOSXL + "prefLabel"]: "Name (SKOS-XL)", [SKOSXL + "altLabel"]: "Other name (SKOS-XL)", [RDFS("comment")]: "Comment", [RDFS("isDefinedBy")]: "Defined by",
+  [SKOS("semanticRelation")]: "Linked to", [SKOS("mappingRelation")]: "Mapped to",
+  [OWL("sameAs")]: "Same as", [OWL("versionInfo")]: "Version", [OWL("equivalentClass")]: "Same class as",
+  [NS.dcterms + "title"]: "Title", [NS.dcterms + "description"]: "Description", [NS.dcterms + "creator"]: "Created by",
+  [NS.dcterms + "contributor"]: "Contributors", [NS.dcterms + "publisher"]: "Publisher", [NS.dcterms + "created"]: "Created",
+  [NS.dcterms + "modified"]: "Changed", [NS.dcterms + "issued"]: "Published", [NS.dcterms + "date"]: "Date",
+  [NS.dcterms + "identifier"]: "Identifier", [NS.dcterms + "subject"]: "Subject", [NS.dcterms + "license"]: "Licence",
+  [NS.dcterms + "rights"]: "Rights", [NS.dcterms + "rightsHolder"]: "Rights holder", [NS.dcterms + "language"]: "Language",
+  [NS.dcterms + "isPartOf"]: "Part of", [NS.dcterms + "hasPart"]: "Has part", [NS.dcterms + "references"]: "Refers to",
+  [NS.dcterms + "isReferencedBy"]: "Referred to by", [NS.dcterms + "replaces"]: "Replaces", [NS.dcterms + "conformsTo"]: "Conforms to",
+  [NS.dcterms + "type"]: "Type", [NS.dcterms + "coverage"]: "Coverage", [NS.dcterms + "spatial"]: "Place", [NS.dcterms + "temporal"]: "Period",
+  [NS.dcterms + "audience"]: "Audience", [NS.dcterms + "bibliographicCitation"]: "Cite as", [NS.dcterms + "relation"]: "Related resource",
+  [NS.dcterms + "valid"]: "Valid", [NS.dcterms + "abstract"]: "Summary", [NS.dcterms + "alternative"]: "Other title",
+  [NS.dcat + "keyword"]: "Keyword", [NS.dcat + "theme"]: "Theme", [NS.dcat + "landingPage"]: "Web page",
+  "http://www.w3.org/ns/prov#wasDerivedFrom": "Derived from", "http://www.w3.org/ns/prov#wasAttributedTo": "Attributed to",
+  "http://www.w3.org/ns/prov#generatedAtTime": "Made on", "http://www.w3.org/ns/prov#wasRevisionOf": "Revision of",
+  "http://www.w3.org/ns/prov#hadPrimarySource": "Primary source", "http://www.w3.org/ns/prov#invalidatedAtTime": "No longer valid on",
+  "http://schema.org/name": "Name", "http://schema.org/description": "Description", "http://schema.org/url": "Web page",
+  "http://schema.org/image": "Picture", "http://schema.org/sameAs": "Same as", "http://schema.org/identifier": "Identifier",
+  "http://schema.org/termCode": "Code", "http://schema.org/inDefinedTermSet": "In term set", "http://schema.org/alternateName": "Other name",
+  "http://xmlns.com/foaf/0.1/page": "Web page", "http://xmlns.com/foaf/0.1/depiction": "Picture", "http://xmlns.com/foaf/0.1/homepage": "Home page",
+}).flatMap(([k, v]) => (k.startsWith("http://schema.org/") ? [[k, v], [k.replace("http:", "https:"), v]] : [[k, v]])));
+
+/** The groups (skos:Collection, skos:OrderedCollection) that name a term as a member. */
+function groupsOf(O, key) {
+  const g = O.g, s = node(key), out = [];
+  for (const x of g.subjects(SKOS("member"), s)) if (named(x)) out.push(x.v);
+  for (const [x, p] of g.pointingTo(s)) { // in an ordered group's list
+    if (p.v !== NS.rdf + "first" || x.t !== "bnode") continue;
+    const owner = O.ownerOf(x);
+    if (owner && g.objects(node(owner), SKOS("memberList")).length) out.push(owner);
+  }
+  return uniq(out);
+}
+
+/** Every statement about a term that no other part of its page shows: [{prop, name, values}], by name; a value
+ * is {key} for anything with an address (linked like the rest of the page), or {text, lang, type}. Values
+ * in another language than the page's are left out when the page's language (or the main one) has some. */
+function moreAbout(V, O, key, lang) {
+  const byProp = new Map();
+  for (const [, p, o] of O.g.about(node(key))) {
+    if (TERM_SHOWN.has(p.v) || (p.v === RDF_TYPE && o.v === SKOS("Concept"))) continue;
+    const form = o.t === "lit" ? null : literalForm(O.g, o); // a SKOS-XL label: its text
+    if (o.t === "bnode" && !form) continue; // a structure: in the file (Technical details)
+    const date = o.t === "lit" && (o.dt === NS.xsd + "date" || o.dt === NS.xsd + "dateTime") && day(o.v); // as the page's other dates
+    const value = form ? { text: form.v, lang: form.lang || "", type: "" } : o.t === "iri" ? { key: o.v } : date ? { text: date, lang: "", type: "", date: o.v }
+      : { text: o.v, lang: o.lang || "", type: o.dt && o.dt !== NS.xsd + "string" ? (V.s.datatypeNames?.[o.dt] || O.name(o.dt)) : "" };
+    (byProp.get(p.v) || byProp.set(p.v, []).get(p.v)).push(value);
+  }
+  const out = [];
+  for (const [prop, all] of byProp) {
+    const langs = new Set(all.map((x) => x.lang).filter(Boolean));
+    const shown = langs.has(lang) ? lang : langs.has(V.s.defaultLanguage) ? V.s.defaultLanguage : null;
+    const values = all.filter((x) => x.key || !x.lang || shown === null || x.lang === shown);
+    values.sort((a, b) => compareStrings(a.key ? nameOf(V, O, a.key, lang) : a.text, b.key ? nameOf(V, O, b.key, lang) : b.text));
+    const name = PROPERTY_NAMES[prop] || O.name(prop);
+    out.push({ prop, name, values, named: Boolean(PROPERTY_NAMES[prop]) || (name !== prop && name !== curie(V, prop)) });
+  }
+  // by name; those known only by their short form or address after the rest
+  out.sort((a, b) => Number(b.named) - Number(a.named) || compareStrings(a.name.toLowerCase(), b.name.toLowerCase()) || compareStrings(a.prop, b.prop));
+  return out.map(({ named: _, ...m }) => m);
+}
+
 // Statements that the page shows in their own sections, so "Used by" leaves them out.
 const SHOWN = new Set([RDF_TYPE, SKOS("broader"), SKOS("narrower"), SKOS("related"), CONCEPT_LINK, RDFS("subClassOf"), RDFS("subPropertyOf"),
   RDFS("domain"), OWL("disjointWith"), OWL("members"), OWL("inverseOf"), OWL("equivalentProperty"), OWL("propertyDisjointWith"),
@@ -301,6 +381,7 @@ function usedBy(V, O, key, kind, order) {
     if (SHOWN.has(p.v) && x.t === "iri") continue;
     const owner = x.t === "bnode" ? O.ownerOf(x) : x.v;
     if (!owner) continue;
+    if (kind === "term" && (p.v === SKOS("member") || (x.t === "bnode" && p.v === NS.rdf + "first" && g.objects(node(owner), SKOS("memberList")).length))) continue; // "Member of"
     if (shapeNs && owner.startsWith(shapeNs)) add("Checked by the SHACL rules", owner);
     else if (p.v === RDFS("range")) add("The value of", owner);
     else if (p.v === REPLACED_BY) add("Replaces", owner);
@@ -382,6 +463,11 @@ export function nameOf(V, O, v, lang = V.s.defaultLanguage) {
   if (V.terms.has(v)) return V.label(v, lang);
   const item = O.items.get(v);
   if (item && item.labels[lang]) return item.labels[lang];
+  if (!item) { // a group (skos:Collection) or anything else the files name with skos:prefLabel
+    const names = O.g.objects(node(v), SKOS("prefLabel")).filter((o) => o.t === "lit");
+    const found = names.find((o) => o.lang === lang) || names.find((o) => o.lang === V.s.defaultLanguage) || names[0];
+    if (found) return found.v;
+  }
   return O.name(v);
 }
 
@@ -565,6 +651,7 @@ export function pageHtml(d, ctx) {
       : list(d.narrower);
     out.push(`<div class="grid3"><div><h3>Broader</h3>${list(d.broader, "Top term of its module")}</div><div><h3>Narrower</h3>${narrower}</div><div><h3>Related</h3>${list(d.related)}</div></div>`);
     if (d.classes.length) out.push(`<p>${label("Modelled as class", links(d.classes))}</p>`);
+    if (d.memberOf && d.memberOf.length) out.push(`<p>${label("Member of", links(d.memberOf))}</p>`);
     const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
     if (plain.length) out.push(`<p>${label("Mentioned in", plain.map((m) => (m.field === "scope" ? "the scope note of " : "a usage rule of ") + link(m.iri)).join(", "))}</p>`);
@@ -615,6 +702,8 @@ export function pageHtml(d, ctx) {
   const before = Object.keys(d.history).length ? textsIn(d.history) : "";
   if (ctx.history || before) out.push(historyHtml(ctx.history || [], ctx.historyMore, before));
 
+  if (d.more && d.more.length) out.push(moreHtml(d, ctx));
+
   out.push('<details class="expert"><summary>Technical details</summary>'
     + `<p>${label("Identifier", `<code class="iri">${esc(d.key)}</code>`)} <button type="button" class="copy js-only" data-copy="${esc(d.key)}">Copy</button></p>`
     + `<p>${label("Short form", `<code>${esc(curie(V, d.key))}</code>`)}${ctx.file ? ` · ${label("File", `<code>${esc(ctx.file)}</code>`)}` : ""}</p>`
@@ -623,6 +712,18 @@ export function pageHtml(d, ctx) {
     + "</details>");
   out.push("</div>");
   return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
+}
+
+/** "Other facts", folded: every statement no other part of the page shows, as name and values. */
+export function moreHtml(d, ctx, { bare = false } = {}) {
+  const { link, langAttr, lang } = kit(d, ctx);
+  const value = (x) => (x.key ? link(x.key)
+    : `<span${x.lang && x.lang !== lang ? langAttr(x.lang) : ""}>${esc(x.text)}</span>${x.type ? ` <span class="muted small">(${esc(x.type)})</span>` : ""}`);
+  const n = d.more.reduce((s, m) => s + m.values.length, 0);
+  const title = "Other facts";
+  const facts = `<dl class="more-facts">${d.more.map((m) => `<dt title="${esc(m.prop)}">${esc(m.name)}</dt><dd>${m.values.map(value).join(", ")}</dd>`).join("")}</dl>`;
+  if (bare) return `<h3>${title}</h3>${facts}`; // the editor's form: in its Technical details
+  return `<details class="ref-fold more"><summary><h2>${title}</h2> <span class="muted small">${n}</span></summary>${facts}</details>`;
 }
 
 /** The articles about an entity (articles.js articlesFor, made into links by the caller), between how to use it and
@@ -749,6 +850,8 @@ export function entityJson(d, { V, O, page = "" }) {
   const names = (k) => nameOf(V, O, k, lang);
   if (rest.notConfusedWith) rest.notConfusedWith = rest.notConfusedWith.map((x) => ({ iri: x.key, name: names(x.key), from: x.from.map((f) => whereWords(f.field, names(f.iri))) }));
   if (rest.mentionedIn) rest.mentionedIn = rest.mentionedIn.map((m) => ({ iri: m.iri, name: names(m.iri), field: m.field }));
+  if (rest.memberOf) rest.memberOf = rest.memberOf.map((k) => ({ iri: k, name: names(k) }));
+  if (rest.more) rest.more = rest.more.map((m) => ({ ...m, values: m.values.map((x) => (x.key ? { iri: x.key, name: names(x.key) } : x)) }));
   rest.experts = rest.experts.map((x) => x.handle);
   if (!rest.experts.length) delete rest.experts;
   if (d.module && d.module.steward) rest.stewards = [d.module.steward];
@@ -778,6 +881,8 @@ export function entityText(d, { V, O, page = "" }) {
   if (sources.length) lines.push(`${sources.length === 1 ? "Source" : "Sources"}: ${sources.map((x) => x.url || x.text).join("; ")}.`);
   for (const x of d.notes[lang] || d.notes[V.s.defaultLanguage] || []) lines.push(`Note: ${x.replace(/\s*\n\s*/g, " ")}`);
   for (const x of d.history[lang] || d.history[V.s.defaultLanguage] || []) lines.push(`History: ${x.replace(/\s*\n\s*/g, " ")}`);
+  if (d.memberOf && d.memberOf.length) lines.push(`Member of: ${d.memberOf.map(name).join(", ")}.`);
+  for (const m of d.more || []) lines.push(`${m.name}: ${m.values.map((x) => (x.key ? name(x.key) : x.text.replace(/\s*\n\s*/g, " "))).join("; ")}`);
   const apart = [...d.nonExamples, ...(d.notConfusedWith || []).map((x) => x.key)];
   if (apart.length) lines.push(`Not to be confused with: ${apart.map(name).join(", ")}.`);
   if (d.deprecated) lines.push(`Deprecated${d.replacedBy ? `; use ${name(d.replacedBy)} instead` : ""}.`);

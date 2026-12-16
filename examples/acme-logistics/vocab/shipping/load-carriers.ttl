@@ -1,0 +1,11 @@
+@prefix acme: <https://example.org/acme/def/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+acme:load-carriers
+    a skos:Collection ;
+    skos:prefLabel "Load carriers"@en,
+        "Ladingdragers"@nl ;
+    skos:definition "The things goods are stacked on or packed in for transport, as the warehouse system lists them."@en ;
+    skos:member acme:container,
+        acme:euro-pallet,
+        acme:pallet .
