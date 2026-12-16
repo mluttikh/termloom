@@ -285,3 +285,33 @@ def test_phrasings_are_checked(project_dir):
     [repeated] = [i for i in issues if i.severity == "warning"]
     assert '"Which drivers are there?" is a wording of both "Which vehicles are there?" and "Which drivers' \
         in repeated.message
+
+
+def test_skos_quality_checks_after_qskos(config):
+    def extend(term, more):
+        path = config.root / f"vocab/fleet/{term}.ttl"
+        path.write_text(path.read_text()[:-3] + f" ;\n    {more} .\n")
+
+    extend("truck", "skos:related t:van")  # siblings: both kinds of Vehicle
+    extend("van", "skos:exactMatch <https://www.wikidata.org/wiki/Q193468> ; "
+                  "skos:broadMatch <https://www.wikidata.org/wiki/Q193468> ; skos:closeMatch t:driver")
+    extend("driver", 'skos:altLabel "  "@en, "chauf\\nfeur"@en ; skos:note "Has a licence.\\u0007"@en ; '
+                     'skos:historyNote "Two lines\\nare fine in a note."@en')
+    add_concept(config, ConceptSpec(label="Articulated lorry", module="fleet", definition="A truck in two parts.",
+                                    broader=["truck", "vehicle"]))
+    found = {(i.rule, i.severity, i.message) for i in validate(load_project(config))
+             if i.rule in ("empty-text", "mapping-clash", "mapping-inside", "redundant-broader", "related-siblings")}
+    said = sorted((r, s, m.split(": ", 1)[1]) for r, s, m in found)
+    assert said == [
+        ("empty-text", "error", "has a note (en) with an invisible control character: 'Has a licence.␣'. Retype it."),
+        ("empty-text", "error", "has a synonym (en) with an invisible control character or a line break: 'chauf␣feur'. Retype it."),
+        ("empty-text", "error", "has an empty synonym (en). Remove it, or write it."),
+        ("mapping-clash", "error", "has https://www.wikidata.org/wiki/Q193468 both as an exact match and as a broader match. "
+                                   "It can't be the same and different; keep one."),
+        ("mapping-inside", "warning", "has Driver, in the same module, as a close match. Matches link to other vocabularies; "
+                                      "inside a module, use related terms."),
+        ("redundant-broader", "warning", "has Vehicle as a broader term, but Vehicle is above it already, through Truck. "
+                                         "Remove the direct link."),
+        ("related-siblings", "info", "is related to Van, and both are kinds of Vehicle. Siblings are shown together already; "
+                                     "a related link between them helps only when people mix them up (then say so in the scope note)."),
+    ]

@@ -137,6 +137,36 @@
     "fix": "Keep either the related link or the hierarchy.",
     "where": "engine"
   },
+  "empty-text": {
+    "severity": "error",
+    "what": "A term's name, synonym, search-only name, definition, note or other text is empty or only spaces, or holds an invisible control character (or, in a name, a line break). From qSKOS's \"empty labels\" and \"unprintable characters\".",
+    "fix": "Remove the empty text, or retype the text without the character.",
+    "where": "engine"
+  },
+  "mapping-clash": {
+    "severity": "error",
+    "what": "A term has the same concept of another vocabulary both as an exact match and as a broader, narrower or related match. SKOS doesn't allow it: it can't be the same and different (S46).",
+    "fix": "Keep the one that is right.",
+    "where": "engine"
+  },
+  "mapping-inside": {
+    "severity": "warning",
+    "what": "A term has a match (exact, close, broader, narrower or related) to a term of the same module. Matches link to other vocabularies (qSKOS \"mapping relations misuse\").",
+    "fix": "Use broader or related terms instead; for an exact match, merge the two terms.",
+    "where": "engine"
+  },
+  "redundant-broader": {
+    "severity": "warning",
+    "what": "A term has a broader term that is above it already, through another of its broader terms (qSKOS \"hierarchical redundancy\").",
+    "fix": "Remove the direct link: the term stays under it through the other.",
+    "where": "engine"
+  },
+  "related-siblings": {
+    "severity": "info",
+    "what": "Two related terms have a broader term in common. The tree shows siblings together already, so the link rarely adds anything (qSKOS \"valueless associative relations\").",
+    "fix": "Keep it only when people mix the two up, and then say how they differ in the scope note; otherwise remove it.",
+    "where": "engine"
+  },
   "code-unique": {
     "severity": "error",
     "what": "Two terms have the same code (`skos:notation`) in the same code system, or, for codes in no system, in the same module. Data that stores the code couldn't tell which term it means.",

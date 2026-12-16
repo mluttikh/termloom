@@ -32,6 +32,13 @@ when they do.
   assistants. A group of terms (`skos:Collection`, `skos:OrderedCollection`) shows on each member's page
   as *Member of: Load carriers* (`memberOf` in the `.json`); it was *Mentioned by acme:load-carriers*. In
   the demo: the group Load carriers, and the date Pallet was first defined.
+- **Five SKOS quality checks**, after qSKOS: `empty-text` (an error: an empty or blank name, synonym,
+  definition or note, or one with an invisible control character, or a line break in a name),
+  `mapping-clash` (an error: the same concept as an exact match and as a broader, narrower or related
+  match), `mapping-inside` (a warning: a match to a term of the same module, where broader or related
+  belongs), `redundant-broader` (a warning: a broader term that is above the term already, through another
+  of its broader terms) and `related-siblings` (info: related terms with a broader term in common). With
+  `synonym-equals-name` and `search-name-equals-name`, the three kinds of name stay apart.
 - **Search-only names.** A term can have names that searches find it by but pages never show: *palet*
   for *Pallet*, an old spelling, a word people use that isn't right as a name (`skos:hiddenLabel`). The
   editor's form has *Search-only names* under *Other names* from the thesaurus stage on, or when a term

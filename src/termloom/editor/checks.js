@@ -345,6 +345,60 @@ function skosChecks(P, add) {
       }
     }
   }
+  qualityChecks(P, add, concepts, isConcept, ancestors);
+}
+
+// Texts that must say something: a term's names and notes (qSKOS "empty labels", "unprintable characters").
+const TERM_TEXTS = [[SKOS("prefLabel"), "name"], [SKOS("altLabel"), "synonym"], [SKOS("hiddenLabel"), "search-only name"],
+  [SKOS("definition"), "definition"], [SKOS("scopeNote"), "scope note"], [SKOS("example"), "example"], [NS.cmnsav + "usageNote", "usage rule"],
+  [SKOS("note"), "note"], [SKOS("historyNote"), "history note"], [SKOS("editorialNote"), "note for editors"], [SKOS("changeNote"), "change note"]];
+const NAMES = new Set([SKOS("prefLabel"), SKOS("altLabel"), SKOS("hiddenLabel")]);
+const MATCHES = { exactMatch: "an exact match", closeMatch: "a close match", broadMatch: "a broader match", narrowMatch: "a narrower match", relatedMatch: "a related match" };
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+/** SKOS quality checks after qSKOS: empty texts, clashing and misplaced mappings, a broader term that is
+ * already above through another, and related terms that are siblings. */
+function qualityChecks(P, add, concepts, isConcept, ancestors) {
+  const g = P.data;
+  const schemesOf = (c) => new Set(g.objects(c, SKOS("inScheme")).map((s) => s.v));
+  for (const c of concepts) {
+    for (const [p, word] of TERM_TEXTS) {
+      for (const o of g.objects(c, p)) {
+        if (!isLit(o)) continue;
+        const where = o.lang ? ` (${o.lang})` : "";
+        if (!o.v.trim()) add(ERROR, "empty-text", c, `has an empty ${word}${where}. Remove it, or write it.`);
+        else if (CONTROL.test(o.v) || (NAMES.has(p) && /[\r\n\t]/.test(o.v))) {
+          add(ERROR, "empty-text", c, `has a ${word}${where} with an invisible control character${NAMES.has(p) ? " or a line break" : ""}: '${o.v.replace(/[\u0000-\u001F\u007F]/g, "\u2423").slice(0, 60)}'. Retype it.`);
+        }
+      }
+    }
+    // Mappings: "the same as" excludes "broader", "narrower" and "related" (SKOS S46); and they link to other vocabularies.
+    const mapped = new Map(); // target -> [kind]
+    for (const kind of Object.keys(MATCHES)) for (const o of g.objects(c, SKOS(kind))) if (isIri(o)) (mapped.get(o.v) || mapped.set(o.v, []).get(o.v)).push(kind);
+    const mine = schemesOf(c);
+    for (const [target, kinds] of mapped) {
+      const clash = kinds.includes("exactMatch") ? kinds.filter((k) => ["broadMatch", "narrowMatch", "relatedMatch"].includes(k)) : [];
+      if (clash.length) add(ERROR, "mapping-clash", iri(c.v), `has ${target} both as an exact match and as ${clash.map((k) => MATCHES[k]).join(" and as ")}. It can't be the same and different; keep one.`);
+      if (isConcept.has(target) && [...schemesOf(iri(target))].some((s) => mine.has(s))) {
+        const instead = kinds.some((k) => k === "broadMatch" || k === "narrowMatch") ? "broader or narrower" : kinds.includes("exactMatch") ? "one term (merge them)" : "related";
+        add(WARNING, "mapping-inside", c, `has ${P.label(iri(target))}, in the same module, as ${MATCHES[kinds[0]]}. Matches link to other vocabularies; inside a module, use ${instead === "one term (merge them)" ? "one term: merge them" : `${instead} terms`}.`);
+      }
+    }
+    // A broader term that is above it already, through another of its broader terms (qSKOS "hierarchical redundancy").
+    const broader = g.objects(c, SKOS("broader")).filter((b) => isConcept.has(b.v));
+    for (const b of broader) {
+      const via = broader.find((o) => o.v !== b.v && (ancestors.get(o.v) || new Set()).has(b.v) && !(ancestors.get(b.v) || new Set()).has(o.v));
+      if (via) add(WARNING, "redundant-broader", c, `has ${P.label(b)} as a broader term, but ${P.label(b)} is above it already, through ${P.label(via)}. Remove the direct link.`);
+    }
+    // Related terms with a broader term in common: siblings, which the tree shows together already (qSKOS "valueless associative relations").
+    const parents = new Set(broader.map((b) => b.v));
+    for (const r of g.objects(c, SKOS("related"))) {
+      if (!isConcept.has(r.v) || r.v <= c.v && g.objects(r, SKOS("related")).some((x) => x.v === c.v)) continue; // each pair once
+      const shared = g.objects(r, SKOS("broader")).find((b) => parents.has(b.v));
+      if (shared) add(INFO, "related-siblings", c, `is related to ${P.label(r)}, and both are kinds of ${P.label(shared)}. Siblings are shown together already; a related link between them helps only when people mix them up (then say so in the scope note).`);
+    }
+  }
 }
 
 function ancestorsOf(g, c) {
