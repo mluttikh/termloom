@@ -5,6 +5,22 @@ when they do.
 
 ## Unreleased
 
+## 0.5.0 (2026-12-16)
+
+More of SKOS, visible and editable. A term's notes are sorted by who reads them: history, notes, and notes
+for editors that the website never shows. A definition can say where it comes from (sources). Search-only
+names let people find *Pallet* by typing *palet* without the page showing it. A term's page now lists
+everything else its file says under *Other facts*, and the groups it belongs to as *Member of*. Five new
+checks, after qSKOS, find empty texts, clashing or misplaced mappings, redundant broader terms and related
+siblings. The Review room can leave out one article's change, and a link by a former name says which term
+it meant.
+
+Upgrading from 0.4: change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.5.0`
+(or set the repository variable `TERMLOOM_SPEC`). If your files have `dcterms:source`, run `termloom fmt`
+once: it now writes sources right after the definition, and `termloom fmt --check` fails until then. If a
+program reads the website's page `.json`, note that `notes` is now by language and history notes moved to
+`history`. Nothing else in your files changes.
+
 ### Added
 
 - **Notes, by who reads them.** A term's form has a *Notes* section: **History** (`skos:historyNote`,
