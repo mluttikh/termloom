@@ -20,7 +20,8 @@ function* candidates(V, O, wanted) {
   if (wanted.has("term")) {
     const describe = (t) => {
       const own = V.label(t.iri);
-      return [[own, ...Object.values(t.labels).filter((l) => l !== own), ...t.synonyms], t.id, t.definition];
+      const names = [own, ...Object.values(t.labels).filter((l) => l !== own), ...t.synonyms];
+      return [[...names, ...(t.searchNames || [])], t.id, t.definition, names.length];
     };
     for (const t of V.terms.values()) yield [t.iri, t, describe];
   }

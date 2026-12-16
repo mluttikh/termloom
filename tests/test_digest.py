@@ -121,6 +121,8 @@ def test_terms_have_their_place_and_other_names(digest):
     assert road["broader"] == [ACME + "transport-mode"] and road["otherNames"] == {"en": ["trucking"]}
     assert road["status"] == "approved" and road["module"] == "shipping" and road["page"] == "c/road-transport.html"
     assert road["definition"]["en"].startswith("Moving shipments by truck")
+    pallet = entity(digest, ACME + "pallet")
+    assert pallet["otherNames"] == {"en": ["skid"]} and pallet["searchNames"] == {"en": ["palet"], "nl": ["palet"]}
 
 
 def test_properties_have_named_domains_and_ranges(digest):

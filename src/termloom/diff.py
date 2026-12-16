@@ -13,7 +13,7 @@ from .project import LoadedProject
 FIELD_NAMES = {
     SKOS.prefLabel: "name",
     SKOS.altLabel: "synonym",
-    SKOS.hiddenLabel: "hidden synonym",
+    SKOS.hiddenLabel: "search-only name",
     SKOS.definition: "definition",
     SKOS.scopeNote: "scope note",
     SKOS.example: "example",

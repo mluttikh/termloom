@@ -16,6 +16,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `broader` | Broader terms, by id or by label. |
 | `related` | Related terms, by id or by label. |
 | `synonyms` | Other names. Also accepted: `altLabel`. |
+| `search_names` | [Search-only names](../stewards/editor.md#search-only-names): misspellings and other words people search with. Also accepted: `hiddenLabel`. |
 | `status` | `draft` (default), `approved`, `deprecated` or `withdrawn`. |
 | `examples` | Examples of the term in use, one per line in the cell (not separated by `;`). Also accepted: `example`. |
 | `scope_note` | When to use the term, and when not. |
@@ -23,7 +24,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `see_also` | Links to other pages. |
 | `experts` | [Experts](../stewards/usage-rules.md#experts) to ask about the term: `@name` or `@organisation/team`. |
 | `replaced_by` | For deprecated terms: the term to use instead. |
-| `label@nl`, `definition@nl`, `synonyms@nl` | The same in another language (any language code). |
+| `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl` | The same in another language (any language code). |
 
 Separate several values in one cell with `;` or `|`. A broader term may be a term in the same file,
 in any order.

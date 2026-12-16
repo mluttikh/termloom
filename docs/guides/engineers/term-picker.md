@@ -82,7 +82,7 @@ To match your page's look, set these CSS properties on the field or a container:
 
 The picker reads `api/picker/<module>.json` on the website (listed in `api/index.json` under `picker`).
 Other tools can read it too: for each term its IRI, identifier, names and other names per language,
-definition, broader terms (`up`), status, the term that replaces it (`replacedBy`), and its page.
+search-only names per language (`searchOnly`: words to find it by, not to show), definition, broader terms (`up`), status, the term that replaces it (`replacedBy`), and its page.
 
 A page on another website may read these files only if the host allows it (CORS). GitHub Pages does.
 The build also writes `_headers` (read by Cloudflare Pages and Netlify) and lines in `.htaccess` (Apache)

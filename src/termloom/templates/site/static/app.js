@@ -54,7 +54,7 @@
         '<li role="option"><a tabindex="-1" href="' + root + 'index.html#modules">Browse the modules<span class="r-meta">every term, module by module</span></a></li>';
     } else {
       list.innerHTML = found.hits.map((e) => {
-        const via = e.via === "in the definition" ? "in the definition" : e.via ? "also called " + escapeHtml(e.via) : "";
+        const via = e.via === "in the definition" ? "in the definition" : e.searchOnly ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
         return '<li role="option"><a tabindex="-1" href="' + root + e.url + '">' + escapeHtml(e.name) +
           '<span class="r-meta">' + escapeHtml(e.what) + (via ? " · " + via : "") + "</span>" +
           '<span class="r-def">' + escapeHtml(e.definition) + "</span></a></li>";

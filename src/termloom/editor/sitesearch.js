@@ -7,7 +7,8 @@
 // also from a site opened from disk):
 //   manifest   {chunk, names: {split, pages}, defs: {split, pages}}
 //   e/<n>      the entries n*chunk ... as [name, url, what, status, definition (cut short)]
-//   n/<key>    candidates whose names have a word starting with <key>: [id, name, other names...]
+//   n/<key>    candidates whose names have a word starting with <key>: [id, name, other names...], and
+//              after a null their search-only names, if any (found by, never shown)
 //   d/<key>    words of definitions starting with <key>: {word: [ids]}
 // A key is the first two letters of a word; one with too many entries is split into keys one letter longer
 // (its own words stay under it), and one that can't be split is written in pages, best first.
@@ -71,8 +72,8 @@ function shard(byWord, max, shape, size) {
 }
 
 /**
- * The search files for `entries` ([{l: name, o: names in other languages, s: other names, d: definition, u:
- * url, m: what (module, kind), x: status}]): {path: text}. Their ids are in the Finder's order within a tier:
+ * The search files for `entries` ([{l: name, o: names in other languages, s: other names, h: search-only
+ * names, d: definition, u: url, m: what (module, kind), x: status}]): {path: text}. Their ids are in the Finder's order within a tier:
  * shorter names first, then by name; so ids alone order the hits of a tier.
  */
 export function indexFiles({ entries, maxNames = MAX_NAMES, maxIds = MAX_IDS }) {
@@ -89,17 +90,18 @@ export function indexFiles({ entries, maxNames = MAX_NAMES, maxIds = MAX_IDS }) 
   }
   // Names: each candidate under each word of its names.
   const names = entries.map((e) => [e.l, ...(e.o || []), ...(e.s || [])].filter(Boolean));
+  const hidden = entries.map((e, id) => [...new Set((e.h || []).filter((n) => n && !names[id].includes(n)))]);
   const nameWords = new Map();
   names.forEach((ns, id) => {
-    for (const w of new Set(ns.flatMap(indexWords))) (nameWords.get(w) || nameWords.set(w, []).get(w)).push(id);
+    for (const w of new Set([...ns, ...hidden[id]].flatMap(indexWords))) (nameWords.get(w) || nameWords.set(w, []).get(w)).push(id);
   });
   // Best first, for a word in pages: a name that starts with the word, then shorter names.
-  const starts = (id, w) => names[id].some((n) => normalize(n).startsWith(w));
+  const starts = (id, w) => [...names[id], ...hidden[id]].some((n) => normalize(n).startsWith(w));
   const n = shard(nameWords, maxNames, (ws) => {
     const ids = [...new Set(ws.flatMap((w) => nameWords.get(w)))];
     if (ws.length === 1) ids.sort((a, b) => (starts(b, ws[0]) - starts(a, ws[0])) || names[a][0].length - names[b][0].length || a - b);
     else ids.sort((a, b) => a - b);
-    return ids.map((id) => [id, ...names[id]]);
+    return ids.map((id) => (hidden[id].length ? [id, ...names[id], null, ...hidden[id]] : [id, ...names[id]]));
   }, (ids) => ids.length);
   for (const [key, data] of Object.entries(n.files)) write(`n/${pageKey(key)}`, data);
   // Definitions: each word, with the candidates whose definition has it.
@@ -127,7 +129,8 @@ export function filesFor(word, { leaves, split, pages }) {
 }
 
 /**
- * Find `text`: [{name, url, what, status, definition, via}], at most `limit`. `load(name)` gives the data of
+ * Find `text`: [{name, url, what, status, definition, via, searchOnly}], at most `limit`; searchOnly is
+ * true when `via` is a search-only name. `load(name)` gives the data of
  * the file search/<name> (a promise); files already loaded aren't loaded again.
  */
 export async function search(text, load, limit = LIMIT) {
@@ -146,10 +149,12 @@ export async function search(text, load, limit = LIMIT) {
     for (const f of files) {
       if (found.size >= limit || loaded === MAX_FILES) return loaded < files.length; // a common word: the first pages have the best
       loaded++;
-      for (const [id, ...names] of await get(`n/${f}`)) {
+      for (const [id, ...row] of await get(`n/${f}`)) {
         if (found.has(id)) continue;
-        const m = q.match(names, "", "", true);
-        if (m) found.set(id, { tier: m[0], via: m[1], name: names[0] });
+        const cut = row.indexOf(null);
+        const names = cut < 0 ? row : [...row.slice(0, cut), ...row.slice(cut + 1)];
+        const m = q.match(names, "", "", true, cut < 0 ? names.length : cut);
+        if (m) found.set(id, { tier: m[0], via: m[1], searchOnly: !!m[2], name: names[0] });
       }
     }
     return false;
@@ -185,7 +190,9 @@ export async function search(text, load, limit = LIMIT) {
   for (const [id, f] of ranked) {
     const chunk = await get(`e/${Math.floor(id / manifest.chunk)}`);
     const [name, url, what, status, definition] = chunk[id % manifest.chunk];
-    hits.push({ name, url, what, status, definition, via: f.tier === 6 ? "in the definition" : f.via || "" });
+    const hit = { name, url, what, status, definition, via: f.tier === 6 ? "in the definition" : f.via || "" };
+    if (f.searchOnly) hit.searchOnly = true;
+    hits.push(hit);
   }
   return { hits, short };
 }

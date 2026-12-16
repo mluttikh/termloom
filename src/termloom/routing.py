@@ -30,7 +30,7 @@ from .project import LoadedProject
 
 MINOR, MAJOR = "minor", "major"
 MINOR_PREDICATES = {
-    SKOS.altLabel: "a synonym", SKOS.hiddenLabel: "a hidden synonym", SKOS.example: "an example",
+    SKOS.altLabel: "a synonym", SKOS.hiddenLabel: "a search-only name", SKOS.example: "an example",
     SKOS.scopeNote: "a scope note", SKOS.editorialNote: "an editorial note", SKOS.changeNote: "a change note",
     SKOS.historyNote: "a history note", SKOS.note: "a note", SKOS.related: "a related term",
     RDFS.seeAlso: "a link", SKOS.exactMatch: "a mapping", SKOS.closeMatch: "a mapping", SKOS.broadMatch: "a mapping",

@@ -29,7 +29,8 @@ The stage is a decision, made by the module's maintainers, and changed like anyt
 request. termloom doesn't move a module up by itself. It does three things with the stage:
 
 - **The editor offers what the stage needs.** A vocabulary's form has names, synonyms, definitions
-  and status; a taxonomy's adds the broader term; a thesaurus's adds related terms and links; an
+  and status; a taxonomy's adds the broader term; a thesaurus's adds related terms, search-only names
+  and links; an
   ontology gets the *Ontology* tab with classes and properties. A field that a term already uses is
   always shown, so nothing in a file is hidden. People who only need a glossary aren't confronted with
   OWL.

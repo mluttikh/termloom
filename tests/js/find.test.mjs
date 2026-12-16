@@ -57,3 +57,31 @@ t:${id} a skos:Concept ; skos:inScheme t:m ; ${rest} .\n`;
   assert.deepEqual(V.search("crat"), [SETTINGS.baseIri + "crate"]);
   assert.deepEqual(V.search("carte"), [SETTINGS.baseIri + "crate"]);
 });
+
+test("search-only names find a term, say so, and lose a tie to a name that is shown", () => {
+  const list = [
+    ["pallet", ["Pallet", "skid", "palet", "skidd"], "pallet", "", 2], // palet and skidd: search-only
+    ["skid", ["Skid"], "skid", ""],
+  ];
+  const nameOf = (k) => list.find((c) => c[0] === k)[1][0];
+  const hits = (q) => rank(q, list, nameOf, 30).map((x) => [x.key, x.tier, reason(x)]);
+  assert.deepEqual(hits("palet"), [["pallet", 0, "search-only name: palet"]]);
+  assert.deepEqual(hits("skid"), [["skid", 0, ""], ["pallet", 0, "other name: skid"]]); // the shown name, not skidd
+  assert.deepEqual(hits("skidd"), [["pallet", 0, "search-only name: skidd"], ["skid", 5, ""]]);
+  assert.equal(rank("palet", list, nameOf, 30)[0].searchOnly, true);
+  assert.equal(rank("skid", list, nameOf, 30)[1].searchOnly, undefined);
+  const q = new Query("palett");
+  assert.deepEqual(q.match(["Pallet", "palett"], "", "", false, 1), [0, "palett", true]);
+  assert.deepEqual(q.match(["Pallet", "palett"], "", "", false), [0, "palett"]);
+});
+
+test("the vocabulary finds terms by their search-only names", () => {
+  const ttl = (id, rest) => `@prefix skos: <http://www.w3.org/2004/02/skos/core#> . @prefix t: <${SETTINGS.baseIri}> .
+t:${id} a skos:Concept ; skos:inScheme t:m ; ${rest} .\n`;
+  const V = new Vocabulary(SETTINGS, {
+    "vocab/m/pallet.ttl": ttl("pallet", 'skos:prefLabel "Pallet"@en ; skos:hiddenLabel "palet"@en, "palette"@en'),
+    "vocab/m/crate.ttl": ttl("crate", 'skos:prefLabel "Crate"@en'),
+  });
+  assert.deepEqual(V.find("palette").map((x) => [x.key.split("/").pop(), reason(x)]), [["pallet", "search-only name: palette"]]);
+  assert.deepEqual(V.find("pallet").map((x) => reason(x)), [""]);
+});

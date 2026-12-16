@@ -7,6 +7,17 @@ when they do.
 
 ### Added
 
+- **Search-only names.** A term can have names that searches find it by but pages never show: *palet*
+  for *Pallet*, an old spelling, a word people use that isn't right as a name (`skos:hiddenLabel`). The
+  editor's form has *Search-only names* under *Other names* from the thesaurus stage on, or when a term
+  has some already. The website's search box, the editor's Finder, the term picker and `termloom mcp`'s
+  `search_terms` find terms by them, and say so: *found by "palet"*, *search-only name: palet*.
+  Spreadsheets have a `search_names` column (and `search_names@nl`), `termloom import-csv` reads one,
+  the ontology digest has `searchNames`, and a merge keeps the merged term's search-only names. Two new
+  validation rules: `search-name-equals-name` (an error: a search-only name that is already the term's
+  name or synonym) and `search-name-is-other-term` (a warning: one that is another term's name or
+  synonym). Changes to them were already minor; they are now called search-only names, not hidden
+  synonyms, in change lists. In the demo, Pallet is found by *palet*.
 - **The Review room: accept or leave out an article's change.** Each article a proposal adds, changes,
   moves or deletes now has *Accept* and *Leave out*, a reason, and its own comments. *Take them out and
   approve the rest* takes the left-out articles out in the same commit as the left-out term changes: a

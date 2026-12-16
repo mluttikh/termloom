@@ -8,7 +8,8 @@ import { rank, reason } from "./find.js";
 
 /**
  * The terms of one or more module files ({module, title, languages, default, terms: [{iri, id, name: {lang:
- * text}, other: {lang: [text]}, definition: {lang: text}, up: [iri], status, replacedBy, page}]}), as one
+ * text}, other: {lang: [text]}, searchOnly: {lang: [text]}, definition: {lang: text}, up: [iri], status,
+ * replacedBy, page}]}), as one
  * index: { terms: Map iri -> term (with .module), byId: Map id -> iri, languages, main }.
  */
 export function pickerIndex(files) {
@@ -72,7 +73,8 @@ export function placeOf(ix, t, lang) {
 }
 
 /** The candidates for `lang`: the name in that language first, then its other names, then names in
- * other languages (someone may type the English name on a Dutch form). Made once per language. */
+ * other languages (someone may type the English name on a Dutch form), then its search-only names, in any
+ * language (found by, never shown). Made once per language. */
 function candidates(ix, lang) {
   if (ix.cands.has(lang)) return ix.cands.get(lang);
   const list = [];
@@ -83,7 +85,9 @@ function candidates(ix, lang) {
       const others = [...(t.other?.[lang] || [])];
       for (const n of Object.values(t.name || {})) if (n !== first) others.push(n);
       for (const [l, ns] of Object.entries(t.other || {})) if (l !== lang) others.push(...ns);
-      return [[first, ...new Set(others)], t.id || "", definitionIn(ix, t, lang)[0]];
+      const names = [first, ...new Set(others)];
+      const hidden = [...new Set(Object.values(t.searchOnly || {}).flat())].filter((n) => !names.includes(n));
+      return [[...names, ...hidden], t.id || "", definitionIn(ix, t, lang)[0], names.length];
     }]);
   }
   ix.cands.set(lang, list);

@@ -22,7 +22,7 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
     **2** What each permission lets the editor do. **3** Paste the token; it is checked before it is kept.
 
 2. **Edit.** Pick a module and a term in the tree, or search. The form has the name, synonyms,
-   definition, scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), broader and related terms (type to search), translations, status
+   [search-only names](#search-only-names), definition, scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), broader and related terms (type to search), translations, status
    and links. To change many terms at once, use the **table**, the **board** or the actions in
    [Many terms at once](#many-terms-at-once).
    If you go to another term or class before saving, the editor asks whether to save your changes
@@ -54,7 +54,7 @@ whom, with your draft's changes marked.
 
 **What the form shows depends on the module's [stage](../../concepts/pipeline.md).** A vocabulary
 has names, synonyms, definitions and status; a taxonomy adds the broader term; a thesaurus adds
-related terms and links; an ontology gets the *Ontology* tab. The *Articles* tab has the module's
+related terms, search-only names and links; an ontology gets the *Ontology* tab. The *Articles* tab has the module's
 [articles](articles.md#write-one-in-the-editor). A field that a term already uses is
 always shown. Pick a module in the sidebar to see its stage and what it still needs for the next one.
 
@@ -250,6 +250,22 @@ A definition often names other terms: "A flat structure that a forklift or palle
 website and in Read mode, those names link to the terms' pages (the first time each is named). While
 you edit a term, the form lists the terms its definition names that aren't linked to it yet; click one
 to add it to the related terms. Its broader and narrower terms aren't listed: they are linked already.
+
+## Search-only names
+
+People search with words that aren't right as a name: *palet* for *Pallet*, an old spelling, a word
+that is close but not quite the same thing. Put those in **Search-only names**, under *Other names*
+(from the thesaurus stage, or when a term has some already). In the file they are `skos:hiddenLabel`.
+
+Searches find the term by them: the website's search box, the editor's Finder, the term picker on
+other pages, and AI assistants (`termloom mcp`). The term's page doesn't show them, and a search hit
+says it was found by one: *found by "palet"* on the website, *search-only name: palet* in the editor.
+
+A search-only name that is already the term's name or one of its synonyms can't be saved: the term is
+found by those anyway (SKOS keeps the three kinds of name apart). One that is another term's name is
+allowed, but the form and `termloom validate` warn: a search would offer both terms. Adding or changing
+a search-only name is a minor change. When terms are merged, the merged term's search-only names stay
+search-only names of the term it was merged into.
 
 ## Codes
 

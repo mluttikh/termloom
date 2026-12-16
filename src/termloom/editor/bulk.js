@@ -86,6 +86,12 @@ export function mergePlan(V, from, into) {
     bt.push([iri(into), iri(p.v === SKOS("prefLabel") && !named ? p.v : SKOS("altLabel")), lit(o.v, lang)]);
     added.push(o.v);
   }
+  // Its search-only names stay search-only names of `into`, unless `into` has them as a name already.
+  const anyName = (lang) => new Set(["prefLabel", "altLabel", "hiddenLabel"].flatMap((p) => names(bt, into, SKOS(p)))
+    .filter(([, , o]) => (o.lang || "") === lang).map(([, , o]) => o.v.toLowerCase()));
+  for (const [, , o] of names(at, from, SKOS("hiddenLabel"))) {
+    if (!anyName(o.lang || "").has(o.v.toLowerCase())) bt.push([iri(into), iri(SKOS("hiddenLabel")), lit(o.v, o.lang || "")]);
+  }
   d.set(b.path, bt);
 
   // `from` is deprecated, replaced by `into`.

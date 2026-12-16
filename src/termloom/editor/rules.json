@@ -29,6 +29,12 @@
     "fix": "Remove the synonym.",
     "where": "engine"
   },
+  "search-name-equals-name": {
+    "severity": "error",
+    "what": "A search-only name (`skos:hiddenLabel`) is the same as the term's own name or one of its synonyms. SKOS keeps the three kinds of name apart.",
+    "fix": "Remove the search-only name: the term is found by its name and synonyms anyway.",
+    "where": "engine"
+  },
   "duplicate-name": {
     "severity": "error",
     "what": "Two terms in the same module have the same name in the same language. A deprecated term that the other replaces may keep its name (as a renamed identifier does).",
@@ -311,9 +317,15 @@
     "fix": "Remove the synonym, or merge the two terms.",
     "where": "engine"
   },
+  "search-name-is-other-term": {
+    "severity": "warning",
+    "what": "A term's search-only name (`skos:hiddenLabel`) is the name or a synonym of another term in the module, so a search offers both terms for it.",
+    "fix": "Remove the search-only name, or merge the two terms.",
+    "where": "engine"
+  },
   "instruction-in-text": {
     "severity": "error",
-    "what": "A definition, scope note, usage rule, example, synonym, note or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom mcp, context packs), so they could be misused to steer them. termloom mcp withholds such a text too.",
+    "what": "A definition, scope note, usage rule, example, synonym, search-only name, note or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom mcp, context packs), so they could be misused to steer them. termloom mcp withholds such a text too.",
     "fix": "Write about the business, not to the assistant: what the term means and how it is used. If the text is legitimate business wording that matched by accident, rephrase it.",
     "where": "engine"
   },

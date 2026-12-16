@@ -56,3 +56,12 @@ test("the picker narrows to modules and to a branch, and leads from a retired te
   assert.equal(resolve(ix, "https://other.example/pallet"), B + "pallet");
   assert.equal(resolve(ix, "nothing"), "");
 });
+
+test("the picker finds a term by a search-only name, in any language, and says so", () => {
+  const ix = pickerIndex([{ module: "units", title: "Units", languages: ["en", "nl"], default: "en", terms: [
+    term("pallet", { en: "Pallet", nl: "Pallet" }, { other: { en: ["skid"] }, searchOnly: { en: ["palet"], nl: ["palletje"] } }),
+  ] }]);
+  assert.deepEqual(pickerFind(ix, "palet").map((t) => [t.name, t.why]), [["Pallet", "search-only name: palet"]]);
+  assert.deepEqual(pickerFind(ix, "palletje").map((t) => [t.name, t.why]), [["Pallet", "search-only name: palletje"]]);
+  assert.equal(pickerFind(ix, "skid")[0].why, "other name: skid");
+});

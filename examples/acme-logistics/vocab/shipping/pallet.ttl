@@ -9,6 +9,8 @@ acme:pallet
     skos:prefLabel "Pallet"@en,
         "Pallet"@nl ;
     skos:altLabel "skid"@en ;
+    skos:hiddenLabel "palet"@en,
+        "palet"@nl ;
     skos:definition "A flat transport structure that supports goods so that they can be lifted by a forklift or pallet jack."@en,
         "Een platte draagconstructie waarop goederen staan zodat ze met een heftruck of palletwagen kunnen worden opgetild."@nl ;
     skos:broader acme:shipping-unit ;

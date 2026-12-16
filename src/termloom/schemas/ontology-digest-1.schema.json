@@ -80,6 +80,7 @@
         "examples": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "Examples of it (skos:example), by language. Since termloom 0.2."},
         "page": {"type": "string", "description": "Its page, relative to ontology.site. Every entity of the vocabulary has one; an external one doesn't."},
         "otherNames": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "A term's synonyms (skos:altLabel), by language."},
+        "searchNames": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "A term's search-only names (skos:hiddenLabel), by language: misspellings and other words people search with. Match them; don't show them as names. Since termloom 0.5."},
         "broader": {"$ref": "#/$defs/iris", "description": "A term's broader terms. A term's narrower terms are those that name it here."},
         "notations": {
           "type": "array",

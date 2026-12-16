@@ -210,7 +210,8 @@ TOOLS: list[dict] = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "search_terms",
      "description": "Find terms, classes, properties and individuals by what you'd call them: names, other "
-                    "names (synonyms), identifiers and definitions, allowing a typo. Returns approved entries; "
+                    "names (synonyms), search-only names (misspellings and such), identifiers and definitions, "
+                    "allowing a typo. Returns approved entries; "
                     "ask for drafts or retired ones explicitly.",
      "inputSchema": {"type": "object", "properties": {
          "query": {"type": "string", "description": "What to look for, e.g. 'gross weight' or 'cross-dock'"},

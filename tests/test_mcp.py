@@ -161,6 +161,8 @@ def test_search_serves_what_is_approved_unless_asked(server):
 def test_search_by_other_name_kind_and_module(server):
     hit = tool(server, "search_terms", query="trucking")["results"][0]
     assert hit["iri"] == ACME + "road-transport" and hit["matched"] == "other name: trucking"
+    hit = tool(server, "search_terms", query="palet")["results"][0]
+    assert hit["iri"] == ACME + "pallet" and hit["matched"] == "search-only name: palet"
     classes = tool(server, "search_terms", query="shipment", kinds=["class"])["results"]
     assert classes and all(h["kind"] == "class" for h in classes)
     assert all(h["module"] == "warehousing" for h in tool(server, "search_terms", query="a", module="warehousing")["results"])

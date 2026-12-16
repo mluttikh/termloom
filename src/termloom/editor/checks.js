@@ -305,6 +305,14 @@ function skosChecks(P, add) {
     for (const alt of g.objects(c, SKOS("altLabel"))) {
       if (isLit(alt) && pref.has(`${alt.lang || ""}\u0000${lower(alt.v)}`)) add(ERROR, "synonym-equals-name", c, `has '${alt.v}' both as its name and as a synonym.`);
     }
+    // SKOS keeps the three kinds of name apart (S13): a search-only name is neither the name nor a synonym.
+    const alts = new Set(g.objects(c, SKOS("altLabel")).filter(isLit).map((l) => `${l.lang || ""}\u0000${lower(l.v)}`));
+    for (const hidden of g.objects(c, SKOS("hiddenLabel"))) {
+      if (!isLit(hidden)) continue;
+      const k = `${hidden.lang || ""}\u0000${lower(hidden.v)}`;
+      const as = pref.has(k) ? "its name" : alts.has(k) ? "a synonym" : "";
+      if (as) add(ERROR, "search-name-equals-name", c, `has '${hidden.v}' both as ${as} and as a search-only name. Remove the search-only name: the term is found by its ${as === "its name" ? "name" : "synonyms"} anyway.`);
+    }
   }
   for (const { scheme, lang, label, members } of byLabel.values()) {
     // A tombstone may keep the name of what replaced it (a renamed term keeps its name, under a new IRI).
@@ -720,6 +728,29 @@ export class Facts {
     });
   }
   compound(m) { return this.terms.get(m.id).filter((c) => COMPOUND.test(this.text(c, SKOS("prefLabel")))); }
+  /** A term's search-only names (skos:hiddenLabel) that are another term's name or synonym in the module:
+   * [[term, text, other]]. A search would offer both terms, the other one with that very name. */
+  searchNameClashes(m) {
+    const names = new Map();
+    for (const c of this.terms.get(m.id)) {
+      for (const p of [SKOS("prefLabel"), SKOS("altLabel")]) {
+        for (const [lang, labels] of this.texts(c, p)) for (const l of labels) {
+          const k = `${lang}\u0000${lower(l)}`;
+          if (!names.has(k) || p === SKOS("prefLabel")) names.set(k, c);
+        }
+      }
+    }
+    const out = [];
+    for (const c of this.terms.get(m.id)) {
+      for (const [lang, hidden] of this.texts(c, SKOS("hiddenLabel"))) {
+        for (const h of hidden) {
+          const other = names.get(`${lang}\u0000${lower(h)}`);
+          if (other && other.v !== c.v) out.push([c, h, other]);
+        }
+      }
+    }
+    return out;
+  }
   synonymClashes(m) {
     const names = new Map();
     for (const c of this.terms.get(m.id)) for (const [lang, labels] of this.texts(c, SKOS("prefLabel"))) for (const l of labels) names.set(`${lang}\u0000${lower(l)}`, c);
@@ -764,6 +795,7 @@ function stageChecks(P, add) {
     for (const c of f.circular(m)) add(WARNING, "circular-definition", c, `has a definition that uses its own name, '${f.text(c, SKOS("prefLabel"))}'. Say what kind of thing it is and what sets it apart, in other words.`);
     for (const c of f.compound(m)) add(INFO, "compound-name", c, `has a name with 'and', 'or' or '/': '${f.text(c, SKOS("prefLabel"))}'. If it covers two things, make two terms.`);
     for (const [c, alt, other] of f.synonymClashes(m)) add(WARNING, "synonym-is-other-term", c, `has the synonym '${alt}', which is the name of another term, ${P.describe(other)}. Remove the synonym, or merge the terms.`);
+    for (const [c, h, other] of f.searchNameClashes(m)) add(WARNING, "search-name-is-other-term", c, `has the search-only name '${h}', which is a name of another term, ${P.describe(other)}. Remove the search-only name, or merge the terms.`);
     if (P.atLeast(m, "taxonomy")) {
       for (const c of f.singleNarrower(m)) add(INFO, "single-narrower", c, "has only one narrower term. Is the narrower term really different, or are more kinds missing?");
       const tops = f.tops(m);
@@ -783,7 +815,7 @@ function stageChecks(P, add) {
 const USAGE = NS.cmnsav + "usageNote";
 const GUIDANCE_HEADINGS = ["covers", "defaults", "ask first", "common mistakes"];
 const AGENT_TEXTS = [[SKOS("definition"), "definition"], [SKOS("scopeNote"), "scope note"], [USAGE, "usage rule"],
-  [SKOS("example"), "example"], [SKOS("altLabel"), "synonym"], [SKOS("note"), "note"], [RDFS("comment"), "description"],
+  [SKOS("example"), "example"], [SKOS("altLabel"), "synonym"], [SKOS("hiddenLabel"), "search-only name"], [SKOS("note"), "note"], [RDFS("comment"), "description"],
   [SKOS("prefLabel"), "name"], [RDFS("label"), "name"]];
 const PACK_HEAD = 1000; // bytes: a context pack's title, notice and guidance heading (packs.py), about
 const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");

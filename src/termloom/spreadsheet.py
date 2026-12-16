@@ -35,7 +35,7 @@ from .namespaces import ADMS, CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 VERSION = "_version"
-OPTIONAL = ("codes", "usage_rules", "experts")  # columns left out of the checksum while empty (added after the first sheets)
+OPTIONAL = ("codes", "usage_rules", "experts", "search_names")  # columns left out of the checksum while empty (added after the first sheets)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
@@ -44,6 +44,7 @@ FIELDS: dict[str, tuple[str, str]] = {
     "id": ("Identifier, part of the term's web address. Leave it empty for a new term.", "vocabulary"),
     "label": ("The preferred name.", "vocabulary"),
     "synonyms": ("Other names, separated by semicolons.", "vocabulary"),
+    "search_names": ("Search-only names: misspellings, old spellings and other words people search with that aren't right as a name, separated by semicolons. Searches find the term by them; pages don't show them.", "thesaurus"),
     "definition": ("One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"),
     "examples": ("Examples of the term in use, one per line.", "vocabulary"),
     "scope_note": ("When to use the term, and when not.", "vocabulary"),
@@ -59,16 +60,17 @@ FIELDS: dict[str, tuple[str, str]] = {
     "experts": ("Who to ask about the term: GitHub users or teams (@name, @organisation/team)"
                 ", separated by semicolons. Not taken over by narrower terms.", "vocabulary"),
 }
-TRANSLATED = ("label", "synonyms", "definition")
-ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "scopenote": "scope_note",
+TRANSLATED = ("label", "synonyms", "search_names", "definition")
+ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "hiddenlabel": "search_names", "scopenote": "scope_note",
            "example": "examples", "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
            "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id",
            "expert": "experts", "contactpoint": "experts", "contact_point": "experts"}
-LIST_FIELDS = {"synonyms", "codes", "broader", "related", "see_also"}
+LIST_FIELDS = {"synonyms", "search_names", "codes", "broader", "related", "see_also"}
+NAME_PROPS = {"synonyms": SKOS.altLabel, "search_names": SKOS.hiddenLabel}
 REF_FIELDS = {"broader", "related", "replaced_by"}
 TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition,
               "scope_note": SKOS.scopeNote}
-FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "definition": "definition", "examples": "examples",
+FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "search_names": "search-only names", "definition": "definition", "examples": "examples",
                "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
                "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts"}
 
@@ -159,6 +161,7 @@ class Terms:
             "id": self.id(c),
             "label": first(self.texts(c, SKOS.prefLabel, self.lang)),
             "synonyms": SEPARATOR.join(self.texts(c, SKOS.altLabel, self.lang)),
+            "search_names": SEPARATOR.join(self.texts(c, SKOS.hiddenLabel, self.lang)),
             "definition": first(self.texts(c, SKOS.definition, self.lang)),
             "examples": "\n".join(_one_line(x) for x in self.texts(c, SKOS.example, self.lang)),
             "scope_note": first(self.texts(c, SKOS.scopeNote, self.lang)),
@@ -176,13 +179,14 @@ class Terms:
                 continue
             out[f"label@{lang}"] = first(self.texts(c, SKOS.prefLabel, lang))
             out[f"synonyms@{lang}"] = SEPARATOR.join(self.texts(c, SKOS.altLabel, lang))
+            out[f"search_names@{lang}"] = SEPARATOR.join(self.texts(c, SKOS.hiddenLabel, lang))
             out[f"definition@{lang}"] = first(self.texts(c, SKOS.definition, lang))
         return out
 
     def version(self, values: dict[str, str]) -> str:
-        """The row's checksum. Without codes, usage rules or experts, it leaves those columns out: a sheet made before
-        termloom had them still imports."""
-        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if k not in OPTIONAL or values[k]))
+        """The row's checksum. Without codes, usage rules, experts or search-only names, it leaves those columns out:
+        a sheet made before termloom had them still imports."""
+        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if k.split("@")[0] not in OPTIONAL or values[k]))
 
     def in_order(self, module_id: str) -> list[URIRef]:
         """A module's terms in the order of its tree: top terms by name, each followed by its narrower terms."""
@@ -332,7 +336,7 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
     return "".join(out)
 
 
-WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "definition": 60, "examples": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
+WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "search_names": 20, "definition": 60, "examples": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
           "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -671,13 +675,14 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                 for x in want:
                     if x not in {_one_line(h) for h in have}:
                         g.add((c, prop, Literal(x, lang=col_lang)))
-            elif base == "synonyms":
+            elif base in NAME_PROPS:
+                prop = NAME_PROPS[base]
                 want = set(_items(value))
-                have = set(terms.texts(c, SKOS.altLabel, col_lang))
+                have = set(terms.texts(c, prop, col_lang))
                 for x in have - want:
-                    g.remove((c, SKOS.altLabel, Literal(x, lang=col_lang)))
+                    g.remove((c, prop, Literal(x, lang=col_lang)))
                 for x in want - have:
-                    g.add((c, SKOS.altLabel, Literal(x, lang=col_lang)))
+                    g.add((c, prop, Literal(x, lang=col_lang)))
             elif base == "codes":
                 want, error = codes_of_cell(value)
                 if error:
@@ -825,13 +830,14 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             if other == lang:
                 continue
             tr = {"label": r.get(f"label@{other}", ""), "definition": r.get(f"definition@{other}", ""),
-                  "synonyms": _items(r.get(f"synonyms@{other}", ""))}
+                  "synonyms": _items(r.get(f"synonyms@{other}", "")),
+                  "search_names": _items(r.get(f"search_names@{other}", ""))}
             if any(tr.values()):
                 translations[other] = tr
         spec = ConceptSpec(
             label=label, module=module.id, id=rid, definition=r.get("definition", ""),
             broader=[str(t) for t in targets["broader"]], related=[str(t) for t in targets["related"]],
-            synonyms=_items(r.get("synonyms", "")), status=status, examples=_rules(r.get("examples", "")),
+            synonyms=_items(r.get("synonyms", "")), search_names=_items(r.get("search_names", "")), status=status, examples=_rules(r.get("examples", "")),
             scope_note=r.get("scope_note", ""), see_also=_items(r.get("see_also", "")),
             replaced_by=str(targets["replaced_by"][0]) if targets["replaced_by"] else "",
             translations=translations)

@@ -69,6 +69,7 @@ class ConceptSpec:
     broader: list[str] = field(default_factory=list)  # ids or labels
     related: list[str] = field(default_factory=list)
     synonyms: list[str] = field(default_factory=list)
+    search_names: list[str] = field(default_factory=list)  # skos:hiddenLabel: searched, never shown
     status: str = "draft"
     example: str = ""  # one example (a proposal or suggestion has one); `examples` for several
     examples: list[str] = field(default_factory=list)  # one text each (skos:example)
@@ -76,7 +77,7 @@ class ConceptSpec:
     usage_rules: list[str] = field(default_factory=list)  # one text each (cmns-av:usageNote)
     see_also: list[str] = field(default_factory=list)
     replaced_by: str = ""
-    translations: dict[str, dict[str, object]] = field(default_factory=dict)  # lang -> {label, definition, synonyms}
+    translations: dict[str, dict[str, object]] = field(default_factory=dict)  # lang -> {label, definition, synonyms, search_names}
 
 
 class _Resolver:
@@ -138,6 +139,8 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tup
         g.add((c, SKOS.definition, Literal(spec.definition.strip(), lang=lang)))
     for syn in spec.synonyms:
         g.add((c, SKOS.altLabel, Literal(syn, lang=lang)))
+    for name in spec.search_names:
+        g.add((c, SKOS.hiddenLabel, Literal(name, lang=lang)))
     for text in dict.fromkeys(x.strip() for x in [spec.example, *spec.examples] if x.strip()):
         g.add((c, SKOS.example, Literal(text, lang=lang)))
     if spec.scope_note:
@@ -152,6 +155,8 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tup
             g.add((c, SKOS.definition, Literal(str(values["definition"]).strip(), lang=other_lang)))
         for syn in values.get("synonyms") or []:
             g.add((c, SKOS.altLabel, Literal(syn, lang=other_lang)))
+        for name in values.get("search_names") or []:
+            g.add((c, SKOS.hiddenLabel, Literal(name, lang=other_lang)))
     scheme = URIRef(config.scheme_iri(module.id))
     g.add((c, SKOS.inScheme, scheme))
     for ref in spec.broader:
@@ -256,6 +261,8 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                     entry["definition"] = value
                 elif field_name in ("synonyms", "altlabel"):
                     entry["synonyms"] = _split(value)
+                elif field_name in ("search_names", "hiddenlabel"):
+                    entry["search_names"] = _split(value)
         specs.append(
             ConceptSpec(
                 label=label,
@@ -265,6 +272,7 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                 broader=_split(row.get("broader")),
                 related=_split(row.get("related")),
                 synonyms=_split(row.get("synonyms") or row.get("altlabel")),
+                search_names=_split(row.get("search_names") or row.get("hiddenlabel")),
                 status=row.get("status") or "draft",
                 examples=[x.strip() for x in (row.get("examples") or row.get("example") or "").splitlines() if x.strip()],
                 scope_note=row.get("scope_note") or row.get("scopenote", ""),

@@ -153,12 +153,13 @@ def make(sb: SiteBuilder) -> dict:
 
     for c in sb.concepts:
         e = common(c, "term", f"c/{sb.slugs[c]}.html", _texts(g, c, SKOS.prefLabel), _texts(g, c, SKOS.definition))
-        other: dict[str, list[str]] = {}
-        for o in g.objects(c, SKOS.altLabel):
-            if isinstance(o, Literal):
-                other.setdefault(o.language or "", []).append(str(o))
-        if other:
-            e["otherNames"] = {k: sorted(v, key=str.lower) for k, v in sorted(other.items())}
+        for prop, key in ((SKOS.altLabel, "otherNames"), (SKOS.hiddenLabel, "searchNames")):
+            names: dict[str, list[str]] = {}
+            for o in g.objects(c, prop):
+                if isinstance(o, Literal):
+                    names.setdefault(o.language or "", []).append(str(o))
+            if names:
+                e[key] = {k: sorted(v, key=str.lower) for k, v in sorted(names.items())}
         broader = _iris(g.objects(c, SKOS.broader))
         if broader:
             e["broader"] = broader

@@ -27,6 +27,7 @@ export const FIELDS = {
   id: ["Identifier, part of the term's web address. Leave it empty for a new term.", "vocabulary"],
   label: ["The preferred name.", "vocabulary"],
   synonyms: ["Other names, separated by semicolons.", "vocabulary"],
+  search_names: ["Search-only names: misspellings, old spellings and other words people search with that aren't right as a name, separated by semicolons. Searches find the term by them; pages don't show them.", "thesaurus"],
   definition: ["One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"],
   examples: ["Examples of the term in use, one per line.", "vocabulary"],
   scope_note: ["When to use the term, and when not.", "vocabulary"],
@@ -39,13 +40,14 @@ export const FIELDS = {
   see_also: ["Web addresses about the same thing, separated by semicolons.", "thesaurus"],
   experts: ["Who to ask about the term: GitHub users or teams (@name, @organisation/team), separated by semicolons. Not taken over by narrower terms.", "vocabulary"],
 };
-const TRANSLATED = ["label", "synonyms", "definition"];
-const ALIASES = { name: "label", preflabel: "label", altlabel: "synonyms", scopenote: "scope_note",
+const TRANSLATED = ["label", "synonyms", "search_names", "definition"];
+const ALIASES = { name: "label", preflabel: "label", altlabel: "synonyms", hiddenlabel: "search_names", scopenote: "scope_note",
   example: "examples", usage: "usage_rules", usagenote: "usage_rules", usage_note: "usage_rules", usagerules: "usage_rules", seealso: "see_also", replacedby: "replaced_by", identifier: "id",
   expert: "experts", contactpoint: "experts", contact_point: "experts" };
-const LIST_FIELDS = new Set(["synonyms", "codes", "broader", "related", "see_also"]);
+const LIST_FIELDS = new Set(["synonyms", "search_names", "codes", "broader", "related", "see_also"]);
+const NAME_PROPS = { synonyms: SKOS("altLabel"), search_names: SKOS("hiddenLabel") };
 const TEXT_PROPS = { label: SKOS("prefLabel"), definition: SKOS("definition"), scope_note: SKOS("scopeNote") };
-export const FIELD_WORDS = { label: "name", synonyms: "synonyms", definition: "definition", examples: "examples", scope_note: "scope note",
+export const FIELD_WORDS = { label: "name", synonyms: "synonyms", search_names: "search-only names", definition: "definition", examples: "examples", scope_note: "scope note",
   usage_rules: "usage rules", codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links", experts: "experts" };
 
 /** A short checksum (32-bit FNV-1a of the UTF-8 bytes, 8 hex digits), as spreadsheet.fnv1a. */
@@ -57,7 +59,7 @@ export function fnv1a(text) {
 
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
-const OPTIONAL = ["codes", "usage_rules", "experts"]; // columns left out of the checksum while empty (added after the first sheets)
+const OPTIONAL = ["codes", "usage_rules", "experts", "search_names"]; // columns left out of the checksum while empty (added after the first sheets)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once (as spreadsheet._rules). */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
 /** The experts in a cell ("@ana-ops; @acme/fleet"), as IRIs, and what is wrong with it ("" when nothing). */
@@ -137,6 +139,7 @@ export class SheetTerms {
       id: this.id(c),
       label: first(this.texts(c, SKOS("prefLabel"), this.lang)),
       synonyms: this.texts(c, SKOS("altLabel"), this.lang).join(SEP),
+      search_names: this.texts(c, SKOS("hiddenLabel"), this.lang).join(SEP),
       definition: first(this.texts(c, SKOS("definition"), this.lang)),
       examples: this.texts(c, SKOS("example"), this.lang).map(oneLine).join("\n"),
       scope_note: first(this.texts(c, SKOS("scopeNote"), this.lang)),
@@ -153,15 +156,16 @@ export class SheetTerms {
       if (l === this.lang) continue;
       out[`label@${l}`] = first(this.texts(c, SKOS("prefLabel"), l));
       out[`synonyms@${l}`] = this.texts(c, SKOS("altLabel"), l).join(SEP);
+      out[`search_names@${l}`] = this.texts(c, SKOS("hiddenLabel"), l).join(SEP);
       out[`definition@${l}`] = first(this.texts(c, SKOS("definition"), l));
     }
     return out;
   }
 
-  /** The row's checksum. Without codes or usage rules, it leaves those columns out: a sheet made before
-   * termloom had them still imports. */
+  /** The row's checksum. Without codes, usage rules, experts or search-only names, it leaves those columns
+   * out: a sheet made before termloom had them still imports. */
   version(values) {
-    return fnv1a(allColumns(this.S).filter((k) => !OPTIONAL.includes(k) || values[k]).map((k) => values[k]).join("\x1f"));
+    return fnv1a(allColumns(this.S).filter((k) => !OPTIONAL.includes(k.split("@")[0]) || values[k]).map((k) => values[k]).join("\x1f"));
   }
 
   /** A module's terms in the order of its tree: top terms by name, each followed by its narrower terms. */
@@ -350,7 +354,7 @@ function colName(n) {
 }
 const colIndex = (ref) => [...ref.match(/^[A-Z]+/)[0]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
-const WIDTHS = { id: 18, label: 24, synonyms: 24, definition: 60, examples: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, experts: 22, module: 14, [VERSION]: 10 };
+const WIDTHS = { id: 18, label: 24, synonyms: 24, search_names: 20, definition: 60, examples: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, experts: 22, module: 14, [VERSION]: 10 };
 const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
@@ -624,11 +628,12 @@ export function planImport(V, table, moduleId = "") {
         for (const x of have) if (!want.includes(oneLine(x))) remove(prop, lit(x, colLang));
         const kept = new Set(have.map(oneLine));
         for (const x of want) if (!kept.has(x)) add(prop, lit(x, colLang));
-      } else if (base === "synonyms") {
+      } else if (base in NAME_PROPS) {
+        const prop = NAME_PROPS[base];
         const want = new Set(items(value));
-        const have = new Set(terms.texts(c, SKOS("altLabel"), colLang));
-        for (const x of have) if (!want.has(x)) remove(SKOS("altLabel"), lit(x, colLang));
-        for (const x of want) if (!have.has(x)) add(SKOS("altLabel"), lit(x, colLang));
+        const have = new Set(terms.texts(c, prop, colLang));
+        for (const x of have) if (!want.has(x)) remove(prop, lit(x, colLang));
+        for (const x of want) if (!have.has(x)) add(prop, lit(x, colLang));
       } else if (base === "codes") {
         const r = codesOfCell(value);
         if (r.error !== undefined) { codeProblem(n, name, r); ok = false; continue; }
@@ -730,6 +735,7 @@ export function planImport(V, table, moduleId = "") {
     add(SKOS("prefLabel"), lit(label, lang));
     if (r.definition) add(SKOS("definition"), lit(r.definition, lang));
     for (const x of items(r.synonyms)) add(SKOS("altLabel"), lit(x, lang));
+    for (const x of items(r.search_names)) add(SKOS("hiddenLabel"), lit(x, lang));
     for (const x of rules(r.examples)) add(SKOS("example"), lit(x, lang));
     if (r.scope_note) add(SKOS("scopeNote"), lit(r.scope_note, lang));
     for (const x of rules(r.usage_rules)) add(USAGE_NOTE, lit(x, lang));
@@ -738,6 +744,7 @@ export function planImport(V, table, moduleId = "") {
       if (r[`label@${l}`]) add(SKOS("prefLabel"), lit(r[`label@${l}`], l));
       if (r[`definition@${l}`]) add(SKOS("definition"), lit(r[`definition@${l}`], l));
       for (const x of items(r[`synonyms@${l}`])) add(SKOS("altLabel"), lit(x, l));
+      for (const x of items(r[`search_names@${l}`])) add(SKOS("hiddenLabel"), lit(x, l));
     }
     add(SKOS("inScheme"), scheme);
     for (const b of targets.broader) add(SKOS("broader"), iri(b));

@@ -38,7 +38,7 @@ const TEXT_FIELDS = { labels: SKOS("prefLabel"), definitions: SKOS("definition")
 const EXAMPLE = SKOS("example"); // an example: one per text, any number per language
 // Everything the form manages; any other triple of the term is kept as it is.
 const MANAGED = new Set([
-  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), EXAMPLE, USAGE_NOTE, CONTACT, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
+  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), SKOS("hiddenLabel"), EXAMPLE, USAGE_NOTE, CONTACT, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
   STATUS, DEPRECATED, REPLACED_BY, NOTATION, ...Object.keys(LINK_KINDS),
 ]);
 
@@ -115,7 +115,7 @@ export class Vocabulary {
 
   /** Rebuild every index from the files (patch does it file by file). */
   reindex() {
-    this.terms = new Map(); // iri -> {iri, id, path, module, labels, broader, status, definition, synonyms, codes}
+    this.terms = new Map(); // iri -> {iri, id, path, module, labels, broader, status, definition, synonyms, searchNames, codes}
     this.children = new Map(); // iri -> narrower iris
     this.conceptFiles = new Map(); // iri -> paths of the files that say it is a concept
     this.termIds = new Lookup(); // lower-case id -> iris
@@ -176,6 +176,7 @@ export class Vocabulary {
       module: module ? module.id : "",
       labels: Object.fromEntries(texts(SKOS("prefLabel")).map(([, , o]) => [o.lang || "", o.v])),
       synonyms: texts(SKOS("altLabel")).map(([, , o]) => o.v),
+      searchNames: texts(SKOS("hiddenLabel")).map(([, , o]) => o.v),
       definition: (texts(SKOS("definition")).find(([, , o]) => (o.lang || "") === this.s.defaultLanguage) || [, , { v: "" }])[2].v,
       broader: iris(SKOS("broader")),
       codes: none(codesFrom(mine.filter(([, q]) => q.v === NOTATION).map(([, , o]) => o))),
@@ -242,11 +243,12 @@ export class Vocabulary {
     return seen;
   }
 
-  /** Terms matching `query` (see find.js): [{key: iri, tier, via}], the best first. */
+  /** Terms matching `query` (see find.js): [{key: iri, tier, via, searchOnly}], the best first. */
   find(query, limit = 30) {
     const describe = (t) => {
       const own = this.label(t.iri);
-      return [[own, ...Object.values(t.labels).filter((l) => l !== own), ...t.synonyms, ...t.codes.map((c) => c.code)], t.id, t.definition];
+      const names = [own, ...Object.values(t.labels).filter((l) => l !== own), ...t.synonyms, ...t.codes.map((c) => c.code)];
+      return [[...names, ...t.searchNames], t.id, t.definition, names.length];
     };
     const self = this;
     function* candidates() { for (const t of self.terms.values()) yield [t.iri, t, describe]; }
@@ -382,7 +384,7 @@ export class Vocabulary {
     const mine = triples.filter(([s]) => s.v === iriValue);
     const scheme = this.s.baseIri + moduleId;
     const form = {
-      iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
+      iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
       broader: [], related: [], codes: [], status: "", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
     const keep = (t) => form.kept.push(t);
@@ -393,8 +395,8 @@ export class Vocabulary {
       if (field) {
         if (o.t === "lit" && !o.dt && !(lang in form[field])) form[field][lang] = o.v;
         else keep(t);
-      } else if (p.v === SKOS("altLabel")) {
-        if (o.t === "lit" && !o.dt) (form.synonyms[lang] ||= []).push(o.v);
+      } else if (p.v === SKOS("altLabel") || p.v === SKOS("hiddenLabel")) {
+        if (o.t === "lit" && !o.dt) (form[p.v === SKOS("altLabel") ? "synonyms" : "searchNames"][lang] ||= []).push(o.v);
         else keep(t);
       } else if (p.v === USAGE_NOTE || p.v === EXAMPLE) {
         if (o.t === "lit" && !o.dt) (form[p.v === EXAMPLE ? "examples" : "usage"][lang] ||= []).push(o.v);
@@ -426,7 +428,7 @@ export class Vocabulary {
     // owl:deprecated true belongs to the status deprecated; otherwise (or false) it is kept as it is.
     if (form.status === "deprecated") form.kept = form.kept.filter(([, p, o]) => !(p.v === DEPRECATED && o.v === "true" && o.dt === BOOLEAN));
     form.placed = form.top || form.broader.length > 0;
-    for (const list of Object.values(form.synonyms)) list.sort(compareStrings);
+    for (const list of [...Object.values(form.synonyms), ...Object.values(form.searchNames)]) list.sort(compareStrings);
     for (const list of [...Object.values(form.usage), ...Object.values(form.examples)]) list.sort(compareStrings);
     form.experts.sort(compareStrings);
     form.codes.sort((a, b) => compareStrings(a.system, b.system) || compareStrings(a.code, b.code));
@@ -436,7 +438,7 @@ export class Vocabulary {
   /** A new, empty form for a term in `moduleId`. */
   newForm(moduleId, broader = []) {
     return {
-      iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
+      iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
       broader, related: [], codes: [], status: "draft", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
   }
@@ -460,6 +462,9 @@ export class Vocabulary {
     }
     for (const [lang, values] of Object.entries(form.synonyms)) {
       for (const v of values) if (v.trim()) add(SKOS("altLabel"), lit(v.trim(), lang));
+    }
+    for (const [lang, values] of Object.entries(form.searchNames || {})) {
+      for (const v of values) if (v.trim()) add(SKOS("hiddenLabel"), lit(v.trim(), lang));
     }
     for (const [key, pred] of [["examples", EXAMPLE], ["usage", USAGE_NOTE]]) {
       for (const [lang, values] of Object.entries(form[key] || {})) {
@@ -590,6 +595,16 @@ export class Vocabulary {
       const clash = label.trim() && [...this.termNames.get(this.nameKey(form.module, l, label))]
         .some((v) => v !== form.iri && !(this.isTombstone(this.terms.get(v)) && this.terms.get(v).replacedBy.includes(form.iri)));
       if (clash) err("label", `"${label}" is already the name of another term in this module.`);
+    }
+    for (const [l, list] of Object.entries(form.searchNames || {})) {
+      const own = new Map([[(form.labels[l] || "").trim().toLowerCase(), "its name"], ...(form.synonyms[l] || []).map((x) => [x.trim().toLowerCase(), "a synonym"])]);
+      for (const v of list) {
+        const k = v.trim().toLowerCase();
+        if (!k) continue;
+        if (own.has(k)) { err("searchNames", `"${v.trim()}" is ${own.get(k)} already, so it is found anyway: remove it here.`); continue; }
+        const other = [...this.termNames.get(this.nameKey(form.module, l, v))].find((x) => x !== form.iri);
+        if (other) warn("searchNames", `"${v.trim()}" is the name of ${this.label(other)}: a search would offer both terms.`);
+      }
     }
     if (!(form.definitions[lang] || "").trim()) warn("definition", "Add a definition: one or two sentences saying what it is.");
     const self = form.iri || this.s.baseIri + id;
@@ -722,7 +737,7 @@ export class Vocabulary {
     if (!before) return "added";
     const fields = [];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const names = { labels: "name", synonyms: "synonyms", definitions: "definition", scopeNotes: "scope note", examples: "examples",
+    const names = { labels: "name", synonyms: "synonyms", searchNames: "search-only names", definitions: "definition", scopeNotes: "scope note", examples: "examples",
       usage: "usage rules", experts: "experts", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
       module: "module" };
     for (const [k, label] of Object.entries(names)) {

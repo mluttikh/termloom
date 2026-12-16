@@ -75,6 +75,19 @@ def test_search_and_content_negotiation_files(site):
     assert "RewriteRule ^([coi])/([^/.]+)$ $1/$2.ttl [L]" in htaccess
 
 
+def test_search_only_names_are_searched_and_never_shown(site):
+    # In the search index after a null, so the search box finds Pallet by "palet" but shows it as found by it.
+    assert '[6,"Pallet","Pallet","skid",null,"palet"]' in (site / "search" / "n" / "pa.js").read_text()
+    page = (site / "c" / "pallet.html").read_text()
+    shown = page.replace("skos:hiddenLabel &quot;palet&quot;@en,\n        &quot;palet&quot;@nl", "")  # the Turtle source
+    assert "skid" in shown and "palet" not in shown.replace("pallet", "").replace("Pallet", "")
+    shipping = json.loads((site / "api" / "picker" / "shipping.json").read_text())
+    pallet = next(t for t in shipping["terms"] if t["id"] == "pallet")
+    assert pallet["searchOnly"] == {"en": ["palet"], "nl": ["palet"]}
+    pallet_json = json.loads((site / "c" / "pallet.json").read_text())
+    assert "palet" not in json.dumps(pallet_json).replace("pallet", "").replace("Pallet", "")
+
+
 def test_the_map(site):
     """map.html, assets/map.js and the map's data: every term (and class) once, linked to its page."""
     assert "assets/map.js" in (site / "map.html").read_text()

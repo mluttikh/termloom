@@ -45,7 +45,7 @@ then: the server notices changed files and answers from them at the next questio
 | Tool | What it answers |
 |---|---|
 | `list_modules` | The modules, with how many terms, classes, properties and individuals each has, and the data sources |
-| `search_terms` | Terms, classes, properties and individuals matching what was typed: names, other names, identifiers and definitions, a typo allowed |
+| `search_terms` | Terms, classes, properties and individuals matching what was typed: names, other names, search-only names, identifiers and definitions, a typo allowed |
 | `get_term` | One entity as its page on the website has it, the names of what it refers to, and the tables, columns and codes that hold it |
 | `traverse` | What an entity is connected to, up to three steps out: broader, narrower, related, classes, superclasses, domains, ranges and more |
 | `get_context_pack` | A module's context pack: what the assistant reads before it writes about the domain (see below) |

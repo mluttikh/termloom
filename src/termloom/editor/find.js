@@ -1,5 +1,7 @@
 // Finding terms, classes and properties by what someone types: their names and other names, their
 // identifiers and their definitions, with room for a typo. Used by the Finder (⌘K) and the sidebar search.
+// A candidate's last names may be search-only names (skos:hiddenLabel): found by, never shown; a hit through
+// one says so, and a name that is shown wins a tie.
 //
 // Each candidate gets a tier; lower is better, and within a tier shorter names come first:
 //   0 the name, exactly          3 a name contains the text         6 every word is in the definition
@@ -61,17 +63,21 @@ function fuzzyWord(q, w) {
 
 /**
  * A candidate, prepared for matching: its names (the first is its own name), identifier and definition,
- * with the names and identifier in lower case without accents. Kept per `owner` object (a term or an item):
- * a save makes a new one, so what is kept is never out of date. A name already in lower case is kept once.
+ * with the names and identifier in lower case without accents. Names from `searchFrom` on are search-only.
+ * Kept per `owner` object (a term or an item): a save makes a new one, so what is kept is never out of
+ * date. A name already in lower case is kept once.
  */
 const prepared = new WeakMap();
-function prepare(owner, names, id, definition) {
+function prepare(owner, names, id, definition, searchFrom = names.length) {
   const norm = names.map(normalize);
-  const p = { names, norm: norm.every((n, i) => n === names[i]) ? names : norm, id: normalize(id || ""), definition: definition || "" };
+  const p = { names, norm: norm.every((n, i) => n === names[i]) ? names : norm, id: normalize(id || ""), definition: definition || "", searchFrom };
   if (owner) prepared.set(owner, p);
   return p;
 }
-/** The prepared candidate of `owner`, made with `describe(owner)` -> [names, id, definition] the first time. */
+/** A match through name `n` of `p`: [tier, via] or, through a search-only name, [tier, via, true]. */
+const through = (p, n, tier) => (n >= p.searchFrom ? [tier, p.names[n], true] : [tier, n ? p.names[n] : null]);
+/** The prepared candidate of `owner`, made with `describe(owner)` -> [names, id, definition, searchFrom] the
+ * first time. */
 function preparedFor(owner, describe) {
   return prepared.get(owner) || prepare(owner, ...describe(owner));
 }
@@ -88,26 +94,27 @@ export class Query {
   }
   get empty() { return !this.text; }
 
-  /** The tier of a candidate by its names (the first is its own name), identifier and definition, and the
-   * text it matched when that isn't the name: [tier, via] or null. `deep` tries the slow tiers too. */
-  match(names, id = "", definition = "", deep = false) {
-    const p = prepare(null, names, id, definition);
+  /** The tier of a candidate by its names (the first is its own name; those from `searchFrom` on
+   * search-only), identifier and definition, and the text it matched when that isn't the name: [tier, via],
+   * [tier, via, true] through a search-only name, or null. `deep` tries the slow tiers too. */
+  match(names, id = "", definition = "", deep = false, searchFrom = names.length) {
+    const p = prepare(null, names, id, definition, searchFrom);
     return this.quick(p) || (deep ? this.slow(p) : null);
   }
 
   /** Tiers 0–4. */
   quick(p) {
     const q = this.text;
-    let best = 9, via = null;
+    let best = 9, at = -1;
     for (let n = 0; n < p.norm.length; n++) {
       const s = p.norm[n];
       if (!s.includes(this.words[0] || q)) continue; // every tier below needs the first word in the name
       const t = s === q ? 0 : s.startsWith(q) ? 1 : this.wordStarts(s) ? 2 : s.includes(q) ? 3 : 9;
-      if (t < best) { best = t; via = n ? p.names[n] : null; }
+      if (t < best) { best = t; at = n; }
       if (best === 0) break;
     }
-    if (best > 4 && p.id && p.id.includes(q)) { best = 4; via = p.id; }
-    return best < 9 ? [best, via] : null;
+    if (best > 4 && p.id && p.id.includes(q)) return [4, p.id];
+    return best < 9 ? through(p, at, best) : null;
   }
 
   /** Tiers 5 (typos) and 6 (the definition). */
@@ -115,7 +122,7 @@ export class Query {
     if (this.typos) {
       for (let n = 0; n < p.norm.length; n++) {
         const ws = words(p.norm[n]);
-        if (this.fuzzy.every((w) => ws.some((x) => fuzzyWord(w, x)))) return [5, n ? p.names[n] : null];
+        if (this.fuzzy.every((w) => ws.some((x) => fuzzyWord(w, x)))) return through(p, n, 5);
       }
     }
     if (p.definition && this.inDefinition) {
@@ -133,9 +140,11 @@ export class Query {
 }
 
 /**
- * The best candidates for `text`: `candidates` gives [key, names, id, definition] for each, or [key, owner,
- * describe] to keep the prepared candidate with object `owner` (describe(owner) gives [names, id,
- * definition]); `nameOf(key)` is the name to sort by within a tier. Returns [{key, tier, via}], at most `limit`.
+ * The best candidates for `text`: `candidates` gives [key, names, id, definition, searchFrom] for each, or
+ * [key, owner, describe] to keep the prepared candidate with object `owner` (describe(owner) gives [names,
+ * id, definition, searchFrom]); `searchFrom` is where the search-only names start (none when left out).
+ * `nameOf(key)` is the name to sort by within a tier. Returns [{key, tier, via, searchOnly}], at most `limit`;
+ * searchOnly is true for a hit through a search-only name.
  */
 export function rank(text, candidates, nameOf, limit = 30) {
   const q = new Query(text);
@@ -144,15 +153,15 @@ export function rank(text, candidates, nameOf, limit = 30) {
   const hits = [];
   for (const c of candidates) {
     const key = c[0];
-    const p = typeof c[2] === "function" ? preparedFor(c[1], c[2]) : prepare(null, c[1], c[2], c[3]);
+    const p = typeof c[2] === "function" ? preparedFor(c[1], c[2]) : prepare(null, c[1], c[2], c[3], c[4]);
     const m = q.quick(p);
-    if (m) hits.push({ key, tier: m[0], via: m[1] });
+    if (m) hits.push(hit(key, m));
     else all.push([key, p]);
   }
   if (hits.length < limit) {
     for (const [key, p] of all) {
       const m = q.slow(p);
-      if (m) hits.push({ key, tier: m[0], via: m[1] });
+      if (m) hits.push(hit(key, m));
     }
   }
   // Within a tier, shorter names first (they are closer to what was typed), then by name.
@@ -162,8 +171,12 @@ export function rank(text, candidates, nameOf, limit = 30) {
   return hits.slice(0, limit);
 }
 
-/** Why a hit was found, for showing under it: "other name: skid", "in the definition", ... */
+const hit = (key, m) => (m[2] ? { key, tier: m[0], via: m[1], searchOnly: true } : { key, tier: m[0], via: m[1] });
+
+/** Why a hit was found, for showing under it: "other name: skid", "search-only name: palet", "in the
+ * definition", ... */
 export function reason(hit) {
+  if (hit.searchOnly) return `search-only name: ${hit.via}`;
   if (!hit.via) return "";
   if (hit.tier === 6) return "in the definition";
   if (hit.tier === 4) return `identifier ${hit.via}`;

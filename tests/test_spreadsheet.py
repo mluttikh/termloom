@@ -197,6 +197,34 @@ ROOT = Path(__file__).parent.parent
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 
 
+def test_search_only_names_have_a_column_from_the_thesaurus_stage(config):
+    assert "search_names" not in export(load_project(config), ["fleet"]).columns  # a taxonomy
+    yaml = config.root / "ontology.yaml"
+    yaml.write_text(yaml.read_text().replace("stage: taxonomy", "stage: thesaurus"))
+    config = load_config(config.root)
+    project = load_project(config)
+    old = table(export(project, ["fleet"]))
+    assert old[0][:4] == ["id", "label", "synonyms", "search_names"] and "search_names@nl" in old[0]
+    without = [[c for c, k in zip(row, old[0]) if not k.startswith("search_names")] for row in old]  # a sheet from 0.4
+    assert not plan_import(project, without, "fleet").changes and not plan_import(project, without, "fleet").problems
+    tbl = [list(r) for r in old]
+    cell(tbl, "truck", "search_names", "truk; trukc")
+    cell(tbl, "truck", "search_names@nl", "vrachtwagon")
+    new = dict.fromkeys(tbl[0], "")
+    new.update(label="Small truck", broader="truck", search_names="smal truck", **{"search_names@nl": "kleine vrachtwagon"})
+    tbl.append([new[c] for c in tbl[0]])
+    plan = plan_import(project, tbl, "fleet")
+    assert [c.sentence() for c in plan.changes] == ["Truck: search-only names, search-only names (nl) changed",
+                                                    "New term: Small truck (small-truck)"]
+    apply_import(plan)
+    g = load_project(load_config(config.root)).data
+    assert set(g.objects(URIRef(T + "truck"), SKOS.hiddenLabel)) == {
+        Literal("truk", lang="en"), Literal("trukc", lang="en"), Literal("vrachtwagon", lang="nl")}
+    assert set(g.objects(URIRef(T + "small-truck"), SKOS.hiddenLabel)) == {
+        Literal("smal truck", lang="en"), Literal("kleine vrachtwagon", lang="nl")}
+    assert cell(table(export(load_project(load_config(config.root)), ["fleet"])), "truck", "search_names") == "truk; trukc"
+
+
 def run_js(config, read=(), imports=()):
     from termloom.editing import settings, snapshot
 
@@ -246,8 +274,12 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
         c = coded[0].index("codes")
         for r in coded[1:]:
             r[c] = {"road-transport": "RD (transport-codes); R", "rail-transport": "RAIL (Vervoerscodes)"}.get(r[0], r[c])
+        h = coded[0].index("search_names")
+        for r in coded[1:]:
+            r[h] = {"pallet": "palet; pallett", "container": "contianer"}.get(r[0], r[h])
         new = dict.fromkeys(coded[0], "")
-        new.update(label="Pipeline transport", broader="Transport mode", codes="PIPE (Transport codes)")
+        new.update(label="Pipeline transport", broader="Transport mode", codes="PIPE (Transport codes)", search_names="pipe line",
+                   **{"search_names@nl": "pijpleiding"})
         coded.append([new[k] for k in coded[0]])
         wrong = [list(r) for r in coded[:-1]]
         wrong[-1][c] = "X (Lorry codes)"
@@ -269,7 +301,7 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
             {c["path"]: c["text"] for c in result["changes"]}
         assert plan.message() == result["message"]
     if which == "demo":
-        assert len(js["imports"][-2]["changes"]) == 2 and not js["imports"][-2]["problems"]
+        assert len(js["imports"][-2]["changes"]) == 4 and not js["imports"][-2]["problems"]  # 2 codes, 2 search-only names
         assert "unknown code system 'Lorry codes'" in js["imports"][-1]["problems"][0]
     if which == "test-project":
         assert len(js["imports"][-2]["changes"]) == 5 and not js["imports"][-2]["problems"]
@@ -283,3 +315,14 @@ def test_the_website_offers_each_module_as_a_spreadsheet(config, tmp_path_factor
     SiteBuilder(load_project(config), out).build()
     assert 'href="../downloads/fleet.xlsx" download' in (out / "m" / "fleet.html").read_text()
     assert read_xlsx((out / "downloads" / "fleet.xlsx").read_bytes()) == table(export(load_project(config), ["fleet"]))
+
+
+def test_csv_import_reads_search_only_names(config, tmp_path):
+    from termloom.authoring import import_csv
+
+    csv = tmp_path / "terms.csv"
+    csv.write_text("label,module,search_names,hiddenLabel@nl\nTractor unit,fleet,tractor; tracter,trekker\n", encoding="utf-8")
+    import_csv(config, csv)
+    g = load_project(load_config(config.root)).data
+    assert set(g.objects(URIRef(T + "tractor-unit"), SKOS.hiddenLabel)) == {
+        Literal("tractor", lang="en"), Literal("tracter", lang="en"), Literal("trekker", lang="nl")}

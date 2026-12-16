@@ -201,3 +201,24 @@ test("a retired broader term is pointed out, with its replacement as a one-click
   form.broader = [BASE + "pallet"];
   assert.equal(V.check(form, "block-skid").filter((x) => x.field === "broader").length, 0);
 });
+
+test("search-only names: a list per language, saved as skos:hiddenLabel, and checked against the term's names", () => {
+  const ttl = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix t: <${BASE}> .\n\nt:truck\n    a skos:Concept ;\n    skos:prefLabel "Truck"@en ;\n    skos:altLabel "lorry"@en ;\n    skos:hiddenLabel "truk"@en,\n        "vrachtauto"@nl ;\n    skos:inScheme t:fleet .\n`;
+  const files = { "vocab/fleet/truck.ttl": ttl, "vocab/fleet/van.ttl": term("van", "Van") };
+  const V = new Vocabulary({ ...settings, languages: ["en", "nl"] }, files);
+  const file = V.files.get("vocab/fleet/truck.ttl");
+  const form = V.toForm(BASE + "truck", file.triples, "fleet");
+  assert.deepEqual(form.searchNames, { en: ["truk"], nl: ["vrachtauto"] });
+  assert.deepEqual(form.kept, []);
+  assert.equal(V.write(V.applyForm(file.triples, form), file.prefixes), ttl); // byte for byte
+  assert.deepEqual(V.terms.get(BASE + "truck").searchNames, ["truk", "vrachtauto"]);
+  form.searchNames.en = ["truk", "tuck", " "];
+  assert.match(V.write(V.applyForm(file.triples, form), file.prefixes), /skos:hiddenLabel "truk"@en,\n {8}"tuck"@en,\n {8}"vrachtauto"@nl ;/);
+  assert.equal(Vocabulary.describe(V.toForm(BASE + "truck", file.triples, "fleet"), form), "search-only names");
+  const said = (names) => V.check({ ...form, searchNames: { en: names } }).filter((p) => p.field === "searchNames").map((p) => `${p.level}: ${p.message}`);
+  assert.deepEqual(said(["truk"]), []);
+  assert.deepEqual(said(["truck"]), ['error: "truck" is its name already, so it is found anyway: remove it here.']);
+  assert.deepEqual(said(["Lorry"]), ['error: "Lorry" is a synonym already, so it is found anyway: remove it here.']);
+  assert.deepEqual(said(["van"]), ['warning: "van" is the name of Van: a search would offer both terms.']);
+  assert.deepEqual(V.newForm("fleet").searchNames, {});
+});

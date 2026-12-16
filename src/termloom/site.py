@@ -55,6 +55,7 @@ class ConceptView:
     definition: str = ""
     labels: dict[str, str] = field(default_factory=dict)
     synonyms: dict[str, list[str]] = field(default_factory=dict)
+    search_names: dict[str, list[str]] = field(default_factory=dict)  # skos:hiddenLabel: searched, never shown
     example: str = ""
     broader: list[Ref] = field(default_factory=list)
     narrower: list[Ref] = field(default_factory=list)
@@ -330,11 +331,13 @@ class SiteBuilder:
             if isinstance(lit, Literal):
                 labels[lit.language or ""] = str(lit)
         synonyms: dict[str, list[str]] = {}
-        for lit in self.g.objects(c, SKOS.altLabel):
-            if isinstance(lit, Literal):
-                synonyms.setdefault(lit.language or "", []).append(str(lit))
-        for v in synonyms.values():
-            v.sort(key=str.lower)
+        search_names: dict[str, list[str]] = {}
+        for prop, into in ((SKOS.altLabel, synonyms), (SKOS.hiddenLabel, search_names)):
+            for lit in self.g.objects(c, prop):
+                if isinstance(lit, Literal):
+                    into.setdefault(lit.language or "", []).append(str(lit))
+            for v in into.values():
+                v.sort(key=str.lower)
         file = self.p.file_of(c)
         return ConceptView(
             iri=str(c),
@@ -345,6 +348,7 @@ class SiteBuilder:
             definition=self._text(c, SKOS.definition),
             labels=labels,
             synonyms=synonyms,
+            search_names=search_names,
             example=self._text(c, SKOS.example),
             broader=self.sort_refs([self.ref(b, root) for b in self.g.objects(c, SKOS.broader)]),
             narrower=self.sort_refs([self.ref(n, root) for n in self.narrower.get(c, set())]),
@@ -1043,6 +1047,8 @@ class SiteBuilder:
                 t = {"iri": v.iri, "id": v.slug, "name": v.labels or {"": v.label}}
                 if v.synonyms:
                     t["other"] = v.synonyms
+                if v.search_names:
+                    t["searchOnly"] = v.search_names
                 if definition:
                     t["definition"] = definition
                 up = [str(b) for b in self.g.objects(c, SKOS.broader) if isinstance(b, URIRef)]
@@ -1200,7 +1206,8 @@ class SiteBuilder:
         for v in views.values():
             codes = [x.code for x in codes_of(self.g, URIRef(v.iri))]  # found by its code too: "ROAD"
             entries.append({"l": v.label, "o": [x for lang, x in sorted(v.labels.items()) if lang != self.lang],
-                            "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]] + codes, "d": v.definition,
+                            "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]] + codes,
+                            "h": [s for lang in sorted(v.search_names) for s in v.search_names[lang]], "d": v.definition,
                             "u": v.url, "m": v.module.title if v.module else "", "x": v.status})
         for o in (onto or {}).values():
             entries.append({"l": o.label, "o": [x for lang, x in sorted(o.labels.items()) if lang != self.lang], "s": [],

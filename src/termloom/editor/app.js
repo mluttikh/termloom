@@ -888,7 +888,7 @@ function renderModule(id) {
     vocabulary: "names, synonyms, definitions, examples and statuses",
     metadata: "names, synonyms, definitions, examples and statuses",
     taxonomy: "everything of a vocabulary, plus broader and narrower terms",
-    thesaurus: "everything of a taxonomy, plus related terms and links to other vocabularies",
+    thesaurus: "everything of a taxonomy, plus related terms, search-only names and links to other vocabularies",
     ontology: "everything of a thesaurus, plus classes and properties (the Ontology tab)",
     "knowledge-graph": "everything of an ontology",
   };
@@ -2022,6 +2022,7 @@ function renderForm() {
     broader: atStage(form.module, "taxonomy") || form.broader.length > 0,
     related: atStage(form.module, "thesaurus") || form.related.length > 0,
     links: atStage(form.module, "thesaurus") || form.links.length > 0,
+    searchNames: (l) => atStage(form.module, "thesaurus") || (form.searchNames[l] || []).length > 0,
     ontology: hasOntology(form.module) || O.classesOfTerm(form.iri).length > 0,
   };
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); save(); } },
@@ -2036,6 +2037,8 @@ function renderForm() {
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
       field("Other names", "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),
+      show.searchNames(lang) && !(ro && !(form.searchNames[lang] || []).length) ? field("Search-only names", "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
+        chips(form, lang, ro, "searchNames", "Search-only names"), "searchNames") : null,
       field("Definition", "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
@@ -2068,6 +2071,7 @@ function renderForm() {
       ro ? null : aiBox(form, "translations"),
       others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, langName(l)),
         h("div", { class: "ed-grid2" }, field("Name", "", text("labels", l)), field("Other names", "", chips(form, l, ro))),
+        show.searchNames(l) && !(ro && !(form.searchNames[l] || []).length) ? field("Search-only names", "", chips(form, l, ro, "searchNames", "Search-only names")) : null,
         field("Definition", "", text("definitions", l, { long: true, rows: 2 })),
         ro && !(form.usage[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Usage rules"), usageRules(form, l, ro)),
         ro && !(form.examples[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Examples"), exampleList(form, l, ro))))) : null,
@@ -2571,10 +2575,10 @@ async function askDelete() {
 
 // -- form widgets --------------------------------------------------------------------------------------
 
-function chips(form, lang, ro, key = "synonyms") {
+function chips(form, lang, ro, key = "synonyms", what = "Other names") {
   const list = ((form[key] ||= {})[lang] ||= []);
   const box = h("div", { class: "ed-chips" });
-  const input = h("input", { type: "text", disabled: ro, placeholder: list.length ? "" : "Type a name and press Enter", "aria-label": `Other names (${langName(lang)})`,
+  const input = h("input", { type: "text", disabled: ro, placeholder: list.length ? "" : "Type a name and press Enter", "aria-label": `${what} (${langName(lang)})`,
     onkeydown: (e) => {
       if ((e.key === "Enter" || e.key === ";" || e.key === ",") && input.value.trim()) {
         e.preventDefault();

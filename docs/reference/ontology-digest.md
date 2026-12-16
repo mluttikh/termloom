@@ -58,6 +58,7 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `examples` |  | Examples of it (skos:example), by language. Since termloom 0.2. |
 | `page` |  | Its page, relative to ontology.site. Every entity of the vocabulary has one; an external one doesn't. |
 | `otherNames` |  | A term's synonyms (skos:altLabel), by language. |
+| `searchNames` |  | A term's search-only names (skos:hiddenLabel), by language: misspellings and other words people search with. Match them; don't show them as names. Since termloom 0.5. |
 | `broader` |  | A term's broader terms. A term's narrower terms are those that name it here. |
 | `notations` |  | A term's codes (skos:notation): what data stores for it, sorted by system, then code. A code list is the codes of the terms below a term. |
 | `schemes` |  | The concept schemes a term is in. |

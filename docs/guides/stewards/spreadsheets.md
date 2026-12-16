@@ -17,13 +17,14 @@ Use any of these. They give the same file.
 
 The sheet has one row per term, in the order of the module's tree, and an *About* sheet that explains
 the columns. Which columns it has depends on the module's [stage](../../concepts/pipeline.md): a
-taxonomy adds `broader`, a thesaurus adds `related` and `see_also`. A column that a term already uses
+taxonomy adds `broader`, a thesaurus adds `related`, `search_names` and `see_also`. A column that a term already uses
 is always included.
 
 | Column | What it holds |
 | --- | --- |
 | `id` | The identifier. Leave it as it is. To add a new term, leave it empty. |
 | `label`, `synonyms`, `definition`, `scope_note` | The texts in the default language. |
+| `search_names` | The term's [search-only names](editor.md#search-only-names): misspellings and other words people search with, separated by semicolons. From the thesaurus stage, or when a term has some. |
 | `examples` | Examples of the term in use, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). Sheets with the older `example` column still import. |
 | `usage_rules` | The term's [usage rules](usage-rules.md) in the default language, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). |
 | `codes` | The term's [codes](editor.md#codes), each with its code system in brackets: `ROAD (Transport codes)`. A code in no system has no brackets. Shown when the project has code systems, or a term has a code. |
@@ -31,7 +32,7 @@ is always included.
 | `status` | `draft`, `approved`, `deprecated` or `withdrawn`. |
 | `see_also` | Web addresses. |
 | `experts` | Who to ask about the term ([experts](usage-rules.md#experts)): `@name` or `@organisation/team`. |
-| `label@nl`, `synonyms@nl`, `definition@nl` | The same in another language. |
+| `label@nl`, `synonyms@nl`, `search_names@nl`, `definition@nl` | The same in another language. |
 | `_version` | Leave it as it is (see below). |
 
 Separate several values in one cell with semicolons. A name that more than one term has is written as

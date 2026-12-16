@@ -34,6 +34,19 @@ def test_term_checks_in_every_stage(config):
     assert ("synonym-is-other-term", "truck") in found
 
 
+def test_search_only_names_are_not_names_of_the_term_or_of_another(config):
+    truck = config.root / "vocab/fleet/truck.ttl"
+    text = truck.read_text()  # Truck: synonym lorry; Van is another term
+    truck.write_text(text[:-3] + ' ;\n    skos:hiddenLabel "truk"@en, "Lorry"@en, "TRUCK"@en, "van"@en, "Vrachtwagen"@nl .\n')
+    issues = [i for i in validate(load_project(config)) if i.rule.startswith("search-name")]
+    said = sorted((i.rule, i.severity, i.message) for i in issues)
+    assert [(r, s) for r, s, _ in said] == [("search-name-equals-name", "error")] * 3 + [("search-name-is-other-term", "warning")]
+    assert "has 'Lorry' both as a synonym and as a search-only name" in said[0][2]
+    assert "has 'TRUCK' both as its name and as a search-only name" in said[1][2]
+    assert "has 'Vrachtwagen' both as its name" in said[2][2]  # in its own language
+    assert "has the search-only name 'van', which is a name of another term" in said[3][2]
+
+
 def test_checks_that_wait_for_a_stage(project_dir):
     cfg = set_stage(project_dir, "vocabulary")
     found = {r for r, _ in rules(cfg)}

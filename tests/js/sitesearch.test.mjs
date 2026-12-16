@@ -46,6 +46,22 @@ test("finds by name, other name, other language, typo and definition, as the Fin
   }
 });
 
+test("search-only names find a term; the hit says which one it was, and they aren't shown as names", async () => {
+  const entries = [...ENTRIES, { l: "Forklift", o: [], s: ["fork truck"], h: ["fork lift", "forklfit"], d: "", u: "c/forklift.html", m: "Equipment", x: "approved" }];
+  const files = indexFiles({ entries });
+  const { load } = loaderOf(files);
+  const [hit] = (await search("forklfit", load)).hits;
+  assert.deepEqual([hit.name, hit.via, hit.searchOnly], ["Forklift", "forklfit", true]);
+  assert.deepEqual((await search("fork truck", load)).hits.map((h) => [h.name, h.via, h.searchOnly]), [["Forklift", "fork truck", undefined]]);
+  // In the name files after a null: the page can tell them from the names it may show.
+  assert.match(files["search/n/fo.js"], /"Forklift","fork truck",null,"fork lift","forklfit"/);
+  // The same order as the editor's Finder on the same names.
+  for (const q of ["fork", "forklfit", "fork lift"]) {
+    const finder = rank(q, entries.map((e, i) => [i, [e.l, ...e.o, ...e.s, ...(e.h || [])], "", e.d, 1 + e.o.length + e.s.length]), (i) => entries[i].l, 12).map((x) => entries[x.key].l);
+    assert.deepEqual([...new Set(names(await search(q, load)))], [...new Set(finder)], q);
+  }
+});
+
 test("a search loads only the files it needs", async () => {
   const files = indexFiles({ entries: ENTRIES });
   const { load, loaded } = loaderOf(files);
