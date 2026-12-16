@@ -15,4 +15,5 @@ acme:last-mile-delivery
     skos:related acme:parcel ;
     skos:inScheme acme:shipping ;
     rdfs:seeAlso <https://en.wikipedia.org/wiki/Last_mile_(transportation)> ;
-    adms:status admsstatus:UnderDevelopment .
+    adms:status admsstatus:UnderDevelopment ;
+    skos:editorialNote "Ask the delivery team whether drop-offs at parcel lockers count as last-mile delivery."@en .

@@ -57,7 +57,8 @@ export function withhold(d) {
       if (why) { delete d[field][lang]; out.push(`${word}${lang ? ` (${lang})` : ""}: ${why}`); }
     }
   }
-  const lists = [[d.usage, "usage rule"], [d.examples && d.examples.texts, "example"], [d.synonyms, "synonym"]];
+  const lists = [[d.usage, "usage rule"], [d.examples && d.examples.texts, "example"], [d.synonyms, "synonym"],
+    [d.notes, "note"], [d.history, "history note"], [d.editorial, "note for editors"]];
   for (const [byLang, word] of lists) {
     for (const [lang, texts] of Object.entries(byLang || {})) {
       const kept = texts.filter((t) => { const why = injection(t); if (why) out.push(`${word}${lang ? ` (${lang})` : ""}: ${why}`); return !why; });

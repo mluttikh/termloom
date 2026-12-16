@@ -22,7 +22,7 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
     **2** What each permission lets the editor do. **3** Paste the token; it is checked before it is kept.
 
 2. **Edit.** Pick a module and a term in the tree, or search. The form has the name, synonyms,
-   [search-only names](#search-only-names), definition, scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), broader and related terms (type to search), translations, status
+   [search-only names](#search-only-names), definition, scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), [notes](#notes), broader and related terms (type to search), translations, status
    and links. To change many terms at once, use the **table**, the **board** or the actions in
    [Many terms at once](#many-terms-at-once).
    If you go to another term or class before saving, the editor asks whether to save your changes
@@ -54,7 +54,7 @@ whom, with your draft's changes marked.
 
 **What the form shows depends on the module's [stage](../../concepts/pipeline.md).** A vocabulary
 has names, synonyms, definitions and status; a taxonomy adds the broader term; a thesaurus adds
-related terms, search-only names and links; an ontology gets the *Ontology* tab. The *Articles* tab has the module's
+related terms, search-only names, history notes and links; an ontology gets the *Ontology* tab. The *Articles* tab has the module's
 [articles](articles.md#write-one-in-the-editor). A field that a term already uses is
 always shown. Pick a module in the sidebar to see its stage and what it still needs for the next one.
 
@@ -250,6 +250,27 @@ A definition often names other terms: "A flat structure that a forklift or palle
 website and in Read mode, those names link to the terms' pages (the first time each is named). While
 you edit a term, the form lists the terms its definition names that aren't linked to it yet; click one
 to add it to the related terms. Its broader and narrower terms aren't listed: they are linked already.
+
+## Notes
+
+A term's **Notes** section holds what doesn't fit its definition, scope or usage rules, sorted by who
+reads it:
+
+- **History** (`skos:historyNote`): what the term used to mean or be called, and when that changed, such
+  as *Called skid in the 2019 glossary.* Its page shows these under *History*, above the latest changes.
+  Offered from the thesaurus stage on, or when a term has some. Deprecating or renaming a term writes
+  one for you.
+- **Notes** (`skos:note`): anything else readers should know. Its page shows them under *Notes*.
+- **Notes for editors** (`skos:editorialNote`): questions and to-dos for the people who keep the
+  vocabulary, such as *Check with the warehouse team whether a half pallet counts.* The editor shows them
+  (in the form and in Read mode), and so do reviews, but the website doesn't: not on the term's page,
+  in its `.json`, in search or in what AI assistants are given. They are still in the term's file, which
+  the website offers for download, so don't write anything there that mustn't be public.
+
+Each is a list of texts, one per box, in each language; *+ Add* adds one. A term's notes in another
+language appear in that language's part of *Other languages*. **Change notes** (`skos:changeNote`) from
+older files are shown but can't be edited here: Git records each change, with who made it and why.
+Adding or changing a note of any kind is a minor change.
 
 ## Search-only names
 

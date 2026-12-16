@@ -148,3 +148,28 @@ test("a term's page comes in three parts: the card, how to use it, reference", (
   assert.match(ref, /<h2>Other languages<\/h2>/); // two languages: open
   assert.match(ref, /Technical details/);
 });
+
+test("notes by who reads them: notes and history on the page, notes for editors only where editors read it", () => {
+  const V = new Vocabulary(SETTINGS, { ...files, "vocab/m/rack.ttl": term("rack", 'skos:prefLabel "Rack"@en ; skos:topConceptOf t:m ; '
+    + 'skos:note "Racks are inspected yearly."@en ; skos:historyNote "Called shelving until 2020."@en ; skos:changeNote "Definition shortened."@en ; '
+    + 'skos:editorialNote "Ask whether mezzanines count."@en ; skos:note "Stellingen <worden> gekeurd."@nl') });
+  const O = new Ontology(V);
+  const ctx = { V, O, href: () => null };
+  const d = entity(V, O, T + "rack");
+  assert.deepEqual(d.notes, { en: ["Racks are inspected yearly."], nl: ["Stellingen <worden> gekeurd."] });
+  assert.deepEqual(d.history, { en: ["Called shelving until 2020.", "Definition shortened."] });
+  assert.equal(d.editorial, undefined); // the website's page, its .json, llms-full.txt and termloom mcp
+  const html = pageHtml(d, { ...ctx, history: [{ date: "2026-03-03", message: "Add rack", author: "Ana" }] });
+  assert.match(html, /<h2>Notes<\/h2><ul class="notes"><li>Racks are inspected yearly\.<\/li><\/ul>/);
+  assert.match(html, /<h2>History<\/h2><ul class="notes history-notes"><li>Called shelving until 2020\.<\/li><li>Definition shortened\.<\/li><\/ul><ol class="history">/);
+  assert.doesNotMatch(html, /mezzanines/);
+  assert.doesNotMatch(JSON.stringify(entityJson(d, ctx)), /mezzanines/);
+  assert.match(entityText(d, ctx), /- Note: Racks are inspected yearly\.\n- History: Called shelving until 2020\./);
+  // In Dutch: the Dutch note, escaped; no Dutch history, so the English one, marked as English.
+  assert.match(pageHtml(entity(V, O, T + "rack", { lang: "nl" }), { ...ctx, history: null }), /Stellingen &lt;worden&gt; gekeurd\..*<li lang="en">Called shelving/s);
+  // The editor's Read mode: notes for editors too, and the history notes without the Git history.
+  const ed = pageHtml(entity(V, O, T + "rack", { editorial: true }), { ...ctx, history: null });
+  assert.match(ed, /<h2>Notes for editors<\/h2><p class="muted small">Not shown on the website\.<\/p><ul class="notes"><li>Ask whether mezzanines count\.<\/li>/);
+  assert.match(ed, /<section class="history"><h2>History<\/h2><ul class="notes history-notes">/);
+  assert.doesNotMatch(pageHtml(entity(V, O, T + "unit"), { ...ctx, history: null }), /<h2>(Notes|History)<\/h2>/); // none: no sections
+});

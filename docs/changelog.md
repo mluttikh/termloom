@@ -7,6 +7,16 @@ when they do.
 
 ### Added
 
+- **Notes, by who reads them.** A term's form has a *Notes* section: **History** (`skos:historyNote`,
+  from the thesaurus stage, or when a term has some), **Notes** (`skos:note`) and **Notes for editors**
+  (`skos:editorialNote`), each a list of texts per language. Change notes (`skos:changeNote`) from older
+  files are shown but not edited: Git records changes. A term's page shows its notes under *Notes* and its
+  history notes under *History*, above the latest changes; `llms-full.txt` and `termloom mcp`'s `get_term`
+  have them too. Notes for editors show in the editor's form and Read mode and in reviews, never on the
+  website or to AI assistants. Spreadsheets have `note`, `history_note` and `editorial_note` columns when
+  a term has such notes (add the column to add the first). Notes of every kind are checked for
+  instructions to AI assistants, and a change to one is minor. In the demo: Pallet's history, a note on
+  Euro pallet and a note for editors on Last-mile delivery.
 - **Search-only names.** A term can have names that searches find it by but pages never show: *palet*
   for *Pallet*, an old spelling, a word people use that isn't right as a name (`skos:hiddenLabel`). The
   editor's form has *Search-only names* under *Other names* from the thesaurus stage on, or when a term
@@ -28,6 +38,11 @@ when they do.
   2026. Did you mean [[pallet]]?* The names come from Git's history, read only when an article has a link
   that leads nowhere. In the editor the problem has a button that changes the links, which also works
   for a name changed in the editor a moment ago.
+
+### Changed
+
+- A page's `.json` has `notes` by language (`{"en": [...]}`, it was a list in the page's language) and a
+  new `history`, with its history notes and its change notes (which were under `notes`).
 
 ### Fixed
 

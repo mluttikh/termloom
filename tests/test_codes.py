@@ -141,12 +141,13 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     assert cols.index("codes") == cols.index("usage_rules") + 1 == cols.index("scope_note") + 2
     assert row(sheet, "road-transport")[cols.index("codes")] == "ROAD (Transport codes)"
     assert row(sheet, "transport-mode")[cols.index("codes")] == ""
-    # Without codes (or usage rules, experts or search-only names), the checksum leaves the column out, as before
-    # the column existed.
+    # Without codes (or usage rules, experts, search-only names or notes), the checksum leaves the column out, as
+    # before the column existed: the checksum of a sheet made by termloom 0.1.
     project = load_project(config)
-    from termloom.spreadsheet import Terms, all_columns
+    from termloom.spreadsheet import OPTIONAL, Terms, all_columns
     values = Terms(project).values(URIRef(ACME + "transport-mode"))
-    optional = ("codes", "usage_rules", "experts", "search_names")
+    assert set(OPTIONAL) == {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note"}
+    optional = OPTIONAL
     assert row(sheet, "transport-mode")[cols.index(VERSION)] == \
         fnv1a("\x1f".join(values[k] for k in all_columns(config) if k.split("@")[0] not in optional))
 

@@ -815,7 +815,7 @@ function stageChecks(P, add) {
 const USAGE = NS.cmnsav + "usageNote";
 const GUIDANCE_HEADINGS = ["covers", "defaults", "ask first", "common mistakes"];
 const AGENT_TEXTS = [[SKOS("definition"), "definition"], [SKOS("scopeNote"), "scope note"], [USAGE, "usage rule"],
-  [SKOS("example"), "example"], [SKOS("altLabel"), "synonym"], [SKOS("hiddenLabel"), "search-only name"], [SKOS("note"), "note"], [RDFS("comment"), "description"],
+  [SKOS("example"), "example"], [SKOS("altLabel"), "synonym"], [SKOS("hiddenLabel"), "search-only name"], [SKOS("note"), "note"], [SKOS("historyNote"), "history note"], [SKOS("editorialNote"), "note for editors"], [RDFS("comment"), "description"],
   [SKOS("prefLabel"), "name"], [RDFS("label"), "name"]];
 const PACK_HEAD = 1000; // bytes: a context pack's title, notice and guidance heading (packs.py), about
 const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");

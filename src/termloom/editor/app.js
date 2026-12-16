@@ -119,6 +119,7 @@ const DOCS = "https://mluttikh.github.io/termloom/";
 const HELP = {
   "Name and definition": "guides/stewards/editor/#the-definition-assistant",
   "How to use": "guides/stewards/usage-rules/",
+  Notes: "guides/stewards/editor/#notes",
   Codes: "guides/stewards/editor/#codes",
   Connections: "guides/stewards/editor/#connections-the-picture",
   "In the ontology": "concepts/terms-and-classes/",
@@ -626,7 +627,7 @@ function renderPage(v) {
   editor = null;
   remember(v);
   renderTree();
-  const d = entity(V, O, v, { provenance });
+  const d = entity(V, O, v, { provenance, editorial: true }); // editors read their notes here; the website doesn't show them
   const kind = d.kind;
   const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
   const article = h("div", { class: "ed-page" });
@@ -2052,6 +2053,7 @@ function renderForm() {
       h("div", { class: "ed-field", dataset: { field: "examples" } }, h("span", {}, "Examples"),
         h("span", { class: "ed-hint" }, "Short, concrete cases of it, one each, such as \"A Euro pallet with 40 cartons\". At most 5."),
         exampleList(form, lang, ro))),
+    notesSection(form, lang, ro),
     ro && !form.codes.length ? null : h("section", { class: "ed-section" }, h("h2", {}, "Codes"),
       h("div", { class: "ed-field", dataset: { field: "codes" } },
         h("p", { class: "ed-hint" }, "What systems and data store for this term, such as ROAD for Road transport. Each code belongs to a code system, and means one term in it."),
@@ -2074,7 +2076,8 @@ function renderForm() {
         show.searchNames(l) && !(ro && !(form.searchNames[l] || []).length) ? field("Search-only names", "", chips(form, l, ro, "searchNames", "Search-only names")) : null,
         field("Definition", "", text("definitions", l, { long: true, rows: 2 })),
         ro && !(form.usage[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Usage rules"), usageRules(form, l, ro)),
-        ro && !(form.examples[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Examples"), exampleList(form, l, ro))))) : null,
+        ro && !(form.examples[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Examples"), exampleList(form, l, ro)),
+        ...otherNotes(form, l, ro)))) : null,
     show.links ? h("section", { class: "ed-section" }, h("h2", {}, "Links to other vocabularies"),
       field("Links", "Web pages or terms in other vocabularies about the same thing.", linkRows, "links"),
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.links.push({ kind: Object.keys(LINK_KINDS)[0], url: "" }); drawLinks(); markDirty(); } }, "+ Add link")) : null,
@@ -2271,6 +2274,12 @@ function termSummaries(form, lang, others) {
       const parts = [has(form.scopeNotes[lang]) ? "scope" : "", (form.usage[lang] || []).length ? plural(form.usage[lang].length, "rule") : "",
         (form.examples[lang] || []).length ? plural(form.examples[lang].length, "example") : ""].filter(Boolean);
       return parts.length ? parts.join(" · ") : "empty · add its scope or usage rules";
+    },
+    Notes: () => {
+      const n = (key) => Object.values(form[key] || {}).flat().filter((x) => x.trim()).length;
+      const parts = [n("history") ? `history ${n("history")}` : "", n("notes") ? plural(n("notes"), "note") : "",
+        n("editorial") ? `${n("editorial")} for editors` : ""].filter(Boolean);
+      return parts.length ? parts.join(" · ") : "none";
     },
     Codes: () => (form.codes.length ? plural(form.codes.length, "code") : "none"),
     "In the ontology": () => { const c = O.classesOfTerm(form.iri); return c.length ? `modelled by ${c.map((k) => O.name(k)).join(", ")}` : "no class yet"; },
@@ -2617,6 +2626,37 @@ function usageRules(form, lang, ro) {
 }
 
 /** Examples of the term in use, one text each (skos:example), in one language. */
+/** The notes of a form, by who reads them: [form key, heading, one of them, hint]. */
+const NOTE_KINDS = [
+  ["history", "History", "history note", "What it used to mean or be called, and when that changed, such as \"Called skid until 2021.\" Shown on its page, under History."],
+  ["notes", "Notes", "note", "Anything else readers should know that isn't its definition, scope or a usage rule. Shown on its page."],
+  ["editorial", "Notes for editors", "note for editors", "Questions and to-dos for the people who keep the vocabulary. Shown here and in reviews, not on the website."],
+];
+
+/** The Notes section of a term's form: history notes (from the thesaurus stage, or when it has some), notes,
+ * notes for editors, and its change notes, read-only (Git records changes; the file keeps them). */
+function notesSection(form, lang, ro) {
+  const changes = form.changeNotes || [];
+  const fields = NOTE_KINDS.map(([key, title, what, hint]) => {
+    const has = (form[key][lang] || []).length > 0;
+    if (ro && !has) return null;
+    if (key === "history" && !has && !atStage(form.module, "thesaurus")) return null;
+    return h("div", { class: "ed-field", dataset: { field: key } }, h("span", {}, title), h("span", { class: "ed-hint" }, hint),
+      textList(form, key, lang, ro, { what }));
+  });
+  if (!fields.some(Boolean) && !changes.length) return null;
+  return h("section", { class: "ed-section" }, h("h2", {}, "Notes"), ...fields,
+    changes.length ? h("div", { class: "ed-field" }, h("span", {}, "Change notes"),
+      h("span", { class: "ed-hint" }, "From the file. Git records changes now, so these can't be edited here."),
+      h("ul", { class: "ed-change-notes" }, changes.map((x) => h("li", {}, x)))) : null);
+}
+
+/** A term's notes in another language: only the kinds it has there (notes are rarely translated). */
+function otherNotes(form, lang, ro) {
+  return NOTE_KINDS.filter(([key]) => (form[key][lang] || []).length).map(([key, title, what]) =>
+    h("div", { class: "ed-field" }, h("span", {}, title), textList(form, key, lang, ro, { what })));
+}
+
 function exampleList(form, lang, ro) {
   return textList(form, "examples", lang, ro, { what: "example", limit: LIMITS.example, aim: 150 });
 }
@@ -2628,6 +2668,7 @@ function textList(form, key, lang, ro, { what, limit, aim, patterns = null }) {
   const box = h("div", { class: "ed-usage" });
   const rows = h("ol", { class: "ed-usage-rules" });
   const counter = (x) => {
+    if (!limit) return ["", ""]; // notes: no length to keep to
     const n = length(x.trim());
     return [`${n} / ${limit}`, n > limit ? "over" : n > aim ? "long" : ""];
   };

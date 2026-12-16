@@ -88,6 +88,20 @@ def test_search_only_names_are_searched_and_never_shown(site):
     assert "palet" not in json.dumps(pallet_json).replace("pallet", "").replace("Pallet", "")
 
 
+def test_notes_and_history_are_shown_and_notes_for_editors_are_not(site):
+    pallet = (site / "c" / "pallet.html").read_text()
+    assert '<section class="history"><h2>History</h2><ul class="notes history-notes"><li>Called skid in the 2019' in pallet
+    euro = (site / "c" / "euro-pallet.html").read_text()
+    assert '<h2>Notes</h2><ul class="notes"><li>Licensed makers burn the EPAL mark' in euro
+    assert json.loads((site / "c" / "euro-pallet.json").read_text())["notes"]["en"][0].startswith("Licensed makers")
+    last_mile = (site / "c" / "last-mile-delivery.html").read_text()
+    shown = last_mile.split('<details class="expert">', 1)[0]  # before the file's Turtle, under Technical details
+    assert "parcel lockers" not in shown and "Notes for editors" not in last_mile
+    assert "parcel lockers" not in (site / "c" / "last-mile-delivery.json").read_text()
+    assert "parcel lockers" not in (site / "llms-full.txt").read_text()
+    assert "- History: Called skid in the 2019" in (site / "llms-full.txt").read_text()
+
+
 def test_the_map(site):
     """map.html, assets/map.js and the map's data: every term (and class) once, linked to its page."""
     assert "assets/map.js" in (site / "map.html").read_text()

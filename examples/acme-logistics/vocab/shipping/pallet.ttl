@@ -17,4 +17,5 @@ acme:pallet
     skos:related acme:pallet-rack-location ;
     skos:inScheme acme:shipping ;
     rdfs:seeAlso <https://en.wikipedia.org/wiki/Pallet> ;
-    adms:status admsstatus:Completed .
+    adms:status admsstatus:Completed ;
+    skos:historyNote "Called skid in the 2019 warehouse glossary; Pallet since the shipping and warehouse glossaries were merged in 2021."@en .

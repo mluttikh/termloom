@@ -13,4 +13,5 @@ acme:euro-pallet
         "Een pallet van 1200 bij 800 millimeter volgens de EPAL-norm."@nl ;
     skos:broader acme:pallet ;
     skos:inScheme acme:shipping ;
-    adms:status admsstatus:Completed .
+    adms:status admsstatus:Completed ;
+    skos:note "Licensed makers burn the EPAL mark into the corner blocks; a pallet of the same size without it is not a Euro pallet."@en .

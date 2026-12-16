@@ -39,16 +39,24 @@ export const FIELDS = {
   replaced_by: ["For a deprecated term: the term to use instead.", "vocabulary"],
   see_also: ["Web addresses about the same thing, separated by semicolons.", "thesaurus"],
   experts: ["Who to ask about the term: GitHub users or teams (@name, @organisation/team), separated by semicolons. Not taken over by narrower terms.", "vocabulary"],
+  // Notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
+  note: ["Notes: anything else readers should know, one per line. Only in a sheet whose terms have notes; add the column to add one.", ""],
+  history_note: ["History notes: what the term used to mean or be called, one per line. Only in a sheet whose terms have them; add the column to add one.", ""],
+  editorial_note: ["Notes for editors: questions and to-dos, not shown on the website, one per line. Only in a sheet whose terms have them; add the column to add one.", ""],
 };
 const TRANSLATED = ["label", "synonyms", "search_names", "definition"];
 const ALIASES = { name: "label", preflabel: "label", altlabel: "synonyms", hiddenlabel: "search_names", scopenote: "scope_note",
+  historynote: "history_note", editorialnote: "editorial_note",
   example: "examples", usage: "usage_rules", usagenote: "usage_rules", usage_note: "usage_rules", usagerules: "usage_rules", seealso: "see_also", replacedby: "replaced_by", identifier: "id",
   expert: "experts", contactpoint: "experts", contact_point: "experts" };
 const LIST_FIELDS = new Set(["synonyms", "search_names", "codes", "broader", "related", "see_also"]);
 const NAME_PROPS = { synonyms: SKOS("altLabel"), search_names: SKOS("hiddenLabel") };
+// Columns of texts, one per line in the cell.
+const LINE_PROPS = { examples: SKOS("example"), usage_rules: NS.cmnsav + "usageNote", note: SKOS("note"), history_note: SKOS("historyNote"), editorial_note: SKOS("editorialNote") };
 const TEXT_PROPS = { label: SKOS("prefLabel"), definition: SKOS("definition"), scope_note: SKOS("scopeNote") };
 export const FIELD_WORDS = { label: "name", synonyms: "synonyms", search_names: "search-only names", definition: "definition", examples: "examples", scope_note: "scope note",
-  usage_rules: "usage rules", codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links", experts: "experts" };
+  usage_rules: "usage rules", codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links", experts: "experts",
+  note: "notes", history_note: "history notes", editorial_note: "notes for editors" };
 
 /** A short checksum (32-bit FNV-1a of the UTF-8 bytes, 8 hex digits), as spreadsheet.fnv1a. */
 export function fnv1a(text) {
@@ -59,7 +67,7 @@ export function fnv1a(text) {
 
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
-const OPTIONAL = ["codes", "usage_rules", "experts", "search_names"]; // columns left out of the checksum while empty (added after the first sheets)
+const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note"]; // columns left out of the checksum while empty (added after the first sheets)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once (as spreadsheet._rules). */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
 /** The experts in a cell ("@ana-ops; @acme/fleet"), as IRIs, and what is wrong with it ("" when nothing). */
@@ -151,6 +159,7 @@ export class SheetTerms {
       replaced_by: first(sorted(this.iris(c, REPLACED_BY).map((o) => this.ref(o)))),
       see_also: sorted(this.iris(c, SEE_ALSO)).join(SEP),
       experts: sorted(this.iris(c, CONTACT).map((v) => expertHandle(v, this.S.githubWeb))).join(SEP),
+      ...Object.fromEntries(["note", "history_note", "editorial_note"].map((k) => [k, this.texts(c, LINE_PROPS[k], this.lang).map(oneLine).join("\n")])),
     };
     for (const l of this.S.languages) {
       if (l === this.lang) continue;
@@ -208,7 +217,8 @@ export function exportSheet(V, moduleIds = null) {
   const columns = allColumns(S).filter((col) => {
     const base = col.split("@")[0];
     // Codes when the project has code systems, or a term has a code.
-    const offered = base === "codes" ? terms.systems.length > 0 : modules.some((m) => stageAtLeast(m, FIELDS[base][1]));
+    const stage = FIELDS[base][1];
+    const offered = base === "codes" ? terms.systems.length > 0 : !!stage && modules.some((m) => stageAtLeast(m, stage));
     return offered || order.some((c) => values.get(c)[col]);
   });
   if (modules.length > 1) columns.splice(1, 0, "module");
@@ -354,7 +364,7 @@ function colName(n) {
 }
 const colIndex = (ref) => [...ref.match(/^[A-Z]+/)[0]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
-const WIDTHS = { id: 18, label: 24, synonyms: 24, search_names: 20, definition: 60, examples: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, experts: 22, module: 14, [VERSION]: 10 };
+const WIDTHS = { id: 18, label: 24, synonyms: 24, search_names: 20, definition: 60, examples: 40, scope_note: 40, usage_rules: 60, codes: 22, broader: 22, related: 22, status: 12, replaced_by: 18, see_also: 30, experts: 22, note: 40, history_note: 40, editorial_note: 40, module: 14, [VERSION]: 10 };
 const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
@@ -571,7 +581,7 @@ export function planImport(V, table, moduleId = "") {
     const base = key.split("@")[0];
     const asSet = (xs) => JSON.stringify([...new Set(xs)].sort());
     if (["broader", "related", "replaced_by"].includes(base)) return asSet(items(cell).map((x) => resolve(x) || x)) !== asSet(items(current).map((x) => resolve(x) || x));
-    if (base === "usage_rules" || base === "examples") return JSON.stringify(rules(cell)) !== JSON.stringify(rules(current)); // one text per line
+    if (base in LINE_PROPS) return JSON.stringify(rules(cell)) !== JSON.stringify(rules(current)); // one text per line
     if (base === "experts") return asSet(items(cell).map((x) => expertIri(x, S.githubWeb) || x)) !== asSet(items(current).map((x) => expertIri(x, S.githubWeb) || x));
     if (base === "codes") return codeKeys(cell) !== codeKeys(current);
     if (LIST_FIELDS.has(base)) return asSet(items(cell)) !== asSet(items(current));
@@ -621,8 +631,8 @@ export function planImport(V, table, moduleId = "") {
         const old = terms.texts(c, TEXT_PROPS[base], colLang);
         if (old.length) remove(TEXT_PROPS[base], lit(old[0], colLang));
         if (value) add(TEXT_PROPS[base], lit(value, colLang));
-      } else if (base === "usage_rules" || base === "examples") { // one text per line; one written over lines stays as it is
-        const prop = base === "usage_rules" ? USAGE_NOTE : SKOS("example");
+      } else if (base in LINE_PROPS) { // one text per line; one written over lines stays as it is
+        const prop = LINE_PROPS[base];
         const want = rules(value);
         const have = terms.texts(c, prop, colLang);
         for (const x of have) if (!want.includes(oneLine(x))) remove(prop, lit(x, colLang));
@@ -739,6 +749,7 @@ export function planImport(V, table, moduleId = "") {
     for (const x of rules(r.examples)) add(SKOS("example"), lit(x, lang));
     if (r.scope_note) add(SKOS("scopeNote"), lit(r.scope_note, lang));
     for (const x of rules(r.usage_rules)) add(USAGE_NOTE, lit(x, lang));
+    for (const k of ["note", "history_note", "editorial_note"]) for (const x of rules(r[k])) add(LINE_PROPS[k], lit(x, lang));
     for (const l of S.languages) {
       if (l === lang) continue;
       if (r[`label@${l}`]) add(SKOS("prefLabel"), lit(r[`label@${l}`], l));

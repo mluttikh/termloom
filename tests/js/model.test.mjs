@@ -222,3 +222,22 @@ test("search-only names: a list per language, saved as skos:hiddenLabel, and che
   assert.deepEqual(said(["van"]), ['warning: "van" is the name of Van: a search would offer both terms.']);
   assert.deepEqual(V.newForm("fleet").searchNames, {});
 });
+
+test("notes by who reads them: a list per kind and language; change notes stay in the file, untouched", () => {
+  const ttl = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix t: <${BASE}> .\n\nt:truck\n    a skos:Concept ;\n    skos:prefLabel "Truck"@en ;\n    skos:inScheme t:fleet ;\n    skos:note "Counted per axle in the toll data."@en ;\n    skos:editorialNote "Check the weight limit."@en ;\n    skos:changeNote "Definition shortened."@en ;\n    skos:historyNote "Called lorry until 2021."@en,\n        "Heette tot 2021 lorry."@nl .\n`;
+  const V = new Vocabulary({ ...settings, languages: ["en", "nl"] }, { "vocab/fleet/truck.ttl": ttl });
+  const file = V.files.get("vocab/fleet/truck.ttl");
+  const form = V.toForm(BASE + "truck", file.triples, "fleet");
+  assert.deepEqual([form.history, form.notes, form.editorial], [
+    { en: ["Called lorry until 2021."], nl: ["Heette tot 2021 lorry."] }, { en: ["Counted per axle in the toll data."] }, { en: ["Check the weight limit."] }]);
+  assert.deepEqual([form.changeNotes, form.kept], [["Definition shortened."], []]);
+  assert.equal(V.write(V.applyForm(file.triples, form), file.prefixes), V.write(file.triples, file.prefixes)); // as it was
+  form.editorial.en = [];
+  form.notes.en.push("Counted per axle in the toll data.", " Also in fleet reports. ", "");
+  const text = V.write(V.applyForm(file.triples, form), file.prefixes);
+  assert.doesNotMatch(text, /editorialNote/);
+  assert.match(text, /skos:note "Also in fleet reports\."@en,\n {8}"Counted per axle in the toll data\."@en ;/); // once each, trimmed
+  assert.match(text, /skos:changeNote "Definition shortened\."@en/);
+  assert.equal(Vocabulary.describe(V.toForm(BASE + "truck", file.triples, "fleet"), form), "notes, notes for editors");
+  assert.deepEqual([V.newForm("fleet").history, V.newForm("fleet").notes, V.newForm("fleet").editorial], [{}, {}, {}]);
+});

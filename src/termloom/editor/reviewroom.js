@@ -24,11 +24,11 @@ const TOLD = new Set([NS.cmnsav + "usageNote"]);
 /** How each statement is named in the list of changes (as termloom diff names them). */
 export const FIELDS = {
   [NS.skos + "prefLabel"]: "Name", [NS.rdfs + "label"]: "Name", [NS.skos + "altLabel"]: "Other name",
-  [NS.skos + "hiddenLabel"]: "Hidden other name", [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note", [NS.skos + "notation"]: "Code",
-  [NS.skos + "example"]: "Example", [NS.skos + "broader"]: "Broader term", [NS.skos + "narrower"]: "Narrower term",
+  [NS.skos + "hiddenLabel"]: "Search-only name", [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note", [NS.skos + "notation"]: "Code",
+  [NS.skos + "example"]: "Example", [NS.skos + "note"]: "Note", [NS.skos + "broader"]: "Broader term", [NS.skos + "narrower"]: "Narrower term",
   [NS.skos + "related"]: "Related term", [NS.skos + "inScheme"]: "Module", [NS.skos + "topConceptOf"]: "Top term of",
   [NS.skos + "exactMatch"]: "Exact match", [NS.skos + "closeMatch"]: "Close match", [NS.skos + "broadMatch"]: "Broader match",
-  [NS.skos + "narrowMatch"]: "Narrower match", [NS.skos + "relatedMatch"]: "Related match", [NS.skos + "editorialNote"]: "Editorial note",
+  [NS.skos + "narrowMatch"]: "Narrower match", [NS.skos + "relatedMatch"]: "Related match", [NS.skos + "editorialNote"]: "Note for editors",
   [NS.skos + "changeNote"]: "Change note", [NS.skos + "historyNote"]: "History note", [NS.skos + "notation"]: "Code",
   [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcat + "contactPoint"]: "Expert",
   [NS.rdfs + "comment"]: "Comment", [NS.rdfs + "seeAlso"]: "See also", [NS.rdfs + "subClassOf"]: "Is a kind of",

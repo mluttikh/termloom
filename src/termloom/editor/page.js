@@ -80,7 +80,7 @@ const what = (kind) => WHAT[kind] || "property";
  * which pageHtml names and links. `lang`: the page's language (texts missing in it fall back to the
  * project's main language, and the page says so). Null when `key` is no term, class, property or individual.
  */
-export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = null } = {}) {
+export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = null, editorial = false } = {}) {
   const term = V.terms.get(key);
   const item = term ? null : O.items.get(key);
   if (!term && !item) return null;
@@ -111,7 +111,11 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     scope: first(texts(SKOS("scopeNote"))),
     // Usage rules, one per literal, by language; sorted, as the file has them (they have no order).
     usage: Object.fromEntries(Object.entries(texts(USAGE_NOTE)).map(([l, xs]) => [l, [...xs].sort((a, b) => a.localeCompare(b))])),
-    notes: [...(texts(SKOS("note"))[lang] || []), ...Object.values(texts(SKOS("changeNote"))).flat(), ...(term ? [] : Object.values(texts(SKOS("scopeNote"))).flat())],
+    // Notes, by language: general notes (a class's or property's scope note too), and its history: history notes
+    // and change notes. Notes for editors (skos:editorialNote) only where editors read the page (`editorial`).
+    notes: merged(texts(SKOS("note")), term ? {} : texts(SKOS("scopeNote"))),
+    history: merged(texts(SKOS("historyNote")), texts(SKOS("changeNote"))),
+    ...(editorial ? { editorial: texts(SKOS("editorialNote")) } : {}),
     status: term ? term.status : item.status,
     deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
     replacedBy: iris(REPLACED_BY)[0] || null,
@@ -155,6 +159,14 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
   d.examples = { texts: d.examples, items: kind === "class" ? d.members.slice(0, 8) : NONE };
   d.nonExamples = kind === "class" ? d.disjointSiblings : NONE;
   return d;
+}
+
+/** Texts by language, of two or more properties: {lang: [text]}, each language's sorted. */
+function merged(...maps) {
+  const out = {};
+  for (const m of maps) for (const [l, xs] of Object.entries(m)) (out[l] ||= []).push(...xs);
+  for (const xs of Object.values(out)) xs.sort((a, b) => a.localeCompare(b));
+  return out;
 }
 
 /** The contrast index of the vocabulary: every term's scope notes and usage rules, by language. */
@@ -574,8 +586,13 @@ export function pageHtml(d, ctx) {
   if (d.mappings && d.mappings.length) {
     out.push(`<h2>Links to other vocabularies</h2><ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(m.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a></li>`).join("")}</ul>`);
   }
-  if (d.notes.length) out.push(`<h2>Notes</h2><ul>${d.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`);
-  if (ctx.history) out.push(historyHtml(ctx.history, ctx.historyMore));
+  const textsIn = (m) => { const [xs, l] = pick(m); return (xs || []).map((x) => `<li${l && l !== lang ? ` lang="${esc(l)}"` : ""}>${esc(x)}</li>`).join(""); };
+  if (Object.keys(d.notes).length) out.push(`<h2>Notes</h2><ul class="notes">${textsIn(d.notes)}</ul>`);
+  if (d.editorial && Object.keys(d.editorial).length) {
+    out.push(`<h2>Notes for editors</h2><p class="muted small">Not shown on the website.</p><ul class="notes">${textsIn(d.editorial)}</ul>`);
+  }
+  const before = Object.keys(d.history).length ? textsIn(d.history) : "";
+  if (ctx.history || before) out.push(historyHtml(ctx.history || [], ctx.historyMore, before));
 
   out.push('<details class="expert"><summary>Technical details</summary>'
     + `<p>${label("Identifier", `<code class="iri">${esc(d.key)}</code>`)} <button type="button" class="copy js-only" data-copy="${esc(d.key)}">Copy</button></p>`
@@ -667,14 +684,17 @@ function propertyHtml(d, out, { link, links, parts }) {
   out.push(`<h2>Use</h2><dl class="facts">${rows.join("")}</dl>`);
 }
 
-/** "History": the latest changes to the item's file and who made them. `changes`: [{date, message, author,
- * co_authors?, url?, draft?}], newest first; `more`: a link to all of them. */
-export function historyHtml(changes, more = "") {
-  if (!changes.length) return "";
+/** "History": what its history notes say (`notes`, as <li> items), then the latest changes to the item's file
+ * and who made them. `changes`: [{date, message, author, co_authors?, url?, draft?}], newest first; `more`: a
+ * link to all of them. */
+export function historyHtml(changes, more = "", notes = "") {
+  if (!changes.length && !notes) return "";
+  const told = notes ? `<ul class="notes history-notes">${notes}</ul>` : "";
+  if (!changes.length) return `<section class="history"><h2>History</h2>${told}</section>`;
   const people = new Map();
   for (const c of changes) for (const n of [c.author, ...(c.co_authors || [])]) if (n) people.set(n, (people.get(n) || 0) + 1);
   const names = [...people].sort((a, b) => b[1] - a[1] || a[0].toLowerCase().localeCompare(b[0].toLowerCase())).map((x) => x[0]);
-  return `<section class="history"><h2>History</h2><ol class="history">${changes.slice(0, 5).map((c) => `<li><span class="muted small">${esc(day(c.date))}</span> `
+  return `<section class="history"><h2>History</h2>${told}<ol class="history">${changes.slice(0, 5).map((c) => `<li><span class="muted small">${esc(day(c.date))}</span> `
     + `${c.url ? `<a href="${esc(c.url)}" rel="noopener">${esc(c.message)}</a>` : esc(c.message)}`
     + `${c.author ? ` <span class="muted small">· ${esc(c.author)}</span>` : ""}${c.draft ? ' <span class="badge">draft</span>' : ""}</li>`).join("")}</ol>`
     + `<p class="muted small">${names.length ? `Contributors: ${esc(names.join(", "))}. ` : ""}${more ? `<a href="${esc(more)}">All changes</a>` : ""}</p></section>`;
@@ -733,6 +753,8 @@ export function entityText(d, { V, O, page = "" }) {
   const scope = pick(d.scope);
   if (scope) lines.push(`Scope: ${scope}`);
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);
+  for (const x of d.notes[lang] || d.notes[V.s.defaultLanguage] || []) lines.push(`Note: ${x.replace(/\s*\n\s*/g, " ")}`);
+  for (const x of d.history[lang] || d.history[V.s.defaultLanguage] || []) lines.push(`History: ${x.replace(/\s*\n\s*/g, " ")}`);
   const apart = [...d.nonExamples, ...(d.notConfusedWith || []).map((x) => x.key)];
   if (apart.length) lines.push(`Not to be confused with: ${apart.map(name).join(", ")}.`);
   if (d.deprecated) lines.push(`Deprecated${d.replacedBy ? `; use ${name(d.replacedBy)} instead` : ""}.`);

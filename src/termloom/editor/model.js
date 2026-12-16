@@ -36,9 +36,13 @@ export const LINK_KINDS = {
 };
 const TEXT_FIELDS = { labels: SKOS("prefLabel"), definitions: SKOS("definition"), scopeNotes: SKOS("scopeNote") };
 const EXAMPLE = SKOS("example"); // an example: one per text, any number per language
+// Notes, by who reads them: one per text, any number per language. skos:changeNote isn't one of them: Git
+// records changes, so the form shows a term's change notes without editing them (they stay in form.kept).
+export const NOTE_FIELDS = { history: SKOS("historyNote"), notes: SKOS("note"), editorial: SKOS("editorialNote") };
+const LIST_FIELDS = { examples: EXAMPLE, usage: USAGE_NOTE, ...NOTE_FIELDS };
 // Everything the form manages; any other triple of the term is kept as it is.
 const MANAGED = new Set([
-  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), SKOS("hiddenLabel"), EXAMPLE, USAGE_NOTE, CONTACT, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
+  ...Object.values(TEXT_FIELDS), SKOS("altLabel"), SKOS("hiddenLabel"), ...Object.values(LIST_FIELDS), CONTACT, SKOS("broader"), SKOS("related"), SKOS("topConceptOf"),
   STATUS, DEPRECATED, REPLACED_BY, NOTATION, ...Object.keys(LINK_KINDS),
 ]);
 
@@ -384,7 +388,8 @@ export class Vocabulary {
     const mine = triples.filter(([s]) => s.v === iriValue);
     const scheme = this.s.baseIri + moduleId;
     const form = {
-      iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
+      iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {},
+      history: {}, notes: {}, editorial: {}, changeNotes: [], experts: [],
       broader: [], related: [], codes: [], status: "", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
     const keep = (t) => form.kept.push(t);
@@ -398,8 +403,9 @@ export class Vocabulary {
       } else if (p.v === SKOS("altLabel") || p.v === SKOS("hiddenLabel")) {
         if (o.t === "lit" && !o.dt) (form[p.v === SKOS("altLabel") ? "synonyms" : "searchNames"][lang] ||= []).push(o.v);
         else keep(t);
-      } else if (p.v === USAGE_NOTE || p.v === EXAMPLE) {
-        if (o.t === "lit" && !o.dt) (form[p.v === EXAMPLE ? "examples" : "usage"][lang] ||= []).push(o.v);
+      } else if (Object.values(LIST_FIELDS).includes(p.v)) {
+        const key = Object.keys(LIST_FIELDS).find((k) => LIST_FIELDS[k] === p.v);
+        if (o.t === "lit" && !o.dt) (form[key][lang] ||= []).push(o.v);
         else keep(t);
       } else if (p.v === CONTACT) {
         if (o.t === "iri") form.experts.push(expertHandle(o.v, this.s.githubWeb));
@@ -424,12 +430,14 @@ export class Vocabulary {
         if (o.t === "lit" && !o.lang && (!o.dt || systemOf(o))) form.codes.push({ code: o.v, system: systemOf(o) });
         else keep(t);
       } else if (p.v === DEPRECATED) keep(t); // see applyForm
+      else if (p.v === SKOS("changeNote") && o.t === "lit") form.changeNotes.push(o.v); // shown, not edited: applyForm leaves them
     }
+    form.changeNotes.sort(compareStrings);
     // owl:deprecated true belongs to the status deprecated; otherwise (or false) it is kept as it is.
     if (form.status === "deprecated") form.kept = form.kept.filter(([, p, o]) => !(p.v === DEPRECATED && o.v === "true" && o.dt === BOOLEAN));
     form.placed = form.top || form.broader.length > 0;
     for (const list of [...Object.values(form.synonyms), ...Object.values(form.searchNames)]) list.sort(compareStrings);
-    for (const list of [...Object.values(form.usage), ...Object.values(form.examples)]) list.sort(compareStrings);
+    for (const key of Object.keys(LIST_FIELDS)) for (const list of Object.values(form[key])) list.sort(compareStrings);
     form.experts.sort(compareStrings);
     form.codes.sort((a, b) => compareStrings(a.system, b.system) || compareStrings(a.code, b.code));
     return form;
@@ -438,7 +446,8 @@ export class Vocabulary {
   /** A new, empty form for a term in `moduleId`. */
   newForm(moduleId, broader = []) {
     return {
-      iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {}, experts: [],
+      iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {},
+      history: {}, notes: {}, editorial: {}, experts: [],
       broader, related: [], codes: [], status: "draft", replacedBy: "", links: [], top: false, placed: false, kept: [],
     };
   }
@@ -466,7 +475,7 @@ export class Vocabulary {
     for (const [lang, values] of Object.entries(form.searchNames || {})) {
       for (const v of values) if (v.trim()) add(SKOS("hiddenLabel"), lit(v.trim(), lang));
     }
-    for (const [key, pred] of [["examples", EXAMPLE], ["usage", USAGE_NOTE]]) {
+    for (const [key, pred] of Object.entries(LIST_FIELDS)) {
       for (const [lang, values] of Object.entries(form[key] || {})) {
         const seen = new Set();
         for (const v of values) if (v.trim() && !seen.has(v.trim())) { seen.add(v.trim()); add(pred, lit(v.trim(), lang)); }
@@ -738,7 +747,7 @@ export class Vocabulary {
     const fields = [];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const names = { labels: "name", synonyms: "synonyms", searchNames: "search-only names", definitions: "definition", scopeNotes: "scope note", examples: "examples",
-      usage: "usage rules", experts: "experts", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
+      usage: "usage rules", history: "history notes", notes: "notes", editorial: "notes for editors", experts: "experts", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
       module: "module" };
     for (const [k, label] of Object.entries(names)) {
       if (!same(norm(before[k]), norm(after[k]))) fields.push(label);

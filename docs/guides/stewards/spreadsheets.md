@@ -32,6 +32,7 @@ is always included.
 | `status` | `draft`, `approved`, `deprecated` or `withdrawn`. |
 | `see_also` | Web addresses. |
 | `experts` | Who to ask about the term ([experts](usage-rules.md#experts)): `@name` or `@organisation/team`. |
+| `note`, `history_note`, `editorial_note` | The term's [notes](editor.md#notes), history notes and notes for editors in the default language, one per line in the cell. Only in a sheet whose terms have them; to add the first, add the column (`historyNote` and `editorialNote` are understood too). |
 | `label@nl`, `synonyms@nl`, `search_names@nl`, `definition@nl` | The same in another language. |
 | `_version` | Leave it as it is (see below). |
 

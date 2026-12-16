@@ -225,6 +225,30 @@ def test_search_only_names_have_a_column_from_the_thesaurus_stage(config):
     assert cell(table(export(load_project(load_config(config.root)), ["fleet"])), "truck", "search_names") == "truk; trukc"
 
 
+def test_notes_have_columns_when_a_term_has_one_and_import_when_given(config):
+    project = load_project(config)
+    tbl = table(export(project, ["fleet"]))
+    assert not {"note", "history_note", "editorial_note"} & set(tbl[0])  # no term has notes
+    for col in ("note", "history_note", "editorialNote"):  # added by hand; editorialNote as SKOS calls it
+        tbl[0].insert(-1, col)
+        for row in tbl[1:]:
+            row.insert(-1, "")
+    cell(tbl, "truck", "note", "Counted per axle in the toll data.\nSee the fleet report.")
+    cell(tbl, "truck", "history_note", "Called lorry until 2021.")
+    cell(tbl, "van", "editorialNote", "Ask whether pick-ups count.")
+    plan = plan_import(project, tbl, "fleet")
+    assert [c.sentence() for c in plan.changes] == ["Truck: notes, history notes changed", "Van: notes for editors changed"]
+    apply_import(plan)
+    project = load_project(load_config(config.root))
+    g = project.data
+    assert {str(o) for o in g.objects(URIRef(T + "truck"), SKOS.note)} == {"Counted per axle in the toll data.", "See the fleet report."}
+    assert [str(o) for o in g.objects(URIRef(T + "van"), SKOS.editorialNote)] == ["Ask whether pick-ups count."]
+    again = table(export(project, ["fleet"]))
+    at = again[0].index("experts")  # now a term has them: after the other columns of the main language
+    assert again[0][at + 1:at + 4] == ["note", "history_note", "editorial_note"]
+    assert cell(again, "truck", "history_note") == "Called lorry until 2021."
+
+
 def run_js(config, read=(), imports=()):
     from termloom.editing import settings, snapshot
 

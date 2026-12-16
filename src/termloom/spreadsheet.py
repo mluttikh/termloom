@@ -35,7 +35,7 @@ from .namespaces import ADMS, CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 VERSION = "_version"
-OPTIONAL = ("codes", "usage_rules", "experts", "search_names")  # columns left out of the checksum while empty (added after the first sheets)
+OPTIONAL = ("codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note")  # columns left out of the checksum while empty (added after the first sheets)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
@@ -59,20 +59,32 @@ FIELDS: dict[str, tuple[str, str]] = {
     "see_also": ("Web addresses about the same thing, separated by semicolons.", "thesaurus"),
     "experts": ("Who to ask about the term: GitHub users or teams (@name, @organisation/team)"
                 ", separated by semicolons. Not taken over by narrower terms.", "vocabulary"),
+    # Notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
+    "note": ("Notes: anything else readers should know, one per line."
+             " Only in a sheet whose terms have notes; add the column to add one.", ""),
+    "history_note": ("History notes: what the term used to mean or be called, one per line."
+                     " Only in a sheet whose terms have them; add the column to add one.", ""),
+    "editorial_note": ("Notes for editors: questions and to-dos, not shown on the website, one per line."
+                       " Only in a sheet whose terms have them; add the column to add one.", ""),
 }
 TRANSLATED = ("label", "synonyms", "search_names", "definition")
 ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "hiddenlabel": "search_names", "scopenote": "scope_note",
+           "historynote": "history_note", "editorialnote": "editorial_note",
            "example": "examples", "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
            "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id",
            "expert": "experts", "contactpoint": "experts", "contact_point": "experts"}
 LIST_FIELDS = {"synonyms", "search_names", "codes", "broader", "related", "see_also"}
 NAME_PROPS = {"synonyms": SKOS.altLabel, "search_names": SKOS.hiddenLabel}
+# Columns of texts, one per line in the cell.
+LINE_PROPS = {"examples": SKOS.example, "usage_rules": CMNS_AV.usageNote, "note": SKOS.note,
+              "history_note": SKOS.historyNote, "editorial_note": SKOS.editorialNote}
 REF_FIELDS = {"broader", "related", "replaced_by"}
 TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition,
               "scope_note": SKOS.scopeNote}
 FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "search_names": "search-only names", "definition": "definition", "examples": "examples",
                "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
-               "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts"}
+               "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts",
+               "note": "notes", "history_note": "history notes", "editorial_note": "notes for editors"}
 
 
 class SheetError(Exception):
@@ -173,6 +185,8 @@ class Terms:
             "replaced_by": first(sorted(self.ref(o) for o in iris(DCTERMS.isReplacedBy))),
             "see_also": SEPARATOR.join(sorted(str(o) for o in iris(RDFS.seeAlso))),
             "experts": SEPARATOR.join(sorted(expert_handle(str(o), self.cfg.github.web_url) for o in iris(DCAT.contactPoint))),
+            **{k: "\n".join(_one_line(x) for x in self.texts(c, LINE_PROPS[k], self.lang))
+               for k in ("note", "history_note", "editorial_note")},
         }
         for lang in self.cfg.languages:
             if lang == self.lang:
@@ -249,7 +263,8 @@ def export(project: LoadedProject, module_ids: list[str] | None = None) -> Sheet
     for col in all_columns(cfg):
         base = col.split("@")[0]
         # Codes when the project has code systems, or a term has a code.
-        offered = bool(terms.systems) if base == "codes" else any(_stage_at_least(m, FIELDS[base][1]) for m in modules)
+        stage = FIELDS[base][1]
+        offered = bool(terms.systems) if base == "codes" else bool(stage) and any(_stage_at_least(m, stage) for m in modules)
         if offered or any(values[c][col] for c in order):
             columns.append(col)
     if len(modules) > 1:
@@ -337,7 +352,8 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
 
 
 WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "search_names": 20, "definition": 60, "examples": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
-          "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "module": 14, VERSION: 10}
+          "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "note": 40, "history_note": 40,
+          "editorial_note": 40, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
           '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -665,8 +681,8 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     g.remove((c, TEXT_PROPS[base], Literal(old[0], lang=col_lang)))
                 if value:
                     g.add((c, TEXT_PROPS[base], Literal(value, lang=col_lang)))
-            elif base in ("usage_rules", "examples"):  # one text per line; one written over lines stays as it is
-                prop = CMNS_AV.usageNote if base == "usage_rules" else SKOS.example
+            elif base in LINE_PROPS:  # one text per line; one written over lines stays as it is
+                prop = LINE_PROPS[base]
                 want = _rules(value)
                 have = terms.texts(c, prop, col_lang)
                 for x in have:
@@ -844,8 +860,9 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         c, g = build_concept(cfg, spec, resolver)
         for x in new_codes:
             g.add((c, NOTATION, code_literal(x.code, x.system)))
-        for x in _rules(r.get("usage_rules", "")):
-            g.add((c, CMNS_AV.usageNote, Literal(x, lang=lang)))
+        for key in ("usage_rules", "note", "history_note", "editorial_note"):
+            for x in _rules(r.get(key, "")):
+                g.add((c, LINE_PROPS[key], Literal(x, lang=lang)))
         for o in experts:
             g.add((c, DCAT.contactPoint, o))
         broader_now[c] = set(targets["broader"])
@@ -874,7 +891,7 @@ def _differs(key: str, cell: str, current: str, resolve, code_key=None, web: str
         mine = {resolve(x) or x for x in _items(cell)}
         theirs = {resolve(x) or x for x in _items(current)}
         return mine != theirs
-    if base in ("usage_rules", "examples"):  # one text per line
+    if base in LINE_PROPS:  # one text per line
         return _rules(cell) != _rules(current)
     if base == "experts":
         return {expert_iri(x, web) or x for x in _items(cell)} != {expert_iri(x, web) or x for x in _items(current)}
