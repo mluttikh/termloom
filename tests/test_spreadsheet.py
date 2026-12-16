@@ -249,6 +249,28 @@ def test_notes_have_columns_when_a_term_has_one_and_import_when_given(config):
     assert cell(again, "truck", "history_note") == "Called lorry until 2021."
 
 
+def test_sources_one_per_line_a_web_address_is_a_link(config):
+    project = load_project(config)
+    tbl = table(export(project, ["fleet"]))
+    assert "sources" not in tbl[0]
+    tbl[0].insert(-1, "source")  # as one would type it
+    for row in tbl[1:]:
+        row.insert(-1, "")
+    cell(tbl, "truck", "source", "EU Directive 96/53/EC\nhttps://en.wikipedia.org/wiki/Truck")
+    plan = plan_import(project, tbl, "fleet")
+    assert [c.sentence() for c in plan.changes] == ["Truck: sources changed"]
+    apply_import(plan)
+    project = load_project(load_config(config.root))
+    assert set(project.data.objects(URIRef(T + "truck"), DCTERMS.source)) == {
+        Literal("EU Directive 96/53/EC"), URIRef("https://en.wikipedia.org/wiki/Truck")}
+    again = table(export(project, ["fleet"]))
+    assert cell(again, "truck", "sources") == "EU Directive 96/53/EC\nhttps://en.wikipedia.org/wiki/Truck"
+    cell(again, "truck", "sources", "https://en.wikipedia.org/wiki/Truck")  # one removed, the other left as it is
+    apply_import(plan_import(project, again, "fleet"))
+    assert list(load_project(load_config(config.root)).data.objects(URIRef(T + "truck"), DCTERMS.source)) == [
+        URIRef("https://en.wikipedia.org/wiki/Truck")]
+
+
 def run_js(config, read=(), imports=()):
     from termloom.editing import settings, snapshot
 

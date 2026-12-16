@@ -35,7 +35,7 @@ from .namespaces import ADMS, CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 VERSION = "_version"
-OPTIONAL = ("codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note")  # columns left out of the checksum while empty (added after the first sheets)
+OPTIONAL = ("codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources")  # columns left out of the checksum while empty (added after the first sheets)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
@@ -59,7 +59,9 @@ FIELDS: dict[str, tuple[str, str]] = {
     "see_also": ("Web addresses about the same thing, separated by semicolons.", "thesaurus"),
     "experts": ("Who to ask about the term: GitHub users or teams (@name, @organisation/team)"
                 ", separated by semicolons. Not taken over by narrower terms.", "vocabulary"),
-    # Notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
+    # Sources and notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
+    "sources": ("Where the definition comes from, one per line: a text (ISO 445:2013) or a web address."
+                " Only in a sheet whose terms have sources; add the column to add one.", ""),
     "note": ("Notes: anything else readers should know, one per line."
              " Only in a sheet whose terms have notes; add the column to add one.", ""),
     "history_note": ("History notes: what the term used to mean or be called, one per line."
@@ -69,7 +71,7 @@ FIELDS: dict[str, tuple[str, str]] = {
 }
 TRANSLATED = ("label", "synonyms", "search_names", "definition")
 ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "hiddenlabel": "search_names", "scopenote": "scope_note",
-           "historynote": "history_note", "editorialnote": "editorial_note",
+           "historynote": "history_note", "editorialnote": "editorial_note", "source": "sources",
            "example": "examples", "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
            "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id",
            "expert": "experts", "contactpoint": "experts", "contact_point": "experts"}
@@ -84,7 +86,7 @@ TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition,
 FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "search_names": "search-only names", "definition": "definition", "examples": "examples",
                "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
                "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts",
-               "note": "notes", "history_note": "history notes", "editorial_note": "notes for editors"}
+               "note": "notes", "history_note": "history notes", "editorial_note": "notes for editors", "sources": "sources"}
 
 
 class SheetError(Exception):
@@ -148,6 +150,14 @@ class Terms:
         return sorted(str(o) for o in self.graph(c).objects(c, prop)
                       if isinstance(o, Literal) and (o.language or "") == lang and o.datatype is None)
 
+    def sources(self, c) -> dict[str, URIRef | Literal]:
+        """Its sources a sheet shows, by the text a cell has for them: links, and texts in no language or the sheet's."""
+        out = {}
+        for o in self.graph(c).objects(c, DCTERMS.source):
+            if isinstance(o, URIRef) or (isinstance(o, Literal) and o.datatype is None and (o.language or "") in ("", self.lang)):
+                out[_one_line(str(o))] = o
+        return out
+
     def name(self, c) -> str:
         """The name the sheet shows and sorts by, as the editor's Vocabulary.label."""
         for lang in (self.lang, ""):
@@ -187,6 +197,7 @@ class Terms:
             "experts": SEPARATOR.join(sorted(expert_handle(str(o), self.cfg.github.web_url) for o in iris(DCAT.contactPoint))),
             **{k: "\n".join(_one_line(x) for x in self.texts(c, LINE_PROPS[k], self.lang))
                for k in ("note", "history_note", "editorial_note")},
+            "sources": "\n".join(sorted(self.sources(c))),
         }
         for lang in self.cfg.languages:
             if lang == self.lang:
@@ -353,7 +364,7 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
 
 WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "search_names": 20, "definition": 60, "examples": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
           "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "note": 40, "history_note": 40,
-          "editorial_note": 40, "module": 14, VERSION: 10}
+          "editorial_note": 40, "sources": 40, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
           '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -543,6 +554,11 @@ def records(table: list[list[str]]) -> list[tuple[int, dict[str, str]]]:
 def _one_line(text: str) -> str:
     """A usage rule or example on one line of its cell: line breaks inside it become spaces."""
     return " ".join(text.split())
+
+
+def _source(text: str) -> URIRef | Literal:
+    """A source as a cell gives it: a link when it is a web address, else a text in no language (a title, a standard)."""
+    return URIRef(text) if re.fullmatch(r"https?://\S+", text) else Literal(text)
 
 
 def _experts(value: str, web: str) -> tuple[list[URIRef], str]:
@@ -757,6 +773,15 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                 g.remove((c, DCTERMS.isReplacedBy, None))
                 for o in targets:
                     g.add((c, DCTERMS.isReplacedBy, o))
+            elif base == "sources":  # one per line: a web address is a link; one unchanged stays as it is
+                want = _rules(value)
+                have = terms.sources(c)
+                for x, o in have.items():
+                    if x not in want:
+                        g.remove((c, DCTERMS.source, o))
+                for x in want:
+                    if x not in have:
+                        g.add((c, DCTERMS.source, _source(x)))
             elif base == "experts":
                 want, bad = _experts(value, cfg.github.web_url)
                 if bad:
@@ -863,6 +888,8 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         for key in ("usage_rules", "note", "history_note", "editorial_note"):
             for x in _rules(r.get(key, "")):
                 g.add((c, LINE_PROPS[key], Literal(x, lang=lang)))
+        for x in _rules(r.get("sources", "")):
+            g.add((c, DCTERMS.source, _source(x)))
         for o in experts:
             g.add((c, DCAT.contactPoint, o))
         broader_now[c] = set(targets["broader"])
@@ -891,7 +918,7 @@ def _differs(key: str, cell: str, current: str, resolve, code_key=None, web: str
         mine = {resolve(x) or x for x in _items(cell)}
         theirs = {resolve(x) or x for x in _items(current)}
         return mine != theirs
-    if base in LINE_PROPS:  # one text per line
+    if base in LINE_PROPS or base == "sources":  # one per line
         return _rules(cell) != _rules(current)
     if base == "experts":
         return {expert_iri(x, web) or x for x in _items(cell)} != {expert_iri(x, web) or x for x in _items(current)}

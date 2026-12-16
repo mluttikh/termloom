@@ -204,6 +204,8 @@ def test_a_term_by_id_or_name_with_the_names_of_what_it_names(server):
 def test_a_term_has_its_notes_and_history_but_not_the_notes_for_editors(server):
     assert tool(server, "get_term", term="pallet")["history"]["en"][0].startswith("Called skid in the 2019")
     assert tool(server, "get_term", term="euro-pallet")["notes"]["en"][0].startswith("Licensed makers")
+    assert tool(server, "get_term", term="euro-pallet")["sources"] == [{"text": "EN 13698-1:2003", "lang": ""},
+                                                                      {"url": "https://www.epal-pallets.org/"}]
     got = tool(server, "get_term", term="last-mile-delivery")
     assert "editorial" not in got and "parcel lockers" not in json.dumps(got)
 

@@ -3,7 +3,7 @@
 // Locally (`termloom edit`) saves go to the project's files; on the website they become commits on a
 // personal branch, and "Submit for review" opens a pull request.
 
-import { Vocabulary, LINK_KINDS, slugify } from "./model.js";
+import { Vocabulary, LINK_KINDS, slugify, isWebAddress } from "./model.js";
 import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex } from "./ontology.js";
 import { NS } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
@@ -2043,7 +2043,9 @@ function renderForm() {
       field("Definition", "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
-      ro ? null : lookupBox(form)),
+      ro ? null : lookupBox(form),
+      ro && !form.sources.length ? null : field("Sources", "Where the definition comes from: a standard, a contract, a web page. A web address becomes a link.",
+        sourceList(form, ro), "sources")),
     h("section", { class: "ed-section" }, h("h2", {}, "How to use"),
       field("Scope", "What it covers and what it doesn't, and which term to use for the rest.", text("scopeNotes", lang, { long: true, rows: 2 }), "scope"),
       h("div", { class: "ed-field", dataset: { field: "usage" } }, h("span", {}, "Usage rules"),
@@ -2626,6 +2628,22 @@ function usageRules(form, lang, ro) {
 }
 
 /** Examples of the term in use, one text each (skos:example), in one language. */
+/** A term's sources: one row each, a text or a web address (saved as a link). An unchanged one stays as the file
+ * has it; a changed one is a link when it is a web address. */
+function sourceList(form, ro) {
+  const box = h("div", { class: "ed-sources" });
+  const draw = (focus = -1) => {
+    box.replaceChildren(...[...form.sources.map((src, i) => h("div", { class: "ed-source-row" },
+      h("input", { class: "ed-input", value: src.value, disabled: ro, name: "source", "aria-label": `Source ${i + 1}`, placeholder: "ISO 445:2013, or https://…",
+        oninput: (e) => { src.value = e.target.value; src.iri = isWebAddress(e.target.value); markDirty(); } }),
+      ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove source ${i + 1}`, onclick: () => { form.sources.splice(i, 1); draw(); markDirty(); } }, "Remove"))),
+    ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.sources.push({ value: "", iri: false, lang: "" }); draw(form.sources.length - 1); markDirty(); } }, "+ Add source")].filter(Boolean));
+    if (focus >= 0) box.querySelectorAll("input[name=source]")[focus]?.focus();
+  };
+  draw();
+  return box;
+}
+
 /** The notes of a form, by who reads them: [form key, heading, one of them, hint]. */
 const NOTE_KINDS = [
   ["history", "History", "history note", "What it used to mean or be called, and when that changed, such as \"Called skid until 2021.\" Shown on its page, under History."],

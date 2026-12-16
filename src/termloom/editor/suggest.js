@@ -9,13 +9,14 @@
 //   - Add broader term: "Shipping unit"    by name (or identifier); also related terms
 //   - Remove related term: "Container"
 //   - Add expert: "@ana-ops"               a GitHub user or team to ask about the term (experts.js)
+//   - Add source: "ISO 445:2013"           where the definition comes from: a text, or a web address (a link)
 //
 // Texts are JSON strings, so quotes and line breaks in them are kept exactly.
 
 export const SEVERAL = "Several changes (listed)"; // the value of "What should change?" for such a list
 const ONE = [["labels", "Name"], ["definitions", "Definition"], ["scope", "Scope note"]];
 const MANY = [["synonyms", "synonym"], ["examples", "example"], ["usage", "usage rule"]];
-const REFS = [["broader", "broader term"], ["related", "related term"], ["experts", "expert"]];
+const REFS = [["broader", "broader term"], ["related", "related term"], ["experts", "expert"], ["sources", "source"]];
 
 const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const list = (xs) => {
@@ -27,7 +28,7 @@ const has = (xs, x) => xs.some((o) => o.toLowerCase() === x.toLowerCase());
 
 /** The values of a term's fields as Suggest mode edits them, from its page's JSON (c/<slug>.json) and the
  * names of its broader and related terms: {labels, definitions, scope: {lang: text}, synonyms, examples,
- * usage: {lang: [text]}, broader, related: [name], experts: [@name]}. */
+ * usage: {lang: [text]}, broader, related: [name], experts: [@name], sources: [text or web address]}. */
 export function fieldsOf(json, names = {}) {
   const ex = json.examples && !Array.isArray(json.examples) && json.examples.texts ? json.examples.texts : json.examples || {};
   return {
@@ -37,6 +38,7 @@ export function fieldsOf(json, names = {}) {
     usage: Object.fromEntries(Object.entries(json.usage || {}).map(([l, v]) => [l, [...v]])),
     broader: (json.broader || []).map((i) => names[i] || i), related: (json.related || []).map((i) => names[i] || i),
     experts: [...(json.experts || [])],
+    sources: (json.sources || []).map((x) => x.url || x.text),
   };
 }
 

@@ -76,6 +76,7 @@ class ConceptSpec:
     scope_note: str = ""
     usage_rules: list[str] = field(default_factory=list)  # one text each (cmns-av:usageNote)
     see_also: list[str] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)  # dcterms:source: a web address is a link, else a text
     replaced_by: str = ""
     translations: dict[str, dict[str, object]] = field(default_factory=dict)  # lang -> {label, definition, synonyms, search_names}
 
@@ -167,6 +168,8 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tup
         g.add((c, SKOS.related, resolver.resolve(ref)))
     for url in spec.see_also:
         g.add((c, RDFS.seeAlso, URIRef(url)))
+    for x in spec.sources:
+        g.add((c, DCTERMS.source, URIRef(x) if re.fullmatch(r"https?://\S+", x) else Literal(x)))
     status = spec.status.strip().lower() or "draft"
     if status not in STATUSES:
         raise AuthoringError(f"Unknown status '{spec.status}'. Use one of: {', '.join(STATUSES)}.")

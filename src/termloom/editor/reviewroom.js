@@ -30,12 +30,12 @@ export const FIELDS = {
   [NS.skos + "exactMatch"]: "Exact match", [NS.skos + "closeMatch"]: "Close match", [NS.skos + "broadMatch"]: "Broader match",
   [NS.skos + "narrowMatch"]: "Narrower match", [NS.skos + "relatedMatch"]: "Related match", [NS.skos + "editorialNote"]: "Note for editors",
   [NS.skos + "changeNote"]: "Change note", [NS.skos + "historyNote"]: "History note", [NS.skos + "notation"]: "Code",
-  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcat + "contactPoint"]: "Expert",
+  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcat + "contactPoint"]: "Expert", [NS.dcterms + "source"]: "Source",
   [NS.rdfs + "comment"]: "Comment", [NS.rdfs + "seeAlso"]: "See also", [NS.rdfs + "subClassOf"]: "Is a kind of",
   [NS.owl + "equivalentClass"]: "Is exactly", [NS.owl + "disjointWith"]: "Never overlaps with", [NS.rdfs + "domain"]: "Used for",
   [NS.rdfs + "range"]: "Value", [NS.rdfs + "subPropertyOf"]: "Is a kind of", [NS.owl + "inverseOf"]: "Other direction",
-  [NS.rdfs + "isDefinedBy"]: "Defined by", [NS.dct + "subject"]: "Models the term", [NS.rdf + "type"]: "Type",
-  [NS.adms + "status"]: "Status", [NS.owl + "deprecated"]: "Deprecated", [NS.dct + "isReplacedBy"]: "Replaced by",
+  [NS.rdfs + "isDefinedBy"]: "Defined by", [NS.dcterms + "subject"]: "Models the term", [NS.rdf + "type"]: "Type",
+  [NS.adms + "status"]: "Status", [NS.owl + "deprecated"]: "Deprecated", [NS.dcterms + "isReplacedBy"]: "Replaced by",
   [NS.owl + "sameAs"]: "Same as", [NS.owl + "differentFrom"]: "Different from", [NS.owl + "hasKey"]: "Identified by",
 };
 // One value per language: a change of it is one change (old → new), not a removal and an addition.

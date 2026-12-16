@@ -123,7 +123,7 @@ def test_a_proposed_term_becomes_a_new_file(gh, config):
                   "[new term] under Truck", ["new-term"])
     text = branch_file(gh, n, "vocab/fleet/articulated-lorry.ttl")
     assert "skos:broader t:truck" in text and '"semi"@en' in text and "adms:status" in text
-    assert "rdfs:seeAlso <https://en.wikipedia.org/wiki/Semi-trailer_truck>" in text
+    assert "dcterms:source <https://en.wikipedia.org/wiki/Semi-trailer_truck>" in text
     files = {p: p.read_text() for p in config.root.rglob("*.ttl")}
     files[config.root / "vocab/fleet/articulated-lorry.ttl"] = text
     assert [i.message for i in validate(load_texts(config, files)) if i.severity == "error"] == []
@@ -238,6 +238,8 @@ def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
         '- Add related term: "Van"',
         '- Remove related term: "Driver"',
         '- Add usage rule (en): "Count trucks, not vans, for fleet size; vans are counted apart."',
+        '- Add source: "EU Directive 96/53/EC"',
+        '- Add source: "https://en.wikipedia.org/wiki/Truck"',
     ])
     n, _ = accept(gh, config, change("truck", "Several changes (listed)", lines, website=True), "[change] Truck", ["change"])
     text = branch_file(gh, n, "vocab/fleet/truck.ttl")
@@ -247,8 +249,9 @@ def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
     assert 'skos:example "A DAF XF."@en' in text and 'skos:scopeNote "Not vans."@en' in text
     assert "skos:related t:van" in text and "t:driver" not in text
     assert 'cmns-av:usageNote "Count trucks, not vans, for fleet size; vans are counted apart."@en' in text
+    assert 'dcterms:source <https://en.wikipedia.org/wiki/Truck>,\n        "EU Directive 96/53/EC" ;' in text  # a text has no language
     pr = next(iter(gh.pulls.values()))
-    assert pr["title"].startswith('Change "Truck" (9 changes)')
+    assert pr["title"].startswith('Change "Truck" (11 changes)')
     assert "- Name (nl): Vrachtwagen → Vrachtauto" in pr["body"]
 
 
@@ -258,6 +261,7 @@ def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
     ('- Name (fr): "Camion"', "no language 'fr'"),
     ('- Remove synonym (en): "truckie"', 'has no synonym "truckie"'),
     ('- Add broader term: "Truck"', "the term itself"),
+    ('- Remove source: "ISO 668"', 'has no source "ISO 668"'),
 ])
 def test_several_changes_that_cant_be_made_are_explained(gh, config, lines, reason):
     n, _ = accept(gh, config, change("truck", "Several changes (listed)", lines), "[change] Truck", ["change"])

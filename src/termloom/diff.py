@@ -23,6 +23,7 @@ FIELD_NAMES = {
     SKOS.changeNote: "change note",
     CMNS_AV.usageNote: "usage rule",
     DCAT.contactPoint: "expert",
+    DCTERMS.source: "source",
     SKOS.notation: "code",
     SKOS.broader: "broader term",
     SKOS.related: "related term",

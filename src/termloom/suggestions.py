@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import SKOS
+from rdflib.namespace import DCTERMS, SKOS
 
 from .config import Config
 from .experts import handle as expert_handle
@@ -208,7 +208,7 @@ class Change:
     """One line of a list of changes (editor/suggest.js changeLines): set a text, or add or remove a value."""
 
     op: str  # set | add | remove
-    field: str  # name, definition, scope note, synonym, example, usage rule, broader term, related term, expert
+    field: str  # name, definition, scope note, synonym, example, usage rule, broader term, related term, expert, source
     lang: str = ""
     value: str = ""  # "" with set: remove the text in that language
     line: str = ""
@@ -217,7 +217,7 @@ class Change:
 SET_FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "scope note": SKOS.scopeNote}
 LIST_FIELDS = {"synonym": SKOS.altLabel, "example": SKOS.example, "usage rule": CMNS_AV.usageNote}
 REF_FIELDS = {"broader term": SKOS.broader, "related term": SKOS.related}
-_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|usage rule|broader term|related term|expert)'
+_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|usage rule|broader term|related term|expert|source)'
                      r'(?: \(([A-Za-z][A-Za-z0-9-]*)\))?: (.+)$', re.IGNORECASE)
 
 
@@ -235,7 +235,7 @@ def parse_changes(text: str) -> list[Change]:
             raise SuggestionError(f"I don't understand the change *{line}*. Each line should look like "
                                   '`- Definition (en): "..."` or `- Add synonym (en): "..."`.')
         op, fld, lang, value = (m.group(1) or "set").lower(), m.group(2).lower(), m.group(3) or "", m.group(4).strip()
-        if (op == "set") != (fld in SET_FIELDS) or (fld not in REF_FIELDS and fld != "expert" and not lang):
+        if (op == "set") != (fld in SET_FIELDS) or (fld not in REF_FIELDS and fld not in ("expert", "source") and not lang):
             raise SuggestionError(f"I don't understand the change *{line}*.")
         if value.lower() == "none" and op == "set":
             value = ""
@@ -306,6 +306,18 @@ def _plan_several(project: LoadedProject, s: Suggestion, path: Path, g: Graph) -
                 for o in have:
                     g.remove((t, p, o))
             details.append(f"- {c.op.capitalize()} {c.field} ({c.lang}): {c.value}")
+        elif c.field == "source":  # a web address is a link; a text has no language (a title, a standard)
+            have = [o for o in g.objects(t, DCTERMS.source) if str(o).casefold() == c.value.casefold()]
+            if c.op == "add":
+                if have:
+                    continue
+                g.add((t, DCTERMS.source, URIRef(c.value) if re.fullmatch(r"https?://\S+", c.value) else Literal(c.value)))
+            else:
+                if not have:
+                    raise SuggestionError(f"*{c.line}*: {name} has no source \"{c.value}\".")
+                for o in have:
+                    g.remove((t, DCTERMS.source, o))
+            details.append(f"- {c.op.capitalize()} source: {c.value}")
         elif c.field == "expert":
             who = expert_iri(c.value, cfg.github.web_url)
             if not who:
@@ -495,12 +507,12 @@ def _plan_new_term(project: LoadedProject, s: Suggestion) -> Plan:
                                                       for o in project.data.objects(c, SKOS.prefLabel))]
     if same_name:
         raise SuggestionError(f"There is already a term called '{s.label}' ({project.curie(same_name[0])}).")
-    example, see_also = s.example, []
-    if re.fullmatch(r"https?://\S+", example):
-        example, see_also = "", [example]
+    example, sources = s.example, []
+    if re.fullmatch(r"https?://\S+", example):  # "Example or source": a web address is where it comes from
+        example, sources = "", [example]
     spec = ConceptSpec(label=s.label, module=module.id, id=cid, definition=s.definition,
                        broader=[str(s.term)] if s.term is not None else [], synonyms=s.synonyms,
-                       example=example, see_also=see_also)
+                       example=example, sources=sources)
     try:
         _, g = build_concept(cfg, spec, _Resolver(cfg))
     except AuthoringError as e:
@@ -516,8 +528,8 @@ def _plan_new_term(project: LoadedProject, s: Suggestion) -> Plan:
         details.append(f"- Broader term: {project.label(s.term)}")
     if s.synonyms:
         details.append(f"- Synonyms: {', '.join(s.synonyms)}")
-    if example or see_also:
-        details.append(f"- {'Example' if example else 'See also'}: {example or see_also[0]}")
+    if example or sources:
+        details.append(f"- {'Example' if example else 'Source'}: {example or sources[0]}")
     return Plan({path: _serialize(cfg, g)}, f'Add the term "{s.label}"', details)
 
 

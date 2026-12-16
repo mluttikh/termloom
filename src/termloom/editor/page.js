@@ -115,6 +115,10 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     // and change notes. Notes for editors (skos:editorialNote) only where editors read the page (`editorial`).
     notes: merged(texts(SKOS("note")), term ? {} : texts(SKOS("scopeNote"))),
     history: merged(texts(SKOS("historyNote")), texts(SKOS("changeNote"))),
+    // Where its definition comes from (dcterms:source): [{url}] for a link, [{text, lang}] for a text.
+    sources: g.objects(s, NS.dcterms + "source").filter((o) => named(o) || (o.t === "lit" && !o.dt))
+      .map((o) => (named(o) ? { url: o.v } : { text: o.v, lang: o.lang || "" }))
+      .sort((a, b) => compareStrings(a.url || a.text, b.url || b.text)),
     ...(editorial ? { editorial: texts(SKOS("editorialNote")) } : {}),
     status: term ? term.status : item.status,
     deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
@@ -160,6 +164,15 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
   d.nonExamples = kind === "class" ? d.disjointSiblings : NONE;
   return d;
 }
+
+/** The sources a page in `lang` shows: links, and texts in no language or in `lang` (or else in `main`). */
+function sourcesIn(sources, lang, main) {
+  const texts = (l) => sources.filter((x) => x.text !== undefined && x.lang === l);
+  const shown = texts(lang).length ? lang : main;
+  return sources.filter((x) => x.url || x.lang === "" || x.lang === shown);
+}
+/** A web address as a page shows it: without https:// and www., and without a / at the end. */
+const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 /** Texts by language, of two or more properties: {lang: [text]}, each language's sorted. */
 function merged(...maps) {
@@ -238,7 +251,9 @@ function individualFacts(V, O, key, order) {
   const g = O.g, s = node(key);
   const both = (p) => order(uniq([...g.objects(s, p), ...g.subjects(p, s)].filter((x) => named(x) && x.v !== key).map((x) => x.v)));
   const own = new Set([RDF_TYPE, RDFS("label"), SKOS("prefLabel"), SKOS("altLabel"), SKOS("definition"), RDFS("comment"), NS.adms + "status",
-    DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("historyNote"), SKOS("scopeNote"), USAGE_NOTE, SKOS("example"), OWL("sameAs"), OWL("differentFrom")]);
+    DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("historyNote"), SKOS("scopeNote"), USAGE_NOTE, SKOS("example"), OWL("sameAs"), OWL("differentFrom"),
+    // shown elsewhere on the page (sources), or not at all (search-only names; notes for editors, but in the editor)
+    NS.dcterms + "source", SKOS("hiddenLabel"), SKOS("editorialNote")]);
   const values = g.about(s).filter(([, p, o]) => !own.has(p.v) && o.t !== "bnode")
     .map(([, p, o]) => ({ prop: p.v, value: o.t === "iri" ? { key: o.v } : { text: o.v + (o.dt && V.s.datatypeNames?.[o.dt] && o.dt !== NS.xsd + "string" ? ` (${V.s.datatypeNames[o.dt]})` : "") } }));
   values.sort((a, b) => byName(O, a.prop, b.prop) || (a.value.key || a.value.text).localeCompare(b.value.key || b.value.text));
@@ -499,6 +514,12 @@ export function pageHtml(d, ctx) {
     const nm = (k) => (V.terms.has(k) ? V.label(k, lang) : O.name(k));
     for (const s of aiSentences(d.ai, { name: nm, langName, lang })) out.push(`<p class="ai-mark small"><span class="chip ai" title="Drafted by AI and accepted by a person; it stays marked until a person edits the text">AI</span> ${esc(s)}</p>`);
   }
+  const sources = sourcesIn(d.sources, lang, V.s.defaultLanguage);
+  if (sources.length) {
+    out.push(`<p class="sources small">${label(sources.length === 1 ? "Source" : "Sources", sources.map((x) => (x.url
+      ? `<a href="${esc(x.url)}" rel="noopener">${esc(shortUrl(x.url))}</a>`
+      : `<span${x.lang && x.lang !== lang ? langAttr(x.lang) : ""}>${esc(x.text)}</span>`)).join(" · "))}</p>`);
+  }
   if (ctx.slots?.afterDefinition) out.push(ctx.slots.afterDefinition);
 
   if (d.notConfusedWith && d.notConfusedWith.length) { // a hatnote: where nobody misses it, kept short
@@ -584,7 +605,7 @@ export function pageHtml(d, ctx) {
       + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {
-    out.push(`<h2>Links to other vocabularies</h2><ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(m.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a></li>`).join("")}</ul>`);
+    out.push(`<h2>Links to other vocabularies</h2><ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(shortUrl(m.url))}</a></li>`).join("")}</ul>`);
   }
   const textsIn = (m) => { const [xs, l] = pick(m); return (xs || []).map((x) => `<li${l && l !== lang ? ` lang="${esc(l)}"` : ""}>${esc(x)}</li>`).join(""); };
   if (Object.keys(d.notes).length) out.push(`<h2>Notes</h2><ul class="notes">${textsIn(d.notes)}</ul>`);
@@ -753,6 +774,8 @@ export function entityText(d, { V, O, page = "" }) {
   const scope = pick(d.scope);
   if (scope) lines.push(`Scope: ${scope}`);
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);
+  const sources = sourcesIn(d.sources || [], lang, V.s.defaultLanguage);
+  if (sources.length) lines.push(`${sources.length === 1 ? "Source" : "Sources"}: ${sources.map((x) => x.url || x.text).join("; ")}.`);
   for (const x of d.notes[lang] || d.notes[V.s.defaultLanguage] || []) lines.push(`Note: ${x.replace(/\s*\n\s*/g, " ")}`);
   for (const x of d.history[lang] || d.history[V.s.defaultLanguage] || []) lines.push(`History: ${x.replace(/\s*\n\s*/g, " ")}`);
   const apart = [...d.nonExamples, ...(d.notConfusedWith || []).map((x) => x.key)];

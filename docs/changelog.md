@@ -17,6 +17,12 @@ when they do.
   a term has such notes (add the column to add the first). Notes of every kind are checked for
   instructions to AI assistants, and a change to one is minor. In the demo: Pallet's history, a note on
   Euro pallet and a note for editors on Last-mile delivery.
+- **Sources.** A term's form has *Sources* under the definition (`dcterms:source`): where it comes from,
+  as a text (*EN 13698-1:2003*) or a web address, which is saved as a link. A term's page shows them
+  under its definition; its `.json`, `llms-full.txt` and `termloom mcp`'s `get_term` have them too. Suggest
+  mode on the website has a *Sources* field (`- Add source: "..."` in a list of changes), and spreadsheets
+  a `sources` column, one per line, when a term has sources. A change to one is minor. In the demo, Euro
+  pallet's sources.
 - **Search-only names.** A term can have names that searches find it by but pages never show: *palet*
   for *Pallet*, an old spelling, a word people use that isn't right as a name (`skos:hiddenLabel`). The
   editor's form has *Search-only names* under *Other names* from the thesaurus stage on, or when a term
@@ -41,11 +47,17 @@ when they do.
 
 ### Changed
 
+- `termloom fmt` writes sources (`dcterms:source`) right after the definition. If your files already have
+  sources, run `termloom fmt` once after upgrading, or `termloom fmt --check` fails on them.
+- A suggested new term's web address (*Example or source*) becomes its source (`dcterms:source`); it was a
+  *See also* link.
 - A page's `.json` has `notes` by language (`{"en": [...]}`, it was a list in the page's language) and a
   new `history`, with its history notes and its change notes (which were under `notes`).
 
 ### Fixed
 
+- An individual's page listed its notes for editors and search-only names among its values.
+- The Review room called a change to *Models the term* or *Replaced by* by its technical name.
 - The Review room's text boxes use the editor's font, and its heading no longer reads "0 entities" for
   a proposal that only changes articles.
 

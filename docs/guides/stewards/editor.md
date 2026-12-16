@@ -22,7 +22,7 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
     **2** What each permission lets the editor do. **3** Paste the token; it is checked before it is kept.
 
 2. **Edit.** Pick a module and a term in the tree, or search. The form has the name, synonyms,
-   [search-only names](#search-only-names), definition, scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), [notes](#notes), broader and related terms (type to search), translations, status
+   [search-only names](#search-only-names), definition, [sources](#sources), scope note, [usage rules](usage-rules.md), examples (one each; *+ Add example* for another), [notes](#notes), broader and related terms (type to search), translations, status
    and links. To change many terms at once, use the **table**, the **board** or the actions in
    [Many terms at once](#many-terms-at-once).
    If you go to another term or class before saving, the editor asks whether to save your changes
@@ -250,6 +250,14 @@ A definition often names other terms: "A flat structure that a forklift or palle
 website and in Read mode, those names link to the terms' pages (the first time each is named). While
 you edit a term, the form lists the terms its definition names that aren't linked to it yet; click one
 to add it to the related terms. Its broader and narrower terms aren't listed: they are linked already.
+
+## Sources
+
+**Sources** (`dcterms:source`), under the definition, say where it comes from: a standard (*EN
+13698-1:2003*), a contract, a policy, or a web page. Type a text or a web address, one per box; a web
+address (starting with `https://`) is saved as a link. The term's page shows them right under its
+definition. A source makes a definition easy to check and to keep in line with what it quotes, and adding
+or changing one is a minor change.
 
 ## Notes
 

@@ -51,6 +51,7 @@ example to leave one out:
 - Scope note (en): none
 - Add broader term: "Load carrier"
 - Remove related term: "Container"
+- Add source: "EN 13698-1:2003"
 ```
 
 *none* removes a text in that language (not the main language's name or definition). Renaming in the

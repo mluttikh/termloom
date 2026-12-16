@@ -1,6 +1,7 @@
 @prefix acme: <https://example.org/acme/def/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acme:euro-pallet
@@ -11,6 +12,8 @@ acme:euro-pallet
         "EUR pallet"@en ;
     skos:definition "A pallet of 1200 by 800 millimetres that conforms to the EPAL standard."@en,
         "Een pallet van 1200 bij 800 millimeter volgens de EPAL-norm."@nl ;
+    dcterms:source <https://www.epal-pallets.org/>,
+        "EN 13698-1:2003" ;
     skos:broader acme:pallet ;
     skos:inScheme acme:shipping ;
     adms:status admsstatus:Completed ;

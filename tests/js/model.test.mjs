@@ -241,3 +241,21 @@ test("notes by who reads them: a list per kind and language; change notes stay i
   assert.equal(Vocabulary.describe(V.toForm(BASE + "truck", file.triples, "fleet"), form), "notes, notes for editors");
   assert.deepEqual([V.newForm("fleet").history, V.newForm("fleet").notes, V.newForm("fleet").editorial], [{}, {}, {}]);
 });
+
+test("sources: a text or a link each, kept as the file has it until changed; a web address typed is a link", () => {
+  const ttl = `@prefix dcterms: <http://purl.org/dc/terms/> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix t: <${BASE}> .\n\nt:truck\n    a skos:Concept ;\n    skos:prefLabel "Truck"@en ;\n    skos:inScheme t:fleet ;\n    dcterms:source "EU Directive 96/53/EC",\n        "Fleet handbook, chapter 2"@en,\n        <https://en.wikipedia.org/wiki/Truck> .\n`;
+  const V = new Vocabulary(settings, { "vocab/fleet/truck.ttl": ttl });
+  const file = V.files.get("vocab/fleet/truck.ttl");
+  const form = V.toForm(BASE + "truck", file.triples, "fleet");
+  assert.deepEqual(form.sources, [
+    { value: "EU Directive 96/53/EC", iri: false, lang: "" }, { value: "Fleet handbook, chapter 2", iri: false, lang: "en" },
+    { value: "https://en.wikipedia.org/wiki/Truck", iri: true, lang: "" }]);
+  assert.equal(V.write(V.applyForm(file.triples, form), file.prefixes), V.write(file.triples, file.prefixes)); // as it was
+  form.sources.splice(1, 1);
+  form.sources.push({ value: " https://www.iso.org/standard/1.html ", iri: true, lang: "" }, { value: "EU Directive 96/53/EC", iri: false, lang: "" }, { value: "", iri: false, lang: "" });
+  const text = V.write(V.applyForm(file.triples, form), file.prefixes);
+  assert.match(text, /dcterms:source <https:\/\/en\.wikipedia\.org\/wiki\/Truck>,\n {8}<https:\/\/www\.iso\.org\/standard\/1\.html>,\n {8}"EU Directive 96\/53\/EC" ;/);
+  assert.equal(Vocabulary.describe(V.toForm(BASE + "truck", file.triples, "fleet"), form), "sources");
+  const broken = { ...form, sources: [{ value: "https://example.org/a page", iri: false, lang: "" }] };
+  assert.match(V.check(broken).find((p) => p.field === "sources").message, /will be saved as text, not as a link/);
+});

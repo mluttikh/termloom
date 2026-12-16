@@ -172,4 +172,21 @@ test("notes by who reads them: notes and history on the page, notes for editors 
   assert.match(ed, /<h2>Notes for editors<\/h2><p class="muted small">Not shown on the website\.<\/p><ul class="notes"><li>Ask whether mezzanines count\.<\/li>/);
   assert.match(ed, /<section class="history"><h2>History<\/h2><ul class="notes history-notes">/);
   assert.doesNotMatch(pageHtml(entity(V, O, T + "unit"), { ...ctx, history: null }), /<h2>(Notes|History)<\/h2>/); // none: no sections
+  // An individual's other values are shown as facts: but not its notes for editors.
+  const W = new Vocabulary(SETTINGS, { ...files, "vocab/m/_individuals/p1.ttl": files["vocab/m/_individuals/p1.ttl"].replace(/ \.\n$/, ' ; skos:editorialNote "Weigh it again."@en ; skos:hiddenLabel "pl1"@en .\n') });
+  const WO = new Ontology(W);
+  assert.doesNotMatch(pageHtml(entity(W, WO, ID + "p1"), { V: W, O: WO, href: () => null }), /Weigh it again|pl1/);
+});
+
+test("sources: under the definition, links shortened, texts in the page's language or none", () => {
+  const V = new Vocabulary(SETTINGS, { ...files, "vocab/m/rack.ttl": term("rack", 'skos:prefLabel "Rack"@en ; skos:topConceptOf t:m ; skos:definition "A frame."@en ; '
+    + 'dcterms:source "EN 15512:2020", "Magazijnhandboek"@nl, "Warehouse handbook <2>"@en, <https://www.example.org/racks/>') });
+  const O = new Ontology(V);
+  const ctx = { V, O, href: () => null };
+  const d = entity(V, O, T + "rack");
+  assert.deepEqual(d.sources, [{ text: "EN 15512:2020", lang: "" }, { text: "Magazijnhandboek", lang: "nl" }, { text: "Warehouse handbook <2>", lang: "en" }, { url: "https://www.example.org/racks/" }]);
+  assert.match(pageHtml(d, ctx), /<p class="definition" lang="en">A frame\.<\/p>\n<p class="sources small"><span class="label">Sources<\/span> <span>EN 15512:2020<\/span> · <span>Warehouse handbook &lt;2&gt;<\/span> · <a href="https:\/\/www\.example\.org\/racks\/" rel="noopener">example\.org\/racks<\/a><\/p>/);
+  assert.match(pageHtml(entity(V, O, T + "rack", { lang: "nl" }), ctx), /<span>Magazijnhandboek<\/span>/);
+  assert.match(entityText(d, ctx), /- Sources: EN 15512:2020; Warehouse handbook <2>; https:\/\/www\.example\.org\/racks\/\./);
+  assert.doesNotMatch(pageHtml(entity(V, O, T + "unit"), ctx), /class="sources/);
 });

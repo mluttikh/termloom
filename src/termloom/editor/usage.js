@@ -67,5 +67,6 @@ export function withhold(d) {
       else delete byLang[lang];
     }
   }
+  if (d.sources) d.sources = d.sources.filter((x) => { const why = x.text ? injection(x.text) : ""; if (why) out.push(`source: ${why}`); return !why; });
   return out;
 }

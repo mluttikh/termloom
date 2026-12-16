@@ -44,6 +44,7 @@ PREDICATE_ORDER = [
     SKOS.altLabel,
     SKOS.hiddenLabel,
     SKOS.definition,
+    DCTERMS.source,
     DCTERMS.description,
     RDFS.comment,
     SKOS.scopeNote,

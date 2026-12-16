@@ -146,7 +146,7 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     project = load_project(config)
     from termloom.spreadsheet import OPTIONAL, Terms, all_columns
     values = Terms(project).values(URIRef(ACME + "transport-mode"))
-    assert set(OPTIONAL) == {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note"}
+    assert set(OPTIONAL) == {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources"}
     optional = OPTIONAL
     assert row(sheet, "transport-mode")[cols.index(VERSION)] == \
         fnv1a("\x1f".join(values[k] for k in all_columns(config) if k.split("@")[0] not in optional))
