@@ -294,7 +294,8 @@ one has a box of its own under it, marked *More scope notes (English)* or the li
 
 Until there is one, the form warns, and so does `termloom validate`. How many of each a term may have,
 and whether a second one is a warning or an error, is up to the vocabulary's
-[rules for terms](rules-for-terms.md). Where they allow several, as some vocabularies do for scope notes
+[rules for terms](rules-for-terms.md), which maintainers change on the editor's *Rules for terms*
+screen. Where they allow several, as some vocabularies do for scope notes
 (*Includes …*, *Excludes …*), the form shows a list with *+ Add* instead, and no warning.
 
 Two **names** in one language are an error: SKOS allows one name per language. The other box offers

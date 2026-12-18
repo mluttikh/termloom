@@ -51,3 +51,40 @@ def test_doctor_offers_the_new_rules_to_an_older_project(config):
     assert "a second definition in a language is an error" in message and "nothing about scope notes" in message
     check = next(c for c in Doctor(load_config(config.root), None).run() if c.message.startswith("Rules for terms"))
     assert check.status == INFO and "rules-for-terms" in check.fix
+
+
+WRITE = """
+import { parse, serialize, prefixesFor } from './src/termloom/editor/turtle.js';
+import { screenRows, writeRules, termRules } from './src/termloom/editor/termrules.js';
+let s = ''; for await (const d of process.stdin) s += d;
+const p = parse(s);
+const files = { 'shapes/vocabulary.ttl': { triples: p.triples, prefixes: p.prefixes } };
+const { rows } = screenRows({ 'shapes/vocabulary.ttl': p.triples });
+const wanted = rows.map((r) => ({ ...r }));
+const set = (f, x) => Object.assign(wanted.find((r) => r.field === f), x);
+set('scopeNotes', { many: 'any' });
+set('broader', { many: 'max', max: 1, severity: 'error' });
+set('examples', { many: 'max', max: 3, severity: 'warning' });
+set('sources', { required: true, requiredSeverity: 'info' });
+const write = (t, x) => serialize(t, prefixesFor({ sh: 'http://www.w3.org/ns/shacl#', skos: 'http://www.w3.org/2004/02/skos/core#', dcterms: 'http://purl.org/dc/terms/' }, x), ['en']);
+const [c] = writeRules(files, rows, wanted, { ns: 'https://example.org/test/shapes/', write });
+console.log(JSON.stringify({ text: c.text, rules: termRules({ a: parse(c.text).triples }) }));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_rules_saved_by_the_editor_are_read_alike_and_checked_by_validate(config):
+    from termloom.project import load_project
+    from termloom.validate import validate
+
+    shapes = config.root / "shapes" / "vocabulary.ttl"
+    r = subprocess.run(["node", "--input-type=module", "-e", WRITE], input=shapes.read_text(), capture_output=True, text=True,
+                       check=True, cwd=ROOT)
+    out = json.loads(r.stdout)
+    assert term_rules(Graph().parse(data=out["text"], format="turtle")) == out["rules"]
+    shapes.write_text(out["text"])
+    (config.root / "vocab" / "fleet" / "truck.ttl").write_text((config.root / "vocab" / "fleet" / "truck.ttl").read_text()
+                                                              .replace("skos:broader t:vehicle", "skos:broader t:vehicle, t:driver"))
+    said = [(i.severity, i.message) for i in validate(load_project(load_config(config.root))) if i.rule == "shape"]
+    assert ("error", "Truck (t:truck): has more than one broader term.") in said
+    assert ("info", "Truck (t:truck): has no source yet.") in said

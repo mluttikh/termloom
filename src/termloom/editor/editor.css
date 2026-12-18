@@ -590,3 +590,15 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-required { margin-left: 0.5em; padding: 0 0.4em; border-radius: 0.6em; font-size: 0.75em; font-weight: 500; color: var(--muted, #666); border: 1px solid var(--line, #ccc); vertical-align: 0.1em; }
 .ed-several { display: block; margin: -4px 0 14px; }
 .ed-several > .ed-btn { margin-top: 2px; }
+
+/* Rules for terms (renderTermRules). */
+.ed-rules-page { max-width: 60rem; }
+.ed-rules-table { border-collapse: collapse; width: 100%; margin: 8px 0 6px; font-size: 0.92rem; }
+.ed-rules-table th, .ed-rules-table td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ed-rules-table thead th { font-weight: 600; color: var(--muted); font-size: 0.85rem; }
+.ed-rules-table select { font: inherit; }
+.ed-rules-how { display: inline-flex; gap: 6px; align-items: center; }
+.ed-rules-n.ed-input { width: 4.5em; padding: 1px 6px; margin: 0; min-height: 0; }
+.ed-rules-n[hidden] { display: none; }
+.ed-rules-effects li { margin: 4px 0; }
+.ed-rules-others { margin-top: 18px; }

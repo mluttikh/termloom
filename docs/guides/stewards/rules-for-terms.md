@@ -13,6 +13,35 @@ them in three places:
 
 Because they are standard SHACL, other tools read them too: a published vocabulary carries its own rules.
 
+You can change them without writing SHACL, on the editor's [Rules for terms screen](#the-rules-for-terms-screen),
+or by hand in the file, as [Common changes](#common-changes) shows.
+
+## The Rules for terms screen
+
+The editor's **Rules for terms** screen (on the Workspace, under the modules, or `Ctrl+K` and *Rules for
+terms*) shows the rules as a table, one row per field:
+
+| Column | What it says |
+| --- | --- |
+| How many | *one per language*, *several* (or *any number*), or *at most …* a number |
+| If more | how bad more than that is: an error, a warning or a note |
+| Required | whether every term needs one |
+| If missing | how bad a term without one is |
+
+Under the table, **What this changes** says what your change means for the terms as they are now: for
+example *Scope note: 3 terms have more than one scope note in a language: that's fine now*, or *Broader
+terms: 2 terms have more than 1: they get an error*. A field you make required starts as a warning, so
+that the terms without one don't fail the checks at once; make it an error once they are filled in.
+
+**Save the rules** writes them into `shapes/vocabulary.ttl`. On GitHub the change goes into your changes,
+for review like any other: a maintainer accepts it, and from then on the form and the checks follow it.
+
+The screen changes only rules it can read in full, those that say how many and how bad (`sh:minCount`,
+`sh:maxCount`, `sh:uniqueLang`, `sh:severity`, `sh:message`, `sh:deactivated`), and only those of the
+fields you change. It keeps their names and messages where they still fit. A rule that says more (a
+length, a pattern, a class) is left as it is, and its field can't be changed on the screen; such rules are
+listed in words under *Other rules for terms*. The name is always one per language: SKOS allows no more.
+
 ## The rules of a new project
 
 `termloom init` writes these, besides the rules that every term has a name, a module and a status:

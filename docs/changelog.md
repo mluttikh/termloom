@@ -9,7 +9,8 @@ Nothing hidden, and rules for terms. A term with more than one definition or sco
 files from elsewhere often have, now shows all of them: in the editor, on its page, in spreadsheets and to AI
 assistants. The editor helps bring them back to one. A deprecated term can name several replacements. How many
 of each field a term may have is up to the vocabulary's own SHACL rules in `shapes/`, and the editor's form
-follows them: one box or a list, *required*, a most.
+follows them: one box or a list, *required*, a most. Maintainers change them on a new *Rules for terms*
+screen, without writing SHACL.
 
 Upgrading: nothing in your files changes. To get the rules of a new project (a second definition a warning
 rather than an error, and a rule for scope notes), see
@@ -40,6 +41,12 @@ export again before changing one.
   rule off. The editor's checks follow these rules as you work, as `termloom validate` does. Spreadsheets
   have the texts of a field that allows several one per line. See
   [Rules for terms](guides/stewards/rules-for-terms.md).
+- **The Rules for terms screen.** A table of the fields, with how many a term may have, whether it needs one,
+  and how bad it is if not; it says what a change means for the terms as they are (*3 terms have more than
+  one scope note: that's fine now*) and saves the rules in `shapes/vocabulary.ttl`, for review on GitHub.
+  It changes only the simple rules of the fields you change and lists the others in words. On the
+  Workspace, and in the palette. See
+  [The Rules for terms screen](guides/stewards/rules-for-terms.md#the-rules-for-terms-screen).
 - `termloom doctor` says when a project's rules for terms are those of a project made before 0.6.0.
 
 ### Changed
