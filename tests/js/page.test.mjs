@@ -233,3 +233,25 @@ t:ordered a skos:OrderedCollection ; skos:prefLabel "In the hall"@en ; skos:memb
   assert.equal(entity(V, O, T + "unit").more.length, 0); // nothing more: no section
   assert.doesNotMatch(pageHtml(entity(V, O, T + "unit"), ctx), /Other facts/);
 });
+
+test("several definitions and scope notes in a language: all shown, the plain ones first, as in the form", () => {
+  const f = { ...files, "vocab/m/crate.ttl": HEAD + '@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n'
+    + 't:crate a skos:Concept ; skos:inScheme t:m ; skos:topConceptOf t:m ; skos:prefLabel "Crate"@en ;\n'
+    + '  skos:definition "Box for goods."@en, [ rdf:value "A box, per ISO."@en ; dcterms:source "ISO 1" ] ;\n'
+    + '  skos:scopeNote "Not barrels."@en, "Includes lids."@en ; owl:deprecated true ; dcterms:isReplacedBy t:unit, t:rack .\n' };
+  const V = new Vocabulary(SETTINGS, f);
+  const O = new Ontology(V);
+  const href = (k) => (V.terms.has(k) ? `../c/${V.terms.get(k).id}.html` : null);
+  const d = entity(V, O, T + "crate");
+  assert.equal(d.definitions.en, "Box for goods."); // the plain one, as in the form's field
+  assert.deepEqual(d.allDefinitions.en, ["Box for goods.", "A box, per ISO."]);
+  assert.deepEqual(d.allScopes.en, ["Includes lids.", "Not barrels."]);
+  assert.deepEqual(d.replacements, [T + "rack", T + "unit"]);
+  const html = pageHtml(d, { V, O, href, home: { href: "../index.html", label: "Home" } });
+  assert.match(html, /<ol class="definition"[^>]*><li>Box for goods\.<\/li><li>A box, per ISO\.<\/li><\/ol>/);
+  assert.match(html, /<ul class="scope"[^>]*><li>Includes lids\.<\/li><li>Not barrels\.<\/li><\/ul>/);
+  assert.match(html, /Use <a href="\.\.\/c\/rack\.html"[^>]*>Rack<\/a> or <a href="\.\.\/c\/unit\.html"[^>]*>Unit<\/a> instead/);
+  const words = entityText(d, { V, O });
+  assert.match(words, /Scope: Includes lids\.\n- Scope: Not barrels\.\n- Deprecated; use Rack or Unit instead\./);
+  assert.equal(entity(V, O, T + "pallet").allScopes, undefined); // only where a language has several
+});

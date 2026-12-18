@@ -280,6 +280,31 @@ language appear in that language's part of *Other languages*. **Change notes** (
 older files are shown but can't be edited here: Git records each change, with who made it and why.
 Adding or changing a note of any kind is a minor change.
 
+## More than one in a language
+
+SKOS lets a term have several definitions or scope notes in one language, and files from elsewhere often
+do: an import that split one note in two, or another kind of note filed as a scope note. The editor
+shows all of them. The first, in alphabetical order, is in the usual field, as on the website; each other
+one has a box of its own under it, marked *More scope notes (English)* or the like, with what you can do:
+
+- **Join into one** puts them together in the field, one after the other, for you to tidy up.
+- **Use as the scope note** (or definition) swaps it with the one in the field.
+- **Move to notes** makes it one of the term's [notes](#notes), for a text that is no scope note.
+- **Delete** removes it.
+
+Until there is one, the form warns, and so does `termloom validate`
+([`one-scope-note-per-language`](../../reference/validation-rules.md)). A second definition is a warning in
+the form; the vocabulary's own rules in `shapes/vocabulary.ttl` say whether `validate` reports it, and how.
+
+Two **names** in one language are an error: SKOS allows one name per language. The other box offers
+**Make it a synonym** and **Use as the name**.
+
+A scope note can be given in every language: *Other languages* has a *Scope* field for each. The term's
+page shows every definition and scope note, numbered or as a list when there is more than one.
+
+Statements the form has no field for, such as a definition with a source of its own (a blank node), are
+listed in words under **Also in the file**. They are saved as they are; change them in the file.
+
 ## Search-only names
 
 People search with words that aren't right as a name: *palet* for *Pallet*, an old spelling, a word
@@ -353,7 +378,9 @@ so links to it keep working, and it says the term is no longer to be used. The d
   [Statuses](../../concepts/statuses.md)).
 - **Why**, in a sentence. It shows on the term's page, and is kept in its file as a history note
   (`skos:historyNote`), with the date.
-- **Replaced by**, if one term replaces it. Its page then says to use that term instead.
+- **Replaced by**, if one term replaces it. Its page then says to use that term instead. For a term
+  split in two, choose one here, then add the other under *Replaced by* in the term's form: its page
+  then says to use one or the other.
 
 Before you confirm, the dialog lists what happens to what points to the term, all in the same change:
 
@@ -589,4 +616,4 @@ Change module settings, or annotation properties and axioms about several classe
 `owl:AllDisjointClasses` in a module's `_ontology.ttl`, which the class's form shows): change those in the files or in
 [Protégé](../engineers/protege.md). Of the SHACL rules, the editor changes only a class's checks on
 data; change the vocabulary's own rules in `shapes/`. Statements the form doesn't show, such as notes or blank nodes written by
-hand, are kept as they are when you save.
+hand, are kept as they are when you save, and listed under [Also in the file](#more-than-one-in-a-language).

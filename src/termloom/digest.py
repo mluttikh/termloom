@@ -141,6 +141,10 @@ def make(sb: SiteBuilder) -> dict:
             e["usage"] = usage
         if scope:
             e["scope"] = scope
+        for key, p in (("definitions", SKOS.definition), ("scopes", SKOS.scopeNote)):  # all, where a language has several
+            every = _lists(g, s, p)
+            if any(len(v) > 1 for v in every.values()):
+                e[key] = every
         if examples:
             e["examples"] = examples
         e["page"] = page

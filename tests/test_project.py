@@ -1,3 +1,5 @@
+import json
+import re
 import subprocess
 
 from termloom.authoring import AuthoringError, ConceptSpec, add_concept
@@ -61,6 +63,28 @@ def test_validation_reports_problems_in_plain_language(config):
     shape_msgs = [i.message for i in issues if i.rule == "shape"]
     assert any("has no definition yet" in m for m in shape_msgs)
     assert any(m.startswith("Truck (t:bus)") for m in shape_msgs)
+
+
+def test_several_scope_notes_in_a_language_are_a_warning_and_all_on_the_page(config, tmp_path):
+    (config.root / "vocab" / "fleet" / "bus.ttl").write_text(
+        "@prefix t: <https://example.org/test/> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
+        "@prefix dcterms: <http://purl.org/dc/terms/> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        't:bus a skos:Concept ; skos:prefLabel "Bus"@en ; skos:definition "A large passenger vehicle."@en ;\n'
+        '  skos:scopeNote "Not coaches."@en, "Includes minibuses."@en, "Geen touringcars."@nl ;\n'
+        "  skos:broader t:vehicle ; skos:inScheme t:fleet ; owl:deprecated true ; dcterms:isReplacedBy t:truck, t:van .\n")
+    issues = [i for i in validate(load_project(config)) if i.rule == "one-scope-note-per-language"]
+    assert [(i.severity, i.message) for i in issues] == [
+        ("warning", "Bus (t:bus): has 2 scope notes in 'en'. Join them into one in the editor, or delete the one that's wrong.")]
+    out = tmp_path / "site"
+    SiteBuilder(load_project(config), out).build()
+    page = (out / "c" / "bus.html").read_text()
+    assert '<ul class="scope" lang="en"><li>Includes minibuses.</li><li>Not coaches.</li></ul>' in page
+    assert re.search(r'This term is deprecated\. Use <a href="\.\./c/truck\.html"[^>]*>Truck</a> or <a href="\.\./c/van\.html"[^>]*>Van</a> instead\.', page)
+    data = json.loads((out / "c" / "bus.json").read_text())
+    assert data["allScopes"] == {"en": ["Includes minibuses.", "Not coaches."], "nl": ["Geen touringcars."]}
+    assert data["replacements"] == ["https://example.org/test/truck", "https://example.org/test/van"]
+    text = (out / "c" / "bus.md").read_text() if (out / "c" / "bus.md").exists() else (out / "llms-full.txt").read_text()
+    assert "Includes minibuses." in text and "Not coaches." in text
 
 
 def test_site_build_with_feedback_links(config, tmp_path):

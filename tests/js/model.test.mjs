@@ -259,3 +259,43 @@ test("sources: a text or a link each, kept as the file has it until changed; a w
   const broken = { ...form, sources: [{ value: "https://example.org/a page", iri: false, lang: "" }] };
   assert.match(V.check(broken).find((p) => p.field === "sources").message, /will be saved as text, not as a link/);
 });
+
+test("several names, definitions or scope notes in a language: all on the form, the first in the field, none lost", () => {
+  const ttl = `@prefix dcterms: <http://purl.org/dc/terms/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix t: <${BASE}> .\n\n`
+    + `t:picking\n    a skos:Concept ;\n    skos:prefLabel "Picking"@en, "Order picking"@en ;\n    skos:inScheme t:fleet ;\n`
+    + `    skos:definition "Collecting goods for an order."@en, "Retrieving items for orders."@en, [ rdf:value "Uit opslag halen."@nl ; dcterms:source "ISO 6707" ] ;\n`
+    + `    skos:scopeNote "Includes batch picking."@en, "Excludes replenishment."@en, "Omvat batchpicken."@nl, "Inclut le picking."@fr ;\n`
+    + `    dcterms:isReplacedBy t:batch-picking, t:wave-picking .\n`;
+  const V = new Vocabulary({ ...settings, languages: ["en", "nl"], languageNames: { en: "English", nl: "Dutch" } }, { "vocab/fleet/picking.ttl": ttl });
+  const file = V.files.get("vocab/fleet/picking.ttl");
+  const form = V.toForm(BASE + "picking", file.triples, "fleet");
+  // The first in sorted order in the field (as the website and sheets show it), the others beside it.
+  assert.deepEqual([form.labels, form.extra.labels], [{ en: "Order picking" }, { en: ["Picking"] }]);
+  assert.deepEqual([form.definitions, form.extra.definitions], [{ en: "Collecting goods for an order." }, { en: ["Retrieving items for orders."] }]);
+  assert.deepEqual([form.scopeNotes, form.extra.scopeNotes], [{ en: "Excludes replenishment.", nl: "Omvat batchpicken.", fr: "Inclut le picking." }, { en: ["Includes batch picking."] }]);
+  assert.deepEqual(form.replacedBy, [BASE + "batch-picking", BASE + "wave-picking"]);
+  assert.equal(V.terms.get(BASE + "picking").labels.en, "Order picking"); // the index agrees with the form
+  // The definition with a source of its own has no field: it is kept, and saved as it was.
+  assert.deepEqual(form.kept.map(([, p]) => p.v.split("#")[1]), ["definition"]);
+  assert.equal(V.write(V.applyForm(file.triples, form), file.prefixes), V.write(file.triples, file.prefixes));
+  // Each says what to do, at its own box; a second name is an error (SKOS), the rest warnings.
+  const said = V.check(form, "picking").filter((p) => p.field.startsWith("extra-")).map((p) => [p.level, p.field, p.message, p.now]);
+  assert.deepEqual(said, [
+    ["error", "extra-labels-en", "2 names in English: a term has one name per language. Keep one; the others can become synonyms.", true],
+    ["warning", "extra-definitions-en", "2 definitions in English: this vocabulary has one per language. Join them into one, or delete the one that's wrong.", true],
+    ["warning", "extra-scopeNotes-en", "2 scope notes in English: this vocabulary has one per language. Join them into one, or delete the one that's wrong.", true]]);
+  // Changing the field changes only that text; joining (as the form's Join does) leaves one.
+  form.scopeNotes.en = "Excludes replenishment moves.";
+  let text = V.write(V.applyForm(file.triples, form), file.prefixes);
+  assert.match(text, /skos:scopeNote "Excludes replenishment moves\."@en,\n {8}"Includes batch picking\."@en,/);
+  assert.equal(Vocabulary.describe(V.toForm(BASE + "picking", file.triples, "fleet"), form), "scope note");
+  form.scopeNotes.en = `${form.scopeNotes.en} ${form.extra.scopeNotes.en[0]}`;
+  delete form.extra.scopeNotes.en;
+  form.replacedBy = [BASE + "wave-picking"];
+  text = V.write(V.applyForm(file.triples, form), file.prefixes);
+  assert.match(text, /skos:scopeNote "Excludes replenishment moves\. Includes batch picking\."@en,/);
+  assert.match(text, /dcterms:isReplacedBy t:wave-picking \.\n$/);
+  assert.equal(V.check(form, "picking").filter((p) => p.field === "extra-scopeNotes-en").length, 0);
+  // A form from before replacements were a list still saves.
+  assert.match(V.write(V.applyForm(file.triples, { ...form, replacedBy: BASE + "batch-picking" }), file.prefixes), /isReplacedBy t:batch-picking \.\n$/);
+});

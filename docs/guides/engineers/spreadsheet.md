@@ -23,8 +23,8 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `usage_rules` | [Usage rules](../stewards/usage-rules.md), one per line in the cell (not separated by `;`). |
 | `see_also` | Links to other pages. |
 | `experts` | [Experts](../stewards/usage-rules.md#experts) to ask about the term: `@name` or `@organisation/team`. |
-| `replaced_by` | For deprecated terms: the term to use instead. |
-| `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl` | The same in another language (any language code). |
+| `replaced_by` | For deprecated terms: the term to use instead; for a term split in parts, each of them. |
+| `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl`, `scope_note@nl` | The same in another language (any language code). |
 
 Separate several values in one cell with `;` or `|`. A broader term may be a term in the same file,
 in any order.

@@ -53,13 +53,17 @@ def conforms(value, schema: dict, root: dict, where: str = "$") -> list[str]:
 @pytest.fixture(scope="module")
 def project(tmp_path_factory):
     """The example, with what it lacks to show every field: a deprecation's reason, a restricted datatype as a
-    range, a union as a domain, a superproperty and an inverse."""
+    range, a union as a domain, a superproperty and an inverse; a term with two scope notes in English and one
+    deprecated for two (a term split in two)."""
     root = tmp_path_factory.mktemp("p") / "demo"
     shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom"))
     f = root / "vocab/shipping/package-unit.ttl"
     f.write_text(f.read_text().replace(
         "dcterms:isReplacedBy acme:shipping-unit .",
-        'dcterms:isReplacedBy acme:shipping-unit ;\n    skos:historyNote "Deprecated on 2026-03-01: one word for all units."@en .'))
+        'dcterms:isReplacedBy acme:shipping-unit, acme:parcel ;\n    skos:historyNote "Deprecated on 2026-03-01: one word for all units."@en .'))
+    f = root / "vocab/shipping/parcel.ttl"
+    f.write_text(f.read_text().replace("    skos:broader acme:shipping-unit ;",
+                                       '    skos:scopeNote "Not for letters."@en ;\n    skos:broader acme:shipping-unit ;'))
     (root / "vocab/shipping/_ontology/unitCount.ttl").write_text("""\
 @prefix acme: <https://example.org/acme/def/> .
 @prefix acmeo: <https://example.org/acme/def/ontology/> .
@@ -138,7 +142,7 @@ def test_properties_have_named_domains_and_ranges(digest):
 
 def test_a_deprecated_term_says_what_instead_and_why(digest):
     old = entity(digest, ACME + "package-unit")
-    assert old["status"] == "deprecated" and old["replacedBy"] == [ACME + "shipping-unit"]
+    assert old["status"] == "deprecated" and old["replacedBy"] == [ACME + "parcel", ACME + "shipping-unit"]
     assert old["why"] == "one word for all units."
 
 
@@ -183,3 +187,11 @@ def test_the_digest_carries_what_data_binds_to_from_outside(digest):
     assert (agent["kind"], agent["external"]) == ("class", "prov")
     assert not any("page" in e or "status" in e and e["external"] == "standard" for e in outside.values())
     assert all("page" in e for e in digest["entities"] if "external" not in e)
+
+
+def test_a_term_with_several_scope_notes_has_them_all(digest):
+    parcel = entity(digest, ACME + "parcel")
+    assert parcel["scope"]["en"].startswith("Covers one packed piece.")  # the first, as before
+    assert parcel["scopes"] == {"en": [parcel["scope"]["en"], "Not for letters."]}
+    assert "definitions" not in parcel  # one per language: no list
+    assert "scopes" not in entity(digest, ACME + "pallet")

@@ -279,3 +279,15 @@ def test_term_pages_offer_suggest_mode(config, tmp_path):
     assert 'src="../assets/suggest.js?v=' in page
     script = (out / "assets" / "suggest.js").read_text()
     assert "changeLines" in script and "Several changes (listed)" in script
+
+
+def test_a_suggested_scope_note_changes_the_one_shown_and_keeps_the_others(gh, config):
+    """A term with two scope notes in English (the page shows both; the form, the first in a field): a change from
+    Suggest mode replaces the first, as the editor would, and leaves the other."""
+    path = config.root / "vocab" / "fleet" / "truck.ttl"
+    path.write_text(path.read_text().replace(" ;\n    skos:inScheme", ' ;\n    skos:scopeNote "Not vans."@en, "Includes tractors."@en ;\n    skos:inScheme', 1))
+    gh.seed({"vocab/fleet/truck.ttl": path.read_text()})
+    lines = '- Scope note (en): "Includes tractor units."'
+    n, _ = accept(gh, config, change("truck", "Several changes (listed)", lines, website=True), "[change] Truck", ["change"])
+    text = branch_file(gh, n, "vocab/fleet/truck.ttl")
+    assert '"Includes tractor units."@en' in text and '"Not vans."@en' in text and "Includes tractors." not in text

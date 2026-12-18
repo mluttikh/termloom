@@ -77,7 +77,7 @@ class ConceptSpec:
     usage_rules: list[str] = field(default_factory=list)  # one text each (cmns-av:usageNote)
     see_also: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)  # dcterms:source: a web address is a link, else a text
-    replaced_by: str = ""
+    replaced_by: str | list[str] = ""  # one term, or several (a term split in parts)
     translations: dict[str, dict[str, object]] = field(default_factory=dict)  # lang -> {label, definition, synonyms, search_names}
 
 
@@ -154,6 +154,8 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tup
             g.add((c, SKOS.prefLabel, Literal(str(values["label"]).strip(), lang=other_lang)))
         if values.get("definition"):
             g.add((c, SKOS.definition, Literal(str(values["definition"]).strip(), lang=other_lang)))
+        if values.get("scope_note"):
+            g.add((c, SKOS.scopeNote, Literal(str(values["scope_note"]).strip(), lang=other_lang)))
         for syn in values.get("synonyms") or []:
             g.add((c, SKOS.altLabel, Literal(syn, lang=other_lang)))
         for name in values.get("search_names") or []:
@@ -176,8 +178,9 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tup
     g.add((c, ADMS.status, STATUSES[status]))
     if status == "deprecated":
         g.add((c, OWL.deprecated, Literal(True, datatype=XSD.boolean)))
-    if spec.replaced_by:
-        g.add((c, DCTERMS.isReplacedBy, resolver.resolve(spec.replaced_by)))
+    for ref in [spec.replaced_by] if isinstance(spec.replaced_by, str) else spec.replaced_by:
+        if ref:
+            g.add((c, DCTERMS.isReplacedBy, resolver.resolve(ref)))
     return c, g
 
 

@@ -28,17 +28,22 @@ is always included.
 | `examples` | Examples of the term in use, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). Sheets with the older `example` column still import. |
 | `usage_rules` | The term's [usage rules](usage-rules.md) in the default language, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). |
 | `codes` | The term's [codes](editor.md#codes), each with its code system in brackets: `ROAD (Transport codes)`. A code in no system has no brackets. Shown when the project has code systems, or a term has a code. |
-| `broader`, `related`, `replaced_by` | Other terms, by name or identifier. |
+| `broader`, `related`, `replaced_by` | Other terms, by name or identifier. A deprecated term split in two has both in `replaced_by`. |
 | `status` | `draft`, `approved`, `deprecated` or `withdrawn`. |
 | `see_also` | Web addresses. |
 | `experts` | Who to ask about the term ([experts](usage-rules.md#experts)): `@name` or `@organisation/team`. |
 | `sources` | Where the definition comes from ([sources](editor.md#sources)), one per line in the cell: a text such as `EN 13698-1:2003`, or a web address, which becomes a link. Only in a sheet whose terms have sources; to add the first, add the column. |
 | `note`, `history_note`, `editorial_note` | The term's [notes](editor.md#notes), history notes and notes for editors in the default language, one per line in the cell. Only in a sheet whose terms have them; to add the first, add the column (`historyNote` and `editorialNote` are understood too). |
-| `label@nl`, `synonyms@nl`, `search_names@nl`, `definition@nl` | The same in another language. |
+| `label@nl`, `synonyms@nl`, `search_names@nl`, `definition@nl`, `scope_note@nl` | The same in another language. |
 | `_version` | Leave it as it is (see below). |
 
 Separate several values in one cell with semicolons. A name that more than one term has is written as
 an identifier, so it always points to the right term.
+
+A term with [more than one](editor.md#more-than-one-in-a-language) definition or scope note in a
+language has them one per line in the cell; change a line to change that one. Sheets exported before
+termloom 0.5.1 still import, but for such a term they held only the first: export again before
+changing it.
 
 ## Change it
 

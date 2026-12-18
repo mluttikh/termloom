@@ -36,7 +36,7 @@ export const FIELDS = {
   broader: ["The broader term(s), by name or identifier, separated by semicolons. Empty for a top term.", "taxonomy"],
   related: ["Related terms in other branches, separated by semicolons.", "thesaurus"],
   status: ["draft, approved, deprecated or withdrawn.", "vocabulary"],
-  replaced_by: ["For a deprecated term: the term to use instead.", "vocabulary"],
+  replaced_by: ["For a deprecated term: the term to use instead; for a term split in parts, each of them, separated by semicolons.", "vocabulary"],
   see_also: ["Web addresses about the same thing, separated by semicolons.", "thesaurus"],
   experts: ["Who to ask about the term: GitHub users or teams (@name, @organisation/team), separated by semicolons. Not taken over by narrower terms.", "vocabulary"],
   // Sources and notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
@@ -45,7 +45,7 @@ export const FIELDS = {
   history_note: ["History notes: what the term used to mean or be called, one per line. Only in a sheet whose terms have them; add the column to add one.", ""],
   editorial_note: ["Notes for editors: questions and to-dos, not shown on the website, one per line. Only in a sheet whose terms have them; add the column to add one.", ""],
 };
-const TRANSLATED = ["label", "synonyms", "search_names", "definition"];
+const TRANSLATED = ["label", "synonyms", "search_names", "definition", "scope_note"];
 const ALIASES = { name: "label", preflabel: "label", altlabel: "synonyms", hiddenlabel: "search_names", scopenote: "scope_note",
   historynote: "history_note", editorialnote: "editorial_note", source: "sources",
   example: "examples", usage: "usage_rules", usagenote: "usage_rules", usage_note: "usage_rules", usagerules: "usage_rules", seealso: "see_also", replacedby: "replaced_by", identifier: "id",
@@ -69,6 +69,7 @@ export function fnv1a(text) {
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
 const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources"]; // columns left out of the checksum while empty (added after the first sheets)
+const OPTIONAL_TRANSLATED = ["scope_note"]; // the same, for the column in another language (scope_note@nl, since 0.5.1)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once (as spreadsheet._rules). */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
 const SOURCE = NS.dcterms + "source";
@@ -153,6 +154,13 @@ export class SheetTerms {
     return out;
   }
 
+  /** A definition or scope note cell: the text, or, for a term with more than one in the language (the editor
+   * warns), each on a line of its own. */
+  several(c, prop, lang) {
+    const texts = this.texts(c, prop, lang);
+    return texts.length > 1 ? texts.map(oneLine).join("\n") : texts[0] || "";
+  }
+
   values(c) {
     const first = (xs) => xs[0] || "";
     const statusByIri = Object.fromEntries(Object.entries(this.S.statuses).map(([k, v]) => [v, k]));
@@ -162,15 +170,15 @@ export class SheetTerms {
       label: first(this.texts(c, SKOS("prefLabel"), this.lang)),
       synonyms: this.texts(c, SKOS("altLabel"), this.lang).join(SEP),
       search_names: this.texts(c, SKOS("hiddenLabel"), this.lang).join(SEP),
-      definition: first(this.texts(c, SKOS("definition"), this.lang)),
+      definition: this.several(c, SKOS("definition"), this.lang),
       examples: this.texts(c, SKOS("example"), this.lang).map(oneLine).join("\n"),
-      scope_note: first(this.texts(c, SKOS("scopeNote"), this.lang)),
+      scope_note: this.several(c, SKOS("scopeNote"), this.lang),
       usage_rules: this.texts(c, USAGE_NOTE, this.lang).map(oneLine).join("\n"),
       codes: codesCell(this.codes(c), this.systemRefs),
       broader: sorted(this.iris(c, SKOS("broader")).map((o) => this.ref(o))).join(SEP),
       related: sorted(this.iris(c, SKOS("related")).map((o) => this.ref(o))).join(SEP),
       status: status[0] || "",
-      replaced_by: first(sorted(this.iris(c, REPLACED_BY).map((o) => this.ref(o)))),
+      replaced_by: sorted(this.iris(c, REPLACED_BY).map((o) => this.ref(o))).join(SEP),
       see_also: sorted(this.iris(c, SEE_ALSO)).join(SEP),
       experts: sorted(this.iris(c, CONTACT).map((v) => expertHandle(v, this.S.githubWeb))).join(SEP),
       ...Object.fromEntries(["note", "history_note", "editorial_note"].map((k) => [k, this.texts(c, LINE_PROPS[k], this.lang).map(oneLine).join("\n")])),
@@ -181,7 +189,8 @@ export class SheetTerms {
       out[`label@${l}`] = first(this.texts(c, SKOS("prefLabel"), l));
       out[`synonyms@${l}`] = this.texts(c, SKOS("altLabel"), l).join(SEP);
       out[`search_names@${l}`] = this.texts(c, SKOS("hiddenLabel"), l).join(SEP);
-      out[`definition@${l}`] = first(this.texts(c, SKOS("definition"), l));
+      out[`definition@${l}`] = this.several(c, SKOS("definition"), l);
+      out[`scope_note@${l}`] = this.several(c, SKOS("scopeNote"), l);
     }
     return out;
   }
@@ -189,7 +198,8 @@ export class SheetTerms {
   /** The row's checksum. Without codes, usage rules, experts or search-only names, it leaves those columns
    * out: a sheet made before termloom had them still imports. */
   version(values) {
-    return fnv1a(allColumns(this.S).filter((k) => !OPTIONAL.includes(k.split("@")[0]) || values[k]).map((k) => values[k]).join("\x1f"));
+    const optional = (k) => { const [base, l] = k.split("@"); return OPTIONAL.includes(base) || (l !== undefined && OPTIONAL_TRANSLATED.includes(base)); };
+    return fnv1a(allColumns(this.S).filter((k) => !optional(k) || values[k]).map((k) => values[k]).join("\x1f"));
   }
 
   /** A module's terms in the order of its tree: top terms by name, each followed by its narrower terms. */
@@ -644,6 +654,13 @@ export function planImport(V, table, moduleId = "") {
       if (base in TEXT_PROPS) {
         if (base === "label" && colLang === lang && !value) { plan.problems.push(`Row ${n} (${name}): the name can't be empty.`); ok = false; continue; }
         const old = terms.texts(c, TEXT_PROPS[base], colLang);
+        if (old.length > 1 && base !== "label") { // several (sheet: one per line): as the line columns
+          const want = rules(value);
+          for (const x of old) if (!want.includes(oneLine(x))) remove(TEXT_PROPS[base], lit(x, colLang));
+          const kept = new Set(old.map(oneLine));
+          for (const x of want) if (!kept.has(x)) add(TEXT_PROPS[base], lit(x, colLang));
+          continue;
+        }
         if (old.length) remove(TEXT_PROPS[base], lit(old[0], colLang));
         if (value) add(TEXT_PROPS[base], lit(value, colLang));
       } else if (base in LINE_PROPS) { // one text per line; one written over lines stays as it is
@@ -691,11 +708,7 @@ export function planImport(V, table, moduleId = "") {
         else remove(DEPRECATED, lit("true", "", BOOLEAN));
       } else if (base === "replaced_by") {
         const targets = refs(n, k, value);
-        if (!targets || targets.length > 1) {
-          if (targets) plan.problems.push(`Row ${n} (${name}): give one term in 'replaced_by'.`);
-          ok = false;
-          continue;
-        }
+        if (!targets) { ok = false; continue; }
         removeAll(REPLACED_BY);
         for (const o of targets) add(REPLACED_BY, iri(o));
       } else if (base === "sources") { // one per line: a web address is a link; one unchanged stays as it is
@@ -749,7 +762,6 @@ export function planImport(V, table, moduleId = "") {
     if (!(status in S.statuses)) { plan.problems.push(`Row ${n} (${label}): unknown status '${r.status}'. Use one of: ${statusWords(S)}.`); continue; }
     const targets = Object.fromEntries(["broader", "related", "replaced_by"].map((k) => [k, refs(n, k, r[k] || "")]));
     if (Object.values(targets).some((v) => !v)) continue;
-    if (targets.replaced_by.length > 1) { plan.problems.push(`Row ${n} (${label}): give one term in 'replaced_by'.`); continue; }
     const bad = items(r.see_also).filter((u) => !isUrl(u));
     if (bad.length) { plan.problems.push(`Row ${n} (${label}): not a web address: ${bad[0]}`); continue; }
     const newCodes = codesOfCell(r.codes || "");
@@ -774,6 +786,7 @@ export function planImport(V, table, moduleId = "") {
       if (l === lang) continue;
       if (r[`label@${l}`]) add(SKOS("prefLabel"), lit(r[`label@${l}`], l));
       if (r[`definition@${l}`]) add(SKOS("definition"), lit(r[`definition@${l}`], l));
+      if (r[`scope_note@${l}`]) add(SKOS("scopeNote"), lit(r[`scope_note@${l}`].trim(), l));
       for (const x of items(r[`synonyms@${l}`])) add(SKOS("altLabel"), lit(x, l));
       for (const x of items(r[`search_names@${l}`])) add(SKOS("hiddenLabel"), lit(x, l));
     }
@@ -786,7 +799,7 @@ export function planImport(V, table, moduleId = "") {
     for (const o of experts.want) add(CONTACT, iri(o));
     add(STATUS, iri(S.statuses[status]));
     if (status === "deprecated") add(DEPRECATED, lit("true", "", BOOLEAN));
-    if (targets.replaced_by.length) add(REPLACED_BY, iri(targets.replaced_by[0]));
+    for (const x of targets.replaced_by) add(REPLACED_BY, iri(x));
     for (const x of newCodes.codes) add(NOTATION, codeLiteral(x.code, x.system));
     broaderNow.set(c, new Set(targets.broader));
     newFiles.set(path, out);

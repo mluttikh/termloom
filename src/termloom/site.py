@@ -1056,9 +1056,9 @@ class SiteBuilder:
                     t["up"] = sorted(up)
                 if v.status:
                     t["status"] = v.status
-                replaced = self.g.value(c, DCT_REPLACED)
-                if isinstance(replaced, URIRef):
-                    t["replacedBy"] = str(replaced)
+                replaced = sorted(str(o) for o in self.g.objects(c, DCT_REPLACED) if isinstance(o, URIRef))
+                if replaced:  # the first, as the page's replacedBy (a term split in two names both on its page)
+                    t["replacedBy"] = replaced[0]
                 t["page"] = v.url
                 terms.append(t)
             data = {"module": m.id, "title": m.title, "languages": list(self.cfg.languages),

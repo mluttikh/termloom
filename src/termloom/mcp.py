@@ -446,11 +446,13 @@ class Server:
         return key
 
     @staticmethod
-    def notice(status: str, replaced: str | None = None, name=None) -> str:
+    def notice(status: str, replaced: str | list[str] | None = None, name=None) -> str:
         if status == "draft":
             return "Draft: not yet approved, so it may still change. Say so if you rely on it."
         if status in RETIRED:
-            instead = f"; use {name(replaced) if name else replaced} ({replaced}) instead" if replaced else ""
+            every = [replaced] if isinstance(replaced, str) else list(replaced or [])
+            words = [f"{name(r) if name else r} ({r})" for r in every if r]
+            instead = f"; use {' or '.join(words)} instead" if words else ""
             return f"{status.capitalize()}: no longer to be used{instead}."
         return ""
 
@@ -518,7 +520,7 @@ class Server:
         held = self.in_data(v, key)
         if held:
             out["in_data"] = held
-        note = self.notice(page.get("status") or "", page.get("replacedBy"), lambda k: names.get(k, k))
+        note = self.notice(page.get("status") or "", page.get("replacements") or page.get("replacedBy"), lambda k: names.get(k, k))
         if note:
             out["notice"] = note
         if v.articles:  # what explains it further: titles, and the text only through get_article
@@ -699,9 +701,10 @@ class Server:
             checked[iri] = item.status or "approved"
             if item.status in RETIRED:
                 [d] = v.call("describe", {"keys": [iri]})
-                instead = (d or {}).get("json", {}).get("replacedBy")
+                page = (d or {}).get("json", {})
+                instead = page.get("replacements") or ([page["replacedBy"]] if page.get("replacedBy") else [])
                 warnings.append(f"<{iri}> ({names.get(iri, iri)}) is {item.status}"
-                                + (f"; use <{instead}> instead." if instead else "."))
+                                + (f"; use {' or '.join(f'<{x}>' for x in instead)} instead." if instead else "."))
             elif item.status == "draft":
                 warnings.append(f"<{iri}> ({names.get(iri, iri)}) is still a draft.")
         warnings += self._domains_and_ranges(v, patterns, names)

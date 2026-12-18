@@ -5,6 +5,44 @@ when they do.
 
 ## Unreleased
 
+Nothing hidden. A term with more than one definition or scope note in a language, as files from
+elsewhere often have, now shows all of them: in the editor, on its page, in spreadsheets and to AI
+assistants. The editor helps bring them back to one. A deprecated term can name several replacements.
+
+Upgrading: nothing in your files changes. A spreadsheet exported before this version held only the
+first definition or scope note of such a term: export again before changing one.
+
+### Added
+
+- **More than one in a language.** The editor shows every definition, scope note and name a term has in a
+  language: the first in the field, each other one in a box under it, with *Join into one*, *Use as the
+  …*, *Move to notes* (or *Make it a synonym*, for a name) and *Delete*. Until there is one, the form
+  warns; two names in a language are an error, as in SKOS. Before, the others were kept in the file but
+  not shown, and an edit changed only the first. See
+  [More than one in a language](guides/stewards/editor.md#more-than-one-in-a-language).
+- **Check `one-scope-note-per-language`** (warning): a term with more than one scope note in a language.
+- **Scope notes in every language.** *Other languages* has a *Scope* field for each, spreadsheets a
+  `scope_note@nl` column.
+- **Several replacements.** A deprecated term split in two can name both under *Replaced by*; its page
+  says to use one or the other, and so do `llms-full.txt` and `termloom mcp`. Spreadsheets take several
+  in `replaced_by`.
+- **Also in the file.** A term's form lists, in words, the statements it has no field for, such as a
+  definition with a source of its own; they are saved as they are.
+
+### Changed
+
+- A term's page shows every definition (numbered) and scope note (as a list) when a language has more
+  than one; its `.json` has them as `allDefinitions` and `allScopes`, and all replacements as
+  `replacements`. The ontology digest has `definitions` and `scopes` for such terms. Context packs have
+  them all.
+- Where a term has more than one in a language, every part of termloom now takes the same one as the
+  first: the first in alphabetical order. Before, the website and the editor could each show a different
+  one.
+- Spreadsheets have a term's definitions and scope notes one per line when it has more than one in a
+  language, and every replacement in `replaced_by`.
+- A change from the website's Suggest mode to a definition, scope note or name changes the first and keeps
+  the others.
+
 ## 0.5.0 (2026-12-16)
 
 More of SKOS, visible and editable. A term's notes are sorted by who reads them: history, notes, and notes

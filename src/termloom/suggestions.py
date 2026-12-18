@@ -273,12 +273,13 @@ def _plan_several(project: LoadedProject, s: Suggestion, path: Path, g: Graph) -
                                   f"(it has {', '.join(cfg.languages)}).")
         if c.field in SET_FIELDS:
             p = SET_FIELDS[c.field]
-            old = _literals(g, t, p, c.lang)
+            # The text the page shows is the first in sorted order; a term with more (the form warns) keeps the others.
+            old = sorted(_literals(g, t, p, c.lang), key=str)
             if not c.value and c.lang == default and c.field != "scope note":
                 raise SuggestionError(f"*{c.line}*: the {c.field} in the main language can't be removed, only changed.")
             if old and c.value and str(old[0]) == c.value:
                 continue  # already so
-            for o in old:
+            for o in old[:1]:
                 g.remove((t, p, o))
             if c.value:
                 g.add((t, p, Literal(c.value, lang=c.lang)))

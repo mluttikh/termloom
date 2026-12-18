@@ -290,6 +290,10 @@ function skosChecks(P, add) {
   const base = P.s.baseIri;
   const byLabel = new Map(); // scheme, language, name -> [terms]
   for (const c of concepts) {
+    // SKOS allows several scope notes; the vocabulary has one per language (the editor shows them all, with Join).
+    for (const [lang, notes] of textsOf(g, c, SKOS("scopeNote"))) {
+      if (notes.length > 1) add(WARNING, "one-scope-note-per-language", c, `has ${notes.length} scope notes in '${lang || "no language"}'. Join them into one in the editor, or delete the one that's wrong.`);
+    }
     const perLang = textsOf(g, c, SKOS("prefLabel"));
     for (const [lang, labels] of perLang) {
       if (labels.length > 1) add(ERROR, "one-name-per-language", c, `has ${labels.length} preferred names in '${lang || "no language"}': ${sortedStrings(labels).join(", ")}. Keep one and make the others synonyms.`);

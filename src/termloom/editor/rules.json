@@ -23,6 +23,12 @@
     "fix": "Keep one name; make the others synonyms (`skos:altLabel`).",
     "where": "engine"
   },
+  "one-scope-note-per-language": {
+    "severity": "warning",
+    "what": "A term has more than one scope note (`skos:scopeNote`) in the same language. SKOS allows it, but a vocabulary reads best with one: imports often split one note in two, or put another kind of note there.",
+    "fix": "Open the term in the editor: its form shows every scope note, with Join into one, Move to notes and Delete.",
+    "where": "engine"
+  },
   "synonym-equals-name": {
     "severity": "error",
     "what": "A synonym is the same as the term's own name.",

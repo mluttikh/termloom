@@ -36,6 +36,7 @@ from .project import LoadedProject
 
 VERSION = "_version"
 OPTIONAL = ("codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources")  # columns left out of the checksum while empty (added after the first sheets)
+OPTIONAL_TRANSLATED = ("scope_note",)  # the same, for the column in another language (scope_note@nl, since 0.5.1)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
@@ -55,7 +56,7 @@ FIELDS: dict[str, tuple[str, str]] = {
     "broader": ("The broader term(s), by name or identifier, separated by semicolons. Empty for a top term.", "taxonomy"),
     "related": ("Related terms in other branches, separated by semicolons.", "thesaurus"),
     "status": ("draft, approved, deprecated or withdrawn.", "vocabulary"),
-    "replaced_by": ("For a deprecated term: the term to use instead.", "vocabulary"),
+    "replaced_by": ("For a deprecated term: the term to use instead; for a term split in parts, each of them, separated by semicolons.", "vocabulary"),
     "see_also": ("Web addresses about the same thing, separated by semicolons.", "thesaurus"),
     "experts": ("Who to ask about the term: GitHub users or teams (@name, @organisation/team)"
                 ", separated by semicolons. Not taken over by narrower terms.", "vocabulary"),
@@ -69,7 +70,7 @@ FIELDS: dict[str, tuple[str, str]] = {
     "editorial_note": ("Notes for editors: questions and to-dos, not shown on the website, one per line."
                        " Only in a sheet whose terms have them; add the column to add one.", ""),
 }
-TRANSLATED = ("label", "synonyms", "search_names", "definition")
+TRANSLATED = ("label", "synonyms", "search_names", "definition", "scope_note")
 ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "hiddenlabel": "search_names", "scopenote": "scope_note",
            "historynote": "history_note", "editorialnote": "editorial_note", "source": "sources",
            "example": "examples", "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
@@ -173,6 +174,12 @@ class Terms:
             return self.name(node)
         return self.id(node)
 
+    def several(self, c, prop, lang: str) -> str:
+        """A definition or scope note cell: the text, or, for a term with more than one in the language (the
+        editor warns), each on a line of its own."""
+        texts = self.texts(c, prop, lang)
+        return "\n".join(_one_line(x) for x in texts) if len(texts) > 1 else (texts[0] if texts else "")
+
     def values(self, c) -> dict[str, str]:
         """Every column's value for term `c`, in every language."""
         g = self.graph(c)
@@ -184,15 +191,15 @@ class Terms:
             "label": first(self.texts(c, SKOS.prefLabel, self.lang)),
             "synonyms": SEPARATOR.join(self.texts(c, SKOS.altLabel, self.lang)),
             "search_names": SEPARATOR.join(self.texts(c, SKOS.hiddenLabel, self.lang)),
-            "definition": first(self.texts(c, SKOS.definition, self.lang)),
+            "definition": self.several(c, SKOS.definition, self.lang),
             "examples": "\n".join(_one_line(x) for x in self.texts(c, SKOS.example, self.lang)),
-            "scope_note": first(self.texts(c, SKOS.scopeNote, self.lang)),
+            "scope_note": self.several(c, SKOS.scopeNote, self.lang),
             "usage_rules": "\n".join(_one_line(x) for x in self.texts(c, CMNS_AV.usageNote, self.lang)),
             "codes": codes_cell(self.codes(c), self.system_refs),
             "broader": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.broader))),
             "related": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.related))),
             "status": sorted(status)[0] if status else "",
-            "replaced_by": first(sorted(self.ref(o) for o in iris(DCTERMS.isReplacedBy))),
+            "replaced_by": SEPARATOR.join(sorted(self.ref(o) for o in iris(DCTERMS.isReplacedBy))),
             "see_also": SEPARATOR.join(sorted(str(o) for o in iris(RDFS.seeAlso))),
             "experts": SEPARATOR.join(sorted(expert_handle(str(o), self.cfg.github.web_url) for o in iris(DCAT.contactPoint))),
             **{k: "\n".join(_one_line(x) for x in self.texts(c, LINE_PROPS[k], self.lang))
@@ -205,13 +212,18 @@ class Terms:
             out[f"label@{lang}"] = first(self.texts(c, SKOS.prefLabel, lang))
             out[f"synonyms@{lang}"] = SEPARATOR.join(self.texts(c, SKOS.altLabel, lang))
             out[f"search_names@{lang}"] = SEPARATOR.join(self.texts(c, SKOS.hiddenLabel, lang))
-            out[f"definition@{lang}"] = first(self.texts(c, SKOS.definition, lang))
+            out[f"definition@{lang}"] = self.several(c, SKOS.definition, lang)
+            out[f"scope_note@{lang}"] = self.several(c, SKOS.scopeNote, lang)
         return out
 
     def version(self, values: dict[str, str]) -> str:
         """The row's checksum. Without codes, usage rules, experts or search-only names, it leaves those columns out:
         a sheet made before termloom had them still imports."""
-        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if k.split("@")[0] not in OPTIONAL or values[k]))
+        def optional(k):
+            base, _, lang = k.partition("@")
+            return base in OPTIONAL or (lang and base in OPTIONAL_TRANSLATED)
+
+        return fnv1a("\x1f".join(values[k] for k in all_columns(self.cfg) if not optional(k) or values[k]))
 
     def in_order(self, module_id: str) -> list[URIRef]:
         """A module's terms in the order of its tree: top terms by name, each followed by its narrower terms."""
@@ -693,6 +705,15 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     ok = False
                     continue
                 old = terms.texts(c, TEXT_PROPS[base], col_lang)
+                if len(old) > 1 and base != "label":  # several (sheet: one per line): as the line columns
+                    want = _rules(value)
+                    for x in old:
+                        if _one_line(x) not in want:
+                            g.remove((c, TEXT_PROPS[base], Literal(x, lang=col_lang)))
+                    for x in want:
+                        if x not in {_one_line(o) for o in old}:
+                            g.add((c, TEXT_PROPS[base], Literal(x, lang=col_lang)))
+                    continue
                 if old:
                     g.remove((c, TEXT_PROPS[base], Literal(old[0], lang=col_lang)))
                 if value:
@@ -765,9 +786,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     g.remove((c, OWL.deprecated, true))
             elif base == "replaced_by":
                 targets = refs(n, k, value)
-                if targets is None or len(targets) > 1:
-                    if targets:
-                        plan.problems.append(f"Row {n} ({name}): give one term in 'replaced_by'.")
+                if targets is None:
                     ok = False
                     continue
                 g.remove((c, DCTERMS.isReplacedBy, None))
@@ -851,9 +870,6 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         targets = {k: refs(n, k, r.get(k, "")) for k in ("broader", "related", "replaced_by")}
         if any(v is None for v in targets.values()):
             continue
-        if len(targets["replaced_by"]) > 1:
-            plan.problems.append(f"Row {n} ({label}): give one term in 'replaced_by'.")
-            continue
         bad = [u for u in _items(r.get("see_also", "")) if not re.fullmatch(r"https?://\S+", u)]
         if bad:
             plan.problems.append(f"Row {n} ({label}): not a web address: {bad[0]}")
@@ -871,6 +887,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             if other == lang:
                 continue
             tr = {"label": r.get(f"label@{other}", ""), "definition": r.get(f"definition@{other}", ""),
+                  "scope_note": r.get(f"scope_note@{other}", ""),
                   "synonyms": _items(r.get(f"synonyms@{other}", "")),
                   "search_names": _items(r.get(f"search_names@{other}", ""))}
             if any(tr.values()):
@@ -880,7 +897,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             broader=[str(t) for t in targets["broader"]], related=[str(t) for t in targets["related"]],
             synonyms=_items(r.get("synonyms", "")), search_names=_items(r.get("search_names", "")), status=status, examples=_rules(r.get("examples", "")),
             scope_note=r.get("scope_note", ""), see_also=_items(r.get("see_also", "")),
-            replaced_by=str(targets["replaced_by"][0]) if targets["replaced_by"] else "",
+            replaced_by=[str(t) for t in targets["replaced_by"]],
             translations=translations)
         c, g = build_concept(cfg, spec, resolver)
         for x in new_codes:

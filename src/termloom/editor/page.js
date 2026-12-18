@@ -88,23 +88,38 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
   const kind = term ? "term" : item.kind;
   const path = term ? term.path : item.path;
   const moduleId = term ? term.module : item.module;
+  // Texts by language; a note that is a thing of its own (SKOS Primer 4.2: its text in rdf:value, with a source
+  // or a date beside it) counts with its text.
+  // A property's texts by language: plain ones, then those given as a node with a value of its own (rdf:value, as a
+  // definition with a source of its own), each group sorted.
   const texts = (p) => {
-    const out = {};
-    for (const o of g.objects(s, p)) if (o.t === "lit" && !o.dt) (out[o.lang || ""] ||= []).push(o.v);
+    const plain = {}, nodes = {};
+    for (const o of g.objects(s, p)) {
+      const x = o.t === "lit" ? o : g.objects(o, NS.rdf + "value").find((v) => v.t === "lit");
+      if (x && x.t === "lit" && !x.dt) ((o.t === "lit" ? plain : nodes)[x.lang || ""] ||= []).push(x.v);
+    }
+    const out = sorted(plain);
+    for (const [l, vs] of Object.entries(sorted(nodes))) out[l] = [...(out[l] || []), ...vs.filter((v) => !(out[l] || []).includes(v))];
     return out;
   };
+  // All of a language's texts, sorted; and the first of them, which the page leads with (forms and sheets too: the
+  // first plain text, the one in the form's field).
+  const sorted = (m) => Object.fromEntries(Object.entries(m).map(([l, vs]) => [l, [...new Set(vs)].sort(compareStrings)]));
   const first = (m) => Object.fromEntries(Object.entries(m).map(([l, vs]) => [l, vs[0]]));
   const iris = (p) => uniq(g.objects(s, p).filter(named).map((o) => o.v));
   const inverse = (p) => uniq(g.subjects(p, s).filter(named).map((x) => x.v));
   const labelProp = term ? SKOS("prefLabel") : g.objects(s, RDFS("label")).some((o) => o.t === "lit") ? RDFS("label") : SKOS("prefLabel");
-  const definitions = first(texts(SKOS("definition")));
-  if (!term && !Object.keys(definitions).length) Object.assign(definitions, first(texts(RDFS("comment"))));
+  const allDefinitions = texts(SKOS("definition"));
+  if (!term && !Object.keys(allDefinitions).length) Object.assign(allDefinitions, texts(RDFS("comment")));
+  const definitions = first(allDefinitions);
   const settingsOf = V.s.modules.find((m) => m.id === moduleId);
   const d = {
     key, kind, id: term ? term.id : item.id, path, lang,
     module: moduleId ? { ...settingsOf, id: moduleId, title: settingsOf?.title || moduleId } : null,
     labels: first(texts(labelProp)),
     definitions,
+    // Every definition and scope note, where a language has more than one (definitions and scope hold the first).
+    ...several({ allDefinitions, allScopes: texts(SKOS("scopeNote")) }),
     synonyms: texts(SKOS("altLabel")),
     ai: provenance ? aiDrafted(O, key, provenance) : [],
     examples: texts(SKOS("example")),
@@ -122,7 +137,8 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     ...(editorial ? { editorial: texts(SKOS("editorialNote")) } : {}),
     status: term ? term.status : item.status,
     deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
-    replacedBy: iris(REPLACED_BY)[0] || null,
+    replacedBy: [...iris(REPLACED_BY)].sort(compareStrings)[0] || null, // the first; all of them in replacements
+    replacements: [...iris(REPLACED_BY)].sort(compareStrings),
     // why it was deprecated or withdrawn (the editor's Deprecate writes it as a history note)
     why: (Object.values(texts(SKOS("historyNote"))).flat().filter((t) => /^(Deprecated|Withdrawn)\b/.test(t)).pop() || ""),
     paths: [],
@@ -175,6 +191,14 @@ function sourcesIn(sources, lang, main) {
 }
 /** A web address as a page shows it: without https:// and www., and without a / at the end. */
 const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+/** Of {name: {lang: [texts]}}, those where a language has more than one text. */
+function several(maps) {
+  return Object.fromEntries(Object.entries(maps).filter(([, m]) => Object.values(m).some((xs) => xs.length > 1)));
+}
+
+/** "A", "A or B", "A, B or C". */
+const orList = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] || "");
 
 /** Texts by language, of two or more properties: {lang: [text]}, each language's sorted. */
 function merged(...maps) {
@@ -587,13 +611,17 @@ export function pageHtml(d, ctx) {
   if (d.deprecated) {
     const word = d.status === "withdrawn" ? "withdrawn" : "deprecated";
     const why = d.why.replace(/^(Deprecated|Withdrawn)(\s+on\s+\S+)?:\s*/, "");
-    out.push(`<p class="notice">This ${w} is ${word}${d.replacedBy ? `. Use ${link(d.replacedBy)} instead` : ""}.${why ? ` ${esc(why)}` : ""}</p>`);
+    const instead = (d.replacements || (d.replacedBy ? [d.replacedBy] : [])).map(link);
+    out.push(`<p class="notice">This ${w} is ${word}${instead.length ? `. Use ${orList(instead)} instead` : ""}.${why ? ` ${esc(why)}` : ""}</p>`);
   }
 
   const [definition, defLang] = pick(d.definitions);
   if (definition) { // the other terms (or classes) it names, linked: unlinked mentions
-    const found = mentionsIn(V, O, definition, { lang: defLang || V.s.defaultLanguage, kind: d.kind === "term" ? "term" : "class", self: d.key });
-    out.push(`<p class="definition"${langAttr(defLang)}>${linkMentions(definition, found, (k) => ctx.href(k), esc)}${fallback("definition", defLang)}</p>`);
+    const kind = d.kind === "term" ? "term" : "class";
+    const linked = (x) => linkMentions(x, mentionsIn(V, O, x, { lang: defLang || V.s.defaultLanguage, kind, self: d.key }), (k) => ctx.href(k), esc);
+    const all = d.allDefinitions?.[defLang] || [definition];
+    if (all.length > 1) out.push(`<ol class="definition"${langAttr(defLang)}>${all.map((x) => `<li>${linked(x)}</li>`).join("")}</ol>${fallback("definition", defLang).trim()}`);
+    else out.push(`<p class="definition"${langAttr(defLang)}>${linked(definition)}${fallback("definition", defLang)}</p>`);
   }
   else if (d.kind !== "individual") out.push('<p class="definition muted">No definition yet.</p>');
   if (d.ai && d.ai.length) {
@@ -627,7 +655,9 @@ export function pageHtml(d, ctx) {
     const kind = d.kind === "term" ? "term" : "class";
     const linked = (text, l) => linkMentions(text, mentionsIn(V, O, text, { lang: l || V.s.defaultLanguage, kind, self: d.key }), (k) => ctx.href(k), esc);
     out.push('<section class="usage"><h2>How to use</h2>');
-    if (scope) out.push(`<p${langAttr(scopeLang)}>${label("Scope", linked(scope, scopeLang))}</p>`);
+    const scopes = d.allScopes?.[scopeLang] || [scope];
+    if (scopes.length > 1) out.push(`<p>${label("Scope", "")}</p><ul class="scope"${langAttr(scopeLang)}>${scopes.map((x) => `<li>${linked(x, scopeLang)}</li>`).join("")}</ul>`);
+    else if (scope) out.push(`<p${langAttr(scopeLang)}>${label("Scope", linked(scope, scopeLang))}</p>`);
     if (rules && rules.length) out.push(`<h3>Usage rules</h3><ul class="usage-rules"${langAttr(rulesLang)}>${rules.map((r) => `<li>${linked(r, rulesLang)}</li>`).join("")}</ul>`);
     out.push("</section>");
   }
@@ -688,7 +718,7 @@ export function pageHtml(d, ctx) {
     const syn = (l) => (d.synonyms[l] || []).join(", ");
     out.push(fold("Other languages", languages.filter((l) => l !== lang).map(langName).join(", "),
       `<table class="langs"><thead><tr><th>Language</th><th>Name</th>${d.kind === "term" ? "<th>Other names</th>" : ""}<th>Definition</th></tr></thead><tbody>`
-      + languages.map((l) => `<tr><td>${esc(langName(l))}</td><td lang="${esc(l)}">${esc(d.labels[l] || "")}</td>${d.kind === "term" ? `<td lang="${esc(l)}">${esc(syn(l))}</td>` : ""}<td lang="${esc(l)}">${esc(d.definitions[l] || "")}</td></tr>`).join("")
+      + languages.map((l) => `<tr><td>${esc(langName(l))}</td><td lang="${esc(l)}">${esc(d.labels[l] || "")}</td>${d.kind === "term" ? `<td lang="${esc(l)}">${esc(syn(l))}</td>` : ""}<td lang="${esc(l)}">${(d.allDefinitions?.[l] || [d.definitions[l] || ""]).map(esc).join("<br>")}</td></tr>`).join("")
       + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {
@@ -867,15 +897,16 @@ export function entityText(d, { V, O, page = "" }) {
   const name = (k) => nameOf(V, O, k, lang);
   const pick = (m) => m[lang] || m[V.s.defaultLanguage] || Object.values(m)[0] || "";
   const out = [`## ${name(d.key)}`, "", `${PAGE_KINDS[d.kind] || "Property"}${d.module ? ` in ${d.module.title}` : ""}${d.status ? `, ${d.status}` : ""}. ${page ? `Page: ${page}. ` : ""}IRI: <${d.key}>`];
+  const all = (m, one) => m?.[lang] || m?.[V.s.defaultLanguage] || (one ? [one] : []);
   const definition = pick(d.definitions);
-  if (definition) out.push("", definition);
+  if (definition) out.push("", ...all(d.allDefinitions, definition).flatMap((x, i) => (i ? ["", x] : [x])));
   const lines = d.summary.map((s) => sentence(V, O, s.parts, lang));
   const syns = d.synonyms[lang] || d.synonyms[V.s.defaultLanguage] || [];
   if (syns.length) lines.push(`Also called: ${syns.join(", ")}.`);
   if (d.codes && d.codes.length) lines.push(`${d.codes.length === 1 ? "Code" : "Codes"}: ${d.codes.map((c) => (c.system ? `${c.code} (${V.systemName(c.system, lang)})` : c.code)).join("; ")}.`);
   for (const x of d.usage[lang] || d.usage[V.s.defaultLanguage] || []) lines.push(`Usage: ${x.replace(/\s*\n\s*/g, " ")}`);
   const scope = pick(d.scope);
-  if (scope) lines.push(`Scope: ${scope}`);
+  if (scope) for (const x of all(d.allScopes, scope)) lines.push(`Scope: ${x}`);
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);
   const sources = sourcesIn(d.sources || [], lang, V.s.defaultLanguage);
   if (sources.length) lines.push(`${sources.length === 1 ? "Source" : "Sources"}: ${sources.map((x) => x.url || x.text).join("; ")}.`);
@@ -885,7 +916,8 @@ export function entityText(d, { V, O, page = "" }) {
   for (const m of d.more || []) lines.push(`${m.name}: ${m.values.map((x) => (x.key ? name(x.key) : x.text.replace(/\s*\n\s*/g, " "))).join("; ")}`);
   const apart = [...d.nonExamples, ...(d.notConfusedWith || []).map((x) => x.key)];
   if (apart.length) lines.push(`Not to be confused with: ${apart.map(name).join(", ")}.`);
-  if (d.deprecated) lines.push(`Deprecated${d.replacedBy ? `; use ${name(d.replacedBy)} instead` : ""}.`);
+  const instead = (d.replacements || (d.replacedBy ? [d.replacedBy] : [])).map(name);
+  if (d.deprecated) lines.push(`Deprecated${instead.length ? `; use ${orList(instead)} instead` : ""}.`);
   if (d.ai && d.ai.length) lines.push(...aiSentences(d.ai, { name, lang }));
   if (lines.length) out.push("", ...lines.map((x) => `- ${x}`));
   return out.join("\n") + "\n";

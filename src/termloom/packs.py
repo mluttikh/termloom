@@ -21,7 +21,8 @@ DEFAULT_SIZE = 8000
 MARGIN = 200  # bytes kept free in a pack, for the line that says what was left out
 #: What a pack uses of an entity's JSON page (the build keeps only this between builds).
 
-FIELDS = ("iri", "name", "kind", "id", "module", "status", "deprecated", "definitions", "synonyms", "scope", "usage",
+FIELDS = ("iri", "name", "kind", "id", "module", "status", "deprecated", "definitions", "allDefinitions", "synonyms", "scope",
+          "allScopes", "usage",
           "examples", "notConfusedWith", "broader",
           "related", "classes", "codes", "superclasses", "rules", "keys", "members", "domain", "range",
           "characteristics", "inverse")
@@ -70,6 +71,15 @@ def _text(texts: dict | None, lang: str) -> str:
 def _list(texts: dict | None, lang: str) -> list[str]:
     texts = texts or {}
     return list(texts.get(lang) or texts.get("") or [])
+
+
+def _all(d: dict, one: str, every: str, lang: str) -> str:
+    """An entity's text of a kind (definition, scope) on one line: all of them where a language has more than one
+    (page.js allDefinitions, allScopes), else the one."""
+    first, texts = _text(d.get(one), lang), _list(d.get(every), lang)
+    if len(texts) > 1 and texts[0] == first:  # the same language as the one picked
+        return " Also: ".join(_line(x) for x in texts)
+    return first
 
 
 def _line(text: str) -> str:
@@ -125,13 +135,13 @@ class Builder:
     def usage(self, d: dict) -> dict:
         """How to use an entity: its usage rules, its scope and its first example (every example is in get_term)."""
         lang = self.lang
-        return {"usage": [_line(u) for u in _list(d.get("usage"), lang)], "scope": _line(_text(d.get("scope"), lang)),
+        return {"usage": [_line(u) for u in _list(d.get("usage"), lang)], "scope": _line(_all(d, "scope", "allScopes", lang)),
                 "example": _line((_examples(d, lang) or [""])[0])}
 
     def term(self, d: dict) -> tuple[str, dict]:
         lang = self.lang
         out = {"iri": d["iri"], "id": curie(d["iri"], self.prefixes), "name": d["name"],
-               "definition": _text(d.get("definitions"), lang), "synonyms": _list(d.get("synonyms"), lang),
+               "definition": _all(d, "definitions", "allDefinitions", lang), "synonyms": _list(d.get("synonyms"), lang),
                **self.usage(d), "notConfusedWith": [x["name"] for x in d.get("notConfusedWith") or []],
                "broader": [self.name(k) for k in d.get("broader") or []],
                "related": [self.name(k) for k in d.get("related") or []],
@@ -157,7 +167,7 @@ class Builder:
     def cls(self, d: dict) -> tuple[str, dict]:
         lang = self.lang
         out = {"iri": d["iri"], "id": curie(d["iri"], self.prefixes), "name": d["name"],
-               "definition": _text(d.get("definitions"), lang), "synonyms": _list(d.get("synonyms"), lang),
+               "definition": _all(d, "definitions", "allDefinitions", lang), "synonyms": _list(d.get("synonyms"), lang),
                "kindOf": [self.name(k) for k in d.get("superclasses") or [] if isinstance(k, str)],
                "rules": [self.expr(r) for r in d.get("rules") or []],
                "keys": [", ".join(self.name(k) for k in ks) for ks in d.get("keys") or []],
@@ -180,7 +190,7 @@ class Builder:
     def prop(self, d: dict) -> tuple[str, dict]:
         lang = self.lang
         out = {"iri": d["iri"], "id": curie(d["iri"], self.prefixes), "name": d["name"],
-               "definition": _text(d.get("definitions"), lang), "synonyms": _list(d.get("synonyms"), lang),
+               "definition": _all(d, "definitions", "allDefinitions", lang), "synonyms": _list(d.get("synonyms"), lang),
                "from": [self.expr(x) for x in d.get("domain") or []], "to": [self.expr(x) for x in d.get("range") or []],
                "characteristics": list(d.get("characteristics") or []),
                "inverse": [self.name(k) for k in d.get("inverse") or [] if isinstance(k, str)], **self.usage(d)}

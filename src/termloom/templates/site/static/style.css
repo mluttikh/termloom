@@ -366,6 +366,10 @@ ul.changes p { margin: 6px 0 0; }
 .entity .usage h3 { font-size: 1rem; margin: 0.8em 0 0.2em; }
 .entity .usage-rules { margin: 0.3em 0; padding-left: 1.2rem; }
 .entity .usage-rules li { margin-bottom: 0.3em; white-space: pre-line; }
+/* a term with more than one definition or scope note in a language: each one in a list */
+ol.definition { padding-left: 1.4rem; margin: 0.5em 0; }
+ol.definition li { margin-bottom: 0.3em; }
+.entity ul.scope { margin: -0.6em 0 0.6em; padding-left: 1.2rem; }
 .entity h3.from { margin-top: 1.2em; }
 .entity h3.from a { font-weight: 600; }
 .entity .columns { columns: 3 14em; padding-left: 1.2rem; }

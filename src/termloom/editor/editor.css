@@ -578,3 +578,9 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-art-choice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .25rem 0 .5rem; }
 .ed-art-choice .ed-reason { margin-left: 0; }
 .ed-review-entity.article.left-out .ed-art-review { opacity: .45; }
+/* A term's other names, definitions or scope notes in one language (from a file): one box each, with what to do */
+.ed-extra { border-left: 3px solid var(--warn); padding: 6px 0 6px 12px; margin: -4px 0 14px; }
+.ed-extra-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 8px; }
+.ed-extra-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; font-size: 0.85rem; }
+.ed-extra > .ed-btn { justify-self: start; margin-bottom: 4px; }
+.ed-extra .ed-field-msg { margin: 4px 0 0; }

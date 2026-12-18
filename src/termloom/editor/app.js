@@ -3,7 +3,7 @@
 // Locally (`termloom edit`) saves go to the project's files; on the website they become commits on a
 // personal branch, and "Submit for review" opens a pull request.
 
-import { Vocabulary, LINK_KINDS, slugify, isWebAddress } from "./model.js";
+import { Vocabulary, LINK_KINDS, TEXT_FIELDS, slugify, isWebAddress } from "./model.js";
 import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex } from "./ontology.js";
 import { NS } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
@@ -1938,7 +1938,11 @@ function renderForm() {
   const lang = S.defaultLanguage;
   const ro = editor.readOnly;
   const name = form.labels[lang] || "";
-  const others = S.languages.filter((l) => l !== lang);
+  // The project's other languages, and any other the term has texts in (or texts without a language): shown, so
+  // nothing in the file is out of sight.
+  const termLangs = new Set(["labels", "definitions", "scopeNotes", "synonyms", "searchNames", "usage", "examples", "history", "notes", "editorial"]
+    .flatMap((k) => [...Object.keys(form[k] || {}), ...(k in TEXT_FIELDS ? Object.keys(form.extra?.[k] || {}) : [])]));
+  const others = [...S.languages.filter((l) => l !== lang), ...[...termLangs].filter((l) => !S.languages.includes(l)).sort()];
   const moduleTitle = (S.modules.find((m) => m.id === form.module) || {}).title || form.module;
 
   const text = (field, l, opts = {}) => {
@@ -1947,6 +1951,7 @@ function renderForm() {
     return opts.long ? h("textarea", { ...props, rows: opts.rows || 3 }, form[field][l] || "") : h("input", props);
   };
   const field = (label, hint, control, key) => h("label", { class: "ed-field", dataset: key ? { field: key } : {} }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control);
+  const extras = (key, l) => extraTexts(form, key, l, ro);
 
   const idInput = h("input", { class: "ed-input", value: editor.id, disabled: ro || !form.isNew, name: "id",
     oninput: (e) => { editor.id = e.target.value.trim(); editor.idTouched = true; markDirty(); } });
@@ -1998,7 +2003,7 @@ function renderForm() {
 
   const statusHelp = { draft: "Still being worked on.", approved: "Agreed and ready to use.", deprecated: "No longer to be used.", withdrawn: "Taken back; it was never right." };
   const replaced = h("div", { hidden: form.status !== "deprecated" },
-    field("Replaced by", "The term to use instead.", picker(form, "replacedBy", { single: true, ro }), "replacedBy"));
+    field("Replaced by", "The term to use instead; for a term split in two, each of them.", picker(form, "replacedBy", { ro }), "replacedBy"));
 
   const source = h("pre", { class: "ed-source" });
   // What the form has no field for, as the page lists it under "Other facts": kept as the file has it.
@@ -2046,11 +2051,13 @@ function renderForm() {
     form.isNew ? null : feedbackSection(form.iri),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
+      extras("labels", lang),
       field("Other names", "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),
       show.searchNames(lang) && !(ro && !(form.searchNames[lang] || []).length) ? field("Search-only names", "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
         chips(form, lang, ro, "searchNames", "Search-only names"), "searchNames") : null,
       field("Definition", "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
+      extras("definitions", lang),
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
       ro ? null : lookupBox(form),
@@ -2058,6 +2065,7 @@ function renderForm() {
         sourceList(form, ro), "sources")),
     h("section", { class: "ed-section" }, h("h2", {}, "How to use"),
       field("Scope", "What it covers and what it doesn't, and which term to use for the rest.", text("scopeNotes", lang, { long: true, rows: 2 }), "scope"),
+      extras("scopeNotes", lang),
       h("div", { class: "ed-field", dataset: { field: "usage" } }, h("span", {}, "Usage rules"),
         h("span", { class: "ed-hint" }, "How your organisation uses it: what to use for what, and why. One rule each, about 150 characters. AI assistants are told these; a steward approves them. ",
           h("a", { href: "https://mluttikh.github.io/termloom/guides/stewards/usage-rules/", target: "_blank", rel: "noopener" }, "How to write them")),
@@ -2083,10 +2091,14 @@ function renderForm() {
     usedBySection(form),
     others.length ? h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
       ro ? null : aiBox(form, "translations"),
-      others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, langName(l)),
+      others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, l ? langName(l) : "Without a language"),
         h("div", { class: "ed-grid2" }, field("Name", "", text("labels", l)), field("Other names", "", chips(form, l, ro))),
+        extras("labels", l),
         show.searchNames(l) && !(ro && !(form.searchNames[l] || []).length) ? field("Search-only names", "", chips(form, l, ro, "searchNames", "Search-only names")) : null,
         field("Definition", "", text("definitions", l, { long: true, rows: 2 })),
+        extras("definitions", l),
+        ro && !(form.scopeNotes[l] || "").trim() ? null : field("Scope", "", text("scopeNotes", l, { long: true, rows: 2 })),
+        extras("scopeNotes", l),
         ro && !(form.usage[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Usage rules"), usageRules(form, l, ro)),
         ro && !(form.examples[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, "Examples"), exampleList(form, l, ro)),
         ...otherNotes(form, l, ro)))) : null,
@@ -2101,6 +2113,7 @@ function renderForm() {
         h("input", { class: "ed-input", name: "experts", disabled: ro, value: (form.experts || []).join("; "), placeholder: "@name",
           oninput: (e) => { form.experts = parseExperts(e.target.value); markDirty(); } }), "experts")),
     form.isNew ? null : historySection(editor.file.path),
+    keptSection(form, editor.file.triples || []),
     sourceBox,
     effectsBox(),
     problems,
@@ -2298,6 +2311,7 @@ function termSummaries(form, lang, others) {
     "Used by": () => "where it is used: check before changing what it means",
     "Other languages": () => others.map((l) => (has(form.labels[l]) ? l : `${l} missing`)).join(" · "),
     "Links to other vocabularies": () => (form.links.length ? plural(form.links.length, "link") : "none"),
+    "Also in the file": () => plural(form.kept.length, "statement"),
   };
 }
 
@@ -2365,7 +2379,7 @@ function updateFormState() {
   }
   // Each problem under its field (linked with aria-describedby), the rest in the list above Save. A field's
   // errors show once it was left or Save was tried, and then follow the typing.
-  const visible = (p) => editor.attempted || editor.touched?.has(p.field) || (p.level === "warning" && !editor.form.isNew);
+  const visible = (p) => p.now || editor.attempted || editor.touched?.has(p.field) || (p.level === "warning" && !editor.form.isNew);
   document.querySelectorAll(".ed-form .ed-field-msg").forEach((x) => x.remove());
   document.querySelectorAll(".ed-form [data-described]").forEach((x) => { x.removeAttribute("aria-describedby"); x.removeAttribute("data-described"); });
   document.querySelectorAll(".ed-form [aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
@@ -2721,6 +2735,84 @@ function textList(form, key, lang, ro, { what, limit, aim, patterns = null }) {
     patterns ? h("select", { "aria-label": `Start a ${what} from a pattern`, onchange: (e) => { const p = patterns[+e.target.value]; e.target.value = ""; if (p) add(p[1](name())); } },
       h("option", { value: "" }, "Start from a pattern…"), patterns.map(([label], i) => h("option", { value: String(i) }, label))) : null));
   return box;
+}
+
+/** A term's other names, definitions or scope notes in one language (form.extra: from a file, since the form
+ * has one box for them): one box each, with what to do about them. Vocabulary.checkExtra's message, at this
+ * box, says why it is there. Join puts them all in the field; "Use as …" swaps one with the field's; a name can
+ * become a synonym, a definition or scope note a note. */
+const EXTRA_WORDS = { labels: ["name", "names"], definitions: ["definition", "definitions"], scopeNotes: ["scope note", "scope notes"] };
+function extraTexts(form, key, lang, ro) {
+  const list = form.extra?.[key]?.[lang];
+  if (!list || !list.length) return null;
+  const [one, many] = EXTRA_WORDS[key];
+  // Redraw, keeping the section open: it opened by itself for the warning, which is now gone.
+  const again = (focus) => {
+    renderForm();
+    markDirty();
+    const box = document.querySelector(`.ed-form [name="${key}-${lang}"]`);
+    for (let d = box?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+    if (focus) box?.focus();
+  };
+  const take = (i) => {
+    const [x] = list.splice(i, 1);
+    if (!list.length) delete form.extra[key][lang];
+    return (x || "").trim();
+  };
+  const where = lang ? langName(lang) : "no language";
+  const rows = list.map((value, i) => {
+    const props = { class: "ed-input", disabled: ro, name: `${key}-${lang}-more-${i}`, lang: lang || null, "aria-label": `Another ${one} (${where})`,
+      oninput: (e) => { list[i] = e.target.value; markDirty(); } };
+    const input = key === "labels" ? h("input", { ...props, value }) : h("textarea", { ...props, rows: 2 }, value);
+    const act = (label, run) => h("button", { class: "ed-btn link", type: "button", onclick: run }, label);
+    return h("div", { class: "ed-extra-row" }, input, ro ? null : h("span", { class: "ed-extra-actions" },
+      act(key === "labels" ? "Use as the name" : `Use as the ${one}`, () => {
+        const mine = form[key][lang] || "";
+        form[key][lang] = list[i];
+        list[i] = mine;
+        if (!mine.trim()) take(i);
+        again(true);
+      }),
+      key === "labels"
+        ? act("Make it a synonym", () => { const x = take(i); const syn = ((form.synonyms ||= {})[lang] ||= []); if (x && !syn.includes(x)) syn.push(x); again(); })
+        : act("Move to notes", () => { const x = take(i); if (x) ((form.notes ||= {})[lang] ||= []).push(x); again(); }),
+      act("Delete", () => { take(i); again(); })));
+  });
+  const join = ro || key === "labels" ? null : h("button", { class: "ed-btn", type: "button", onclick: () => {
+    form[key][lang] = [form[key][lang] || "", ...list].map((x) => x.trim()).filter(Boolean).join(" ");
+    delete form.extra[key][lang];
+    again(true);
+  } }, "Join into one");
+  return h("div", { class: "ed-field ed-extra", dataset: { field: `extra-${key}-${lang}` } },
+    h("span", {}, `More ${many} (${where})`), ...rows, join);
+}
+
+/** What a term's file says about it that the form has no field for, in words (form.kept: a definition with a
+ * source of its own, a text with a datatype, a second status, …): saved as it is. */
+const KEPT_NAMES = {
+  [NS.skos + "prefLabel"]: "Name", [NS.skos + "altLabel"]: "Other name", [NS.skos + "hiddenLabel"]: "Search-only name",
+  [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note", [NS.skos + "example"]: "Example",
+  [NS.skos + "note"]: "Note", [NS.skos + "historyNote"]: "History note", [NS.skos + "editorialNote"]: "Note for editors",
+  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcterms + "source"]: "Source", [NS.dcat + "contactPoint"]: "Expert",
+  [NS.skos + "broader"]: "Broader term", [NS.skos + "related"]: "Related term", [NS.skos + "topConceptOf"]: "Top term of",
+  [NS.adms + "status"]: "Status", [NS.owl + "deprecated"]: "Deprecated", [NS.dcterms + "isReplacedBy"]: "Replaced by",
+  [NS.skos + "notation"]: "Code", [NS.rdfs + "seeAlso"]: "See also",
+};
+function keptWords([, p, o], triples) {
+  const name = KEPT_NAMES[p.v] || LINK_KINDS[p.v] || p.v;
+  const iriName = (v) => (V.terms.has(v) ? V.label(v) : O.items.has(v) ? O.name(v) : v);
+  if (o.t === "lit") return `${name}: "${o.v}"${o.lang ? ` (${langName(o.lang)})` : o.dt ? ` (${o.dt.replace(/^.*[#/]/, "")})` : ""}`;
+  if (o.t === "iri") return `${name}: ${iriName(o.v)}`;
+  // A note as a thing of its own (SKOS Primer 4.2): its text in rdf:value, with more about it (source, date).
+  const value = triples.find(([s, q]) => s.t === "bnode" && s.v === o.v && q.v === NS.rdf + "value")?.[2];
+  return value && value.t === "lit" ? `${name}: "${value.v}"${value.lang ? ` (${langName(value.lang)})` : ""}, with more about it in the file`
+    : `${name}: a description of its own, in the file`;
+}
+function keptSection(form, triples) {
+  if (!form.kept || !form.kept.length) return null;
+  return h("section", { class: "ed-section" }, h("h2", {}, "Also in the file"),
+    h("p", { class: "ed-hint" }, "Statements this form has no field for, in words. They are saved as they are; change them in the file."),
+    h("ul", { class: "ed-kept" }, form.kept.map((k) => h("li", {}, keptWords(k, triples)))));
 }
 
 /** Other terms whose scope note or usage rules set them apart from this one, while this one doesn't name them

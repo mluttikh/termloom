@@ -188,9 +188,8 @@ class Context:
         return str(c)[len(self.cfg.base_iri):] if str(c).startswith(self.cfg.base_iri) else str(c)
 
     def text(self, c, p, lang: str | None = None) -> str:
-        lang = lang or self.lang
-        values = [o for o in self.g.objects(c, p) if isinstance(o, Literal)]
-        return next((str(o) for o in values if o.language == lang), "")
+        """The first text in sorted order, as pages and forms show it."""
+        return next(iter(self.texts(c, p, lang)), "")
 
     def texts(self, c, p, lang: str | None = None) -> list[str]:
         lang = lang or self.lang
@@ -229,7 +228,7 @@ class Context:
         """A term with its neighbours: what the service needs to draft something for it."""
         m = self.module(c)
         out = {**self.brief(c), "other_names": self.texts(c, SKOS.altLabel),
-               "examples": self.texts(c, SKOS.example), "scope_note": self.text(c, SKOS.scopeNote),
+               "examples": self.texts(c, SKOS.example), "scope_note": " ".join(self.texts(c, SKOS.scopeNote)),
                "usage_rules": self.texts(c, CMNS_AV.usageNote),
                "module": {"title": m.title, "description": m.description} if m else {},
                "broader": [self.brief(b) for b in self.broader(c)],

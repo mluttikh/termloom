@@ -41,7 +41,7 @@ def test_export_shows_the_module_in_tree_order_with_the_columns_of_its_stage(con
     sheet = export(load_project(config), ["fleet"])
     assert [r[0] for r in sheet.rows] == ["driver", "vehicle", "truck", "van"]
     assert sheet.columns == ["id", "label", "synonyms", "definition", "examples", "scope_note", "usage_rules", "broader", "related",
-                             "status", "replaced_by", "experts", "label@nl", "synonyms@nl", "definition@nl", VERSION]
+                             "status", "replaced_by", "experts", "label@nl", "synonyms@nl", "definition@nl", "scope_note@nl", VERSION]
     tbl = table(sheet)
     assert cell(tbl, "truck", "broader") == "Vehicle"  # by name: no other term has it
     assert cell(tbl, "truck", "related") == "Driver"  # a taxonomy has no related column, but a term uses it
@@ -193,6 +193,72 @@ def test_excel_files_saved_by_excel_are_read():
 
 # -- the browser editor reads and writes the same sheets -------------------------------------------------
 
+# A term as an import brings it: two definitions and two scope notes in English (SKOS allows it; the editor warns),
+# a Dutch scope note, and two replacements (a term split in two).
+SEVERAL = """@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix t: <https://example.org/test/> .
+
+t:lorry a skos:Concept ;
+    skos:prefLabel "Lorry"@en ;
+    skos:definition "A large goods vehicle."@en, "A truck, in British English."@en ;
+    skos:scopeNote "Includes tippers."@en, "Excludes vans; use Van."@en, "Omvat kippers."@nl ;
+    skos:inScheme t:fleet ;
+    skos:broader t:vehicle ;
+    dcterms:isReplacedBy t:truck, t:van .
+"""
+
+
+def with_several(config):
+    (config.root / "vocab" / "fleet" / "lorry.ttl").write_text(SEVERAL)
+    return load_config(config.root)
+
+
+def test_several_definitions_scope_notes_and_replacements_each_on_a_line(config):
+    config = with_several(config)
+    project = load_project(config)
+    before = snapshot(config.root)
+    tbl = table(export(project, ["fleet"]))
+    assert cell(tbl, "lorry", "definition") == "A large goods vehicle.\nA truck, in British English."
+    assert cell(tbl, "lorry", "scope_note") == "Excludes vans; use Van.\nIncludes tippers."
+    assert cell(tbl, "lorry", "scope_note@nl") == "Omvat kippers."
+    assert cell(tbl, "lorry", "replaced_by") == "Truck; Van"
+    plan = plan_import(project, tbl, "fleet")
+    assert not plan.problems and not plan.changes  # unchanged: nothing lost, nothing written
+    cell(tbl, "lorry", "scope_note", "Excludes vans; use Van.\nIncludes tippers and other dump trucks.")
+    cell(tbl, "lorry", "scope_note@nl", "Omvat kippers en andere kiepwagens.")
+    cell(tbl, "lorry", "replaced_by", "Truck")
+    cell(tbl, "truck", "scope_note@nl", "Niet voor bestelbussen.")
+    plan = plan_import(project, tbl, "fleet")
+    assert not plan.problems, plan.problems
+    assert sorted(c.sentence() for c in plan.changes) == [
+        "Lorry: scope note, replacement, scope note (nl) changed", "Truck: scope note (nl) changed"]
+    apply_import(plan)
+    g = load_project(load_config(config.root)).data
+    lorry = URIRef(T + "lorry")
+    assert sorted(str(o) for o in g.objects(lorry, SKOS.scopeNote)) == [
+        "Excludes vans; use Van.", "Includes tippers and other dump trucks.", "Omvat kippers en andere kiepwagens."]
+    assert len(list(g.objects(lorry, SKOS.definition))) == 2  # untouched
+    assert list(g.objects(lorry, DCTERMS.isReplacedBy)) == [URIRef(T + "truck")]
+    assert Literal("Niet voor bestelbussen.", lang="nl") in set(g.objects(URIRef(T + "truck"), SKOS.scopeNote))
+    assert set(snapshot(config.root)) == set(before)
+
+
+def test_a_new_row_may_name_several_replacements_and_a_scope_note_in_another_language(config):
+    project = load_project(config)
+    tbl = table(export(project, ["fleet"]))
+    new = dict.fromkeys(tbl[0], "")
+    new.update(label="Old vehicle", status="deprecated", replaced_by="Truck; Van", **{"scope_note@nl": "Niet meer gebruiken."})
+    tbl.append([new[c] for c in tbl[0]])
+    plan = plan_import(project, tbl, "fleet")
+    assert not plan.problems, plan.problems
+    apply_import(plan)
+    g = load_project(load_config(config.root)).data
+    old = URIRef(T + "old-vehicle")
+    assert set(g.objects(old, DCTERMS.isReplacedBy)) == {URIRef(T + "truck"), URIRef(T + "van")}
+    assert list(g.objects(old, SKOS.scopeNote)) == [Literal("Niet meer gebruiken.", lang="nl")]
+
+
 ROOT = Path(__file__).parent.parent
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 
@@ -301,21 +367,34 @@ def _edited(tbl):
 
 
 @needs_node
-@pytest.mark.parametrize("which", ["test-project", "demo"])
+@pytest.mark.parametrize("which", ["test-project", "demo", "several"])
 def test_the_editor_exports_and_imports_like_termloom(which, config):
     if which == "demo":
         config = load_config(ROOT / "examples" / "acme-logistics")
+    if which == "several":
+        config = with_several(config)
     project = load_project(config)
     modules = [m.id for m in config.modules]
     tables = {m: table(export(project, [m])) for m in modules}
     tables["*"] = table(export(project))
     imports = [{"table": tables[m], "module": m} for m in modules]
+    if which == "several":  # change one of two scope notes, the Dutch one, and one of two replacements
+        tbl = [list(r) for r in tables["fleet"]]
+        cols = tbl[0]
+        lorry = next(r for r in tbl if r[0] == "lorry")
+        lorry[cols.index("scope_note")] = "Excludes vans; use Van.\nIncludes tippers and dump trucks."
+        lorry[cols.index("scope_note@nl")] = "Omvat kiepwagens."
+        lorry[cols.index("replaced_by")] = "Van"
+        new = dict.fromkeys(cols, "")
+        new.update(label="Old truck", status="deprecated", replaced_by="Truck; Lorry", **{"scope_note@nl": "Oud."})
+        tbl.append([new[c] for c in cols])
+        imports += [{"table": tbl, "module": "fleet"}]
     if which == "test-project":
         imports += [{"table": _edited(tables["fleet"]), "module": "fleet"}]
         broken = _edited(tables["fleet"])
         broken[1][broken[0].index("broader")] = "Nothing like it"
         imports += [{"table": broken, "module": "fleet"}]
-    else:  # codes: changed, the same written otherwise, on a new term, and in a system that doesn't exist
+    elif which == "demo":  # codes: changed, the same written otherwise, on a new term, and in a system that doesn't exist
         coded = [list(r) for r in tables["shipping"]]
         c = coded[0].index("codes")
         for r in coded[1:]:
@@ -349,6 +428,8 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
     if which == "demo":
         assert len(js["imports"][-2]["changes"]) == 4 and not js["imports"][-2]["problems"]  # 2 codes, 2 search-only names
         assert "unknown code system 'Lorry codes'" in js["imports"][-1]["problems"][0]
+    if which == "several":
+        assert len(js["imports"][-1]["changes"]) == 2 and not js["imports"][-1]["problems"]  # lorry.ttl, old-truck.ttl
     if which == "test-project":
         assert len(js["imports"][-2]["changes"]) == 5 and not js["imports"][-2]["problems"]
         assert "unknown term 'Nothing like it'" in js["imports"][-1]["problems"][0]
