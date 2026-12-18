@@ -214,6 +214,34 @@ def with_several(config):
     return load_config(config.root)
 
 
+def allowing_several_scope_notes(config):
+    """The project's rule for scope notes turned off (sh:deactivated): a term may have several in a language."""
+    shapes = config.root / "shapes" / "vocabulary.ttl"
+    text = shapes.read_text()
+    shapes.write_text(text.replace("shapes:OneScopeNotePerLanguage\n    sh:path skos:scopeNote ;",
+                                   "shapes:OneScopeNotePerLanguage\n    sh:path skos:scopeNote ;\n    sh:deactivated true ;"))
+    assert shapes.read_text() != text
+    return load_config(config.root)
+
+
+def test_where_several_scope_notes_are_allowed_each_line_is_one(config):
+    config = allowing_several_scope_notes(with_several(config))
+    project = load_project(config)
+    tbl = table(export(project, ["fleet"]))
+    assert cell(tbl, "lorry", "definition") == "A large goods vehicle.\nA truck, in British English."  # one per language: as before
+    cell(tbl, "truck", "scope_note", "Not vans.\nIncludes tractor units.")  # had none: two now
+    new = dict.fromkeys(tbl[0], "")
+    new.update(label="Tipper", broader="Truck", scope_note="Includes dumpers.\nNot for skips.", definition="A truck that tips.\nIt has a bed.")
+    tbl.append([new[c] for c in tbl[0]])
+    plan = plan_import(project, tbl, "fleet")
+    assert not plan.problems, plan.problems
+    apply_import(plan)
+    g = load_project(load_config(config.root)).data
+    assert sorted(map(str, g.objects(URIRef(T + "truck"), SKOS.scopeNote))) == ["Includes tractor units.", "Not vans."]
+    assert sorted(map(str, g.objects(URIRef(T + "tipper"), SKOS.scopeNote))) == ["Includes dumpers.", "Not for skips."]
+    assert [str(x) for x in g.objects(URIRef(T + "tipper"), SKOS.definition)] == ["A truck that tips.\nIt has a bed."]
+
+
 def test_several_definitions_scope_notes_and_replacements_each_on_a_line(config):
     config = with_several(config)
     project = load_project(config)
@@ -367,12 +395,14 @@ def _edited(tbl):
 
 
 @needs_node
-@pytest.mark.parametrize("which", ["test-project", "demo", "several"])
+@pytest.mark.parametrize("which", ["test-project", "demo", "several", "list"])
 def test_the_editor_exports_and_imports_like_termloom(which, config):
     if which == "demo":
         config = load_config(ROOT / "examples" / "acme-logistics")
-    if which == "several":
+    if which in ("several", "list"):
         config = with_several(config)
+    if which == "list":
+        config = allowing_several_scope_notes(config)
     project = load_project(config)
     modules = [m.id for m in config.modules]
     tables = {m: table(export(project, [m])) for m in modules}
@@ -387,6 +417,15 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
         lorry[cols.index("replaced_by")] = "Van"
         new = dict.fromkeys(cols, "")
         new.update(label="Old truck", status="deprecated", replaced_by="Truck; Lorry", **{"scope_note@nl": "Oud."})
+        tbl.append([new[c] for c in cols])
+        imports += [{"table": tbl, "module": "fleet"}]
+    if which == "list":  # several scope notes allowed: a line each, for a term that had one and a new one
+        tbl = [list(r) for r in tables["fleet"]]
+        cols = tbl[0]
+        assert next(r for r in tbl if r[0] == "van")[cols.index("scope_note")] == ""
+        next(r for r in tbl if r[0] == "van")[cols.index("scope_note")] = "Not trucks.\nIncludes pick-ups."
+        new = dict.fromkeys(cols, "")
+        new.update(label="Tipper", broader="Truck", scope_note="Includes dumpers.\nNot for skips.", **{"scope_note@nl": "Omvat kippers.\nGeen containers."})
         tbl.append([new[c] for c in cols])
         imports += [{"table": tbl, "module": "fleet"}]
     if which == "test-project":
@@ -428,6 +467,9 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
     if which == "demo":
         assert len(js["imports"][-2]["changes"]) == 4 and not js["imports"][-2]["problems"]  # 2 codes, 2 search-only names
         assert "unknown code system 'Lorry codes'" in js["imports"][-1]["problems"][0]
+    if which == "list":
+        assert len(js["imports"][-1]["changes"]) == 2 and not js["imports"][-1]["problems"]
+        assert any('"Includes pick-ups."@en,' in c["text"] for c in js["imports"][-1]["changes"])
     if which == "several":
         assert len(js["imports"][-1]["changes"]) == 2 and not js["imports"][-1]["problems"]  # lorry.ttl, old-truck.ttl
     if which == "test-project":

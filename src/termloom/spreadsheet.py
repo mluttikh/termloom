@@ -36,7 +36,7 @@ from .project import LoadedProject
 
 VERSION = "_version"
 OPTIONAL = ("codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources")  # columns left out of the checksum while empty (added after the first sheets)
-OPTIONAL_TRANSLATED = ("scope_note",)  # the same, for the column in another language (scope_note@nl, since 0.5.1)
+OPTIONAL_TRANSLATED = ("scope_note",)  # the same, for the column in another language (scope_note@nl, since 0.6.0)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
@@ -112,6 +112,11 @@ class Terms:
         self.p = project
         self.cfg = project.config
         self.lang = self.cfg.default_language
+        from .term_rules import term_rules
+
+        rules = term_rules(project.shapes)
+        # The text columns whose texts are one per line: those the rules for terms allow several of in a language.
+        self.lines = {k for k, f in (("definition", "definitions"), ("scope_note", "scopeNotes")) if not rules[f]["single"]}
         g = project.data
         self.concepts = sorted({s for s in g.subjects(RDF.type, SKOS.Concept) if isinstance(s, URIRef)}, key=str)
         self.module: dict[URIRef, str] = {}
@@ -175,10 +180,11 @@ class Terms:
         return self.id(node)
 
     def several(self, c, prop, lang: str) -> str:
-        """A definition or scope note cell: the text, or, for a term with more than one in the language (the
-        editor warns), each on a line of its own."""
+        """A definition or scope note cell: the text, or each on a line of its own for a term with more than one in
+        the language, or where the rules for terms allow several (then always)."""
         texts = self.texts(c, prop, lang)
-        return "\n".join(_one_line(x) for x in texts) if len(texts) > 1 else (texts[0] if texts else "")
+        many = len(texts) > 1 or ("definition" if prop == SKOS.definition else "scope_note") in self.lines
+        return "\n".join(_one_line(x) for x in texts) if many else (texts[0] if texts else "")
 
     def values(self, c) -> dict[str, str]:
         """Every column's value for term `c`, in every language."""
@@ -705,7 +711,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     ok = False
                     continue
                 old = terms.texts(c, TEXT_PROPS[base], col_lang)
-                if len(old) > 1 and base != "label":  # several (sheet: one per line): as the line columns
+                if base != "label" and (len(old) > 1 or base in terms.lines):  # several, one per line: as the line columns
                     want = _rules(value)
                     for x in old:
                         if _one_line(x) not in want:
@@ -900,6 +906,13 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             replaced_by=[str(t) for t in targets["replaced_by"]],
             translations=translations)
         c, g = build_concept(cfg, spec, resolver)
+        for key in sorted(terms.lines):  # several allowed: a text per line
+            for col_lang in cfg.languages:
+                cell = r.get(key if col_lang == lang else f"{key}@{col_lang}", "")
+                if cell:
+                    g.remove((c, TEXT_PROPS[key], Literal(cell.strip(), lang=col_lang)))
+                    for x in _rules(cell):
+                        g.add((c, TEXT_PROPS[key], Literal(x, lang=col_lang)))
         for x in new_codes:
             g.add((c, NOTATION, code_literal(x.code, x.system)))
         for key in ("usage_rules", "note", "history_note", "editorial_note"):

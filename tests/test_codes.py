@@ -148,7 +148,7 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     values = Terms(project).values(URIRef(ACME + "transport-mode"))
     assert set(OPTIONAL) == {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources"}
     optional = OPTIONAL
-    # Nor the scope note in another language (scope_note@nl, since 0.5.1) while it is empty.
+    # Nor the scope note in another language (scope_note@nl, since 0.6.0) while it is empty.
     assert values["scope_note@nl"] == ""
     assert row(sheet, "transport-mode")[cols.index(VERSION)] == \
         fnv1a("\x1f".join(values[k] for k in all_columns(config) if k.split("@")[0] not in optional and k != "scope_note@nl"))

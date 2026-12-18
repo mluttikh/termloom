@@ -292,9 +292,10 @@ one has a box of its own under it, marked *More scope notes (English)* or the li
 - **Move to notes** makes it one of the term's [notes](#notes), for a text that is no scope note.
 - **Delete** removes it.
 
-Until there is one, the form warns, and so does `termloom validate`
-([`one-scope-note-per-language`](../../reference/validation-rules.md)). A second definition is a warning in
-the form; the vocabulary's own rules in `shapes/vocabulary.ttl` say whether `validate` reports it, and how.
+Until there is one, the form warns, and so does `termloom validate`. How many of each a term may have,
+and whether a second one is a warning or an error, is up to the vocabulary's
+[rules for terms](rules-for-terms.md). Where they allow several, as some vocabularies do for scope notes
+(*Includes …*, *Excludes …*), the form shows a list with *+ Add* instead, and no warning.
 
 Two **names** in one language are an error: SKOS allows one name per language. The other box offers
 **Make it a synonym** and **Use as the name**.

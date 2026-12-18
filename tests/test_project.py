@@ -72,9 +72,17 @@ def test_several_scope_notes_in_a_language_are_a_warning_and_all_on_the_page(con
         't:bus a skos:Concept ; skos:prefLabel "Bus"@en ; skos:definition "A large passenger vehicle."@en ;\n'
         '  skos:scopeNote "Not coaches."@en, "Includes minibuses."@en, "Geen touringcars."@nl ;\n'
         "  skos:broader t:vehicle ; skos:inScheme t:fleet ; owl:deprecated true ; dcterms:isReplacedBy t:truck, t:van .\n")
-    issues = [i for i in validate(load_project(config)) if i.rule == "one-scope-note-per-language"]
-    assert [(i.severity, i.message) for i in issues] == [
-        ("warning", "Bus (t:bus): has 2 scope notes in 'en'. Join them into one in the editor, or delete the one that's wrong.")]
+    # A new project's shapes say one scope note per language (a warning): pyshacl reports it, once.
+    issues = [(i.severity, i.rule, i.message) for i in validate(load_project(config)) if "scope note" in i.message]
+    assert issues == [("warning", "shape", "Bus (t:bus): has more than one scope note in a language. Join them into one.")]
+    # Shapes that say nothing about scope notes (a project made before termloom 0.6.0): the built-in rule says it.
+    shapes = config.root / "shapes" / "vocabulary.ttl"
+    text = shapes.read_text()
+    shapes.write_text(text.replace(",\n        shapes:OneScopeNotePerLanguage", ""))
+    issues = [(i.severity, i.rule, i.message) for i in validate(load_project(config)) if "scope note" in i.message]
+    assert issues == [("warning", "one-scope-note-per-language",
+                       "Bus (t:bus): has 2 scope notes in 'en'. Join them into one in the editor, or delete the one that's wrong.")]
+    shapes.write_text(text)
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()
     page = (out / "c" / "bus.html").read_text()

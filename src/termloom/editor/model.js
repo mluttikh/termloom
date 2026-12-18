@@ -11,6 +11,7 @@ import { LIMITS, length, injection } from "./usage.js";
 import { writingProblems } from "./writing.js";
 import { ALLOWED } from "./aiready.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
+import { termRules } from "./termrules.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDF_TYPE = NS.rdf + "type";
@@ -92,6 +93,28 @@ export function firstByLanguage(literals) {
 export const replacements = (form) => (Array.isArray(form.replacedBy) ? form.replacedBy : form.replacedBy ? [form.replacedBy] : []).filter(Boolean);
 
 /** A text field's texts in one language: the field's, then the others the term has (form.extra). */
+/** The fields the rules for terms (termrules.js) are checked on in the form: [one, many, the problem's field]. */
+const RULE_WORDS = {
+  definitions: ["definition", "definitions", "definition"], scopeNotes: ["scope note", "scope notes", "scope"],
+  synonyms: ["other name", "other names", "synonyms"], searchNames: ["search-only name", "search-only names", "searchNames"],
+  examples: ["example", "examples", "examples"], usage: ["usage rule", "usage rules", "usage"], notes: ["note", "notes", "notes"],
+  history: ["history note", "history notes", "history"], editorial: ["note for editors", "notes for editors", "editorial"],
+  sources: ["source", "sources", "sources"], broader: ["broader term", "broader terms", "broader"],
+  related: ["related term", "related terms", "related"], replacedBy: ["replacement", "replacements", "replacedBy"],
+};
+const filledIn = (form, field, lang) => textsOf(form, field, lang).some((x) => x.trim());
+/** How many values a form has for a field, in all languages together. */
+function countOf(form, field) {
+  const filled = (xs) => xs.filter((x) => String(x).trim()).length;
+  if (field in TEXT_FIELDS) {
+    const langs = new Set([...Object.keys(form[field] || {}), ...Object.keys(form.extra?.[field] || {})]);
+    return [...langs].reduce((n, l) => n + filled(textsOf(form, field, l)), 0);
+  }
+  if (field === "sources") return (form.sources || []).filter((s) => s.value.trim()).length;
+  if (field === "replacedBy") return replacements(form).length;
+  const v = form[field];
+  return Array.isArray(v) ? filled(v) : Object.values(v || {}).reduce((n, xs) => n + filled(xs), 0);
+}
 export const textsOf = (form, field, lang) => [form[field]?.[lang] || "", ...(form.extra?.[field]?.[lang] || [])];
 
 export function slugify(text) {
@@ -628,6 +651,16 @@ export class Vocabulary {
 
   // -- checks while editing (CI runs the full validation) ----------------------------------------
 
+  /** The rules for terms (termrules.js): how many of each field, from the project's shape files. */
+  get rules() {
+    if (this.rulesAt === this.version) return this.rulesMemo;
+    const dirs = (this.s.shapes && this.s.shapes.dirs) || ["shapes"];
+    const files = {};
+    for (const [p, f] of this.files) if (!f.error && dirs.some((d) => p.startsWith(d + "/"))) files[p] = f.triples;
+    this.rulesAt = this.version;
+    return (this.rulesMemo = termRules(files));
+  }
+
   check(form, id) {
     const problems = [];
     const lang = this.s.defaultLanguage;
@@ -690,7 +723,8 @@ export class Vocabulary {
     const known = new Set(experts.map((x) => expertIri(x, this.s.githubWeb)).filter(Boolean));
     if (known.size > MAX_EXPERTS) warn("experts", `${known.size} experts: name at most ${MAX_EXPERTS}, the people who know the term best.`);
     if (form.status === "deprecated" && !replacements(form).length) warn("replacedBy", "Say which term replaces this one, if any.");
-    this.checkExtra(form, err, warn, problems);
+    this.checkExtra(form, problems);
+    this.checkRules(form, problems);
     for (const { url } of form.links) {
       if (url.trim() && !/^https?:\/\/\S+$/.test(url.trim())) err("links", `Not a web address: ${url}`);
     }
@@ -701,18 +735,40 @@ export class Vocabulary {
   }
 
   /** A second name, definition or scope note in a language: the form shows them all, and says what to do. */
-  checkExtra(form, err, warn, problems) {
+  // As bad as the rule says (termrules.js); "now": shown from the start, at the box that shows the others.
+  checkExtra(form, problems) {
     const langName = (l) => (l ? (this.s.languageNames || {})[l] || l : "no language");
     const count = (field, l) => textsOf(form, field, l).filter((x) => x.trim()).length;
     for (const [field, what] of [["labels", "names"], ["definitions", "definitions"], ["scopeNotes", "scope notes"]]) {
+      const rule = this.rules[field];
+      if (!rule.single) continue; // several allowed: a list, not a problem
       for (const l of Object.keys(form.extra?.[field] || {})) {
         const n = count(field, l);
         if (n < 2) continue;
-        // At the box that shows the others (app.js extraTexts), from the start: it explains why the box is there.
         const at = `extra-${field}-${l}`;
-        if (field === "labels") err(at, `${n} names in ${langName(l)}: a term has one name per language. Keep one; the others can become synonyms.`);
-        else warn(at, `${n} ${what} in ${langName(l)}: this vocabulary has one per language. Join them into one, or delete the one that's wrong.`);
-        problems[problems.length - 1].now = true;
+        const message = field === "labels" ? `${n} names in ${langName(l)}: a term has one name per language. Keep one; the others can become synonyms.`
+          : `${n} ${what} in ${langName(l)}: this vocabulary has one per language. Join them into one, or delete the one that's wrong.`;
+        problems.push({ level: rule.severity, field: at, message, now: true });
+      }
+    }
+  }
+
+  /** The rules for terms that aren't about one language: required fields (a warning at most, so that a term can be
+   * saved before it is complete; \`termloom validate\` holds the line), and the most a field may have. */
+  checkRules(form, problems) {
+    const lang = this.s.defaultLanguage;
+    for (const [field, [one, many, at]] of Object.entries(RULE_WORDS)) {
+      const rule = this.rules[field];
+      if (!rule.min && rule.max === null) continue;
+      const n = countOf(form, field);
+      if (n < rule.min && !(field === "definitions" && !(form.definitions[lang] || "").trim())) { // that one is said already
+        const need = rule.min === 1 ? `${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : `${rule.min} ${many}`;
+        problems.push({ level: rule.minSeverity === "info" ? "info" : "warning", field: at, message: `This vocabulary needs ${need} for each term.` });
+      }
+      // A second text in one language of a one-per-language field is checkExtra's: here, those in other languages.
+      const m = rule.single && field in TEXT_FIELDS ? Object.keys(form[field]).filter((l) => filledIn(form, field, l)).length : n;
+      if (rule.max !== null && m > rule.max) {
+        problems.push({ level: rule.severity, field: at, message: `${m} ${many}: this vocabulary allows at most ${rule.max}.` });
       }
     }
   }

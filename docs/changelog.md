@@ -5,12 +5,17 @@ when they do.
 
 ## Unreleased
 
-Nothing hidden. A term with more than one definition or scope note in a language, as files from
-elsewhere often have, now shows all of them: in the editor, on its page, in spreadsheets and to AI
-assistants. The editor helps bring them back to one. A deprecated term can name several replacements.
+Nothing hidden, and rules for terms. A term with more than one definition or scope note in a language, as
+files from elsewhere often have, now shows all of them: in the editor, on its page, in spreadsheets and to AI
+assistants. The editor helps bring them back to one. A deprecated term can name several replacements. How many
+of each field a term may have is up to the vocabulary's own SHACL rules in `shapes/`, and the editor's form
+follows them: one box or a list, *required*, a most.
 
-Upgrading: nothing in your files changes. A spreadsheet exported before this version held only the
-first definition or scope note of such a term: export again before changing one.
+Upgrading: nothing in your files changes. To get the rules of a new project (a second definition a warning
+rather than an error, and a rule for scope notes), see
+[Rules for terms](guides/stewards/rules-for-terms.md#projects-made-before-termloom-06); `termloom doctor` mentions
+it. A spreadsheet exported before this version held only the first definition or scope note of such a term:
+export again before changing one.
 
 ### Added
 
@@ -28,6 +33,14 @@ first definition or scope note of such a term: export again before changing one.
   in `replaced_by`.
 - **Also in the file.** A term's form lists, in words, the statements it has no field for, such as a
   definition with a source of its own; they are saved as they are.
+- **Rules for terms.** The editor reads the vocabulary's SHACL rules for `skos:Concept` about how many of a
+  field a term has. One per language (`sh:uniqueLang`, `sh:maxCount 1`) is one box, else a list with
+  *+ Add*; `sh:minCount` puts *required* beside the field; `sh:maxCount` is the most *+ Add* goes to, and
+  one broader term makes a strict tree; `sh:severity` says warning or error; `sh:deactivated true` turns a
+  rule off. The editor's checks follow these rules as you work, as `termloom validate` does. Spreadsheets
+  have the texts of a field that allows several one per line. See
+  [Rules for terms](guides/stewards/rules-for-terms.md).
+- `termloom doctor` says when a project's rules for terms are those of a project made before 0.6.0.
 
 ### Changed
 
@@ -42,6 +55,12 @@ first definition or scope note of such a term: export again before changing one.
   language, and every replacement in `replaced_by`.
 - A change from the website's Suggest mode to a definition, scope note or name changes the first and keeps
   the others.
+- New projects' `shapes/vocabulary.ttl` has the definition rule in two: a definition is required (an
+  error), and a second one in a language is a warning (`shapes:OneDefinitionPerLanguage`), so an import
+  can be tidied up in the editor. A new rule says one scope note per language (a warning,
+  `shapes:OneScopeNotePerLanguage`). The demo has them too.
+- The built-in check `one-scope-note-per-language` applies only when the project's shapes say nothing
+  about how many scope notes a term has.
 
 ## 0.5.0 (2026-12-16)
 

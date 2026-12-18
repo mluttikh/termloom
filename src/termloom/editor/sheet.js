@@ -69,7 +69,7 @@ export function fnv1a(text) {
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
 const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources"]; // columns left out of the checksum while empty (added after the first sheets)
-const OPTIONAL_TRANSLATED = ["scope_note"]; // the same, for the column in another language (scope_note@nl, since 0.5.1)
+const OPTIONAL_TRANSLATED = ["scope_note"]; // the same, for the column in another language (scope_note@nl, since 0.6.0)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once (as spreadsheet._rules). */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
 const SOURCE = NS.dcterms + "source";
@@ -99,6 +99,8 @@ export class SheetTerms {
     this.V = V;
     this.S = V.s;
     this.lang = V.s.defaultLanguage;
+    // The text columns whose texts are one per line: those the rules for terms allow several of in a language.
+    this.lines = new Set([["definition", "definitions"], ["scope_note", "scopeNotes"]].filter(([, f]) => !V.rules[f].single).map(([k]) => k));
     const groups = new Map();
     for (const t of V.terms.values()) {
       const k = this.name(t.iri).toLowerCase();
@@ -158,7 +160,8 @@ export class SheetTerms {
    * warns), each on a line of its own. */
   several(c, prop, lang) {
     const texts = this.texts(c, prop, lang);
-    return texts.length > 1 ? texts.map(oneLine).join("\n") : texts[0] || "";
+    const many = texts.length > 1 || this.lines.has(prop === SKOS("definition") ? "definition" : "scope_note");
+    return many ? texts.map(oneLine).join("\n") : texts[0] || "";
   }
 
   values(c) {
@@ -654,7 +657,7 @@ export function planImport(V, table, moduleId = "") {
       if (base in TEXT_PROPS) {
         if (base === "label" && colLang === lang && !value) { plan.problems.push(`Row ${n} (${name}): the name can't be empty.`); ok = false; continue; }
         const old = terms.texts(c, TEXT_PROPS[base], colLang);
-        if (old.length > 1 && base !== "label") { // several (sheet: one per line): as the line columns
+        if (base !== "label" && (old.length > 1 || terms.lines.has(base))) { // several, one per line: as the line columns
           const want = rules(value);
           for (const x of old) if (!want.includes(oneLine(x))) remove(TEXT_PROPS[base], lit(x, colLang));
           const kept = new Set(old.map(oneLine));
@@ -775,18 +778,20 @@ export function planImport(V, table, moduleId = "") {
     const add = (p, o) => out.push([s, iri(p), o]);
     add(RDF_TYPE, iri(SKOS("Concept")));
     add(SKOS("prefLabel"), lit(label, lang));
-    if (r.definition) add(SKOS("definition"), lit(r.definition, lang));
+    // A definition or scope note: the cell, or a text per line where several are allowed.
+    const texts = (key, cell, l) => (!cell ? [] : terms.lines.has(key) ? rules(cell) : [l === lang ? cell : cell.trim()]);
+    for (const x of texts("definition", r.definition, lang)) add(SKOS("definition"), lit(x, lang));
     for (const x of items(r.synonyms)) add(SKOS("altLabel"), lit(x, lang));
     for (const x of items(r.search_names)) add(SKOS("hiddenLabel"), lit(x, lang));
     for (const x of rules(r.examples)) add(SKOS("example"), lit(x, lang));
-    if (r.scope_note) add(SKOS("scopeNote"), lit(r.scope_note, lang));
+    for (const x of texts("scope_note", r.scope_note, lang)) add(SKOS("scopeNote"), lit(x, lang));
     for (const x of rules(r.usage_rules)) add(USAGE_NOTE, lit(x, lang));
     for (const k of ["note", "history_note", "editorial_note"]) for (const x of rules(r[k])) add(LINE_PROPS[k], lit(x, lang));
     for (const l of S.languages) {
       if (l === lang) continue;
       if (r[`label@${l}`]) add(SKOS("prefLabel"), lit(r[`label@${l}`], l));
-      if (r[`definition@${l}`]) add(SKOS("definition"), lit(r[`definition@${l}`], l));
-      if (r[`scope_note@${l}`]) add(SKOS("scopeNote"), lit(r[`scope_note@${l}`].trim(), l));
+      for (const x of texts("definition", r[`definition@${l}`], lang)) add(SKOS("definition"), lit(x, l));
+      for (const x of texts("scope_note", r[`scope_note@${l}`], l)) add(SKOS("scopeNote"), lit(x, l));
       for (const x of items(r[`synonyms@${l}`])) add(SKOS("altLabel"), lit(x, l));
       for (const x of items(r[`search_names@${l}`])) add(SKOS("hiddenLabel"), lit(x, l));
     }

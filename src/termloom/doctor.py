@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from rdflib.namespace import SKOS
+
 from .config import Config
 from .github_api import GitHubAPI, GitHubError, login  # noqa: F401  (login: used by the CLI)
 from .pages import public_url
@@ -107,6 +109,7 @@ class Doctor:
         self.check_settings()
         self.check_version()
         self.check_obsidian()
+        self.check_term_rules()
         if self.api is None or not self.cfg.github.enabled:
             return self.checks
         if not self.check_repository():
@@ -159,6 +162,34 @@ class Doctor:
                      "Run 'termloom vault', which adds them to .gitignore, or add them yourself.")
         else:
             self.add("Settings", OK, "Obsidian: its files for one person and the term cards are left out of Git.")
+
+    def check_term_rules(self):
+        """The rules for terms in shapes/ (term_rules): a project made before termloom 0.6 has one rule for "a
+        definition" and "one per language", an error, and none for scope notes. Offered once: the split."""
+        from .project import load_project
+        from .term_rules import concept_shapes, term_rules
+
+        try:
+            shapes = load_project(self.cfg).shapes
+        except Exception:  # noqa: BLE001 - unreadable files are validate's to report
+            return
+        if len(shapes) == 0:
+            return
+        both = [s for s in concept_shapes(shapes) if s["path"] == str(SKOS.definition) and s["min"] and s["unique"]
+                and s["severity"] == "error" and not s["off"]]
+        scope = term_rules(shapes)["scopeNotes"]["declared"]
+        if not both and scope:
+            return
+        what = []
+        if both:
+            what.append("a second definition in a language is an error, in the same rule as a missing one")
+        if not scope:
+            what.append("the shapes say nothing about scope notes, so termloom's built-in rule warns about a second one")
+        self.add("Settings", INFO, "Rules for terms in shapes/: " + "; ".join(what) + ".",
+                 "To make a second definition a warning, so that an import can be tidied up in the editor, and to say how "
+                 "many scope notes in your own rules, use the shapes in 'Rules for terms': "
+                 "https://mluttikh.github.io/termloom/guides/stewards/rules-for-terms/#the-rules-of-a-new-project. "
+                 "Nothing changes until you do.")
 
     def check_version(self):
         """The workflows must install a termloom that knows what the files hold: an older `termloom fmt` would put

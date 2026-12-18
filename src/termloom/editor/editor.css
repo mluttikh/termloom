@@ -458,6 +458,7 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 .ed-usage-count.long { color: var(--warn); }
 .ed-usage-count.over { color: var(--bad); font-weight: 600; }
 .ed-usage-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ed-usage-add[hidden] { display: none; }
 .ed-usage-add select { max-width: 16em; }
 .ed-page .hatnote { font-style: italic; }
 .ed-page .ask { margin-top: 1.5em; }
@@ -584,3 +585,8 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-extra-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; font-size: 0.85rem; }
 .ed-extra > .ed-btn { justify-self: start; margin-bottom: 4px; }
 .ed-extra .ed-field-msg { margin: 4px 0 0; }
+
+/* The rules for terms: "required" beside a field's name; the other texts of a field that may have several. */
+.ed-required { margin-left: 0.5em; padding: 0 0.4em; border-radius: 0.6em; font-size: 0.75em; font-weight: 500; color: var(--muted, #666); border: 1px solid var(--line, #ccc); vertical-align: 0.1em; }
+.ed-several { display: block; margin: -4px 0 14px; }
+.ed-several > .ed-btn { margin-top: 2px; }

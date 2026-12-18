@@ -3,7 +3,7 @@
 // Locally (`termloom edit`) saves go to the project's files; on the website they become commits on a
 // personal branch, and "Submit for review" opens a pull request.
 
-import { Vocabulary, LINK_KINDS, TEXT_FIELDS, slugify, isWebAddress } from "./model.js";
+import { Vocabulary, LINK_KINDS, TEXT_FIELDS, slugify, isWebAddress, textsOf } from "./model.js";
 import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex } from "./ontology.js";
 import { NS } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
@@ -1136,9 +1136,9 @@ function readState(text) {
 function projectChecks() {
   if (checksRun && checksRun.version === V.version) return checksRun.promise;
   const shapeDirs = ((S.shapes && S.shapes.dirs) || []).map((d) => d + "/");
-  const files = {};
-  for (const [p, f] of V.files) if (!shapeDirs.some((d) => p.startsWith(d))) files[p] = f.text;
-  const payload = { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance };
+  const files = {}, shapes = {};
+  for (const [p, f] of V.files) (shapeDirs.some((d) => p.startsWith(d)) ? shapes : files)[p] = f.text;
+  const payload = { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance, shapes };
   // One try in the worker; null when it fails (said in the console, so it can be looked into). A worker
   // that crashed is replaced, and a failure is tried once more before the page says so.
   const once = () => new Promise((resolve) => {
@@ -1952,6 +1952,9 @@ function renderForm() {
   };
   const field = (label, hint, control, key) => h("label", { class: "ed-field", dataset: key ? { field: key } : {} }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control);
   const extras = (key, l) => extraTexts(form, key, l, ro);
+  // The rules for terms (termrules.js, from the shapes): "required" beside a field's name, one box or a list.
+  const rules = V.rules;
+  const need = (key) => (rules[key] && rules[key].min ? h("span", { class: "ed-required" }, "required") : null);
 
   const idInput = h("input", { class: "ed-input", value: editor.id, disabled: ro || !form.isNew, name: "id",
     oninput: (e) => { editor.id = e.target.value.trim(); editor.idTouched = true; markDirty(); } });
@@ -2003,7 +2006,7 @@ function renderForm() {
 
   const statusHelp = { draft: "Still being worked on.", approved: "Agreed and ready to use.", deprecated: "No longer to be used.", withdrawn: "Taken back; it was never right." };
   const replaced = h("div", { hidden: form.status !== "deprecated" },
-    field("Replaced by", "The term to use instead; for a term split in two, each of them.", picker(form, "replacedBy", { ro }), "replacedBy"));
+    field("Replaced by", "The term to use instead; for a term split in two, each of them.", picker(form, "replacedBy", { ro, max: V.rules.replacedBy.max }), "replacedBy"));
 
   const source = h("pre", { class: "ed-source" });
   // What the form has no field for, as the page lists it under "Other facts": kept as the file has it.
@@ -2052,26 +2055,27 @@ function renderForm() {
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
       extras("labels", lang),
-      field("Other names", "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
+      field(["Other names", need("synonyms")], "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),
-      show.searchNames(lang) && !(ro && !(form.searchNames[lang] || []).length) ? field("Search-only names", "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
+      show.searchNames(lang) && !(ro && !(form.searchNames[lang] || []).length) ? field(["Search-only names", need("searchNames")], "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
         chips(form, lang, ro, "searchNames", "Search-only names"), "searchNames") : null,
-      field("Definition", "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
+      field(["Definition", need("definitions")], "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
       extras("definitions", lang),
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
       ro ? null : lookupBox(form),
-      ro && !form.sources.length ? null : field("Sources", "Where the definition comes from: a standard, a contract, a web page. A web address becomes a link.",
+      ro && !form.sources.length ? null : field(["Sources", need("sources")], "Where the definition comes from: a standard, a contract, a web page. A web address becomes a link.",
         sourceList(form, ro), "sources")),
     h("section", { class: "ed-section" }, h("h2", {}, "How to use"),
-      field("Scope", "What it covers and what it doesn't, and which term to use for the rest.", text("scopeNotes", lang, { long: true, rows: 2 }), "scope"),
+      field(["Scope", need("scopeNotes")], rules.scopeNotes.single ? "What it covers and what it doesn't, and which term to use for the rest."
+        : "One point each: what it includes, what it excludes, and which term to use instead.", text("scopeNotes", lang, { long: true, rows: 2 }), "scope"),
       extras("scopeNotes", lang),
-      h("div", { class: "ed-field", dataset: { field: "usage" } }, h("span", {}, "Usage rules"),
+      h("div", { class: "ed-field", dataset: { field: "usage" } }, h("span", {}, "Usage rules", need("usage")),
         h("span", { class: "ed-hint" }, "How your organisation uses it: what to use for what, and why. One rule each, about 150 characters. AI assistants are told these; a steward approves them. ",
           h("a", { href: "https://mluttikh.github.io/termloom/guides/stewards/usage-rules/", target: "_blank", rel: "noopener" }, "How to write them")),
         usageRules(form, lang, ro), ro || form.isNew ? null : matchingNotes(form, lang)),
-      h("div", { class: "ed-field", dataset: { field: "examples" } }, h("span", {}, "Examples"),
-        h("span", { class: "ed-hint" }, "Short, concrete cases of it, one each, such as \"A Euro pallet with 40 cartons\". At most 5."),
+      h("div", { class: "ed-field", dataset: { field: "examples" } }, h("span", {}, "Examples", need("examples")),
+        h("span", { class: "ed-hint" }, `Short, concrete cases of it, one each, such as "A Euro pallet with 40 cartons". At most ${rules.examples.max ?? 5}.`),
         exampleList(form, lang, ro))),
     notesSection(form, lang, ro),
     ro && !form.codes.length ? null : h("section", { class: "ed-section" }, h("h2", {}, "Codes"),
@@ -2083,10 +2087,12 @@ function renderForm() {
       S.modules.length > 1 ? field("Module", form.isNew ? "" : "Moving a term keeps its identifier; its narrower terms stay where they are.",
         h("select", { disabled: ro, name: "module", onchange: (e) => { form.module = e.target.value; markDirty(); } },
           S.modules.map((m) => h("option", { value: m.id, selected: m.id === form.module }, m.title))), "module") : null,
-      show.broader ? field("Broader term", "The more general term this one is a kind or part of. Leave empty for a top term.", picker(form, "broader", { ro }), "broader") : null,
+      show.broader ? field([rules.broader.max === 1 ? "Broader term" : "Broader terms", need("broader")], rules.broader.max === 1
+        ? "The more general term this one is a kind or part of: one, as this vocabulary is a strict tree. Leave empty for a top term."
+        : "The more general term this one is a kind or part of. Leave empty for a top term.", picker(form, "broader", { ro, max: rules.broader.max }), "broader") : null,
       show.broader && !ro ? aiBox(form, "broader") : null,
       show.broader && !form.isNew ? narrowerList(form) : null,
-      show.related ? field("Related terms", "Terms in other branches that are closely connected.", picker(form, "related", { ro }), "related") : null) : null,
+      show.related ? field(["Related terms", need("related")], "Terms in other branches that are closely connected.", picker(form, "related", { ro, max: rules.related.max }), "related") : null) : null,
     form.isNew || !show.ontology ? null : ontologySection(form, ro),
     usedBySection(form),
     others.length ? h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
@@ -2725,6 +2731,10 @@ function textList(form, key, lang, ro, { what, limit, aim, patterns = null }) {
         ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what} ${i + 1}`, onclick: () => { list.splice(i, 1); draw(); markDirty(); } }, "Remove")));
     }));
     if (focus >= 0) rows.querySelectorAll("textarea")[focus]?.focus();
+    // The most the rules for terms allow (in all languages together): + Add goes at that many.
+    const max = (V.rules[key] || {}).max ?? null;
+    const adder = box.querySelector(":scope > .ed-usage-add");
+    if (adder) adder.hidden = max !== null && Object.values(form[key]).flat().length >= max;
   };
   const add = (value = "") => { list.push(value); draw(list.length - 1); markDirty(); };
   const name = () => (form.labels[lang] || form.labels[S.defaultLanguage] || "…").trim() || "…";
@@ -2734,6 +2744,7 @@ function textList(form, key, lang, ro, { what, limit, aim, patterns = null }) {
     h("button", { class: "ed-btn", type: "button", onclick: () => add() }, `+ Add ${what}`),
     patterns ? h("select", { "aria-label": `Start a ${what} from a pattern`, onchange: (e) => { const p = patterns[+e.target.value]; e.target.value = ""; if (p) add(p[1](name())); } },
       h("option", { value: "" }, "Start from a pattern…"), patterns.map(([label], i) => h("option", { value: String(i) }, label))) : null));
+  draw();
   return box;
 }
 
@@ -2743,8 +2754,11 @@ function textList(form, key, lang, ro, { what, limit, aim, patterns = null }) {
  * become a synonym, a definition or scope note a note. */
 const EXTRA_WORDS = { labels: ["name", "names"], definitions: ["definition", "definitions"], scopeNotes: ["scope note", "scope notes"] };
 function extraTexts(form, key, lang, ro) {
-  const list = form.extra?.[key]?.[lang];
-  if (!list || !list.length) return null;
+  // Several allowed (the rules for terms): the others are a list, with + Add, and no warning.
+  const rule = V.rules[key];
+  const several = !rule.single;
+  const list = form.extra?.[key]?.[lang] || [];
+  if (!list.length && (!several || ro)) return null;
   const [one, many] = EXTRA_WORDS[key];
   // Redraw, keeping the section open: it opened by itself for the warning, which is now gone.
   const again = (focus) => {
@@ -2765,6 +2779,11 @@ function extraTexts(form, key, lang, ro) {
       oninput: (e) => { list[i] = e.target.value; markDirty(); } };
     const input = key === "labels" ? h("input", { ...props, value }) : h("textarea", { ...props, rows: 2 }, value);
     const act = (label, run) => h("button", { class: "ed-btn link", type: "button", onclick: run }, label);
+    if (several) {
+      return h("div", { class: "ed-extra-row" }, input, ro ? null : h("span", { class: "ed-extra-actions" },
+        act("Move to notes", () => { const x = take(i); if (x) ((form.notes ||= {})[lang] ||= []).push(x); again(); }),
+        act("Remove", () => { take(i); again(); })));
+    }
     return h("div", { class: "ed-extra-row" }, input, ro ? null : h("span", { class: "ed-extra-actions" },
       act(key === "labels" ? "Use as the name" : `Use as the ${one}`, () => {
         const mine = form[key][lang] || "";
@@ -2778,6 +2797,18 @@ function extraTexts(form, key, lang, ro) {
         : act("Move to notes", () => { const x = take(i); if (x) ((form.notes ||= {})[lang] ||= []).push(x); again(); }),
       act("Delete", () => { take(i); again(); })));
   });
+  if (several) {
+    const total = Object.keys({ ...form[key], ...(form.extra?.[key] || {}) }).reduce((n, l) => n + textsOf(form, key, l).filter((x) => x.trim()).length, 0);
+    const add = ro || (rule.max !== null && total >= rule.max) ? null : h("button", { class: "ed-btn", type: "button", onclick: () => {
+      (((form.extra ||= {})[key] ||= {})[lang] ||= []).push("");
+      renderForm();
+      markDirty();
+      const box = document.querySelector(`.ed-form [name="${key}-${lang}-more-${form.extra[key][lang].length - 1}"]`);
+      for (let d = box?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true; // as again()
+      box?.focus();
+    } }, `+ Add ${one}`);
+    return h("div", { class: "ed-field ed-several", dataset: { field: `extra-${key}-${lang}` } }, ...rows, add);
+  }
   const join = ro || key === "labels" ? null : h("button", { class: "ed-btn", type: "button", onclick: () => {
     form[key][lang] = [form[key][lang] || "", ...list].map((x) => x.trim()).filter(Boolean).join(" ");
     delete form.extra[key][lang];
@@ -2840,7 +2871,7 @@ function matchingNotes(form, lang) {
 /** Choose terms (broader, related, replacedBy), or classes and properties (`source`), by typing part of
  * their name. Classes and properties of other ontologies can be given as prefix:name or a full IRI. */
 const CREATE = "\u0000create"; // the picker's "+ Add …" option
-function picker(form, key, { single = false, ro = false, source = SOURCES.term, onchange = null, repeat = false } = {}) {
+function picker(form, key, { single = false, ro = false, source = SOURCES.term, onchange = null, repeat = false, max = null } = {}) {
   const box = h("div", { class: "ed-chips" });
   const values = () => (single ? (form[key] ? [form[key]] : []) : form[key]);
   const input = h("input", { type: "text", disabled: ro, placeholder: source.placeholder, autocomplete: "off", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false" });
@@ -2904,7 +2935,7 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
     box.replaceChildren(...values().map((i, n) => h("span", { class: "ed-chip" },
       source.href(i) ? h("a", { href: source.href(i) }, source.label(i)) : source.label(i),
       ro ? null : h("button", { type: "button", "aria-label": `Remove ${source.label(i)}`, onclick: () => set(values().filter((_, m) => m !== n)) }, "×"))),
-    ...(single && values().length ? [] : [input]), menu);
+    ...((single && values().length) || (max !== null && values().length >= max) ? [] : [input]), menu);
   }
   draw();
   box.redraw = draw; // after a change made elsewhere, such as a one-click fix

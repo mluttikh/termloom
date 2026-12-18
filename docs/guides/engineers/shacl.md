@@ -1,15 +1,17 @@
 # Write SHACL rules
 
 Besides termloom's built-in [rules](../../reference/validation-rules.md), every project checks its terms
-against the [SHACL](https://www.w3.org/TR/shacl/) rules in `shapes/`. `termloom init` puts four there:
-every term needs a name, a definition, a module and a status. Add your own for your conventions.
+against the [SHACL](https://www.w3.org/TR/shacl/) rules in `shapes/`. `termloom init` puts six there:
+every term needs a name, a definition, a module and a status, and has one definition and one scope note per
+language (warnings). Add your own for your conventions. The editor's form follows the rules about how many
+of a field a term has: see [Rules for terms](../stewards/rules-for-terms.md).
 
 ## The message is the rule
 
 People see a rule's `sh:message`, after the term's name:
 
 ```text
-ERROR    Roasted bean (rst:roasted-bean): has no definition yet (or more than one in the same language).
+ERROR    Roasted bean (rst:roasted-bean): has no definition yet.
 ```
 
 So write the message as the end of a sentence about the term, in plain words, saying what to do.
@@ -37,7 +39,9 @@ shapes:ConceptShape
         shapes:ConceptDefinitionLength,
         shapes:ConceptModule,
         shapes:ConceptName,
-        shapes:ConceptStatus .
+        shapes:ConceptStatus,
+        shapes:OneDefinitionPerLanguage,
+        shapes:OneScopeNotePerLanguage .
 ```
 
 `sh:severity sh:Warning` makes it a warning: reported, but it doesn't block pull requests. Without it a

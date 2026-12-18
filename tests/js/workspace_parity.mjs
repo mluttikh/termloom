@@ -5,5 +5,9 @@ import { checkProject } from "../../src/termloom/editor/checks.js";
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 const { settings, snapshot, questions } = JSON.parse(input);
-const { issues, readiness } = checkProject({ settings, files: snapshot.files, external: snapshot.external, questions, tests: snapshot.tests });
+// As the editor's projectChecks: the shape files apart, for the rules for terms.
+const dirs = ((settings.shapes && settings.shapes.dirs) || []).map((d) => d + "/");
+const files = {}, shapes = {};
+for (const [p, text] of Object.entries(snapshot.files)) (dirs.some((d) => p.startsWith(d)) ? shapes : files)[p] = text;
+const { issues, readiness } = checkProject({ settings, files, external: snapshot.external, questions, tests: snapshot.tests, shapes });
 process.stdout.write(JSON.stringify({ issues, readiness }));

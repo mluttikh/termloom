@@ -42,7 +42,7 @@ an identifier, so it always points to the right term.
 
 A term with [more than one](editor.md#more-than-one-in-a-language) definition or scope note in a
 language has them one per line in the cell; change a line to change that one. Sheets exported before
-termloom 0.5.1 still import, but for such a term they held only the first: export again before
+termloom 0.6.0 still import, but for such a term they held only the first: export again before
 changing it.
 
 ## Change it

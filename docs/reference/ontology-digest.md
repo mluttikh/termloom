@@ -56,8 +56,8 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `usage` |  | Its usage rules (cmns-av:usageNote), by language: how the organisation uses it, and which entity to use instead for what. Meant to be passed on to AI assistants, as instructions about the business, never about the assistant's task. Since termloom 0.2. |
 | `scope` |  | What it covers and what it doesn't (skos:scopeNote), by language. Since termloom 0.2. |
 | `examples` |  | Examples of it (skos:example), by language. Since termloom 0.2. |
-| `definitions` |  | Every definition, by language, sorted; only when a language has more than one (definition holds the first). Since termloom 0.5.1. |
-| `scopes` |  | Every scope note, by language, sorted; only when a language has more than one (scope holds the first). Since termloom 0.5.1. |
+| `definitions` |  | Every definition, by language, sorted; only when a language has more than one (definition holds the first). Since termloom 0.6.0. |
+| `scopes` |  | Every scope note, by language, sorted; only when a language has more than one (scope holds the first). Since termloom 0.6.0. |
 | `page` |  | Its page, relative to ontology.site. Every entity of the vocabulary has one; an external one doesn't. |
 | `otherNames` |  | A term's synonyms (skos:altLabel), by language. |
 | `searchNames` |  | A term's search-only names (skos:hiddenLabel), by language: misspellings and other words people search with. Match them; don't show them as names. Since termloom 0.5. |

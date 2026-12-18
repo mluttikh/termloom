@@ -65,7 +65,8 @@ def validate(project: LoadedProject) -> list[Issue]:
     from .pipeline import question_checks, run_questions
 
     questions = run_questions(project)
-    issues += [Issue(**i) for i in analyze(project, questions)["issues"]]
+    # The engine checks the shapes' counts for the editor (rule "shape"); here pyshacl checks all of the shapes.
+    issues += [Issue(**i) for i in analyze(project, questions)["issues"] if i["rule"] != "shape"]
     _shacl(project, add)
     question_checks(project, add, questions)
     _layout_checks(project, issues, rel)

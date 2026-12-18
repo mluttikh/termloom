@@ -8,10 +8,10 @@
 | Rule | Severity | What it means | How to fix it |
 | --- | --- | --- | --- |
 | `syntax` | error | A file can't be read as Turtle. | Fix the line the message names. `termloom fmt` then rewrites the file neatly. |
-| `shape` | error or warning | A term breaks one of the SHACL rules in `shapes/`; the rule's own message says which (for example a missing definition or status). | Add or correct what the message names. |
+| `shape` | error or warning | A term breaks one of the SHACL rules in `shapes/`; the rule's own message says which (for example a missing definition or status). The editor checks the rules about how many of a field a term has (`sh:minCount`, `sh:maxCount`, `sh:uniqueLang`) as you work; see [Rules for terms](../guides/stewards/rules-for-terms.md). | Add or correct what the message names. |
 | `reasoner` | error | Reported by `termloom reason`, not `validate`: the OWL reasoner found a class that can never have members, or a contradiction in the ontology and its individuals. The message gives the reasons, the statements that together cause it. | Change or remove one of the statements the message lists; usually the newest one is the mistake. |
 | `one-name-per-language` | error | A term has more than one preferred name in the same language. | Keep one name; make the others synonyms (`skos:altLabel`). |
-| `one-scope-note-per-language` | warning | A term has more than one scope note (`skos:scopeNote`) in the same language. SKOS allows it, but a vocabulary reads best with one: imports often split one note in two, or put another kind of note there. | Open the term in the editor: its form shows every scope note, with Join into one, Move to notes and Delete. |
+| `one-scope-note-per-language` | warning | A term has more than one scope note (`skos:scopeNote`) in the same language. SKOS allows it, but a vocabulary reads best with one: imports often split one note in two, or put another kind of note there. Only when the project's shapes say nothing about how many scope notes a term has; when they do, they decide (see [Rules for terms](../guides/stewards/rules-for-terms.md)). | Open the term in the editor: its form shows every scope note, with Join into one, Move to notes and Delete. |
 | `synonym-equals-name` | error | A synonym is the same as the term's own name. | Remove the synonym. |
 | `search-name-equals-name` | error | A search-only name (`skos:hiddenLabel`) is the same as the term's own name or one of its synonyms. SKOS keeps the three kinds of name apart. | Remove the search-only name: the term is found by its name and synonyms anyway. |
 | `duplicate-name` | error | Two terms in the same module have the same name in the same language. A deprecated term that the other replaces may keep its name (as a renamed identifier does). | Rename one, or merge them and deprecate the other. |
@@ -125,8 +125,10 @@
 
 | Applies to | Property | Message |
 | --- | --- | --- |
-| skos:Concept | `skos:definition` | has no definition yet (or more than one in the same language). |
+| skos:Concept | `skos:definition` | has no definition yet. |
+| skos:Concept | `skos:definition` | has more than one definition in a language. Join them into one. |
 | skos:Concept | `skos:inScheme` | does not belong to a module. |
 | skos:Concept | `skos:prefLabel` | has no name, a name without a language, or more than one name in the same language. |
+| skos:Concept | `skos:scopeNote` | has more than one scope note in a language. Join them into one. |
 | skos:Concept | `adms:status` | needs exactly one status: draft, approved, deprecated or withdrawn. |
 | skos:ConceptScheme | `skos:prefLabel` | module has no name. |

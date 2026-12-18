@@ -7,7 +7,7 @@
   },
   "shape": {
     "severity": "error or warning",
-    "what": "A term breaks one of the SHACL rules in `shapes/`; the rule's own message says which (for example a missing definition or status).",
+    "what": "A term breaks one of the SHACL rules in `shapes/`; the rule's own message says which (for example a missing definition or status). The editor checks the rules about how many of a field a term has (`sh:minCount`, `sh:maxCount`, `sh:uniqueLang`) as you work; see [Rules for terms](../guides/stewards/rules-for-terms.md).",
     "fix": "Add or correct what the message names.",
     "where": "python"
   },
@@ -25,7 +25,7 @@
   },
   "one-scope-note-per-language": {
     "severity": "warning",
-    "what": "A term has more than one scope note (`skos:scopeNote`) in the same language. SKOS allows it, but a vocabulary reads best with one: imports often split one note in two, or put another kind of note there.",
+    "what": "A term has more than one scope note (`skos:scopeNote`) in the same language. SKOS allows it, but a vocabulary reads best with one: imports often split one note in two, or put another kind of note there. Only when the project's shapes say nothing about how many scope notes a term has; when they do, they decide (see [Rules for terms](../guides/stewards/rules-for-terms.md)).",
     "fix": "Open the term in the editor: its form shows every scope note, with Join into one, Move to notes and Delete.",
     "where": "engine"
   },

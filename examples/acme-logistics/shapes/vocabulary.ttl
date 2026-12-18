@@ -7,9 +7,8 @@
 
 shapes:ConceptDefinition
     sh:path skos:definition ;
-    sh:message "has no definition yet (or more than one in the same language)." ;
-    sh:minCount 1 ;
-    sh:uniqueLang true .
+    sh:message "has no definition yet." ;
+    sh:minCount 1 .
 
 shapes:ConceptModule
     sh:path skos:inScheme ;
@@ -29,7 +28,9 @@ shapes:ConceptShape
     sh:property shapes:ConceptDefinition,
         shapes:ConceptModule,
         shapes:ConceptName,
-        shapes:ConceptStatus .
+        shapes:ConceptStatus,
+        shapes:OneDefinitionPerLanguage,
+        shapes:OneScopeNotePerLanguage .
 
 shapes:ConceptStatus
     sh:path adms:status ;
@@ -37,6 +38,18 @@ shapes:ConceptStatus
     sh:maxCount 1 ;
     sh:message "needs exactly one status: draft, approved, deprecated or withdrawn." ;
     sh:minCount 1 .
+
+shapes:OneDefinitionPerLanguage
+    sh:path skos:definition ;
+    sh:message "has more than one definition in a language. Join them into one." ;
+    sh:severity sh:Warning ;
+    sh:uniqueLang true .
+
+shapes:OneScopeNotePerLanguage
+    sh:path skos:scopeNote ;
+    sh:message "has more than one scope note in a language. Join them into one." ;
+    sh:severity sh:Warning ;
+    sh:uniqueLang true .
 
 shapes:SchemeShape
     a sh:NodeShape ;

@@ -255,10 +255,11 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
 
     if questions is None:
         questions = run_questions(project)
-    files, others, by_rel = {}, [], {}
+    files, others, by_rel, shapes = {}, [], {}, {}
     for path, text in project.texts.items():
         if is_shape_file(cfg, path):
             others.append(rel(path))
+            shapes[rel(path)] = text  # the rules for terms (termrules.js)
         else:
             files[rel(path)] = text
             by_rel[rel(path)] = project.files[path]
@@ -273,6 +274,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         "tests": load_tests(cfg),
         "reviewTerms": review_terms(project),
         "provenance": provenance_records(project),
+        "shapes": shapes,
     }
     out = run(payload)
     if out["unreadable"]:

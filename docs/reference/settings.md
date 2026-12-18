@@ -16,7 +16,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `version` | `""` | The version of the last release, such as `1.2.0`. `termloom release prepare` sets it; it is published as `owl:versionInfo`. See [Releases](../guides/engineers/releases.md). |
 | `languages` | `[en]` | Languages of names and definitions. The first is the default; the others are translations. |
 | `prefixes` | `{}` | Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`. |
-| `shapes` | `[shapes]` | Folders with SHACL rules that every term must satisfy. |
+| `shapes` | `[shapes]` | Folders with SHACL rules that every term must satisfy. The editor's form follows those about how many of a field a term has: see Rules for terms. |
 | `reasoner` | `""` | `hermit` or `elk`: the OWL reasoner `termloom reason` uses, and with it the *Reasoner* workflow checks every pull request. Off by default. See [Run a reasoner](../guides/engineers/reasoner.md). |
 
 ## GitHub

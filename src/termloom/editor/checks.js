@@ -16,6 +16,7 @@ import { LIMITS, length, injection } from "./usage.js";
 import { graphIndex, notConfusedWith, oneSided, whereWords } from "./contrasts.js";
 import { contentWords, normalised, writingProblems } from "./writing.js";
 import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
+import { conceptShapes, termRules } from "./termrules.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -181,8 +182,12 @@ export class Project {
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
  * readiness: per module, what it still needs for its next stage; `provenance` the records of AI-drafted text. */
-export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [] }) {
+export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [], shapes = {} }) {
   const P = new Project(settings, files, external);
+  // The shape files ({path: text}): the rules for terms (termrules.js). Unreadable ones are left to validate.
+  const shapeTriples = {};
+  for (const [path, text] of Object.entries(shapes)) { try { shapeTriples[path] = parse(text).triples; } catch { /* a syntax error, reported by validate */ } }
+  P.termRules = termRules(shapeTriples);
   if (prefixes) P.prefixes = { ...prefixes }; // as the caller read them from every file, shapes too
   const issues = [];
   const add = (severity, rule, node, text) => {
@@ -191,6 +196,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
     issues.push({ severity, rule, message: subject ? `${subject}: ${text}` : text, focus: node ? node.v : "", file: where });
   };
   skosChecks(P, add);
+  termRuleChecks(P, add, conceptShapes(shapeTriples));
   codeChecks(P, add);
   structureChecks(P, add);
   owlChecks(P, add);
@@ -280,6 +286,27 @@ function moduleChecks(P, f, m, questions, cards = []) {
   return checks;
 }
 
+// -- the rules for terms, from the shapes ---------------------------------------------------------------
+
+/** How many values of a property a term has, and needs, as the vocabulary's shapes say (sh:minCount, sh:maxCount,
+ * sh:uniqueLang of the node shapes for skos:Concept): the same as `termloom validate` finds with pyshacl, so that
+ * the editor shows them as you work. validate leaves these out (rule "shape"), and reports pyshacl's. */
+function termRuleChecks(P, add, shapes) {
+  const g = P.data;
+  const LEVEL = { error: ERROR, warning: WARNING, info: INFO };
+  for (const c of P.concepts()) {
+    for (const s of shapes) {
+      if (s.off) continue;
+      const values = g.objects(c, s.path);
+      const perLang = new Map();
+      for (const o of values) if (isLit(o) && o.lang) perLang.set(o.lang, (perLang.get(o.lang) || 0) + 1);
+      const broken = (s.min !== null && values.length < s.min) || (s.max !== null && values.length > s.max)
+        || (s.unique && [...perLang.values()].some((n) => n > 1));
+      if (broken) add(LEVEL[s.severity], "shape", c, s.message || `does not meet the rule for ${P.curie(iri(s.path))}.`);
+    }
+  }
+}
+
 // -- SKOS quality rules -----------------------------------------------------------------------------
 
 function skosChecks(P, add) {
@@ -290,8 +317,9 @@ function skosChecks(P, add) {
   const base = P.s.baseIri;
   const byLabel = new Map(); // scheme, language, name -> [terms]
   for (const c of concepts) {
-    // SKOS allows several scope notes; the vocabulary has one per language (the editor shows them all, with Join).
-    for (const [lang, notes] of textsOf(g, c, SKOS("scopeNote"))) {
+    // SKOS allows several scope notes; a vocabulary has one per language (the editor shows them all, with Join),
+    // unless its shapes say how many (termrules.js): then termRuleChecks checks that.
+    if (!P.termRules.scopeNotes.declared) for (const [lang, notes] of textsOf(g, c, SKOS("scopeNote"))) {
       if (notes.length > 1) add(WARNING, "one-scope-note-per-language", c, `has ${notes.length} scope notes in '${lang || "no language"}'. Join them into one in the editor, or delete the one that's wrong.`);
     }
     const perLang = textsOf(g, c, SKOS("prefLabel"));

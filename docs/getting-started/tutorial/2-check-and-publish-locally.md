@@ -8,7 +8,7 @@ termloom validate
 ```
 
 ```text
-ERROR    Roasted bean (rst:roasted-bean): has no definition yet (or more than one in the same language).  [vocab/beans/roasted-bean.ttl]
+ERROR    Roasted bean (rst:roasted-bean): has no definition yet.  [vocab/beans/roasted-bean.ttl]
 
 1 error(s), 0 warning(s).
 ```
