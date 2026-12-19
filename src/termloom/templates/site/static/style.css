@@ -8,6 +8,7 @@
   --accent-soft: #e8eefb;
   --on-accent: #ffffff; /* text on the accent colour */
   --good-soft: #e3f4ea; --warn-soft: #fff3d6; --bad-soft: #fde7e5; /* backgrounds for those colours */
+  --soft: #eef2f7; /* a neutral background, for notes that are neither good nor bad */
   --good: #1f7a4d;
   --warn: #9a6200;
   --bad: #b42318;
@@ -22,7 +23,7 @@
     --ink: #e7eaf0; --muted: #a3acbb; --line: #333a47; --bg: #161a21; --card: #1e232c;
     --accent: #7aa2ff; --accent-soft: #233150; --on-accent: #10141b;
     --good: #5cc98e; --warn: #e9b158; --bad: #ff8f85;
-    --good-soft: #173527; --warn-soft: #3a2f12; --bad-soft: #3d1c1a;
+    --good-soft: #173527; --warn-soft: #3a2f12; --bad-soft: #3d1c1a; --soft: #262c37;
   }
 }
 * { box-sizing: border-box; }
@@ -301,7 +302,7 @@ ul.changes p { margin: 6px 0 0; }
 .rv-banner h2 { margin: 0 0 4px; font-size: 1rem; color: #5319e7; }
 .rv-banner p { margin: 0 0 8px; font-size: 0.93rem; }
 @media (prefers-color-scheme: dark) {
-  .rv-banner { background: #251d3d; border-color: #4a3b7a; }
+  .rv-banner, .rv-callout { background: #251d3d; border-color: #4a3b7a; }
   .rv-banner h2 { color: #c4b1ff; }
 }
 .rv-list { list-style: none; padding: 0; margin: 20px 0; counter-reset: rv; }

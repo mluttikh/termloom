@@ -34,6 +34,13 @@ when they do.
 
 ### Fixed
 
+- **Dark mode is readable again.** In the editor, field errors and warnings, the list of problems, the notice
+  under the top bar (*Changes are saved to the files in your project folder*), table rows that changed or
+  failed, and *added*/*removed* badges kept their light-mode backgrounds, so their text could hardly be read
+  in dark mode (as low as 1.1:1). Primary buttons, count badges, the selected tree row and pressed choice
+  buttons had white text on dark mode's light blue (2.5:1); they now use dark text there. On the website, the
+  review call-out on the home page now has a dark background in dark mode. A test now checks the contrast
+  of every text colour in both stylesheets, in light and dark mode.
 - In the editor, the address the browser shows when you hover a term no longer covers the bottom of a long tree.
   The sidebar ends at the bottom of the window, also while a notice is shown above it, and a line under the
   tree keeps that corner free and tells how many it holds: *24 terms · 2 changed*.

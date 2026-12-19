@@ -1,7 +1,7 @@
 """The website for everyone: every page works without JavaScript (what needs it isn't shown, links take the
 place of forms), and passes the checks of Lighthouse's accessibility audit that can be made on the HTML and
 CSS alone: names for links, buttons and fields, a language and title, unique ids, headings in order, lists
-that are lists, images with text, and enough contrast in light and dark mode."""
+that are lists and images with text. Contrast, in light and dark mode, is in test_contrast.py."""
 
 import re
 from html.parser import HTMLParser
@@ -187,66 +187,3 @@ def test_an_entity_page_is_all_there_without_javascript(sites):
     assert "Pallet" in next(n for n in article.walk() if n.tag == "h1").text()
     assert "Euro pallet" in text  # a narrower term, in the page itself
     assert any(n.tag == "a" and n.attrs.get("href") == "../c/euro-pallet.html" for n in article.walk())
-
-
-# -- contrast -------------------------------------------------------------------------------------------------
-
-def luminance(color: str) -> float:
-    h = color.lstrip("#")
-    if len(h) == 3:
-        h = "".join(c * 2 for c in h)
-    channels = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast(a: str, b: str) -> float:
-    x, y = sorted((luminance(a), luminance(b)), reverse=True)
-    return (x + 0.05) / (y + 0.05)
-
-
-def rules(css: str, dark: bool) -> dict[str, dict[str, str]]:
-    """Each selector's declarations as they apply in light or dark mode (dark-mode blocks override)."""
-    dark_spans = []
-    for m in re.finditer(r"@media \(prefers-color-scheme: dark\)\s*\{", css):
-        i, depth = m.end(), 1
-        while depth:
-            depth += {"{": 1, "}": -1}.get(css[i], 0)
-            i += 1
-        dark_spans.append((m.start(), i))
-    out: dict[str, dict[str, str]] = {}
-    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
-        in_dark = any(a <= m.start() < b for a, b in dark_spans)
-        if in_dark and not dark:
-            continue
-        selector = m.group(1).split("{")[-1].strip()
-        if selector.startswith("@"):
-            continue
-        decls = {k.strip(): v.strip() for k, v in re.findall(r"([\w-]+)\s*:\s*([^;]+)", m.group(2))}
-        out.setdefault(selector, {}).update(decls)
-    return out
-
-
-@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
-def test_text_has_enough_contrast(dark):
-    css = CSS.read_text(encoding="utf-8")
-    all_rules = rules(css, dark)
-    variables = {k: v for k, v in all_rules.get(":root", {}).items() if k.startswith("--")}
-
-    def color(value: str | None) -> str | None:
-        if not value:
-            return None
-        m = re.fullmatch(r"var\((--[\w-]+)\)", value)
-        value = variables.get(m.group(1)) if m else value
-        return value if value and re.fullmatch(r"#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}", value) else None
-
-    low = []
-    for selector, decls in all_rules.items():
-        fg = color(decls.get("color"))
-        if not fg:
-            continue
-        bg = color(decls.get("background") or decls.get("background-color"))
-        for b in [bg] if bg else [variables["--bg"], variables["--card"]]:
-            if contrast(fg, b) < 4.5:
-                low.append(f"{selector}: {fg} on {b} is {contrast(fg, b):.2f}:1")
-    assert not low, "\n".join(low)
