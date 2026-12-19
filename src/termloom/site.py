@@ -24,6 +24,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from . import __version__
+from .article_site import INLINE_SCRIPT
 from .codes import codes_of
 from .guidance import to_html as guidance_html
 from .config import CONFIG_FILE, STAGE_HELP, STAGES, Config, Module
@@ -227,6 +228,7 @@ class SiteBuilder:
             trim_blocks=True,
             lstrip_blocks=True,
         )
+        self.env.globals["inline_script"] = Markup(INLINE_SCRIPT)
         self.env.filters["change_html"] = change_html
         self.env.filters["isoday"] = _day
         self.env.filters["contributors"] = contributors

@@ -4,6 +4,24 @@
   "use strict";
   const root = document.body.dataset.root || "";
 
+  // ---- theme: light, dark or as the computer is set (base.html's script applies it) ----------------------
+  const themeSwitch = document.querySelector(".theme-switch");
+  if (themeSwitch) {
+    if (!window.termloomTheme || window.termloomTheme.locked) themeSwitch.hidden = true;
+    else {
+      const show = () => {
+        const t = window.termloomTheme();
+        themeSwitch.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeChoice === t)));
+      };
+      themeSwitch.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (b) window.termloomTheme(b.dataset.themeChoice);
+      });
+      addEventListener("termloom-theme", show);
+      show();
+    }
+  }
+
   // ---- search ---------------------------------------------------------------
   const input = document.getElementById("q");
   const list = document.getElementById("results");
@@ -412,7 +430,8 @@
     script.crossOrigin = "anonymous";
   }
   script.onload = function () {
-    const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const chosen = document.documentElement.getAttribute("data-theme");
+    const dark = chosen ? chosen === "dark" : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default" });
     window.mermaid.run({ nodes: blocks }).catch(function () { /* the text stays */ });
   };

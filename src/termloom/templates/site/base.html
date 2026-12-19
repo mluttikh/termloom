@@ -2,11 +2,11 @@
 <html lang="{{ cfg.default_language }}">
 <head>
 <meta charset="utf-8">
-{% block csp %}{% endblock %}<script>document.documentElement.classList.add("js")</script>{# controls that need it show only with it (.js-only) #}
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% block csp %}{% endblock %}<meta name="viewport" content="width=device-width, initial-scale=1">
 {% if preview %}<meta name="robots" content="noindex">
 {% endif %}<title>{% if preview %}Preview · {% endif %}{% block title %}{{ cfg.title }}{% endblock %}</title>
 <link rel="stylesheet" href="{{ root }}assets/style.css?v={{ asset_v }}">
+<script>{{ inline_script }}</script>{# .js-only controls, and the theme chosen in the footer, before the page is drawn #}
 <script src="{{ root }}assets/search.js?v={{ asset_v }}" defer></script>
 <script src="{{ root }}assets/app.js?v={{ asset_v }}" defer></script>
 {% block head %}{% endblock %}
@@ -70,6 +70,9 @@
   {% else %}
   <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% if version %} ({{ version }}){% endif %}{% elif version %} · version {{ version }}{% endif %} · built {{ built }}</span>
   {% endif %}
+  <div class="theme-switch js-only" role="group" aria-label="Theme">
+    <button type="button" data-theme-choice="" aria-pressed="true">System</button><button type="button" data-theme-choice="light" aria-pressed="false">Light</button><button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+  </div>
   <span><a href="{{ root }}feedback.html">How to give feedback</a> · <a href="{{ root }}picker.html">Use these terms in your forms</a> · made with termloom {{ tool_version }}</span>
 </footer>
 </body>

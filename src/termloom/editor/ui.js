@@ -129,3 +129,9 @@ export function markActive(input, list, active) {
   else input.removeAttribute("aria-activedescendant");
   input.setAttribute("aria-expanded", String(!list.hidden && options.length > 0));
 }
+
+// The theme in use: the one chosen with the theme switch (index.html's script), or the computer's.
+export function darkTheme() {
+  const chosen = document.documentElement.getAttribute("data-theme");
+  return chosen ? chosen === "dark" : typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+}

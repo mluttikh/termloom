@@ -404,7 +404,9 @@ export function networkView(graph, xy, { href = () => null, open = null, today =
     draw();
   }
   if (typeof ResizeObserver === "function") new ResizeObserver(resize).observe(stage);
-  if (typeof matchMedia === "function") matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { readColours(); renderLegend(); uploadColours(); draw(); });
+  const recolour = () => { readColours(); renderLegend(); uploadColours(); draw(); };
+  if (typeof matchMedia === "function") matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", recolour);
+  if (typeof addEventListener === "function") addEventListener("termloom-theme", recolour); // the theme switch
   requestAnimationFrame(() => { readColours(); renderLegend(); resize(); uploadColours(); draw(); });
   root.netState = () => ({ selected, browsing, view: { ...view }, mode, webgl: !!glState });
   root.netPaint = paint;

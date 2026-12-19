@@ -7,6 +7,11 @@ when they do.
 
 ### Added
 
+- **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,
+  as before; *System · Light · Dark* at the bottom of every page of the website, or *dark mode* and *light
+  mode* in the editor's ⌘K, choose one. Your browser remembers it, for the website and its editor alike, and
+  applies it before the page is drawn, without a flash of the other. Form controls and scroll bars now follow
+  the theme too.
 - **New module.** The last card under *Modules* in the editor's Workspace, and *New module…* in the command
   palette, start a module: its name, identifier, what it covers, stage and steward. In `termloom edit` it is
   made as `termloom add-module` makes it, with `CODEOWNERS` written again; on the website, where the modules

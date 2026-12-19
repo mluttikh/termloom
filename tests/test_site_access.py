@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from termloom.article_site import INLINE_SCRIPT
 from termloom.config import load_config
 from termloom.project import load_project
 from termloom.site import SiteBuilder
@@ -177,7 +178,7 @@ def test_without_javascript_feedback_goes_to_github(sites):
     assert 'data-fb-open="comment"' in page  # the form, with JavaScript
     assert re.search(r'<div class="no-js">.*?href="https://github\.com/[^"]+/issues/new\?', page, re.DOTALL)  # and without
     assert "html:not(.js) .js-only" in CSS.read_text(encoding="utf-8")
-    assert '<script>document.documentElement.classList.add("js")</script>' in page
+    assert f"<script>{INLINE_SCRIPT}</script>" in page  # adds .js
 
 
 def test_an_entity_page_is_all_there_without_javascript(sites):
@@ -187,3 +188,20 @@ def test_an_entity_page_is_all_there_without_javascript(sites):
     assert "Pallet" in next(n for n in article.walk() if n.tag == "h1").text()
     assert "Euro pallet" in text  # a narrower term, in the page itself
     assert any(n.tag == "a" and n.attrs.get("href") == "../c/euro-pallet.html" for n in article.walk())
+
+
+def test_the_theme_switch_is_in_the_footer_and_needs_javascript(sites):
+    page = Tree((sites[0] / "c" / "pallet.html").read_text(encoding="utf-8")).root
+    switch = next(n for n in page.walk() if "theme-switch" in n.classes())
+    assert "js-only" in switch.classes() and switch.attrs.get("role") == "group"
+    assert any(n.tag == "footer" for n in switch.up())
+    choices = [(b.attrs["data-theme-choice"], b.text()) for b in switch.walk() if b.tag == "button"]
+    assert choices == [("", "System"), ("light", "Light"), ("dark", "Dark")]
+    head = (sites[0] / "c" / "pallet.html").read_text(encoding="utf-8").split("</head>")[0]
+    assert head.index("assets/style.css") < head.index("<script>(function ()")  # after the stylesheet it reads
+
+
+def test_the_editor_has_the_same_theme_script():
+    editor = (Path(__file__).parent.parent / "src" / "termloom" / "editor" / "index.html").read_text(encoding="utf-8")
+    assert f"<script>{INLINE_SCRIPT}</script>" in editor
+    assert editor.index('href="editor.css"') < editor.index("<script>(function ()")

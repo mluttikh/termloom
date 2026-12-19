@@ -610,6 +610,10 @@ several broader ones. The tree stays quick with tens of thousands of terms.
 | `E` | Edit the page you're reading |
 | `?` | Show the shortcuts |
 
+**Light or dark.** The editor follows your computer's light or dark mode. Type *dark mode* or
+*light mode* in ⌘K to choose one, or choose *System · Light · Dark* at the bottom of a page of the
+website; your browser remembers it for both. (`termloom edit` on your computer keeps a choice of its own.)
+
 **The Turtle of a term or class.** *Technical details* at the bottom of a form (or *Show the Turtle*
 in ⌘K) shows its file as it will be saved, updated while you type. It is read-only; change the
 file itself for anything the form can't do. Above it, for a term, *Other facts* lists what the file says

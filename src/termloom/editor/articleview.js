@@ -8,7 +8,7 @@
 // On this computer the snapshot has the articles' texts; on the website only their index, and a text is read when its
 // article is opened (design D13).
 
-import { $, h, toast, notice, failed, day } from "./ui.js";
+import { $, h, toast, notice, failed, day, darkTheme } from "./ui.js";
 import { blobSha, ConflictError, articleFile, isPicture } from "./backends.js";
 import { rank } from "./find.js";
 import { articlesHtml } from "./page.js";
@@ -156,7 +156,7 @@ function drawDiagrams(box) {
     const s = h("script", { src: m.src });
     if (m.sri) { s.integrity = m.sri; s.crossOrigin = "anonymous"; }
     s.onload = () => {
-      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: darkTheme() ? "dark" : "default" });
       resolve(window.mermaid);
     };
     s.onerror = () => { mermaidLoad = null; reject(new Error("Mermaid couldn't be loaded")); };

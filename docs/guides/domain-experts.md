@@ -23,6 +23,10 @@ their editor. A term's **status** says how settled it is:
 | Approved | Agreed; use it. |
 | Deprecated | Don't use it any more; the page links the term to use instead, if there is one. |
 
+**Light or dark.** The website follows your computer's light or dark mode. To choose one for this
+website, use *System · Light · Dark* at the bottom of any page; your browser remembers it, and the
+editor uses the same choice.
+
 ## Giving feedback
 
 Every term page has two buttons, on the right (on a phone: below the page; the line *Is this right?* under

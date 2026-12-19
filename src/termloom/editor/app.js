@@ -3984,6 +3984,12 @@ function actions() {
   add("Filter the tree in the sidebar", () => $("#ed-search").focus());
   for (const m of S.modules) if (m.id !== module) add(`Go to module ${m.title}`, () => go(`module=${m.id}`));
   add("Keyboard shortcuts", showShortcuts, "?");
+  if (window.termloomTheme && !window.termloomTheme.locked) {
+    const theme = window.termloomTheme();
+    add("Theme: light mode", () => window.termloomTheme("light"), "", theme !== "light");
+    add("Theme: dark mode", () => window.termloomTheme("dark"), "", theme !== "dark");
+    add("Theme: light or dark mode as your computer is set", () => window.termloomTheme(""), "", theme !== "");
+  }
   add("Sign in", () => go("signin"), "", !B && S.mode !== "local");
   return list;
 }

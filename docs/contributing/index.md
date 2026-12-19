@@ -216,13 +216,16 @@ them in the browser, loading only the files a search needs. `assets/search.js` i
 the search also works from disk. Tested in `tests/js/sitesearch.test.mjs`, including that it ranks as
 the Finder does.
 
-The website must work without JavaScript and be accessible. A one-line script in `base.html` adds the
-class `js` to the page; controls that need JavaScript have the class `js-only` (hidden without it), and
-their fallbacks `no-js` (links to GitHub's forms instead of the feedback form). `tests/test_site_access.py`
-checks every page of the demo's website: what a browser without JavaScript would show, the checks of
-Lighthouse's accessibility audit that can be made on HTML (names for links, buttons and fields, a
-language and title, unique ids, headings in order, lists, images) and the contrast of every colour in
-`style.css`, in light and dark mode.
+The website must work without JavaScript and be accessible. A short script in `base.html` (the same in the
+editor's `index.html`: `INLINE_SCRIPT` in `article_site.py`) adds the class `js` to the page; controls that
+need JavaScript have the class `js-only` (hidden without it), and their fallbacks `no-js` (links to GitHub's
+forms instead of the feedback form). The same script applies the theme chosen with the switch, before the
+page is drawn, by turning the stylesheets' `@media (prefers-color-scheme: dark)` blocks on or off: write dark
+colours in such blocks, and a picture drawn in a canvas listens for the `termloom-theme` event.
+`tests/test_site_access.py` checks every page of the demo's website: what a browser without JavaScript would
+show, and the checks of Lighthouse's accessibility audit that can be made on HTML (names for links, buttons
+and fields, a language and title, unique ids, headings in order, lists, images). `tests/test_contrast.py`
+checks the contrast of every colour in `style.css` and `editor.css`, in light and dark mode.
 
 ### Style
 

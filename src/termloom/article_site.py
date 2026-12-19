@@ -36,8 +36,46 @@ MERMAID_CDN = f"https://cdn.jsdelivr.net/npm/mermaid@{MERMAID_VERSION}/dist/merm
 MERMAID_SRI = "sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO"
 KATEX = Path(__file__).parent / "templates" / "site" / "katex"  # scripts/vendor_js.py writes it
 BATCH = 200  # article pages rendered per call of the page engine
-# base.html's one inline script, allowed on article pages by its hash.
-INLINE_SCRIPT = 'document.documentElement.classList.add("js")'
+# The one inline script of the website's pages (base.html) and the editor (editor/index.html), allowed on article
+# pages by its hash. It runs after the stylesheets and before the page is drawn: it marks that JavaScript runs
+# (.js-only controls), and applies a theme chosen with the switch (localStorage "termloom-theme": light or dark;
+# none follows the computer) by turning the stylesheets' dark-mode blocks on or off, so there is no flash of
+# the other theme. window.termloomTheme(theme) changes it ("" for the computer's) and returns the one in use;
+# pictures drawn in a canvas listen for the "termloom-theme" event. Where the browser doesn't let scripts read the
+# stylesheets (Chrome, for a website opened from its files), the switch is hidden and the computer's theme is used.
+INLINE_SCRIPT = """(function () {
+  var root = document.documentElement, dark = [], locked = false;
+  root.classList.add("js");
+  for (var i = 0; i < document.styleSheets.length; i++) {
+    var sheet = document.styleSheets[i], rules;
+    try { rules = sheet.cssRules; } catch (e) { locked = locked || /(style|editor)\\.css/.test(sheet.href); continue; }
+    for (var j = 0; j < rules.length; j++) {
+      var m = rules[j].media;
+      if (m && /prefers-color-scheme:\\s*dark/.test(m.mediaText)) dark.push([m, m.mediaText]);
+    }
+  }
+  function apply() {
+    var t;
+    try { t = localStorage.getItem("termloom-theme"); } catch (e) {}
+    if (locked || (t !== "light" && t !== "dark")) t = "";
+    dark.forEach(function (d) { d[0].mediaText = t ? (t === "dark" ? "all" : "not all") : d[1]; });
+    if (t) root.setAttribute("data-theme", t); else root.removeAttribute("data-theme");
+    root.style.colorScheme = t;
+    return t;
+  }
+  window.termloomTheme = function (theme) {
+    if (theme === undefined) return apply();
+    try { if (theme) localStorage.setItem("termloom-theme", theme); else localStorage.removeItem("termloom-theme"); } catch (e) {}
+    theme = apply();
+    dispatchEvent(new Event("termloom-theme"));
+    return theme;
+  };
+  window.termloomTheme.locked = locked; /* pages opened from a file: the browser keeps their rules from scripts */
+  addEventListener("storage", function (e) {
+    if (e.key === "termloom-theme") { apply(); dispatchEvent(new Event("termloom-theme")); }
+  });
+  apply();
+})();"""
 
 
 def _iso_day(iso: str) -> str:
