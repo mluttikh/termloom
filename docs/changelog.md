@@ -31,6 +31,12 @@ when they do.
 
 ### Changed
 
+- **Plainer names in the editor.** Workspace queues: *On their own* is now **Not linked to other terms**, and
+  *Not ready for AI* is **Missing details for data and AI**; *Problems by rule* is **Problems, by kind**. On a
+  class's form, *Full definition* is **Full definition (equivalent class)**, *Identity* is **Keys** (all it
+  holds), and *Checks on data* is **Checks on data (SHACL)**. What a file says that a form has no field for is
+  **Other facts** on every form, as on the website (it was *Also in the file*). The contributing guide has a
+  [voice chart](contributing/index.md#voice) and the word list, and a test keeps the old names out.
 - **The editor says where your changes go once.** On your computer, the yellow band *Changes are saved to the
   files in your project folder* and the same sentence on the Workspace are gone: the top bar says *Your files*,
   or *Your files · 3 not committed*, with *How to publish* beside it. The yellow top bar stays for what needs

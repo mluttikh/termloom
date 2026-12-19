@@ -36,7 +36,7 @@ ready only when every term in it is.
   `--format markdown` gives a table, `--format json` the checks that each term, class and property misses.
 - **Editor**: each module's page shows its score and, per check, how many miss it. Each number opens
   **Find and filter** showing them; the filter *Ready for AI* is there too, and the Workspace has a queue
-  *Not ready for AI*.
+  *Missing details for data and AI*.
 - **Website**: each module's *How far it is* page has a panel *Ready for data and AI* with the same checks; each number
   opens Find and filter in the website's editor. It also lists the module's branches (each top term with
   everything below it) and how many terms in each aren't ready. The home page shows the project's score,

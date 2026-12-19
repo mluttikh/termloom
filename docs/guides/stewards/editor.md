@@ -141,9 +141,9 @@ These are suggestions: they never stop you saving.
 The editor opens on the **Workspace**: what needs doing in the project, each with a count, worked
 out from the files as they are now, with your changes:
 
-- **Errors to fix** and **Warnings**, and under *Problems by rule* the same grouped by rule;
+- **Errors to fix** and **Warnings**, and under *Problems, by kind* the same grouped by rule;
 - **No definition yet**: terms, classes and properties without a definition;
-- **On their own**: terms and classes with no broader and no narrower ones;
+- **Not linked to other terms**: terms and classes with no broader and no narrower ones;
 - **Drafts**, **Open feedback**, **Your changes**;
 - **No name in** each other language, when the project has several.
 
@@ -309,7 +309,7 @@ A scope note can be given in every language: *Other languages* has a *Scope* fie
 page shows every definition and scope note, numbered or as a list when there is more than one.
 
 Statements the form has no field for, such as a definition with a source of its own (a blank node), are
-listed in words under **Also in the file**. They are saved as they are; change them in the file.
+listed in words under **Other facts**. They are saved as they are; change them in the file.
 
 ## Search-only names
 
@@ -443,7 +443,7 @@ shows the module's classes as a tree and its properties as a list. They have for
   value must fit the property, so a date looks like `2026-12-06`. The properties meant for its
   classes are offered first.
 
-A class's form also has **Checks on data**: what data about its members must contain to be accepted,
+A class's form also has **Checks on data (SHACL)**: what data about its members must contain to be accepted,
 such as *tracking number: at least 1, at most 1, text*, with a pattern and a message under *More*.
 *Start from the rules* drafts them from the class's rules. They are saved as SHACL rules in `shapes/`;
 see [Checks on data for a class](../engineers/shacl.md#checks-on-data-for-a-class).
@@ -452,7 +452,7 @@ Both have other names and a comment, besides the name and definition.
 
 **Files written elsewhere.** Ontologies made in Protégé or another tool often say more than the form
 has fields for: a full definition (`owl:equivalentClass` with an expression), keys, property chains,
-a second comment. The form lists those under **Also in the file**, in words, and saves them as they
+a second comment. The form lists those under **Other facts**, in words, and saves them as they
 are; you can remove them, but change them in the file or in an ontology tool. Saving changes only what
 you changed. Names may be `rdfs:label` or, the SKOS way, `skos:prefLabel` with `skos:altLabel`; the
 editor keeps whichever the file uses. A problem that was already in the file, such as a reference to a
@@ -644,4 +644,4 @@ or annotation properties and axioms about several classes at once (such as
 `owl:AllDisjointClasses` in a module's `_ontology.ttl`, which the class's form shows): change those in the files or in
 [Protégé](../engineers/protege.md). Of the SHACL rules, the editor changes only a class's checks on
 data; change the vocabulary's own rules in `shapes/`. Statements the form doesn't show, such as notes or blank nodes written by
-hand, are kept as they are when you save, and listed under [Also in the file](#more-than-one-in-a-language).
+hand, are kept as they are when you save, and listed under [Other facts](#more-than-one-in-a-language).

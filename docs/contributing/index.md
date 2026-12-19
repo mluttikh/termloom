@@ -237,6 +237,21 @@ checks the contrast of every colour in `style.css` and `editor.css`, in light an
 - A change that people notice comes with a line in the [changelog](../changelog.md) and an update to the
   pages it affects.
 
+## Voice
+
+The editor and the website speak to two groups: domain experts, who know the business and not RDF, and
+stewards and modellers, who know both. Four rules keep the words the same everywhere:
+
+| Rule | Means | For example |
+| --- | --- | --- |
+| Calm | Say a state once, in its place; raise your voice only when something needs doing. | *Your files* in the top bar, not a banner on every page |
+| Plain for domain experts | Everyday words on the website, the Workspace and the term form; no in-house names. | *Not linked to other terms*, not *orphans* |
+| Precise where it matters | On the class and property forms, the standard word, explained in a sentence under it. | *Full definition (equivalent class)*, *Checks on data (SHACL)* |
+| Honest about what is published | Say whether a change is saved, a draft, in review or published, and what happens next. | *Your files · 3 not committed* |
+
+Write labels in sentence case, headings that say what is below them, and messages that say what
+happened and what to do: *Could not save: the file was changed elsewhere. Reload and try again.*
+
 ## One name per thing
 
 The editor and the website call each thing by one name, so people learn it once. Use these names in
@@ -252,6 +267,11 @@ buttons, headings, messages and the guides; `tests/test_words.py` fails when an 
 | Suggest a change | Suggest an edit, Propose a change |
 | Ask or comment | Give feedback, Leave feedback |
 | More actions | More…, Other actions |
+| Not linked to other terms (a Workspace queue) | On their own |
+| Missing details for data and AI (a Workspace queue) | Not ready for AI |
+| Problems, by kind | Problems by rule |
+| Other facts (what a file says that a form has no field for) | Also in the file |
+| Keys (on a class's form) | Identity |
 
 ## Releasing termloom
 

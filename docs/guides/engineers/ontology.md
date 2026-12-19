@@ -169,7 +169,7 @@ termloom add-class --module beans --label "Region-labelled bean" \
 termloom validate
 ```
 
-In the editor, **Full definition** on a class's form builds one with the same rows and groups as rules.
+In the editor, **Full definition (equivalent class)** on a class's form builds one with the same rows and groups as rules.
 Use full definitions with care: anything that fits is counted as a member, also by accident.
 
 ## Keys, and kinds without overlap

@@ -131,10 +131,10 @@ const HELP = {
   Status: "concepts/statuses/",
   "Place among the classes": "guides/engineers/ontology/#add-classes-for-your-terms",
   Rules: "guides/engineers/ontology/#add-rules",
-  "Full definition": "guides/engineers/ontology/#full-definitions",
-  Identity: "guides/engineers/ontology/#keys-and-kinds-without-overlap",
+  "Full definition (equivalent class)": "guides/engineers/ontology/#full-definitions",
+  Keys: "guides/engineers/ontology/#keys-and-kinds-without-overlap",
   Individuals: "guides/engineers/ontology/#add-individuals",
-  "Checks on data": "guides/engineers/shacl/",
+  "Checks on data (SHACL)": "guides/engineers/shacl/",
   Workspace: "guides/stewards/editor/#the-workspace",
   "Rules for terms": "guides/stewards/rules-for-terms/",
   "On your computer": "guides/stewards/editor/#on-your-computer", // the top bar's "How to publish"
@@ -930,7 +930,7 @@ function aiReadinessSection(id, ai) {
   return h("section", { class: "ed-section" },
     h("h2", {}, `Ready for data and AI: ${pct(m.score)}`),
     h("p", {}, `${m.ready} of ${m.total} terms, classes and properties pass every check`,
-      ...(notReady ? [" (", link("", notReady, "not ready for AI"), " don't)."] : ["."])),
+      ...(notReady ? [" (", link("", notReady, "missing details for data and AI"), " don't)."] : ["."])),
     h("ul", { class: "checks" }, ai.checks.map((c) => {
       const n = m.gaps[c.key];
       return h("li", { class: n ? "todo" : "ok" }, h("span", { class: "mark", "aria-hidden": "true" }, n ? "✗" : "✓"), c.text,
@@ -1350,7 +1350,7 @@ function renderWelcome() {
     todo.removeAttribute("aria-busy");
     todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card), ...articleTodo(),
       ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
-    byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems by rule (${rq.length})`),
+    byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems, by kind (${rq.length})`),
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),
         h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`))))) : "");
     drawSavedViews(saved, rows);
@@ -2638,7 +2638,7 @@ function termSummaries(form, lang, others) {
     "Used by": () => "where it is used: check before changing what it means",
     "Other languages": () => others.map((l) => (has(form.labels[l]) ? l : `${l} missing`)).join(" · "),
     "Links to other vocabularies": () => (form.links.length ? plural(form.links.length, "link") : "none"),
-    "Also in the file": () => plural(form.kept.length, "statement"),
+    "Other facts": () => plural(form.kept.length, "statement"),
   };
 }
 
@@ -2647,7 +2647,7 @@ function itemSummaries(form, others) {
   const has = (x) => (x || "").trim() !== "";
   return {
     "Other languages": () => others.map((l) => (has(form.labels[l]) ? l || "no language" : `${l || "no language"} missing`)).join(" · "),
-    "Also in the file": () => plural(form.kept.length, "statement"),
+    "Other facts": () => plural(form.kept.length, "statement"),
     Individuals: () => "its members",
   };
 }
@@ -3167,7 +3167,7 @@ function keptWords([, p, o], triples) {
 }
 function keptSection(form, triples) {
   if (!form.kept || !form.kept.length) return null;
-  return h("section", { class: "ed-section" }, h("h2", {}, "Also in the file"),
+  return h("section", { class: "ed-section" }, h("h2", {}, "Other facts"),
     h("p", { class: "ed-hint" }, "Statements this form has no field for, in words. They are saved as they are; change them in the file."),
     h("ul", { class: "ed-kept" }, form.kept.map((k) => h("li", {}, keptWords(k, triples)))));
 }
@@ -4334,7 +4334,7 @@ function renderItemForm() {
       field("Never overlaps with", "Classes that can't share a member with this one: nothing is both.", picker(form, "disjoint", { ro, source: SOURCES.class }), "disjoint"),
       disjointGroups(form.iri),
       divisionsField(form, name)));
-    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Full definition"),
+    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Full definition (equivalent class)"),
       h("p", { class: "ed-hint" }, `What makes something ${name ? `a ${name}` : "a member"}, and nothing else: for example, "Vehicle and has driver: at least one Person". `
         + "A reasoner then counts everything that fits as a member, even if nobody said so."),
       definedBox,
@@ -4345,7 +4345,7 @@ function renderItemForm() {
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.rules.push(newRule()); drawRules(); markDirty(); } }, "+ Add rule"),
       inherited.length ? h("div", { class: "ed-inherited" }, h("h3", {}, "From broader classes"),
         h("ul", {}, inherited.map(([owner, words]) => h("li", {}, words, h("span", { class: "muted small" }, " · from ", h("a", { href: itemHref(owner) }, O.name(owner))))))) : null));
-    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Identity"), keysField(form, name)));
+    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Keys"), keysField(form, name)));
     if (form.checks) sections.push(checksSection(form, ro, name));
     const members = form.iri ? O.membersOf(form.iri) : [];
     if (members.length || (!form.isNew && canWrite)) {
@@ -4407,7 +4407,7 @@ function renderItemForm() {
     const drawKept = () => list.replaceChildren(...form.kept.map((k, i) => h("li", {}, h("span", {}, k.words),
       ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove: ${k.words}`, onclick: () => { form.kept.splice(i, 1); drawKept(); markDirty(); } }, "Remove"))));
     drawKept();
-    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Also in the file"),
+    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Other facts"),
       h("p", { class: "ed-hint" }, `Statements this form has no field for, in words. They are saved as they are; change them in the file or in an ontology tool.`),
       list));
   }
@@ -4793,7 +4793,7 @@ function exprText(holder, key, { ro, changed }) {
     h("p", { class: "ed-hint" }, "Use and, or, not, some, only, value, min, max, exactly, and brackets. Write names as identifiers (hasDriver), prefix:name, or 'in quotes'."));
 }
 
-/** "Checks on data": the SHACL property shapes of the class, a row each. Unlike rules (what is true of every
+/** "Checks on data (SHACL)": the SHACL property shapes of the class, a row each. Unlike rules (what is true of every
  * member, which a reasoner uses), checks say what data must contain to be accepted. */
 function checksSection(form, ro, name) {
   const box = h("div", { class: "ed-checklist", dataset: { field: "checks" } });
@@ -4811,7 +4811,7 @@ function checksSection(form, ro, name) {
   } }, "Start from the rules");
   draw();
   const where = form.checks.path || `${SHP.dirs[0]}/${editor.id || "…"}.ttl`;
-  return h("section", { class: "ed-section" }, h("h2", {}, "Checks on data"),
+  return h("section", { class: "ed-section" }, h("h2", {}, "Checks on data (SHACL)"),
     h("p", { class: "ed-hint" }, `What data about a ${name || "member"} must contain to be accepted, for example "tracking number: exactly 1, text". `
       + `Rules say what is true; checks catch mistakes in data. They are SHACL rules, saved in ${where}.`),
     box,

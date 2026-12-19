@@ -502,7 +502,7 @@ class SiteBuilder:
         branches = [b for b in branches if b["ref"].iri in ai["assessed"] or b["missing"]]
         return {"score": m["score"], "ready": m["ready"], "total": m["total"], "complete": m["complete"],
                 "checks": checks, "branches": branches, "minimum": ai.get("minimum"),
-                "all": link([c["key"] for c in ai["checks"] if not c.get("module")], "not ready for AI")
+                "all": link([c["key"] for c in ai["checks"] if not c.get("module")], "missing details for data and AI")
                 if m["ready"] < m["total"] else ""}
 
     def write_ai_readiness(self, ai: dict) -> None:

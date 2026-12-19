@@ -256,7 +256,7 @@ export function networkView(graph, xy, { href = () => null, open = null, today =
       let ax = Infinity, ay = Infinity;
       for (const i of apart) { ax = Math.min(ax, xy[2 * i]); ay = Math.min(ay, xy[2 * i + 1]); }
       const alone = apart.every((i) => graph.flags[i] & ALONE);
-      label(alone ? "On their own" : "Not linked to the rest", sx(ax) - 4, sy(ay) - 22, { bold: true }); // clear of the first name
+      label(alone ? "Not linked to others" : "Not linked to the rest", sx(ax) - 4, sy(ay) - 22, { bold: true }); // clear of the first name
     }
     const fit = fitView().k;
     if (view.k < fit * 1.6 && graph.modules.length > 1) {
@@ -391,7 +391,7 @@ export function networkView(graph, xy, { href = () => null, open = null, today =
   };
   const all = [...Array(n).keys()];
   words.append(...[el("h2", {}, "What needs attention, in words"),
-    listOf("On their own: no connections to the others", all.filter((i) => graph.flags[i] & ALONE)) || el("p", { class: "small" }, "Every one is connected to another."),
+    listOf("Not linked to others: no connections to the rest", all.filter((i) => graph.flags[i] & ALONE)) || el("p", { class: "small" }, "Every one is connected to another."),
     listOf("Without a definition", all.filter((i) => graph.flags[i] & NO_DEFINITION)),
     listOf("Not approved yet", all.filter((i) => graph.flags[i] & DRAFT))].filter(Boolean));
 

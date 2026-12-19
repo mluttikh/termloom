@@ -12,6 +12,7 @@ OLD = [
     r"Table of all terms", r"Board by status", r"[Mm]ap to another vocabulary", r"[Gg]raph of the classes",
     r"Suggest an edit", r"Propose a change", r"Give feedback", r"Leave feedback", r"Other actions",
     r'label\("Also called"', r">Also called<", r"<th>Synonyms</th>",
+    r"On their own", r"[Nn]ot ready for AI", r"Problems by rule", r"Also in the file", r'"Identity"',
 ]
 
 
