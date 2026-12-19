@@ -4,6 +4,7 @@
     uv run --group screens python scripts/screens.py --shots         # only the screenshots
     uv run --group screens python scripts/screens.py --check         # only the check
     uv run --group screens python scripts/screens.py --only term-page,quick-add
+    uv run --group screens python scripts/screens.py --out /tmp/screens   # elsewhere: as CI does
 
 Screenshots: the demo project (examples/acme-logistics) is copied to a temporary folder and given one
 commit on a fixed date, so the pages show the same dates each run. Its website is built and served,
@@ -13,12 +14,14 @@ so a changed screen can't leave a picture pointing at nothing. The numbers are e
 page under each picture; the run prints them.
 
 The check: the same pages, and the same pages for a copy with a module of 5,000 terms, are looked
-over for text wider than its box (a count that runs into the words beside it) and for pages wider
-than the window. It fails when it finds any.
+over for text wider than its box (a count that runs into the words beside it), for pages wider than
+the window, and for text too faint on what is behind it (WCAG 2 contrast, as the browser draws it). It
+opens them in a laptop window and a 360px phone (the website only), in the light and the dark theme,
+and fails when it finds anything. CI runs it on every push.
 
 Uses Google Chrome when it is installed, otherwise Playwright's own Chromium (install it once with
-`uv run --group screens playwright install chromium`). Run it before a release; the pictures are
-committed with the docs.
+`uv run --group screens playwright install chromium`). Run the screenshots when a screen changes; the
+pictures are committed with the docs.
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "examples" / "acme-logistics"
 OUT = ROOT / "docs" / "assets" / "screens"
 WINDOW = {"width": 1280, "height": 800}
+PHONE = 360  # the narrowest phone the check opens the website on
 SCALE = 2  # sharp on high-resolution screens; the docs show them at most 800 pixels wide
 
 
@@ -128,7 +132,8 @@ SHOTS = [
 CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "progress.html",
               "reviews.html", "map.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
-                "#term={term}&read", "#map={module}", "#articles={module}", "#articletodo"]
+                "#term={term}&read", "#map={module}", "#articles={module}", "#articletodo",
+                "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
 
 CALLOUTS_JS = """(items) => {
   document.querySelectorAll('.tl-callout').forEach((e) => e.remove());
@@ -180,6 +185,64 @@ OVERFLOW_JS = """() => {
   }
   if (document.documentElement.scrollWidth > innerWidth + 1) found.push(`the page is ${document.documentElement.scrollWidth}px wide in a ${innerWidth}px window`);
   return found.slice(0, 10);
+}"""
+
+
+# Text that is too faint on what is behind it, as the browser draws it: the colours the stylesheets give
+# and those scripts and inline styles set (tests/test_contrast.py reads the stylesheets only). WCAG 2:
+# 4.5:1, or 3:1 for large text (24px, or 18.66px bold). Text over a picture or a gradient, inside an SVG,
+# in a disabled control or visually hidden is left out.
+CONTRAST_JS = """() => {
+  const rgba = (c) => {
+    let m = c.match(/^rgba?\\(([\\d.]+),? ([\\d.]+),? ([\\d.]+)(?:,? \\/? ?([\\d.]+%?))?\\)$/);
+    if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4]];
+    m = c.match(/^color\\(srgb ([\\d.e-]+) ([\\d.e-]+) ([\\d.e-]+)(?: \\/ ([\\d.]+))?\\)$/);
+    if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+    return null;
+  };
+  const over = (top, under) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a)).concat(1); };
+  const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  // What is behind an element: its own background and its ancestors', laid over each other; null when a
+  // picture or gradient is among them, or a colour that can't be read.
+  const behind = (el) => {
+    const layers = [];
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.backgroundImage !== 'none') return null;
+      const c = rgba(s.backgroundColor);
+      if (!c) return null;
+      if (c[3] > 0) layers.push(c);
+      if (c[3] >= 1) break;
+    }
+    let base = matchMedia('(prefers-color-scheme: dark)').matches && !layers.some((l) => l[3] >= 1) ? [0, 0, 0, 1] : [255, 255, 255, 1];
+    for (const l of layers.reverse()) base = over(l, base);
+    return base;
+  };
+  const found = new Map();
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('svg, .tl-callout, [hidden], dialog:not([open]), [aria-hidden=true], :disabled, [aria-disabled=true]')) continue;
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) continue;
+    const s = getComputedStyle(el);
+    if (s.visibility !== 'visible' || s.display === 'none') continue;
+    let op = 1; for (let a = el; a; a = a.parentElement) op *= +getComputedStyle(a).opacity;
+    if (op === 0) continue;
+    const bg = behind(el), fg0 = rgba(s.color);
+    if (!bg || !fg0) continue;
+    const fg = over([fg0[0], fg0[1], fg0[2], fg0[3] * op], bg);
+    const [l1, l2] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+    const ratio = (l1 + 0.05) / (l2 + 0.05);
+    const size = parseFloat(s.fontSize), bold = +s.fontWeight >= 700;
+    const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+    if (ratio + 0.005 >= need) continue;
+    const name = el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).join('.') : '');
+    const key = `${name} ${hex(fg)} ${hex(bg)}`;
+    if (!found.has(key)) found.set(key, `${name}: "${el.textContent.trim().slice(0, 30)}" is ${ratio.toFixed(2)}:1, needs ${need}:1 (${hex(fg)} on ${hex(bg)})`);
+  }
+  return [...found.values()].slice(0, 10);
 }"""
 
 
@@ -301,7 +364,7 @@ def settle(page) -> None:
     page.wait_for_timeout(300)
 
 
-def take(ctx, servers: Servers, shot: Shot) -> None:
+def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
     page = ctx.new_page()
     page.goto(servers.url("site" if shot.where == "site-editor" else shot.where, shot.path))
     page.wait_for_selector(shot.ready, timeout=30000)
@@ -313,7 +376,7 @@ def take(ctx, servers: Servers, shot: Shot) -> None:
                                           for i, c in enumerate(shot.callouts)])
     if missing:
         sys.exit(f"{shot.name}: no element for callout {', '.join(missing)}; update SHOTS in scripts/screens.py")
-    target = OUT / f"{shot.name}.png"
+    target = out / f"{shot.name}.png"
     if shot.clip:
         box = page.locator(shot.clip).first.bounding_box()
         scroll = page.evaluate("() => [scrollX, scrollY]")
@@ -324,15 +387,15 @@ def take(ctx, servers: Servers, shot: Shot) -> None:
     else:
         page.screenshot(path=str(target))
     page.close()
-    print(f"  {target.relative_to(ROOT)} ({target.stat().st_size // 1024} KB)")
+    print(f"  {target.relative_to(ROOT) if target.is_relative_to(ROOT) else target} ({target.stat().st_size // 1024} KB)")
     print(f"    alt: {shot.alt}")
     for i, c in enumerate(shot.callouts):
         print(f"    {i + 1}. {c[1]}")
 
 
-def check(ctx, servers: Servers, module: str, term: str, width: int) -> list[str]:
-    """What overflows on the check's pages, in a window `width` wide (below 600: the website only, as on a
-    phone; the editor is made for bigger screens)."""
+def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light") -> list[str]:
+    """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
+    the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme."""
     problems = []
     pages = [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
     if width >= 600:
@@ -347,6 +410,7 @@ def check(ctx, servers: Servers, module: str, term: str, width: int) -> list[str
     for where, path in pages:
         errors.clear()
         t0 = time.time()
+        path, _, key = path.partition(" ")
         page.goto(servers.url(where, path))
         if where == "editor":
             try:
@@ -358,10 +422,18 @@ def check(ctx, servers: Servers, module: str, term: str, width: int) -> list[str
                                 + (f"; still waiting for {', '.join(sorted(u.split('/edit/')[-1] for u in pending))}" if pending else ""))
                 continue
         settle(page)
+        if key:
+            page.keyboard.press(key)
+            page.wait_for_selector("dialog[open]", timeout=5000)
+            page.wait_for_timeout(300)
+            path += f" then {key}"
         if time.time() - t0 > 10:
             print(f"  {where} {path}: {time.time() - t0:.0f} s")
+        at = f"{where} {path} ({width}px, {theme})"
         for p in page.evaluate(OVERFLOW_JS):
-            problems.append(f"{where} {path} ({width}px): {p}")
+            problems.append(f"{at}: {p}")
+        for p in page.evaluate(CONTRAST_JS):
+            problems.append(f"{at}: too faint: {p}")
     page.close()
     return problems
 
@@ -371,6 +443,7 @@ def main() -> int:
     ap.add_argument("--shots", action="store_true", help="only the screenshots")
     ap.add_argument("--check", action="store_true", help="only the check")
     ap.add_argument("--only", help="screenshots with these names, separated by commas")
+    ap.add_argument("--out", type=Path, default=OUT, help="where the screenshots go (default docs/assets/screens)")
     ap.add_argument("--big", type=int, default=5000, help="terms in the big module of the check (default 5000)")
     args = ap.parse_args()
     from playwright.sync_api import sync_playwright
@@ -387,9 +460,9 @@ def main() -> int:
             try:
                 ctx = b.new_context(viewport=WINDOW, device_scale_factor=SCALE, color_scheme="light",
                                     reduced_motion="reduce", locale="en-GB")
-                OUT.mkdir(parents=True, exist_ok=True)
+                args.out.mkdir(parents=True, exist_ok=True)
                 for shot in shots:
-                    take(ctx, servers, shot)
+                    take(ctx, servers, shot, args.out.resolve())
                 ctx.close()
             finally:
                 servers.close()
@@ -404,9 +477,11 @@ def main() -> int:
                     term = sorted(f.stem for f in (project / "vocab" / module).glob("b-*.ttl"))[0]
                 servers = Servers(project, where)
                 try:
-                    for width in (WINDOW["width"], 390):  # a laptop, and a phone (the website only)
-                        ctx = b.new_context(viewport={"width": width, "height": 800}, color_scheme="light")
-                        problems += check(ctx, servers, module, term, width)
+                    # A laptop and a small phone (the website only), light and dark; the big module light only.
+                    passes = [(w, t) for w in (WINDOW["width"], PHONE) for t in ("light", "dark") if not big or t == "light"]
+                    for width, theme in passes:
+                        ctx = b.new_context(viewport={"width": width, "height": 800}, color_scheme=theme)
+                        problems += check(ctx, servers, module, term, width, theme)
                         ctx.close()
                 finally:
                     servers.close()
@@ -417,7 +492,7 @@ def main() -> int:
             print("  " + line)
         return 1
     if not args.shots:
-        print("No text runs out of its box.")
+        print("No text runs out of its box or is too faint to read.")
     return 0
 
 

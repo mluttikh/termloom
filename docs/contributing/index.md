@@ -50,10 +50,19 @@ nothing, the script stops and says which; update `SHOTS` and the words under the
 It uses Google Chrome when installed, otherwise run `uv run --group screens playwright install
 chromium` once. Run it before a release and commit the pictures that changed.
 
-The same script, with `--check`, opens the website's and the editor's main pages for the demo and for
-a copy with a module of 5,000 terms, on a laptop-sized window and (the website) a phone-sized one, and
-fails when text is wider than its box, such as a count running into the words beside it, or a page
-is wider than the window. Run it after changing how a page looks.
+The same script, with `--check`, opens the website's and the editor's main pages (and the editor's
+*+ New term* panel and ⌘K palette) for the demo and for a copy with a module of 5,000 terms, in a
+laptop-sized window and, for the website, a 360px phone, in the light and the dark theme. It fails when
+text is wider than its box, such as a count running into the words beside it, when a page is wider
+than the window, or when text is too faint on what is behind it (WCAG 2: 4.5:1, 3:1 for large text),
+as the browser draws it, so colours set by scripts count too. `tests/test_contrast.py` checks the
+stylesheets' colour pairs without a browser.
+
+CI runs the whole script on every push (the `screens` job, on Linux with Playwright's Chromium), with
+`--out` so the docs' pictures are left alone: a mark that points at nothing, overflow or faint text
+fails the build. Its pictures are kept as the run's `screens` download, to look at a change before it is
+merged. The committed pictures are still made on a Mac: run the script when a screen changes and commit
+the ones that changed.
 
 ### Speed
 

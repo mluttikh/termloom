@@ -32,6 +32,26 @@ jobs:
         working-directory: examples/acme-logistics
         run: uv run termloom build --out "$GITHUB_WORKSPACE/_site"
 
+  # The pages as a browser shows them: no text runs out of its box or is too faint, in light and dark, on a
+  # laptop and a 360px phone; and every screenshot's numbered callouts still find their element. The
+  # pictures are kept as a download, to look at a change; the docs' own are made on a Mac and committed.
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --group screens
+      - name: Install the browser
+        run: uv run --group screens playwright install --with-deps chromium
+      - name: Screenshots, then the check
+        run: uv run --group screens python scripts/screens.py --out "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+
   # termloom installs with pip alone: the checks engine runs in V8 from the mini-racer wheel, without Node.js.
   install:
     strategy:
