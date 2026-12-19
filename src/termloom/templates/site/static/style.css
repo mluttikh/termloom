@@ -83,6 +83,12 @@ h3 { font-size: 0.95rem; margin: 0 0 0.4em; color: var(--muted); font-weight: 60
 .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 0.85rem; padding-bottom: 40px; }
 
 /* cards and panels */
+/* LastPass puts its icon after a box even when the box says data-lpignore (ui.js noFill): hidden after the
+   boxes that say so, none of which is a sign-in. */
+input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + div[data-lastpass-icon-root] {
+  /* not display: LastPass sets that on the element itself, which wins */
+  visibility: hidden !important; opacity: 0 !important; clip-path: inset(100%) !important; pointer-events: none !important;
+}
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 .card, .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; color: var(--ink); }
 .card:hover { border-color: var(--accent); text-decoration: none; }

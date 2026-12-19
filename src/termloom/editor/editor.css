@@ -18,6 +18,13 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-changes li { display: flex; gap: 8px; align-items: baseline; }
 .ed-changes li .ed-btn { margin-left: auto; }
 .ed-count { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 0.8rem; text-align: center; }
+/* LastPass puts its icon after a box even when the box says data-lpignore (ui.js noFill): hidden after the
+   boxes that say so, none of which is a sign-in. */
+input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + div[data-lastpass-icon-root] {
+  /* not display: LastPass sets that on the element itself, which wins */
+  visibility: hidden !important; opacity: 0 !important; clip-path: inset(100%) !important; pointer-events: none !important;
+}
+.ed-card-new { font: inherit; text-align: left; cursor: pointer; background: transparent; border-style: dashed; } /* Workspace: New module… */
 .ed-added { margin: 0 0 14px; padding: 9px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 0.93rem; } /* a term just added, opened for details */
 .ed-notice { padding: 10px 20px; background: #fff7e0; border-bottom: 1px solid #f0d58a; font-size: 0.93rem; }
 .ed-notice.error { background: #fde7e5; border-color: #f3b8b2; color: var(--bad); }

@@ -155,7 +155,8 @@ with how many working days each has waited; those past the aim stand out (see
 [Waiting too long](approval.md#waiting-too-long)); a pull request opens in the
 [Review room](review-room.md). Then come the project's saved views, the terms and classes you opened
 last (kept in your browser; the command palette offers them too) and its
-modules; a module's page says what it still needs for its next stage.
+modules; a module's page says what it still needs for its next stage. The last card under the modules
+starts a [new module](#add-a-module).
 
 ## Find and filter
 
@@ -351,6 +352,22 @@ Choose another **Module** on the form and save. The term keeps its identifier, s
 working; its file moves to the other module's folder, in one commit, so Git shows it as a move. Its
 narrower terms stay where they are: move them one by one if they should go too. A term whose broader
 term is in another module is shown at the top of its own module's tree.
+
+## Add a module
+
+A module is an area of the vocabulary with its own folder, stage and steward; it is part of the
+project's setup, in `ontology.yaml`. **+ New module**, the last card under *Modules* in the Workspace
+(or *New module…* in the command palette), asks for its name, an identifier, a sentence on what it
+covers, its stage and its steward. The identifier is made from the name; it becomes the module's web
+address (the project's base address and the identifier, as a term's is) and its folder, so it can't be
+the identifier of a term, and it is hard to change later.
+
+- In `termloom edit` on your computer, **Make module** adds it as `termloom add-module` does, writes
+  `.github/CODEOWNERS` again when the project has one, and opens the new module's page. Commit the
+  changes with Git as usual.
+- On the website, where the modules come from the build, **+ Ask for a new module** opens a new GitHub
+  issue for the maintainers, filled in with your answers and the commands to run. Submit it there; the
+  module shows in the editor once a maintainer has added it and the website is built again.
 
 ## Change an identifier
 
@@ -617,7 +634,8 @@ and push as usual. *History* comes from Git. *Open feedback* shows when the GitH
 
 ## What the editor can't do
 
-Change module settings, or annotation properties and axioms about several classes at once (such as
+Change a module's settings once it is made (its stage, steward or folder: change those in `ontology.yaml`),
+or annotation properties and axioms about several classes at once (such as
 `owl:AllDisjointClasses` in a module's `_ontology.ttl`, which the class's form shows): change those in the files or in
 [Protégé](../engineers/protege.md). Of the SHACL rules, the editor changes only a class's checks on
 data; change the vocabulary's own rules in `shapes/`. Statements the form doesn't show, such as notes or blank nodes written by

@@ -9,6 +9,7 @@ a term never touches another term's file.
 from __future__ import annotations
 
 import csv
+import json
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from pathlib import Path
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
-from .config import ID_PATTERN, RESERVED_PREFIX, Config, ConfigError, Module, reserved_id
+from .config import ID_PATTERN, RESERVED_PREFIX, Config, ConfigError, Module, reserved_id, reserved_name
 from .namespaces import ADMS, CMNS_AV, STATUSES
 from .project import iter_ttl_files, label_of
 from .turtle import parse_turtle, serialize
@@ -328,21 +329,49 @@ def import_csv(config: Config, csv_path: Path, default_module: str | None = None
     return written
 
 
-def add_module_to_config(config: Config, module_id: str, title: str, stage: str, steward: str) -> Module:
+def module_id_problem(config: Config, module_id: str) -> str:
+    """Why `module_id` can't be a new module's id, in plain words, or "". It becomes the module's web address
+    (the base IRI and the id, as a term's is) and its folder."""
+    if not module_id:
+        return "Give the module an identifier."
+    if not ID_PATTERN.fullmatch(module_id) or reserved_id(module_id):
+        return (f"'{module_id}' can't be an identifier: use letters, digits and hyphens, starting with a letter "
+                "or digit.")
+    if any(m.id == module_id for m in config.modules):
+        return f"There is already a module '{module_id}'."
+    if any(f.stem == module_id for m in config.modules if (config.root / m.path).is_dir()
+           for f in (config.root / m.path).rglob("*.ttl")
+           if not reserved_name(f.relative_to(config.root / m.path).parts[0])):  # its term files
+        return (f"There is already a term '{module_id}': a module's web address would be the same as its. "
+                "Choose another identifier.")
+    return ""
+
+
+def add_module_to_config(config: Config, module_id: str, title: str, stage: str, steward: str,
+                         description: str = "") -> Module:
     """Append a module to ontology.yaml (keeps the file's comments) and create its scheme."""
     from .config import CONFIG_FILE, STAGES
 
     if any(m.id == module_id for m in config.modules):
         module = config.module(module_id)
     else:
+        problem = module_id_problem(config, module_id)
+        if problem:
+            raise ConfigError(problem)
         if stage not in STAGES:
             raise ConfigError(f"Unknown stage '{stage}'")
-        module = Module(id=module_id, title=title or module_id.title(), path=f"vocab/{module_id}", steward=steward, stage=stage)
+        steward = steward.strip()
+        if steward and not re.fullmatch(r"@?[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?", steward):
+            raise ConfigError(f"'{steward}' isn't a GitHub user (@name) or team (@organization/team).")
+        module = Module(id=module_id, title=title.strip() or module_id.title(), path=f"vocab/{module_id}",
+                        steward=steward, stage=stage, description=" ".join(description.split()))
         cfg_path = config.root / CONFIG_FILE
         text = cfg_path.read_text(encoding="utf-8").rstrip("\n")
+        # Texts in JSON quotes, which YAML reads too: a title with a colon or a quote stays one text.
         block = (
-            f"\n  - id: {module.id}\n    title: {module.title}\n    path: {module.path}\n"
-            f"    stage: {module.stage}\n    steward: \"{module.steward}\"\n"
+            f"\n  - id: {module.id}\n    title: {json.dumps(module.title, ensure_ascii=False)}\n    path: {module.path}\n"
+            f"    stage: {module.stage}\n    steward: {json.dumps(module.steward)}\n"
+            + (f"    description: {json.dumps(module.description, ensure_ascii=False)}\n" if module.description else "")
         )
         if re.search(r"^modules:\s*\[\]\s*$", text, flags=re.M):
             text = re.sub(r"^modules:\s*\[\]\s*$", "modules:", text, flags=re.M)

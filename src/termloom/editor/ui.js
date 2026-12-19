@@ -14,6 +14,21 @@ export function h(tag, attrs = {}, ...children) {
     else el.setAttribute(k, v === true ? "" : v);
   }
   for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c.nodeType ? c : String(c));
+  if ((tag === "input" && !NOT_TEXT.has(el.type)) || tag === "textarea") noFill(el);
+  return el;
+}
+
+// Boxes that aren't for text; and the token box (a password), which a password manager may keep.
+const NOT_TEXT = new Set(["password", "checkbox", "radio", "file", "hidden", "range", "color", "button", "submit"]);
+
+/** Password managers leave the box alone: none of the editor's boxes is a sign-in, but a box called "name" or
+ *  "id" in a form looks like one to them, and they put their icon in it (autocomplete="off" they ignore). Each
+ *  has its own marker: LastPass, 1Password, Bitwarden, Dashlane. */
+export function noFill(el) {
+  el.setAttribute("data-lpignore", "true");
+  el.setAttribute("data-1p-ignore", "");
+  el.setAttribute("data-bwignore", "");
+  el.setAttribute("data-form-type", "other");
   return el;
 }
 

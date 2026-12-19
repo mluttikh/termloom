@@ -41,7 +41,8 @@ Add a module (concept scheme) to the project.
 
 ```
 termloom add-module [--title TITLE] [--stage \
-    {vocabulary,metadata,taxonomy,thesaurus,ontology,knowledge-graph}] [--steward STEWARD] id
+    {vocabulary,metadata,taxonomy,thesaurus,ontology,knowledge-graph}] [--steward STEWARD] \
+    [--description DESCRIPTION] id
 ```
 
 | Argument | Meaning |
@@ -50,6 +51,7 @@ termloom add-module [--title TITLE] [--stage \
 | `--title` `TITLE` | The module's name (default: the id) |
 | `--stage` `STAGE` | Maturity stage. One of: `vocabulary`, `metadata`, `taxonomy`, `thesaurus`, `ontology`, `knowledge-graph`. Default: `vocabulary`. |
 | `--steward` `STEWARD` | Who looks after it, e.g. @github-user. |
+| `--description` `DESCRIPTION` | A sentence about what the module covers. |
 
 ## add
 

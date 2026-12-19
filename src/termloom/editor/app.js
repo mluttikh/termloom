@@ -9,7 +9,7 @@ import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex 
 import { NS } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
 import { Shapes, SEVERITIES } from "./shapes.js";
-import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkToken, refusal } from "./backends.js";
+import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkToken, refusal, moduleRequest } from "./backends.js";
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
 import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, renamePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
@@ -1332,7 +1332,9 @@ function renderWelcome() {
     S.modules.length > 8 ? h("input", { type: "search", class: "module-filter", placeholder: `Filter the ${S.modules.length} modules…`, "aria-label": "Filter the modules",
       oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
     h("div", { class: "cards" }, S.modules.map((m) => h("a", { class: "card", href: `#module=${m.id}` },
-      h("h3", {}, m.title), h("p", { class: "muted" }, `${m.stageLabel || ""}${m.stageLabel ? " · " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""}`)))),
+      h("h3", {}, m.title), h("p", { class: "muted" }, `${m.stageLabel || ""}${m.stageLabel ? " · " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""}`))),
+      canAddModule() ? h("button", { type: "button", class: "card ed-card-new", onclick: newModuleDialog },
+        h("h3", {}, S.mode === "local" ? "+ New module" : "+ Ask for a new module"), h("p", { class: "muted" }, "Start a new area of the vocabulary.")) : null),
     h("p", { class: "ed-sub" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have, and which it needs.")));
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
   drawSavedViews(saved, rowsNow);
@@ -2054,6 +2056,94 @@ function openNew(moduleId, broader, start = {}) {
   if (start.definition) form.definitions[S.defaultLanguage] = start.definition;
   editor = { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: start.name ? slugify(start.name) : "", idTouched: false, dirty: !!start.name, readOnly: !canWrite };
   renderForm();
+}
+
+/** Whether New module… is offered: on this computer to whoever may change the files; on the published editor
+ * to anyone, as a request to the maintainers (a GitHub issue). */
+const canAddModule = () => (S.mode === "local" ? canWrite : !!S.github);
+
+/**
+ * New module… (the last card under Modules in the Workspace, and the palette). A module is the project's
+ * structure, which its maintainers look after (ontology.yaml): on this computer the editor makes it as
+ * `termloom add-module` does (editing.py add_module); on the published editor, whose modules come from the
+ * build, it opens a request to the maintainers as a GitHub issue, with the command to run (backends.js
+ * moduleRequest).
+ */
+function newModuleDialog() {
+  const local = S.mode === "local";
+  if (local && !mayChange()) return;
+  if (local && isDirty()) return saveFirst(); // the editor reloads with the new module
+  const panel = document.getElementById("ed-panel") || document.body.appendChild(h("dialog", { id: "ed-panel", class: "ed-panel", "aria-labelledby": "ed-panel-title" }));
+  const m = { title: "", id: "", description: "", stage: "vocabulary", steward: B && B.login ? `@${B.login}` : "" };
+  let idTouched = false, attempted = false;
+  const idIn = h("input", { class: "ed-input", name: "id", autocomplete: "off", spellcheck: "false",
+    oninput: (e) => { m.id = e.target.value.trim(); idTouched = true; update(); } });
+  const nameIn = h("input", { class: "ed-input", name: "title", autocomplete: "off",
+    oninput: (e) => { m.title = e.target.value; if (!idTouched) { m.id = m.title.trim() ? slugify(m.title) : ""; idIn.value = m.id; } update(); } });
+  const address = h("span", { class: "ed-hint" });
+  const descIn = h("textarea", { class: "ed-input", name: "description", rows: 2, oninput: (e) => { m.description = e.target.value.trim(); } });
+  const stageIn = h("select", { class: "ed-input", name: "stage", onchange: (e) => { m.stage = e.target.value; update(); } },
+    Object.entries(S.stages || {}).map(([k, label]) => h("option", { value: k }, label)));
+  stageIn.value = m.stage;
+  const stageHelp = h("span", { class: "ed-hint" });
+  const stewardIn = h("input", { class: "ed-input", name: "steward", autocomplete: "off", spellcheck: "false", placeholder: "@github-name or @organization/team",
+    value: m.steward, oninput: (e) => { m.steward = e.target.value.trim(); update(); } });
+  const notes = h("ul", { class: "ed-problems", "aria-live": "polite" });
+  const field = (label, hint, control, after = null) => h("label", { class: "ed-field" }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control, after);
+  const problems = () => [
+    !m.title.trim() && "Give the module a name.",
+    !m.id ? "Give the module an identifier."
+      : !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(m.id) ? `"${m.id}" can't be an identifier: use letters, digits and hyphens, starting with a letter or digit.`
+      : S.modules.some((x) => x.id === m.id) ? `There is already a module "${m.id}".`
+      : V.terms.has(S.baseIri + m.id) ? `There is already a term "${m.id}": the module's web address would be the same as its. Choose another identifier.` : "",
+    m.steward && !/^@?[A-Za-z0-9][A-Za-z0-9-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/.test(m.steward) && "The steward is a GitHub user (@name) or team (@organization/team).",
+  ].filter(Boolean);
+  function update() {
+    address.textContent = `Its web address will be ${S.baseIri}${m.id || "…"}, and its folder vocab/${m.id || "…"}. Hard to change later.`;
+    stageHelp.textContent = (S.stageHelp || {})[m.stage] ? `At this stage ${S.stageHelp[m.stage]}.` : "";
+    const list = problems().filter((x) => attempted || m.id || !/^Give/.test(x));
+    notes.replaceChildren(...list.map((x) => h("li", { class: "error" }, x)));
+    return list;
+  }
+  const make = h("button", { class: "ed-btn primary", type: "submit" }, local ? "Make module" : "Open the request on GitHub");
+  async function submit() {
+    attempted = true;
+    if (update().length) { (m.title.trim() ? idIn : nameIn).focus(); return; }
+    const answers = { ...m, title: m.title.trim(), steward: m.steward && !m.steward.startsWith("@") ? `@${m.steward}` : m.steward };
+    if (!local) {
+      window.open(moduleRequest(S, answers).url, "_blank", "noopener");
+      panel.replaceChildren(h("div", { class: "ed-form-done" },
+        h("h2", { id: "ed-panel-title" }, "Your request is on GitHub"),
+        h("p", {}, "It opened in a new tab: submit it there. A maintainer makes the module, and it shows here once the website is built again."),
+        h("div", { class: "ed-actions" }, h("button", { class: "ed-btn", type: "button", onclick: () => panel.close() }, "Close"))));
+      return;
+    }
+    busy(make, "Making…");
+    try {
+      const made = await B.addModule(answers);
+      panel.close();
+      location.hash = `module=${encodeURIComponent(made.id)}`;
+      location.reload(); // the settings and the files, with the new module
+    } catch (e) {
+      make.disabled = false; make.textContent = "Make module";
+      notes.replaceChildren(h("li", { class: "error" }, e.status === 400 && e.github ? e.github : plainError(e)));
+    }
+  }
+  panel.replaceChildren(h("form", { method: "dialog", onsubmit: (e) => { e.preventDefault(); submit(); } },
+    h("h2", { id: "ed-panel-title" }, local ? "Add a module" : "Ask for a new module"),
+    h("p", { class: "ed-hint" }, local
+      ? "A module is an area of the vocabulary, with its own folder and steward. It is added to ontology.yaml, as termloom add-module does."
+      : "Modules are set up by the vocabulary's maintainers. Fill this in, and send it to them as a GitHub issue."),
+    field("Name", "As people in the domain call this area.", nameIn),
+    field("Identifier", "", idIn, address),
+    field("What it covers", "One sentence, shown on the module's page.", descIn),
+    field("Stage", "", stageIn, stageHelp),
+    field("Steward", "Looks after it, and reviews changes to it.", stewardIn),
+    notes,
+    h("div", { class: "ed-actions" }, make, h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel"))));
+  update();
+  panel.showModal();
+  nameIn.focus();
 }
 
 /** "Add a term": a short panel beside the page with the four fields most new terms need (name, definition,
@@ -3885,6 +3975,7 @@ function actions() {
   add("New class", () => go(`newclass=${module}`), "", canWrite && hasOntology(module));
   add("New property", () => go(`newproperty=${module}`), "", canWrite && hasOntology(module));
   add("New individual", () => go(`newindividual=${module}`), "", canWrite && O.classes().length > 0);
+  add(S.mode === "local" ? "New module…" : "Ask for a new module…", newModuleDialog, "", canAddModule());
   add("Workspace: what needs doing", () => go(""));
   add("Find and filter every term, class and property", () => go("facets="));
   add("Rules for terms: how many of each field a term may have", () => go("rules"));

@@ -230,6 +230,19 @@ test("when GitHub refuses the editor at the start, the error says what it was do
   assert.equal(neededPermission(null), "");
 });
 
+test("a request for a new module: a GitHub issue for the maintainers, with the command to run", async () => {
+  const { moduleRequest, addModuleCommand } = await import("../../src/termloom/editor/backends.js");
+  const m = { id: "customs", title: 'Customs "and" duties', stage: "taxonomy", steward: "@ann", description: "Costs $5 `each`." };
+  assert.equal(addModuleCommand(m), 'termloom add-module customs --title "Customs \\"and\\" duties" --stage taxonomy --steward @ann --description "Costs \\$5 \\`each\\`."');
+  assert.equal(addModuleCommand({ id: "x" }), "termloom add-module x");
+  const r = moduleRequest({ github: { repo: "acme/vocab", webUrl: "https://github.com/" }, stages: { taxonomy: "Taxonomy" } }, m);
+  const u = new URL(r.url);
+  assert.equal(u.origin + u.pathname, "https://github.com/acme/vocab/issues/new");
+  assert.equal(u.searchParams.get("title"), 'New module: Customs "and" duties');
+  assert.match(u.searchParams.get("body"), /- \*\*Stage:\*\* Taxonomy\n- \*\*Steward:\*\* @ann/);
+  assert.ok(u.searchParams.get("body").includes(addModuleCommand(m) + "\ntermloom codeowners"));
+});
+
 test("articles: a picture is committed as its bytes; articles and pictures are changes; a proposal's articles before and after", async () => {
   const gh = fakeGitHub();
   const s = { ...settings(), articles: { path: "articles" } };

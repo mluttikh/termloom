@@ -28,7 +28,7 @@ EDITOR_FILES = ["index.html", "app.js", "articleview.js", "articleedit.js", "car
 def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
     """What the editor needs to know about the project (settings.json). `readiness`: per module, what it
     still needs for its next stage (pipeline.readiness), shown on the module's page in the editor."""
-    from .config import STAGES
+    from .config import STAGE_HELP, STAGES
     from .ontology import DATATYPE_NAMES, DATATYPES
     from .pages import public_url
     from .site import LANGUAGE_NAMES
@@ -57,6 +57,7 @@ def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
                      **({"readiness": readiness[m.id].to_dict()} if readiness and m.id in readiness else {})}
                     for m in config.modules],
         "stages": STAGES,
+        "stageHelp": STAGE_HELP,
         "siteUrl": public_url(config),
         "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
         "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},
@@ -272,6 +273,26 @@ class LocalEditor:
     def write(self, rel: str, text: str, sha: str | None) -> dict:
         result = self.commit([{"path": rel, "text": text, "sha": sha}])
         return {"sha": blob_sha(text.encode("utf-8")), "issues": result["issues"]}
+
+    def add_module(self, data: dict) -> dict:
+        """A new module, as `termloom add-module` makes it (the editor's New module…), and CODEOWNERS made again
+        when the project has one."""
+        from .authoring import add_module_to_config
+        from .config import ConfigError
+        from .routing import CODEOWNERS, codeowners
+
+        module_id = str(data.get("id", "")).strip()
+        if any(m.id == module_id for m in self.cfg.modules):
+            raise EditError(409, f"There is already a module '{module_id}'.")
+        try:
+            module = add_module_to_config(self.cfg, module_id, str(data.get("title", "")), str(data.get("stage", "")),
+                                          str(data.get("steward", "")), str(data.get("description", "")))
+        except ConfigError as e:
+            raise EditError(400, str(e)) from e
+        owners = self.cfg.root / CODEOWNERS
+        if owners.is_file():
+            owners.write_text(codeowners(self.cfg), encoding="utf-8")
+        return {"id": module.id, "path": module.path}
 
     def commit(self, changes: list[dict], ai: list | None = None) -> dict:
         """Write and delete several files: all are checked first, so either all change or none does.
@@ -650,6 +671,14 @@ def make_handler(editor: LocalEditor, port: int):
                 except EditError as e:
                     return self.send_json({"message": str(e)}, e.status)
                 except (ValueError, KeyError, TypeError) as e:
+                    return self.send_json({"message": f"Bad request: {e}"}, 400)
+            if urlparse(self.path).path == "/edit/api/module":
+                try:
+                    data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                    return self.send_json(editor.add_module(data))
+                except EditError as e:
+                    return self.send_json({"message": str(e)}, e.status)
+                except (ValueError, AttributeError) as e:
                     return self.send_json({"message": f"Bad request: {e}"}, 400)
             if urlparse(self.path).path != "/edit/api/commit":
                 return self.send_json({"message": "Not found"}, 404)

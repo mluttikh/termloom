@@ -51,7 +51,7 @@ export function networkView(graph, xy, { href = () => null, open = null, today =
   const picked = new Set();
   const root = el("section", { class: "net" });
   const select = el("select", { class: "map-mode", "aria-label": "Colour by" }, ...modes.map((m) => el("option", { value: m }, NETWORK_MODES[m].name)));
-  const find = el("input", { type: "search", class: "map-find", placeholder: "Find in the network", "aria-label": "Find in the network", autocomplete: "off" });
+  const find = el("input", { type: "search", class: "map-find", placeholder: "Find in the network", "aria-label": "Find in the network", autocomplete: "off", "data-lpignore": "true", "data-1p-ignore": "", "data-bwignore": "", "data-form-type": "other" }); // no password manager's icon
   const found = el("span", { class: "map-found muted small", "aria-live": "polite" });
   const zoomOut = el("button", { type: "button", class: "lens-chip", "aria-label": "Zoom out" }, "−");
   const fitBtn = el("button", { type: "button", class: "lens-chip" }, "Fit");

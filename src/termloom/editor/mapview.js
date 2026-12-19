@@ -67,7 +67,7 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
   const root = el("section", { class: "map" });
   const select = el("select", { class: "map-mode", "aria-label": "Colour by" }, ...modes.map((m) => el("option", { value: m }, MODES[m].name)));
   select.value = mode;
-  const find = el("input", { type: "search", class: "map-find", placeholder: `Find in the map`, "aria-label": "Find in the map", autocomplete: "off" });
+  const find = el("input", { type: "search", class: "map-find", placeholder: `Find in the map`, "aria-label": "Find in the map", autocomplete: "off", "data-lpignore": "true", "data-1p-ignore": "", "data-bwignore": "", "data-form-type": "other" }); // no password manager's icon
   const found = el("span", { class: "map-found muted small", "aria-live": "polite" });
   const legend = el("ul", { class: "map-legend", "aria-label": "Colours" });
   const removedNote = (tree.removed || []).length

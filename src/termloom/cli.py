@@ -38,7 +38,7 @@ def cmd_add_module(args) -> int:
     from .authoring import add_module_to_config
 
     cfg = _config(args)
-    module = add_module_to_config(cfg, args.id, args.title or "", args.stage, args.steward or "")
+    module = add_module_to_config(cfg, args.id, args.title or "", args.stage, args.steward or "", args.description or "")
     print(f"Module '{module.id}' ready in {module.path}/")
     return 0
 
@@ -1309,6 +1309,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--title", help="the module's name (default: the id)")
     s.add_argument("--stage", default="vocabulary", choices=list(STAGES), help="maturity stage")
     s.add_argument("--steward", help="who looks after it, e.g. @github-user")
+    s.add_argument("--description", help="a sentence about what the module covers")
     s.set_defaults(func=cmd_add_module)
 
     s = sub.add_parser("add", help="add a term")

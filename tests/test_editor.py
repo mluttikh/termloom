@@ -351,3 +351,32 @@ def test_local_editor_says_what_waits(config, monkeypatch):
         ("[Change] Truck", "fleet", "2026-01-05")]
     monkeypatch.setattr("termloom.github_api.login", lambda cfg: None)
     assert LocalEditor(config).waiting() == {"available": False, "items": []}
+
+
+def test_local_editor_makes_a_module_as_add_module_does(local_server, config):
+    """The editor's New module… on this computer: ontology.yaml, the module's scheme and CODEOWNERS, and the
+    same checks as termloom add-module (an identifier that is a term's, a steward that isn't a GitHub name)."""
+    from termloom.config import load_config
+    from termloom.routing import CODEOWNERS, codeowners
+
+    ok = {"X-Termloom": "1"}
+    (config.root / CODEOWNERS).parent.mkdir(parents=True, exist_ok=True)
+    (config.root / CODEOWNERS).write_text(codeowners(config), encoding="utf-8")
+    new = {"id": "customs", "title": "Customs: imports", "stage": "taxonomy", "steward": "@ann",
+           "description": 'Import and export declarations, and "duties".'}
+    assert call(local_server + "/edit/api/module", "POST", new)[0] == 403  # not from the editor
+    term = next(p.stem for p in (config.root / "vocab/fleet").glob("*.ttl") if not p.stem.startswith("_"))
+    status, out = call(local_server + "/edit/api/module", "POST", {**new, "id": term}, ok)
+    assert status == 400 and "already a term" in out["message"]
+    assert call(local_server + "/edit/api/module", "POST", {**new, "steward": "ann smith"}, ok)[0] == 400
+    assert call(local_server + "/edit/api/module", "POST", {**new, "stage": "galaxy"}, ok)[0] == 400
+    assert call(local_server + "/edit/api/module", "POST", {**new, "id": "_x"}, ok)[0] == 400
+    assert call(local_server + "/edit/api/module", "POST", new, ok) == (200, {"id": "customs", "path": "vocab/customs"})
+    assert call(local_server + "/edit/api/module", "POST", new, ok)[0] == 409
+    module = load_config(config.root).module("customs")
+    assert (module.title, module.stage, module.steward) == ("Customs: imports", "taxonomy", "@ann")
+    assert module.description == 'Import and export declarations, and "duties".'
+    assert "skos:definition" in (config.root / "vocab/customs/_scheme.ttl").read_text(encoding="utf-8")
+    assert "/vocab/customs/ @ann" in (config.root / CODEOWNERS).read_text(encoding="utf-8")
+    status, settings = call(local_server + "/edit/settings.json")
+    assert "customs" in [m["id"] for m in settings["modules"]] and settings["stageHelp"]["taxonomy"]

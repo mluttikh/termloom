@@ -107,6 +107,32 @@ export function refusal(e, gh) {
   return `${what}${said} ${advice}`;
 }
 
+/** The command a maintainer runs to make a module (termloom add-module), with each text in double quotes. */
+export function addModuleCommand(m) {
+  const q = (t) => `"${String(t).replace(/["\\$`]/g, "\\$&")}"`;
+  return [`termloom add-module ${m.id}`, m.title ? `--title ${q(m.title)}` : "", m.stage ? `--stage ${m.stage}` : "",
+    m.steward ? `--steward ${m.steward}` : "", m.description ? `--description ${q(m.description)}` : ""].filter(Boolean).join(" ");
+}
+
+/** A request for a new module, as a new GitHub issue for the maintainers: its address, with the title and the
+ *  text filled in (the published editor can't make a module: the modules come from the build). */
+export function moduleRequest(settings, m) {
+  const gh = settings.github;
+  const title = `New module: ${m.title || m.id}`;
+  const body = [
+    "A new module for the vocabulary, asked for in the editor.", "",
+    `- **Name:** ${m.title || m.id}`,
+    `- **Identifier:** ${m.id}`,
+    `- **What it covers:** ${m.description || "(not given)"}`,
+    `- **Stage:** ${(settings.stages && settings.stages[m.stage]) || m.stage}`,
+    `- **Steward:** ${m.steward || "(not given)"}`, "",
+    "To make it, a maintainer runs this in the project, and opens a pull request with the result:", "",
+    "```", addModuleCommand(m), "termloom codeowners", "```",
+  ].join("\n");
+  const url = `${gh.webUrl.replace(/\/+$/, "")}/${gh.repo}/issues/new?${new URLSearchParams({ title, body })}`;
+  return { title, body, url };
+}
+
 /** The term or class a feedback issue is about: the IRI in its "Term" (or "Broader term") answer. */
 export function feedbackTarget(body) {
   const m = /^###\s+(?:Term|Broader term)\s*\n+([^\n]*)/m.exec(body || "");
@@ -157,6 +183,11 @@ export class LocalBackend {
     });
     if (r.status === 409) throw new ConflictError((await r.json()).message);
     return (await check(r, `${method} ${path}`)).json();
+  }
+
+  /** A new module, as termloom add-module makes it (editing.py add_module). */
+  async addModule(m) {
+    return this.call("POST", "module", m);
   }
 
   async start() {

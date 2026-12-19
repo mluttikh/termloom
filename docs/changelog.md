@@ -7,6 +7,11 @@ when they do.
 
 ### Added
 
+- **New module.** The last card under *Modules* in the editor's Workspace, and *New module…* in the command
+  palette, start a module: its name, identifier, what it covers, stage and steward. In `termloom edit` it is
+  made as `termloom add-module` makes it, with `CODEOWNERS` written again; on the website, where the modules
+  come from the build, it opens a GitHub issue for the maintainers with the commands to run.
+  `termloom add-module` takes `--description`, checks the identifier and steward, and quotes the title.
 - **Safer proposals from AI assistants.** `propose_change` takes a `request_id`: a retry with the same one
   returns the branch the first call made, instead of a second. Before a new term it runs the editor's
   near-duplicate guard: a proposal for *Pallett* returns *Pallet*, and is made only with `force`. A proposal
@@ -43,6 +48,9 @@ when they do.
 - The website's Network no longer leaves most of the picture empty when a term has no connections. The layout
   pushed such a term far out, and fitting the view to it squeezed the rest into a corner. What isn't linked to
   the main picture is now put in rows just under it, under *On their own*.
+- Password managers no longer put their icon in the editor's boxes, such as a term's or a module's name:
+  each box carries the marker of LastPass, 1Password, Bitwarden and Dashlane, and LastPass's icon, which
+  newer versions add regardless, is hidden next to those boxes. The sign-in page's token box is left to them.
 
 ## 0.6.0 (2026-12-19)
 
