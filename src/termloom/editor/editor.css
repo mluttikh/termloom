@@ -117,6 +117,8 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-chip button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 1rem; line-height: 1; padding: 0 4px; }
 .ed-chip a { color: var(--ink); }
 .ed-chips input { flex: 1; min-width: 160px; border: 0; background: transparent; padding: 4px; font: inherit; font-size: 0.95rem; color: var(--ink); outline: none; }
+.ed-chip-why { flex-basis: 100%; font-size: 0.85rem; color: var(--bad); }
+.ed-chip-why:empty { display: none; }
 .ed-suggest { position: absolute; left: 0; right: 0; top: 100%; z-index: 4; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 260px; overflow: auto; }
 .ed-suggest li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .ed-suggest li.active, .ed-suggest li:hover { background: var(--accent-soft); }

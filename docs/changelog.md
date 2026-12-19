@@ -31,6 +31,10 @@ when they do.
 
 ### Changed
 
+- **One control for several values.** In the **+ New term** panel, other names are chips you add with Enter,
+  as in the full form, instead of a box *separated by ;*. A term's **Experts** are chips too: type `ana-ops`
+  and press Enter to get *@ana-ops*; what can't be an expert stays in the box with a note saying why, instead
+  of being dropped when you save. Table view keeps its semicolons, like the spreadsheets.
 - **Plainer names in the editor.** Workspace queues: *On their own* is now **Not linked to other terms**, and
   *Not ready for AI* is **Missing details for data and AI**; *Problems by rule* is **Problems, by kind**. On a
   class's form, *Full definition* is **Full definition (equivalent class)**, *Identity* is **Keys** (all it

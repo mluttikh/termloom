@@ -119,8 +119,9 @@ knows what a *Delivery* is in practice. Name at most three per term, as GitHub u
   the steward still approves a major change.
 - Experts belong to one term: narrower terms don't take them over.
 
-In the editor they are under *Status*, as `@ana-ops; @acme/fleet`; in spreadsheets they are the
-`experts` column; on the website, *Change the text fields* (under *Suggest a change*) has an *Experts* field. In the files:
+In the editor they are under *Status*: type `@ana-ops` and press Enter for each; a name the editor
+can't use (not a GitHub user or team, an e-mail address or a web page) stays in the box with a note.
+In spreadsheets they are the `experts` column, as `@ana-ops; @acme/fleet`; on the website, *Change the text fields* (under *Suggest a change*) has an *Experts* field. In the files:
 
 ```turtle
 acme:delivery

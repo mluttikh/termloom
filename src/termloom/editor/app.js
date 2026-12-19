@@ -26,7 +26,7 @@ import { readPattern, fillPattern } from "./patterns.js";
 import { similarNames } from "./duplicates.js";
 import { mentionsIn } from "./mentions.js";
 import { LIMITS, length, injection } from "./usage.js";
-import { MAX_EXPERTS, parse as parseExperts } from "./experts.js";
+import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { $, h, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
@@ -2166,8 +2166,7 @@ function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } 
   const idOf = () => slugify(form.labels[lang] || "");
   const nameIn = h("input", { class: "ed-input", name: "name", value: name, autocomplete: "off", oninput: (e) => { form.labels[lang] = e.target.value; update(); } });
   const defIn = h("textarea", { class: "ed-input", name: "definition", rows: 3, oninput: (e) => { form.definitions[lang] = e.target.value; update(); } });
-  const otherIn = h("input", { class: "ed-input", name: "other-names", autocomplete: "off", placeholder: "skid; pallet board",
-    oninput: (e) => { form.synonyms[lang] = e.target.value.split(";").map((x) => x.trim()).filter(Boolean); update(); } });
+  const otherIn = chipList(form.synonyms[lang] ||= [], { label: "Other names", onchange: () => update() }); // the panel's own, not the form behind it
   const readBack = h("div", { class: "entity ed-live", "aria-live": "polite", "aria-label": "In short" });
   const notes = h("ul", { class: "ed-problems", "aria-live": "polite" });
   const field = (label, hint, control) => h("label", { class: "ed-field" }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control);
@@ -2231,7 +2230,7 @@ function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } 
     field("Definition", "One or two sentences: what kind of thing it is, and what makes it different.", defIn),
     atStage(moduleId, "taxonomy") || broader.length ? h("div", { class: "ed-field" }, h("span", {}, "Broader term"),
       h("span", { class: "ed-hint" }, "The more general term it is a kind or part of. Leave empty for a top term."), broaderBox) : null,
-    field("Other names", "Synonyms or abbreviations, separated by ;", otherIn),
+    field("Other names", "Synonyms or abbreviations. Press Enter after each.", otherIn),
     readBack, notes,
     h("div", { class: "ed-actions" }, add, addOpen, h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel"))));
   update();
@@ -2442,9 +2441,10 @@ function renderForm() {
       field("Status", "", h("select", { disabled: ro, name: "status", onchange: (e) => { form.status = e.target.value; replaced.hidden = form.status !== "deprecated"; hint.textContent = statusHelp[form.status] || ""; markDirty(); } },
         Object.keys(S.statuses).map((k) => h("option", { value: k, selected: k === form.status }, k[0].toUpperCase() + k.slice(1)))), "status"),
       h("p", { class: "ed-hint" }), replaced,
-      field("Experts", `Who to ask about this term: GitHub users or teams, such as @ana-ops or @acme/fleet, separated by ";". At most ${MAX_EXPERTS}; the module's steward${moduleOf(form.module).steward ? ` (${moduleOf(form.module).steward})` : ""} is asked anyway. Not taken over by narrower terms.`,
-        h("input", { class: "ed-input", name: "experts", disabled: ro, value: (form.experts || []).join("; "), placeholder: "@name",
-          oninput: (e) => { form.experts = parseExperts(e.target.value); markDirty(); } }), "experts")),
+      field("Experts", `Who to ask about this term: GitHub users or teams, such as @ana-ops or @acme/fleet. Press Enter after each. At most ${MAX_EXPERTS}; the module's steward${moduleOf(form.module).steward ? ` (${moduleOf(form.module).steward})` : ""} is asked anyway. Not taken over by narrower terms.`,
+        chipList(form.experts ||= [], { ro, label: "Experts", placeholder: "@name, then Enter", split: /[;,\n]+/,
+          tidy: (v) => { const iri = expertIri(v, S.githubWeb); return iri ? expertHandle(iri, S.githubWeb) : ""; },
+          invalid: "not a GitHub user or team (@name, @org/team), an e-mail address or a web page." }), "experts")),
     form.isNew ? null : historySection(editor.file.path),
     keptSection(form, editor.file.triples || []),
     sourceBox,
@@ -2945,9 +2945,16 @@ async function askDelete() {
 // -- form widgets --------------------------------------------------------------------------------------
 
 function chips(form, lang, ro, key = "synonyms", what = "Other names") {
-  const list = ((form[key] ||= {})[lang] ||= []);
+  return chipList((form[key] ||= {})[lang] ||= [], { ro, label: `${what} (${langName(lang)})` });
+}
+
+/** One control for several values, everywhere: a chip each, added with Enter (or ; or ,), removed with its × or
+ * Backspace; a pasted text is split at `split`. `list` is changed in place, then `onchange` runs (markDirty, for the open form). `tidy` turns what
+ * was typed into the value to keep, or "" with `invalid` saying why it can't be kept (it stays in the box). */
+function chipList(list, { ro = false, label, placeholder = "Type a name and press Enter", onchange = markDirty, tidy = (v) => v, invalid = "", split = /;/ } = {}) {
   const box = h("div", { class: "ed-chips" });
-  const input = h("input", { type: "text", disabled: ro, placeholder: list.length ? "" : "Type a name and press Enter", "aria-label": `${what} (${langName(lang)})`,
+  const why = h("span", { class: "ed-chip-why", role: "status" });
+  const input = h("input", { type: "text", disabled: ro, placeholder: list.length ? "" : placeholder, "aria-label": label, autocomplete: "off",
     onkeydown: (e) => {
       if ((e.key === "Enter" || e.key === ";" || e.key === ",") && input.value.trim()) {
         e.preventDefault();
@@ -2955,20 +2962,29 @@ function chips(form, lang, ro, key = "synonyms", what = "Other names") {
       } else if (e.key === "Backspace" && !input.value && list.length) {
         list.pop();
         draw();
-        markDirty();
+        onchange();
       }
     },
-    onblur: () => { if (input.value.trim()) add(input.value); } });
-  function add(v) {
-    for (const part of v.split(/[;]/).map((x) => x.trim()).filter(Boolean)) if (!list.includes(part)) list.push(part);
-    input.value = "";
+    oninput: () => { if (why.textContent) { why.textContent = ""; input.removeAttribute("aria-invalid"); } },
+    onblur: () => { if (input.value.trim()) add(input.value, false); } });
+  function add(v, focus = true) {
+    const bad = [];
+    for (const part of v.split(split).map((x) => x.trim()).filter(Boolean)) {
+      const value = tidy(part);
+      if (!value) bad.push(part);
+      else if (!list.includes(value)) list.push(value);
+    }
+    input.value = bad.join("; ");
+    why.textContent = bad.length ? `${bad.join(", ")}: ${invalid}` : "";
+    if (bad.length) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
     draw();
-    markDirty();
-    input.focus();
+    onchange();
+    if (focus) input.focus();
   }
   function draw() {
+    input.placeholder = list.length ? "" : placeholder;
     box.replaceChildren(...list.map((s, i) => h("span", { class: "ed-chip" }, s,
-      ro ? null : h("button", { type: "button", "aria-label": `Remove ${s}`, onclick: () => { list.splice(i, 1); draw(); markDirty(); } }, "×"))), input);
+      ro ? null : h("button", { type: "button", "aria-label": `Remove ${s}`, onclick: () => { list.splice(i, 1); draw(); onchange(); } }, "×"))), input, why);
   }
   draw();
   return box;

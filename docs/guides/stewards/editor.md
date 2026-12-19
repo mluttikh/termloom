@@ -225,7 +225,8 @@ latest version, so no work is overwritten silently.
 ## Add a term
 
 **+ New term** (or `N`) and **+ Narrower term** open a short panel at the side with four fields: the
-name, the definition, the broader term (filled in when you started from a term) and other names. Under
+name, the definition, the broader term (filled in when you started from a term) and other names (press
+Enter after each, as in the full form). Under
 them, *In short* reads the term back as you type ("Block pallet is a kind of Pallet"), and terms that
 may be the same one are listed. **Add term** saves it as a draft; **Add, then add details** saves it
 too and opens the form with every section, where a line at the top says it is saved. *New term with every field* in the command palette opens the full

@@ -36,3 +36,11 @@ def test_save_is_never_turned_off():
         start = APP.index(f"async function {name}()")
         assert "return nothingToSave();" in APP[start:APP.index("\n}\n", start)], name
     assert "saveBtn.disabled = !" not in APP
+
+
+def test_several_values_are_chips_everywhere_in_the_forms():
+    """Other names in the + New term panel and a term's experts are chips, as in the full form (chipList): no
+    "separated by ;" box. Table view keeps semicolons, as the spreadsheets do."""
+    assert "const otherIn = chipList(" in body("quickAdd")
+    assert 'chipList(form.experts ||= [], { ro, label: "Experts"' in APP
+    assert 'separated by ;"' not in APP and 'separated by ";"' not in APP
