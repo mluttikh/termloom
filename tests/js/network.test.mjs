@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { edgesOf } from "../../src/termloom/editor/lens.js";
-import { networkGraph, networkLayout, networkColours, networkData, ALONE, NO_DEFINITION, DRAFT } from "../../src/termloom/editor/network.js";
+import { networkGraph, networkLayout, networkColours, networkData, networkPieces, ALONE, NO_DEFINITION, DRAFT } from "../../src/termloom/editor/network.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
 const T = SETTINGS.baseIri, OT = SETTINGS.ontologyNs;
@@ -70,6 +70,35 @@ test("the layout: the same on every build, finite, and the modules apart", () =>
   let all = 0, k = 0;
   for (let i = 0; i < graph.names.length; i++) for (let j = i + 1; j < graph.names.length; j++) { all += d(i, j); k++; }
   assert.ok(linked < all / k / 2, `linked ${linked.toFixed(0)} vs average ${(all / k).toFixed(0)}`);
+});
+
+test("what isn't linked to the main picture is put close under it, not far out", () => {
+  // Besides Lonely, an island: two terms linked only to each other.
+  const V2 = new Vocabulary(S, { ...files, ...Object.fromEntries([
+    term("b", "i0", 'skos:prefLabel "Island top"@en ; skos:definition "An island."@en ; skos:topConceptOf t:b'),
+    term("b", "i1", 'skos:prefLabel "Island part"@en ; skos:definition "Part of it."@en ; skos:broader t:i0')]) });
+  const g = networkGraph(V2, new Ontology(V2), { edgesOf });
+  const ix = (id) => g.keys.indexOf(T + id);
+  const { piece, main } = networkPieces(g);
+  assert.equal(piece[ix("root")], main);
+  assert.deepEqual([ix("lonely"), ix("i0"), ix("i1")].map((i) => piece[i] === main), [false, false, false]);
+  assert.equal(piece[ix("i0")], piece[ix("i1")], "the island is one piece");
+  const xy = networkLayout(g);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  g.names.forEach((_, i) => { if (piece[i] === main) { x0 = Math.min(x0, xy[2 * i]); x1 = Math.max(x1, xy[2 * i]); y0 = Math.min(y0, xy[2 * i + 1]); y1 = Math.max(y1, xy[2 * i + 1]); } });
+  for (const id of ["lonely", "i0", "i1"]) {
+    const x = xy[2 * ix(id)], y = xy[2 * ix(id) + 1];
+    assert.ok(y > y1, `${id} under the main picture`);
+    assert.ok(y - y1 < (y1 - y0) / 2, `${id} close under it: ${(y - y1).toFixed(0)} below a picture ${(y1 - y0).toFixed(0)} high`);
+    assert.ok(x >= x0 && x <= x0 + Math.max(x1 - x0, 1) * 1.5, `${id} within its width`);
+  }
+  const d = (a, b) => Math.hypot(xy[2 * ix(a)] - xy[2 * ix(b)], xy[2 * ix(a) + 1] - xy[2 * ix(b) + 1]);
+  assert.ok(d("i0", "i1") < d("i0", "lonely") || xy[2 * ix("lonely")] > xy[2 * ix("i1")], "the island first, then the one on its own");
+  // Nothing linked at all: rows from the middle, none on the same spot.
+  const none = { ...g, edges: new Uint32Array(0), degree: new Uint32Array(g.names.length) };
+  assert.equal(networkPieces(none).main, -1);
+  const flat = networkLayout(none);
+  assert.equal(new Set(g.names.map((_, i) => `${flat[2 * i]},${flat[2 * i + 1]}`)).size, g.names.length);
 });
 
 test("colours: what needs attention, status, module, last changed", () => {

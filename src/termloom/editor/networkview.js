@@ -11,7 +11,7 @@
 //   the most connected dot; then Right and Left go through its connections one by one (each said in words
 //   in an aria-live region), Enter goes to the one said, Escape goes back; + and − zoom; Home shows all.
 // - It is never the only way: under it, what needs attention is listed in words, each linked to its page.
-import { networkColours, NETWORK_MODES, ALONE, NO_DEFINITION, DRAFT } from "./network.js";
+import { networkColours, NETWORK_MODES, ALONE, NO_DEFINITION, DRAFT, networkPieces } from "./network.js";
 
 const CATEGORY_COLOURS = {
   health: ["--good", "--warn", "--bad"],
@@ -33,6 +33,9 @@ export function networkView(graph, xy, { href = () => null, open = null, today =
   const neighbours = Array.from({ length: n }, () => []);
   for (let e = 0; e < E.length; e += 2) { const a = E[e], b = E[e + 1]; degree[a]++; degree[b]++; neighbours[a].push(b); neighbours[b].push(a); }
   for (const list of neighbours) list.sort((a, b) => degree[b] - degree[a] || (graph.names[a] < graph.names[b] ? -1 : 1));
+  // What isn't linked to the main picture: the layout put it in rows under it (network.js packApart).
+  const { piece, main } = networkPieces(graph);
+  const apart = main < 0 ? [] : [...piece.keys()].filter((i) => piece[i] !== main);
   const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) e.setAttribute(k, v);
@@ -249,11 +252,20 @@ export function networkView(graph, xy, { href = () => null, open = null, today =
       }
       for (const j of neighbours[selected]) label(graph.names[j], sx(xy[2 * j]) + radius(j) + 4, sy(xy[2 * j + 1]));
     }
+    if (apart.length) { // above the rows: what they are
+      let ax = Infinity, ay = Infinity;
+      for (const i of apart) { ax = Math.min(ax, xy[2 * i]); ay = Math.min(ay, xy[2 * i + 1]); }
+      const alone = apart.every((i) => graph.flags[i] & ALONE);
+      label(alone ? "On their own" : "Not linked to the rest", sx(ax) - 4, sy(ay) - 22, { bold: true }); // clear of the first name
+    }
     const fit = fitView().k;
     if (view.k < fit * 1.6 && graph.modules.length > 1) {
       // The modules, at the middle of their dots.
       const sum = graph.modules.map(() => [0, 0, 0]);
-      for (let i = 0; i < n; i++) { const s = sum[graph.module[i]]; s[0] += xy[2 * i]; s[1] += xy[2 * i + 1]; s[2]++; }
+      for (let i = 0; i < n; i++) {
+        if (main >= 0 && piece[i] !== main) continue; // the rows under it would pull the name away
+        const s = sum[graph.module[i]]; s[0] += xy[2 * i]; s[1] += xy[2 * i + 1]; s[2]++;
+      }
       graph.modules.forEach((m, j) => { if (sum[j][2]) label(m.title, sx(sum[j][0] / sum[j][2]), sy(sum[j][1] / sum[j][2]), { bold: true }); });
     }
     if (view.k >= fit * 1.6 || n <= 150) {

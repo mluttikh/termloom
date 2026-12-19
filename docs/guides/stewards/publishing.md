@@ -74,7 +74,8 @@ site:
 ```
 
 It is laid out when the website is built, so that each module becomes a cluster; that takes a few
-seconds for 20,000 terms. On the page, drag to move and use Ctrl or ⌘ with the wheel, or − and +, to
+seconds for 20,000 terms. What has no link to the main picture is put in rows just under it, under *On
+their own* (or *Not linked to the rest*, when some of it is linked among itself). On the page, drag to move and use Ctrl or ⌘ with the wheel, or − and +, to
 zoom; click a dot to see what it is and what it is connected to, double-click to open its page. With the
 keyboard: Tab to it and press Enter for the most connected one, then Right and Left go through its
 connections one by one and Enter goes to the one said. Under it, *What needs attention, in words* lists

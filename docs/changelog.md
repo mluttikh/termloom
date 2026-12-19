@@ -40,6 +40,9 @@ when they do.
   single sign-on. Before, it signed you out without a word, and adding a term then failed with "Cannot read
   properties of null". The sign-in page now also tries listing the pull requests and the drafts, so a token
   missing *Pull requests* is caught before it says you are signed in.
+- The website's Network no longer leaves most of the picture empty when a term has no connections. The layout
+  pushed such a term far out, and fitting the view to it squeezed the rest into a corner. What isn't linked to
+  the main picture is now put in rows just under it, under *On their own*.
 
 ## 0.6.0 (2026-12-19)
 

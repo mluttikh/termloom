@@ -6,7 +6,9 @@
 //   networkGraph(V, O, {edgesOf, dates})  the dots and links (edgesOf: lens.js's, the same connections as
 //                                 the Connections picture): {names, keys, kind, module, status, flags,
 //                                 changed, modules, edges (Uint32Array of pairs), degree}
-//   networkLayout(graph)          positions: Float32Array [x0, y0, x1, y1, …], ForceAtlas2, deterministic
+//   networkLayout(graph)          positions: Float32Array [x0, y0, x1, y1, …], ForceAtlas2, deterministic;
+//                                 what isn't linked to the main picture packed under it (packApart)
+//   networkPieces(graph)          {piece: Int32Array, main}: which linked piece each dot is in, and the largest
 //   networkColours(graph, mode)   {category: Uint8Array, counts}: NETWORK_MODES
 //   networkData(graph, urls)      what the website keeps: the graph with page addresses, positions rounded
 //
@@ -186,7 +188,63 @@ export function networkLayout(graph, { iterations = 0, seed = 1 } = {}) {
       prev[2 * i] = force[2 * i]; prev[2 * i + 1] = force[2 * i + 1];
     }
   }
+  packApart(graph, pos);
   return Float32Array.from(pos);
+}
+
+/** Which piece each dot is in (dots linked to each other, directly or through others), and the largest
+ *  piece (-1 when no piece has two dots). */
+export function networkPieces(graph) {
+  const n = graph.names.length, E = graph.edges;
+  const up = Int32Array.from({ length: n }, (_, i) => i);
+  const root = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+  for (let e = 0; e < E.length; e += 2) { const a = root(E[e]), b = root(E[e + 1]); if (a !== b) up[Math.max(a, b)] = Math.min(a, b); }
+  const piece = new Int32Array(n), size = new Map();
+  for (let i = 0; i < n; i++) { piece[i] = root(i); size.set(piece[i], (size.get(piece[i]) || 0) + 1); }
+  let main = -1, most = 1;
+  for (const [p, k] of size) if (k > most || (k === most && main >= 0 && p < main)) { main = p; most = k; }
+  return { piece, main };
+}
+
+/**
+ * What isn't linked to the main picture goes close under it, in rows: the pieces of a few linked dots first
+ * (each keeps its shape), then the dots on their own. Nothing holds those in the layout, so the forces push
+ * them far out, and fitting the view to them left most of it empty.
+ */
+function packApart(graph, pos) {
+  const n = graph.names.length;
+  const { piece, main } = networkPieces(graph);
+  const pieces = new Map();
+  for (let i = 0; i < n; i++) if (piece[i] !== main) (pieces.get(piece[i]) || pieces.set(piece[i], []).get(piece[i])).push(i);
+  if (!pieces.size) return;
+  const box = (dots) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const i of dots) { const x = pos[2 * i], y = pos[2 * i + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    return { x0, y0, x1, y1 };
+  };
+  const mainDots = [];
+  for (let i = 0; i < n; i++) if (piece[i] === main) mainDots.push(i);
+  const m = mainDots.length ? box(mainDots) : { x0: 0, y0: 0, x1: 0, y1: 0 };
+  // The space between dots in the main picture (its middle link length), so that the rows look like a part of it.
+  const lengths = [];
+  for (let e = 0; e < graph.edges.length; e += 2) {
+    const a = graph.edges[e], b = graph.edges[e + 1];
+    if (piece[a] === main) lengths.push(Math.hypot(pos[2 * a] - pos[2 * b], pos[2 * a + 1] - pos[2 * b + 1]));
+  }
+  lengths.sort((a, b) => a - b);
+  const step = lengths.length ? Math.max(lengths[lengths.length >> 1], 1) : 40;
+  const width = Math.max(m.x1 - m.x0, 12 * step);
+  // Bigger pieces first; the dots on their own in the graph's order (by module, then name).
+  const list = [...pieces.values()].sort((a, b) => b.length - a.length || a[0] - b[0]);
+  let x = m.x0, y = mainDots.length ? m.y1 + 2 * step : 0, row = 0;
+  for (const dots of list) {
+    const b = box(dots);
+    // A name is drawn to the right of its dot: room for it.
+    const w = b.x1 - b.x0 + 3 * step, h = Math.max(b.y1 - b.y0 + step, 0.6 * step);
+    if (x > m.x0 && x + w > m.x0 + width) { x = m.x0; y += row; row = 0; }
+    for (const i of dots) { pos[2 * i] += x - b.x0; pos[2 * i + 1] += y - b.y0; }
+    x += w; row = Math.max(row, h);
+  }
 }
 
 /** Each dot's colour category for `mode` (NETWORK_MODES), and how many there are of each. */
