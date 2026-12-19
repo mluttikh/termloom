@@ -355,13 +355,32 @@ PROPOSE = {
 }
 
 
+FEEDBACK = {
+    "name": "report_feedback",
+    "description": "Say what the vocabulary lacked or got wrong, once, when it held up your task: a term that was "
+                   "missing, a definition that misled you, a name people use that it doesn't know. It is kept on "
+                   "this computer for the vocabulary's stewards (termloom gaps); nothing is sent. Never include "
+                   "personal data.",
+    "inputSchema": {"type": "object", "properties": {
+        "kind": {"enum": ["missing", "unclear", "wrong", "other"],
+                 "description": "missing: a term or name it hasn't; unclear: a definition or rule that confused; "
+                                "wrong: something it says that isn't so"},
+        "about": {"type": "string", "description": "The term, class or property it is about (IRI, identifier or "
+                                                   "name), if any"},
+        "text": {"type": "string", "description": "What was lacking, in a sentence or two: what you looked for, "
+                                                  "and the words the user used"},
+    }, "required": ["kind", "text"]},
+}
+
+
 class Server:
     """The tools, answering from the project as its files are now. `proposals`: whether propose_change is
-    offered (termloom mcp --allow-proposals)."""
+    offered (termloom mcp --allow-proposals); `usage`: the usage log (usage_log.py), when it is on."""
 
-    def __init__(self, config: Config, proposals: bool = False):
+    def __init__(self, config: Config, proposals: bool = False, usage=None):
         self.config = config
         self.proposals = proposals
+        self.usage = usage
         self.client = ""  # the assistant, as it introduced itself (initialize's clientInfo)
         self.vocab: Vocabulary | None = None
         self.seen: tuple = ()
@@ -431,7 +450,8 @@ class Server:
         return bool(path) and (Path(self.config.root) / path).is_dir()
 
     def tools(self) -> list[dict]:
-        return [*TOOLS, *(ARTICLE_TOOLS if self.has_articles() else []), *([PROPOSE] if self.proposals else [])]
+        return [*TOOLS, *(ARTICLE_TOOLS if self.has_articles() else []), *([PROPOSE] if self.proposals else []),
+                *([FEEDBACK] if self.usage else [])]
 
     def call(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"tool_{name}", None)
@@ -442,9 +462,16 @@ class Server:
             raise ToolError(f"There is no tool '{name}'.")
         self.idle.clear()
         try:
-            return fn(**args)
+            result = fn(**args)
+        except ToolError as exc:
+            if self.usage:
+                self.usage.call(name, args, error=str(exc))
+            raise
         finally:
             self.idle.set()
+        if self.usage:
+            self.usage.call(name, args, result)
+        return result
 
     # -- helpers ---------------------------------------------------------------------------------------------
     def key(self, v: Vocabulary, text: str) -> str:
@@ -627,6 +654,20 @@ class Server:
         out["precedence"] = ARTICLES_NOTICE
         out["notice"] = " ".join(x for x in (out.get("notice", ""), NOTICE) if x)
         return out
+
+    def tool_report_feedback(self, kind: str, text: str, about: str = "") -> dict:
+        if kind not in FEEDBACK["inputSchema"]["properties"]["kind"]["enum"]:
+            raise ToolError("kind is missing, unclear, wrong or other.")
+        if not str(text).strip():
+            raise ToolError("Say what was lacking (text).")
+        key = ""
+        if str(about).strip():
+            v = self.current()
+            key = v.call("resolve", {"text": str(about)}) or ""
+        self.usage.feedback(kind, key or str(about).strip(), str(text))
+        return {"recorded": True, **({"about": key} if key else {}),
+                "note": "Kept on this computer for the vocabulary's stewards (termloom gaps). Thank you; no need to "
+                        "report it again."}
 
     def tool_propose_change(self, **args) -> dict:
         from .proposals import ProposalError, Similar, propose
@@ -889,6 +930,8 @@ def handle(server: Server, message: dict) -> dict | None:
     if method == "initialize":
         info = params.get("clientInfo") or {}
         server.client = " ".join(str(info.get(k, "")) for k in ("name", "version") if info.get(k))[:80]
+        if server.usage:
+            server.usage.client = server.client
         server.warm()
         asked = str(params.get("protocolVersion", ""))
         version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1]
@@ -905,7 +948,10 @@ def handle(server: Server, message: dict) -> dict | None:
                                     "matches try a broader word or another name before saying the vocabulary hasn't "
                                     "it. Prefer approved entries, and give the IRI of each one you use, so the user "
                                     "can look it up. "
-                                    + f"Approved entries are served by default; drafts are marked. {NOTICE}")})
+                                    + f"Approved entries are served by default; drafts are marked. {NOTICE}"
+                                    + (" When the vocabulary lacked something your task needed, say so once with "
+                                       "report_feedback. This server keeps a log of what is asked on this computer, "
+                                       "for the vocabulary's stewards." if server.usage else ""))})
     if method == "ping":
         return ok({})
     if method == "tools/list":
@@ -923,11 +969,19 @@ def handle(server: Server, message: dict) -> dict | None:
     return fail(-32601, f"Unknown method: {method}")
 
 
-def serve(config: Config, stdin=None, stdout=None, proposals: bool = False) -> int:
-    """Answer messages from stdin until it closes. `proposals`: offer propose_change."""
+def serve(config: Config, stdin=None, stdout=None, proposals: bool = False, usage_log: str = "",
+          keep_days: int = 30) -> int:
+    """Answer messages from stdin until it closes. `proposals`: offer propose_change; `usage_log`: "text" or
+    "counts" to keep the usage log (usage_log.py), "" not to."""
     stdin = stdin or sys.stdin
     out = stdout or sys.stdout
-    server = Server(config, proposals=proposals)
+    usage = None
+    if usage_log:
+        from .usage_log import UsageLog
+
+        usage = UsageLog(config.root, usage_log, keep_days)
+        print(usage.announce(), file=sys.stderr)
+    server = Server(config, proposals=proposals, usage=usage)
     real_stdout, sys.stdout = sys.stdout, sys.stderr  # whatever else prints must not break the protocol
     try:
         for line in stdin:

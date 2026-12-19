@@ -405,12 +405,29 @@ Serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)
 A local MCP server that AI assistants such as Claude Code start themselves: it answers from the project's files and pinned data manifests, and makes no network calls. Add it to an assistant with, for example: claude mcp add termloom -- termloom -C &lt;project&gt; mcp
 
 ```
-termloom mcp [--allow-proposals]
+termloom mcp [--allow-proposals] [--usage-log [{text,counts}]] [--keep-days KEEP_DAYS]
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `--allow-proposals` | Offer propose_change: the assistant may commit a proposed change on a new local branch proposal/... (never the checked-out or default branch; nothing is pushed) |
+| `--usage-log` `USAGE_LOG` | Keep a log of what assistants ask, on this computer (.termloom/usage.jsonl, not committed), for termloom gaps, and offer them report_feedback; 'counts' keeps no text of what was asked. E-mail addresses and keys are removed; nothing is sent. One of: `text`, `counts`. |
+| `--keep-days` `KEEP_DAYS` | Days the usage log keeps what was asked (default 30) Default: `30`. |
+
+## gaps
+
+What AI assistants looked for in the vocabulary and didn't find (from the usage log of termloom mcp --usage-log)
+
+Reads the usage log that termloom mcp --usage-log keeps on this computer: what assistants searched for and didn't find (with what comes closest), what they reported with report_feedback, by module and its steward, and what they asked for most. Nothing is sent anywhere.
+
+```
+termloom gaps [--days DAYS] [--json]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--days` `DAYS` | The last so many days (default 30) Default: `30`. |
+| `--json` | As JSON, for programs. |
 
 ## vault
 

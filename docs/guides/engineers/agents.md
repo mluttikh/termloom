@@ -55,6 +55,7 @@ then: the server notices changed files and answers from them at the next questio
 | `search_articles` | With [articles](../stewards/articles.md): those matching some words, or about a term; titles and summaries, not the text |
 | `get_article` | One article's text, as Markdown an assistant can read, with the terms it is about (see below) |
 | `propose_change` | Only with `--allow-proposals`: a change to a term, or a new term, committed on a branch of its own (see below) |
+| `report_feedback` | Only with `--usage-log`: what the vocabulary lacked or got wrong, kept for its stewards (see below) |
 
 The answers are the website's: `get_term` gives what the entity's `<page>.json` has, and every name is the
 one its page shows. So an assistant and a person reading the website see the same vocabulary.
@@ -163,6 +164,45 @@ Three things keep proposals clean:
   not what was found.
 
 At 20,000 terms a proposal takes about 15 seconds, most of it termloom's checks; on a few hundred, a second.
+
+## Learn what is missing
+
+What assistants look for and don't find is what the vocabulary is missing, in the words people use. To learn
+it, start the server with `--usage-log`:
+
+```bash
+claude mcp add termloom -- termloom -C /path/to/your/vocabulary mcp --usage-log
+```
+
+The server then keeps a log on your computer, in `.termloom/usage.jsonl`. Git ignores it, so it is never
+committed, and nothing is sent anywhere. Each question is a line: which tool, what was asked, what was found,
+and whether nothing was. E-mail addresses, keys, tokens and passwords are replaced by `[removed]` before a line
+is written. Lines older than 30 days are dropped (`--keep-days` to change it). With `--usage-log counts`, what
+was asked isn't kept at all: only what was found, and how often nothing was.
+
+With the log on, the assistant has one more tool, `report_feedback`: when the vocabulary held up its task (a
+term that was missing, a definition that misled it), it says so once, with the term it is about.
+
+`termloom gaps` reads the log:
+
+```text
+What AI assistants asked the vocabulary since 2026-11-19: 7 questions.
+
+Asked for, but not found:
+    2× lorry, last on 2026-12-19
+    1× Hovercraft, last on 2026-12-19
+
+Reported by assistants:
+  Warehousing (steward @mluttikh):
+    unclear: Cross-dock: Can't tell a cross-dock from a warehouse when goods stay two days. (2026-12-19)
+
+Asked for most: Pallet (2), Euro pallet (1).
+```
+
+A word asked for often is a synonym or a search-only name to add, or a new term; when the vocabulary has it
+only as a draft or a deprecated entry, `gaps` says so. What assistants reported is grouped by module, with its
+steward. `--json` gives the same for programs, `--days` a shorter period. The log is one person's: to share
+what it shows, run `gaps` and send what it prints, or open a suggestion from it.
 
 ## Data
 

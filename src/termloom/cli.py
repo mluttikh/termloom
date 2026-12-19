@@ -708,7 +708,22 @@ def cmd_provenance(args) -> int:
 def cmd_mcp(args) -> int:
     from .mcp import serve
 
-    return serve(_config(args), proposals=args.allow_proposals)
+    return serve(_config(args), proposals=args.allow_proposals, usage_log=args.usage_log or "",
+                 keep_days=args.keep_days)
+
+
+def cmd_gaps(args) -> int:
+    """What AI assistants looked for and didn't find, from the usage log termloom mcp --usage-log keeps."""
+    import json
+
+    from .gaps import gaps, render
+
+    if args.days < 1:
+        print("Error: --days is at least 1.", file=sys.stderr)
+        return 2
+    report = gaps(_config(args), args.days)
+    print(json.dumps(report, ensure_ascii=False, indent=1) if args.json else render(report))
+    return 0
 
 
 def cmd_vault(args) -> int:
@@ -1504,7 +1519,22 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--allow-proposals", action="store_true",
                    help="offer propose_change: the assistant may commit a proposed change on a new local branch "
                         "proposal/... (never the checked-out or default branch; nothing is pushed)")
+    s.add_argument("--usage-log", nargs="?", const="text", choices=["text", "counts"],
+                   help="keep a log of what assistants ask, on this computer (.termloom/usage.jsonl, not committed), "
+                        "for termloom gaps, and offer them report_feedback; 'counts' keeps no text of what was asked. "
+                        "E-mail addresses and keys are removed; nothing is sent")
+    s.add_argument("--keep-days", type=int, default=30, help="days the usage log keeps what was asked (default 30)")
     s.set_defaults(func=cmd_mcp)
+
+    s = sub.add_parser("gaps", help="what AI assistants looked for in the vocabulary and didn't find (from the "
+                       "usage log of termloom mcp --usage-log)",
+                       description="Reads the usage log that termloom mcp --usage-log keeps on this computer: what "
+                       "assistants searched for and didn't find (with what comes closest), what they reported "
+                       "with report_feedback, by module and its steward, and what they asked for most. Nothing is "
+                       "sent anywhere.")
+    s.add_argument("--days", type=int, default=30, help="the last so many days (default 30)")
+    s.add_argument("--json", action="store_true", help="as JSON, for programs")
+    s.set_defaults(func=cmd_gaps)
 
     s = sub.add_parser("vault", help="make the articles folder an Obsidian vault: a card per term, so [[links]] to "
                        "terms open and complete there",

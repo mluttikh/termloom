@@ -12,6 +12,12 @@ when they do.
   near-duplicate guard: a proposal for *Pallett* returns *Pallet*, and is made only with `force`. A proposal
   with an e-mail address, an access token, a key or a password in it is refused. See
   [Let it propose changes](guides/engineers/agents.md#let-it-propose-changes).
+- **Learn what is missing.** `termloom mcp --usage-log` keeps a log, on your computer only, of what AI
+  assistants ask: what they looked for and whether they found it, with e-mail addresses and keys removed,
+  for 30 days. `--usage-log counts` keeps no text of what was asked. The assistant can then say what the
+  vocabulary lacked with a new tool, `report_feedback`. **`termloom gaps`** reads the log: what was asked
+  for and not found, most often first; what was found only as a draft or deprecated entry; and the
+  reports, by module and its steward. See [Learn what is missing](guides/engineers/agents.md#learn-what-is-missing).
 
 ### Changed
 
