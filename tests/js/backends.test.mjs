@@ -1,7 +1,7 @@
 // The editor's GitHub backend against an in-memory GitHub (REST + the GraphQL commit mutation).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GitHubBackend, ConflictError, blobSha } from "../../src/termloom/editor/backends.js";
+import { GitHubBackend, LocalBackend, ConflictError, blobSha } from "../../src/termloom/editor/backends.js";
 
 function fakeGitHub({ login = "ann", push = true } = {}) {
   const gh = { refs: { main: "c0" }, commits: { c0: { "vocab/a.ttl": "A\n" } }, pulls: [], calls: [], n: 0 };
@@ -263,4 +263,8 @@ test("articles: a picture is committed as its bytes; articles and pictures are c
   assert.deepEqual(p.articles, [{ path: "articles/m/a.md", was: "", status: "added", before: null, after: "# A\n\n![dot](assets/a-1.png)\n" }]);
   assert.deepEqual(p.after, {}, "articles aren't Turtle");
   assert.deepEqual(p.pictures, ["articles/m/assets/a-1.png"], "the pictures it adds: they go with a left-out article");
+});
+
+test("on your computer there is no notice: where changes go is said once, in the top bar", async () => {
+  assert.deepEqual(await new LocalBackend({}).start(), { user: "", canWrite: true });
 });

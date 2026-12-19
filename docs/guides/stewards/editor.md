@@ -632,8 +632,9 @@ both files. Undo is itself a save, so it is part of your changes until they are 
 termloom edit              # or: termloom edit green-bean
 ```
 
-The same editor opens at `http://127.0.0.1:8001` and saves straight into the project's files. Commit
-and push as usual. *History* comes from Git. *Open feedback* shows when the GitHub CLI is signed in
+The same editor opens at `http://127.0.0.1:8001` and saves straight into the project's files. The top
+bar says so once: *Your files*, or *Your files · 3 not committed* when there are changes Git hasn't
+recorded yet, with *How to publish* beside it (a link to this part of the guide). Commit and push as usual. *History* comes from Git. *Open feedback* shows when the GitHub CLI is signed in
 (`gh auth login`) or `GITHUB_TOKEN` is set.
 
 ## What the editor can't do

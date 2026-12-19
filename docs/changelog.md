@@ -31,6 +31,11 @@ when they do.
 
 ### Changed
 
+- **The editor says where your changes go once.** On your computer, the yellow band *Changes are saved to the
+  files in your project folder* and the same sentence on the Workspace are gone: the top bar says *Your files*,
+  or *Your files · 3 not committed*, with *How to publish* beside it. The yellow top bar stays for what needs
+  your attention: a draft or a proposal in review on GitHub. The Workspace's line under its title no longer
+  repeats how saving works.
 - `termloom mcp` teaches the habits that make assistants find more: search with one to three key nouns, try a
   broader word or another name when nothing matches, prefer approved entries and give the IRI of each one used.
 - After **+ New term**, *Add and open the full form* is now **Add, then add details**. The form it opens says

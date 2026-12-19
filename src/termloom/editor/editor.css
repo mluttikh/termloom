@@ -486,7 +486,7 @@ p.ed-overlap { font-size: 0.9rem; margin: 4px 0 8px; }
 /* Changes not yet published (a draft, or in review): the top bar tinted, as the website's preview bar
    (app.js renderState). */
 body.ed[data-state="draft"] .ed-top, body.ed[data-state="review"] .ed-top { background: var(--warn-soft); border-bottom: 3px solid var(--warn); }
-body.ed[data-state] .ed-pill a { color: inherit; text-decoration: underline; }
+.ed-pill a { color: inherit; text-decoration: underline; }
 @media (max-width: 900px) { .ed-pill-link { display: none; } }
 
 /* More actions (app.js moreMenu): a menu of buttons under its summary; the destructive one set apart. */

@@ -191,7 +191,7 @@ export class LocalBackend {
   }
 
   async start() {
-    return { user: "", canWrite: true, note: "Changes are saved to the files in your project folder." };
+    return { user: "", canWrite: true }; // where changes go is said once, in the top bar (app.js renderState)
   }
 
   async read(path) {

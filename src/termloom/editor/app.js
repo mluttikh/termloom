@@ -137,6 +137,7 @@ const HELP = {
   "Checks on data": "guides/engineers/shacl/",
   Workspace: "guides/stewards/editor/#the-workspace",
   "Rules for terms": "guides/stewards/rules-for-terms/",
+  "On your computer": "guides/stewards/editor/#on-your-computer", // the top bar's "How to publish"
 };
 const helpLink = (key) => (HELP[key] ? h("a", { class: "ed-help", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "How this works") : null);
 /** "How this works", in the same place on every section that has a guide: at the right of its heading. */
@@ -349,8 +350,8 @@ function renderState() {
   const count = `${n} ${n === 1 ? "change" : "changes"}`;
   let text, title;
   if (B.kind === "local") {
-    text = n ? `Your files · ${count}` : "Your files";
-    title = "Changes are saved in the project folder on this computer. Commit them with Git.";
+    text = n ? `Your files · ${n} not committed` : "Your files";
+    title = "Saved straight into the project's files on this computer. Commit and push them with Git to publish them.";
   } else if (B.pull) {
     text = `In review · #${B.pull.number}`;
     title = "Your changes are waiting for a maintainer. New changes you save are added to them.";
@@ -368,6 +369,7 @@ function renderState() {
   const state = B.kind === "local" ? "" : B.pull ? "review" : B.branch && n ? "draft" : "";
   document.body.dataset.state = state;
   if (state) pill.append(h("span", { class: "ed-pill-link" }, " · ", h("a", { href: "../index.html", target: "_blank", rel: "noopener" }, "See the published version")));
+  else if (B.kind === "local") pill.append(h("span", { class: "ed-pill-link" }, " · ", h("a", { href: DOCS + HELP["On your computer"], target: "_blank", rel: "noopener" }, "How to publish")));
 }
 
 /** When a term, class or property was last saved in this session (key -> Date): "Saved 14:02" beside the
@@ -1322,10 +1324,8 @@ function renderWelcome() {
   const wait = h("div", {});
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" },
     h("h1", {}, "Workspace", helpLink("Workspace")),
-    h("p", { class: "ed-sub" }, "What needs doing, the saved views and the modules. Press ", h("kbd", {}, `${MOD}K`), " to find anything. ",
-      !B ? "Sign in to make changes." : B.kind === "github"
-        ? "What you save is your own draft, which only you see; nothing changes in the published vocabulary until you submit it for review and a maintainer accepts it."
-        : "Changes are saved straight into the project's files."),
+    // Where changes go is said once, in the top bar (renderState), and signing in beside its button.
+    h("p", { class: "ed-sub" }, "What needs doing, the saved views and the modules. Press ", h("kbd", {}, `${MOD}K`), " to find anything."),
     h("h2", {}, "To do"), todo, byRule, wait, saved,
     ...recentSection(),
     h("h2", {}, "Modules"),
