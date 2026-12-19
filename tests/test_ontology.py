@@ -214,7 +214,7 @@ def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
     assert "<td>number</td>" in vehicle  # datatypes in words
     weight = (out / "o/hasWeight.html").read_text()
     assert "Value (datatype property)" in weight
-    assert 'Modelled as class</span> <a href="../o/Truck.html"' in page(out / "c/truck.html")
+    assert 'In the ontology it is the class <a href="../o/Truck.html"' in page(out / "c/truck.html")
     module = (out / "m/fleet.html").read_text()
     assert 'id="classes"' in module and "../o/hasDriver.html" in module
     assert "owl:Ontology" in (out / "downloads/t.ttl").read_text()

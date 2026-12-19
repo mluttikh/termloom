@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { entity, pageHtml, historyHtml, day, esc, entityJson, entityText } from "../../src/termloom/editor/page.js";
+import { entity, pageHtml, pictureHelps, summaryHtml, historyHtml, day, esc, entityJson, entityText } from "../../src/termloom/editor/page.js";
 import { parse, toJsonLd } from "../../src/termloom/editor/turtle.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 import { withhold } from "../../src/termloom/editor/usage.js";
@@ -48,7 +48,12 @@ test("a term: where it sits, a summary, examples and its connections", () => {
   assert.match(html, /<h1 lang="en">Pallet/);
   assert.match(html, /Other names<\/span> <span class="chip">skid<\/span>/);
   assert.match(html, /<h2>Examples<\/h2>\s*<ul lang="en"><li>A Euro pallet.<\/li>/);
-  assert.match(html, /Modelled as class<\/span> <a href="..\/o\/Pallet.html"/);
+  // Each relation once: broader and related in the lists, not again in In short; the class in In short only.
+  const short = html.slice(html.indexOf('class="summary"'), html.indexOf("</section>"));
+  assert.match(short, /In the ontology it is the class <a href="..\/o\/Pallet.html">Pallet<\/a>/);
+  assert.doesNotMatch(short, /is a kind of|related to/);
+  assert.doesNotMatch(html, /Modelled as class/);
+  assert.equal((html.match(/href="..\/o\/Pallet.html"/g) || []).length, 1);
   assert.equal((html.match(/<div><a href="..\/index.html">Home<\/a>/g) || []).length, 2); // a crumb line per path
 });
 
@@ -254,4 +259,20 @@ test("several definitions and scope notes in a language: all shown, the plain on
   const words = entityText(d, { V, O });
   assert.match(words, /Scope: Includes lids\.\n- Scope: Not barrels\.\n- Deprecated; use Rack or Unit instead\./);
   assert.equal(entity(V, O, T + "pallet").allScopes, undefined); // only where a language has several
+});
+
+test("a term's picture only where the lists can't say it as well: several broader terms, or many connections", () => {
+  const { V, O, ctx } = setup();
+  const pallet = entity(V, O, T + "pallet");
+  assert.equal(pictureHelps(pallet), true); // two broader terms
+  const rack = entity(V, O, T + "rack");
+  assert.equal(pictureHelps(rack), false); // a few connections: the lists say it
+  assert.equal(pictureHelps({ kind: "term", broader: [1], narrower: [2, 3, 4], related: [5], classes: [6], memberOf: [] }), true);
+  assert.equal(pictureHelps(entity(V, O, OT + "Pallet")), true); // classes and properties: always
+  // A form's read-back has no lists: it says them in words.
+  assert.match(summaryHtml(pallet, ctx, { all: true }), /is a kind of/);
+  // No examples or usage: no "Using this term" heading on top of Connections.
+  const html = pageHtml(rack, ctx);
+  assert.doesNotMatch(html, /Using this term/);
+  assert.match(html, /<div class="part part-use">\s*<h2>Connections<\/h2>/);
 });

@@ -3,7 +3,7 @@
 
 import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
-import { entity, pageHtml, entityJson, entityText } from "./page.js";
+import { entity, pageHtml, entityJson, entityText, pictureHelps } from "./page.js";
 import { toJsonLd } from "./turtle.js";
 import { lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid, edgesOf } from "./lens.js";
 import { mapTree, mapData } from "./map.js";
@@ -187,7 +187,7 @@ export function render({ pages }) {
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: file?.text || "",
-      slots: { connections: lensFigure(V, O, p.key, { href, ...(diff || {}) }), ...(p.slots || {}) },
+      slots: { connections: diff || pictureHelps(d) ? lensFigure(V, O, p.key, { href, ...(diff || {}) }) : "", ...(p.slots || {}) },
       articles: section,
     });
     const page = urls[p.key] || "";

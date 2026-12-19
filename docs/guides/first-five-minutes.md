@@ -8,16 +8,17 @@ install.*
    search offers to propose it as a new term.
 
 2. **Read its card.** At the top of the term's page: the name, how settled it is (*draft*,
-   *approved*, *deprecated*), who looks after it, the definition, the other names people use, and a
-   few sentences in plain words: *Pallet is a kind of Shipping unit.*
+   *approved*, *deprecated*), who looks after it, the definition, the other names people use, and
+   what it is in the ontology: *In the ontology it is the class Pallet.* Its broader, narrower and
+   related terms are listed under *Connections*, further down.
 
-    ![A term's page on the website: a card with the name and definition, then how to use the term, and the feedback panel on the right](../assets/screens/term-page.png)
+    ![A term's page on the website: a card with the name and definition, then its connections, and the feedback panel on the right](../assets/screens/term-page.png)
 
-    **1** The card. **2** *Using this term*. **3** Feedback, and the review buttons when the term is
+    **1** The card. **2** *Connections*. **3** Feedback, and the review buttons when the term is
     under review. **4** Search.
 
 3. **Check it against your work.** Under *Using this term*: what it covers, how your organisation
-   uses it, examples, and the terms next to it. Is that how you would explain it to a new colleague?
+   uses it, examples; then, under *Connections*, the terms next to it. Is that how you would explain it to a new colleague?
 
 4. **Say so.** On the right (on a phone, under *Is this right?*), **Ask or comment** if something is
    unclear or wrong, or **Suggest a change** with your better wording. A short form opens with the

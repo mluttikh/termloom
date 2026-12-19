@@ -201,7 +201,9 @@ the Mermaid text.
 
 Edit mode draws the page's sections with the same code: `summaryHtml` for *In short* (drawn from the
 form as it is, by putting the form's file in the model for a moment: see `withPreview` in `app.js`) and
-`usedByHtml`. The definition assistant is `editor/define.js`: plain functions over the model, tested in
+`usedByHtml`. A term's broader, narrower and related sentences are marked `listed` in `d.summary`: the page
+leaves them out of *In short*, as its lists show them, while the form's read-back (`{ all: true }`), the JSON
+and `llms-full.txt` keep them. `pictureHelps(d)` decides whether a term's page shows the Connections picture. The definition assistant is `editor/define.js`: plain functions over the model, tested in
 `tests/js/define.test.mjs`. `scripts/bench.mjs` and `tests/js/perf.test.mjs` time the page, the preview
 and the assistant at 20,000 terms.
 

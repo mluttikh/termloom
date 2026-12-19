@@ -31,6 +31,14 @@ when they do.
 
 ### Changed
 
+- **A term's page says each connection once.** Its broader, narrower and related terms are in the lists
+  under *Connections*, no longer also as sentences in *In short* (which keeps what the lists don't say, such
+  as the class in the ontology) or in a *Modelled as class* line. The picture is shown only when it adds
+  something: a term with more than one broader term or more than five connections. On other terms the
+  website leaves it out, and the editor has **Show as a picture**. *Using this term* heads the page's
+  middle part only when it has a scope, usage rules or examples, so it no longer sits on top of
+  *Connections*. *Pallet*'s page on the demo website is about a quarter shorter. The JSON pages and
+  `llms-full.txt` still say every connection in words.
 - **⌘K understands what you want to do.** Type *retire*, *synonym*, *parent*, *export* or *rename*: the
   palette finds *Deprecate this term…*, opens the form at *Other names* or the broader term, the download
   for Excel, or *Change the identifier…*, and says which word it went by. New actions go straight to a field
