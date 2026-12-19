@@ -207,19 +207,19 @@ async function main() {
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
   sel.addEventListener("change", () => go(`${side === "articles" ? "articles" : "module"}=${sel.value}`));
   $("#ed-search").addEventListener("input", renderTree);
-  $("#ed-new").addEventListener("click", () => quickAdd({ module }));
+  $("#ed-new").addEventListener("click", () => quickAdd({ module })); // quickAdd asks mayChange
   $("#ed-table").addEventListener("click", () => go(`table=${module}`));
   $("#ed-board").addEventListener("click", () => go(`board=${module}`));
   $("#ed-palette-btn").addEventListener("click", openPalette);
   $("#ed-palette-btn kbd").textContent = `${MOD}K`;
   document.addEventListener("keydown", shortcut);
-  $("#ed-new-class").addEventListener("click", () => go(`newclass=${module}`));
-  $("#ed-new-property").addEventListener("click", () => go(`newproperty=${module}`));
+  $("#ed-new-class").addEventListener("click", () => mayChange() && go(`newclass=${module}`));
+  $("#ed-new-property").addEventListener("click", () => mayChange() && go(`newproperty=${module}`));
   $("#ed-map").addEventListener("click", () => go(`map=${module}${side === "ontology" ? "&classes" : ""}`));
   $("#ed-tab-terms").addEventListener("click", () => go(`module=${module}`));
   $("#ed-tab-onto").addEventListener("click", () => go(`onto=${module}`));
   $("#ed-tab-articles").addEventListener("click", () => go(`articles=${module}`));
-  $("#ed-new-article").addEventListener("click", () => newArticleDialog(module));
+  $("#ed-new-article").addEventListener("click", () => mayChange() && newArticleDialog(module));
   $("#ed-changes").addEventListener("click", showChanges);
   window.addEventListener("hashchange", route);
   fitSidebar();
@@ -284,6 +284,16 @@ async function connect() {
     failed("Could not connect", e);
     canWrite = false;
   }
+}
+
+/** Whether this person may change the vocabulary. If not, it shows how they could: without a sign-in, the sign-in
+ * page; signed in without the right to change it, a message. Every way to start adding something asks it first, so
+ * nobody fills in a form that can't be saved. */
+function mayChange() {
+  if (B && canWrite) return true;
+  if (!B && S.mode !== "local") go("signin");
+  else toast("You can't change this vocabulary.");
+  return false;
 }
 
 function signOut() {
@@ -2043,6 +2053,7 @@ function openNew(moduleId, broader, start = {}) {
  * is; Add and open the full form saves it and opens it. From a Broader or Related picker (onAdded) the new
  * term is linked there, without leaving the form. */
 function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } = {}) {
+  if (!mayChange()) return;
   const lang = S.defaultLanguage;
   const form = V.newForm(moduleId, broader);
   form.labels[lang] = name;
@@ -2085,6 +2096,7 @@ function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } 
   async function submit(openFull) {
     attempted = true;
     if (update().length) { nameIn.focus(); return; }
+    if (!B || !canWrite) { notes.replaceChildren(h("li", { class: "error" }, B ? "You can't change this vocabulary." : "Sign in to add terms.")); return; }
     const id = idOf();
     const iriValue = S.baseIri + id;
     const path = V.pathFor(moduleId, id);
@@ -3992,7 +4004,7 @@ function setSide(s) {
   $("#ed-tab-articles").setAttribute("aria-pressed", String(s === "articles"));
   for (const id of ["ed-new", "ed-table", "ed-board"]) $("#" + id).hidden = s !== "terms";
   for (const id of ["ed-new-class", "ed-new-property"]) $("#" + id).hidden = s !== "ontology";
-  $("#ed-new-article").hidden = s !== "articles" || !canWrite;
+  $("#ed-new-article").hidden = s !== "articles";
   $("#ed-map").hidden = s === "articles";
   $("#ed-search").placeholder = "Filter this tree…"; // finding anything is the box in the top bar
 }

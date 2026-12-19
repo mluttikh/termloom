@@ -29,6 +29,9 @@ when they do.
 - In the editor, the address the browser shows when you hover a term no longer covers the bottom of a long tree.
   The sidebar ends at the bottom of the window, also while a notice is shown above it, and a line under the
   tree keeps that corner free and tells how many it holds: *24 terms · 2 changed*.
+- On a published editor, *+ New term* without signing in no longer opens a form that fails with "Cannot read
+  properties of null". It leads to signing in, as do *+ New class*, *+ New property* and *+ New article*; signed
+  in without the right to change the vocabulary, they say so.
 
 ## 0.6.0 (2026-12-19)
 
