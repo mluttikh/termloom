@@ -297,6 +297,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-palette li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .ed-palette li.active { background: var(--accent-soft); }
 .ed-palette li small { white-space: nowrap; }
+.ed-palette-end { display: inline-flex; gap: 8px; align-items: baseline; flex: none; }
 .ed-keys td { padding: 4px 12px 4px 0; }
 
 /* Looking terms up elsewhere, and the mapping view. */

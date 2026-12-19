@@ -31,6 +31,14 @@ when they do.
 
 ### Changed
 
+- **⌘K understands what you want to do.** Type *retire*, *synonym*, *parent*, *export* or *rename*: the
+  palette finds *Deprecate this term…*, opens the form at *Other names* or the broader term, the download
+  for Excel, or *Change the identifier…*, and says which word it went by. New actions go straight to a field
+  of the term (broader term, other names, definition, status, experts), and the actions on a term work from
+  Read mode too. Without a search it lists what is used most; the rest shows as you type. Terms and classes
+  come before modules, unless the module's name is what you typed. Each action shows its shortcut, Esc closes
+  the palette at once, and after the third click on *+ New term*, *Edit* or *Save* a tip mentions the
+  shortcut, once.
 - **One control for several values.** In the **+ New term** panel, other names are chips you add with Enter,
   as in the full form, instead of a box *separated by ;*. A term's **Experts** are chips too: type `ana-ops`
   and press Enter to get *@ana-ops*; what can't be an expert stays in the box with a note saying why, instead

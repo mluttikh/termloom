@@ -597,6 +597,12 @@ It finds what you type in names, other names, identifiers and definitions, and f
 the rest; when a hit was found by another name or its definition, it says so. Start with `/` to see
 only actions. The box in the sidebar, *Filter this tree*, narrows down the tree the same way.
 
+It also understands what you want to do, in your own words: *retire* finds *Deprecate this term…*,
+*synonym* opens the form at *Other names*, *parent* at the broader term, *export* finds the download for
+Excel. Without a search it lists what is used most; the rest (deleting, merging, importing, the theme…)
+shows up as you type. Each action shows its shortcut, if it has one. After you click *+ New term*,
+*Edit* or *Save* a few times, the editor mentions the shortcut once.
+
 **The tree** shows the module's terms (or classes) by their broader ones. A term with several
 broader terms is shown under each of them, in italics after the first place. Use the arrow keys in the
 tree: up and down to move, right to open a branch, left to close it or go to the broader term. Above
