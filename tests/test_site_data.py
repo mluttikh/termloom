@@ -2,6 +2,7 @@
 API index, llms.txt and llms-full.txt, the search index, and content negotiation."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -80,7 +81,9 @@ def test_search_only_names_are_searched_and_never_shown(site):
     assert '[6,"Pallet","Pallet","skid",null,"palet"]' in (site / "search" / "n" / "pa.js").read_text()
     page = (site / "c" / "pallet.html").read_text()
     shown = page.replace("skos:hiddenLabel &quot;palet&quot;@en,\n        &quot;palet&quot;@nl", "")  # the Turtle source
-    assert "skid" in shown and "palet" not in shown.replace("pallet", "").replace("Pallet", "")
+    # The page's history shows commit messages, and a checkout with one commit (CI) gives every file the last one,
+    # which may say "palette".
+    assert "skid" in shown and "palet" not in re.sub(r"[Pp]allet|palette", "", shown)
     shipping = json.loads((site / "api" / "picker" / "shipping.json").read_text())
     pallet = next(t for t in shipping["terms"] if t["id"] == "pallet")
     assert pallet["searchOnly"] == {"en": ["palet"], "nl": ["palet"]}
