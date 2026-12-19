@@ -19,6 +19,7 @@ import { mapView } from "./mapview.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { consequences, proposalEffects } from "./consequences.js";
 import { usesOf, usedBy, dataEffects, requests } from "./datause.js";
+import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
 import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody } from "./reviewroom.js";
 import { Graph } from "./store.js";
 import { readPattern, fillPattern } from "./patterns.js";
@@ -809,6 +810,45 @@ function refreshLive() {
   editor.summaryEl.innerHTML = html;
   editor.summaryEl.hidden = !html;
   drawAssist();
+  drawHowMany();
+}
+
+// The characteristics a relationship's form asks as "how many" (one side each), not as checkboxes.
+const HOW_MANY = ["functional", "inverseFunctional"];
+
+/** "How many" on a relationship's form: for each side, at most one or any number (the characteristics At most one
+ * value and Identifies), and under it the whole in words, with what the rules of the classes on each side add
+ * (relationships.js), and the foreign keys in data bound to it. The questions and the sentence follow the form
+ * (drawHowMany, from refreshLive); the choices are made once, so a choice keeps the focus. */
+function howManyField(form, ro) {
+  const choice = (k) => h("select", { disabled: ro, name: k, onchange: (e) => { form.characteristics[k] = e.target.value === "one"; markDirty(); } },
+    h("option", { value: "many", selected: !form.characteristics[k] }, "Any number"),
+    h("option", { value: "one", selected: !!form.characteristics[k] }, "At most one"));
+  const parts = { forward: h("span", {}), reverse: h("span", {}), words: h("p", { class: "ed-hint", "aria-live": "polite" }), data: h("p", { class: "ed-hint" }) };
+  editor.howMany = parts;
+  const box = h("fieldset", { class: "ed-checks ed-howmany", dataset: { field: "howMany" } }, h("legend", {}, "How many"),
+    h("label", { class: "ed-howmany-row" }, parts.forward, choice("functional")),
+    h("label", { class: "ed-howmany-row" }, parts.reverse, choice("inverseFunctional")),
+    parts.words, parts.data);
+  drawHowMany();
+  return box;
+}
+
+function drawHowMany() {
+  const parts = editor && editor.howMany;
+  if (!parts) return;
+  const { form } = editor;
+  const name = (v) => O.name(v) || v.split(/[/#]/).pop();
+  const rel = relationship(O.g, form.iri || "", { functional: !!form.characteristics.functional, inverseFunctional: !!form.characteristics.inverseFunctional,
+    domain: form.domain.filter(Boolean), range: form.range ? [form.range] : [] });
+  const from = rel.from ? name(rel.from) : "thing", to = rel.to ? name(rel.to) : "thing";
+  parts.forward.textContent = `How many ${pluralOf(to)} can one ${from} have through it?`;
+  parts.reverse.textContent = `How many ${pluralOf(from)} can have it to one ${to}?`;
+  parts.words.textContent = `${relationshipText(rel, name)} That is ${rel.shape}. The rules of the classes on each side count too, such as "exactly 1".`;
+  const joins = form.iri ? joinsOf(dataUse).filter((j) => j.is === form.iri) : [];
+  const kept = (j) => `${j.table}.${j.column} → ${j.joins} keeps at most one ${j.to ? name(j.to) : "row"} for each ${j.from ? name(j.from) : "row"} (${j.label})`;
+  parts.data.textContent = joins.length ? `In the data: ${[...new Set(joins.map(kept))].join("; ")}.` : "";
+  parts.data.hidden = !joins.length;
 }
 
 /** "Used by" on a form: what the rest of the project says about it (it doesn't change with the form). */
@@ -1141,7 +1181,7 @@ function projectChecks() {
   const shapeDirs = ((S.shapes && S.shapes.dirs) || []).map((d) => d + "/");
   const files = {}, shapes = {};
   for (const [p, f] of V.files) (shapeDirs.some((d) => p.startsWith(d)) ? shapes : files)[p] = f.text;
-  const payload = { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance, shapes };
+  const payload = { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance, shapes, data: dataUse };
   // One try in the worker; null when it fails (said in the console, so it can be looked into). A worker
   // that crashed is replaced, and a failure is tried once more before the page says so.
   const once = () => new Promise((resolve) => {
@@ -4043,6 +4083,7 @@ function openNewItem(moduleId, kind, opts) {
 }
 
 function renderItemForm() {
+  if (editor) editor.howMany = null; // made again by howManyField for a relationship
   const { form } = editor;
   const lang = S.defaultLanguage;
   const ro = editor.readOnly;
@@ -4165,8 +4206,9 @@ function renderItemForm() {
       field("Used for", "The classes this property describes. Anything that has it is then a member of these.", picker(form, "domain", { ro, source: SOURCES.class }), "domain"),
       field(form.kind === "datatype" ? "Kind of value" : "Links to", form.kind === "datatype" ? "" : "The class of the things it links to.", rangeControl, "range"),
       form.kind === "datatype" ? limitsBox : null,
+      form.kind === "object" ? howManyField(form, ro) : null,
       h("fieldset", { class: "ed-checks", dataset: { field: "characteristics" } }, h("legend", {}, "Characteristics"),
-        Object.entries(CHARACTERISTICS).filter(([, c]) => c.kinds.includes(form.kind)).map(([k, c]) => h("label", { class: "ed-check" },
+        Object.entries(CHARACTERISTICS).filter(([k, c]) => c.kinds.includes(form.kind) && !(form.kind === "object" && HOW_MANY.includes(k))).map(([k, c]) => h("label", { class: "ed-check" },
           h("input", { type: "checkbox", checked: !!form.characteristics[k], disabled: ro, onchange: (e) => { form.characteristics[k] = e.target.checked; markDirty(); } }),
           h("span", {}, h("strong", {}, c.label), " ", h("span", { class: "ed-hint" }, c.hint))))),
       field("Is a kind of", "Broader properties: whatever has this property also has these.", picker(form, "superproperties", { ro, source: SOURCES.property }), "superproperties"),

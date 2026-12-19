@@ -247,6 +247,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
     results of the competency questions (pipeline.run_questions), run if not given."""
     if project.engine_results is not None and questions is None:
         return project.engine_results
+    from .data import for_editor
     from .pipeline import load_tests, run_questions
     from .turtle import serialize
 
@@ -275,6 +276,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         "reviewTerms": review_terms(project),
         "provenance": provenance_records(project),
         "shapes": shapes,
+        "data": for_editor(cfg),  # the data's foreign keys, for the relationship checks
     }
     out = run(payload)
     if out["unreadable"]:

@@ -7,7 +7,8 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acmeo:usesTransportMode
-    a owl:ObjectProperty ;
+    a owl:FunctionalProperty,
+        owl:ObjectProperty ;
     rdfs:label "uses transport mode"@en ;
     skos:definition "How the shipment travels: by road, rail, sea or air."@en ;
     adms:status admsstatus:UnderDevelopment ;

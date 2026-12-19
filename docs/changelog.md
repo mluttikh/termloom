@@ -48,6 +48,19 @@ export again before changing one.
   Workspace, and in the palette. See
   [The Rules for terms screen](guides/stewards/rules-for-terms.md#the-rules-for-terms-screen).
 - `termloom doctor` says when a project's rules for terms are those of a project made before 0.6.0.
+- **How many, for relationships.** A relationship's page says how many each side has, in words and as a
+  shape: "Each Shipment links to exactly one Shipper; each Shipper is linked from any number of Shipments
+  (many-to-one)". It comes from *At most one value*, *Identifies*, the other direction, and the rules of the
+  classes on each side. The relationship's form asks it as two questions (*How many Carriers can one Shipment
+  have through it?*) instead of the two checkboxes, and says the whole under them as you choose. The page's
+  `.json` has it as `relationship`. See [Characteristics](guides/engineers/ontology.md#characteristics-and-properties-that-follow-from-others).
+- **Checks `data-cardinality` (info) and `data-relationship` (warning).** A foreign key in a data source,
+  bound to a relationship, keeps one value per row: the first says when the ontology lets a thing have any
+  number; the second when the two tables' classes don't fit the relationship, or fit it the other way round.
+  They run in the engine, so the editor finds them too. See
+  [Relationships and foreign keys](guides/engineers/data.md#relationships-and-foreign-keys).
+- `termloom mcp`'s `get_table` gives each foreign key bound to a relationship its `relationship` (shape and
+  words); the website's table pages say it beside the join.
 
 ### Changed
 
@@ -68,6 +81,9 @@ export again before changing one.
   `shapes:OneScopeNotePerLanguage`). The demo has them too.
 - The built-in check `one-scope-note-per-language` applies only when the project's shapes say nothing
   about how many scope notes a term has.
+- Context packs say a relationship's line with how many: "From Shipment to exactly one Shipper (many-to-one)."
+- The demo's *has carrier* and *uses transport mode* are *At most one value*, as its data keeps one of each per
+  shipment.
 
 ## 0.5.0 (2026-12-16)
 

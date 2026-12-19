@@ -51,7 +51,7 @@ then: the server notices changed files and answers from them at the next questio
 | `get_context_pack` | A module's context pack: what the assistant reads before it writes about the domain (see below) |
 | `validate_sparql` | Whether a query parses, whether every IRI of the vocabulary in it exists and is still in use, and whether its properties are used with the classes their domains and ranges allow |
 | `list_tables` | The tables of the data sources, with what a row of each is |
-| `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, and what it joins |
+| `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, what it joins, and the relationship a join stands for, with how many each side has |
 | `search_articles` | With [articles](../stewards/articles.md): those matching some words, or about a term; titles and summaries, not the text |
 | `get_article` | One article's text, as Markdown an assistant can read, with the terms it is about (see below) |
 | `propose_change` | Only with `--allow-proposals`: a change to a term, or a new term, committed on a branch of its own (see below) |

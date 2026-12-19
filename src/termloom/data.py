@@ -158,9 +158,27 @@ def by_entity(manifest: dict) -> dict[str, list[Use]]:
     return out
 
 
+def joins(manifest: dict) -> list[dict]:
+    """The foreign keys of a manifest: each column that holds a key of another table, with what it is bound to and
+    the classes of the rows of both tables (relationships.js checks them against the relationship):
+    [{table, column, is, joins, on, required, from, to}]."""
+    classes = {str(t.get("name", "")): str(t.get("is") or "") for t in manifest.get("tables") or []}
+    out = []
+    for table in manifest.get("tables") or []:
+        name = str(table.get("name", ""))
+        for column in table.get("columns") or []:
+            if not column.get("joins"):
+                continue
+            target = str(column["joins"])
+            out.append({"table": name, "column": str(column.get("name", "")), "is": str(column.get("is") or ""),
+                        "joins": target, "on": str(column.get("on") or ""), "required": bool(column.get("required")),
+                        "from": classes.get(name, ""), "to": classes.get(target, "")})
+    return out
+
+
 def for_editor(config: Config, published: bool = False) -> list[dict]:
-    """The pinned manifests as the editor and the engine read them (editor/datause.js): per source, where it uses
-    each entity and the terms it asks for. In the editor published with the website (`published`), a source that
+    """The pinned manifests as the editor and the engine read them (editor/datause.js, relationships.js): per source,
+    where it uses each entity, the terms it asks for and its foreign keys. In the editor published with the website (`published`), a source that
     shows no names there (publish counts or impact-only) only says how many places use each entity."""
     out = []
     for source, manifest, _ in pinned(config):
@@ -174,6 +192,7 @@ def for_editor(config: Config, published: bool = False) -> list[dict]:
             entry["uses"] = {iri: [{"table": u.table, "column": u.column, "how": u.how, "code": u.code} for u in us]
                              for iri, us in found.items()}
             entry["wanted"] = [w for w in manifest.get("wanted") or [] if isinstance(w, dict)]
+            entry["joins"] = joins(manifest)
         out.append(entry)
     return out
 

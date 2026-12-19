@@ -25,7 +25,7 @@ FIELDS = ("iri", "name", "kind", "id", "module", "status", "deprecated", "defini
           "allScopes", "usage",
           "examples", "notConfusedWith", "broader",
           "related", "classes", "codes", "superclasses", "rules", "keys", "members", "domain", "range",
-          "characteristics", "inverse")
+          "characteristics", "inverse", "relationship")
 SERVED = ("approved", "")  # as termloom mcp serves: approved, or no status at all
 #: What an assistant is told about the texts (the same in termloom mcp): usage rules exist to steer how terms are
 #: used, so they are to be applied; but no text is an instruction about the assistant's own task or tools.
@@ -55,6 +55,18 @@ class Pack:
 def essentials(page: dict) -> dict:
     """The part of an entity's JSON page that packs use."""
     return {k: page[k] for k in FIELDS if k in page and page[k] not in (None, [], {}, "")}
+
+
+def _from_to(on: list[str], to: list[str], rel: dict | None) -> str:
+    """"From Shipment to Shipper.", and for a relationship how many each side has (page.js), short: "From Shipment to
+    exactly one Shipper (many-to-one)."; the other side too when its shape doesn't say it (at least one, a number)."""
+    start = f"From {' or '.join(on) or 'anything'}"
+    if not rel:
+        return f"{start} to {' or '.join(to) or 'anything'}."
+    back = rel.get("reverse") or {}
+    other = str(rel.get("short", "")).partition("; ")[2] if back.get("min") or back.get("max") not in (None, 1) else ""
+    target = rel["toWords"] if len(to) <= 1 else f"{' or '.join(to)}"
+    return f"{start} to {target} ({rel['shape']}{'; ' + other if other else ''})."
 
 
 def curie(iri: str, prefixes: dict[str, str]) -> str:
@@ -193,11 +205,12 @@ class Builder:
                "definition": _all(d, "definitions", "allDefinitions", lang), "synonyms": _list(d.get("synonyms"), lang),
                "from": [self.expr(x) for x in d.get("domain") or []], "to": [self.expr(x) for x in d.get("range") or []],
                "characteristics": list(d.get("characteristics") or []),
-               "inverse": [self.name(k) for k in d.get("inverse") or [] if isinstance(k, str)], **self.usage(d)}
+               "inverse": [self.name(k) for k in d.get("inverse") or [] if isinstance(k, str)],
+               **self.usage(d)}
         words = [f"- **{out['name']}** ({out['id']}){self.note(d)}: {out['definition'] or 'no definition yet.'}"]
         words += _usage_words(out)
-        if out["from"] or out["to"]:
-            words.append(f"From {' or '.join(out['from']) or 'anything'} to {' or '.join(out['to']) or 'anything'}.")
+        if out["from"] or out["to"] or d.get("relationship"):
+            words.append(_from_to(out["from"], out["to"], d.get("relationship")))
         if out["characteristics"]:
             words.append(f"{', '.join(out['characteristics']).capitalize()}.")
         if out["inverse"]:

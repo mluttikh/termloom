@@ -280,12 +280,17 @@ def test_the_editor_learns_where_data_uses_each_entity(project, tmp_path):
                                                                            "description": "CO2 emitted."}]
     assert mine["uses"][f"{ACME}road-transport"] == [{"table": "mart.fct_shipment", "column": "mode", "how": "code",
                                                       "code": "ROAD"}]
+    # its foreign keys, with the classes of both tables' rows: the relationship checks (relationships.js) read them
+    assert mine["joins"] == [{"table": "mart.fct_shipment", "column": "shipper_key", "is": f"{ACMEO}hasShipper",
+                              "joins": "mart.dim_party", "on": "party_key", "required": True,
+                              "from": f"{ACMEO}Shipment", "to": f"{ACMEO}Party"}]
     # The editor published with the website shows of a source only what the website may: names, or how many.
     assert snapshot(config, published=True)["data"] == [mine]
     config.data[0].publish = "impact-only"
     [hidden] = snapshot(config, published=True)["data"]
     assert "uses" not in hidden and "wanted" not in hidden
     assert hidden["counts"][f"{ACME}road-transport"] == 1 and hidden["counts"][f"{ACMEO}Shipment"] == 1
+    assert "joins" not in hidden, "the names of its tables and columns aren't shown either"
     assert snapshot(config)["data"] == [mine], "the local editor shows everything"
 
 
@@ -310,3 +315,27 @@ def test_the_pull_request_says_what_a_change_does_to_data(project, capsys):
     assert ("- The new definition reaches 1 column in logistics-mart 2.3.0: mart.fct_shipment.mode (code RAIL), in "
             "the descriptions it generates when it next pulls the digest.") in out
     assert out.index("❗ 1 column") < out.index("The new definition reaches")
+
+
+def test_foreign_keys_are_checked_against_the_relationships_they_are_bound_to(tmp_path):
+    """U1: the example's data keeps one carrier and one transport mode per shipment, and the ontology says so ("At
+    most one value"). Without that, the ontology lets a shipment have any number (data-cardinality). The data keeps
+    one shipper and one consignee too, which the rules of Shipment say ("exactly 1"), so those aren't reported; nor
+    is a foreign key bound to nothing."""
+    from termloom.engine import analyze
+    from test_engine import anyone
+
+    def found(root):
+        return [i for i in analyze(load_project(load_config(root)))["issues"] if i["rule"].startswith("data-")]
+
+    assert found(DEMO) == []
+    root = tmp_path / "demo"
+    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom"))
+    anyone(root, "hasCarrier")
+    anyone(root, "usesTransportMode")
+    found = found(root)
+    assert [(i["rule"], i["severity"], i["focus"]) for i in found] == [
+        ("data-cardinality", "info", f"{ACMEO}hasCarrier"), ("data-cardinality", "info", f"{ACMEO}usesTransportMode")]
+    assert found[0]["message"].startswith("has carrier (acmeo:hasCarrier): logistics-mart 1.0.0 keeps at most one "
+                                          "Carrier for each Shipment, in mart.fct_shipment.carrier_key → mart.dim_carrier")
+    assert found[0]["file"] == "vocab/shipping/_ontology/hasCarrier.ttl"

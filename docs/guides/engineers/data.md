@@ -132,7 +132,9 @@ Once a manifest is pinned, the website shows the data:
   table, column and code, and how it uses it ("holds the code `ROAD` for it", "is close to it"). A
   term's page includes what uses the classes that model it, and a class's page what uses its terms.
 - **Data**, in the menu: a page per source, listing its tables, and a page per table, with each
-  column, what it holds and means, its codes, its unit, what it joins and what not to sum.
+  column, what it holds and means, its codes, its unit, what it joins and what not to sum. Beside a
+  join bound to a relationship, how many each side has: "Many-to-one: exactly one Shipper per
+  Shipment; any number of Shipments per Shipper".
 - **Search** finds tables and columns, by their names and by the names of what they mean, so
   *gross weight* finds `mart.fct_shipment.weight`.
 - **`api/data.json`** lists, for every entity, where data uses it, for programs; `llms.txt` links to
@@ -172,7 +174,7 @@ each with its description and a button that starts the term from it.
 
 ## What the checks say
 
-With the manifests pinned, `termloom validate` adds four checks:
+With the manifests pinned, `termloom validate` adds these checks:
 
 | Check | Severity | When |
 | --- | --- | --- |
@@ -180,9 +182,40 @@ With the manifests pinned, `termloom validate` adds four checks:
 | `data-missing` | error | A data source uses an identifier that is no longer in the vocabulary. Deprecate instead of deleting, or use `termloom rename`, which leaves the old identifier. |
 | `data-manifest` | error | A pinned manifest can't be read. |
 | `data-not-pulled` | warning | A source is listed but not pulled yet. |
+| `data-relationship` | warning | A foreign key is bound to a relationship whose classes don't fit the two tables, or that runs the other way. See below. |
+| `data-cardinality` | info | A foreign key keeps one value per row, but the relationship it is bound to lets a thing have any number. See below. |
 
 Deprecating a term data uses is fine: the warning tells the reviewers what follows, and the data
 team learns the replacement when they next pull the digest, because the digest says what replaces
 it. Deleting a term leaves them with nothing to go on, so that's an error.
+
+### Relationships and foreign keys
+
+A foreign key is a column that holds a key of another table: `mart.fct_shipment.carrier_key` holds
+the key of a row of `mart.dim_carrier`. Bound to a relationship (`is: acmeo:hasCarrier`), it says
+which relationship a join stands for, and it says how many: a shipment's row has one carrier key, so
+each shipment has at most one carrier. The data is many-to-one.
+
+termloom compares that with what the ontology says about the relationship: whether it is *At most one
+value* (`owl:FunctionalProperty`) or *Identifies*, what its other direction says, and the rules of the
+class on each side and of their broader classes, such as Shipment's "has shipper: exactly 1 Shipper".
+When the ontology lets a shipment have any number of carriers, `data-cardinality` says so:
+
+```text
+INFO  has carrier (acmeo:hasCarrier): logistics-mart 1.0.0 keeps at most one Carrier for each Shipment,
+      in mart.fct_shipment.carrier_key → mart.dim_carrier, but the ontology lets a Shipment have any
+      number. If a Shipment never has more than one, make it "At most one value" and give Shipment the
+      rule "has carrier: exactly 1 Carrier"; if it can, the data keeps only one of them: tell the data team.
+```
+
+Either answer is fine, as long as it is said: a shipment that really has one carrier makes the
+relationship many-to-one, and agents and the website then say so; a shipment that can have several
+is a question for the data team. `data-relationship` is a warning: the rows of the two tables are of
+classes the relationship isn't used for, or doesn't link to (a class and its broader or narrower
+classes fit), or they fit the other way round, and the column should be bound to the property of the
+other direction. A foreign key bound to nothing, or to a value property (a date key), isn't checked.
+
+The checks run in the editor too, on the Workspace, and the relationship's form shows the foreign
+keys bound to it under *How many*.
 
 The format of the manifest is in the [reference](../../reference/binding-manifest.md).

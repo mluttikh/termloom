@@ -19,6 +19,8 @@ def test_every_rule_validate_can_report_is_described():
     engine = set(re.findall(r'(?:add\((?:ERROR|WARNING|INFO), |rule: )"([a-z-]+)"', checks))
     writing = (ROOT / "src/termloom/editor/writing.js").read_text()  # writingChecks reports what these say
     engine |= set(re.findall(r'say\("([a-z-]+)", (?:ERROR|WARNING|INFO)', writing))
+    relationships = (ROOT / "src/termloom/editor/relationships.js").read_text()  # joinChecks reports what these say
+    engine |= set(re.findall(r'rule: "([a-z-]+)"', relationships))
     articles = (ROOT / "src/termloom/editor/articles.js").read_text()  # run by articles.py for validate
     python |= set(re.findall(r'(?:say\((?:ERROR|WARNING|INFO), |severity: (?:ERROR|WARNING|INFO), rule: )"([a-z-]+)"', articles))
     assert python and engine, "found no rules"

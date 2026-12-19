@@ -7,7 +7,8 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 acmeo:hasCarrier
-    a owl:ObjectProperty ;
+    a owl:FunctionalProperty,
+        owl:ObjectProperty ;
     rdfs:label "has carrier"@en ;
     skos:definition "The party that transports the shipment."@en ;
     adms:status admsstatus:UnderDevelopment ;

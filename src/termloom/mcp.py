@@ -269,7 +269,8 @@ TOOLS: list[dict] = [
     {"name": "get_table",
      "description": "One table of a data source: what a row is, and for each column its type, role, what it "
                     "means in the vocabulary, its codes and what each code means, its unit, what it must not be "
-                    "summed over, and what it joins. Read it before writing SQL against the table.",
+                    "summed over, what it joins, and the relationship a join stands for, with how many each side has "
+                    "(many-to-one). Read it before writing SQL against the table.",
      "inputSchema": {"type": "object", "properties": {
          "table": {"type": "string", "description": "The table's name, e.g. 'mart.fct_shipment' or 'fct_shipment'"},
          "source": {"type": "string", "description": "The data source, when two have a table of that name"},
@@ -817,11 +818,18 @@ class Server:
                 out["about"] = [{"match": a.get("match", "unspecified"), **ref(a["iri"])} for a in x["about"] if a.get("iri")]
             return out
 
+        # A foreign key bound to a relationship: how many each side has (relationships.js), the agent's join path.
+        keys = sorted({str(c["is"]) for c in t.get("columns") or [] if c.get("joins") and c.get("is") and c["is"] in v.items})
+        relationships = {k: d["json"]["relationship"] for k, d in zip(keys, v.call("describe", {"keys": keys}) if keys else [],
+                                                                       strict=True) if d and d["json"].get("relationship")}
         columns = []
         for c in t.get("columns") or []:
             col = {k: c[k] for k in ("name", "type", "required", "role", "description", "unit", "additivity",
                                      "not_summed_over", "joins", "on", "unbound") if c.get(k) not in (None, "", [])}
             col.update(meaning(c))
+            rel = relationships.get(str(c.get("is"))) if c.get("joins") else None
+            if rel:
+                col["relationship"] = {"shape": rel["shape"], "words": rel["text"]}
             codes = lists.get(str(c.get("codes", "")))
             if codes:
                 col["codes"] = {**({"kinds_of": ref(codes["kinds_of"])} if codes.get("kinds_of") else {}),

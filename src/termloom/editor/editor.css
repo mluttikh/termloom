@@ -245,6 +245,8 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-checks { border: 0; padding: 0; margin: 8px 0 14px; }
 .ed-checks legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .ed-checks .ed-check { align-items: baseline; margin: 4px 0; }
+.ed-howmany-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 6px 0; font-weight: normal; }
+.ed-howmany-row select { min-width: 9em; }
 .ed-kept { margin: 6px 0 0; padding-left: 20px; }
 .ed-kept li { margin: 3px 0; }
 .ed-kept .ed-btn.link { margin-left: 8px; }

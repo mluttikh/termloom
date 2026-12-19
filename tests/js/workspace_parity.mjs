@@ -9,5 +9,5 @@ const { settings, snapshot, questions } = JSON.parse(input);
 const dirs = ((settings.shapes && settings.shapes.dirs) || []).map((d) => d + "/");
 const files = {}, shapes = {};
 for (const [p, text] of Object.entries(snapshot.files)) (dirs.some((d) => p.startsWith(d)) ? shapes : files)[p] = text;
-const { issues, readiness } = checkProject({ settings, files, external: snapshot.external, questions, tests: snapshot.tests, shapes });
+const { issues, readiness } = checkProject({ settings, files, external: snapshot.external, questions, tests: snapshot.tests, shapes, data: snapshot.data });
 process.stdout.write(JSON.stringify({ issues, readiness }));

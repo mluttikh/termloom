@@ -763,6 +763,8 @@ class SiteBuilder:
         packs = self.write_packs(items, packdata, main_articles)
         self.write_machine_files(modules, views, onto, downloads, picker, questions, packs)
         shutil.rmtree(self.out / "data", ignore_errors=True)  # a source that is gone, or shows less: its pages too
+        # how many each side of a relationship has (page.js), said beside the foreign keys bound to it
+        self.datasite.relationships = {k: d["relationship"] for k, d in packdata.items() if d.get("relationship")}
         self.datasite.write()
         from .digest import write as write_digest
 

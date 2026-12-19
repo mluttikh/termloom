@@ -163,3 +163,20 @@ def test_a_build_after_a_change_gives_the_packs_a_new_build_gives(built, tmp_pat
         assert "A company that carries shipments" in (out / "packs" / "shipping.md").read_text()
     finally:
         term.write_text(before)
+
+
+def test_relationships_say_how_many_each_side_has(built):
+    """U1: a relationship's page, its pack and the data's table page say how many each side has (page.js)."""
+    _, out, _ = built
+    shipper = entities_of(out)["https://example.org/acme/def/ontology/hasShipper"]
+    assert shipper["relationship"]["shape"] == "many-to-one"
+    assert shipper["relationship"]["text"] == ("Each Shipment links to exactly one Shipper; each Shipper is linked "
+                                               "from any number of Shipments.")
+    packs = "".join(p.read_text() for p in (out / "packs").glob("*.md"))
+    assert "From Shipment to exactly one Shipper (many-to-one)." in packs
+    assert "From Shipment to at least one Shipping unit (many-to-many)." in packs
+    page = (out / "o" / "hasShipper.html").read_text()
+    assert "(many-to-one)." in page and "<dt>How many</dt>" in page
+    table = (out / "data" / "logistics-mart" / "mart.fct_shipment.html").read_text()
+    assert "Many-to-one: exactly one Shipper per Shipment" in table
+    assert "Many-to-one: at most one Carrier per Shipment" in table

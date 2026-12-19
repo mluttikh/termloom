@@ -291,6 +291,12 @@ def test_tables_are_served_with_what_their_columns_mean(server):
     assert number["is"] == {"iri": "http://purl.org/dc/terms/identifier", "name": "Identifier"}
     weight = next(c for c in got["columns"] if c.get("unit"))
     assert weight["role"] == "measure"
+    # a foreign key bound to a relationship: how many each side has, the agent's join path
+    shipper = next(c for c in got["columns"] if c["name"] == "shipper_key")
+    assert shipper["joins"] == "mart.dim_party" and shipper["relationship"] == {
+        "shape": "many-to-one", "words": "Each Shipment links to exactly one Shipper; each Shipper is linked from any "
+                                         "number of Shipments."}
+    assert "relationship" not in number
     got = tool(server, "get_table", table="mart.dim_transport_mode")
     coded = next(c for c in got["columns"] if c.get("codes"))
     road = next(v for v in coded["codes"]["values"] if v["code"] == "ROAD")

@@ -22,7 +22,14 @@ def demo_with_problems(tmp_path):
         "@prefix acme: <https://example.org/acme/def/> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n\n"
         "acme:oops a skos:Concept ;\n    skos:inScheme acme:shipping ;\n    skos:prefLabel \"Pallet\"@en ;\n"
         "    skos:broader acme:nothing-here .\n", encoding="utf-8")
+    anyone(root, "hasCarrier")  # the data keeps one carrier per shipment: data-cardinality
     return load_config(root)
+
+
+def anyone(root, name):
+    """Make the demo's relationship `name` let a thing have any number again (it is "At most one value")."""
+    ttl = root / "vocab/shipping/_ontology" / f"{name}.ttl"
+    ttl.write_text(ttl.read_text(encoding="utf-8").replace("owl:FunctionalProperty,\n        ", ""), encoding="utf-8")
 
 
 @pytest.fixture
@@ -136,6 +143,7 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
     found = json.loads(r.stdout)
     assert found["issues"] == expected["issues"]
     assert any(i["rule"] == "unknown-broader" for i in expected["issues"])
+    assert any(i["rule"] == "data-cardinality" for i in expected["issues"]), "the data keeps one carrier per shipment"
     python = {m: r.to_dict() for m, r in readiness(project).items()}
     for m, r in python.items():  # the editor adds nextLabel and ready to the engine's {stage, next, checks}
         assert found["readiness"][m]["checks"] == r["checks"], m

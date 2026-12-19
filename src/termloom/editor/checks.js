@@ -17,6 +17,7 @@ import { graphIndex, notConfusedWith, oneSided, whereWords } from "./contrasts.j
 import { contentWords, normalised, writingProblems } from "./writing.js";
 import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
 import { conceptShapes, termRules } from "./termrules.js";
+import { joinChecks } from "./relationships.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -182,7 +183,7 @@ export class Project {
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
  * readiness: per module, what it still needs for its next stage; `provenance` the records of AI-drafted text. */
-export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [], shapes = {} }) {
+export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [], shapes = {}, data = [] }) {
   const P = new Project(settings, files, external);
   // The shape files ({path: text}): the rules for terms (termrules.js). Unreadable ones are left to validate.
   const shapeTriples = {};
@@ -209,6 +210,9 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   acrossTermChecks(P, add);
   expertChecks(P, add);
   caseChecks(P, issues, paths);
+  // The data's foreign keys against the relationships they are bound to (relationships.js): data is the pinned
+  // binding manifests as data.py for_editor gives them.
+  for (const r of joinChecks(P.data, data, { name: (v) => P.label(iri(v)), own: (v) => P.inNs(iri(v)) })) add(r.severity, r.rule, iri(r.prop), r.text);
   // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
   // doesn't answer; one that can't be checked (a name that doesn't exist, a sentence termloom doesn't
   // understand) an error, as a query that fails. "Doesn't follow yet" is what to model next: not a problem.

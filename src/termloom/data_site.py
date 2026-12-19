@@ -81,6 +81,7 @@ class DataSite:
 
     def __init__(self, sb: SiteBuilder):
         self.sb = sb
+        self.relationships: dict[str, dict] = {}  # property IRI -> how many each side has (page.js), set by the build
         self.sources = sources(sb)
         # entity IRI -> [(source, [uses])], direct uses only
         self.direct: dict[str, list[tuple[Source, list[Use]]]] = {}
@@ -176,6 +177,7 @@ class DataSite:
                         "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), root))
                                   for a in c.get("about") or []],
                         "joins": root + pages[c["joins"]] if c.get("joins") in pages else "",
+                        "relationship": self.relationships.get(str(c.get("is"))) if c.get("joins") else None,
                         "codes": codes and {"kinds_of": self.link(codes.get("kinds_of"), root),
                                             "codes": [(x.get("code"), self.link(x.get("means"), root), x.get("title"))
                                                       for x in codes.get("codes") or []]},

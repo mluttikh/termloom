@@ -17,6 +17,7 @@ import { LINK_KINDS } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
 import { pathsTo } from "./tree.js";
 import { codesOf } from "./codes.js";
+import { countWords, relationship, relationshipShort, relationshipText } from "./relationships.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (x) => NS.skos + x;
@@ -270,7 +271,16 @@ function propertyFacts(V, O, key, order) {
     same: both(OWL("equivalentProperty")),
     disjointProperties: both(OWL("propertyDisjointWith")),
     chains: g.objects(s, OWL("propertyChainAxiom")).map((x) => g.list(x)).filter((ms) => ms.length && ms.every(named)).map((ms) => ms.map((o) => o.v)),
+    relationship: g.has(s, RDF_TYPE, node(OWL("ObjectProperty"))) ? relationshipFacts(V, O, key) : null,
   };
+}
+
+/** How many each side of a relationship has (relationships.js), in words: {shape, text, short, toWords, from, to, forward,
+ * reverse}; toWords: "exactly one Shipper". */
+function relationshipFacts(V, O, key) {
+  const rel = relationship(O.g, key);
+  const name = (v) => nameOf(V, O, v);
+  return { ...rel, text: relationshipText(rel, name), short: relationshipShort(rel, name), toWords: countWords(rel.forward, rel.to, name) };
 }
 
 function individualFacts(V, O, key, order) {
@@ -471,6 +481,7 @@ function summary(d) {
     else if (d.kind === "datatype") say("is", self, " gives ", on, " a value: ", to, ".");
     else say("is", self, " is said of ", on, ".");
     if (d.superproperties.length) say("is", "It is a more specific kind of ", and(d.superproperties), ".");
+    if (d.relationship) say("has", d.relationship.text.slice(0, -1), ` (${d.relationship.shape}).`);
     if (d.characteristics.length) say("has", "It is ", d.characteristics.join(", "), ".");
     if (d.inverse.length) say("is", "The other direction is ", and(d.inverse), ".");
     for (const chain of d.chains) say("is", "It follows from ", chain.flatMap((k, i) => [i ? ", then " : "", { key: k }]), ".");
@@ -828,6 +839,7 @@ function propertyHtml(d, out, { link, links, parts }) {
     d.superproperties.length ? dd("A kind of", links(d.superproperties)) : "",
     d.subproperties.length ? dd("More specific", links(d.subproperties)) : "",
     d.inverse.length ? dd("Other direction", links(d.inverse)) : "",
+    d.relationship ? dd("How many", `${esc(d.relationship.shape[0].toUpperCase() + d.relationship.shape.slice(1))}: ${esc(d.relationship.short)}`) : "",
     d.characteristics.length ? dd("Characteristics", esc(d.characteristics.join(", "))) : "",
     d.same.length ? dd("Same as", links(d.same)) : "",
     d.disjointProperties.length ? dd("Never together with", links(d.disjointProperties)) : "",

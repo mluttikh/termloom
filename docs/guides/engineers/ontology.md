@@ -89,6 +89,19 @@ handle.
 | `irreflexive` | Never to itself | Nothing has it to itself: *parent of*. |
 | `reflexive` | Always to itself | Everything has it to itself. Rarely right. |
 
+On a relationship's form, the editor asks the first two as **How many**, one question for each side:
+*How many Carriers can one Shipment have through it?* (*At most one* is `functional`) and *How many
+Shipments can have it to one Carrier?* (*At most one* is `identifies`). Under it, and on the
+relationship's page, the whole is said in words, with what the rules of the classes on each side add
+("exactly 1") and what the other direction says:
+
+> Each Shipment links to exactly one Shipper; each Shipper is linked from any number of Shipments
+> (many-to-one).
+
+Context packs and `termloom mcp` say it too, so an assistant knows how a join behaves before it writes
+SQL. When data binds a foreign key to the relationship, the checks compare the two (see
+[Relationships and foreign keys](data.md#relationships-and-foreign-keys)).
+
 `--same-as` names a property that means exactly the same (often in another ontology), and
 `--disjoint-with` one that never links the same two things. `--chain` says that the property follows
 from others, one after the other:
