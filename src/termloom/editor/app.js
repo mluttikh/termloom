@@ -222,6 +222,7 @@ async function main() {
   $("#ed-new-article").addEventListener("click", () => newArticleDialog(module));
   $("#ed-changes").addEventListener("click", showChanges);
   window.addEventListener("hashchange", route);
+  fitSidebar();
   window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
   await connect();
@@ -1054,6 +1055,23 @@ function openAbove(v) {
   }
 }
 
+/** The sidebar ends at the bottom of the window, so its foot is always in view and keeps the tree out of the corner
+ * where the browser shows a hovered link's address. A notice above it moves it down until the page scrolls, so its
+ * height follows where it starts. */
+function fitSidebar() {
+  const box = $(".ed-side");
+  let queued = false;
+  const fit = () => {
+    queued = false;
+    box.style.setProperty("--side-height", `${Math.max(0, Math.round(innerHeight - Math.max(0, box.getBoundingClientRect().top)))}px`);
+  };
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+  window.addEventListener("scroll", later, { passive: true });
+  window.addEventListener("resize", later);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(later).observe($("#ed-notice"));
+  fit();
+}
+
 /** The sidebar: the module's hierarchy, or the search hits; only the rows in view are drawn (tree.js). */
 function renderTree() {
   const box = $("#ed-tree");
@@ -1068,6 +1086,28 @@ function renderTree() {
   const at = current && current !== treeCurrent ? rows.findIndex((r) => r.v === current && !r.again) : -1;
   treeCurrent = current;
   tree.show(rows, at);
+  $("#ed-tree-foot").textContent = treeFoot(rows);
+}
+
+/** The words under the tree: how many it holds in this module, or how many the filter found, and how many changed. */
+function treeFoot(rows) {
+  const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  if ($("#ed-search").value.trim()) return count(rows.filter((r) => r.v).length, "found", "found");
+  let parts, changes;
+  if (side === "ontology") {
+    const classes = O.classes(module), props = O.properties(module), inds = O.individuals(module);
+    parts = [count(classes.length, "class", "classes"), count(props.length, "property", "properties"), inds.length ? count(inds.length, "individual") : ""];
+    changes = [...classes, ...props, ...inds].filter((i) => changed.has(i.path)).length;
+  } else if (side === "articles") {
+    const shown = rows.filter((r) => r.kind === "article");
+    parts = [count(shown.length, "article")];
+    changes = shown.filter((r) => r.changed).length;
+  } else {
+    const terms = [...V.terms.values()].filter((t) => t.module === module);
+    parts = [count(terms.length, "term")];
+    changes = terms.filter((t) => changed.has(t.path)).length;
+  }
+  return [...parts, changes ? `${changes} changed` : ""].filter(Boolean).join(" · ");
 }
 
 const toggle = (v) => { collapsed.has(v) ? collapsed.delete(v) : collapsed.add(v); renderTree(); };

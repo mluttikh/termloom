@@ -24,6 +24,12 @@ when they do.
 - `termloom mcp` teaches the habits that make assistants find more: search with one to three key nouns, try a
   broader word or another name when nothing matches, prefer approved entries and give the IRI of each one used.
 
+### Fixed
+
+- In the editor, the address the browser shows when you hover a term no longer covers the bottom of a long tree.
+  The sidebar ends at the bottom of the window, also while a notice is shown above it, and a line under the
+  tree keeps that corner free and tells how many it holds: *24 terms · 2 changed*.
+
 ## 0.6.0 (2026-12-19)
 
 Nothing hidden, rules for terms, and how many. A term with more than one definition or scope note in a
