@@ -2068,7 +2068,7 @@ function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } 
       notes.replaceChildren(h("li", { class: "error" }, plainError(e)));
     }
   }
-  const broaderBox = picker(form, "broader", { onchange: update });
+  const broaderBox = picker(form, "broader", { onchange: update, self: "" }); // not the term open behind the panel
   panel.replaceChildren(h("form", { method: "dialog", onsubmit: (e) => { e.preventDefault(); submit(false); } },
     h("h2", { id: "ed-panel-title" }, `Add a term to ${moduleTitle(moduleId)}`),
     field("Name", "The preferred name, as people in the domain say it.", nameIn),
@@ -3033,9 +3033,11 @@ function matchingNotes(form, lang) {
 }
 
 /** Choose terms (broader, related, replacedBy), or classes and properties (`source`), by typing part of
- * their name. Classes and properties of other ontologies can be given as prefix:name or a full IRI. */
+ * their name. Classes and properties of other ontologies can be given as prefix:name or a full IRI. It
+ * leaves out the entity it is for (`self`): by default the one open in the editor; a box of another form,
+ * such as the new term of the Add a term panel, says its own ("" for one not made yet). */
 const CREATE = "\u0000create"; // the picker's "+ Add …" option
-function picker(form, key, { single = false, ro = false, source = SOURCES.term, onchange = null, repeat = false, max = null } = {}) {
+function picker(form, key, { single = false, ro = false, source = SOURCES.term, onchange = null, repeat = false, max = null, self: own = null } = {}) {
   const box = h("div", { class: "ed-chips" });
   const values = () => (single ? (form[key] ? [form[key]] : []) : form[key]);
   const input = h("input", { type: "text", disabled: ro, placeholder: source.placeholder, autocomplete: "off", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false" });
@@ -3066,7 +3068,7 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
     markActive(input, menu, -1);
   }
   function suggest() {
-    const self = editor ? editor.form.iri || (editor.onto ? S.ontologyNs : S.baseIri) + editor.id : "";
+    const self = own !== null ? own : editor ? editor.form.iri || (editor.onto ? S.ontologyNs : S.baseIri) + editor.id : "";
     hits = source.find(input.value).filter((i) => (repeat || i !== self) && (repeat || !values().includes(i)));
     // A term that doesn't exist yet can be made from here, in a short panel, and is linked at once.
     const typed = input.value.trim();

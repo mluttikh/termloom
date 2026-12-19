@@ -85,6 +85,12 @@ export again before changing one.
 - The demo's *has carrier* and *uses transport mode* are *At most one value*, as its data keeps one of each per
   shipment.
 
+### Fixed
+
+- In the editor, the *Broader term* box of *+ New term* couldn't find the term open behind it: with *Shipping
+  unit* open, a new *Crate* couldn't be put under it. The box left out the open term, as the open term's own
+  boxes rightly do.
+
 ## 0.5.0 (2026-12-16)
 
 More of SKOS, visible and editable. A term's notes are sorted by who reads them: history, notes, and notes
