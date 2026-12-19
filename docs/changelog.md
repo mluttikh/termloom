@@ -5,18 +5,24 @@ when they do.
 
 ## Unreleased
 
-Nothing hidden, and rules for terms. A term with more than one definition or scope note in a language, as
-files from elsewhere often have, now shows all of them: in the editor, on its page, in spreadsheets and to AI
-assistants. The editor helps bring them back to one. A deprecated term can name several replacements. How many
-of each field a term may have is up to the vocabulary's own SHACL rules in `shapes/`, and the editor's form
-follows them: one box or a list, *required*, a most. Maintainers change them on a new *Rules for terms*
-screen, without writing SHACL.
+## 0.6.0 (2026-12-19)
 
-Upgrading: nothing in your files changes. To get the rules of a new project (a second definition a warning
-rather than an error, and a rule for scope notes), see
+Nothing hidden, rules for terms, and how many. A term with more than one definition or scope note in a
+language, as files from elsewhere often have, now shows all of them: in the editor, on its page, in
+spreadsheets and to AI assistants. The editor helps bring them back to one. A deprecated term can name several
+replacements. How many of each field a term may have is up to the vocabulary's own SHACL rules in `shapes/`,
+and the editor's form follows them: one box or a list, *required*, at most so many. Maintainers change them on a new
+*Rules for terms* screen, without writing SHACL. A relationship says how many each side has ("Each Shipment
+links to exactly one Shipper; each Shipper is linked from any number of Shipments"), the editor asks it as two
+questions, and the checks compare it with the foreign keys of the data bound to it.
+
+Upgrading from 0.5: change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.6.0` (or set
+the repository variable `TERMLOOM_SPEC`). Nothing in your files changes. To get the rules of a new project (a
+second definition a warning rather than an error, and a rule for scope notes), see
 [Rules for terms](guides/stewards/rules-for-terms.md#projects-made-before-termloom-06); `termloom doctor` mentions
 it. A spreadsheet exported before this version held only the first definition or scope note of such a term:
-export again before changing one.
+export again before changing one. With data sources pinned, `termloom validate` may now note foreign keys that
+keep one value where the ontology allows any number (`data-cardinality`, info only).
 
 ### Added
 
