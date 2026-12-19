@@ -18,6 +18,7 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-changes li { display: flex; gap: 8px; align-items: baseline; }
 .ed-changes li .ed-btn { margin-left: auto; }
 .ed-count { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 0.8rem; text-align: center; }
+.ed-added { margin: 0 0 14px; padding: 9px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 0.93rem; } /* a term just added, opened for details */
 .ed-notice { padding: 10px 20px; background: #fff7e0; border-bottom: 1px solid #f0d58a; font-size: 0.93rem; }
 .ed-notice.error { background: #fde7e5; border-color: #f3b8b2; color: var(--bad); }
 .ed-main { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }

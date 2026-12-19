@@ -23,6 +23,9 @@ when they do.
 
 - `termloom mcp` teaches the habits that make assistants find more: search with one to three key nouns, try a
   broader word or another name when nothing matches, prefer approved entries and give the IRI of each one used.
+- After **+ New term**, *Add and open the full form* is now **Add, then add details**. The form it opens says
+  at the top that the term is added, and a form's Save button reads *Saved* while there is nothing to save, so
+  it is clear why it is turned off.
 
 ### Fixed
 

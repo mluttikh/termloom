@@ -368,6 +368,7 @@ function renderState() {
 /** When a term, class or property was last saved in this session (key -> Date): "Saved 14:02" beside the
  * Save button stays, where a message would go. */
 const savedAt = new Map();
+let justAdded = null; // the IRI "Add, then add details" saved: its form says so, until something is typed
 function savedNote(key) {
   const at = key && savedAt.get(key);
   return at ? `Saved ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
@@ -2050,7 +2051,7 @@ function openNew(moduleId, broader, start = {}) {
 
 /** "Add a term": a short panel beside the page with the four fields most new terms need (name, definition,
  * broader, other names), the "In short" read-back and the near-duplicate guard. Add term saves it as it
- * is; Add and open the full form saves it and opens it. From a Broader or Related picker (onAdded) the new
+ * is; Add, then add details saves it and opens it. From a Broader or Related picker (onAdded) the new
  * term is linked there, without leaving the form. */
 function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } = {}) {
   if (!mayChange()) return;
@@ -2068,7 +2069,7 @@ function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } 
   const notes = h("ul", { class: "ed-problems", "aria-live": "polite" });
   const field = (label, hint, control) => h("label", { class: "ed-field" }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control);
   const add = h("button", { class: "ed-btn primary", type: "submit" }, "Add term");
-  const addOpen = h("button", { class: "ed-btn", type: "button", onclick: () => submit(true) }, "Add and open the full form");
+  const addOpen = h("button", { class: "ed-btn", type: "button", onclick: () => submit(true) }, "Add, then add details");
   function update() {
     const id = idOf();
     const iriValue = S.baseIri + (id || "new");
@@ -2112,7 +2113,7 @@ function quickAdd({ module: moduleId, name = "", broader = [], onAdded = null } 
       panel.close();
       await refreshChanges();
       toast(`Added "${label}".`);
-      if (openFull) go(`term=${encodeURIComponent(id)}&edit`);
+      if (openFull) { justAdded = iriValue; go(`term=${encodeURIComponent(id)}&edit`); }
       else if (onAdded) onAdded(iriValue);
       else renderTree();
     } catch (e) {
@@ -2249,6 +2250,12 @@ function renderForm() {
   const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: save, disabled: true }, form.isNew ? "Add term" : "Save");
   const status = h("span", { class: "ed-status", role: "status" }, savedNote(form.iri));
   editor.saveBtn = saveBtn;
+  editor.saveLabel = saveBtn.textContent;
+  // Just made with "Add, then add details": it is saved already, which a form with Save turned off doesn't say.
+  const added = !form.isNew && justAdded === form.iri ? h("p", { class: "ed-added", role: "status" },
+    `"${name}" is added${B && B.kind === "github" ? " to your changes" : " and saved"}. Fill in more below if you like; Save turns on when you change something.`) : null;
+  justAdded = null;
+  editor.addedEl = added;
   editor.statusEl = status;
 
   const view = form.isNew ? null : h("a", { href: termUrl(editor.id), target: "_blank", rel: "noopener", class: "small" }, "View on the website");
@@ -2266,6 +2273,7 @@ function renderForm() {
     kindLine("term"),
     h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view]),
+    added,
     liveSummary(),
     form.isNew ? null : feedbackSection(form.iri),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
@@ -2648,6 +2656,11 @@ function updateFormState() {
     if (box) box.open = true;
   }
   editor.saveBtn.disabled = !editor.dirty;
+  // Turned off, it says why: nothing changed since it was saved. A form not saved yet keeps its Add label.
+  const unchanged = !editor.dirty && !editor.form.isNew;
+  editor.saveBtn.textContent = unchanged ? "Saved" : editor.saveLabel;
+  editor.saveBtn.title = unchanged ? "Nothing changed since it was saved." : "";
+  if (editor.dirty && editor.addedEl) { editor.addedEl.remove(); editor.addedEl = null; }
   editor.statusEl.textContent = editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri);
   if (editor.sourceBox.open) {
     try {
@@ -4176,6 +4189,7 @@ function renderItemForm() {
   const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: saveItem, disabled: true }, form.isNew ? `Add ${what(form.kind)}` : "Save");
   const status = h("span", { class: "ed-status", role: "status" }, savedNote(form.iri));
   editor.saveBtn = saveBtn;
+  editor.saveLabel = saveBtn.textContent;
   editor.statusEl = status;
 
   const statusHelp = { draft: "Still being worked on.", approved: "Agreed and ready to use.", deprecated: "No longer to be used.", withdrawn: "Taken back; it was never right." };

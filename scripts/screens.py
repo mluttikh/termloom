@@ -100,7 +100,7 @@ SHOTS = [
          "Adding a term: a short panel with name, definition and broader term.",
          [("dialog.ed-panel input.ed-input", "The name; the panel says when a term with a close name exists.", "corner"),
           ("dialog.ed-panel .ed-live", "In short: how the term will read, as you type.", "corner"),
-          ("dialog.ed-panel .ed-actions", "Add it, or add it and open the full form.", "corner")],
+          ("dialog.ed-panel .ed-actions", "Add it, or add it and fill in more details.", "corner")],
          clip="dialog.ed-panel", margin=0, before=_type_name),
     Shot("workspace", "editor", "#workspace", ".ed-queues:not([aria-busy])",
          "The Workspace: what needs doing, what waits for a decision, and the saved views.",
