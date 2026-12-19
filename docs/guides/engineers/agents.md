@@ -149,6 +149,19 @@ told what they find. Read the branch (`git diff main proposal/...`), change it i
 open a pull request when it is good, or delete it (`git branch -D proposal/...`). From there it is reviewed
 like any other change.
 
+Three things keep proposals clean:
+
+- **No second branch on a retry.** An assistant can give each proposal a `request_id` of its own, such as a
+  UUID. When it calls again with the same one (after a timeout, say), it gets the branch the first call made;
+  the commit carries the id as `Termloom-Request:`. The same id for a different proposal is refused.
+- **No near-duplicates.** Before a new term is proposed, the server looks for terms with nearly the same name or
+  other name, as the editor does when you add one: the same words in another order or form, or one or two
+  letters different. A proposal for *Pallett* gets *Pallet* back, with its definition, and nothing is made.
+  The assistant can still propose it with `force`, saying in `why` how it differs.
+- **No personal data or secrets.** A proposal is committed and read by reviewers, so one with an e-mail
+  address, an access token, a key or a password in any of its texts is refused. The answer says which field,
+  not what was found.
+
 At 20,000 terms a proposal takes about 15 seconds, most of it termloom's checks; on a few hundred, a second.
 
 ## Data

@@ -6,10 +6,17 @@ only: the files into Git's object store, a tree from a temporary index, a commit
 new branch `proposal/<what it does>` pointing at it. Nothing else changes: not the working tree, not the index,
 not the branch that is checked out, and never the default branch or a branch that exists. Nothing is pushed:
 a person reads the branch, and pushes it and opens a pull request if it is good.
+
+A proposal may carry a request id of the assistant's own: a retry with the same id gets the branch the first
+call made (found by the commit's `Termloom-Request:` trailer), not a second one. A new term whose name is nearly
+that of a term the project has isn't proposed unless the assistant says `force` (the `similar` check, from
+termloom mcp). Text that looks like personal data or a secret (sensitive.py) is refused.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -19,15 +26,27 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .config import Config
+from .sensitive import found as sensitive
 from .suggestions import Suggestion, SuggestionError, find_term, plan_change
 
 BRANCH_PREFIX = "proposal/"
 WHATS = ("definition", "name", "synonyms", "broader", "related")
 MAX_DIFF = 6000  # characters of the diff in the answer
+REQUEST_TRAILER = "Termloom-Request"
+REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
+TEXTS = ("why", "term", "text", "name", "definition", "broader", "synonyms", "example")  # what a reviewer reads
 
 
 class ProposalError(Exception):
     """The change can't be proposed: said to the agent, which may try again."""
+
+
+class Similar(ProposalError):
+    """A new term whose name is nearly that of a term the project has: `similar`, the terms, closest first."""
+
+    def __init__(self, similar: list[dict]):
+        super().__init__("The vocabulary has a term with a similar name.")
+        self.similar = similar
 
 
 @dataclass
@@ -41,6 +60,7 @@ class Proposal:
     details: list[str] = field(default_factory=list)
     issues: list[dict] = field(default_factory=list)  # termloom's checks on the changed files
     compare: str = ""  # where to open a pull request, once the branch is pushed
+    again: bool = False  # made by an earlier call with the same request id: nothing new was made
 
 
 def _git(top: Path, *args: str, stdin: str | None = None, env: dict | None = None) -> str:
@@ -73,6 +93,13 @@ def protected(config: Config, top: Path) -> set[str]:
 def suggestion(project, args: dict) -> Suggestion:
     """The proposal as the suggestion planner takes it."""
     kind = args.get("kind")
+    for key in TEXTS:  # committed, and read by reviewers: never personal data or a secret
+        value = args.get(key)
+        for text in value if isinstance(value, list) else [value]:
+            kinds = sensitive(str(text or ""))
+            if kinds:
+                raise ProposalError(f"The {key} has {kinds[0]}. A proposal is committed and read by reviewers: leave "
+                                    "personal data and secrets out, and propose it again.")
     why = str(args.get("why") or "").strip()
     if not why:
         raise ProposalError("Say why (why): the steward who reviews the change reads it.")
@@ -102,9 +129,45 @@ def suggestion(project, args: dict) -> Suggestion:
     raise ProposalError("kind is 'change' (of a term) or 'new-term'.")
 
 
-def propose(config: Config, args: dict, by: str = "an AI assistant", model: str = "") -> Proposal:
+def _request(args: dict) -> tuple[str, str]:
+    """The request id, and what was asked for (a digest of the other arguments), or ("", "")."""
+    rid = str(args.get("request_id") or "").strip()
+    if not rid:
+        return "", ""
+    if not REQUEST_ID.match(rid):
+        raise ProposalError("A request_id is up to 100 letters, digits and . _ : -, such as a UUID.")
+    asked = {k: v for k, v in args.items() if k not in ("request_id", "force")}
+    return rid, hashlib.sha256(json.dumps(asked, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def _made_before(top: Path, rid: str, digest: str) -> Proposal | None:
+    """The proposal an earlier call with this request id made, if its branch is still there."""
+    out = _git(top, "for-each-ref", "--format=%(refname:short)%1f%(objectname)%1f%(contents)%1e",
+               f"refs/heads/{BRANCH_PREFIX.rstrip('/')}")
+    for record in out.split("\x1e"):
+        parts = record.strip("\n").split("\x1f")
+        if len(parts) != 3:
+            continue
+        branch, commit, message = parts
+        m = re.search(rf"^{REQUEST_TRAILER}: (\S+) (\S+)$", message, re.MULTILINE)
+        if not m or m.group(1) != rid:
+            continue
+        if m.group(2) != digest:
+            raise ProposalError(f"The request_id {rid} was used for another proposal ({branch}). Give a new "
+                                "request_id for a new proposal.")
+        base = _git(top, "rev-parse", f"{commit}^").strip()
+        diff = _git(top, "diff", base, commit)
+        if len(diff) > MAX_DIFF:
+            diff = diff[:MAX_DIFF] + f"\n… ({len(diff) - MAX_DIFF} more characters: git diff {base[:7]} {branch})\n"
+        return Proposal(branch=branch, commit=commit, base=base, title=message.splitlines()[0], diff=diff,
+                        files=_git(top, "diff", "--name-only", base, commit).split(), again=True)
+    return None
+
+
+def propose(config: Config, args: dict, by: str = "an AI assistant", model: str = "", similar=None) -> Proposal:
     """Plan the change from HEAD and commit it on a new branch. `by`: who proposed it, for the commit; `model`:
-    the assistant, as it calls itself, for the record of where the text came from."""
+    the assistant, as it calls itself, for the record of where the text came from; `similar(names)`: the terms
+    whose names are nearly these ([{iri, name, why, ...}]), asked before a new term is proposed."""
     from .project import load_project_at_revision
 
     root = config.root.resolve()
@@ -112,12 +175,21 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     if probe.returncode != 0:
         raise ProposalError("Proposals are commits on a branch of their own: the project must be in a Git repository.")
     top = Path(probe.stdout.strip())
+    rid, digest = _request(args)
+    if rid:
+        earlier = _made_before(top, rid, digest)
+        if earlier:
+            return earlier
     base = _git(top, "rev-parse", "--verify", "HEAD^{commit}").strip()
     from .config import CACHE_DIR
 
     cache = config.root / CACHE_DIR / "parsed.json"  # as termloom build and mcp: unchanged files aren't parsed again
     project = load_project_at_revision(config, base, cache)
     s = suggestion(project, args)
+    if s.kind == "new-term" and similar and not args.get("force"):
+        near = similar([s.label, *s.synonyms])
+        if near:
+            raise Similar(near)
     try:
         plan = plan_change(project, s)
     except SuggestionError as exc:
@@ -152,7 +224,8 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     from .provenance import TRAILER
 
     message = "\n".join([plan.title, "", *plan.details, "", "Why:", "", *(f"> {x}" for x in s.why.splitlines()), "",
-                         f"Proposed by {by} through termloom mcp, for a person to review.", "", TRAILER])
+                         f"Proposed by {by} through termloom mcp, for a person to review.", "", TRAILER,
+                         *([f"{REQUEST_TRAILER}: {rid} {digest}"] if rid else [])])
     identity = {}
     if not subprocess.run(["git", "config", "user.email"], cwd=top, capture_output=True, text=True).stdout.strip():
         identity = {"GIT_AUTHOR_NAME": "termloom mcp", "GIT_AUTHOR_EMAIL": "termloom-mcp@localhost",

@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -457,6 +458,72 @@ def test_a_new_term_is_proposed_as_a_draft(repo):
     assert "UnderDevelopment" in text and "UAV delivery" in text and "acme:delivery" in text
     assert again["branch"] == out["branch"] + "-2"  # a branch is never written twice
     assert not (repo / "vocab" / "shipping" / "drone-delivery.ttl").exists()
+
+
+def test_a_retry_with_the_same_request_id_makes_one_branch(repo):
+    """U2: an assistant that retries (a timeout, say) gets the branch its first call made."""
+    s = proposing(repo)
+    ask = {"kind": "change", "term": "cross-dock", "what": "synonyms", "text": "crossdock centre", "why": "Planners say it."}
+    try:
+        out = tool(s, "propose_change", request_id="4f1c2b9e-retry", **ask)
+        again = tool(s, "propose_change", request_id="4f1c2b9e-retry", **ask)
+        other = failing(s, "propose_change", request_id="4f1c2b9e-retry", **{**ask, "text": "cross dock"})
+        bad = failing(s, "propose_change", request_id="no spaces please", **ask)
+    finally:
+        s.close()
+    assert "again" not in out and again["branch"] == out["branch"] and again["commit"] == out["commit"]
+    assert "Nothing new was made" in again["again"] and sorted(again["files"]) == sorted(out["files"]) and again["diff"] == out["diff"]
+    assert git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads/proposal/").split() == [out["branch"]]
+    assert "Termloom-Request: 4f1c2b9e-retry " in git(repo, "log", "-1", "--format=%B", out["branch"])
+    assert "was used for another proposal" in other and "request_id is up to 100" in bad
+
+
+def test_a_new_term_like_one_the_vocabulary_has_isnt_proposed(repo):
+    """U2: the near-duplicate guard of the editor (duplicates.js) runs before a new term is proposed."""
+    s = proposing(repo)
+    try:
+        out = tool(s, "propose_change", kind="new-term", name="Pallett", broader="Shipping unit",
+                   definition="A flat structure goods are stacked on.", why="Used in the warehouse.")
+        refs = git(repo, "for-each-ref")
+        forced = tool(s, "propose_change", kind="new-term", name="Pallett", broader="Shipping unit", force=True,
+                      definition="A flat structure goods are stacked on.", why="Different, really.")
+    finally:
+        s.close()
+    assert out["proposed"] is False and "force: true" in out["next"]
+    assert out["similar"][0]["iri"] == ACME + "pallet" and out["similar"][0]["name"] == "Pallet"
+    assert out["similar"][0]["why"] == 'spelled almost the same: "Pallet"' and out["similar"][0]["definition"]
+    assert "proposal/" not in refs
+    assert forced["branch"].startswith("proposal/")
+
+
+def test_personal_data_and_secrets_are_refused(repo):
+    before = git(repo, "for-each-ref")
+    s = proposing(repo)
+    try:
+        mail = failing(s, "propose_change", kind="change", term="cross-dock", what="synonyms", text="crossdock",
+                       why="Jan (jan.devries@acme.example) asked for it.")
+        key = failing(s, "propose_change", kind="new-term", name="Drone delivery", definition="By drone.",
+                      synonyms=["UAV", "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"], why="x")
+    finally:
+        s.close()
+    assert mail.startswith("The why has an e-mail address.") and "jan.devries" not in mail
+    assert key.startswith("The synonyms has an access token.")
+    assert git(repo, "for-each-ref") == before
+
+
+def test_the_tool_texts_use_the_words_of_the_guides():
+    """The tools' descriptions and the server's instructions use the names in docs/contributing/index.md."""
+    from test_words import OLD
+
+    server = mcp.Server(load_config(DEMO), proposals=True)
+    try:
+        init = rpc(server, "initialize", {"protocolVersion": "2025-06-18"})["result"]["instructions"]
+        texts = [init, *(json.dumps(t) for t in server.tools())]
+    finally:
+        server.close()
+    assert "one to three key nouns" in init and "IRI" in init
+    found = [m.group(0) for text in texts for pattern in OLD for m in re.finditer(pattern, text)]
+    assert not found, found
 
 
 def test_a_proposal_that_cant_be_made_writes_nothing(repo, tmp_path):

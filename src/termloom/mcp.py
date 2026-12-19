@@ -211,8 +211,9 @@ TOOLS: list[dict] = [
     {"name": "search_terms",
      "description": "Find terms, classes, properties and individuals by what you'd call them: names, other "
                     "names (synonyms), search-only names (misspellings and such), identifiers and definitions, "
-                    "allowing a typo. Returns approved entries; "
-                    "ask for drafts or retired ones explicitly.",
+                    "allowing a typo. Send one to three key nouns, as people name the thing ('gross weight', "
+                    "'cross-dock'), not a whole question; when nothing matches, try a broader word or another name. "
+                    "Returns approved entries; ask for drafts or retired ones explicitly.",
      "inputSchema": {"type": "object", "properties": {
          "query": {"type": "string", "description": "What to look for, e.g. 'gross weight' or 'cross-dock'"},
          "kinds": {"type": "array", "items": {"enum": ["term", "class", "property", "individual"]},
@@ -323,11 +324,15 @@ def cut(text: str, limit: int) -> tuple[str, bool]:
 
 PROPOSE = {
     "name": "propose_change",
-    "description": "Propose a change to a term, or a new term, for a person to review. It is committed on a new "
+    "description": "Suggest a change to a term, or a new term, for a person to review. It is committed on a new "
                    "local branch proposal/<what it does>, built on the commit checked out; the files you work in, "
                    "the checked-out branch and the default branch stay as they are, and nothing is pushed. Returns "
                    "the branch, the diff and what termloom's checks say. Tell the user the branch: they decide "
-                   "whether to push it and open a pull request.",
+                   "whether to push it and open a pull request. Search first: a new term whose name is nearly that "
+                   "of a term the vocabulary has isn't proposed; you get that term instead, and propose it only if "
+                   "it is really different (force). Give a request_id, such as a UUID, so that a retry doesn't make "
+                   "a second branch. Never put personal data or secrets (e-mail addresses, keys, passwords) in a "
+                   "proposal: it is refused.",
     "inputSchema": {"type": "object", "properties": {
         "kind": {"enum": ["change", "new-term"]},
         "why": {"type": "string", "description": "Why the change is needed: the reviewer reads it"},
@@ -341,6 +346,11 @@ PROPOSE = {
         "broader": {"type": "string", "description": "new-term: its broader term, which also decides its module"},
         "synonyms": {"type": "array", "items": {"type": "string"}, "description": "new-term: other names"},
         "example": {"type": "string", "description": "new-term: an example or a source (a link)"},
+        "request_id": {"type": "string", "description": "An id of your own for this proposal, such as a UUID: a "
+                                                        "retry with the same one returns the branch the first call "
+                                                        "made instead of making a second"},
+        "force": {"type": "boolean", "description": "new-term: propose it although a term with a similar name "
+                                                    "exists; say in why how it differs (default false)"},
     }, "required": ["kind", "why"]},
 }
 
@@ -619,15 +629,27 @@ class Server:
         return out
 
     def tool_propose_change(self, **args) -> dict:
-        from .proposals import ProposalError, propose
+        from .proposals import ProposalError, Similar, propose
 
         known = set(PROPOSE["inputSchema"]["properties"])
         unknown = sorted(set(args) - known)
         if unknown:
             raise ToolError(f"propose_change doesn't take {', '.join(unknown)}.")
+        v = self.current()
+
+        def similar(names: list[str]) -> list[dict]:
+            keep = ("iri", "name", "why", "status", "definition")
+            return [{k: x[k] for k in keep if x.get(k)} for x in v.call("similar", {"names": names, "limit": 5})]
+
         try:
             p = propose(self.config, args, by=f"an AI assistant ({self.client})" if self.client else "an AI assistant",
-                        model=self.client)
+                        model=self.client, similar=similar)
+        except Similar as exc:
+            return {"proposed": False, "similar": exc.similar,
+                    "next": "Nothing was proposed: the vocabulary has a term with a similar name. If one of these is "
+                            "what you meant, use it, or propose a change to it (another name, say). If the new term "
+                            "is really different, call propose_change again with force: true, and say in why how "
+                            "it differs."}
         except ProposalError as exc:
             raise ToolError(str(exc)) from exc
         out = {"branch": p.branch, "commit": p.commit, "base": p.base, "title": p.title, "files": p.files,
@@ -635,6 +657,11 @@ class Server:
                "next": f"Nothing is pushed. To review: git diff {p.base[:7]} {p.branch}. If it is good: "
                        f"git push -u origin {p.branch}, then open a pull request"
                        + (f" at {p.compare}" if p.compare else "") + ". To drop it: git branch -D " + p.branch}
+        if p.again:
+            out["again"] = ("You proposed this before, with the same request_id: this is the branch that call made. "
+                            "Nothing new was made.")
+            out["checks_result"] = "termloom's checks ran when it was first proposed."
+            return out
         ran = not any(i["rule"] == "checks" for i in p.issues)
         errors = sum(1 for i in p.issues if i["severity"] == "error")
         warnings = sum(1 for i in p.issues if i["severity"] == "warning")
@@ -874,6 +901,10 @@ def handle(server: Server, message: dict) -> dict | None:
                                     "answering about a module's domain, get_table before writing SQL. "
                                     + ("search_articles and get_article give the articles that explain terms at "
                                        f"more length. {ARTICLES_NOTICE} " if server.has_articles() else "")
+                                    + "Search with one to three key nouns, not a whole question, and when nothing "
+                                    "matches try a broader word or another name before saying the vocabulary hasn't "
+                                    "it. Prefer approved entries, and give the IRI of each one you use, so the user "
+                                    "can look it up. "
                                     + f"Approved entries are served by default; drafts are marked. {NOTICE}")})
     if method == "ping":
         return ok({})

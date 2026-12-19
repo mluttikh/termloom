@@ -5,6 +5,19 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **Safer proposals from AI assistants.** `propose_change` takes a `request_id`: a retry with the same one
+  returns the branch the first call made, instead of a second. Before a new term it runs the editor's
+  near-duplicate guard: a proposal for *Pallett* returns *Pallet*, and is made only with `force`. A proposal
+  with an e-mail address, an access token, a key or a password in it is refused. See
+  [Let it propose changes](guides/engineers/agents.md#let-it-propose-changes).
+
+### Changed
+
+- `termloom mcp` teaches the habits that make assistants find more: search with one to three key nouns, try a
+  broader word or another name when nothing matches, prefer approved entries and give the IRI of each one used.
+
 ## 0.6.0 (2026-12-19)
 
 Nothing hidden, rules for terms, and how many. A term with more than one definition or scope note in a

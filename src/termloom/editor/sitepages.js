@@ -13,6 +13,7 @@ import { search as agentSearch, neighbours as agentNeighbours } from "./agent.js
 import { withhold, injection } from "./usage.js";
 import { indexArticles, renderArticle, articlesFor, articleText, curieOf, moduleOfArticle } from "./articles.js";
 import { rank } from "./find.js";
+import { similarNames } from "./duplicates.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null, provenance = [];
 // The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},
@@ -106,6 +107,16 @@ export function describe({ keys }) {
     const json = entityJson(d, { V, O, page });
     if (withheld.length) json.withheld = withheld;
     return { json, text: entityText(d, { V, O, page: page && site + page }), neighbours: agentNeighbours(d) };
+  });
+}
+
+/** The terms whose names or other names are nearly these (duplicates.js, the editor's near-duplicate guard),
+ * in any module, the same name too: [{iri, name, module, matched, why, status, definition}], closest first. */
+export function similar({ names, limit = 5 }) {
+  const lang = V.s.defaultLanguage;
+  return similarNames(V, O, names, { kind: "term", limit }).map((x) => {
+    const d = entity(V, O, x.iri);
+    return { ...x, status: V.terms.get(x.iri)?.status || "", definition: d ? (d.definitions[lang] || Object.values(d.definitions)[0] || "") : "" };
   });
 }
 
