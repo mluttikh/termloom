@@ -66,6 +66,9 @@ export function plainError(e) {
   const status = e && e.status;
   if (status === 401) return "Your sign-in has expired. Sign in again; your changes are kept.";
   if (status === 403 && /rate limit/i.test(raw)) return "GitHub is limiting requests for a while. Wait a few minutes and try again.";
+  if (status === 403 && (e.needs || /personal access token/i.test(raw))) {
+    return `Your token isn't allowed to do this${e.needs ? `: it needs the permission ${e.needs}` : ""}. On GitHub, edit the token and give it that permission, then sign in again.`;
+  }
   if (status === 403) return "Your account isn't allowed to do this here. Ask a maintainer for access.";
   if (status === 404) return "It wasn't found: it may have been moved or deleted. Reload the editor and try again.";
   if (status === 422) return "GitHub didn't accept the change. Reload the editor and try again.";

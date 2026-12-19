@@ -9,7 +9,7 @@ import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex 
 import { NS } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
 import { Shapes, SEVERITIES } from "./shapes.js";
-import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkToken } from "./backends.js";
+import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkToken, refusal } from "./backends.js";
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
 import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, renamePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
@@ -53,6 +53,7 @@ let snapshotFiles = new Map(); // path -> text, the files as the editor started 
 let module = "";
 let editor = null; // the open form: { form, original, file, id, dirty }
 let suppressHash = false;
+let signInProblem = ""; // why the last sign-in didn't hold (refusal), for the sign-in page
 let baseNotice = { text: "", error: false }; // what to show when no message is pending (e.g. "viewing only")
 const langName = (l) => (S.languageNames || {})[l] || l;
 
@@ -251,6 +252,7 @@ async function connect() {
   }
   try {
     const info = await B.start();
+    signInProblem = "";
     canWrite = info.canWrite;
     const overlay = await B.overlay();
     for (const [path, text] of Object.entries(overlay)) {
@@ -275,10 +277,13 @@ async function connect() {
     renderReviewsButton();
   } catch (e) {
     if (B.kind === "github" && (e.status === 401 || e.status === 403)) {
+      // Signed out again, and why: kept in view (and on the sign-in page) rather than replaced by "viewing".
       sessionStorage.removeItem(TOKEN_KEY);
       B = null;
-      notice("Your GitHub sign-in has expired or doesn't give access to this repository. Please sign in again.", true);
+      signInProblem = refusal(e, S.github);
       await connect();
+      baseNotice = { text: `You are not signed in. ${signInProblem}`, error: true };
+      notice(baseNotice.text, true);
       return;
     }
     failed("Could not connect", e);
@@ -1965,9 +1970,11 @@ function renderFacets(state) {
 
 function renderSignIn() {
   const gh = S.github;
+  if (signInProblem) notice(""); // said on this page, next to what to do about it
   const content = h("div", { class: "ed-signin" },
     h("h1", {}, "Sign in to edit"),
-    h("p", {}, "What you change is saved as your own draft, on GitHub. When you're done, you submit it for review; a maintainer then accepts it into the published vocabulary."));
+    h("p", {}, "What you change is saved as your own draft, on GitHub. When you're done, you submit it for review; a maintainer then accepts it into the published vocabulary."),
+    signInProblem ? h("p", { class: "ed-token-result ed-bad", role: "alert" }, `The last sign-in didn't work. ${signInProblem}`) : null);
   const loginBox = h("p", {}, h("span", { class: "muted" }, "Checking sign-in options…"));
   content.append(loginBox);
   // Without the sign-in service: a token, in three steps. GitHub's form opens with everything filled

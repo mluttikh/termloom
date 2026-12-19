@@ -45,8 +45,10 @@ export function tokenUrl(gh, title) {
 }
 
 /** Whether a pasted token will do, before it is kept: { ok, login } or { ok: false, problem } in plain
- *  words. It checks the token works and can see the repository, and that the account may write to it.
- *  (GitHub doesn't say which permissions a token was given; a missing one shows when saving.) */
+ *  words. It checks the token works and can see the repository, that the account may write to it, and that
+ *  the token may do what the editor does when it starts (GitHubBackend.start): list the pull requests and
+ *  look for drafts. (GitHub doesn't say which permissions a token was given; a missing write permission
+ *  shows when saving.) */
 export async function checkToken(gh, token, fetchFn = fetch) {
   token = (token || "").trim();
   if (!token) return { ok: false, problem: "Paste the token first." };
@@ -62,7 +64,47 @@ export async function checkToken(gh, token, fetchFn = fetch) {
   if (!r.ok) return { ok: false, problem: `GitHub answered with an error (${r.status}). Try again in a minute.` };
   const repo = await r.json();
   if (repo.permissions && !repo.permissions.push) return { ok: false, login, problem: `Your account (${login}) may read ${gh.repo} but not change it. Ask a maintainer to add you; your token is fine.` };
+  for (const [step, path] of [["pulls", "pulls?state=open&per_page=1"], ["branches", `git/matching-refs/heads/${BRANCH_PREFIX}`]]) {
+    r = await get(`${gh.apiUrl}/repos/${gh.repo}/${path}`);
+    if (!r.ok) return { ok: false, login, problem: refusal(await refused(r, step), gh) };
+  }
   return { ok: true, login };
+}
+
+/** What the editor asks GitHub when it starts, in words people know, and the token permission it needs
+ *  (as GitHub's token page names it). */
+const STEPS = {
+  user: { doing: () => "read your account" },
+  repo: { doing: (repo) => `open ${repo}` },
+  pulls: { doing: (repo) => `list the pull requests of ${repo}`, needs: "Pull requests: Read and write" },
+  branches: { doing: (repo) => `look for your drafts in ${repo}`, needs: "Contents: Read and write" },
+};
+const PERMISSIONS = { contents: "Contents", pull_requests: "Pull requests", issues: "Issues", metadata: "Metadata" };
+
+/** The permission a refused request needed, from GitHub's X-Accepted-GitHub-Permissions header
+ *  ("contents=write" or "pull_requests=read; contents=read"), as the token page names it: "Contents: Read
+ *  and write". "" when GitHub doesn't say. */
+export function neededPermission(header) {
+  const first = String(header || "").split(";")[0];
+  return first.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [name, level] = x.split("=");
+    return `${PERMISSIONS[name] || name.replace(/_/g, " ")}: ${level === "write" ? "Read and write" : level === "read" ? "Read-only" : level}`;
+  }).join(", ");
+}
+
+/** Why GitHub refused a token, in plain words: what the editor was doing, what GitHub said, and what to do.
+ *  `e` has the status, the step (STEPS) and GitHub's message (check). */
+export function refusal(e, gh) {
+  const step = STEPS[e.step];
+  const what = step ? `GitHub refused to ${step.doing(gh.repo)}.` : `GitHub refused a request (${e.status}).`;
+  const said = e.github ? ` It said: "${e.github}".` : "";
+  if (e.status === 401) return `${what}${said} The token isn't accepted any more: it may have expired or been revoked. Sign in again with a new token.`;
+  const needs = (step && step.needs) || e.needs;
+  const advice = /SAML|SSO|single sign-on/i.test(e.github || "")
+    ? "Your organization uses single sign-on: on GitHub's list of your tokens, authorize this one for the organization (Configure SSO), then sign in again."
+    : needs ? `The token needs the permission ${needs}: on GitHub, edit the token, give it that permission and sign in again. If your organization approves new tokens first, ask an owner to approve it.`
+    : "The token may lack a permission, or your organization may not allow it yet: ask an owner of the organization.";
+  return `${what}${said} ${advice}`;
 }
 
 /** The term or class a feedback issue is about: the IRI in its "Term" (or "Broader term") answer. */
@@ -84,11 +126,19 @@ export class ConflictError extends Error {}
 
 async function check(r, what) {
   if (r.ok) return r;
+  throw await refused(r, "", what);
+}
+
+/** The error for a refused request: its status, GitHub's own message and the permission it needed. */
+async function refused(r, step, what = "") {
   let message = "";
   try { message = (await r.json()).message || ""; } catch (e) { /* not JSON */ }
-  const err = new Error(`${what} failed: ${r.status} ${message}`.trim());
+  const err = new Error(`${what || step} failed: ${r.status} ${message}`.trim());
   err.status = r.status;
-  throw err;
+  err.step = step;
+  err.github = message;
+  err.needs = neededPermission(r.headers && r.headers.get ? r.headers.get("x-accepted-github-permissions") : "");
+  return err;
 }
 
 // -- local files, through `termloom edit` -------------------------------------------------------
@@ -235,14 +285,16 @@ export class GitHubBackend {
   }
 
   async start() {
-    const me = await this.api("GET", "/user");
+    // Each request says what it was for, so that a refusal can be explained (refusal).
+    const step = (name, p) => p.catch((e) => { if (!e.step) e.step = name; throw e; });
+    const me = await step("user", this.api("GET", "/user"));
     this.login = me.login;
-    const repo = await this.api("GET", "");
+    const repo = await step("repo", this.api("GET", ""));
     this.base = this.gh.branch || repo.default_branch;
     const canWrite = !!(repo.permissions && repo.permissions.push);
     // Continue the editing session of an open pull request of mine, if there is one.
     const owner = this.gh.repo.split("/")[0];
-    const pulls = await this.api("GET", `pulls?state=open&base=${encodeURIComponent(this.base)}&per_page=100`);
+    const pulls = await step("pulls", this.api("GET", `pulls?state=open&base=${encodeURIComponent(this.base)}&per_page=100`));
     const mine = pulls.find((p) => p.user && p.user.login === this.login && p.head.ref.startsWith(BRANCH_PREFIX) &&
       p.head.repo && p.head.repo.full_name === this.gh.repo);
     if (mine) {
@@ -250,17 +302,17 @@ export class GitHubBackend {
       this.pull = { number: mine.number, url: mine.html_url, title: mine.title };
     } else {
       // An unsubmitted branch from earlier (not yet merged, no pull request).
-      const refs = await this.api("GET", `git/matching-refs/heads/${BRANCH_PREFIX}${encodeURIComponent(this.login)}-`);
+      const refs = await step("branches", this.api("GET", `git/matching-refs/heads/${BRANCH_PREFIX}${encodeURIComponent(this.login)}-`));
       const candidates = refs.map((r) => r.ref.replace("refs/heads/", "")).sort().reverse();
       for (const b of candidates) {
-        const closed = await this.api("GET", `pulls?state=closed&head=${encodeURIComponent(owner + ":" + b)}`);
+        const closed = await step("pulls", this.api("GET", `pulls?state=closed&head=${encodeURIComponent(owner + ":" + b)}`));
         if (!closed.length) { this.branch = b; break; }
       }
     }
     this.published = null;
     if (!this.pull && !this.branch) {
       // Changes of mine that were accepted recently: the editor says so once they are published.
-      const closed = await this.api("GET", `pulls?state=closed&base=${encodeURIComponent(this.base)}&sort=updated&direction=desc&per_page=30`);
+      const closed = await step("pulls", this.api("GET", `pulls?state=closed&base=${encodeURIComponent(this.base)}&sort=updated&direction=desc&per_page=30`));
       const last = closed.find((p) => p.user && p.user.login === this.login && p.head && p.head.ref.startsWith(BRANCH_PREFIX) && p.merged_at);
       if (last && Date.now() - Date.parse(last.merged_at) < 14 * 864e5) {
         this.published = { number: last.number, title: last.title, url: last.html_url, mergedAt: last.merged_at };

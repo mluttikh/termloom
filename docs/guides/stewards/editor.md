@@ -13,8 +13,10 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
    three permissions already filled in (*Contents* and *Pull requests: read and write*, *Issues:
    read*), you pick the repository and generate it, and you paste it back. The editor checks the
    token before keeping it and says what is wrong if it can't be used: not all of it copied, expired,
-   not given this repository, or your account can't write to it. You need write access to the
-   repository.
+   not given this repository, your account can't write to it, or the token lacks a permission the
+   editor needs. Then it names the permission and quotes GitHub. In an organization, a new token may
+   first need an owner's approval, or authorizing for single sign-on (*Configure SSO* on GitHub's list
+   of your tokens). You need write access to the repository.
 
     ![Signing in to the editor on the website with an access token, in three steps](../../assets/screens/sign-in.png)
 

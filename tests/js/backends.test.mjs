@@ -193,6 +193,43 @@ test("the token page comes filled in, and a pasted token is checked in plain wor
   assert.deepEqual(await checkToken(gh, " x ", answers(res(200, { login: "ann" }), res(200, { permissions: { push: true } }))), { ok: true, login: "ann" });
 });
 
+test("a token without a permission the editor needs is refused at sign-in, saying which one", async () => {
+  const { checkToken } = await import("../../src/termloom/editor/backends.js");
+  const gh = { repo: "acme/vocab", webUrl: "https://github.com", apiUrl: "https://api.github.com" };
+  const said = "Resource not accessible by personal access token";
+  const res = (status, body = {}, headers = {}) => ({ status, ok: status < 300, json: async () => body, headers: new Headers(headers) });
+  const answers = (refuse) => async (u) => {
+    if (u.endsWith("/user")) return res(200, { login: "ann" });
+    if (refuse.test(u)) return res(403, { message: said }, { "X-Accepted-GitHub-Permissions": "pull_requests=read" });
+    return res(200, u.includes("/pulls") || u.includes("/git/") ? [] : { permissions: { push: true } });
+  };
+  const pulls = await checkToken(gh, "x", answers(/\/pulls/));
+  assert.equal(pulls.ok, false);
+  assert.match(pulls.problem, /GitHub refused to list the pull requests of acme\/vocab\. It said: "Resource not accessible by personal access token"\./);
+  assert.match(pulls.problem, /needs the permission Pull requests: Read and write/, "what the editor needs, not only what listing needs");
+  assert.match((await checkToken(gh, "x", answers(/\/git\/matching-refs/))).problem, /look for your drafts.*Contents: Read and write/);
+  assert.equal((await checkToken(gh, "x", answers(/nothing/))).ok, true);
+});
+
+test("when GitHub refuses the editor at the start, the error says what it was doing and what to do", async () => {
+  const { refusal, neededPermission } = await import("../../src/termloom/editor/backends.js");
+  fakeGitHub();
+  const fake = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (new URL(url).pathname.endsWith("/pulls")
+    ? new Response(JSON.stringify({ message: "Resource not accessible by personal access token" }), { status: 403, headers: { "X-Accepted-GitHub-Permissions": "pull_requests=read" } })
+    : fake(url, init));
+  const e = await new GitHubBackend(settings(), "t").start().then(() => null, (x) => x);
+  assert.equal(e.status, 403);
+  assert.equal(e.step, "pulls");
+  assert.equal(e.needs, "Pull requests: Read-only");
+  const gh = settings().github;
+  assert.match(refusal(e, gh), /^GitHub refused to list the pull requests of acme\/vocab\. It said: ".+"\. The token needs the permission Pull requests: Read and write/);
+  assert.match(refusal({ ...e, github: "Resource protected by organization SAML enforcement." }, gh), /single sign-on.*Configure SSO/);
+  assert.match(refusal({ status: 401, step: "user", github: "Bad credentials" }, gh), /read your account.*expired or been revoked/);
+  assert.equal(neededPermission("contents=write; pull_requests=read"), "Contents: Read and write");
+  assert.equal(neededPermission(null), "");
+});
+
 test("articles: a picture is committed as its bytes; articles and pictures are changes; a proposal's articles before and after", async () => {
   const gh = fakeGitHub();
   const s = { ...settings(), articles: { path: "articles" } };

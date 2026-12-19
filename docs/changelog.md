@@ -35,6 +35,11 @@ when they do.
 - On a published editor, *+ New term* without signing in no longer opens a form that fails with "Cannot read
   properties of null". It leads to signing in, as do *+ New class*, *+ New property* and *+ New article*; signed
   in without the right to change the vocabulary, they say so.
+- When GitHub refuses a token the editor was given, the editor says why: what it was trying to do, GitHub's own
+  words and the permission the token needs, with what to do in an organization that approves tokens or uses
+  single sign-on. Before, it signed you out without a word, and adding a term then failed with "Cannot read
+  properties of null". The sign-in page now also tries listing the pull requests and the drafts, so a token
+  missing *Pull requests* is caught before it says you are signed in.
 
 ## 0.6.0 (2026-12-19)
 
