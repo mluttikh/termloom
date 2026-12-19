@@ -26,3 +26,13 @@ def test_the_sidebar_buttons_that_add_ask_first():
 def test_without_a_sign_in_it_leads_to_signing_in():
     rule = body("mayChange")
     assert 'go("signin")' in rule and "canWrite" in rule
+
+
+def test_save_is_never_turned_off():
+    """A turned-off Save doesn't say why (Primer, Saving): it stays on, and says "No changes to save" beside it."""
+    buttons = re.findall(r'const saveBtn = h\("button", \{[^}]*\}', APP)
+    assert len(buttons) >= 3 and not any("disabled" in b for b in buttons), buttons
+    for name in ("save", "saveItem"):  # the forms' own, not the nested save( of other screens
+        start = APP.index(f"async function {name}()")
+        assert "return nothingToSave();" in APP[start:APP.index("\n}\n", start)], name
+    assert "saveBtn.disabled = !" not in APP

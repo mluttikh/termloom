@@ -376,6 +376,12 @@ function renderState() {
  * Save button stays, where a message would go. */
 const savedAt = new Map();
 let justAdded = null; // the IRI "Add, then add details" saved: its form says so, until something is typed
+const NOTHING_TO_SAVE = "No changes to save";
+/** Save with nothing changed: said beside the button (its status line, read out), with when it was saved. */
+function nothingToSave() {
+  const at = savedNote(editor.form && editor.form.iri);
+  editor.statusEl.textContent = at ? `${NOTHING_TO_SAVE} · ${at.toLowerCase()}` : NOTHING_TO_SAVE;
+}
 function savedNote(key) {
   const at = key && savedAt.get(key);
   return at ? `Saved ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
@@ -2344,13 +2350,13 @@ function renderForm() {
 
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   editor.problemsEl = problems;
-  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: save, disabled: true }, form.isNew ? "Add term" : "Save");
+  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: save }, form.isNew ? "Add term" : "Save");
   const status = h("span", { class: "ed-status", role: "status" }, savedNote(form.iri));
   editor.saveBtn = saveBtn;
   editor.saveLabel = saveBtn.textContent;
   // Just made with "Add, then add details": it is saved already, which a form with Save turned off doesn't say.
   const added = !form.isNew && justAdded === form.iri ? h("p", { class: "ed-added", role: "status" },
-    `"${name}" is added${B && B.kind === "github" ? " to your changes" : " and saved"}. Fill in more below if you like; Save turns on when you change something.`) : null;
+    `"${name}" is added${B && B.kind === "github" ? " to your changes" : " and saved"}. Fill in more below if you like, then Save.`) : null;
   justAdded = null;
   editor.addedEl = added;
   editor.statusEl = status;
@@ -2752,11 +2758,7 @@ function updateFormState() {
     const box = document.querySelector(`.ed-form [data-field="${p.field}"]`)?.closest("details.ed-fold");
     if (box) box.open = true;
   }
-  editor.saveBtn.disabled = !editor.dirty;
-  // Turned off, it says why: nothing changed since it was saved. A form not saved yet keeps its Add label.
-  const unchanged = !editor.dirty && !editor.form.isNew;
-  editor.saveBtn.textContent = unchanged ? "Saved" : editor.saveLabel;
-  editor.saveBtn.title = unchanged ? "Nothing changed since it was saved." : "";
+  // Save is never turned off (it would not say why): with nothing changed, it says so beside it (nothingToSave).
   if (editor.dirty && editor.addedEl) { editor.addedEl.remove(); editor.addedEl = null; }
   editor.statusEl.textContent = editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri);
   if (editor.sourceBox.open) {
@@ -2825,6 +2827,7 @@ function discard() {
 
 async function save() {
   if (!editor || editor.readOnly || editor.saving) return;
+  if (!editor.dirty && !editor.form.isNew) return nothingToSave();
   editor.attempted = true;
   const { form } = editor;
   const problems = V.check(form, editor.id);
@@ -2849,8 +2852,7 @@ async function save() {
   if (changes.length === 1 && changes[0].text === editor.file.text) {
     editor.dirty = false;
     updateFormState();
-    toast("Nothing to save.");
-    return;
+    return nothingToSave();
   }
   const moved = !isNew && form.module !== form.home;
   const moduleTitle = (S.modules.find((m) => m.id === form.module) || {}).title || form.module;
@@ -3290,11 +3292,11 @@ function renderTable(moduleId) {
   const datalist = h("datalist", { id: "ed-term-names" }, [...new Set(names)].sort().map((n) => h("option", { value: n })));
   const rows = [];
   const ro = !canWrite;
-  const saveBtn = h("button", { class: "ed-btn primary", type: "button", disabled: true, onclick: saveRows }, "Save changes");
-  const status = h("span", { class: "ed-status" });
+  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: saveRows }, "Save changes");
+  const status = h("span", { class: "ed-status", role: "status" });
   const updateBtn = () => {
     const n = rows.filter((r) => r.dirty).length;
-    saveBtn.disabled = !n;
+    if (n && status.textContent === NOTHING_TO_SAVE) status.textContent = "";
     saveBtn.textContent = n ? `Save ${n} change${n > 1 ? "s" : ""}` : "Save changes";
     editor = n ? { dirty: true, form: { labels: { [lang]: `${n} row(s) in the table` } } } : null;
   };
@@ -3339,6 +3341,7 @@ function renderTable(moduleId) {
 
   async function saveRows() {
     const todo = rows.filter((r) => r.dirty);
+    if (!todo.length) { status.textContent = NOTHING_TO_SAVE; return; }
     saveBtn.disabled = true;
     let ok = 0;
     for (const [n, r] of todo.entries()) {
@@ -3380,6 +3383,7 @@ function renderTable(moduleId) {
       }
     }
     status.textContent = ok === todo.length ? `Saved ${ok} change${ok === 1 ? "" : "s"}.` : `Saved ${ok} of ${todo.length}; see the rows marked red.`;
+    saveBtn.disabled = false;
     updateBtn();
     await refreshChanges();
   }
@@ -4290,7 +4294,7 @@ function renderItemForm() {
   editor.sourceBox = sourceBox;
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   editor.problemsEl = problems;
-  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: saveItem, disabled: true }, form.isNew ? `Add ${what(form.kind)}` : "Save");
+  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: saveItem }, form.isNew ? `Add ${what(form.kind)}` : "Save");
   const status = h("span", { class: "ed-status", role: "status" }, savedNote(form.iri));
   editor.saveBtn = saveBtn;
   editor.saveLabel = saveBtn.textContent;
@@ -4886,6 +4890,7 @@ function changedFields(before, after) {
 
 async function saveItem() {
   if (!editor || editor.readOnly || editor.saving) return;
+  if (!editor.dirty && !editor.form.isNew) return nothingToSave();
   editor.attempted = true;
   const { form } = editor;
   if (ontoProblems().some((p) => p.level === "error")) {
@@ -4909,8 +4914,7 @@ async function saveItem() {
   if (!changes.length) {
     editor.dirty = false;
     updateFormState();
-    toast("Nothing to save.");
-    return;
+    return nothingToSave();
   }
   const moved = !isNew && form.module !== form.home;
   const fields = isNew ? [] : changedFields(editor.original, form).filter((f) => !(moved && f === "module"));

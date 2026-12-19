@@ -76,7 +76,9 @@ The editor checks while you type: a missing name or definition, a name another t
 already has, a loop in the hierarchy, related terms in the same branch, malformed links. Each problem
 shows under its field once you leave the field, and the line above *Save* links to them. When an
 obvious fix exists, it is one click: a broader term that was deprecated offers the term that replaced
-it. If you save with problems, a box at the top lists them, each linked to its field. After you
+it. The line beside *Save* says what is left to do: *Unsaved changes*, *Saved 14:02*, or, when you
+click *Save* with nothing changed, *No changes to save*. If you save with problems, a box at the top
+lists them, each linked to its field. After you
 save, it checks the whole project with the same [rules](../../reference/validation-rules.md) as
 `termloom validate` and the pull request's checks, and says when what you saved has a problem. (The
 SHACL rules and competency questions run in the pull request's checks.)
@@ -226,8 +228,7 @@ latest version, so no work is overwritten silently.
 name, the definition, the broader term (filled in when you started from a term) and other names. Under
 them, *In short* reads the term back as you type ("Block pallet is a kind of Pallet"), and terms that
 may be the same one are listed. **Add term** saves it as a draft; **Add, then add details** saves it
-too and opens the form with every section, where a line at the top says it is saved. Its button reads
-*Saved* until you change something. *New term with every field* in the command palette opens the full
+too and opens the form with every section, where a line at the top says it is saved. *New term with every field* in the command palette opens the full
 form at once.
 
 ![Adding a term: a short panel with name, definition and broader term](../../assets/screens/quick-add.png){ width="360" }
