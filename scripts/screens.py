@@ -32,6 +32,7 @@ import http.server
 import os
 import random
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -354,9 +355,15 @@ class Servers:
         self.http = Server(("127.0.0.1", 0), handler)
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
         self.site = f"http://127.0.0.1:{self.http.server_address[1]}/"
+        self.project, self.log = project, where / "edit.log"
+        self.start_editor()
+
+    def start_editor(self):
+        """`termloom edit`, with Python's fault handler on: stuck(), when it doesn't answer, shows where it is."""
         port = free_port()
-        self.edit = subprocess.Popen([*termloom(), "edit", "--port", str(port), "--no-browser"], cwd=project,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env = {**os.environ, "PYTHONFAULTHANDLER": "1"}
+        self.edit = subprocess.Popen([*termloom(), "edit", "--port", str(port), "--no-browser"], cwd=self.project,
+                                     stdout=subprocess.DEVNULL, stderr=self.log.open("ab"), env=env)
         self.editor = f"http://localhost:{port}/edit/"
         for _ in range(150):
             try:
@@ -367,13 +374,35 @@ class Servers:
         else:
             sys.exit("termloom edit did not start")
 
+    def stuck(self):
+        """The editor didn't answer: what its threads were doing (SIGABRT makes the fault handler print them) and
+        how much memory was free, then a new one."""
+        print("    (termloom edit didn't answer in time; where its threads were, then a new one:)")
+        if hasattr(signal, "SIGABRT") and self.edit.poll() is None:
+            self.edit.send_signal(signal.SIGABRT)
+            try:
+                self.edit.wait(10)
+            except subprocess.TimeoutExpired:
+                self.edit.kill()
+                self.edit.wait()
+        print("\n".join("      " + line for line in self.log.read_text(errors="replace").splitlines()[-80:]))
+        meminfo = Path("/proc/meminfo")
+        if meminfo.exists():
+            print("      " + " · ".join(line for line in meminfo.read_text().splitlines() if line.startswith(("MemAvailable", "SwapFree"))))
+        self.start_editor()
+
     def url(self, where: str, path: str) -> str:
         return self.editor + path if where == "editor" else self.site + path
 
     def close(self):
         self.http.shutdown()
         self.edit.terminate()
-        self.edit.wait(10)
+        try:
+            self.edit.wait(10)
+        except subprocess.TimeoutExpired:
+            print("    (termloom edit didn't stop; killed)")
+            self.edit.kill()
+            self.edit.wait()
 
 
 class _Quiet(http.server.SimpleHTTPRequestHandler):
@@ -405,8 +434,17 @@ def settle(page) -> None:
 
 def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
     page = ctx.new_page()
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
     # Not the load event, which waits for every last resource: each shot waits for what it shows (ready).
-    page.goto(servers.url("site" if shot.where == "site-editor" else shot.where, shot.path), wait_until="domcontentloaded")
+    where = "site" if shot.where == "site-editor" else shot.where
+    try:
+        page.goto(servers.url(where, shot.path), wait_until="domcontentloaded")
+    except PlaywrightTimeout:
+        if where != "editor":
+            raise
+        servers.stuck()  # once: a second time, it fails
+        page.goto(servers.url(where, shot.path), wait_until="domcontentloaded")
     page.wait_for_selector(shot.ready, timeout=30000)
     settle(page)
     if shot.before:
