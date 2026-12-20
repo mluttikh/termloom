@@ -52,7 +52,6 @@
   <button type="button" class="ed-find" id="ed-palette-btn" aria-haspopup="dialog" data-icon="search"><span>Find a term, class or action…</span> <kbd>⌘K</kbd></button>
   <a class="ed-btn" id="ed-reviews" href="#review" data-icon="git-pull-request" hidden title="Proposed changes waiting for a review">Reviews <span class="ed-count">0</span></a>
   <button type="button" class="ed-btn" id="ed-changes" data-icon="file-diff" hidden>Changes <span class="ed-count">0</span></button>
-  <a class="ed-btn link ed-settings-link" id="ed-settings" href="#settings">Settings</a>
   <span class="ed-user" id="ed-user"></span>
 </header>
 <div class="ed-notice" id="ed-notice" role="status" hidden></div>
@@ -75,7 +74,7 @@
       <button type="button" class="ed-btn" id="ed-map" data-icon="network">Map</button>
     </div>
     <nav id="ed-tree" class="ed-tree"></nav>
-    <p id="ed-tree-foot" class="ed-tree-foot"></p>
+    <div class="ed-side-foot"><p id="ed-tree-foot" class="ed-tree-foot"></p><a class="ed-settings-link" id="ed-settings" href="#settings">Settings</a></div>
   </aside>
   <main id="ed-content" class="ed-content"><p class="muted">Loading the vocabulary…</p></main>
   <aside id="ed-inspector" class="ed-inspector" aria-label="About this item" hidden></aside>
@@ -87,6 +86,7 @@
   <span id="ed-sb-save"></span>
   <span class="ed-spacer"></span>
   <a id="ed-sb-checks" hidden></a>
+  <a id="ed-sb-settings" href="#settings">Settings</a>
 </footer>
 <div class="ed-toast" id="ed-toast" role="status" aria-live="polite" hidden></div>
 </body>

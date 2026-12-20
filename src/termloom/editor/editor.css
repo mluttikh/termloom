@@ -815,3 +815,8 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 [data-density="compact"] .ed-col { padding: 8px; }
 [data-density="compact"] .ed-col ul { gap: 4px; }
 [data-density="compact"] .ed-card { padding: 4px 8px; font-size: var(--text-base); }
+/* Settings: at the foot of the sidebar; in the new layout in the status bar, with what is about the whole editor. */
+.ed-side-foot { display: flex; align-items: baseline; gap: 8px; margin: 0 -14px; border-top: 1px solid var(--line); }
+.ed-side-foot .ed-tree-foot { flex: 1 1 auto; min-width: 0; margin: 0; border-top: 0; }
+.ed-settings-link { flex: none; padding: 5px 14px 0 0; font-size: var(--text-sm); }
+body.ed[data-layout="shell"] .ed-settings-link { display: none; }

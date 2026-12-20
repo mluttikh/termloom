@@ -730,7 +730,7 @@ feedback from the website.
 
 ## Settings
 
-**Settings**, at the right of the top bar (or ⌘K, *Settings*), has your own choices first and then the project's,
+**Settings**, at the foot of the sidebar (in the new layout: at the right of the status bar; or ⌘K, *Settings*), has your own choices first and then the project's,
 with a search box that finds a setting by any word of its name or what it does.
 
 - **Commonly used**: *Density* (Comfortable, or Compact for more rows in the tree, the table and the board; the
