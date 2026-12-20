@@ -960,7 +960,7 @@ class SiteBuilder:
 
     def affected(self, record: dict, state: dict, items: dict) -> set:
         """The entities whose page may differ from the last build: those of the files that changed, those
-        those files mention (and their broader classes), and the pages that showed any of them. A class is
+        those files mention (and their broader classes), and the pages that showed any of those. A class is
         followed further than a term: its subclasses show its rules and the properties of its domain."""
         old, new = record, state
         changed = {f for f in old["files"].keys() | new["files"].keys() if old["files"].get(f) != new["files"].get(f)}
@@ -981,7 +981,9 @@ class SiteBuilder:
             for k in keys:
                 showed.setdefault(k, set()).add(page)
         out = own | mentioned
-        for k in own | (mentioned & classes):
+        # A term a changed file mentions may have gained or lost a narrower term: the pictures that show it
+        # say how many it has (lens.js `below`).
+        for k in own | mentioned:
             out |= showed.get(k, set())
         return {k for k in items if str(k) in out}
 

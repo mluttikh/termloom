@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { entity, pageHtml, pictureHelps, summaryHtml, historyHtml, day, esc, entityJson, entityText } from "../../src/termloom/editor/page.js";
+import { entity, pageHtml, summaryHtml, historyHtml, day, esc, entityJson, entityText } from "../../src/termloom/editor/page.js";
 import { parse, toJsonLd } from "../../src/termloom/editor/turtle.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 import { withhold } from "../../src/termloom/editor/usage.js";
@@ -269,14 +269,13 @@ test("several definitions and scope notes in a language: all shown, the plain on
   assert.equal(entity(V, O, T + "pallet").allScopes, undefined); // only where a language has several
 });
 
-test("a term's picture only where the lists can't say it as well: several broader terms, or many connections", () => {
+test("a term's connections: the lists, and a term with none says so in one line", () => {
   const { V, O, ctx } = setup();
   const pallet = entity(V, O, T + "pallet");
-  assert.equal(pictureHelps(pallet), true); // two broader terms
   const rack = entity(V, O, T + "rack");
-  assert.equal(pictureHelps(rack), false); // a few connections: the lists say it
-  assert.equal(pictureHelps({ kind: "term", broader: [1], narrower: [2, 3, 4], related: [5], classes: [6], memberOf: [] }), true);
-  assert.equal(pictureHelps(entity(V, O, OT + "Pallet")), true); // classes and properties: always
+  const lone = pageHtml({ ...rack, broader: [], narrower: [], related: [], memberOf: [] }, ctx);
+  assert.match(lone, /Not connected to other terms yet: a top term of/);
+  assert.doesNotMatch(lone, /<dl class="relations">/);
   // A form's read-back has no lists: it says them in words.
   assert.match(summaryHtml(pallet, ctx, { all: true }), /is a kind of/);
   // No examples or usage: no "Using this term" heading on top of Connections.

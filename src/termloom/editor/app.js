@@ -33,7 +33,7 @@ import { inboxItems, stillOpen, asksCount } from "./inbox.js";
 import { $, h, icon, placeIcons, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
-import { entity, pageHtml, pictureHelps, historyHtml, summaryHtml, usedByHtml, moreHtml, PAGE_KINDS, termTexts } from "./page.js";
+import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, moreHtml, PAGE_KINDS, termTexts } from "./page.js";
 import { oneSided, whereWords } from "./contrasts.js";
 import { definitionHelp } from "./define.js";
 import { setupArticles, articlesOn, isArticleFile, overlayArticle, loadStale, articleRows, drawArticleRow, articleHits, renderArticles,
@@ -1093,10 +1093,8 @@ function renderPage(v) {
   });
   fillArticleSection(article, v, { editable });
   const slot = article.querySelector(".lens-slot");
-  const later = slot && kind === "term" && !pictureHelps(d); // the lists say it all: the picture on request
-  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, ...pictureSaving() });
-  if (lens && later) slot.replaceWith(h("button", { class: "ed-btn small", type: "button", onclick: (e) => e.currentTarget.replaceWith(lens) }, "Show as a picture"));
-  else if (lens) slot.replaceWith(lens);
+  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, context: true, ...pictureSaving() });
+  if (lens) slot.replaceWith(lens);
   else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;

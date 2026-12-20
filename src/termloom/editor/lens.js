@@ -50,6 +50,8 @@ const PRIORITY = ["rule", "property", "value", "domain", "range", "term", "relat
 const DIFF_WORDS = { added: "new", removed: "removed", changed: "changed" };
 const HOW = { some: "at least one", only: "only", min: "at least", max: "at most", exactly: "exactly" };
 const MAX_DEPTH = 8; // broader ones shown above the focus at most
+const SMALL = 6; // a term's picture with fewer boxes than this gets its siblings beside it (context)
+const SIBLINGS = 5; // at most, then "N more narrower terms"
 const SCHEMA = new Set([RDF_TYPE, RDFS("subClassOf"), RDFS("subPropertyOf"), RDFS("domain"), RDFS("range"), RDFS("isDefinedBy"),
   SKOS("inScheme"), SKOS("broader"), SKOS("narrower"), SKOS("related"), SKOS("topConceptOf"), CONCEPT_LINK, OWL("disjointWith"),
   NS.dcterms + "isReplacedBy", OWL("equivalentClass"), OWL("inverseOf")]);
@@ -146,8 +148,12 @@ export function edgesOf(V, O, key) {
  * - `open`: keys whose neighbours are shown too (the person expanded them), and group keys opened.
  * - `hidden`: relation kinds not shown.
  * - A group of more than `fold` neighbours of one kind is one node, until it is opened.
+ * - `context` (a term's page): where it sits, for a term with little of its own to show (fewer than SMALL
+ *   boxes): the other narrower terms of its broader ones beside it (SIBLINGS at most, then one "N more"
+ *   box), marked `context: "sibling"`, and on each term the number of narrower terms not in the picture
+ *   (`below`). Skosmos and Getty give a term the same context: its place among its siblings.
  */
-export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold = 12, lang = V.s.defaultLanguage, before = null, changes = null } = {}) {
+export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold = 12, lang = V.s.defaultLanguage, before = null, changes = null, context = false } = {}) {
   // Diff mode (`before`: {V, O} as it was, compare.js; `changes`: its changesBetween): the edges of both,
   // those only before marked removed and those only now added; nodes marked added, changed or removed.
   const kind = (k) => kindOf(V, O, k) || (before && kindOf(before.V, before.O, k)) || null;
@@ -206,6 +212,18 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
     level = next;
   }
   neighbours(focus);
+  if (context && kind(focus) === "term" && nodes.size < SMALL) {
+    const ups = edgesAt(focus).filter((e) => e.rel === "broader" && e.from === focus && nodes.has(e.to)).map((e) => e.to);
+    for (const b of [...new Set(ups)]) {
+      const sibs = [...new Set(edgesAt(b).filter((e) => e.rel === "broader" && e.to === b && e.from !== focus).map((e) => e.from))]
+        .filter((k) => !nodes.has(k)).sort((x, y) => name(x).localeCompare(name(y)));
+      const gk = `group:${b}|siblings`;
+      const shown = opened.has(gk) || sibs.length <= SIBLINGS + 1 ? sibs : sibs.slice(0, SIBLINGS);
+      for (const k of shown) if (include(k)) nodes.get(k).context = "sibling";
+      const rest = sibs.slice(shown.length);
+      if (rest.length && nodes.size < max) nodes.set(gk, { key: gk, kind: "group", name: `${rest.length} more narrower terms`, context: "sibling", group: { of: b, rel: "broader", dir: "in", keys: rest } });
+    }
+  }
   for (const k of open) if (nodes.has(k) && !k.startsWith("group:")) neighbours(k);
   // The edges shown: the hierarchy between the nodes shown, and the other edges at the focus and the nodes
   // opened (not every edge between neighbours: that is what makes whole-graph pictures unreadable). Edges
@@ -219,7 +237,7 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
       const up = HIERARCHY.has(e.rel);
       if (!up && !at(e)) continue;
       const id = (up ? `${e.from}|${e.to}|${e.rel}` : e.rel === "related" || e.rel === "disjoint" ? `${[e.from, e.to].sort().join("|")}|${e.rel}` : `${e.from}|${e.to}`) + `|${e.diff || ""}`;
-      const b = bundled.get(id) || bundled.set(id, { from: e.from, to: e.to, rel: e.rel, labels: [], ...(e.diff ? { diff: e.diff } : {}) }).get(id);
+      const b = bundled.get(id) || bundled.set(id, { from: e.from, to: e.to, rel: e.rel, labels: [], ...(e.diff ? { diff: e.diff } : {}), ...(nodes.get(e.from).context ? { context: true } : {}) }).get(id);
       if (PRIORITY.indexOf(e.rel) < PRIORITY.indexOf(b.rel)) b.rel = e.rel;
       if (e.label && !b.labels.includes(e.label)) b.labels.push(e.label);
     }
@@ -229,7 +247,17 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
   for (const n of nodes.values()) {
     if (!n.group) continue;
     const { of, rel, dir } = n.group;
-    edges.push(dir === "out" ? { from: of, to: n.key, rel, labels: [], group: true } : { from: n.key, to: of, rel, labels: [], group: true });
+    const e = dir === "out" ? { from: of, to: n.key, rel, labels: [], group: true } : { from: n.key, to: of, rel, labels: [], group: true };
+    edges.push(n.context ? { ...e, context: true } : e);
+  }
+  // How many narrower terms each term has that the picture doesn't show: a short chain still says how
+  // much is under each step (PoolParty sizes its bubbles by it).
+  if (context) {
+    for (const n of nodes.values()) {
+      if (n.kind !== "term" || !V.terms.has(n.key)) continue;
+      const kids = V.children.get(n.key) || [];
+      if (kids.some((c) => !nodes.has(c)) && !nodes.has(`group:${n.key}|broader|in`)) n.below = kids.length;
+    }
   }
   edges.push(...[...bundled.values()].map((e) => ({ ...e, labels: e.labels.sort() })));
   return { focus, nodes: [...nodes.values()], edges, more };
@@ -240,6 +268,9 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
 const ROW = 92, GAP = 22, H = 34, CHAR = 6.9, PAD = 26, MAX_CHARS = 30;
 const shortName = (s) => (s.length > MAX_CHARS ? s.slice(0, MAX_CHARS - 1).trimEnd() + "…" : s);
 const widthOf = (n) => Math.max(84, Math.min(240, Math.round(shortName(n.name).length * CHAR + PAD)));
+const TALL = 46; // a box with a second line: how many narrower terms it has
+const heightOf = (n) => (n.below ? TALL : H);
+const belowText = (n) => `${n.below} narrower`;
 
 const LABEL_CHAR = 6.1, MAX_LABEL = 34;
 const shortLabel = (s) => (s.length > MAX_LABEL ? s.slice(0, MAX_LABEL - 1).trimEnd() + "…" : s);
@@ -256,6 +287,9 @@ const edgeText = (e) => (e.labels.length ? e.labels.join(", ") : e.rel === "disj
 export function lensLayout(model) {
   const byKey = new Map(model.nodes.map((n) => [n.key, n]));
   const up = model.edges.filter((e) => HIERARCHY.has(e.rel));
+  // A small term's siblings (context) go on its right, and its other connections all on its left, so that
+  // no line has to cross them.
+  const beside = model.nodes.some((n) => n.context);
   const inTree = new Set([model.focus, ...up.flatMap((e) => [e.from, e.to])]);
   const tree = model.nodes.map((n) => n.key).filter((k) => inTree.has(k));
   const nbrs = new Map(model.nodes.map((n) => [n.key, []]));
@@ -277,14 +311,14 @@ export function lensLayout(model) {
     for (const li of sweep % 2 ? [...layers.keys()].reverse() : [...layers.keys()]) {
       const bary = (k) => { const ns = nbrs.get(k).filter((n) => index.has(n) && rank.get(n) !== rank.get(k)); return ns.length ? ns.reduce((t, n) => t + index.get(n), 0) / ns.length : index.get(k); };
       const b = new Map(layers[li].map((k) => [k, bary(k)]));
-      layers[li].sort((x, y) => b.get(x) - b.get(y) || byKey.get(x).name.localeCompare(byKey.get(y).name));
+      layers[li].sort((x, y) => b.get(x) - b.get(y) || (beside && ((x === model.focus) - (y === model.focus)) * -1) || byKey.get(x).name.localeCompare(byKey.get(y).name));
       place();
     }
   }
   const pos = new Map();
   layers.forEach((l, li) => {
     let x = 0;
-    for (const k of l) { const w = widthOf(byKey.get(k)); pos.set(k, { x, y: li * ROW, w, h: H, side: null }); x += w + GAP; }
+    for (const k of l) { const n = byKey.get(k), w = widthOf(n), h = heightOf(n); pos.set(k, { x, y: li * ROW - (h - H) / 2, w, h, side: null }); x += w + GAP; }
     for (const k of l) pos.get(k).x -= x / 2;
   });
   const centre = (k) => pos.get(k).x + pos.get(k).w / 2;
@@ -318,7 +352,7 @@ export function lensLayout(model) {
       if (placed(k)) continue;
       const mine = column.get(a);
       // Around the focus: what it points to on the right. Around another node: on its own side of the focus.
-      const side = mine ? mine.side : a === model.focus ? (e.from === a ? "right" : "left") : centre(a) < centre(model.focus) ? "left" : "right";
+      const side = mine ? mine.side : a === model.focus ? (beside || e.from !== a ? "left" : "right") : centre(a) < centre(model.focus) ? "left" : "right";
       column.set(k, { side, level: mine ? mine.level + 1 : 1, anchor: a });
       queue.push(k);
     }
@@ -345,10 +379,10 @@ export function lensLayout(model) {
         const ay = pos.get(anchor)?.y ?? 0;
         let y = Math.max(next, ay - ((ks.length - 1) * (H + 12)) / 2);
         for (const k of ks) {
-          const w = widthOf(byKey.get(k));
+          const w = widthOf(byKey.get(k)), h = heightOf(byKey.get(k));
           const x = side === "right" ? edge + gap : edge - gap - w;
-          pos.set(k, { x, y, w, h: H, side });
-          y += H + 12;
+          pos.set(k, { x, y, w, h, side });
+          y += h + 12;
         }
         next = y;
       }
@@ -452,7 +486,7 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
     }
     const up = HIERARCHY.has(e.rel);
     const marker = up ? `url(#${id}-up)` : e.rel === "related" || e.rel === "disjoint" ? "" : `url(#${id}-to)`;
-    out.push(`<path d="${d}" class="lens-e lens-${e.rel}${e.group ? " lens-to-group" : ""}${e.diff ? ` lens-${e.diff}` : ""}"${marker ? ` marker-end="${marker}"` : ""}/>`);
+    out.push(`<path d="${d}" class="lens-e lens-${e.rel}${e.group ? " lens-to-group" : ""}${e.diff ? ` lens-${e.diff}` : ""}${e.context ? " lens-context" : ""}"${marker ? ` marker-end="${marker}"` : ""}/>`);
     const text = shortLabel(edgeText(e));
     if (text) {
       // Labels never overlap one another or a node: moved up or down a little, or left out (the list
@@ -471,13 +505,15 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
   for (const n of model.nodes) {
     const p = pos.get(n.key);
     const link = n.kind === "group" || n.diff === "removed" ? null : href(n.key);
-    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}${n.diff ? ` lens-d-${n.diff}` : ""}`;
+    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}${n.diff ? ` lens-d-${n.diff}` : ""}${n.context ? " lens-context" : ""}`;
     const shape = n.kind === "class" || n.kind === "external" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="${p.h / 2}"/>`
       : n.kind === "individual" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="3" class="lens-ind"/>`
       : `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7"/>`;
-    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]})` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
-    const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}`
-      + `<text x="${p.w / 2}" y="${p.h / 2}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text></g>`;
+    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]}${n.context && n.kind !== "group" ? ", beside it" : ""})` : ""}${n.below ? `, ${belowText(n)}` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
+    const text = n.below
+      ? `<text x="${p.w / 2}" y="${p.h / 2 - 8}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text><text x="${p.w / 2}" y="${p.h / 2 + 10}" text-anchor="middle" dominant-baseline="central" class="lens-count">${esc(belowText(n))}</text>`
+      : `<text x="${p.w / 2}" y="${p.h / 2}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text>`;
+    const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}${text}</g>`;
     out.push(link ? `<a href="${esc(link)}" tabindex="-1">${body}</a>` : body);
   }
   out.push("</svg>");
@@ -505,7 +541,11 @@ export function lensList(model, { href = () => null } = {}) {
     const ns = model.nodes.filter((n) => n.diff === d);
     if (ns.length) items.push(`<strong>${{ added: "New", changed: "Changed", removed: "Removed" }[d]}:</strong> ${ns.map((n) => link(n.key)).join(", ")}`);
   }
+  // Where it sits (context): the other narrower terms of each broader one, in one line each.
+  const beside = new Map();
+  for (const e of model.edges) if (e.context) (beside.get(e.to) || beside.set(e.to, []).get(e.to)).push(e.from);
   for (const e of model.edges) {
+    if (e.context) continue;
     const how = e.labels.length ? e.labels.join(", ") : RELATIONS[e.rel]?.words || e.rel;
     const to = byKey.get(e.to);
     const text = to.kind === "group" ? `${link(e.from)} has ${esc(to.name)}`
@@ -513,6 +553,12 @@ export function lensList(model, { href = () => null } = {}) {
       : `${link(e.from)} ${esc(how)} ${link(e.to)}`;
     items.push(text + (e.diff ? ` <em>(${e.diff === "added" ? "new" : "removed"})</em>` : ""));
   }
+  for (const [b, ks] of beside) {
+    const terms = ks.filter((k) => byKey.get(k).kind !== "group").map(link), more = ks.filter((k) => byKey.get(k).kind === "group").map((k) => byKey.get(k).group.keys.length);
+    const all = [...terms, ...more.map((m) => `${m} more`)];
+    items.push(`Beside it, also narrower than ${link(b)}: ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0]}`);
+  }
+  for (const n of model.nodes) if (n.below && n.key !== model.focus) items.push(`${link(n.key)} has ${n.below} narrower ${n.below === 1 ? "term" : "terms"}`);
   return `<ul class="lens-list">${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
 }
 
@@ -521,8 +567,9 @@ export function lensList(model, { href = () => null } = {}) {
  * skips) and the same in words, folded away (screen readers and keyboards use that; the page's own lists
  * say most of it too). "" when the entity has nothing to show.
  */
-export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold, before = null, changes = null } = {}) {
-  const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes });
+export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold, before = null, changes = null, context = false, seen = null } = {}) {
+  const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes, context });
+  if (model && seen) for (const n of model.nodes) if (n.kind !== "group") seen.add(n.key); // what the page shows (the site's deps)
   if (!model || model.nodes.length < 2) return "";
   const svg = lensSvg(model, lensLayout(model), { href, id });
   const more = model.more ? ` <span class="muted small">(${model.more} more not shown)</span>` : "";
@@ -554,6 +601,10 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-external rect { stroke: var(--muted); stroke-dasharray: 2 3; }
 .lens-group rect { fill: var(--bg); stroke: var(--muted); stroke-dasharray: 4 3; }
 .lens-group text { fill: var(--muted); font-style: italic; }
+.lens-context rect { fill: var(--bg); stroke: var(--muted); stroke-width: 1; }
+.lens-context text, .lens-count { fill: var(--muted); }
+.lens-count { font-size: var(--text-graph-small); }
+.lens-e.lens-context { opacity: .5; }
 .lens-focus rect { fill: var(--accent-soft); stroke-width: 2.5; }
 .lens-focus text { font-weight: 650; }
 .lens-e { fill: none; stroke: var(--muted); stroke-width: 1.25; opacity: .8; }

@@ -137,6 +137,41 @@ test("the picture: links that the keyboard skips, hidden from screen readers; th
   assert.match(lensFigure(odd.V, odd.O, T + "odd", { href: odd.href }), /A &lt;b&gt; &amp; c/);
 });
 
+test("a small term's page: its siblings beside it, lighter, at most five then N more; how many narrower each has", () => {
+  const extra = {};
+  for (let i = 0; i < 8; i++) extra[`vocab/m/k${i}.ttl`] = term(`k${i}`, `skos:prefLabel "Kind ${i}"@en ; skos:broader t:rack`);
+  extra["vocab/m/k0a.ttl"] = term("k0a", 'skos:prefLabel "Kind 0a"@en ; skos:broader t:k0');
+  const { V, O, href } = setup(extra);
+  // Without context (saved views, the Map's side picture): as before.
+  assert.ok(!lensModel(V, O, T + "k1").nodes.some((n) => n.context));
+  const m = lensModel(V, O, T + "k1", { context: true });
+  const beside = m.nodes.filter((n) => n.context === "sibling");
+  assert.deepEqual(beside.filter((n) => n.kind === "term").map((n) => n.name), ["Kind 0", "Kind 2", "Kind 3", "Kind 4", "Kind 5"]);
+  const more = beside.find((n) => n.kind === "group");
+  assert.equal(more.name, "3 more narrower terms"); // and Pallet, also under Rack
+  assert.equal(m.nodes.find((n) => n.name === "Kind 0").below, 1); // its narrower term isn't in the picture
+  assert.equal(m.nodes.find((n) => n.key === T + "k1").below, undefined);
+  assert.ok(edge(m, "k2", "broader", "rack").context, "the lines to them lighter too");
+  // Opened: all of them.
+  assert.equal(lensModel(V, O, T + "k1", { context: true, open: [more.key] }).nodes.filter((n) => n.context && n.kind === "term").length, 8);
+  // Drawn lighter, on its right; said in one line.
+  const { pos } = lensLayout(m);
+  for (const n of beside) assert.ok(pos.get(n.key).x > pos.get(T + "k1").x, `${n.name} on the right`);
+  const svg = lensSvg(m, lensLayout(m), { href });
+  assert.match(svg, /lens-n lens-term lens-context/);
+  assert.match(svg, /class="lens-count">1 narrower</);
+  assert.match(lensList(m, { href }), /Beside it, also narrower than <a href="..\/c\/rack.html">Rack<\/a>: .*Kind 5<\/a> and 3 more/);
+  // A term with plenty of its own (six boxes or more) gets no siblings.
+  const busy = setup({ ...extra, "vocab/m/k1.ttl": term("k1", 'skos:prefLabel "Kind 1"@en ; skos:broader t:rack ; skos:related t:unit, t:k5, t:k6, t:k7') });
+  assert.ok(!lensModel(busy.V, busy.O, T + "k1", { context: true }).nodes.some((n) => n.context));
+  // Layout stays free of overlaps with the taller boxes.
+  const boxes = [...pos.values()];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const [p, q] = [boxes[i], boxes[j]];
+    assert.ok(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y, "overlap");
+  }
+});
+
 test("nothing to show: no figure", () => {
   const { V, O } = setup({ "vocab/m/alone.ttl": term("alone", 'skos:prefLabel "Alone"@en ; skos:topConceptOf t:m') });
   assert.equal(lensFigure(V, O, T + "alone"), "");

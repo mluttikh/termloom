@@ -225,6 +225,11 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-external rect { stroke: var(--muted); stroke-dasharray: 2 3; }
 .lens-group rect { fill: var(--bg); stroke: var(--muted); stroke-dasharray: 4 3; }
 .lens-group text { fill: var(--muted); font-style: italic; }
+/* Where it sits: the siblings beside a small term, lighter than its own connections; how many narrower terms. */
+.lens-context rect { fill: var(--bg); stroke: var(--muted); stroke-width: 1; }
+.lens-context text, .lens-count { fill: var(--muted); }
+.lens-count { font-size: var(--text-graph-small); }
+.lens-e.lens-context { opacity: .5; }
 .lens-focus rect { fill: var(--accent-soft); stroke-width: 2.5; }
 .lens-focus text { font-weight: 650; }
 svg.lens a:hover rect, .lens-n.lens-selected rect { stroke-width: 2.5; filter: drop-shadow(var(--shadow-node)); }

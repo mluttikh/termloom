@@ -24,12 +24,13 @@ const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
  * Returns null when there is nothing to show (as lensFigure's "").
  * More options: initial ({open, hidden}: a saved view's), stateKey (where its state is kept while the
  * editor is open: the focus, or a saved view's path), title (of the picture, for its exports),
- * save({focus, open, hidden}) (offers "Save as a view…"), copied(text) (says something was done).
+ * save({focus, open, hidden}) (offers "Save as a view…"), copied(text) (says something was done), context
+ * (a term's page: a small term's siblings beside it, as lensModel's).
  */
-export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null, initial = null, stateKey = focus, title = "", save = null, copied = () => {} } = {}) {
+export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null, initial = null, stateKey = focus, title = "", save = null, copied = () => {}, context = false } = {}) {
   const state = states.get(stateKey) || states.set(stateKey, { open: [...(initial?.open || [])], hidden: [...(initial?.hidden || [])], zoom: 0, diff: false }).get(stateKey); // zoom 0: fit
   let compared = null; // diff(): {before, changes}, once asked
-  const first = lensModel(V, O, focus, { lang });
+  const first = lensModel(V, O, focus, { lang, context });
   if (!first || first.nodes.length < 2) return null;
   const all = new Set(first.edges.map((e) => e.rel)); // the kinds of relation there are, to filter
   let model, selected = focus;
@@ -108,7 +109,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
   }
 
   function draw() {
-    model = lensModel(V, O, focus, { lang, open: state.open, hidden: state.hidden, ...(state.diff && compared ? compared : {}) });
+    model = lensModel(V, O, focus, { lang, open: state.open, hidden: state.hidden, context, ...(state.diff && compared ? compared : {}) });
     key.innerHTML = diffKey(model);
     if (!model.nodes.some((n) => n.key === selected)) selected = focus;
     const layout = lensLayout(model);
@@ -138,7 +139,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
     const n = node(k);
     bar.replaceChildren();
     const label = el("strong", {}, n.name);
-    bar.append(label, ` ${n.kind === "group" ? "" : `(${KIND[n.kind] || n.kind})`} `);
+    bar.append(label, ` ${n.kind === "group" ? "" : `(${KIND[n.kind] || n.kind}${n.context ? ", beside it" : ""}${n.below ? `, ${n.below} narrower` : ""})`} `);
     if (n.kind === "group") {
       bar.append(button("Show them all", () => toggle(k)));
     } else {
@@ -146,7 +147,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
       if (k !== focus) bar.append(button(isOpen(k) ? "Hide its connections" : "Show its connections", () => toggle(k)));
     }
     if (!say) return;
-    status.textContent = `${n.name}${n.kind === "group" ? "" : `, ${KIND[n.kind] || n.kind}`}. ${how(k)}.`;
+    status.textContent = `${n.name}${n.kind === "group" ? "" : `, ${KIND[n.kind] || n.kind}${n.context ? ", beside it" : ""}${n.below ? `, ${n.below} narrower` : ""}`}. ${how(k)}.`;
     pane.querySelector(".lens-selected")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
   function button(text, f) { const b = el("button", { type: "button", class: "lens-chip" }, text); b.addEventListener("click", f); return b; }

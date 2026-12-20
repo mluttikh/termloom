@@ -90,12 +90,21 @@ when they do.
   website's *System*, *Light* and *Dark* switch. The words stay: the icons are there to find things faster.
 - **A term's page says each connection once.** Its broader, narrower and related terms are in the lists
   under *Connections*, no longer also as sentences in *In short* (which keeps what the lists don't say, such
-  as the class in the ontology) or in a *Modelled as class* line. The picture is shown only when it adds
-  something: a term with more than one broader term or more than five connections. On other terms the
-  website leaves it out, and the editor has **Show as a picture**. *Using this term* heads the page's
+  as the class in the ontology) or in a *Modelled as class* line. *Using this term* heads the page's
   middle part only when it has a scope, usage rules or examples, so it no longer sits on top of
   *Connections*. *Pallet*'s page on the demo website is about a quarter shorter. The JSON pages and
   `llms-full.txt` still say every connection in words.
+- **Every term's page has its Connections picture again, and a small term's shows where it sits.** A term
+  with little of its own to show (fewer than six boxes: its broader terms up to the top, its narrower and
+  related terms, its class) gets the other narrower terms of its broader one beside it, lighter, on its
+  right: at most five, then one *N more narrower terms* box that opens them all. A box also says how many
+  narrower terms it has when they aren't in the picture (*Shipping unit · 3 narrower*), and *The picture in
+  words* says both. So *Twenty-foot container* shows *Shipping unit*, *Container* and, beside it,
+  *Forty-foot container*: its place in the vocabulary, which the lists under it don't say. A term with no
+  connections at all says so in one line. The picture stays in the same place on every term page, on the
+  website and in the editor, where the **Show as a picture** button is gone; that also brings back *What
+  changed* on a small term's picture in the editor, which the button had hidden. Saved views and the Map's
+  side picture are as they were.
 - **⌘K understands what you want to do.** Type *retire*, *synonym*, *parent*, *export* or *rename*: the
   palette finds *Deprecate this term…*, opens the form at *Other names* or the broader term, the download
   for Excel, or *Change the identifier…*, and says which word it went by. New actions go straight to a field

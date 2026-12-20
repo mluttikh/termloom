@@ -100,9 +100,10 @@ project uses it, to check when you change what it means.
 
 Every page has a picture of what the term, class, property or individual is connected to: its broader
 ones above it, its narrower ones below, and beside it what it is related to, its rules (*has shipper:
-exactly 1*), the class that models a term, a property's domain and range. A term with one broader term
-and at most five connections in all has a **Show as a picture** button instead: its lists under
-*Connections* already say the same, and the website leaves the picture out on such a page. It starts
+exactly 1*), the class that models a term, a property's domain and range. A term with little of its own
+to show also shows where it sits: the other narrower terms of its broader one, lighter, on its right (at
+most five, then *N more narrower terms*), and its other connections on its left. A box says how many
+narrower terms it has when they aren't in the picture, such as *Shipping unit · 3 narrower*. It starts
 small, at the page's own entity, and you grow it:
 
 - Click a box to select it. **Show its connections** adds that one's own neighbours to the picture;

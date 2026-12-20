@@ -597,15 +597,6 @@ export function summaryHtml(d, ctx, { all = false } = {}) {
   return `<section class="summary" aria-label="In short"><ul>${said.map((x) => `<li class="aspect-${x.aspect}" title="${aspects[x.aspect]}">${parts(x.parts)}</li>`).join("")}</ul></section>`;
 }
 
-/** Whether a term's page shows its connections as a picture too: when it has more than one broader term,
- * or more than five connections (broader, narrower, related, classes, collections). Otherwise the lists say
- * it all, and the picture would only repeat them. */
-export function pictureHelps(d) {
-  if (d.kind !== "term") return true;
-  const n = d.broader.length + d.narrower.length + d.related.length + d.classes.length + (d.memberOf || []).length;
-  return d.broader.length > 1 || n > 5;
-}
-
 /** What uses it, by how ("" when nothing does). */
 export function usedByHtml(d, ctx, { heading = true } = {}) {
   if (!d.usedBy.length) return "";
@@ -717,8 +708,9 @@ export function pageHtml(d, ctx) {
     const rel = [["Broader", d.broader.length ? chips(d.broader) : `<span class="muted">None: a top term of ${esc(d.module ? d.module.title : "its module")}</span>`],
       ["Narrower", d.narrower.length ? chips(d.narrower, d.narrowerCodes) : ""], ["Related", chips(d.related)],
       ["Member of", d.memberOf && d.memberOf.length ? chips(d.memberOf) : ""]].filter(([, v]) => v);
-    out.push(`<dl class="relations">${rel.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`);
-    // Its class is said in In short; the picture only where it shows what the lists can't (pictureHelps).
+    if (rel.length === 1 && !d.broader.length) out.push(`<p class="muted relations-none">Not connected to other terms yet: a top term of ${esc(d.module ? d.module.title : "its module")}.</p>`);
+    else out.push(`<dl class="relations">${rel.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`);
+    // The picture is always there (a small term's with its siblings, lens.js context); its class is said in In short.
     const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
     if (plain.length) out.push(`<p>${label("Mentioned in", plain.map((m) => (m.field === "scope" ? "the scope note of " : "a usage rule of ") + link(m.iri)).join(", "))}</p>`);
