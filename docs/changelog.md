@@ -5,6 +5,22 @@ when they do.
 
 ## Unreleased
 
+## 0.7.0 (2026-12-20)
+
+A calmer, clearer editor and website. Both now share one design: warm greys with one blue accent, text that
+reads at 5:1 or more in light and dark, eight type sizes, one look for each kind of control, and a few icons
+beside the words. A term's page puts the essentials first and says each connection once, and its Connections
+picture is back on every term, with a small term's place among its siblings. The website's pages open at once,
+its search groups the results, a link to a term shows a small card, and every page can be copied as Markdown.
+The editor has a *Settings* screen with a *Compact* density, and a new layout to try: a status bar, an Inbox
+of what needs you, a term form that keeps its head in view, and a side panel for checks and history.
+Proposals from AI assistants are safer (no duplicates, no secrets), and `termloom gaps` says what assistants
+looked for and didn't find.
+
+Upgrading from 0.6: change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.7.0` (or set
+the repository variable `TERMLOOM_SPEC`). Nothing in your files changes. The website has a new
+`assets/tokens.css`, which its pages load before `style.css`, and a Markdown version beside each term's page.
+
 ### Added
 
 - **A new layout to try in the editor** (a preview): **Try the new layout** at the bottom of the Workspace, or
@@ -62,6 +78,28 @@ when they do.
   vocabulary lacked with a new tool, `report_feedback`. **`termloom gaps`** reads the log: what was asked
   for and not found, most often first; what was found only as a draft or deprecated entry; and the
   reports, by module and its steward. See [Learn what is missing](guides/engineers/agents.md#learn-what-is-missing).
+
+- **Settings in the editor.** At the foot of the sidebar (in the new layout, in the status bar), or ⌘K: your own choices first, with *Commonly used* on top
+  (density, form view, layout, theme), then every project setting from `ontology.yaml` with what it does, what
+  it is if not set and, in `termloom edit`, what the project set; a search box finds any of them, and *Open as
+  YAML* shows the file. A new *Density* choice, *Compact*, puts more rows in the tree, the table and the board.
+- **Pages that open at once.** The website's pages open at once in Chrome and Edge: a page whose link you hold the pointer over is made
+  ready (speculation rules; not the editor, downloads or links that open a new tab), and moving between pages
+  is a short fade with the header held still, unless the computer is set to reduce motion. Reading text on
+  term pages, articles and guidance is 16 to 18 pixels, depending on the screen, at a line height of 1.6
+  and at most about 70 characters a line. A module's page shows its terms first; its guidance is folded
+  under them.
+- **Use this page.** A term's page has a *Use this page* menu in its fact box: copy the page as Markdown or its identifier, the
+  page as data (Markdown, Turtle, JSON-LD, JSON) and its file on GitHub, which were scattered over the page.
+  Each page has a Markdown version beside it (`c/pallet.md`, linked from the page's head, in `api/index.json`
+  and served for `Accept: text/markdown` on Apache). `site.ai_chats` (off by default) adds *Ask Claude* or *Ask
+  ChatGPT* about the page.
+- **Grouped search.** The website's search shows up to 30 results in a wider panel, grouped into terms, the ontology, articles and
+  the data, each with where it sits (module › broader terms) and a status unless it is approved; when they come
+  from more than one module or status, two lists keep only one.
+- **Hover cards.** On the website, pointing at a link to a term, or reaching it with Tab, shows a small card: the term's name,
+  status, where it sits and the first sentence of its definition. A term's `.json` says where it sits, by name
+  (`where`).
 
 ### Changed
 
@@ -138,27 +176,6 @@ when they do.
 
 ### Fixed
 
-- The editor has a *Settings* screen (top bar, or ⌘K): your own choices first, with *Commonly used* on top
-  (density, form view, layout, theme), then every project setting from `ontology.yaml` with what it does, what
-  it is if not set and, in `termloom edit`, what the project set; a search box finds any of them, and *Open as
-  YAML* shows the file. A new *Density* choice, *Compact*, puts more rows in the tree, the table and the board.
-- The website's pages open at once in Chrome and Edge: a page whose link you hold the pointer over is made
-  ready (speculation rules; not the editor, downloads or links that open a new tab), and moving between pages
-  is a short fade with the header held still, unless the computer is set to reduce motion. Reading text on
-  term pages, articles and guidance is 16 to 18 pixels, depending on the screen, at a line height of 1.6
-  and at most about 70 characters a line. A module's page shows its terms first; its guidance is folded
-  under them.
-- A term's page has a *Use this page* menu in its fact box: copy the page as Markdown or its identifier, the
-  page as data (Markdown, Turtle, JSON-LD, JSON) and its file on GitHub, which were scattered over the page.
-  Each page has a Markdown version beside it (`c/pallet.md`, linked from the page's head, in `api/index.json`
-  and served for `Accept: text/markdown` on Apache). `site.ai_chats` (off by default) adds *Ask Claude* or *Ask
-  ChatGPT* about the page.
-- The website's search shows up to 30 results in a wider panel, grouped into terms, the ontology, articles and
-  the data, each with where it sits (module › broader terms) and a status unless it is approved; when they come
-  from more than one module or status, two lists keep only one.
-- On the website, pointing at a link to a term, or reaching it with Tab, shows a small card: the term's name,
-  status, where it sits and the first sentence of its definition. A term's `.json` says where it sits, by name
-  (`where`).
 - On a term's page, the part you choose under *On this page* is the one marked, also when the page can't scroll
   it to the top (a short part, or one near the end).
 - `termloom edit` could crash now and then when two requests came at once: one started or used a part of the
