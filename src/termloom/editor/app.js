@@ -197,6 +197,7 @@ async function main() {
     setEditor: (x) => { editor = x; }, dialog, closeButton, moreMenu, moduleTitle, langName, MOD }, snapshot);
   $("#ed-tab-articles").hidden = !articlesOn();
   placeIcons();
+  applyLayout();
   document.title = `Editor · ${S.title}`;
   $("#ed-title").textContent = `${S.title} · Editor`;
   $("#ed-title").title = `${S.title} · Editor`; // the name is cut short on a narrow screen
@@ -339,14 +340,18 @@ async function refreshChanges() {
   btn.hidden = false;
   btn.querySelector(".ed-count").textContent = String(changed.size);
   renderState();
-  renderTree();
+  renderTree();  statusChecks();
 }
 
 /** Where your changes are, in words: the published version, a draft, or in review. No branch names. */
 function renderState() {
   const pill = $("#ed-mode");
   pill.hidden = !B;
-  if (!B) return;
+  const where = $("#ed-sb-where");
+  if (!B) {
+    where.replaceChildren("Viewing only · ", h("a", { href: "#signin" }, "Sign in"), " to make changes");
+    return;
+  }
   const n = changed.size;
   const count = `${n} ${n === 1 ? "change" : "changes"}`;
   let text, title;
@@ -371,6 +376,46 @@ function renderState() {
   document.body.dataset.state = state;
   if (state) pill.append(h("span", { class: "ed-pill-link" }, " · ", h("a", { href: "../index.html", target: "_blank", rel: "noopener" }, "See the published version")));
   else if (B.kind === "local") pill.append(h("span", { class: "ed-pill-link" }, " · ", h("a", { href: DOCS + HELP["On your computer"], target: "_blank", rel: "noopener" }, "How to publish")));
+  where.replaceChildren(...[...pill.childNodes].map((n) => n.cloneNode(true)));
+  where.title = title;
+  where.className = state ? `ed-sb-${state}` : "";
+}
+
+// -- the layout ---------------------------------------------------------------------------------------
+
+/** The new layout (a preview, each person's choice, kept in this browser): fixed places for everything,
+ * with a status bar at the bottom. docs/contributing (Where things go) says which place is for what. */
+const LAYOUT_KEY = "termloom.editor.layout";
+const isShell = () => document.body.dataset.layout === "shell";
+function applyLayout() {
+  let on = false;
+  try { on = localStorage.getItem(LAYOUT_KEY) === "shell"; } catch { /* private mode */ }
+  if (on) document.body.dataset.layout = "shell"; else delete document.body.dataset.layout;
+  $("#ed-statusbar").hidden = !on;
+  window.dispatchEvent(new Event("resize")); // the sidebar ends above the status bar
+}
+function setLayout(on) {
+  try { if (on) localStorage.setItem(LAYOUT_KEY, "shell"); else localStorage.removeItem(LAYOUT_KEY); } catch { /* private mode */ }
+  applyLayout();
+  route();
+  toast(on ? "This is the new layout, a preview. ⌘K, then “old layout”, goes back." : "Back to the old layout.");
+}
+
+/** The status bar's right end: how many terms, classes and properties of the module have problems, as a link to
+ * them (the checks run in a worker, so this comes a moment later). */
+function statusChecks() {
+  const a = $("#ed-sb-checks");
+  if (!isShell() || !module) { a.hidden = true; return; }
+  const m = module, at = V.version;
+  projectChecks().then((r) => {
+    if (!r || m !== module || at !== V.version) return;
+    const rows = currentRows(r.issues).filter((x) => x.module === m && x.problems.some((p) => p.severity === "error" || p.severity === "warning"));
+    const errors = rows.some((x) => x.problems.some((p) => p.severity === "error"));
+    a.textContent = rows.length ? `${plural(rows.length, "problem")} to fix in ${moduleTitle(m)}` : `No problems in ${moduleTitle(m)}`;
+    a.href = "#" + facetHash({ title: `${moduleTitle(m)}: problems to fix`, filters: { module: [m], severity: ["error", "warning"] } });
+    a.className = rows.length ? (errors ? "bad" : "warn") : "";
+    a.hidden = false;
+  });
 }
 
 /** When a term, class or property was last saved in this session (key -> Date): "Saved 14:02" beside the
@@ -381,7 +426,12 @@ const NOTHING_TO_SAVE = "No changes to save";
 /** Save with nothing changed: said beside the button (its status line, read out), with when it was saved. */
 function nothingToSave() {
   const at = savedNote(editor.form && editor.form.iri);
-  editor.statusEl.textContent = at ? `${NOTHING_TO_SAVE} · ${at.toLowerCase()}` : NOTHING_TO_SAVE;
+  saveStatus(at ? `${NOTHING_TO_SAVE} · ${at.toLowerCase()}` : NOTHING_TO_SAVE);
+}
+/** The save state of the open form: beside its Save button and, in the new layout, in the status bar. */
+function saveStatus(text) {
+  if (editor && editor.statusEl) editor.statusEl.textContent = text;
+  $("#ed-sb-save").textContent = text;
 }
 function savedNote(key) {
   const at = key && savedAt.get(key);
@@ -552,6 +602,8 @@ function route() {
     $("#ed-content").scrollTop = 0;
   }
   lastHash = hash;
+  $("#ed-sb-save").textContent = "";
+  queueMicrotask(statusChecks); // once the page has set the module
   // key=value pairs; a bare key ("&edit") has the value "".
   const params = Object.fromEntries(hash.split("&").filter(Boolean).map((kv) => { const [k, v = ""] = kv.split("=").map(decodeURIComponent); return [k, v]; }));
   editor = null;
@@ -1092,7 +1144,7 @@ function fitSidebar() {
   let queued = false;
   const fit = () => {
     queued = false;
-    box.style.setProperty("--side-height", `${Math.max(0, Math.round(innerHeight - Math.max(0, box.getBoundingClientRect().top)))}px`);
+    box.style.setProperty("--side-height", `${Math.max(0, Math.round(innerHeight - Math.max(0, box.getBoundingClientRect().top) - ($("#ed-statusbar").offsetHeight || 0)))}px`);
   };
   const later = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   window.addEventListener("scroll", later, { passive: true });
@@ -1346,7 +1398,9 @@ function renderWelcome() {
       h("h3", {}, m.title), h("p", { class: "muted" }, `${m.stageLabel || ""}${m.stageLabel ? " · " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""}`))),
       canAddModule() ? h("button", { type: "button", class: "card ed-card-new", onclick: newModuleDialog },
         h("h3", {}, S.mode === "local" ? "+ New module" : "+ Ask for a new module"), h("p", { class: "muted" }, "Start a new area of the vocabulary.")) : null),
-    h("p", { class: "ed-sub" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have, and which it needs.")));
+    h("p", { class: "ed-sub" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have, and which it needs."),
+    h("p", { class: "ed-sub" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(!isShell()) }, isShell() ? "Go back to the old layout" : "Try the new layout"),
+      isShell() ? "" : ": a preview, with a fixed place for everything and a status bar at the bottom.")));
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
   drawSavedViews(saved, rowsNow);
   drawWaiting(wait);
@@ -2364,6 +2418,7 @@ function renderForm() {
   justAdded = null;
   editor.addedEl = added;
   editor.statusEl = status;
+  $("#ed-sb-save").textContent = status.textContent;
 
   const view = form.isNew ? null : h("a", { href: termUrl(editor.id), target: "_blank", rel: "noopener", class: "small" }, "View on the website");
   // What the module's stage offers, plus whatever the term already has.
@@ -2765,7 +2820,7 @@ function updateFormState() {
   }
   // Save is never turned off (it would not say why): with nothing changed, it says so beside it (nothingToSave).
   if (editor.dirty && editor.addedEl) { editor.addedEl.remove(); editor.addedEl = null; }
-  editor.statusEl.textContent = editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri);
+  saveStatus(editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri));
   if (editor.sourceBox.open) {
     try {
       editor.source.textContent = formTurtle();
@@ -2867,7 +2922,7 @@ async function save() {
     : `Change ${what || "details"} of "${name}"`;
   editor.saving = true;
   editor.saveBtn.disabled = true;
-  editor.statusEl.textContent = "Saving…";
+  saveStatus("Saving…");
   try {
     if (isNew && B.kind === "local" && await B.read(path)) throw new ConflictError(`A file ${path} already exists.`);
     // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
@@ -2892,7 +2947,7 @@ async function save() {
       else updateFormState();
       return;
     }
-    editor.statusEl.textContent = "";
+    saveStatus("");
     editor.saveBtn.disabled = false;
     failed("Could not save", e);
   }
@@ -4025,6 +4080,7 @@ function actions() {
   add("Filter the tree in the sidebar", () => $("#ed-search").focus(), "", true, { also: "narrow sidebar", rare: true });
   for (const m of S.modules) if (m.id !== module) add(`Go to module ${m.title}`, () => go(`module=${m.id}`), "", true, { rare: true });
   add("Keyboard shortcuts", showShortcuts, "?", true, { also: "keys hotkeys help" });
+  add(isShell() ? "Go back to the old layout" : "Try the new layout (a preview)", () => setLayout(!isShell()), "", true, { also: "layout shell status bar design preview old new", rare: true });
   if (window.termloomTheme && !window.termloomTheme.locked) {
     const theme = window.termloomTheme();
     add("Theme: light mode", () => window.termloomTheme("light"), "", theme !== "light", { also: "colours appearance", rare: true });
@@ -4380,6 +4436,7 @@ function renderItemForm() {
   editor.saveBtn = saveBtn;
   editor.saveLabel = saveBtn.textContent;
   editor.statusEl = status;
+  $("#ed-sb-save").textContent = status.textContent;
 
   const statusHelp = { draft: "Still being worked on.", approved: "Agreed and ready to use.", deprecated: "No longer to be used.", withdrawn: "Taken back; it was never right." };
   const hint = h("p", { class: "ed-hint" }, statusHelp[form.status] || "");
@@ -5004,7 +5061,7 @@ async function saveItem() {
     : `Change ${fields.join(", ") || "details"} of ${what(form.kind)} "${name}"`;
   editor.saving = true;
   editor.saveBtn.disabled = true;
-  editor.statusEl.textContent = "Saving…";
+  saveStatus("Saving…");
   try {
     if (isNew && B.kind === "local" && await B.read(changes[0].path)) throw new ConflictError(`A file ${changes[0].path} already exists.`);
     // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
@@ -5028,7 +5085,7 @@ async function saveItem() {
       if (!isNew) { editor.dirty = false; await openItem(form.iri); } else updateFormState();
       return;
     }
-    editor.statusEl.textContent = "";
+    saveStatus("");
     editor.saveBtn.disabled = false;
     failed("Could not save", e);
   }

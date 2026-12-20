@@ -630,6 +630,17 @@ file itself for anything the form can't do. Above it, for a term, *Other facts* 
 that the form has no field for (as the term's page does: see [Other facts](publishing.md#other-facts));
 its line says how many there are. Saving keeps them as they are.
 
+## Try the new layout
+
+A new layout is on its way, with a fixed place for everything. To try it, click **Try the new layout** at the
+bottom of the Workspace, or press ⌘K and type "layout". It is your own choice, kept in this browser, and the
+same way takes you back.
+
+So far it adds a **status bar** at the bottom of the window. On the left it says where your changes are (*Your
+files*, *Draft · 3 changes* or *In review*), in the middle whether the open form is saved (*Unsaved changes*,
+*Saved 14:02*), and on the right how many problems the module has, as a link to them. More parts follow: a
+panel on the right with a term's checks, feedback and history, and a quieter sidebar.
+
 ## Undo saved changes
 
 **Changes** lists the terms, classes and properties you changed, added, moved or deleted. **Undo** next to one puts back its

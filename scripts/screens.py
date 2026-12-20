@@ -208,6 +208,20 @@ NAMES_JS = """() => {
 }"""
 
 
+# Krug's trunk test, on every editor screen: the vocabulary's name, the page's title, where you are (the module,
+# or the path down to the term) and the way to search are in view.
+TRUNK_JS = """() => {
+  const seen = (el) => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility === 'visible' && el.textContent.trim() !== '';
+  const missing = [];
+  if (!seen(document.querySelector('#ed-title'))) missing.push("the vocabulary's name");
+  if (![...document.querySelectorAll('#ed-content h1, #ed-content h2')].some(seen)) missing.push("the page's title");
+  const module = document.querySelector('#ed-module');
+  if (!(module && module.getClientRects().length && module.value) && ![...document.querySelectorAll('.ed-crumbs, .crumbs')].some(seen)) missing.push('where you are');
+  if (!seen(document.querySelector('#ed-palette-btn'))) missing.push('search');
+  return missing;
+}"""
+
+
 # Text that is too faint on what is behind it, as the browser draws it: the colours the stylesheets give
 # and those scripts and inline styles set (tests/test_contrast.py reads the stylesheets only). WCAG 2:
 # 4.5:1, or 3:1 for large text (24px, or 18.66px bold). Text over a picture or a gradient, inside an SVG,
@@ -413,11 +427,12 @@ def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
         print(f"    {i + 1}. {c[1]}")
 
 
-def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light") -> list[str]:
+def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", shell: bool = False) -> list[str]:
     """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
-    the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme."""
+    the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme; with
+    shell, the editor's pages only, in its new layout."""
     problems = []
-    pages = [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
+    pages = [] if shell else [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
     if width >= 600:
         pages += [("editor", p.format(module=module, term=term)) for p in CHECK_EDITOR]
     page = ctx.new_page()
@@ -449,13 +464,16 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
             path += f" then {key}"
         if time.time() - t0 > 10:
             print(f"  {where} {path}: {time.time() - t0:.0f} s")
-        at = f"{where} {path} ({width}px, {theme})"
+        at = f"{where} {path} ({width}px, {theme}{', new layout' if shell else ''})"
         for p in page.evaluate(OVERFLOW_JS):
             problems.append(f"{at}: {p}")
         for p in page.evaluate(CONTRAST_JS):
             problems.append(f"{at}: too faint: {p}")
         for p in page.evaluate(NAMES_JS):
             problems.append(f"{at}: no name: {p}")
+        if where == "editor" and not key:
+            for p in page.evaluate(TRUNK_JS):
+                problems.append(f"{at}: not in view: {p}")
     page.close()
     return problems
 
@@ -500,10 +518,14 @@ def main() -> int:
                 servers = Servers(project, where)
                 try:
                     # A laptop and a small phone (the website only), light and dark; the big module light only.
-                    passes = [(w, t) for w in (WINDOW["width"], PHONE) for t in ("light", "dark") if not big or t == "light"]
-                    for width, theme in passes:
+                    # And the editor in its new layout (a preview), light and dark, the demo only.
+                    passes = [(w, t, False) for w in (WINDOW["width"], PHONE) for t in ("light", "dark") if not big or t == "light"]
+                    passes += [] if big else [(WINDOW["width"], t, True) for t in ("light", "dark")]
+                    for width, theme, shell in passes:
                         ctx = b.new_context(viewport={"width": width, "height": 800}, color_scheme=theme)
-                        problems += check(ctx, servers, module, term, width, theme)
+                        if shell:
+                            ctx.add_init_script("localStorage.setItem('termloom.editor.layout', 'shell')")
+                        problems += check(ctx, servers, module, term, width, theme, shell)
                         ctx.close()
                 finally:
                     servers.close()
@@ -514,7 +536,8 @@ def main() -> int:
             print("  " + line)
         return 1
     if not args.shots:
-        print("No text runs out of its box or is too faint to read, and every control has a name.")
+        print("No text runs out of its box or is too faint to read, every control has a name, and every editor screen\n"
+              "shows the vocabulary, the page's title, where you are and search.")
     return 0
 
 

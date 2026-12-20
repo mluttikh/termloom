@@ -4,7 +4,9 @@ can't be saved (app.js mayChange). A visitor of a published editor once got "Can
 import re
 from pathlib import Path
 
-APP = (Path(__file__).resolve().parents[1] / "src/termloom/editor/app.js").read_text(encoding="utf-8")
+ROOT = Path(__file__).resolve().parents[1]
+EDITOR = ROOT / "src" / "termloom" / "editor"
+APP = (EDITOR / "app.js").read_text(encoding="utf-8")
 
 
 def body(name: str) -> str:
@@ -55,3 +57,21 @@ def test_the_palette_knows_the_words_people_use():
         assert word in line and ("also:" in line or "fieldAction(" in line), title
     assert "if (!q) return a.rare ? null : a;" in body("matchAction")
     assert "actions().map((a) => matchAction(a, q))" in APP
+
+
+def test_the_new_layout_is_a_choice_with_a_status_bar():
+    """The new layout (a preview) is each person's choice, from the Workspace and the palette; its status bar
+    says where the changes are, the save state (the one place that sets it: saveStatus) and the module's
+    problems; the contributors' guide says which place is for what."""
+    index = (EDITOR / "index.html").read_text(encoding="utf-8")
+    for part in ('id="ed-statusbar"', 'id="ed-sb-where"', 'id="ed-sb-save"', 'id="ed-sb-checks"'):
+        assert part in index
+    app = (EDITOR / "app.js").read_text(encoding="utf-8")
+    assert app.count("editor.statusEl.textContent =") == 1 == body("saveStatus").count("editor.statusEl.textContent =")  # so the status bar says it too
+    assert app.count("setLayout(!isShell())") == 2  # the Workspace and the palette
+    assert "Try the new layout" in app and "Go back to the old layout" in app
+    css = (EDITOR / "editor.css").read_text(encoding="utf-8")
+    assert 'body.ed[data-layout="shell"]' in css and ".ed-statusbar[hidden] { display: none; }" in css
+    guide = (ROOT / "docs" / "contributing" / "index.md").read_text(encoding="utf-8")
+    assert "### Where things go" in guide
+    assert "#where-things-go" in (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")

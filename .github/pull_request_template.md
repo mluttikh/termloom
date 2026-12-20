@@ -20,5 +20,5 @@
 - [ ] Every action works from the keyboard, with a visible focus ring; Esc closes what opened
 - [ ] Every control has a name people can read or hear (a label or `aria-label`); no icon without words
 - [ ] A problem is said beside the field, with how to fix it
-- [ ] No new top-level button, sidebar entry or Workspace card without a fixed place for it
+- [ ] It uses one of the [fixed places](../docs/contributing/index.md#where-things-go), named here; no new top-level button, sidebar entry or Workspace card
 - [ ] Screenshots made again if a screen changed (`scripts/screens.py`), and the guides say what changed

@@ -118,6 +118,27 @@ there, and `scripts/screens.py --check` that no control in the running pages is 
 
 The pull-request template has a checklist for changes people will see.
 
+### Where things go
+
+The editor has a few fixed places, and every feature uses one of them. A new feature says in its pull
+request which place it uses; it doesn't get a button, sidebar entry, Workspace card or page section of its
+own. The new layout (a preview: ⌘K, then *Try the new layout*) shows these places; the old one has the same
+places, less clearly.
+
+| Place | What goes there | Not there |
+|---|---|---|
+| **Top bar** | The vocabulary's name, Workspace, search (⌘K), Reviews, Changes, who is signed in | Actions on one term or module |
+| **Navigator** (left) | The module, one switch between Terms, Ontology and Articles, the filter, the tree, *+ New* | Views of a module (they belong in its header) |
+| **Content header** | Where you are (the path down), the title, its status, a view switch where there are views, at most three actions and *More actions* | A fourth button: it goes in *More actions* |
+| **Content** | One thing: a term, class, article, module, view or the Workspace | What's about the thing rather than the thing (checks, feedback, history: the inspector) |
+| **Inspector** (right, coming) | About the open item: its checks, open feedback, history, proposals | Anything you need to finish a task |
+| **Status bar** (bottom, new layout) | Where your changes are, the save state, the module's problems, progress of slow steps | Messages that need an answer (those go beside what they're about) |
+| **Palette** (⌘K) | Everything, including what has no button | — |
+
+A problem with a field is said beside the field; a message that must be answered is a notice at the top of the
+content; a short confirmation (with Undo) is a toast. `scripts/screens.py --check` runs a trunk test on every
+editor screen, in both layouts: the vocabulary's name, the page's title, where you are and search are in view.
+
 ### Speed
 
 The editor must stay fast on big vocabularies. `tests/js/perf.test.mjs` times its model on a synthetic
