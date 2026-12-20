@@ -134,6 +134,7 @@ places, less clearly.
 | **Inspector** (right, new layout) | About the open term, class or individual: its checks, open feedback, proposals and history | Anything you need to finish a task |
 | **Status bar** (bottom, new layout) | Where your changes are, the save state, the module's problems, progress of slow steps | Messages that need an answer (those go beside what they're about) |
 | **Palette** (⌘K) | Everything, including what has no button | — |
+| **Inbox** (the Workspace, new layout) | Asks of people that need someone's decision, fix or answer, each with why it's there; the checks' findings as Suggestions, a card per kind | Each finding as an item of its own; counts of findings on the Workspace button (it counts only the asks of people) |
 
 A problem with a field is said beside the field; a message that must be answered is a notice at the top of the
 content; a short confirmation (with Undo) is a toast. `scripts/screens.py --check` runs a trunk test on every

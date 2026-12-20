@@ -663,10 +663,32 @@ body.ed[data-layout="shell"] .ed-side { background: var(--bg); }
 .ed-mod-head { margin-bottom: 20px; }
 .ed-mod-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; border-bottom: 1px solid var(--line); }
 .ed-mod-bar > .ed-btn, .ed-mod-bar > .ed-menu { margin-bottom: 6px; }
-.ed-views { display: flex; gap: 2px; padding: 0; margin-left: -12px; } /* the first view's name under the module's */
-.ed-views a { padding: 6px 12px 8px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; }
-.ed-views a:hover { color: var(--ink); border-bottom-color: var(--control-line); text-decoration: none; }
-.ed-views a.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.ed-viewswitch { display: flex; gap: 2px; padding: 0; margin-left: -12px; } /* the first view's name under the module's */
+.ed-viewswitch a { padding: 6px 12px 8px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; }
+.ed-viewswitch a:hover { color: var(--ink); border-bottom-color: var(--control-line); text-decoration: none; }
+.ed-viewswitch a.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 /* the new layout: the views are in the module's head, so not in the sidebar too */
 body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, body.ed[data-layout="shell"] #ed-map { display: none; }
 .ed-mod-bar .ed-menu-list { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; } /* in a head at the right edge: down and leftwards */
+/* The Workspace of the new layout: the Inbox beside Your work (renderInbox). */
+.ed-ws-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 40px; }
+@media (min-width: 1240px) { .ed-ws-cols { grid-template-columns: minmax(0, 1fr) 260px; } }
+.ed-ws-side h3 { margin: 18px 0 6px; font-size: var(--text-md); }
+.ed-ws-side ul { list-style: none; margin: 0; padding: 0; }
+.ed-ws-side li { padding: 3px 0; }
+.ed-inbox-section { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.ed-inbox-section > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
+.ed-inbox-section > summary .ed-count.quiet { background: var(--soft); color: var(--muted); }
+.ed-inbox-section > p { margin: 6px 0 0 18px; }
+.ed-inbox-section ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.ed-inbox-item { display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 18px; border-radius: var(--radius-md); }
+.ed-inbox-item:hover, .ed-inbox-item:focus-within { background: var(--soft); }
+.ed-inbox-item > div { flex: 1; min-width: 0; }
+.ed-inbox-open { font-weight: 500; }
+.ed-inbox-why { display: block; }
+.ed-inbox-verbs { display: flex; gap: 2px; flex: none; }
+#ed-home .ed-count { margin-left: 4px; }
+.ed-ws-side .ed-views { padding-left: 0; list-style: none; } /* the saved views, in the narrow column */
+.ed-ws-side .ed-views li { padding: 3px 0; }
+.ed-ws-side h2 + .ed-views { margin-top: 0; }
+.ed-ws-side > div > h2 { margin: 18px 0 6px; font-size: var(--text-md); }

@@ -13,7 +13,10 @@ when they do.
   a term, class or individual, a panel on the right holds its checks, open feedback, proposals and history,
   so the page holds only the term; it folds away into a strip. The sidebar is quieter, with the module's name
   at the top as a switcher you can type in, which helps with many modules; its *Table view*, *Board* and *Map*
-  buttons are in the module's head instead. The
+  buttons are in the module's head instead. Its Workspace is an **Inbox**: proposals that need your decision,
+  your own that need a fix, what readers asked, and your proposals waiting on others, each saying why it is
+  there, with *Done* and *Snooze* and the J and K keys; the checks' findings follow as Suggestions, and only
+  the asks of people count on the Workspace button. The
   contributors' guide says which place is for what (*Where things go*), and the page check makes sure every
   editor screen shows the vocabulary's name, the page's title, where you are and search.
 - **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,

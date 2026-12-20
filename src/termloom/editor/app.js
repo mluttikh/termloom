@@ -29,6 +29,7 @@ import { LIMITS, length, injection } from "./usage.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { moduleSwitcher } from "./switcher.js";
+import { inboxItems, stillOpen, asksCount } from "./inbox.js";
 import { $, h, icon, placeIcons, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
@@ -282,6 +283,7 @@ async function connect() {
     notice(baseNotice.text, baseNotice.error);
     loadFeedback();
     renderReviewsButton();
+    refreshInbox();
   } catch (e) {
     if (B.kind === "github" && (e.status === 401 || e.status === 403)) {
       // Signed out again, and why: kept in view (and on the sign-in page) rather than replaced by "viewing".
@@ -402,6 +404,7 @@ function setLayout(on) {
   try { if (on) localStorage.setItem(LAYOUT_KEY, "shell"); else localStorage.removeItem(LAYOUT_KEY); } catch { /* private mode */ }
   applyLayout();
   route();
+  refreshInbox();
   toast(on ? "This is the new layout, a preview. ⌘K, then “old layout”, goes back." : "Back to the old layout.");
 }
 
@@ -459,6 +462,7 @@ async function renderReviewsButton() {
 // -- open feedback ------------------------------------------------------------------------------------
 
 let feedback = null; // iri -> [feedback issue], or null when it can't be read
+let feedbackAll = null; // every open feedback issue, for the Inbox
 
 async function loadFeedback() {
   if (!B || !B.feedback) return;
@@ -466,6 +470,8 @@ async function loadFeedback() {
     const list = await B.feedback();
     if (!list) return;
     feedback = new Map();
+    feedbackAll = list;
+    if (isShell()) { refreshInbox(); if ($(".ed-inbox")) drawInbox($(".ed-inbox"), lastHash); } // it came after the Inbox was drawn
     for (const f of list) if (f.iri) (feedback.get(f.iri) || feedback.set(f.iri, []).get(f.iri)).push(f);
     renderTree();
     if (editor && editor.form && editor.form.iri && feedback.has(editor.form.iri)) route();
@@ -1109,7 +1115,7 @@ function moduleHead(id, view, sub = null) {
     h("h1", {}, m.title || id),
     sub ? h("p", { class: "ed-sub" }, sub) : null,
     h("div", { class: "ed-mod-bar" },
-      h("nav", { class: "ed-views", "aria-label": `Views of ${m.title || id}` }, MODULE_VIEWS.map(([k, label]) =>
+      h("nav", { class: "ed-viewswitch", "aria-label": `Views of ${m.title || id}` }, MODULE_VIEWS.map(([k, label]) =>
         h("a", { href: href(k), class: k === view ? "on" : null, "aria-current": k === view ? "page" : null }, label))),
       h("span", { class: "ed-spacer" }),
       canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => quickAdd({ module: id }) }, "+ New term") : null,
@@ -1499,6 +1505,7 @@ function recentSection() {
 
 /** The home screen: what needs doing (queues), the saved views and the modules. */
 function renderWelcome() {
+  if (isShell()) return renderInbox();
   renderTree();
   const at = lastHash;
   const counts = {};
@@ -1526,6 +1533,12 @@ function renderWelcome() {
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
   drawSavedViews(saved, rowsNow);
   drawWaiting(wait);
+  drawTodo(todo, byRule, saved, at);
+}
+
+/** The Workspace's To do cards (the checks' findings, a card per kind with a count) and Problems by kind, once
+ * the checks have run; the saved views' counts then too. */
+function drawTodo(todo, byRule, saved, at) {
   Promise.all([projectChecks(), loadRules(), staleKnown()]).then(([result, rules]) => {
     const issues = result ? result.issues : null;
     if (lastHash !== at || !todo.isConnected) return;
@@ -1542,6 +1555,126 @@ function renderWelcome() {
         h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`))))) : "");
     drawSavedViews(saved, rows);
   });
+}
+
+// -- the Inbox (the new layout's Workspace) ----------------------------------------------------------------
+
+/** What Done and Snooze keep, in this browser per vocabulary: { key: { done: stamp } or { until: ISO time } }. */
+const inboxKey = () => `termloom.editor.inbox.${S.baseIri}`;
+function inboxKept() { try { return JSON.parse(localStorage.getItem(inboxKey())) || {}; } catch { return {}; } }
+function keepInbox(key, value) {
+  const kept = inboxKept();
+  const now = new Date().toISOString();
+  for (const [k, v] of Object.entries(kept)) if (v.until && v.until < now) delete kept[k]; // past snoozes
+  kept[key] = value;
+  try { localStorage.setItem(inboxKey(), JSON.stringify(kept)); } catch { /* private mode */ }
+}
+
+let inboxRead = null; // { at, promise }: the pull requests for the Inbox, read at most every 2 minutes
+/** The Inbox's sections (inbox.js), from GitHub's pull requests and the open feedback; null without a sign-in. */
+async function inboxSections() {
+  if (!B) return null;
+  if (B.inbox && (!inboxRead || Date.now() - inboxRead.at > 2 * 60 * 1000)) {
+    inboxRead = { at: Date.now(), promise: B.inbox(S.modules, (p) => V.moduleOfPath(p)?.id || "").catch(() => null) };
+  }
+  const pulls = B.inbox ? await inboxRead.promise : [];
+  const item = (iri) => V.terms.get(iri) || O.items.get(iri);
+  return inboxItems({ me: B.login || "", pulls: pulls || [], feedback: feedbackAll || [], modules: S.modules,
+    moduleOfIri: (iri) => item(iri)?.module || "", nameOfIri: (iri) => (V.terms.has(iri) ? V.label(iri) : O.items.has(iri) ? O.name(iri) : ""),
+    today: new Date().toISOString().slice(0, 10) });
+}
+
+/** The count on Workspace in the top bar: the asks of people still open (new layout only). */
+async function refreshInbox() {
+  const count = $("#ed-home .ed-count");
+  const sections = isShell() ? await inboxSections() : null;
+  const n = sections ? asksCount(sections, inboxKept(), new Date().toISOString()) : 0;
+  count.textContent = String(n);
+  count.hidden = !n;
+  $("#ed-home").title = n ? `${n} ask${n === 1 ? "" : "s"} for you in the Inbox` : "";
+}
+
+const INBOX_SECTIONS = [
+  ["decide", "Needs your decision", "Nothing waits for your decision."],
+  ["fix", "Needs your fix", "None of your proposals needs a fix."],
+  ["people", "New from people", "No open questions or suggestions from readers."],
+  ["waiting", "Waiting on others", "None of your proposals waits for a review."],
+];
+const INBOX_FOLD_KEY = "termloom.editor.inbox.folded";
+function foldedSections() { try { return JSON.parse(localStorage.getItem(INBOX_FOLD_KEY)) || ["waiting"]; } catch { return ["waiting"]; } }
+
+/** The Workspace in the new layout: the Inbox (what needs you, in fixed sections; then the checks' findings as
+ * Suggestions) beside Your work (opened recently, saved views, modules). J and K move through the Inbox. */
+function renderInbox() {
+  renderTree();
+  const at = lastHash;
+  const asks = h("div", { class: "ed-inbox", "aria-busy": "true" }, h("p", { class: "muted" }, "Looking for what needs you…"));
+  const todo = h("div", { class: "ed-queues", "aria-busy": "true" }, h("p", { class: "muted" }, "Checking the project…"));
+  const byRule = h("div", {});
+  const saved = h("div", {});
+  const counts = {};
+  for (const t of V.terms.values()) counts[t.module] = (counts[t.module] || 0) + 1;
+  $("#ed-content").replaceChildren(h("div", { class: "ed-welcome ed-ws" },
+    h("h1", {}, "Workspace", helpLink("Workspace")),
+    h("p", { class: "ed-sub" }, "What needs you first, then your work. ", h("kbd", {}, "J"), " and ", h("kbd", {}, "K"), " move through the Inbox; Enter opens."),
+    h("div", { class: "ed-ws-cols" },
+      h("div", { class: "ed-ws-main" }, h("h2", {}, "Inbox"), asks, h("h2", {}, "Suggestions"),
+        h("p", { class: "muted small" }, "What the checks find, a card per kind."), todo, byRule),
+      h("aside", { class: "ed-ws-side", "aria-label": "Your work" }, h("h2", {}, "Your work"),
+        ...recentSection().map((el) => (el.tagName === "H2" ? h("h3", {}, el.textContent) : el)),
+        saved,
+        h("h3", {}, "Modules"),
+        h("ul", { class: "ed-ws-modules" }, S.modules.map((m) => h("li", {}, h("a", { href: `#module=${m.id}` }, m.title),
+          h("small", { class: "muted" }, ` · ${m.stageLabel ? m.stageLabel.toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${m.steward ? ` · ${m.steward}` : ""}`)))),
+        canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModuleDialog }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
+        h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have."),
+        h("p", { class: "small" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(false) }, "Go back to the old layout"))))));
+  drawSavedViews(saved, currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null));
+  drawTodo(todo, byRule, saved, at);
+  drawInbox(asks, at);
+}
+
+async function drawInbox(box, at) {
+  if (!B) {
+    box.removeAttribute("aria-busy");
+    box.replaceChildren(h("p", {}, h("a", { href: "#signin" }, "Sign in"), " to see what needs you: proposals to decide on, your own to fix, and questions from readers."));
+    return;
+  }
+  const sections = await inboxSections();
+  if (lastHash !== at || !box.isConnected) return;
+  box.removeAttribute("aria-busy");
+  const kept = inboxKept();
+  const now = new Date().toISOString();
+  const folded = foldedSections();
+  const github = !!B.inbox;
+  const redraw = () => { drawInbox(box, at); refreshInbox(); };
+  const verbs = (x) => h("span", { class: "ed-inbox-verbs" },
+    h("button", { type: "button", class: "ed-btn link small", title: "Hide it until something new happens to it",
+      onclick: () => { keepInbox(x.key, { done: x.stamp }); toast(`Done: “${x.title}”.`, { action: { label: "Undo", run: () => { keepInbox(x.key, undefined); redraw(); } } }); redraw(); } }, "Done"),
+    h("button", { type: "button", class: "ed-btn link small", title: "Hide it for three days",
+      onclick: () => { keepInbox(x.key, { until: new Date(Date.now() + 3 * 86400000).toISOString() }); toast(`Snoozed for three days: “${x.title}”.`, { action: { label: "Undo", run: () => { keepInbox(x.key, undefined); redraw(); } } }); redraw(); } }, "Snooze"));
+  const row = (x) => h("li", { class: "ed-inbox-item" },
+    h("div", {}, x.review && B.proposal
+      ? h("a", { class: "ed-inbox-open", href: `#review=${x.review}` }, x.title)
+      : h("a", { class: "ed-inbox-open", href: x.url, target: "_blank", rel: "noopener" }, x.title),
+    h("small", { class: "muted ed-inbox-why" }, x.reason)), verbs(x));
+  const parts = INBOX_SECTIONS.filter(([id]) => github || id === "people").map(([id, title, none]) => {
+    const all = sections[id];
+    const open = stillOpen(all, kept, now);
+    const hidden = all.length - open.length;
+    return h("details", { class: `ed-inbox-section ed-inbox-${id}`, open: !folded.includes(id), dataset: { section: id },
+      ontoggle: (e) => {
+        const now2 = foldedSections().filter((x) => x !== id);
+        if (!e.target.open) now2.push(id);
+        try { localStorage.setItem(INBOX_FOLD_KEY, JSON.stringify(now2)); } catch { /* private mode */ }
+      } },
+    h("summary", {}, h("span", { class: "ed-inbox-title" }, title), open.length ? h("span", { class: id === "waiting" ? "ed-count quiet" : "ed-count" }, String(open.length)) : null),
+    open.length ? h("ul", {}, open.map(row)) : h("p", { class: "muted small" }, none),
+    hidden ? h("p", { class: "muted small" }, `${hidden} done or snoozed. `, h("button", { type: "button", class: "ed-btn link small",
+      onclick: () => { for (const x of all) keepInbox(x.key, undefined); redraw(); } }, "Show them again")) : null);
+  });
+  if (!github) parts.push(h("p", { class: "muted small" }, "Proposals to decide on, and your own, show here when the editor works on GitHub; on your computer, your changes are in the project's folder."));
+  box.replaceChildren(...parts);
 }
 
 /** "Waiting for a decision": open suggestions and pull requests, longest first, with how many working days
@@ -4263,7 +4396,8 @@ function showShortcuts() {
   dialog(h("h2", {}, "Keyboard shortcuts"),
     h("table", { class: "ed-keys" }, h("tbody", {}, [
       [`${MOD}K`, "Find a term, class or action"], [`${MOD}S`, "Save the open form"], ["/", "Find a term, class or action"],
-      ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["?", "These shortcuts"], ["Esc", "Close a dialog"],
+      ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["J / K", "The next or previous item of the Inbox (new layout)"],
+      ["?", "These shortcuts"], ["Esc", "Close a dialog"],
     ].map(([k, t]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, t))))),
     h("div", { class: "ed-actions" }, closeButton("Close")));
 }
@@ -4282,6 +4416,13 @@ function shortcut(e) {
   else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
   else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); quickAdd({ module }); }
   else if (e.key === "e" && !editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
+  else if ((e.key === "j" || e.key === "k") && $(".ed-inbox")) {
+    const links = [...document.querySelectorAll(".ed-inbox details[open] .ed-inbox-open")];
+    if (!links.length) return;
+    e.preventDefault();
+    const at = links.indexOf(document.activeElement);
+    links[at < 0 ? 0 : Math.max(0, Math.min(links.length - 1, at + (e.key === "j" ? 1 : -1)))].focus();
+  }
 }
 
 function openPalette() {

@@ -16,6 +16,8 @@ import { waitingItems } from "./waiting.js";
 //                              or null when they can't be read (no GitHub, or no access)
 //   waiting()               -> [{ number, kind, title, url, created, days, module, labels }]  open suggestions and
 //                              pull requests, longest waiting first (waiting.js), or null as for feedback()
+// GitHub only: inbox(modules, moduleOfPath) -> the open pull requests for the Inbox (inbox.js), with who is asked
+// to review, the modules they change, and for this person's own whether changes were asked for and the checks.
 // GitHub only: submit(title, body); after start(), `pull` (the open pull request) and `published` (a
 // pull request of this person's that was merged in the last two weeks).
 // Local only: rawUrl(path), the address of a picture of an article for the preview.
@@ -145,7 +147,7 @@ export function feedbackItem(issue) {
   const names = (issue.labels || []).map((l) => (typeof l === "string" ? l : l.name));
   const kind = ["review", "change", "new-term", "comment"].find((k) => names.includes(k)) || "comment";
   return { number: issue.number, title: issue.title, url: issue.html_url, kind, iri: feedbackTarget(issue.body),
-    created: issue.created_at, comments: issue.comments || 0, ai: names.includes("ai-suggestion") };
+    created: issue.created_at, updated: issue.updated_at || issue.created_at, comments: issue.comments || 0, ai: names.includes("ai-suggestion") };
 }
 
 export class ConflictError extends Error {}
@@ -509,6 +511,42 @@ export class GitHubBackend {
       if (r.length < 100) break;
     }
     return waitingItems(await this.feedbackIssues(), pulls, modules || [], new Date().toISOString().slice(0, 10));
+  }
+
+  /** For the Inbox (inbox.js): the open pull requests, with who is asked to review and the modules they change
+   * (from their module: labels, else their files); for this person's own, whether changes were asked for and
+   * how the checks went. A read that is refused (such as the checks, without that permission) is left out. */
+  async inbox(modules, moduleOfPath) {
+    const pulls = [];
+    for (let page = 1; page <= 3; page++) {
+      const r = await this.api("GET", `pulls?state=open&per_page=100&page=${page}`);
+      pulls.push(...r);
+      if (r.length < 100) break;
+    }
+    const ids = new Set((modules || []).map((m) => m.id));
+    const me = (this.login || "").toLowerCase();
+    const quiet = (p) => p.catch(() => null);
+    return Promise.all(pulls.slice(0, 60).map(async (p) => {
+      const author = (p.user && p.user.login) || "";
+      const own = author.toLowerCase() === me;
+      let mods = (p.labels || []).map((l) => l.name).filter((l) => l.startsWith("module:") && ids.has(l.slice(7))).map((l) => l.slice(7));
+      if (!mods.length && !own && !p.draft) {
+        const files = (await quiet(this.api("GET", `pulls/${p.number}/files?per_page=100`))) || [];
+        mods = [...new Set(files.map((f) => this.fromRepoPath(f.filename)).filter(Boolean).map((f) => moduleOfPath(f)).filter(Boolean))];
+      }
+      const out = { number: p.number, title: p.title, url: p.html_url, author, created: p.created_at, updated: p.updated_at, draft: !!p.draft,
+        reviewers: (p.requested_reviewers || []).map((u) => u.login), modules: mods, changesRequested: false, checks: "" };
+      if (own) {
+        const reviews = (await quiet(this.api("GET", `pulls/${p.number}/reviews?per_page=100`))) || [];
+        const last = new Map();
+        for (const r of reviews) if (r.user && r.state !== "COMMENTED") last.set(r.user.login, r.state);
+        out.changesRequested = [...last.values()].includes("CHANGES_REQUESTED");
+        const runs = (await quiet(this.api("GET", `commits/${p.head.sha}/check-runs?per_page=100`)))?.check_runs || [];
+        out.checks = runs.some((c) => ["failure", "timed_out", "action_required"].includes(c.conclusion)) ? "failure"
+          : runs.some((c) => c.status !== "completed") ? "pending" : runs.length ? "success" : "";
+      }
+      return out;
+    }));
   }
 
   // -- the Review room --------------------------------------------------------------------------------

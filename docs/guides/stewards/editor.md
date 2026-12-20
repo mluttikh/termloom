@@ -669,6 +669,23 @@ The sidebar is quieter, and names the module at the top: click it (or Tab to it 
 a module's name, and press Enter to go there. In Read mode, where a term sits (*Shipping › Shipping unit*) and
 its actions (*Edit*, *More actions*) share one row above it.
 
+The **Workspace** becomes an **Inbox**: what needs you, in fixed sections, and why each item is there.
+
+- **Needs your decision**: proposals you were asked to review, and those that change a module you look after
+  (you are its steward), longest waiting first.
+- **Needs your fix**: your own proposals that someone asked to change, or whose checks found problems.
+- **New from people**: what readers asked or suggested on the website, about what you look after first.
+- **Waiting on others**: your own proposals that wait for a review. Folded; click it to see them.
+
+Then come **Suggestions**: what the checks find, a card per kind with a count, as in the To do of the old
+layout. On the right, **Your work** lists what you opened recently, the saved views and the modules.
+
+Each item has **Done**, which hides it until something new happens to it, and **Snooze**, which hides it for
+three days; both are kept in this browser and can be undone. Press **J** and **K** to move through the items and
+Enter to open one. The count on **Workspace** in the top bar is the number of asks from people still open, not
+the checks' findings. Proposals show only when the editor works on GitHub; on your computer, the Inbox has the
+feedback from the website.
+
 ## Undo saved changes
 
 **Changes** lists the terms, classes and properties you changed, added, moved or deleted. **Undo** next to one puts back its

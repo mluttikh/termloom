@@ -96,6 +96,18 @@ def test_a_dialog_has_one_footer_of_buttons():
     assert body("showChanges").count('class: "ed-actions" }') <= 1 + body("showChanges").count("} else")  # one per way through
 
 
+def test_the_new_layout_opens_on_an_inbox():
+    """In the new layout the Workspace is an Inbox in fixed sections, beside Your work; only the asks of people
+    count on the Workspace button, J and K move through it, and its file is served."""
+    assert "if (isShell()) return renderInbox();" in body("renderWelcome")
+    for title in ("Needs your decision", "Needs your fix", "New from people", "Waiting on others"):
+        assert f'"{title}"' in APP, title
+    assert "asksCount(" in body("refreshInbox") and 'h2", {}, "Suggestions")' in body("renderInbox")
+    assert '"Done")' in body("drawInbox") and '"Snooze")' in body("drawInbox")
+    assert 'e.key === "j"' in body("shortcut")
+    assert '"inbox.js"' in (ROOT / "src/termloom/editing.py").read_text()
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""

@@ -13,7 +13,7 @@ test("feedback issues are linked to their term by the IRI in the form's Term ans
   assert.equal(feedbackTarget("### Term\n\n_No response_\n"), "");
   assert.equal(feedbackTarget(null), "");
   const item = feedbackItem({ number: 4, title: "[change] Pallet", html_url: "u", body, labels: [{ name: "feedback" }, { name: "change" }], created_at: "2026-01-02T00:00:00Z", comments: 2 });
-  assert.deepEqual(item, { number: 4, title: "[change] Pallet", url: "u", kind: "change", iri: "https://example.org/t/pallet", created: "2026-01-02T00:00:00Z", comments: 2, ai: false });
+  assert.deepEqual(item, { number: 4, title: "[change] Pallet", url: "u", kind: "change", iri: "https://example.org/t/pallet", created: "2026-01-02T00:00:00Z", updated: "2026-01-02T00:00:00Z", comments: 2, ai: false });
   // Drafted by AI (termloom suggest --issues): marked, so the editor can say so.
   assert.equal(feedbackItem({ number: 5, title: "t", body, labels: [{ name: "change" }, { name: "ai-suggestion" }] }).ai, true);
 });
