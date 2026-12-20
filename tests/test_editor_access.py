@@ -122,6 +122,16 @@ def test_a_term_form_keeps_its_head_in_view():
     assert ".ed-form-head { position: sticky;" in (EDITOR / "editor.css").read_text()
 
 
+def test_show_changes_marks_each_changed_field():
+    """Show changes (new layout) compares the form with the published version (the official file when the term's
+    file is among your changes), marks each changed field with what it was, and follows the typing."""
+    assert '"Show changes"' in body("termHead")
+    marks = body("markChanges")
+    assert "publishedForm()" in marks and '"Before: "' in marks and "ed-changed-mark" in marks and "Nothing changed" in marks
+    assert "changesNow()" in body("publishedForm") and "editor.original" in body("publishedForm")
+    assert "markChanges()" in body("updateFormState")
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""

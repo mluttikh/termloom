@@ -674,6 +674,10 @@ A term's form keeps its **head** in view as you scroll: the name, a **pill** tha
 computer *As committed* or *Changed, not committed*), the module with its steward and the term's experts, and
 **Pending changes (2)** when proposals of others change it too, which opens them beside the form.
 
+**Show changes**, at the right of the head, marks each field that differs from the published version, saved or
+not, with a line beside it and what it was (*Before: …*). A folded section that holds one says *Changed*, and a
+line under the name lists them, each a link to the field. It stays on until you turn it off.
+
 The **Workspace** becomes an **Inbox**: what needs you, in fixed sections, and why each item is there.
 
 - **Needs your decision**: proposals you were asked to review, and those that change a module you look after

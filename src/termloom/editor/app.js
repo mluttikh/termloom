@@ -660,13 +660,120 @@ function termHead(form, name, moduleTitle, view) {
     }).catch(() => {});
   }
   editor.pillEl = h("span", { class: `badge ed-version ${tone}`, title: means }, words);
+  const compare = form.isNew ? null : h("button", { type: "button", class: "ed-btn small ed-show-changes", "aria-pressed": String(showingChanges()),
+    title: "Mark what differs from the published version, with what it was", onclick: (e) => {
+      const on = !showingChanges();
+      try { if (on) localStorage.setItem(CHANGES_KEY, "on"); else localStorage.removeItem(CHANGES_KEY); } catch { /* private mode */ }
+      e.currentTarget.setAttribute("aria-pressed", String(on));
+      markChanges();
+    } }, "Show changes");
+  editor.changesLine = h("p", { class: "ed-changes-line small", "aria-live": "polite", hidden: true });
   return [h("div", { class: "ed-form-head" },
     kindLine("term"),
-    h("div", { class: "ed-form-title" }, title, editor.pillEl, pending),
+    h("div", { class: "ed-form-title" }, title, editor.pillEl, pending, h("span", { class: "ed-spacer" }), compare),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [
       h("a", { href: `#module=${form.module}` }, moduleTitle),
       steward ? ` · steward ${steward}` : "", experts.length ? ` · ${experts.length === 1 ? "expert" : "experts"} ${experts.join(", ")}` : "",
-      " · ", readLink(form.iri), view ? " · " : "", view]))];
+      " · ", readLink(form.iri), view ? " · " : "", view]),
+    editor.changesLine)];
+}
+
+// -- Show changes: what differs from the published version, marked at each field --------------------------
+
+const CHANGES_KEY = "termloom.editor.showChanges";
+const showingChanges = () => { try { return isShell() && localStorage.getItem(CHANGES_KEY) === "on"; } catch { return false; } };
+/** The form's fields that Show changes compares: [form key, the field's data-field, by language]. */
+const CHANGE_FIELDS = [["labels", "label", true], ["synonyms", "synonyms", true], ["searchNames", "searchNames", true],
+  ["definitions", "definition", true], ["sources", "sources"], ["scopeNotes", "scope", true], ["usage", "usage", true],
+  ["examples", "examples", true], ["history", "history", true], ["notes", "notes", true], ["editorial", "editorial", true],
+  ["codes", "codes"], ["module", "module"], ["broader", "broader"], ["related", "related"], ["links", "links"],
+  ["status", "status"], ["replacedBy", "replacedBy"], ["experts", "experts"]];
+
+/** The published version of the open term, as a form: from the official file when the term's file is among
+ * your changes (null when the term is new in them), else the form as it was opened. */
+async function publishedForm() {
+  const { form, file } = editor;
+  if (!B || !changed.has(file.path)) return editor.original;
+  await changesNow();
+  const was = beforeCache && beforeCache.was;
+  const t = was && was.V.terms.get(form.iri);
+  return t ? was.V.toForm(form.iri, was.V.files.get(t.path).triples, t.module) : null;
+}
+
+/** A value of the form in words, for "Before: …". */
+function sayValue(x) {
+  if (x === undefined || x === null || x === "" || (Array.isArray(x) && !x.length)) return "";
+  if (Array.isArray(x)) return x.map(sayValue).filter(Boolean).join("; ");
+  if (typeof x === "object") return x.code !== undefined ? `${x.code}${x.system ? ` (${V.systemName(x.system)})` : ""}` : x.url || x.value || "";
+  if (V.terms.has(x)) return V.label(x);
+  return /^https?:/.test(x) && O.items.has(x) ? O.name(x) : String(x);
+}
+
+/** Marks each field that differs from the published version (saved or not), with what it was; a folded section
+ * that holds one says so. Turned on and off with Show changes; kept up to date while you type. */
+let changesBase = null; // { iri, path, form }: what Show changes compares with
+async function markChanges() {
+  const formEl = $(".ed-form");
+  if (!editor || editor.onto || !formEl || !editor.changesLine) return;
+  formEl.querySelectorAll(".ed-was").forEach((x) => x.remove());
+  formEl.querySelectorAll(".ed-changed").forEach((x) => x.classList.remove("ed-changed"));
+  formEl.querySelectorAll(".ed-changed-mark").forEach((x) => x.remove());
+  const line = editor.changesLine;
+  if (!showingChanges()) { line.hidden = true; return; }
+  const { form } = editor;
+  if (!changesBase || changesBase.iri !== form.iri || changesBase.path !== editor.file.path || changesBase.version !== V.version) {
+    line.hidden = false;
+    line.textContent = "Comparing with the published version…";
+    try {
+      changesBase = { iri: form.iri, path: editor.file.path, version: V.version, form: await publishedForm() };
+    } catch (err) {
+      line.textContent = `Could not read the published version. ${plainError(err)}`;
+      return;
+    }
+    if (editor.form !== form) return; // another term meanwhile
+  }
+  const base = changesBase.form;
+  line.hidden = false;
+  if (!base) { line.textContent = "New in your changes: all of it is new."; return; }
+  const lang = S.defaultLanguage;
+  const pick = (f, key, byLang) => (byLang ? (f[key] || {})[lang] : f[key]);
+  const empty = (x) => x === undefined || x === null || x === "" || (Array.isArray(x) && !x.length);
+  const differ = (a, b) => (empty(a) && empty(b) ? false : sameJson(a) !== sameJson(b));
+  const found = [];
+  for (const [key, at, byLang] of CHANGE_FIELDS) {
+    const before = pick(base, key, byLang), now = pick(form, key, byLang);
+    if (!differ(before, now)) continue;
+    const el = formEl.querySelector(`[data-field="${at}"]`);
+    const name = el ? (el.querySelector(":scope > span")?.textContent || at).replace(/required$/, "").trim() : FIELD_WORDS[key] || key;
+    found.push(el ? [name, el] : name);
+    if (!el) continue;
+    el.classList.add("ed-changed");
+    const was = key === "status" ? (before ? before[0].toUpperCase() + before.slice(1) : "") : key === "module" ? moduleTitle(before) : sayValue(before);
+    el.append(h("p", { class: "ed-was" }, h("span", { class: "ed-was-word" }, "Before: "), was || h("em", {}, "empty")));
+    const fold = el.closest("details");
+    if (fold && !fold.querySelector(":scope > summary .ed-changed-mark")) fold.querySelector(":scope > summary").append(h("span", { class: "badge changed ed-changed-mark" }, "Changed"));
+  }
+  // Texts in the other languages: marked at their section.
+  const otherLang = CHANGE_FIELDS.filter(([, , byLang]) => byLang).some(([key]) =>
+    Object.keys({ ...(base[key] || {}), ...(form[key] || {}) }).some((l) => l !== lang && differ((base[key] || {})[l], (form[key] || {})[l])));
+  if (otherLang) {
+    found.push("other languages");
+    const head = [...formEl.querySelectorAll(".ed-section > h2, .ed-section > summary > h2")].find((x) => x.textContent === "Other languages");
+    if (head) head.after(h("span", { class: "badge changed ed-changed-mark" }, "Changed"));
+  }
+  const go = (el) => (e) => {
+    e.preventDefault();
+    const fold = el.closest("details"); if (fold) fold.open = true;
+    el.scrollIntoView({ block: "center" });
+    el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
+  };
+  // Only when it says something else: redrawn while a link in it is being clicked, the click would be lost.
+  const key = JSON.stringify(found.map((x) => (Array.isArray(x) ? x[0] : x)));
+  if (line.dataset.said === key) return; // the fields stay while the form is open; a new form has a new line
+  line.dataset.said = key;
+  line.replaceChildren(...(found.length ? ["Changed since it was published: ",
+    ...found.flatMap((x, i) => [i ? ", " : "", Array.isArray(x) ? h("a", { href: "#", onclick: go(x[1]) }, x[0]) : x]), "."]
+    : ["Nothing changed: it is as published."]));
 }
 
 /** Feedback and history are in the inspector in the new layout, on the page in the old one. */
@@ -3072,6 +3179,7 @@ function trackVisits(formEl) {
 
 function updateFormState() {
   if (!editor || !editor.saveBtn) return;
+  if (editor.changesLine && showingChanges()) markChanges();
   const problems = (editor.onto ? ontoProblems() : V.check(editor.form, editor.id)).filter((p) => editor.dirty || p.level === "error" || !editor.form.isNew);
   const shown = editor.dirty || editor.attempted ? problems : problems.filter((p) => p.level === "warning" && !editor.form.isNew);
   const nameField = document.querySelector('.ed-form [data-field="label"]');

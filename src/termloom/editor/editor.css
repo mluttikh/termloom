@@ -699,3 +699,11 @@ body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, 
 .ed-form-title h1 { margin: 2px 0; }
 .ed-form-head .ed-sub { margin: 2px 0 0; }
 .ed-version { margin-left: 0; }
+/* Show changes (markChanges): a changed field has a line beside it and says what it was. */
+.ed-form-title .ed-spacer { flex: 1; }
+.ed-btn.ed-show-changes[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.ed-changes-line { margin: 4px 0 0; color: var(--muted); }
+.ed-changed { border-left: 3px solid var(--warn); padding-left: 10px; margin-left: -13px; }
+.ed-was { margin: 6px 0 0; font-size: var(--text-sm); color: var(--muted); white-space: pre-wrap; }
+.ed-was-word { color: var(--warn); font-weight: 600; }
+.ed-changed-mark { margin-left: 8px; }
