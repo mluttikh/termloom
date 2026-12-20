@@ -125,6 +125,8 @@ when they do.
 
 ### Fixed
 
+- `termloom edit` could crash now and then when two requests came at once: one gave the checks engine's memory
+  back while the other was still using it. Now it waits for the other to finish.
 - In the editor's **Your changes** window, when your changes are in review, the *Close* button no longer covers
   the message for experts and the *Copy message* button. In any window that scrolls, the buttons at its foot now
   stay at the bottom edge, with a line above them.

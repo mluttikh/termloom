@@ -197,3 +197,25 @@ def test_the_local_servers_take_many_connections_at_once():
     from termloom.editing import Server
 
     assert Server.request_queue_size >= 64
+
+
+def test_memory_is_given_back_only_between_calls():
+    """termloom edit answers in threads: V8 collecting while another thread calls into the same engine crashed
+    the process. release() waits for a call to finish."""
+    import threading
+
+    class V8:
+        def __init__(self):
+            self.released = threading.Event()
+
+        def low_memory_notification(self):
+            self.released.set()
+
+    m = engine.Module.__new__(engine.Module)
+    m.v8, m.process, m.lock = V8(), None, threading.RLock()
+    with m.lock:  # a call in progress
+        t = threading.Thread(target=m.release)
+        t.start()
+        assert not m.v8.released.wait(0.2)
+    t.join(2)
+    assert m.v8.released.is_set()

@@ -160,9 +160,12 @@ function __call(fn, input) {{
         return out["value"]
 
     def release(self) -> None:
-        """Give back the memory of what the calls made and no longer need (V8 keeps it until it collects)."""
-        if self.v8 is not None:
-            self.v8.low_memory_notification()
+        """Give back the memory of what the calls made and no longer need (V8 keeps it until it collects). Under
+        the lock: collecting while another thread calls into the same engine crashes the process (termloom edit
+        answers in threads)."""
+        with self.lock:
+            if self.v8 is not None:
+                self.v8.low_memory_notification()
 
     def close(self) -> None:
         if self.process is not None:
