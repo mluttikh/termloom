@@ -322,6 +322,27 @@ def definitions(project: LoadedProject, assistant: Assistant, terms: list[URIRef
     return out
 
 
+def definition_choices(project: LoadedProject, assistant: Assistant, term: URIRef, n: int = 3) -> list[Draft]:
+    """`n` different definitions of one term, to compare: each says what kind of thing it is and what sets it
+    apart, in its own way."""
+    ctx = Context(project)
+    module = ctx.module(term)
+    prompt = (f"Draft {n} different definitions in {ctx.lang} of this term, for a person to compare and choose "
+              "from. Each says what kind of thing it is and what sets it apart; make them differ in what they put "
+              "first or in how much they say, not only in wording.\n\nThe term:\n"
+              f"{_data(ctx.term(term))}\n\n"
+              + (f"Definitions in this module, for the style:\n{_data(ctx.style(module.id))}\n" if module else ""))
+    answer = assistant.ask(prompt, _schema({"definitions": _list_of({"definition": STRING, "note": STRING})}))
+    out, seen = [], {ctx.text(term, SKOS.definition)}
+    for a in (answer.get("definitions") or [])[:n]:
+        text = _clean(a.get("definition"))
+        if text and text not in seen:
+            seen.add(text)
+            out.append(Draft("definition", term, value=text, lang=ctx.lang, why=_clean(a.get("note"))))
+    assistant.count("definition", len((answer.get("definitions") or [])[:n]), len(out))
+    return out
+
+
 def synonyms(project: LoadedProject, assistant: Assistant, term: URIRef) -> list[Draft]:
     """Other names people use for `term`; never a name another term has."""
     ctx = Context(project)

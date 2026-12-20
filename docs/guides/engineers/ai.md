@@ -89,6 +89,22 @@ is shown as an *AI draft* with *Use* and *Dismiss*. *Use* fills the field; you s
 it. The editor on the website doesn't offer this, because it would need the key in the browser.
 There, AI suggestions arrive as feedback issues.
 
+With *Try the new layout* on, each draft is a tracked suggestion:
+
+- It shows what it would change: in a definition, the words it takes out are struck out and the words
+  it puts in are underlined.
+- Beside it is the checks' verdict: *Passes the checks*, or what the checks and the definition's hints
+  would say once it is kept (*It uses the name it defines*).
+- **Keep** fills the field. **Edit** fills it and puts the cursor in it: once you change the text it is
+  yours, and it isn't marked as AI's. **Discard** asks why (wrong meaning, too vague, too long, not our
+  style, already there, another reason).
+- **Compare three drafts** asks for three different definitions, side by side.
+- Other names and translations come as a list to tick: untick what you don't want, see what the field
+  becomes, and keep the rest at once.
+
+The reasons for discarding are counted when you save, in `provenance/_discarded.yaml`: how many of each
+kind and why, with no text and no names.
+
 ## Where AI text came from
 
 When a person accepts text that AI drafted, termloom keeps a record of it: which term and field (name,
@@ -127,6 +143,7 @@ your project:
 | Changed first | Accepted after a steward changed the draft in the issue |
 | Acceptance | Accepted, of accepted and declined |
 | Used in the editor | Drafts used in `termloom edit` and saved as drafted |
+| Discarded in the editor | Drafts discarded in `termloom edit`'s new layout, and why: `5 (3 too vague, 2 wrong meaning)` |
 | Still as accepted | Of the AI text accepted, the share nobody has changed since |
 
 The issues are read from GitHub, with `GITHUB_TOKEN` or the GitHub CLI's login; without them, the columns

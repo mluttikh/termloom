@@ -575,7 +575,10 @@ on. Two tools help find them.
 If the project switched on [AI suggestions](../engineers/ai.md), the editor on your computer
 (`termloom edit`) offers *Draft a definition*, *Suggest other names*, *Suggest a broader term* and
 *Draft translations* on a term's form. A draft is marked *AI draft*: *Use* fills it in, and you check
-it before saving. Feedback drafted by AI is tagged *AI* under *Open feedback*.
+it before saving. Feedback drafted by AI is tagged *AI* under *Open feedback*. In the new layout, a
+draft shows what it would change and what the checks say about it, with **Keep**, **Edit** and
+**Discard**; **Compare three drafts** puts three definitions side by side, and other names come as a list
+to tick ([more](../engineers/ai.md#in-the-editor-on-your-computer)).
 
 ## Many terms at once
 

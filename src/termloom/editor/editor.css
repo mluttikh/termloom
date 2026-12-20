@@ -773,3 +773,16 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-review-entity.viewed > h3 { opacity: 1; color: var(--muted); }
 .ed-review-preview-box { margin: 10px 0; }
 .ed-review-preview { margin-top: 6px; }
+/* AI suggestions in the new layout (item 21): tracked, with the checks' verdict, Keep / Edit / Discard. */
+.ed-suggestions { display: grid; gap: 10px; margin-top: 6px; }
+.ed-suggestions-compare { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.ed-suggestion { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 12px; background: var(--card); margin-top: 6px; }
+.ed-suggestion p { margin: 4px 0; }
+.ed-suggestion-head { display: flex; align-items: baseline; gap: 6px; }
+.ed-suggestion-text { line-height: 1.5; }
+.ed-suggestion-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.ed-suggestion-picks { list-style: none; margin: 4px 0; padding: 0; }
+.ed-suggestion-picks li { padding: 2px 0; }
+.ed-verdict.good { color: var(--good); }
+.ed-verdict.bad { color: var(--bad); }
+.ed-discard { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }

@@ -248,6 +248,23 @@ def test_the_yield_of_each_kind_of_ai_suggestion(config):
     assert "GitHub wasn't asked" in offline
 
 
+def test_drafts_discarded_in_the_editor_are_counted_with_their_reason(config):
+    """How many, of which kind and why: no text, no names. Records ignore the file; prune leaves it."""
+    prov.record_discards(config, [{"task": "definition", "reason": "vague"}, {"task": "definition", "reason": "vague"},
+                                  {"task": "synonyms", "reason": "meaning"}, {"task": "definition", "reason": "made-up"},
+                                  {"task": "nonsense", "reason": "vague"}, "not a dict"])
+    prov.record_discards(config, [{"task": "definition", "reason": "long"}])
+    path = config.root / prov.PROV_DIR / prov.DISCARDS_FILE
+    assert prov.discards(config) == {"definition": {"long": 1, "other": 1, "vague": 2}, "synonyms": {"meaning": 1}}
+    assert "van" not in path.read_text().lower()
+    project = load_project(config)
+    assert prov.load(config) == [] and prov.prune(config, project.data) == [] and path.is_file()
+    rows = {r.kind: r for r in prov.yield_of(config, project.data, [])}
+    assert rows["definition"].discarded == 4
+    assert prov.discarded_words(rows["definition"]) == "4 (2 too vague, 1 too long, 1 another reason)"
+    assert "Discarded in the editor" in prov.render_yield(list(rows.values()), "markdown")
+
+
 def test_a_run_of_ai_suggestions_says_how_much_passed_the_checks(config):
     from test_ai import assistant
 

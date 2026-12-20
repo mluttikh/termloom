@@ -294,11 +294,12 @@ class LocalEditor:
             owners.write_text(codeowners(self.cfg), encoding="utf-8")
         return {"id": module.id, "path": module.path}
 
-    def commit(self, changes: list[dict], ai: list | None = None) -> dict:
+    def commit(self, changes: list[dict], ai: list | None = None, discarded: list | None = None) -> dict:
         """Write and delete several files: all are checked first, so either all change or none does.
         `text` None deletes the file; `sha` is what the file must be now (None: it must not exist).
         `ai`: the AI drafts the person used on the form ({entity, field, lang, text, task, model}): those still
-        there, exactly, get a record of where they came from (provenance.py)."""
+        there, exactly, get a record of where they came from (provenance.py). `discarded`: the drafts the person
+        discarded ({task, reason}), counted for the yield of AI suggestions."""
         from .fmt import format_text
 
         plan = []
@@ -362,6 +363,10 @@ class LocalEditor:
                 path.write_text(text, encoding="utf-8")
         if ai:
             self.record_ai(plan, ai)
+        if discarded:
+            from .provenance import record_discards
+
+            record_discards(self.cfg, discarded)
         # The editor checks what was saved itself, with the checks engine (in a worker): validating the whole
         # project here would make every save as slow as `termloom validate`.
         return {"issues": []}
@@ -550,7 +555,9 @@ def suggest(config: Config, data: dict, assistant=None) -> dict:
             project.data.add(t)
     try:
         assistant = assistant or ai.Assistant(config.ai)
-        if task == "definition":
+        if task == "definition" and data.get("count") == 3:
+            drafts = ai.definition_choices(project, assistant, term, 3)
+        elif task == "definition":
             drafts = ai.definitions(project, assistant, [term])
         elif task == "synonyms":
             drafts = ai.synonyms(project, assistant, term)
@@ -687,7 +694,7 @@ def make_handler(editor: LocalEditor, port: int):
                 changes = data["changes"]
                 if not isinstance(changes, list) or not changes:
                     raise ValueError("no changes")
-                self.send_json(editor.commit(changes, data.get("ai")))
+                self.send_json(editor.commit(changes, data.get("ai"), data.get("discarded")))
             except EditError as e:
                 self.send_json({"message": str(e)}, e.status)
             except (ValueError, KeyError, TypeError) as e:

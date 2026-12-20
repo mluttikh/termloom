@@ -190,6 +190,22 @@ def test_the_editor_asks_about_the_form_as_it_is(config):
     assert '"name": "Trailer"' in fake.asked[0][1] and '"name": "Vehicle"' in fake.asked[0][1]
 
 
+def test_three_definitions_to_compare(config):
+    """Compare three drafts: different ones, none the definition it has, at most three."""
+    fake = Fake({"definitions": [{"definition": "An unpowered vehicle towed by a truck.", "note": "short"},
+                                 {"definition": "An unpowered  vehicle towed by a truck.", "note": "the same again"},
+                                 {"definition": "A vehicle without an engine, pulled by a truck or tractor unit.", "note": ""},
+                                 {"definition": "", "note": "empty"},
+                                 {"definition": "A fourth one.", "note": ""}]})
+    turtle = (f"@prefix skos: <{SKOS}> .\n<{T}trailer> a skos:Concept ; skos:prefLabel \"Trailer\"@en ; "
+              f"skos:broader <{T}vehicle> ; skos:inScheme <{T}fleet> .\n")
+    out = suggest(config, {"task": "definition", "count": 3, "iri": T + "trailer", "turtle": turtle},
+                  ai.Assistant(config.ai, transport=fake))
+    assert [d["value"] for d in out["drafts"]] == ["An unpowered vehicle towed by a truck.",
+                                                   "A vehicle without an engine, pulled by a truck or tractor unit."]
+    assert "Draft 3 different definitions" in fake.asked[0][1]
+
+
 def test_the_anthropic_request(config, monkeypatch):
     """The request termloom sends with the Anthropic SDK (a stand-in here): structured output, effort, and the
     server-side fallback for a declined request."""

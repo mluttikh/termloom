@@ -29,7 +29,9 @@ when they do.
   Your changes window no longer shows a stray "null" when no feedback is answered. The new layout's
   Review room is a list beside a detail, with In short (said from the changes), Already published or
   Conflicted, changed texts marked by word, Viewed per term (until its changes change) and a preview of
-  the term as accepted. The
+  the term as accepted. AI drafts in the new layout are tracked suggestions: what they change (by word),
+  the checks' verdict, Keep / Edit / Discard with a reason (counted in `termloom provenance yield`),
+  *Compare three drafts* for definitions, and other names and translations ticked and kept at once. The
   contributors' guide says which place is for what (*Where things go*), and the page check makes sure every
   editor screen shows the vocabulary's name, the page's title, where you are and search.
 - **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,

@@ -308,6 +308,48 @@ KINDS = {"definition": "Definitions", "synonyms": "Other names", "translation": 
          "question": "Competency questions"}
 
 
+# -- AI drafts a person discarded in the editor ----------------------------------------------------------------
+
+#: Why a person discarded an AI draft in termloom edit: the reasons they choose from.
+REASONS = {"meaning": "Wrong meaning", "vague": "Too vague", "long": "Too long", "style": "Not our style",
+           "there": "Already there", "other": "Another reason"}
+DISCARDS_FILE = "_discarded.yaml"  # in PROV_DIR: counts, not records (read() skips it: it isn't a list)
+
+
+def discards(config: Config) -> dict[str, dict[str, int]]:
+    """How many drafts of each kind people discarded in the editor, per reason ({kind: {reason: n}})."""
+    path = config.root / PROV_DIR / DISCARDS_FILE
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    out: dict[str, dict[str, int]] = {}
+    for kind, reasons in (data if isinstance(data, dict) else {}).items():
+        if kind in KINDS and isinstance(reasons, dict):
+            out[kind] = {r: int(n) for r, n in reasons.items() if r in REASONS and str(n).isdigit()}
+    return out
+
+
+def record_discards(config: Config, items: list) -> None:
+    """Counts the drafts discarded in the editor ([{task, reason}]): no text, no names, just how many and why."""
+    counts = discards(config)
+    added = False
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict) or it.get("task") not in KINDS:
+            continue
+        reason = it.get("reason") if it.get("reason") in REASONS else "other"
+        kind = counts.setdefault(it["task"], {})
+        kind[reason] = kind.get(reason, 0) + 1
+        added = True
+    if not added:
+        return
+    path = config.root / PROV_DIR / DISCARDS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = {k: dict(sorted(v.items())) for k, v in sorted(counts.items())}
+    path.write_text("# AI drafts people discarded in termloom edit, per kind and reason: how many, nothing else "
+                    "(the yield of AI suggestions).\n" + yaml.safe_dump(body, sort_keys=False), encoding="utf-8")
+
+
 @dataclass
 class Yield:
     """How one kind of AI suggestion fares. First pass: of what the service answered, how much passed termloom's
@@ -325,6 +367,8 @@ class Yield:
     declined: int = 0
     waiting: int = 0
     in_editor: int = 0
+    discarded: int = 0  # in the editor, with the reasons in `reasons`
+    reasons: dict = field(default_factory=dict)
     recorded: int = 0
     holding: int = 0
 
@@ -409,6 +453,9 @@ def yield_of(config: Config, graph: Graph, issues: list[dict] | None = None) -> 
                 else:
                     rows["question"].waiting += 1
 
+    for kind, reasons in discards(config).items():
+        rows[kind].discarded += sum(reasons.values())
+        rows[kind].reasons = reasons
     edited_issues: set = set()
     for r in load(config):
         kind = r.task if r.task in rows else ""
@@ -426,13 +473,21 @@ def yield_of(config: Config, graph: Graph, issues: list[dict] | None = None) -> 
     return list(rows.values())
 
 
+def discarded_words(y: Yield) -> str:
+    """"5 (3 too vague, 2 wrong meaning)": how many drafts of a kind were discarded in the editor, and why."""
+    if not y.discarded:
+        return "0"
+    why = sorted(y.reasons.items(), key=lambda x: (-x[1], x[0]))
+    return f"{y.discarded} ({', '.join(f'{n} {REASONS[r].lower()}' for r, n in why)})"
+
+
 def render_yield(rows: list[Yield], fmt: str = "text", github: bool = True) -> str:
     """The yield as a table: Markdown (for a workflow's summary) or plain text."""
     def pct(x: float | None) -> str:
         return "–" if x is None else f"{round(x * 100)}%"
 
     head = ["Suggestion", "First pass", "Offered", "Accepted", "Changed first", "Declined", "Waiting",
-            "Acceptance", "Used in the editor", "Still as accepted"]
+            "Acceptance", "Used in the editor", "Discarded in the editor", "Still as accepted"]
     body = []
     for y in rows:
         d = y.to_dict()
@@ -442,7 +497,7 @@ def render_yield(rows: list[Yield], fmt: str = "text", github: bool = True) -> s
         body.append([d["name"], f"{pct(d['first_pass'])} of {y.answered}" if y.answered else "–",
                      str(y.offered) if issues else "?", str(y.accepted) if issues else "?",
                      str(y.edited), str(y.declined) if issues else "?", str(y.waiting) if issues else "?",
-                     pct(d["acceptance"]) if issues else "?", str(y.in_editor),
+                     pct(d["acceptance"]) if issues else "?", str(y.in_editor), discarded_words(y),
                      f"{pct(d['still_as_accepted'])} of {y.recorded}" if y.recorded else "–"])
     notes = ["First pass: of what the AI answered, the share that passed termloom's own checks (the rest never "
              "reaches a person). Acceptance: accepted of accepted and declined. Still as accepted: of the AI text "

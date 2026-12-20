@@ -190,6 +190,18 @@ def test_saving_can_go_on_to_checking_and_submitting():
         assert f'this.step("{step}")' in backends, step
 
 
+def test_ai_drafts_are_tracked_suggestions_with_the_checks_verdict():
+    """In the new layout an AI draft shows what it changes, what the checks would say, and Keep / Edit /
+    Discard (with a reason, counted when saved); definitions can be compared three at a time; other names and
+    translations are ticked and kept at once, with a preview."""
+    box = body("aiBox")
+    assert "isShell()" in box and '"Compare three drafts"' in box and "run(3)" in box
+    assert '"Keep"' in box and '"Edit"' in box and '"Discard"' in box and "DISCARD_REASONS" in box
+    assert "Passes the checks." in box and "definitionHelp(" in box and "wordDiff(was, d.value)" in box
+    assert "Other names will be: " in box and "Keep ${pick.length === items.length" in box
+    assert "B.commit(changes, message, ai, editor.aiDiscarded || [])" in (EDITOR / "app.js").read_text() and "discarded" in (EDITOR / "backends.js").read_text()
+
+
 def test_the_review_room_is_a_list_beside_a_detail():
     """In the new layout the Review room has the queue beside the proposal, In short said from the
     changes, where it stands, marks by word, Viewed per term until its changes change, and a preview."""

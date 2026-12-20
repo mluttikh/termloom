@@ -3396,6 +3396,9 @@ async function copyLink() {
 
 /** On a term's form (termloom edit with ai in ontology.yaml): drafts by AI, to use or ignore. Nothing changes
  * until the person clicks Use, and then only the form: they still check and save it. */
+/** Why a person discards an AI draft (provenance.py REASONS): counted, with no text, when they save. */
+const DISCARD_REASONS = [["meaning", "Wrong meaning"], ["vague", "Too vague"], ["long", "Too long"], ["style", "Not our style"], ["there", "Already there"], ["other", "Another reason"]];
+
 const AI_TASKS = {
   definition: { button: "Draft a definition", busy: "Drafting a definition…" },
   synonyms: { button: "Suggest other names", busy: "Looking for other names…" },
@@ -3407,25 +3410,130 @@ function aiBox(form, task) {
   if (!S.ai || !B || B.kind !== "local") return null;
   const lang = S.defaultLanguage;
   const state = ((editor.ai ||= {})[task] ||= { busy: false, drafts: null, error: "", model: "" });
+  const fresh = isShell(); // the new layout: tracked suggestions with the checks' verdict, Keep / Edit / Discard
   const out = h("div", { class: "ed-ai-results", "aria-live": "polite" });
-  const use = (d) => {
+  /** Puts draft `d` (or, for other names, the `values` chosen of it) into `target`; `note` hears each text. */
+  const apply = (target, d, note = () => {}, values = d.values) => {
+    if (d.kind === "definition") { target.definitions[d.lang || lang] = d.value; note("definition", d.lang || lang, d.value); }
+    else if (d.kind === "synonyms") {
+      const list = (target.synonyms[d.lang || lang] ||= []);
+      for (const v of values) if (!list.some((x) => x.toLowerCase() === v.toLowerCase())) { list.push(v); note("synonym", d.lang || lang, v); }
+    } else if (d.kind === "broader") { if (!target.broader.includes(d.iri)) target.broader.push(d.iri); note("broader", "", d.iri); }
+    else if (d.kind === "translation") {
+      target.labels[d.lang] = d.label;
+      note("name", d.lang, d.label);
+      if (d.value) { target.definitions[d.lang] = d.value; note("definition", d.lang, d.value); }
+    }
+  };
+  const drop = (gone) => {
+    state.drafts = state.drafts.filter((x) => !gone.includes(x));
+    if (!state.drafts.length) state.drafts = null; // all used or discarded: nothing more to show
+    if (state.drafts && task === "definition" && state.drafts.length && gone.length === 1 && gone[0].kept) state.drafts = null; // one of three kept: the others are answered
+  };
+  const use = (d, { values, editing = false } = {}) => {
     // What the AI drafted, for termloom to record when it is saved as it is (provenance.py).
     const used = (editor.aiUsed ||= []);
     const entity = form.iri || S.baseIri + (editor.id || "");
-    const note = (field, l, text) => used.push({ entity, field, lang: field === "broader" ? "" : l, text, task: d.kind, model: state.model });
-    if (d.kind === "definition") { form.definitions[d.lang || lang] = d.value; note("definition", d.lang || lang, d.value); }
-    else if (d.kind === "synonyms") {
-      const list = (form.synonyms[d.lang || lang] ||= []);
-      for (const v of d.values) if (!list.some((x) => x.toLowerCase() === v.toLowerCase())) { list.push(v); note("synonym", d.lang || lang, v); }
-    } else if (d.kind === "broader") { if (!form.broader.includes(d.iri)) form.broader.push(d.iri); note("broader", "", d.iri); }
-    else if (d.kind === "translation") {
-      form.labels[d.lang] = d.label;
-      note("name", d.lang, d.label);
-      if (d.value) { form.definitions[d.lang] = d.value; note("definition", d.lang, d.value); }
+    apply(form, d, (field, l, text) => used.push({ entity, field, lang: field === "broader" ? "" : l, text, task: d.kind, model: state.model }), values);
+    d.kept = true;
+    drop([d]);
+    markDirty(); renderForm();
+    if (editing) {
+      const box = document.querySelector(`[name="definitions-${d.lang || lang}"]`);
+      if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+      toast("Change it as you like: once you change it, it is yours, not marked as AI's.");
+    } else toast("Filled in. Check it before you save.");
+  };
+  /** The problems the draft would bring that the form hasn't now: the checks' verdict beside it. */
+  const verdict = (d, values) => {
+    const now = new Set(V.check(form, editor.id).map((p) => p.message));
+    const trial = clone(form);
+    apply(trial, d, undefined, values);
+    const found = V.check(trial, editor.id).filter((p) => !now.has(p.message));
+    // What the definition's hints would warn about (define.js), as they will under the field once it is kept.
+    if (d.kind === "definition" && (d.lang || lang) === lang) {
+      const warned = (f) => definitionHelp(V, O, { key: f.iri || "", kind: "term", lang, label: f.labels[lang] || "", synonyms: f.synonyms[lang] || [],
+        definition: f.definitions[lang] || "", parents: f.broader }).notes.filter((n) => n.level === "warning").map((n) => n.text);
+      for (const text of warned(trial)) found.push({ level: "warning", message: text }); // the draft replaces the whole text: all its warnings are its own
     }
-    state.drafts = state.drafts.filter((x) => x !== d);
-    if (!state.drafts.length) state.drafts = null; // all used: nothing more to show
-    markDirty(); renderForm(); toast("Filled in. Check it before you save.");
+    return found;
+  };
+  const verdictLine = (d, values) => {
+    const found = verdict(d, values);
+    return found.length
+      ? h("p", { class: "ed-verdict bad small" }, h("strong", {}, "Checks: "), found.map((p) => p.message).join(" "))
+      : h("p", { class: "ed-verdict good small" }, "Passes the checks.");
+  };
+  /** Discard, with a reason to choose (counted for the yield of AI suggestions when you save; no text is kept). */
+  const discard = (ds, actions) => {
+    const pick = (reason) => {
+      for (const d of ds) (editor.aiDiscarded ||= []).push({ task: d.kind, reason });
+      drop(ds); draw();
+    };
+    actions.replaceChildren(h("span", { class: "ed-discard", role: "group", "aria-label": "Why discard it?" },
+      h("span", { class: "muted small" }, "Why? "),
+      ...DISCARD_REASONS.map(([k, words]) => h("button", { class: "ed-btn small", type: "button", onclick: () => pick(k) }, words))));
+    actions.querySelector("button")?.focus();
+  };
+  const textOf = (d) => d.kind === "definition" ? d.value : d.kind === "broader" ? `Is a kind of ${V.label(d.iri)}` : `${langName(d.lang)}: ${d.label}${d.value ? ` · ${d.value}` : ""}`;
+  /** A tracked suggestion: what it would change (by word, when the field has a text), the checks' verdict, Keep / Edit / Discard. */
+  const card = (d, i, n) => {
+    const was = d.kind === "definition" ? (form.definitions[d.lang || lang] || "").trim() : "";
+    const text = was ? wordDiff(was, d.value).map((x) => (x.op === "same" ? x.text : h(x.op, { title: x.op === "del" ? "Taken out" : "Put in" }, x.text))) : textOf(d);
+    const actions = h("div", { class: "ed-suggestion-actions" },
+      h("button", { class: "ed-btn small primary", type: "button", onclick: () => use(d) }, "Keep"),
+      d.kind === "definition" ? h("button", { class: "ed-btn small", type: "button", onclick: () => use(d, { editing: true }) }, "Edit") : null,
+      h("button", { class: "ed-btn small", type: "button", onclick: () => discard([d], actions) }, "Discard"));
+    return h("div", { class: "ed-suggestion" },
+      h("p", { class: "ed-suggestion-head" }, h("span", { class: "ed-tag ai", title: `Drafted by ${state.model}` }, "AI draft"), n > 1 ? h("span", { class: "muted small" }, ` ${i + 1} of ${n}`) : null),
+      h("p", { class: "ed-suggestion-text ed-diff" }, text),
+      d.why ? h("p", { class: "muted small" }, d.why) : null,
+      verdictLine(d), actions);
+  };
+  /** Mechanical suggestions (other names, translations): tick the ones to keep, see what the field becomes, keep them at once. */
+  const many = () => {
+    const have = new Set([form.labels[lang] || "", ...(form.synonyms[lang] || [])].map((x) => x.trim().toLowerCase()));
+    const items = task === "synonyms" ? state.drafts.flatMap((d) => d.values.filter((v) => !have.has(v.trim().toLowerCase())).map((v) => ({ d, v, words: v })))
+      : state.drafts.map((d) => ({ d, words: textOf(d) }));
+    if (!items.length) return h("p", { class: "muted small" }, "Nothing new: it suggested only names the term has already.");
+    const chosen = new Set(items);
+    const preview = h("p", { class: "small ed-preview-line" });
+    const keep = h("button", { class: "ed-btn small primary", type: "button" });
+    const verdictBox = h("div");
+    const drawPreview = () => {
+      const pick = [...chosen];
+      keep.textContent = `Keep ${pick.length === items.length ? "all" : "chosen"} (${pick.length})`;
+      keep.disabled = !pick.length;
+      if (task === "synonyms") {
+        const values = pick.map((x) => x.v);
+        const all = [...(form.synonyms[lang] || []), ...values.filter((v) => !(form.synonyms[lang] || []).some((x) => x.toLowerCase() === v.toLowerCase()))];
+        preview.textContent = `Other names will be: ${all.join(", ") || "none"}.`;
+        verdictBox.replaceChildren(state.drafts[0] ? verdictLine(state.drafts[0], values) : "");
+      } else {
+        preview.textContent = pick.length ? `Adds the name${pick.some((x) => x.d.value) ? " and definition" : ""} in ${pick.map((x) => langName(x.d.lang)).join(", ")}.` : "Nothing chosen.";
+        const found = pick.flatMap((x) => verdict(x.d));
+        verdictBox.replaceChildren(found.length ? h("p", { class: "ed-verdict bad small" }, h("strong", {}, "Checks: "), found.map((p) => p.message).join(" ")) : h("p", { class: "ed-verdict good small" }, "Passes the checks."));
+      }
+    };
+    const actions = h("div", { class: "ed-suggestion-actions" }, keep,
+      h("button", { class: "ed-btn small", type: "button", onclick: () => discard(state.drafts, actions) }, "Discard all"));
+    keep.onclick = () => {
+      const used = (editor.aiUsed ||= []);
+      const entity = form.iri || S.baseIri + (editor.id || "");
+      const pick = [...chosen];
+      for (const d of new Set(pick.map((x) => x.d))) {
+        apply(form, d, (field, l, text) => used.push({ entity, field, lang: field === "broader" ? "" : l, text, task: d.kind, model: state.model }),
+          pick.filter((x) => x.d === d).map((x) => x.v));
+      }
+      state.drafts = null;
+      markDirty(); renderForm(); toast("Filled in. Check it before you save.");
+    };
+    drawPreview();
+    return h("div", { class: "ed-suggestion" },
+      h("p", { class: "ed-suggestion-head" }, h("span", { class: "ed-tag ai", title: `Drafted by ${state.model}` }, "AI draft"), h("span", { class: "muted small" }, " Untick what you don't want.")),
+      h("ul", { class: "ed-suggestion-picks" }, items.map((x) => h("li", {}, h("label", {},
+        h("input", { type: "checkbox", checked: true, onchange: (e) => { if (e.target.checked) chosen.add(x); else chosen.delete(x); drawPreview(); } }), " ", x.words)))),
+      preview, verdictBox, actions);
   };
   const describe = (d) => d.kind === "definition" ? d.value
     : d.kind === "synonyms" ? d.values.join("; ")
@@ -3436,20 +3544,25 @@ function aiBox(form, task) {
     if (state.error) return out.replaceChildren(h("p", { class: "bad small" }, state.error));
     if (!state.drafts) return out.replaceChildren();
     if (!state.drafts.length) return out.replaceChildren(h("p", { class: "muted small" }, "No suggestion."));
+    if (fresh) {
+      const n = state.drafts.length;
+      return out.replaceChildren(task === "synonyms" || task === "translations" ? many()
+        : h("div", { class: `ed-suggestions${n > 1 ? " ed-suggestions-compare" : ""}` }, state.drafts.map((d, i) => card(d, i, n))));
+    }
     out.replaceChildren(h("ul", {}, state.drafts.map((d) => h("li", {},
       h("span", { class: "ed-tag ai", title: `Drafted by ${state.model}` }, "AI draft"), " ", describe(d),
       d.why ? h("span", { class: "muted small" }, ` (${d.why})`) : null, " ",
       h("button", { class: "ed-btn link", type: "button", onclick: () => use(d) }, "Use"),
       h("button", { class: "ed-btn link", type: "button", onclick: () => { state.drafts = state.drafts.filter((x) => x !== d); if (!state.drafts.length) state.drafts = null; draw(); } }, "Dismiss")))));
   };
-  const run = async () => {
+  const run = async (count = 1) => {
     if (!(form.labels[lang] || "").trim()) { state.error = "Fill in the name first."; return draw(); }
     state.busy = true; state.error = ""; draw();
     const mine = editor;
     try {
       const turtle = V.write(V.applyForm(editor.file.triples, { ...form, iri: form.iri || S.baseIri + (editor.id || "new-term") }), editor.file.prefixes);
       const r = await fetch("api/suggest", { method: "POST", headers: { "Content-Type": "application/json", "X-Termloom": "1" },
-        body: JSON.stringify({ task, iri: form.iri || S.baseIri + (editor.id || "new-term"), turtle }) });
+        body: JSON.stringify({ task, iri: form.iri || S.baseIri + (editor.id || "new-term"), turtle, ...(count > 1 ? { count } : {}) }) });
       const data = await r.json();
       if (!r.ok) throw new Error(data.message || `The editor answered ${r.status}`);
       state.drafts = data.drafts;
@@ -3461,8 +3574,10 @@ function aiBox(form, task) {
     if (editor === mine) draw();
   };
   draw();
+  const ask = `Asks ${S.ai.model}; sends this term and its neighbours`;
   return h("div", { class: "ed-ai" },
-    h("button", { class: "ed-btn link", type: "button", onclick: run, title: `Asks ${S.ai.model}; sends this term and its neighbours` }, AI_TASKS[task].button),
+    h("button", { class: "ed-btn link", type: "button", onclick: () => run(), title: ask }, AI_TASKS[task].button),
+    fresh && task === "definition" ? h("button", { class: "ed-btn link", type: "button", onclick: () => run(3), title: ask }, "Compare three drafts") : null,
     out);
 }
 
@@ -3776,8 +3891,9 @@ async function save() {
     if (isNew && B.kind === "local" && await B.read(path)) throw new ConflictError(`A file ${path} already exists.`);
     // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
     const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: iriValue }));
-    await B.commit(changes, message, ai);
+    await B.commit(changes, message, ai, editor.aiDiscarded || []);
     editor.aiUsed = [];
+    editor.aiDiscarded = [];
     for (const c of changes) V.setFile(c.path, c.text);
     editor.dirty = false;
     editor.saving = false;
@@ -5925,8 +6041,9 @@ async function saveItem() {
     if (isNew && B.kind === "local" && await B.read(changes[0].path)) throw new ConflictError(`A file ${changes[0].path} already exists.`);
     // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
     const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: iriValue }));
-    await B.commit(changes, message, ai);
+    await B.commit(changes, message, ai, editor.aiDiscarded || []);
     editor.aiUsed = [];
+    editor.aiDiscarded = [];
     for (const c of changes) V.setFile(c.path, c.text);
     editor.dirty = false;
     editor.saving = false;
