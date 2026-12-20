@@ -52,6 +52,8 @@ const HOW = { some: "at least one", only: "only", min: "at least", max: "at most
 const MAX_DEPTH = 8; // broader ones shown above the focus at most
 const SMALL = 6; // a term's picture with fewer boxes than this gets its siblings beside it (context)
 const SIBLINGS = 5; // at most, then "N more narrower terms"
+/** A page's picture: at most this many in a row of the focus's neighbours, then "N more" (lensModel's band). */
+export const BAND = 5;
 const SCHEMA = new Set([RDF_TYPE, RDFS("subClassOf"), RDFS("subPropertyOf"), RDFS("domain"), RDFS("range"), RDFS("isDefinedBy"),
   SKOS("inScheme"), SKOS("broader"), SKOS("narrower"), SKOS("related"), SKOS("topConceptOf"), CONCEPT_LINK, OWL("disjointWith"),
   NS.dcterms + "isReplacedBy", OWL("equivalentClass"), OWL("inverseOf")]);
@@ -148,12 +150,14 @@ export function edgesOf(V, O, key) {
  * - `open`: keys whose neighbours are shown too (the person expanded them), and group keys opened.
  * - `hidden`: relation kinds not shown.
  * - A group of more than `fold` neighbours of one kind is one node, until it is opened.
+ * - `band` (a page's picture): a group of the focus's neighbours with more than `band` + 1 shows its first
+ *   `band` and folds the rest into one "N more …" box, so no row grows long; opened, it shows them all.
  * - `context` (a term's page): where it sits, for a term with little of its own to show (fewer than SMALL
  *   boxes): the other narrower terms of its broader ones beside it (SIBLINGS at most, then one "N more"
  *   box), marked `context: "sibling"`, and on each term the number of narrower terms not in the picture
  *   (`below`). Skosmos and Getty give a term the same context: its place among its siblings.
  */
-export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold = 12, lang = V.s.defaultLanguage, before = null, changes = null, context = false } = {}) {
+export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold = 12, lang = V.s.defaultLanguage, before = null, changes = null, context = false, band = null } = {}) {
   // Diff mode (`before`: {V, O} as it was, compare.js; `changes`: its changesBetween): the edges of both,
   // those only before marked removed and those only now added; nodes marked added, changed or removed.
   const kind = (k) => kindOf(V, O, k) || (before && kindOf(before.V, before.O, k)) || null;
@@ -181,7 +185,7 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
     return true;
   };
   // The neighbours of `k`, by kind of relation and direction; a big group folds into one node.
-  const neighbours = (k) => {
+  const neighbours = (k, cap = null) => {
     const groups = new Map();
     for (const e of edgesAt(k)) {
       const dir = e.from === k ? "out" : "in";
@@ -193,6 +197,15 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
       const [rel, dir] = id.split("|");
       const unique = [...new Set(keys)].sort((a, b) => name(a).localeCompare(name(b)));
       const gk = `group:${k}|${id}`;
+      if (cap && unique.length > cap + 1 && !opened.has(gk)) {
+        // The first few, then the rest as one box ("8 more narrower terms").
+        for (const o of unique.slice(0, cap)) include(o);
+        const rest = unique.slice(cap).filter((o) => !nodes.has(o));
+        const words = GROUP_NAMES[rel];
+        if (rest.length && nodes.size < max) nodes.set(gk, { key: gk, kind: "group", name: words ? `${rest.length} more ${words[(dir === "in" ? 0 : 2) + 1]}` : `${rest.length} more`, group: { of: k, rel, dir, keys: rest } });
+        else more += rest.length;
+        continue;
+      }
       if (unique.length > fold && !opened.has(gk)) {
         const words = GROUP_NAMES[rel];
         const label = words ? `${unique.length} ${words[(dir === "in" ? 0 : 2) + 1]}` : `${unique.length} more`;
@@ -211,7 +224,7 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
     for (const k of level) for (const e of edgesAt(k)) if (HIERARCHY.has(e.rel) && e.from === k && !nodes.has(e.to) && include(e.to)) next.push(e.to);
     level = next;
   }
-  neighbours(focus);
+  neighbours(focus, band);
   if (context && kind(focus) === "term" && nodes.size < SMALL) {
     const ups = edgesAt(focus).filter((e) => e.rel === "broader" && e.from === focus && nodes.has(e.to)).map((e) => e.to);
     for (const b of [...new Set(ups)]) {
@@ -567,8 +580,8 @@ export function lensList(model, { href = () => null } = {}) {
  * skips) and the same in words, folded away (screen readers and keyboards use that; the page's own lists
  * say most of it too). "" when the entity has nothing to show.
  */
-export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold, before = null, changes = null, context = false, seen = null } = {}) {
-  const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes, context });
+export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold, before = null, changes = null, context = false, band = null, seen = null } = {}) {
+  const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes, context, band });
   if (model && seen) for (const n of model.nodes) if (n.kind !== "group") seen.add(n.key); // what the page shows (the site's deps)
   if (!model || model.nodes.length < 2) return "";
   const svg = lensSvg(model, lensLayout(model), { href, id });

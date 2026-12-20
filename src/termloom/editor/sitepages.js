@@ -5,7 +5,7 @@ import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
 import { entity, pageHtml, entityJson, entityText } from "./page.js";
 import { toJsonLd } from "./turtle.js";
-import { lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid, edgesOf } from "./lens.js";
+import { BAND, lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid, edgesOf } from "./lens.js";
 import { mapTree, mapData } from "./map.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { networkGraph, networkLayout, networkData } from "./network.js";
@@ -205,7 +205,7 @@ export function render({ pages }) {
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: file?.text || "",
       formats: urls[p.key] ? formatsOf(d, urls[p.key]) : null,
-      slots: { connections: lensFigure(V, O, p.key, { href, context: true, seen, ...(diff || {}) }), ...(p.slots || {}) },
+      slots: { connections: lensFigure(V, O, p.key, { href, context: true, band: BAND, seen, ...(diff || {}) }), ...(p.slots || {}) },
       articles: section,
     });
     const page = urls[p.key] || "";

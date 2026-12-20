@@ -103,8 +103,9 @@ ones above it, its narrower ones below, and beside it what it is related to, its
 exactly 1*), the class that models a term, a property's domain and range. A term with little of its own
 to show also shows where it sits: the other narrower terms of its broader one, lighter, on its right (at
 most five, then *N more narrower terms*), and its other connections on its left. A box says how many
-narrower terms it has when they aren't in the picture, such as *Shipping unit · 3 narrower*. It starts
-small, at the page's own entity, and you grow it:
+narrower terms it has when they aren't in the picture, such as *Shipping unit · 3 narrower*. A long row
+shows its first five and then one box such as *16 more narrower terms*. It starts small, at the page's own
+entity, and you grow it:
 
 - Click a box to select it. **Show its connections** adds that one's own neighbours to the picture;
   **Go to its page** (or a double click) opens its page.
@@ -735,7 +736,8 @@ feedback from the website.
 with a search box that finds a setting by any word of its name or what it does.
 
 - **Commonly used**: *Density* (Comfortable, or Compact for more rows in the tree, the table and the board; the
-  table's text boxes are one line until you click in one), *Form view* (Full or Essentials), *Layout* and *Theme*.
+  table's text boxes are one line until you click in one), *Connections picture* (Always, or On request: a
+  **Show the picture** button on each page instead), *Form view* (Full or Essentials), *Layout* and *Theme*.
 - **Your editor**: *After Save* (on GitHub), *Show changes*, the *Side panel*, and *Show the tips again*.
 
 These are kept in this browser, for you alone. Below them are the project's settings, from `ontology.yaml`: each

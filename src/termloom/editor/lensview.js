@@ -25,12 +25,12 @@ const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
  * More options: initial ({open, hidden}: a saved view's), stateKey (where its state is kept while the
  * editor is open: the focus, or a saved view's path), title (of the picture, for its exports),
  * save({focus, open, hidden}) (offers "Save as a view…"), copied(text) (says something was done), context
- * (a term's page: a small term's siblings beside it, as lensModel's).
+ * (a term's page: a small term's siblings beside it, as lensModel's), band (a page's picture: long rows folded).
  */
-export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null, initial = null, stateKey = focus, title = "", save = null, copied = () => {}, context = false } = {}) {
+export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null, initial = null, stateKey = focus, title = "", save = null, copied = () => {}, context = false, band = null } = {}) {
   const state = states.get(stateKey) || states.set(stateKey, { open: [...(initial?.open || [])], hidden: [...(initial?.hidden || [])], zoom: 0, diff: false }).get(stateKey); // zoom 0: fit
   let compared = null; // diff(): {before, changes}, once asked
-  const first = lensModel(V, O, focus, { lang, context });
+  const first = lensModel(V, O, focus, { lang, context, band });
   if (!first || first.nodes.length < 2) return null;
   const all = new Set(first.edges.map((e) => e.rel)); // the kinds of relation there are, to filter
   let model, selected = focus;
@@ -109,7 +109,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
   }
 
   function draw() {
-    model = lensModel(V, O, focus, { lang, open: state.open, hidden: state.hidden, context, ...(state.diff && compared ? compared : {}) });
+    model = lensModel(V, O, focus, { lang, open: state.open, hidden: state.hidden, context, band, ...(state.diff && compared ? compared : {}) });
     key.innerHTML = diffKey(model);
     if (!model.nodes.some((n) => n.key === selected)) selected = focus;
     const layout = lensLayout(model);

@@ -101,6 +101,24 @@ test("a big group folds into one node, until it is opened", () => {
   assert.equal(capped.more, 17);
 });
 
+test("a page's picture: a long row shows its first five, then one N more box that opens them all", () => {
+  const extra = {};
+  for (let i = 0; i < 20; i++) extra[`vocab/m/k${String(i).padStart(2, "0")}.ttl`] = term(`k${String(i).padStart(2, "0")}`, `skos:prefLabel "Kind ${String(i).padStart(2, "0")}"@en ; skos:broader t:unit`);
+  const { V, O, href } = setup(extra);
+  const m = lensModel(V, O, T + "unit", { band: 5 });
+  const shown = m.nodes.filter((n) => n.kind === "term" && n.key !== T + "unit").map((n) => n.name);
+  assert.deepEqual(shown, ["Kind 00", "Kind 01", "Kind 02", "Kind 03", "Kind 04"]);
+  const more = m.nodes.find((n) => n.kind === "group");
+  assert.equal(more.name, "16 more narrower terms"); // and Pallet
+  assert.match(lensList(m, { href }), /has 16 more narrower terms/);
+  assert.equal(lensModel(V, O, T + "unit", { band: 5, open: [more.key] }).nodes.filter((n) => n.kind === "term").length, 22);
+  // Six: all six (a box for one more says less than the term itself).
+  const six = setup(Object.fromEntries(Object.entries(extra).slice(0, 5)));
+  assert.ok(!lensModel(six.V, six.O, T + "unit", { band: 5 }).nodes.some((n) => n.kind === "group"));
+  // Without band (saved views, the Map): as before, one box past `fold`.
+  assert.equal(lensModel(V, O, T + "unit").nodes.find((n) => n.kind === "group").name, "21 narrower terms");
+});
+
 test("relation kinds can be hidden", () => {
   const { V, O } = setup();
   const m = lensModel(V, O, OT + "Pallet", { hidden: ["rule", "disjoint"] });

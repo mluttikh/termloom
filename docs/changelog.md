@@ -5,6 +5,20 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **Connections picture: Always or On request.** A new choice under *Settings › Commonly used* in the
+  editor. *On request* shows a **Show the picture** button on each page instead of the picture; the lists
+  under it stay. It is kept in your browser, for you alone.
+
+### Changed
+
+- **No long rows in a page's Connections picture.** On the website and on a page in the editor, a row of a
+  term's or class's connections shows its first five and then one box such as *16 more narrower terms*. In
+  the editor the box opens them all; on the website the lists under the picture name every one. Before, a
+  row of up to twelve was drawn in full and a longer one became a single box. Saved views and the Map's side
+  picture are as they were.
+
 ## 0.7.0 (2026-12-20)
 
 A calmer, clearer editor and website. Both now share one design: warm greys with one blue accent, text that

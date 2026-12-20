@@ -241,5 +241,6 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
     app = (Path(editing.__file__).parent / "editor" / "app.js").read_text(encoding="utf-8")
     assert "if (params.settings !== undefined) return renderSettings(params.settings);" in app
     assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight: compact() ? 22 : 26" in app
+    assert 'const PICTURES_KEY = "termloom.editor.pictures";' in app and '"Show the picture")' in app  # Always / On request
     index = (Path(editing.__file__).parent / "editor" / "index.html").read_text(encoding="utf-8")
     assert 'id="ed-settings" href="#settings">Settings</a>' in index and 'id="ed-sb-settings" href="#settings">Settings</a>' in index

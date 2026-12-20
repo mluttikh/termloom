@@ -13,7 +13,7 @@ import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkTok
 import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
 import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, renamePlan, branchOf } from "./bulk.js";
 import { lensView } from "./lensview.js";
-import { kindOf } from "./lens.js";
+import { BAND, kindOf } from "./lens.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { beforeModel, changesBetween } from "./compare.js";
@@ -597,6 +597,9 @@ const compact = () => { try { return localStorage.getItem(DENSITY_KEY) === "comp
 function applyDensity() {
   if (compact()) document.documentElement.dataset.density = "compact"; else delete document.documentElement.dataset.density;
 }
+/** The Connections picture on a page: always (the default), or a Show the picture button, each person's choice. */
+const PICTURES_KEY = "termloom.editor.pictures";
+const picturesOnRequest = () => { try { return localStorage.getItem(PICTURES_KEY) === "request"; } catch { return false; } };
 function setDensity(on) {
   try { if (on) localStorage.setItem(DENSITY_KEY, "compact"); else localStorage.removeItem(DENSITY_KEY); } catch { /* private mode */ }
   applyDensity();
@@ -1093,8 +1096,9 @@ function renderPage(v) {
   });
   fillArticleSection(article, v, { editable });
   const slot = article.querySelector(".lens-slot");
-  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, context: true, ...pictureSaving() });
-  if (lens) slot.replaceWith(lens);
+  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, context: true, band: BAND, ...pictureSaving() });
+  if (lens && picturesOnRequest()) slot.replaceWith(h("button", { class: "ed-btn small", type: "button", onclick: (e) => e.currentTarget.replaceWith(lens) }, "Show the picture"));
+  else if (lens) slot.replaceWith(lens);
   else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;
@@ -2228,6 +2232,8 @@ function renderSettings(query = "") {
   const common = [
     choice("Density", "Compact puts more rows on the screen in the tree, the table and the board; Read mode and forms stay as they are.",
       [["comfortable", "Comfortable"], ["compact", "Compact"]], compact() ? "compact" : "comfortable", (v) => setDensity(v === "compact")),
+    choice("Connections picture", "Always shows the picture of what a term, class or property is connected to on its page; On request shows a Show the picture button instead. The lists under it stay.",
+      [["always", "Always"], ["request", "On request"]], picturesOnRequest() ? "request" : "always", (v) => keep(PICTURES_KEY, v === "request", "request")),
     choice("Form view", "Essentials shows the fields most people need; What's hidden lists the rest. Full shows every field and action.",
       [["full", "Full"], ["essentials", "Essentials"]], essentials() ? "essentials" : "full", (v) => setView(v === "essentials"), newOnly),
     choice("Layout", "The new layout, a preview, puts everything in fixed places, with a status bar at the bottom.",
