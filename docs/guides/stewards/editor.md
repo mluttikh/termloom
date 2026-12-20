@@ -108,14 +108,20 @@ shows its first five and then one box such as *16 more narrower terms*. A draft 
 the word *draft* under its name; a deprecated one is struck through. Broader ones are always above, so the
 lines between them have no arrowheads. It starts small, at the page's own entity, and you grow it:
 
-- Click a box to select it: under the picture, its status and the first sentence of its definition. **Show its connections** adds that one's own neighbours to the picture;
-  **Go to its page** (or a double click) opens its page.
-- A large group is one box, such as *37 narrower terms*: **Show them all** opens it.
+- Click a box to select it: under the picture, its status and the first sentence of its definition. **Show
+  its connections** adds that one's own neighbours to the picture; **Go to its page** (or a double click)
+  opens its page.
+- **Centre on it** draws the picture again around the selected box, which slides to its new place, so you
+  can walk through the vocabulary without leaving the page. A trail above the picture says where you went:
+  **Back to …**, or click any step. **Reset** goes back to the page's own entity.
+- A large group is one box, such as *16 more narrower terms*: **Show them all** opens it.
 - The buttons above it hide or show kinds of connection (*Related terms*, *Rules*, …). **−**, **Fit**
   and **+** zoom; drag the picture to move around in it. **Reset** puts it back as it was.
-- With the keyboard: Tab to the picture, then the arrow keys move to the nearest box in that direction,
-  Enter opens its page, `+` shows its connections and `−` hides them again, Escape goes back to the
-  page's own box. A screen reader says each box and how it is connected.
+- With the keyboard: Tab to the picture, then the arrow keys follow the hierarchy: Up to a broader one,
+  Down to a narrower one, Left and Right to the one beside it under the same broader one. Where there is
+  none, they move to the nearest box in that direction. Enter opens its page, `C` centres the picture on
+  it, `+` shows its connections and `−` hides them again, Escape goes back to the centre. A screen reader
+  says each box, how it relates to the centre (*Container, term, broader term*) and how it is connected.
 - **The picture in words**, under it, lists every connection shown as a sentence.
 - **What changed** (there when you have changes that aren't official yet) shows what your changes do,
   compared with the official version: new terms and connections in green, changed ones in amber,

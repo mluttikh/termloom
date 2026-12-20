@@ -73,6 +73,7 @@ def test_links_to_terms_get_a_hover_card(config, tmp_path):
     # The Connections picture's boxes are links to term pages too: they get the card (a preview of each box).
     skip = re.search(r'const SKIP = "([^"]*)"', cards).group(1)
     assert "lens" not in skip and "svg" not in skip and 'closest("a[href]")' in cards and 'getAttribute("href")' in cards
+    assert 'querySelectorAll("svg.lens a g > title")) t.remove()' in cards  # not the browser's tooltip as well
 
 
 def test_ai_chats_are_offered_only_when_turned_on(project_dir, tmp_path):

@@ -12,7 +12,12 @@ when they do.
   under it stay. It is kept in your browser, for you alone.
 - **A preview of each box in the Connections picture.** In the editor, selecting a box shows its status and
   the first sentence of its definition under the picture; on the website, pointing at a box shows the same
-  card as any link to a term.
+  card as any link to a term. On the website the browser's own tooltip (*Shipment (term)*) no longer shows
+  beside the card.
+- **Walk through the vocabulary in the picture.** In the editor, **Centre on it** (or `C`) draws the
+  Connections picture again around the selected box, which slides to its new place; a trail above it goes
+  back. The arrow keys follow the hierarchy: Up to a broader one, Down to a narrower one, Left and Right
+  along the ones beside it; a screen reader says how each box relates to the centre.
 
 ### Changed
 

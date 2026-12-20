@@ -244,3 +244,16 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
     assert 'const PICTURES_KEY = "termloom.editor.pictures";' in app and '"Show the picture")' in app  # Always / On request
     index = (Path(editing.__file__).parent / "editor" / "index.html").read_text(encoding="utf-8")
     assert 'id="ed-settings" href="#settings">Settings</a>' in index and 'id="ed-sb-settings" href="#settings">Settings</a>' in index
+
+
+def test_the_picture_walks_and_its_arrow_keys_follow_the_hierarchy():
+    """Report 'Term connections diagram', 8 and 9: Centre on it with a trail back and a slide that respects reduced
+    motion; Up broader, Down narrower, Left and Right beside it, else the nearest box; each box said with how it
+    relates to the centre."""
+    from termloom import editing
+
+    view = (Path(editing.__file__).parent / "editor" / "lensview.js").read_text(encoding="utf-8")
+    for part in ('button("Centre on it", () => centreOn(k))', 'button(`Back to ${back.name}`', '"(prefers-reduced-motion: reduce)"',
+                 "const next = along(selected, e.key) || nearest(selected, ...dirs[e.key]);", 'e.key === "c" || e.key === "C"',
+                 'return `${e.from === c ? "broader" : "narrower"}', 'if (n.context) return "beside it";'):
+        assert part in view, part

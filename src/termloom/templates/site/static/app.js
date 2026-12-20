@@ -694,6 +694,9 @@
   card.setAttribute("role", "tooltip");
   card.hidden = true;
   document.body.append(card);
+  // The Connections picture's boxes say their name in an SVG <title>, the browser's own tooltip: with a mouse
+  // the card says more, so the tooltip goes (two pop-ups at once). Without this script it stays.
+  if (mouse.matches) for (const t of main.querySelectorAll("svg.lens a g > title")) t.remove();
   let showing = null, timer = 0, hiding = 0;
 
   const target = (el) => {
