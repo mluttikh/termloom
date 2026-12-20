@@ -17,6 +17,7 @@ import { LINK_KINDS } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
 import { pathsTo } from "./tree.js";
 import { codesOf } from "./codes.js";
+import { iconSvg } from "./icons.js";
 import { countWords, relationship, relationshipShort, relationshipText } from "./relationships.js";
 
 const RDF_TYPE = NS.rdf + "type";
@@ -71,6 +72,14 @@ export function aiSentences(records, { name = (k) => k, langName = (l) => l, lan
 /** The page's name for each kind: in words, with the OWL name for those who know it. */
 export const PAGE_KINDS = { term: "Term", ...KIND_NAMES, object: "Relationship (object property)", datatype: "Value (datatype property)",
   annotation: "Annotation property" };
+// The icon beside what a page is about, and beside a status: for recognising them at a glance (the words say it).
+const KIND_ICONS = { term: "tag", class: "box", individual: "circle-dot", object: "arrow-right-left", datatype: "type", annotation: "sticky-note" };
+export const STATUS_ICONS = { approved: "circle-check", draft: "circle-dashed", deprecated: "archive", withdrawn: "ban" };
+
+/** A status as a badge, with its icon. */
+export function statusBadge(status) {
+  return `<span class="badge s-${esc(status)}">${STATUS_ICONS[status] ? iconSvg(STATUS_ICONS[status]) : ""}${esc(status.charAt(0).toUpperCase() + status.slice(1))}</span>`;
+}
 const WHAT = { term: "term", class: "class", individual: "individual" };
 const what = (kind) => WHAT[kind] || "property";
 
@@ -606,7 +615,7 @@ export function usedByHtml(d, ctx, { heading = true } = {}) {
 
 export function pageHtml(d, ctx) {
   const { V, O, lang, langName, name, link, parts, links, list, pick, fallback, langAttr, label } = kit(d, ctx);
-  const status = d.status ? ` <span class="badge s-${esc(d.status)}">${esc(d.status)}</span>` : "";
+  const status = d.status ? ` ${statusBadge(d.status)}` : "";
   const out = [];
   const w = what(d.kind);
 
@@ -621,7 +630,7 @@ export function pageHtml(d, ctx) {
   // In short); then how to use it; then reference, lighter and partly folded.
   out.push('<div class="card-top">');
   const [title, titleLang] = pick(d.labels);
-  out.push(`<p class="kind">${esc(PAGE_KINDS[d.kind] || "Property")}</p>`);
+  out.push(`<p class="kind">${KIND_ICONS[d.kind] ? iconSvg(KIND_ICONS[d.kind]) : ""}${esc(PAGE_KINDS[d.kind] || "Property")}</p>`);
   out.push(`<h1${langAttr(titleLang)}>${esc(title || d.id)}${status}</h1>`);
   if (titleLang !== null && titleLang !== lang && titleLang !== "") out.push(`<p class="fallback muted small">No ${esc(langName(lang))} name yet; showing the ${esc(langName(titleLang))} one.</p>`);
   // Under the name: when it last changed and who looks after it, with a jump to whom to ask (the trust signals

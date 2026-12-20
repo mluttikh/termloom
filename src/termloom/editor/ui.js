@@ -1,5 +1,7 @@
 // Small helpers for building the editor's screens: elements, messages and copies of plain data.
 
+import { iconSvg } from "./icons.js";
+
 export const $ = (sel) => document.querySelector(sel);
 
 /** An element: h("a", { href, onclick }, "text", child, [more children]). */
@@ -30,6 +32,19 @@ export function noFill(el) {
   el.setAttribute("data-bwignore", "");
   el.setAttribute("data-form-type", "other");
   return el;
+}
+
+/** An icon before words (after them with end: true), such as the pencil of Edit. The words name the control,
+ *  so screen readers skip the icon; never use one alone. The names are in scripts/vendor_js.py. */
+export function icon(name, { end = false } = {}) {
+  const t = document.createElement("template");
+  t.innerHTML = iconSvg(name, end ? "icon icon-end" : "icon");
+  return t.content.firstChild;
+}
+
+/** The icons the page's own HTML asks for (data-icon="search"), put before the words. */
+export function placeIcons(root = document) {
+  for (const el of root.querySelectorAll("[data-icon]")) if (!el.querySelector(":scope > .icon")) el.prepend(icon(el.dataset.icon));
 }
 
 export const clone = (x) => JSON.parse(JSON.stringify(x));

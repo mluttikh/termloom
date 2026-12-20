@@ -46,6 +46,10 @@ when they do.
   plain ones, and inputs have a clearer edge. Badges such as *Approved* are quiet words, in sentence case, that
   no longer look like buttons; small labels (*Other names*, *Term*, the table headings) are no longer in
   capitals. The palette (⌘K) has rounded corners and a shadow like the other dialogs.
+- **A few icons, beside words.** The editor's *Workspace*, search, *Changes*, *Reviews*, *Table view*, *Board*
+  and *Map* buttons, *Edit*, *View on the website* and the spreadsheet buttons have a small icon, as do a
+  term's status (*Approved*, *Draft*, *Deprecated*), what a page is about (*Term*, *Class*, …) and the
+  website's *System*, *Light* and *Dark* switch. The words stay: the icons are there to find things faster.
 - **A term's page says each connection once.** Its broader, narrower and related terms are in the lists
   under *Connections*, no longer also as sentences in *In short* (which keeps what the lists don't say, such
   as the class in the ontology) or in a *Modelled as class* line. The picture is shown only when it adds

@@ -211,7 +211,7 @@ def test_the_website_shows_where_data_uses_each_entity(project, tmp_path):
 
     table = text(out / "data/logistics-mart/mart.fct_shipment.html")
     assert "Every shipment sent." in table and "How the goods are packed." in table
-    assert "is Package unit deprecated" in table
+    assert "is Package unit Deprecated" in table  # the status badge, in sentence case
     assert "codes, each a kind of Transport mode : ROAD Road transport RAIL Rail transport" in table
     assert "joins mart.dim_party on party_key" in table
     source = text(out / "data/logistics-mart.html")

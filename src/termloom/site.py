@@ -34,6 +34,26 @@ from .project import SITE_MARKER, LoadedProject, is_tombstone, status_of
 from .turtle import serialize, to_jsonld
 
 
+@functools.cache
+def _icons() -> dict[str, str]:
+    """The icons the editor draws (editor/icons.js, written by scripts/vendor_js.py): the inside of each SVG."""
+    text = (Path(__file__).parent / "editor" / "icons.js").read_text(encoding="utf-8")
+    return json.loads(re.search(r"^export const ICONS = (\{.*\});$", text, re.MULTILINE).group(1))
+
+
+# The icon beside a status, as on the pages page.js draws (STATUS_ICONS there).
+STATUS_ICONS = {"approved": "circle-check", "draft": "circle-dashed", "deprecated": "archive", "withdrawn": "ban"}
+
+
+def icon(name: str, end: bool = False) -> Markup:
+    """An icon for the website's templates, drawn as the editor draws it (iconSvg in icons.js): beside words,
+    hidden from screen readers."""
+    cls = "icon icon-end" if end else "icon"
+    return Markup(f'<svg class="{cls}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" '
+                  f'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
+                  f'focusable="false">{_icons()[name]}</svg>')
+
+
 @dataclass
 class Ref:
     label: str
@@ -229,6 +249,8 @@ class SiteBuilder:
             lstrip_blocks=True,
         )
         self.env.globals["inline_script"] = Markup(INLINE_SCRIPT)
+        self.env.globals["icon"] = icon
+        self.env.globals["status_icons"] = STATUS_ICONS
         self.env.filters["change_html"] = change_html
         self.env.filters["isoday"] = _day
         self.env.filters["contributors"] = contributors

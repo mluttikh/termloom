@@ -28,7 +28,7 @@ import { mentionsIn } from "./mentions.js";
 import { LIMITS, length, injection } from "./usage.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
-import { $, h, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
+import { $, h, icon, placeIcons, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
 import { entity, pageHtml, pictureHelps, historyHtml, summaryHtml, usedByHtml, moreHtml, PAGE_KINDS, termTexts } from "./page.js";
@@ -196,6 +196,7 @@ async function main() {
   setupArticles({ S, V, O, B: () => B, canWrite: () => canWrite, go, pageHash, changed: () => changed, refreshChanges, renderTree,
     setEditor: (x) => { editor = x; }, dialog, closeButton, moreMenu, moduleTitle, langName, MOD }, snapshot);
   $("#ed-tab-articles").hidden = !articlesOn();
+  placeIcons();
   document.title = `Editor · ${S.title}`;
   $("#ed-title").textContent = `${S.title} · Editor`;
   $("#ed-title").title = `${S.title} · Editor`; // the name is cut short on a narrow screen
@@ -678,9 +679,9 @@ function renderPage(v) {
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;
   const bar = h("div", { class: "ed-page-bar" },
-    editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: (e) => { slowWay(e, "edit"); go(`${pageHash(v)}&edit`); } }, "Edit") : null,
+    editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: (e) => { slowWay(e, "edit"); go(`${pageHash(v)}&edit`); } }, icon("pencil"), "Edit") : null,
     moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))] : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
-    h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website"),
+    h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website", icon("external-link", { end: true })),
     !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
   const history = historySection(d.path); // before the technical details, as on the website
   const expert = article.querySelector("details.expert");
@@ -3736,9 +3737,9 @@ function sheetSection(moduleId) {
   return h("section", { class: "ed-section ed-sheet" }, h("h2", {}, "Work in a spreadsheet"),
     h("p", { class: "ed-hint" }, "Download the terms, change them in Excel (or give the file to someone who knows the subject), add rows for new terms, and import the file again. Only the cells that changed change the terms."),
     h("div", { class: "ed-actions" },
-      h("button", { class: "ed-btn", type: "button", onclick: xlsx }, "Download for Excel"),
+      h("button", { class: "ed-btn", type: "button", onclick: xlsx }, icon("download"), "Download for Excel"),
       h("button", { class: "ed-btn link", type: "button", onclick: csv }, "or as CSV"),
-      canWrite ? h("button", { class: "ed-btn", type: "button", onclick: () => input.click() }, "Import a spreadsheet…") : null, input));
+      canWrite ? h("button", { class: "ed-btn", type: "button", onclick: () => input.click() }, icon("upload"), "Import a spreadsheet…") : null, input));
 }
 
 async function importSheet(moduleId, file) {

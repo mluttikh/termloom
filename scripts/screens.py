@@ -188,6 +188,26 @@ OVERFLOW_JS = """() => {
 }"""
 
 
+# Controls without a name people can read or hear: a button, link, select or box with no words, label,
+# aria-label or title. An icon never names a control (icons are aria-hidden), so a control with only an icon
+# is found here too.
+NAMES_JS = """() => {
+  const found = [];
+  const named = (el) => {
+    if ((el.getAttribute('aria-label') || '').trim() || (el.getAttribute('title') || '').trim()) return true;
+    if (el.getAttribute('aria-labelledby')) return el.getAttribute('aria-labelledby').split(/\\s+/).some((id) => document.getElementById(id)?.textContent.trim());
+    if (el.matches('input, select, textarea')) return !!(el.labels && [...el.labels].some((l) => l.textContent.trim())) || !!(el.placeholder || '').trim();
+    const words = [...el.querySelectorAll('*')].filter((c) => c.closest('[aria-hidden=true]')).reduce((t, c) => t.replace(c.textContent, ''), el.textContent);
+    return !!words.trim() || [...el.querySelectorAll('img[alt]')].some((i) => i.alt.trim());
+  };
+  for (const el of document.body.querySelectorAll('button, a[href], summary, select, textarea, input:not([type=hidden]), [role=button]')) {
+    if (el.closest('[hidden], dialog:not([open]), [aria-hidden=true]') || !el.getClientRects().length) continue;
+    if (!named(el)) found.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).join('.') : ''} in ${el.parentElement?.className || el.parentElement?.tagName.toLowerCase()}`);
+  }
+  return [...new Set(found)].slice(0, 10);
+}"""
+
+
 # Text that is too faint on what is behind it, as the browser draws it: the colours the stylesheets give
 # and those scripts and inline styles set (tests/test_contrast.py reads the stylesheets only). WCAG 2:
 # 4.5:1, or 3:1 for large text (24px, or 18.66px bold). Text over a picture or a gradient, inside an SVG,
@@ -434,6 +454,8 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
             problems.append(f"{at}: {p}")
         for p in page.evaluate(CONTRAST_JS):
             problems.append(f"{at}: too faint: {p}")
+        for p in page.evaluate(NAMES_JS):
+            problems.append(f"{at}: no name: {p}")
     page.close()
     return problems
 
@@ -492,7 +514,7 @@ def main() -> int:
             print("  " + line)
         return 1
     if not args.shots:
-        print("No text runs out of its box or is too faint to read.")
+        print("No text runs out of its box or is too faint to read, and every control has a name.")
     return 0
 
 

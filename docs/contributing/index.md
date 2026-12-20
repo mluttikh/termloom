@@ -108,6 +108,14 @@ loads too. Use these classes; a rule elsewhere says only where a thing goes and 
 | Cards and dialogs | `.card`, `.panel`, `.ed-section`, `.ed-card`; `<dialog>` with `.ed-dialog`, `.fb-dialog`, `.ed-palette`, `.ed-panel` | What sits on the page, and what opens over it |
 | Labels | `.label`, `.kind`, `.part-head` | The small name before a value: sentence case, never capitals |
 
+**Icons.** A few of [Lucide](https://lucide.dev)'s icons (ISC licence), for recognising a control or a kind of
+page at a glance: the header and sidebar buttons, *Edit*, a term's status and what a page is about. An icon
+always goes beside words, which name the control: `icon("pencil")` in the editor (`ui.js`), `data-icon="pencil"`
+in `editor/index.html`, `{{ icon("pencil") }}` in the website's templates, and `iconSvg` in `page.js`, which the
+engine runs too. They are drawn inline, so a page opened from a file shows them. To add one, add its name to
+`ICONS` in `scripts/vendor_js.py` and run the script; `tests/test_icons.py` checks that every icon used is
+there, and `scripts/screens.py --check` that no control in the running pages is without a name.
+
 The pull-request template has a checklist for changes people will see.
 
 ### Speed

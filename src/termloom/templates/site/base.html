@@ -72,7 +72,7 @@
   <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% if version %} ({{ version }}){% endif %}{% elif version %} · version {{ version }}{% endif %} · built {{ built }}</span>
   {% endif %}
   <div class="theme-switch js-only" role="group" aria-label="Theme">
-    <button type="button" data-theme-choice="" aria-pressed="true">System</button><button type="button" data-theme-choice="light" aria-pressed="false">Light</button><button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+    <button type="button" data-theme-choice="" aria-pressed="true">{{ icon("monitor") }}System</button><button type="button" data-theme-choice="light" aria-pressed="false">{{ icon("sun") }}Light</button><button type="button" data-theme-choice="dark" aria-pressed="false">{{ icon("moon") }}Dark</button>
   </div>
   <span><a href="{{ root }}feedback.html">How to give feedback</a> · <a href="{{ root }}picker.html">Use these terms in your forms</a> · made with termloom {{ tool_version }}</span>
 </footer>

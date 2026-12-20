@@ -1,5 +1,6 @@
 """The JavaScript libraries termloom ships, written into src/termloom/editor/ as modules the engine can run, and
-KaTeX's style sheet and fonts for the website's pages with formulas (src/termloom/templates/site/katex/).
+KaTeX's style sheet and fonts for the website's pages with formulas (src/termloom/templates/site/katex/), and
+the few Lucide icons the editor and the website use (src/termloom/editor/icons.js).
 
     python scripts/vendor_js.py            # download the pinned versions and write the modules
     python scripts/vendor_js.py --check    # the modules are what this script writes (no download)
@@ -55,6 +56,26 @@ KATEX_ASSETS = {
     "fonts_sha256": "7db974c90fb8dc1f8f91200df97031eda244129687f187fa7b79f176092a237b",  # names and bytes, sorted
 }
 KATEX_DIR = ROOT / "src" / "termloom" / "templates" / "site" / "katex"
+
+# The icons: a few of Lucide's, for recognition beside words (never alone). The editor and the website's
+# pages (site.py reads the same file) draw them inline, so they work in a page opened from a file too. To add
+# one, add its name (https://lucide.dev/icons) and run the script; the package is checked as a whole.
+ICONS = {
+    "package": "lucide-static", "version": "1.94.0",
+    "sha256": "87657154b89374c1d11842cfe2e86f128d5a0991ef28324e6442d8b1ec8fe124",  # the package's .tgz
+    "names": [
+        # the editor's header, sidebar and page toolbar
+        "layout-dashboard", "search", "git-pull-request", "file-diff", "table-2", "square-kanban", "network",
+        "pencil", "external-link", "download", "upload",
+        # a term's status
+        "circle-check", "circle-dashed", "archive", "ban",
+        # what a page is about: a term, a class, an individual, a relationship, a value, an annotation
+        "tag", "box", "circle-dot", "arrow-right-left", "type", "sticky-note",
+        # the website's colour choice
+        "monitor", "sun", "moon",
+    ],
+}
+ICONS_JS = EDITOR / "icons.js"
 
 HEADER = re.compile(r"^// (\S+) (\S+) from npm \(sha256 ([0-9a-f]{64})\)", re.MULTILINE)
 
@@ -143,6 +164,57 @@ def download(lib: dict) -> tuple[str, str]:
     return source.decode("utf-8"), licence
 
 
+def icons_text(icons: dict[str, str], licence: str) -> str:
+    """editor/icons.js: the icons' inner SVG by name (one line of JSON, which site.py reads too) and the function
+    that draws one."""
+    a = ICONS
+    notice = "\n".join(("// " + line).rstrip() for line in licence.strip().splitlines())
+    return (
+        f"// {a['package']} {a['version']} from npm (sha256 {a['sha256']}), https://lucide.dev\n"
+        f"// Written by scripts/vendor_js.py: don't edit. Its licence:\n//\n{notice}\n\n"
+        f"export const ICONS = {json.dumps(icons, sort_keys=True, separators=(',', ':'))};\n\n"
+        "/** An icon as SVG markup, the size of the text around it. It goes beside words, which name the control,\n"
+        " *  so screen readers skip it. site.py draws the same markup for the website's templates. */\n"
+        "export function iconSvg(name, cls = \"icon\") {\n"
+        "  if (!(name in ICONS)) throw new Error(`No icon called ${name}: add it in scripts/vendor_js.py`);\n"
+        f"  return `{ICON_SVG.replace('{cls}', '${cls}').replace('{body}', '${ICONS[name]}')}`;\n"
+        "}\n"
+    )
+
+
+ICON_SVG = ('<svg class="{cls}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" '
+            'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+            '{body}</svg>')
+
+
+def lucide_icons() -> None:
+    """The chosen icons from the pinned Lucide package: the inside of each SVG, on one line."""
+    a = ICONS
+    with urllib.request.urlopen(f"https://registry.npmjs.org/{a['package']}/-/{a['package']}-{a['version']}.tgz") as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != a["sha256"]:
+        raise SystemExit(f"{a['package']} {a['version']}: the package isn't the pinned one. Check the release.")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        licence = tar.extractfile("package/LICENSE").read().decode("utf-8")
+        icons = {}
+        for name in a["names"]:
+            svg = tar.extractfile(f"package/icons/{name}.svg").read().decode("utf-8")
+            body = re.search(r"<svg[^>]*>(.*)</svg>", svg, re.DOTALL).group(1)
+            icons[name] = "".join(line.strip() for line in body.splitlines()).replace(" />", "/>")
+    licence = licence.split("\n---", 1)[0]  # Lucide's own; the Feather part names icons we don't ship
+    ICONS_JS.write_text(icons_text(icons, licence), encoding="utf-8")
+
+
+def icons_problems() -> list[str]:
+    a = ICONS
+    head = ICONS_JS.read_text(encoding="utf-8").split("\n", 1)[0] if ICONS_JS.is_file() else ""
+    m = re.search(r"^export const ICONS = (\{.*\});$", ICONS_JS.read_text(encoding="utf-8"), re.MULTILINE) if head else None
+    if f"{a['package']} {a['version']} from npm (sha256 {a['sha256']})" not in head or not m \
+            or sorted(json.loads(m.group(1))) != sorted(a["names"]):
+        return ["editor/icons.js isn't the icons named in scripts/vendor_js.py: run scripts/vendor_js.py"]
+    return []
+
+
 def check() -> list[str]:
     """What is wrong with the vendored modules, without downloading: each names its version and source hash."""
     problems = []
@@ -154,7 +226,7 @@ def check() -> list[str]:
         m = HEADER.search(path.read_text(encoding="utf-8"))
         if not m or (m.group(1), m.group(2), m.group(3)) != (lib["package"], lib["version"], lib["sha256"]):
             problems.append(f"{path.name} isn't {lib['package']} {lib['version']}: run scripts/vendor_js.py")
-    return problems + katex_problems()
+    return problems + katex_problems() + icons_problems()
 
 
 def main(argv: list[str]) -> int:
@@ -169,6 +241,8 @@ def main(argv: list[str]) -> int:
         print(f"editor/{name}.js: {lib['package']} {lib['version']}")
     katex_assets()
     print(f"templates/site/katex/: katex {KATEX_ASSETS['version']} style sheet and fonts")
+    lucide_icons()
+    print(f"editor/icons.js: {len(ICONS['names'])} icons of {ICONS['package']} {ICONS['version']}")
     return 0
 
 

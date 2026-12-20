@@ -1,4 +1,4 @@
-{% macro status_badge(status) %}{% if status %}<span class="badge s-{{ status }}">{{ status }}</span>{% endif %}{% endmacro %}
+{% macro status_badge(status) %}{% if status %}<span class="badge s-{{ status }}">{% if status in status_icons %}{{ icon(status_icons[status]) }}{% endif %}{{ status|capitalize }}</span>{% endif %}{% endmacro %}
 
 {% macro ladder(module, stages) %}
 <ol class="ladder" aria-label="Maturity: {{ module.stage_label }}">
