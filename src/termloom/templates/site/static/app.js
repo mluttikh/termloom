@@ -454,3 +454,117 @@
   };
   document.head.appendChild(script);
 })();
+
+// ---- beside an entity's page: its module's tree, opened at the page ---------------------------------
+(function () {
+  const nav = document.querySelector(".side-tree");
+  if (!nav) return;
+  const data = (window.termloomTrees || {})[nav.dataset.module];
+  const rows = data && data[nav.dataset.kind];
+  if (!rows || !rows.length) { nav.remove(); document.querySelector("main.with-side")?.classList.remove("with-side"); return; }
+  const root = document.body.dataset.root || "";
+  const kids = rows.map(() => []), tops = [];
+  rows.forEach((r, i) => { if (r[2].length) r[2].forEach((p) => kids[p].push(i)); else tops.push(i); });
+  const here = rows.findIndex((r) => r[1] === nav.dataset.current);
+  // Open: everything above the page, along every path to it.
+  const open = new Set();
+  for (const stack = here >= 0 ? [...rows[here][2]] : []; stack.length;) {
+    const p = stack.pop();
+    if (open.has(p)) continue;
+    open.add(p);
+    stack.push(...rows[p][2]);
+  }
+  if (here >= 0 && kids[here].length) open.add(here); // and the page's own narrower ones
+  let n = 0;
+  function list(items, seen) {
+    const ul = document.createElement("ul");
+    for (const i of items) {
+      if (seen.has(i)) continue; // a loop in the hierarchy: shown once
+      const li = document.createElement("li");
+      const row = document.createElement("div");
+      row.className = "row";
+      const a = document.createElement("a");
+      a.href = root + rows[i][1];
+      a.textContent = rows[i][0];
+      if (i === here) a.setAttribute("aria-current", "page");
+      if (kids[i].length) {
+        const id = "side-tree-" + (n++);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "twisty";
+        b.setAttribute("aria-label", (open.has(i) ? "Close " : "Open ") + rows[i][0]);
+        b.setAttribute("aria-controls", id);
+        const toggle = (show) => {
+          b.setAttribute("aria-expanded", String(show));
+          b.setAttribute("aria-label", (show ? "Close " : "Open ") + rows[i][0]);
+          let sub = li.querySelector(":scope > ul");
+          if (show && !sub) { sub = list(kids[i], new Set([...seen, i])); sub.id = id; li.append(sub); }
+          if (sub) sub.hidden = !show;
+        };
+        b.addEventListener("click", () => toggle(b.getAttribute("aria-expanded") !== "true"));
+        row.append(b, a);
+        li.append(row);
+        toggle(open.has(i));
+      } else {
+        row.append(a);
+        row.classList.add("leaf");
+        li.append(row);
+      }
+      ul.append(li);
+    }
+    return ul;
+  }
+  nav.append(list(tops.length ? tops : rows.map((_, i) => i), new Set()));
+  const current = nav.querySelector('[aria-current="page"]');
+  if (current) current.scrollIntoView({ block: "center" }); // within the tree, which scrolls on its own
+  window.scrollTo(0, 0);
+})();
+
+// ---- on an entity's page: On this page, beside it ----------------------------------------------------
+(function () {
+  const page = document.querySelector(".concept");
+  if (!page) return;
+  const heads = [...page.querySelectorAll(":scope > div:first-child h2")].filter((h) => h.offsetParent !== null || h.closest("details"));
+  if (heads.length < 3) return;
+  const slug = (t) => t.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "part";
+  const used = new Set([...document.querySelectorAll("[id]")].map((e) => e.id));
+  const rail = document.createElement("nav");
+  rail.className = "rail";
+  rail.setAttribute("aria-label", "On this page");
+  const title = document.createElement("p");
+  title.className = "rail-head";
+  title.textContent = "On this page";
+  const ol = document.createElement("ol");
+  const links = heads.map((h) => {
+    if (!h.id) {
+      let id = slug(h.textContent), k = 2;
+      while (used.has(id)) id = slug(h.textContent) + "-" + k++;
+      used.add(id);
+      h.id = id;
+    }
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent.trim();
+    a.addEventListener("click", () => { const d = h.closest("details"); if (d) d.open = true; }); // a folded part opens
+    li.append(a);
+    ol.append(li);
+    return a;
+  });
+  rail.append(title, ol);
+  const side = document.createElement("div");
+  side.className = "concept-side";
+  const aside = page.querySelector(":scope > aside");
+  if (aside) { aside.replaceWith(side); side.append(rail, aside); } else { side.append(rail); page.append(side); }
+  // The part you are reading: the last heading above the middle of the window.
+  let queued = false;
+  const mark = () => {
+    queued = false;
+    const middle = innerHeight / 2;
+    let at = 0;
+    heads.forEach((h, i) => { if (h.getBoundingClientRect().top < middle) at = i; });
+    links.forEach((a, i) => { if (i === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+  };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
+  mark();
+})();

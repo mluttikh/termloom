@@ -433,6 +433,24 @@ class SiteBuilder:
             v.range = [self.in_words(r, root) for r in sorted(g.objects(s, RDFS.range), key=str)]
         return v
 
+    def write_trees(self, views: dict, onto: dict) -> None:
+        """m/<module>.tree.js: each module's terms and its classes as trees, [[name, page, [parents]]], for the
+        tree beside an entity's page (app.js). A script, not JSON, so that it loads when the site is opened from
+        disk too."""
+        for m in self.cfg.modules:
+            data = {}
+            for kind, items, parent in (
+                    ("terms", {c: v for c, v in views.items() if v.module and v.module.id == m.id}, SKOS.broader),
+                    ("classes", {s: o for s, o in onto.items() if o.is_class and o.module and o.module.id == m.id}, RDFS.subClassOf)):
+                keys = sorted((k for k in items if not is_tombstone(self.g, k)), key=lambda k: (items[k].label.casefold(), str(k)))
+                index = {k: i for i, k in enumerate(keys)}
+                data[kind] = [[items[k].label, items[k].url, sorted({index[p] for p in self.g.objects(k, parent) if p in index and p != k})]
+                              for k in keys]
+            text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            path = self.out / "m" / f"{m.id}.tree.js"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"(window.termloomTrees = window.termloomTrees || {{}})[{json.dumps(m.id)}] = {text};\n", encoding="utf-8")
+
     @staticmethod
     def az(views: dict) -> dict:
         """The Terms page: every term, A to Z, in groups by first letter (# for the rest)."""
@@ -468,6 +486,15 @@ class SiteBuilder:
             for c in commits.values():
                 c["entities"].sort(key=lambda x: x["label"].casefold())
         return [{"day": d, "commits": list(commits.values())} for d, commits in days.items()]
+
+    @staticmethod
+    def side(v) -> dict | None:
+        """The tree beside an entity's page: its module's terms, or (for the ontology) its classes."""
+        if not v.module:
+            return None
+        kind = "terms" if v.kind == "term" else "classes"
+        return {"module": v.module.id, "title": v.module.title, "kind": kind, "current": v.url,
+                "href": f"m/{v.module.id}.html", "label": f"{'Terms' if kind == 'terms' else 'Classes'} in {v.module.title}"}
 
     def test_cards(self, root: str = "../../") -> dict[str, list[dict]]:
         """Per module, its test cards as the engine checked them (editor/testcards.js), each step of the why linked
@@ -792,7 +819,8 @@ class SiteBuilder:
                 self.render("entity.html", v.url, c=v, article=Markup(before), article_end=Markup(after),
                             feedback=self.feedback_links(v, version), repo=self.repo_links(v), change=change,
                             reviews=reviews, what=WHAT.get(v.kind, "property"), page_version=version, page_changed=changed,
-                            in_data=self.datasite.for_entity(str(key), "../"), math=bool(page and page.get("math")))
+                            in_data=self.datasite.for_entity(str(key), "../"), math=bool(page and page.get("math")),
+                            side=self.side(v))
                 self.rendered += 1
                 if page:
                     stem = self.out / v.url[:-len(".html")]
@@ -808,6 +836,7 @@ class SiteBuilder:
             self.articles.write(pages)  # every article page: they show the names and definitions of terms
             main_articles = self.articles.pack_lines(pages.call, SERVED) if pages else {}  # a line in the packs
         self.write_map_page()
+        self.write_trees(views, onto)
         self.write_suggest_script()
         picker = self.write_picker(views)
         self.render("picker.html", "picker.html", modules=self.cfg.modules,

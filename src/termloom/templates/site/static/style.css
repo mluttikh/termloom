@@ -566,3 +566,28 @@ ul.article-list li { margin-bottom: 0.5em; }
 .recent-list > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .recent-message { font-weight: 600; }
 .recent-entities { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+/* An entity's page: its module's tree on the left (app.js), On this page above the panel on the right. */
+.has-side .top .wrap { max-width: 1400px; }
+html.js main.with-side { max-width: 1400px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 36px; align-items: start; }
+.side-tree { position: sticky; top: 84px; max-height: calc(100vh - 104px); overflow: auto; font-size: var(--text-sm); padding: 2px 4px 12px 0; }
+.side-tree-head { margin: 0 0 8px; font-weight: 600; }
+.side-tree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
+.side-tree > ul { padding-left: 0; }
+.side-tree .row { display: flex; align-items: flex-start; }
+.side-tree .row.leaf { padding-left: 22px; }
+.side-tree a { flex: 1; min-width: 0; padding: 3px 6px; border-radius: var(--radius-sm); color: var(--ink); }
+.side-tree a:hover { background: var(--soft); text-decoration: none; }
+.side-tree a[aria-current="page"] { background: var(--accent-soft); font-weight: 600; }
+.side-tree .twisty { flex: none; width: 22px; height: 26px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; }
+.side-tree .twisty::before { content: "▸"; display: inline-block; transition: transform .15s; }
+.side-tree .twisty[aria-expanded="true"]::before { transform: rotate(90deg); }
+@media (max-width: 1180px) { html.js main.with-side { display: block; max-width: 1120px; } .side-tree { display: none; } .has-side .top .wrap { max-width: 1120px; } }
+.concept-side { position: sticky; top: 84px; max-height: calc(100vh - 104px); overflow: auto; }
+.concept-side .feedback { position: static; }
+.rail { font-size: var(--text-sm); margin: 0 0 16px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.rail-head { margin: 0 0 6px; font-weight: 600; }
+.rail ol { list-style: none; margin: 0; padding: 0; }
+.rail a { display: block; padding: 3px 10px; border-left: 2px solid var(--line); color: var(--muted); }
+.rail a:hover { color: var(--ink); text-decoration: none; }
+.rail a[aria-current="location"] { border-left-color: var(--accent); color: var(--ink); font-weight: 600; }
+@media (max-width: 860px) { .rail { display: none; } .concept-side { position: static; max-height: none; } }

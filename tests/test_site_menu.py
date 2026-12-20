@@ -67,3 +67,26 @@ def test_many_modules_go_under_one_menu(project_dir, tmp_path):
     fleet = (out / "m" / "fleet.html").read_text(encoding="utf-8")
     assert '<summary aria-current="page">Modules</summary>' in fleet
     assert current(fleet) == ["Fleet"]  # and marked inside the menu
+
+
+def test_an_entity_page_has_its_modules_tree_beside_it(config, tmp_path):
+    """m/<module>.tree.js holds the module's terms and classes with their parents; an entity's page loads its
+    module's and has the column the tree goes in (drawn by app.js, so not without JavaScript)."""
+    import json
+
+    out = tmp_path / "site"
+    SiteBuilder(load_project(load_config(config.root)), out).build()
+    script = (out / "m" / "fleet.tree.js").read_text(encoding="utf-8")
+    assert script.startswith('(window.termloomTrees = window.termloomTrees || {})["fleet"] = ')
+    data = json.loads(script.rsplit("] = ", 1)[1].rstrip().rstrip(";"))
+    terms = {name: (page, [data["terms"][i][0] for i in parents]) for name, page, parents in data["terms"]}
+    assert terms["Truck"] == ("c/truck.html", ["Vehicle"]) and terms["Vehicle"][1] == []
+    page = (out / "c" / "truck.html").read_text(encoding="utf-8")
+    assert '<script src="../m/fleet.tree.js" defer></script>' in page
+    assert page.index("fleet.tree.js") < page.index("assets/app.js")
+    assert 'class="side-tree js-only" aria-label="Terms in Fleet" data-module="fleet" data-kind="terms" data-current="c/truck.html"' in page
+    assert '<body class="has-side"' in page and '<main class="wrap with-side">' in page
+    home = (out / "index.html").read_text(encoding="utf-8")
+    assert "side-tree" not in home and "tree.js" not in home
+    app = (out / "assets" / "app.js").read_text(encoding="utf-8")
+    assert "window.termloomTrees" in app and '"On this page"' in app

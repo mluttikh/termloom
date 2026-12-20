@@ -22,6 +22,9 @@ The website has:
   [below](#the-network));
 - **Pictures**, when the project has saved pictures or maps ([saved views](editor.md#find-and-filter)):
   each picture on a page of its own, with an SVG file to download and the same picture as Mermaid;
+- beside the page of a term, its module's terms as a tree, opened at the term (and beside a class,
+  property or individual, the module's classes), and *On this page*, which lists the page's parts and
+  marks the one you are reading; on a narrow screen the tree steps aside;
 - a page per term, class, property and individual, the same page as the editor's Read mode: names in
   all languages, definition, a summary in plain words, examples, connections (with a picture of
   them, and the picture in words), the groups it is a member of, what uses it, its history on GitHub,

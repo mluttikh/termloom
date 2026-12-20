@@ -9,10 +9,11 @@
 <link rel="stylesheet" href="{{ root }}assets/style.css?v={{ asset_v }}">
 <script>{{ inline_script }}</script>{# .js-only controls, and the theme chosen in the footer, before the page is drawn #}
 <script src="{{ root }}assets/search.js?v={{ asset_v }}" defer></script>
-<script src="{{ root }}assets/app.js?v={{ asset_v }}" defer></script>
+{% if side %}<script src="{{ root }}m/{{ side.module }}.tree.js" defer></script>{# the tree beside the page (app.js); before app.js #}
+{% endif %}<script src="{{ root }}assets/app.js?v={{ asset_v }}" defer></script>
 {% block head %}{% endblock %}
 </head>
-<body data-root="{{ root }}" data-v="{{ asset_v }}"{% if mermaid %} data-mermaid="{{ mermaid.src if mermaid.sri else root ~ mermaid.src }}"{% if mermaid.sri %} data-mermaid-sri="{{ mermaid.sri }}"{% endif %}{% endif %}>
+<body{% if side %} class="has-side"{% endif %} data-root="{{ root }}" data-v="{{ asset_v }}"{% if mermaid %} data-mermaid="{{ mermaid.src if mermaid.sri else root ~ mermaid.src }}"{% if mermaid.sri %} data-mermaid-sri="{{ mermaid.sri }}"{% endif %}{% endif %}>
 <header class="top">
   <div class="wrap top-inner">
     <a class="brand" href="{{ root }}index.html">{{ cfg.title }}</a>
@@ -70,8 +71,13 @@
   </div>
 </div>
 {% endif %}
-<main class="wrap">
-{% block content %}{% endblock %}
+<main class="wrap{% if side %} with-side{% endif %}">
+{% if side %}<nav class="side-tree js-only" aria-label="{{ side.label }}" data-module="{{ side.module }}" data-kind="{{ side.kind }}" data-current="{{ side.current }}">
+  <p class="side-tree-head"><a href="{{ root }}{{ side.href }}">{{ side.title }}</a> <span class="muted small">{{ side.kind }}</span></p>
+</nav>
+<div class="main-col">
+{% endif %}{% block content %}{% endblock %}{% if side %}
+</div>{% endif %}
 </main>
 <footer class="wrap foot">
   {% if page_version is defined %}{# an entity page: its own version, so an unchanged page stays the same from build to build #}
