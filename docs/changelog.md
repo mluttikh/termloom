@@ -99,6 +99,9 @@ when they do.
 
 ### Fixed
 
+- In the editor's **Your changes** window, when your changes are in review, the *Close* button no longer covers
+  the message for experts and the *Copy message* button. In any window that scrolls, the buttons at its foot now
+  stay at the bottom edge, with a line above them.
 - The count of open feedback beside a term in the editor's tree is orange again, as meant; it showed grey.
 - **Dark mode is readable again.** In the editor, field errors and warnings, the list of problems, the notice
   under the top bar (*Changes are saved to the files in your project folder*), table rows that changed or

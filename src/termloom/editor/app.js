@@ -5284,7 +5284,7 @@ async function showChanges() {
         h("h3", {}, "Ask experts to review"),
         h("p", { class: "small" }, "Send people who know the subject the page with your changes. They can say what they think without a GitHub account; their answers appear on the review."),
         h("textarea", { class: "ed-input", rows: 3, readonly: true }, message),
-        h("div", { class: "ed-actions" }, copy, h("a", { class: "ed-btn", href: changesPage, target: "_blank", rel: "noopener" }, "Open the page")));
+        h("div", { class: "ed-actions-inline" }, copy, h("a", { class: "ed-btn", href: changesPage, target: "_blank", rel: "noopener" }, "Open the page")));
     }
     parts.push(h("div", { class: "ed-actions" }, close));
   } else if (items.length) {

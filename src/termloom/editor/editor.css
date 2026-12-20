@@ -164,6 +164,11 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-table .ed-row-msg { color: var(--bad); font-size: var(--text-sm); }
 .ed-dialog { width: min(640px, calc(100vw - 32px)); padding: 20px 24px; }
 .ed-dialog::backdrop { background: var(--backdrop); }
+/* In a dialog, the last row of buttons is its footer: it stays at the bottom edge while the rest scrolls under
+   it, on the dialog's own colour with a line above. Other rows of buttons stay where they are. */
+.ed-dialog .ed-actions { position: static; background: none; }
+.ed-dialog > .ed-actions:last-child { position: sticky; bottom: -20px; margin: 16px -24px -20px; padding: 12px 24px; background: var(--card); border-top: 1px solid var(--line); z-index: 1; }
+.ed-dialog .ed-actions-inline { margin: 8px 0 4px; }
 .ed-dialog h2 { margin: 0 0 10px; font-size: var(--text-xl); }
 .ed-btn.ed-attention { animation: ed-attention 0.9s ease-in-out 2; }
 @keyframes ed-attention { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent); } }

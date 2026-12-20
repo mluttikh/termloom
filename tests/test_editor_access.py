@@ -85,3 +85,12 @@ def test_the_new_layout_is_a_choice_with_a_status_bar():
     guide = (ROOT / "docs" / "contributing" / "index.md").read_text(encoding="utf-8")
     assert "### Where things go" in guide
     assert "#where-things-go" in (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
+
+
+def test_a_dialog_has_one_footer_of_buttons():
+    """In a dialog only the last row of buttons stays at the bottom, on the dialog's own colour: two sticky rows
+    once covered the text of Your changes (in review) and each other."""
+    css = (EDITOR / "editor.css").read_text(encoding="utf-8")
+    assert ".ed-dialog .ed-actions { position: static; background: none; }" in css
+    assert re.search(r"\.ed-dialog > \.ed-actions:last-child \{[^}]*position: sticky;[^}]*background: var\(--card\)", css)
+    assert body("showChanges").count('class: "ed-actions" }') <= 1 + body("showChanges").count("} else")  # one per way through
