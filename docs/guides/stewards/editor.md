@@ -692,6 +692,14 @@ names), on *How to use* (scope, usage rules) and on *Examples* opens just that p
 it was, and **All fields** opens the whole form. A term's other definitions and its other languages are in the
 whole form.
 
+**Essentials or Full.** Under *Your work* on the Workspace, **View** switches between **Full** (every field and
+action, the start) and **Essentials**, which shows what most people need to describe a term: its name and
+definition, connections, how to use it, examples and status. Essentials keeps *In the ontology*, *Used by*,
+*Technical details* and the module field out of the way, unless they hold something for the term. Merge, moving
+a branch, changing the identifier and deleting stay in **More actions**, marked *Full view*, and say where to
+find them. **What's hidden** lists all of it. ⌘K finds every action in both views, and the choice is yours,
+kept in this browser; the editor never switches it for you.
+
 The **Workspace** becomes an **Inbox**: what needs you, in fixed sections, and why each item is there.
 
 - **Needs your decision**: proposals you were asked to review, and those that change a module you look after

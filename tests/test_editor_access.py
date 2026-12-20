@@ -160,6 +160,21 @@ def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
     assert "editor.save ? editor.save()" in APP and "editor.inline) return;" in body("updateFormState")
 
 
+def test_essentials_is_a_choice_that_says_what_it_hides():
+    """Essentials or Full (new layout, Full by default) is each person's choice; Essentials hides only what
+    ESSENTIALS_HIDES lists (What's hidden shows the same list), keeps a part that holds something, marks the
+    structural actions instead of leaving them out, and the palette keeps them all."""
+    assert 'localStorage.getItem(VIEW_KEY) === "essentials"' in APP and "isShell() &&" in APP.split("const essentials = ")[1].split("\n")[0]
+    assert "ESSENTIALS_HIDES" in body("essentialsForm") and "ESSENTIALS_HIDES" in body("whatsHidden")
+    assert "holds[title]" in body("essentialsForm")
+    actions = body("termActions")
+    assert "fullOnly(what)" in actions and "· Full view" in actions
+    assert "viewSwitch()" in body("renderInbox")
+    palette = body("actions")
+    for action in ("askMerge", "askRename", "askDelete", "What's hidden in Essentials"):
+        assert action in palette, action
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""

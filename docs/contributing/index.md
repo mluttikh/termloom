@@ -136,6 +136,10 @@ places, less clearly.
 | **Palette** (⌘K) | Everything, including what has no button | — |
 | **Inbox** (the Workspace, new layout) | Asks of people that need someone's decision, fix or answer, each with why it's there; the checks' findings as Suggestions, a card per kind | Each finding as an item of its own; counts of findings on the Workspace button (it counts only the asks of people) |
 
+A new field or action also says whether **Essentials** shows it. Most do; one that is about the ontology, the
+files or the structure of the vocabulary goes in `ESSENTIALS_HIDES` (`app.js`), which is what *What's hidden*
+lists, and an action is marked *Full view* in Essentials rather than left out.
+
 A problem with a field is said beside the field; a message that must be answered is a notice at the top of the
 content; a short confirmation (with Undo) is a toast. `scripts/screens.py --check` runs a trunk test on every
 editor screen, in both layouts: the vocabulary's name, the page's title, where you are and search are in view.

@@ -732,3 +732,9 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-part-edit-actions { display: flex; align-items: center; gap: 8px; }
 .ed-part-edit textarea { width: 100%; }
 .ed-part-edit .ed-field { margin: 0; }
+/* Essentials or Full view (viewSwitch, whatsHidden, essentialsForm). */
+.ed-view-switch .ed-tabs { display: inline-flex; }
+.ed-view-switch p { margin: 6px 0 0; }
+.ed-hidden-list dt { font-weight: 600; margin-top: 10px; }
+.ed-hidden-list dd { margin: 2px 0 0; color: var(--muted); }
+.ed-ess-line { margin: 8px 0; }
