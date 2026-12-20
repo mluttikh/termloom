@@ -219,3 +219,19 @@ def test_memory_is_given_back_only_between_calls():
         assert not m.v8.released.wait(0.2)
     t.join(2)
     assert m.v8.released.is_set()
+
+
+def test_the_editor_starts_the_engines_its_requests_use_before_it_answers():
+    """Not in a request's thread: starting V8 there crashed termloom edit now and then."""
+    import re
+
+    from termloom import editing
+
+    used = set()
+    for name in ("articles.py", "pipeline.py", "ai.py"):
+        text = (Path(editing.__file__).parent / name).read_text(encoding="utf-8")
+        used |= set(re.findall(r'module\("([a-z]+)"\)', text))
+    assert used <= set(editing.ENGINES), used - set(editing.ENGINES)
+    source = Path(editing.__file__).read_text(encoding="utf-8")
+    serve = source[source.index("def serve("):]
+    assert serve.index("start_engines()") < serve.index("serve_forever()")

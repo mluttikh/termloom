@@ -725,7 +725,21 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
+#: The checks engine's parts the server's requests use (articles, questions; writing and usage for AI drafts).
+ENGINES = ("articles", "questions", "writing", "usage")
+
+
+def start_engines() -> None:
+    """Start the engine's parts before the server answers: a V8 engine started in a request's thread, while the
+    server ran, crashed the process now and then (on Linux). Each takes a few hundredths of a second."""
+    from . import engine
+
+    for name in ENGINES:
+        engine.module(name)
+
+
 def serve(config: Config, port: int = 8001, open_browser: bool = True, term: str = "") -> None:
+    start_engines()
     editor = LocalEditor(config)
     server = Server(("127.0.0.1", port), make_handler(editor, port))
     url = f"http://127.0.0.1:{port}/edit/" + (f"#term={term}" if term else "")
