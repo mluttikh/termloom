@@ -477,12 +477,15 @@ function feedbackSection(iriValue) {
   const list = (feedback && feedback.get(iriValue)) || [];
   if (!list.length) return null;
   return h("section", { class: "ed-section ed-feedback" },
-    h("h3", {}, `Open feedback (${list.length})`),
+    h("h3", {}, `Open feedback (${list.length})`), ...feedbackList(list));
+}
+function feedbackList(list) {
+  return [
     h("ul", {}, list.map((f) => h("li", {},
       h("span", { class: "ed-tag" }, FEEDBACK_KINDS[f.kind] || "Feedback"), f.ai ? [" ", h("span", { class: "ed-tag ai", title: "Drafted by AI; not checked by a person yet" }, "AI")] : null, " ",
       h("a", { href: f.url, target: "_blank", rel: "noopener" }, f.title.replace(/^\[[^\]]*\]\s*/, "")),
       h("span", { class: "muted small" }, ` · ${day(f.created)}${f.comments ? ` · ${f.comments} ${f.comments === 1 ? "reply" : "replies"}` : ""}`)))),
-    h("p", { class: "small muted" }, "Change the form to act on it, then answer on GitHub. Submitted changes that mention “Closes #n” close it when they are accepted."));
+    h("p", { class: "small muted" }, "Change the form to act on it, then answer on GitHub. Submitted changes that mention “Closes #n” close it when they are accepted.")];
 }
 
 /** The number of open feedback items, as a badge for the trees. */
@@ -506,19 +509,103 @@ function feedbackBadge(iriValue) {
 function historySection(path) {
   if (!B || !B.history || !path) return null;
   const list = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
-  const box = h("details", { class: "ed-section ed-history", ontoggle: async (e) => {
+  const box = h("details", { class: "ed-section ed-history", ontoggle: (e) => {
     if (!e.target.open || box.dataset.loaded) return;
     box.dataset.loaded = "1";
-    try {
-      const commits = await B.history(path);
-      if (commits.length) list.innerHTML = historyHtml(commits).replace("<h2>History</h2>", ""); // as on the website
-      else list.replaceChildren(h("p", { class: "muted small" }, "No earlier changes."));
-    } catch (err) {
-      list.replaceChildren(h("p", { class: "muted small" }, `Could not read the history. ${plainError(err)}`));
-    }
+    loadHistory(path, list);
   } }, h("summary", {}, "History"), list);
   return box;
 }
+async function loadHistory(path, list) {
+  try {
+    const commits = await B.history(path);
+    if (commits.length) list.innerHTML = historyHtml(commits).replace("<h2>History</h2>", ""); // as on the website
+    else list.replaceChildren(h("p", { class: "muted small" }, "No earlier changes."));
+  } catch (err) {
+    list.replaceChildren(h("p", { class: "muted small" }, `Could not read the history. ${plainError(err)}`));
+  }
+}
+
+// -- the inspector (the new layout) -------------------------------------------------------------------
+
+const INSPECTOR_KEY = "termloom.editor.inspector";
+let inspectorTab = "checks";
+let proposalsCache = null; // { at, list }: the open proposals with their files, read at most every 5 minutes
+
+/** Beside a term, class or individual in the new layout: what is about it rather than part of it (its checks,
+ * open feedback, proposals and history), so the page holds only the item. Closed, it is a narrow strip that
+ * opens it again; open or closed is kept in this browser. Elsewhere it isn't shown. */
+function renderInspector(v, path) {
+  const box = $("#ed-inspector");
+  const show = isShell() && !!v;
+  const was = !box.hidden;
+  box.hidden = !show;
+  document.body.classList.toggle("ed-has-inspector", show);
+  if (show !== was) window.dispatchEvent(new Event("resize"));
+  if (!show) return;
+  let closed = false;
+  try { closed = localStorage.getItem(INSPECTOR_KEY) === "closed"; } catch { /* private mode */ }
+  document.body.classList.toggle("ed-inspector-closed", closed);
+  const toggle = (open) => {
+    try { if (open) localStorage.removeItem(INSPECTOR_KEY); else localStorage.setItem(INSPECTOR_KEY, "closed"); } catch { /* private mode */ }
+    renderInspector(v, path);
+    box.querySelector("button")?.focus();
+  };
+  if (closed) {
+    box.replaceChildren(h("button", { type: "button", class: "ed-insp-open", "aria-expanded": "false", onclick: () => toggle(true) }, "Checks, feedback and history"));
+    return;
+  }
+  const open = (feedback && feedback.get(v)) || [];
+  const tabs = [["checks", "Checks"], ["feedback", open.length ? `Feedback (${open.length})` : "Feedback"],
+    B && B.proposals ? ["proposals", "Proposals"] : null, B && B.history && path ? ["history", "History"] : null].filter(Boolean);
+  if (!tabs.some(([k]) => k === inspectorTab)) inspectorTab = "checks";
+  const panel = h("div", { class: "ed-insp-body" });
+  box.replaceChildren(h("div", { class: "ed-insp-head" },
+    h("div", { class: "ed-tabs", role: "group", "aria-label": "Show" }, tabs.map(([k, label]) => h("button", { type: "button", class: k === inspectorTab ? "on" : "",
+      "aria-pressed": String(k === inspectorTab), onclick: () => { inspectorTab = k; renderInspector(v, path); } }, label))),
+    h("button", { type: "button", class: "ed-btn link small", "aria-expanded": "true", title: "Hide this panel", onclick: () => toggle(false) }, "Hide")), panel);
+  if (inspectorTab === "checks") inspectChecks(panel, v);
+  else if (inspectorTab === "feedback") panel.replaceChildren(...(open.length ? feedbackList(open)
+    : [h("p", {}, "No open feedback."), h("p", { class: "muted small" }, "What people ask or suggest about it on the website shows here.")]));
+  else if (inspectorTab === "proposals") inspectProposals(panel, path);
+  else { panel.replaceChildren(h("p", { class: "muted small" }, "Loading…")); loadHistory(path, panel); }
+}
+
+const SEVERITY_WORD = { error: "Error", warning: "Warning", info: "Suggestion" };
+function inspectChecks(panel, v) {
+  panel.replaceChildren(h("p", { class: "muted small" }, "Checking…"));
+  const at = V.version;
+  projectChecks().then((r) => {
+    if (!panel.isConnected || at !== V.version) return;
+    if (!r) { panel.replaceChildren(h("p", { class: "muted small" }, "The checks could not run in this browser.")); return; }
+    const rank = { error: 0, warning: 1, info: 2 };
+    const found = r.issues.filter((i) => i.focus === v).sort((a, b) => (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9));
+    panel.replaceChildren(found.length
+      ? h("ul", { class: "ed-insp-list" }, found.map((i) => h("li", {}, h("span", { class: `ed-sev ${i.severity}` }, SEVERITY_WORD[i.severity] || i.severity), " ", i.message)))
+      : h("p", {}, "No problems found."),
+    h("p", { class: "muted small" }, "What termloom validate finds in the files as they are now, with your saved changes. A problem with a field you are filling in is said beside the field."));
+  });
+}
+
+async function inspectProposals(panel, path) {
+  panel.replaceChildren(h("p", { class: "muted small" }, "Looking for proposals…"));
+  try {
+    if (!proposalsCache || Date.now() - proposalsCache.at > 5 * 60 * 1000) proposalsCache = { at: Date.now(), list: await B.proposals() };
+    if (!panel.isConnected) return;
+    const touching = proposalsCache.list.filter((p) => p.files.includes(path));
+    panel.replaceChildren(touching.length
+      ? h("ul", { class: "ed-insp-list" }, touching.map((p) => h("li", {}, h("a", { href: `#review=${p.number}` }, p.title),
+        h("span", { class: "muted small" }, ` · #${p.number}${p.author ? ` by @${p.author}` : ""}${p.draft ? " · draft" : ""}`))))
+      : h("p", {}, "No open proposal changes it."),
+    h("p", { class: "muted small" }, "Proposed changes to its file that wait for a review. The Review room shows them in full."));
+  } catch (err) {
+    proposalsCache = null;
+    if (panel.isConnected) panel.replaceChildren(h("p", { class: "muted small" }, `Could not read the proposals. ${plainError(err)}`));
+  }
+}
+
+/** Feedback and history are in the inspector in the new layout, on the page in the old one. */
+const onPage = (el) => (isShell() ? null : el);
 
 // -- routing ----------------------------------------------------------------------------------------
 
@@ -604,6 +691,7 @@ function route() {
   lastHash = hash;
   $("#ed-sb-save").textContent = "";
   queueMicrotask(statusChecks); // once the page has set the module
+  if (!/(?:^|&)(?:term|class|individual)=/.test(hash)) renderInspector(null);
   // key=value pairs; a bare key ("&edit") has the value "".
   const params = Object.fromEntries(hash.split("&").filter(Boolean).map((kv) => { const [k, v = ""] = kv.split("=").map(decodeURIComponent); return [k, v]; }));
   editor = null;
@@ -735,10 +823,11 @@ function renderPage(v) {
     moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))] : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
     h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website", icon("external-link", { end: true })),
     !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
-  const history = historySection(d.path); // before the technical details, as on the website
+  const history = onPage(historySection(d.path)); // before the technical details, as on the website
   const expert = article.querySelector("details.expert");
   if (history && expert) expert.before(history);
-  $("#ed-content").replaceChildren(bar, feedbackSection(v) || "", article);
+  $("#ed-content").replaceChildren(bar, onPage(feedbackSection(v)) || "", article);
+  renderInspector(v, d.path);
 }
 /** A "More actions" menu: the actions not needed every time, out of the way, with the one that destroys
  * something set apart at the end. items: [{label, run, danger}] (null entries are left out). */
@@ -2313,6 +2402,7 @@ function markDirty() {
 
 function renderForm() {
   const { form } = editor;
+  renderInspector(form.isNew ? null : form.iri, editor.file.path);
   const lang = S.defaultLanguage;
   const ro = editor.readOnly;
   const name = form.labels[lang] || "";
@@ -2437,7 +2527,7 @@ function renderForm() {
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view]),
     added,
     liveSummary(),
-    form.isNew ? null : feedbackSection(form.iri),
+    form.isNew ? null : onPage(feedbackSection(form.iri)),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
       extras("labels", lang),
@@ -2505,7 +2595,7 @@ function renderForm() {
         chipList(form.experts ||= [], { ro, label: "Experts", placeholder: "@name, then Enter", split: /[;,\n]+/,
           tidy: (v) => { const iri = expertIri(v, S.githubWeb); return iri ? expertHandle(iri, S.githubWeb) : ""; },
           invalid: "not a GitHub user or team (@name, @org/team), an e-mail address or a web page." }), "experts")),
-    form.isNew ? null : historySection(editor.file.path),
+    form.isNew ? null : onPage(historySection(editor.file.path)),
     keptSection(form, editor.file.triples || []),
     sourceBox,
     effectsBox(),
@@ -4397,6 +4487,7 @@ function openNewItem(moduleId, kind, opts) {
 function renderItemForm() {
   if (editor) editor.howMany = null; // made again by howManyField for a relationship
   const { form } = editor;
+  renderInspector(form.isNew ? null : form.iri, editor.file.path);
   const lang = S.defaultLanguage;
   const ro = editor.readOnly;
   const isClass = form.kind === "class";
@@ -4563,8 +4654,8 @@ function renderItemForm() {
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
     liveSummary(),
-    form.isNew ? null : feedbackSection(form.iri),
-    ...sections, form.isNew ? null : historySection(editor.file.path), sourceBox, effectsBox(), problems,
+    form.isNew ? null : onPage(feedbackSection(form.iri)),
+    ...sections, form.isNew ? null : onPage(historySection(editor.file.path)), sourceBox, effectsBox(), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, saveBtn,
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),

@@ -614,3 +614,23 @@ body.ed[data-layout="shell"][data-state] .ed-top { background: var(--card); bord
 body.ed[data-layout="shell"] .ed-toast { bottom: calc(20px + var(--statusbar)); }
 /* the save state is in the status bar: beside Save only for screen readers (it is read out there) */
 body.ed[data-layout="shell"] .ed-actions .ed-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The inspector, beside a term, class or individual (renderInspector): checks, feedback, proposals, history. */
+.ed-inspector[hidden] { display: none; }
+body.ed-has-inspector .ed-main { grid-template-columns: 300px minmax(0, 1fr) 320px; }
+body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300px minmax(0, 1fr) 40px; }
+.ed-inspector { position: sticky; top: 49px; height: calc(100vh - 49px - var(--statusbar, 0px)); overflow: auto; box-sizing: border-box; border-left: 1px solid var(--line); background: var(--card); padding: 14px 16px; font-size: var(--text-base); }
+.ed-insp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.ed-insp-head .ed-tabs { flex: 1; min-width: 0; }
+.ed-insp-head .ed-tabs button { padding: 5px 4px; font-size: var(--text-sm); white-space: nowrap; }
+.ed-insp-body > p { margin: 0 0 10px; }
+.ed-insp-body ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.ed-insp-body li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ed-insp-body li:first-child { padding-top: 0; }
+.ed-insp-body .ed-sev { margin-right: 4px; }
+.ed-inspector:has(.ed-insp-open) { padding: 0; }
+.ed-insp-open { writing-mode: vertical-rl; width: 100%; height: 100%; padding: 16px 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--text-sm); text-align: start; cursor: pointer; }
+.ed-insp-open:hover { color: var(--accent); background: var(--soft); }
+/* the form's sections as a list under the title: the column beside it is the inspector's now */
+body.ed[data-layout="shell"] .ed-content.with-index { display: block; }
+body.ed[data-layout="shell"] .ed-content > .ed-index { display: none; }
+body.ed[data-layout="shell"] .ed-index-mini { display: flex; }

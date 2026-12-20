@@ -72,6 +72,12 @@ def test_the_new_layout_is_a_choice_with_a_status_bar():
     assert "Try the new layout" in app and "Go back to the old layout" in app
     css = (EDITOR / "editor.css").read_text(encoding="utf-8")
     assert 'body.ed[data-layout="shell"]' in css and ".ed-statusbar[hidden] { display: none; }" in css
+    # the inspector: beside a term, class or individual; feedback and history leave the page for it
+    assert 'id="ed-inspector"' in index
+    for name in ("renderPage", "renderForm", "renderItemForm"):
+        assert "renderInspector(" in body(name), name
+    assert "feedbackSection(" not in APP.replace("onPage(feedbackSection(", "").replace("function feedbackSection(", "")
+    assert "historySection(" not in APP.replace("onPage(historySection(", "").replace("function historySection(", "")
     guide = (ROOT / "docs" / "contributing" / "index.md").read_text(encoding="utf-8")
     assert "### Where things go" in guide
     assert "#where-things-go" in (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")

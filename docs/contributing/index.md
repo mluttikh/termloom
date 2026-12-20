@@ -131,7 +131,7 @@ places, less clearly.
 | **Navigator** (left) | The module, one switch between Terms, Ontology and Articles, the filter, the tree, *+ New* | Views of a module (they belong in its header) |
 | **Content header** | Where you are (the path down), the title, its status, a view switch where there are views, at most three actions and *More actions* | A fourth button: it goes in *More actions* |
 | **Content** | One thing: a term, class, article, module, view or the Workspace | What's about the thing rather than the thing (checks, feedback, history: the inspector) |
-| **Inspector** (right, coming) | About the open item: its checks, open feedback, history, proposals | Anything you need to finish a task |
+| **Inspector** (right, new layout) | About the open term, class or individual: its checks, open feedback, proposals and history | Anything you need to finish a task |
 | **Status bar** (bottom, new layout) | Where your changes are, the save state, the module's problems, progress of slow steps | Messages that need an answer (those go beside what they're about) |
 | **Palette** (⌘K) | Everything, including what has no button | — |
 

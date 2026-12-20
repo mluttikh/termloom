@@ -638,8 +638,17 @@ same way takes you back.
 
 So far it adds a **status bar** at the bottom of the window. On the left it says where your changes are (*Your
 files*, *Draft · 3 changes* or *In review*), in the middle whether the open form is saved (*Unsaved changes*,
-*Saved 14:02*), and on the right how many problems the module has, as a link to them. More parts follow: a
-panel on the right with a term's checks, feedback and history, and a quieter sidebar.
+*Saved 14:02*), and on the right how many problems the module has, as a link to them.
+
+Beside a term, class or individual, a **panel on the right** holds what is about it rather than part of it:
+
+- **Checks**: the problems the checks find in it (as `termloom validate` does), with your saved changes.
+- **Feedback**: what people asked or suggested about it on the website, with links to answer.
+- **Proposals** (on GitHub): proposed changes to it that wait for a review, linking to the Review room.
+- **History**: the earlier changes to its file.
+
+So the page itself holds only the term. **Hide** folds the panel into a narrow strip at the right edge; click
+the strip to open it again. The editor remembers which you chose. A quieter sidebar follows.
 
 ## Undo saved changes
 

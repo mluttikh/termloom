@@ -9,7 +9,9 @@ when they do.
 
 - **A new layout to try in the editor** (a preview): **Try the new layout** at the bottom of the Workspace, or
   ⌘K and "layout". It gives everything a fixed place, starting with a **status bar** at the bottom: where your
-  changes are, whether the open form is saved, and how many problems the module has, as a link to them. The
+  changes are, whether the open form is saved, and how many problems the module has, as a link to them. Beside
+  a term, class or individual, a panel on the right holds its checks, open feedback, proposals and history,
+  so the page holds only the term; it folds away into a strip. The
   contributors' guide says which place is for what (*Where things go*), and the page check makes sure every
   editor screen shows the vocabulary's name, the page's title, where you are and search.
 - **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,
