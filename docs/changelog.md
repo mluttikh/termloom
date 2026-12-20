@@ -12,7 +12,8 @@ when they do.
   changes are, whether the open form is saved, and how many problems the module has, as a link to them. Beside
   a term, class or individual, a panel on the right holds its checks, open feedback, proposals and history,
   so the page holds only the term; it folds away into a strip. The sidebar is quieter, with the module's name
-  at the top as a switcher you can type in, which helps with many modules. The
+  at the top as a switcher you can type in, which helps with many modules; its *Table view*, *Board* and *Map*
+  buttons are in the module's head instead. The
   contributors' guide says which place is for what (*Where things go*), and the page check makes sure every
   editor screen shows the vocabulary's name, the page's title, where you are and search.
 - **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,
@@ -39,6 +40,10 @@ when they do.
 
 ### Changed
 
+- **A module's views share one head.** Its overview, table, board and map show the module's name, then
+  **Overview · Table · Board · Map** just above what they show, with **+ New term** and one **More actions**
+  menu: *Match with other vocabularies*, *Find and replace…*, *Download for Excel*, *Download as CSV*, *Import a
+  spreadsheet…* and the patterns. The row of six buttons on the module's page and the *Back* links are gone.
 - **One file for the look.** The colours, radii, shadows and fonts of the website and the editor come from
   one design-token file, `src/termloom/design/tokens.tokens.json`; the website has a new `assets/tokens.css`
   that its pages load before `style.css`.

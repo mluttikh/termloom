@@ -10,7 +10,7 @@ other.
 Use any of these. They give the same file.
 
 - **Website:** on a module's page, *Download the terms for Excel*. Experts can download it themselves.
-- **Editor:** on a module's page or in the table view, *Download for Excel* (or *as CSV*). On the
+- **Editor:** under *More actions* on any of a module's views, *Download for Excel* (or *Download as CSV*). On the
   website, this includes the changes in your draft.
 - **Command line:** `termloom export-sheet --module beans` writes `beans.xlsx`. Use `-o beans.csv`
   for CSV, and leave out `--module` for every module in one sheet (it then gets a `module` column).
@@ -56,7 +56,7 @@ its `status`. Moving a term to another module is done in the [editor](editor.md#
 
 ## Import it
 
-- **Editor:** *Import a spreadsheet…* on the module's page. The editor lists what will change, and
+- **Editor:** *Import a spreadsheet…* under *More actions* on any of a module's views. The editor lists what will change, and
   saves it as one change in your draft. Submit it for review as usual. On your computer
   (`termloom edit`), it writes the files.
 - **Command line:**

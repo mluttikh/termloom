@@ -347,7 +347,7 @@ buttons, headings, messages and the guides; `tests/test_words.py` fails when an 
 | Say | Not |
 | --- | --- |
 | Other names (a term's synonyms) | Also called, Synonyms (in headings) |
-| Table view | Table of all terms |
+| Table view (a module's *Table*, beside *Overview*, *Board* and *Map*) | Table of all terms |
 | Board | Board by status |
 | Match with other vocabularies | Map to another vocabulary |
 | Map (of the terms or of the classes) | Graph of the classes |

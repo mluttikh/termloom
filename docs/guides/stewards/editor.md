@@ -162,6 +162,21 @@ last (kept in your browser; the command palette offers them too) and its
 modules; a module's page says what it still needs for its next stage. The last card under the modules
 starts a [new module](#add-a-module).
 
+## A module's views
+
+A module has four views, with the same head: its name, then **Overview · Table · Board · Map** just above
+what they show.
+
+- **Overview**: its stage and what it still needs for the next one, its guidance, whether it is ready for data
+  and AI, and its spreadsheet.
+- **Table**: every term in a row, to change several at once.
+- **Board**: the terms in a column per status (see [Many terms at once](#many-terms-at-once)).
+- **Map**: the terms (or classes) as a picture, from general to specific.
+
+On the right of the head, **+ New term** adds a term, and **More actions** has the rest: *Match with other
+vocabularies*, *Find and replace…*, *Download for Excel*, *Download as CSV*, *Import a spreadsheet…* and a
+*New from a pattern* for each [pattern](#many-terms-at-once) the project has.
+
 ## Find and filter
 
 **Find and filter** (the last line of a search, a Workspace queue, or *Find and filter* in ⌘K) lists
@@ -550,7 +565,7 @@ on. Two tools help find them.
   also searches Wikidata or a Skosmos vocabulary. Each result can be used as a starting definition,
   or added as a *Same as* link. Outside services are off unless the project's `ontology.yaml` lists
   them. When they are on, the editor says what it sends before you click.
-- **Match with other vocabularies**, on a module's page, lists every term with its links and, next to
+- **Match with other vocabularies**, under a module's *More actions*, lists every term with its links and, next to
   it, similar names in the vocabulary you compare with. Mark a suggestion as *Same*, *Close* or
   *Broader*, or remove a link with ×. Save once for all of them. For outside services, *Find* looks
   up one term, and *Find all terms without links* looks up the rest.
@@ -566,7 +581,7 @@ it before saving. Feedback drafted by AI is tagged *AI* under *Open feedback*.
 
 These are each saved as one change, so reviewers see them together.
 
-- **Board.** *Board* (in the sidebar or on a module's page) shows the module's terms in a column
+- **Board.** A module's *Board* view (also in the sidebar) shows the module's terms in a column
   per status. Drag a term to another column, or choose its status on the card, to change it. Use it
   to approve a batch of drafts after a review.
 
@@ -579,7 +594,7 @@ These are each saved as one change, so reviewers see them together.
   points to the kept term. Copy anything worth keeping from its definition first.
 - **Move with its narrower terms…** under a term's *More actions*: moves the term and all its narrower terms in the
   module to another module, keeping their identifiers.
-- **Find and replace…** on a module's page: in names, other names or definitions, with a preview
+- **Find and replace…** under a module's *More actions*: in names, other names or definitions, with a preview
   of every change. By default a renamed term keeps its old name as another name, so people still
   find it. Replacements follow the capitals of what was found (*Shipment* → *Consignment*).
 - **Work in a spreadsheet:** download a module for Excel and import changed sheets. See

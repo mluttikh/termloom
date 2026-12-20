@@ -659,3 +659,14 @@ body.ed[data-layout="shell"] .ed-side { background: var(--bg); }
 /* Read mode in the new layout: where you are on the left, the actions on the right, in one row */
 .ed-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ed-page-head > .crumbs { flex: 1 1 auto; min-width: 0; margin: 0; }
+/* The head of a module's views (moduleHead): name, a line under it, the views, + New term and More actions. */
+.ed-mod-head { margin-bottom: 20px; }
+.ed-mod-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; border-bottom: 1px solid var(--line); }
+.ed-mod-bar > .ed-btn, .ed-mod-bar > .ed-menu { margin-bottom: 6px; }
+.ed-views { display: flex; gap: 2px; padding: 0; margin-left: -12px; } /* the first view's name under the module's */
+.ed-views a { padding: 6px 12px 8px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; }
+.ed-views a:hover { color: var(--ink); border-bottom-color: var(--control-line); text-decoration: none; }
+.ed-views a.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+/* the new layout: the views are in the module's head, so not in the sidebar too */
+body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, body.ed[data-layout="shell"] #ed-map { display: none; }
+.ed-mod-bar .ed-menu-list { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; } /* in a head at the right edge: down and leftwards */

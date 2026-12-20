@@ -1098,6 +1098,40 @@ function aiReadinessSection(id, ai) {
 }
 
 /** A module's page: its stage, what the editor offers at that stage, and what it needs for the next one. */
+/** The head of every view of a module (its overview, table, board and map): its name, a line under it, the
+ * views to switch between (just above what they show), + New term and More actions with the rest of what
+ * can be done to the module. One place for each, so the sidebar and the pages need no rows of buttons. */
+const MODULE_VIEWS = [["module", "Overview"], ["table", "Table"], ["board", "Board"], ["map", "Map"]];
+function moduleHead(id, view, sub = null) {
+  const m = moduleOf(id);
+  const href = (k) => `#${k}=${encodeURIComponent(id)}${k === "map" && side === "ontology" ? "&classes" : ""}`;
+  return h("header", { class: "ed-mod-head" },
+    h("h1", {}, m.title || id),
+    sub ? h("p", { class: "ed-sub" }, sub) : null,
+    h("div", { class: "ed-mod-bar" },
+      h("nav", { class: "ed-views", "aria-label": `Views of ${m.title || id}` }, MODULE_VIEWS.map(([k, label]) =>
+        h("a", { href: href(k), class: k === view ? "on" : null, "aria-current": k === view ? "page" : null }, label))),
+      h("span", { class: "ed-spacer" }),
+      canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => quickAdd({ module: id }) }, "+ New term") : null,
+      moreMenu(moduleActions(id))));
+}
+/** What can be done to a module besides adding a term: More actions in its head (and the palette has them too). */
+function moduleActions(id) {
+  const importSheet = () => {
+    const pick = () => $("#ed-content .ed-sheet input[type=file]")?.click();
+    if (lastHash === `module=${id}`) pick(); else { go(`module=${id}`); setTimeout(pick, 50); }
+  };
+  return [
+    { label: "Match with other vocabularies", run: () => go(`mapping=${id}`) },
+    canWrite ? { label: "Find and replace…", run: () => askReplace(id) } : null,
+    { label: "Download for Excel", run: () => download(`${id}.xlsx`, writeXlsx(exportSheet(V, [id]), columnHelp(S)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") },
+    { label: "Download as CSV", run: () => download(`${id}.csv`, toCsv(exportSheet(V, [id])), "text/csv;charset=utf-8") },
+    canWrite ? { label: "Import a spreadsheet…", run: importSheet } : null,
+    ...(canWrite ? [...patterns.values()].filter((x) => x.pattern && (x.pattern.creates === "term" || hasOntology(id)))
+      .map(({ pattern: pt }) => ({ label: `New from a pattern: ${pt.title}`, run: () => go(`pattern=${encodeURIComponent(pt.id)}&in=${id}`) })) : []),
+  ];
+}
+
 function renderModule(id) {
   const m = moduleOf(id);
   if (!m.id) return renderWelcome();
@@ -1115,9 +1149,8 @@ function renderModule(id) {
   };
   const n = [...V.terms.values()].filter((t) => t.module === id).length;
   const parts = [
-    h("h1", {}, m.title),
-    h("p", { class: "ed-sub" }, `${n} terms${O.classes(id).length ? `, ${O.classes(id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""} · `,
-      h("a", { href: `${S.siteUrl || "../"}m/${encodeURIComponent(id)}/progress.html`, target: "_blank", rel: "noopener" }, "How far it is, on the website")),
+    moduleHead(id, "module", [`${n} terms${O.classes(id).length ? `, ${O.classes(id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""} · `,
+      h("a", { href: `${S.siteUrl || "../"}m/${encodeURIComponent(id)}/progress.html`, target: "_blank", rel: "noopener" }, "How far it is, on the website")]),
     h("ol", { class: "ladder", "aria-label": `Stage: ${m.stageLabel || m.stage}` }, keys.map((k, i) =>
       h("li", { class: i < at ? "done" : i === at ? "current" : null }, stages[k]))),
     h("p", {}, `This module is a `, h("strong", {}, (m.stageLabel || m.stage || "").toLowerCase()), `. The forms offer ${offers[m.stage] || offers.ontology}; fields of later stages appear when a term already uses them.`),
@@ -1148,15 +1181,8 @@ function renderModule(id) {
     if (lastHash !== hereAi || !aiBox.isConnected) return;
     aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : cantCheck("Readiness for data and AI", "termloom readiness --ai"));
   });
-  parts.push(h("div", { class: "ed-actions" },
-    canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => quickAdd({ module: id }) }, "+ New term") : null,
-    h("button", { class: "ed-btn", type: "button", onclick: () => go(`table=${id}`) }, "Table view"),
-    h("button", { class: "ed-btn", type: "button", onclick: () => go(`board=${id}`) }, "Board"),
-    h("button", { class: "ed-btn", type: "button", onclick: () => go(`mapping=${id}`) }, "Match with other vocabularies"),
-    hasOntology(id) ? h("button", { class: "ed-btn", type: "button", onclick: () => go(`onto=${id}`) }, "Ontology") : null,
-    canWrite ? h("button", { class: "ed-btn", type: "button", onclick: () => askReplace(id) }, "Find and replace…") : null),
-    sheetSection(id), patternSection(id));
-  parts.splice(4, 0, guidanceSection(id));
+  parts.push(sheetSection(id), patternSection(id));
+  parts.splice(3, 0, guidanceSection(id));
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" }, ...parts));
 }
 
@@ -3563,9 +3589,7 @@ function renderTable(moduleId) {
 
   editor = null;
   $("#ed-content").replaceChildren(
-    h("h1", {}, `${m.title}: all terms`),
-    h("p", { class: "ed-sub" }, "Edit several terms at once. Separate several synonyms or broader terms with semicolons. ",
-      h("a", { href: `#module=${moduleId}` }, "Back")),
+    moduleHead(moduleId, "table", "Edit several terms at once. Separate several synonyms or broader terms with semicolons."),
     datalist,
     h("div", { class: "ed-table-wrap" }, h("table", { class: "ed-table" },
       h("thead", {}, h("tr", {}, ["Name", "Other names", "Definition", "Broader term", "Status"].map((x) => h("th", {}, x)))), tbody)),
@@ -4081,9 +4105,7 @@ function renderBoard(moduleId) {
     return h("div", {}, ul, more);
   };
   $("#ed-content").replaceChildren(
-    h("h1", {}, `${m.title}: by status`),
-    h("p", { class: "ed-sub" }, canWrite ? "Drag a term to another column, or choose its status on the card, to change it. Each change is saved at once. " : "",
-      h("a", { href: `#module=${moduleId}` }, "Back")),
+    moduleHead(moduleId, "board", canWrite ? "The terms by status. Drag a term to another column, or choose its status on the card, to change it; each change is saved at once." : "The terms by status."),
     h("div", { class: "ed-board" },
       statuses.map((k) => column(k, k[0].toUpperCase() + k.slice(1), terms.filter((i) => V.terms.get(i).status === k))),
       other.length ? column("", "No status", other) : null));
@@ -4438,7 +4460,7 @@ async function renderMap(moduleId, what, { at = "", colour = "", view: path = nu
   const hasClasses = O.classes().length > 0;
   $("#ed-content").replaceChildren(...[
     saved ? h("p", { class: "small muted" }, "Saved view · ", h("code", {}, path)) : null,
-    h("h1", {}, saved ? saved.title : "Map"),
+    !saved && moduleOf(moduleId).id ? moduleHead(moduleId, "map") : h("h1", {}, saved ? saved.title : "Map"),
     saved?.description ? h("p", { class: "ed-sub" }, saved.description) : null,
     h("p", { class: "ed-sub" }, `Every ${what === "terms" ? "term" : "class"} of the project: the modules on the left, then their top ones, and so on to the right; the taller a branch, the more is below it. Click one to zoom in, the one on the left to go back; select one to see its connections below. `,
       hasClasses ? h("a", { href: `#map=${encodeURIComponent(moduleId)}${other === "classes" ? "&classes" : ""}` }, `Show the ${other}`) : null),

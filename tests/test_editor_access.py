@@ -94,3 +94,15 @@ def test_a_dialog_has_one_footer_of_buttons():
     assert ".ed-dialog .ed-actions { position: static; background: none; }" in css
     assert re.search(r"\.ed-dialog > \.ed-actions:last-child \{[^}]*position: sticky;[^}]*background: var\(--card\)", css)
     assert body("showChanges").count('class: "ed-actions" }') <= 1 + body("showChanges").count("} else")  # one per way through
+
+
+def test_every_view_of_a_module_has_its_head():
+    """A module's overview, table, board and map share one head: the views to switch between, + New term and
+    More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""
+    for name, view in (("renderModule", '"module"'), ("renderTable", '"table"'), ("renderBoard", '"board"'), ("renderMap", '"map"')):
+        assert f"moduleHead(" in body(name) and view in body(name), name
+    assert '"Overview"], ["table", "Table"], ["board", "Board"], ["map", "Map"]' in APP
+    actions = body("moduleActions")
+    for label in ("Match with other vocabularies", "Find and replace…", "Download for Excel", "Import a spreadsheet…", "New from a pattern"):
+        assert label in actions, label
+    assert '"Table view")' not in body("renderModule") and '"Back")' not in body("renderBoard") + body("renderTable")
