@@ -59,6 +59,16 @@ const SCHEMA = new Set([RDF_TYPE, RDFS("subClassOf"), RDFS("subPropertyOf"), RDF
   NS.dcterms + "isReplacedBy", OWL("equivalentClass"), OWL("inverseOf")]);
 
 /** What kind `v` is: term, class, object, datatype, annotation, individual or external (null: unknown). */
+/** What a box's preview says: its status and definition ("" when it has none). */
+export function statusOf(V, O, k) {
+  return (V.terms.get(k) || O.items.get(k))?.status || "";
+}
+export function definitionOf(V, O, k) {
+  if (V.terms.has(k)) return V.terms.get(k).definition || "";
+  const d = O.items.get(k)?.definition;
+  return typeof d === "string" ? d : (d && (d[V.s.defaultLanguage] || Object.values(d)[0])) || "";
+}
+
 export function kindOf(V, O, v) {
   if (V.terms.has(v)) return "term";
   const item = O.items.get(v);
@@ -179,6 +189,8 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
     if (nodes.has(k)) return true;
     if (nodes.size >= max) { more++; return false; }
     const n = { key: k, kind: kind(k), name: name(k) };
+    const st = statusOf(V, O, k);
+    if (st && st !== "approved") n.status = st; // said in the box: a word and its border, never colour alone
     const d = changes && changes.get(k);
     if (d) n.diff = d;
     nodes.set(k, n);
@@ -282,8 +294,8 @@ const ROW = 92, GAP = 22, H = 34, CHAR = 6.9, PAD = 26, MAX_CHARS = 30;
 const shortName = (s) => (s.length > MAX_CHARS ? s.slice(0, MAX_CHARS - 1).trimEnd() + "…" : s);
 const widthOf = (n) => Math.max(84, Math.min(240, Math.round(shortName(n.name).length * CHAR + PAD)));
 const TALL = 46; // a box with a second line: how many narrower terms it has
-const heightOf = (n) => (n.below ? TALL : H);
-const belowText = (n) => `${n.below} narrower`;
+const heightOf = (n) => (n.below || n.status ? TALL : H);
+const belowText = (n) => [n.status, n.below ? `${n.below} narrower` : ""].filter(Boolean).join(" · ");
 
 const LABEL_CHAR = 6.1, MAX_LABEL = 34;
 const shortLabel = (s) => (s.length > MAX_LABEL ? s.slice(0, MAX_LABEL - 1).trimEnd() + "…" : s);
@@ -425,8 +437,7 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
   const out = [];
   out.push(`<svg class="lens" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" data-focus="${esc(model.focus)}">`);
   if (title) out.push(`<title>${esc(title)}</title>`);
-  out.push(`<defs><marker id="${id}-up" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 Z" class="lens-head-open"/></marker>`
-    + `<marker id="${id}-to" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="lens-head"/></marker></defs>`);
+  out.push(`<defs><marker id="${id}-to" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="lens-head"/></marker></defs>`);
   // Edges first, under the nodes.
   const labels = [];
   const pairs = new Map();
@@ -498,7 +509,8 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
       top = Math.min(top, a.y - lift - 16);
     }
     const up = HIERARCHY.has(e.rel);
-    const marker = up ? `url(#${id}-up)` : e.rel === "related" || e.rel === "disjoint" ? "" : `url(#${id}-to)`;
+    // The hierarchy has no arrowhead: broader is always above, so position says it (and the line stays quiet).
+    const marker = up || e.rel === "related" || e.rel === "disjoint" ? "" : `url(#${id}-to)`;
     out.push(`<path d="${d}" class="lens-e lens-${e.rel}${e.group ? " lens-to-group" : ""}${e.diff ? ` lens-${e.diff}` : ""}${e.context ? " lens-context" : ""}"${marker ? ` marker-end="${marker}"` : ""}/>`);
     const text = shortLabel(edgeText(e));
     if (text) {
@@ -518,13 +530,13 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
   for (const n of model.nodes) {
     const p = pos.get(n.key);
     const link = n.kind === "group" || n.diff === "removed" ? null : href(n.key);
-    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}${n.diff ? ` lens-d-${n.diff}` : ""}${n.context ? " lens-context" : ""}`;
+    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}${n.diff ? ` lens-d-${n.diff}` : ""}${n.context ? " lens-context" : ""}${n.status ? ` lens-s-${n.status}` : ""}`;
     const shape = n.kind === "class" || n.kind === "external" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="${p.h / 2}"/>`
       : n.kind === "individual" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="3" class="lens-ind"/>`
       : `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7"/>`;
-    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]}${n.context && n.kind !== "group" ? ", beside it" : ""})` : ""}${n.below ? `, ${belowText(n)}` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
-    const text = n.below
-      ? `<text x="${p.w / 2}" y="${p.h / 2 - 8}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text><text x="${p.w / 2}" y="${p.h / 2 + 10}" text-anchor="middle" dominant-baseline="central" class="lens-count">${esc(belowText(n))}</text>`
+    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]}${n.context && n.kind !== "group" ? ", beside it" : ""})` : ""}${n.below || n.status ? `, ${belowText(n)}` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
+    const text = n.below || n.status
+      ? `<text x="${p.w / 2}" y="${p.h / 2 - 8}" text-anchor="middle" dominant-baseline="central" class="lens-name">${esc(shortName(n.name))}</text><text x="${p.w / 2}" y="${p.h / 2 + 10}" text-anchor="middle" dominant-baseline="central" class="lens-count">${esc(belowText(n))}</text>`
       : `<text x="${p.w / 2}" y="${p.h / 2}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text>`;
     const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}${text}</g>`;
     out.push(link ? `<a href="${esc(link)}" tabindex="-1">${body}</a>` : body);
@@ -618,6 +630,8 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-context text, .lens-count { fill: var(--muted); }
 .lens-count { font-size: var(--text-graph-small); }
 .lens-e.lens-context { opacity: .5; }
+.lens-s-draft rect { stroke-dasharray: 6 3; }
+.lens-s-deprecated .lens-name, .lens-s-withdrawn .lens-name { text-decoration: line-through; }
 .lens-focus rect { fill: var(--accent-soft); stroke-width: 2.5; }
 .lens-focus text { font-weight: 650; }
 .lens-e { fill: none; stroke: var(--muted); stroke-width: 1.25; opacity: .8; }
@@ -626,7 +640,6 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-property, .lens-value { stroke: var(--warn); }
 .lens-disjoint { stroke: var(--bad); stroke-dasharray: 1 4; stroke-linecap: round; stroke-width: 2; }
 .lens-head { fill: var(--muted); }
-.lens-head-open { fill: var(--card); stroke: var(--muted); stroke-width: 1.2; }
 .lens-el { fill: var(--muted); font-size: var(--text-graph-small); paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .lens-e.lens-added { stroke: var(--good); stroke-width: 2.5; opacity: 1; stroke-dasharray: none; }
 .lens-e.lens-removed { stroke: var(--bad); stroke-width: 2; opacity: 1; stroke-dasharray: 6 4; }

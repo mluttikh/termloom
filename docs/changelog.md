@@ -10,6 +10,9 @@ when they do.
 - **Connections picture: Always or On request.** A new choice under *Settings › Commonly used* in the
   editor. *On request* shows a **Show the picture** button on each page instead of the picture; the lists
   under it stay. It is kept in your browser, for you alone.
+- **A preview of each box in the Connections picture.** In the editor, selecting a box shows its status and
+  the first sentence of its definition under the picture; on the website, pointing at a box shows the same
+  card as any link to a term.
 
 ### Changed
 
@@ -18,6 +21,9 @@ when they do.
   the editor the box opens them all; on the website the lists under the picture name every one. Before, a
   row of up to twelve was drawn in full and a longer one became a single box. Saved views and the Map's side
   picture are as they were.
+- **Status in the picture, in words.** A draft term's box has a dashed border and *draft* under its name; a
+  deprecated or withdrawn one is struck through and says so. Before, the picture didn't show status at all.
+  The lines between broader and narrower ones no longer have arrowheads: broader ones are always above.
 
 ## 0.7.0 (2026-12-20)
 

@@ -104,10 +104,11 @@ exactly 1*), the class that models a term, a property's domain and range. A term
 to show also shows where it sits: the other narrower terms of its broader one, lighter, on its right (at
 most five, then *N more narrower terms*), and its other connections on its left. A box says how many
 narrower terms it has when they aren't in the picture, such as *Shipping unit · 3 narrower*. A long row
-shows its first five and then one box such as *16 more narrower terms*. It starts small, at the page's own
-entity, and you grow it:
+shows its first five and then one box such as *16 more narrower terms*. A draft has a dashed border and
+the word *draft* under its name; a deprecated one is struck through. Broader ones are always above, so the
+lines between them have no arrowheads. It starts small, at the page's own entity, and you grow it:
 
-- Click a box to select it. **Show its connections** adds that one's own neighbours to the picture;
+- Click a box to select it: under the picture, its status and the first sentence of its definition. **Show its connections** adds that one's own neighbours to the picture;
   **Go to its page** (or a double click) opens its page.
 - A large group is one box, such as *37 narrower terms*: **Show them all** opens it.
 - The buttons above it hide or show kinds of connection (*Related terms*, *Rules*, …). **−**, **Fit**
@@ -121,7 +122,8 @@ entity, and you grow it:
   removed ones in red with a dashed line. The picture in words says it too, and a removed box has no
   page to go to.
 
-The website has the same picture, as it first appears, with every box a link to its page. On a
+The website has the same picture, as it first appears, with every box a link to its page; pointing at a
+box shows its card, as for any link to a term. On a
 [preview of a proposal](../../concepts/previews.md) it shows what the proposal does in the same way.
 
 ### The definition assistant

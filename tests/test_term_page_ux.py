@@ -2,6 +2,7 @@
 two feedback buttons with one set of names, and no setup advice for the site's readers."""
 
 import json
+import re
 
 import pytest
 
@@ -69,6 +70,9 @@ def test_links_to_terms_get_a_hover_card(config, tmp_path):
         assert part in cards, part
     data = json.loads((out / "c" / "truck.json").read_text(encoding="utf-8"))
     assert data["where"][0] == "Fleet"
+    # The Connections picture's boxes are links to term pages too: they get the card (a preview of each box).
+    skip = re.search(r'const SKIP = "([^"]*)"', cards).group(1)
+    assert "lens" not in skip and "svg" not in skip and 'closest("a[href]")' in cards and 'getAttribute("href")' in cards
 
 
 def test_ai_chats_are_offered_only_when_turned_on(project_dir, tmp_path):

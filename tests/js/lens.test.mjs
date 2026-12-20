@@ -119,6 +119,17 @@ test("a page's picture: a long row shows its first five, then one N more box tha
   assert.equal(lensModel(V, O, T + "unit").nodes.find((n) => n.kind === "group").name, "21 narrower terms");
 });
 
+test("a box says its status in words and with its border, not in colour alone; the hierarchy has no arrowheads", () => {
+  const { V, O, href } = setup({ "vocab/m/new.ttl": term("new", `skos:prefLabel "New"@en ; skos:broader t:unit ; <http://www.w3.org/ns/adms#status> <${SETTINGS.statuses.draft}>`) });
+  const m = lensModel(V, O, T + "unit");
+  const st = Object.fromEntries(m.nodes.filter((n) => n.status).map((n) => [n.name, n.status]));
+  assert.equal(st.New, "draft");
+  const svg = lensSvg(m, lensLayout(m), { href });
+  assert.match(svg, /lens-s-draft[^>]*>[^]*?<text[^>]*class="lens-name">New<\/text><text[^>]*class="lens-count">draft<\/text>/);
+  assert.match(svg, /<title>New \(term\), draft<\/title>/);
+  assert.doesNotMatch(svg, /-up\)/, "no arrowhead on broader and narrower lines");
+});
+
 test("relation kinds can be hidden", () => {
   const { V, O } = setup();
   const m = lensModel(V, O, OT + "Pallet", { hidden: ["rule", "disjoint"] });

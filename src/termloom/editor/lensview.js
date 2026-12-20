@@ -12,12 +12,16 @@
 // - Under it: "Save as a view…" (a saved view: views/<name>.json, facets.js), "Copy as Mermaid" and
 //   "Download as SVG", to keep the picture or put it in Markdown, a pull request or a slide.
 // - Nothing moves by itself (no animation), so there is nothing to turn off for prefers-reduced-motion.
-import { RELATIONS, lensModel, lensLayout, lensSvg, lensList, diffKey, lensSvgFile, lensMermaid } from "./lens.js";
+import { RELATIONS, statusOf, definitionOf, lensModel, lensLayout, lensSvg, lensList, diffKey, lensSvgFile, lensMermaid } from "./lens.js";
 
 const KIND = { term: "term", class: "class", object: "relationship", datatype: "attribute", annotation: "annotation property",
   individual: "individual", external: "from another vocabulary", group: "group" };
 const states = new Map(); // focus key -> {open, hidden, zoom}: kept while the editor is open
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
+const firstSentence = (t) => {
+  const text = String(t || "").trim(), m = text.match(/^.+?[.!?](?=\s|$)/), s = m ? m[0] : text;
+  return s.length > 220 ? s.slice(0, 217).replace(/\s+\S*$/, "") + "…" : s;
+};
 
 /**
  * The Connections figure for `focus`, interactive. href(key): a node's page link; go(key): open its page.
@@ -140,6 +144,14 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
     bar.replaceChildren();
     const label = el("strong", {}, n.name);
     bar.append(label, ` ${n.kind === "group" ? "" : `(${KIND[n.kind] || n.kind}${n.context ? ", beside it" : ""}${n.below ? `, ${n.below} narrower` : ""})`} `);
+    // A preview: its status and the first sentence of its definition, as the website's hover cards.
+    if (n.kind !== "group" && n.diff !== "removed") {
+      const st = statusOf(V, O, k), def = firstSentence(definitionOf(V, O, k));
+      const about = el("span", { class: "lens-preview" });
+      if (st) about.append(el("span", { class: `badge s-${st}` }, st.charAt(0).toUpperCase() + st.slice(1)), " ");
+      about.append(def ? el("span", {}, def) : el("span", { class: "muted" }, "No definition yet."));
+      bar.append(about, " ");
+    }
     if (n.kind === "group") {
       bar.append(button("Show them all", () => toggle(k)));
     } else {
