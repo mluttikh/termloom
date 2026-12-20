@@ -175,6 +175,21 @@ def test_essentials_is_a_choice_that_says_what_it_hides():
         assert action in palette, action
 
 
+def test_saving_can_go_on_to_checking_and_submitting():
+    """In the new layout on GitHub, Save has its choice beside it (Save, or Save and submit…, remembered); the
+    changes are checked before submitting (what changed in each, Change, and that nothing is published until a
+    maintainer approves it); in review, Save says it goes to the proposal; slow GitHub steps are said."""
+    split = body("saveButtons")
+    assert "and submit…" in split and '"Save options"' in split and "Save to proposal #" in split and "SAVE_KEY" in split
+    assert "showChanges()" in body("saveThen") and "...saveButtons(saveBtn, save)" in body("renderForm")
+    changes = body("showChanges")
+    assert '"Check your changes"' in changes and "Nothing is published until a maintainer approves it." in changes
+    assert '"Change")' in changes and "changeWords(dlg)" in changes and "parts.filter(Boolean)" in changes
+    backends = (EDITOR / "backends.js").read_text()
+    for step in ("Starting your changes on GitHub…", "Checking that nobody else changed it…", "Saving on GitHub…", "Opening your proposal on GitHub…"):
+        assert f'this.step("{step}")' in backends, step
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""

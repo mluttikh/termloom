@@ -692,6 +692,14 @@ names), on *How to use* (scope, usage rules) and on *Examples* opens just that p
 it was, and **All fields** opens the whole form. A term's other definitions and its other languages are in the
 whole form.
 
+**Save, or save and submit.** On GitHub, Save has a small menu beside it: **Save** keeps the change in your
+changes, to submit later; **Save and submit…** saves and goes straight on to submitting. The button shows the
+one you chose last. Before you submit, **Check your changes** lists what you changed, which fields of each,
+with **Change** and **Undo** beside it, and says that nothing is published until a maintainer approves it. Once
+your changes are in review, Save says **Save to proposal #12**: what you save is added to it. While the editor
+talks to GitHub, the status bar says what it is doing (*Checking that nobody else changed it…*, *Saving on
+GitHub…*).
+
 **Essentials or Full.** Under *Your work* on the Workspace, **View** switches between **Full** (every field and
 action, the start) and **Essentials**, which shows what most people need to describe a term: its name and
 definition, connections, how to use it, examples and status. Essentials keeps *In the ontology*, *Used by*,

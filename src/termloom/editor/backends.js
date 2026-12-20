@@ -287,6 +287,7 @@ export class GitHubBackend {
     this.kind = "github";
     this.branch = "";
     this.pull = null;
+    this.step = () => {}; // told each slow step, in words, for the status bar
   }
 
   repoPath(path) {
@@ -370,6 +371,7 @@ export class GitHubBackend {
     if (this.branch) return;
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
     const name = `${BRANCH_PREFIX}${this.login}-${stamp}`;
+    this.step("Starting your changes on GitHub…");
     const head = await this.api("GET", `git/ref/heads/${encodeURIComponent(this.base)}`);
     await this.api("POST", "git/refs", { ref: `refs/heads/${name}`, sha: head.object.sha });
     this.branch = name;
@@ -389,6 +391,7 @@ export class GitHubBackend {
   async commit(changes, message) {
     await this.ensureBranch();
     for (let attempt = 0; attempt < 3; attempt++) {
+      this.step("Checking that nobody else changed it…");
       const head = (await this.api("GET", `git/ref/heads/${encodeURIComponent(this.branch)}`)).object.sha;
       for (const c of changes) {
         const current = await this.readAt(c.path, head);
@@ -396,6 +399,7 @@ export class GitHubBackend {
           throw new ConflictError("Someone else changed this term in the meantime. It has been reloaded; please make your change again.");
         }
       }
+      this.step("Saving on GitHub…");
       const errors = await this.commitOn(this.branch, head, changes, message);
       if (!errors) return {};
       if (!/expected|head/i.test(errors)) throw new Error(`Saving failed: ${errors}`);
@@ -627,6 +631,7 @@ export class GitHubBackend {
 
   async submit(title, body) {
     if (this.pull) return this.pull;
+    this.step("Opening your proposal on GitHub…");
     const p = await this.api("POST", "pulls", { title, body, head: this.branch, base: this.base });
     this.pull = { number: p.number, url: p.html_url, title: p.title };
     return this.pull;

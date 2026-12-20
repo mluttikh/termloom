@@ -738,3 +738,17 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-hidden-list dt { font-weight: 600; margin-top: 10px; }
 .ed-hidden-list dd { margin: 2px 0 0; color: var(--muted); }
 .ed-ess-line { margin: 8px 0; }
+/* The split Save (saveButtons) and Check your changes (showChanges). */
+.ed-split { display: inline-flex; align-items: stretch; position: relative; }
+.ed-split > .ed-save-menu { position: static; }
+.ed-split > .ed-btn.primary { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.ed-save-menu > summary.ed-save-more { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid var(--card); padding: 0 10px; height: 100%; list-style: none; }
+.ed-save-menu > summary.ed-save-more::after { content: "▾"; font-size: 1em; }
+.ed-save-menu > summary::-webkit-details-marker { display: none; }
+.ed-save-menu .ed-menu-list { left: 0; right: auto; min-width: 300px; }
+.ed-save-menu .ed-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ed-save-menu .ed-menu-item[aria-checked="true"] > span::before { content: "✓ "; }
+.ed-changes li:has(.ed-change-what) { flex-wrap: wrap; }
+.ed-change-what { flex-basis: 100%; margin-top: -4px; }
+.ed-change-link { margin-left: 8px; }
+.ed-not-published { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--soft); border-radius: var(--radius-sm); }

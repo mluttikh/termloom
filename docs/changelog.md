@@ -23,7 +23,10 @@ when they do.
   brings one back; and a linked term, with a dot for its status, opens beside the form. In Read mode, a pencil
   on the card, How to use or Examples edits just that part in place, with Save beside it. **Essentials or
   Full** (on the Workspace) is each person's choice: Essentials keeps the ontology, technical and structural
-  parts out of the way, and What's hidden lists them. The
+  parts out of the way, and What's hidden lists them. On GitHub, Save can go straight on to submitting
+  (*Save and submit…*, remembered); **Check your changes** lists which fields of each changed, with Change, and
+  says nothing is published until a maintainer approves it; the status bar says each slow GitHub step. The
+  Your changes window no longer shows a stray "null" when no feedback is answered. The
   contributors' guide says which place is for what (*Where things go*), and the page check makes sure every
   editor screen shows the vocabulary's name, the page's title, where you are and search.
 - **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,
