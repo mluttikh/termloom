@@ -110,7 +110,7 @@ class Module:
         # One call at a time: a module keeps what a call loaded, and a server (termloom edit) answers in threads.
         self.lock = threading.RLock()
         if os.environ.get("TERMLOOM_ENGINE") != "node":
-            with _STARTING:  # V8 aborts the process when two threads start an engine at once
+            with _V8:  # see _V8
                 self._start_v8(name)
 
     def _start_v8(self, name: str) -> None:
@@ -127,6 +127,9 @@ function __call(fn, input) {{
 
     def call(self, fn: str, arg):
         with self.lock:
+            if self.v8 is not None:
+                with _V8:
+                    return self._call(fn, arg)
             return self._call(fn, arg)
 
     def _call(self, fn: str, arg):
@@ -163,7 +166,7 @@ function __call(fn, input) {{
         """Give back the memory of what the calls made and no longer need (V8 keeps it until it collects). Under
         the lock: collecting while another thread calls into the same engine crashes the process (termloom edit
         answers in threads)."""
-        with self.lock:
+        with self.lock, _V8:
             if self.v8 is not None:
                 self.v8.low_memory_notification()
 
@@ -176,7 +179,9 @@ function __call(fn, input) {{
 
 
 _MODULES: dict[str, Module] = {}
-_STARTING = threading.Lock()  # around starting V8: see Module
+# One thing at a time in V8, in the whole process: starting an engine, a call, or giving memory back. Starting one
+# while another thread was in V8 crashed termloom edit (it answers in threads); so did two starting at once.
+_V8 = threading.RLock()
 _LOADING = threading.Lock()  # around module(): one Module per name, also when threads ask at once
 
 

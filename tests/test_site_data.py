@@ -106,7 +106,7 @@ def test_notes_and_history_are_shown_and_notes_for_editors_are_not(site):
             '<a href="https://www.epal-pallets.org/" rel="noopener">epal-pallets.org</a></p>') in euro
     last_mile = (site / "c" / "last-mile-delivery.html").read_text()
     shown = last_mile.split('<details class="expert">', 1)[0]  # before the file's Turtle, under Technical details
-    assert "parcel lockers" not in shown and "Notes for editors" not in last_mile
+    assert "parcel lockers" not in shown and "<h2>Notes for editors</h2>" not in last_mile  # (a commit message may say the words)
     assert "parcel lockers" not in (site / "c" / "last-mile-delivery.json").read_text()
     assert "parcel lockers" not in (site / "llms-full.txt").read_text()
     assert "- History: Called skid in the 2019" in (site / "llms-full.txt").read_text()
