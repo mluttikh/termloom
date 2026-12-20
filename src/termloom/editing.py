@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .config import Config
+from .config import CONFIG_FILE, SETTINGS, Config
 from .namespaces import STATUSES
 
 EDITOR_DIR = Path(__file__).parent / "editor"
@@ -74,7 +74,55 @@ def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
                    "webUrl": gh.web_url} if gh.enabled else None,
         # Articles (articles.py): their folder, and where the preview loads Mermaid from (None: diagrams as text).
         "articles": {"path": config.articles_path, "mermaid": _mermaid(config, mode)} if config.articles_path else None,
+        # The Settings screen: every project setting with what it does, and the file they are in. What the project
+        # has set only on this computer: the website's copy of this file is public.
+        "configFile": CONFIG_FILE,
+        "settingsHelp": [list(row) for row in SETTINGS],
+        "projectValues": project_values(config) if mode == "local" else None,
+        "configText": _config_text(config) if mode == "local" else None,  # Open as YAML (on GitHub: read from the repository)
     }
+
+
+def _config_text(config: Config) -> str | None:
+    try:
+        return (config.root / CONFIG_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def project_values(config: Config) -> dict[str, str]:
+    """What ontology.yaml sets, as the Settings screen shows it: {"site.url": "https://…", "data[].name": "mart, crm"}."""
+    import yaml
+
+    try:
+        raw = yaml.safe_load((config.root / CONFIG_FILE).read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+
+    def shown(value) -> str:
+        if isinstance(value, dict):
+            return f"{len(value)} {'entry' if len(value) == 1 else 'entries'}"
+        if isinstance(value, list):
+            return ", ".join(shown(x) for x in value) if all(not isinstance(x, dict | list) for x in value) else f"{len(value)} items"
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        return str(value)
+
+    out = {}
+    for key, _default, _about in SETTINGS:
+        head, _, rest = key.partition("[].")
+        node = raw
+        for part in head.split("."):
+            node = node.get(part) if isinstance(node, dict) else None
+        if node is None:
+            continue
+        if rest:  # a field of each item of a list: theirs, one after the other
+            values = [x.get(rest) for x in node if isinstance(x, dict) and x.get(rest) is not None] if isinstance(node, list) else []
+            if values:
+                out[key] = ", ".join(shown(v) for v in values)
+        elif key != "modules":
+            out[key] = shown(node)
+    return out
 
 
 def _mermaid(config: Config, mode: str) -> dict | None:

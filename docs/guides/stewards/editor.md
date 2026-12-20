@@ -728,6 +728,21 @@ Enter to open one. The count on **Workspace** in the top bar is the number of as
 the checks' findings. Proposals show only when the editor works on GitHub; on your computer, the Inbox has the
 feedback from the website.
 
+## Settings
+
+**Settings**, at the right of the top bar (or ⌘K, *Settings*), has your own choices first and then the project's,
+with a search box that finds a setting by any word of its name or what it does.
+
+- **Commonly used**: *Density* (Comfortable, or Compact for more rows in the tree, the table and the board; the
+  table's text boxes are one line until you click in one), *Form view* (Full or Essentials), *Layout* and *Theme*.
+- **Your editor**: *After Save* (on GitHub), *Show changes*, the *Side panel*, and *Show the tips again*.
+
+These are kept in this browser, for you alone. Below them are the project's settings, from `ontology.yaml`: each
+with what it does and what it is if not set, and, in `termloom edit`, what the project has set. They are for
+everyone who works on the vocabulary, so they change in the file (in a pull request on GitHub); **Open as YAML**
+shows it, with *Edit on GitHub* when the editor works there. The [settings reference](../../reference/settings.md)
+explains each one.
+
 ## Undo saved changes
 
 **Changes** lists the terms, classes and properties you changed, added, moved or deleted. **Undo** next to one puts back its

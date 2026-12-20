@@ -135,7 +135,7 @@ SHOTS = [
 CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "progress.html",
               "reviews.html", "map.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
-                "#term={term}&read", "#map={module}", "#articles={module}", "#articletodo",
+                "#term={term}&read", "#map={module}", "#articles={module}", "#articletodo", "#settings",
                 "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
 
 CALLOUTS_JS = """(items) => {

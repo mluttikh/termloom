@@ -224,3 +224,22 @@ def test_every_view_of_a_module_has_its_head():
     for label in ("Match with other vocabularies", "Find and replace…", "Download for Excel", "Import a spreadsheet…", "New from a pattern"):
         assert label in actions, label
     assert '"Table view")' not in body("renderModule") and '"Back")' not in body("renderBoard") + body("renderTable")
+
+
+def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_this_computer(config):
+    """Item 28: what each project setting does, for the Settings screen; what the project set, and the file, only
+    in termloom edit: the website's settings.json is public."""
+    from termloom.config import SETTINGS
+    from termloom.editing import settings
+
+    local, site = settings(config, "local"), settings(config, "github")
+    assert local["configFile"] == "ontology.yaml" and local["settingsHelp"] == [list(x) for x in SETTINGS]
+    assert local["projectValues"]["title"] == config.title and "title:" in local["configText"]
+    assert site["projectValues"] is None and site["configText"] is None and site["settingsHelp"]
+    from termloom import editing
+
+    app = (Path(editing.__file__).parent / "editor" / "app.js").read_text(encoding="utf-8")
+    assert "if (params.settings !== undefined) return renderSettings(params.settings);" in app
+    assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight: compact() ? 22 : 26" in app
+    index = (Path(editing.__file__).parent / "editor" / "index.html").read_text(encoding="utf-8")
+    assert 'id="ed-settings" href="#settings">Settings</a>' in index

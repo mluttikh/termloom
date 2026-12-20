@@ -129,6 +129,10 @@ when they do.
 
 ### Fixed
 
+- The editor has a *Settings* screen (top bar, or ⌘K): your own choices first, with *Commonly used* on top
+  (density, form view, layout, theme), then every project setting from `ontology.yaml` with what it does, what
+  it is if not set and, in `termloom edit`, what the project set; a search box finds any of them, and *Open as
+  YAML* shows the file. A new *Density* choice, *Compact*, puts more rows in the tree, the table and the board.
 - The website's pages open at once in Chrome and Edge: a page whose link you hold the pointer over is made
   ready (speculation rules; not the editor, downloads or links that open a new tab), and moving between pages
   is a short fade with the header held still, unless the computer is set to reduce motion. Reading text on

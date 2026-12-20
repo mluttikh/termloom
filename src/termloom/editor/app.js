@@ -201,6 +201,7 @@ async function main() {
   $("#ed-tab-articles").hidden = !articlesOn();
   placeIcons();
   applyLayout();
+  applyDensity();
   document.title = `Editor · ${S.title}`;
   $("#ed-title").textContent = `${S.title} · Editor`;
   $("#ed-title").title = `${S.title} · Editor`; // the name is cut short on a narrow screen
@@ -585,6 +586,23 @@ async function loadHistory(path, list) {
   } catch (err) {
     list.replaceChildren(h("p", { class: "muted small" }, `Could not read the history. ${plainError(err)}`));
   }
+}
+
+// -- density: Comfortable (the default) or Compact, each person's choice -----------------------------------
+
+/** Compact puts more rows on the screen where people work through many terms: the tree, the table and the
+ * board. Read mode and the forms stay as they are. Kept in this browser; set on the Settings screen. */
+const DENSITY_KEY = "termloom.editor.density";
+const compact = () => { try { return localStorage.getItem(DENSITY_KEY) === "compact"; } catch { return false; } };
+function applyDensity() {
+  if (compact()) document.documentElement.dataset.density = "compact"; else delete document.documentElement.dataset.density;
+}
+function setDensity(on) {
+  try { if (on) localStorage.setItem(DENSITY_KEY, "compact"); else localStorage.removeItem(DENSITY_KEY); } catch { /* private mode */ }
+  applyDensity();
+  tree = null; // its rows are drawn at the new height
+  renderTree();
+  route();
 }
 
 // -- the inspector (the new layout) -------------------------------------------------------------------
@@ -1020,6 +1038,7 @@ function route() {
   if (params.review !== undefined) return params.review ? renderReviewRoom(Number(params.review)) : renderProposals();
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
   if (params.rules !== undefined) return renderTermRules();
+  if (params.settings !== undefined) return renderSettings(params.settings);
   if (params.module) return renderModule(params.module);
   renderWelcome();
 }
@@ -1641,7 +1660,7 @@ function fitSidebar() {
 function renderTree() {
   const box = $("#ed-tree");
   if (!tree || tree.box !== box) {
-    tree = new VirtualList(box, { rowHeight: 26, draw: drawTreeRow });
+    tree = new VirtualList(box, { rowHeight: compact() ? 22 : 26, draw: drawTreeRow });
     box.setAttribute("role", "tree");
     box.addEventListener("keydown", treeKeys);
   }
@@ -2176,6 +2195,117 @@ function renderTermRules() {
     h("ul", {}, others.map((o) => h("li", {}, o.id ? h("code", {}, o.id.replace(/^.*[/#]/, "")) : "A rule without a name", ": ", o.words))),
     h("p", { class: "muted small" }, "Change them in the file; see ", h("a", { href: DOCS + "guides/engineers/shacl/", target: "_blank", rel: "noopener" }, "Write SHACL rules"), ".")) : null));
   update();
+}
+
+// -- Settings: this person's choices, then the project's (ontology.yaml) --------------------------------
+
+/** A setting's text from the settings reference: Markdown code and links as plain words (links lead into the
+ * documentation, which "Every setting, explained" opens). */
+function settingWords(text) {
+  return String(text || "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").split(/(`[^`]+`)/).map((part) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? h("code", {}, part.slice(1, -1)) : part);
+}
+/** The project's settings in groups, by the first part of their names. */
+const SETTING_GROUPS = [["", "General"], ["modules", "Modules"], ["github", "GitHub"], ["site", "Website"], ["articles", "Articles"],
+  ["ontology", "Ontology"], ["individuals", "Ontology"], ["feedback", "Feedback"], ["review", "Reviews"], ["external", "Other vocabularies"],
+  ["data", "Data sources"], ["lookups", "Look up"], ["ai", "AI drafts"], ["readiness", "Readiness for data and AI"]];
+function settingGroup(key) {
+  const head = key.includes(".") ? key.split(".")[0].replace("[]", "") : "";
+  return (SETTING_GROUPS.find(([k]) => k === head) || [head, "Other"])[1];
+}
+
+/** Settings: Commonly used first, then the rest of this person's choices (kept in this browser), then the
+ * project's settings, which are a file in the repository (ontology.yaml): each with what it does and, on this
+ * computer, its value; Open as YAML shows the file. A search box finds a setting by any of its words. */
+function renderSettings(query = "") {
+  const choice = (name, about, options, now, set, { note = "", disabled = false } = {}) => {
+    const buttons = options.map(([value, label]) => h("button", { type: "button", role: "radio", class: value === now ? "on" : "",
+      "aria-checked": String(value === now), disabled, onclick: () => { set(value); renderSettings(search.value); } }, label));
+    return { words: `${name} ${about} ${options.map((o) => o[1]).join(" ")}`, el: h("div", { class: "ed-setting" },
+      h("div", { class: "ed-setting-text" }, h("h3", {}, name), h("p", { class: "muted small" }, about, note ? [" ", note] : "")),
+      h("div", { class: "ed-tabs ed-choice", role: "radiogroup", "aria-label": name }, buttons)) };
+  };
+  const theme = window.termloomTheme && !window.termloomTheme.locked ? window.termloomTheme() : null;
+  const newOnly = { disabled: !isShell(), note: isShell() ? "" : "In the new layout." };
+  const common = [
+    choice("Density", "Compact puts more rows on the screen in the tree, the table and the board; Read mode and forms stay as they are.",
+      [["comfortable", "Comfortable"], ["compact", "Compact"]], compact() ? "compact" : "comfortable", (v) => setDensity(v === "compact")),
+    choice("Form view", "Essentials shows the fields most people need; What's hidden lists the rest. Full shows every field and action.",
+      [["full", "Full"], ["essentials", "Essentials"]], essentials() ? "essentials" : "full", (v) => setView(v === "essentials"), newOnly),
+    choice("Layout", "The new layout, a preview, puts everything in fixed places, with a status bar at the bottom.",
+      [["old", "Old"], ["new", "New"]], isShell() ? "new" : "old", (v) => { if ((v === "new") !== isShell()) setLayout(v === "new"); }),
+    theme !== null ? choice("Theme", "Light or dark, or as your computer is set.", [["", "As the computer"], ["light", "Light"], ["dark", "Dark"]],
+      theme, (v) => window.termloomTheme(v)) : null,
+  ].filter(Boolean);
+  let inspectorClosed = false;
+  try { inspectorClosed = localStorage.getItem(INSPECTOR_KEY) === "closed"; } catch { /* private mode */ }
+  const keep = (key, on, value) => { try { if (on) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* private mode */ } };
+  const yours = [
+    B && B.kind === "github" ? choice("After Save", "Save keeps a change in your changes; Save and submit then shows them to check and submit for review.",
+      [["save", "Save"], ["submit", "Save and submit"]], submitAfter() ? "submit" : "save", (v) => keep(SAVE_KEY, v === "submit", "submit"), newOnly) : null,
+    choice("Show changes", "Marks what differs from the published version at each field of a term's form, with what it was.",
+      [["off", "Off"], ["on", "On"]], showingChanges() ? "on" : "off", (v) => keep(CHANGES_KEY, v === "on", "on"), newOnly),
+    choice("Side panel", "Beside a term: its checks, feedback, proposals and history.", [["open", "Open"], ["closed", "Closed"]],
+      inspectorClosed ? "closed" : "open", (v) => keep(INSPECTOR_KEY, v === "closed", "closed"), newOnly),
+    { words: "Tips shortcut again", el: h("div", { class: "ed-setting" },
+      h("div", { class: "ed-setting-text" }, h("h3", {}, "Tips"), h("p", { class: "muted small" }, "After the third click on a button with a shortcut, a tip says the shortcut, once.")),
+      h("button", { type: "button", class: "ed-btn", onclick: () => { keep(TIPS_KEY, false); toast("The tips will show again."); } }, "Show the tips again")) },
+  ].filter(Boolean);
+  const values = S.projectValues || null;
+  const project = (S.settingsHelp || []).map(([key, fallback, about]) => {
+    const set = values && values[key] !== undefined;
+    return { group: settingGroup(key), words: `${key} ${about} ${set ? values[key] : ""}`, el: h("div", { class: "ed-setting ed-setting-project" },
+      h("div", { class: "ed-setting-text" }, h("h3", {}, h("code", {}, key)), h("p", { class: "muted small" }, settingWords(about))),
+      h("dl", { class: "ed-setting-value small" },
+        values ? [h("dt", {}, "In this project"), h("dd", {}, set ? h("code", {}, values[key] || '""') : h("span", { class: "muted" }, "not set"))] : null,
+        h("dt", {}, "If not set"), h("dd", {}, settingWords(fallback)))) };
+  });
+  const projectNote = [`In ${S.configFile}, in the repository: for everyone who works on the vocabulary. `,
+    S.mode === "local" ? "Change them in the file; the editor reads it when it starts." : "Change them in a pull request."];
+
+  const search = h("input", { type: "search", class: "ed-input ed-settings-search", placeholder: "Search settings", "aria-label": "Search settings", value: query });
+  const body = h("div", { class: "ed-settings-body" });
+  const draw = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = (x) => words.every((w) => x.words.toLowerCase().includes(w));
+    const section = (title, sub, rows) => {
+      const shown = rows.filter(hit);
+      return shown.length ? h("section", { class: "ed-settings-group" }, h("h2", {}, title), sub ? h("p", { class: "muted small" }, sub) : null, shown.map((x) => x.el)) : null;
+    };
+    const groups = [...new Set(project.map((x) => x.group))];
+    const parts = [section("Commonly used", "", common), section("Your editor", "Kept in this browser, for you alone.", yours),
+      ...groups.map((g, i) => section(i === 0 ? `This project: ${g}` : g, i === 0 ? projectNote : "", project.filter((x) => x.group === g)))];
+    body.replaceChildren(...(parts.some(Boolean) ? parts.filter(Boolean) : [h("p", { class: "muted" }, `No setting matches \u201c${search.value}\u201d.`)]));
+  };
+  search.addEventListener("input", () => { draw(); history.replaceState(null, "", "#settings" + (search.value ? "=" + encodeURIComponent(search.value) : "")); });
+  $("#ed-content").replaceChildren(h("div", { class: "ed-settings" },
+    h("div", { class: "ed-settings-head" }, h("h1", {}, "Settings"),
+      h("button", { type: "button", class: "ed-btn", onclick: showConfigYaml }, "Open as YAML")),
+    h("p", { class: "ed-sub" }, "Your own choices first, then the project's. ", h("a", { href: DOCS + "reference/settings/", target: "_blank", rel: "noopener" }, "Every setting, explained")),
+    search, body));
+  draw();
+  search.focus();
+}
+
+/** The project's settings file as it is (ontology.yaml), with where to change it. */
+async function showConfigYaml() {
+  const path = S.configFile;
+  const where = S.github ? `${S.github.webUrl}/${S.github.repo}/edit/${S.github.branch}/${S.github.path ? S.github.path + "/" : ""}${path}` : "";
+  let text = S.configText ?? null; // on this computer: in settings.json; on GitHub: read from the repository
+  if (text === null && B && B.kind === "github") {
+    try { const f = await B.read(path); text = f ? f.text : null; } catch { /* not readable: say where it is */ }
+  }
+  const dlg = dialog(
+    h("h2", {}, path),
+    text !== null ? h("pre", { class: "ed-yaml" }, h("code", {}, text))
+      : h("p", {}, B ? "The file could not be read." : "Sign in to read the file here, or open it on GitHub."),
+    h("p", { class: "muted small" }, S.mode === "local" ? "In the project's folder. Change it in your text editor; the editor reads it when it starts (termloom edit)."
+      : "A change to it goes through a pull request, like any other change to the vocabulary."),
+    h("div", { class: "ed-actions" },
+      where && S.mode !== "local" ? h("a", { class: "ed-btn", href: where, target: "_blank", rel: "noopener" }, "Edit on GitHub", icon("external-link", { end: true })) : null,
+      closeButton("Close")));
+  dlg.classList.add("ed-yaml-dialog");
+  dlg.addEventListener("close", () => dlg.classList.remove("ed-yaml-dialog"), { once: true });
 }
 
 // -- the Review room: a proposal's changes, accepted or left out one by one --------------------------
@@ -5044,6 +5174,8 @@ function actions() {
   add("Filter the tree in the sidebar", () => $("#ed-search").focus(), "", true, { also: "narrow sidebar", rare: true });
   for (const m of S.modules) if (m.id !== module) add(`Go to module ${m.title}`, () => go(`module=${m.id}`), "", true, { rare: true });
   add("Keyboard shortcuts", showShortcuts, "?", true, { also: "keys hotkeys help" });
+  add("Settings", () => go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });
+  add(compact() ? "Comfortable rows" : "Compact rows: more terms on the screen", () => setDensity(!compact()), "", true, { also: "density dense spacing tight small", rare: true });
   add(isShell() ? "Go back to the old layout" : "Try the new layout (a preview)", () => setLayout(!isShell()), "", true, { also: "layout shell status bar design preview old new", rare: true });
   add(essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => setView(!essentials()), "", isShell(), { also: "simple simpler advanced expert basic view mode", rare: true });
   add("What's hidden in Essentials", whatsHidden, "", essentials(), { also: "hidden missing where", rare: true });
