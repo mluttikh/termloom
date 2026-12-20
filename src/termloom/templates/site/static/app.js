@@ -600,3 +600,108 @@
   if (start >= 0) pinned = start; // opened at a part
   mark();
 })();
+
+// ---- hover cards: a term's name, status, where it sits and the start of its definition, on its links -------
+// From the page's .json, so only on a website (a browser doesn't let a page opened from disk read files). On
+// hover after a moment, or on keyboard focus; the pointer can move onto the card; Escape closes it; no card on
+// touch screens (WCAG 1.4.13).
+(function () {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const main = document.querySelector("main");
+  if (!main) return;
+  const PAGE = /\/(c|o|i)\/[^/]+\.html$/;
+  const SKIP = ".side-tree, .rail, .facts-box, .hovercard";
+  const mouse = matchMedia("(hover: hover) and (pointer: fine)");
+  const cache = new Map();
+  const card = document.createElement("div");
+  card.className = "hovercard";
+  card.id = "hovercard";
+  card.setAttribute("role", "tooltip");
+  card.hidden = true;
+  document.body.append(card);
+  let showing = null, timer = 0, hiding = 0;
+
+  const target = (el) => {
+    const a = el && el.closest && el.closest("a[href]");
+    if (!a || !main.contains(a) || a.closest(SKIP)) return null;
+    const url = new URL(a.getAttribute("href"), location.href);
+    if (url.origin !== location.origin || !PAGE.test(url.pathname) || url.pathname === location.pathname) return null;
+    return a;
+  };
+  const data = (a) => {
+    const url = new URL(a.getAttribute("href"), location.href);
+    const json = url.pathname.replace(/\.html$/, ".json");
+    if (!cache.has(json)) cache.set(json, fetch(json).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+    return cache.get(json);
+  };
+  const lang = document.documentElement.lang || "";
+  const firstSentence = (t) => {
+    const text = String(t || "").trim();
+    const m = text.match(/^.+?[.!?](?=\s|$)/);
+    const s = m ? m[0] : text;
+    return s.length > 220 ? s.slice(0, 217).replace(/\s+\S*$/, "") + "…" : s;
+  };
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+  const fill = (d) => {
+    const defs = d.definitions || {};
+    const def = defs[lang] || Object.values(defs)[0] || "";
+    const parts = [];
+    if (d.where && d.where.length) parts.push(el("p", "hc-where", d.where.join(" › ")));
+    const name = el("p", "hc-name", d.name || "");
+    if (d.status) { name.append(" "); name.append(el("span", "badge s-" + d.status, d.status.charAt(0).toUpperCase() + d.status.slice(1))); }
+    parts.push(name);
+    if (d.deprecated) parts.push(el("p", "hc-note", "No longer in use."));
+    parts.push(def ? el("p", "hc-def", firstSentence(Array.isArray(def) ? def[0] : def)) : el("p", "hc-def muted", "No definition yet."));
+    card.replaceChildren(...parts);
+  };
+  const place = (a) => {
+    const r = a.getBoundingClientRect();
+    card.style.left = "0px"; card.style.top = "0px";
+    const w = card.offsetWidth, h = card.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    const below = r.bottom + 8 + h <= innerHeight;
+    card.style.left = left + scrollX + "px";
+    card.style.top = (below ? r.bottom + 8 : r.top - h - 8) + scrollY + "px";
+  };
+  async function show(a) {
+    clearTimeout(hiding);
+    const d = await data(a);
+    if (!d || (showing && showing !== a) || !a.isConnected) return;
+    fill(d);
+    card.hidden = false;
+    place(a);
+    showing = a;
+    a.setAttribute("aria-describedby", "hovercard");
+  }
+  function hide() {
+    clearTimeout(timer);
+    card.hidden = true;
+    if (showing) showing.removeAttribute("aria-describedby");
+    showing = null;
+  }
+  const later = () => { clearTimeout(hiding); hiding = setTimeout(hide, 200); };
+
+  main.addEventListener("pointerover", (e) => {
+    if (!mouse.matches || e.pointerType === "touch") return;
+    const a = target(e.target);
+    if (!a || a === showing) return;
+    clearTimeout(timer);
+    if (showing) hide();
+    timer = setTimeout(() => show(a), 350);
+  });
+  main.addEventListener("pointerout", (e) => {
+    const a = target(e.target);
+    if (!a) return;
+    clearTimeout(timer);
+    if (a === showing && !card.contains(e.relatedTarget)) later();
+  });
+  card.addEventListener("pointerenter", () => clearTimeout(hiding));
+  card.addEventListener("pointerleave", later);
+  main.addEventListener("focusin", (e) => {
+    const a = target(e.target);
+    if (a && a.matches(":focus-visible")) { if (showing && showing !== a) hide(); show(a); }
+  });
+  main.addEventListener("focusout", (e) => { if (target(e.target) === showing) hide(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && showing) hide(); });
+  addEventListener("scroll", () => { if (showing) place(showing); }, { passive: true });
+})();

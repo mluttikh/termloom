@@ -122,6 +122,8 @@ test("the page for machines: its data as JSON, and in words", () => {
   assert.deepEqual(json.module, { id: "m", title: "m" });
   assert.deepEqual(json.summary[0], { aspect: "is", text: "Pallet is a kind of Rack and Unit." });
   assert.equal(JSON.parse(JSON.stringify(json)).broader.length, 2); // plain JSON
+  assert.equal(json.where[0], "m"); // where it sits, by name, for the website's hover cards: the module, then a broader
+  assert.ok(["Rack", "Unit"].includes(json.where[1]) && json.where.length === 2);
   const text = entityText(d, { V, O, page: "https://x/c/pallet.html" });
   assert.equal(text.split("\n")[0], "## Pallet");
   assert.match(text, /^Term in m\. Page: https:\/\/x\/c\/pallet\.html\. IRI: <https:\/\/example\.org\/t\/pallet>$/m);

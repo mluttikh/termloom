@@ -129,6 +129,9 @@ when they do.
 
 ### Fixed
 
+- On the website, pointing at a link to a term, or reaching it with Tab, shows a small card: the term's name,
+  status, where it sits and the first sentence of its definition. A term's `.json` says where it sits, by name
+  (`where`).
 - On a term's page, the part you choose under *On this page* is the one marked, also when the page can't scroll
   it to the top (a short part, or one near the end).
 - `termloom edit` could crash now and then when two requests came at once: one started or used a part of the

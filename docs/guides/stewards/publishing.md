@@ -29,6 +29,9 @@ The website has:
   beside it the facts: the module, its steward and experts, when it changed, its codes, its short form
   (with *Copy*) and the page as data (Turtle, JSON-LD, JSON); its connections as a row of names per
   kind; the notes, the history and the technical details folded until you open them;
+- on any page, pointing at a link to a term (or reaching it with Tab) shows a small card with its name, status,
+  where it sits and the first sentence of its definition, so you can tell what it is without leaving the page;
+  Escape closes it. Not on touch screens, and not when the website is opened from disk;
 - a page per term, class, property and individual, the same page as the editor's Read mode: names in
   all languages, definition, a summary in plain words, examples, connections (with a picture of
   them, and the picture in words), the groups it is a member of, what uses it, its history on GitHub,
@@ -51,7 +54,7 @@ Next to every page is the same as data, at the same address with another extensi
 
 | File | What it is |
 | --- | --- |
-| `c/pallet.json` | What the page shows, as JSON: names, definitions, connections (by IRI), the summary in words |
+| `c/pallet.json` | What the page shows, as JSON: names, definitions, connections (by IRI), where it sits (`where`, by name), the summary in words |
 | `c/pallet.ttl` | The term's file, in Turtle |
 | `c/pallet.jsonld` | The same, in JSON-LD |
 

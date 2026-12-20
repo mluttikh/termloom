@@ -948,7 +948,8 @@ export function entityJson(d, { V, O, page = "" }) {
   rest.experts = rest.experts.map((x) => x.handle);
   if (!rest.experts.length) delete rest.experts;
   if (d.module && d.module.steward) rest.stewards = [d.module.steward];
-  return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
+  const where = [module ? module.title : "", ...(d.paths[0] || []).map(names)].filter(Boolean); // the website's hover cards
+  return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, where, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
 }
 
 /**

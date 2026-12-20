@@ -1,6 +1,8 @@
 """The term page's first lines and feedback panel (GUI proposal, wave 1): who looks after the term under its name,
 two feedback buttons with one set of names, and no setup advice for the site's readers."""
 
+import json
+
 from termloom.authoring import add_module_to_config, import_csv
 from termloom.cli import main
 from termloom.config import load_config
@@ -44,3 +46,16 @@ def test_without_feedback_readers_see_no_setup_advice(tmp_path, capsys):
     assert "ontology.yaml" not in page and "not set up" not in page
     assert '<aside class="feedback"' not in page and "fb-jump" not in page
     assert "Add github.repo" in capsys.readouterr().err  # said to whoever builds it
+
+
+def test_links_to_terms_get_a_hover_card(config, tmp_path):
+    """Item 24: from the term's .json, on hover or keyboard focus; Escape closes it; not on touch screens."""
+    out = tmp_path / "site"
+    SiteBuilder(load_project(config), out).build()
+    app = (out / "assets" / "app.js").read_text(encoding="utf-8")
+    cards = app[app.index("hover cards"):]
+    for part in ('role", "tooltip"', "aria-describedby", '"Escape"', "(hover: hover) and (pointer: fine)", "focus-visible",
+                 '.replace(/\\.html$/, ".json")'):
+        assert part in cards, part
+    data = json.loads((out / "c" / "truck.json").read_text(encoding="utf-8"))
+    assert data["where"][0] == "Fleet"

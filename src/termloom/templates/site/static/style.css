@@ -618,3 +618,11 @@ html.js main.with-side { max-width: 1400px; display: grid; grid-template-columns
 .feedback .fb-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .feedback .fb-buttons > .btn, .feedback .fb-buttons > .fb-more > .btn { display: inline-block; margin: 0; padding: 7px 12px; }
 .feedback .fb-buttons > p { flex-basis: 100%; margin: 4px 0 0; }
+
+/* Hover cards on links to a term (app.js). */
+.hovercard { position: absolute; z-index: 30; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); font-size: var(--text-sm); line-height: 1.45; }
+.hovercard[hidden] { display: none; }
+.hovercard p { margin: 0; }
+.hovercard .hc-where { color: var(--muted); margin-bottom: 2px; }
+.hovercard .hc-name { font-weight: 600; font-size: var(--text-base); margin-bottom: 4px; }
+.hovercard .hc-note { color: var(--bad); margin-bottom: 4px; }
