@@ -6,7 +6,8 @@
 // The files, under search/ (each is `TermloomShard("<name>", <data>);`, so they load with a <script> tag,
 // also from a site opened from disk):
 //   manifest   {chunk, names: {split, pages}, defs: {split, pages}}
-//   e/<n>      the entries n*chunk ... as [name, url, what, status, definition (cut short)]
+//   e/<n>      the entries n*chunk ... as [name, url, what, status, definition (cut short), group, where,
+//              module]: group is term, ontology, data or article; where the broader names, top first
 //   n/<key>    candidates whose names have a word starting with <key>: [id, name, other names...], and
 //              after a null their search-only names, if any (found by, never shown)
 //   d/<key>    words of definitions starting with <key>: {word: [ids]}
@@ -73,7 +74,8 @@ function shard(byWord, max, shape, size) {
 
 /**
  * The search files for `entries` ([{l: name, o: names in other languages, s: other names, h: search-only
- * names, d: definition, u: url, m: what (module, kind), x: status}]): {path: text}. Their ids are in the Finder's order within a tier:
+ * names, d: definition, u: url, m: what (module, kind), x: status, g: group (term, ontology, data, article), w: where it
+ * sits (its broader names, top first, " › " between), md: its module}]): {path: text}. Their ids are in the Finder's order within a tier:
  * shorter names first, then by name; so ids alone order the hits of a tier.
  */
 export function indexFiles({ entries, maxNames = MAX_NAMES, maxIds = MAX_IDS }) {
@@ -85,8 +87,12 @@ export function indexFiles({ entries, maxNames = MAX_NAMES, maxIds = MAX_IDS }) 
   });
   const write = (name, data) => { out[`search/${name}.js`] = `TermloomShard(${JSON.stringify(name)},${JSON.stringify(data)});\n`; };
   for (let i = 0; i < entries.length; i += CHUNK) {
-    write(`e/${i / CHUNK}`, entries.slice(i, i + CHUNK).map((e) => [e.l, e.u, e.m || "", e.x || "",
-      (e.d || "").length > 160 ? e.d.slice(0, 157).trimEnd() + "…" : e.d || ""]));
+    write(`e/${i / CHUNK}`, entries.slice(i, i + CHUNK).map((e) => {
+      const row = [e.l, e.u, e.m || "", e.x || "", (e.d || "").length > 160 ? e.d.slice(0, 157).trimEnd() + "…" : e.d || "",
+        e.g || "", e.w || "", e.md || ""];
+      while (row.length > 5 && !row[row.length - 1]) row.pop(); // the last ones only when they say something
+      return row;
+    }));
   }
   // Names: each candidate under each word of its names.
   const names = entries.map((e) => [e.l, ...(e.o || []), ...(e.s || [])].filter(Boolean));
@@ -129,7 +135,8 @@ export function filesFor(word, { leaves, split, pages }) {
 }
 
 /**
- * Find `text`: [{name, url, what, status, definition, via, searchOnly}], at most `limit`; searchOnly is
+ * Find `text`: [{name, url, what, status, definition, via, searchOnly, group, where, module}], at most `limit`
+ * (group, where and module only when the index has them); searchOnly is
  * true when `via` is a search-only name. `load(name)` gives the data of
  * the file search/<name> (a promise); files already loaded aren't loaded again.
  */
@@ -189,8 +196,11 @@ export async function search(text, load, limit = LIMIT) {
   const hits = [];
   for (const [id, f] of ranked) {
     const chunk = await get(`e/${Math.floor(id / manifest.chunk)}`);
-    const [name, url, what, status, definition] = chunk[id % manifest.chunk];
+    const [name, url, what, status, definition, group, where, module] = chunk[id % manifest.chunk];
     const hit = { name, url, what, status, definition, via: f.tier === 6 ? "in the definition" : f.via || "" };
+    if (group) hit.group = group;
+    if (where) hit.where = where;
+    if (module) hit.module = module;
     if (f.searchOnly) hit.searchOnly = true;
     hits.push(hit);
   }

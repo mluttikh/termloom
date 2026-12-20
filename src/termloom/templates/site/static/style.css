@@ -128,11 +128,23 @@ html:not(.js) .js-only { display: none !important; }
 html.js .no-js { display: none !important; }
 .search { position: relative; flex: 0 1 260px; min-width: 160px; }
 .search input { width: 100%; padding: 8px 12px; }
-.results { position: absolute; top: 42px; left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); max-height: 70vh; overflow: auto; }
-.results li a { display: block; padding: 8px 10px; border-radius: var(--radius-md); color: var(--ink); }
+/* The search's panel: wider than the box, along its right edge; results grouped by what they are (app.js). */
+.search-pop { position: absolute; top: 42px; right: 0; z-index: 25; width: min(560px, calc(100vw - 24px)); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); max-height: 75vh; display: flex; flex-direction: column; }
+.search-pop[hidden] { display: none; }
+.search-facets { display: flex; gap: 8px; padding: 8px 8px 6px; border-bottom: 1px solid var(--line); }
+.search-facets[hidden], .search-facets select[hidden] { display: none; }
+.search-facets select { font-size: var(--text-sm); padding: 4px 8px; max-width: 50%; }
+.results { margin: 0; padding: 4px; list-style: none; overflow: auto; }
+.results ul { margin: 0; padding: 0; list-style: none; }
+.results .r-group > span { display: block; padding: 10px 10px 4px; font-size: var(--text-xs); font-weight: 600; color: var(--muted); }
+.results .r-group:first-child > span { padding-top: 4px; }
+.results li a { display: block; padding: 7px 10px; border-radius: var(--radius-md); color: var(--ink); }
 .results li a:hover, .results li a.active { background: var(--accent-soft); text-decoration: none; }
-.results .r-def { display: block; font-size: var(--text-sm); color: var(--muted); }
-.results .r-meta { font-size: var(--text-sm); color: var(--muted); margin-left: 6px; }
+.results .r-name { font-weight: 600; }
+.results .badge { font-size: var(--text-xs); vertical-align: 1px; }
+.results .r-meta { display: block; font-size: var(--text-sm); color: var(--muted); }
+.results .r-def { display: block; font-size: var(--text-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results .r-note { padding: 8px 10px; font-size: var(--text-sm); }
 
 main.wrap { padding-top: 24px; padding-bottom: 64px; }
 h1 { font-size: var(--text-3xl); margin: 0.2em 0 0.4em; line-height: 1.2; }

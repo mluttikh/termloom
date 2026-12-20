@@ -340,7 +340,7 @@ class ArticleSite:
         for a in self.articles:
             module = modules.get(self.module_of(a), "")
             out.append({"l": a["title"], "o": [], "s": [*a.get("aliases", []), *a.get("headings", [])][:20],
-                        "d": a["summary"], "u": self.urls[a["id"]], "m": "Article" + (f" · {module}" if module else ""), "x": ""})
+                        "d": a["summary"], "u": self.urls[a["id"]], "m": "Article" + (f" · {module}" if module else ""), "x": "", "md": module})
         return out
 
     def llms(self, site: str) -> list[str]:

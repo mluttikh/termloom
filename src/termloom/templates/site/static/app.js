@@ -41,7 +41,13 @@
   // ---- search ---------------------------------------------------------------
   const input = document.getElementById("q");
   const list = document.getElementById("results");
+  const pop = list && list.closest(".search-pop");
+  const facets = pop && pop.querySelector(".search-facets");
+  const byModule = document.getElementById("q-module");
+  const byStatus = document.getElementById("q-status");
   let active = -1;
+  let shown = []; // the last search's hits, before the filters
+  const LIMIT = 30;
 
   // The combobox pattern (WAI-ARIA APG): focus stays in the box, aria-activedescendant names the current
   // result, so a screen reader reads it while the arrow keys move.
@@ -52,29 +58,74 @@
       li.setAttribute("aria-selected", String(i === active));
       li.querySelector("a").classList.toggle("active", i === active);
     });
-    if (options[active] && !list.hidden) input.setAttribute("aria-activedescendant", options[active].id);
+    if (options[active] && !pop.hidden) input.setAttribute("aria-activedescendant", options[active].id);
     else input.removeAttribute("aria-activedescendant");
-    input.setAttribute("aria-expanded", String(!list.hidden));
+    input.setAttribute("aria-expanded", String(!pop.hidden));
   }
-  function hide() { list.hidden = true; active = -1; mark(); }
+  function hide() { pop.hidden = true; active = -1; mark(); }
 
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  // Results grouped by what they are, in the order of their best hit; each with where it sits, how it was
+  // found and the start of its definition. Approved is the usual status, so only the others are shown.
+  const GROUPS = { term: "Terms", ontology: "In the ontology", data: "In the data", article: "Articles" };
+  const STATUS = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function hitHtml(e) {
+    const via = e.via === "in the definition" ? "in the definition" : e.searchOnly ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
+    const where = (e.group || "term") === "term" && e.module ? [e.module, e.where].filter(Boolean).join(" \u203a ") : e.what;
+    return '<li role="option"><a tabindex="-1" href="' + root + e.url + '"><span class="r-name">' + escapeHtml(e.name) + "</span>" +
+      (e.status && e.status !== "approved" ? ' <span class="badge s-' + escapeHtml(e.status) + '">' + escapeHtml(STATUS(e.status)) + "</span>" : "") +
+      '<span class="r-meta">' + escapeHtml(where || "") + (via ? '<span class="r-via"> · ' + via + "</span>" : "") + "</span>" +
+      (e.definition ? '<span class="r-def">' + escapeHtml(e.definition) + "</span>" : "") + "</a></li>";
+  }
+  // The filters: a module and a status, offered when the hits have more than one of either.
+  function facet(select, values, all, label) {
+    const counts = new Map();
+    for (const v of values) if (v) counts.set(v, (counts.get(v) || 0) + 1);
+    const keep = counts.has(select.value) ? select.value : "";
+    select.innerHTML = '<option value="">' + all + "</option>" +
+      [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+        .map(([v, n]) => '<option value="' + escapeHtml(v) + '">' + escapeHtml(label(v)) + " (" + n + ")</option>").join("");
+    select.value = keep;
+    select.hidden = counts.size < 2 && !keep;
+    return !select.hidden;
+  }
+  function draw(short) {
+    const module = byModule.value, status = byStatus.value;
+    const hits = shown.filter((e) => (!module || e.module === module) && (!status || e.status === status));
+    const order = [];
+    const groups = new Map();
+    for (const e of hits) {
+      const g = GROUPS[e.group] ? e.group : "term";
+      if (!groups.has(g)) { groups.set(g, []); order.push(g); }
+      groups.get(g).push(e);
+    }
+    const one = order.length === 1 && order[0] === "term";
+    list.innerHTML = order.map((g, i) => one ? groups.get(g).map(hitHtml).join("") :
+      '<li role="presentation" class="r-group"><span id="r-group-' + i + '">' + GROUPS[g] + "</span>" +
+      '<ul role="group" aria-labelledby="r-group-' + i + '">' + groups.get(g).map(hitHtml).join("") + "</ul></li>").join("") +
+      (hits.length < shown.length ? '<li class="muted r-note" role="presentation">' + (shown.length - hits.length) + " more without the filters.</li>" : "") +
+      (short ? '<li class="muted r-note" role="presentation">Type more letters to see more.</li>' : "");
+    active = -1;
+    mark();
+  }
   // Finds as the editor's Finder does (assets/search.js), loading only the parts of the index it needs.
-  let asked = 0;
+  let asked = 0, lastShort = false;
   async function render(q) {
     const mine = ++asked;
-    if (!q.trim()) { list.innerHTML = ""; hide(); return; }
+    if (!q.trim()) { list.innerHTML = ""; shown = []; hide(); return; }
     let found;
     try {
-      found = await window.TermloomSearch.search(q, 12);
+      found = await window.TermloomSearch.search(q, LIMIT);
     } catch (e) {
       found = { hits: [], error: true };
     }
     if (mine !== asked) return; // a later search is on its way
     active = -1;
+    shown = found.hits || [];
+    facets.hidden = true;
     if (found.error) {
       list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Search isn\'t available here. The module pages list every term.</li>';
     } else if (!found.hits.length) {
@@ -87,19 +138,19 @@
       list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">No term matches “' + escapeHtml(q.trim()) + '”.</li>' + propose +
         '<li role="option"><a tabindex="-1" href="' + root + 'index.html#modules">Browse the modules<span class="r-meta">every term, module by module</span></a></li>';
     } else {
-      list.innerHTML = found.hits.map((e) => {
-        const via = e.via === "in the definition" ? "in the definition" : e.searchOnly ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
-        return '<li role="option"><a tabindex="-1" href="' + root + e.url + '">' + escapeHtml(e.name) +
-          '<span class="r-meta">' + escapeHtml(e.what) + (via ? " · " + via : "") + "</span>" +
-          '<span class="r-def">' + escapeHtml(e.definition) + "</span></a></li>";
-      }).join("") + (found.short ? '<li class="muted" role="presentation" style="padding:8px 10px">Type more letters to see more.</li>' : "");
+      const a = facet(byModule, shown.map((e) => e.module), "All modules", (v) => v);
+      const b = facet(byStatus, shown.map((e) => e.status), "Any status", STATUS);
+      facets.hidden = !(a || b);
+      lastShort = found.short;
+      draw(found.short);
     }
-    list.hidden = false;
+    pop.hidden = false;
     mark();
   }
 
-  if (input && list) {
+  if (input && list && pop) {
     input.addEventListener("input", () => render(input.value));
+    for (const select of [byModule, byStatus]) select.addEventListener("change", () => draw(lastShort));
     input.addEventListener("keydown", (ev) => {
       const links = list.querySelectorAll("a");
       if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -116,7 +167,7 @@
       }
     });
     document.addEventListener("click", (ev) => {
-      if (!ev.target.closest(".search") && !list.hidden) hide();
+      if (!ev.target.closest(".search") && !pop.hidden) hide();
     });
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "/" && document.activeElement !== input) { ev.preventDefault(); input.focus(); }

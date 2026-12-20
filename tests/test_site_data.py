@@ -72,6 +72,15 @@ def test_llms_txt(site):
 def test_search_and_content_negotiation_files(site):
     assert (site / "search" / "manifest.js").read_text().startswith('TermloomShard("manifest",')
     assert "__m_sitesearch" in (site / "assets" / "search.js").read_text()
+    # Each result says what it is, where it sits and its module, for the grouped results and their filters.
+    rows = []
+    for f in (site / "search" / "e").glob("*.js"):
+        text = f.read_text()
+        rows += json.loads(text[text.index(",") + 1:text.rindex(")")])
+    by_url = {r[1]: r for r in rows}
+    assert by_url["c/euro-pallet.html"][5:] == ["term", "Shipping unit › Pallet", "Shipping"]
+    assert by_url["o/Pallet.html"][5] == "ontology" and by_url["o/Pallet.html"][7] == "Shipping"
+    assert any(r[5] == "article" for r in rows) and any(r[5] == "data" for r in rows)
     htaccess = (site / ".htaccess").read_text()
     assert "RewriteRule ^([coi])/([^/.]+)$ $1/$2.ttl [L]" in htaccess
 

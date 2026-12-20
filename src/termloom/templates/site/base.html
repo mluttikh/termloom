@@ -56,7 +56,13 @@
       <input id="q" type="search" placeholder="Search terms (/ or ⌘K)" autocomplete="off" aria-label="Search terms"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results"{% if cfg.github.enabled and not preview %}
         data-propose="{{ cfg.github.url }}/issues/new?template=new-term.yml"{% endif %}>
-      <ol id="results" class="results" role="listbox" aria-label="Search results" hidden></ol>
+      <div class="search-pop" hidden>
+        <div class="search-facets" hidden>
+          <select id="q-module" aria-label="Only in module"></select>
+          <select id="q-status" aria-label="Only with status"></select>
+        </div>
+        <ol id="results" class="results" role="listbox" aria-label="Search results"></ol>
+      </div>
     </div>
     <button type="button" class="theme-toggle js-only" data-theme-now="" hidden><span data-for="">{{ icon("monitor") }}System</span><span data-for="light">{{ icon("sun") }}Light</span><span data-for="dark">{{ icon("moon") }}Dark</span></button>
   </div>

@@ -129,6 +129,9 @@ when they do.
 
 ### Fixed
 
+- The website's search shows up to 30 results in a wider panel, grouped into terms, the ontology, articles and
+  the data, each with where it sits (module › broader terms) and a status unless it is approved; when they come
+  from more than one module or status, two lists keep only one.
 - On the website, pointing at a link to a term, or reaching it with Tab, shows a small card: the term's name,
   status, where it sits and the first sentence of its definition. A term's `.json` says where it sits, by name
   (`where`).

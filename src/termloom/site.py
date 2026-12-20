@@ -340,6 +340,18 @@ class SiteBuilder:
     def sort_refs(self, refs: list[Ref]) -> list[Ref]:
         return sorted(refs, key=lambda r: r.label.lower())
 
+    def broader_names(self, c) -> list[str]:
+        """The names above a term, top first, along its first broader terms (as first_path), for the search."""
+        names, node, seen = [], c, set()
+        while True:
+            parents = sorted(self.g.objects(node, SKOS.broader), key=lambda x: self.p.label(x).lower())
+            if not parents or parents[0] in seen:
+                break
+            node = parents[0]
+            seen.add(node)
+            names.insert(0, self.p.label(node))
+        return names
+
     def first_path(self, c, root: str) -> list[Ref]:
         path, node, seen = [], c, set()
         while True:
@@ -1305,13 +1317,15 @@ class SiteBuilder:
             entries.append({"l": v.label, "o": [x for lang, x in sorted(v.labels.items()) if lang != self.lang],
                             "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]] + codes,
                             "h": [s for lang in sorted(v.search_names) for s in v.search_names[lang]], "d": v.definition,
-                            "u": v.url, "m": v.module.title if v.module else "", "x": v.status})
+                            "u": v.url, "m": v.module.title if v.module else "", "x": v.status, "g": "term",
+                            "w": " › ".join(self.broader_names(URIRef(v.iri))), "md": v.module.title if v.module else ""})
         for o in (onto or {}).values():
             entries.append({"l": o.label, "o": [x for lang, x in sorted(o.labels.items()) if lang != self.lang], "s": [],
-                            "d": o.definition, "u": o.url, "x": o.status,
+                            "d": o.definition, "u": o.url, "x": o.status, "g": "ontology",
+                            "md": o.module.title if o.module else "",
                             "m": (o.module.title + " · " if o.module else "") + o.kind_name.split(" (")[0].lower()})
-        entries += self.datasite.search_entries()  # tables and columns: "where is shipment weight stored?"
-        entries += self.articles.search_entries()
+        entries += [{**e, "g": "data"} for e in self.datasite.search_entries()]  # "where is shipment weight stored?"
+        entries += [{**e, "g": "article"} for e in self.articles.search_entries()]
         shutil.rmtree(self.out / "search", ignore_errors=True)  # the last build's files: their keys may have changed
         for path, text in engine.module("sitesearch").call("indexFiles", {"entries": entries}).items():
             target = self.out / path

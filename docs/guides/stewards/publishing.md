@@ -38,8 +38,11 @@ The website has:
   *Other facts* (everything else its file says about it, such as `dcterms:created` or a property of
   your own, by name: [below](#other-facts)), and the feedback buttons;
 - a search box that finds as the editor does: names, other names and other languages, with a typo,
-  and definitions. It loads only the parts of the index a search needs, so it stays quick on a site of
-  tens of thousands of terms; it also works when the site is opened from disk;
+  and definitions. Its results are grouped (terms, the ontology, articles, the data), each with where
+  it sits, how it was found and the start of its definition, and a status unless it is approved; when
+  they come from more than one module or status, you can keep only one. With nothing found it offers to
+  propose the name as a new term. It loads only the parts of the index a search needs, so it stays quick
+  on a site of tens of thousands of terms; it also works when the site is opened from disk;
 - the [review campaigns](reviews.md);
 - downloads of the whole vocabulary: Turtle, JSON-LD and CSV, and the SHACL rules.
 

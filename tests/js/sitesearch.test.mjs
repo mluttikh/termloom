@@ -37,6 +37,10 @@ test("finds by name, other name, other language, typo and definition, as the Fin
   assert.deepEqual((await search("forklift", load)).hits.map((h) => [h.name, h.via]), [["Pallet", "in the definition"]]);
   assert.deepEqual(names(await search("reception", load)), ["Réception"]); // without accents
   assert.deepEqual(names(await search("nothing like it", load)), []);
+  // What it is, where it sits and its module, when the index has them (the website groups and filters by them).
+  const more = loaderOf(indexFiles({ entries: [{ ...ENTRIES[2], g: "term", w: "Shipping unit", md: "Shipping" }, { ...ENTRIES[0], g: "ontology" }] }));
+  assert.deepEqual((await search("pallet", more.load)).hits.map((h) => [h.group, h.where, h.module]), [["term", "Shipping unit", "Shipping"]]);
+  assert.deepEqual((await search("container", more.load)).hits.map((h) => [h.group, h.where, h.module]), [["ontology", undefined, undefined]]);
   const [hit] = (await search("container", load)).hits;
   assert.deepEqual(hit, { name: "Container", url: "c/container.html", what: "Shipping", status: "approved", definition: "A large steel box for transport by sea.", via: "" });
   // The same order as the editor's Finder on the same names.
