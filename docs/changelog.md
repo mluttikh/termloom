@@ -129,6 +129,8 @@ when they do.
 
 ### Fixed
 
+- On a term's page, the part you choose under *On this page* is the one marked, also when the page can't scroll
+  it to the top (a short part, or one near the end).
 - `termloom edit` could crash now and then when two requests came at once: one started or used a part of the
   checks engine while another was still working in it. Now they take turns.
 - In the editor's **Your changes** window, when your changes are in review, the *Close* button no longer covers

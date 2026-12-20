@@ -528,7 +528,7 @@
   const facts = page.querySelector(".facts-box");
   const heads = [...page.querySelectorAll(":scope > div:first-child h2")];
   const slug = (t) => t.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "part";
-  let rail = null, links = [];
+  let rail = null, links = [], pinned = -1;
   if (heads.length >= 3) {
     const used = new Set([...document.querySelectorAll("[id]")].map((e) => e.id));
     rail = document.createElement("nav");
@@ -549,7 +549,12 @@
       const a = document.createElement("a");
       a.href = "#" + h.id;
       a.textContent = (h.firstChild && h.firstChild.textContent || h.textContent).trim();
-      a.addEventListener("click", () => { const d = h.closest("details"); if (d) d.open = true; }); // a folded part opens
+      a.addEventListener("click", () => {
+        const d = h.closest("details");
+        if (d) d.open = true; // a folded part opens
+        pinned = heads.indexOf(h); // the part you chose, even if the page can't scroll it to the top
+        mark();
+      });
       li.append(a);
       ol.append(li);
       return a;
@@ -570,15 +575,28 @@
     place();
   }
   if (!rail) return;
-  // The part you are reading: the last heading above the middle of the window.
+  // The part you are reading: the one you chose, until you scroll yourself; else the last heading near the top
+  // (under the top bar), or, at the very end of the page, the last one in view.
   let queued = false;
-  const mark = () => {
+  function mark() {
     queued = false;
-    const middle = innerHeight / 2;
-    let at = 0;
-    heads.forEach((h, i) => { if (h.getBoundingClientRect().top < middle) at = i; });
+    let at = pinned;
+    if (at < 0) {
+      const top = (document.querySelector(".top")?.offsetHeight || 0) + 60;
+      at = 0;
+      heads.forEach((h, i) => { if (h.getBoundingClientRect().top < top) at = i; });
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) {
+        heads.forEach((h, i) => { const r = h.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0 && h.offsetParent !== null) at = i; });
+      }
+    }
     links.forEach((a, i) => { if (i === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
-  };
+  }
+  const unpin = () => { pinned = -1; };
+  addEventListener("wheel", unpin, { passive: true });
+  addEventListener("touchmove", unpin, { passive: true });
+  addEventListener("keydown", (e) => { if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) unpin(); });
   addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
+  const start = heads.findIndex((h) => location.hash && h.id === decodeURIComponent(location.hash.slice(1)));
+  if (start >= 0) pinned = start; // opened at a part
   mark();
 })();
