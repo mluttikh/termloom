@@ -678,6 +678,14 @@ computer *As committed* or *Changed, not committed*), the module with its stewar
 not, with a line beside it and what it was (*Before: …*). A folded section that holds one says *Changed*, and a
 line under the name lists them, each a link to the field. It stays on until you turn it off.
 
+The form shows what the term has. A field or section that is empty, and that the rules for terms don't require,
+is out of the way: Search-only names, Sources, How to use, Notes, Codes, Related terms, Links and Experts. **+ Add
+field**, below the form, lists them; type part of a name and press Enter, and the field appears with the cursor
+in it. The terms a term links to (broader, related, replaced by) have a dot for their status (green approved,
+amber draft, red deprecated). Click one to see its page in the panel on the right without leaving the form;
+*‹* and *›* go to the others of the same list, **Open** goes there, and **Back** or Esc returns to the checks.
+Ctrl-click (⌘-click on a Mac) still goes straight to it.
+
 The **Workspace** becomes an **Inbox**: what needs you, in fixed sections, and why each item is there.
 
 - **Needs your decision**: proposals you were asked to review, and those that change a module you look after

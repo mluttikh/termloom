@@ -405,7 +405,8 @@ def settle(page) -> None:
 
 def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
     page = ctx.new_page()
-    page.goto(servers.url("site" if shot.where == "site-editor" else shot.where, shot.path))
+    # Not the load event, which waits for every last resource: each shot waits for what it shows (ready).
+    page.goto(servers.url("site" if shot.where == "site-editor" else shot.where, shot.path), wait_until="domcontentloaded")
     page.wait_for_selector(shot.ready, timeout=30000)
     settle(page)
     if shot.before:

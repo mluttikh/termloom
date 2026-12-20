@@ -2934,6 +2934,7 @@ function renderForm() {
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
+  if (isShell() && !ro) addFieldMenu($(".ed-form"), form, lang, sourceBox);
   addHelp($(".ed-form"));
   trackVisits($(".ed-form"));
   const hint = $(".ed-form [data-field=status] + .ed-hint");
@@ -2941,6 +2942,129 @@ function renderForm() {
   updateFormState();
   renderTree();
   if (pendingAction && !form.isNew) { const run = pendingAction; pendingAction = null; run(); }
+}
+
+/** What + Add field offers (new layout): { name, section, field, adds (the button that adds one) }; `whole`: the
+ * section is hidden while it is empty, else the field alone. */
+const ADD_FIELDS = [
+  { name: "Search-only names", section: "Name and definition", field: "searchNames", rule: "searchNames" },
+  { name: "Sources", section: "Name and definition", field: "sources", rule: "sources" },
+  { name: "Scope", section: "How to use", field: "scope", whole: true }, { name: "Usage rules", section: "How to use", field: "usage", whole: true },
+  { name: "Examples", section: "How to use", field: "examples", whole: true },
+  { name: "History note", section: "Notes", field: "history", whole: true }, { name: "Note", section: "Notes", field: "notes", whole: true },
+  { name: "Note for editors", section: "Notes", field: "editorial", whole: true },
+  { name: "Code", section: "Codes", field: "codes", adds: "+ Add code", whole: true },
+  { name: "Related terms", section: "Connections", field: "related", rule: "related" },
+  { name: "Link to another vocabulary", section: "Links to other vocabularies", field: "links", adds: "+ Add link", whole: true },
+  { name: "Experts", section: "Status", field: "experts" },
+];
+
+/** In the new layout the form shows only what the term has: a field or section that is empty, and isn't
+ * required, is hidden, and + Add field (with a search) brings back the one you need. */
+function addFieldMenu(formEl, form, lang, before) {
+  const filled = (key) => Object.values(form[key] || {}).some((x) => (Array.isArray(x) ? x.some((y) => String(y).trim()) : String(x || "").trim()));
+  const required = (...keys) => keys.some((k) => V.rules[k] && V.rules[k].min);
+  const emptySection = {
+    "How to use": !(form.scopeNotes[lang] || "").trim() && !(form.usage[lang] || []).length && !(form.examples[lang] || []).length
+      && !required("scopeNotes", "usage", "examples"),
+    Notes: !["history", "notes", "editorial"].some(filled) && !form.changeNotes.length,
+    Codes: !form.codes.length,
+    "Links to other vocabularies": !form.links.length,
+  };
+  const emptyField = {
+    searchNames: !(form.searchNames[lang] || []).length, sources: !form.sources.length,
+    related: !form.related.length, experts: !(form.experts || []).length,
+  };
+  const sectionOf = (title) => [...formEl.querySelectorAll(":scope > .ed-section")].find((x) => x.querySelector(":scope > h2, :scope > summary > h2")?.textContent === title);
+  // Found now, by their titles (a "How this works" link joins the titles later).
+  const sections = new Map(ADD_FIELDS.map((it) => [it.section, sectionOf(it.section)]));
+  const fieldEl = (it) => sections.get(it.section)?.querySelector(`[data-field="${it.field}"]`);
+  const hidden = new Set(); // the items whose field is out of sight
+  for (const it of ADD_FIELDS) {
+    const el = it.whole ? (emptySection[it.section] && sections.get(it.section)) : (emptyField[it.field] && !required(it.rule || it.field) && fieldEl(it));
+    if (!el) continue;
+    el.hidden = true;
+    hidden.add(it);
+  }
+  if (!hidden.size) return;
+  const hint = h("span", { class: "muted small" });
+  const say = () => { hint.textContent = ` Hidden while empty: ${[...hidden].map((it) => it.name).join(", ")}.`; };
+  say();
+  const btn = h("button", { type: "button", class: "ed-btn", "aria-expanded": "false", "aria-controls": "ed-add-field-list" }, "+ Add field");
+  const search = h("input", { type: "search", class: "ed-input", placeholder: "Find a field…", "aria-label": "Find a field", autocomplete: "off" });
+  const list = h("ul", { id: "ed-add-field-list", class: "ed-add-field-list" });
+  const panel = h("div", { class: "ed-add-field-panel", hidden: true }, search, list);
+  const close = (focus = true) => { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); if (focus) btn.focus(); };
+  const pick = (it) => {
+    const sec = sections.get(it.section);
+    if (it.whole) {
+      sec.hidden = false;
+      for (const x of [...hidden]) if (x.section === it.section) hidden.delete(x);
+    } else {
+      fieldEl(it).hidden = false;
+      hidden.delete(it);
+    }
+    if (sec.tagName === "DETAILS") sec.open = true;
+    close(false);
+    if (!hidden.size) row.remove(); else { draw(); say(); }
+    if (it.adds) [...sec.querySelectorAll("button")].find((b) => b.textContent === it.adds)?.click();
+    const el = sec.querySelector(`[data-field="${it.field}"]`) || sec;
+    el.scrollIntoView({ block: "center" });
+    const inputs = el.querySelectorAll("input:not([type=hidden]), textarea, select");
+    (inputs[inputs.length - 1] || el.querySelector("button"))?.focus({ preventScroll: true });
+  };
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const items = [...hidden].filter((it) => !q || `${it.name} ${it.section}`.toLowerCase().includes(q));
+    list.replaceChildren(...(items.length ? items.map((it) => h("li", {}, h("button", { type: "button", class: "ed-btn link", onclick: () => pick(it) }, it.name,
+      h("small", { class: "muted" }, ` · ${it.section}`)))) : [h("li", { class: "muted small" }, "No field by that name is hidden.")]));
+    return items;
+  };
+  search.addEventListener("input", draw);
+  search.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); const items = draw(); if (items[0]) pick(items[0]); }
+    else if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); list.querySelector("button")?.focus(); }
+  });
+  list.addEventListener("keydown", (e) => {
+    const all = [...list.querySelectorAll("button")], at = all.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); (e.key === "ArrowDown" ? all[at + 1] : all[at - 1] || search)?.focus(); }
+  });
+  btn.addEventListener("click", () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) { search.value = ""; draw(); search.focus(); }
+  });
+  const row = h("div", { class: "ed-add-field" }, btn, hint, panel);
+  before.before(row);
+}
+
+/** A look at a linked term beside the form, without leaving it (new layout): its page in the inspector, with
+ * the others of the same list before and after it, Open to go there and Back to the inspector. False where there
+ * is no inspector, so the link is followed. */
+function peek(list, at) {
+  const box = $("#ed-inspector");
+  if (!isShell() || box.hidden || !editor) return false;
+  const v = list[at];
+  if (!V.terms.has(v)) return false;
+  const { iri, path } = { iri: editor.form.iri, path: editor.file.path };
+  document.body.classList.remove("ed-inspector-closed");
+  const d = entity(V, O, v);
+  const page = h("div", { class: "ed-page ed-peek-page" });
+  page.innerHTML = pageHtml(d, { ...pageCtx(), history: null, file: d.path, source: "" });
+  page.querySelectorAll("details.expert, .feedback, .fb-panel").forEach((x) => x.remove());
+  const back = () => { renderInspector(iri, path); $(".ed-form a[href]")?.focus?.(); };
+  const nav = (step, label) => h("button", { type: "button", class: "ed-btn small", disabled: !list[at + step], "aria-label": label, onclick: () => peek(list, at + step) }, step < 0 ? "‹" : "›");
+  box.replaceChildren(h("div", { class: "ed-peek-head", role: "group", "aria-label": `A look at ${V.label(v)}` },
+    h("button", { type: "button", class: "ed-btn link small", onclick: back }, "‹ Back"),
+    list.length > 1 ? h("span", { class: "ed-peek-nav" }, nav(-1, "The one before"), h("span", { class: "muted small" }, `${at + 1} of ${list.length}`), nav(1, "The next one")) : h("span", {}),
+    h("a", { class: "ed-btn small", href: `#${pageHash(v)}` }, "Open")), page);
+  box.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); box.onkeydown = null; back(); } };
+  box.querySelector(".ed-peek-head button").focus();
+  box.scrollTop = 0;
+  return true;
 }
 
 /** The actions on a term besides Save and Edit, for its More actions menu: wrap(run) turns an action that
@@ -3173,6 +3297,7 @@ function trackVisits(formEl) {
   editor.touched = new Set();
   formEl.addEventListener("focusout", (e) => {
     const f = e.target.closest?.("[data-field]")?.dataset.field;
+    if (!editor || !editor.touched) return; // the form was left while a field had focus
     if (f && !editor.touched.has(f)) { editor.touched.add(f); updateFormState(); }
   });
 }
@@ -3756,8 +3881,11 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
     else if (e.key === "Backspace" && !input.value && values().length) set(values().slice(0, -1));
   });
   function draw() {
+    const terms = source === SOURCES.term && isShell();
     box.replaceChildren(...values().map((i, n) => h("span", { class: "ed-chip" },
-      source.href(i) ? h("a", { href: source.href(i) }, source.label(i)) : source.label(i),
+      terms && V.terms.has(i) ? h("span", { class: `ed-dot s-${V.terms.get(i).status || "none"}`, title: V.terms.get(i).status || "", "aria-hidden": "true" }) : null,
+      source.href(i) ? h("a", { href: source.href(i), title: terms ? "Have a look beside the form; with Ctrl or ⌘, go there" : null,
+        onclick: terms ? (e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey) && peek(values(), n)) e.preventDefault(); } : null }, source.label(i)) : source.label(i),
       ro ? null : h("button", { type: "button", "aria-label": `Remove ${source.label(i)}`, onclick: () => set(values().filter((_, m) => m !== n)) }, "×"))),
     ...((single && values().length) || (max !== null && values().length >= max) ? [] : [input]), menu);
   }

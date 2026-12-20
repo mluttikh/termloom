@@ -132,6 +132,20 @@ def test_show_changes_marks_each_changed_field():
     assert "markChanges()" in body("updateFormState")
 
 
+def test_the_new_form_shows_what_the_term_has():
+    """In the new layout a field or section that is empty and not required is hidden, + Add field (with a search)
+    brings it back; linked terms carry a status dot and open in a peek beside the form, with the ones before and
+    after them, and a modifier key still goes there."""
+    assert "if (isShell() && !ro) addFieldMenu(" in body("renderForm")
+    menu = body("addFieldMenu")
+    assert "required(" in menu and '"+ Add field"' in menu and '"Find a field"' in menu and "Hidden while empty" in menu
+    assert ".ed-form .ed-field[hidden] { display: none; }" in (EDITOR / "editor.css").read_text()
+    chips = body("picker")
+    assert "ed-dot s-" in chips and "peek(values(), n)" in chips and "e.metaKey || e.ctrlKey" in chips
+    look = body("peek")
+    assert '"‹ Back"' in look and '"Open"' in look and "of ${list.length}" in look and 'e.key === "Escape"' in look
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""
