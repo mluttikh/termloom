@@ -38,6 +38,9 @@ when they do.
   red and violet set at the same lightness, so no status shouts louder than another. Reviews and AI tags
   share the violet, apart from the blue of links and buttons. Every text colour reads at 5:1 or more in
   both themes; inserted and deleted text uses the same green and red everywhere.
+- **Fewer sizes.** About 23 font sizes became a type scale of eight steps (12, 13, 14, 16, 18, 20, 24 and
+  32 px), seven corner radii became four, and menus, dialogs and the side panel have soft, warm shadows.
+  Buttons change colour gently on hover, and not at all when your computer asks for less motion.
 - **A term's page says each connection once.** Its broader, narrower and related terms are in the lists
   under *Connections*, no longer also as sentences in *In short* (which keeps what the lists don't say, such
   as the class in the ontology) or in a *Modelled as class* line. The picture is shown only when it adds

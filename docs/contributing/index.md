@@ -76,8 +76,20 @@ python scripts/tokens.py           # after changing a token
 python scripts/tokens.py --check   # what tests/test_tokens.py runs
 ```
 
-The stylesheets use the tokens (`var(--warn-soft)`, `var(--radius-md)`), never a colour, radius or pixel
-font size of their own, and have no dark-mode rules: a new colour is a new token, with both values.
+The stylesheets use the tokens (`var(--warn-soft)`, `var(--radius-md)`, `var(--text-sm)`), never a colour,
+radius or font size of their own, and have no dark-mode rules: a new colour is a new token, with both
+values. The scales are small on purpose:
+
+| Tokens | Steps |
+|---|---|
+| `--text-*` | `xs` 12px, `sm` 13 (hints, labels), `base` 14 (controls, tables), `md` 16 (body), `lg` 18, `xl` 20, `2xl` 24, `3xl` 32 |
+| `--radius-*` | `sm` 4px (inside other things), `md` 6 (buttons, inputs), `--radius` 10 (cards, dialogs), `pill` |
+| `--shadow-*` | `menu` (menus, toasts), `dialog`, `panel`; `node` highlights a box in a picture |
+| `--space-*` | 1–9: 2, 4, 8, 12, 16, 20, 24, 32, 48px, for new parts |
+| `--duration-*`, `--ease` | `fast` 120ms (hover), `popover` 200ms, `panel` 300ms; all 0 when the reader asks for less motion |
+
+The pictures (Connections, the class map) keep their own text sizes (`--text-graph` and others): their boxes
+are measured for them.
 `tests/test_tokens.py` checks this, and `tests/test_contrast.py` checks every text colour against its
 background with the tokens' values, in both themes.
 

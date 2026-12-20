@@ -46,12 +46,12 @@ def strip(css: str) -> str:
 
 
 @pytest.mark.parametrize("sheet", SHEETS, ids=["site", "editor"])
-def test_the_stylesheets_have_no_colours_radii_or_pixel_font_sizes_of_their_own(sheet):
+def test_the_stylesheets_have_no_colours_radii_or_font_sizes_of_their_own(sheet):
     css = strip(sheet.read_text(encoding="utf-8"))
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css), "a colour: add a token"
     assert not re.findall(r"\b(?:rgba?|hsla?|oklch|lab|lch)\(", css), "a colour: add a token"
     assert not [r for r in re.findall(r"border-radius:\s*([^;}]+)", css) if re.search(r"\d(?:px|em|rem|%)", r)], "a radius: use --radius-*"
-    assert not re.findall(r"font(?:-size)?:\s*[\d.]+px", css), "a font size in pixels: use a token"
+    assert not re.findall(r"font(?:-size)?:\s*\.?[\d.]+(?:px|rem)", css), "a font size: use a step of the type scale (--text-*)"
     assert "prefers-color-scheme" not in css, "the dark theme is in tokens.css"
 
 
@@ -60,3 +60,15 @@ def test_every_page_loads_the_tokens_before_its_styles():
     assert base.index("assets/tokens.css") < base.index("assets/style.css") < base.index("<script>")
     editor = (ROOT / "src" / "termloom" / "editor" / "index.html").read_text(encoding="utf-8")
     assert editor.index("../assets/tokens.css") < editor.index("../assets/style.css") < editor.index("editor.css") < editor.index("<script>")
+
+
+def test_the_scales_are_small():
+    """Four radii, a type scale of eight steps (and the pictures' own sizes), three shadows and a highlight."""
+    css = (STATIC / "tokens.css").read_text(encoding="utf-8")
+    assert len(re.findall(r"--radius[\w-]*:", css)) == 4
+    assert len(re.findall(r"--text-(?:xs|sm|base|md|lg|xl|2xl|3xl):", css)) == 8
+    assert set(re.findall(r"(--shadow-[\w-]+):", css)) == {"--shadow-menu", "--shadow-dialog", "--shadow-panel", "--shadow-node"}
+    used = set()
+    for sheet in SHEETS:
+        used |= set(re.findall(r"var\((--text-[\w-]+)\)", sheet.read_text(encoding="utf-8")))
+    assert len(used) <= 12, sorted(used)

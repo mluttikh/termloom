@@ -6,7 +6,8 @@
 The tokens are in the W3C Design Tokens Format (2025.10). Colours are written as hex; a colour in another
 colour space (OKLCH) is converted to sRGB, clipped to what a screen shows. A colour's value in the dark
 theme is in `$extensions.org.termloom.dark`; tokens.css gives them under `prefers-color-scheme: dark`, which
-the theme switch turns on and off (article_site.INLINE_SCRIPT). Colour tokens are named without their
+the theme switch turns on and off (article_site.INLINE_SCRIPT). Durations are 0 under
+`prefers-reduced-motion: reduce`. Colour tokens are named without their
 group (`--ink`); the others with it (`--radius-md`); a group's `$root` token is the group's name (`--radius`).
 Uses the standard library only; tests/test_tokens.py runs it with --check.
 """
@@ -101,14 +102,32 @@ def css_name(path: list[str]) -> str:
     return "--" + "-".join(path[1:] if path[0] == "color" else path)
 
 
-def resolve(data: dict, v):
-    """A reference ({color.ink}) replaced by what it names."""
-    while isinstance(v, str) and v.startswith("{") and v.endswith("}"):
-        node = data
-        for k in v[1:-1].split("."):
-            node = node[k]
-        v = node["$value"]
-    return v
+def node_at(data: dict, ref: str) -> dict:
+    node = data
+    for k in ref[1:-1].split("."):
+        node = node[k]
+    return node
+
+
+def is_ref(v) -> bool:
+    return isinstance(v, str) and v.startswith("{") and v.endswith("}")
+
+
+def resolve(data: dict, t: dict, dark: bool = False):
+    """A token's value in the light or the dark theme; a reference ({color.good}) is followed, in the same
+    theme, so a token that names another takes its dark value too."""
+    for _ in range(20):
+        v = t.get("$extensions", {}).get(DARK, t["$value"]) if dark else t["$value"]
+        if not is_ref(v):
+            return v
+        t = node_at(data, v)
+    raise ValueError(f"references go round in a circle: {t}")
+
+
+def has_dark(data: dict, t: dict) -> bool:
+    if DARK in t.get("$extensions", {}):
+        return True
+    return is_ref(t["$value"]) and has_dark(data, node_at(data, t["$value"]))
 
 
 def build(data: dict) -> str:
@@ -116,14 +135,15 @@ def build(data: dict) -> str:
     for path, kind, t in tokens(data, []):
         name = css_name(path)
         note = f" /* {t['$description']} */" if t.get("$description") else ""
-        light.append(f"  {name}: {value(kind, resolve(data, t['$value']))};{note}")
-        d = t.get("$extensions", {}).get(DARK)
-        if d is not None:
-            dark.append(f"  {name}: {value(kind, resolve(data, d))};")
+        light.append(f"  {name}: {value(kind, resolve(data, t))};{note}")
+        if has_dark(data, t):
+            dark.append(f"  {name}: {value(kind, resolve(data, t, dark=True))};")
     head = ("/* termloom's design tokens. Made by scripts/tokens.py from src/termloom/design/tokens.tokens.json:\n"
             "   change them there, then run `python scripts/tokens.py`. */\n")
+    still = [f"  {css_name(path)}: 0ms;" for path, kind, t in tokens(data, []) if kind == "duration"]
     return (head + ":root {\n" + "\n".join(light) + "\n}\n"
-            + "@media (prefers-color-scheme: dark) {\n  :root {\n" + "\n".join("  " + x for x in dark) + "\n  }\n}\n")
+            + "@media (prefers-color-scheme: dark) {\n  :root {\n" + "\n".join("  " + x for x in dark) + "\n  }\n}\n"
+            + ("@media (prefers-reduced-motion: reduce) {\n  :root {\n" + "\n".join("  " + x for x in still) + "\n  }\n}\n" if still else ""))
 
 
 def layout(data, indent: int = 0) -> str:
