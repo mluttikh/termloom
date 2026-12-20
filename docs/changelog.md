@@ -26,7 +26,10 @@ when they do.
   parts out of the way, and What's hidden lists them. On GitHub, Save can go straight on to submitting
   (*Save and submit…*, remembered); **Check your changes** lists which fields of each changed, with Change, and
   says nothing is published until a maintainer approves it; the status bar says each slow GitHub step. The
-  Your changes window no longer shows a stray "null" when no feedback is answered. The new layout's
+  Your changes window no longer shows a stray "null" when no feedback is answered. The website's top
+  bar has sections, as docs websites do: Terms (a new A to Z page), Modules, Articles, Changes (a new
+  page of the latest changes), Explore (Map, Network, Pictures, Data), search with / or ⌘K, and a
+  theme button. The new layout's
   Review room is a list beside a detail, with In short (said from the changes), Already published or
   Conflicted, changed texts marked by word, Viewed per term (until its changes change) and a preview of
   the term as accepted. AI drafts in the new layout are tracked suggestions: what they change (by word),

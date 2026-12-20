@@ -1,5 +1,5 @@
-"""The website's menu: one line, with what doesn't fit under More (assets/app.js), many modules under one Modules
-menu, and the page you are on marked."""
+"""The website's menu: the sections (Terms, Modules, Articles, Changes, Explore) on one line, with what doesn't fit
+under More (assets/app.js), and the page you are on marked."""
 
 import re
 
@@ -19,12 +19,28 @@ def test_the_menu_marks_the_page_you_are_on(config, tmp_path):
     SiteBuilder(load_project(load_config(config.root)), out).build()
     home = (out / "index.html").read_text(encoding="utf-8")
     assert '<ul class="nav-list">' in home and '<details class="nav-menu nav-more js-only" hidden>' in home
-    assert "nav-modules" not in home  # one module: itself in the menu
+    nav = home[home.index('<nav class="site-nav"'):home.index("</nav>")]
+    assert re.findall(r'<a href="([^"]+)"', nav) == ["terms.html", "m/fleet.html", "index.html#modules", "recent.html", "map.html"]
+    assert "The module, with its progress" in nav and "Explore</summary>" in nav
     assert current(home) == []
     assert current((out / "m" / "fleet.html").read_text(encoding="utf-8")) == ["Fleet"]
     assert current((out / "c" / "truck.html").read_text(encoding="utf-8")) == ["Fleet"]  # a term: its module
     assert current((out / "map.html").read_text(encoding="utf-8")) == ["Map"]
+    assert '<summary aria-current="page">Explore</summary>' in (out / "map.html").read_text(encoding="utf-8")
+    assert current((out / "terms.html").read_text(encoding="utf-8")) == ["Terms"]
+    assert current((out / "recent.html").read_text(encoding="utf-8")) == ["Changes"]
     assert "function fit()" in (out / "assets" / "app.js").read_text(encoding="utf-8")
+
+
+def test_terms_a_to_z_and_the_latest_changes(config, tmp_path):
+    out = tmp_path / "site"
+    SiteBuilder(load_project(load_config(config.root)), out).build()
+    terms = (out / "terms.html").read_text(encoding="utf-8")
+    names = re.findall(r'<li><a href="c/[^"]+">([^<]+)</a>', terms)
+    assert names == sorted(names, key=str.casefold) and "Truck" in names
+    assert '<nav class="az" aria-label="Letters">' in terms and 'id="letter-t"' in terms
+    recent = (out / "recent.html").read_text(encoding="utf-8")
+    assert "<h1>Changes</h1>" in recent  # with the history of the files, or saying it has none
 
 
 def test_which_item_a_page_is():
@@ -33,6 +49,8 @@ def test_which_item_a_page_is():
     assert nav_current("data/src/table.html", {}) == "data"
     assert nav_current("r/q1.html", {}) == nav_current("reviews.html", {}) == "reviews"
     assert nav_current("feedback.html", {}) == ""
+    assert nav_current("terms.html", {}) == "terms"
+    assert nav_current("recent.html", {}) == nav_current("changes.html", {}) == "changes"
 
 
 def test_many_modules_go_under_one_menu(project_dir, tmp_path):

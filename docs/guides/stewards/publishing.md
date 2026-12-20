@@ -8,6 +8,13 @@ minutes; the workflow's run under **Actions** shows the progress.
 
 The website has:
 
+- a top bar with the sections: **Terms**, **Modules** (a menu), **Articles** (if there are any),
+  **Changes** and **Explore** (a menu with the Map, the Network, Pictures and Data, those the project
+  has), the search box (press `/` or ⌘K) and a button for the theme (as the computer is set, light or
+  dark);
+- **Terms**: every term, A to Z, with its module and the start of its definition;
+- **Changes**: the terms, classes and properties changed most recently, by day and by change (in a
+  preview, what the proposal changes);
 - a home page with the modules, and a page per module with its terms as a tree;
 - a **Map** of every term (and every class) at once, coloured for what needs attention, to zoom into;
 - with `site.network: true` in `ontology.yaml`, the **Network**: every term and class as a dot, linked as

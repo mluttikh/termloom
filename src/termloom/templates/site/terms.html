@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_badge with context %}
+{% block title %}Terms · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Terms</nav>
+<h1>Terms</h1>
+<p class="lead">All {{ count }} terms, A to Z{% if cfg.modules|length > 1 %}, from every module{% endif %}. Search finds them by their other names too.</p>
+<nav class="az" aria-label="Letters">{% for g in groups %}<a href="#letter-{{ g.key }}">{{ g.letter }}</a>{% endfor %}</nav>
+{% for g in groups %}
+<section class="az-group" aria-labelledby="letter-{{ g.key }}">
+  <h2 id="letter-{{ g.key }}">{{ g.letter }}</h2>
+  <ul class="az-list">
+  {% for v in g.terms %}
+    <li><a href="{{ root }}{{ v.url }}">{{ v.label }}</a>{% if v.status and v.status != "approved" %} {{ status_badge(v.status) }}{% endif %}{% if cfg.modules|length > 1 and v.module %} <span class="muted small">· {{ v.module.title }}</span>{% endif %}{% if v.definition %}<br><span class="small az-def">{{ v.definition|truncate(160) }}</span>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

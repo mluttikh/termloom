@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Changes · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Changes</nav>
+<h1>Changes</h1>
+<p class="lead">The terms, classes and properties changed most recently, newest first.{% if cfg.github.enabled %} <a href="{{ cfg.github.web_url }}/{{ cfg.github.repo }}/releases">Every release, with its notes</a>.{% endif %}</p>
+{% if days %}
+{% for d in days %}
+<section class="recent-day" aria-labelledby="day-{{ loop.index }}">
+  <h2 id="day-{{ loop.index }}">{{ d.day }}</h2>
+  <ul class="recent-list">
+  {% for c in d.commits %}
+    <li><span class="recent-message">{{ c.message or "Changed" }}</span>
+      <ul class="recent-entities">{% for x in c.entities %}<li><a href="{{ root }}{{ x.url }}">{{ x.label }}</a> <span class="muted small">{{ x.what }}{% if cfg.modules|length > 1 and x.module %} · {{ x.module }}{% endif %}</span></li>{% endfor %}</ul>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% else %}
+<p class="muted">No changes are known: this website was built without the history of the files.</p>
+{% endif %}
+{% endblock %}

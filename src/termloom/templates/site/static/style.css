@@ -115,7 +115,7 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 .nav-more-list { right: 0; }
 /* Inside the menu line, which scrolls: placed where it falls (under Modules), against the header, so the
    line doesn't cut it off. */
-.nav-modules .nav-menu-list { top: auto; left: auto; margin-top: 16px; }
+.nav-modules .nav-menu-list, .nav-explore .nav-menu-list { top: auto; left: auto; margin-top: 16px; }
 .nav-menu-list.columns { columns: 3 200px; column-gap: 4px; width: min(720px, calc(100vw - 32px)); }
 .nav-menu-list li { break-inside: avoid; }
 .nav-menu-list a { display: block; padding: 7px 10px; border-radius: var(--radius-md); color: var(--ink); }
@@ -126,7 +126,7 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 /* Without JavaScript every page still works: what needs it isn't shown, and links take the place of forms. */
 html:not(.js) .js-only { display: none !important; }
 html.js .no-js { display: none !important; }
-.search { position: relative; flex: 0 1 320px; min-width: 180px; }
+.search { position: relative; flex: 0 1 260px; min-width: 160px; }
 .search input { width: 100%; padding: 8px 12px; }
 .results { position: absolute; top: 42px; left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); max-height: 70vh; overflow: auto; }
 .results li a { display: block; padding: 8px 10px; border-radius: var(--radius-md); color: var(--ink); }
@@ -546,3 +546,23 @@ ul.article-list li { margin-bottom: 0.5em; }
 .entity .part-articles { border-top: 1px solid var(--line); padding-top: 14px; }
 .entity .part-articles .part-head + * { margin-top: 1.4em; }
 .entity details.article-more > summary { cursor: pointer; color: var(--accent); margin: 0.6em 0; }
+
+/* The top bar's theme button: the word of the theme in use; a click goes to the next. */
+.theme-toggle { flex: none; display: inline-flex; align-items: center; font: inherit; font-size: var(--text-sm); padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: transparent; color: var(--muted); cursor: pointer; }
+.theme-toggle[hidden] { display: none; }
+.theme-toggle:hover { color: var(--ink); }
+.theme-toggle > span { display: none; align-items: center; }
+.theme-toggle[data-theme-now=""] > [data-for=""], .theme-toggle[data-theme-now="light"] > [data-for="light"], .theme-toggle[data-theme-now="dark"] > [data-for="dark"] { display: inline-flex; }
+@media (max-width: 720px) { .theme-toggle { display: none; } }
+/* Terms, A to Z. */
+.az { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; position: sticky; top: 61px; background: var(--bg); padding: 8px 0; z-index: 5; }
+.az a { min-width: 28px; text-align: center; padding: 2px 6px; border-radius: var(--radius-sm); }
+.az a:hover { background: var(--accent-soft); text-decoration: none; }
+.az-group h2 { scroll-margin-top: 110px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.az-list, .recent-list { list-style: none; padding: 0; margin: 0 0 16px; columns: 2 360px; column-gap: 32px; }
+.az-list li, .recent-list li { break-inside: avoid; padding: 6px 0; }
+.az-def { color: var(--muted); }
+.recent-list { columns: 1; }
+.recent-list > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.recent-message { font-weight: 600; }
+.recent-entities { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }

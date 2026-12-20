@@ -22,6 +22,22 @@
     }
   }
 
+  // The top bar's theme button: System, Light, Dark in turn (the footer has all three side by side).
+  const toggle = document.querySelector(".theme-toggle");
+  if (toggle && window.termloomTheme && !window.termloomTheme.locked) {
+    const ORDER = ["", "light", "dark"], NAMES = { "": "System", light: "Light", dark: "Dark" };
+    const show = () => {
+      const t = window.termloomTheme();
+      const next = ORDER[(ORDER.indexOf(t) + 1) % ORDER.length];
+      toggle.dataset.themeNow = t;
+      toggle.title = `Theme: ${NAMES[t]}. Switch to ${NAMES[next]}`;
+    };
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => window.termloomTheme(ORDER[(ORDER.indexOf(window.termloomTheme()) + 1) % ORDER.length]));
+    addEventListener("termloom-theme", show);
+    show();
+  }
+
   // ---- search ---------------------------------------------------------------
   const input = document.getElementById("q");
   const list = document.getElementById("results");
@@ -104,6 +120,7 @@
     });
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "/" && document.activeElement !== input) { ev.preventDefault(); input.focus(); }
+      if (ev.key.toLowerCase() === "k" && (ev.metaKey || ev.ctrlKey) && !ev.altKey) { ev.preventDefault(); input.focus(); input.select(); }
     });
   }
 

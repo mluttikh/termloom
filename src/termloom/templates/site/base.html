@@ -21,22 +21,29 @@
     {%- macro item(href, key, label, cls="") -%}
       <li{% if cls %} class="{{ cls }}"{% endif %}><a href="{{ root }}{{ href }}"{% if nav_current == key %} aria-current="page"{% endif %}>{{ label }}</a></li>
     {%- endmacro %}
-    <nav class="site-nav" aria-label="Modules and pages">
+    {#- The sections, as docs websites have them: Terms, Modules, Articles, Changes, and the rest under Explore. -#}
+    {%- set explore = (["data"] if has_data else []) + (["pictures"] if has_pictures else []) -%}
+    <nav class="site-nav" aria-label="Sections">
       <ul class="nav-list">
-        {% if cfg.modules|length > 4 %}{#- Many modules: one menu of them, so the other pages stay in view. -#}
+        {{ item("terms.html", "terms", "Terms") }}
         <li class="nav-keep"><details class="nav-menu nav-modules">
           <summary{% if nav_current.startswith("m:") %} aria-current="page"{% endif %}>Modules</summary>
           <ul class="nav-menu-list{% if cfg.modules|length > 12 %} columns{% endif %}">
             {% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}
-            <li class="nav-all"><a href="{{ root }}index.html#modules">All {{ cfg.modules|length }} modules, with their progress</a></li>
+            <li class="nav-all"><a href="{{ root }}index.html#modules">{% if cfg.modules|length > 1 %}All {{ cfg.modules|length }} modules, with their progress{% else %}The module, with its progress{% endif %}</a></li>
           </ul>
-        </details></li>
-        {% else %}{% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}{% endif %}
-        {{ item("map.html", "map", "Map", "js-only") }}{% if cfg.site_network %}
-        {{ item("network.html", "network", "Network", "js-only") }}{% endif %}{% if has_pictures %}
-        {{ item("views.html", "pictures", "Pictures") }}{% endif %}{% if has_articles %}
-        {{ item("a/index.html", "articles", "Articles") }}{% endif %}{% if has_data %}
-        {{ item("data/index.html", "data", "Data") }}{% endif %}{% if active_campaigns %}
+        </details></li>{% if has_articles %}
+        {{ item("a/index.html", "articles", "Articles") }}{% endif %}
+        {{ item("changes.html" if preview else "recent.html", "changes", "Changes") }}
+        <li class="nav-keep{% if not explore %} js-only{% endif %}"><details class="nav-menu nav-explore">
+          <summary{% if nav_current in ("map", "network", "pictures", "data") %} aria-current="page"{% endif %}>Explore</summary>
+          <ul class="nav-menu-list">
+            {{ item("map.html", "map", "Map", "js-only") }}{% if cfg.site_network %}
+            {{ item("network.html", "network", "Network", "js-only") }}{% endif %}{% if has_pictures %}
+            {{ item("views.html", "pictures", "Pictures") }}{% endif %}{% if has_data %}
+            {{ item("data/index.html", "data", "Data") }}{% endif %}
+          </ul>
+        </details></li>{% if active_campaigns %}
         <li class="nav-keep"><a href="{{ root }}reviews.html" class="nav-review"{% if nav_current == "reviews" %} aria-current="page"{% endif %}>Reviews <span class="count">{{ active_campaigns|length }}</span></a></li>{% endif %}
       </ul>
       <details class="nav-menu nav-more js-only" hidden>
@@ -45,11 +52,12 @@
       </details>
     </nav>
     <div class="search js-only">
-      <input id="q" type="search" placeholder="Search terms and synonyms (press /)" autocomplete="off" aria-label="Search terms"
+      <input id="q" type="search" placeholder="Search terms (/ or ⌘K)" autocomplete="off" aria-label="Search terms"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results"{% if cfg.github.enabled and not preview %}
         data-propose="{{ cfg.github.url }}/issues/new?template=new-term.yml"{% endif %}>
       <ol id="results" class="results" role="listbox" aria-label="Search results" hidden></ol>
     </div>
+    <button type="button" class="theme-toggle js-only" data-theme-now="" hidden><span data-for="">{{ icon("monitor") }}System</span><span data-for="light">{{ icon("sun") }}Light</span><span data-for="dark">{{ icon("moon") }}Dark</span></button>
   </div>
 </header>
 {% if preview %}

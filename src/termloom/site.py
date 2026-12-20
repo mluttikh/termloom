@@ -200,7 +200,10 @@ def badge(label: str, score: float | None, minimum: float | None = None) -> str:
 IN_DATA = "<!--in-data-->"
 
 NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures",
-             "data": "data", "reviews.html": "reviews", "r": "reviews"}
+             "data": "data", "reviews.html": "reviews", "r": "reviews", "terms.html": "terms", "recent.html": "changes",
+             "changes.html": "changes"}
+EXPLORE = ("map", "network", "pictures", "data")  # the menu items under Explore
+RECENT = 60  # the changes on the Changes page
 
 
 def nav_current(target: str, ctx: dict) -> str:
@@ -429,6 +432,42 @@ class SiteBuilder:
             v.domain = [self.in_words(d, root) for d in sorted(g.objects(s, RDFS.domain), key=str)]
             v.range = [self.in_words(r, root) for r in sorted(g.objects(s, RDFS.range), key=str)]
         return v
+
+    @staticmethod
+    def az(views: dict) -> dict:
+        """The Terms page: every term, A to Z, in groups by first letter (# for the rest)."""
+        import unicodedata
+
+        def letter(label: str) -> str:
+            first = unicodedata.normalize("NFKD", label.strip()[:1]).encode("ascii", "ignore").decode().upper()
+            return first if first.isalpha() else "#"
+
+        groups: dict[str, list] = {}
+        for v in sorted(views.values(), key=lambda v: (v.label.casefold(), v.slug)):
+            groups.setdefault(letter(v.label), []).append(v)
+        order = sorted(groups, key=lambda k: (k == "#", k))
+        return {"count": len(views), "groups": [{"letter": k, "key": "other" if k == "#" else k.lower(), "terms": groups[k]}
+                                               for k in order]}
+
+    def recent(self, views: dict, onto: dict) -> list[dict]:
+        """The Changes page: the entities whose file changed most recently (RECENT), by day, newest first."""
+        found = []
+        for v in [*views.values(), *onto.values()]:
+            changes = self.history.get(v.file) if getattr(v, "file", "") else None
+            if not changes:
+                continue
+            what = "term" if v.kind == "term" else KIND_NAMES.get(v.kind, "property").split(" (")[0].lower()
+            found.append({"date": changes[0].date, "sha": changes[0].sha, "label": v.label, "url": v.url, "what": what,
+                          "module": v.module.title if v.module else "", "message": changes[0].message})
+        found.sort(key=lambda x: (x["date"], x["sha"], x["label"].casefold()), reverse=True)
+        days: dict[str, dict] = {}  # day -> commit -> what it changed
+        for x in found[:RECENT]:
+            commit = days.setdefault(_day(x["date"]), {}).setdefault(x["sha"], {"message": x["message"], "entities": []})
+            commit["entities"].append(x)
+        for commits in days.values():
+            for c in commits.values():
+                c["entities"].sort(key=lambda x: x["label"].casefold())
+        return [{"day": d, "commits": list(commits.values())} for d, commits in days.items()]
 
     def test_cards(self, root: str = "../../") -> dict[str, list[dict]]:
         """Per module, its test cards as the engine checked them (editor/testcards.js), each step of the why linked
@@ -696,6 +735,9 @@ class SiteBuilder:
         self.render("index.html", "index.html", modules=modules, total=len(views),
                     n_classes=len(self.classes), n_properties=len(self.properties), downloads=downloads,
                     ai_score=ai["score"], n_articles=len(self.articles.articles))
+        self.render("terms.html", "terms.html", **self.az(views))
+        if not self.preview:  # a preview has its own Changes page: what the proposal changes
+            self.render("recent.html", "recent.html", days=self.recent(views, onto))
         # How far the vocabulary is: each module's stage and readiness for data and AI, for people (the
         # home page links here; api/readiness.json says the same for machines).
         self.render("progress.html", "progress.html", modules=modules, ai_score=ai["score"],
