@@ -28,6 +28,7 @@ import { mentionsIn } from "./mentions.js";
 import { LIMITS, length, injection } from "./usage.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
+import { moduleSwitcher } from "./switcher.js";
 import { $, h, icon, placeIcons, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
@@ -51,6 +52,7 @@ let canWrite = false;
 let changed = new Map(); // path -> status, files changed in this session
 let snapshotFiles = new Map(); // path -> text, the files as the editor started from them
 let module = "";
+let switcher = null; // the module switcher of the new layout (switcher.js)
 let editor = null; // the open form: { form, original, file, id, dirty }
 let suppressHash = false;
 let signInProblem = ""; // why the last sign-in didn't hold (refusal), for the sign-in page
@@ -210,6 +212,8 @@ async function main() {
   const sel = $("#ed-module");
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
   sel.addEventListener("change", () => go(`${side === "articles" ? "articles" : "module"}=${sel.value}`));
+  switcher = moduleSwitcher(sel, { describe: (id) => { const n = [...V.terms.values()].filter((t) => t.module === id).length; return `${n.toLocaleString("en")} term${n === 1 ? "" : "s"}`; } });
+  $(".ed-module").after(switcher.el); // shown instead of the select in the new layout
   $("#ed-search").addEventListener("input", renderTree);
   $("#ed-new").addEventListener("click", (e) => { slowWay(e, "new"); quickAdd({ module }); }); // quickAdd asks mayChange
   $("#ed-table").addEventListener("click", () => go(`table=${module}`));
@@ -826,6 +830,8 @@ function renderPage(v) {
   const history = onPage(historySection(d.path)); // before the technical details, as on the website
   const expert = article.querySelector("details.expert");
   if (history && expert) expert.before(history);
+  const crumbs = isShell() ? article.querySelector(".crumbs") : null;
+  if (crumbs) { bar.prepend(crumbs); bar.classList.add("ed-page-head"); } // the new layout: where you are, then the actions
   $("#ed-content").replaceChildren(bar, onPage(feedbackSection(v)) || "", article);
   renderInspector(v, d.path);
 }
@@ -1199,6 +1205,7 @@ function setModule(id) {
   if (!S.modules.some((m) => m.id === id) || module === id) { renderTree(); return; }
   module = id;
   $("#ed-module").value = id;
+  switcher?.sync();
   $("#ed-tab-onto").hidden = !hasOntology(id);
   renderTree();
 }

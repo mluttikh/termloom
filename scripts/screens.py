@@ -216,7 +216,7 @@ TRUNK_JS = """() => {
   if (!seen(document.querySelector('#ed-title'))) missing.push("the vocabulary's name");
   if (![...document.querySelectorAll('#ed-content h1, #ed-content h2')].some(seen)) missing.push("the page's title");
   const module = document.querySelector('#ed-module');
-  if (!(module && module.getClientRects().length && module.value) && ![...document.querySelectorAll('.ed-crumbs, .crumbs')].some(seen)) missing.push('where you are');
+  if (!(module && module.getClientRects().length && module.value) && !seen(document.querySelector('#ed-module-btn')) && ![...document.querySelectorAll('.ed-crumbs, .crumbs')].some(seen)) missing.push('where you are');
   if (!seen(document.querySelector('#ed-palette-btn'))) missing.push('search');
   return missing;
 }"""

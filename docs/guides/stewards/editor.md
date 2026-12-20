@@ -648,7 +648,11 @@ Beside a term, class or individual, a **panel on the right** holds what is about
 - **History**: the earlier changes to its file.
 
 So the page itself holds only the term. **Hide** folds the panel into a narrow strip at the right edge; click
-the strip to open it again. The editor remembers which you chose. A quieter sidebar follows.
+the strip to open it again. The editor remembers which you chose.
+
+The sidebar is quieter, and names the module at the top: click it (or Tab to it and press Enter), type part of
+a module's name, and press Enter to go there. In Read mode, where a term sits (*Shipping › Shipping unit*) and
+its actions (*Edit*, *More actions*) share one row above it.
 
 ## Undo saved changes
 

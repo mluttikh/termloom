@@ -634,3 +634,23 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
 body.ed[data-layout="shell"] .ed-content.with-index { display: block; }
 body.ed[data-layout="shell"] .ed-content > .ed-index { display: none; }
 body.ed[data-layout="shell"] .ed-index-mini { display: flex; }
+/* The navigator of the new layout: quieter than the content, with the module switcher (switcher.js). */
+.ed-switch-wrap { display: none; position: relative; }
+body.ed[data-layout="shell"] .ed-switch-wrap { display: block; }
+body.ed[data-layout="shell"] .ed-module { display: none; }
+body.ed[data-layout="shell"] .ed-side { background: var(--bg); }
+.ed-switch { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 4px 10px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.ed-switch:hover, .ed-switch[aria-expanded="true"] { background: var(--soft); border-color: var(--line); }
+.ed-switch-what { font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+.ed-switch-name { font-size: var(--text-lg); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-switch-name::after { content: " ▾"; font-size: var(--text-sm); color: var(--muted); }
+.ed-switch-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-menu); }
+.ed-switch-pop[hidden] { display: none; }
+.ed-switch-pop .ed-input { width: 100%; box-sizing: border-box; }
+.ed-switch-pop ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
+.ed-switch-pop li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
+.ed-switch-pop li[aria-selected="true"] { background: var(--accent-soft); }
+.ed-switch-pop li.current span { font-weight: 600; }
+/* Read mode in the new layout: where you are on the left, the actions on the right, in one row */
+.ed-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ed-page-head > .crumbs { flex: 1 1 auto; min-width: 0; margin: 0; }

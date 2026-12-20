@@ -78,6 +78,10 @@ def test_the_new_layout_is_a_choice_with_a_status_bar():
         assert "renderInspector(" in body(name), name
     assert "feedbackSection(" not in APP.replace("onPage(feedbackSection(", "").replace("function feedbackSection(", "")
     assert "historySection(" not in APP.replace("onPage(historySection(", "").replace("function historySection(", "")
+    # the navigator: the module switcher keeps the select's value, and follows it
+    switcher = (EDITOR / "switcher.js").read_text(encoding="utf-8")
+    assert 'role: "combobox"' in switcher and 'role: "listbox"' in switcher and 'dispatchEvent(new Event("change"))' in switcher
+    assert "switcher?.sync()" in body("setModule")
     guide = (ROOT / "docs" / "contributing" / "index.md").read_text(encoding="utf-8")
     assert "### Where things go" in guide
     assert "#where-things-go" in (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
