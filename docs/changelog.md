@@ -41,6 +41,11 @@ when they do.
 - **Fewer sizes.** About 23 font sizes became a type scale of eight steps (12, 13, 14, 16, 18, 20, 24 and
   32 px), seven corner radii became four, and menus, dialogs and the side panel have soft, warm shadows.
   Buttons change colour gently on hover, and not at all when your computer asks for less motion.
+- **One look for each kind of control.** Buttons, inputs and selects, badges, counts, chips, cards and dialogs
+  look the same on the website and in the editor. The status selects on the board are no longer the browser's
+  plain ones, and inputs have a clearer edge. Badges such as *Approved* are quiet words, in sentence case, that
+  no longer look like buttons; small labels (*Other names*, *Term*, the table headings) are no longer in
+  capitals. The palette (⌘K) has rounded corners and a shadow like the other dialogs.
 - **A term's page says each connection once.** Its broader, narrower and related terms are in the lists
   under *Connections*, no longer also as sentences in *In short* (which keeps what the lists don't say, such
   as the class in the ontology) or in a *Modelled as class* line. The picture is shown only when it adds
@@ -82,6 +87,7 @@ when they do.
 
 ### Fixed
 
+- The count of open feedback beside a term in the editor's tree is orange again, as meant; it showed grey.
 - **Dark mode is readable again.** In the editor, field errors and warnings, the list of problems, the notice
   under the top bar (*Changes are saved to the files in your project folder*), table rows that changed or
   failed, and *added*/*removed* badges kept their light-mode backgrounds, so their text could hardly be read

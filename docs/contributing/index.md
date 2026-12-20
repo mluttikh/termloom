@@ -93,6 +93,23 @@ are measured for them.
 `tests/test_tokens.py` checks this, and `tests/test_contrast.py` checks every text colour against its
 background with the tokens' values, in both themes.
 
+### Components
+
+Each kind of control has one look, in the *Components* block at the top of `style.css`, which the editor
+loads too. Use these classes; a rule elsewhere says only where a thing goes and how wide it is.
+
+| Kind | Classes | Use |
+|---|---|---|
+| Buttons | `.btn` (website), `.ed-btn` (editor); `.primary`, `.ghost` (editor: `.link`), `.danger`, `.small`; `.ed-tool`, `.copy` | Secondary by default. One `.primary` per view, for its main action; `.ghost` for a quiet one; `.danger` for what destroys |
+| Inputs | `<input>`, `<select>`, `<textarea>` in a form, `.input`, `.ed-input`, `.ed-chips` | A clear edge (`--control-line`, 3:1 or more), the card behind |
+| Badges | `.badge` with `.s-approved` and the other statuses, `.added`, `.removed`, `.changed`; `.ed-tag`, `.ed-sev` | A word about a thing; never clickable, so square-ish, without an edge, in sentence case |
+| Counts | `.ed-count`, `.ed-badge` (asks for attention), `.nav-review .count` | A number beside a name |
+| Chips | `.chip`, `.ed-chip` (values); `.lens-chip`, `.map-key` (toggles, with `aria-pressed`) | Values someone added, or what a picture shows |
+| Cards and dialogs | `.card`, `.panel`, `.ed-section`, `.ed-card`; `<dialog>` with `.ed-dialog`, `.fb-dialog`, `.ed-palette`, `.ed-panel` | What sits on the page, and what opens over it |
+| Labels | `.label`, `.kind`, `.part-head` | The small name before a value: sentence case, never capitals |
+
+The pull-request template has a checklist for changes people will see.
+
 ### Speed
 
 The editor must stay fast on big vocabularies. `tests/js/perf.test.mjs` times its model on a synthetic

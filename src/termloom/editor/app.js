@@ -1707,7 +1707,7 @@ async function renderReviewRoom(n) {
     h("h2", {}, entities.length ? `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities") : "What it changes"),
     entities.length ? "" : h("p", { class: "muted" }, (p.articles || []).length ? "It changes no terms, classes or properties: only articles." : "It changes no vocabulary or ontology files."),
     ...entities.map((e) => h("section", { class: `ed-review-entity ${e.kind}` },
-      h("h3", {}, link(e.subject, e.name), h("span", { class: `ed-badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`)),
+      h("h3", {}, link(e.subject, e.name), h("span", { class: `badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`)),
       same.has(e.subject) ? h("p", { class: "ed-overlap" }, "Also changed in ", ...same.get(e.subject).flatMap((o, i) => [i ? ", " : "", h("a", { href: `#review=${o.number}` }, `#${o.number} ${o.title}`)]),
         ": whichever is accepted second may need to be brought up to date.") : "",
       h("ul", { class: "ed-rv-changes" }, e.changes.map((c) => changeRow(e, c))),

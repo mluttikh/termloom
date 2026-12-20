@@ -4,6 +4,7 @@
   --ink: #1c1a18; /* Body text */
   --muted: #595855; /* Hints, labels, secondary text */
   --line: #dad9d5; /* Borders and separators */
+  --control-line: #878683; /* The edge of inputs and selects: at least 3:1 against what is around them */
   --bg: #f8f7f3; /* The page (and the editor's sidebar) */
   --card: #fffdfa; /* Cards, menus, dialogs: what sits on the page (lighter as it rises, in dark too) */
   --soft: #f2f0ec; /* A neutral background, for notes that are neither good nor bad */
@@ -83,6 +84,7 @@
     --ink: #f0eeeb;
     --muted: #bcbab7;
     --line: #363532;
+    --control-line: #6a6966;
     --bg: #100f0d;
     --card: #1a1917;
     --soft: #252421;

@@ -72,3 +72,19 @@ def test_the_scales_are_small():
     for sheet in SHEETS:
         used |= set(re.findall(r"var\((--text-[\w-]+)\)", sheet.read_text(encoding="utf-8")))
     assert len(used) <= 12, sorted(used)
+
+
+def test_each_kind_of_control_has_one_look():
+    """Buttons, inputs, badges, counts and chips are styled once, in the Components block of style.css; the
+    editor's own rules don't give them a colour, edge or corner of their own; badges never look like buttons;
+    labels aren't in capitals."""
+    site = strip((STATIC / "style.css").read_text(encoding="utf-8"))
+    editor = strip(SHEETS[1].read_text(encoding="utf-8"))
+    for kind in (".btn, .ed-btn", ".badge, .ed-tag", ".ed-count, .ed-badge", ".chip, .ed-chip", ".ed-card-move"):
+        assert kind in site, kind
+    for selector in (".ed-btn", ".ed-btn.primary", ".ed-tool", ".ed-tag", ".ed-badge", ".ed-count", ".ed-sev", ".lens-chip"):
+        for decls in re.findall(rf"(?m)^{re.escape(selector)}\s*\{{([^}}]*)\}}", editor):
+            assert not re.search(r"\b(background|border(-radius)?|color)\s*:", decls), f"editor.css gives {selector} a look: {decls}"
+    badge = re.search(r"\.badge, \.ed-tag, \.ed-sev \{([^}]*)\}", site).group(1)
+    assert "var(--radius-sm)" in badge and "cursor: default" in badge and "border:" not in badge
+    assert "uppercase" not in re.sub(r"::first-letter \{[^}]*\}", "", site + editor)

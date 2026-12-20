@@ -6,18 +6,9 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-spacer { flex: 1; }
 .ed-pill { font-size: var(--text-sm); padding: 2px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
 .ed-user { font-size: var(--text-base); color: var(--muted); }
-.ed-btn { font: inherit; font-size: var(--text-base); padding: 6px 12px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; white-space: nowrap; }
-.ed-btn:hover:not(:disabled) { border-color: var(--accent); }
-.ed-btn:disabled { opacity: .5; cursor: default; }
-.ed-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.ed-btn.danger { color: var(--bad); }
-.ed-btn.link { border: 0; background: none; color: var(--accent); padding: 4px 6px; }
-.ed-btn.link.danger { color: var(--bad); }
-.ed-btn.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--on-accent); } /* dark text on the light red of dark mode */
 .ed-actions .ed-btn.link.danger { margin-left: auto; }
 .ed-changes li { display: flex; gap: 8px; align-items: baseline; }
 .ed-changes li .ed-btn { margin-left: auto; }
-.ed-count { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: var(--text-sm); text-align: center; }
 /* LastPass puts its icon after a box even when the box says data-lpignore (ui.js noFill): hidden after the
    boxes that say so, none of which is a sign-in. */
 input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + div[data-lastpass-icon-root] {
@@ -30,8 +21,8 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 .ed-notice.error { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 35%, var(--bad-soft)); color: var(--bad); }
 .ed-main { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
 .ed-side { border-right: 1px solid var(--line); background: var(--card); padding: 14px 14px 0; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 49px; height: var(--side-height, calc(100vh - 49px)); overflow: hidden; } /* app.js fitSidebar */
-.ed-module { font-size: var(--text-sm); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.ed-module select, #ed-search { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; font: inherit; font-size: var(--text-base); text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ed-module { font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+.ed-module select, #ed-search { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; text-transform: none; letter-spacing: 0; }
 /* Making comes first, on a row of its own; the ways to look (Table view, Board, Map) share the next row. Each
    label stays on one line. */
 .ed-side-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -52,7 +43,7 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 .ed-row { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 2px; white-space: nowrap; padding-right: 10px; box-sizing: border-box; }
 .ed-row > a { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .ed-row > small { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.ed-tree-head.ed-row { padding-left: 16px; align-items: flex-end; padding-bottom: 3px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.ed-tree-head.ed-row { padding-left: 16px; align-items: flex-end; padding-bottom: 3px; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
 .ed-row.muted { padding-left: 16px; }
 .ed-tree a { display: inline-block; padding: 2px 6px; border-radius: var(--radius-md); color: var(--ink); }
 .ed-tree a:hover { background: var(--accent-soft); text-decoration: none; }
@@ -77,14 +68,14 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
   .ed-content.with-index > :not(.ed-index) { grid-column: 1; }
   .ed-content.with-index > .ed-index { display: block; grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 73px; font-size: var(--text-base); }
 }
-.ed-index-head { margin: 0 0 6px; color: var(--muted); font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; }
+.ed-index-head { margin: 0 0 6px; color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .ed-index ul { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--line); }
 .ed-index li { margin: 0 0 6px; }
 .ed-index a { color: var(--muted); }
 .ed-index a:hover { color: var(--accent); }
 .ed-sub { color: var(--muted); margin: 0 0 20px; font-size: var(--text-base); }
 .ed-form { max-width: 780px; }
-.ed-section { scroll-margin-top: 64px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin: 0 0 16px; }
+.ed-section { scroll-margin-top: 64px; padding: 16px 20px; margin: 0 0 16px; }
 .ed-section > h2 { font-size: var(--text-md); margin: 0 0 12px; }
 /* A folded section (foldSections in app.js): one line that says what it holds; opens on click. */
 details.ed-fold { padding: 0; }
@@ -107,13 +98,13 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-field:last-child { margin-bottom: 0; }
 .ed-field > span:first-child { display: block; font-weight: 600; font-size: var(--text-base); }
 .ed-hint { display: block; color: var(--muted); font-size: var(--text-sm); font-weight: 400; margin-bottom: 4px; }
-.ed-input, .ed-form textarea, .ed-form select, .ed-table input, .ed-table textarea, .ed-table select { width: 100%; padding: 7px 10px; font: inherit; font-size: var(--text-base); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ed-input, .ed-form textarea, .ed-form select, .ed-table input, .ed-table textarea, .ed-table select { width: 100%; padding: 7px 10px; }
 .ed-form textarea { resize: vertical; min-height: 4.5em; }
 .ed-form :is(input, textarea, select):focus, .ed-table :is(input, textarea, select):focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 .ed-form [aria-invalid="true"] { border-color: var(--bad); }
-.ed-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); position: relative; }
+.ed-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px; position: relative; }
 .ed-chips:focus-within { outline: 2px solid var(--accent); border-color: var(--accent); }
-.ed-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); font-size: var(--text-base); }
+.ed-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; }
 .ed-chip button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: var(--text-md); line-height: 1; padding: 0 4px; }
 .ed-chip a { color: var(--ink); }
 .ed-chips input { flex: 1; min-width: 160px; border: 0; background: transparent; padding: 4px; font: inherit; font-size: var(--text-base); color: var(--ink); outline: none; }
@@ -160,7 +151,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 /* Fits next to the sidebar on a laptop (about 900px); the definition takes what is left. */
 .ed-table { border-collapse: collapse; width: 100%; min-width: 780px; font-size: var(--text-base); }
-.ed-table th { text-align: left; font-size: var(--text-sm); color: var(--muted); text-transform: uppercase; letter-spacing: .03em; padding: 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
+.ed-table th { text-align: left; font-size: var(--text-sm); color: var(--muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
 .ed-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ed-table td:first-child { white-space: nowrap; min-width: 180px; }
 .ed-table td:first-child input { width: calc(100% - 24px); }
@@ -171,7 +162,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-table tr.failed td { background: var(--bad-soft); }
 .ed-table textarea { min-height: 2.4em; resize: vertical; }
 .ed-table .ed-row-msg { color: var(--bad); font-size: var(--text-sm); }
-.ed-dialog { width: min(640px, calc(100vw - 32px)); padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow-dialog); }
+.ed-dialog { width: min(640px, calc(100vw - 32px)); padding: 20px 24px; }
 .ed-dialog::backdrop { background: var(--backdrop); }
 .ed-dialog h2 { margin: 0 0 10px; font-size: var(--text-xl); }
 .ed-btn.ed-attention { animation: ed-attention 0.9s ease-in-out 2; }
@@ -200,7 +191,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-rules { display: grid; gap: 8px; margin: 8px 0 10px; }
 .ed-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .ed-rule.fixed { background: var(--accent-soft); }
-.ed-form .ed-rule select { width: auto; flex: 0 0 auto; padding: 7px 8px; font: inherit; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+.ed-form .ed-rule select { width: auto; flex: 0 0 auto; padding: 7px 8px; }
 .ed-rule-prop { flex: 1 1 170px; min-width: 150px; }
 .ed-rule-value { flex: 1.3 1 190px; min-width: 150px; }
 .ed-rule .ed-chips { margin: 0; }
@@ -217,7 +208,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-expr-class { display: flex; align-items: center; gap: 6px; flex: 1.3 1 220px; min-width: 180px; }
 .ed-expr-class > .ed-rule-value { flex: 1 1 auto; }
 .ed-form select.ed-expr-combine { max-width: 7.5em; }
-.ed-form select.ed-expr-combine, .ed-form .ed-expr-head select { width: auto; flex: 0 0 auto; padding: 5px 6px; font: inherit; font-size: var(--text-base); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); color: var(--muted, inherit); }
+.ed-form select.ed-expr-combine, .ed-form .ed-expr-head select { width: auto; flex: 0 0 auto; padding: 5px 6px; }
 .ed-expr-group { display: grid; gap: 6px; padding: 6px 8px 8px 10px; border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); flex: 1 1 100%; }
 .ed-expr-group.not { border-left-color: var(--bad); }
 .ed-expr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -234,11 +225,10 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-facets { display: grid; gap: 6px; }
 .ed-facets > .ed-btn.link { justify-self: start; }
 .ed-facet { align-items: center; }
-.ed-form .ed-facet select { width: auto; flex: 0 0 auto; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+.ed-form .ed-facet select { width: auto; flex: 0 0 auto; padding: 6px 8px; }
 .ed-facet .ed-input { flex: 1 1 auto; }
 .ed-range-limits { display: grid; gap: 6px; margin: -6px 0 14px; }
 .ed-range-limits:empty { display: none; }
-.ed-tag { font-size: var(--text-sm); padding: 2px 8px; border-radius: var(--radius-pill); background: var(--accent-soft); }
 /* Checks on data (SHACL): a rule-like row, with "More" below it. */
 .ed-checklist { display: grid; gap: 8px; margin: 8px 0 10px; }
 .ed-check-row { border: 1px solid var(--line); border-radius: var(--radius-md); }
@@ -249,7 +239,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-check-more > summary { cursor: pointer; color: var(--muted); }
 .ed-check-more[open] { display: grid; gap: 8px; }
 .ed-check-more .ed-inline, .ed-allowed { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: 8px; }
-.ed-form .ed-check-more select { width: auto; justify-self: start; padding: 7px 8px; font: inherit; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+.ed-form .ed-check-more select { width: auto; justify-self: start; padding: 7px 8px; }
 .ed-allowed .ed-chips { margin: 0; }
 .ed-actions-inline { display: flex; gap: 8px; flex-wrap: wrap; }
 .ed-inherited h3 { font-size: var(--text-base); margin: 14px 0 4px; }
@@ -265,8 +255,6 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-kept .ed-btn.link { margin-left: 8px; }
 
 /* open feedback and history on forms */
-.ed-badge { display: inline-block; min-width: 1.3em; margin-left: 4px; padding: 0 5px; border-radius: var(--radius-pill); font-size: var(--text-sm); line-height: 1.4; text-align: center; background: var(--attention-soft); color: var(--attention-ink); }
-.ed-tag { display: inline-block; padding: 0 6px; border-radius: var(--radius-sm); font-size: var(--text-sm); background: var(--accent-soft); color: var(--accent); }
 .ed-feedback { border-left: 3px solid var(--attention-line); padding-left: 12px; }
 .ed-feedback ul, .ed-history ol { margin: 0.4em 0; padding-left: 1.2em; }
 .ed-feedback li, .ed-history li { margin: 0.25em 0; }
@@ -286,9 +274,9 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-col h2 { font-size: var(--text-md); margin: 0 0 2px; }
 .ed-col > p { margin: 0 0 8px; }
 .ed-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ed-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 10px; cursor: grab; }
+.ed-card { padding: 8px 10px; cursor: grab; }
 .ed-card p { margin: 4px 0; }
-.ed-card-move { font-size: var(--text-sm); margin-top: 4px; }
+.ed-card-move { font-size: var(--text-sm); margin-top: 4px; padding: 3px 6px; }
 /* command palette */
 .ed-find kbd, .ed-palette kbd, .ed-keys kbd { font: var(--text-xs) var(--font-keys); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 4px; color: var(--muted); }
 .ed-palette { width: min(620px, 92vw); padding: 12px; }
@@ -314,14 +302,12 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-map-chip.added { background: var(--accent-soft); border-radius: var(--radius-sm); padding: 0 4px; }
 .ed-map-chip.removed a { text-decoration: line-through; opacity: .6; }
 .ed-map-kinds { display: inline-flex; gap: 4px; margin-left: 6px; }
-.ed-btn.small { font-size: var(--text-sm); padding: 1px 6px; }
 .ed-map-save { position: sticky; top: 0; background: var(--card); padding: 8px 0; z-index: 1; }
 
 /* AI drafts: always labelled as such. */
 .ed-ai { margin: -6px 0 10px; }
 .ed-ai-results ul { margin: 4px 0 0; padding-left: 18px; }
 .ed-ai-results li { margin: 4px 0; }
-.ed-tag.ai { background: var(--ai-soft); color: var(--ai-ink); border-color: var(--ai-line); }
 
 /* An individual's values: a property and a value per row, as the rules of a class. */
 .ed-values { display: grid; gap: 8px; margin: 8px 0 10px; }
@@ -351,7 +337,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-ftable-main { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
 .ed-facets { position: sticky; top: 64px; max-height: calc(100vh - 90px); overflow: auto; font-size: var(--text-base); }
 .ed-facet { border: 0; margin: 0 0 14px; padding: 0; }
-.ed-facet legend { font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; padding: 0; }
+.ed-facet legend { font-size: var(--text-sm); font-weight: 600; color: var(--muted); margin-bottom: 4px; padding: 0; }
 .ed-facet label { display: flex; gap: 6px; align-items: center; padding: 1px 0; cursor: pointer; }
 .ed-facet label span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-facet label small { font-variant-numeric: tabular-nums; }
@@ -362,9 +348,8 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-frow { display: grid; grid-template-columns: minmax(140px, 1.3fr) 90px 110px 80px 130px minmax(160px, 2fr); gap: 10px; align-items: center; padding: 0 12px; font-size: var(--text-base); box-sizing: border-box; border-bottom: 1px solid var(--line); }
 .ed-ftable-body .ed-frow { position: absolute; left: 0; right: 0; }
 .ed-frow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.ed-fhead { font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); height: 32px; background: var(--bg); }
+.ed-fhead { font-size: var(--text-sm); font-weight: 600; color: var(--muted); height: 32px; background: var(--bg); }
 .ed-fdef { color: var(--muted); }
-.ed-sev { font-size: var(--text-sm); padding: 1px 7px; border-radius: var(--radius-pill); }
 .ed-sev.error { background: var(--bad-soft); color: var(--bad); }
 .ed-sev.warning { background: var(--warn-soft); color: var(--warn); }
 .ed-sev.info { background: var(--accent-soft); color: var(--accent); }
@@ -379,7 +364,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 
 /* Edit mode: the page made editable. The kind above the name, "In short" as you type, and the definition
    assistant under the definition. */
-.ed-kind { margin: 0; font-size: var(--text-sm); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.ed-kind { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
 .ed-live { margin: 6px 0 14px; }
 .ed-live .summary { margin: 0; }
 .ed-assist { margin: -4px 0 10px; font-size: var(--text-base); }
@@ -397,7 +382,6 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .lens-live { padding-top: 8px; }
 .lens-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
 .lens-spacer { flex: 1; }
-.lens-chip { font: inherit; font-size: var(--text-sm); padding: 2px 10px; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
 .lens-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .lens-chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
 .lens-pane { overflow: auto; max-height: 70vh; border-radius: var(--radius-md); cursor: grab; touch-action: pan-x pan-y; }
@@ -426,9 +410,6 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-reviews { list-style: none; padding: 0; margin: 0 0 12px; font-size: var(--text-base); }
 .ed-review-entity { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 14px; margin: 0 0 12px; }
 .ed-review-entity h3 { margin: 0 0 6px; font-size: var(--text-md); }
-.ed-badge { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: 600; text-transform: uppercase; background: var(--line); }
-.ed-badge.added { background: var(--good-soft); color: var(--good); }
-.ed-badge.removed { background: var(--bad-soft); color: var(--bad); }
 .ed-rv-changes { list-style: none; padding: 0; margin: 0 0 8px; }
 .ed-change { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; }
 .ed-change-text { flex: 1 1 300px; }
@@ -453,7 +434,7 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-pattern-table { border-collapse: collapse; margin: 12px 0 4px; width: 100%; }
 .ed-pattern-table th { text-align: left; font-size: var(--text-sm); padding: 4px 6px; vertical-align: bottom; }
 .ed-pattern-table td { padding: 2px 4px; }
-.ed-pattern-table input { width: 100%; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+.ed-pattern-table input { width: 100%; padding: 5px 8px; }
 .ed-pattern-table tr.bad input { border-color: var(--bad); }
 .ed-pattern-results li { margin: 4px 0; }
 .ed-pattern-results li.bad { color: var(--bad); }
@@ -523,7 +504,7 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-error-summary ul { margin: 0; padding-left: 18px; }
 
 /* "Add a term" (quickAdd in app.js): a panel at the right, over the page. */
-.ed-panel { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(460px, 100vw); padding: 20px 24px; border: 0; border-left: 1px solid var(--line); background: var(--card); color: var(--ink); box-shadow: var(--shadow-panel); overflow: auto; }
+.ed-panel { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(460px, 100vw); padding: 20px 24px; border: 0; border-left: 1px solid var(--line); border-radius: 0; box-shadow: var(--shadow-panel); overflow: auto; }
 .ed-panel::backdrop { background: var(--backdrop-light); }
 .ed-panel h2 { margin: 0 0 14px; font-size: var(--text-xl); }
 .ed-panel .ed-actions { position: static; background: none; }
@@ -531,7 +512,7 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-suggest .ed-create { border-top: 1px solid var(--line); font-weight: 600; color: var(--accent); }
 
 /* The top bar's one search box (app.js openPalette): looks like a field, opens the palette. */
-.ed-find { display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 260px; min-height: 34px; padding: 6px 10px; font: inherit; font-size: var(--text-base); color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); cursor: text; text-align: left; }
+.ed-find { display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 260px; min-height: 34px; padding: 6px 10px; color: var(--muted); cursor: text; text-align: left; }
 .ed-find:hover { border-color: var(--accent); }
 @media (max-width: 1000px) { .ed-find { min-width: 0; } .ed-find span { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 
@@ -559,8 +540,6 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-art-stale { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--radius-md); margin: 0 0 14px; max-width: 860px; }
 .ed-art-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
 .ed-art-toolbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1 1 auto; }
-.ed-tool { font: inherit; font-size: var(--text-sm); padding: 4px 9px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); cursor: pointer; white-space: nowrap; }
-.ed-tool:hover:not(:disabled) { border-color: var(--accent); }
 .ed-tool-bold { font-weight: 700; }
 .ed-tool-italic { font-style: italic; }
 .ed-tool-gap { width: 8px; }
@@ -616,5 +595,5 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-rules-effects li { margin: 4px 0; }
 .ed-rules-others { margin-top: 18px; }
 
-/* Hover and press: a short change (none when the reader asks for less motion: tokens.css). */
-.ed-btn, .ed-tool, .ed-tabs button, .lens-chip, .ed-menu-item { transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease); }
+/* Hover and press for the editor's own: a short change (none when the reader asks for less motion: tokens.css). */
+.ed-tabs button, .ed-menu-item { transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease); }

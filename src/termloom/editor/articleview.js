@@ -803,7 +803,7 @@ export function articleChanges(list, review = null) {
         }
       }
       return h("section", { class: "ed-review-entity article" },
-        h("h3", {}, title, h("span", { class: "ed-badge" }, "article"), h("small", { class: "muted" }, ` ${x.path} · ${kind}`)),
+        h("h3", {}, title, h("span", { class: "badge" }, "article"), h("small", { class: "muted" }, ` ${x.path} · ${kind}`)),
         review ? review.decide(x, title) : null,
         h("div", { class: "ed-art-review" }, diff, shown),
         review ? review.thread(x, title) : null);

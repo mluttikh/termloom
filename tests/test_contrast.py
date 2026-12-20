@@ -36,6 +36,17 @@ def contrast(a: str, b: str) -> float:
     return (x + 0.05) / (y + 0.05)
 
 
+def top_level(selectors: str) -> list[str]:
+    """A selector list split at its commas, but not those inside :is(...) or :not(...)."""
+    out, depth, start = [], 0, 0
+    for i, ch in enumerate(selectors):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if ch == "," and depth == 0:
+            out.append(selectors[start:i])
+            start = i + 1
+    return [*out, selectors[start:]]
+
+
 def rules(css: str, dark: bool) -> dict[str, dict[str, str]]:
     """Each selector's declarations as they apply in light or dark mode (dark-mode blocks override)."""
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
@@ -55,7 +66,7 @@ def rules(css: str, dark: bool) -> dict[str, dict[str, str]]:
         if selectors.startswith("@") or re.fullmatch(r"[\d.%\s,]+|from|to", selectors):  # at-rules, keyframes
             continue
         decls = {k.strip(): v.strip() for k, v in re.findall(r"([\w-]+)\s*:\s*([^;]+)", m.group(2))}
-        for selector in (s.strip() for s in selectors.split(",")):
+        for selector in (s.strip() for s in top_level(selectors)):
             out.setdefault(selector, {}).update(decls)
     return out
 
