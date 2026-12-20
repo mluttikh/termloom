@@ -686,6 +686,12 @@ amber draft, red deprecated). Click one to see its page in the panel on the righ
 *‹* and *›* go to the others of the same list, **Open** goes there, and **Back** or Esc returns to the checks.
 Ctrl-click (⌘-click on a Mac) still goes straight to it.
 
+For a quick change you don't need the whole form. In Read mode, a **pencil** on the card (name, definition, other
+names), on *How to use* (scope, usage rules) and on *Examples* opens just that part where it is, with **Save** and
+**Cancel** beside it. Save checks the term as the form does and saves only its file; Esc or Cancel leaves it as
+it was, and **All fields** opens the whole form. A term's other definitions and its other languages are in the
+whole form.
+
 The **Workspace** becomes an **Inbox**: what needs you, in fixed sections, and why each item is there.
 
 - **Needs your decision**: proposals you were asked to review, and those that change a module you look after

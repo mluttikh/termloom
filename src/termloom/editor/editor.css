@@ -722,3 +722,13 @@ body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, 
 .ed-peek-page { font-size: var(--text-base); }
 .ed-peek-page h1 { font-size: var(--text-xl); }
 .ed-peek-page table { display: block; max-width: 100%; overflow-x: auto; }
+/* Editing one part of a page in place (editPart). */
+.card-top { position: relative; }
+.card-top > .ed-pencil { position: absolute; top: 14px; right: 14px; }
+h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
+.ed-pencil { padding: 2px 8px; min-height: 0; font-size: var(--text-sm); font-weight: 500; }
+.ed-part-edit { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 14px; }
+.ed-part-edit-head { margin: 0; font-weight: 600; color: var(--muted); font-size: var(--text-sm); }
+.ed-part-edit-actions { display: flex; align-items: center; gap: 8px; }
+.ed-part-edit textarea { width: 100%; }
+.ed-part-edit .ed-field { margin: 0; }

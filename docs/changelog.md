@@ -20,7 +20,8 @@ when they do.
   that says whether the term is published, in your changes or in review, its steward and experts, and the
   proposals of others that change it too; **Show changes** marks each field that differs from the published
   version, with what it was; empty fields that aren't required stay out of the way until **+ Add field**
-  brings one back; and a linked term, with a dot for its status, opens beside the form. The
+  brings one back; and a linked term, with a dot for its status, opens beside the form. In Read mode, a pencil
+  on the card, How to use or Examples edits just that part in place, with Save beside it. The
   contributors' guide says which place is for what (*Where things go*), and the page check makes sure every
   editor screen shows the vocabulary's name, the page's title, where you are and search.
 - **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,

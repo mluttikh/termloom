@@ -146,6 +146,20 @@ def test_the_new_form_shows_what_the_term_has():
     assert '"‹ Back"' in look and '"Open"' in look and "of ${list.length}" in look and 'e.key === "Escape"' in look
 
 
+def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
+    """In the new layout, Read mode has a pencil (with a name) on the card, How to use and Examples; it opens just
+    that part with Save and Cancel beside it, checks before saving, and leaving unsaved asks first (editor.save)."""
+    assert "sectionPencils(article, v)" in body("renderPage")
+    assert '"aria-label": `Edit ${part.name}`' in body("sectionPencils")
+    for where in ('".card-top"', '"section.usage"', '"section.examples"'):
+        assert where in APP, where
+    part = body("editPart")
+    assert '"Save"' in part and '"Cancel")' in part and 'e.key === "Escape"' in part and "inline: true" in part
+    saving = body("saveInline")
+    assert "V.check(" in saving and "B.commit(" in saving and "Nothing to save" in saving
+    assert "editor.save ? editor.save()" in APP and "editor.inline) return;" in body("updateFormState")
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""
