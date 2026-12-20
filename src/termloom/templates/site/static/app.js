@@ -520,42 +520,56 @@
   window.scrollTo(0, 0);
 })();
 
-// ---- on an entity's page: On this page, beside it ----------------------------------------------------
+// ---- on an entity's page: beside it, the fact box and On this page ---------------------------------
 (function () {
   const page = document.querySelector(".concept");
   if (!page) return;
-  const heads = [...page.querySelectorAll(":scope > div:first-child h2")].filter((h) => h.offsetParent !== null || h.closest("details"));
-  if (heads.length < 3) return;
+  const aside = page.querySelector(":scope > aside");
+  const facts = page.querySelector(".facts-box");
+  const heads = [...page.querySelectorAll(":scope > div:first-child h2")];
   const slug = (t) => t.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "part";
-  const used = new Set([...document.querySelectorAll("[id]")].map((e) => e.id));
-  const rail = document.createElement("nav");
-  rail.className = "rail";
-  rail.setAttribute("aria-label", "On this page");
-  const title = document.createElement("p");
-  title.className = "rail-head";
-  title.textContent = "On this page";
-  const ol = document.createElement("ol");
-  const links = heads.map((h) => {
-    if (!h.id) {
-      let id = slug(h.textContent), k = 2;
-      while (used.has(id)) id = slug(h.textContent) + "-" + k++;
-      used.add(id);
-      h.id = id;
-    }
-    const li = document.createElement("li");
-    const a = document.createElement("a");
-    a.href = "#" + h.id;
-    a.textContent = h.textContent.trim();
-    a.addEventListener("click", () => { const d = h.closest("details"); if (d) d.open = true; }); // a folded part opens
-    li.append(a);
-    ol.append(li);
-    return a;
-  });
-  rail.append(title, ol);
+  let rail = null, links = [];
+  if (heads.length >= 3) {
+    const used = new Set([...document.querySelectorAll("[id]")].map((e) => e.id));
+    rail = document.createElement("nav");
+    rail.className = "rail";
+    rail.setAttribute("aria-label", "On this page");
+    const title = document.createElement("p");
+    title.className = "rail-head";
+    title.textContent = "On this page";
+    const ol = document.createElement("ol");
+    links = heads.map((h) => {
+      if (!h.id) {
+        let id = slug(h.textContent), k = 2;
+        while (used.has(id)) id = slug(h.textContent) + "-" + k++;
+        used.add(id);
+        h.id = id;
+      }
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = "#" + h.id;
+      a.textContent = (h.firstChild && h.firstChild.textContent || h.textContent).trim();
+      a.addEventListener("click", () => { const d = h.closest("details"); if (d) d.open = true; }); // a folded part opens
+      li.append(a);
+      ol.append(li);
+      return a;
+    });
+    rail.append(title, ol);
+  }
+  if (!rail && !facts && !aside) return;
   const side = document.createElement("div");
   side.className = "concept-side";
-  const aside = page.querySelector(":scope > aside");
-  if (aside) { aside.replaceWith(side); side.append(rail, aside); } else { side.append(rail); page.append(side); }
+  if (aside) aside.replaceWith(side); else page.append(side);
+  if (rail) side.append(rail);
+  if (aside) side.append(aside);
+  // The fact box: beside the page where there is room for it, in the card where there isn't.
+  if (facts) {
+    const home = facts.parentElement, wide = matchMedia("(min-width: 861px)");
+    const place = () => { if (wide.matches) side.prepend(facts); else home.append(facts); };
+    wide.addEventListener("change", place);
+    place();
+  }
+  if (!rail) return;
   // The part you are reading: the last heading above the middle of the window.
   let queued = false;
   const mark = () => {

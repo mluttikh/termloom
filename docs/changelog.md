@@ -29,7 +29,11 @@ when they do.
   Your changes window no longer shows a stray "null" when no feedback is answered. The website's top
   bar has sections, as docs websites do: Terms (a new A to Z page), Modules, Articles, Changes (a new
   page of the latest changes), Explore (Map, Network, Pictures, Data), search with / or ⌘K, and a
-  theme button. Beside an entity's page: its module's tree, opened at it, and On this page. The new layout's
+  theme button. Beside an entity's page: its module's tree, opened at it, and On this page. The page
+  itself leads with the name, status and definition; its facts (module, steward, experts, when it
+  changed, codes, short form, the page as data, Ask a question) are in a box beside it; the
+  connections are a row of names per kind; Notes, History and Notes for editors are folded; and the
+  feedback panel is more compact. The new layout's
   Review room is a list beside a detail, with In short (said from the changes), Already published or
   Conflicted, changed texts marked by word, Viewed per term (until its changes change) and a preview of
   the term as accepted. AI drafts in the new layout are tracked suggestions: what they change (by word),

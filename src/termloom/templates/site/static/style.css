@@ -494,7 +494,7 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 
 /* A term's page in three parts (editor/page.js pageHtml): the card, how to use it, reference. */
 .entity .card-top { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px 8px; margin: 8px 0 8px; }
-.entity .card-top > .kind { margin-top: 0; }
+.entity .card-top > .kind, .entity .card-lead > .kind { margin-top: 0; }
 .entity .card-top h1 { margin-top: 0.1em; }
 .entity .part { margin-top: 28px; }
 .entity .part-head { margin: 0 0 -0.6em; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
@@ -591,3 +591,30 @@ html.js main.with-side { max-width: 1400px; display: grid; grid-template-columns
 .rail a:hover { color: var(--ink); text-decoration: none; }
 .rail a[aria-current="location"] { border-left-color: var(--accent); color: var(--ink); font-weight: 600; }
 @media (max-width: 860px) { .rail { display: none; } .concept-side { position: static; max-height: none; } }
+
+/* The term page (item 23): a lead and a fact box; relations once, as chips; a compact feedback panel. */
+.entity .card-top { container-type: inline-size; display: flow-root; }
+.facts-box { font-size: var(--text-sm); margin: 4px 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); }
+.facts-box dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.facts-box dt { color: var(--muted); font-weight: 600; }
+.facts-box dd { margin: 0; overflow-wrap: anywhere; }
+.facts-box .copy { font-size: var(--text-sm); padding: 0 6px; margin-left: 4px; }
+.facts-actions { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+@container (min-width: 720px) {
+  .entity .card-top:has(> .facts-box) { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 0 24px; align-items: start; }
+  .entity .card-top > .facts-box { margin-top: 30px; }
+}
+.concept-side > .facts-box { margin: 0 0 16px; background: var(--card); }
+.also .also-name { color: var(--ink); }
+.relations { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 8px 0 16px; }
+.relations dt { font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+.relations dd { margin: 0; }
+.chip.chip-link { background: transparent; border: 1px solid var(--line); }
+.chip.chip-link:hover { border-color: var(--accent); }
+.ref-fold.history summary .muted { margin-left: 6px; }
+/* The feedback panel, compact: a smaller heading, the buttons side by side. */
+.feedback { padding: 14px 16px; }
+.feedback h2 { font-size: var(--text-lg); margin-bottom: 4px; }
+.feedback .fb-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.feedback .fb-buttons > .btn, .feedback .fb-buttons > .fb-more > .btn { display: inline-block; margin: 0; padding: 7px 12px; }
+.feedback .fb-buttons > p { flex-basis: 100%; margin: 4px 0 0; }

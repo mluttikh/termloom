@@ -25,6 +25,10 @@ The website has:
 - beside the page of a term, its module's terms as a tree, opened at the term (and beside a class,
   property or individual, the module's classes), and *On this page*, which lists the page's parts and
   marks the one you are reading; on a narrow screen the tree steps aside;
+- on that page, first a card with the name, how settled it is, the definition and its other names, and
+  beside it the facts: the module, its steward and experts, when it changed, its codes, its short form
+  (with *Copy*) and the page as data (Turtle, JSON-LD, JSON); its connections as a row of names per
+  kind; the notes, the history and the technical details folded until you open them;
 - a page per term, class, property and individual, the same page as the editor's Read mode: names in
   all languages, definition, a summary in plain words, examples, connections (with a picture of
   them, and the picture in words), the groups it is a member of, what uses it, its history on GitHub,

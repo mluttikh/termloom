@@ -628,7 +628,7 @@ export function pageHtml(d, ctx) {
 
   // The page in three parts: a card with what most readers need (name, status, definition, other names,
   // In short); then how to use it; then reference, lighter and partly folded.
-  out.push('<div class="card-top">');
+  out.push('<div class="card-top"><div class="card-lead">');
   const [title, titleLang] = pick(d.labels);
   out.push(`<p class="kind">${KIND_ICONS[d.kind] ? iconSvg(KIND_ICONS[d.kind]) : ""}${esc(PAGE_KINDS[d.kind] || "Property")}</p>`);
   out.push(`<h1${langAttr(titleLang)}>${esc(title || d.id)}${status}</h1>`);
@@ -638,9 +638,7 @@ export function pageHtml(d, ctx) {
   const changed = (ctx.history || []).find((c) => c.date && !c.draft);
   const steward = d.module && d.module.steward;
   const stewardLink = steward ? (stewardHref(steward, V.s.githubWeb) ? `<a href="${esc(stewardHref(steward, V.s.githubWeb))}" rel="noopener">${esc(steward)}</a>` : esc(steward)) : "";
-  const meta = [changed ? `Changed ${esc(day(changed.date))}` : "", steward ? `${changed ? "steward" : "Steward"} ${stewardLink}` : "",
-    steward || d.experts.length ? '<a href="#ask">Ask a question</a>' : ""].filter(Boolean);
-  if (meta.length) out.push(`<p class="meta muted small">${meta.join(" · ")}</p>`);
+  // (When it changed and who looks after it are in the fact box beside the lead.)
   if (ctx.slots?.top) out.push(ctx.slots.top);
   if (d.deprecated) {
     const word = d.status === "withdrawn" ? "withdrawn" : "deprecated";
@@ -678,8 +676,10 @@ export function pageHtml(d, ctx) {
     out.push(`<p class="hatnote">Not to be confused with ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0]}. <span class="muted small">See ${esc(where.join("; "))}.</span></p>`);
   }
   const [syns, synLang] = pick(d.synonyms);
-  if (syns && syns.length) out.push(`<p${langAttr(synLang)}>${label("Other names", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="chip">${esc(x)}</span>`).join(""))}</p>`);
+  if (syns && syns.length) out.push(`<p class="also"${langAttr(synLang)}>${label("Other names", [...syns].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((x) => `<span class="also-name">${esc(x)}</span>`).join(", "))}</p>`);
   out.push(summaryHtml(d, ctx));
+  out.push("</div>");
+  out.push(factsBox(d, ctx, { changed, stewardLink, w, lang }));
   out.push("</div>");
   // How to use it: what it covers (scope) and the usage rules, with the names of other terms in them linked.
   // The part's heading only above them: never straight on top of Connections.
@@ -712,12 +712,13 @@ export function pageHtml(d, ctx) {
   if (d.kind === "term") {
     out.push("<h2>Connections</h2>");
     if (ctx.slots?.connections) out.push(ctx.slots.connections);
-    const narrower = Object.keys(d.narrowerCodes).length
-      ? `<ul class="refs">${d.narrower.map((k) => `<li>${link(k)}${(d.narrowerCodes[k] || []).map((c) => ` <code class="code" title="${esc(c.system ? V.systemName(c.system, lang) : "Code")}">${esc(c.code)}</code>`).join("")}</li>`).join("")}</ul>`
-      : list(d.narrower);
-    out.push(`<div class="grid3"><div><h3>Broader</h3>${list(d.broader, "Top term of its module")}</div><div><h3>Narrower</h3>${narrower}</div><div><h3>Related</h3>${list(d.related)}</div></div>`);
+    // Each relation once, as chips; a kind without any isn't listed (but a top term says so).
+    const chips = (keys, codes = {}) => keys.map((k) => `<span class="chip${ctx.href(k) ? " chip-link" : ""}">${link(k)}${(codes[k] || []).map((c) => ` <code class="code" title="${esc(c.system ? V.systemName(c.system, lang) : "Code")}">${esc(c.code)}</code>`).join("")}</span>`).join("");
+    const rel = [["Broader", d.broader.length ? chips(d.broader) : `<span class="muted">None: a top term of ${esc(d.module ? d.module.title : "its module")}</span>`],
+      ["Narrower", d.narrower.length ? chips(d.narrower, d.narrowerCodes) : ""], ["Related", chips(d.related)],
+      ["Member of", d.memberOf && d.memberOf.length ? chips(d.memberOf) : ""]].filter(([, v]) => v);
+    out.push(`<dl class="relations">${rel.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`);
     // Its class is said in In short; the picture only where it shows what the lists can't (pictureHelps).
-    if (d.memberOf && d.memberOf.length) out.push(`<p>${label("Member of", links(d.memberOf))}</p>`);
     const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
     if (plain.length) out.push(`<p>${label("Mentioned in", plain.map((m) => (m.field === "scope" ? "the scope note of " : "a usage rule of ") + link(m.iri)).join(", "))}</p>`);
@@ -743,7 +744,6 @@ export function pageHtml(d, ctx) {
     ? `<h2>${title}</h2>${body}`
     : `<details class="ref-fold"><summary><h2>${title}</h2> <span class="muted small">${esc(count)}</span></summary>${body}</details>`);
   out.push('<div class="part part-ref"><p class="part-head">Reference</p>');
-  if (d.codes && d.codes.length) out.push(`<p>${label(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)))}</p>`);
   if (d.usedBy.length) {
     const n = d.usedBy.reduce((s, u) => s + u.keys.length, 0);
     out.push(fold("Used by", `${n} place${n === 1 ? "" : "s"}`, usedByHtml(d, ctx, { heading: false }), n <= 8));
@@ -758,15 +758,17 @@ export function pageHtml(d, ctx) {
       + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {
-    out.push(`<h2>Links to other vocabularies</h2><ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(shortUrl(m.url))}</a></li>`).join("")}</ul>`);
+    out.push(fold("Links to other vocabularies", `${d.mappings.length}`, `<ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(shortUrl(m.url))}</a></li>`).join("")}</ul>`, d.mappings.length <= 3));
   }
+  const textsOf = (m) => pick(m)[0] || [];
   const textsIn = (m) => { const [xs, l] = pick(m); return (xs || []).map((x) => `<li${l && l !== lang ? ` lang="${esc(l)}"` : ""}>${esc(x)}</li>`).join(""); };
-  if (Object.keys(d.notes).length) out.push(`<h2>Notes</h2><ul class="notes">${textsIn(d.notes)}</ul>`);
+  const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  if (Object.keys(d.notes).length) out.push(fold("Notes", count(textsOf(d.notes).length, "note"), `<ul class="notes">${textsIn(d.notes)}</ul>`, false));
   if (d.editorial && Object.keys(d.editorial).length) {
-    out.push(`<h2>Notes for editors</h2><p class="muted small">Not shown on the website.</p><ul class="notes">${textsIn(d.editorial)}</ul>`);
+    out.push(fold("Notes for editors", count(textsOf(d.editorial).length, "note"), `<p class="muted small">Not shown on the website.</p><ul class="notes">${textsIn(d.editorial)}</ul>`, false));
   }
   const before = Object.keys(d.history).length ? textsIn(d.history) : "";
-  if (ctx.history || before) out.push(historyHtml(ctx.history || [], ctx.historyMore, before));
+  if (ctx.history || before) out.push(historyHtml(ctx.history || [], ctx.historyMore, before, { folded: true }));
 
   if (d.more && d.more.length) out.push(moreHtml(d, ctx));
 
@@ -778,6 +780,25 @@ export function pageHtml(d, ctx) {
     + "</details>");
   out.push("</div>");
   return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
+}
+
+/** The fact box (an infobox): what readers look up about an item first, and what they can do with it. On the
+ * website it goes beside the page (app.js); in the card where there isn't room, and in the editor's Read mode. */
+function factsBox(d, ctx, { changed, stewardLink, w, lang }) {
+  const { V } = ctx;
+  const rows = [];
+  const row = (k, v) => { if (v) rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`); };
+  const moduleHref = d.module && ctx.moduleHref ? ctx.moduleHref(d.module) : "";
+  row("Module", d.module ? (moduleHref ? `<a href="${esc(moduleHref)}">${esc(d.module.title)}</a>` : esc(d.module.title)) : "");
+  row("Steward", stewardLink);
+  row(d.experts.length === 1 ? "Expert" : "Experts", d.experts.map((x) => `<a href="${esc(x.iri)}" rel="noopener">${esc(x.handle)}</a>`).join(", "));
+  row("Changed", changed ? esc(day(changed.date)) : "");
+  if (d.codes && d.codes.length) row(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)));
+  row("Short form", `<code>${esc(curie(V, d.key))}</code> <button type="button" class="copy js-only" data-copy="${esc(d.key)}" title="Copy the full identifier">Copy</button>`);
+  if (ctx.formats) row("As data", [["Turtle", ctx.formats.ttl], ["JSON-LD", ctx.formats.jsonld], ["JSON", ctx.formats.json]].map(([k, href]) => `<a href="${esc(href)}">${k}</a>`).join(" · "));
+  const actions = [d.experts.length || (d.module && d.module.steward) ? '<a href="#ask">Ask a question</a>' : "",
+    ctx.repo ? `<a href="${esc(ctx.repo.view)}" rel="noopener">View on GitHub</a>` : ""].filter(Boolean);
+  return `<aside class="facts-box" aria-label="About this ${esc(w)}"><dl>${rows.join("")}</dl>${actions.length ? `<p class="facts-actions">${actions.join(" · ")}</p>` : ""}</aside>`;
 }
 
 /** "Other facts", folded: every statement no other part of the page shows, as name and values. */
@@ -876,8 +897,13 @@ function propertyHtml(d, out, { link, links, parts }) {
 /** "History": what its history notes say (`notes`, as <li> items), then the latest changes to the item's file
  * and who made them. `changes`: [{date, message, author, co_authors?, url?, draft?}], newest first; `more`: a
  * link to all of them. */
-export function historyHtml(changes, more = "", notes = "") {
+export function historyHtml(changes, more = "", notes = "", { folded = false } = {}) {
   if (!changes.length && !notes) return "";
+  if (folded) { // the entity page: folded to its heading, with when it last changed
+    const last = changes.find((c) => c.date && !c.draft);
+    const inner = historyHtml(changes, more, notes).replace(/^<section class="history"><h2>History<\/h2>/, "").replace(/<\/section>$/, "");
+    return `<details class="ref-fold history"><summary><h2>History</h2>${last ? ` <span class="muted small">last changed ${esc(day(last.date))}</span>` : ""}</summary>${inner}</details>`;
+  }
   const told = notes ? `<ul class="notes history-notes">${notes}</ul>` : "";
   if (!changes.length) return `<section class="history"><h2>History</h2>${told}</section>`;
   const people = new Map();

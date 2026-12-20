@@ -9,16 +9,23 @@ from termloom.scaffold import init_project
 from termloom.site import SiteBuilder
 
 
-def test_the_name_is_followed_by_who_looks_after_it(config, tmp_path):
+def test_the_fact_box_says_who_looks_after_it(config, tmp_path):
+    """Beside the lead (item 23): the module, the steward, when it changed, its short form and its data, and
+    Ask a question; on the website it goes beside the page (app.js)."""
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()
     page = (out / "c" / "truck.html").read_text(encoding="utf-8")
-    meta = page[page.index('<p class="meta muted small">'):]
-    meta = meta[:meta.index("</p>")]
-    assert "Steward" in meta and "@fleet-owner" in meta and '<a href="#ask">Ask a question</a>' in meta
+    box = page[page.index('<aside class="facts-box" aria-label="About this term">'):]
+    box = box[:box.index("</aside>")]
+    assert "<dt>Steward</dt>" in box and "@fleet-owner" in box and '<a href="#ask">Ask a question</a>' in box
+    assert '<dt>Module</dt><dd><a href="../m/fleet.html">Fleet</a></dd>' in box
+    assert '<dt>As data</dt><dd><a href="truck.ttl">Turtle</a> · <a href="truck.jsonld">JSON-LD</a> · <a href="truck.json">JSON</a></dd>' in box
+    assert 'class="meta muted small"' not in page
+    assert "facts-box" in (out / "assets" / "app.js").read_text(encoding="utf-8")
     assert 'id="ask"' in page  # where it jumps to
     # Two buttons; the kinds of change under the second, with the same names as on feedback.html.
-    aside = page[page.index('<aside class="feedback"'):page.index("</aside>")]
+    start = page.index('<aside class="feedback"')
+    aside = page[start:page.index("</aside>", start)]
     assert 'class="btn primary"' in aside and ">Ask or comment<" in aside
     assert '<summary class="btn">Suggest a change</summary>' in aside
     assert "Comment or ask a question" not in page and "Suggest changes" not in page

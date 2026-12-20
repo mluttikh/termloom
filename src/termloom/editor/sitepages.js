@@ -187,6 +187,7 @@ export function render({ pages }) {
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: file?.text || "",
+      formats: urls[p.key] ? (({ stem }) => ({ ttl: `${stem}.ttl`, jsonld: `${stem}.jsonld`, json: `${stem}.json` }))({ stem: urls[p.key].split("/").pop().replace(/\.html$/, "") }) : null,
       slots: { connections: diff || pictureHelps(d) ? lensFigure(V, O, p.key, { href, ...(diff || {}) }) : "", ...(p.slots || {}) },
       articles: section,
     });

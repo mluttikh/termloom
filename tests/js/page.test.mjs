@@ -46,7 +46,13 @@ test("a term: where it sits, a summary, examples and its connections", () => {
   assert.deepEqual(d.summary.map(words), ["[pallet] is a kind of [rack] and [unit].", "It is related to [rack].", "In the ontology it is the class [Pallet]."]);
   const html = pageHtml(d, ctx);
   assert.match(html, /<h1 lang="en">Pallet/);
-  assert.match(html, /Other names<\/span> <span class="chip">skid<\/span>/);
+  assert.match(html, /<p class="also" lang="en"><span class="label">Other names<\/span> <span class="also-name">skid<\/span><\/p>/);
+  // Relations once, as chips; the fact box beside the lead.
+  assert.match(html, /<dl class="relations"><dt>Broader<\/dt><dd><span class="chip chip-link"><a [^>]*>Rack<\/a><\/span><span class="chip chip-link"><a [^>]*>Unit<\/a><\/span><\/dd><dt>Related<\/dt>/);
+  assert.doesNotMatch(html, /<dt>Narrower<\/dt>/); // none: not listed
+  assert.match(html, /<\/div>\n<aside class="facts-box" aria-label="About this term"><dl><dt>Module<\/dt>/);
+  assert.match(html, /<dt>Short form<\/dt><dd><code>[^<]+<\/code> <button type="button" class="copy js-only"/);
+  assert.doesNotMatch(html, /class="meta /);
   assert.match(html, /<h2>Examples<\/h2>\s*<ul lang="en"><li>A Euro pallet.<\/li>/);
   // Each relation once: broader and related in the lists, not again in In short; the class in In short only.
   const short = html.slice(html.indexOf('class="summary"'), html.indexOf("</section>"));
@@ -166,8 +172,8 @@ test("notes by who reads them: notes and history on the page, notes for editors 
   assert.deepEqual(d.history, { en: ["Called shelving until 2020.", "Definition shortened."] });
   assert.equal(d.editorial, undefined); // the website's page, its .json, llms-full.txt and termloom mcp
   const html = pageHtml(d, { ...ctx, history: [{ date: "2026-03-03", message: "Add rack", author: "Ana" }] });
-  assert.match(html, /<h2>Notes<\/h2><ul class="notes"><li>Racks are inspected yearly\.<\/li><\/ul>/);
-  assert.match(html, /<h2>History<\/h2><ul class="notes history-notes"><li>Called shelving until 2020\.<\/li><li>Definition shortened\.<\/li><\/ul><ol class="history">/);
+  assert.match(html, /<summary><h2>Notes<\/h2> <span class="muted small">1 note<\/span><\/summary><ul class="notes"><li>Racks are inspected yearly\.<\/li><\/ul>/);
+  assert.match(html, /<details class="ref-fold history"><summary><h2>History<\/h2> <span class="muted small">last changed 3 March 2026<\/span><\/summary><ul class="notes history-notes"><li>Called shelving until 2020\.<\/li><li>Definition shortened\.<\/li><\/ul><ol class="history">/);
   assert.doesNotMatch(html, /mezzanines/);
   assert.doesNotMatch(JSON.stringify(entityJson(d, ctx)), /mezzanines/);
   assert.match(entityText(d, ctx), /- Note: Racks are inspected yearly\.\n- History: Called shelving until 2020\./);
@@ -175,8 +181,8 @@ test("notes by who reads them: notes and history on the page, notes for editors 
   assert.match(pageHtml(entity(V, O, T + "rack", { lang: "nl" }), { ...ctx, history: null }), /Stellingen &lt;worden&gt; gekeurd\..*<li lang="en">Called shelving/s);
   // The editor's Read mode: notes for editors too, and the history notes without the Git history.
   const ed = pageHtml(entity(V, O, T + "rack", { editorial: true }), { ...ctx, history: null });
-  assert.match(ed, /<h2>Notes for editors<\/h2><p class="muted small">Not shown on the website\.<\/p><ul class="notes"><li>Ask whether mezzanines count\.<\/li>/);
-  assert.match(ed, /<section class="history"><h2>History<\/h2><ul class="notes history-notes">/);
+  assert.match(ed, /<summary><h2>Notes for editors<\/h2> <span class="muted small">1 note<\/span><\/summary><p class="muted small">Not shown on the website\.<\/p><ul class="notes"><li>Ask whether mezzanines count\.<\/li>/);
+  assert.match(ed, /<summary><h2>History<\/h2><\/summary><ul class="notes history-notes">/);
   assert.doesNotMatch(pageHtml(entity(V, O, T + "unit"), { ...ctx, history: null }), /<h2>(Notes|History)<\/h2>/); // none: no sections
   // An individual's other values are shown as facts: but not its notes for editors.
   const W = new Vocabulary(SETTINGS, { ...files, "vocab/m/_individuals/p1.ttl": files["vocab/m/_individuals/p1.ttl"].replace(/ \.\n$/, ' ; skos:editorialNote "Weigh it again."@en ; skos:hiddenLabel "pl1"@en .\n') });
@@ -221,13 +227,13 @@ t:ordered a skos:OrderedCollection ; skos:prefLabel "In the hall"@en ; skos:memb
   ]); // not: its search-only names (SKOS-XL's too), notes for editors, or a structure (ex:shape)
   assert.equal(d.more.find((m) => m.name === "Created").values[0].date, "2019-03-04");
   const html = pageHtml(d, ctx);
-  assert.match(html, /<span class="label">Member of<\/span> Fixtures, In the hall<\/p>/);
+  assert.match(html, /<dt>Member of<\/dt><dd><span class="chip">Fixtures<\/span><span class="chip">In the hall<\/span><\/dd>/);
   assert.doesNotMatch(html, /Mentioned by/);
   assert.match(html, /<summary><h2>Other facts<\/h2> <span class="muted small">7<\/span><\/summary><dl class="more-facts">/);
   assert.match(html, /<dt title="http:\/\/purl.org\/dc\/terms\/subject">Subject<\/dt><dd><a href="unit.html" title="A thing that is moved\.">Unit<\/a><\/dd>/);
   assert.match(html, /<dd><span>1200<\/span> <span class="muted small">\(xsd:integer\)<\/span><\/dd>/);
   assert.doesNotMatch(html, /Check the load limits|>raks?</);
-  assert.match(pageHtml(entity(V, O, T + "rack", { lang: "nl" }), ctx), /Member of<\/span> In the hall, Inrichting.*<dd><span>Stelling<\/span><\/dd>/s);
+  assert.match(pageHtml(entity(V, O, T + "rack", { lang: "nl" }), ctx), /<dt>Member of<\/dt><dd><span class="chip">In the hall<\/span><span class="chip">Inrichting<\/span>.*<dd><span>Stelling<\/span><\/dd>/s);
   const json = entityJson(d, ctx);
   assert.deepEqual(json.memberOf, [{ iri: T + "fixtures", name: "Fixtures" }, { iri: T + "ordered", name: "In the hall" }]);
   assert.deepEqual(json.more.find((m) => m.name === "Subject").values, [{ iri: T + "unit", name: "Unit" }]);

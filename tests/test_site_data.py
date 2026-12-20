@@ -94,12 +94,13 @@ def test_search_only_names_are_searched_and_never_shown(site):
 
 def test_notes_and_history_are_shown_and_notes_for_editors_are_not(site):
     pallet = (site / "c" / "pallet.html").read_text()
-    assert '<section class="history"><h2>History</h2><ul class="notes history-notes"><li>Called skid in the 2019' in pallet
-    assert '<span class="label">Member of</span> Load carriers</p>' in pallet and "Mentioned by" not in pallet
+    assert '<details class="ref-fold history"><summary><h2>History</h2>' in pallet
+    assert '</summary><ul class="notes history-notes"><li>Called skid in the 2019' in pallet
+    assert '<dt>Member of</dt><dd><span class="chip">Load carriers</span></dd>' in pallet and "Mentioned by" not in pallet
     assert ('<summary><h2>Other facts</h2> <span class="muted small">1</span></summary><dl class="more-facts">'
             '<dt title="http://purl.org/dc/terms/created">Created</dt><dd><span>4 March 2019</span></dd></dl>') in pallet
     euro = (site / "c" / "euro-pallet.html").read_text()
-    assert '<h2>Notes</h2><ul class="notes"><li>Licensed makers burn the EPAL mark' in euro
+    assert '<summary><h2>Notes</h2> <span class="muted small">1 note</span></summary><ul class="notes"><li>Licensed makers burn the EPAL mark' in euro
     assert json.loads((site / "c" / "euro-pallet.json").read_text())["notes"]["en"][0].startswith("Licensed makers")
     assert ('<p class="sources small"><span class="label">Sources</span> <span>EN 13698-1:2003</span> · '
             '<a href="https://www.epal-pallets.org/" rel="noopener">epal-pallets.org</a></p>') in euro

@@ -77,10 +77,11 @@ def _type_name(page):
 
 SHOTS = [
     Shot("term-page", "site", "c/pallet.html", ".card-top",
-         "A term's page on the website: a card with the name and definition, then its connections, "
-         "and the feedback panel on the right.",
-         [(".card-top", "The card: the name, how settled it is, who looks after it, the definition, other "
-                        "names, and what it is in the ontology."),
+         "A term's page on the website: the module's tree, a card with the name and definition, then its "
+         "connections; on the right the facts about it, the parts of the page and the feedback panel.",
+         [(".card-top", "The card: the name, how settled it is, the definition, other names, and what it is in "
+                        "the ontology."),
+          (".facts-box", "The facts: its module, who looks after it, when it changed, its short form and its data."),
           (".part-use h2", "Connections: its broader, narrower and related terms, each said once."),
           ("aside.feedback", "Ask a question, comment, or suggest a change; and, when the term is under "
                              "review, Looks good or Needs a change."),
