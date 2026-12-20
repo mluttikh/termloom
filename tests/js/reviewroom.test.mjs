@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proposalChanges, leaveOut, overlaps, threads, aboutComment, reviewBody } from "../../src/termloom/editor/reviewroom.js";
+import { wordDiff, proposalSummary, changesKey } from "../../src/termloom/editor/reviewroom.js";
 import { parse } from "../../src/termloom/editor/turtle.js";
 
 const P = "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix t: <https://e.org/> .\n\n";
@@ -71,4 +72,26 @@ test("Review room: a usage rule is named so and says it changes what AI assistan
   const [e] = proposalChanges(was, is, { name });
   assert.deepEqual(e.changes.map((c) => [c.text, !!c.told]), [
     ['Other name (en): "skid"', false], ['Usage rule (nl): "Tel pallets, geen dozen."', true]]);
+});
+
+test("a text change is marked by word: what was struck out and what was put in", () => {
+  const d = wordDiff("A flat structure for goods.", "A flat wooden structure for heavy goods.");
+  assert.deepEqual(d, [{ op: "same", text: "A flat " }, { op: "ins", text: "wooden " }, { op: "same", text: "structure for " },
+    { op: "ins", text: "heavy " }, { op: "same", text: "goods." }]);
+  assert.deepEqual(wordDiff("", "New."), [{ op: "ins", text: "New." }]);
+  assert.equal(wordDiff("x ".repeat(500), "y").length, 2);
+});
+
+test("In short says what a proposal adds, changes and removes, from its changes", () => {
+  const e = (name, kind, fields = []) => ({ name, kind, changes: fields.map((f, i) => ({ id: String(i), op: "change", field: f, text: f })) });
+  assert.equal(proposalSummary([e("Reefer", "added"), e("Pallet", "changed", ["Definition", "Other names", "Definition"]), e("Skid", "removed")]),
+    "It adds Reefer, changes the definition and other names of Pallet and removes Skid.");
+  assert.equal(proposalSummary([]), "");
+  assert.equal(proposalSummary([e("Pallet", "changed", ["A", "B", "C", "D", "E"])]), "It changes the a, b and c and 2 more of Pallet.");
+});
+
+test("Viewed holds until the entity's changes change", () => {
+  const e = { changes: [{ id: "1", text: "Definition: a → b" }] };
+  assert.equal(changesKey(e), changesKey({ changes: [{ id: "1", text: "Definition: a → b" }] }));
+  assert.notEqual(changesKey(e), changesKey({ changes: [{ id: "1", text: "Definition: a → c" }] }));
 });

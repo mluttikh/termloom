@@ -20,7 +20,7 @@ import { beforeModel, changesBetween } from "./compare.js";
 import { consequences, proposalEffects } from "./consequences.js";
 import { usesOf, usedBy, dataEffects, requests } from "./datause.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
-import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody } from "./reviewroom.js";
+import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody, wordDiff, proposalSummary, changesKey } from "./reviewroom.js";
 import { Graph } from "./store.js";
 import { readPattern, fillPattern } from "./patterns.js";
 import { similarNames } from "./duplicates.js";
@@ -2224,6 +2224,38 @@ async function renderProposals() {
     })) : h("p", { class: "muted" }, "Nothing is waiting."), dataRequests() || ""));
 }
 
+const VIEWED_KEY = "termloom.editor.viewed";
+
+/** A change's text, with a changed text marked by word: struck out what goes, underlined what comes. */
+function changeText(c) {
+  if (c.op !== "change" || typeof c.from !== "string" || typeof c.to !== "string") return c.text;
+  const head = c.text.endsWith(`${c.from} → ${c.to}`) ? c.text.slice(0, c.text.length - `${c.from} → ${c.to}`.length) : null;
+  if (head === null) return c.text;
+  return [head, h("span", { class: "ed-diff" }, wordDiff(c.from, c.to).map((x) => (x.op === "same" ? x.text
+    : h(x.op === "del" ? "del" : "ins", { title: x.op === "del" ? "Taken out" : "Put in" }, x.text))))];
+}
+
+/** The vocabulary as it would be with `after` (a proposal's files) on the published version. */
+function modelWith(after) {
+  const files = Object.fromEntries(snapshotFiles);
+  for (const [path, text] of Object.entries(after)) { if (text === null) delete files[path]; else files[path] = text; }
+  const V1 = new Vocabulary(V.s, files);
+  const O1 = new Ontology(V1);
+  if (O1.g) O1.g.forget();
+  O1.external = O.external;
+  return { V: V1, O: O1 };
+}
+
+/** The open proposals beside the one being reviewed (new layout). */
+function reviewQueue(list, n) {
+  const age = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
+  return h("nav", { class: "ed-review-queue", "aria-label": "Proposals" },
+    h("p", { class: "ed-review-queue-head" }, h("a", { href: "#review" }, "Review room"), h("span", { class: "muted small" }, ` · ${list.length} open`)),
+    h("ul", {}, list.map((o) => h("li", {}, h("a", { href: `#review=${o.number}`, "aria-current": o.number === n ? "page" : null },
+      h("span", { class: "ed-review-queue-title" }, o.title),
+      h("small", { class: "muted" }, `#${o.number} · @${o.author} · ${plural(age(o.created), "day")}${o.draft ? " · draft" : ""}`))))));
+}
+
 /** A rule (a blank node) in words, for the list of changes. */
 function ruleWords(triples, node) {
   const g = new Graph();
@@ -2302,7 +2334,7 @@ async function renderReviewRoom(n) {
   const changeRow = (e, c) => {
     const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${c.text}`, hidden: true,
       oninput: () => { reasons[c.id] = reason.value; } });
-    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, c.text),
+    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, fresh ? changeText(c) : c.text),
       c.told ? [" ", h("span", { class: "ed-tag ai", title: "A usage rule: a major change, in any language. The module's steward approves it." }, "changes what AI assistants are told")] : null);
     if (c.fixed) { row.append(h("small", { class: "muted" }, " (goes with the other changes)")); return row; }
     const keep = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "true" }, "Accept");
@@ -2322,6 +2354,7 @@ async function renderReviewRoom(n) {
     return row;
   };
   const canPush = canWrite && p.sameRepo && p.open;
+  const fresh = isShell(); // the new layout: word marks, In short, Viewed, the preview and the queue beside it
   const all = entities.flatMap((e) => e.changes.filter((c) => !c.fixed));
   const taken = () => leftOut.size + articlesOut.size;
   const note = h("textarea", { rows: 2, "aria-label": "A note with your review", placeholder: "A note with your review (optional)" });
@@ -2362,26 +2395,84 @@ async function renderReviewRoom(n) {
     finish.replaceChildren(...buttons);
   }
   const effects = h("div", { class: "ed-effects", hidden: true });
-  const reviewed = p.reviews.filter((r) => r.state !== "COMMENTED" || r.body);
-  const STATE = { APPROVED: "approved", CHANGES_REQUESTED: "asked for changes", COMMENTED: "commented", DISMISSED: "review dismissed" };
-  $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
-    h("p", { class: "ed-crumbs" }, h("a", { href: "#review" }, "Review room")),
-    h("h1", {}, p.title),
-    h("p", { class: "ed-sub" }, `#${p.number} by @${p.author}, opened ${when(p.created)}. `, h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Open on GitHub")),
-    p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",
-    reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
-    effects,
-    h("h2", {}, entities.length ? `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities") : "What it changes"),
-    entities.length ? "" : h("p", { class: "muted" }, (p.articles || []).length ? "It changes no terms, classes or properties: only articles." : "It changes no vocabulary or ontology files."),
-    ...entities.map((e) => h("section", { class: `ed-review-entity ${e.kind}` },
-      h("h3", {}, link(e.subject, e.name), h("span", { class: `badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`)),
+  // Where it stands, in words: what it proposes is published already, or it can't be merged as it is.
+  const published = Object.entries(p.after).length > 0 && Object.entries(p.after).every(([path, text]) => (snapshotFiles.get(path) ?? null) === text);
+  const standing = !p.open || !fresh ? null
+    : published ? h("p", { class: "ed-review-state" }, h("strong", {}, "Already published. "), "What it proposes is in the published vocabulary now, so it can be closed.")
+    : p.conflicted ? h("p", { class: "ed-review-state bad" }, h("strong", {}, "Conflicted. "), "Since it was proposed, the same lines changed in the published version. The author brings it up to date (on GitHub: Resolve conflicts) before it can be accepted.")
+    : null;
+  const short = fresh ? proposalSummary(entities) : "";
+  // Each entity: Viewed, kept in this browser until its changes change; and its page as it would be.
+  const viewed = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
+  const viewKey = (e) => `${S.github?.repo || ""}#${n}|${e.subject}`;
+  let afterModel = null;
+  const previewOf = (e) => {
+    if (e.kind === "removed" || !fresh) return "";
+    const box = h("div", { class: "ed-page ed-review-preview" });
+    return h("details", { class: "ed-review-preview-box", ontoggle: (ev) => {
+      if (!ev.target.open || box.childElementCount) return;
+      afterModel ||= modelWith(p.after);
+      let d = null;
+      try { d = afterModel.V.terms.has(e.subject) || afterModel.O.items.has(e.subject) ? entity(afterModel.V, afterModel.O, e.subject) : null; } catch { d = null; }
+      if (!d) { box.textContent = "There is no page to show for it."; return; }
+      box.innerHTML = pageHtml(d, { ...pageCtx(), history: null, file: d.path, source: "", slots: { connections: "" } });
+      box.querySelectorAll("details.expert, .feedback, .fb-panel, .crumbs").forEach((x) => x.remove());
+    } }, h("summary", {}, "Preview as accepted"), h("p", { class: "muted small" }, "Its page with every change of this proposal accepted."), box);
+  };
+  const viewedBox = (e, section) => {
+    if (!fresh) return [];
+    const key = changesKey(e);
+    const was = viewed[viewKey(e)];
+    const box = h("input", { type: "checkbox", checked: was === key });
+    const mark = was && was !== key ? h("span", { class: "badge changed" }, "Changed since you viewed it") : null;
+    section.classList.toggle("viewed", was === key);
+    box.addEventListener("change", () => {
+      const all = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
+      if (box.checked) all[viewKey(e)] = key; else delete all[viewKey(e)];
+      try { localStorage.setItem(VIEWED_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+      section.classList.toggle("viewed", box.checked);
+      mark?.remove();
+      drawViewed();
+    });
+    return [mark, h("label", { class: "ed-viewed" }, box, " Viewed")];
+  };
+  const viewedCount = h("span", { class: "muted small" });
+  const drawViewed = () => {
+    const k = document.querySelectorAll(".ed-review-entity.viewed").length;
+    viewedCount.textContent = entities.length > 1 ? ` · ${k} of ${entities.length} viewed` : "";
+  };
+  const entitySection = (e) => {
+    const section = h("section", { class: `ed-review-entity ${e.kind}` });
+    section.append(
+      h("h3", {}, link(e.subject, e.name), h("span", { class: `badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`), ...viewedBox(e, section)),
       same.has(e.subject) ? h("p", { class: "ed-overlap" }, "Also changed in ", ...same.get(e.subject).flatMap((o, i) => [i ? ", " : "", h("a", { href: `#review=${o.number}` }, `#${o.number} ${o.title}`)]),
         ": whichever is accepted second may need to be brought up to date.") : "",
       h("ul", { class: "ed-rv-changes" }, e.changes.map((c) => changeRow(e, c))),
-      thread(e.subject, e.name))),
+      previewOf(e),
+      thread(e.subject, e.name));
+    return section;
+  };
+  const reviewed = p.reviews.filter((r) => r.state !== "COMMENTED" || r.body);
+  const STATE = { APPROVED: "approved", CHANGES_REQUESTED: "asked for changes", COMMENTED: "commented", DISMISSED: "review dismissed" };
+  const detail = h("div", { class: "ed-review" },
+    h("p", { class: "ed-crumbs" }, h("a", { href: "#review" }, "Review room")),
+    h("h1", {}, p.title),
+    h("p", { class: "ed-sub" }, `#${p.number} by @${p.author}, opened ${when(p.created)}. `, h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Open on GitHub")),
+    standing || "",
+    short ? h("p", { class: "ed-review-short" }, h("strong", {}, "In short: "), short.replace(/^It /, "it "),
+      h("span", { class: "muted small" }, " Said from the changes below.")) : "",
+    p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",
+    reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
+    effects,
+    h("h2", {}, entities.length ? `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities") : "What it changes", viewedCount),
+    entities.length ? "" : h("p", { class: "muted" }, (p.articles || []).length ? "It changes no terms, classes or properties: only articles." : "It changes no vocabulary or ontology files."),
+    ...entities.map(entitySection),
     ...(articleChanges(articles, articleReview) || []),
     h("h2", {}, "Conversation"), thread("", ""),
-    h("h2", {}, "Your decision"), counter, note, finish));
+    h("h2", {}, "Your decision"), counter, note, finish);
+  // The new layout: the queue beside the proposal (list and detail), so the next one is a click away.
+  $("#ed-content").replaceChildren(isShell() ? h("div", { class: "ed-review-split" }, reviewQueue(others, n), detail) : detail);
+  drawViewed();
   drawFinish();
   // What it does: the test cards whose outcome changes, and the consequences (as on the pull request).
   setTimeout(() => {

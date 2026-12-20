@@ -190,6 +190,18 @@ def test_saving_can_go_on_to_checking_and_submitting():
         assert f'this.step("{step}")' in backends, step
 
 
+def test_the_review_room_is_a_list_beside_a_detail():
+    """In the new layout the Review room has the queue beside the proposal, In short said from the
+    changes, where it stands, marks by word, Viewed per term until its changes change, and a preview."""
+    room = body("renderReviewRoom")
+    assert "reviewQueue(others, n)" in room and "isShell()" in room
+    assert "proposalSummary(entities)" in room and "Said from the changes below." in room
+    assert "Already published. " in room and "Conflicted. " in room
+    assert "changesKey(e)" in room and "Changed since you viewed it" in room and "Preview as accepted" in room
+    assert "wordDiff(c.from, c.to)" in body("changeText") and "modelWith" in room
+    assert "conflicted:" in (EDITOR / "backends.js").read_text()
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""

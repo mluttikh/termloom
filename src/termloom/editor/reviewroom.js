@@ -7,6 +7,9 @@
 //   overlaps(entities, proposals)                       Map subject -> [proposal] that changes the same file
 //   aboutComment(iri, name, text) / threads(comments)   comments about one entity, and grouping them
 //   reviewBody(entities, leftOut, reasons)              the review's text on the pull request
+//   wordDiff(a, b)                                      [{op: "same" | "del" | "ins", text}]: a text change, by word
+//   proposalSummary(entities)                           "In short": what it adds, changes and removes, in words
+//   changesKey(entity)                                  a short key that changes when the entity's changes do
 //
 // Pure, without the DOM.
 import { parse, serialize, prefixesFor, compareStrings } from "./turtle.js";
@@ -236,4 +239,56 @@ export function reviewBody(entities, leftOut, reasons = {}, { committed = false 
     for (const { e, c } of out) lines.push(`- **${e.name}**: ${c.text}${reasons[c.id] ? ` (${reasons[c.id].trim()})` : ""}`);
   }
   return lines.join("\n");
+}
+
+/** A text change by word, for marks inside the change: [{op: "same" | "del" | "ins", text}], spaces kept with
+ * the word before them. Long texts (over 400 words) are one deletion and one insertion. */
+export function wordDiff(a, b) {
+  const words = (t) => String(t ?? "").match(/\S+\s*|\s+/g) || [];
+  const x = words(a), y = words(b);
+  if (x.length > 400 || y.length > 400) return [...(x.length ? [{ op: "del", text: x.join("") }] : []), ...(y.length ? [{ op: "ins", text: y.join("") }] : [])];
+  const bare = (w) => w.trim();
+  const n = x.length, m = y.length;
+  const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // longest common run, from the end
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = bare(x[i]) === bare(y[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  const push = (op, text) => { const last = out[out.length - 1]; if (last && last.op === op) last.text += text; else out.push({ op, text }); };
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (bare(x[i]) === bare(y[j])) { push("same", y[j]); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) push("del", x[i++]);
+    else push("ins", y[j++]);
+  }
+  while (i < n) push("del", x[i++]);
+  while (j < m) push("ins", y[j++]);
+  return out;
+}
+
+const listWords = (xs) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** "In short", from the changes themselves (so it can't say what they don't): what the proposal adds, changes
+ * (which fields of which) and removes. */
+export function proposalSummary(entities) {
+  const added = entities.filter((e) => e.kind === "added").map((e) => e.name);
+  const removed = entities.filter((e) => e.kind === "removed").map((e) => e.name);
+  const changed = entities.filter((e) => e.kind === "changed").map((e) => {
+    const fields = [...new Set(e.changes.map((c) => (c.op === "move" ? "its file" : String(c.field || "").toLowerCase())).filter(Boolean))];
+    return `${listWords(fields.slice(0, 3))}${fields.length > 3 ? ` and ${fields.length - 3} more` : ""} of ${e.name}`;
+  });
+  const parts = [];
+  const some = (list, n = 4) => `${listWords(list.slice(0, n))}${list.length > n ? ` and ${list.length - n} more` : ""}`;
+  if (added.length) parts.push(`adds ${some(added)}`);
+  if (changed.length) parts.push(`changes the ${some(changed, 3)}`);
+  if (removed.length) parts.push(`removes ${some(removed)}`);
+  if (!parts.length) return "";
+  const text = listWords(parts);
+  return `It ${text}.`;
+}
+
+/** A short key of an entity's changes: a reviewer's "Viewed" holds until it changes. */
+export function changesKey(entity) {
+  const text = entity.changes.map((c) => c.id + "\u0000" + c.text).join("\u0001");
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
 }

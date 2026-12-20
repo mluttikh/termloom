@@ -752,3 +752,24 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-change-what { flex-basis: 100%; margin-top: -4px; }
 .ed-change-link { margin-left: 8px; }
 .ed-not-published { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--soft); border-radius: var(--radius-sm); }
+/* The Review room (item 20): the queue beside the proposal, word marks, Viewed, the preview. */
+.ed-review-split { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
+.ed-review-queue { position: sticky; top: calc(var(--top-h, 49px) + 12px); max-height: calc(100vh - var(--top-h, 49px) - var(--statusbar, 0px) - 24px); overflow: auto; font-size: var(--text-base); }
+.ed-review-queue ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.ed-review-queue li a { display: block; padding: 8px 10px; border-radius: var(--radius-md); color: var(--ink); text-decoration: none; }
+.ed-review-queue li a:hover { background: var(--soft); }
+.ed-review-queue li a[aria-current="page"] { background: var(--accent-soft); }
+.ed-review-queue-title { display: block; font-weight: 500; }
+.ed-review-queue-head { margin: 0; }
+@media (max-width: 900px) { .ed-review-split { grid-template-columns: minmax(0, 1fr); } .ed-review-queue { position: static; max-height: none; } }
+.ed-review-state { padding: 10px 12px; border-left: 3px solid var(--good); background: var(--good-soft); border-radius: var(--radius-sm); }
+.ed-review-state.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+.ed-review-short { padding: 10px 12px; background: var(--soft); border-radius: var(--radius-sm); }
+.ed-diff del { color: var(--bad); background: var(--bad-soft); text-decoration: line-through; }
+.ed-diff ins { color: var(--good); background: var(--good-soft); text-decoration: underline; }
+.ed-viewed { margin-left: auto; font-size: var(--text-sm); font-weight: 400; display: inline-flex; align-items: center; gap: 4px; }
+.ed-review-entity > h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.ed-review-entity.viewed > :not(h3) { display: none; }
+.ed-review-entity.viewed > h3 { opacity: 1; color: var(--muted); }
+.ed-review-preview-box { margin: 10px 0; }
+.ed-review-preview { margin-top: 6px; }

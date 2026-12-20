@@ -605,6 +605,7 @@ export class GitHubBackend {
     return {
       number: p.number, title: p.title, url: p.html_url, body: p.body || "", author: login(p.user), created: p.created_at,
       open: p.state === "open", merged: !!p.merged, draft: !!p.draft, mine: login(p.user) === this.login,
+      conflicted: p.mergeable === false || p.mergeable_state === "dirty", // GitHub works it out a moment after a change: null until then
       head: { ref: p.head.ref, sha: p.head.sha }, sameRepo: !!(p.head.repo && p.head.repo.full_name === this.gh.repo),
       before, after, articles, pictures,
       comments: comments.map((c) => ({ id: c.id, author: login(c.user), body: c.body || "", created: c.created_at, url: c.html_url })),

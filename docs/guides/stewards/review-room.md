@@ -25,6 +25,22 @@ It needs the editor on GitHub; on your own computer, `termloom diff` lists what 
   whole: left out, a new article isn't added (nor the pictures only it shows), a deleted one stays, a
   moved one stays where it was, and a changed one keeps its old text.
 
+## In the new layout
+
+With *Try the new layout* on, the Review room is a list beside a detail: the open proposals on the left,
+the one you are reviewing on the right, so the next one is a click away. And:
+
+- **In short**, at the top: what the proposal adds, changes and removes, in one sentence, said from the
+  changes below it (so it can't say anything they don't).
+- **Where it stands**: *Already published* when what it proposes is in the published vocabulary now (it
+  can be closed), or *Conflicted* when the same lines changed since, and the author has to bring it up to
+  date first.
+- **Marks by word**: a changed text shows what was taken out (struck out) and what was put in
+  (underlined), not just the old and the new text.
+- **Viewed**: tick it on a term once you have been through it; it folds away. It stays ticked in this
+  browser until the term's changes change; then it says *Changed since you viewed it*.
+- **Preview as accepted**: the term's page with every change of the proposal in it.
+
 ## Deciding
 
 Every change starts as *Accept*, each article's too. Press **Leave out** on the ones you don't want, and
