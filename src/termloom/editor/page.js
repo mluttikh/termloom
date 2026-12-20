@@ -810,7 +810,7 @@ function pageActions(d, ctx) {
   const f = ctx.formats;
   const item = (inner, hint) => `${inner}${hint ? `<span class="pa-hint">${esc(hint)}</span>` : ""}`;
   const items = [];
-  if (f.md) items.push(`<button type="button" class="pa-item js-only" data-copy-url="${esc(f.md)}">${item("Copy as Markdown", "The page as text, for a document or a chat")}</button>`);
+  if (f.md) items.push(`<button type="button" class="pa-item js-only" data-copy-url="${esc(f.md)}">${item("Copy as Markdown", "As text, for a document or a chat")}</button>`);
   items.push(`<button type="button" class="pa-item js-only" data-copy="${esc(d.key)}">${item("Copy the identifier", d.key)}</button>`);
   for (const c of f.chats || []) items.push(`<a class="pa-item" href="${esc(c.href)}" target="_blank" rel="noopener">${item(`Ask ${esc(c.name)} about it`, `Opens ${c.name} with a link to this page`)}</a>`);
   const data = [["Markdown", f.md], ["Turtle", f.ttl], ["JSON-LD", f.jsonld], ["JSON", f.json]].filter(([, href]) => href);
