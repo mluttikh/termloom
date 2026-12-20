@@ -389,8 +389,13 @@ def browser(p):
 
 
 def settle(page) -> None:
-    """Wait until what the page works out in the background is shown (aria-busy gone), at most 20 s."""
-    page.wait_for_load_state("networkidle")
+    """Wait until what the page works out in the background is shown (aria-busy gone), at most 20 s. The network
+    quiet first, at most 15 s: a request that never ends (CI's browser once kept one open) is said, not fatal."""
+    try:
+        page.wait_for_load_state("networkidle", timeout=15000)
+    except Exception:
+        busy = page.evaluate("() => performance.getEntriesByType('resource').filter((r) => !r.responseEnd).map((r) => r.name)")
+        print(f"    (the network didn't go quiet in 15 s{': ' + ', '.join(busy) if busy else ''}; going on)")
     try:
         page.wait_for_function("() => !document.querySelector('[aria-busy=true]')", timeout=20000)
     except Exception:
