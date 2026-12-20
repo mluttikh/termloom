@@ -87,3 +87,14 @@ test("the SVG file's styles are the website's", () => {
   assert.ok(drawn.length > 20);
   for (const s of drawn) assert.equal(file.get(s), site.get(s), s);
 });
+
+test("the SVG file's colours and sizes are the light theme's tokens", () => {
+  const tokens = readFileSync(new URL("../../src/termloom/templates/site/static/tokens.css", import.meta.url), "utf8");
+  const light = tokens.slice(0, tokens.indexOf("@media"));
+  const vars = LENS_STYLE.slice(0, LENS_STYLE.indexOf("}")).match(/--[\w-]+:\s*[^;]+/g);
+  assert.ok(vars.length > 12);
+  for (const v of vars) {
+    const [name, value] = v.split(/:\s*/);
+    assert.match(light, new RegExp(`${name}: ${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")};`), name);
+  }
+});

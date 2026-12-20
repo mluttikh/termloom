@@ -539,17 +539,18 @@ export function diffKey(model) {
 
 // -- exports: a picture to keep or put elsewhere ---------------------------------------------------------
 
-// The website's Lens styles (style.css), for an SVG file on its own: the same rules, light colours.
-// tests/js/views.test.mjs checks that they stay the same as style.css's.
+// The website's Lens styles (style.css), for an SVG file on its own: the same rules, with the light theme's
+// tokens (tokens.css). tests/js/views.test.mjs checks that they stay the same as style.css's and tokens.css's.
 const LENS_STYLE = `svg.lens { --ink: #1d2433; --muted: #5b6576; --bg: #f7f8fa; --card: #ffffff; --accent: #2457c5; --accent-soft: #e8eefb;
-  --good: #1f7a4d; --warn: #9a6200; --bad: #b42318; --good-soft: #e3f4ea; --warn-soft: #fff3d6; --bad-soft: #fde7e5; background: #ffffff; }
-svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 12.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  --good: #1f7a4d; --warn: #9a6200; --bad: #b42318; --good-soft: #e3f4ea; --warn-soft: #fff3d6; --bad-soft: #fde7e5; --individual: #7a4cc2;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --text-graph: 12.5px; --text-graph-small: 12px; background: #ffffff; }
+svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: var(--text-graph) var(--font-sans); }
 .lens-n rect { fill: var(--card); stroke: var(--muted); stroke-width: 1.3; }
 .lens-n text { fill: var(--ink); }
 .lens-term rect { stroke: var(--accent); }
 .lens-class rect { stroke: var(--good); }
 .lens-object rect, .lens-datatype rect, .lens-annotation rect { stroke: var(--warn); stroke-dasharray: 5 3; }
-.lens-individual rect { stroke: #7a4cc2; }
+.lens-individual rect { stroke: var(--individual); }
 .lens-external rect { stroke: var(--muted); stroke-dasharray: 2 3; }
 .lens-group rect { fill: var(--bg); stroke: var(--muted); stroke-dasharray: 4 3; }
 .lens-group text { fill: var(--muted); font-style: italic; }
@@ -562,7 +563,7 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-disjoint { stroke: var(--bad); stroke-dasharray: 1 4; stroke-linecap: round; stroke-width: 2; }
 .lens-head { fill: var(--muted); }
 .lens-head-open { fill: var(--card); stroke: var(--muted); stroke-width: 1.2; }
-.lens-el { fill: var(--muted); font-size: 12px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.lens-el { fill: var(--muted); font-size: var(--text-graph-small); paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .lens-e.lens-added { stroke: var(--good); stroke-width: 2.5; opacity: 1; stroke-dasharray: none; }
 .lens-e.lens-removed { stroke: var(--bad); stroke-width: 2; opacity: 1; stroke-dasharray: 6 4; }
 .lens-d-added rect { fill: var(--good-soft); stroke: var(--good); stroke-width: 2.5; stroke-dasharray: none; }

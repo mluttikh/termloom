@@ -1,0 +1,61 @@
+"""The design tokens: one file (src/termloom/design/tokens.tokens.json) for the colours, radii, shadows and
+fonts of the website and the editor. tokens.css is made from it by scripts/tokens.py; the stylesheets use
+its tokens, never a colour, radius or pixel font size of their own, so the two can't drift apart."""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+STATIC = ROOT / "src" / "termloom" / "templates" / "site" / "static"
+SHEETS = [STATIC / "style.css", ROOT / "src" / "termloom" / "editor" / "editor.css"]
+SOURCE = ROOT / "src" / "termloom" / "design" / "tokens.tokens.json"
+
+
+def test_tokens_css_is_made_from_the_token_file():
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "tokens.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_the_token_file_is_in_the_design_tokens_format():
+    """Every token has a $type (its own or its group's) and a value of that type; colours as the 2025.10 format
+    writes them (colour space and components); a dark value only for colours."""
+    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import tokens
+    seen = list(tokens.tokens(data, []))
+    assert len(seen) > 40
+    for path, kind, t in seen:
+        assert kind in {"color", "dimension", "shadow", "fontFamily", "duration", "cubicBezier", "number", "fontWeight"}, path
+        if kind == "color":
+            assert {"colorSpace", "components"} <= set(t["$value"]), path
+        elif kind == "dimension":
+            assert t["$value"]["unit"] in {"px", "rem", "em"}, path  # em: the format allows px and rem; one tag needs em
+        if "$extensions" in t:
+            assert kind == "color", path
+        tokens.value(kind, t["$value"])  # can be written as CSS
+
+
+def strip(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+@pytest.mark.parametrize("sheet", SHEETS, ids=["site", "editor"])
+def test_the_stylesheets_have_no_colours_radii_or_pixel_font_sizes_of_their_own(sheet):
+    css = strip(sheet.read_text(encoding="utf-8"))
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css), "a colour: add a token"
+    assert not re.findall(r"\b(?:rgba?|hsla?|oklch|lab|lch)\(", css), "a colour: add a token"
+    assert not [r for r in re.findall(r"border-radius:\s*([^;}]+)", css) if re.search(r"\d(?:px|em|rem|%)", r)], "a radius: use --radius-*"
+    assert not re.findall(r"font(?:-size)?:\s*[\d.]+px", css), "a font size in pixels: use a token"
+    assert "prefers-color-scheme" not in css, "the dark theme is in tokens.css"
+
+
+def test_every_page_loads_the_tokens_before_its_styles():
+    base = (ROOT / "src" / "termloom" / "templates" / "site" / "base.html").read_text(encoding="utf-8")
+    assert base.index("assets/tokens.css") < base.index("assets/style.css") < base.index("<script>")
+    editor = (ROOT / "src" / "termloom" / "editor" / "index.html").read_text(encoding="utf-8")
+    assert editor.index("../assets/tokens.css") < editor.index("../assets/style.css") < editor.index("editor.css") < editor.index("<script>")

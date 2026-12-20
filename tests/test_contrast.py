@@ -1,7 +1,7 @@
 """Enough contrast for text, in light and in dark mode, on the website and in the editor.
 
-The editor loads the website's style.css (its colour tokens) and then editor.css, so both are checked with the
-tokens of style.css. A rule's text is checked against its own background, or against the page and card colours
+Both load tokens.css (the colour tokens, made from src/termloom/design/tokens.tokens.json), the website's
+style.css and, in the editor, editor.css, so both are checked with the tokens of tokens.css. A rule's text is checked against its own background, or against the page and card colours
 when it sets none; a rule that sets only a background is checked with the text colour it inherits (--ink). A
 colour that isn't a plain hex value or a token (color-mix, transparent) is left out: this is a check on the
 written colours, not a browser."""
@@ -13,6 +13,7 @@ import pytest
 
 SRC = Path(__file__).parent.parent / "src" / "termloom"
 SITE_CSS = SRC / "templates" / "site" / "static" / "style.css"
+TOKENS_CSS = SRC / "templates" / "site" / "static" / "tokens.css"
 EDITOR_CSS = SRC / "editor" / "editor.css"
 
 # Rules with a background but no text in them.
@@ -60,7 +61,7 @@ def rules(css: str, dark: bool) -> dict[str, dict[str, str]]:
 
 
 def low_contrast(css: Path, dark: bool) -> list[str]:
-    variables = {k: v for k, v in rules(SITE_CSS.read_text(encoding="utf-8"), dark).get(":root", {}).items()
+    variables = {k: v for k, v in rules(TOKENS_CSS.read_text(encoding="utf-8"), dark).get(":root", {}).items()
                  if k.startswith("--")}
 
     def color(value: str | None) -> str | None:
@@ -99,12 +100,13 @@ def test_text_has_enough_contrast(css, dark):
     assert not low, "\n".join(low)
 
 
-def test_the_editor_uses_only_tokens_that_exist():
-    """A token that doesn't exist falls back to its light colour in dark mode too (var(--soft, #eef2f7))."""
-    defined = set(re.findall(r"(--[\w-]+)\s*:", SITE_CSS.read_text(encoding="utf-8")))
-    css = EDITOR_CSS.read_text(encoding="utf-8")
-    defined |= set(re.findall(r"(--[\w-]+)\s*:", css))
-    used = set(re.findall(r"var\((--[\w-]+)", css))
+@pytest.mark.parametrize("css", [SITE_CSS, EDITOR_CSS], ids=["site", "editor"])
+def test_the_stylesheets_use_only_tokens_that_exist(css):
+    """A token that doesn't exist is no colour at all, in either theme."""
+    defined = set(re.findall(r"(--[\w-]+)\s*:", TOKENS_CSS.read_text(encoding="utf-8")))
+    text = css.read_text(encoding="utf-8")
+    defined |= set(re.findall(r"(--[\w-]+)\s*:", text))
+    used = set(re.findall(r"var\((--[\w-]+)", text))
     used -= SET_BY_SCRIPT
     assert used <= defined, sorted(used - defined)
 

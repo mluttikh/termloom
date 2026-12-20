@@ -5,6 +5,7 @@
 {% block csp %}{% endblock %}<meta name="viewport" content="width=device-width, initial-scale=1">
 {% if preview %}<meta name="robots" content="noindex">
 {% endif %}<title>{% if preview %}Preview · {% endif %}{% block title %}{{ cfg.title }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ root }}assets/tokens.css?v={{ asset_v }}">
 <link rel="stylesheet" href="{{ root }}assets/style.css?v={{ asset_v }}">
 <script>{{ inline_script }}</script>{# .js-only controls, and the theme chosen in the footer, before the page is drawn #}
 <script src="{{ root }}assets/search.js?v={{ asset_v }}" defer></script>

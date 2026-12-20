@@ -174,8 +174,8 @@ def write_editor(config: Config, out: Path, readiness: dict | None = None, versi
 
 
 # The editor's own files as other files name them: "./ui.js" in an import, "checks-worker.js" for the Worker,
-# "rules.json", "app.js" and "editor.css" in index.html, and the site's "../assets/style.css".
-_OWN_FILE = re.compile(r"""(?P<q>["'])(?P<path>(?:\./)?(?:%s)|\.\./assets/style\.css)(?P=q)"""
+# "rules.json", "app.js" and "editor.css" in index.html, and the site's "../assets/tokens.css" and "style.css".
+_OWN_FILE = re.compile(r"""(?P<q>["'])(?P<path>(?:\./)?(?:%s)|\.\./assets/(?:tokens|style)\.css)(?P=q)"""
                        % "|".join(re.escape(n) for n in EDITOR_FILES if n != "index.html"))
 
 

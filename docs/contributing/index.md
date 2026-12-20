@@ -64,6 +64,23 @@ fails the build. Its pictures are kept as the run's `screens` download, to look 
 merged. The committed pictures are still made on a Mac: run the script when a screen changes and commit
 the ones that changed.
 
+### Colours, radii and fonts
+
+The website and the editor take their colours, radii, shadows and fonts from one file,
+`src/termloom/design/tokens.tokens.json`, in the [W3C Design Tokens format](https://www.designtokens.org/tr/2025.10/format/).
+Each colour has its light value and, in `$extensions.org.termloom.dark`, its dark one. `scripts/tokens.py`
+writes them to `templates/site/static/tokens.css`, which every page loads before `style.css`:
+
+```bash
+python scripts/tokens.py           # after changing a token
+python scripts/tokens.py --check   # what tests/test_tokens.py runs
+```
+
+The stylesheets use the tokens (`var(--warn-soft)`, `var(--radius-md)`), never a colour, radius or pixel
+font size of their own, and have no dark-mode rules: a new colour is a new token, with both values.
+`tests/test_tokens.py` checks this, and `tests/test_contrast.py` checks every text colour against its
+background with the tokens' values, in both themes.
+
 ### Speed
 
 The editor must stay fast on big vocabularies. `tests/js/perf.test.mjs` times its model on a synthetic
@@ -236,7 +253,8 @@ colours in such blocks, and a picture drawn in a canvas listens for the `termloo
 `tests/test_site_access.py` checks every page of the demo's website: what a browser without JavaScript would
 show, and the checks of Lighthouse's accessibility audit that can be made on HTML (names for links, buttons
 and fields, a language and title, unique ids, headings in order, lists, images). `tests/test_contrast.py`
-checks the contrast of every colour in `style.css` and `editor.css`, in light and dark mode.
+checks the contrast of every colour in `style.css` and `editor.css`, in light and dark mode, with the
+values in `tokens.css`.
 
 ### Style
 
