@@ -11,9 +11,10 @@
 <script src="{{ root }}assets/search.js?v={{ asset_v }}" defer></script>
 {% if side %}<script src="{{ root }}m/{{ side.module }}.tree.js" defer></script>{# the tree beside the page (app.js); before app.js #}
 {% endif %}<script src="{{ root }}assets/app.js?v={{ asset_v }}" defer></script>
+<script type="speculationrules">{{ speculation_rules }}</script>{# a page is ready before the click: article_site.py #}
 {% block head %}{% endblock %}
 </head>
-<body{% if side %} class="has-side"{% endif %} data-root="{{ root }}" data-v="{{ asset_v }}"{% if mermaid %} data-mermaid="{{ mermaid.src if mermaid.sri else root ~ mermaid.src }}"{% if mermaid.sri %} data-mermaid-sri="{{ mermaid.sri }}"{% endif %}{% endif %}>
+<body class="site{% if side %} has-side{% endif %}" data-root="{{ root }}" data-v="{{ asset_v }}"{% if mermaid %} data-mermaid="{{ mermaid.src if mermaid.sri else root ~ mermaid.src }}"{% if mermaid.sri %} data-mermaid-sri="{{ mermaid.sri }}"{% endif %}{% endif %}>
 <header class="top">
   <div class="wrap top-inner">
     <a class="brand" href="{{ root }}index.html">{{ cfg.title }}</a>

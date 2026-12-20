@@ -129,6 +129,12 @@ when they do.
 
 ### Fixed
 
+- The website's pages open at once in Chrome and Edge: a page whose link you hold the pointer over is made
+  ready (speculation rules; not the editor, downloads or links that open a new tab), and moving between pages
+  is a short fade with the header held still, unless the computer is set to reduce motion. Reading text on
+  term pages, articles and guidance is 16 to 18 pixels, depending on the screen, at a line height of 1.6
+  and at most about 70 characters a line. A module's page shows its terms first; its guidance is folded
+  under them.
 - A term's page has a *Use this page* menu in its fact box: copy the page as Markdown or its identifier, the
   page as data (Markdown, Turtle, JSON-LD, JSON) and its file on GitHub, which were scattered over the page.
   Each page has a Markdown version beside it (`c/pallet.md`, linked from the page's head, in `api/index.json`

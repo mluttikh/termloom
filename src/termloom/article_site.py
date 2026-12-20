@@ -43,6 +43,15 @@ BATCH = 200  # article pages rendered per call of the page engine
 # the other theme. window.termloomTheme(theme) changes it ("" for the computer's) and returns the one in use;
 # pictures drawn in a canvas listen for the "termloom-theme" event. Where the browser doesn't let scripts read the
 # stylesheets (Chrome, for a website opened from its files), the switch is hidden and the computer's theme is used.
+# Speculation rules (Chrome, Edge): a page you hold the pointer over, or press, is made ready before you click, so
+# it opens at once. Only the website's own pages (.html): not the editor, nor a file to download or a new tab.
+# Browsers without them follow the links as always.
+SPECULATION_RULES = (
+    '{"prerender": [{"where": {"and": [{"href_matches": {"pathname": "/*.html"}}, '
+    '{"not": {"href_matches": {"pathname": "/edit/*"}}}, {"not": {"href_matches": {"pathname": "/*/edit/*"}}}, '
+    '{"not": {"selector_matches": "[target], [download], [rel~=nofollow]"}}]}, "eagerness": "moderate"}]}'
+)
+
 INLINE_SCRIPT = """(function () {
   var root = document.documentElement, dark = [], locked = false;
   root.classList.add("js");
@@ -199,9 +208,10 @@ class ArticleSite:
 
     def csp(self) -> str:
         """The Content-Security-Policy of an article page (a meta tag: GitHub Pages sends no headers of a site's own)."""
-        inline = base64.b64encode(hashlib.sha256(INLINE_SCRIPT.encode()).digest()).decode()
+        inline, rules = (base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() for x in (INLINE_SCRIPT, SPECULATION_RULES))
         m = self.mermaid
-        scripts = " ".join(["'self'", f"'sha256-{inline}'", *(["https://cdn.jsdelivr.net"] if m and m["sri"] else [])])
+        scripts = " ".join(["'self'", f"'sha256-{inline}'", f"'sha256-{rules}'",
+                            *(["https://cdn.jsdelivr.net"] if m and m["sri"] else [])])
         return (f"default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                 "font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'")
 

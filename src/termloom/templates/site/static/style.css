@@ -482,6 +482,8 @@ table.data-columns tr:target { background: var(--warn-soft); }
 .entity .ask { margin-top: 1.5em; }
 /* A module's guidance (guidance.py) */
 .guidance { border-left: 3px solid var(--accent); padding: 0.2em 0 0.2em 1em; margin: 1em 0 1.5em; }
+details.guidance { border-left: 0; padding: 0; }
+details.guidance[open] > :not(summary) { margin-left: 1em; }
 .guidance h3 { font-size: var(--text-md); margin: 0.8em 0 0.2em; }
 
 /* Accessibility (WCAG 2.2): one clear focus ring for the keyboard, a focused element never hidden under the
@@ -513,11 +515,11 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .entity .part-ref { border-top: 1px solid var(--line); padding-top: 14px; color: var(--ink); }
 .entity .part-ref h2 { font-size: var(--text-md); margin-top: 1.4em; }
 .entity .part-ref .part-head + * { margin-top: 1.4em; }
-.entity details.ref-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; margin-top: 1.4em; }
-.entity details.ref-fold > summary::-webkit-details-marker { display: none; }
-.entity details.ref-fold > summary::before { content: "▸"; color: var(--muted); }
-.entity details.ref-fold[open] > summary::before { content: "▾"; }
-.entity details.ref-fold > summary h2 { margin: 0; }
+:is(.entity, .site main) details.ref-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; margin-top: 1.4em; }
+:is(.entity, .site main) details.ref-fold > summary::-webkit-details-marker { display: none; }
+:is(.entity, .site main) details.ref-fold > summary::before { content: "▸"; color: var(--muted); }
+:is(.entity, .site main) details.ref-fold[open] > summary::before { content: "▾"; }
+:is(.entity, .site main) details.ref-fold > summary h2 { margin: 0; }
 .more-facts { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 18px; margin: 0.8em 0 0; font-size: var(--text-base); }
 .more-facts dt { color: var(--muted); }
 .more-facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -652,3 +654,17 @@ html.js main.with-side { max-width: 1400px; display: grid; grid-template-columns
 .pa-hint { display: block; color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .pa-row { margin: 4px 0 0; padding: 7px 10px 3px; border-top: 1px solid var(--line); font-size: var(--text-sm); }
 .pa-label { display: block; color: var(--muted); font-size: var(--text-xs); }
+
+/* Reading on the website (item 27): body text from 16px on a phone to 18px on a wide screen, with room between
+   lines, and paragraphs kept to a comfortable length.
+   Only reading text: lists of names (trees, cards, chips, the fact box) keep theirs; :where keeps it weaker than
+   any rule that gives a part its own size (small print, labels). */
+:where(.site :is(.entity, .article-body, .guidance) :is(p, li, blockquote):not(.facts-box *, .feedback *, .relations *, .rv-banner *, .history *)) {
+  font-size: clamp(var(--text-md), 0.95rem + 0.25vw, var(--text-lg)); line-height: 1.6; max-width: 70ch;
+}
+/* Between the website's pages, a short cross-fade with the header held still; none without motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .site .top { view-transition-name: site-top; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--duration-popover); }
+}

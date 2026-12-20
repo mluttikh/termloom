@@ -1,7 +1,10 @@
 """The website's menu: the sections (Terms, Modules, Articles, Changes, Explore) on one line, with what doesn't fit
 under More (assets/app.js), and the page you are on marked."""
 
+import base64
+import hashlib
 import re
+from pathlib import Path
 
 from termloom.authoring import add_module_to_config
 from termloom.config import load_config
@@ -85,8 +88,32 @@ def test_an_entity_page_has_its_modules_tree_beside_it(config, tmp_path):
     assert '<script src="../m/fleet.tree.js" defer></script>' in page
     assert page.index("fleet.tree.js") < page.index("assets/app.js")
     assert 'class="side-tree js-only" aria-label="Terms in Fleet" data-module="fleet" data-kind="terms" data-current="c/truck.html"' in page
-    assert '<body class="has-side"' in page and '<main class="wrap with-side">' in page
+    assert '<body class="site has-side"' in page and '<main class="wrap with-side">' in page
     home = (out / "index.html").read_text(encoding="utf-8")
     assert "side-tree" not in home and "tree.js" not in home
     app = (out / "assets" / "app.js").read_text(encoding="utf-8")
     assert "window.termloomTrees" in app and '"On this page"' in app
+
+
+def test_pages_open_quickly_and_read_easily(config, tmp_path):
+    """Item 27: speculation rules (also allowed by an article page's policy), a fade between pages without
+    motion for those who turned it off, and reading text sized for reading."""
+    import json
+
+    from termloom.article_site import SPECULATION_RULES
+
+    rules = json.loads(SPECULATION_RULES)["prerender"][0]
+    assert rules["eagerness"] == "moderate"
+    assert {"pathname": "/*.html"} in [x.get("href_matches") for x in rules["where"]["and"]]
+    assert {"not": {"href_matches": {"pathname": "/edit/*"}}} in rules["where"]["and"]
+    css = (Path(__file__).parent.parent / "src" / "termloom" / "templates" / "site" / "static" / "style.css").read_text(encoding="utf-8")
+    motion = css[css.index("@media (prefers-reduced-motion: no-preference) {\n  @view-transition"):]
+    assert "navigation: auto" in motion[:200]
+    assert "clamp(var(--text-md), 0.95rem + 0.25vw, var(--text-lg)); line-height: 1.6; max-width: 70ch;" in css
+    out = tmp_path / "site"
+    builder = SiteBuilder(load_project(config), out)
+    builder.build()
+    page = (out / "c" / "truck.html").read_text(encoding="utf-8")
+    assert f'<script type="speculationrules">{SPECULATION_RULES}</script>' in page and '<body class="site has-side"' in page
+    digest = base64.b64encode(hashlib.sha256(SPECULATION_RULES.encode()).digest()).decode()
+    assert f"'sha256-{digest}'" in builder.articles.csp()  # an article page's policy lets the rules run

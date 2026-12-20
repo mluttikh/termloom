@@ -24,7 +24,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from . import __version__
-from .article_site import INLINE_SCRIPT
+from .article_site import INLINE_SCRIPT, SPECULATION_RULES
 from .codes import codes_of
 from .guidance import to_html as guidance_html
 from .config import CONFIG_FILE, STAGE_HELP, STAGES, Config, Module
@@ -252,6 +252,7 @@ class SiteBuilder:
             lstrip_blocks=True,
         )
         self.env.globals["inline_script"] = Markup(INLINE_SCRIPT)
+        self.env.globals["speculation_rules"] = Markup(SPECULATION_RULES)
         self.env.globals["icon"] = icon
         self.env.globals["status_icons"] = STATUS_ICONS
         self.env.filters["change_html"] = change_html

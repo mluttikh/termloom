@@ -39,6 +39,11 @@ The website has:
   them, and the picture in words), the groups it is a member of, what uses it, its history on GitHub,
   *Other facts* (everything else its file says about it, such as `dcterms:created` or a property of
   your own, by name: [below](#other-facts)), and the feedback buttons;
+- on a module's page, its terms first, as a tree, and the module's guidance folded under them;
+- pages that open at once in Chrome and Edge: holding the pointer over a link to another page of the
+  website makes it ready (speculation rules), and moving between pages is a short fade, unless your
+  computer is set to reduce motion. Reading text (definitions' notes, articles, guidance) grows from 16
+  to 18 pixels on wider screens, with lines kept to about 70 characters;
 - a search box that finds as the editor does: names, other names and other languages, with a typo,
   and definitions. Its results are grouped (terms, the ontology, articles, the data), each with where
   it sits, how it was found and the start of its definition, and a status unless it is approved; when
