@@ -669,6 +669,11 @@ The sidebar is quieter, and names the module at the top: click it (or Tab to it 
 a module's name, and press Enter to go there. In Read mode, where a term sits (*Shipping › Shipping unit*) and
 its actions (*Edit*, *More actions*) share one row above it.
 
+A term's form keeps its **head** in view as you scroll: the name, a **pill** that says where the term is
+(*Published*, *Changed in your changes*, *New in your changes*, *Changed · in review*, *Deprecated*; on your
+computer *As committed* or *Changed, not committed*), the module with its steward and the term's experts, and
+**Pending changes (2)** when proposals of others change it too, which opens them beside the form.
+
 The **Workspace** becomes an **Inbox**: what needs you, in fixed sections, and why each item is there.
 
 - **Needs your decision**: proposals you were asked to review, and those that change a module you look after

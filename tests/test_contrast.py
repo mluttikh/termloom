@@ -19,7 +19,7 @@ EDITOR_CSS = SRC / "editor" / "editor.css"
 # Rules with a background but no text in them.
 NO_TEXT = {".stage-bar li.current"}  # a 6px progress bar
 # Tokens the editor's script sets on the page.
-SET_BY_SCRIPT = {"--side-height"}  # app.js fitSidebar
+SET_BY_SCRIPT = {"--side-height", "--top-h"}  # app.js fitSidebar
 
 
 def luminance(color: str) -> float:

@@ -108,6 +108,20 @@ def test_the_new_layout_opens_on_an_inbox():
     assert '"inbox.js"' in (ROOT / "src/termloom/editing.py").read_text()
 
 
+def test_a_term_form_keeps_its_head_in_view():
+    """In the new layout a term's form has a head that stays in view: its name, a version pill that says where
+    the term is (published, in your changes, in review, deprecated) and follows a save, the steward and the
+    proposals of others that change it."""
+    assert "...termHead(form, name, moduleTitle, view)" in body("renderForm")
+    head = body("termHead")
+    assert "if (!isShell())" in head and "versionState(" in head and "steward" in head and "Pending changes (" in head
+    state = body("versionState")
+    for words in ("in your changes", "in review", "not committed", '"Published"', '"Deprecated"'):
+        assert words in state, words
+    assert "versionState(" in body("refreshChanges")
+    assert ".ed-form-head { position: sticky;" in (EDITOR / "editor.css").read_text()
+
+
 def test_every_view_of_a_module_has_its_head():
     """A module's overview, table, board and map share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""

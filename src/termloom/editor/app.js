@@ -347,6 +347,12 @@ async function refreshChanges() {
   btn.querySelector(".ed-count").textContent = String(changed.size);
   renderState();
   renderTree();  statusChecks();
+  if (editor && editor.pillEl && editor.pillEl.isConnected && !editor.onto) { // the version pill follows your changes
+    const [tone, words, means] = versionState(editor.form, editor.file.path);
+    editor.pillEl.className = `badge ed-version ${tone}`;
+    editor.pillEl.textContent = words;
+    editor.pillEl.title = means;
+  }
 }
 
 /** Where your changes are, in words: the published version, a draft, or in review. No branch names. */
@@ -597,12 +603,17 @@ function inspectChecks(panel, v) {
   });
 }
 
+/** The open proposals that change the file at `path`, besides your own (GitHub only); read at most every 5 minutes. */
+async function proposalsTouching(path) {
+  if (!proposalsCache || Date.now() - proposalsCache.at > 5 * 60 * 1000) proposalsCache = { at: Date.now(), list: await B.proposals() };
+  return proposalsCache.list.filter((p) => p.files.includes(path) && !(B.pull && p.number === B.pull.number));
+}
+
 async function inspectProposals(panel, path) {
   panel.replaceChildren(h("p", { class: "muted small" }, "Looking for proposals…"));
   try {
-    if (!proposalsCache || Date.now() - proposalsCache.at > 5 * 60 * 1000) proposalsCache = { at: Date.now(), list: await B.proposals() };
+    const touching = await proposalsTouching(path);
     if (!panel.isConnected) return;
-    const touching = proposalsCache.list.filter((p) => p.files.includes(path));
     panel.replaceChildren(touching.length
       ? h("ul", { class: "ed-insp-list" }, touching.map((p) => h("li", {}, h("a", { href: `#review=${p.number}` }, p.title),
         h("span", { class: "muted small" }, ` · #${p.number}${p.author ? ` by @${p.author}` : ""}${p.draft ? " · draft" : ""}`))))
@@ -612,6 +623,50 @@ async function inspectProposals(panel, path) {
     proposalsCache = null;
     if (panel.isConnected) panel.replaceChildren(h("p", { class: "muted small" }, `Could not read the proposals. ${plainError(err)}`));
   }
+}
+
+/** Where the open term is in its life, for the version pill: [class, words, what they mean]. */
+function versionState(form, path) {
+  if (form.isNew) return ["changed", "New", "Not saved yet: it is added when you save."];
+  const now = changed.get(path);
+  const was = (editor.original && editor.original.status) || form.status;
+  const local = B && B.kind === "local";
+  if (now) {
+    const what = now === "added" ? "New" : "Changed";
+    if (local) return [now === "added" ? "added" : "changed", `${what}, not committed`, "Saved in the project's files on this computer; commit and push them with Git to publish them."];
+    if (B.pull) return ["proposal", `${what} · in review`, `Part of your proposal #${B.pull.number}, which waits for a maintainer. The website shows the published version until it is accepted.`];
+    return [now === "added" ? "added" : "changed", `${what} in your changes`, "Saved in your changes, which nobody sees until you submit them. The website shows the published version."];
+  }
+  if (["deprecated", "withdrawn"].includes(was)) return ["removed", was === "deprecated" ? "Deprecated" : "Withdrawn", "No longer to be used; the website still shows it, marked."];
+  return ["added", local ? "As committed" : "Published", local ? "As in the project's last Git commit." : "As on the website."];
+}
+
+/** The head of a term's form. In the new layout it stays in view as you scroll: its name, the version pill,
+ * the module with its steward and the term's experts, and the open proposals of others that change it. */
+function termHead(form, name, moduleTitle, view) {
+  const title = h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id);
+  if (!isShell()) return [kindLine("term"), title,
+    h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view])];
+  const [tone, words, means] = versionState(form, editor.file.path);
+  const steward = moduleOf(form.module).steward;
+  const experts = (form.experts || []).filter(Boolean);
+  const pending = h("span", { class: "ed-pending" });
+  if (!form.isNew && B && B.proposals) {
+    proposalsTouching(editor.file.path).then((list) => {
+      if (!list.length || !pending.isConnected) return;
+      pending.replaceChildren(h("button", { type: "button", class: "ed-btn small", title: list.map((p) => `#${p.number} ${p.title}`).join("\n"),
+        onclick: () => { inspectorTab = "proposals"; try { localStorage.removeItem(INSPECTOR_KEY); } catch { /* private mode */ } renderInspector(form.iri, editor.file.path); } },
+      `Pending changes (${list.length})`));
+    }).catch(() => {});
+  }
+  editor.pillEl = h("span", { class: `badge ed-version ${tone}`, title: means }, words);
+  return [h("div", { class: "ed-form-head" },
+    kindLine("term"),
+    h("div", { class: "ed-form-title" }, title, editor.pillEl, pending),
+    h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [
+      h("a", { href: `#module=${form.module}` }, moduleTitle),
+      steward ? ` · steward ${steward}` : "", experts.length ? ` · ${experts.length === 1 ? "expert" : "experts"} ${experts.join(", ")}` : "",
+      " · ", readLink(form.iri), view ? " · " : "", view]))];
 }
 
 /** Feedback and history are in the inspector in the new layout, on the page in the old one. */
@@ -1272,6 +1327,7 @@ function fitSidebar() {
   let queued = false;
   const fit = () => {
     queued = false;
+    document.body.style.setProperty("--top-h", `${$(".ed-top").offsetHeight}px`);
     box.style.setProperty("--side-height", `${Math.max(0, Math.round(innerHeight - Math.max(0, box.getBoundingClientRect().top) - ($("#ed-statusbar").offsetHeight || 0)))}px`);
   };
   const later = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
@@ -2688,9 +2744,7 @@ function renderForm() {
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); save(); } },
     form.isNew ? null : breadcrumbs(form.iri, (v) => (V.terms.get(v)?.broader || []).filter((b) => V.terms.has(b)), (v) => V.label(v),
       (v) => `#term=${encodeURIComponent(V.terms.get(v).id)}`),
-    kindLine("term"),
-    h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id),
-    h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view]),
+    ...termHead(form, name, moduleTitle, view),
     added,
     liveSummary(),
     form.isNew ? null : onPage(feedbackSection(form.iri)),

@@ -16,7 +16,9 @@ when they do.
   buttons are in the module's head instead. Its Workspace is an **Inbox**: proposals that need your decision,
   your own that need a fix, what readers asked, and your proposals waiting on others, each saying why it is
   there, with *Done* and *Snooze* and the J and K keys; the checks' findings follow as Suggestions, and only
-  the asks of people count on the Workspace button. The
+  the asks of people count on the Workspace button. A term's form keeps its head in view: the name, a pill
+  that says whether the term is published, in your changes or in review, its steward and experts, and the
+  proposals of others that change it too. The
   contributors' guide says which place is for what (*Where things go*), and the page check makes sure every
   editor screen shows the vocabulary's name, the page's title, where you are and search.
 - **Light or dark, as you choose.** The website and the editor follow your computer's light or dark mode,
