@@ -31,13 +31,14 @@ def test_the_token_file_is_in_the_design_tokens_format():
     assert len(seen) > 40
     for path, kind, t in seen:
         assert kind in {"color", "dimension", "shadow", "fontFamily", "duration", "cubicBezier", "number", "fontWeight"}, path
-        if kind == "color":
+        if kind == "color" and not tokens.is_ref(t["$value"]):
             assert {"colorSpace", "components"} <= set(t["$value"]), path
         elif kind == "dimension":
             assert t["$value"]["unit"] in {"px", "rem", "em"}, path  # em: the format allows px and rem; one tag needs em
         if "$extensions" in t:
             assert kind == "color", path
-        tokens.value(kind, t["$value"])  # can be written as CSS
+        tokens.value(kind, tokens.resolve(data, t))  # can be written as CSS, in both themes
+        tokens.value(kind, tokens.resolve(data, t, dark=True))
 
 
 def strip(css: str) -> str:

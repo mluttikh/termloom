@@ -33,7 +33,11 @@ when they do.
 
 - **One file for the look.** The colours, radii, shadows and fonts of the website and the editor come from
   one design-token file, `src/termloom/design/tokens.tokens.json`; the website has a new `assets/tokens.css`
-  that its pages load before `style.css`. Nothing looks different yet.
+  that its pages load before `style.css`.
+- **A calmer palette.** Warm neutral greys instead of bluish ones, the same blue accent, and green, amber,
+  red and violet set at the same lightness, so no status shouts louder than another. Reviews and AI tags
+  share the violet, apart from the blue of links and buttons. Every text colour reads at 5:1 or more in
+  both themes; inserted and deleted text uses the same green and red everywhere.
 - **A term's page says each connection once.** Its broader, narrower and related terms are in the lists
   under *Connections*, no longer also as sentences in *In short* (which keeps what the lists don't say, such
   as the class in the ontology) or in a *Modelled as class* line. The picture is shown only when it adds

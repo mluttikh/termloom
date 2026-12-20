@@ -541,9 +541,9 @@ export function diffKey(model) {
 
 // The website's Lens styles (style.css), for an SVG file on its own: the same rules, with the light theme's
 // tokens (tokens.css). tests/js/views.test.mjs checks that they stay the same as style.css's and tokens.css's.
-const LENS_STYLE = `svg.lens { --ink: #1d2433; --muted: #5b6576; --bg: #f7f8fa; --card: #ffffff; --accent: #2457c5; --accent-soft: #e8eefb;
-  --good: #1f7a4d; --warn: #9a6200; --bad: #b42318; --good-soft: #e3f4ea; --warn-soft: #fff3d6; --bad-soft: #fde7e5; --individual: #7a4cc2;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --text-graph: 12.5px; --text-graph-small: 12px; background: #ffffff; }
+const LENS_STYLE = `svg.lens { --ink: #1c1a18; --muted: #595855; --bg: #f8f7f3; --card: #fffdfa; --accent: #285cc2; --accent-soft: #dce9ff;
+  --good: #09672e; --warn: #7e5403; --bad: #9e2d28; --good-soft: #dff6e2; --warn-soft: #fdecd5; --bad-soft: #ffe8e6; --individual: #7750b1;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --text-graph: 12.5px; --text-graph-small: 12px; background: #fffdfa; }
 svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: var(--text-graph) var(--font-sans); }
 .lens-n rect { fill: var(--card); stroke: var(--muted); stroke-width: 1.3; }
 .lens-n text { fill: var(--ink); }

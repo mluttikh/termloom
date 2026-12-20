@@ -1,46 +1,46 @@
 /* termloom's design tokens. Made by scripts/tokens.py from src/termloom/design/tokens.tokens.json:
    change them there, then run `python scripts/tokens.py`. */
 :root {
-  --ink: #1d2433; /* Body text */
-  --muted: #5b6576; /* Hints, labels, secondary text */
-  --line: #dde2ea; /* Borders and separators */
-  --bg: #f7f8fa; /* The page */
-  --card: #ffffff; /* Cards, menus, dialogs: what sits on the page */
-  --soft: #eef2f7; /* A neutral background, for notes that are neither good nor bad */
-  --accent: #2457c5; /* Links, the primary button, the current item */
-  --accent-soft: #e8eefb; /* Chips, the selected row */
+  --ink: #1c1a18; /* Body text */
+  --muted: #595855; /* Hints, labels, secondary text */
+  --line: #dad9d5; /* Borders and separators */
+  --bg: #f8f7f3; /* The page (and the editor's sidebar) */
+  --card: #fffdfa; /* Cards, menus, dialogs: what sits on the page (lighter as it rises, in dark too) */
+  --soft: #f2f0ec; /* A neutral background, for notes that are neither good nor bad */
+  --accent: #285cc2; /* Links, the primary button, the current item */
+  --accent-soft: #dce9ff; /* Chips, the selected row */
   --on-accent: #ffffff; /* Text on the accent colour */
-  --good: #1f7a4d; /* Approved, holds, added */
-  --good-soft: #e3f4ea; /* Background for good news */
-  --warn: #9a6200; /* Warnings, drafts, changes */
-  --warn-soft: #fff3d6; /* Background for warnings */
-  --bad: #b42318; /* Errors, removed, danger */
-  --bad-soft: #fde7e5; /* Background for errors */
-  --individual: #7a4cc2; /* Individuals in the Connections picture */
-  --preview-ink: #5c3c00; /* Text of the bar over a preview of proposed changes */
-  --preview-line: #f0d58c; /* Borders of the preview bar and What changed */
-  --preview-soft: #fffaf0; /* Background of What changed, in a preview */
-  --added-ink: #1f7a4d; /* Inserted text in a change */
-  --added-soft: #e3f4ea; /* Background of inserted text */
-  --removed-ink: #b42318; /* Deleted text in a change */
-  --removed-soft: #fde7e5; /* Background of deleted text */
-  --diff-added-ink: #11502a; /* Inserted lines in an article's changes */
-  --diff-added-soft: #dcf5e3; /* Background of inserted lines */
-  --diff-removed-ink: #8a1c13; /* Deleted lines in an article's changes */
-  --diff-removed-soft: #fde2e0; /* Background of deleted lines */
-  --review: #5319e7; /* The count of open reviews in the menu */
+  --good: #09672e; /* Approved, holds, added */
+  --good-soft: #dff6e2; /* Background for good news */
+  --warn: #7e5403; /* Warnings, drafts, changes */
+  --warn-soft: #fdecd5; /* Background for warnings */
+  --bad: #9e2d28; /* Errors, removed, danger */
+  --bad-soft: #ffe8e6; /* Background for errors */
+  --individual: #7750b1; /* Individuals in the Connections picture */
+  --preview-ink: #5b3b00; /* Text of the bar over a preview of proposed changes */
+  --preview-line: #e6c99a; /* Borders of the preview bar and What changed */
+  --preview-soft: #fff9ef; /* Background of What changed, in a preview */
+  --added-ink: #09672e; /* Inserted text in a change */
+  --added-soft: #dff6e2; /* Background of inserted text */
+  --removed-ink: #9e2d28; /* Deleted text in a change */
+  --removed-soft: #ffe8e6; /* Background of deleted text */
+  --diff-added-ink: #09672e; /* Inserted lines in an article's changes */
+  --diff-added-soft: #dff6e2; /* Background of inserted lines */
+  --diff-removed-ink: #9e2d28; /* Deleted lines in an article's changes */
+  --diff-removed-soft: #ffe8e6; /* Background of deleted lines */
+  --review: #6e3ead; /* The count of open reviews in the menu: proposed and in review, apart from the accent */
   --on-review: #ffffff; /* Text on the review colour */
-  --review-ink: #5319e7; /* Headings of review banners */
-  --review-soft: #f6f2ff; /* Background of review banners */
-  --review-line: #d4c5f9; /* Borders of review banners */
-  --ai-ink: #5b2a9e; /* Text of the AI tag */
-  --ai-soft: #efe7fb; /* Background of the AI tag */
-  --ai-line: #d9c6f5; /* Border of the AI tag */
-  --attention-ink: #7a4100; /* Text of counts that ask for attention (feedback, overdue reviews) */
-  --attention-soft: #fde7c8; /* Background of those counts */
-  --attention-line: #f0a04b; /* The bar beside open feedback */
-  --backdrop: rgba(15, 20, 30, 0.45); /* Behind a dialog */
-  --backdrop-light: rgba(15, 20, 30, 0.3); /* Behind a side panel */
+  --review-ink: #60438d; /* Headings of review banners */
+  --review-soft: #f1ebff; /* Background of review banners */
+  --review-line: #d7c9f3; /* Borders of review banners */
+  --ai-ink: #60438d; /* Text of the AI tag */
+  --ai-soft: #f1ebff; /* Background of the AI tag */
+  --ai-line: #d7c9f3; /* Border of the AI tag */
+  --attention-ink: #824103; /* Text of counts that ask for attention (feedback, overdue reviews) */
+  --attention-soft: #fedec4; /* Background of those counts */
+  --attention-line: #ea9952; /* The bar beside open feedback */
+  --backdrop: rgba(16, 15, 13, 0.45); /* Behind a dialog */
+  --backdrop-light: rgba(16, 15, 13, 0.3); /* Behind a side panel */
   --radius: 10px; /* Cards and dialogs */
   --radius-xs: 3px;
   --radius-sm: 4px;
@@ -64,39 +64,45 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ink: #e7eaf0;
-    --muted: #a3acbb;
-    --line: #333a47;
-    --bg: #161a21;
-    --card: #1e232c;
-    --soft: #262c37;
-    --accent: #7aa2ff;
-    --accent-soft: #233150;
-    --on-accent: #10141b;
-    --good: #5cc98e;
-    --good-soft: #173527;
-    --warn: #e9b158;
-    --warn-soft: #3a2f12;
-    --bad: #ff8f85;
-    --bad-soft: #3d1c1a;
-    --preview-ink: #f3dca0;
-    --preview-line: #5c4a1c;
-    --preview-soft: #2a2515;
-    --added-ink: #9fe0b8;
-    --added-soft: #1d3a2a;
-    --removed-ink: #ffb4ab;
-    --removed-soft: #4a2020;
-    --diff-added-ink: #b8f0c8;
-    --diff-added-soft: #12391f;
-    --diff-removed-ink: #ffc9c3;
-    --diff-removed-soft: #451512;
-    --review-ink: #c4b1ff;
-    --review-soft: #251d3d;
-    --review-line: #4a3b7a;
-    --ai-ink: #d4c2ff;
-    --ai-soft: #2b2142;
-    --ai-line: #4a3b7a;
-    --attention-ink: #ffd9a8;
-    --attention-soft: #5a3a10;
+    --ink: #f0eeeb;
+    --muted: #bcbab7;
+    --line: #363532;
+    --bg: #100f0d;
+    --card: #1a1917;
+    --soft: #252421;
+    --accent: #77a4f6;
+    --accent-soft: #1c2f53;
+    --on-accent: #100f0d;
+    --good: #95d7a2;
+    --good-soft: #152d1a;
+    --warn: #eabb79;
+    --warn-soft: #33230a;
+    --bad: #fda19a;
+    --bad-soft: #3a1d1b;
+    --individual: #b093e5;
+    --preview-ink: #f0d3a3;
+    --preview-line: #564527;
+    --preview-soft: #201a10;
+    --added-ink: #95d7a2;
+    --added-soft: #152d1a;
+    --removed-ink: #fda19a;
+    --removed-soft: #3a1d1b;
+    --diff-added-ink: #95d7a2;
+    --diff-added-soft: #152d1a;
+    --diff-removed-ink: #fda19a;
+    --diff-removed-soft: #3a1d1b;
+    --review: #6e3ead;
+    --on-review: #ffffff;
+    --review-ink: #ceb6fc;
+    --review-soft: #2a2139;
+    --review-line: #4e3f68;
+    --ai-ink: #ceb6fc;
+    --ai-soft: #2a2139;
+    --ai-line: #4e3f68;
+    --attention-ink: #f9c59c;
+    --attention-soft: #4a2a12;
+    --attention-line: #d58b4b;
+    --backdrop: rgba(1, 0, 0, 0.6);
+    --backdrop-light: rgba(1, 0, 0, 0.45);
   }
 }
