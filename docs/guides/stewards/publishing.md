@@ -26,8 +26,10 @@ The website has:
   property or individual, the module's classes), and *On this page*, which lists the page's parts and
   marks the one you are reading; on a narrow screen the tree steps aside;
 - on that page, first a card with the name, how settled it is, the definition and its other names, and
-  beside it the facts: the module, its steward and experts, when it changed, its codes, its short form
-  (with *Copy*) and the page as data (Turtle, JSON-LD, JSON); its connections as a row of names per
+  beside it the facts: the module, its steward and experts, when it changed, its codes and its short form,
+  and a *Use this page* menu: copy the page as Markdown or its identifier, the page as data (Markdown,
+  Turtle, JSON-LD, JSON), its file, history and edit form on GitHub and, if you turn them on
+  (`site.ai_chats`), *Ask Claude* or *Ask ChatGPT* about it; its connections as a row of names per
   kind; the notes, the history and the technical details folded until you open them;
 - on any page, pointing at a link to a term (or reaching it with Tab) shows a small card with its name, status,
   where it sits and the first sentence of its definition, so you can tell what it is without leaving the page;

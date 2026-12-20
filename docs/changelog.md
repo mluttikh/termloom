@@ -129,6 +129,11 @@ when they do.
 
 ### Fixed
 
+- A term's page has a *Use this page* menu in its fact box: copy the page as Markdown or its identifier, the
+  page as data (Markdown, Turtle, JSON-LD, JSON) and its file on GitHub, which were scattered over the page.
+  Each page has a Markdown version beside it (`c/pallet.md`, linked from the page's head, in `api/index.json`
+  and served for `Accept: text/markdown` on Apache). `site.ai_chats` (off by default) adds *Ask Claude* or *Ask
+  ChatGPT* about the page.
 - The website's search shows up to 30 results in a wider panel, grouped into terms, the ontology, articles and
   the data, each with where it sits (module › broader terms) and a status unless it is approved; when they come
   from more than one module or status, two lists keep only one.

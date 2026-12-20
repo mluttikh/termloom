@@ -838,6 +838,9 @@ class SiteBuilder:
                     stem = self.out / v.url[:-len(".html")]
                     for ext in ("json", "ttl", "jsonld"):
                         stem.with_suffix(f".{ext}").write_text(page[ext], encoding="utf-8")
+                    # The page as Markdown, for a reader's AI chat or a document: its words, as in llms-full.txt.
+                    words = page["text"]
+                    stem.with_suffix(".md").write_text(words[1:] if words.startswith("## ") else words, encoding="utf-8")
                     texts[str(key)], deps[str(key)] = page["text"], page["deps"]
                     packdata[str(key)] = essentials(json.loads(page["json"]))
             if new_map:  # with the map: the saved pictures (a view changing builds it all, see fingerprint)
@@ -986,7 +989,7 @@ class SiteBuilder:
         for k, url in record["urls"].items():
             if state["urls"].get(k) != url:
                 stem = self.out / url[:-len(".html")]
-                for ext in (".html", ".json", ".ttl", ".jsonld"):
+                for ext in (".html", ".json", ".ttl", ".jsonld", ".md"):
                     stem.with_suffix(ext).unlink(missing_ok=True)
 
     @contextmanager
@@ -1007,6 +1010,7 @@ class SiteBuilder:
         pages = module or engine.module("sitepages")
         payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
                    "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
+                   "chats": self.cfg.site_ai_chats,  # asked about a page by its address: only with site.url
                    "before": self.preview.before if self.preview else {},  # a proposal: Lens and Map show what it does
                    "provenance": self.provenance(),  # what AI drafted, marked while it holds (provenance.py)
                    # the articles, for the article section of term pages and the article pages (article_site.py)
@@ -1198,7 +1202,7 @@ class SiteBuilder:
         def entry(v) -> dict:
             stem = v.url[:-len(".html")]
             return {"iri": str(v.iri), "id": v.slug, "name": v.label, "kind": v.kind, "status": v.status or None,
-                    "page": v.url, "json": f"{stem}.json", "ttl": f"{stem}.ttl", "jsonld": f"{stem}.jsonld"}
+                    "page": v.url, "json": f"{stem}.json", "ttl": f"{stem}.ttl", "jsonld": f"{stem}.jsonld", "md": f"{stem}.md"}
 
         api = self.out / "api" / "m"
         shutil.rmtree(api, ignore_errors=True)  # a module that is gone: its file too
@@ -1238,8 +1242,8 @@ class SiteBuilder:
         lines += [f"> {self.cfg.description}" if self.cfg.description else
                   f"> A shared vocabulary: {len(views)} terms{f', {n_onto} classes and properties' if n_onto else ''}, with their definitions.", ""]
         lines += [("Every term, class, property and individual has a page (HTML) and the same as data next to it: "
-                   "<page>.json (what the page shows, with the summary in words), <page>.ttl (Turtle) and <page>.jsonld "
-                   "(JSON-LD). For example c/<id>.html, c/<id>.json."), "", "## Modules", ""]
+                   "<page>.md (the page in words, as Markdown), <page>.json (what the page shows, with the summary in words), "
+                   "<page>.ttl (Turtle) and <page>.jsonld (JSON-LD). For example c/<id>.html, c/<id>.md."), "", "## Modules", ""]
         for item in modules:
             m = item["module"]
             about = f" {m.description}" if getattr(m, "description", "") else ""
@@ -1341,6 +1345,7 @@ HTACCESS = """# Made by termloom build. On Apache (with mod_rewrite), a page's a
 AddType text/turtle .ttl
 AddType application/ld+json .jsonld
 AddType application/json .json
+AddType text/markdown .md
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteCond %{HTTP_ACCEPT} text/turtle
@@ -1349,6 +1354,8 @@ RewriteCond %{HTTP_ACCEPT} application/ld\\+json
 RewriteRule ^([coi])/([^/.]+)$ $1/$2.jsonld [L]
 RewriteCond %{HTTP_ACCEPT} application/json
 RewriteRule ^([coi])/([^/.]+)$ $1/$2.json [L]
+RewriteCond %{HTTP_ACCEPT} text/markdown
+RewriteRule ^([coi])/([^/.]+)$ $1/$2.md [L]
 RewriteRule ^([coi])/([^/.]+)$ $1/$2.html [L]
 </IfModule>
 # The term picker on other sites reads the data (api/): let it.

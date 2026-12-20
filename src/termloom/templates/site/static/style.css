@@ -638,3 +638,17 @@ html.js main.with-side { max-width: 1400px; display: grid; grid-template-columns
 .hovercard .hc-where { color: var(--muted); margin-bottom: 2px; }
 .hovercard .hc-name { font-weight: 600; font-size: var(--text-base); margin-bottom: 4px; }
 .hovercard .hc-note { color: var(--bad); margin-bottom: 4px; }
+
+/* The page's actions (page.js pageActions): one menu in the fact box for copying, the page as data and GitHub. */
+.facts-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.facts-actions > p { margin: 0; }
+.page-actions { position: relative; }
+.page-actions > summary { list-style: none; cursor: pointer; font-size: var(--text-sm); color: var(--accent); }
+.page-actions > summary::-webkit-details-marker { display: none; }
+.page-actions > summary::after { content: " \25BE"; font-size: var(--text-xs); }
+.pa-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 290px; max-width: calc(100vw - 24px); padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); }
+.pa-item { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.pa-item:hover, .pa-item:focus-visible { background: var(--accent-soft); text-decoration: none; }
+.pa-hint { display: block; color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-row { margin: 4px 0 0; padding: 7px 10px 3px; border-top: 1px solid var(--line); font-size: var(--text-sm); }
+.pa-label { display: block; color: var(--muted); font-size: var(--text-xs); }

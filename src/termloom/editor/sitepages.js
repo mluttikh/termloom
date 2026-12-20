@@ -15,20 +15,21 @@ import { indexArticles, renderArticle, articlesFor, articleText, curieOf, module
 import { rank } from "./find.js";
 import { similarNames } from "./duplicates.js";
 
-let V = null, O = null, urls = {}, site = "", diff = null, provenance = [];
+let V = null, O = null, urls = {}, site = "", diff = null, provenance = [], chats = [];
 // The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},
 // info: {id: {updated, stale}}}, or null when the project has none.
 let A = null;
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null }) {
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [] }) {
   V = new Vocabulary(settings, files);
   provenance = records; // what AI drafted (provenance.py): marked on the pages while it holds
   O = new Ontology(V);
   O.setExternal(external);
   urls = pageUrls;
   site = siteUrl;
+  chats = aiChats; // site.ai_chats: the AI chats a page offers to ask about it (needs the site's address)
   // A website for a proposal: its files as they were (`before`), so Lens and the Map show what it does.
   diff = null;
   if (Object.keys(before || {}).length) {
@@ -169,6 +170,21 @@ function dependencies(d) {
   return [...out].sort();
 }
 
+/** Where a page's other forms are, beside it, and the AI chats that may be asked about it (by their address). */
+const CHATS = {
+  claude: ["Claude", "https://claude.ai/new?q="],
+  chatgpt: ["ChatGPT", "https://chatgpt.com/?q="],
+};
+function formatsOf(d, url) {
+  const stem = url.split("/").pop().replace(/\.html$/, "");
+  const out = { md: `${stem}.md`, ttl: `${stem}.ttl`, jsonld: `${stem}.jsonld`, json: `${stem}.json` };
+  if (site && chats.length) {
+    const ask = `Read ${site}${url.replace(/\.html$/, ".md")}, the page about \u201c${nameOfKey(d.key)}\u201d in our vocabulary, and answer my questions about it.`;
+    out.chats = chats.filter((c) => CHATS[c]).map((c) => ({ name: CHATS[c][0], href: CHATS[c][1] + encodeURIComponent(ask) }));
+  }
+  return out;
+}
+
 /**
  * Each page, or null for a key that isn't a term, class, property or individual: {html: its <article>, deps: the entities it shows (keys), ttl: its file, json:
  * its data (page.js entityJson), jsonld: its file (the page's Turtle) as JSON-LD, text: it in words (for llms-full.txt)}.
@@ -187,7 +203,7 @@ export function render({ pages }) {
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: file?.text || "",
-      formats: urls[p.key] ? (({ stem }) => ({ ttl: `${stem}.ttl`, jsonld: `${stem}.jsonld`, json: `${stem}.json` }))({ stem: urls[p.key].split("/").pop().replace(/\.html$/, "") }) : null,
+      formats: urls[p.key] ? formatsOf(d, urls[p.key]) : null,
       slots: { connections: diff || pictureHelps(d) ? lensFigure(V, O, p.key, { href, ...(diff || {}) }) : "", ...(p.slots || {}) },
       articles: section,
     });

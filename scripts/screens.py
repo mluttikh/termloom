@@ -81,7 +81,8 @@ SHOTS = [
          "connections; on the right the facts about it, the parts of the page and the feedback panel.",
          [(".card-top", "The card: the name, how settled it is, the definition, other names, and what it is in "
                         "the ontology."),
-          (".facts-box", "The facts: its module, who looks after it, when it changed, its short form and its data."),
+          (".facts-box", "The facts: its module, who looks after it, when it changed and its short form; Use this "
+                         "page copies it as Markdown, gives it as data and opens its file on GitHub."),
           (".part-use h2", "Connections: its broader, narrower and related terms, each said once."),
           ("aside.feedback", "Ask a question, comment, or suggest a change; and, when the term is under "
                              "review, Looks good or Needs a change."),

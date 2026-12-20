@@ -63,6 +63,9 @@ SETTINGS: list[tuple[str, str, str]] = [
      "is built, which takes a few seconds for a big project."),
     ("site.pack_size", "8000", "The largest context pack (`packs/<module>.md` on the website, `get_context_pack` in "
      "`termloom mcp`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch."),
+    ("site.ai_chats", "[]", "AI chats each page's *Use this page* menu offers to ask about it: `claude`, `chatgpt`. "
+     "The chat opens with a link to the page's Markdown, so it needs `site.url` and a website the chat can read. "
+     "Off unless you list them: the reader's question goes to that service."),
     ("articles.path", "articles", "Folder of the articles: Markdown pages about the terms, with pictures, formulas "
      "and diagrams, which an article's `about` links to the terms it explains. Empty: no articles. See "
      "[Write articles](../guides/stewards/articles.md)."),
@@ -374,6 +377,7 @@ class Config:
     site_publishing: str = "branch"  # branch: gh-pages branch with previews; actions: official site only
     site_network: bool = False  # the Network on the website (network.html)
     site_pack_size: int = 8000  # bytes: the largest context pack (packs.py); a bigger module is split
+    site_ai_chats: list[str] = field(default_factory=list)  # AI chats a page offers to ask about it (outside services: off)
     articles_path: str = "articles"  # folder of the articles (articles.py); "" means no articles
     articles_mermaid: str = "cdn"  # where pages load Mermaid from: cdn, off, or a .js file of the project
     feedback: FeedbackConfig = field(default_factory=FeedbackConfig)
@@ -624,6 +628,7 @@ def load_config(root: Path | None = None) -> Config:
         site_publishing=_publishing(site.get("publishing", "branch")),
         site_network=site.get("network", False) is True,
         site_pack_size=_pack_size(site.get("pack_size", 8000)),
+        site_ai_chats=_ai_chats(site.get("ai_chats")),
         articles_path=articles[0],
         articles_mermaid=articles[1],
         feedback=FeedbackConfig(endpoint=str(fb.get("endpoint", "") or ""),
@@ -669,6 +674,16 @@ def _articles(raw, modules) -> tuple[str, str]:
     if clash:
         raise ConfigError(f"articles.path '{path}' overlaps the folder {clash}: give the articles a folder of their own")
     return path, mermaid
+
+
+AI_CHATS = ("claude", "chatgpt")
+
+
+def _ai_chats(value) -> list[str]:
+    chats = [str(x).strip().lower() for x in (value or [])] if isinstance(value, list | tuple | type(None)) else None
+    if chats is None or any(c not in AI_CHATS for c in chats):
+        raise ConfigError(f"site.ai_chats is a list of AI chats a page offers to ask about it: {', '.join(AI_CHATS)}")
+    return list(dict.fromkeys(chats))
 
 
 def _pack_size(value) -> int:

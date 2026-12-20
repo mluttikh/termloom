@@ -775,7 +775,7 @@ export function pageHtml(d, ctx) {
   out.push('<details class="expert"><summary>Technical details</summary>'
     + `<p>${label("Identifier", `<code class="iri">${esc(d.key)}</code>`)} <button type="button" class="copy js-only" data-copy="${esc(d.key)}">Copy</button></p>`
     + `<p>${label("Short form", `<code>${esc(curie(V, d.key))}</code>`)}${ctx.file ? ` · ${label("File", `<code>${esc(ctx.file)}</code>`)}` : ""}</p>`
-    + (ctx.repo ? `<p><a href="${esc(ctx.repo.view)}">View on GitHub</a> · <a href="${esc(ctx.repo.history)}">Change history</a> · <a href="${esc(ctx.repo.edit)}">Edit file</a></p>` : "")
+    + (ctx.repo && !ctx.formats ? `<p><a href="${esc(ctx.repo.view)}">View on GitHub</a> · <a href="${esc(ctx.repo.history)}">Change history</a> · <a href="${esc(ctx.repo.edit)}">Edit file</a></p>` : "")
     + (ctx.source ? `<pre class="source"><code>${esc(ctx.source)}</code></pre>` : "")
     + "</details>");
   out.push("</div>");
@@ -794,11 +794,32 @@ function factsBox(d, ctx, { changed, stewardLink, w, lang }) {
   row(d.experts.length === 1 ? "Expert" : "Experts", d.experts.map((x) => `<a href="${esc(x.iri)}" rel="noopener">${esc(x.handle)}</a>`).join(", "));
   row("Changed", changed ? esc(day(changed.date)) : "");
   if (d.codes && d.codes.length) row(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)));
-  row("Short form", `<code>${esc(curie(V, d.key))}</code> <button type="button" class="copy js-only" data-copy="${esc(d.key)}" title="Copy the full identifier">Copy</button>`);
-  if (ctx.formats) row("As data", [["Turtle", ctx.formats.ttl], ["JSON-LD", ctx.formats.jsonld], ["JSON", ctx.formats.json]].map(([k, href]) => `<a href="${esc(href)}">${k}</a>`).join(" · "));
+  const menu = ctx.formats ? pageActions(d, ctx) : ""; // the website: copying, the page as data, GitHub, in one menu
+  row("Short form", `<code>${esc(curie(V, d.key))}</code>${menu ? "" : ` <button type="button" class="copy js-only" data-copy="${esc(d.key)}" title="Copy the full identifier">Copy</button>`}`);
   const actions = [d.experts.length || (d.module && d.module.steward) ? '<a href="#ask">Ask a question</a>' : "",
-    ctx.repo ? `<a href="${esc(ctx.repo.view)}" rel="noopener">View on GitHub</a>` : ""].filter(Boolean);
-  return `<aside class="facts-box" aria-label="About this ${esc(w)}"><dl>${rows.join("")}</dl>${actions.length ? `<p class="facts-actions">${actions.join(" · ")}</p>` : ""}</aside>`;
+    ctx.repo && !menu ? `<a href="${esc(ctx.repo.view)}" rel="noopener">View on GitHub</a>` : ""].filter(Boolean);
+  return `<aside class="facts-box" aria-label="About this ${esc(w)}"><dl>${rows.join("")}</dl>`
+    + (actions.length || menu ? `<div class="facts-actions">${actions.length ? `<p>${actions.join(" · ")}</p>` : ""}${menu}</div>` : "")
+    + "</aside>";
+}
+
+/** The page's actions on the website, in one menu: copy it as Markdown or its identifier, ask an AI chat about it
+ * (only the chats the project turned on: site.ai_chats), the page as data, and its file on GitHub. A <details>,
+ * so it opens without JavaScript too; copying needs it. */
+function pageActions(d, ctx) {
+  const f = ctx.formats;
+  const item = (inner, hint) => `${inner}${hint ? `<span class="pa-hint">${esc(hint)}</span>` : ""}`;
+  const items = [];
+  if (f.md) items.push(`<button type="button" class="pa-item js-only" data-copy-url="${esc(f.md)}">${item("Copy as Markdown", "The page as text, for a document or a chat")}</button>`);
+  items.push(`<button type="button" class="pa-item js-only" data-copy="${esc(d.key)}">${item("Copy the identifier", d.key)}</button>`);
+  for (const c of f.chats || []) items.push(`<a class="pa-item" href="${esc(c.href)}" target="_blank" rel="noopener">${item(`Ask ${esc(c.name)} about it`, `Opens ${c.name} with a link to this page`)}</a>`);
+  const data = [["Markdown", f.md], ["Turtle", f.ttl], ["JSON-LD", f.jsonld], ["JSON", f.json]].filter(([, href]) => href);
+  items.push(`<p class="pa-row"><span class="pa-label">As data</span> ${data.map(([k, href]) => `<a href="${esc(href)}">${k}</a>`).join(" · ")}</p>`);
+  if (ctx.repo) {
+    items.push(`<p class="pa-row"><span class="pa-label">On GitHub</span> <a href="${esc(ctx.repo.view)}" rel="noopener">The file</a> · `
+      + `<a href="${esc(ctx.repo.history)}" rel="noopener">Its history</a> · <a href="${esc(ctx.repo.edit)}" rel="noopener">Edit it</a></p>`);
+  }
+  return `<details class="page-actions"><summary>Use this page</summary><div class="pa-menu">${items.join("")}</div></details>`;
 }
 
 /** "Other facts", folded: every statement no other part of the page shows, as name and values. */

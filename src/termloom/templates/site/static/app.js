@@ -184,16 +184,40 @@
   });
 
   // ---- copy buttons ------------------------------------------------------------
-  document.querySelectorAll("[data-copy]").forEach((btn) => {
+  // data-copy: its text; data-copy-url: the file at that address (the page as Markdown). "Copied" where the
+  // button says what it does (in a menu item: its hint), for a moment.
+  const flash = (btn, words) => {
+    const at = btn.querySelector(".pa-hint") || btn;
+    const old = at.textContent;
+    at.textContent = words;
+    setTimeout(() => { at.textContent = old; }, 1400);
+  };
+  document.querySelectorAll("[data-copy], [data-copy-url]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(btn.dataset.copy);
-        const old = btn.textContent;
-        btn.textContent = "Copied";
-        setTimeout(() => { btn.textContent = old; }, 1200);
-      } catch (e) { /* clipboard not available, e.g. on file:// in some browsers */ }
+        let text = btn.dataset.copy;
+        if (text === undefined) {
+          const r = await fetch(btn.dataset.copyUrl);
+          if (!r.ok) throw new Error(r.statusText);
+          text = await r.text();
+        }
+        await navigator.clipboard.writeText(text);
+        flash(btn, "Copied");
+      } catch (e) {
+        // No clipboard, or a site opened from disk (no fetch): open the file instead, to copy from there.
+        if (btn.dataset.copyUrl) location.href = btn.dataset.copyUrl;
+      }
     });
   });
+  // ---- the page's actions menu (a <details>): closes on Escape and a click elsewhere ----
+  const menus = document.querySelectorAll("details.page-actions");
+  if (menus.length) {
+    document.addEventListener("click", (ev) => { menus.forEach((m) => { if (m.open && !m.contains(ev.target)) m.open = false; }); });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      menus.forEach((m) => { if (m.open) { m.open = false; m.querySelector("summary").focus(); } });
+    });
+  }
   // ---- feedback form (only on sites with feedback.endpoint) ----------------------
   const dialog = document.getElementById("fb-dialog");
   const fbForm = document.getElementById("fb-form");
