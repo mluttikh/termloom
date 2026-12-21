@@ -5,6 +5,22 @@ when they do.
 
 ## Unreleased
 
+## 0.8.0 (2026-12-21)
+
+Groups of terms. A group (`skos:Collection`, or `skos:OrderedCollection` when the order matters) names
+terms from any level and any module for a purpose: the load carriers a warehouse system offers, the steps of
+the warehouse flow. Each group has its own page and checks, and you make and change groups in the editor, from
+a term's form, from the table view and in the spreadsheet. Systems get them as well: the term picker offers
+a group's terms, the website has `api/groups.json`, the ontology digest lists them and `termloom mcp` serves
+them to AI assistants. The Connections picture shows each term's status, keeps long rows short, previews a
+box when you select it, and in the editor you can walk through the vocabulary in it with the keyboard.
+
+Upgrading from 0.7: change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.8.0` (or set
+the repository variable `TERMLOOM_SPEC`). Nothing in your files changes. Groups you already have in Turtle
+are read where they are; `termloom tidy` moves each into `vocab/<module>/_groups/`. The website has group
+pages under `g/` and `api/groups.json`; the digest stays `ontology-digest/1`, with `groups` beside the
+entities, which readers that don't know them skip.
+
 ### Added
 
 - **Groups of terms.** A group (`skos:Collection`, or `skos:OrderedCollection` when the order matters)
