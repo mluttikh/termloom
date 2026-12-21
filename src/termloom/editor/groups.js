@@ -6,13 +6,19 @@
 // Pure: the checks (checks.js), the pages (page.js) and the editor read groups through these functions, from a
 // store (store.js) or anything with its lookups.
 
-import { NS } from "./turtle.js";
+import { NS, bnode, lit } from "./turtle.js";
+import { Graph } from "./store.js";
 
 export const GROUP = NS.skos + "Collection";
 export const ORDERED_GROUP = NS.skos + "OrderedCollection";
 export const MEMBER = NS.skos + "member";
 export const MEMBER_LIST = NS.skos + "memberList";
 const RDF_TYPE = NS.rdf + "type";
+const RDF_FIRST = NS.rdf + "first";
+const RDF_REST = NS.rdf + "rest";
+const RDF_NIL = NS.rdf + "nil";
+const NAME = NS.skos + "prefLabel";
+const DEFINITION = NS.skos + "definition";
 const NONE = Object.freeze([]);
 const node = (v) => ({ t: "iri", v });
 const named = (o) => o && o.t === "iri";
@@ -110,3 +116,69 @@ export function groupLoops(index) {
   for (const v of [...index.groups.keys()].sort()) if (!state.has(v)) walk(v, []);
   return out;
 }
+
+// -- changing a group in its file (the editor's group form, a term's Groups field, bulk actions) -----------------
+
+/** The blank nodes of the RDF list from `head` in `triples` (each once; a broken list ends where it breaks). */
+function listNodes(triples, head) {
+  const rest = new Map(triples.filter(([s, p]) => s.t === "bnode" && p.v === RDF_REST).map(([s, , o]) => [s.v, o]));
+  const out = [];
+  for (let h = head; h && h.t === "bnode" && !out.includes(h.v); h = rest.get(h.v)) out.push(h.v);
+  return out;
+}
+
+/**
+ * `triples` (a file's) with group `s` written as `form` says: { ordered, members: [IRI] in order, labels and
+ * definitions: { lang: text } }. Its type, members and order are written anew: an ordered group as one list
+ * (skos:memberList; S36 makes its items members), another with skos:member. A name or definition changes only
+ * where it differs from `before` (the form as it was opened), so a second definition in a language and what
+ * the form doesn't show (notes, status, a group written inside it) stay as they are.
+ */
+export function applyGroup(triples, s, form, before = null) {
+  const mine = (x) => x.t === "iri" && x.v === s;
+  const heads = triples.filter(([a, p]) => mine(a) && p.v === MEMBER_LIST).map((t) => t[2]);
+  const drop = new Set(heads.flatMap((head) => listNodes(triples, head)));
+  const out = triples.filter(([a, p, o]) => !(a.t === "bnode" && drop.has(a.v)) && !(mine(a) && (p.v === MEMBER_LIST
+    || (p.v === MEMBER && o.t === "iri") || (p.v === RDF_TYPE && (o.v === GROUP || o.v === ORDERED_GROUP)))));
+  const subject = node(s);
+  out.push([subject, node(RDF_TYPE), node(form.ordered ? ORDERED_GROUP : GROUP)]);
+  for (const [field, p] of [["labels", NAME], ["definitions", DEFINITION]]) {
+    if (!form[field]) continue;
+    const was = (before && before[field]) || {}, now = form[field];
+    for (const lang of new Set([...Object.keys(was), ...Object.keys(now)])) {
+      const a = (was[lang] || "").trim(), b = (now[lang] || "").replace(/\s+/g, " ").trim();
+      if (a === b) continue;
+      const k = out.findIndex(([x, q, o]) => mine(x) && q.v === p && o.t === "lit" && o.v === a && (o.lang || "") === lang);
+      if (a && k >= 0) out.splice(k, 1);
+      if (b && !out.some(([x, q, o]) => mine(x) && q.v === p && o.t === "lit" && o.v === b && (o.lang || "") === lang)) out.push([subject, node(p), lit(b, lang)]);
+    }
+  }
+  const members = uniq(form.members || NONE);
+  if (form.ordered && members.length) {
+    let head = bnode();
+    out.push([subject, node(MEMBER_LIST), head]);
+    members.forEach((m, n) => {
+      const next = n === members.length - 1 ? node(RDF_NIL) : bnode();
+      out.push([head, node(RDF_FIRST), node(m)], [head, node(RDF_REST), next]);
+      head = next;
+    });
+  } else if (!form.ordered) for (const m of members) out.push([subject, node(MEMBER), node(m)]);
+  return out;
+}
+
+/** Group `s` in `triples` with its members changed by `change` (a function from the IRIs in order to new ones),
+ * or null when they stay the same. An ordered group keeps its order: a new member goes last. */
+export function changeMembers(triples, s, change) {
+  const d = describeGroup(new Graph(triples), node(s));
+  const members = uniq(change([...d.members]));
+  if (members.length === d.members.length && members.every((m, i) => m === d.members[i])) return null;
+  return applyGroup(triples, s, { ordered: d.ordered, members });
+}
+
+/** Group `s` with `member` in it (`on`) or not, or null when it already is as asked. */
+export const setMember = (triples, s, member, on) =>
+  changeMembers(triples, s, (ms) => (on ? (ms.includes(member) ? ms : [...ms, member]) : ms.filter((m) => m !== member)));
+
+/** Group `s` with `old` replaced by `by` (in its place, for an ordered group), or null when `old` isn't in it. */
+export const replaceMember = (triples, s, old, by) =>
+  changeMembers(triples, s, (ms) => (ms.includes(old) ? ms.flatMap((m) => (m === old ? by : [m])) : ms));

@@ -35,7 +35,7 @@ from .namespaces import ADMS, CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 VERSION = "_version"
-OPTIONAL = ("codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources")  # columns left out of the checksum while empty (added after the first sheets)
+OPTIONAL = ("codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups")  # columns left out of the checksum while empty (added after the first sheets)
 OPTIONAL_TRANSLATED = ("scope_note",)  # the same, for the column in another language (scope_note@nl, since 0.6.0)
 SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
@@ -60,6 +60,8 @@ FIELDS: dict[str, tuple[str, str]] = {
     "see_also": ("Web addresses about the same thing, separated by semicolons.", "thesaurus"),
     "experts": ("Who to ask about the term: GitHub users or teams (@name, @organisation/team)"
                 ", separated by semicolons. Not taken over by narrower terms.", "vocabulary"),
+    "groups": ("The groups of terms it is in, by name or identifier, separated by semicolons. Only in a sheet whose terms"
+               " are in a group; add the column to add one. A change is made in the group's own file.", ""),
     # Sources and notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
     "sources": ("Where the definition comes from, one per line: a text (ISO 445:2013) or a web address."
                 " Only in a sheet whose terms have sources; add the column to add one.", ""),
@@ -87,7 +89,7 @@ TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition,
 FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "search_names": "search-only names", "definition": "definition", "examples": "examples",
                "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
                "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts",
-               "note": "notes", "history_note": "history notes", "editorial_note": "notes for editors", "sources": "sources"}
+               "note": "notes", "history_note": "history notes", "editorial_note": "notes for editors", "sources": "sources", "groups": "groups"}
 
 
 class SheetError(Exception):
@@ -133,7 +135,38 @@ class Terms:
         self.unique_names = {k: v[0] for k, v in names.items() if len(v) == 1}
         self.systems = code_systems(g, self.cfg)
         self.system_refs = system_refs(self.systems, self.lang)
+        # Groups of terms (groups.py): who is in which, and the words a cell may name a group by.
+        from .groups import groups as read_groups
+
+        concepts = set(self.concepts)
+        self.groups = {x.iri: x for x in read_groups(g, self.lang) if x.iri not in concepts}
+        self.groups_of: dict[URIRef, list[URIRef]] = {}
+        for x in self.groups.values():
+            for m in x.members:
+                self.groups_of.setdefault(m, []).append(x.iri)
+        group_names: dict[str, list[URIRef]] = {}
+        for x in self.groups.values():
+            group_names.setdefault(x.label(self.lang).casefold(), []).append(x.iri)
+        self.group_names = {k: v[0] for k, v in group_names.items() if len(v) == 1}
+        self.group_refs: dict[str, URIRef] = {**self.group_names}
+        for x in self.groups.values():
+            self.group_refs.update({self.id(x.iri).casefold(): x.iri, project.curie(x.iri).casefold(): x.iri, str(x.iri).casefold(): x.iri})
         self.resolve_system = system_resolver(self.systems, self.cfg)
+
+    def group_ref(self, x: URIRef) -> str:
+        """A group as a cell names it: its name, or its identifier when two groups share the name."""
+        name = self.groups[x].label(self.lang)
+        return name if self.group_names.get(name.casefold()) == x else self.id(x)
+
+    def group_set(self, value: str) -> tuple[set[URIRef], str]:
+        """The groups a cell names, and the first word that names none ("" when all do)."""
+        out = set()
+        for item in _items(value):
+            x = self.group_refs.get(item.casefold())
+            if x is None:
+                return set(), item
+            out.add(x)
+        return out, ""
 
     def codes(self, c) -> list[Code]:
         return codes_from(self.graph(c).objects(c, NOTATION))
@@ -211,6 +244,7 @@ class Terms:
             **{k: "\n".join(_one_line(x) for x in self.texts(c, LINE_PROPS[k], self.lang))
                for k in ("note", "history_note", "editorial_note")},
             "sources": "\n".join(sorted(self.sources(c))),
+            "groups": SEPARATOR.join(sorted(self.group_ref(x) for x in self.groups_of.get(c, []))),
         }
         for lang in self.cfg.languages:
             if lang == self.lang:
@@ -382,7 +416,7 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
 
 WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "search_names": 20, "definition": 60, "examples": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
           "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "note": 40, "history_note": 40,
-          "editorial_note": 40, "sources": 40, "module": 14, VERSION: 10}
+          "editorial_note": 40, "sources": 40, "groups": 24, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
           '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -675,6 +709,15 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         plan.problems.append(f"Row {n} ({name}): unknown code system '{error}' in 'codes'. Use the name of one of the "
                              f"project's code systems{f' ({known})' if known else ', once one is declared'}.")
 
+    def group_key(value: str):
+        found, bad = terms.group_set(value)
+        return ("\0", value) if bad else frozenset(found)
+
+    def group_problem(n: int, name: str, bad: str) -> None:
+        plan.problems.append(f"Row {n} ({name}): there is no group '{bad}' in 'groups'. Use a group's name or identifier; "
+                             "a new group is made in the editor or as a file in the module's _groups/ folder.")
+
+    memberships: list[tuple[URIRef, set, set]] = []  # (term, its groups now, the groups the sheet says), applied last
     graphs: dict[Path, Graph] = {}
     broader_now: dict[URIRef, set] = {c: set(terms.graph(c).objects(c, SKOS.broader)) for c in terms.concepts}
     loops_before = [set(x) for x in _loops(broader_now)]
@@ -691,7 +734,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             plan.problems.append(f"Row {n} ({name}): moving a term to another module isn't done by an import; "
                                  "use the editor's Module field.")
             continue
-        differs = [k for k in r if k in current and k != "id" and _differs(k, r[k], current[k], resolve, code_key, cfg.github.web_url)]
+        differs = [k for k in r if k in current and k != "id" and _differs(k, r[k], current[k], resolve, code_key, cfg.github.web_url, group_key)]
         if not differs:
             plan.unchanged += 1
             continue
@@ -701,6 +744,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
             continue
         g = graphs.setdefault(path, Graph() + project.files[path])
         ok = True
+        joins = []
         for k in differs:
             base, _, col_lang = k.partition("@")
             col_lang = col_lang or lang
@@ -817,6 +861,13 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     g.remove((c, DCAT.contactPoint, o))
                 for o in want:
                     g.add((c, DCAT.contactPoint, o))
+            elif base == "groups":  # in the groups' own files: applied after every row
+                want, bad = terms.group_set(value)
+                if bad:
+                    group_problem(n, name, bad)
+                    ok = False
+                    continue
+                joins.append((c, set(terms.groups_of.get(c, [])), want))
             elif base == "see_also":
                 urls = _items(value)
                 bad = [u for u in urls if not re.fullmatch(r"https?://\S+", u)]
@@ -829,6 +880,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                 for u in urls:
                     g.add((c, RDFS.seeAlso, URIRef(u)))
         if ok:
+            memberships += joins
             words = []
             for k in differs:
                 base, _, col_lang = k.partition("@")
@@ -888,6 +940,10 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         if bad:
             plan.problems.append(f"Row {n} ({label}): {bad}")
             continue
+        in_groups, bad = terms.group_set(r.get("groups", ""))
+        if bad:
+            group_problem(n, label, bad)
+            continue
         translations = {}
         for other in cfg.languages:
             if other == lang:
@@ -923,9 +979,19 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         for o in experts:
             g.add((c, DCAT.contactPoint, o))
         broader_now[c] = set(targets["broader"])
+        if in_groups:
+            memberships.append((c, set(), in_groups))
         graphs[path] = g
         existing_ids[rid] = None
         plan.changes.append(Change(label, rid, new=True))
+
+    from .groups import set_member
+
+    for c, now, want in memberships:
+        for x in sorted(now ^ want, key=str):
+            where = project.file_of(x)
+            gg = graphs.setdefault(where, Graph() + project.files[where])
+            set_member(gg, x, c, x in want)
 
     for loop in _loops(broader_now):
         if set(loop) in loops_before:
@@ -940,10 +1006,12 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
     return plan
 
 
-def _differs(key: str, cell: str, current: str, resolve, code_key=None, web: str = "https://github.com") -> bool:
+def _differs(key: str, cell: str, current: str, resolve, code_key=None, web: str = "https://github.com", group_key=None) -> bool:
     if key == VERSION or key == "module":
         return False
     base = key.split("@")[0]
+    if base == "groups" and group_key is not None:
+        return group_key(cell) != group_key(current)
     if base in ("broader", "related", "replaced_by"):
         mine = {resolve(x) or x for x in _items(cell)}
         theirs = {resolve(x) or x for x in _items(current)}

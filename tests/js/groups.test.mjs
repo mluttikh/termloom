@@ -3,13 +3,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
+import { NS } from "../../src/termloom/editor/turtle.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { Graph } from "../../src/termloom/editor/store.js";
 import { parse } from "../../src/termloom/editor/turtle.js";
 import { groupIndex, groupsOf, groupLoops, describeGroup, membersInOrder, isGroup } from "../../src/termloom/editor/groups.js";
 import { entity, pageHtml, entityJson, entityText } from "../../src/termloom/editor/page.js";
 import { checkProject } from "../../src/termloom/editor/checks.js";
-import { SETTINGS } from "./fixtures/synthetic.mjs";
+import { SETTINGS as BASE_SETTINGS } from "./fixtures/synthetic.mjs";
+
+const SETTINGS = { ...BASE_SETTINGS, statuses: { ...BASE_SETTINGS.statuses, deprecated: "http://purl.org/adms/status/Deprecated" } };
 
 const T = SETTINGS.baseIri;
 const HEAD = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> . @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -140,4 +143,94 @@ test("a term whose broader 'term' is a group: said once, by group-in-hierarchy",
   const all = checkProject({ settings: SETTINGS, files }).issues.map((i) => i.rule);
   assert.ok(all.includes("group-in-hierarchy"));
   assert.ok(!all.includes("unknown-broader"));
+});
+
+// -- part 2: editing groups --------------------------------------------------------------------------------
+
+import { applyGroup, setMember, replaceMember } from "../../src/termloom/editor/groups.js";
+import { deprecatePlan, mergePlan, renamePlan } from "../../src/termloom/editor/bulk.js";
+import { serialize } from "../../src/termloom/editor/turtle.js";
+
+const text = (V, changes, path) => changes.find((c) => c.path === path)?.text;
+
+test("a group written anew keeps what the form doesn't show, and changes a name only where it changed", () => {
+  const { triples } = parse(`${HEAD}t:g a skos:OrderedCollection ; skos:prefLabel "Flow"@en, "Stroom"@nl ; skos:definition "Steps."@en, "Also steps."@en ;
+    skos:editorialNote "Ask the warehouse."@en ; skos:memberList ( t:receiving t:picking ) .\n`);
+  const before = { labels: { en: "Flow", nl: "Stroom" }, definitions: { en: "Also steps." } };
+  const out = applyGroup(triples, T + "g", { ordered: true, members: [T + "picking", T + "receiving", T + "picking"], labels: { en: "Warehouse flow", nl: "Stroom" }, definitions: { en: "Also steps." } }, before);
+  const g = new Graph(out);
+  const d = describeGroup(g, { t: "iri", v: T + "g" });
+  assert.deepEqual(d.listed, [T + "picking", T + "receiving"], "each member once, in the new order");
+  assert.equal(d.lists, 1);
+  assert.deepEqual(g.objects({ t: "iri", v: T + "g" }, NS.skos + "prefLabel").map((o) => o.v).sort(), ["Stroom", "Warehouse flow"]);
+  assert.deepEqual(g.objects({ t: "iri", v: T + "g" }, NS.skos + "definition").map((o) => o.v).sort(), ["Also steps.", "Steps."]);
+  assert.equal(g.objects({ t: "iri", v: T + "g" }, NS.skos + "editorialNote").length, 1);
+  assert.ok(!out.some(([s, p]) => s.t === "bnode" && p.v === NS.rdf + "first" && triples.some(([x]) => x.v === s.v)), "the old list is gone");
+  // Unordered: skos:member, no list.
+  const flat = new Graph(applyGroup(out, T + "g", { ordered: false, members: [T + "picking"] }));
+  assert.deepEqual(flat.objects({ t: "iri", v: T + "g" }, NS.skos + "member").map((o) => o.v), [T + "picking"]);
+  assert.equal(flat.objects({ t: "iri", v: T + "g" }, NS.skos + "memberList").length, 0);
+  assert.ok(flat.has({ t: "iri", v: T + "g" }, NS.rdf + "type", { t: "iri", v: NS.skos + "Collection" }));
+  // One member in or out; one in another's place, where it was.
+  assert.equal(setMember(out, T + "g", T + "picking", true), null, "already in");
+  const added = describeGroup(new Graph(setMember(out, T + "g", T + "packing", true)), { t: "iri", v: T + "g" });
+  assert.deepEqual(added.listed, [T + "picking", T + "receiving", T + "packing"]);
+  const swapped = describeGroup(new Graph(replaceMember(out, T + "g", T + "picking", [T + "packing"])), { t: "iri", v: T + "g" });
+  assert.deepEqual(swapped.listed, [T + "packing", T + "receiving"]);
+});
+
+test("the group form: its file, a new group's identifier and name, members that would make a loop", () => {
+  const { V } = setup();
+  const f = V.groupForm(T + "flow");
+  assert.deepEqual(f.members, [T + "receiving", T + "picking", T + "load-carriers"]);
+  f.members = [T + "picking", T + "receiving"];
+  f.labels.nl = "Magazijnstroom";
+  const [c] = V.groupChanges(f);
+  assert.equal(c.path, "vocab/m/_groups/flow.ttl");
+  assert.match(c.text, /skos:memberList \( t:picking t:receiving \)/);
+  assert.match(c.text, /"Magazijnstroom"@nl/);
+
+  const n = V.groupForm(null, "m");
+  assert.deepEqual(V.checkGroup(n).map((p) => [p.level, p.field]), [["error", "id"], ["error", "label"], ["warning", "members"]]);
+  Object.assign(n, { id: "pallet", labels: { en: "Load carriers" }, members: [T + "pallet"] });
+  assert.deepEqual(V.checkGroup(n).map((p) => p.message), ["Something is already called pallet: a group needs an identifier of its own.",
+    'There is already a group called "Load carriers" (load-carriers).']);
+  Object.assign(n, { id: "kinds", labels: { en: "Kinds" }, members: [T + "pallet", T + "nothing"] });
+  assert.deepEqual(V.checkGroup(n).map((p) => p.message), [`${T}nothing isn't a term or a group of this vocabulary.`]);
+  assert.equal(V.groupChanges(n)[0].path, "vocab/m/_groups/kinds.ttl");
+
+  const lc = V.groupForm(T + "load-carriers");
+  lc.members.push(T + "flow");
+  assert.deepEqual(V.checkGroup(lc).map((p) => p.message), ["Warehouse flow holds this group already: a group can't hold itself."]);
+  assert.deepEqual(V.groupDeletion(T + "load-carriers"), [{ path: "vocab/m/_groups/load-carriers.ttl", text: null }]);
+});
+
+test("a term's Groups field changes the groups' own files: in, out, and an ordered group's last place", () => {
+  const { V } = setup();
+  const form = V.toForm(T + "pallet", V.files.get("vocab/m/pallet.ttl").triples, "m");
+  assert.deepEqual(form.groups, [T + "load-carriers"]);
+  const changes = V.membershipChanges(T + "pallet", [T + "flow"], form.groups);
+  assert.deepEqual(changes.map((c) => c.path).sort(), ["vocab/m/_groups/flow.ttl", "vocab/m/_groups/load-carriers.ttl"]);
+  assert.match(text(V, changes, "vocab/m/_groups/flow.ttl"), /\( t:receiving t:picking t:load-carriers t:pallet \)/);
+  assert.doesNotMatch(text(V, changes, "vocab/m/_groups/load-carriers.ttl"), /t:pallet\b/);
+  assert.deepEqual(V.membershipChanges(T + "pallet", [T + "load-carriers"], form.groups), [], "nothing changed, nothing written");
+  assert.equal(Vocabulary.describe(form, { ...form, groups: [] }), "groups");
+});
+
+test("deprecating or merging a term puts its replacement in its place in its groups; without one it stays", () => {
+  const { V, O } = setup();
+  const dep = deprecatePlan(V, T + "picking", { into: T + "container" });
+  assert.deepEqual(dep.groups, [T + "flow"]);
+  assert.match(text(V, dep.changes, "vocab/m/_groups/flow.ttl"), /\( t:receiving t:container t:load-carriers \)/);
+  assert.ok(!dep.kept.length && !dep.moved.some((m) => m.s.startsWith("_") || !m.s.startsWith("http")), "no list nodes named");
+  const alone = deprecatePlan(V, T + "picking", {});
+  assert.deepEqual(alone.groups, [T + "flow"]);
+  assert.match(text(V, alone.changes, "vocab/m/_groups/flow.ttl") || "( t:receiving t:picking t:load-carriers )", /\( t:receiving t:picking t:load-carriers \)/,
+    "the group keeps it; the checks say so");
+  assert.deepEqual(alone.kept, []);
+  const merged = mergePlan(V, T + "euro-pallet", T + "pallet");
+  assert.deepEqual(merged.groups, [T + "load-carriers"]);
+  assert.match(text(V, merged.changes, "vocab/m/_groups/load-carriers.ttl"), /skos:member t:container,\s+t:pallet \./, "once, not twice");
+  const renamed = renamePlan(V, O, T + "picking", "order-picking");
+  assert.match(text(V, renamed.changes, "vocab/m/_groups/flow.ttl"), /t:order-picking/);
 });

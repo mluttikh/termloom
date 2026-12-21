@@ -16,6 +16,11 @@ when they do.
   that miss a member; in a pull request, adding a member is a minor change and taking one out a major one.
   The downloads say each member of an ordered group with `skos:member` too. The demo has three: Load
   carriers, Warehouse flow and Customer tracking. See [Groups of terms](guides/stewards/groups.md).
+- **Edit groups in the editor.** *New group of terms* in a module's *More actions*, and *Edit* on a group's
+  page: its name and definition in each language, its members, and *Keep in this order*, with members moved
+  by dragging or with Alt+↑/↓. A term's form has a *Groups* field; the table view adds the terms it shows to
+  a group; the spreadsheet has a `groups` column. *Deprecate* and *Merge* put the replacement in the term's
+  place in its groups, and *Change identifier* changes them too.
 - **Connections picture: Always or On request.** A new choice under *Settings › Commonly used* in the
   editor. *On request* shows a **Show the picture** button on each page instead of the picture; the lists
   under it stay. It is kept in your browser, for you alone.

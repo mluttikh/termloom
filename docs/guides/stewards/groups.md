@@ -15,13 +15,30 @@ calls both a *group*; the files and the technical details say `skos:Collection`.
 | A related term | One term that brings another to mind. |
 
 !!! note "Being built"
-    termloom shows and checks groups; making and changing them in the editor, and delivering them to
-    systems (the term picker, the API, `termloom mcp`), come next. Until then, write a group's file by
-    hand, as below.
+    termloom shows, checks and edits groups; delivering them to systems (the term picker, the API,
+    `termloom mcp`) comes next.
+
+## Make and change a group in the editor
+
+- **A new group**: in a module, *More actions › New group of terms*, or *New group* under the module's
+  *Groups of terms*. Give it a name (the identifier follows it), a definition and its members: terms, or
+  other groups.
+- **Its order**: switch on *Keep in this order* for steps, stages or a list a system shows in a fixed order.
+  Drag a member to its place, or select it and press ++alt+arrow-up++ or ++alt+arrow-down++; *Sort A to Z*
+  starts from the names.
+- **Change a group**: *Edit* on its page. *Delete group…* removes the group, not its members.
+- **From a term**: the *Groups* field on the term's form. Saving changes the term's groups too, in their own
+  files; a term joins an ordered group at the end.
+- **Many terms at once**: in the table view, filter to the terms you want, then *Add these terms to a
+  group…*, to a group there is or a new one.
+- **In a spreadsheet**: the `groups` column ([Edit in a spreadsheet](spreadsheets.md)).
+- **When a term goes**: *Deprecate* and *Merge* say which groups the term is in. With a replacement, the
+  replacement takes its place (in an ordered group, the same place); without one, the term stays in the
+  group and the checks warn until someone takes it out. *Change identifier* changes its groups too.
 
 ## Where they go
 
-Each group has a file of its own in the `_groups/` folder of a module: the module whose steward looks after
+By hand: each group has a file of its own in the `_groups/` folder of a module: the module whose steward looks after
 it. Its identifier is a name under the base IRI, like a term's, so a group and a term can't share one.
 
 ```turtle title="vocab/shipping/_groups/load-carriers.ttl"

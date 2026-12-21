@@ -9,6 +9,7 @@ import { NS, iri, lit, termKey, compareStrings } from "./turtle.js";
 import { slugify } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { NOTATION, codesFrom, codesCell, codeLiteral, parseCodes, systemRefs, systemResolver } from "./codes.js";
+import { setMember } from "./groups.js";
 
 export const VERSION = "_version";
 const SEP = "; ";
@@ -39,6 +40,7 @@ export const FIELDS = {
   replaced_by: ["For a deprecated term: the term to use instead; for a term split in parts, each of them, separated by semicolons.", "vocabulary"],
   see_also: ["Web addresses about the same thing, separated by semicolons.", "thesaurus"],
   experts: ["Who to ask about the term: GitHub users or teams (@name, @organisation/team), separated by semicolons. Not taken over by narrower terms.", "vocabulary"],
+  groups: ["The groups of terms it is in, by name or identifier, separated by semicolons. Only in a sheet whose terms are in a group; add the column to add one. A change is made in the group's own file.", ""],
   // Sources and notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
   sources: ["Where the definition comes from, one per line: a text (ISO 445:2013) or a web address. Only in a sheet whose terms have sources; add the column to add one.", ""],
   note: ["Notes: anything else readers should know, one per line. Only in a sheet whose terms have notes; add the column to add one.", ""],
@@ -57,7 +59,7 @@ const LINE_PROPS = { examples: SKOS("example"), usage_rules: NS.cmnsav + "usageN
 const TEXT_PROPS = { label: SKOS("prefLabel"), definition: SKOS("definition"), scope_note: SKOS("scopeNote") };
 export const FIELD_WORDS = { label: "name", synonyms: "synonyms", search_names: "search-only names", definition: "definition", examples: "examples", scope_note: "scope note",
   usage_rules: "usage rules", codes: "codes", broader: "broader term", related: "related terms", status: "status", replaced_by: "replacement", see_also: "links", experts: "experts",
-  note: "notes", history_note: "history notes", editorial_note: "notes for editors", sources: "sources" };
+  note: "notes", history_note: "history notes", editorial_note: "notes for editors", sources: "sources", groups: "groups" };
 
 /** A short checksum (32-bit FNV-1a of the UTF-8 bytes, 8 hex digits), as spreadsheet.fnv1a. */
 export function fnv1a(text) {
@@ -68,7 +70,7 @@ export function fnv1a(text) {
 
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
-const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources"]; // columns left out of the checksum while empty (added after the first sheets)
+const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups"]; // columns left out of the checksum while empty (added after the first sheets)
 const OPTIONAL_TRANSLATED = ["scope_note"]; // the same, for the column in another language (scope_note@nl, since 0.6.0)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once (as spreadsheet._rules). */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
@@ -110,6 +112,31 @@ export class SheetTerms {
     this.systems = V.codeSystems();
     this.systemRefs = systemRefs(this.systems, this.lang);
     this.resolveSystem = systemResolver(this.systems, this.S);
+    // Groups of terms (groups.js): the words a cell may name a group by, as spreadsheet.Terms.
+    const lower = (x) => x.toLowerCase();
+    const byName = new Map();
+    for (const x of V.groups.values()) if (!V.terms.has(x.iri)) byName.set(lower(V.groupName(x.iri)), [...(byName.get(lower(V.groupName(x.iri))) || []), x.iri]);
+    this.groupNames = new Map([...byName].filter(([, v]) => v.length === 1).map(([k, v]) => [k, v[0]]));
+    this.groupRefs = new Map(this.groupNames);
+    const curie = (v) => (v.startsWith(this.S.baseIri) && this.S.prefix ? `${this.S.prefix}:${v.slice(this.S.baseIri.length)}` : v);
+    for (const x of V.groups.values()) if (!V.terms.has(x.iri)) for (const k of [this.id(x.iri), curie(x.iri), x.iri]) this.groupRefs.set(lower(k), x.iri);
+  }
+
+  /** A group as a cell names it: its name, or its identifier when two groups share the name. */
+  groupRef(x) {
+    const name = this.V.groupName(x);
+    return this.groupNames.get(name.toLowerCase()) === x ? name : this.id(x);
+  }
+
+  /** The groups a cell names ({ want: [IRI] }), or the first word that names none ({ bad }). */
+  groupSet(value) {
+    const want = [];
+    for (const item of items(value)) {
+      const x = this.groupRefs.get(item.toLowerCase());
+      if (!x) return { want: [], bad: item };
+      if (!want.includes(x)) want.push(x);
+    }
+    return { want, bad: "" };
   }
 
   codes(c) {
@@ -186,6 +213,7 @@ export class SheetTerms {
       experts: sorted(this.iris(c, CONTACT).map((v) => expertHandle(v, this.S.githubWeb))).join(SEP),
       ...Object.fromEntries(["note", "history_note", "editorial_note"].map((k) => [k, this.texts(c, LINE_PROPS[k], this.lang).map(oneLine).join("\n")])),
       sources: sorted([...this.sources(c).keys()]).join("\n"),
+      groups: sorted(this.V.groupsHolding(c).filter((x) => !this.V.terms.has(x)).map((x) => this.groupRef(x))).join(SEP),
     };
     for (const l of this.S.languages) {
       if (l === this.lang) continue;
@@ -612,12 +640,19 @@ export function planImport(V, table, moduleId = "") {
     if (base in LINE_PROPS || base === "sources") return JSON.stringify(rules(cell)) !== JSON.stringify(rules(current)); // one per line
     if (base === "experts") return asSet(items(cell).map((x) => expertIri(x, S.githubWeb) || x)) !== asSet(items(current).map((x) => expertIri(x, S.githubWeb) || x));
     if (base === "codes") return codeKeys(cell) !== codeKeys(current);
+    if (base === "groups") return groupKeys(cell) !== groupKeys(current);
     if (LIST_FIELDS.has(base)) return asSet(items(cell)) !== asSet(items(current));
     if (base === "status") return cell.toLowerCase() !== current.toLowerCase();
     return cell !== current;
   };
 
   const codesOfCell = (value) => parseCodes(items(value), terms.resolveSystem);
+  function groupKeys(value) {
+    const r = terms.groupSet(value);
+    return r.bad ? `\u0000${value}` : JSON.stringify([...r.want].sort());
+  }
+  const groupProblem = (n, name, bad) => plan.problems.push(`Row ${n} (${name}): there is no group '${bad}' in 'groups'. Use a group's name or identifier; a new group is made in the editor or as a file in the module's _groups/ folder.`);
+  const memberships = []; // [term, its groups now, the groups the sheet says], applied last
   function codeKeys(value) {
     const r = codesOfCell(value);
     return r.error !== undefined ? `\u0000${value}` : JSON.stringify(r.codes.map((c) => [c.system, c.code]));
@@ -651,6 +686,7 @@ export function planImport(V, table, moduleId = "") {
     const removeAll = (p) => { triples = triples.filter(([x, q]) => !(x.v === c && q.v === p)); };
     const add = (p, o) => { if (!triples.some(([x, q, y]) => x.v === c && q.v === p && termKey(y) === termKey(o))) triples.push([s, iri(p), o]); };
     let ok = true;
+    const joins = [];
     for (const k of changed) {
       const [base, colLang = lang] = k.split("@");
       const value = r[k];
@@ -724,6 +760,10 @@ export function planImport(V, table, moduleId = "") {
         if (bad) { plan.problems.push(`Row ${n} (${name}): ${bad}`); ok = false; continue; }
         for (const o of terms.iris(c, CONTACT)) if (!want.includes(o)) remove(CONTACT, iri(o));
         for (const o of want) add(CONTACT, iri(o));
+      } else if (base === "groups") { // in the groups' own files: applied after every row
+        const { want, bad } = terms.groupSet(value);
+        if (bad) { groupProblem(n, name, bad); ok = false; continue; }
+        joins.push([c, V.groupsHolding(c), want]);
       } else if (base === "see_also") {
         const urls = items(value);
         const bad = urls.filter((u) => !isUrl(u));
@@ -734,6 +774,7 @@ export function planImport(V, table, moduleId = "") {
     }
     files.set(t.path, triples);
     if (ok) {
+      memberships.push(...joins);
       const words = [];
       for (const k of changed) {
         const [base, l] = k.split("@");
@@ -771,6 +812,8 @@ export function planImport(V, table, moduleId = "") {
     if (newCodes.error !== undefined) { codeProblem(n, label, newCodes); continue; }
     const experts = expertsOf(r.experts || "", S.githubWeb);
     if (experts.bad) { plan.problems.push(`Row ${n} (${label}): ${experts.bad}`); continue; }
+    const inGroups = terms.groupSet(r.groups || "");
+    if (inGroups.bad) { groupProblem(n, label, inGroups.bad); continue; }
     const c = S.baseIri + rid;
     const s = iri(c);
     const scheme = iri(S.baseIri + mid);
@@ -807,9 +850,19 @@ export function planImport(V, table, moduleId = "") {
     for (const x of targets.replaced_by) add(REPLACED_BY, iri(x));
     for (const x of newCodes.codes) add(NOTATION, codeLiteral(x.code, x.system));
     broaderNow.set(c, new Set(targets.broader));
+    if (inGroups.want.length) memberships.push([c, [], inGroups.want]);
     newFiles.set(path, out);
     ids.push(rid);
     plan.items.push({ label, id: rid, isNew: true, fields: [] });
+  }
+
+  for (const [c, now, want] of memberships) {
+    for (const x of [...new Set([...now, ...want])].filter((g) => now.includes(g) !== want.includes(g)).sort(compareStrings)) {
+      const path = V.groups.get(x).path;
+      if (!files.has(path)) files.set(path, [...V.files.get(path).triples]);
+      const next = setMember(files.get(path), x, c, want.includes(x));
+      if (next) files.set(path, next);
+    }
   }
 
   for (const loop of loops(broaderNow)) {

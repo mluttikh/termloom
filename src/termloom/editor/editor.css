@@ -821,3 +821,16 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-side-foot .ed-tree-foot { flex: 1 1 auto; min-width: 0; margin: 0; border-top: 0; }
 .ed-settings-link { flex: none; padding: 5px 14px 0 0; font-size: var(--text-sm); }
 body.ed[data-layout="shell"] .ed-settings-link { display: none; }
+
+/* A group's members (the group form): a list, numbered when their order counts; dragged or moved with Alt+↑/↓. */
+.ed-group-members { list-style: none; padding: 0; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+.ed-member { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-top: 1px solid var(--line); }
+.ed-member:first-child { border-top: 0; }
+.ed-group-members.ordered .ed-member { cursor: grab; }
+.ed-member:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ed-member.dragging { opacity: 0.5; }
+.ed-member-step { min-width: 1.6em; text-align: right; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ed-member-actions { margin-left: auto; display: flex; gap: 2px; }
+.ed-member-actions .ed-btn.link { padding: 2px 6px; }
+.ed-group-form .ed-check { display: block; margin: 0 0 4px; font-weight: 600; }
+.ed-group-form .ed-check .ed-hint { margin: 2px 0 0 1.6em; }

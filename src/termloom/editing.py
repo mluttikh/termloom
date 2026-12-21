@@ -256,12 +256,13 @@ class LocalEditor:
 
     def resolve(self, rel: str, deleting: bool = False) -> Path:
         """Only term and ontology files may be read or written: .ttl files inside a module folder, but not the
-        module's other own files. Ontology files: _ontology/<Id>.ttl, _ontology.ttl and _individuals/<id>.ttl.
-        A module's _scheme.ttl, where its code systems are declared (codes.py), may be changed, never deleted.
+        module's other own files. Ontology files: _ontology/<Id>.ttl, _ontology.ttl and _individuals/<id>.ttl;
+        groups of terms: _groups/<id>.ttl (groups.py). A module's _scheme.ttl, where its code systems are declared (codes.py), may be changed, never deleted.
         And saved views: views/<name>.json; and articles: .md files and pictures in the articles folder, not in a
         folder or with a name that starts with _ or . (articles.py)."""
         from .authoring import SCHEME_FILE
         from .config import reserved_name
+        from .groups import GROUPS_DIR
         from .ontology import INDIVIDUALS_DIR
         from .tidy import ONTOLOGY_DIR, ONTOLOGY_FILE
         from .views import is_view_path
@@ -279,7 +280,7 @@ class LocalEditor:
             if path.suffix != ".ttl" or folder not in path.parents:
                 continue
             parts = path.relative_to(folder).parts
-            if not reserved_name(parts[0]) or (parts[0] in (ONTOLOGY_DIR, INDIVIDUALS_DIR) and len(parts) == 2) \
+            if not reserved_name(parts[0]) or (parts[0] in (ONTOLOGY_DIR, INDIVIDUALS_DIR, GROUPS_DIR) and len(parts) == 2) \
                     or parts == (ONTOLOGY_FILE,) or (parts == (SCHEME_FILE,) and not deleting):
                 return path
         raise EditError(403, f"Not a term, ontology, SHACL or article file of this project: {rel}")

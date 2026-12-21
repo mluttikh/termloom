@@ -12,7 +12,7 @@ import { writingProblems } from "./writing.js";
 import { ALLOWED } from "./aiready.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { termRules } from "./termrules.js";
-import { GROUP, ORDERED_GROUP, MEMBER, MEMBER_LIST, describeGroup } from "./groups.js";
+import { GROUP, ORDERED_GROUP, MEMBER, MEMBER_LIST, describeGroup, applyGroup, setMember, replaceMember } from "./groups.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDF_TYPE = NS.rdf + "type";
@@ -239,6 +239,120 @@ export class Vocabulary {
   groupList(moduleId = null) {
     const name = (x) => (x.labels[this.s.defaultLanguage] || Object.values(x.labels)[0] || x.id).toLowerCase();
     return [...this.groups.values()].filter((x) => moduleId === null || x.module === moduleId).sort((a, b) => compareStrings(name(a), name(b)));
+  }
+
+  /** The IRIs of the groups that have `v` as a member, by name (as their own files say them). */
+  groupsHolding(v) {
+    return this.groupList().filter((x) => x.members.includes(v)).map((x) => x.iri);
+  }
+
+  /** A group's name in a language, or its identifier. */
+  groupName(v, lang = this.s.defaultLanguage) {
+    const x = this.groups.get(v);
+    return x ? x.labels[lang] || x.labels[""] || Object.values(x.labels)[0] || x.id : v;
+  }
+
+  /** Where a new group `id` of a module goes: <module>/_groups/<id>.ttl. */
+  groupPath(moduleId, id) {
+    const m = this.s.modules.find((x) => x.id === moduleId);
+    return `${m.path}/_groups/${id}.ttl`;
+  }
+
+  /** The group form: { iri, id, module, path, labels, definitions: { lang: text }, ordered, members (in order),
+   * before (the names and definitions as opened) }, or a new one for `moduleId`. */
+  groupForm(v, moduleId = null) {
+    if (!v) return { iri: "", id: "", isNew: true, module: moduleId, path: "", labels: {}, definitions: {}, ordered: false, members: [], before: null };
+    const x = this.groups.get(v);
+    const f = this.files.get(x.path);
+    const texts = (p) => firstByLanguage(f.triples.filter(([s, q, o]) => s.v === v && q.v === p && o.t === "lit" && !o.dt).map((t) => t[2]));
+    const labels = texts(SKOS("prefLabel")), definitions = texts(SKOS("definition"));
+    return { iri: v, id: x.id, isNew: false, module: x.module, path: x.path, labels: { ...labels }, definitions: { ...definitions },
+      ordered: x.ordered, members: [...x.members], before: { labels, definitions }, editable: x.editable };
+  }
+
+  /** The file change that saves group form `form`: [{ path, text }]. */
+  groupChanges(form) {
+    if (form.isNew) {
+      const path = this.groupPath(form.module, form.id);
+      return [{ path, text: this.write(applyGroup([], this.s.baseIri + form.id, form)), sha: null }];
+    }
+    const f = this.files.get(form.path);
+    return [{ path: form.path, text: this.write(applyGroup(f.triples, form.iri, form, form.before), f.prefixes) }];
+  }
+
+  /** The file change that deletes group `v`: its file goes, unless something else is said in it. */
+  groupDeletion(v) {
+    const x = this.groups.get(v);
+    const f = this.files.get(x.path);
+    const mine = closureOf(f.triples, iri(v));
+    const rest = f.triples.filter((t) => !mine.includes(t));
+    return [{ path: x.path, text: rest.length ? this.write(rest, f.prefixes) : null }];
+  }
+
+  /** The changes to group files that make term `v` a member of exactly the groups `wanted` (IRIs), from
+   * `had` (the groups it was in when its form was opened): [{ path, text }]. A group's file may hold several. */
+  membershipChanges(v, wanted, had = this.groupsHolding(v)) {
+    return this.groupFileChanges([...new Set([...wanted, ...had])].filter((g) => wanted.includes(g) !== had.includes(g))
+      .map((g) => [g, (triples) => setMember(triples, g, v, wanted.includes(g))]));
+  }
+
+  /** The changes that put `by` (IRIs) in the place of term `old` in every group that holds it. */
+  replaceInGroups(old, by) {
+    return this.groupFileChanges(this.groupsHolding(old).map((g) => [g, (triples) => replaceMember(triples, g, old, by)]));
+  }
+
+  /** [[group IRI, change (triples -> triples or null)]] applied file by file: [{ path, text }] of the files that change. */
+  groupFileChanges(edits) {
+    const byPath = new Map();
+    for (const [g, change] of edits) {
+      const x = this.groups.get(g);
+      const f = x && this.files.get(x.path);
+      if (!f || f.error) continue;
+      const now = byPath.has(x.path) ? byPath.get(x.path) : f.triples;
+      const next = change(now);
+      if (next) byPath.set(x.path, next);
+    }
+    return [...byPath].map(([path, triples]) => ({ path, text: this.write(triples, this.files.get(path).prefixes) }));
+  }
+
+  /** What is wrong with group form `form`, as the term form's checks say it: [{ level, field, message }]. */
+  checkGroup(form) {
+    const out = [];
+    const err = (field, message) => out.push({ level: "error", field, message });
+    const warn = (field, message) => out.push({ level: "warning", field, message });
+    const lang = this.s.defaultLanguage;
+    if (form.isNew) {
+      const id = (form.id || "").trim();
+      const v = this.s.baseIri + id;
+      if (!id) err("id", "Give the group an identifier, such as load-carriers.");
+      else if (id.startsWith("_")) err("id", "The identifier can't start with an underscore: names starting with _ are reserved for module files.");
+      else if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id)) err("id", "The identifier may only contain letters, digits, dashes, dots and underscores.");
+      else if (this.terms.has(v) || this.groups.has(v) || this.termIds.get(id.toLowerCase()).size
+        || (this.ontology && this.ontology.items.has(v))) err("id", `Something is already called ${id}: a group needs an identifier of its own.`);
+      else if (this.lowerPaths.get(this.groupPath(form.module, id).toLowerCase()).size) err("id", `The file ${this.groupPath(form.module, id)} already exists.`);
+    }
+    if (!(form.labels[lang] || "").trim()) err("label", "Give the group a name, so its page and the terms in it can say what it is.");
+    else {
+      const name = form.labels[lang].trim().toLowerCase();
+      const twin = this.groupList().find((x) => x.iri !== form.iri && (x.labels[lang] || "").toLowerCase() === name);
+      if (twin) warn("label", `There is already a group called "${twin.labels[lang]}" (${twin.id}).`);
+    }
+    if (!form.members.length) warn("members", "It has no members yet.");
+    const self = form.iri || this.s.baseIri + (form.id || "");
+    for (const m of form.members) {
+      if (!this.terms.has(m) && !this.groups.has(m)) err("members", `${m} isn't a term or a group of this vocabulary.`);
+      else if (this.groups.has(m) && this.holds(m, self)) err("members", `${this.groupName(m)} holds this group already: a group can't hold itself.`);
+      else if (["deprecated", "withdrawn"].includes(this.terms.get(m)?.status)) warn("members", `${this.label(m)} is ${this.terms.get(m).status}.`);
+    }
+    return out;
+  }
+
+  /** Whether group `a` holds `b`, directly or through groups in it. */
+  holds(a, b, seen = new Set()) {
+    if (a === b) return true;
+    if (seen.has(a)) return false;
+    seen.add(a);
+    return (this.groups.get(a)?.members || []).some((m) => m === b || (this.groups.has(m) && this.holds(m, b, seen)));
   }
 
   /** The key of a term's name in a module and a language, for finding terms with the same name. */
@@ -550,6 +664,7 @@ export class Vocabulary {
     for (const key of Object.keys(LIST_FIELDS)) for (const list of Object.values(form[key])) list.sort(compareStrings);
     form.experts.sort(compareStrings);
     form.codes.sort((a, b) => compareStrings(a.system, b.system) || compareStrings(a.code, b.code));
+    form.groups = this.groupsHolding(iriValue); // kept in the groups' own files: membershipChanges
     return form;
   }
 
@@ -558,7 +673,7 @@ export class Vocabulary {
     return {
       iri: "", isNew: true, module: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {},
       history: {}, notes: {}, editorial: {}, changeNotes: [], sources: [], experts: [], extra: { labels: {}, definitions: {}, scopeNotes: {} },
-      broader, related: [], codes: [], status: "draft", replacedBy: [], links: [], top: false, placed: false, kept: [],
+      broader, related: [], codes: [], status: "draft", replacedBy: [], links: [], top: false, placed: false, kept: [], groups: [],
     };
   }
 
@@ -924,7 +1039,7 @@ export class Vocabulary {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const names = { labels: "name", synonyms: "synonyms", searchNames: "search-only names", definitions: "definition", scopeNotes: "scope note", examples: "examples",
       usage: "usage rules", history: "history notes", notes: "notes", editorial: "notes for editors", sources: "sources", experts: "experts", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
-      module: "module" };
+      module: "module", groups: "groups" };
     for (const [k, label] of Object.entries(names)) {
       const all = (f) => (k in TEXT_FIELDS ? [norm(f[k]), norm(f.extra?.[k])] : k === "replacedBy" ? norm(replacements(f)) : norm(f[k]));
       if (!same(all(before), all(after))) fields.push(label);

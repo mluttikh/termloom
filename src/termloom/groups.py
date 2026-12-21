@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rdflib import Graph, Literal, URIRef
+from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import RDF, SKOS
 
@@ -86,8 +86,33 @@ def inferred_members(g: Graph) -> list[tuple]:
     return out
 
 
+def set_member(g: Graph, s: URIRef, member: URIRef, on: bool) -> None:
+    """Put `member` in group `s` (`on`) or take it out, in `g`. An ordered group keeps its order: a new member goes
+    last in its list, as the editor does (editor/groups.js applyGroup)."""
+    head = g.value(s, SKOS.memberList)
+    if head is None and (s, RDF.type, SKOS.OrderedCollection) not in g:
+        (g.add if on else g.remove)((s, SKOS.member, member))
+        return
+    items = listed(g, s)
+    if on and member not in items:
+        items.append(member)
+    elif not on:
+        items = [x for x in items if x != member]
+        g.remove((s, SKOS.member, member))
+    node = head
+    while isinstance(node, BNode):  # the old list goes
+        rest = g.value(node, RDF.rest)
+        g.remove((node, None, None))
+        node = rest
+    g.remove((s, SKOS.memberList, None))
+    if items:
+        start = BNode()
+        Collection(g, start, items)
+        g.add((s, SKOS.memberList, start))
+
+
 def group_home(module_path: str, gid: str) -> Path:
     return Path(module_path) / GROUPS_DIR / f"{gid}.ttl"
 
 
-__all__ = ["GROUPS_DIR", "Group", "groups", "group_home", "inferred_members", "is_group", "listed", "members", "read_group"]
+__all__ = ["GROUPS_DIR", "Group", "groups", "group_home", "inferred_members", "is_group", "listed", "members", "read_group", "set_member"]

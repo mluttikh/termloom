@@ -146,7 +146,7 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     project = load_project(config)
     from termloom.spreadsheet import OPTIONAL, Terms, all_columns
     values = Terms(project).values(URIRef(ACME + "transport-mode"))
-    assert set(OPTIONAL) == {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources"}
+    assert set(OPTIONAL) == {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups"}
     optional = OPTIONAL
     # Nor the scope note in another language (scope_note@nl, since 0.6.0) while it is empty.
     assert values["scope_note@nl"] == ""

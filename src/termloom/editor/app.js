@@ -4,9 +4,10 @@
 // personal branch, and "Submit for review" opens a pull request.
 
 import { Vocabulary, LINK_KINDS, TEXT_FIELDS, slugify, isWebAddress, textsOf } from "./model.js";
+import { changeMembers } from "./groups.js";
 import { FIELD_PATHS, SCREEN_FIELDS, screenRows, writeRules, impact } from "./termrules.js";
 import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex } from "./ontology.js";
-import { NS } from "./turtle.js";
+import { NS, compareStrings } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
 import { Shapes, SEVERITIES } from "./shapes.js";
 import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkToken, refusal, moduleRequest } from "./backends.js";
@@ -55,6 +56,7 @@ let snapshotFiles = new Map(); // path -> text, the files as the editor started 
 let module = "";
 let switcher = null; // the module switcher of the new layout (switcher.js)
 let editor = null; // the open form: { form, original, file, id, dirty }
+let groupSeed = []; // the members a new group starts with (the table view's Add to a group…)
 let suppressHash = false;
 let signInProblem = ""; // why the last sign-in didn't hold (refusal), for the sign-in page
 let baseNotice = { text: "", error: false }; // what to show when no message is pending (e.g. "viewing only")
@@ -858,7 +860,7 @@ function isDirty() {
 
 /** What the open, changed form is about, for messages: "the class Shipment", "a new term". */
 function editorSubject() {
-  if (editor.article) return editor.subject();
+  if (editor.subject) return editor.subject();
   const kind = editor.onto ? what(editor.form.kind) : "term";
   const name = (editor.form.labels?.[S.defaultLanguage] || "").trim();
   return editor.form.isNew ? (name ? `the new ${kind} "${name}"` : `a new ${kind}`) : `the ${kind} "${name || editor.id}"`;
@@ -870,7 +872,7 @@ function askLeave(hash) {
   const table = !editor.saveBtn; // changed rows in the table view
   const canSave = !table && !editor.readOnly;
   const fields = editor.onto && editor.original ? changedFields(editor.original, editor.form) : [];
-  if (editor.article) { // an article: its own words
+  if (editor.article || editor.group) { // an article or a group: its own words
     const saveAndGo = h("button", { class: "ed-btn primary", type: "button", onclick: async () => { $("#ed-dialog").close(); await saveOpen(); if (!isDirty()) go(hash); } }, "Save and go on");
     dialog(h("h2", {}, "Unsaved changes"), h("p", {}, `You changed ${editorSubject()} and haven't saved it yet.`),
       h("div", { class: "ed-actions" }, editor.readOnly ? null : saveAndGo,
@@ -994,7 +996,7 @@ function route() {
     renderTree();
     return openArticle(params.article);
   }
-  if (onto || params.term || params.group || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
+  if (onto || params.term || params.group || params.newgroup || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return renderOntoWelcome(params.onto); }
   if (params.map !== undefined) { if (params.map) setModule(params.map); return renderMap(params.map, params.classes !== undefined ? "classes" : "terms"); }
@@ -1023,7 +1025,14 @@ function route() {
     const x = V.groups.get(S.baseIri + params.group) || V.groups.get(params.group);
     if (x && x.module) setModule(x.module);
     if (!x) return renderMessage("Group not found", `There is no group "${params.group}".`);
-    return renderPage(x.iri);
+    return modeOf(params) === "read" || !x.editable ? renderPage(x.iri) : renderGroupForm(x.iri);
+  }
+  if (params.newgroup) {
+    setModule(params.newgroup);
+    if (!canWrite) return renderMessage("New group", B ? "You can't change this vocabulary." : "Sign in to make a group.");
+    const seed = groupSeed; // the table view's terms, handed over without putting them in the address
+    groupSeed = [];
+    return renderGroupForm(null, params.newgroup, seed);
   }
   if (params.term) {
     const t = V.terms.get(S.baseIri + params.term) || V.terms.get(params.term);
@@ -1092,7 +1101,7 @@ function renderPage(v) {
   renderTree();
   const d = entity(V, O, v, { provenance, editorial: true }); // editors read their notes here; the website doesn't show them
   const kind = d.kind;
-  const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : kind === "group" ? false : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
+  const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : kind === "group" ? V.groups.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
   const article = h("div", { class: "ed-page" });
   article.innerHTML = pageHtml(d, {
     ...pageCtx(),
@@ -1111,7 +1120,9 @@ function renderPage(v) {
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : kind === "group" ? "g" : "o"}/${encodeURIComponent(d.id)}.html`;
   const bar = h("div", { class: "ed-page-bar" },
     editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: (e) => { slowWay(e, "edit"); go(`${pageHash(v)}&edit`); } }, icon("pencil"), "Edit") : null,
-    moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))] : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
+    moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))]
+      : kind === "group" ? [editable ? { label: "Delete group…", run: () => askDeleteGroup(v) } : null, { label: "Copy link", run: copyLink }]
+      : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
     h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website", icon("external-link", { end: true })),
     !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
   const history = onPage(historySection(d.path)); // before the technical details, as on the website
@@ -1511,6 +1522,7 @@ function moduleActions(id) {
     if (lastHash === `module=${id}`) pick(); else { go(`module=${id}`); setTimeout(pick, 50); }
   };
   return [
+    canWrite ? { label: "New group of terms", run: () => go(`newgroup=${id}`) } : null,
     { label: "Match with other vocabularies", run: () => go(`mapping=${id}`) },
     canWrite ? { label: "Find and replace…", run: () => askReplace(id) } : null,
     { label: "Download for Excel", run: () => download(`${id}.xlsx`, writeXlsx(exportSheet(V, [id]), columnHelp(S)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") },
@@ -1577,14 +1589,193 @@ function renderModule(id) {
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" }, ...parts));
 }
 
-/** The module's groups of terms (groups.js): each with how many members, and whether in order; read here,
- * edited in their files (the group form comes next). */
+/** The module's groups of terms (groups.js): each with how many members, and whether in order. */
 function groupsSection(id) {
   const mine = V.groupList(id);
   if (!mine.length) return null;
   return h("section", { class: "ed-section" }, h("h2", {}, "Groups of terms"),
+    canWrite ? h("p", { class: "ed-hint" }, "Terms picked for a purpose, from any level or module. ", h("a", { href: `#newgroup=${encodeURIComponent(id)}` }, "New group")) : null,
     h("ul", {}, mine.map((x) => h("li", {}, h("a", { href: `#group=${encodeURIComponent(x.id)}` }, x.labels[S.defaultLanguage] || Object.values(x.labels)[0] || x.id),
       h("span", { class: "muted small" }, ` ${x.members.length} term${x.members.length === 1 ? "" : "s"}${x.ordered ? ", in order" : ""}`)))));
+}
+
+/** The group form (groups.js, model.js groupForm): its name and definition in each language, its members and
+ * whether their order counts. An ordered group's members are moved by dragging, with Alt+↑/↓, or with the arrow
+ * buttons. Saving writes the group's own file, <module>/_groups/<id>.ttl. */
+function renderGroupForm(v, moduleId = null, members = []) {
+  renderTree();
+  const form = V.groupForm(v, moduleId);
+  if (!v) form.members = members.filter((m) => V.terms.has(m) || V.groups.has(m));
+  const lang = S.defaultLanguage;
+  const others = S.languages.filter((l) => l !== lang);
+  const original = JSON.stringify(form);
+  let idTouched = false;
+  const status = h("span", { class: "ed-status", role: "status" });
+  const state = { group: true, form, dirty: !v && form.members.length > 0, readOnly: !canWrite, saveBtn: null, statusEl: status };
+  state.subject = () => (form.isNew ? "the new group" : `the group "${V.groupName(form.iri)}"`);
+  state.save = () => saveGroup();
+  editor = state;
+  const name = () => (form.labels[lang] || "").trim() || (form.isNew ? "New group" : form.id);
+  const heading = h("h1", {}, form.isNew ? `New group in ${moduleTitle(form.module)}` : name());
+  const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
+  let attempted = false;
+  const changed = () => {
+    state.dirty = form.isNew || JSON.stringify(form) !== original;
+    status.textContent = state.dirty ? "Unsaved changes" : "";
+    if (!form.isNew) heading.textContent = name();
+    showProblems();
+  };
+  const showProblems = () => {
+    const found = V.checkGroup(form).filter((p) => attempted || p.level === "warning" || !form.isNew || (p.field !== "id" && p.field !== "label"));
+    problems.replaceChildren(...found.map((p) => h("li", { class: p.level }, p.message)));
+  };
+  const text = (key, l, { long = false } = {}) => h(long ? "textarea" : "input", { class: "ed-input", lang: l || null, rows: long ? 3 : null, disabled: state.readOnly,
+    value: long ? null : form[key][l] || "", name: `${key}-${l}`, oninput: (e) => {
+      form[key][l] = e.target.value;
+      if (form.isNew && key === "labels" && l === lang && !idTouched) { form.id = slugify(e.target.value); idBox.value = form.id; }
+      changed();
+    } }, long ? form[key][l] || "" : null);
+  const field = (label, hint, control) => h("label", { class: "ed-field" }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control);
+  const idBox = h("input", { class: "ed-input", name: "id", value: form.id, disabled: state.readOnly, spellcheck: "false",
+    oninput: (e) => { idTouched = true; form.id = e.target.value.trim(); changed(); } });
+
+  // The members: a list, numbered when their order counts.
+  const list = h("ol", { class: "ed-group-members", "aria-label": "Members" });
+  const move = (i, by) => {
+    const j = i + by;
+    if (j < 0 || j >= form.members.length) return;
+    [form.members[i], form.members[j]] = [form.members[j], form.members[i]];
+    drawMembers(j);
+    changed();
+  };
+  let dragged = -1;
+  const drawMembers = (focus = -1) => {
+    list.classList.toggle("ordered", form.ordered);
+    list.replaceChildren(...form.members.map((m, i) => {
+      const isGroup = V.groups.has(m);
+      const label = isGroup ? V.groupName(m) : V.label(m);
+      const where = isGroup ? "a group" : moduleTitle(V.terms.get(m)?.module) || "not in the vocabulary";
+      const row = h("li", { class: "ed-member", tabindex: form.ordered && !state.readOnly ? "0" : null, draggable: form.ordered && !state.readOnly ? "true" : null,
+        "aria-label": form.ordered ? `${i + 1}. ${label}` : null,
+        ondragstart: (e) => { dragged = i; e.dataTransfer.effectAllowed = "move"; row.classList.add("dragging"); },
+        ondragend: () => row.classList.remove("dragging"),
+        ondragover: (e) => { if (dragged >= 0) e.preventDefault(); },
+        ondrop: (e) => { e.preventDefault(); if (dragged < 0 || dragged === i) return; const [x] = form.members.splice(dragged, 1); form.members.splice(i, 0, x); dragged = -1; drawMembers(i); changed(); },
+        onkeydown: (e) => { if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); move(i, e.key === "ArrowUp" ? -1 : 1); } } },
+        form.ordered ? h("span", { class: "ed-member-step", "aria-hidden": "true" }, String(i + 1)) : null,
+        h("a", { href: isGroup ? `#group=${encodeURIComponent(V.groups.get(m).id)}` : V.terms.has(m) ? `#term=${encodeURIComponent(V.terms.get(m).id)}` : null }, label),
+        h("span", { class: "muted small" }, where),
+        state.readOnly ? null : h("span", { class: "ed-member-actions" },
+          form.ordered ? h("button", { type: "button", class: "ed-btn link", "aria-label": `Move ${label} up`, disabled: i === 0, onclick: () => move(i, -1) }, "↑") : null,
+          form.ordered ? h("button", { type: "button", class: "ed-btn link", "aria-label": `Move ${label} down`, disabled: i === form.members.length - 1, onclick: () => move(i, 1) }, "↓") : null,
+          h("button", { type: "button", class: "ed-btn link", "aria-label": `Take ${label} out of the group`, onclick: () => { form.members.splice(i, 1); drawMembers(); changed(); } }, "×")));
+      return row;
+    }));
+    if (!form.members.length) list.replaceChildren(h("li", { class: "muted small" }, "No members yet. Add terms below."));
+    if (focus >= 0) list.children[focus]?.focus();
+  };
+  const adder = { add: [] };
+  const addBox = picker(adder, "add", { ro: state.readOnly, source: SOURCES.member, self: form.iri || S.baseIri + form.id, onchange: () => {
+    for (const m of adder.add) if (!form.members.includes(m)) form.members.push(m);
+    adder.add = [];
+    addBox.redraw();
+    drawMembers();
+    changed();
+  } });
+  const sortBtn = h("button", { type: "button", class: "ed-btn small", hidden: !form.ordered, onclick: () => {
+    form.members.sort((a, b) => compareStrings(V.groups.has(a) ? V.groupName(a) : V.label(a), V.groups.has(b) ? V.groupName(b) : V.label(b)));
+    drawMembers(); changed();
+  } }, "Sort A to Z");
+  const orderSwitch = h("label", { class: "ed-check" }, h("input", { type: "checkbox", checked: form.ordered, disabled: state.readOnly, onchange: (e) => {
+    form.ordered = e.target.checked; sortBtn.hidden = !form.ordered; drawMembers(); changed();
+  } }), " Keep in this order", h("span", { class: "ed-hint" }, "For steps, stages or a list a system shows in a fixed order. Pages then number the members."));
+  drawMembers();
+
+  const saveBtn = h("button", { class: "ed-btn primary", type: "submit" }, form.isNew ? "Add group" : "Save");
+  state.saveBtn = saveBtn;
+  async function saveGroup() {
+    attempted = true;
+    const found = V.checkGroup(form);
+    showProblems();
+    if (found.some((p) => p.level === "error")) { problems.scrollIntoView({ block: "center" }); return; }
+    if (!state.dirty) return nothingToSave();
+    const changes = V.groupChanges(form);
+    if (!form.isNew && changes[0].text === V.files.get(form.path).text) { state.dirty = false; changed(); return nothingToSave(); }
+    for (const c of changes) c.sha = V.files.has(c.path) ? await blobSha(V.files.get(c.path).text) : null;
+    const title = name();
+    const was = form.isNew ? null : V.groups.get(form.iri);
+    const added = was ? form.members.filter((m) => !was.members.includes(m)).length : 0;
+    const removed = was ? was.members.filter((m) => !form.members.includes(m)).length : 0;
+    const what = was ? [added ? `add ${added} member${added === 1 ? "" : "s"}` : "", removed ? `take out ${removed}` : "",
+      !added && !removed && JSON.stringify(was.members) !== JSON.stringify(form.members) ? "change the order" : ""].filter(Boolean).join(", ") : "";
+    const message = form.isNew ? `Add group "${title}"` : `Change group "${title}"${what ? `: ${what}` : ""}`;
+    saveBtn.disabled = true;
+    status.textContent = "Saving…";
+    try {
+      if (form.isNew && B.kind === "local" && await B.read(changes[0].path)) throw new ConflictError(`A file ${changes[0].path} already exists.`);
+      await B.commit(changes, message);
+      for (const c of changes) V.setFile(c.path, c.text);
+      state.dirty = false;
+      await refreshChanges();
+      toast(form.isNew ? `Added the group "${title}".` : `Saved "${title}".`);
+      reportChecks(changes.map((c) => c.path));
+      go(`group=${encodeURIComponent(form.id)}&read`);
+    } catch (e) {
+      saveBtn.disabled = false;
+      status.textContent = "";
+      failed("Could not save", e);
+    }
+  }
+
+  $("#ed-content").replaceChildren(h("form", { class: "ed-form ed-group-form", onsubmit: (e) => { e.preventDefault(); saveGroup(); } },
+    h("p", { class: "kind" }, icon("layers"), "Group of terms"),
+    heading,
+    h("p", { class: "ed-hint" }, "Terms picked from any level, or any module, for a purpose: the choices a system offers, the steps of a process. Being in a group changes nothing about what a term means."),
+    h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
+      field("Name", "What the group is, as people say it, such as Load carriers.", text("labels", lang)),
+      form.isNew ? field("Identifier", `Part of its address, ${S.baseIri}…; it can't be changed later.`, idBox) : null,
+      field("Definition", "What its members have in common, or what the group is for.", text("definitions", lang, { long: true }))),
+    h("section", { class: "ed-section" }, h("h2", {}, "Members"),
+      orderSwitch,
+      list,
+      h("div", { class: "ed-field" }, h("span", {}, "Add a member"), h("span", { class: "ed-hint" }, "A term, or another group."), addBox),
+      form.ordered || !state.readOnly ? h("div", { class: "ed-actions-inline" }, sortBtn,
+        h("span", { class: "muted small", hidden: !form.ordered }, "Drag a member, or select it and press Alt+↑ or Alt+↓, to move it.")) : null),
+    others.length ? h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
+      others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, langName(l)),
+        field("Name", "", text("labels", l)), field("Definition", "", text("definitions", l, { long: true }))))) : null,
+    problems,
+    state.readOnly ? h("p", { class: "muted" }, "You can't change this group here.")
+      : h("div", { class: "ed-actions" }, saveBtn,
+        h("button", { class: "ed-btn", type: "button", onclick: () => { state.dirty = false; go(form.isNew ? `module=${encodeURIComponent(form.module)}` : `group=${encodeURIComponent(form.id)}&read`); } }, "Cancel"),
+        status,
+        form.isNew ? null : h("button", { class: "ed-btn link danger", type: "button", onclick: () => askDeleteGroup(form.iri) }, "Delete group…"))));
+  showProblems();
+  if (form.isNew) $(".ed-group-form input[name=labels-" + lang + "]")?.focus();
+}
+
+/** Delete group `v`, after asking: its file goes. Taking a group away is a major change: a system that offers it
+ * loses its list. */
+function askDeleteGroup(v) {
+  const x = V.groups.get(v);
+  const title = V.groupName(v);
+  const del = h("button", { class: "ed-btn primary danger", type: "button", onclick: async () => {
+    del.disabled = true;
+    try {
+      const changes = V.groupDeletion(v);
+      for (const c of changes) c.sha = await blobSha(V.files.get(c.path).text);
+      await B.commit(changes, `Delete group "${title}"`);
+      for (const c of changes) V.setFile(c.path, c.text);
+      $("#ed-dialog").close();
+      editor = null;
+      await refreshChanges();
+      toast(`Deleted the group "${title}".`);
+      go(`module=${encodeURIComponent(x.module)}`);
+    } catch (e) { $("#ed-dialog").close(); failed("Could not delete", e); }
+  } }, "Delete group");
+  dialog(h("h2", {}, `Delete the group "${title}"?`),
+    h("p", {}, `Its ${x.members.length} member${x.members.length === 1 ? "" : "s"} stay as they are; only the group goes. Systems and pages that use the group lose it, so a steward approves this.`),
+    h("div", { class: "ed-actions" }, del, closeButton("Cancel")));
 }
 
 /** A module's guidance (cmns-av:usageNote on its scheme): what holds across its terms, for people and AI
@@ -2858,8 +3049,11 @@ function renderFacets(state) {
     }).filter(Boolean));
     list.show(shown);
     if (!shown.length) body.querySelector(".ed-vlist").replaceChildren(h("p", { class: "muted", style: "padding: 12px" }, "Nothing matches these filters."));
+    const terms = shown.filter((r) => r.kind === "term" && V.terms.has(r.key)).map((r) => r.key);
     actions.replaceChildren(...[
       h("button", { class: "ed-btn", type: "button", onclick: copyLink }, "Copy link"),
+      canWrite && B && terms.length ? h("button", { class: "ed-btn", type: "button", onclick: () => askAddToGroup(terms) },
+        `Add ${terms.length === 1 ? "this term" : `these ${terms.length} terms`} to a group…`) : null,
       canWrite && B ? h("button", { class: "ed-btn", type: "button", onclick: () => saveView(false) }, st.view ? "Save as a new view…" : "Save as a view…") : null,
       canWrite && B && st.view ? h("button", { class: "ed-btn primary", type: "button", onclick: () => saveView(true) }, "Update this view") : null].filter(Boolean));
   }
@@ -3334,6 +3528,9 @@ function renderForm() {
       show.broader && !ro ? aiBox(form, "broader") : null,
       show.broader && !form.isNew ? narrowerList(form) : null,
       show.related ? field(["Related terms", need("related")], "Terms in other branches that are closely connected.", picker(form, "related", { ro, max: rules.related.max }), "related") : null) : null,
+    V.groups.size || form.groups.length ? h("section", { class: "ed-section" }, h("h2", {}, "Groups"),
+      field("Groups", "Groups of terms this one is in, such as the load carriers a system offers. Saving changes the groups too.",
+        picker(form, "groups", { ro, source: SOURCES.group }), "groups")) : null,
     form.isNew || !show.ontology ? null : ontologySection(form, ro),
     usedBySection(form),
     others.length ? h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
@@ -3411,6 +3608,7 @@ const ADD_FIELDS = [
   { name: "Note for editors", section: "Notes", field: "editorial", whole: true },
   { name: "Code", section: "Codes", field: "codes", adds: "+ Add code", whole: true },
   { name: "Related terms", section: "Connections", field: "related", rule: "related" },
+  { name: "Group", section: "Groups", field: "groups", whole: true },
   { name: "Link to another vocabulary", section: "Links to other vocabularies", field: "links", adds: "+ Add link", whole: true },
   { name: "Experts", section: "Status", field: "experts" },
 ];
@@ -3425,6 +3623,7 @@ function addFieldMenu(formEl, form, lang, before) {
       && !required("scopeNotes", "usage", "examples"),
     Notes: !["history", "notes", "editorial"].some(filled) && !form.changeNotes.length,
     Codes: !form.codes.length,
+    Groups: !form.groups.length,
     "Links to other vocabularies": !form.links.length,
   };
   const emptyField = {
@@ -3815,6 +4014,7 @@ function termSummaries(form, lang, others) {
       return parts.length ? parts.join(" · ") : "none";
     },
     Codes: () => (form.codes.length ? plural(form.codes.length, "code") : "none"),
+    Groups: () => (form.groups.length ? form.groups.map((g) => V.groupName(g)).join(", ") : "none"),
     "In the ontology": () => { const c = O.classesOfTerm(form.iri); return c.length ? `modelled by ${c.map((k) => O.name(k)).join(", ")}` : "no class yet"; },
     "Used by": () => "where it is used: check before changing what it means",
     "Other languages": () => others.map((l) => (has(form.labels[l]) ? l : `${l} missing`)).join(" · "),
@@ -4025,6 +4225,10 @@ async function save() {
     : V.fileChanges(V.terms.get(form.iri), editor.file, target);
   const systems = V.systemChanges(target); // a new code system, declared in the module's _scheme.ttl
   if (systems) changes.push({ ...systems, sha: V.files.has(systems.path) ? await blobSha(V.files.get(systems.path).text) : null });
+  // Its groups: each group's own file (groups.js), as Move changes two files.
+  for (const c of V.membershipChanges(iriValue, form.groups || [], isNew ? [] : editor.original.groups || [])) {
+    changes.push({ ...c, sha: await blobSha(V.files.get(c.path).text) });
+  }
   const name = form.labels[S.defaultLanguage] || id;
   if (changes.length === 1 && changes[0].text === editor.file.text) {
     editor.dirty = false;
@@ -4690,7 +4894,8 @@ function askMerge() {
       h("li", {}, `"${name}" becomes deprecated, replaced by "${into}". Its page stays, so links to it keep working.`),
       ...dataLines(from, into),
       plan.names.length ? h("li", {}, `"${into}" gets its names: ${plan.names.join(", ")}.`) : null,
-      others.length ? h("li", {}, `${others.length === 1 ? "1 term or class" : `${others.length} terms or classes`} that referred to "${name}" now refer to "${into}": ${others.slice(0, 8).join(", ")}${others.length > 8 ? ", …" : ""}.`) : null),
+      others.length ? h("li", {}, `${others.length === 1 ? "1 term or class" : `${others.length} terms or classes`} that referred to "${name}" now refer to "${into}": ${others.slice(0, 8).join(", ")}${others.length > 8 ? ", …" : ""}.`) : null,
+      groupsLine(plan.groups, into)),
       h("p", { class: "small muted" }, `Its definition and other fields stay on "${name}"; copy what is worth keeping to "${into}" first.`));
   };
   go_.addEventListener("click", async () => {
@@ -4702,6 +4907,42 @@ function askMerge() {
     h("p", {}, "Use this when two terms mean the same thing. Choose the term to keep:"),
     picker(choice, "into", { single: true, source, onchange: update }), summary,
     h("div", { class: "ed-actions" }, go_, closeButton()));
+}
+
+/** Add terms (IRIs; the table view's rows as filtered) to a group: one there is, or a new one with them. */
+function askAddToGroup(terms) {
+  const choice = { group: "" };
+  const say = h("p", { class: "muted small" });
+  const go_ = h("button", { class: "ed-btn primary", type: "button", disabled: true }, "Add");
+  const update = () => {
+    const x = V.groups.get(choice.group);
+    const fresh = x ? terms.filter((v) => !x.members.includes(v)) : [];
+    go_.disabled = !x || !fresh.length;
+    say.textContent = !x ? "" : fresh.length ? `${fresh.length} of the ${terms.length} terms aren't in "${V.groupName(x.iri)}" yet${x.ordered ? "; they go at the end of its order" : ""}.`
+      : `They are all in "${V.groupName(x.iri)}" already.`;
+  };
+  go_.addEventListener("click", async () => {
+    const x = V.groups.get(choice.group);
+    const fresh = terms.filter((v) => !x.members.includes(v));
+    const changes = V.groupFileChanges([[x.iri, (triples) => changeMembers(triples, x.iri, (ms) => [...ms, ...fresh])]]);
+    busy(go_, "Adding…");
+    if (await commitAll(changes, `Add ${fresh.length} term${fresh.length === 1 ? "" : "s"} to the group "${V.groupName(x.iri)}"`, `Added ${fresh.length} term${fresh.length === 1 ? "" : "s"} to "${V.groupName(x.iri)}".`)) go(`group=${encodeURIComponent(x.id)}&read`);
+  });
+  const module = V.terms.get(terms[0])?.module || S.modules[0]?.id;
+  dialog(h("h2", {}, `Add ${terms.length === 1 ? "a term" : `${terms.length} terms`} to a group`),
+    ...(V.groups.size ? [h("p", { class: "ed-label" }, "Group"), picker(choice, "group", { single: true, source: SOURCES.group, onchange: update }), say] : [h("p", {}, "There are no groups yet.")]),
+    h("div", { class: "ed-actions" }, V.groups.size ? go_ : null,
+      h("button", { class: "ed-btn", type: "button", onclick: () => { $("#ed-dialog").close(); groupSeed = [...terms]; go(`newgroup=${encodeURIComponent(module)}`); } }, "New group with them…"),
+      closeButton()));
+  $("#ed-dialog .ed-chips input")?.focus();
+}
+
+/** For the deprecate and merge dialogs: the groups a term is in, and what happens to them. */
+function groupsLine(groups, into) {
+  if (!groups || !groups.length) return null;
+  const names = groups.map((g) => `"${V.groupName(g)}"`).join(", ");
+  return into ? h("li", {}, `In its group${groups.length === 1 ? "" : "s"} (${names}), "${into}" takes its place.`)
+    : h("li", { class: "warning" }, `It stays in its group${groups.length === 1 ? "" : "s"} (${names}) until someone takes it out or says what replaces it.`);
 }
 
 /** For the deprecate and merge dialogs: the data that still uses the entity, and what its team is told. */
@@ -4739,6 +4980,7 @@ function askDeprecate() {
       down.length ? h("li", {}, `Its narrower terms (${few(down)}) go ${into ? `under "${into}"` : ups.length ? `up to ${ups.map((u) => `"${u}"`).join(" and ")}` : "to the top of the module"}.`) : null,
       rel.length ? h("li", {}, into ? `Terms related to it (${few(rel)}) are related to "${into}" instead.` : `Terms related to it lose that link: ${few(rel)}.`) : null,
       other.length ? h("li", {}, `Others that referred to it now refer to "${into}": ${few(other)}.`) : null,
+      groupsLine(plan.groups, into),
       plan.kept.length ? h("li", { class: "warning" }, `Still point to it, to check yourself: ${few([...new Set(plan.kept.map((k) => (O.items.has(k.s) ? `the ${what(O.items.get(k.s).kind)} ${O.name(k.s)}` : nameOf(k.s))))])}.`) : null));
   };
   const status = h("fieldset", { class: "ed-choices" }, h("legend", {}, "Which is it?"),
@@ -5175,6 +5417,7 @@ function actions() {
   const title = moduleTitle(module);
   add(`New term in ${title}`, () => quickAdd({ module }), "N", canWrite, { also: "add create concept" });
   add(`New term in ${title}, with every field`, () => go(`new=${module}`), "", canWrite, { also: "add create concept full form", rare: true });
+  add(`New group of terms in ${title}`, () => go(`newgroup=${module}`), "", canWrite, { also: "add create collection skos:Collection list", rare: true });
   for (const [, { pattern: pt }] of patterns) if (pt) add(`New from a pattern: ${pt.title}`, () => go(`pattern=${encodeURIComponent(pt.id)}&in=${module}`), "", canWrite, { also: "add create template", rare: true });
   add(`${title}: overview and stage`, () => go(`module=${module}`), "", true, { also: "module progress" });
   add(`${title}: table view`, () => go(`table=${module}`), "", true, { also: "spreadsheet grid bulk many all terms list" });
@@ -5362,6 +5605,12 @@ const FIELD_WORDS = { labels: "name", otherNames: "other names", definitions: "d
   keys: "keys", divisions: "kinds it is divided into", sameAs: "same as", differentFrom: "different from",
   kind: "kind", kept: "other statements", types: "classes", values: "values", checks: "checks on data" };
 
+/** The groups whose name (in any language) or identifier has `q` in it, best first: [IRI]. */
+function findGroups(q, limit) {
+  const s = (q || "").trim().toLowerCase();
+  const score = (x) => Math.min(...[x.id, ...Object.values(x.labels)].map((n) => { const i = n.toLowerCase().indexOf(s); return i < 0 ? Infinity : i; }));
+  return V.groupList().map((x) => [x.iri, score(x)]).filter(([, k]) => k < Infinity).sort((a, b) => a[1] - b[1]).slice(0, limit).map(([v]) => v);
+}
 const moduleTitle = (id) => (S.modules.find((m) => m.id === id) || {}).title || id || "";
 const itemHref = (v) => (O.items.has(v) ? `#${O.items.get(v).kind === "individual" ? "individual" : "class"}=${encodeURIComponent(O.items.get(v).id)}` : null);
 const what = (kind) => (kind === "class" ? "class" : kind === "individual" ? "individual" : "property");
@@ -5375,6 +5624,12 @@ const SOURCES = {
     label: (i) => O.name(i), sub: (i) => (O.items.has(i) ? KIND_NAMES[O.items.get(i).kind] : O.externalTitle(i)), href: itemHref, expand: (t) => O.expand(t) },
   individual: { placeholder: "Type to find an individual", find: (q) => O.search(q, { kinds: ["individual"], limit: 12, external: false }), label: (i) => O.name(i),
     sub: (i) => (O.items.has(i) ? O.items.get(i).types.map((t) => O.name(t)).join(", ") : ""), href: itemHref, expand: (t) => O.expand(t) },
+  // A group's member: a term, or another group (groups.js).
+  member: { placeholder: "Type to find a term or a group", label: (i) => (V.groups.has(i) ? V.groupName(i) : V.label(i)),
+    find: (q) => [...V.search(q, 10), ...findGroups(q, 4)], sub: (i) => (V.groups.has(i) ? "group" : moduleTitle(V.terms.get(i)?.module)),
+    href: (i) => (V.groups.has(i) ? `#group=${encodeURIComponent(V.groups.get(i).id)}` : V.terms.has(i) ? `#term=${encodeURIComponent(V.terms.get(i).id)}` : null) },
+  group: { placeholder: "Type to find a group", label: (i) => V.groupName(i), find: (q) => findGroups(q, 12),
+    sub: (i) => `${V.groups.get(i)?.members.length ?? 0} terms · ${moduleTitle(V.groups.get(i)?.module)}`, href: (i) => (V.groups.has(i) ? `#group=${encodeURIComponent(V.groups.get(i).id)}` : null) },
   // The value of a rule: a class, or a kind of value (text, number, date, ...).
   value: { placeholder: "Type a class, or text, number, date…", label: (i) => O.name(i), href: itemHref, expand: (t) => O.expand(t),
     find: (q) => [...S.datatypeChoices.filter(([, n]) => n.includes(q.trim().toLowerCase())).map(([v]) => v), ...O.search(q, { kinds: ["class"], limit: 10 })],

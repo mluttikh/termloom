@@ -32,6 +32,7 @@ is always included.
 | `status` | `draft`, `approved`, `deprecated` or `withdrawn`. |
 | `see_also` | Web addresses. |
 | `experts` | Who to ask about the term ([experts](usage-rules.md#experts)): `@name` or `@organisation/team`. |
+| `groups` | The [groups of terms](groups.md) it is in, by name or identifier, separated by semicolons. Importing changes the groups' own files; an ordered group gets a new member at the end. Only in a sheet whose terms are in a group; to add the first, add the column. |
 | `sources` | Where the definition comes from ([sources](editor.md#sources)), one per line in the cell: a text such as `EN 13698-1:2003`, or a web address, which becomes a link. Only in a sheet whose terms have sources; to add the first, add the column. |
 | `note`, `history_note`, `editorial_note` | The term's [notes](editor.md#notes), history notes and notes for editors in the default language, one per line in the cell. Only in a sheet whose terms have them; to add the first, add the column (`historyNote` and `editorialNote` are understood too). |
 | `label@nl`, `synonyms@nl`, `search_names@nl`, `definition@nl`, `scope_note@nl` | The same in another language. |

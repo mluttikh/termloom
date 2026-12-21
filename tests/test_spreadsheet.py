@@ -448,6 +448,17 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
         wrong = [list(r) for r in coded[:-1]]
         wrong[-1][c] = "X (Lorry codes)"
         imports += [{"table": coded, "module": "shipping"}, {"table": wrong, "module": "shipping"}]
+        # groups: in their own files, an ordered one keeping its order; by name or identifier; one that doesn't exist
+        grouped = [list(r) for r in tables["shipping"]]
+        g = grouped[0].index("groups")
+        for r in grouped[1:]:
+            r[g] = {"parcel": "Load carriers; Customer tracking", "pallet": "", "shipment": "customer-tracking; Warehouse flow"}.get(r[0], r[g])
+        new = dict.fromkeys(grouped[0], "")
+        new.update(label="Crate", broader="Shipping unit", groups="acme:load-carriers")
+        grouped.append([new[k] for k in grouped[0]])
+        lost = [list(r) for r in grouped[:-1]]
+        lost[1][g] = "Loading docks"
+        imports += [{"table": grouped, "module": "shipping"}, {"table": lost, "module": "shipping"}]
     xlsx = write_xlsx(export(project), column_help(config))
     js = run_js(config, read=[xlsx, write_csv(export(project))], imports=imports)
     for key, tbl in tables.items():
@@ -465,8 +476,15 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
             {c["path"]: c["text"] for c in result["changes"]}
         assert plan.message() == result["message"]
     if which == "demo":
-        assert len(js["imports"][-2]["changes"]) == 4 and not js["imports"][-2]["problems"]  # 2 codes, 2 search-only names
-        assert "unknown code system 'Lorry codes'" in js["imports"][-1]["problems"][0]
+        assert len(js["imports"][-4]["changes"]) == 4 and not js["imports"][-4]["problems"]  # 2 codes, 2 search-only names
+        assert "unknown code system 'Lorry codes'" in js["imports"][-3]["problems"][0]
+        changes = {c["path"]: c["text"] for c in js["imports"][-2]["changes"]}
+        assert not js["imports"][-2]["problems"]
+        assert sorted(changes) == ["vocab/shipping/_groups/load-carriers.ttl", "vocab/shipping/crate.ttl",
+                                   "vocab/warehousing/_groups/warehouse-flow.ttl"]
+        assert "acme:crate,\n        acme:euro-pallet,\n        acme:parcel ." in changes["vocab/shipping/_groups/load-carriers.ttl"]
+        assert "acme:dispatch acme:shipment )" in changes["vocab/warehousing/_groups/warehouse-flow.ttl"]
+        assert "there is no group 'Loading docks' in 'groups'" in js["imports"][-1]["problems"][0]
     if which == "list":
         assert len(js["imports"][-1]["changes"]) == 2 and not js["imports"][-1]["problems"]
         assert any('"Includes pick-ups."@en,' in c["text"] for c in js["imports"][-1]["changes"])

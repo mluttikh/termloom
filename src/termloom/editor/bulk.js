@@ -4,12 +4,28 @@
 
 import { NS, iri, lit, termKey } from "./turtle.js";
 import { closureOf } from "./model.js";
+import { replaceMember } from "./groups.js";
 
 const SKOS = (n) => NS.skos + n;
 const STATUS = NS.adms + "status";
 const DEPRECATED = NS.owl + "deprecated";
 const REPLACED_BY = NS.dcterms + "isReplacedBy";
 const BOOLEAN = NS.xsd + "boolean";
+
+/** The groups that hold term `from`: with `into`, each has `into` in its place (an ordered group's in the same
+ * place), in Draft `d`. Returns { held: [group IRIs], paths: the files they are in }; the loops that update what
+ * points to `from` leave those statements alone (`ofGroup`). */
+function swapInGroups(V, d, from, into) {
+  const held = V.groupsHolding(from).filter((g) => writable(V, V.groups.get(g).path));
+  for (const g of into ? held : []) {
+    const path = V.groups.get(g).path;
+    const next = replaceMember(d.get(path), g, from, [into]);
+    if (next) d.set(path, next);
+  }
+  return { held, paths: new Set(held.map((g) => V.groups.get(g).path)) };
+}
+/** Whether triple `t` of file `path` says a group's member (skos:member, or an item of its list). */
+const ofGroup = (inGroups, path, [s, p]) => inGroups.paths.has(path) && (p.v === SKOS("member") || (s.t === "bnode" && p.v === NS.rdf + "first"));
 
 /** Files the editor may change: term and ontology files, not a module's own files such as _scheme.ttl. */
 export function writable(V, path) {
@@ -101,6 +117,8 @@ export function mergePlan(V, from, into) {
   d.set(a.path, ft);
 
   // Everything else that pointed to `from` points to `into`; a statement that would point `into` to itself goes.
+  // Its groups have `into` in its place.
+  const groups = swapInGroups(V, d, from, into);
   const moved = [];
   for (const [path, f] of V.files) {
     if (!f.triples.some(([s, , o]) => o.v === from && s.v !== from) || !writable(V, path) || f.error) continue;
@@ -108,7 +126,7 @@ export function mergePlan(V, from, into) {
     const out = [];
     for (const t of triples) {
       const [s, p, o] = t;
-      if (o.v !== from || s.v === from) { out.push(t); continue; }
+      if (o.v !== from || s.v === from || ofGroup(groups, path, t)) { out.push(t); continue; }
       if (s.v === into) continue; // into broader/related from: would be a loop or point to itself
       if (!moved.includes(s.v)) moved.push(s.v);
       const nt = [s, p, iri(into)];
@@ -116,7 +134,7 @@ export function mergePlan(V, from, into) {
     }
     d.set(path, out);
   }
-  return { changes: d.changes(), moved, names: added, problems };
+  return { changes: d.changes(), moved, names: added, groups: groups.held, problems };
 }
 
 /**
@@ -149,6 +167,7 @@ export function deprecatePlan(V, from, { into = "", status = "deprecated", reaso
   d.set(a.path, ft);
 
   const ups = ft.filter(([x, p, o]) => own(x) && p.v === SKOS("broader") && o.t === "iri").map(([, , o]) => o.v);
+  const groups = swapInGroups(V, d, from, into); // without a replacement it stays in them, and the checks say so
   const moved = [], kept = [];
   for (const [path, f] of V.files) {
     if (!f.triples.some(([s, , o]) => o.v === from && s.v !== from)) continue;
@@ -160,7 +179,7 @@ export function deprecatePlan(V, from, { into = "", status = "deprecated", reaso
     const out = [];
     for (const t of triples) {
       const [s, p, o] = t;
-      if (o.v !== from || s.v === from) { out.push(t); continue; }
+      if (o.v !== from || s.v === from || ofGroup(groups, path, t)) { out.push(t); continue; }
       if (into) {
         if (s.v === into) continue; // would point the replacement to itself
         const nt = [s, p, iri(into)];
@@ -183,7 +202,7 @@ export function deprecatePlan(V, from, { into = "", status = "deprecated", reaso
     }
     d.set(path, out);
   }
-  return { changes: d.changes(), moved, kept, problems };
+  return { changes: d.changes(), moved, kept, groups: groups.held, problems };
 }
 
 /** A term and its narrower terms in the same module, top first. */
