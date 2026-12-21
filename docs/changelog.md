@@ -21,6 +21,10 @@ when they do.
   by dragging or with Alt+↑/↓. A term's form has a *Groups* field; the table view adds the terms it shows to
   a group; the spreadsheet has a `groups` column. *Deprecate* and *Merge* put the replacement in the term's
   place in its groups, and *Change identifier* changes them too.
+- **Groups for other systems.** The term picker's `data-group="load-carriers"` offers only a group's terms
+  (with nothing typed, the down arrow lists them in order); the website has `api/groups.json`; the ontology
+  digest has `groups`, beside the entities, so a reader that doesn't know them skips them; `termloom mcp` has
+  `list_groups` and `get_group`, and `list_modules` says how many groups each module has.
 - **Connections picture: Always or On request.** A new choice under *Settings › Commonly used* in the
   editor. *On request* shows a **Show the picture** button on each page instead of the picture; the lists
   under it stay. It is kept in your browser, for you alone.

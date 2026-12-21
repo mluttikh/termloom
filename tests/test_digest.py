@@ -156,7 +156,7 @@ def test_one_entity_a_line_and_the_same_bytes_each_time(project, digest, tmp_pat
     assert json.loads(text) == digest
     lines = text.splitlines()
     assert lines[0].startswith('{"format": "ontology-digest/1"') and lines[1] == '"entities": ['
-    assert len(lines) == len(digest["entities"]) + 3  # head, the opening, each entity, the close
+    assert len(lines) == len(digest["entities"]) + len(digest["groups"]) + 5  # head, and each list: its opening, a line each, the close
     assert dumps(make(SiteBuilder(project, tmp_path))) == text
     assert [e["iri"] for e in digest["entities"]] == sorted(e["iri"] for e in digest["entities"])
 
@@ -195,3 +195,16 @@ def test_a_term_with_several_scope_notes_has_them_all(digest):
     assert parcel["scopes"] == {"en": [parcel["scope"]["en"], "Not for letters."]}
     assert "definitions" not in parcel  # one per language: no list
     assert "scopes" not in entity(digest, ACME + "pallet")
+
+
+def test_groups_are_beside_the_entities_with_their_members(digest):
+    """A reader that doesn't know groups skips them: they are in their own list, not entities of a new kind."""
+    assert not any(e["kind"] == "group" for e in digest["entities"])
+    groups = {g["id"]: g for g in digest["groups"]}
+    assert sorted(groups) == ["customer-tracking", "load-carriers", "warehouse-flow"]
+    assert groups["warehouse-flow"]["members"] == [ACME + x for x in ("receiving", "put-away", "picking", "packing", "dispatch")]
+    assert groups["warehouse-flow"]["ordered"] is True and groups["load-carriers"]["ordered"] is False
+    assert groups["load-carriers"]["members"] == sorted(groups["load-carriers"]["members"])
+    text = dumps(digest)
+    assert text.endswith("\n]}\n") and '"groups": [\n{"definition"' in text
+    assert json.loads(text) == digest

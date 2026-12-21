@@ -36,6 +36,7 @@ field, so the page doesn't wait for it.
 | --- | --- |
 | `data-termloom-picker="shipping,party"` | The modules to choose from, by identifier. Leave it empty for all. |
 | `data-under="shipping-unit"` | Only terms below this one (its identifier or IRI). |
+| `data-group="load-carriers"` | Only the terms of this [group of terms](../stewards/groups.md) (its identifier or IRI): the choices a system offers, kept in the vocabulary. With nothing typed, the down arrow lists them, an ordered group's in its order. The terms of a group inside it count too. |
 | `data-lang="nl"` | The language of the names shown. Without it, the page's `lang`, else the vocabulary's main language. A term with no name in that language shows its name in the main language. |
 | `data-store="id"` | Send the identifier (`id`) or the name (`name`) instead of the IRI. |
 | `data-retired` | Offer deprecated and withdrawn terms too. |
@@ -67,6 +68,9 @@ document.addEventListener("termloom-pick", (e) => console.log(e.detail.iri, e.de
 
 // The terms for a text, as the picker finds them.
 const terms = await termloom.find("pallet", { modules: ["shipping"] });
+
+// A group's terms, in its order: an empty text lists them all.
+const carriers = await termloom.find("", { group: "load-carriers" });
 
 // The name of a stored value, to show it elsewhere on a page.
 const name = await termloom.name("https://example.org/acme/def/pallet", { lang: "nl" });

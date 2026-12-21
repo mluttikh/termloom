@@ -14,9 +14,6 @@ calls both a *group*; the files and the technical details say `skos:Collection`.
 | A group | A choice or a purpose: the load carriers in a dropdown, the steps of a process, the terms of one screen or report. A term can be in many groups. |
 | A related term | One term that brings another to mind. |
 
-!!! note "Being built"
-    termloom shows, checks and edits groups; delivering them to systems (the term picker, the API,
-    `termloom mcp`) comes next.
 
 ## Make and change a group in the editor
 
@@ -97,3 +94,16 @@ Like a term, a group is the steward's of its module.
 
 A group that holds another group works: its page lists the inner group as *a group*, and the checks find
 loops. A group without an identifier of its own, inside another group, is kept but gets no page.
+
+## Use a group in other systems
+
+A group kept in the vocabulary is a choice list systems can share, so a dropdown, a code list and an
+assistant offer the same terms in the same order.
+
+- **The term picker**: `data-group="load-carriers"` on a field offers only that group's terms; with nothing
+  typed, the down arrow lists them, an ordered group's in its order ([The term picker](../engineers/term-picker.md)).
+- **The website's data**: `api/groups.json` has every group with its members, in order, each with its
+  identifier, name, module and status. `api/index.json` points to it.
+- **The ontology digest**: `groups` beside the entities, for tools that bind data to the vocabulary
+  ([Ontology digest](../../reference/ontology-digest.md)).
+- **AI assistants**: `termloom mcp` has `list_groups` and `get_group` ([AI assistants](../engineers/agents.md)).

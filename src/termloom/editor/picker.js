@@ -98,12 +98,15 @@ function candidates(ix, lang) {
  * The terms for what was typed, best first: [{iri, id, name, lang (of the name, when not `lang`), place,
  * definition, page, why, instead (the retired term it replaces, when found by that term's name)}].
  * Options: lang (the names to show), modules (ids; empty for all), under (an IRI or identifier: only
- * terms below it), retired (true: offer deprecated and withdrawn terms too), limit.
+ * terms below it), members (IRIs: only these, a group's terms), retired (true: offer deprecated and withdrawn
+ * terms too), limit.
  */
-export function pickerFind(ix, text, { lang = "", modules = [], under = "", retired: showRetired = false, limit = 10 } = {}) {
+export function pickerFind(ix, text, { lang = "", modules = [], under = "", members = null, retired: showRetired = false, limit = 10 } = {}) {
   const l = lang || ix.main;
   const top = under ? resolve(ix, under) : "";
-  const fits = (t) => (!modules.length || modules.includes(t.module)) && (!top || above(ix, t.iri).has(top));
+  const only = members ? new Set(members) : null;
+  const fits = (t) => (!modules.length || modules.includes(t.module)) && (!top || above(ix, t.iri).has(top))
+    && (!only || only.has(t.iri));
   const hits = rank(text, candidates(ix, l), (k) => nameIn(ix, ix.terms.get(k), l)[0], limit * 3 + 10);
   const out = [], seen = new Set();
   for (const h of hits) {
@@ -119,6 +122,45 @@ export function pickerFind(ix, text, { lang = "", modules = [], under = "", reti
     out.push(describe(ix, t, l, { why: instead ? "" : reason(h), instead }));
     if (out.length >= limit) break;
   }
+  return out;
+}
+
+/**
+ * A group's terms as the picker lists them before anything is typed: in the group's order (`members`, IRIs),
+ * those the index has, without retired ones unless asked for (one with a replacement in the group is left out:
+ * the replacement is there already).
+ */
+export function pickerList(ix, members, { lang = "", retired: showRetired = false, limit = 50 } = {}) {
+  const l = lang || ix.main;
+  const out = [];
+  for (const iri of members) {
+    const t = ix.terms.get(iri);
+    if (!t || (retired(t) && !showRetired)) continue;
+    out.push(describe(ix, t, l));
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * The terms of group `ref` (its identifier or IRI) in `groups` (api/groups.json's list), in its order, with
+ * the terms of the groups in it in their place; [] for no such group. Each term once.
+ */
+export function groupTerms(groups, ref) {
+  const r = String(ref || "").trim();
+  const byIri = new Map(groups.map((g) => [g.iri, g]));
+  const start = byIri.get(r) || groups.find((g) => g.id === r) || groups.find((g) => g.id === r.split(/[/#]/).pop());
+  if (!start) return null;
+  const out = [], seen = new Set();
+  const walk = (g) => {
+    if (seen.has(g.iri)) return;
+    seen.add(g.iri);
+    for (const m of g.members || []) {
+      if (m.kind === "group") { if (byIri.has(m.iri)) walk(byIri.get(m.iri)); }
+      else if (!out.some((x) => x.iri === m.iri)) out.push(m);
+    }
+  };
+  walk(start);
   return out;
 }
 

@@ -16,6 +16,9 @@ same bytes.
 Deprecated and withdrawn entities stay in it as long as their files do (deprecating keeps the file), with what
 replaced them and why, so a data model bound to one learns what to use instead.
 
+Groups of terms (groups.py) are in `groups`, beside the entities: each with its members, in its order when it
+has one, for a code list or a choice list made from a group (varda). A reader that doesn't know them skips them.
+
 Entities from outside the vocabulary are in it too, marked `external`: the few standard properties data binds to
 all the time (a name is rdfs:label, a code dcterms:identifier), so no ontology has to restate them, and the classes
 and properties of the external ontologies (external/) that the vocabulary's own entities refer to, such as the
@@ -224,7 +227,10 @@ def make(sb: SiteBuilder) -> dict:
     if systems:
         ontology["codeSystems"] = [{"iri": x.iri, "name": x.labels, **({"definition": x.definition} if x.definition else {}),
                                     **({"module": x.module} if x.module else {})} for x in systems]
-    return {"format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
+    out = {"format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
+    if sb.groups:  # since 0.8: a reader that doesn't know groups skips them
+        out["groups"] = [sb.group_record(x, full=False) for x in sb.groups]
+    return out
 
 
 def _outside(sb: SiteBuilder, own: list[dict]) -> list[dict]:
@@ -274,9 +280,13 @@ def _outside(sb: SiteBuilder, own: list[dict]) -> list[dict]:
 
 def dumps(digest: dict) -> str:
     """One entity a line, so a pinned digest diffs entity by entity."""
-    head = json.dumps({k: v for k, v in digest.items() if k != "entities"}, ensure_ascii=False, sort_keys=True)
-    lines = [json.dumps(e, ensure_ascii=False, sort_keys=True) for e in digest["entities"]]
-    return head[:-1] + ',\n"entities": [\n' + ",\n".join(lines) + "\n]}\n"
+    head = json.dumps({k: v for k, v in digest.items() if k not in ("entities", "groups")}, ensure_ascii=False, sort_keys=True)
+    out = head[:-1]
+    for key in ("entities", "groups"):
+        if key in digest:
+            lines = [json.dumps(e, ensure_ascii=False, sort_keys=True) for e in digest[key]]
+            out += f',\n"{key}": [\n' + ",\n".join(lines) + "\n]"
+    return out + "}\n"
 
 
 def write(sb: SiteBuilder, path: Path) -> Path:

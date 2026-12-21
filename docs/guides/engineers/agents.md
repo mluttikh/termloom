@@ -48,6 +48,8 @@ then: the server notices changed files and answers from them at the next questio
 | `search_terms` | Terms, classes, properties and individuals matching what was typed: names, other names, search-only names, identifiers and definitions, a typo allowed |
 | `get_term` | One entity as its page on the website has it, the names of what it refers to, and the tables, columns and codes that hold it |
 | `traverse` | What an entity is connected to, up to three steps out: broader, narrower, related, classes, superclasses, domains, ranges and more |
+| `list_groups` | The [groups of terms](../stewards/groups.md): what each is for, whether its order matters, how many members it has |
+| `get_group` | One group's members, with their names and status, in the group's order when it has one: the choices a system offers, the steps of a process |
 | `get_context_pack` | A module's context pack: what the assistant reads before it writes about the domain (see below) |
 | `validate_sparql` | Whether a query parses, whether every IRI of the vocabulary in it exists and is still in use, and whether its properties are used with the classes their domains and ranges allow |
 | `list_tables` | The tables of the data sources, with what a row of each is |

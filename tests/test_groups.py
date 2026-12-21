@@ -120,3 +120,19 @@ def test_tidy_moves_a_group_into_its_modules_groups_folder(tmp_path):
     (root / "vocab/shipping/_groups/load-carriers.ttl").rename(root / "vocab/shipping/load-carriers.ttl")
     moves = [(str(m.source.relative_to(root)), str(m.target.relative_to(root))) for m in plan(load_config(root)).moves]
     assert moves == [("vocab/shipping/load-carriers.ttl", "vocab/shipping/_groups/load-carriers.ttl")]
+
+
+def test_systems_get_the_groups_with_their_members_in_order(site):
+    """api/groups.json (listed in api/index.json) and the picker page's data-group."""
+    index = json.loads((site / "api" / "index.json").read_text())
+    data = json.loads((site / index["groups"]).read_text())["groups"]
+    assert [g["id"] for g in data] == ["customer-tracking", "load-carriers", "warehouse-flow"]
+    flow = next(g for g in data if g["id"] == "warehouse-flow")
+    assert flow["ordered"] and flow["module"] == "warehousing" and flow["page"] == "g/warehouse-flow.html"
+    assert [m["id"] for m in flow["members"]] == ["receiving", "put-away", "picking", "packing", "dispatch"]
+    assert flow["members"][0] == {"iri": ACME + "receiving", "id": "receiving", "kind": "term", "name": "Receiving",
+                                  "module": "warehousing", "status": "approved"}
+    assert flow["name"] == {"en": "Warehouse flow", "nl": "Magazijnstroom"}
+    assert not next(g for g in data if g["id"] == "load-carriers")["ordered"]
+    page = (site / "picker.html").read_text()
+    assert 'data-group="customer-tracking"' in page and 'href="api/groups.json"' in page

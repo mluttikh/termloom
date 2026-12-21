@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickerIndex, pickerFind, resolve, above } from "../../src/termloom/editor/picker.js";
+import { pickerIndex, pickerFind, pickerList, groupTerms, resolve, above } from "../../src/termloom/editor/picker.js";
 
 const B = "https://example.org/t/";
 const term = (id, name, more = {}) => ({ iri: B + id, id, name, page: `c/${id}.html`, status: "approved", ...more });
@@ -64,4 +64,23 @@ test("the picker finds a term by a search-only name, in any language, and says s
   assert.deepEqual(pickerFind(ix, "palet").map((t) => [t.name, t.why]), [["Pallet", "search-only name: palet"]]);
   assert.deepEqual(pickerFind(ix, "palletje").map((t) => [t.name, t.why]), [["Pallet", "search-only name: palletje"]]);
   assert.equal(pickerFind(ix, "skid")[0].why, "other name: skid");
+});
+
+test("a group's terms: in its order, a group inside it in its place, retired ones left out", () => {
+  const ix = pickerIndex(files);
+  const m = (id, kind = "term") => ({ iri: B + id, id, kind });
+  const groups = [
+    { iri: B + "carriers", id: "carriers", members: [m("pallet"), m("boxes", "group"), m("container"), m("pallet")] },
+    { iri: B + "boxes", id: "boxes", members: [m("crate"), m("euro-pallet"), m("carriers", "group")] },
+  ];
+  const order = groupTerms(groups, "carriers").map((x) => x.id);
+  assert.deepEqual(order, ["pallet", "crate", "euro-pallet", "container"], "each once, a loop stopped");
+  assert.deepEqual(groupTerms(groups, B + "boxes").map((x) => x.id), ["crate", "euro-pallet", "pallet", "container"]);
+  assert.equal(groupTerms(groups, "loading-docks"), null);
+  const members = groupTerms(groups, "carriers").map((x) => x.iri);
+  assert.deepEqual(pickerList(ix, members).map((t) => t.name), ["Pallet", "Euro pallet"], "crate withdrawn, container deprecated");
+  assert.deepEqual(pickerList(ix, members, { retired: true }).map((t) => t.name), ["Pallet", "Crate", "Euro pallet", "Container"]);
+  assert.deepEqual(pickerFind(ix, "pallet", { members }).map((t) => t.name), ["Pallet", "Euro pallet"]);
+  assert.deepEqual(pickerFind(ix, "container", { members }), [], "its replacement isn't in the group");
+  assert.deepEqual(pickerFind(ix, "carrier", { members }), []);
 });

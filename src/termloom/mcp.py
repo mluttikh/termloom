@@ -10,6 +10,8 @@ the site see one vocabulary.
     search_terms      entities matching what someone typed: names, other names, identifiers, definitions
     get_term          one entity as its page has it, the names of what it refers to, and where data holds it
     traverse          what an entity is connected to, a few steps out
+    list_groups       the groups of terms (skos:Collection): what each is for, and how many members it has
+    get_group         one group's members, in its order when it has one
     get_context_pack  a module in words, within a size budget: for an agent to read before it writes
     validate_sparql   a query parsed, and every IRI in it checked against the vocabulary
     list_tables       the data sources' tables (the pinned binding manifests, data.py)
@@ -81,6 +83,7 @@ class Vocabulary:
     prefixes: dict = field(default_factory=dict)  # the project's, as its files declare them
     packs: dict = field(default_factory=dict)  # (module, statuses, size) -> [Pack]: made once per version
     guidance: dict = field(default_factory=dict)  # module id -> its guidance (guidance.py)
+    groups: list = field(default_factory=list)  # each group of terms as api/groups.json has it (site.group_record)
     articles: int = 0  # how many articles the project has
     article_site: Any = None  # article_site.ArticleSite, when it has some
     stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
@@ -110,6 +113,7 @@ class Vocabulary:
         out = cls(config=config, site=public_url(config) if config.site_url or config.github.enabled else "",
                   articles=len(sb.articles.articles), article_site=sb.articles or None)
         out.items = {str(k): v for k, v in {**views, **onto}.items()}
+        out.groups = [sb.group_record(x) for x in sb.groups]
         out.graph = project.data
         out.prefixes = dict(project.prefixes)
         from . import engine
@@ -129,6 +133,7 @@ class Vocabulary:
                 text = ""  # what reads like an instruction to an assistant is withheld (validate: an error)
             if text:
                 out.guidance[m.id] = text
+            count["groups"] = sum(1 for x in out.groups if x.get("module") == m.id)
             out.modules.append({"id": m.id, "title": m.title, "description": getattr(m, "description", "") or "",
                                 "stage": getattr(m, "stage", "") or "", **count,
                                 **({"covers": section(text, "Covers")} if section(text, "Covers") else {}),
@@ -163,6 +168,11 @@ class Vocabulary:
             self.packs[key] = project_packs(self.config, entities, names, self.prefixes, module, statuses, size,
                                             guidance=self.guidance, articles=articles)
         return self.packs[key]
+
+
+def text_in(texts: dict, lang: str) -> str:
+    """A text in `lang`, else without a language, else any."""
+    return texts.get(lang) or texts.get("") or next(iter(texts.values()), "")
 
 
 def standard_names() -> dict[str, str]:
@@ -240,6 +250,21 @@ TOOLS: list[dict] = [
                        "description": "Only these relations, e.g. ['broader', 'narrower'] (all by default)"},
          "depth": {"type": "integer", "minimum": 1, "maximum": MAX_DEPTH, "description": "Steps out (default 1)"},
      }, "required": ["term"]}},
+    {"name": "list_groups",
+     "description": "The groups of terms: terms picked from any level and module for a purpose, such as the "
+                    "choices a system offers (the load carriers a warehouse system lists) or the steps of a process "
+                    "in order. Each with what it is for and how many members it has. Being in a group says nothing "
+                    "about what a term means: for that, read the term.",
+     "inputSchema": {"type": "object", "properties": {
+         "module": {"type": "string", "description": "Only the groups this module looks after (its id)"},
+     }}},
+    {"name": "get_group",
+     "description": "One group of terms: its name, what it is for, whether its order matters, and its members (terms, "
+                    "or other groups) with their names and status, in the group's order when it has one. Use it for "
+                    "the choices to offer or the steps to follow; read a member with get_term.",
+     "inputSchema": {"type": "object", "properties": {
+         "group": {"type": "string", "description": "Its identifier, IRI or exact name"},
+     }, "required": ["group"]}},
     {"name": "get_context_pack",
      "description": "A module's approved vocabulary, compact: its guidance (what it covers, defaults, what to "
                     "ask first, common mistakes), the questions it answers (with how else people ask "
@@ -606,6 +631,51 @@ class Server:
         return {"from": start, "name": names.get(start, start), "edges": edges,
                 **({"truncated": f"Only the first {MAX_EDGES} connections: ask with fewer relations or less depth."}
                    if cut else {})}
+
+    def tool_list_groups(self, module: str = "") -> dict:
+        v = self.current()
+        lang = self.config.default_language
+        if module and module not in {m["id"] for m in v.modules}:
+            raise ToolError(f"There is no module '{module}'. Modules: {', '.join(x['id'] for x in v.modules)}.")
+        out = []
+        for g in v.groups:
+            if module and g.get("module") != module:
+                continue
+            item = {"iri": g["iri"], "id": g["id"], "name": text_in(g["name"], lang), "module": g.get("module"),
+                    "ordered": g["ordered"], "members": len(g["members"])}
+            if g.get("definition"):
+                item["definition"] = text_in(g["definition"], lang)
+            if g.get("status") and g["status"] not in SERVED:
+                item["status"] = g["status"]
+            out.append(item)
+        out.sort(key=lambda x: x["name"].casefold())
+        return {"groups": out, **({} if out else {"hint": "This vocabulary has no groups of terms" +
+                                                           (" in that module." if module else ".")})}
+
+    def tool_get_group(self, group: str) -> dict:
+        v = self.current()
+        r = str(group).strip()
+        found = next((g for g in v.groups if r in (g["iri"], g["id"])), None) or \
+            next((g for g in v.groups if any(n.casefold() == r.casefold() for n in g["name"].values())), None)
+        if found is None:
+            known = ", ".join(f"{text_in(g['name'], self.config.default_language)} ({g['id']})" for g in v.groups)
+            raise ToolError(f"There is no group of terms '{group}'." + (f" Groups: {known}." if known else
+                                                                         " This vocabulary has none."))
+        out = {**found, "page": v.url(found["page"])}
+        members = []
+        for m in found["members"]:
+            item = dict(m)
+            note = self.notice(m.get("status") or "")
+            if note:
+                item["notice"] = note
+            members.append(item)
+        out["members"] = members
+        out["order"] = ("The members are in the group's order: keep it (steps, stages, a list shown in this order)."
+                        if found["ordered"] else "The order of the members doesn't matter.")
+        note = self.notice(found.get("status") or "")
+        if note:
+            out["notice"] = note
+        return out
 
     def tool_get_context_pack(self, module: str, part: str = "", max_chars: int | None = None,
                               include_drafts: bool = False) -> dict:

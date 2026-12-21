@@ -33,11 +33,13 @@
     <ul class="plain small">{% for m in modules %}<li><code>{{ m.id }}</code> {{ m.title }}</li>{% endfor %}</ul>
     {% if modules|length > 6 %}</details>{% endif %}</td></tr>
   <tr><td><code>data-under="…"</code></td><td>Only terms below this one: its identifier, as in its page's address.</td></tr>
+  {% if groups %}<tr><td><code>data-group="{{ groups[0].slug }}"</code></td><td>Only the terms of this group of terms, by identifier. With nothing typed, the down arrow lists them{% if groups|selectattr('ordered')|list %}, an ordered group's in its order{% endif %}.
+    <ul class="plain small">{% for x in groups %}<li><code>{{ x.slug }}</code> <a href="{{ root }}{{ x.url }}">{{ x.label }}</a></li>{% endfor %}</ul></td></tr>{% endif %}
   <tr><td><code>data-lang="{{ cfg.languages[-1] }}"</code></td><td>The language of the names shown ({{ cfg.languages|join(", ") }}). Without it, the page's language.</td></tr>
   <tr><td><code>data-store="id"</code></td><td>Send the identifier (<code>id</code>) or the name (<code>name</code>) instead of the IRI.</td></tr>
   <tr><td><code>data-retired</code></td><td>Offer deprecated and withdrawn terms too. Without it, typing one offers the term that replaces it.</td></tr>
   <tr><td><code>value="…"</code></td><td>A term chosen already (its IRI or identifier): shown by its name.</td></tr>
 </table>
 <p>When someone chooses a term, the field fires a <code>termloom-pick</code> event with the term (its <code>iri</code>, <code>id</code>, <code>name</code>, <code>definition</code> and <code>page</code>). From a script, <code>termloom.picker(input, options)</code> makes a field a picker, and <code>termloom.find(text, options)</code> gives the terms for a text.</p>
-<p>The terms are also plain JSON, for other tools: <a href="{{ root }}api/index.json">api/index.json</a> lists each module's file.</p>
+<p>The terms are also plain JSON, for other tools: <a href="{{ root }}api/index.json">api/index.json</a> lists each module's file{% if groups %}, and <a href="{{ root }}api/groups.json">api/groups.json</a> has the groups of terms with their members{% endif %}.</p>
 {% endblock %}

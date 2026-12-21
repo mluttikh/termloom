@@ -14,6 +14,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 - An entity's page is `ontology.site` followed by its `page`.
 - A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`; one whose identifier was changed has `renamed`.
 - An entity marked `external` isn't the vocabulary's own: a standard property data binds to (`rdfs:label`, `skos:notation`, `dcterms:identifier` and a few more, in every digest), or a class or property of an external ontology the vocabulary builds on. It has no page.
+- A group of terms is in `groups`, not in `entities`: its members are the IRIs of terms (or other groups), in the group's order when `ordered` is true. A reader that doesn't know groups skips them.
 
 ## The file
 
@@ -22,6 +23,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 | `format` | yes | The format and its major version. |
 | `ontology` | yes | The ontology the entities belong to. |
 | `entities` | yes | Every term, class, property and individual, sorted by IRI. Deprecated and withdrawn ones stay, with their replacement. |
+| `groups` |  | The groups of terms (skos:Collection and skos:OrderedCollection), sorted by IRI: terms picked from any level and module for a purpose, such as the choices a system offers or the steps of a process. Absent when there are none. Since termloom 0.8. |
 
 ## `ontology`
 
@@ -73,9 +75,23 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `inverse` |  | A property's inverses, either way round. |
 | `types` |  | The classes an individual is a member of. |
 
+## Each group
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `iri` | yes | Its IRI. |
+| `id` | yes | Its identifier. |
+| `module` |  | The id of the module that looks after it. |
+| `name` | yes | Its name, by language. |
+| `definition` |  | What its members have in common, or what it is for, by language. |
+| `status` |  | Where it is in its life, when the project records one. |
+| `ordered` | yes | Whether its members are in an order that matters (skos:OrderedCollection): steps, stages, a list shown in a fixed order. |
+| `members` | yes | Its members' IRIs: terms, or other groups. In its order when ordered; else sorted. |
+| `page` | yes | Its page, relative to ontology.site. |
+
 ## Example
 
-Five entities of the example project's digest (prefixes and modules left out):
+Five entities and a group of the example project's digest (prefixes and modules left out):
 
 ```json
 {
@@ -191,6 +207,29 @@ Five entities of the example project's digest (prefixes and modules left out):
   }
  ],
  "format": "ontology-digest/1",
+ "groups": [
+  {
+   "definition": {
+    "en": "The steps an order goes through in a warehouse, in the order they happen."
+   },
+   "id": "warehouse-flow",
+   "iri": "https://example.org/acme/def/warehouse-flow",
+   "members": [
+    "https://example.org/acme/def/receiving",
+    "https://example.org/acme/def/put-away",
+    "https://example.org/acme/def/picking",
+    "https://example.org/acme/def/packing",
+    "https://example.org/acme/def/dispatch"
+   ],
+   "module": "warehousing",
+   "name": {
+    "en": "Warehouse flow",
+    "nl": "Magazijnstroom"
+   },
+   "ordered": true,
+   "page": "g/warehouse-flow.html"
+  }
+ ],
  "ontology": {
   "codeSystems": [
    {

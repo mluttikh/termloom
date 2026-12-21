@@ -306,7 +306,7 @@ def digest() -> str:
               ("Shipment", "hasShipper", "grossWeight", "road-transport", "package-unit")]
     sample = {"format": example["format"],
               "ontology": {k: v for k, v in example["ontology"].items() if k not in ("prefixes", "modules")},
-              "entities": picked}
+              "entities": picked, "groups": [g for g in example.get("groups", []) if g["id"] == "warehouse-flow"]}
     lines = [header("src/termloom/schemas/ontology-digest-1.schema.json") + "# Ontology digest", "",
              cell(sentence(schema["description"])), "",
              "The format is described by a JSON Schema: "
@@ -321,13 +321,17 @@ def digest() -> str:
              "- A deprecated or withdrawn entity says what to use instead in `replacedBy`, and why in `why`; one whose identifier was changed has `renamed`.",
              "- An entity marked `external` isn't the vocabulary's own: a standard property data binds to (`rdfs:label`, "
              "`skos:notation`, `dcterms:identifier` and a few more, in every digest), or a class or property of an "
-             "external ontology the vocabulary builds on. It has no page.", "",
+             "external ontology the vocabulary builds on. It has no page.",
+             "- A group of terms is in `groups`, not in `entities`: its members are the IRIs of terms (or other "
+             "groups), in the group's order when `ordered` is true. A reader that doesn't know groups skips them.", "",
              "## The file", "", *rows(schema["properties"], schema["required"]), "",
              "## `ontology`", "", *rows(onto["properties"], onto["required"]), "",
              "## Each entity", "",
              "Fields that don't apply to an entity's kind, or that it has no value for, are left out.", "",
              *rows(entity["properties"], entity["required"]), "",
-             "## Example", "", "Five entities of the example project's digest (prefixes and modules left out):", "",
+             "## Each group", "",
+             *rows(schema["properties"]["groups"]["items"]["properties"], schema["properties"]["groups"]["items"]["required"]), "",
+             "## Example", "", "Five entities and a group of the example project's digest (prefixes and modules left out):", "",
              "```json", json.dumps(sample, ensure_ascii=False, indent=1, sort_keys=True), "```"]
     return "\n".join(lines)
 

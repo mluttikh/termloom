@@ -52,6 +52,25 @@
       "type": "array",
       "description": "Every term, class, property and individual, sorted by IRI. Deprecated and withdrawn ones stay, with their replacement.",
       "items": {"$ref": "#/$defs/entity"}
+    },
+    "groups": {
+      "type": "array",
+      "description": "The groups of terms (skos:Collection and skos:OrderedCollection), sorted by IRI: terms picked from any level and module for a purpose, such as the choices a system offers or the steps of a process. Absent when there are none. Since termloom 0.8.",
+      "items": {
+        "type": "object",
+        "required": ["iri", "id", "name", "ordered", "members", "page"],
+        "properties": {
+          "iri": {"type": "string", "description": "Its IRI."},
+          "id": {"type": "string", "description": "Its identifier."},
+          "module": {"type": "string", "description": "The id of the module that looks after it."},
+          "name": {"$ref": "#/$defs/texts", "description": "Its name, by language."},
+          "definition": {"$ref": "#/$defs/texts", "description": "What its members have in common, or what it is for, by language."},
+          "status": {"enum": ["draft", "approved", "deprecated", "withdrawn"], "description": "Where it is in its life, when the project records one."},
+          "ordered": {"type": "boolean", "description": "Whether its members are in an order that matters (skos:OrderedCollection): steps, stages, a list shown in a fixed order."},
+          "members": {"type": "array", "items": {"type": "string"}, "description": "Its members' IRIs: terms, or other groups. In its order when ordered; else sorted."},
+          "page": {"type": "string", "description": "Its page, relative to ontology.site."}
+        }
+      }
     }
   },
   "$defs": {

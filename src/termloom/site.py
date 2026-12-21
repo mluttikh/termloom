@@ -434,6 +434,43 @@ class SiteBuilder:
             ordered=x.ordered, count=len(x.members), status=status_of(self.g, x.iri),
             file=str(file.relative_to(self.cfg.root)) if file else "")
 
+    def group_record(self, x, full: bool = True) -> dict:
+        """A group as data, for api/groups.json (`full`: each member with its identifier, name, kind, module and
+        status) and the digest (members as IRIs). Members are in the group's order, or sorted by IRI."""
+        from .digest import _texts
+
+        file = self.p.file_of(x.iri)
+        module = self.cfg.module_for_path(file) if file else None
+        out: dict = {"iri": str(x.iri), "id": self.group_slugs[x.iri]}
+        if module:
+            out["module"] = module.id
+        out["name"] = _texts(self.g, x.iri, SKOS.prefLabel) or {self.cfg.default_language: self.p.label(x.iri)}
+        definition = _texts(self.g, x.iri, SKOS.definition)
+        if definition:
+            out["definition"] = definition
+        status = status_of(self.g, x.iri)
+        if status:
+            out["status"] = status
+        out["ordered"] = x.ordered
+        if not full:
+            out["members"] = [str(m) for m in x.members]
+        else:
+            out["members"] = []
+            for m in x.members:
+                kind = "term" if m in self.slugs else "group" if m in self.group_slugs else ""
+                if not kind:
+                    continue  # not of this vocabulary: the checks say so
+                e = {"iri": str(m), "id": self.slugs[m] if kind == "term" else self.group_slugs[m], "kind": kind,
+                     "name": self.p.label(m)}
+                where = self.module_of(m) if kind == "term" else None
+                if where:
+                    e["module"] = where.id
+                if s := status_of(self.g, m):
+                    e["status"] = s
+                out["members"].append(e)
+        out["page"] = f"g/{self.group_slugs[x.iri]}.html"
+        return out
+
     # -- the ontology: classes and properties ------------------------------------
     def onto_label(self, node) -> str:
         from .ontology import label
@@ -898,7 +935,7 @@ class SiteBuilder:
         self.write_trees(views, onto)
         self.write_suggest_script()
         picker = self.write_picker(views)
-        self.render("picker.html", "picker.html", modules=self.cfg.modules,
+        self.render("picker.html", "picker.html", modules=self.cfg.modules, groups=sorted(groups.values(), key=lambda v: v.label.casefold()),
                     site_url=(self.cfg.site_url.rstrip("/") + "/") if self.cfg.site_url else "https://<this website>/")
         if self.cfg.site_network:
             self.write_network_page()
@@ -1255,8 +1292,12 @@ class SiteBuilder:
         api = self.out / "api" / "m"
         shutil.rmtree(api, ignore_errors=True)  # a module that is gone: its file too
         api.mkdir(parents=True, exist_ok=True)
+        records = [self.group_record(x) for x in self.groups]  # every group, its members in order: for systems
+        (self.out / "api" / "groups.json").write_text(json.dumps({"groups": records}, ensure_ascii=False, indent=1) + "\n",
+                                                     encoding="utf-8")
         index = {"title": self.cfg.title, "description": self.cfg.description or None, "version": self.cfg.version or None,
-                 "site": site or None, "modules": [], "downloads": [f"downloads/{d['name']}" for d in downloads],
+                 "site": site or None, "modules": [], "groups": "api/groups.json",
+                 "downloads": [f"downloads/{d['name']}" for d in downloads],
                  "llms": "llms.txt", "digest": "api/digest.json", "readiness": "api/readiness.json",
                  "packs": [f"packs/{p.name}.json" for p in packs or []]}
         if picker:
