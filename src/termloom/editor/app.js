@@ -975,7 +975,7 @@ function route() {
   lastHash = hash;
   $("#ed-sb-save").textContent = "";
   queueMicrotask(statusChecks); // once the page has set the module
-  if (!/(?:^|&)(?:term|class|individual)=/.test(hash)) renderInspector(null);
+  if (!/(?:^|&)(?:term|group|class|individual)=/.test(hash)) renderInspector(null);
   // key=value pairs; a bare key ("&edit") has the value "".
   const params = Object.fromEntries(hash.split("&").filter(Boolean).map((kv) => { const [k, v = ""] = kv.split("=").map(decodeURIComponent); return [k, v]; }));
   editor = null;
@@ -994,7 +994,7 @@ function route() {
     renderTree();
     return openArticle(params.article);
   }
-  if (onto || params.term || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
+  if (onto || params.term || params.group || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return renderOntoWelcome(params.onto); }
   if (params.map !== undefined) { if (params.map) setModule(params.map); return renderMap(params.map, params.classes !== undefined ? "classes" : "terms"); }
@@ -1018,6 +1018,12 @@ function route() {
   if (params.newindividual) {
     setModule(params.newindividual);
     return openNewItem(params.newindividual, "individual", { type: params.type ? S.ontologyNs + params.type : "" });
+  }
+  if (params.group) { // a group of terms (skos:Collection): its page
+    const x = V.groups.get(S.baseIri + params.group) || V.groups.get(params.group);
+    if (x && x.module) setModule(x.module);
+    if (!x) return renderMessage("Group not found", `There is no group "${params.group}".`);
+    return renderPage(x.iri);
   }
   if (params.term) {
     const t = V.terms.get(S.baseIri + params.term) || V.terms.get(params.term);
@@ -1072,6 +1078,7 @@ function modeOf(params) {
 /** The address of an entity's page in the editor (without a mode: the person's choice applies). */
 function pageHash(v) {
   if (V.terms.has(v)) return `term=${encodeURIComponent(V.terms.get(v).id)}`;
+  if (V.groups.has(v)) return `group=${encodeURIComponent(V.groups.get(v).id)}`;
   const item = O.items.get(v);
   return item ? `${item.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(item.id)}` : "";
 }
@@ -1085,11 +1092,11 @@ function renderPage(v) {
   renderTree();
   const d = entity(V, O, v, { provenance, editorial: true }); // editors read their notes here; the website doesn't show them
   const kind = d.kind;
-  const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
+  const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : kind === "group" ? false : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
   const article = h("div", { class: "ed-page" });
   article.innerHTML = pageHtml(d, {
     ...pageCtx(),
-    moduleHref: (m) => `#${kind === "term" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
+    moduleHref: (m) => `#${kind === "term" || kind === "group" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
     history: null, file: d.path, source: V.files.get(d.path)?.text || "",
     slots: { connections: '<div class="lens-slot"></div>' },
     articles: articleSection(v),
@@ -1101,7 +1108,7 @@ function renderPage(v) {
   else if (lens) slot.replaceWith(lens);
   else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
-  const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : "o"}/${encodeURIComponent(d.id)}.html`;
+  const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : kind === "group" ? "g" : "o"}/${encodeURIComponent(d.id)}.html`;
   const bar = h("div", { class: "ed-page-bar" },
     editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: (e) => { slowWay(e, "edit"); go(`${pageHash(v)}&edit`); } }, icon("pencil"), "Edit") : null,
     moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))] : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
@@ -1565,7 +1572,19 @@ function renderModule(id) {
   });
   parts.push(sheetSection(id), patternSection(id));
   parts.splice(3, 0, guidanceSection(id));
+  const groups = groupsSection(id);
+  if (groups) parts.splice(4, 0, groups);
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" }, ...parts));
+}
+
+/** The module's groups of terms (groups.js): each with how many members, and whether in order; read here,
+ * edited in their files (the group form comes next). */
+function groupsSection(id) {
+  const mine = V.groupList(id);
+  if (!mine.length) return null;
+  return h("section", { class: "ed-section" }, h("h2", {}, "Groups of terms"),
+    h("ul", {}, mine.map((x) => h("li", {}, h("a", { href: `#group=${encodeURIComponent(x.id)}` }, x.labels[S.defaultLanguage] || Object.values(x.labels)[0] || x.id),
+      h("span", { class: "muted small" }, ` ${x.members.length} term${x.members.length === 1 ? "" : "s"}${x.ordered ? ", in order" : ""}`)))));
 }
 
 /** A module's guidance (cmns-av:usageNote on its scheme): what holds across its terms, for people and AI

@@ -12,6 +12,7 @@ import { writingProblems } from "./writing.js";
 import { ALLOWED } from "./aiready.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { termRules } from "./termrules.js";
+import { GROUP, ORDERED_GROUP, MEMBER, MEMBER_LIST, describeGroup } from "./groups.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDF_TYPE = NS.rdf + "type";
@@ -173,6 +174,8 @@ export class Vocabulary {
     this.termNames = new Lookup(); // module, language and lower-case name -> iris
     this.sortedKids = new Map(); // iri -> narrower iris by name, kept until one of them changes
     this.rootsOf = new Map(); // module -> top terms, kept until a term changes
+    this.groups = new Map(); // iri -> {iri, id, path, module, labels, definition, ordered, members, status, editable}: groups.js
+    this.groupFiles = new Map(); // iri -> paths of the files that say it is a group
     for (const [path, f] of this.files) this.patch(path, [], f.triples);
     if (this.ontology) this.ontology.reindex();
   }
@@ -192,6 +195,50 @@ export class Vocabulary {
       this.conceptFiles.get(s).add(path);
     }
     for (const s of new Set([...was, ...is])) this.refreshTerm(s);
+    // Groups (skos:Collection): what each file says is one, as terms.
+    const groups = (triples) => new Set(triples.filter(([s, p, o]) => s.t === "iri" && ((p.v === RDF_TYPE && (o.v === GROUP || o.v === ORDERED_GROUP))
+      || p.v === MEMBER || p.v === MEMBER_LIST)).map(([s]) => s.v));
+    const gWas = groups(before), gIs = groups(after);
+    for (const s of gWas) {
+      if (gIs.has(s)) continue;
+      const paths = this.groupFiles.get(s);
+      paths.delete(path);
+      if (!paths.size) this.groupFiles.delete(s);
+    }
+    for (const s of gIs) (this.groupFiles.get(s) || this.groupFiles.set(s, new Set()).get(s)).add(path);
+    for (const s of new Set([...gWas, ...gIs])) this.refreshGroup(s);
+  }
+
+  /** Describe group `s` again from the last file that says it is one (or forget it). Its members as that file
+   * says them; the pages read them from the whole store (groups.js groupIndex). */
+  refreshGroup(s) {
+    const paths = [...(this.groupFiles.get(s) || [])];
+    if (!paths.length) { this.groups.delete(s); return; }
+    const path = paths.reduce((a, b) => (this.order.get(b) > this.order.get(a) ? b : a));
+    const f = this.files.get(path);
+    const module = this.moduleOfPath(path);
+    const mine = new Graph(f.triples);
+    const subject = iri(s);
+    const texts = (p) => mine.objects(subject, p).filter((o) => o.t === "lit");
+    const d = describeGroup(mine, subject);
+    this.groups.set(s, {
+      iri: s,
+      id: s.startsWith(this.s.baseIri) ? s.slice(this.s.baseIri.length) : s,
+      path,
+      module: module ? module.id : "",
+      labels: firstByLanguage(texts(SKOS("prefLabel"))),
+      definition: firstByLanguage(texts(SKOS("definition")))[this.s.defaultLanguage] || "",
+      ordered: d.ordered,
+      members: d.members,
+      status: this.statusByIri[mine.objects(subject, STATUS).filter((o) => o.t === "iri").map((o) => o.v)[0]] || "",
+      editable: !f.error,
+    });
+  }
+
+  /** The groups, by name: [group]. */
+  groupList(moduleId = null) {
+    const name = (x) => (x.labels[this.s.defaultLanguage] || Object.values(x.labels)[0] || x.id).toLowerCase();
+    return [...this.groups.values()].filter((x) => moduleId === null || x.module === moduleId).sort((a, b) => compareStrings(name(a), name(b)));
   }
 
   /** The key of a term's name in a module and a language, for finding terms with the same name. */

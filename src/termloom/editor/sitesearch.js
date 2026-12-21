@@ -7,7 +7,7 @@
 // also from a site opened from disk):
 //   manifest   {chunk, names: {split, pages}, defs: {split, pages}}
 //   e/<n>      the entries n*chunk ... as [name, url, what, status, definition (cut short), group, where,
-//              module]: group is term, ontology, data or article; where the broader names, top first
+//              module]: group is term, group (of terms), ontology, data or article; where the broader names, top first
 //   n/<key>    candidates whose names have a word starting with <key>: [id, name, other names...], and
 //              after a null their search-only names, if any (found by, never shown)
 //   d/<key>    words of definitions starting with <key>: {word: [ids]}
@@ -74,7 +74,7 @@ function shard(byWord, max, shape, size) {
 
 /**
  * The search files for `entries` ([{l: name, o: names in other languages, s: other names, h: search-only
- * names, d: definition, u: url, m: what (module, kind), x: status, g: group (term, ontology, data, article), w: where it
+ * names, d: definition, u: url, m: what (module, kind), x: status, g: group (term, group, ontology, data, article), w: where it
  * sits (its broader names, top first, " › " between), md: its module}]): {path: text}. Their ids are in the Finder's order within a tier:
  * shorter names first, then by name; so ids alone order the hits of a tier.
  */

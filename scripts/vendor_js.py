@@ -69,8 +69,8 @@ ICONS = {
         "pencil", "external-link", "download", "upload",
         # a term's status
         "circle-check", "circle-dashed", "archive", "ban",
-        # what a page is about: a term, a class, an individual, a relationship, a value, an annotation
-        "tag", "box", "circle-dot", "arrow-right-left", "type", "sticky-note",
+        # what a page is about: a term, a group of terms, a class, an individual, a relationship, a value, an annotation
+        "tag", "layers", "box", "circle-dot", "arrow-right-left", "type", "sticky-note",
         # the website's colour choice
         "monitor", "sun", "moon",
     ],

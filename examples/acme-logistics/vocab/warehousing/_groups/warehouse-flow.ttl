@@ -1,0 +1,9 @@
+@prefix acme: <https://example.org/acme/def/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+acme:warehouse-flow
+    a skos:OrderedCollection ;
+    skos:prefLabel "Warehouse flow"@en,
+        "Magazijnstroom"@nl ;
+    skos:definition "The steps an order goes through in a warehouse, in the order they happen."@en ;
+    skos:memberList ( acme:receiving acme:put-away acme:picking acme:packing acme:dispatch ) .

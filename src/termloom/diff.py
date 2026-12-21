@@ -43,6 +43,8 @@ FIELD_NAMES = {
     RDFS.isDefinedBy: "module",
     DCTERMS.subject: "models the term",
     RDF.type: "type",
+    SKOS.member: "member",
+    SKOS.memberList: "order",
 }
 
 
@@ -62,12 +64,18 @@ def _snapshot(project: LoadedProject) -> dict[URIRef, dict]:
     """Every named resource's statements. Blank nodes (restrictions) are compared as words."""
     from .ontology import describe
 
+    from .groups import listed
+
     snap: dict[URIRef, dict] = {}
     lang = project.config.default_language
     for s, p, o in project.data:
         if not isinstance(s, URIRef):
             continue
-        if isinstance(o, BNode):
+        if p == SKOS.memberList:  # an ordered group: its order in words; each item is a member too (S36)
+            items = listed(project.data, s)
+            o = Expression(", ".join(project.label(x) for x in items))
+            snap.setdefault(s, {}).setdefault(SKOS.member, set()).update(x for x in items if not isinstance(x, BNode))
+        elif isinstance(o, BNode):
             o = Expression(describe(project.data, o, lang, name=project.label))
         snap.setdefault(s, {}).setdefault(p, set()).add(o)
     return snap
@@ -140,6 +148,10 @@ def _entity(project: LoadedProject, s) -> str:
         return "module"
     if SKOS.Concept in types:
         return "term"
+    from .groups import is_group
+
+    if is_group(project.data, s):
+        return "group"
     if is_class(project.data, s):
         return "class"
     if property_kind(project.data, s):

@@ -16,7 +16,7 @@ export function writable(V, path) {
   const m = V.moduleOfPath(path);
   if (!m || !path.endsWith(".ttl")) return false;
   const parts = path.slice(m.path.length + 1).split("/");
-  return !parts[0].startsWith("_") || (["_ontology", "_individuals"].includes(parts[0]) && parts.length === 2) || (parts.length === 1 && parts[0] === "_ontology.ttl");
+  return !parts[0].startsWith("_") || (["_ontology", "_individuals", "_groups"].includes(parts[0]) && parts.length === 2) || (parts.length === 1 && parts[0] === "_ontology.ttl");
 }
 
 /** The files being changed: read from V the first time, then kept here. */

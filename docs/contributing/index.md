@@ -366,6 +366,7 @@ buttons, headings, messages and the guides; `tests/test_words.py` fails when an 
 | Problems, by kind | Problems by rule |
 | Other facts (what a file says that a form has no field for) | Also in the file |
 | Keys (on a class's form) | Identity |
+| Group of terms, group (`skos:Collection` only in technical details and steward docs) | Collection, Array, Term set |
 
 ## Releasing termloom
 

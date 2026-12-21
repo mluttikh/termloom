@@ -7,6 +7,15 @@ when they do.
 
 ### Added
 
+- **Groups of terms.** A group (`skos:Collection`, or `skos:OrderedCollection` when the order matters)
+  names terms from any level and any module for a purpose: the load carriers a warehouse system offers, the
+  steps of the warehouse flow. Each group has a page at `g/<id>.html` with its members, numbered when
+  ordered; term pages link to the groups they are in; module and home pages list them, and the search finds
+  them. Groups live in `vocab/<module>/_groups/<id>.ttl`, where `termloom tidy` puts them. New checks
+  (`group-…`) find members that don't exist or are deprecated, groups in the hierarchy, loops and orders
+  that miss a member; in a pull request, adding a member is a minor change and taking one out a major one.
+  The downloads say each member of an ordered group with `skos:member` too. The demo has three: Load
+  carriers, Warehouse flow and Customer tracking. See [Groups of terms](guides/stewards/groups.md).
 - **Connections picture: Always or On request.** A new choice under *Settings › Commonly used* in the
   editor. *On request* shows a **Show the picture** button on each page instead of the picture; the lists
   under it stay. It is kept in your browser, for you alone.

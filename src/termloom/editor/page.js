@@ -19,6 +19,7 @@ import { pathsTo } from "./tree.js";
 import { codesOf } from "./codes.js";
 import { iconSvg } from "./icons.js";
 import { countWords, relationship, relationshipShort, relationshipText } from "./relationships.js";
+import { groupIndex, groupsOf as groupsHolding, membersInOrder } from "./groups.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (x) => NS.skos + x;
@@ -70,17 +71,17 @@ export function aiSentences(records, { name = (k) => k, langName = (l) => l, lan
 }
 
 /** The page's name for each kind: in words, with the OWL name for those who know it. */
-export const PAGE_KINDS = { term: "Term", ...KIND_NAMES, object: "Relationship (object property)", datatype: "Value (datatype property)",
+export const PAGE_KINDS = { term: "Term", group: "Group of terms", ...KIND_NAMES, object: "Relationship (object property)", datatype: "Value (datatype property)",
   annotation: "Annotation property" };
 // The icon beside what a page is about, and beside a status: for recognising them at a glance (the words say it).
-const KIND_ICONS = { term: "tag", class: "box", individual: "circle-dot", object: "arrow-right-left", datatype: "type", annotation: "sticky-note" };
+const KIND_ICONS = { term: "tag", group: "layers", class: "box", individual: "circle-dot", object: "arrow-right-left", datatype: "type", annotation: "sticky-note" };
 export const STATUS_ICONS = { approved: "circle-check", draft: "circle-dashed", deprecated: "archive", withdrawn: "ban" };
 
 /** A status as a badge, with its icon. */
 export function statusBadge(status) {
   return `<span class="badge s-${esc(status)}">${STATUS_ICONS[status] ? iconSvg(STATUS_ICONS[status]) : ""}${esc(status.charAt(0).toUpperCase() + status.slice(1))}</span>`;
 }
-const WHAT = { term: "term", class: "class", individual: "individual" };
+const WHAT = { term: "term", group: "group", class: "class", individual: "individual" };
 const what = (kind) => WHAT[kind] || "property";
 
 // -- what the page shows --------------------------------------------------------------------------------
@@ -92,12 +93,14 @@ const what = (kind) => WHAT[kind] || "property";
  */
 export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = null, editorial = false } = {}) {
   const term = V.terms.get(key);
-  const item = term ? null : O.items.get(key);
-  if (!term && !item) return null;
+  const group = term ? null : V.groups.get(key);
+  const item = term || group ? null : O.items.get(key);
+  if (!term && !item && !group) return null;
   const g = O.g, s = node(key);
-  const kind = term ? "term" : item.kind;
-  const path = term ? term.path : item.path;
-  const moduleId = term ? term.module : item.module;
+  const own = term || group || item;
+  const kind = term ? "term" : group ? "group" : item.kind;
+  const path = own.path;
+  const moduleId = own.module;
   // Texts by language; a note that is a thing of its own (SKOS Primer 4.2: its text in rdf:value, with a source
   // or a date beside it) counts with its text.
   // A property's texts by language: plain ones, then those given as a node with a value of its own (rdf:value, as a
@@ -118,13 +121,13 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
   const first = (m) => Object.fromEntries(Object.entries(m).map(([l, vs]) => [l, vs[0]]));
   const iris = (p) => uniq(g.objects(s, p).filter(named).map((o) => o.v));
   const inverse = (p) => uniq(g.subjects(p, s).filter(named).map((x) => x.v));
-  const labelProp = term ? SKOS("prefLabel") : g.objects(s, RDFS("label")).some((o) => o.t === "lit") ? RDFS("label") : SKOS("prefLabel");
+  const labelProp = term || group ? SKOS("prefLabel") : g.objects(s, RDFS("label")).some((o) => o.t === "lit") ? RDFS("label") : SKOS("prefLabel");
   const allDefinitions = texts(SKOS("definition"));
   if (!term && !Object.keys(allDefinitions).length) Object.assign(allDefinitions, texts(RDFS("comment")));
   const definitions = first(allDefinitions);
   const settingsOf = V.s.modules.find((m) => m.id === moduleId);
   const d = {
-    key, kind, id: term ? term.id : item.id, path, lang,
+    key, kind, id: own.id, path, lang,
     module: moduleId ? { ...settingsOf, id: moduleId, title: settingsOf?.title || moduleId } : null,
     labels: first(texts(labelProp)),
     definitions,
@@ -138,14 +141,14 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     usage: Object.fromEntries(Object.entries(texts(USAGE_NOTE)).map(([l, xs]) => [l, [...xs].sort((a, b) => a.localeCompare(b))])),
     // Notes, by language: general notes (a class's or property's scope note too), and its history: history notes
     // and change notes. Notes for editors (skos:editorialNote) only where editors read the page (`editorial`).
-    notes: merged(texts(SKOS("note")), term ? {} : texts(SKOS("scopeNote"))),
+    notes: merged(texts(SKOS("note")), term || group ? {} : texts(SKOS("scopeNote"))),
     history: merged(texts(SKOS("historyNote")), texts(SKOS("changeNote"))),
     // Where its definition comes from (dcterms:source): [{url}] for a link, [{text, lang}] for a text.
     sources: g.objects(s, NS.dcterms + "source").filter((o) => named(o) || (o.t === "lit" && !o.dt))
       .map((o) => (named(o) ? { url: o.v } : { text: o.v, lang: o.lang || "" }))
       .sort((a, b) => compareStrings(a.url || a.text, b.url || b.text)),
     ...(editorial ? { editorial: texts(SKOS("editorialNote")) } : {}),
-    status: term ? term.status : item.status,
+    status: own.status,
     deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
     replacedBy: [...iris(REPLACED_BY)].sort(compareStrings)[0] || null, // the first; all of them in replacements
     replacements: [...iris(REPLACED_BY)].sort(compareStrings),
@@ -178,8 +181,15 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     for (const m of index.into.get(key) || []) if (!mentioned.has(m.iri + " " + m.field)) mentioned.set(m.iri + " " + m.field, { iri: m.iri, field: m.field });
     const by = new Map(order([...new Set([...mentioned.values()].map((m) => m.iri))]).map((k, i) => [k, i]));
     d.mentionedIn = [...mentioned.values()].sort((a, b) => by.get(a.iri) - by.get(b.iri) || (a.field < b.field ? -1 : 1));
-    d.memberOf = order(groupsOf(O, key));
+    d.memberOf = order(groupsHolding(g, key));
     d.more = moreAbout(V, O, key, lang);
+  } else if (group) {
+    // A group: its members in its order, or by name; the groups it is part of.
+    const found = groupIndex(g).groups.get(key);
+    d.ordered = Boolean(found && found.ordered);
+    d.members = membersInOrder(found, order);
+    d.memberOf = order(groupsHolding(g, key));
+    d.terms = NONE;
   } else {
     d.terms = order(iris(CONCEPT_LINK));
     if (kind === "class") Object.assign(d, classFacts(V, O, key, order));
@@ -366,18 +376,6 @@ export const PROPERTY_NAMES = Object.fromEntries(Object.entries({
   "http://xmlns.com/foaf/0.1/page": "Web page", "http://xmlns.com/foaf/0.1/depiction": "Picture", "http://xmlns.com/foaf/0.1/homepage": "Home page",
 }).flatMap(([k, v]) => (k.startsWith("http://schema.org/") ? [[k, v], [k.replace("http:", "https:"), v]] : [[k, v]])));
 
-/** The groups (skos:Collection, skos:OrderedCollection) that name a term as a member. */
-function groupsOf(O, key) {
-  const g = O.g, s = node(key), out = [];
-  for (const x of g.subjects(SKOS("member"), s)) if (named(x)) out.push(x.v);
-  for (const [x, p] of g.pointingTo(s)) { // in an ordered group's list
-    if (p.v !== NS.rdf + "first" || x.t !== "bnode") continue;
-    const owner = O.ownerOf(x);
-    if (owner && g.objects(node(owner), SKOS("memberList")).length) out.push(owner);
-  }
-  return uniq(out);
-}
-
 /** Every statement about a term that no other part of its page shows: [{prop, name, values}], by name; a value
  * is {key} for anything with an address (linked like the rest of the page), or {text, lang, type}. Values
  * in another language than the page's are left out when the page's language (or the main one) has some. */
@@ -424,7 +422,7 @@ function usedBy(V, O, key, kind, order) {
     if (SHOWN.has(p.v) && x.t === "iri") continue;
     const owner = x.t === "bnode" ? O.ownerOf(x) : x.v;
     if (!owner) continue;
-    if (kind === "term" && (p.v === SKOS("member") || (x.t === "bnode" && p.v === NS.rdf + "first" && g.objects(node(owner), SKOS("memberList")).length))) continue; // "Member of"
+    if ((kind === "term" || kind === "group") && (p.v === SKOS("member") || (x.t === "bnode" && p.v === NS.rdf + "first" && g.objects(node(owner), SKOS("memberList")).length))) continue; // "Member of"
     if (shapeNs && owner.startsWith(shapeNs)) add("Checked by the SHACL rules", owner);
     else if (p.v === RDFS("range")) add("The value of", owner);
     else if (p.v === REPLACED_BY) add("Replaces", owner);
@@ -471,6 +469,11 @@ function summary(d) {
     if (d.narrower.length) listed("has", `It has ${d.narrower.length} narrower term${d.narrower.length === 1 ? "" : "s"}: `, and(d.narrower), ".");
     if (d.related.length) listed("is", "It is related to ", and(d.related), ".");
     if (d.classes.length) say("is", "In the ontology it is the class ", and(d.classes), ".");
+  } else if (d.kind === "group") {
+    const n = d.members.length;
+    if (n) listed("has", self, ` is a group of ${n} member${n === 1 ? "" : "s"}${d.ordered ? ", in this order" : ""}: `, and(d.members, 100), ".");
+    else say("has", self, " is a group without members yet.");
+    if (d.memberOf.length) listed("is", "It is part of the group", d.memberOf.length === 1 ? " " : "s ", and(d.memberOf), ".");
   } else if (d.kind === "class") {
     if (d.superclasses.length) say("is", "Every ", self, " is a ", and(d.superclasses), ".");
     else say("is", self, " is a top class: it is not a kind of another class.");
@@ -520,7 +523,7 @@ export function nameOf(V, O, v, lang = V.s.defaultLanguage) {
 
 /** A short description of `v`, for a link's tooltip. */
 function about(V, O, v) {
-  const t = V.terms.get(v);
+  const t = V.terms.get(v) || V.groups.get(v);
   if (t) return t.definition;
   const item = O.items.get(v);
   if (item) return item.definition;
@@ -714,6 +717,8 @@ export function pageHtml(d, ctx) {
     const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
     if (plain.length) out.push(`<p>${label("Mentioned in", plain.map((m) => (m.field === "scope" ? "the scope note of " : "a usage rule of ") + link(m.iri)).join(", "))}</p>`);
+  } else if (d.kind === "group") {
+    groupHtml(d, out, { V, link, links, label });
   } else {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
     if (d.terms.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
@@ -881,6 +886,29 @@ function classHtml(d, out, { link, links, list, parts, name, label }) {
   if (d.members.length) out.push(`<h2>Individuals</h2><p class="muted small">Named members of this class.</p><ul class="columns">${d.members.map((m) => `<li>${link(m)}</li>`).join("")}</ul>`);
 }
 
+/** A group's members: in its order (numbered) or A to Z, each with its module and broader terms, so the reader sees
+ * where each comes from; then the groups it is part of. */
+function groupHtml(d, out, { V, link, links, label }) {
+  out.push("<h2>Members</h2>");
+  if (!d.members.length) out.push('<p class="muted">No members yet.</p>');
+  else {
+    const n = d.members.length;
+    out.push(`<p class="muted small">${n} member${n === 1 ? "" : "s"}, ${d.ordered ? "in this order" : "A to Z"}.</p>`);
+    const moduleTitle = (id) => (V.s.modules.find((m) => m.id === id) || {}).title || id || "";
+    const row = (k, i) => {
+      const t = V.terms.get(k), grp = V.groups.get(k);
+      const status = t && t.status && t.status !== "approved" ? ` ${statusBadge(t.status)}` : "";
+      const up = t ? t.broader.filter((b) => V.terms.has(b)) : NONE;
+      const where = t ? (up.length ? up.map(link).join(", ") : '<span class="muted">a top term</span>')
+        : grp ? '<span class="muted">a group</span>' : '<span class="muted">not in the vocabulary</span>';
+      return `<tr>${d.ordered ? `<td>${i + 1}</td>` : ""}<td>${link(k)}${status}</td><td>${esc(moduleTitle((t || grp || {}).module))}</td><td>${where}</td></tr>`;
+    };
+    out.push(`<table class="props members"><thead><tr>${d.ordered ? "<th>Step</th>" : ""}<th>Member</th><th>Module</th><th>Broader terms</th></tr></thead>`
+      + `<tbody>${d.members.map(row).join("")}</tbody></table>`);
+  }
+  if (d.memberOf.length) out.push(`<p>${label("Part of", links(d.memberOf))}</p>`);
+}
+
 function individualHtml(d, out, { link, links, label }) {
   if (d.types.length) out.push(`<p>${label("Is a", links(d.types))}</p>`);
   if (d.sameAs.length) out.push(`<p>${label("Same as", links(d.sameAs))}</p>`);
@@ -957,6 +985,10 @@ export function entityJson(d, { V, O, page = "" }) {
   if (rest.notConfusedWith) rest.notConfusedWith = rest.notConfusedWith.map((x) => ({ iri: x.key, name: names(x.key), from: x.from.map((f) => whereWords(f.field, names(f.iri))) }));
   if (rest.mentionedIn) rest.mentionedIn = rest.mentionedIn.map((m) => ({ iri: m.iri, name: names(m.iri), field: m.field }));
   if (rest.memberOf) rest.memberOf = rest.memberOf.map((k) => ({ iri: k, name: names(k) }));
+  if (d.kind === "group") {
+    const groupModule = (k) => (V.terms.get(k) || V.groups.get(k) || {}).module || null;
+    rest.members = rest.members.map((k) => ({ iri: k, name: names(k), kind: V.terms.has(k) ? "term" : V.groups.has(k) ? "group" : null, module: groupModule(k) }));
+  }
   if (rest.more) rest.more = rest.more.map((m) => ({ ...m, values: m.values.map((x) => (x.key ? { iri: x.key, name: names(x.key) } : x)) }));
   rest.experts = rest.experts.map((x) => x.handle);
   if (!rest.experts.length) delete rest.experts;
@@ -989,7 +1021,7 @@ export function entityText(d, { V, O, page = "" }) {
   if (sources.length) lines.push(`${sources.length === 1 ? "Source" : "Sources"}: ${sources.map((x) => x.url || x.text).join("; ")}.`);
   for (const x of d.notes[lang] || d.notes[V.s.defaultLanguage] || []) lines.push(`Note: ${x.replace(/\s*\n\s*/g, " ")}`);
   for (const x of d.history[lang] || d.history[V.s.defaultLanguage] || []) lines.push(`History: ${x.replace(/\s*\n\s*/g, " ")}`);
-  if (d.memberOf && d.memberOf.length) lines.push(`Member of: ${d.memberOf.map(name).join(", ")}.`);
+  if (d.kind === "term" && d.memberOf && d.memberOf.length) lines.push(`Member of: ${d.memberOf.map(name).join(", ")}.`); // a group's summary says it
   for (const m of d.more || []) lines.push(`${m.name}: ${m.values.map((x) => (x.key ? name(x.key) : x.text.replace(/\s*\n\s*/g, " "))).join("; ")}`);
   const apart = [...d.nonExamples, ...(d.notConfusedWith || []).map((x) => x.key)];
   if (apart.length) lines.push(`Not to be confused with: ${apart.map(name).join(", ")}.`);

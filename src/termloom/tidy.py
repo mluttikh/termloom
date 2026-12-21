@@ -5,6 +5,7 @@ The standard structure is one rule: every named resource has exactly one home fi
 - a module's scheme:  <module>/_scheme.ttl
 - a term:             <module>/<id>.ttl, or <module>/<letter>/<id>.ttl with layout: by-letter
                       (its module comes from skos:inScheme), with the blank nodes it leads to
+- a group of terms:   <module>/_groups/<id>.ttl, in the module whose folder holds it now (groups.py)
 - reserved:           names starting with "_" directly in a module folder (files and folders, except
                       the by-letter folder "_") are module-level: _scheme.ttl now; for OWL later
                       _ontology.ttl (header, imports, axioms about no single resource) and
@@ -68,8 +69,9 @@ class TidyPlan:
         return not (self.moves or self.writes or self.deleted)
 
 
-def home(config: Config, data: Graph, s) -> tuple[Path | None, str]:
-    """The home file of subject `s` (relative to the project root), or None with the reason."""
+def home(config: Config, data: Graph, s, file_of=None) -> tuple[Path | None, str]:
+    """The home file of subject `s` (relative to the project root), or None with the reason. `file_of`: where a
+    subject is now (a group stays in the module whose folder holds it)."""
     from .config import ID_PATTERN
     from .ontology import INDIVIDUALS_DIR, in_namespace, individual_id, is_class, is_individual, local_id, module_of, property_kind
 
@@ -95,8 +97,20 @@ def home(config: Config, data: Graph, s) -> tuple[Path | None, str]:
         if module is None:
             return None, "it has no module (rdfs:isDefinedBy)"
         return Path(module.path) / ONTOLOGY_DIR / f"{rid}.ttl", ""
+    from .groups import group_home, is_group
+
+    if (s, RDF.type, SKOS.Concept) not in data and is_group(data, s):  # <module>/_groups/<id>.ttl
+        iri = str(s)
+        gid = iri[len(config.base_iri):] if iri.startswith(config.base_iri) else ""
+        if not ID_PATTERN.fullmatch(gid or "-") or not gid:
+            return None, f"it is a group whose identifier isn't a name under {config.base_iri}"
+        now = file_of(s) if file_of else None
+        module = config.module_for_path(now) if now else None
+        if module is None:
+            return None, "it is a group outside the module folders"
+        return group_home(module.path, gid), ""
     if (s, RDF.type, SKOS.Concept) not in data:
-        return None, "not a term, class, property, individual or module; termloom doesn't place these"
+        return None, "not a term, group, class, property, individual or module; termloom doesn't place these"
     iri = str(s)
     if not iri.startswith(config.base_iri):
         return None, f"its identifier isn't under {config.base_iri}"
@@ -164,7 +178,7 @@ def plan(config: Config, modules: list[str] | None = None, project: LoadedProjec
 
     def home_of(s) -> tuple[Path | None, str]:
         if s not in homes:
-            h, why = home(config, project.data, s)
+            h, why = home(config, project.data, s, project.file_of)
             if h is not None and not allowed(h):
                 h, why = None, "its module wasn't selected"
             homes[s] = (h, why)

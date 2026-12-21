@@ -70,7 +70,7 @@
 
   // Results grouped by what they are, in the order of their best hit; each with where it sits, how it was
   // found and the start of its definition. Approved is the usual status, so only the others are shown.
-  const GROUPS = { term: "Terms", ontology: "In the ontology", data: "In the data", article: "Articles" };
+  const GROUPS = { term: "Terms", group: "Groups of terms", ontology: "In the ontology", data: "In the data", article: "Articles" };
   const STATUS = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function hitHtml(e) {
     const via = e.via === "in the definition" ? "in the definition" : e.searchOnly ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";

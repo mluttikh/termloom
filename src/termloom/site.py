@@ -91,7 +91,7 @@ class ConceptView:
         return f"c/{self.slug}.html"
 
 
-WHAT = {"term": "term", "class": "class", "individual": "individual"}  # what a page calls its item; else "property"
+WHAT = {"term": "term", "group": "group", "class": "class", "individual": "individual"}  # what a page calls its item; else "property"
 KIND_NAMES = {"class": "Class", "object": "Relationship (object property)", "datatype": "Value (datatype property)",
               "annotation": "Annotation property", "property": "Property", "individual": "Individual"}
 
@@ -126,6 +126,29 @@ class OntoView:
     @property
     def is_class(self) -> bool:
         return self.kind == "class"
+
+
+@dataclass
+class GroupView:
+    """A group of terms (skos:Collection, groups.py), for the module and home pages, search and its feedback links.
+    Its own page is the editor's entity page (editor/page.js), rendered by `entity_pages`."""
+
+    iri: str
+    curie: str
+    slug: str
+    label: str
+    module: Module | None
+    definition: str = ""
+    labels: dict[str, str] = field(default_factory=dict)
+    ordered: bool = False
+    count: int = 0  # members
+    status: str = ""
+    file: str = ""
+    kind = "group"
+
+    @property
+    def url(self) -> str:
+        return f"g/{self.slug}.html"
 
 
 @dataclass
@@ -242,6 +265,11 @@ class SiteBuilder:
         self.individuals = [i for i in individuals(self.cfg, self.g) if i not in self.onto_slugs]
         self.ind_slugs = {i: individual_id(self.cfg, i) for i in self.individuals}
         self.slugs = self._make_slugs()
+        from .groups import groups as read_groups
+
+        concepts = set(self.concepts)
+        self.groups = [x for x in read_groups(self.g, self.lang) if x.iri not in concepts]  # a group that is a term too: an error
+        self.group_slugs = {x.iri: self._slug(x.iri) for x in self.groups}
         self.narrower = self._narrower_index()
         self.version = _git_version(self.cfg.root)
         self.ontology_pages = 0
@@ -279,15 +307,13 @@ class SiteBuilder:
 
     # -- indexes ---------------------------------------------------------------
     def _make_slugs(self) -> dict[URIRef, str]:
-        slugs = {}
-        base = self.cfg.base_iri
-        for c in self.concepts:
-            s = str(c)
-            local = s[len(base):] if s.startswith(base) else ""
-            if not re.fullmatch(r"[A-Za-z0-9_\-.]+", local or ""):
-                local = hashlib.sha1(s.encode()).hexdigest()[:12]
-            slugs[c] = local
-        return slugs
+        return {c: self._slug(c) for c in self.concepts}
+
+    def _slug(self, node) -> str:
+        """A page's file name: its id under the base IRI, or a hash for one that can't be a file name."""
+        s, base = str(node), self.cfg.base_iri
+        local = s[len(base):] if s.startswith(base) else ""
+        return local if re.fullmatch(r"[A-Za-z0-9_\-.]+", local or "") else hashlib.sha1(s.encode()).hexdigest()[:12]
 
     def _narrower_index(self) -> dict[URIRef, set[URIRef]]:
         idx: dict[URIRef, set[URIRef]] = {}
@@ -306,6 +332,9 @@ class SiteBuilder:
             return Ref(label=self.onto_label(node), url=root + f"o/{self.onto_slugs[node]}.html", iri=str(node),
                        definition=self._text(node, SKOS.definition) or self._text(node, RDFS.comment),
                        status=status_of(self.g, node))
+        if node in self.group_slugs:
+            return Ref(label=self.p.label(node), url=root + f"g/{self.group_slugs[node]}.html", iri=str(node),
+                       definition=self._text(node, SKOS.definition))
         if node in self.slugs:
             return Ref(
                 label=self.p.label(node),
@@ -396,6 +425,14 @@ class SiteBuilder:
             status=status_of(self.g, c),
             file=str(file.relative_to(self.cfg.root)) if file else "",
         )
+
+    def group_view(self, x) -> GroupView:
+        file = self.p.file_of(x.iri)
+        return GroupView(
+            iri=str(x.iri), curie=self.p.curie(x.iri), slug=self.group_slugs[x.iri], label=self.p.label(x.iri),
+            module=self.cfg.module_for_path(file) if file else None, definition=x.definition, labels=x.labels,
+            ordered=x.ordered, count=len(x.members), status=status_of(self.g, x.iri),
+            file=str(file.relative_to(self.cfg.root)) if file else "")
 
     # -- the ontology: classes and properties ------------------------------------
     def onto_label(self, node) -> str:
@@ -503,7 +540,7 @@ class SiteBuilder:
     @staticmethod
     def side(v) -> dict | None:
         """The tree beside an entity's page: its module's terms, or (for the ontology) its classes."""
-        if not v.module:
+        if not v.module or v.kind == "group":
             return None
         kind = "terms" if v.kind == "term" else "classes"
         return {"module": v.module.id, "title": v.module.title, "kind": kind, "current": v.url,
@@ -701,6 +738,9 @@ class SiteBuilder:
         g.addN((*t, g) for t in self.g)
         g.addN((b, SKOS.narrower, c, g) for c, b in self.g.subject_objects(SKOS.broader))
         g.addN((s, SKOS.hasTopConcept, c, g) for c, s in self.g.subject_objects(SKOS.topConceptOf))
+        from .groups import inferred_members
+
+        g.addN((*t, g) for t in inferred_members(self.g))  # an ordered group's members (S36), for tools that don't infer
         if self.cfg.version:
             for s in self.g.subjects(RDF.type, SKOS.ConceptScheme):
                 g.add((s, OWL.versionInfo, Literal(self.cfg.version)))
@@ -758,6 +798,8 @@ class SiteBuilder:
             modules.append({"module": m, "count": len(members), "statuses": counts})
 
         onto = {s: self.onto_view(s) for s in self.classes + self.properties + self.individuals}
+        groups = {x.iri: self.group_view(x) for x in self.groups}
+        by_name = sorted(groups.values(), key=lambda v: (v.label.casefold(), v.url))
         for item in modules:
             m = item["module"]
             item["classes"] = sum(1 for o in onto.values() if o.is_class and o.module and o.module.id == m.id)
@@ -772,7 +814,7 @@ class SiteBuilder:
         ready = readiness(self.p, questions=questions)
         ai = analyze(self.p)["ai"]  # readiness for data and AI, from the same run of the checks engine
         self.write_ai_readiness(ai)
-        self.render("index.html", "index.html", modules=modules, total=len(views),
+        self.render("index.html", "index.html", modules=modules, total=len(views), groups=by_name,
                     n_classes=len(self.classes), n_properties=len(self.properties), downloads=downloads,
                     ai_score=ai["score"], n_articles=len(self.articles.articles))
         self.render("terms.html", "terms.html", **self.az(views))
@@ -805,10 +847,11 @@ class SiteBuilder:
                         statuses=item["statuses"], scheme_definition=self._text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         guidance=guidance_html(self.guidance().get(m.id, "")),
                         class_tree=self.class_tree(m, "../"), n_classes=item["classes"], properties=props, individuals=inds,
-                        sheet=sheet, articles=self.articles.for_module(m.id, "../"))
+                        sheet=sheet, articles=self.articles.for_module(m.id, "../"),
+                        groups=[v for v in by_name if v.module and v.module.id == m.id])
         # Every page (or, building on the last build, those that may have changed), and next to it the same for
         # machines: <page>.json, .ttl and .jsonld.
-        items = {**views, **onto}
+        items = {**views, **onto, **groups}
         state = self.build_state(items)
         todo = items if record is None else {k: items[k] for k in self.affected(record, state, items)}
         if record is not None:
@@ -872,7 +915,7 @@ class SiteBuilder:
                 if str(key) in texts:
                     words.write(texts[str(key)] + "\n")
         packs = self.write_packs(items, packdata, main_articles)
-        self.write_machine_files(modules, views, onto, downloads, picker, questions, packs)
+        self.write_machine_files(modules, views, onto, downloads, picker, questions, packs, groups)
         shutil.rmtree(self.out / "data", ignore_errors=True)  # a source that is gone, or shows less: its pages too
         # how many each side of a relationship has (page.js), said beside the foreign keys bound to it
         self.datasite.relationships = {k: d["relationship"] for k, d in packdata.items() if d.get("relationship")}
@@ -887,9 +930,10 @@ class SiteBuilder:
                 self.render("review.html", rc.page, campaign=rc, items=self.review_items(views, rc))
         if self.preview:
             self.render("changes.html", "changes.html", items=self.preview.items,
-                        urls={**{c: v.url for c, v in views.items()}, **{s: o.url for s, o in onto.items()}},
+                        urls={**{c: v.url for c, v in views.items()}, **{s: o.url for s, o in onto.items()},
+                              **{s: x.url for s, x in groups.items()}},
                         articles=self.articles.changed(self.preview.articles))
-        self.write_search_index(views, onto)
+        self.write_search_index(views, onto, groups)
         self.ontology_pages = len(onto)
         if self.cfg.github.enabled and not self.preview:
             from .editing import write_editor
@@ -1197,7 +1241,8 @@ class SiteBuilder:
         self.render("map.html", "map.html", has_classes=(self.out / "map" / "classes.js").exists())
 
     def write_machine_files(self, modules: list[dict], views: dict, onto: dict, downloads: list[dict],
-                            picker: dict | None = None, questions: dict | None = None, packs: list | None = None) -> None:
+                            picker: dict | None = None, questions: dict | None = None, packs: list | None = None,
+                            groups: dict | None = None) -> None:
         """For programs and language models: api/index.json and api/m/<module>.json (every module, with each
         term's page and data), llms.txt (llmstxt.org) and .htaccess (content negotiation on Apache)."""
         site = self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else ""
@@ -1216,7 +1261,7 @@ class SiteBuilder:
                  "packs": [f"packs/{p.name}.json" for p in packs or []]}
         if picker:
             index["picker"] = {"script": "assets/picker.js", "page": "picker.html", "modules": picker}
-        everything = sorted([*views.values(), *onto.values()], key=lambda v: (v.label.lower(), v.url))
+        everything = sorted([*views.values(), *onto.values(), *(groups or {}).values()], key=lambda v: (v.label.lower(), v.url))
         for item in modules:
             m = item["module"]
 
@@ -1225,13 +1270,14 @@ class SiteBuilder:
 
             data = {"id": m.id, "title": m.title, "page": f"m/{m.id}.html", "terms": mine({"term"}), "classes": mine({"class"}),
                     "properties": mine({"object", "datatype", "annotation"}), "individuals": mine({"individual"}),
+                    "groups": mine({"group"}),
                     # The competency questions, as people ask them (the first for newcomers marked), and
                     # whether the module answers each: for assistants that pick a question to start from.
                     "questions": [{"question": r.question, "phrasings": r.phrasings, "onboarding": r.onboarding,
                                    "answered": r.status == "pass"} for r in (questions or {}).get(m.id, [])]}
             (api / f"{m.id}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             index["modules"].append({"id": m.id, "title": m.title, "page": f"m/{m.id}.html", "json": f"api/m/{m.id}.json",
-                                     **{k: len(data[k]) for k in ("terms", "classes", "properties", "individuals")}})
+                                     **{k: len(data[k]) for k in ("terms", "classes", "properties", "individuals", "groups")}})
         if self.datasite:
             index["data"] = "api/data.json"
             (self.out / "api" / "data.json").write_text(json.dumps(self.datasite.api(), ensure_ascii=False, indent=1) + "\n",
@@ -1244,7 +1290,7 @@ class SiteBuilder:
         n_onto = sum(1 for o in onto.values() if o.kind != "individual")
         lines += [f"> {self.cfg.description}" if self.cfg.description else
                   f"> A shared vocabulary: {len(views)} terms{f', {n_onto} classes and properties' if n_onto else ''}, with their definitions.", ""]
-        lines += [("Every term, class, property and individual has a page (HTML) and the same as data next to it: "
+        lines += [("Every term, group of terms, class, property and individual has a page (HTML) and the same as data next to it: "
                    "<page>.md (the page in words, as Markdown), <page>.json (what the page shows, with the summary in words), "
                    "<page>.ttl (Turtle) and <page>.jsonld (JSON-LD). For example c/<id>.html, c/<id>.md."), "", "## Modules", ""]
         for item in modules:
@@ -1313,7 +1359,7 @@ class SiteBuilder:
                 return str(o)
         return ""
 
-    def write_search_index(self, views: dict, onto: dict | None = None) -> None:
+    def write_search_index(self, views: dict, onto: dict | None = None, groups: dict | None = None) -> None:
         """The site's search (editor/sitesearch.js): an index in small files under search/, which the search box
         loads as it needs them, and assets/search.js, which finds in them as the editor's Finder does."""
         from . import engine
@@ -1331,6 +1377,10 @@ class SiteBuilder:
                             "d": o.definition, "u": o.url, "x": o.status, "g": "ontology",
                             "md": o.module.title if o.module else "",
                             "m": (o.module.title + " · " if o.module else "") + o.kind_name.split(" (")[0].lower()})
+        for x in (groups or {}).values():  # a group: found by its names, beside the terms
+            entries.append({"l": x.label, "o": [n for lang, n in sorted(x.labels.items()) if lang != self.lang], "s": [],
+                            "d": x.definition, "u": x.url, "x": x.status, "g": "group", "md": x.module.title if x.module else "",
+                            "m": (f"{x.module.title} · " if x.module else "") + f"group of {x.count} term{'s' if x.count != 1 else ''}"})
         entries += [{**e, "g": "data"} for e in self.datasite.search_entries()]  # "where is shipment weight stored?"
         entries += [{**e, "g": "article"} for e in self.articles.search_entries()]
         shutil.rmtree(self.out / "search", ignore_errors=True)  # the last build's files: their keys may have changed
@@ -1352,14 +1402,14 @@ AddType text/markdown .md
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteCond %{HTTP_ACCEPT} text/turtle
-RewriteRule ^([coi])/([^/.]+)$ $1/$2.ttl [L]
+RewriteRule ^([cgoi])/([^/.]+)$ $1/$2.ttl [L]
 RewriteCond %{HTTP_ACCEPT} application/ld\\+json
-RewriteRule ^([coi])/([^/.]+)$ $1/$2.jsonld [L]
+RewriteRule ^([cgoi])/([^/.]+)$ $1/$2.jsonld [L]
 RewriteCond %{HTTP_ACCEPT} application/json
-RewriteRule ^([coi])/([^/.]+)$ $1/$2.json [L]
+RewriteRule ^([cgoi])/([^/.]+)$ $1/$2.json [L]
 RewriteCond %{HTTP_ACCEPT} text/markdown
-RewriteRule ^([coi])/([^/.]+)$ $1/$2.md [L]
-RewriteRule ^([coi])/([^/.]+)$ $1/$2.html [L]
+RewriteRule ^([cgoi])/([^/.]+)$ $1/$2.md [L]
+RewriteRule ^([cgoi])/([^/.]+)$ $1/$2.html [L]
 </IfModule>
 # The term picker on other sites reads the data (api/): let it.
 <IfModule mod_headers.c>

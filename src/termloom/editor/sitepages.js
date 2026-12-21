@@ -3,7 +3,7 @@
 
 import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
-import { entity, pageHtml, entityJson, entityText } from "./page.js";
+import { entity, pageHtml, entityJson, entityText, nameOf } from "./page.js";
 import { toJsonLd } from "./turtle.js";
 import { BAND, lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid, edgesOf } from "./lens.js";
 import { mapTree, mapData } from "./map.js";
@@ -143,6 +143,7 @@ export function resolve({ text }) {
 
 function nameOfKey(k) {
   if (V.terms.has(k)) return V.label(k);
+  if (V.groups.has(k)) return nameOf(V, O, k);
   if (O.items.has(k) || (O.external && O.external.has(k))) return O.name(k);
   return "";
 }
@@ -201,7 +202,7 @@ export function render({ pages }) {
     const html = pageHtml(d, {
       V, O, href,
       home: { href: "../index.html", label: "Home" },
-      moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" ? "" : "#classes"}`,
+      moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" || d.kind === "group" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: file?.text || "",
       formats: urls[p.key] ? formatsOf(d, urls[p.key]) : null,

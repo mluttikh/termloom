@@ -58,6 +58,7 @@ def test_renaming_a_term_keeps_a_tombstone_out_of_the_tree_and_marks_it_in_the_d
     assert json.loads(view.read_text())["connections"]["focus"] == ACME + "pallet-unit"
     assert view.read_text().endswith("}\n")
     assert "skos:broader acme:pallet-unit" in (demo / "vocab/shipping/euro-pallet.ttl").read_text()
+    assert "acme:pallet-unit" in (demo / "vocab/shipping/_groups/load-carriers.ttl").read_text()  # its groups too
     assert problems(demo) == problems(DEMO)
     p = load_project(load_config(demo))
     d = make(SiteBuilder(p, tmp_path / "site"))

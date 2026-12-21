@@ -13,18 +13,20 @@ Every named resource of the vocabulary has exactly one home file.
 | A module (its `skos:ConceptScheme`) | `<module>/_scheme.ttl` |
 | A code system (an `rdfs:Datatype` with a name) | `<module>/_scheme.ttl`, with its module |
 | A term (`skos:Concept`) | `<module>/<id>.ttl`, or `<module>/<first letter>/<id>.ttl` with [`layout: by-letter`](../guides/engineers/large-modules.md) |
+| A group of terms (`skos:Collection`, `skos:OrderedCollection`) | `<module>/_groups/<id>.ttl` ([Groups of terms](../guides/stewards/groups.md)) |
 | An OWL class or property | `<module>/_ontology/<Id>.ttl` ([below](#classes-and-properties)) |
 | Axioms about several classes (`owl:AllDisjointClasses`, …) | `<module>/_ontology.ttl` |
 
 `<module>` is the module's folder (`path` in `ontology.yaml`, by default `vocab/<module id>`); a term's
-module is its `skos:inScheme`. A term's file holds its statements and the blank nodes they lead to, and
+module is its `skos:inScheme`; a group's is the module whose folder holds it, and its members may come from
+any module. A term's file holds its statements and the blank nodes they lead to, and
 nothing else. Links between terms are stored once: `skos:broader` on the narrower term, and
 `skos:topConceptOf` on top terms. See [One term per file](one-term-per-file.md) for why.
 
 ### Reserved names
 
 Names starting with `_`, directly in a module folder, are **module-level**: `_scheme.ttl`,
-`_ontology.ttl` and the folder `_ontology/` (below). They never hold terms,
+`_ontology.ttl` and the folders `_ontology/` (below) and `_groups/`. They never hold terms,
 so term identifiers can't start with `_`. The one exception is the folder named just `_`, which
 `layout: by-letter` uses for identifiers that don't start with a letter or digit.
 

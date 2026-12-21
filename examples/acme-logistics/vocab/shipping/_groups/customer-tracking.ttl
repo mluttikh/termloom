@@ -1,0 +1,13 @@
+@prefix acme: <https://example.org/acme/def/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+acme:customer-tracking
+    a skos:Collection ;
+    skos:prefLabel "Customer tracking"@en,
+        "Volgen door klanten"@nl ;
+    skos:definition "The terms the tracking page shows customers, from shipping and from the warehouse."@en ;
+    skos:member acme:dispatch,
+        acme:last-mile-delivery,
+        acme:parcel,
+        acme:proof-of-delivery,
+        acme:shipment .

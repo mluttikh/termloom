@@ -82,7 +82,7 @@ def test_search_and_content_negotiation_files(site):
     assert by_url["o/Pallet.html"][5] == "ontology" and by_url["o/Pallet.html"][7] == "Shipping"
     assert any(r[5] == "article" for r in rows) and any(r[5] == "data" for r in rows)
     htaccess = (site / ".htaccess").read_text()
-    assert "RewriteRule ^([coi])/([^/.]+)$ $1/$2.ttl [L]" in htaccess
+    assert "RewriteRule ^([cgoi])/([^/.]+)$ $1/$2.ttl [L]" in htaccess
 
 
 def test_search_only_names_are_searched_and_never_shown(site):
@@ -105,7 +105,9 @@ def test_notes_and_history_are_shown_and_notes_for_editors_are_not(site):
     pallet = (site / "c" / "pallet.html").read_text()
     assert '<details class="ref-fold history"><summary><h2>History</h2>' in pallet
     assert '</summary><ul class="notes history-notes"><li>Called skid in the 2019' in pallet
-    assert '<dt>Member of</dt><dd><span class="chip">Load carriers</span></dd>' in pallet and "Mentioned by" not in pallet
+    assert ('<dt>Member of</dt><dd><span class="chip chip-link"><a href="../g/load-carriers.html" title="The things goods are '
+            'stacked on or packed in for transport, as the warehouse system lists them.">Load carriers</a></span></dd>') in pallet
+    assert "Mentioned by" not in pallet
     assert ('<summary><h2>Other facts</h2> <span class="muted small">1</span></summary><dl class="more-facts">'
             '<dt title="http://purl.org/dc/terms/created">Created</dt><dd><span>4 March 2019</span></dd></dl>') in pallet
     euro = (site / "c" / "euro-pallet.html").read_text()

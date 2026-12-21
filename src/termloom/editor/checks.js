@@ -18,6 +18,7 @@ import { contentWords, normalised, writingProblems } from "./writing.js";
 import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
 import { conceptShapes, termRules } from "./termrules.js";
 import { joinChecks } from "./relationships.js";
+import { groupIndex, groupLoops } from "./groups.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -199,6 +200,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   skosChecks(P, add);
   termRuleChecks(P, add, conceptShapes(shapeTriples));
   codeChecks(P, add);
+  groupChecks(P, add);
   structureChecks(P, add);
   owlChecks(P, add);
   individualChecks(P, add);
@@ -360,8 +362,9 @@ function skosChecks(P, add) {
     }
   }
   for (const c of concepts) {
-    for (const b of g.objects(c, SKOS("broader"))) if (!isConcept.has(b.v) || !isIri(b)) add(ERROR, "unknown-broader", c, `has a broader term that does not exist: ${P.curie(b)}.`);
-    for (const r of g.objects(c, SKOS("related"))) if (!isConcept.has(r.v) || !isIri(r)) add(ERROR, "unknown-related", c, `has a related term that does not exist: ${P.curie(r)}.`);
+    const group = (x) => groupIndex(g).groups.has(x.v); // group-in-hierarchy says it
+    for (const b of g.objects(c, SKOS("broader"))) if ((!isConcept.has(b.v) || !isIri(b)) && !group(b)) add(ERROR, "unknown-broader", c, `has a broader term that does not exist: ${P.curie(b)}.`);
+    for (const r of g.objects(c, SKOS("related"))) if ((!isConcept.has(r.v) || !isIri(r)) && !group(r)) add(ERROR, "unknown-related", c, `has a related term that does not exist: ${P.curie(r)}.`);
     for (const s of g.objects(c, SKOS("inScheme"))) if (!schemes.has(s.v)) add(ERROR, "unknown-module", c, `belongs to a module that does not exist: ${P.curie(s)}.`);
     const hasBroader = g.objects(c, SKOS("broader")).length > 0;
     const isTop = g.objects(c, SKOS("topConceptOf")).length > 0;
@@ -533,6 +536,63 @@ function codeChecks(P, add) {
 }
 
 // -- project structure ------------------------------------------------------------------------------
+
+// -- groups of terms (skos:Collection, groups.js) -------------------------------------------------------
+
+/** A group's members exist and are terms or groups; a group is never a term, a module or in the hierarchy (SKOS
+ * S37 with S19–S20); groups don't hold themselves; an ordered group's list holds all its members, each once. */
+function groupChecks(P, add) {
+  const g = P.data;
+  const index = groupIndex(g);
+  const isConcept = (v) => P.isA(iri(v), SKOS("Concept"));
+  const retired = (v) => g.objects(iri(v), ADMS + "status").some((o) => RETIRED.includes(o.v)) || g.objects(iri(v), OWL("deprecated")).some((o) => o.v === "true");
+  const external = (v) => P.external.about(iri(v)).length > 0 || Boolean(P.externalFor(v));
+  const names = (vs) => vs.map((v) => P.label(iri(v))).join(", ");
+  const HIERARCHY = [SKOS("broader"), SKOS("narrower"), SKOS("related"), SKOS("topConceptOf"), SKOS("hasTopConcept"),
+    SKOS("broaderTransitive"), SKOS("narrowerTransitive"), SKOS("semanticRelation")];
+  for (const [v, d] of [...index.groups].sort((a, b) => compareStrings(a[0], b[0]))) {
+    const x = iri(v);
+    if (isConcept(v) || P.isA(x, SKOS("ConceptScheme"))) {
+      add(ERROR, "group-is-term", x, `is a group and also a ${isConcept(v) ? "term" : "module"}. SKOS keeps them apart: a group can't be a term or a module. Give the group an identifier of its own.`);
+    }
+    const tied = HIERARCHY.filter((p) => g.objects(x, p).length || g.subjects(p, x).length);
+    if (tied.length && !isConcept(v)) {
+      add(ERROR, "group-in-hierarchy", x, "is a group, so it can't have broader, narrower or related terms, or be a top term: SKOS keeps groups beside the hierarchy. Put the links on its members instead.");
+    }
+    const missing = [], notTerms = [];
+    for (const m of d.members) {
+      if (isConcept(m) || index.groups.has(m)) continue;
+      if (P.subjectFiles.has(m)) notTerms.push(m);
+      else if (!external(m)) missing.push(m);
+    }
+    if (missing.length) add(ERROR, "group-member-missing", x, `has ${missing.length === 1 ? "a member that doesn't" : `${missing.length} members that don't`} exist: ${missing.map((m) => P.curie(iri(m))).join(", ")}. Remove ${missing.length === 1 ? "it" : "them"}, or correct the identifier.`);
+    if (notTerms.length) add(ERROR, "group-member-missing", x, `has ${notTerms.length === 1 ? "a member that is" : "members that are"} not a term or a group: ${names(notTerms)}. A group holds terms and other groups only.`);
+    const old = d.members.filter((m) => isConcept(m) && retired(m));
+    for (const m of old) {
+      const instead = g.objects(iri(m), NS.dcterms + "isReplacedBy").filter(isIri).map((o) => P.label(o));
+      add(WARNING, "group-member-retired", x, `has ${P.label(iri(m))} as a member, which is no longer to be used. ${instead.length ? `Put ${instead.join(" or ")} in its place.` : "Remove it from the group."}`);
+    }
+    if (!d.members.length && !d.unnamed) add(WARNING, "group-empty", x, "has no members. Add the terms it groups, or remove the group.");
+    if (d.ordered) {
+      const problems = [];
+      if (d.lists > 1) problems.push(`it has ${d.lists} orders (skos:memberList) where it can have one`);
+      if (!d.listed && d.members.length) problems.push("it has no order (skos:memberList)");
+      else if (d.extra.length) problems.push(`${names(d.extra)} ${d.extra.length === 1 ? "is a member that isn't" : "are members that aren't"} in its order`);
+      if (d.repeated.length) problems.push(`${names(d.repeated)} ${d.repeated.length === 1 ? "is" : "are"} in its order twice`);
+      if (problems.length) add(WARNING, "group-list-mismatch", x, `is an ordered group, but ${problems.join(", and ")}. List every member once, in order.`);
+    }
+    if (!P.hasText(x, SKOS("prefLabel"))) add(WARNING, "group-no-name", x, `has no name in ${P.lang}. Give it one, so its page and the term pages that list it can say what it is.`);
+    else if (!P.hasText(x, SKOS("definition"))) add(INFO, "group-no-definition", x, "has no definition. Say what its members have in common, or what the group is for.");
+  }
+  for (const loop of groupLoops(index)) {
+    add(ERROR, "group-cycle", iri(loop[0]), `holds itself, through groups in groups: ${[...loop, loop[0]].map((v) => P.label(iri(v))).join(" → ")}. Take one of these groups out of the other.`);
+  }
+  for (const x of index.unnamed) {
+    const owner = g.pointingTo(x).map((t) => t[0]).find(isIri);
+    const name = g.objects(x, SKOS("prefLabel")).find(isLit)?.v;
+    add(INFO, "group-no-address", owner || null, `${owner ? "holds" : "There is"} a group without an identifier${name ? ` ("${name}")` : ""}${owner ? "" : " (a blank node)"}. It has no page and can't be linked to; give it an identifier of its own.`);
+  }
+}
 
 function structureChecks(P, add) {
   for (const c of P.concepts()) {

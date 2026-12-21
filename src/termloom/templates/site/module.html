@@ -14,6 +14,14 @@
 </div>
 {% if tree %}{{ render_tree(tree) }}{% else %}<p class="muted">No terms yet.</p>{% endif %}
 {% if sheet and tree %}<p class="muted small">Easier in a spreadsheet? <a href="{{ root }}{{ sheet }}" download>Download the terms for Excel</a>, change them or add new ones, and send the file to {{ module.steward or "the vocabulary's maintainers" }}. Changed cells are imported as one proposed change.</p>{% endif %}
+{% if groups %}
+<h2 id="groups">Groups of terms</h2>
+<p class="muted small">Terms picked from any level, or any module, for a purpose: the choices a system offers, the steps of a process.</p>
+<ul class="article-list">
+  {% for x in groups %}<li><a href="{{ root }}{{ x.url }}">{{ x.label }}</a> <span class="muted small">{{ x.count }} term{{ "s" if x.count != 1 }}{% if x.ordered %}, in order{% endif %}</span>{% if x.definition %}<br><span class="muted small">{{ x.definition }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
 {#- The terms first; what holds across them folded under them (item 27). -#}
 {% if guidance %}<details class="guidance ref-fold" id="guidance">
 <summary><h2>Guidance for this module</h2> <span class="muted small">what holds across its terms</span></summary>

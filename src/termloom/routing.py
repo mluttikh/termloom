@@ -86,6 +86,8 @@ def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange
         return [Reason(MAJOR, f"removes the {what} {name}", module)]
     if ch.kind == "added":
         statuses = ch.added.get(URIRef("http://www.w3.org/ns/adms#status"), set())
+        if what == "group" and not (statuses & MAJOR_STATUSES):  # a group has no status of its own, usually
+            return [Reason(MINOR, f"adds the group {name}", module)]
         if what in ("term", "individual") and not (statuses & MAJOR_STATUSES):
             return [Reason(MINOR, f"adds the draft {what} {name}", module)]
         return [Reason(MAJOR, f"adds the {what} {name}" + (" as approved" if statuses & MAJOR_STATUSES else ""), module)]
@@ -98,6 +100,14 @@ def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange
             what_ = "the guidance of the module" if scheme else "a usage rule"
             out.append(Reason(MAJOR, f"{verb} {what_} {'to' if verb == 'adds' else 'of'} {name}, which changes what "
                               "AI assistants are told", module))
+        elif p == SKOS.member and what == "group":  # a system that uses the group loses a value when one goes
+            for o in sorted(ch.added.get(p, set()), key=str):
+                out.append(Reason(MINOR, f"adds {project.label(o)} to the group {name}", module))
+            for o in sorted(ch.removed.get(p, set()), key=str):
+                out.append(Reason(MAJOR, f"takes {base.label(o)} out of the group {name}", module))
+        elif p == SKOS.memberList and what == "group":
+            if SKOS.member not in ch.added and SKOS.member not in ch.removed:  # else the members say it
+                out.append(Reason(MINOR, f"changes the order of the group {name}", module))
         elif p in MINOR_PREDICATES:
             out.append(Reason(MINOR, f"{verb} {MINOR_PREDICATES[p]} {'to' if verb == 'adds' else 'of'} {name}", module))
         elif p in LANGUAGE_PREDICATES:

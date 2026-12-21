@@ -191,6 +191,66 @@
     "fix": "Declare the system in the module's `_scheme.ttl` (the editor does when you add a code in a new system), or correct the code's system.",
     "where": "engine"
   },
+  "group-member-missing": {
+    "severity": "error",
+    "what": "A group of terms (`skos:Collection`) has a member that doesn't exist, or that isn't a term or a group (a class, say). A system that uses the group would get an identifier that means nothing.",
+    "fix": "Remove the member from the group, or correct its identifier.",
+    "where": "engine"
+  },
+  "group-is-term": {
+    "severity": "error",
+    "what": "A group is also a term or a module. SKOS keeps them apart (S37): a group isn't a concept or a concept scheme.",
+    "fix": "Give the group an identifier of its own, in `vocab/<module>/_groups/<id>.ttl`.",
+    "where": "engine"
+  },
+  "group-in-hierarchy": {
+    "severity": "error",
+    "what": "A group has broader, narrower or related terms, is a top term, or is the broader or related term of a term. Groups sit beside the hierarchy: SKOS's broader and related link concepts only (S19–S20), and a group is never one (S37).",
+    "fix": "Put the links on the group's members instead, or make the group a term if it is one.",
+    "where": "engine"
+  },
+  "group-cycle": {
+    "severity": "error",
+    "what": "A group holds itself, through groups in groups.",
+    "fix": "Take one of the groups in the loop out of the other.",
+    "where": "engine"
+  },
+  "group-member-retired": {
+    "severity": "warning",
+    "what": "A group has a deprecated or withdrawn term as a member, so the systems that use the group still offer it.",
+    "fix": "Put its replacement in its place, or remove it from the group.",
+    "where": "engine"
+  },
+  "group-list-mismatch": {
+    "severity": "warning",
+    "what": "An ordered group (`skos:OrderedCollection`) has a member that isn't in its order (`skos:memberList`), a term twice in its order, more than one order, or none.",
+    "fix": "List every member once, in its order.",
+    "where": "engine"
+  },
+  "group-empty": {
+    "severity": "warning",
+    "what": "A group has no members.",
+    "fix": "Add the terms it groups, or remove the group.",
+    "where": "engine"
+  },
+  "group-no-name": {
+    "severity": "warning",
+    "what": "A group has no name in the main language, so its page and the term pages that list it can't say what it is.",
+    "fix": "Give it a name (`skos:prefLabel`).",
+    "where": "engine"
+  },
+  "group-no-definition": {
+    "severity": "info",
+    "what": "A group has no definition.",
+    "fix": "Say what its members have in common, or what the group is for (`skos:definition`).",
+    "where": "engine"
+  },
+  "group-no-address": {
+    "severity": "info",
+    "what": "A group has no identifier (it is a blank node), so it gets no page and can't be linked to or used by other systems.",
+    "fix": "Give it an identifier of its own, in `vocab/<module>/_groups/<id>.ttl`.",
+    "where": "engine"
+  },
   "split-definition": {
     "severity": "warning",
     "what": "One term is described in more than one file.",
