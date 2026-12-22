@@ -3,6 +3,7 @@
 
 import { articleTodo, staleKnown } from "./articleview.js";
 import { queues } from "./facets.js";
+import { drawSavedViews } from "./facetsview.js";
 import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
 import { E } from "./shared.js";
 import { $, day, h, toast } from "./ui.js";
@@ -33,7 +34,7 @@ function drawTodo(todo, byRule, saved, at) {
     byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems, by kind (${rq.length})`),
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + E.facetHash({ title: q.title, filters: q.filters }) }, q.title),
         h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`))))) : "");
-    E.drawSavedViews(saved, rows);
+    drawSavedViews(saved, rows);
   });
 }
 
@@ -121,7 +122,7 @@ export function renderInbox() {
         E.canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: E.newModuleDialog }, E.S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
         h("h3", {}, "View"), E.viewSwitch(),
         h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have.")))));
-  E.drawSavedViews(saved, E.currentRows(E.checksRun && E.checksRun.version === E.V.version && E.checksRun.done ? E.checksRun.done : null));
+  drawSavedViews(saved, E.currentRows(E.checksRun && E.checksRun.version === E.V.version && E.checksRun.done ? E.checksRun.done : null));
   drawWaiting(wait);
   drawTodo(todo, byRule, saved, at);
   drawInbox(asks, at);
