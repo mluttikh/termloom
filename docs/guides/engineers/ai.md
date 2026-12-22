@@ -85,11 +85,11 @@ workflow existed can copy it from a new project (`termloom init`).
 
 With `ai` switched on, `termloom edit` adds *Draft a definition*, *Suggest other names*, *Suggest a
 broader term* and *Draft translations* to a term's form, also while you create a new one. Each draft
-is shown as an *AI draft* with *Use* and *Dismiss*. *Use* fills the field; you still check and save
-it. The editor on the website doesn't offer this, because it would need the key in the browser.
-There, AI suggestions arrive as feedback issues.
+is shown as an *AI draft*; nothing is saved until you save the
+form. The editor on the website doesn't offer this, because it would need the key in the browser. There, AI
+suggestions arrive as feedback issues.
 
-With *Try the new layout* on, each draft is a tracked suggestion:
+Each draft is a tracked suggestion:
 
 - It shows what it would change: in a definition, the words it takes out are struck out and the words
   it puts in are underlined.
@@ -143,7 +143,7 @@ your project:
 | Changed first | Accepted after a steward changed the draft in the issue |
 | Acceptance | Accepted, of accepted and declined |
 | Used in the editor | Drafts used in `termloom edit` and saved as drafted |
-| Discarded in the editor | Drafts discarded in `termloom edit`'s new layout, and why: `5 (3 too vague, 2 wrong meaning)` |
+| Discarded in the editor | Drafts discarded in `termloom edit`, and why: `5 (3 too vague, 2 wrong meaning)` |
 | Still as accepted | Of the AI text accepted, the share nobody has changed since |
 
 The issues are read from GitHub, with `GITHUB_TOKEN` or the GitHub CLI's login; without them, the columns

@@ -102,7 +102,7 @@ SHOTS = [
          [(".ed-form .ed-section > h2", "A section. The essentials are open; further down, the others are folded to one line that says what they hold."),
           (".ed-help", "How this works: the part of the guide that explains the section.", "right"),
           ("#ed-palette-btn", "Find a term, a class or an action (⌘K or /).", "below"),
-          ("#ed-module", "Pick a module; the tree below has its terms, from general to specific.", "right")]),
+          (".ed-switch", "Pick a module; the tree below has its terms, from general to specific.", "right")]),
     Shot("quick-add", "editor", "#module=shipping", "#ed-new",
          "Adding a term: a short panel with name, definition and broader term.",
          [("dialog.ed-panel input.ed-input", "The name; the panel says when a term with a close name exists.", "corner"),
@@ -110,8 +110,9 @@ SHOTS = [
           ("dialog.ed-panel .ed-actions", "Add it, or add it and fill in more details.", "corner")],
          clip="dialog.ed-panel", margin=0, before=_type_name),
     Shot("workspace", "editor", "#workspace", ".ed-queues:not([aria-busy])",
-         "The Workspace: what needs doing, what waits for a decision, and the saved views.",
-         [(".ed-queues", "To do: each card opens the terms it counts."),
+         "The Workspace: the Inbox with what needs you, then what the checks find, and your saved views and modules.",
+         [(".ed-inbox", "The Inbox: what people asked or suggested, and on GitHub the proposals that need you."),
+          (".ed-ws-side h2", "Your work: what you opened last, the saved views and the modules."),
           (".ed-content h1 .ed-help", "How this works.", "below")]),
     Shot("board", "editor", "#board=shipping", ".ed-board",
          "The board: the module's terms by status.",
@@ -473,12 +474,12 @@ def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
         print(f"    {i + 1}. {c[1]}")
 
 
-def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", shell: bool = False) -> list[str]:
+def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", old: bool = False) -> list[str]:
     """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
     the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme; with
-    shell, the editor's pages only, in its new layout."""
+    old, the editor's pages only, in its old layout."""
     problems = []
-    pages = [] if shell else [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
+    pages = [] if old else [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
     if width >= 600:
         pages += [("editor", p.format(module=module, term=term)) for p in CHECK_EDITOR]
     page = ctx.new_page()
@@ -510,7 +511,7 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
             path += f" then {key}"
         if time.time() - t0 > 10:
             print(f"  {where} {path}: {time.time() - t0:.0f} s")
-        at = f"{where} {path} ({width}px, {theme}{', new layout' if shell else ''})"
+        at = f"{where} {path} ({width}px, {theme}{', old layout' if old else ''})"
         for p in page.evaluate(OVERFLOW_JS):
             problems.append(f"{at}: {p}")
         for p in page.evaluate(CONTRAST_JS):
@@ -564,14 +565,15 @@ def main() -> int:
                 servers = Servers(project, where)
                 try:
                     # A laptop and a small phone (the website only), light and dark; the big module light only.
-                    # And the editor in its new layout (a preview), light and dark, the demo only.
+                    # And the editor in a narrow window, and in its old layout (light and dark), the demo only.
                     passes = [(w, t, False) for w in (WINDOW["width"], PHONE) for t in ("light", "dark") if not big or t == "light"]
+                    passes += [] if big else [(700, "light", False), (900, "light", False)]
                     passes += [] if big else [(WINDOW["width"], t, True) for t in ("light", "dark")]
-                    for width, theme, shell in passes:
+                    for width, theme, old in passes:
                         ctx = b.new_context(viewport={"width": width, "height": 800}, color_scheme=theme)
-                        if shell:
-                            ctx.add_init_script("localStorage.setItem('termloom.editor.layout', 'shell')")
-                        problems += check(ctx, servers, module, term, width, theme, shell)
+                        if old:
+                            ctx.add_init_script("localStorage.setItem('termloom.editor.layout', 'old')")
+                        problems += check(ctx, servers, module, term, width, theme, old)
                         ctx.close()
                 finally:
                     servers.close()

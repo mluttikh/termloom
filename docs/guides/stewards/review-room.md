@@ -25,9 +25,9 @@ It needs the editor on GitHub; on your own computer, `termloom diff` lists what 
   whole: left out, a new article isn't added (nor the pictures only it shows), a deleted one stays, a
   moved one stays where it was, and a changed one keeps its old text.
 
-## In the new layout
+## The list and the proposal
 
-With *Try the new layout* on, the Review room is a list beside a detail: the open proposals on the left,
+The Review room is a list beside a detail: the open proposals on the left,
 the one you are reviewing on the right, so the next one is a click away. And:
 
 - **In short**, at the top: what the proposal adds, changes and removes, in one sentence, said from the

@@ -35,9 +35,9 @@ Open `<website>/edit/`, or click **Edit this term** on a term page.
 4. **Submit for review.** This opens a pull request with all your saves. It gets the checks and a
    [preview](../../concepts/previews.md); when it is merged, the website is updated.
 
-The top bar says where your changes are, in words: **Published version** (no changes yet),
-**Draft · 3 changes**, or **In review · #12**. While you have a draft or changes in review, the top bar
-is tinted yellow, with a link to the published version beside the words. When changes of yours were
+The status bar, at the bottom, says where your changes are, in words: **Published version** (no changes yet),
+**Draft · 3 changes**, or **In review · #12**, with a link to the published version while you have a draft or
+changes in review. When changes of yours were
 accepted in the last two weeks, the editor says so when you open it. **Reviews** in the top bar says
 how many proposals wait for a review and opens the [Review room](review-room.md).
 
@@ -46,12 +46,12 @@ the preview's *What changes* page, ready to copy into an email or chat. The peop
 click **Looks good** or **Needs a change** next to each change, without a GitHub account (with the
 [feedback bot](../admins/feedback-bot.md)); their answers appear as comments on your pull request.
 
-**Open feedback.** The tree shows how much open feedback each term or class has, and the form lists
-it under *Open feedback*, with links to answer on GitHub. When you submit, the feedback about what
+**Open feedback.** The tree shows how much open feedback each term or class has, and the panel beside it lists
+it under *Feedback*, with links to answer on GitHub. When you submit, the feedback about what
 you changed is listed with checkboxes: ticked feedback is closed when your changes are accepted (the
 pull request says *Closes #n*), and the sender is told.
 
-**History.** *History* at the bottom of a form lists the earlier changes to it: when, what and by
+**History.** *History* in the panel beside a term or class lists the earlier changes to it: when, what and by
 whom, with your draft's changes marked.
 
 **What the form shows depends on the module's [stage](../../concepts/pipeline.md).** A vocabulary
@@ -150,10 +150,101 @@ from the others of that kind.
 
 These are suggestions: they never stop you saving.
 
+## The layout
+
+The editor has fixed places. A **status bar** is at the bottom of the window. On the left it says where your
+changes are (*Your files*, *Draft · 3 changes* or *In review*), in the middle whether the open form is saved (*Unsaved changes*,
+*Saved 14:02*), and on the right how many problems the module has, as a link to them.
+
+Beside a term, class or individual, a **panel on the right** holds what is about it rather than part of it:
+
+- **Checks**: the problems the checks find in it (as `termloom validate` does), with your saved changes.
+- **Feedback**: what people asked or suggested about it on the website, with links to answer.
+- **Proposals** (on GitHub): proposed changes to it that wait for a review, linking to the Review room.
+- **History**: the earlier changes to its file.
+
+So the page itself holds only the term. **Hide** folds the panel into a narrow strip at the right edge; click
+the strip to open it again. The editor remembers which you chose. In a narrow window the panel is below the
+term instead.
+
+The sidebar names the module at the top: click it (or Tab to it and press Enter), type part of
+a module's name, and press Enter to go there. In Read mode, where a term sits (*Shipping › Shipping unit*) and
+its actions (*Edit*, *More actions*) share one row above it.
+
+A term's form keeps its **head** in view as you scroll: the name, a **pill** that says where the term is
+(*Published*, *Changed in your changes*, *New in your changes*, *Changed · in review*, *Deprecated*; on your
+computer *As committed* or *Changed, not committed*), the module with its steward and the term's experts, and
+**Pending changes (2)** when proposals of others change it too, which opens them beside the form.
+
+**Show changes**, at the right of the head, marks each field that differs from the published version, saved or
+not, with a line beside it and what it was (*Before: …*). A folded section that holds one says *Changed*, and a
+line under the name lists them, each a link to the field. It stays on until you turn it off.
+
+The form shows what the term has. A field or section that is empty, and that the rules for terms don't require,
+is out of the way: Search-only names, Sources, How to use, Notes, Codes, Related terms, Links and Experts. **+ Add
+field**, below the form, lists them; type part of a name and press Enter, and the field appears with the cursor
+in it. The terms a term links to (broader, related, replaced by) have a dot for their status (green approved,
+amber draft, red deprecated). Click one to see its page in the panel on the right without leaving the form;
+*‹* and *›* go to the others of the same list, **Open** goes there, and **Back** or Esc returns to the checks.
+Ctrl-click (⌘-click on a Mac) still goes straight to it.
+
+For a quick change you don't need the whole form. In Read mode, a **pencil** on the card (name, definition, other
+names), on *How to use* (scope, usage rules) and on *Examples* opens just that part where it is, with **Save** and
+**Cancel** beside it. Save checks the term as the form does and saves only its file; Esc or Cancel leaves it as
+it was, and **All fields** opens the whole form. A term's other definitions and its other languages are in the
+whole form.
+
+**Save, or save and submit.** On GitHub, Save has a small menu beside it: **Save** keeps the change in your
+changes, to submit later; **Save and submit…** saves and goes straight on to submitting. The button shows the
+one you chose last. Before you submit, **Check your changes** lists what you changed, which fields of each,
+with **Change** and **Undo** beside it, and says that nothing is published until a maintainer approves it. Once
+your changes are in review, Save says **Save to proposal #12**: what you save is added to it. While the editor
+talks to GitHub, the status bar says what it is doing (*Checking that nobody else changed it…*, *Saving on
+GitHub…*).
+
+**Essentials or Full.** Under *Your work* on the Workspace, **View** switches between **Full** (every field and
+action, the start) and **Essentials**, which shows what most people need to describe a term: its name and
+definition, connections, how to use it, examples and status. Essentials keeps *In the ontology*, *Used by*,
+*Technical details* and the module field out of the way, unless they hold something for the term. Merge, moving
+a branch, changing the identifier and deleting stay in **More actions**, marked *Full view*, and say where to
+find them. **What's hidden** lists all of it. ⌘K finds every action in both views, and the choice is yours,
+kept in this browser; the editor never switches it for you.
+
+**The old layout.** For one more version you can go back to the layout from before 0.9: **Use the old layout**
+under *Your work* on the Workspace, or ⌘K and type "layout". It is your own choice, kept in this browser. It has
+no status bar or side panel, and the form shows every field.
+
 ## The Workspace
 
-The editor opens on the **Workspace**: what needs doing in the project, each with a count, worked
-out from the files as they are now, with your changes:
+The editor opens on the **Workspace**. Its **Inbox** says what needs you, in fixed sections, and why each item
+is there.
+
+- **Needs your decision**: proposals you were asked to review, and those that change a module you look after
+  (you are its steward), longest waiting first.
+- **Needs your fix**: your own proposals that someone asked to change, or whose checks found problems.
+- **New from people**: what readers asked or suggested on the website, about what you look after first.
+- **Waiting on others**: your own proposals that wait for a review. Folded; click it to see them.
+
+Each item has **Done**, which hides it until something new happens to it, and **Snooze**, which hides it for
+three days; both are kept in this browser and can be undone. Press **J** and **K** to move through the items and
+Enter to open one. The count on **Workspace** in the top bar is the number of asks from people still open, not
+the checks' findings. Proposals show only when the editor works on GitHub; on your computer, the Inbox has the
+feedback from the website.
+
+![The Workspace: the Inbox, what the checks find, and your work beside them](../../assets/screens/workspace.png)
+
+**1** The Inbox. **2** *Your work*. **3** How this works.
+
+Under the Inbox, *Waiting for a decision* lists open suggestions and pull requests, longest waiting first, with
+how many working days each has waited; those past the aim stand out (see
+[Waiting too long](approval.md#waiting-too-long)); a pull request opens in the [Review room](review-room.md).
+
+On the right, **Your work** lists the terms and classes you opened last (kept in your browser; the command
+palette offers them too), the project's saved views and its modules; a module's page says what it still needs for its next stage. **+ New module**
+under them starts a [new module](#add-a-module).
+
+Then come **Suggestions**: what the checks find, a card per kind with a count, worked out from the files as they
+are now, with your changes:
 
 - **Errors to fix** and **Warnings**, and under *Problems, by kind* the same grouped by rule;
 - **No definition yet**: terms, classes and properties without a definition;
@@ -161,16 +252,7 @@ out from the files as they are now, with your changes:
 - **Drafts**, **Open feedback**, **Your changes**;
 - **No name in** each other language, when the project has several.
 
-![The Workspace: what needs doing, what waits for a decision, and the saved views](../../assets/screens/workspace.png)
-
-Click one to see the list in *Find and filter*. *Workspace* in the top bar comes back here. Below
-the queues, *Waiting for a decision* lists open suggestions and pull requests, longest waiting first,
-with how many working days each has waited; those past the aim stand out (see
-[Waiting too long](approval.md#waiting-too-long)); a pull request opens in the
-[Review room](review-room.md). Then come the project's saved views, the terms and classes you opened
-last (kept in your browser; the command palette offers them too) and its
-modules; a module's page says what it still needs for its next stage. The last card under the modules
-starts a [new module](#add-a-module).
+Click a card to see the list in *Find and filter*. *Workspace* in the top bar comes back here.
 
 ## A module's views
 
@@ -539,7 +621,7 @@ same thing under another name, and **Different from**, for individuals that are 
 
 ### The map
 
-**Map** in the sidebar (or *See them on the map* on the ontology's page) shows every term of the
+A module's **Map** view (or *See them on the map* on the ontology's page) shows every term of the
 project, or every class, at once. The modules are on the left, then their top terms, and so on to
 the right, each as tall as what is below it, so big branches look big and thousands fit on one screen.
 It opens at the module you are in.
@@ -584,8 +666,7 @@ on. Two tools help find them.
 
 If the project switched on [AI suggestions](../engineers/ai.md), the editor on your computer
 (`termloom edit`) offers *Draft a definition*, *Suggest other names*, *Suggest a broader term* and
-*Draft translations* on a term's form. A draft is marked *AI draft*: *Use* fills it in, and you check
-it before saving. Feedback drafted by AI is tagged *AI* under *Open feedback*. In the new layout, a
+*Draft translations* on a term's form. A draft is marked *AI draft*, and you check it before saving. Feedback drafted by AI is tagged *AI* under *Feedback*. A
 draft shows what it would change and what the checks say about it, with **Keep**, **Edit** and
 **Discard**; **Compare three drafts** puts three definitions side by side, and other names come as a list
 to tick ([more](../engineers/ai.md#in-the-editor-on-your-computer)).
@@ -594,7 +675,7 @@ to tick ([more](../engineers/ai.md#in-the-editor-on-your-computer)).
 
 These are each saved as one change, so reviewers see them together.
 
-- **Board.** A module's *Board* view (also in the sidebar) shows the module's terms in a column
+- **Board.** A module's *Board* view shows the module's terms in a column
   per status. Drag a term to another column, or choose its status on the card, to change it. Use it
   to approve a batch of drafts after a review.
 
@@ -658,89 +739,9 @@ file itself for anything the form can't do. Above it, for a term, *Other facts* 
 that the form has no field for (as the term's page does: see [Other facts](publishing.md#other-facts));
 its line says how many there are. Saving keeps them as they are.
 
-## Try the new layout
-
-A new layout is on its way, with a fixed place for everything. To try it, click **Try the new layout** at the
-bottom of the Workspace, or press ⌘K and type "layout". It is your own choice, kept in this browser, and the
-same way takes you back.
-
-So far it adds a **status bar** at the bottom of the window. On the left it says where your changes are (*Your
-files*, *Draft · 3 changes* or *In review*), in the middle whether the open form is saved (*Unsaved changes*,
-*Saved 14:02*), and on the right how many problems the module has, as a link to them.
-
-Beside a term, class or individual, a **panel on the right** holds what is about it rather than part of it:
-
-- **Checks**: the problems the checks find in it (as `termloom validate` does), with your saved changes.
-- **Feedback**: what people asked or suggested about it on the website, with links to answer.
-- **Proposals** (on GitHub): proposed changes to it that wait for a review, linking to the Review room.
-- **History**: the earlier changes to its file.
-
-So the page itself holds only the term. **Hide** folds the panel into a narrow strip at the right edge; click
-the strip to open it again. The editor remembers which you chose.
-
-The sidebar is quieter, and names the module at the top: click it (or Tab to it and press Enter), type part of
-a module's name, and press Enter to go there. In Read mode, where a term sits (*Shipping › Shipping unit*) and
-its actions (*Edit*, *More actions*) share one row above it.
-
-A term's form keeps its **head** in view as you scroll: the name, a **pill** that says where the term is
-(*Published*, *Changed in your changes*, *New in your changes*, *Changed · in review*, *Deprecated*; on your
-computer *As committed* or *Changed, not committed*), the module with its steward and the term's experts, and
-**Pending changes (2)** when proposals of others change it too, which opens them beside the form.
-
-**Show changes**, at the right of the head, marks each field that differs from the published version, saved or
-not, with a line beside it and what it was (*Before: …*). A folded section that holds one says *Changed*, and a
-line under the name lists them, each a link to the field. It stays on until you turn it off.
-
-The form shows what the term has. A field or section that is empty, and that the rules for terms don't require,
-is out of the way: Search-only names, Sources, How to use, Notes, Codes, Related terms, Links and Experts. **+ Add
-field**, below the form, lists them; type part of a name and press Enter, and the field appears with the cursor
-in it. The terms a term links to (broader, related, replaced by) have a dot for their status (green approved,
-amber draft, red deprecated). Click one to see its page in the panel on the right without leaving the form;
-*‹* and *›* go to the others of the same list, **Open** goes there, and **Back** or Esc returns to the checks.
-Ctrl-click (⌘-click on a Mac) still goes straight to it.
-
-For a quick change you don't need the whole form. In Read mode, a **pencil** on the card (name, definition, other
-names), on *How to use* (scope, usage rules) and on *Examples* opens just that part where it is, with **Save** and
-**Cancel** beside it. Save checks the term as the form does and saves only its file; Esc or Cancel leaves it as
-it was, and **All fields** opens the whole form. A term's other definitions and its other languages are in the
-whole form.
-
-**Save, or save and submit.** On GitHub, Save has a small menu beside it: **Save** keeps the change in your
-changes, to submit later; **Save and submit…** saves and goes straight on to submitting. The button shows the
-one you chose last. Before you submit, **Check your changes** lists what you changed, which fields of each,
-with **Change** and **Undo** beside it, and says that nothing is published until a maintainer approves it. Once
-your changes are in review, Save says **Save to proposal #12**: what you save is added to it. While the editor
-talks to GitHub, the status bar says what it is doing (*Checking that nobody else changed it…*, *Saving on
-GitHub…*).
-
-**Essentials or Full.** Under *Your work* on the Workspace, **View** switches between **Full** (every field and
-action, the start) and **Essentials**, which shows what most people need to describe a term: its name and
-definition, connections, how to use it, examples and status. Essentials keeps *In the ontology*, *Used by*,
-*Technical details* and the module field out of the way, unless they hold something for the term. Merge, moving
-a branch, changing the identifier and deleting stay in **More actions**, marked *Full view*, and say where to
-find them. **What's hidden** lists all of it. ⌘K finds every action in both views, and the choice is yours,
-kept in this browser; the editor never switches it for you.
-
-The **Workspace** becomes an **Inbox**: what needs you, in fixed sections, and why each item is there.
-
-- **Needs your decision**: proposals you were asked to review, and those that change a module you look after
-  (you are its steward), longest waiting first.
-- **Needs your fix**: your own proposals that someone asked to change, or whose checks found problems.
-- **New from people**: what readers asked or suggested on the website, about what you look after first.
-- **Waiting on others**: your own proposals that wait for a review. Folded; click it to see them.
-
-Then come **Suggestions**: what the checks find, a card per kind with a count, as in the To do of the old
-layout. On the right, **Your work** lists what you opened recently, the saved views and the modules.
-
-Each item has **Done**, which hides it until something new happens to it, and **Snooze**, which hides it for
-three days; both are kept in this browser and can be undone. Press **J** and **K** to move through the items and
-Enter to open one. The count on **Workspace** in the top bar is the number of asks from people still open, not
-the checks' findings. Proposals show only when the editor works on GitHub; on your computer, the Inbox has the
-feedback from the website.
-
 ## Settings
 
-**Settings**, at the foot of the sidebar (in the new layout: at the right of the status bar; or ⌘K, *Settings*), has your own choices first and then the project's,
+**Settings**, at the right of the status bar (or ⌘K, *Settings*), has your own choices first and then the project's,
 with a search box that finds a setting by any word of its name or what it does.
 
 - **Commonly used**: *Density* (Comfortable, or Compact for more rows in the tree, the table and the board; the

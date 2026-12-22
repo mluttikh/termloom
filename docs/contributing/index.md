@@ -122,8 +122,7 @@ The pull-request template has a checklist for changes people will see.
 
 The editor has a few fixed places, and every feature uses one of them. A new feature says in its pull
 request which place it uses; it doesn't get a button, sidebar entry, Workspace card or page section of its
-own. The new layout (a preview: ⌘K, then *Try the new layout*) shows these places; the old one has the same
-places, less clearly.
+own. The old layout, which goes away after 0.9, has the same places less clearly.
 
 | Place | What goes there | Not there |
 |---|---|---|
@@ -131,10 +130,10 @@ places, less clearly.
 | **Navigator** (left) | The module, one switch between Terms, Ontology and Articles, the filter, the tree, *+ New* | Views of a module (they belong in its header) |
 | **Content header** | Where you are (the path down), the title, its status, a view switch where there are views, at most three actions and *More actions* | A fourth button: it goes in *More actions* |
 | **Content** | One thing: a term, class, article, module, view or the Workspace | What's about the thing rather than the thing (checks, feedback, history: the inspector) |
-| **Inspector** (right, new layout) | About the open term, class or individual: its checks, open feedback, proposals and history | Anything you need to finish a task |
-| **Status bar** (bottom, new layout) | Where your changes are, the save state, the module's problems, progress of slow steps | Messages that need an answer (those go beside what they're about) |
+| **Inspector** (right; below the item in a narrow window) | About the open term, class or individual: its checks, open feedback, proposals and history | Anything you need to finish a task |
+| **Status bar** (bottom) | Where your changes are, the save state, the module's problems, progress of slow steps | Messages that need an answer (those go beside what they're about) |
 | **Palette** (⌘K) | Everything, including what has no button | — |
-| **Inbox** (the Workspace, new layout) | Asks of people that need someone's decision, fix or answer, each with why it's there; the checks' findings as Suggestions, a card per kind | Each finding as an item of its own; counts of findings on the Workspace button (it counts only the asks of people) |
+| **Inbox** (the Workspace) | Asks of people that need someone's decision, fix or answer, each with why it's there; the checks' findings as Suggestions, a card per kind | Each finding as an item of its own; counts of findings on the Workspace button (it counts only the asks of people) |
 
 A new field or action also says whether **Essentials** shows it. Most do; one that is about the ontology, the
 files or the structure of the vocabulary goes in `ESSENTIALS_HIDES` (`app.js`), which is what *What's hidden*

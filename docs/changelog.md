@@ -5,8 +5,16 @@ when they do.
 
 ## Unreleased
 
-- Fixed: in the editor's new layout, opening **+ Add field** at the end of a term's form no longer lets the
-  page scroll past its end, which moved the status bar up and cut the list in two.
+The editor's new layout is now the layout: a status bar, a panel beside each term for its checks, feedback,
+proposals and history, a term form that shows what the term has, editing in place, and a Workspace that opens on
+an Inbox. The old layout stays for this version: **Use the old layout** on the Workspace, or ⌘K, *layout*.
+
+- Changed: the editor opens in the new layout for everyone who hasn't chosen the old one.
+- Added: the new Workspace also lists **Waiting for a decision**, filters its modules when there are many, and
+  says how many classes each has.
+- Fixed: in a narrow window the panel beside a term no longer squeezes it; below 1100 pixels it is under the term.
+- Fixed: opening **+ Add field** at the end of a term's form no longer lets the page scroll past its end, which
+  moved the status bar up and cut the list in two.
 
 ## 0.8.0 (2026-12-21)
 

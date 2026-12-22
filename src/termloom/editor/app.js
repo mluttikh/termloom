@@ -399,23 +399,24 @@ function renderState() {
 
 // -- the layout ---------------------------------------------------------------------------------------
 
-/** The new layout (a preview, each person's choice, kept in this browser): fixed places for everything,
- * with a status bar at the bottom. docs/contributing (Where things go) says which place is for what. */
+/** The layout: fixed places for everything, with a status bar at the bottom (docs/contributing, Where things
+ * go, says which place is for what). The old one stays for a release as each person's choice, kept in this
+ * browser. In the code and the style sheet the new one is "shell". */
 const LAYOUT_KEY = "termloom.editor.layout";
 const isShell = () => document.body.dataset.layout === "shell";
 function applyLayout() {
-  let on = false;
-  try { on = localStorage.getItem(LAYOUT_KEY) === "shell"; } catch { /* private mode */ }
+  let on = true;
+  try { on = localStorage.getItem(LAYOUT_KEY) !== "old"; } catch { /* private mode */ }
   if (on) document.body.dataset.layout = "shell"; else delete document.body.dataset.layout;
   $("#ed-statusbar").hidden = !on;
   window.dispatchEvent(new Event("resize")); // the sidebar ends above the status bar
 }
 function setLayout(on) {
-  try { if (on) localStorage.setItem(LAYOUT_KEY, "shell"); else localStorage.removeItem(LAYOUT_KEY); } catch { /* private mode */ }
+  try { if (on) localStorage.removeItem(LAYOUT_KEY); else localStorage.setItem(LAYOUT_KEY, "old"); } catch { /* private mode */ }
   applyLayout();
   route();
   refreshInbox();
-  toast(on ? "This is the new layout, a preview. ⌘K, then “old layout”, goes back." : "Back to the old layout.");
+  toast(on ? "This is the new layout." : "This is the old layout, which goes away in a later version. ⌘K, then “new layout”, goes back.");
 }
 
 // -- Essentials or Full view (new layout): each person's choice, never automatic ---------------------------
@@ -616,6 +617,9 @@ const INSPECTOR_KEY = "termloom.editor.inspector";
 let inspectorTab = "checks";
 let proposalsCache = null; // { at, list }: the open proposals with their files, read at most every 5 minutes
 
+/** A window too narrow for the panel beside the item: it is below it (editor.css, the same width). */
+const panelBelow = () => window.matchMedia("(max-width: 1099px)").matches;
+
 /** Beside a term, class or individual in the new layout: what is about it rather than part of it (its checks,
  * open feedback, proposals and history), so the page holds only the item. Closed, it is a narrow strip that
  * opens it again; open or closed is kept in this browser. Elsewhere it isn't shown. */
@@ -723,7 +727,7 @@ function termHead(form, name, moduleTitle, view) {
     proposalsTouching(editor.file.path).then((list) => {
       if (!list.length || !pending.isConnected) return;
       pending.replaceChildren(h("button", { type: "button", class: "ed-btn small", title: list.map((p) => `#${p.number} ${p.title}`).join("\n"),
-        onclick: () => { inspectorTab = "proposals"; try { localStorage.removeItem(INSPECTOR_KEY); } catch { /* private mode */ } renderInspector(form.iri, editor.file.path); } },
+        onclick: () => { inspectorTab = "proposals"; try { localStorage.removeItem(INSPECTOR_KEY); } catch { /* private mode */ } renderInspector(form.iri, editor.file.path); if (panelBelow()) $("#ed-inspector").scrollIntoView({ block: "nearest" }); } },
       `Pending changes (${list.length})`));
     }).catch(() => {});
   }
@@ -2115,8 +2119,7 @@ function renderWelcome() {
       canAddModule() ? h("button", { type: "button", class: "card ed-card-new", onclick: newModuleDialog },
         h("h3", {}, S.mode === "local" ? "+ New module" : "+ Ask for a new module"), h("p", { class: "muted" }, "Start a new area of the vocabulary.")) : null),
     h("p", { class: "ed-sub" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have, and which it needs."),
-    h("p", { class: "ed-sub" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(!isShell()) }, isShell() ? "Go back to the old layout" : "Try the new layout"),
-      isShell() ? "" : ": a preview, with a fixed place for everything and a status bar at the bottom.")));
+    h("p", { class: "ed-sub" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(true) }, "Use the new layout"), ": the old one goes away in a later version.")));
   const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
   drawSavedViews(saved, rowsNow);
   drawWaiting(wait);
@@ -2199,25 +2202,29 @@ function renderInbox() {
   const todo = h("div", { class: "ed-queues", "aria-busy": "true" }, h("p", { class: "muted" }, "Checking the project…"));
   const byRule = h("div", {});
   const saved = h("div", {});
+  const wait = h("div", {});
   const counts = {};
   for (const t of V.terms.values()) counts[t.module] = (counts[t.module] || 0) + 1;
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome ed-ws" },
     h("h1", {}, "Workspace", helpLink("Workspace")),
     h("p", { class: "ed-sub" }, "What needs you first, then your work. ", h("kbd", {}, "J"), " and ", h("kbd", {}, "K"), " move through the Inbox; Enter opens."),
     h("div", { class: "ed-ws-cols" },
-      h("div", { class: "ed-ws-main" }, h("h2", {}, "Inbox"), asks, h("h2", {}, "Suggestions"),
+      h("div", { class: "ed-ws-main" }, h("h2", {}, "Inbox"), asks, wait, h("h2", {}, "Suggestions"),
         h("p", { class: "muted small" }, "What the checks find, a card per kind."), todo, byRule),
       h("aside", { class: "ed-ws-side", "aria-label": "Your work" }, h("h2", {}, "Your work"),
         ...recentSection().map((el) => (el.tagName === "H2" ? h("h3", {}, el.textContent) : el)),
         saved,
         h("h3", {}, "Modules"),
+        S.modules.length > 8 ? h("input", { type: "search", class: "module-filter", placeholder: `Filter the ${S.modules.length} modules…`, "aria-label": "Filter the modules",
+          oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
         h("ul", { class: "ed-ws-modules" }, S.modules.map((m) => h("li", {}, h("a", { href: `#module=${m.id}` }, m.title),
-          h("small", { class: "muted" }, ` · ${m.stageLabel ? m.stageLabel.toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${m.steward ? ` · ${m.steward}` : ""}`)))),
+          h("small", { class: "muted" }, ` · ${m.stageLabel ? m.stageLabel.toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · ${m.steward}` : ""}`)))),
         canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModuleDialog }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
         h("h3", {}, "View"), viewSwitch(),
         h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have."),
-        h("p", { class: "small" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(false) }, "Go back to the old layout"))))));
+        h("p", { class: "small" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(false) }, "Use the old layout"))))));
   drawSavedViews(saved, currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null));
+  drawWaiting(wait);
   drawTodo(todo, byRule, saved, at);
   drawInbox(asks, at);
 }
@@ -2446,7 +2453,7 @@ function renderSettings(query = "") {
       [["always", "Always"], ["request", "On request"]], picturesOnRequest() ? "request" : "always", (v) => keep(PICTURES_KEY, v === "request", "request")),
     choice("Form view", "Essentials shows the fields most people need; What's hidden lists the rest. Full shows every field and action.",
       [["full", "Full"], ["essentials", "Essentials"]], essentials() ? "essentials" : "full", (v) => setView(v === "essentials"), newOnly),
-    choice("Layout", "The new layout, a preview, puts everything in fixed places, with a status bar at the bottom.",
+    choice("Layout", "The new layout puts everything in fixed places, with a status bar at the bottom. The old one goes away in a later version.",
       [["old", "Old"], ["new", "New"]], isShell() ? "new" : "old", (v) => { if ((v === "new") !== isShell()) setLayout(v === "new"); }),
     theme !== null ? choice("Theme", "Light or dark, or as your computer is set.", [["", "As the computer"], ["light", "Light"], ["dark", "Dark"]],
       theme, (v) => window.termloomTheme(v)) : null,
@@ -3701,7 +3708,7 @@ function addFieldMenu(formEl, form, lang, before) {
  * is no inspector, so the link is followed. */
 function peek(list, at) {
   const box = $("#ed-inspector");
-  if (!isShell() || box.hidden || !editor) return false;
+  if (!isShell() || box.hidden || !editor || panelBelow()) return false;
   const v = list[at];
   if (!V.terms.has(v)) return false;
   const { iri, path } = { iri: editor.form.iri, path: editor.file.path };
@@ -5442,7 +5449,7 @@ function actions() {
   add("Keyboard shortcuts", showShortcuts, "?", true, { also: "keys hotkeys help" });
   add("Settings", () => go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });
   add(compact() ? "Comfortable rows" : "Compact rows: more terms on the screen", () => setDensity(!compact()), "", true, { also: "density dense spacing tight small", rare: true });
-  add(isShell() ? "Go back to the old layout" : "Try the new layout (a preview)", () => setLayout(!isShell()), "", true, { also: "layout shell status bar design preview old new", rare: true });
+  add(isShell() ? "Use the old layout" : "Use the new layout", () => setLayout(!isShell()), "", true, { also: "layout status bar design old new", rare: true });
   add(essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => setView(!essentials()), "", isShell(), { also: "simple simpler advanced expert basic view mode", rare: true });
   add("What's hidden in Essentials", whatsHidden, "", essentials(), { also: "hidden missing where", rare: true });
   if (window.termloomTheme && !window.termloomTheme.locked) {

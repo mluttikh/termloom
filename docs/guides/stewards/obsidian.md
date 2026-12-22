@@ -91,6 +91,6 @@ link the article itself, write its folder too: `[[shipping/euro-pallet]]`.
 ## Names that aren't terms yet
 
 When articles use a name the vocabulary doesn't have, as a `[[link]]` that leads nowhere or in **bold** in
-more than one article, the editor's Workspace lists it under *To do*: *Names in articles that aren't terms*.
+more than one article, the editor's Workspace lists it under *Suggestions*: *Names in articles that aren't terms*.
 Add the term, or add the name as a synonym of the term that is meant. Then run `termloom vault` again, and
 the link opens in Obsidian too.

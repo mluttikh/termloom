@@ -59,8 +59,9 @@ def test_the_palette_knows_the_words_people_use():
     assert "actions().map((a) => matchAction(a, q))" in APP
 
 
-def test_the_new_layout_is_a_choice_with_a_status_bar():
-    """The new layout (a preview) is each person's choice, from the Workspace and the palette; its status bar
+def test_the_new_layout_is_the_default_with_a_status_bar():
+    """The new layout is what the editor opens in; the old one is each person's choice, from the Workspace,
+    Settings and the palette. Its status bar
     says where the changes are, the save state (the one place that sets it: saveStatus) and the module's
     problems; the contributors' guide says which place is for what."""
     index = (EDITOR / "index.html").read_text(encoding="utf-8")
@@ -68,8 +69,8 @@ def test_the_new_layout_is_a_choice_with_a_status_bar():
         assert part in index
     app = (EDITOR / "app.js").read_text(encoding="utf-8")
     assert app.count("editor.statusEl.textContent =") == 1 == body("saveStatus").count("editor.statusEl.textContent =")  # so the status bar says it too
-    assert app.count("setLayout(!isShell())") == 2  # the Workspace and the palette
-    assert "Try the new layout" in app and "Go back to the old layout" in app
+    assert 'localStorage.getItem(LAYOUT_KEY) !== "old"' in body("applyLayout")
+    assert "Use the old layout" in app and "Use the new layout" in app
     css = (EDITOR / "editor.css").read_text(encoding="utf-8")
     assert 'body.ed[data-layout="shell"]' in css and ".ed-statusbar[hidden] { display: none; }" in css
     # the inspector: beside a term, class or individual; feedback and history leave the page for it
@@ -102,6 +103,7 @@ def test_the_new_layout_opens_on_an_inbox():
     assert "if (isShell()) return renderInbox();" in body("renderWelcome")
     for title in ("Needs your decision", "Needs your fix", "New from people", "Waiting on others"):
         assert f'"{title}"' in APP, title
+    assert "drawWaiting(wait)" in body("renderInbox")  # what waits project-wide, not only what asks you
     assert "asksCount(" in body("refreshInbox") and 'h2", {}, "Suggestions")' in body("renderInbox")
     assert '"Done")' in body("drawInbox") and '"Snooze")' in body("drawInbox")
     assert 'e.key === "j"' in body("shortcut")
