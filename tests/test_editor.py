@@ -176,10 +176,25 @@ def test_website_includes_the_editor(project_dir, tmp_path):
     assert 'href="../edit/#class=Truck"' in (out / "o" / "Truck.html").read_text()
 
 
+def run_javascript_tests(files):
+    r = subprocess.run(["node", "--test", *sorted(str(p) for p in files)], capture_output=True, text=True)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out[out.find("failing tests:"):][:6000] if "failing tests:" in out else out[-6000:]
+
+
+JAVASCRIPT_TESTS = set((ROOT / "tests" / "js").glob("*.test.mjs"))
+SPEED_TESTS = {ROOT / "tests" / "js" / "perf.test.mjs"}
+
+
 def test_editor_javascript_tests():
-    r = subprocess.run(["node", "--test", *sorted(str(p) for p in (ROOT / "tests" / "js").glob("*.test.mjs"))],
-                       capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
+    run_javascript_tests(JAVASCRIPT_TESTS - SPEED_TESTS)
+
+
+@pytest.mark.speed
+def test_the_editor_stays_within_its_time_budgets():
+    """It times the editor, so it needs the machine to itself: CI runs it after the others, which run side by side."""
+    assert SPEED_TESTS <= JAVASCRIPT_TESTS
+    run_javascript_tests(SPEED_TESTS)
 
 
 def test_local_editor_refuses_a_new_file_differing_only_in_case(local_server, config):

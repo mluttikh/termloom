@@ -7,7 +7,8 @@ termloom is developed at <https://github.com/mluttikh/termloom>. Issues and pull
 ```bash
 git clone https://github.com/mluttikh/termloom && cd termloom
 uv sync
-uv run pytest -n auto                                               # also runs the editor's JavaScript tests
+uv run pytest -n auto -m "not speed"                                # also runs the editor's JavaScript tests
+uv run pytest -m speed                                              # time budgets, by itself
 uv run ruff check src tests scripts                                 # mistakes, not taste
 npx --yes oxlint@1.99.0 -c .oxlintrc.json src/termloom/editor       # the same for the editor's JavaScript (needs Node.js)
 (cd src/termloom/templates/project/feedback-bot && node --test)     # the feedback bot

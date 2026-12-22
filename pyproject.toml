@@ -62,6 +62,7 @@ packages = ["src/termloom"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["speed: times something, so it runs by itself (not beside other tests)"]
 
 [tool.ruff]
 target-version = "py311"
