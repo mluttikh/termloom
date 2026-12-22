@@ -39,7 +39,7 @@ def question_checks(project: LoadedProject, add, results: dict | None = None) ->
         add("error", "competency-question", None, q)
     for w in repeated_wordings(questions):
         add("warning", "competency-question", None, w)
-    for m, rs in (results if results is not None else run_questions(project)).items():
+    for rs in (results if results is not None else run_questions(project)).values():
         for r in rs:
             if r.status == "fail":
                 add("warning", "competency-question", None,
@@ -344,8 +344,8 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
                 for t in examples[d]:
                     g.add(t)
             res = g.query(prefixes + r.query)
-        except Exception as e:  # syntax errors in the query or the data
-            r.status, r.detail = "error", str(e).splitlines()[0][:300]
+        except Exception as e:  # noqa: BLE001 (syntax errors in the query or the data)
+            r.status, r.detail = "error", (str(e).strip() or type(e).__name__).splitlines()[0][:300]
             continue
         if res.type == "ASK":
             answers, found = [], bool(res.askAnswer)

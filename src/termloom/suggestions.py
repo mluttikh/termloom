@@ -84,7 +84,7 @@ class Plan:
 
 def _clean(text: str) -> str:
     """Undo the feedback bot's protection against mentions, and drop wrapping quotes."""
-    s = (text or "").replace("@​", "@").strip()
+    s = (text or "").replace("@\u200b", "@").strip()
     pairs = {'"': '"', "'": "'", "“": "”", "‘": "’", "„": "“"}
     if len(s) > 1 and s[0] in pairs and s[-1] == pairs[s[0]] and s[0] not in s[1:-1]:
         s = s[1:-1].strip()
@@ -110,14 +110,14 @@ def _items(text: str) -> list[str]:
 
 def quote_user_text(text: str) -> str:
     """Text from an issue, shown in a pull request: as a quote, and without notifying anyone."""
-    s = re.sub(r"@(?=[A-Za-z0-9])", "@​", (text or "").strip())
+    s = re.sub(r"@(?=[A-Za-z0-9])", "@\u200b", (text or "").strip())
     return "\n".join("> " + line for line in s.splitlines()) or "> (empty)"
 
 
 def _field_key(text: str) -> str:
     t = text.strip().lower()
     for key in APPLICABLE:
-        if t.startswith(key) or t.startswith(key.rstrip("s")):
+        if t.startswith((key, key.rstrip("s"))):
             return key
     return t
 
@@ -227,7 +227,7 @@ def parse_changes(text: str) -> list[Change]:
     import json
 
     out = []
-    for raw in (text or "").replace("@​", "@").splitlines():
+    for raw in (text or "").replace("@\u200b", "@").splitlines():
         line = re.sub(r"^\s*[-*•]\s*", "", raw).strip()
         if not line:
             continue

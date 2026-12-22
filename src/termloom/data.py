@@ -66,7 +66,7 @@ def fetch(config: Config, location: str) -> str:
     if re.match(r"https?://", location):
         req = urllib.request.Request(location, headers={"Accept": "application/json", "User-Agent": "termloom"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - http(s) only, checked above
+            with urllib.request.urlopen(req, timeout=60) as r:
                 return r.read().decode("utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise DataError(f"Could not download {location}: {exc}") from exc

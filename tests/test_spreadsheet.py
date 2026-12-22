@@ -8,15 +8,13 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from rdflib import Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, SKOS
 
 from termloom.cli import main
 from termloom.config import load_config
 from termloom.project import load_project
-from termloom.spreadsheet import (VERSION, apply_import, column_help, export, plan_import, read_csv, read_xlsx,
-                                  write_csv, write_xlsx)
+from termloom.spreadsheet import VERSION, apply_import, column_help, export, plan_import, read_csv, read_xlsx, write_csv, write_xlsx
 
 T = "https://example.org/test/"
 

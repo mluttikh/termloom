@@ -198,7 +198,7 @@ def test_test_cards(project_dir, tmp_path_factory):
     assert '<h2 id="tests">Test cards</h2>' in page and "doesn&#39;t follow yet" in page
     assert "Lorry is a kind of Vehicle." in page and 'href="../../o/' in page  # the why, linked
     snapshot = json.loads((out / "edit" / "snapshot.json").read_text())
-    assert [t["text"] for t in snapshot["tests"]][0] == "Every Lorry is a Vehicle"
+    assert next(t["text"] for t in snapshot["tests"]) == "Every Lorry is a Vehicle"
 
 
 def test_questions_without_a_query_are_read_from_their_form(project_dir):

@@ -163,7 +163,8 @@ class Run:
     def fulfil(self, route, request):
         headers = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
         if request.method == "OPTIONS":
-            return route.fulfill(status=204, headers=headers)
+            route.fulfill(status=204, headers=headers)
+            return
         try:
             status, payload = self.gh.answer(request.method, request.url, request.post_data)
         except Exception as err:  # a request the fake doesn't know: said at the end of the step

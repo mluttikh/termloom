@@ -236,7 +236,7 @@ def variables() -> str:
     paths = sorted((TEMPLATES / "_github/workflows").glob("*.yml"), key=lambda p: p.name != "ontology-checks.yml")
     found, seen = [], set()
     for path in paths:  # the variables every workflow reads first, then those of one workflow
-        for name, desc in re.findall(r"^\s*#\s{3}([A-Z0-9_]+)\s{2,}(.+)$", path.read_text(encoding="utf-8"), flags=re.M):
+        for name, desc in re.findall(r"^\s*#\s{3}([A-Z0-9_]+)\s{2,}(.+)$", path.read_text(encoding="utf-8"), flags=re.MULTILINE):
             if name not in seen:
                 seen.add(name)
                 found.append((name, desc))

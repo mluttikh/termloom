@@ -290,7 +290,7 @@ def check_data(project: LoadedProject, paths: list[Path]) -> list[Issue]:
             continue
         described = set(g.subjects())
 
-        def name(node) -> str:
+        def name(node, g=g) -> str:
             label = g.value(node, RDFS.label) or g.value(node, SKOS.prefLabel)
             short = project.curie(node) if isinstance(node, URIRef) else "a thing without a name"
             return f"{label} ({short})" if label else short

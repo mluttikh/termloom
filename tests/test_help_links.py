@@ -23,5 +23,5 @@ def test_help_links_lead_somewhere():
         md = ROOT / "docs" / (page.rstrip("/") + ".md")
         assert md.exists(), link
         if anchor:
-            heads = {slug(h) for h in re.findall(r"^#{2,4} (.+)$", md.read_text(), re.M)}
+            heads = {slug(h) for h in re.findall(r"^#{2,4} (.+)$", md.read_text(), re.MULTILINE)}
             assert anchor in heads, f"{link}: no heading with that anchor"

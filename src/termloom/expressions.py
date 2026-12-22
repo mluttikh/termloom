@@ -267,7 +267,7 @@ TOKEN = re.compile(r"""\s*(?:
   | (?P<number>[+-]?\d+(?:\.\d+)?)(?![\w:])
   | (?P<name>[A-Za-z_][\w.-]*(?::[\w.-]*)?)
   | (?P<bad>\S)
-)""", re.X | re.ASCII)
+)""", re.VERBOSE | re.ASCII)
 
 
 def tokenize(text: str) -> list[tuple[str, str, str]]:

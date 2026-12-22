@@ -34,7 +34,7 @@ def working_days(start: date, end: date) -> int:
 
 
 def _day(stamp: str) -> date:
-    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).date()
+    return datetime.fromisoformat(stamp).date()
 
 
 @dataclass

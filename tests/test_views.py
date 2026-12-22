@@ -87,10 +87,10 @@ def test_the_lists_of_connections_and_colours_are_the_editors():
 
     lens = (ROOT / "src/termloom/editor/lens.js").read_text()
     block = lens[lens.index("export const RELATIONS = {"):lens.index("};", lens.index("export const RELATIONS = {"))]
-    assert tuple(re.findall(r"^  ([a-z]+):", block, re.M)) == views.RELATIONS
+    assert tuple(re.findall(r"^  ([a-z]+):", block, re.MULTILINE)) == views.RELATIONS
     m = (ROOT / "src/termloom/editor/map.js").read_text()
     block = m[m.index("export const MODES = {"):m.index("\n};", m.index("export const MODES = {"))]
-    assert tuple(re.findall(r"^  ([a-z]+):", block, re.M)) == views.COLOURS
+    assert tuple(re.findall(r"^  ([a-z]+):", block, re.MULTILINE)) == views.COLOURS
 
 
 def test_validate_says_when_a_view_shows_what_is_gone(config):

@@ -87,7 +87,7 @@ def label_of(graph: Graph, node, lang: str = "en") -> str:
             for lit in labels:
                 if isinstance(lit, Literal) and (lit.language or None) == (wanted or None):
                     return str(lit)
-        return str(sorted(labels, key=str)[0])
+        return str(min(labels, key=str))
     s = str(node)
     return s.rsplit("/", 1)[-1].rsplit("#", 1)[-1] or s
 
@@ -214,12 +214,12 @@ def load_texts(config: Config, texts: dict[Path, str], cache: Path | None = None
             try:
                 project.external += parse_turtle(text, str(path))
                 project.external_texts[path] = text
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (rdflib raises several exception types)
                 project.errors.append(ParseError(path, _short_error(exc)))
             continue
         try:
             g = parsed.parse(text, str(path))
-        except Exception as exc:  # rdflib raises several exception types
+        except Exception as exc:  # noqa: BLE001 (rdflib raises several exception types)
             project.errors.append(ParseError(path, _short_error(exc)))
             continue
         project.files[path] = g

@@ -92,7 +92,7 @@ def test_search_only_names_are_searched_and_never_shown(site):
     shown = page.replace("skos:hiddenLabel &quot;palet&quot;@en,\n        &quot;palet&quot;@nl", "")  # the Turtle source
     # Not the list of changes: it shows commit messages, and a checkout with one commit (CI) gives every file
     # the last one, which may say anything.
-    shown = re.sub(r'<ol class="history">.*?</ol>', "", shown, flags=re.S)
+    shown = re.sub(r'<ol class="history">.*?</ol>', "", shown, flags=re.DOTALL)
     assert "skid" in shown and "palet" not in shown.replace("pallet", "").replace("Pallet", "")
     shipping = json.loads((site / "api" / "picker" / "shipping.json").read_text())
     pallet = next(t for t in shipping["terms"] if t["id"] == "pallet")

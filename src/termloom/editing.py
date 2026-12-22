@@ -6,8 +6,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import re
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -156,8 +156,8 @@ def snapshot(config: Config, published: bool = False, articles=None) -> dict:
     it is opened (design D13)."""
     from .data import for_editor
     from .patterns import read_patterns
-    from .provenance import load as load_provenance
     from .pipeline import load_tests
+    from .provenance import load as load_provenance
     from .views import read_views
 
     external = {}
@@ -208,7 +208,7 @@ def editor_page(config: Config, mode: str, version: str = "") -> str:
     page = (EDITOR_DIR / "index.html").read_text(encoding="utf-8")
     if version:
         page = versioned(page, version)
-    inline = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r"<script>(.*?)</script>", page, re.S)]
+    inline = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r"<script>(.*?)</script>", page, re.DOTALL)]
     m = _mermaid(config, mode) if config.articles_path else None
     scripts = " ".join(["'self'", *(f"'sha256-{x}'" for x in inline), *([m["src"]] if m and m["sri"] else [])])
     policy = f"script-src {scripts}; object-src 'none'; base-uri 'self'"
@@ -240,8 +240,8 @@ def write_editor(config: Config, out: Path, readiness: dict | None = None, versi
 
 # The editor's own files as other files name them: "./ui.js" in an import, "checks-worker.js" for the Worker,
 # "rules.json", "app.js" and "editor.css" in index.html, and the site's "../assets/tokens.css" and "style.css".
-_OWN_FILE = re.compile(r"""(?P<q>["'])(?P<path>(?:\./)?(?:%s)|\.\./assets/(?:tokens|style)\.css)(?P=q)"""
-                       % "|".join(re.escape(n) for n in EDITOR_FILES if n != "index.html"))
+_OWN_FILE = re.compile(r"""(?P<q>["'])(?P<path>(?:\./)?(?:""" + "|".join(re.escape(n) for n in EDITOR_FILES if n != "index.html")
+                       + r""")|\.\./assets/(?:tokens|style)\.css)(?P=q)""")
 
 
 def versioned(text: str, version: str) -> str:

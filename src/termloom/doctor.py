@@ -10,9 +10,9 @@ import json
 import subprocess
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from rdflib.namespace import SKOS
 
@@ -474,8 +474,8 @@ class Doctor:
         if not url:
             return
         try:
-            status, headers, _ = self.http("GET", url + "index.html", {})
-        except Exception as e:  # network errors, DNS, certificates
+            status, _headers, _ = self.http("GET", url + "index.html", {})
+        except Exception as e:  # noqa: BLE001 (network errors, DNS, certificates)
             self.add("Website", WARN, f"Could not reach {url} ({e}).")
             return
         if status == 200:
@@ -494,7 +494,7 @@ class Doctor:
         origin = "/".join(url.split("/")[:3]) if url else ""
         try:
             status, headers, _ = self.http("OPTIONS", endpoint, {"Origin": origin, "Access-Control-Request-Method": "POST"})
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 (network errors, as above)
             self.add(area, FAIL, f"Could not reach the feedback bot at {endpoint} ({e}).")
             return
         allowed = {k.lower(): v for k, v in headers.items()}.get("access-control-allow-origin")

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .sensitive import mask
@@ -28,7 +28,7 @@ LOOKUPS = {"search_terms", "get_term", "traverse", "search_articles", "get_artic
 
 
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def path_of(root: Path) -> Path:

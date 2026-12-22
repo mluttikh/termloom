@@ -1,6 +1,6 @@
 import pytest
-
 from fake_github import FakeGitHub
+
 from termloom.github_api import GitHubAPI, upsert_comment
 from termloom.pages import PagesError, update_pages_api
 from termloom.project import load_project

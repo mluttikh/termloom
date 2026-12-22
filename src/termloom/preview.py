@@ -28,7 +28,7 @@ def every_page_because(config: Config, changed: list[str]) -> str:
     for path in changed:
         if path == CONFIG_FILE or path.startswith(shapes or ("\0",)):
             return path
-        if path.startswith(modules) and path.endswith(".ttl") or path.startswith(own):
+        if (path.startswith(modules) and path.endswith(".ttl")) or path.startswith(own):
             continue
         if path.startswith(PROV_DIR + "/"):  # what AI drafted: marked on the pages of that file's entities
             continue

@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from editor_source import screens
+
 from termloom.site import STATUS_ICONS, _icons, icon
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +33,7 @@ def test_every_icon_asked_for_is_there_and_every_one_there_is_used():
 def test_the_website_draws_an_icon_as_the_editor_does():
     page = (EDITOR / "page.js").read_text(encoding="utf-8")
     in_js = dict(re.findall(r'(\w+): "([a-z0-9-]+)"', re.search(r"STATUS_ICONS = \{([^}]*)\}", page).group(1)))
-    assert STATUS_ICONS == in_js
+    assert in_js == STATUS_ICONS
     js = subprocess.run(["node", "--input-type=module", "-e", f'import {{ iconSvg }} from "{(EDITOR / "icons.js").as_uri()}"; '
                          'console.log(JSON.stringify([iconSvg("search"), iconSvg("external-link", "icon icon-end")]))'],
                         capture_output=True, text=True, check=True)

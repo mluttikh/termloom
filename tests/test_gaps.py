@@ -7,13 +7,12 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from test_mcp import failing, rpc, tool
 
 from termloom import mcp, usage_log
 from termloom.cli import main
 from termloom.config import load_config
 from termloom.gaps import gaps, render
-
-from test_mcp import failing, rpc, tool
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME = "https://example.org/acme/def/"

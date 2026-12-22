@@ -39,8 +39,8 @@ def format_files(config: Config, paths: list[Path] | None = None, check: bool = 
         original = path.read_text(encoding="utf-8")
         try:
             formatted = format_text(config, original)
-        except Exception as exc:
-            results.append(FormatResult(path, False, str(exc).strip().splitlines()[0]))
+        except Exception as exc:  # noqa: BLE001 (the file's problem, whatever it is: said in the result)
+            results.append(FormatResult(path, False, (str(exc).strip() or type(exc).__name__).splitlines()[0]))
             continue
         changed = formatted != original
         if changed and not check:

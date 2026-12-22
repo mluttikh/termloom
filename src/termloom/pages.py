@@ -104,7 +104,7 @@ def update_pages(repo: Path, site: Path | None, path: str = "", message: str = "
             tree.mkdir()
             env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index"), "GIT_WORK_TREE": str(tree)}
 
-            def git(*args: str) -> str:
+            def git(*args: str, env=env) -> str:
                 r = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, env=env)
                 if r.returncode != 0:
                     raise PagesError(f"git {' '.join(args)} failed: {r.stderr.strip()}")

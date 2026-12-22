@@ -44,7 +44,7 @@ ai = ["anthropic>=2.17"]  # AI suggestions with Anthropic's models (termloom sug
 termloom = "termloom.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.7", "anthropic>=2.17"]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.17,<0.18", "ty==1.5.0", "anthropic>=2.17"]
 docs = ["zensical==0.1.5"]
 # scripts/screens.py: the docs' screenshots and the overflow check (never installed for users)
 screens = ["playwright>=1.50"]
@@ -64,8 +64,35 @@ packages = ["src/termloom"]
 testpaths = ["tests"]
 markers = ["speed: times something, so it runs by itself (not beside other tests)"]
 
+[tool.ty.environment]
+python-version = "3.11"  # the oldest one termloom runs on
+
+[tool.ty.src]
+include = ["src", "scripts"]
+
 [tool.ruff]
 target-version = "py311"
+line-length = 160  # for sorting imports only: the code breaks lines where it reads best (no E501)
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]  # mistakes, not taste
+# Mistakes and outdated Python, not taste: no rules for docstrings, complexity or line length.
+select = [
+  "E4", "E7", "E9", "F", "W",  # pycodestyle, Pyflakes
+  "I",  # imports in order
+  "UP", "FURB",  # Python as it is now
+  "B", "PLE", "PLW", "RUF", "PIE",  # likely mistakes
+  "BLE",  # catching every error: say why
+  "C4", "SIM", "PERF102", "ISC", "PGH",
+]
+ignore = [
+  "RUF001", "RUF002", "RUF003",  # – and × are meant
+  "RUF043",  # a dot in pytest.raises(match=...)
+  "ISC004",  # long texts in lists, over several lines
+  "PLW2901",  # a loop's variable made tidy at the top of the loop
+  "PLW1510",  # subprocess.run without check=: the code looks at returncode
+  "SIM102", "SIM105", "SIM108",  # as readable the other way
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["BLE001"]
+"tests/*" = ["BLE001", "B023", "B905", "ISC002", "RUF059"]

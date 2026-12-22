@@ -42,7 +42,7 @@ def test_the_token_file_is_in_the_design_tokens_format():
 
 
 def strip(css: str) -> str:
-    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
 
 
 @pytest.mark.parametrize("sheet", SHEETS, ids=["site", "editor"])

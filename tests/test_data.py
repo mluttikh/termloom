@@ -5,14 +5,13 @@ import shutil
 from pathlib import Path
 
 import pytest
+from test_digest import conforms
 
 from termloom import data
 from termloom.cli import main
 from termloom.config import ConfigError, load_config
 from termloom.project import load_project
 from termloom.validate import _data_checks
-
-from test_digest import conforms
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME, ACMEO = "https://example.org/acme/def/", "https://example.org/acme/def/ontology/"
@@ -322,8 +321,9 @@ def test_foreign_keys_are_checked_against_the_relationships_they_are_bound_to(tm
     most one value"). Without that, the ontology lets a shipment have any number (data-cardinality). The data keeps
     one shipper and one consignee too, which the rules of Shipment say ("exactly 1"), so those aren't reported; nor
     is a foreign key bound to nothing."""
-    from termloom.engine import analyze
     from test_engine import anyone
+
+    from termloom.engine import analyze
 
     def found(root):
         return [i for i in analyze(load_project(load_config(root)))["issues"] if i["rule"].startswith("data-")]

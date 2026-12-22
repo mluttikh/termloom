@@ -11,7 +11,6 @@ from rdflib import URIRef
 from .experts import experts_of, mentions
 from .project import LoadedProject
 
-
 # What the feedback bot writes in issues of senders who asked to be emailed (worker.js).
 EMAILED = "the sender asked to be emailed about replies"
 

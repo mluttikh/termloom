@@ -99,7 +99,7 @@ class _Resolver:
                 continue
             try:
                 g = parse_turtle(path.read_text(encoding="utf-8"))
-            except Exception:
+            except Exception:  # noqa: BLE001 (a file that can't be read: validate reports it)
                 continue
             for c in g.subjects(RDF.type, SKOS.Concept):
                 self.register(c, label_of(g, c, config.default_language))
@@ -375,9 +375,9 @@ def add_module_to_config(config: Config, module_id: str, title: str, stage: str,
             f"    stage: {module.stage}\n    steward: {json.dumps(module.steward)}\n"
             + (f"    description: {json.dumps(module.description, ensure_ascii=False)}\n" if module.description else "")
         )
-        if re.search(r"^modules:\s*\[\]\s*$", text, flags=re.M):
-            text = re.sub(r"^modules:\s*\[\]\s*$", "modules:", text, flags=re.M)
-        if not re.search(r"^modules:", text, flags=re.M):
+        if re.search(r"^modules:\s*\[\]\s*$", text, flags=re.MULTILINE):
+            text = re.sub(r"^modules:\s*\[\]\s*$", "modules:", text, flags=re.MULTILINE)
+        if not re.search(r"^modules:", text, flags=re.MULTILINE):
             text += "\nmodules:"
         cfg_path.write_text(_insert_module_block(text, block) + "\n", encoding="utf-8")
         config.modules.append(module)

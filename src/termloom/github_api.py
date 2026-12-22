@@ -14,8 +14,8 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 from urllib.parse import quote
 
 from .config import Config
@@ -66,7 +66,7 @@ class GitHubAPI:
     retry_delays: tuple = (1, 3, 8)  # seconds to wait before retrying a temporary server error
 
     @classmethod
-    def from_env(cls, config: Config | None = None, transport: Transport | None = None) -> "GitHubAPI":
+    def from_env(cls, config: Config | None = None, transport: Transport | None = None) -> GitHubAPI:
         api = os.environ.get("GITHUB_API_URL") or (config.github.api_url if config else "https://api.github.com")
         repo = os.environ.get("GITHUB_REPOSITORY") or (config.github.repo if config else "")
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""

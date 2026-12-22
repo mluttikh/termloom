@@ -137,7 +137,7 @@ def make(sb: SiteBuilder) -> dict:
                 e["renamed"] = True  # the same thing under a new IRI: data can switch without asking anyone
             notes = [str(o) for o in g.objects(s, SKOS.historyNote) if isinstance(o, Literal) and WHY.match(str(o))]
             if notes:
-                e["why"] = re.sub(r"^(Deprecated|Withdrawn)(\s+on\s+\S+)?:\s*", "", sorted(notes)[-1])
+                e["why"] = re.sub(r"^(Deprecated|Withdrawn)(\s+on\s+\S+)?:\s*", "", max(notes))
         # How to use it (R9.1): usage rules, scope and examples, for tools that pass them on to AI (R11 exports).
         usage, scope, examples = _lists(g, s, CMNS_AV.usageNote), _texts(g, s, SKOS.scopeNote), _lists(g, s, SKOS.example)
         if usage:

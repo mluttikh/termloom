@@ -70,14 +70,14 @@ def svg_problem(text: str) -> str:
         n = int(m[1][1:], 16) if m[1][0] in "xX" else int(m[1])
         return chr(n) if n < 0x110000 else ""
 
-    text = re.sub(r"&#(x[0-9a-f]+|[0-9]+);?", char, text, flags=re.I)
+    text = re.sub(r"&#(x[0-9a-f]+|[0-9]+);?", char, text, flags=re.IGNORECASE)
     checks = [(r"<(?:[\w.-]+:)?script\b", "it has a script"), (r"\son[a-z]+\s*=", "it has an event handler (on...)"),
               (r"<(?:[\w.-]+:)?foreignObject\b", "it has a foreignObject"),
               (r"""(?:href|src)\s*=\s*["']?\s*(?:javascript|data|https?|//)""", "it refers to something outside it"),
               (r"""url\(\s*["']?\s*(?:javascript|data|https?|//)""", "it refers to something outside it"),
               (r"""=\s*(?:"[^"]*|'[^']*)javascript:""", "it refers to something outside it"),
               (r"<!ENTITY", "it declares entities"), (r"@import", "its style imports something")]
-    return next((why for pattern, why in checks if re.search(pattern, text, re.I)), "")
+    return next((why for pattern, why in checks if re.search(pattern, text, re.IGNORECASE)), "")
 
 
 def picture_problem(path: str, data: bytes) -> str:
@@ -228,7 +228,7 @@ def former_names(project, history: dict, wanted: set[str]) -> dict[str, dict]:
                 g = Graph()
                 try:
                     g.parse(data=text, format="turtle")
-                except Exception:  # a version that couldn't be read
+                except Exception:  # noqa: BLE001 (a version that couldn't be read)
                     g = Graph()
                 for p in (SKOS.prefLabel, RDFS.label, SKOS.altLabel):
                     for node, name in g.subject_objects(p):
@@ -279,7 +279,7 @@ def _when(iso: str):
         d = dt.datetime.fromisoformat(iso)
     except (TypeError, ValueError):
         return None
-    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+    return d if d.tzinfo else d.replace(tzinfo=dt.UTC)
 
 
 def _checked(text: str):
@@ -287,7 +287,7 @@ def _checked(text: str):
         d = dt.date.fromisoformat(str(text)[:10])
     except ValueError:
         return None
-    return dt.datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=dt.timezone.utc)
+    return dt.datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=dt.UTC)
 
 
 def _day(when) -> str:
@@ -349,7 +349,7 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, str]:
                 if text is not None:
                     try:
                         g = Graph().parse(data=text, format="turtle")
-                    except Exception:  # a file that couldn't be read then: no comparison
+                    except Exception:  # noqa: BLE001 (a file that couldn't be read then: no comparison)
                         g = None
                 old_graphs[(base.sha, rel)] = g
             old = old_graphs[(base.sha, rel)]
@@ -421,7 +421,7 @@ def pr_section(project, changes: list, paths: list[str]) -> str:
         return ""
     out = ["### Articles", ""]
     if lines:
-        out += lines + [""]
+        out += [*lines, ""]
     if check_lines:
         out += ["This changes the meaning of terms that articles explain:", "", *check_lines, ""]
     return "\n".join(out).rstrip() + "\n"

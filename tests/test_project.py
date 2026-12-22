@@ -2,6 +2,8 @@ import json
 import re
 import subprocess
 
+import pytest
+
 from termloom.authoring import AuthoringError, ConceptSpec, add_concept
 from termloom.cli import main
 from termloom.diff import compute_changes, render_markdown
@@ -10,8 +12,6 @@ from termloom.project import load_project, load_project_at_revision
 from termloom.site import SiteBuilder
 from termloom.triage import triage
 from termloom.validate import validate
-
-import pytest
 
 
 def rules(issues):
@@ -278,7 +278,7 @@ def test_diff_says_what_the_change_does(config, capsys):
     git("add", ".")
     git("commit", "-qm", "base")
     vehicle = next((root / "vocab" / "fleet" / "_ontology").glob("Vehicle.ttl"))
-    vehicle.write_text(vehicle.read_text().replace("a owl:Class ;", "a owl:Class ;\n    rdfs:subClassOf <%sAsset> ;" % config.ontology_ns, 1))
+    vehicle.write_text(vehicle.read_text().replace("a owl:Class ;", f"a owl:Class ;\n    rdfs:subClassOf <{config.ontology_ns}Asset> ;", 1))
     (root / "questions" / "fleet.yaml").write_text("- test: Every Lorry is an Asset\n- test: Every Lorry is a Vehicle\n"
                                                     "- test: Every Wagon is a Vehicle\n")
     assert main(["-C", str(root), "diff", "--base", "HEAD"]) == 0

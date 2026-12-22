@@ -62,7 +62,7 @@ def _tested_blocks(page: Path):
     """The ```bash blocks marked <!-- test --> (must succeed) or <!-- test: fails --> (must fail)."""
     text = page.read_text(encoding="utf-8")
     return [(mark == ": fails", body) for mark, body in
-            re.findall(r"<!-- test(: fails)? -->\n```bash\n(.*?)```", text, flags=re.S)]
+            re.findall(r"<!-- test(: fails)? -->\n```bash\n(.*?)```", text, flags=re.DOTALL)]
 
 
 def test_tutorial_commands_work(tmp_path):

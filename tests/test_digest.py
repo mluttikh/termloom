@@ -185,7 +185,7 @@ def test_the_digest_carries_what_data_binds_to_from_outside(digest):
     assert {str(s[0]) for s in STANDARD} <= set(outside)
     agent = outside["http://www.w3.org/ns/prov#Agent"]
     assert (agent["kind"], agent["external"]) == ("class", "prov")
-    assert not any("page" in e or "status" in e and e["external"] == "standard" for e in outside.values())
+    assert not any("page" in e or ("status" in e and e["external"] == "standard") for e in outside.values())
     assert all("page" in e for e in digest["entities"] if "external" not in e)
 
 

@@ -15,8 +15,8 @@ from termloom import mcp
 from termloom.bundle import merge, split
 from termloom.config import load_config
 from termloom.diff import compute_changes
-from termloom.fmt import format_files
 from termloom.digest import make
+from termloom.fmt import format_files
 from termloom.namespaces import CMNS_AV, DCAT, STANDARD_PREFIXES
 from termloom.project import load_project, load_project_at_revision
 from termloom.routing import MAJOR, MINOR, route

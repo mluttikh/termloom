@@ -38,7 +38,6 @@ from .fmt import prefixes_for
 from .project import LoadedProject, is_shape_file, load_project
 from .turtle import serialize
 
-
 ONTOLOGY_DIR = "_ontology"  # <module>/_ontology/<Id>.ttl: one class or property each
 ONTOLOGY_FILE = "_ontology.ttl"  # <module>/_ontology.ttl: axioms about no single class
 

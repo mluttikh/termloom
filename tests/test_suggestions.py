@@ -3,8 +3,8 @@
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-
 from fake_github import FakeGitHub
+
 from termloom.fmt import format_text
 from termloom.github_api import GitHubAPI
 from termloom.project import load_project, load_texts
@@ -61,7 +61,7 @@ def comment(gh, n):
 
 def test_a_website_suggestion_becomes_a_pull_request(gh, config):
     n, log = accept(gh, config, change("truck", "Definition", '"A heavy motor vehicle for carrying goods by road."',
-                                       why="'Large' is vague; @​bob agrees.", website=True),
+                                       why="'Large' is vague; @\u200bbob agrees.", website=True),
                     "[change] Truck", ["change"], user="termloom-bot[bot]")
     text = branch_file(gh, n, "vocab/fleet/truck.ttl")
     assert 'skos:definition "A heavy motor vehicle for carrying goods by road."@en' in text
@@ -78,7 +78,7 @@ def test_a_website_suggestion_becomes_a_pull_request(gh, config):
     assert pr["head"]["ref"] == f"suggestion/issue-{n}" and pr["base"]["ref"] == "main"
     assert f"suggestion in #{n} by Ann (through the website), accepted by @steward." in pr["body"]
     assert "- Before: A large motor vehicle for transporting goods." in pr["body"]
-    assert "> 'Large' is vague; @​bob agrees." in pr["body"]  # quoted, and nobody is notified
+    assert "> 'Large' is vague; @\u200bbob agrees." in pr["body"]  # quoted, and nobody is notified
     assert pr["body"].endswith(f"Closes #{n}")
     assert [w for w, _ in gh.dispatches] == ["ontology-checks.yml", "pr-preview.yml"]
     assert gh.dispatches[0][1] == {"ref": f"suggestion/issue-{n}", "inputs": {"pr": str(pr["number"]), "base": "main"}}

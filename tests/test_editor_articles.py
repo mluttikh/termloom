@@ -202,7 +202,7 @@ def test_the_editor_page_runs_only_its_own_scripts(server, config, tmp_path):
     write_editor(config, tmp_path / "edit", version="abc")
     for page in (local.decode(), (tmp_path / "edit/index.html").read_text()):
         policy = re.search(r'Content-Security-Policy" content="([^"]+)"', page)[1]
-        inline = re.findall(r"<script>(.*?)</script>", page, re.S)
+        inline = re.findall(r"<script>(.*?)</script>", page, re.DOTALL)
         assert len(inline) == 1 and page.index("Content-Security-Policy") < page.index("<script")
         digest = base64.b64encode(hashlib.sha256(inline[0].encode()).digest()).decode()
         assert policy == f"script-src 'self' 'sha256-{digest}' {MERMAID_CDN}; object-src 'none'; base-uri 'self'"

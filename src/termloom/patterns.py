@@ -65,4 +65,4 @@ def rows_of(table: list[list[str]], fields: list[dict]) -> list[dict]:
         by_name[f["id"].lower()] = f["id"]
         by_name[str(f.get("title", "")).strip().lower()] = f["id"]
     head = [by_name.get(h.strip().lower(), "") for h in table[0]]
-    return [{k: v for k, v in zip(head, r) if k} for r in table[1:] if any(c.strip() for c in r)]
+    return [{k: v for k, v in zip(head, r, strict=False) if k} for r in table[1:] if any(c.strip() for c in r)]

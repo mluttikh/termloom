@@ -424,8 +424,8 @@ def _ai_readiness(cfg, project, args) -> int:
 def cmd_diff(args) -> int:
     from .diff import compute_changes, proposal_effects, render_effects, render_markdown
     from .pipeline import QUESTIONS_DIR, load_tests
-    from .routing import render_route
     from .project import config_at_revision, files_at_revision, load_project, load_project_at_revision
+    from .routing import render_route
 
     cfg = _config(args)
     try:
@@ -604,7 +604,7 @@ def _build(args):
 
         try:
             base = load_project_at_revision(cfg, args.preview_base)
-        except Exception as exc:  # unknown revision, not a Git repository, ...
+        except Exception as exc:  # noqa: BLE001 (unknown revision, not a Git repository, ...)
             print(f"Error: cannot read revision '{args.preview_base}': {exc}", file=sys.stderr)
             return None
         from .pages import preview_path, public_url
@@ -1072,9 +1072,7 @@ def cmd_split(args) -> int:
 
 
 def cmd_layout(args) -> int:
-    from .layout import relayout
-
-    from .layout import shared_files
+    from .layout import relayout, shared_files
 
     cfg = _config(args)
     moves = relayout(cfg, args.module, args.layout, args.dry_run)

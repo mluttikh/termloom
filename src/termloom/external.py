@@ -233,7 +233,7 @@ def items(config: Config, g: Graph) -> list[Item]:
                 if hit:
                     return hit[0]
             if values:
-                return sorted(str(o) for o in values)[0]
+                return min(str(o) for o in values)
         return ""
 
     for s in sorted(set(g.subjects(RDF.type, None)), key=str):
@@ -247,7 +247,7 @@ def items(config: Config, g: Graph) -> list[Item]:
             continue
         kind = "class" if "class" in types else "concept" if "concept" in types else next(
             (k for k in ("object", "datatype", "annotation") if k in types), types[0])
-        iris = lambda *ps: sorted({str(o) for p in ps for o in g.objects(s, p) if isinstance(o, URIRef)})  # noqa: E731
+        iris = lambda *ps, s=s: sorted({str(o) for p in ps for o in g.objects(s, p) if isinstance(o, URIRef)})  # noqa: E731
         out.append(Item(
             iri=str(s), kind=kind, label=text(s, NAMES) or str(s)[len(e.namespace):],
             definition=text(s, (SKOS.definition, RDFS.comment)),

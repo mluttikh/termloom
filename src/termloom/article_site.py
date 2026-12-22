@@ -368,7 +368,7 @@ class ArticleSite:
             md = self.urls[a["id"]][:-len(".html")] + ".md"
             about = f" About {a['main']}." if a["main"] else ""
             lines.append(f"- [{a['title']}]({site}{md}): {a['summary']}{about}".rstrip())
-        return lines + [""]
+        return [*lines, ""]
 
     def download(self, d) -> dict | None:
         """downloads/articles.ttl: each article as a schema:Article about its terms. Needs the website's address

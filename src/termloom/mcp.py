@@ -90,13 +90,12 @@ class Vocabulary:
 
     @classmethod
     def load(cls, config: Config) -> Vocabulary:
+        from .config import CACHE_DIR
         from .data import pinned
+        from .guidance import section, text_of
         from .pages import public_url
         from .project import load_project
         from .site import SiteBuilder
-
-        from .config import CACHE_DIR
-        from .guidance import section, text_of
 
         project = load_project(config, cache=Path(config.root) / CACHE_DIR / "parsed.json")  # as termloom build
         sb = SiteBuilder(project, Path(config.root) / "dist" / "site")  # nothing is written: only its views
@@ -807,7 +806,7 @@ class Server:
                 for y in x:
                     walk(y)
             elif hasattr(x, "items") and callable(x.items):
-                for _, y in x.items():
+                for y in x.values():
                     walk(y)
 
         walk(parsed.algebra)

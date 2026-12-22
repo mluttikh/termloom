@@ -62,9 +62,8 @@ class SubjectChange:
 
 def _snapshot(project: LoadedProject) -> dict[URIRef, dict]:
     """Every named resource's statements. Blank nodes (restrictions) are compared as words."""
-    from .ontology import describe
-
     from .groups import listed
+    from .ontology import describe
 
     snap: dict[URIRef, dict] = {}
     lang = project.config.default_language

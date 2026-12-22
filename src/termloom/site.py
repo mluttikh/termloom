@@ -14,7 +14,7 @@ import shutil
 import subprocess
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -26,8 +26,8 @@ from rdflib.namespace import OWL, RDF, RDFS, SKOS
 from . import __version__
 from .article_site import INLINE_SCRIPT, SPECULATION_RULES
 from .codes import codes_of
-from .guidance import to_html as guidance_html
 from .config import CONFIG_FILE, STAGE_HELP, STAGES, Config, Module
+from .guidance import to_html as guidance_html
 from .history import contributors, project_history
 from .packs import SERVED, essentials
 from .project import SITE_MARKER, LoadedProject, is_tombstone, status_of
@@ -195,7 +195,7 @@ def picture_views(cfg) -> list[dict]:
 @dataclass
 class TreeNode:
     ref: Ref
-    children: list["TreeNode"]
+    children: list[TreeNode]
 
 
 def answered_questions(results: list) -> list:
@@ -804,7 +804,7 @@ class SiteBuilder:
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures), has_reviews=bool(self.campaigns),
             has_data=bool(self.datasite), has_articles=bool(self.articles),
             mermaid=self.articles.mermaid if self.articles else None,
-            built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
+            built=datetime.now(UTC).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
         )
         path = self.out / target
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -949,7 +949,8 @@ class SiteBuilder:
             self.render("views.html", "views.html", pictures=[{**v, "href": self.picture_href(v, items)} for v in self.pictures])
         with (self.out / "llms-full.txt").open("w", encoding="utf-8") as words:  # every page in words
             words.write(f"# {self.cfg.title}\n\n> Every term, class, property and individual, in words.\n\n")
-            from .guidance import PRECEDENCE, markdown as guidance_markdown
+            from .guidance import PRECEDENCE
+            from .guidance import markdown as guidance_markdown
 
             for m in self.cfg.modules:  # what holds across a module's terms, before the terms
                 if text := self.guidance().get(m.id):
@@ -1358,7 +1359,7 @@ class SiteBuilder:
             lines += ["## Context packs", "",
                       "Each module's approved vocabulary, compact (at most "
                       f"{self.cfg.site_pack_size:,} bytes each): read the one for the domain at hand first.", ""]
-            lines += [f"- [{p.title}]({site}packs/{p.name}.md)" + (" (JSON: " f"{site}packs/{p.name}.json)") for p in packs]
+            lines += [f"- [{p.title}]({site}packs/{p.name}.md)" + (f" (JSON: {site}packs/{p.name}.json)") for p in packs]
             lines.append("")
         lines += self.datasite.llms(site)
         lines += self.articles.llms(site)
@@ -1517,7 +1518,7 @@ def _git_version(root: Path) -> str:
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True,
                               text=True, check=True).stdout.strip()
-    except Exception:
+    except Exception:  # noqa: BLE001 (no Git, or no commit: no version)
         return ""
 
 

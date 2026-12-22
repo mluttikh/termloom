@@ -25,7 +25,7 @@ class NotesError(Exception):
 
 def section(changelog: str, version: str) -> str:
     """The changelog's part for `version`: from its heading to the next version's."""
-    m = re.search(rf"^## {re.escape(version)} \(\d{{4}}-\d{{2}}-\d{{2}}\)\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
+    m = re.search(rf"^## {re.escape(version)} \(\d{{4}}-\d{{2}}-\d{{2}}\)\n(.*?)(?=^## |\Z)", changelog, re.MULTILINE | re.DOTALL)
     if not m:
         raise NotesError(f"docs/changelog.md has no heading '## {version} (date)': move the Unreleased part under "
                          "one before tagging.")
@@ -38,9 +38,9 @@ def notes(changelog: str, version: str) -> str:
     rest = "### " + rest if rest else ""
     out = [summary.strip()] if summary.strip() else []
     # Per subsection (Added, Changed, ...): the bold names of its items, or its first words.
-    for head, body in re.findall(r"^### ([^\n]+)\n(.*?)(?=^### |\Z)", rest, re.M | re.S):
+    for head, body in re.findall(r"^### ([^\n]+)\n(.*?)(?=^### |\Z)", rest, re.MULTILINE | re.DOTALL):
         items = []
-        for item in re.findall(r"^- (.+?)(?=^- |^\S|\Z)", body, re.M | re.S):
+        for item in re.findall(r"^- (.+?)(?=^- |^\S|\Z)", body, re.MULTILINE | re.DOTALL):
             name = re.match(r"\*\*(.+?)\.?\*\*", item)
             words = item.split()
             items.append(name.group(1).rstrip(".") if name else " ".join(words).rstrip(".") if len(words) <= 15

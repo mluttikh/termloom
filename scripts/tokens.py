@@ -89,7 +89,7 @@ def tokens(group: dict, path: list[str], kind: str | None = None):
     """(name, type, token) for every token in `group`, in the file's order; types are inherited."""
     kind = group.get("$type", kind)
     for key, item in group.items():
-        if key.startswith("$") and key != "$root" or not isinstance(item, dict):
+        if (key.startswith("$") and key != "$root") or not isinstance(item, dict):
             continue
         here = path if key == "$root" else [*path, key]
         if "$value" in item:

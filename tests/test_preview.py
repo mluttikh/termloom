@@ -58,7 +58,7 @@ def gone(root):
 
 
 def article(root):
-    f = sorted((root / "articles").rglob("*.md"))[0]
+    f = min((root / "articles").rglob("*.md"))
     f.write_text(re.sub(r"\[\[[^\]]+\]\]", "it", f.read_text(encoding="utf-8")), encoding="utf-8")
 
 
@@ -66,8 +66,8 @@ def pages_of(site: Path) -> dict[str, str]:
     """What each entity's page says (its article, and the page for machines), wherever the site is published."""
     out = {}
     for f in [f for d in "coig" for f in (site / d).glob("*.html")]:
-        html = re.search(r"<article.*</article>", f.read_text(encoding="utf-8"), re.S)[0]
-        html = re.sub(r'<p class="fb-jump">.*?</p>', "", html, flags=re.S)  # a preview has its own feedback
+        html = re.search(r"<article.*</article>", f.read_text(encoding="utf-8"), re.DOTALL)[0]
+        html = re.sub(r'<p class="fb-jump">.*?</p>', "", html, flags=re.DOTALL)  # a preview has its own feedback
         out[f"{f.parent.name}/{f.name}"] = re.sub(r"preview/pr-7/", "", html + f.with_suffix(".md").read_text(encoding="utf-8")
                                                   + f.with_suffix(".ttl").read_text(encoding="utf-8"))
         out[f"{f.parent.name}/{f.name}"] = " ".join(out[f"{f.parent.name}/{f.name}"].split())

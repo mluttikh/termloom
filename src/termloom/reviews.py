@@ -116,7 +116,7 @@ def load_campaigns(project: LoadedProject) -> tuple[list[Campaign], list[Campaig
         if c.module:
             try:
                 cfg.module(c.module)
-            except Exception:
+            except Exception:  # noqa: BLE001 (any reason: there is no such module)
                 problems.append(CampaignProblem(rel, f"unknown module '{c.module}'."))
         if c.status and c.status not in STATUSES:
             problems.append(CampaignProblem(rel, f"unknown status '{c.status}' (use {', '.join(STATUSES)})."))
@@ -216,7 +216,7 @@ def progress_markdown(project: LoadedProject, campaign: Campaign, verdicts: list
             slug = str(t)[len(project.config.base_iri):]
             name = f"[{name}]({site_url}c/{slug}.html)"
 
-        def cell(kind):
+        def cell(kind, vs=vs):
             hits = [v for v in vs if v.verdict == kind]
             return " ".join(f"[{i + 1}]({v.url})" if v.url else "✓" for i, v in enumerate(hits)) or "·"
 
@@ -236,8 +236,7 @@ def tracking_body(project: LoadedProject, campaign: Campaign, verdicts: list[Ver
                      "*Needs a change* button.")
     if campaign.reviewers:
         facts.append("Reviewers: " + ", ".join(campaign.reviewers))
-    parts += facts + ["", "### Progress", "", progress_markdown(project, campaign, verdicts, site_url), "",
-                      "_This table is updated automatically when a verdict comes in._"]
+    parts += [*facts, "", "### Progress", "", progress_markdown(project, campaign, verdicts, site_url), "", "_This table is updated automatically when a verdict comes in._"]
     return "\n".join(parts)
 
 

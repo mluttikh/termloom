@@ -153,7 +153,7 @@ def test_an_ai_issue_goes_through_the_normal_review(config):
     d = ai.Draft("definition", URIRef(T + "van"), value="A small motor vehicle for goods @everyone.", why="usage")
     made = ai.issue(ctx, d, "claude-opus-5-5", by="steward")
     assert made["labels"] == ["feedback", "change", "ai-suggestion"]
-    assert "@​everyone" in made["body"] and "asked by @steward" in made["body"]
+    assert "@\u200beveryone" in made["body"] and "asked by @steward" in made["body"]
     # As GitHub returns it: opened by the person who ran termloom suggest --issues.
     issue = {"number": 7, "title": made["title"], "body": made["body"], "labels": made["labels"],
              "user": {"login": "steward", "id": 42}}

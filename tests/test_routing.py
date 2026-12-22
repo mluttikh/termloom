@@ -4,6 +4,7 @@ import json
 import subprocess
 
 import pytest
+from fake_github import FakeGitHub
 
 from termloom.cli import main
 from termloom.config import load_config
@@ -11,8 +12,6 @@ from termloom.diff import compute_changes
 from termloom.github_api import GitHubAPI
 from termloom.project import load_project, load_project_at_revision
 from termloom.routing import MAJOR, MINOR, needs, render_route, route, set_label
-
-from fake_github import FakeGitHub
 
 
 @pytest.fixture

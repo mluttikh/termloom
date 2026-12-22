@@ -50,7 +50,7 @@ def top_level(selectors: str) -> list[str]:
 
 def rules(css: str, dark: bool) -> dict[str, dict[str, str]]:
     """Each selector's declarations as they apply in light or dark mode (dark-mode blocks override)."""
-    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     dark_spans = []
     for m in re.finditer(r"@media \(prefers-color-scheme: dark\)\s*\{", css):
         i, depth = m.end(), 1

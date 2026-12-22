@@ -8,6 +8,7 @@ import pytest
 import yaml
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import SKOS
+from test_suggestions import accept, branch_file, gh  # noqa: F401 - the fixture
 
 from termloom import ai
 from termloom import provenance as prov
@@ -16,8 +17,6 @@ from termloom.editing import LocalEditor, blob_sha
 from termloom.fmt import format_text
 from termloom.project import load_project
 from termloom.suggestions import parse_suggestion
-
-from test_suggestions import accept, branch_file, gh  # noqa: F401 - the fixture
 
 T = "https://example.org/test/"
 VAN = URIRef(T + "van")

@@ -40,9 +40,9 @@ import tempfile
 import threading
 import time
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "examples" / "acme-logistics"
@@ -562,7 +562,7 @@ def main() -> int:
                 where.mkdir()
                 project = project_copy(where, big)
                 if term is None:
-                    term = sorted(f.stem for f in (project / "vocab" / module).glob("b-*.ttl"))[0]
+                    term = min(f.stem for f in (project / "vocab" / module).glob("b-*.ttl"))
                 servers = Servers(project, where)
                 try:
                     # A laptop and a small phone (the website only), light and dark; the big module light only.

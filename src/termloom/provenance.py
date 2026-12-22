@@ -233,9 +233,8 @@ class CheckResult:
 def check(config: Config, base: str, head: str | None = None) -> CheckResult:
     """Every text an AI commit after `base` brought in that is still there (in `head`, by default the files as
     they are) must have a record that holds."""
-    from .project import load_project, load_project_at_revision
-
     from .config import CACHE_DIR
+    from .project import load_project, load_project_at_revision
 
     cache = config.root / CACHE_DIR / "parsed.json"
     result = CheckResult(commits=ai_commits(config, base, head or "HEAD"))

@@ -70,7 +70,7 @@ class Assistant:
         # First-pass validity: per kind of draft, [what the service answered, what passed termloom's checks]
         # (the yield of AI suggestions, provenance.py). One run: one Assistant.
         self.tally: dict[str, list[int]] = {}
-        self.run = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S") + os.urandom(2).hex()
+        self.run = dt.datetime.now(dt.UTC).strftime("%Y%m%d%H%M%S") + os.urandom(2).hex()
 
     def count(self, kind: str, answered: int, kept: int) -> None:
         t = self.tally.setdefault(kind, [0, 0])
@@ -98,8 +98,8 @@ class Assistant:
         output = {"format": {"type": "json_schema", "schema": schema}}
         if not model.startswith(NO_EFFORT):
             output["effort"] = "medium"
-        request = dict(model=model, max_tokens=16000, system=SYSTEM, output_config=output,
-                       messages=[{"role": "user", "content": prompt}])
+        request = {"model": model, "max_tokens": 16000, "system": SYSTEM, "output_config": output,
+                   "messages": [{"role": "user", "content": prompt}]}
         try:
             if model in FALLBACK_MODELS:
                 response = client.beta.messages.create(betas=["server-side-fallback-2026-07-01"],
@@ -151,7 +151,7 @@ class Assistant:
 
 def _json(text: str) -> dict:
     text = text.strip()
-    m = re.search(r"\{.*\}", text, re.S)  # some servers wrap JSON in prose or a code block
+    m = re.search(r"\{.*\}", text, re.DOTALL)  # some servers wrap JSON in prose or a code block
     try:
         data = json.loads(m.group(0) if m else text)
     except ValueError as exc:
@@ -185,7 +185,7 @@ class Context:
         self.concepts = sorted(project.concepts(), key=str)
 
     def id(self, c) -> str:
-        return str(c)[len(self.cfg.base_iri):] if str(c).startswith(self.cfg.base_iri) else str(c)
+        return str(c).removeprefix(self.cfg.base_iri)
 
     def text(self, c, p, lang: str | None = None) -> str:
         """The first text in sorted order, as pages and forms show it."""
@@ -406,7 +406,7 @@ def broader(project: LoadedProject, assistant: Assistant, term: URIRef) -> list[
 
 
 def _words(text: str) -> set:
-    return {w for w in re.findall(r"[^\W\d_]{3,}", text.lower())}
+    return set(re.findall(r"[^\W\d_]{3,}", text.lower()))
 
 
 def duplicates(project: LoadedProject, assistant: Assistant, module_id: str, limit: int = 30) -> list[Draft]:
@@ -613,7 +613,7 @@ def questions(project: LoadedProject, assistant: Assistant, module_id: str, limi
 
 def _quote(text: str) -> str:
     """Text written by the service, made safe for an issue: no @mentions, no HTML comments."""
-    return text.replace("@", "@​").replace("<!--", "&lt;!--")
+    return text.replace("@", "@\u200b").replace("<!--", "&lt;!--")
 
 
 def issue(ctx: Context, d: Draft, model: str, by: str = "", run: str = "", tally: list | None = None) -> dict:
@@ -637,7 +637,7 @@ def issue(ctx: Context, d: Draft, model: str, by: str = "", run: str = "", tally
               "`accepted` to turn it into a pull request._\n" + marker)
 
     def sections(*pairs) -> str:
-        return "\n\n".join(f"### {h}\n\n{v if v else '_No response_'}" for h, v in pairs)
+        return "\n\n".join(f"### {h}\n\n{v or '_No response_'}" for h, v in pairs)
 
     def term_field(c) -> str:
         return f"{ctx.p.label(c)} ({c})"

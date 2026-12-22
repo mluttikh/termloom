@@ -46,7 +46,7 @@ def listed(g: Graph, s) -> list:
         return []
     try:
         items = list(Collection(g, head))
-    except Exception:  # not a well-formed list: the checks say so
+    except Exception:  # noqa: BLE001 (not a well-formed list: the checks say so)
         return []
     out = []
     for x in items:
@@ -115,4 +115,4 @@ def group_home(module_path: str, gid: str) -> Path:
     return Path(module_path) / GROUPS_DIR / f"{gid}.ttl"
 
 
-__all__ = ["GROUPS_DIR", "Group", "groups", "group_home", "inferred_members", "is_group", "listed", "members", "read_group", "set_member"]
+__all__ = ["GROUPS_DIR", "Group", "group_home", "groups", "inferred_members", "is_group", "listed", "members", "read_group", "set_member"]

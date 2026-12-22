@@ -180,7 +180,7 @@ class Terms:
 
     def id(self, c) -> str:
         s = str(c)
-        return s[len(self.cfg.base_iri):] if s.startswith(self.cfg.base_iri) else s
+        return s.removeprefix(self.cfg.base_iri)
 
     def graph(self, c) -> Graph:
         return self.p.files[self.path[c]]
@@ -237,7 +237,7 @@ class Terms:
             "codes": codes_cell(self.codes(c), self.system_refs),
             "broader": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.broader))),
             "related": SEPARATOR.join(sorted(self.ref(o) for o in iris(SKOS.related))),
-            "status": sorted(status)[0] if status else "",
+            "status": min(status) if status else "",
             "replaced_by": SEPARATOR.join(sorted(self.ref(o) for o in iris(DCTERMS.isReplacedBy))),
             "see_also": SEPARATOR.join(sorted(str(o) for o in iris(RDFS.seeAlso))),
             "experts": SEPARATOR.join(sorted(expert_handle(str(o), self.cfg.github.web_url) for o in iris(DCAT.contactPoint))),
@@ -889,7 +889,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                     plan.problems.append(f"Row {n} ({name}): not a web address: {bad[0]}")
                     ok = False
                     continue
-                for o in set(o for o in terms.graph(c).objects(c, RDFS.seeAlso) if isinstance(o, URIRef)) - set(map(URIRef, urls)):
+                for o in {o for o in terms.graph(c).objects(c, RDFS.seeAlso) if isinstance(o, URIRef)} - set(map(URIRef, urls)):
                     g.remove((c, RDFS.seeAlso, o))
                 for u in urls:
                     g.add((c, RDFS.seeAlso, URIRef(u)))
@@ -1061,7 +1061,7 @@ def _loops(broader: dict) -> list[list]:
                 done.add(node)
                 continue
             if nxt in visiting:
-                cycle = on_path[on_path.index(nxt):] + [nxt]
+                cycle = [*on_path[on_path.index(nxt):], nxt]
                 if not any(set(cycle) == set(f) for f in found):
                     found.append(cycle)
                 continue

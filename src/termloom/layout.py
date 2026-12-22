@@ -36,7 +36,7 @@ def _module_files(config: Config, module: Module, graphs: dict | None = None):
             continue
         try:
             g = graphs[path] if graphs and path in graphs else parse_turtle(path.read_text(encoding="utf-8"), str(path))
-        except Exception:  # validate reports it; the file name is the best guess
+        except Exception:  # noqa: BLE001 (validate reports it; the file name is the best guess)
             yield path, [path.stem]
             continue
         yield path, [str(c)[len(config.base_iri):] for c in g.subjects(RDF.type, SKOS.Concept)

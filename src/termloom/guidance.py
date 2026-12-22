@@ -75,7 +75,7 @@ def to_html(text: str) -> str:
         items: list[str] = []
         para: list[str] = []
 
-        def flush():
+        def flush(items=items, para=para):
             if items:
                 out.append("<ul>" + "".join(f"<li>{html.escape(x)}</li>" for x in items) + "</ul>")
                 items.clear()

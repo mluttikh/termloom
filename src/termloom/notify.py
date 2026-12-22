@@ -11,7 +11,7 @@ import urllib.request
 from .config import Config
 
 WEBSITE_FORM = "<!-- termloom:website-form -->"
-HIDDEN = re.compile(r"<!--.*?-->", re.S)
+HIDDEN = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
 def notification(event: dict, event_name: str) -> dict | None:

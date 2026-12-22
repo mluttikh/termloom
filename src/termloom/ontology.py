@@ -144,7 +144,7 @@ def label(g: Graph, node, lang: str) -> str:
                 if (o.language or None) == (wanted or None):
                     return str(o)
         if values:
-            return str(sorted(values, key=str)[0])
+            return str(min(values, key=str))
     if node in DATATYPE_NAMES:
         return DATATYPE_NAMES[node]
     s = str(node)
@@ -172,7 +172,7 @@ def header(config: Config) -> Graph:
 def _members(g: Graph, node) -> list:
     try:
         return list(Collection(g, node))
-    except Exception:
+    except Exception:  # noqa: BLE001 (not a well-formed list: the checks say so)
         return []
 
 
@@ -397,7 +397,8 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
                 g.add((s, RDFS.label, o))
     for ref in subclass_of or []:
         g.add((s, RDFS.subClassOf, refs.cls(ref)))
-    from .expressions import is_datatype_iri, write as write_expression
+    from .expressions import is_datatype_iri
+    from .expressions import write as write_expression
 
     is_dt = lambda v: is_datatype_iri(data, v)  # noqa: E731
     for text in rules or []:

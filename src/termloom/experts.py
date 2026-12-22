@@ -31,7 +31,7 @@ def handle(iri: str, web: str = GITHUB) -> str:
         return f"@{m[1]}/{m[2]}"
     if m := re.match(rf"^{at}/([A-Za-z0-9-]+)/?$", v):
         return f"@{m[1]}"
-    return v[len("mailto:"):] if v.startswith("mailto:") else v
+    return v.removeprefix("mailto:")
 
 
 def iri_of(text: str, web: str = GITHUB) -> str:

@@ -14,9 +14,9 @@ from rdflib import BNode, Graph, URIRef
 from rdflib.namespace import OWL, RDF, SKOS
 
 from .config import Config, Module
-from .ontology import is_class, is_individual, module_of, property_kind
 from .fmt import prefixes_for
 from .namespaces import declarations
+from .ontology import is_class, is_individual, module_of, property_kind
 from .project import IGNORED_DIRS
 from .turtle import parse_turtle, serialize
 
@@ -214,7 +214,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
         new_files.setdefault(path, []).append(s)
     reachable = set()
     for s in set(owner) | {s for subs in new_files.values() for s in subs}:
-        reachable |= {x for x in _closure(edited, s).subjects()}
+        reachable |= set(_closure(edited, s).subjects())
     # Axioms about no single resource (owl:AllDisjointClasses, ...) go to their module's _ontology.ttl.
     axioms: dict[Path, Graph] = {}
     loose = {s for s in edited.subjects() if isinstance(s, BNode)} - reachable
@@ -230,7 +230,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
             continue
         target = config.root / next(iter(modules_.values())).path / ONTOLOGY_FILE
         axioms.setdefault(target, Graph()).__iadd__(closure)
-    for path, subjects in new_files.items():
+    for path in new_files:
         if path.exists() and path not in current:
             result.problems.append(f"{path.relative_to(config.root)} already exists but is not part of this merge.")
 
@@ -238,7 +238,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
     from .authoring import _case_clash
 
     known = [str(s)[len(config.base_iri):] for s in owner if str(s).startswith(config.base_iri)]
-    for path, subjects in new_files.items():
+    for subjects in new_files.values():
         for s in subjects:
             cid = str(s)[len(config.base_iri):]
             other = _case_clash(cid, known)

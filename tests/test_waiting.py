@@ -3,8 +3,8 @@
 from datetime import date
 
 import pytest
-
 from fake_github import FakeGitHub
+
 from termloom.cli import main
 from termloom.config import ConfigError, load_config
 from termloom.github_api import GitHubAPI
