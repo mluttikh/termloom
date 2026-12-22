@@ -22,7 +22,7 @@ from urllib.parse import urlencode
 
 from rdflib import URIRef
 
-from .articles import ArticleFiles, article_id, check, find, out_of_date, page_of, payload
+from .articles import ArticleFiles, article_id, check, find, out_of_date, page_of, payload, svg_problem
 
 if TYPE_CHECKING:
     from .site import SiteBuilder
@@ -121,7 +121,10 @@ class ArticleSite:
             taken.add(url)
             self.urls[a["id"]] = url
             self.articles.append(a)
-        self.asset_urls = {p: page_of(cfg, p) for p in self.found.assets}
+        # An SVG with a script, which validate reports as an error, isn't published: opened on its own, it would run.
+        self.asset_urls = {p: page_of(cfg, p) for p in self.found.assets
+                           if Path(p).suffix.lower() != ".svg"
+                           or not svg_problem((cfg.root / p).read_text(encoding="utf-8", errors="replace"))}
 
     def __bool__(self) -> bool:
         return bool(self.articles)
@@ -204,6 +207,9 @@ class ArticleSite:
             return None
         if mode == "cdn":
             return {"src": MERMAID_CDN, "sri": MERMAID_SRI}
+        # A preview is at the website's address, where the editor keeps a token: only the official version's file.
+        if self.sb.preview and not self.sb.preview.own_mermaid:
+            return None
         return {"src": "assets/mermaid.js", "sri": ""}
 
     def csp(self) -> str:
@@ -287,7 +293,7 @@ class ArticleSite:
         # The term pages that show an article need them too, also those an incremental build didn't render again.
         if math or any(a["stats"]["math"] for a in self.articles):
             shutil.copytree(KATEX, sb.out / "assets" / "katex")
-        if (mermaid or any(a["stats"]["mermaid"] for a in self.articles)) and sb.cfg.articles_mermaid not in ("cdn", "off"):
+        if (mermaid or any(a["stats"]["mermaid"] for a in self.articles)) and self.mermaid and not self.mermaid["sri"]:
             shutil.copyfile(sb.cfg.root / sb.cfg.articles_mermaid, sb.out / "assets" / "mermaid.js")
 
     def lang_name(self, lang: str) -> str:

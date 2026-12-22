@@ -247,10 +247,13 @@ test("XSS: the checks see links that can't be followed and SVGs that could run",
   assert.ok(one("[x](data:text/html,hi)").issues.some((i) => i.rule === "article-link"));
   for (const svg of ['<svg><script>alert(1)</script></svg>', '<svg onload="x()"/>', '<svg><a href="javascript:x()">a</a></svg>',
     '<svg><image href="https://evil.example/x.png"/></svg>', '<svg><foreignObject></foreignObject></svg>',
-    '<!DOCTYPE svg [<!ENTITY x "y">]><svg/>', '<svg><style>@import url(x)</style></svg>', '<svg><use xlink:href="data:image/svg+xml,x"/></svg>']) {
+    '<!DOCTYPE svg [<!ENTITY x "y">]><svg/>', '<svg><style>@import url(x)</style></svg>', '<svg><use xlink:href="data:image/svg+xml,x"/></svg>',
+    '<x:svg xmlns:x="http://www.w3.org/2000/svg"><x:script/></x:svg>', '<svg><a href="&#106;avascript:x()"/></svg>',
+    '<svg><set attributeName="href" to="javascript:x()"/></svg>', "<svg><a href='&#x6A;avascript:x()'/></svg>"]) {
     assert.ok(svgProblem(svg), svg);
   }
   assert.equal(svgProblem('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="url(#g)"/></svg>'), "");
+  assert.equal(svgProblem("<svg><title>JavaScript: a history</title></svg>"), "");
 });
 
 test("checkProjectArticles loads the project as validate does", () => {

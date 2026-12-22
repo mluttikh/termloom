@@ -66,10 +66,16 @@ def svg_problem(text: str) -> str:
     script or load something from elsewhere."""
     import re
 
-    checks = [(r"<script\b", "it has a script"), (r"\son[a-z]+\s*=", "it has an event handler (on...)"),
-              (r"<foreignObject\b", "it has a foreignObject"),
+    def char(m) -> str:  # &#106; as the letter it stands for
+        n = int(m[1][1:], 16) if m[1][0] in "xX" else int(m[1])
+        return chr(n) if n < 0x110000 else ""
+
+    text = re.sub(r"&#(x[0-9a-f]+|[0-9]+);?", char, text, flags=re.I)
+    checks = [(r"<(?:[\w.-]+:)?script\b", "it has a script"), (r"\son[a-z]+\s*=", "it has an event handler (on...)"),
+              (r"<(?:[\w.-]+:)?foreignObject\b", "it has a foreignObject"),
               (r"""(?:href|src)\s*=\s*["']?\s*(?:javascript|data|https?|//)""", "it refers to something outside it"),
               (r"""url\(\s*["']?\s*(?:javascript|data|https?|//)""", "it refers to something outside it"),
+              (r"""=\s*(?:"[^"]*|'[^']*)javascript:""", "it refers to something outside it"),
               (r"<!ENTITY", "it declares entities"), (r"@import", "its style imports something")]
     return next((why for pattern, why in checks if re.search(pattern, text, re.I)), "")
 

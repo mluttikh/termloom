@@ -930,11 +930,15 @@ export function pageOf(path, folder) {
 
 /** The SVG's problem, or "": a picture may draw, never run a script or load something from elsewhere. */
 export function svgProblem(text) {
-  const s = String(text || "");
-  if (/<script\b/i.test(s)) return "it has a script";
+  const s = String(text || "").replace(/&#(x[0-9a-f]+|[0-9]+);?/gi, (_, n) => { // &#106; as the letter it stands for
+    const code = /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n);
+    return code < 0x110000 ? String.fromCodePoint(code) : "";
+  });
+  if (/<(?:[\w.-]+:)?script\b/i.test(s)) return "it has a script";
   if (/\son[a-z]+\s*=/i.test(s)) return "it has an event handler (on...)";
-  if (/<foreignObject\b/i.test(s)) return "it has a foreignObject";
+  if (/<(?:[\w.-]+:)?foreignObject\b/i.test(s)) return "it has a foreignObject";
   if (/(?:href|src)\s*=\s*["']?\s*(?:javascript|data|https?|\/\/)/i.test(s) || /url\(\s*["']?\s*(?:javascript|data|https?|\/\/)/i.test(s)) return "it refers to something outside it";
+  if (/=\s*(?:"[^"]*|'[^']*)javascript:/i.test(s)) return "it refers to something outside it";
   if (/<!ENTITY/i.test(s)) return "it declares entities";
   if (/@import/i.test(s)) return "its style imports something";
   return "";

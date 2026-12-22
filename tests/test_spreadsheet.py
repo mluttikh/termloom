@@ -1,4 +1,5 @@
 import base64
+import csv
 import io
 import json
 import shutil
@@ -460,7 +461,10 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
         lost[1][g] = "Loading docks"
         imports += [{"table": grouped, "module": "shipping"}, {"table": lost, "module": "shipping"}]
     xlsx = write_xlsx(export(project), column_help(config))
-    js = run_js(config, read=[xlsx, write_csv(export(project))], imports=imports)
+    tricky = export(project)
+    tricky.rows = [[text] * len(tricky.columns) for text in FORMULAS]
+    js = run_js(config, read=[xlsx, write_csv(export(project)), write_csv(tricky)], imports=imports)
+    assert js["read"].pop() == table(tricky)
     for key, tbl in tables.items():
         assert [js["sheets"][key]["columns"], *js["sheets"][key]["rows"]] == tbl, key
         assert read_xlsx(base64.b64decode(js["xlsx"][key])) == tbl
@@ -513,3 +517,26 @@ def test_csv_import_reads_search_only_names(config, tmp_path):
     g = load_project(load_config(config.root)).data
     assert set(g.objects(URIRef(T + "tractor-unit"), SKOS.hiddenLabel)) == {
         Literal("tractor", lang="en"), Literal("tracter", lang="en"), Literal("trekker", lang="nl")}
+
+
+FORMULAS = ["=HYPERLINK(1)", "+31", "-20 degrees", "@home", "'=quoted", "''-twice", "'plain", "it's = fine", "\t=x"]
+
+
+def test_a_csv_cell_never_starts_a_formula_and_reads_back_exactly(config):
+    sheet = export(load_project(config), ["fleet"])
+    at = sheet.columns.index("definition")
+    sheet.rows = [[*sheet.rows[0][:at], text, *sheet.rows[0][at + 1:]] for text in FORMULAS]
+    data = write_csv(sheet)
+    raw = list(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline="")))
+    assert not [c for row in raw for c in row if c[:1] in ("=", "+", "-", "@", "\t")]
+    assert [row[at] for row in read_csv(data)[1:]] == FORMULAS
+
+
+def test_the_websites_csv_has_no_formulas(config, tmp_path):
+    from termloom.site import SiteBuilder
+
+    truck = config.root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text().replace('"lorry"@en', '"=HYPERLINK(1)"@en'))
+    builder = SiteBuilder(load_project(config), tmp_path / "site")
+    builder.build()
+    assert "'=HYPERLINK(1)" in next((tmp_path / "site/downloads").glob("*.csv")).read_text()

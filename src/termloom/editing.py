@@ -10,6 +10,7 @@ import re
 import os
 import shutil
 import subprocess
+import threading
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -200,13 +201,29 @@ def external_data(config: Config) -> dict:
     return editor_data(config, g)
 
 
+def editor_page(config: Config, mode: str, version: str = "") -> str:
+    """index.html, with a policy that lets it run the editor's own scripts (and Mermaid, from where the project has
+    it) and nothing else: the page keeps the person's GitHub token, so a script that got into a text or an address
+    must not run. A meta tag, as GitHub Pages sends no headers of a site's own."""
+    page = (EDITOR_DIR / "index.html").read_text(encoding="utf-8")
+    if version:
+        page = versioned(page, version)
+    inline = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r"<script>(.*?)</script>", page, re.S)]
+    m = _mermaid(config, mode) if config.articles_path else None
+    scripts = " ".join(["'self'", *(f"'sha256-{x}'" for x in inline), *([m["src"]] if m and m["sri"] else [])])
+    policy = f"script-src {scripts}; object-src 'none'; base-uri 'self'"
+    return page.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{policy}">', 1)
+
+
 def write_editor(config: Config, out: Path, readiness: dict | None = None, version: str = "", articles=None) -> None:
     """Put the editor at <site>/edit/, for editing on GitHub from the published website. With a `version`
     (site.code_version), its files ask for each other with ?v=<version>, so that a browser loads all the new
     ones after a new build rather than a mix of new and kept old ones (see versioned)."""
     out.mkdir(parents=True, exist_ok=True)
     for name in EDITOR_FILES:
-        if version and name.endswith((".html", ".js")):
+        if name == "index.html":
+            (out / name).write_text(editor_page(config, "github", version), encoding="utf-8")
+        elif version and name.endswith(".js"):
             (out / name).write_text(versioned((EDITOR_DIR / name).read_text(encoding="utf-8"), version), encoding="utf-8")
         else:
             shutil.copy(EDITOR_DIR / name, out / name)
@@ -242,6 +259,39 @@ def blob_sha(data: bytes) -> str:
 ARTICLE_LIMIT = 1024 * 1024  # bytes of an article's text
 
 
+def write_all(files: list[tuple[Path, bytes | None]]) -> None:
+    """Write (or, with None, delete) all these files or, when one can't be, none: each is written beside its place
+    first, then put there at once, so nobody reads half a file. Raises OSError, with everything as it was."""
+    ready: list[Path] = []
+    done: list[tuple[Path, bytes | None]] = []  # what was put in place, and what was there
+    try:
+        for path, data in files:
+            if data is not None:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                new = path.with_name(f".{path.name}.saving")
+                ready.append(new)
+                new.write_bytes(data)
+                if path.exists():
+                    shutil.copymode(path, new)
+        for path, data in files:
+            before = path.read_bytes() if path.exists() else None
+            if data is None:
+                path.unlink(missing_ok=True)
+            else:
+                os.replace(path.with_name(f".{path.name}.saving"), path)
+            done.append((path, before))
+    except OSError:
+        for path, before in reversed(done):
+            if before is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(before)
+        raise
+    finally:
+        for new in ready:
+            new.unlink(missing_ok=True)
+
+
 class EditError(Exception):
     def __init__(self, status: int, message: str):
         super().__init__(message)
@@ -251,6 +301,7 @@ class EditError(Exception):
 class LocalEditor:
     def __init__(self, config: Config):
         self.cfg = config
+        self._saving = threading.Lock()  # one save at a time: each checks the files, then writes them
         self._feedback: dict | None = None
         self._waiting: dict | None = None
 
@@ -326,6 +377,10 @@ class LocalEditor:
     def add_module(self, data: dict) -> dict:
         """A new module, as `termloom add-module` makes it (the editor's New module…), and CODEOWNERS made again
         when the project has one."""
+        with self._saving:
+            return self._add_module(data)
+
+    def _add_module(self, data: dict) -> dict:
         from .authoring import add_module_to_config
         from .config import ConfigError
         from .routing import CODEOWNERS, codeowners
@@ -349,6 +404,10 @@ class LocalEditor:
         `ai`: the AI drafts the person used on the form ({entity, field, lang, text, task, model}): those still
         there, exactly, get a record of where they came from (provenance.py). `discarded`: the drafts the person
         discarded ({task, reason}), counted for the yield of AI suggestions."""
+        with self._saving:
+            return self._commit(changes, ai, discarded)
+
+    def _commit(self, changes: list[dict], ai: list | None, discarded: list | None) -> dict:
         from .fmt import format_text
 
         plan = []
@@ -397,19 +456,16 @@ class LocalEditor:
             plan.append((path, text))
         folders = [(self.cfg.root / m.path).resolve() for m in self.cfg.modules]
         articles = (self.cfg.root / (self.cfg.articles_path or "views")).resolve()
+        try:
+            write_all([(path, text.encode("utf-8") if isinstance(text, str) else text) for path, text in plan])
+        except OSError as e:
+            raise EditError(500, f"Nothing was saved: {e.strerror or e} ({Path(e.filename).name if e.filename else 'a file'}).") from e
         for path, text in plan:
-            if isinstance(text, bytes):
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(text)
-            elif text is None:
-                path.unlink(missing_ok=True)
+            if text is None:
                 parent = path.parent  # remove folders left empty (by-letter layout), not the module's own
                 while parent not in folders and parent != articles and parent.is_dir() and not any(parent.iterdir()):
                     parent.rmdir()
                     parent = parent.parent
-            else:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8")
         if ai:
             self.record_ai(plan, ai)
         if discarded:
@@ -559,17 +615,18 @@ class LocalEditor:
     def changes(self) -> list[dict]:
         from .views import VIEWS_DIR, is_view_path
 
-        folders = [m.path for m in self.cfg.modules] + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else []) \
+        folders = [m.path for m in self.cfg.modules] + list(self.cfg.shapes) + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else []) \
             + ([self.cfg.articles_path] if self.cfg.articles_path and (self.cfg.root / self.cfg.articles_path).is_dir() else [])
-        r = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all", "--", *folders],
-                           cwd=self.cfg.root, capture_output=True, text=True)
+        # -z: names as they are (without it, Git escapes Überblick.md). A renamed file is one removed and one added.
+        r = subprocess.run(["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", *folders],
+                           cwd=self.cfg.root, capture_output=True)
         if r.returncode != 0:
             return []
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=self.cfg.root, capture_output=True,
                              text=True).stdout.strip()
         out = []
-        for line in r.stdout.splitlines():
-            code, name = line[:2], line[3:].split(" -> ")[-1].strip('"')
+        for line in filter(None, os.fsdecode(r.stdout).split("\0")):
+            code, name = line[:2], line[3:]
             path = (Path(top) / name).resolve()
             try:
                 rel = path.relative_to(self.cfg.root.resolve()).as_posix()
@@ -752,8 +809,10 @@ def make_handler(editor: LocalEditor, port: int):
         def static(self, p: str) -> None:
             types = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                      ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
-            if p.startswith("/edit/") and p[6:] in (EDITOR_FILES + [""]):
-                f = EDITOR_DIR / (p[6:] or "index.html")
+            if p in ("/edit/", "/edit/index.html"):
+                return self.send(200, editor_page(editor.cfg, "local").encode("utf-8"), types[".html"])
+            if p.startswith("/edit/") and p[6:] in EDITOR_FILES:
+                f = EDITOR_DIR / p[6:]
             elif p.startswith("/edit/katex/") and ".." not in p and (KATEX_DIR / p[12:]).is_file():
                 f = KATEX_DIR / p[12:]
             elif p.startswith("/assets/") and "/" not in p[8:] and (SITE_STATIC / p[8:]).is_file():

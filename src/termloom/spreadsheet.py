@@ -359,11 +359,25 @@ def column_help(config: Config) -> list[list[str]]:
 # -- files: CSV and Excel ------------------------------------------------------------------------------
 
 
+# A spreadsheet runs a CSV cell that starts with one of these as a formula. A ' before it makes it text; a text
+# that starts so itself gets one more, so that reading a file back gives exactly what was written. As sheet.js.
+_FORMULA = re.compile(r"'*[=+\-@\t\r]")
+
+
+def safe_cell(text: str) -> str:
+    return "'" + text if _FORMULA.match(text) else text
+
+
+def plain_cell(text: str) -> str:
+    """A cell as it was before safe_cell."""
+    return text[1:] if text.startswith("'") and _FORMULA.match(text) else text
+
+
 def write_csv(sheet: Sheet) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\r\n")
     w.writerow(sheet.columns)
-    w.writerows(sheet.rows)
+    w.writerows([safe_cell(x) for x in row] for row in sheet.rows)
     return ("﻿" + buf.getvalue()).encode("utf-8")  # the BOM makes Excel read UTF-8
 
 
@@ -371,7 +385,7 @@ def read_csv(data: bytes) -> list[list[str]]:
     text = data.decode("utf-8-sig")
     first = text.split("\n", 1)[0]
     delimiter = max([",", ";", "\t"], key=first.count)  # Excel saves with ';' in many countries
-    return [row for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)]
+    return [[plain_cell(x) for x in row] for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)]
 
 
 def _col_name(n: int) -> str:

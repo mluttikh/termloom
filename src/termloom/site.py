@@ -161,6 +161,7 @@ class Preview:
     discussion_url: str = ""  # where to comment on the proposal
     before: dict = field(default_factory=dict)  # changed files as they were: {path: text, or None if new}
     articles: list = field(default_factory=list)  # the paths of the articles it adds, changes or deletes
+    own_mermaid: bool = False  # the project's own Mermaid file (articles.mermaid) is as in the official version
 
     @property
     def by_subject(self) -> dict:
@@ -1355,6 +1356,8 @@ class SiteBuilder:
         (self.out / ".htaccess").write_text(HTACCESS, encoding="utf-8")
 
     def write_downloads(self, d: Path | None = None, name: str = "") -> list[dict]:
+        from .spreadsheet import safe_cell
+
         d = d or self.out / "downloads"
         d.mkdir(parents=True, exist_ok=True)
         g = self.published_graph()
@@ -1372,12 +1375,13 @@ class SiteBuilder:
             files.append({"name": f"{name}-shapes.ttl", "label": "SHACL rules"})
         buf = io.StringIO()
         writer = csv.writer(buf)
+        row = lambda cells: writer.writerow([safe_cell(x) for x in cells])  # noqa: E731
         langs = self.cfg.languages
-        writer.writerow(["id", "module", "label", "definition", "broader", "synonyms", "related", "status",
+        row(["id", "module", "label", "definition", "broader", "synonyms", "related", "status",
                          *[f"label@{l}" for l in langs[1:]], *[f"definition@{l}" for l in langs[1:]], "codes"])
         for c in self.concepts:
             m = self.module_of(c)
-            writer.writerow([
+            row([
                 self.slugs[c], m.id if m else "", self.p.label(c), self._text(c, SKOS.definition),
                 "; ".join(sorted(self.slugs.get(b, str(b)) for b in self.g.objects(c, SKOS.broader))),
                 "; ".join(sorted(str(a) for a in self.g.objects(c, SKOS.altLabel) if getattr(a, "language", None) in (None, self.lang))),

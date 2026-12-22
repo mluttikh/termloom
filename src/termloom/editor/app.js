@@ -3972,7 +3972,7 @@ function lookupBox(form) {
     if (!state.results.length) return results.replaceChildren(h("p", { class: "muted small" }, "Nothing found."));
     const linked = new Set(form.links.map((l) => l.url));
     results.replaceChildren(h("ul", {}, state.results.map((r) => h("li", {},
-      h("a", { href: r.iri, target: "_blank", rel: "noopener" }, r.label), r.id ? h("span", { class: "muted small" }, ` ${r.id}`) : null,
+      h("a", { href: isWebAddress(r.iri) ? r.iri : null, target: "_blank", rel: "noopener" }, r.label), r.id ? h("span", { class: "muted small" }, ` ${r.id}`) : null,
       r.description ? h("span", { class: "small" }, ` · ${r.description}`) : null, " ",
       r.description ? h("button", { class: "ed-btn link", type: "button", onclick: () => {
         const d = r.description.trim();
@@ -5268,7 +5268,7 @@ function renderMapping(moduleId, sourceId) {
     else found = mapFound.get(`${src.id} ${t}`);
     const linked = new Set([...now, ...pending].map((m) => m.target));
     const chip = (m, cls, onclick, label) => h("li", { class: `ed-map-chip ${cls}` },
-      h("span", { class: "muted small" }, kindLabel[m.kind] + " "), h("a", { href: m.target, target: "_blank", rel: "noopener" }, targetName(m.target)),
+      h("span", { class: "muted small" }, kindLabel[m.kind] + " "), h("a", { href: isWebAddress(m.target) ? m.target : null, target: "_blank", rel: "noopener" }, targetName(m.target)),
       ro ? null : h("button", { class: "ed-btn link", type: "button", onclick, "aria-label": label }, "×"));
     let suggestions;
     if (found === "busy") suggestions = h("p", { class: "muted small" }, "Looking up…");
@@ -5276,7 +5276,7 @@ function renderMapping(moduleId, sourceId) {
     else if (!found) suggestions = ro ? null : h("button", { class: "ed-btn link", type: "button", onclick: () => findOutside([t]) }, `Find in ${src.title}`);
     else if (!found.length) suggestions = h("span", { class: "muted small" }, src.kind === "local" ? "No similar names." : "Nothing found.");
     else suggestions = h("ul", { class: "ed-map-found" }, found.filter((r) => !linked.has(r.iri)).map((r) => h("li", {},
-      h("a", { href: r.iri, target: "_blank", rel: "noopener", title: r.description || null }, r.label),
+      h("a", { href: isWebAddress(r.iri) ? r.iri : null, target: "_blank", rel: "noopener", title: r.description || null }, r.label),
       r.description ? h("span", { class: "muted small" }, ` · ${r.description.length > 90 ? r.description.slice(0, 88) + "…" : r.description}`) : null,
       ro ? null : h("span", { class: "ed-map-kinds" }, MATCH_KINDS.slice(0, 3).map((k) => h("button", { class: "ed-btn small", type: "button",
         title: `${V.label(t)}: ${k.label.toLowerCase()} ${r.label}`, onclick: () => add(t, k.iri, r.iri) }, k.label.replace(" match", "")))))));

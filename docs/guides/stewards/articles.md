@@ -96,7 +96,8 @@ run anything in a reader's browser, whoever wrote it.
 Diagrams are drawn by Mermaid in the reader's browser. Mermaid is too big to ship with termloom, so
 pages load a pinned version from jsDelivr, which the browser checks against a fixed hash. If your
 organisation doesn't allow that, set [`articles.mermaid`](../../reference/settings.md#articles) to
-`off` (diagrams show as their text) or to a copy of `mermaid.min.js` in the project.
+`off` (diagrams show as their text) or to a copy of `mermaid.min.js` in the project. A pull request that
+changes that copy has its diagrams as text in its preview, as a proposal's own script doesn't run there.
 
 ## Write one in the editor
 

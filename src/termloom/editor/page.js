@@ -212,6 +212,10 @@ function sourcesIn(sources, lang, main) {
 /** A web address as a page shows it: without https:// and www., and without a / at the end. */
 const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
+/** A link to an address the vocabulary gives: a web page or an e-mail address. Any other is only text, as a
+ * javascript: address would run on the page. */
+const webLink = (url, text) => (/^(?:https?|mailto):/i.test(url) ? `<a href="${esc(url)}" rel="noopener">${esc(text)}</a>` : esc(text));
+
 /** Of {name: {lang: [texts]}}, those where a language has more than one text. */
 function several(maps) {
   return Object.fromEntries(Object.entries(maps).filter(([, m]) => Object.values(m).some((xs) => xs.length > 1)));
@@ -657,7 +661,7 @@ export function pageHtml(d, ctx) {
   const sources = sourcesIn(d.sources, lang, V.s.defaultLanguage);
   if (sources.length) {
     out.push(`<p class="sources small">${label(sources.length === 1 ? "Source" : "Sources", sources.map((x) => (x.url
-      ? `<a href="${esc(x.url)}" rel="noopener">${esc(shortUrl(x.url))}</a>`
+      ? webLink(x.url, shortUrl(x.url))
       : `<span${x.lang && x.lang !== lang ? langAttr(x.lang) : ""}>${esc(x.text)}</span>`)).join(" · "))}</p>`);
   }
   if (ctx.slots?.afterDefinition) out.push(ctx.slots.afterDefinition);
@@ -727,7 +731,7 @@ export function pageHtml(d, ctx) {
     else propertyHtml(d, out, { link, links, parts });
   }
 
-  const ask = [...d.experts.map((x) => `<a href="${esc(x.iri)}" rel="noopener">${esc(x.handle)}</a> (expert)`),
+  const ask = [...d.experts.map((x) => `${webLink(x.iri, x.handle)} (expert)`),
     ...(d.module && d.module.steward ? [`${stewardHref(d.module.steward, V.s.githubWeb) ? `<a href="${esc(stewardHref(d.module.steward, V.s.githubWeb))}" rel="noopener">${esc(d.module.steward)}</a>` : esc(d.module.steward)} (steward of ${esc(d.module.title)})`] : [])];
   if (ctx.slots?.inData) out.push(ctx.slots.inData); // the website: where data uses it
   if (d.experts.length) out.push(`<p class="ask" id="ask">${label(`Ask about this ${w}`, ask.join(" · "))}</p>`);
@@ -755,7 +759,7 @@ export function pageHtml(d, ctx) {
       + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {
-    out.push(fold("Links to other vocabularies", `${d.mappings.length}`, `<ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> <a href="${esc(m.url)}" rel="noopener">${esc(shortUrl(m.url))}</a></li>`).join("")}</ul>`, d.mappings.length <= 3));
+    out.push(fold("Links to other vocabularies", `${d.mappings.length}`, `<ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> ${webLink(m.url, shortUrl(m.url))}</li>`).join("")}</ul>`, d.mappings.length <= 3));
   }
   const textsOf = (m) => pick(m)[0] || [];
   const textsIn = (m) => { const [xs, l] = pick(m); return (xs || []).map((x) => `<li${l && l !== lang ? ` lang="${esc(l)}"` : ""}>${esc(x)}</li>`).join(""); };
@@ -788,7 +792,7 @@ function factsBox(d, ctx, { changed, stewardLink, w, lang }) {
   const moduleHref = d.module && ctx.moduleHref ? ctx.moduleHref(d.module) : "";
   row("Module", d.module ? (moduleHref ? `<a href="${esc(moduleHref)}">${esc(d.module.title)}</a>` : esc(d.module.title)) : "");
   row("Steward", stewardLink);
-  row(d.experts.length === 1 ? "Expert" : "Experts", d.experts.map((x) => `<a href="${esc(x.iri)}" rel="noopener">${esc(x.handle)}</a>`).join(", "));
+  row(d.experts.length === 1 ? "Expert" : "Experts", d.experts.map((x) => webLink(x.iri, x.handle)).join(", "));
   row("Changed", changed ? esc(day(changed.date)) : "");
   if (d.codes && d.codes.length) row(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)));
   const menu = ctx.formats ? pageActions(d, ctx) : ""; // the website: copying, the page as data, GitHub, in one menu

@@ -301,8 +301,16 @@ export function columnHelp(S) {
 
 // -- CSV ------------------------------------------------------------------------------------------------
 
+// A spreadsheet runs a cell that starts with one of these as a formula. A ' before it makes it text; a text that
+// starts so itself gets one more, so that reading a file back gives exactly what was written. As spreadsheet.py.
+const FORMULA = /^'*[=+\-@\t\r]/;
+const plainCell = (v) => (v.startsWith("'") && FORMULA.test(v) ? v.slice(1) : v);
+
 export function toCsv(sheet) {
-  const q = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const q = (text) => {
+    const v = FORMULA.test(text) ? `'${text}` : text;
+    return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   return "﻿" + [sheet.columns, ...sheet.rows].map((r) => r.map(q).join(",")).join("\r\n") + "\r\n";
 }
 
@@ -332,7 +340,7 @@ export function parseCsv(text) {
     } else cell += ch;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows;
+  return rows.map((r) => r.map(plainCell));
 }
 
 // -- Excel (.xlsx): a zip of XML files --------------------------------------------------------------

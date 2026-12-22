@@ -616,6 +616,12 @@ def _build(args):
         then = {cfg.rel(p): t for p, t in base.texts.items()}
         before = {p: then.get(p) for p in sorted(set(now) | set(then)) if now.get(p) != then.get(p)}
         preview = Preview(number, describe_changes(base, project, compute_changes(base, project)), official, discussion, before)
+        if cfg.articles_mermaid not in ("cdn", "off"):  # a script: the proposal's own doesn't run beside the website
+            from .project import text_at_revision
+
+            file = cfg.root / cfg.articles_mermaid
+            preview.own_mermaid = file.is_file() and file.read_text(encoding="utf-8") == text_at_revision(
+                cfg, args.preview_base, cfg.articles_mermaid)
         if cfg.articles_path:  # the articles it adds, changes or deletes, listed on changes.html
             from .project import changed_paths
 

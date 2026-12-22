@@ -5,6 +5,30 @@ when they do.
 
 ## Unreleased
 
+Fixes from a review of termloom: what a proposal can bring to the website, saving on your computer, and CSV files.
+
+### Changed
+
+- **CSV files have no formulas.** A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe before it, in the
+  website's CSV download and in *Download as CSV*, as a spreadsheet would run it. Importing takes it off again. A
+  program that reads the website's CSV has to do so too; Turtle, JSON-LD and `api/` have the texts as they are.
+
+### Fixed
+
+- **No scripts from the vocabulary's texts.** A source, a link to another vocabulary or an expert with an address
+  such as `javascript:…` was a link that ran it. Only web and e-mail addresses are links now; others are text.
+- **An SVG with a script isn't published.** `termloom validate` reported it, but the website still had the file. The
+  check also finds scripts written in less usual ways.
+- **A preview doesn't run a proposal's own script.** When a pull request changes the project's copy of Mermaid
+  (`articles.mermaid`), its preview shows diagrams as text. Only people with write access could make such a preview.
+- **The editor runs only its own scripts.** Its page has a content security policy, as it keeps your GitHub token
+  while you work.
+- **Two saves at the same moment.** With `termloom edit`, the second of two saves of one file could undo the first
+  without a word. It is now refused, and the editor asks you to make the change again. When one of several files can't
+  be written, none is.
+- **Changes lists every file.** With `termloom edit`, files with letters such as Ü in their name and changed SHACL
+  rules were missing. A renamed file is listed as one removed and one added, as on GitHub.
+
 ## 0.9.0 (2026-12-22)
 
 Stricter approvals, and the editor's new layout. Who approves a major change is now what `main` says, so a pull

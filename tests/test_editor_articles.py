@@ -2,9 +2,13 @@
 isn't one; the settings and snapshot; the website's editor gets the index without the texts (design D13)."""
 
 import base64
+import hashlib
 import json
+import os
+import re
 import subprocess
 import threading
+import unicodedata
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -13,7 +17,7 @@ import pytest
 
 from termloom.articles import picture_problem, svg_problem
 from termloom.config import load_config
-from termloom.editing import LocalEditor, blob_sha, make_handler, settings, snapshot
+from termloom.editing import EditError, LocalEditor, blob_sha, make_handler, settings, snapshot
 from termloom.project import load_project
 from termloom.site import SiteBuilder
 
@@ -96,6 +100,10 @@ def test_pictures_are_checked_by_their_bytes():
     assert "script" in picture_problem("a.svg", b"<svg><script/></svg>")
     assert svg_problem('<svg><image href="https://evil.example/x.png"/></svg>') == "it refers to something outside it"
     assert svg_problem('<svg onload="x()"/>').startswith("it has an event handler")
+    assert svg_problem('<x:svg xmlns:x="http://www.w3.org/2000/svg"><x:script/></x:svg>') == "it has a script"
+    for hidden in ('<a href="&#106;avascript:x()"/>', '<set attributeName="href" to="javascript:x()"/>', "<a href='&#x6A;avascript:x()'/>"):
+        assert svg_problem(f"<svg>{hidden}</svg>") == "it refers to something outside it"
+    assert svg_problem("<svg><title>JavaScript: a history</title></svg>") == ""
 
 
 def test_the_editor_is_told_where_articles_are_and_gets_their_texts(server, config):
@@ -126,6 +134,79 @@ def test_changes_list_articles_and_their_pictures(config):
     paths = {c["path"]: c["status"] for c in LocalEditor(load_config(root)).changes()}
     assert paths["articles/fleet/trucks.md"] == "added" and paths["articles/fleet/truck.png"] == "added"
     assert "articles/fleet/notes.txt" not in paths and "articles/_terms/truck.md" not in paths
+
+
+def test_changes_list_every_name_and_the_shacl_rules(config):
+    root = config.root
+    (root / "shapes").mkdir(exist_ok=True)
+    (root / "shapes/own.ttl").write_text("# rules\n")
+    (root / "articles").mkdir()
+    (root / "articles/old name.md").write_text(ARTICLE)
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+        subprocess.run(["git", *args], cwd=root, check=True)
+    (root / "shapes/own.ttl").write_text("# other rules\n")
+    (root / "articles/Überblick.md").write_text(ARTICLE)
+    subprocess.run(["git", "mv", "articles/old name.md", "articles/new -> name.md"], cwd=root, check=True)
+    changes = {unicodedata.normalize("NFC", c["path"]): c["status"] for c in LocalEditor(load_config(root)).changes()}
+    assert changes == {"shapes/own.ttl": "modified", "articles/Überblick.md": "added", "articles/old name.md": "removed",
+                       "articles/new -> name.md": "added"}
+
+
+def test_two_saves_at_the_same_moment_keep_the_first(config):
+    editor = LocalEditor(config)
+    rel = "vocab/fleet/truck.ttl"
+    for turn in range(20):
+        start = editor.read(rel)
+        texts = [re.sub(r'"Truck[^"]*"@en', f'"Truck {n}{turn}"@en', start["text"], count=1) for n in "ab"]
+        assert len({start["text"], *texts}) == 3
+        gate, results = threading.Barrier(2), []
+
+        def save(text):
+            gate.wait()
+            try:
+                editor.write(rel, text, start["sha"])
+                results.append(text)
+            except EditError as e:
+                assert e.status == 409
+        people = [threading.Thread(target=save, args=(t,)) for t in texts]
+        [p.start() for p in people], [p.join() for p in people]
+        assert len(results) == 1 and editor.read(rel)["text"] == results[0]
+
+
+def test_files_saved_together_are_all_written_or_none(config, monkeypatch):
+    editor = LocalEditor(config)
+    folder = config.root / "vocab/fleet"
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    truck, van = editor.read("vocab/fleet/truck.ttl"), editor.read("vocab/fleet/van.ttl")
+    real, calls = os.replace, []
+
+    def full(a, b):
+        calls.append(b)
+        if len(calls) == 2:
+            raise OSError(28, "No space left on device", str(b))
+        real(a, b)
+    monkeypatch.setattr("termloom.editing.os.replace", full)
+    changes = [{"path": "vocab/fleet/driver.ttl", "text": None, "sha": editor.read("vocab/fleet/driver.ttl")["sha"]},
+               {"path": "vocab/fleet/truck.ttl", "text": truck["text"].replace("A large", "A heavy"), "sha": truck["sha"]},
+               {"path": "vocab/fleet/van.ttl", "text": van["text"].replace("@en", "@en", 1), "sha": van["sha"]}]
+    with pytest.raises(EditError, match="Nothing was saved: No space left on device"):
+        editor.commit(changes)
+    assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
+
+
+def test_the_editor_page_runs_only_its_own_scripts(server, config, tmp_path):
+    from termloom.article_site import MERMAID_CDN
+    from termloom.editing import write_editor
+
+    status, local, _ = call(server + "/edit/", raw=True)
+    write_editor(config, tmp_path / "edit", version="abc")
+    for page in (local.decode(), (tmp_path / "edit/index.html").read_text()):
+        policy = re.search(r'Content-Security-Policy" content="([^"]+)"', page)[1]
+        inline = re.findall(r"<script>(.*?)</script>", page, re.S)
+        assert len(inline) == 1 and page.index("Content-Security-Policy") < page.index("<script")
+        digest = base64.b64encode(hashlib.sha256(inline[0].encode()).digest()).decode()
+        assert policy == f"script-src 'self' 'sha256-{digest}' {MERMAID_CDN}; object-src 'none'; base-uri 'self'"
+        assert not re.search(r"<[^>]+\son[a-z]+=", page)  # it would block these
 
 
 def test_mermaid_from_the_project_and_no_articles(config):

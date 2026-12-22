@@ -271,3 +271,35 @@ def test_rename_changes_about_and_links_in_articles(config):
     result = rename(load_config(config.root), "driver", "operator")
     text = result.changes["articles/fleet/trucks.md"]
     assert "about: [truck, operator]" in text and "a [[operator]] drives it" in text
+
+
+def test_a_proposal_cannot_bring_a_script_to_the_websites_address(config, tmp_path):
+    from termloom.cli import main
+
+    write(config.root, "articles/fleet/trucks.md", ARTICLE + "\n![A plan](plan.svg) ![A sign](sign.svg)\n")
+    write(config.root, "articles/fleet/plan.svg", '<svg xmlns:x="http://www.w3.org/2000/svg"><x:script>steal()</x:script></svg>')
+    write(config.root, "articles/fleet/sign.svg", '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>')
+    write(config.root, "vendor/mermaid.min.js", "window.mermaid = {};")
+    settings(config.root, articles={"mermaid": "vendor/mermaid.min.js"})
+    truck = config.root / "vocab/fleet/truck.ttl"
+    text = truck.read_text().rstrip()
+    truck.write_text(text[:-1].rstrip() + " ;\n    skos:exactMatch <javascript:steal()>, <https://example.org/truck> .\n")
+    git(config.root, "init", "-q", "-b", "main")
+    git(config.root, "add", "-A")
+    git(config.root, "commit", "-qm", "x")
+
+    def preview(name):
+        out = tmp_path / name
+        assert main(["-C", str(config.root), "build", "--out", str(out), "--preview-base", "main", "--preview-number", "3"]) == 0
+        return out
+
+    out = preview("same")  # the official version's own Mermaid file is fine
+    assert (out / "assets/mermaid.js").is_file()
+    assert (out / "a/fleet/sign.svg").is_file() and not (out / "a/fleet/plan.svg").exists()
+    assert "plan.svg" not in (out / "a/fleet/trucks.html").read_text()
+    page = (out / "c/truck.html").read_text()
+    assert 'href="https://example.org/truck"' in page and "javascript:steal()" in page and 'href="javascript' not in page
+    write(config.root, "vendor/mermaid.min.js", "steal();")
+    out = preview("changed")
+    page = (out / "a/fleet/trucks.html").read_text()
+    assert not (out / "assets/mermaid.js").exists() and "data-mermaid" not in page and '<pre class="mermaid">' in page

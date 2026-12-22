@@ -246,11 +246,13 @@ def _split(value: str | None) -> list[str]:
 
 
 def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -> list[ConceptSpec]:
+    from .spreadsheet import plain_cell
+
     with csv_path.open(newline="", encoding="utf-8-sig") as fh:
         rows = list(csv.DictReader(fh))
     specs = []
     for n, raw in enumerate(rows, start=2):
-        row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items()}
+        row = {(k or "").strip().lower(): plain_cell((v or "").strip()) for k, v in raw.items()}
         label = row.get("label") or row.get("preflabel") or row.get("name") or ""
         if not label:
             continue

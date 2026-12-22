@@ -73,6 +73,9 @@ its `status`. Moving a term to another module is done in the [editor](editor.md#
 Both accept `.xlsx` files and CSV files, including CSV saved with semicolons, as Excel does in many
 countries. Columns that termloom doesn't know, such as a column for your own notes, are left out.
 
+In a CSV file, a cell that starts with `=`, `+`, `-` or `@` gets an apostrophe before it (`'-20 °C`), as a
+spreadsheet would run it as a formula. The import takes it off again. Excel files don't need this.
+
 The import is all or nothing. If a row has a problem, nothing is imported and every problem is
 listed with its row number. Typical problems are an unknown broader term, an unknown status, an empty
 name, or a hierarchy that would make a loop.
