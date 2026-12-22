@@ -65,7 +65,7 @@ def affected(site, state: dict, deps: dict, items: dict) -> set:
         old["files"][path] = "before"
         old["mentions"][path] = [names[w] for x in words if (w := x.strip().casefold()) in names]
         old["subjects"].setdefault(path, [])
-    for path in preview.changed:
+    for path in preview.changed or []:
         if path.startswith(PROV_DIR + "/"):
             old["files"][str(Path(path).relative_to(PROV_DIR).with_suffix(".ttl").as_posix())] = "before"
     return site.affected(old, new, items)

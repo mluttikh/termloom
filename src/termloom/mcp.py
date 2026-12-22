@@ -346,7 +346,7 @@ def cut(text: str, limit: int) -> tuple[str, bool]:
     return text[:at].rstrip() + "\n", True
 
 
-PROPOSE = {
+PROPOSE: dict = {
     "name": "propose_change",
     "description": "Suggest a change to a term, or a new term, for a person to review. It is committed on a new "
                    "local branch proposal/<what it does>, built on the commit checked out; the files you work in, "
@@ -379,7 +379,7 @@ PROPOSE = {
 }
 
 
-FEEDBACK = {
+FEEDBACK: dict = {
     "name": "report_feedback",
     "description": "Say what the vocabulary lacked or got wrong, once, when it held up your task: a term that was "
                    "missing, a definition that misled you, a name people use that it doesn't know. It is kept on "
@@ -647,7 +647,7 @@ class Server:
             if g.get("status") and g["status"] not in SERVED:
                 item["status"] = g["status"]
             out.append(item)
-        out.sort(key=lambda x: x["name"].casefold())
+        out.sort(key=lambda x: str(x["name"]).casefold())
         return {"groups": out, **({} if out else {"hint": "This vocabulary has no groups of terms" +
                                                            (" in that module." if module else ".")})}
 
@@ -729,6 +729,8 @@ class Server:
             raise ToolError("kind is missing, unclear, wrong or other.")
         if not str(text).strip():
             raise ToolError("Say what was lacking (text).")
+        if self.usage is None:
+            raise ToolError("Feedback isn't kept here: the usage log is off.")
         key = ""
         if str(about).strip():
             v = self.current()

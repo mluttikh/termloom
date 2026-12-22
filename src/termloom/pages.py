@@ -77,7 +77,7 @@ def _apply(tree: Path, site: Path | None, path: str) -> None:
             shutil.rmtree(target)
         if site is not None:
             shutil.copytree(site, target)
-    else:
+    elif site is not None:  # update_pages refuses to remove the whole website
         # Replace the official site, keep the previews.
         for child in tree.iterdir():
             if child.name in (".git", PREVIEW_DIR):
@@ -231,7 +231,7 @@ def _listing(api, head: str, git_url: str, folder: str):
     return _ApiListing(api, head)
 
 
-def _send(api, entries: list[dict], base: str | None) -> str:
+def _send(api, entries: list[dict], base: str | None) -> str | None:
     """A tree of `entries` on top of the tree `base`, in as many requests as it takes; its SHA."""
     from .github_api import GitHubError
 

@@ -146,10 +146,12 @@ function __call(fn, input) {{
             self.errors = tempfile.TemporaryFile()  # noqa: SIM115 (closed with the process) not a pipe: a full one would stop Node.js
             self.process = subprocess.Popen([node(), str(RUNNER), self.name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=self.errors, text=True, encoding="utf-8")
+        stdin, stdout = self.process.stdin, self.process.stdout
+        assert stdin and stdout  # both are pipes
         try:
-            self.process.stdin.write(json.dumps({"fn": fn, "arg": arg}, ensure_ascii=False) + "\n")
-            self.process.stdin.flush()
-            line = self.process.stdout.readline()
+            stdin.write(json.dumps({"fn": fn, "arg": arg}, ensure_ascii=False) + "\n")
+            stdin.flush()
+            line = stdout.readline()
         except OSError:
             line = ""
         if not line:
@@ -172,7 +174,8 @@ function __call(fn, input) {{
 
     def close(self) -> None:
         if self.process is not None:
-            self.process.stdin.close()
+            if self.process.stdin:
+                self.process.stdin.close()
             self.process.wait(timeout=10)
             self.process = None
             self.errors.close()

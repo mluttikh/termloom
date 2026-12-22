@@ -73,8 +73,8 @@ def _arguments(parser: argparse.ArgumentParser) -> list[str]:
             continue
         name = ", ".join(f"`{o}`" for o in a.option_strings) if a.option_strings else f"`{a.metavar or a.dest}`"
         if a.option_strings and a.nargs != 0:
-            name += f" `{(a.metavar or a.dest).upper()}`"
-        text = sentence(a.help)
+            name += f" `{str(a.metavar or a.dest).upper()}`"
+        text = sentence(a.help or "")
         if a.choices and "One of" not in text and not (a.help and "flat:" in a.help):
             text += (" " if text else "") + "One of: " + ", ".join(f"`{c}`" for c in a.choices) + "."
         if a.option_strings and a.default not in (None, False, argparse.SUPPRESS) and a.nargs != 0:

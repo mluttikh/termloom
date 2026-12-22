@@ -57,8 +57,8 @@ def term_rules(g: Graph) -> dict[str, dict]:
         return a if RANK[a] >= RANK[b] else b
 
     field_of = {str(v): k for k, v in FIELD_PATHS.items()}
-    rules = {k: {"single": k in DEFAULTS, "severity": DEFAULTS.get(k, "error"), "max": None, "min": 0, "minSeverity": "error",
-                 "declared": False, "shapes": []} for k in FIELD_PATHS}
+    rules: dict[str, dict] = {k: {"single": k in DEFAULTS, "severity": DEFAULTS.get(k, "error"), "max": None, "min": 0, "minSeverity": "error",
+                              "declared": False, "shapes": []} for k in FIELD_PATHS}
     decided = set()
     for ps in concept_shapes(g):
         field = field_of.get(ps["path"])

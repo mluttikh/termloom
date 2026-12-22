@@ -12,6 +12,7 @@ from pathlib import Path
 
 from rdflib import BNode, Graph, URIRef
 from rdflib.namespace import OWL, RDF, SKOS
+from rdflib.term import Node
 
 from .config import Config, Module
 from .fmt import prefixes_for
@@ -177,7 +178,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
     from .authoring import SCHEME_FILE
     from .tidy import ONTOLOGY_FILE, home
 
-    scheme_module = {URIRef(config.scheme_iri(m.id)): m for m in mods}
+    scheme_module: dict[Node, Module] = {URIRef(config.scheme_iri(m.id)): m for m in mods}
     other_schemes = {URIRef(config.scheme_iri(m.id)) for m in config.modules} - set(scheme_module)
     new_files: dict[Path, list] = {}
     for s in sorted({s for s in edited.subjects() if isinstance(s, URIRef)} - set(owner), key=str):
@@ -225,7 +226,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
                  and (is_class(edited, o) or property_kind(edited, o))}
         modules_ = {m.id: m for o in named if (m := module_of(config, edited, o)) is not None and m in mods}
         if len(modules_) != 1:
-            result.problems.append(f"A blank node ({', '.join(sorted(edited.qname(p) for p in set(edited.predicates(b))))}) "
+            result.problems.append(f"A blank node ({', '.join(sorted(edited.qname(str(p)) for p in set(edited.predicates(b))))}) "
                                    "is not attached to any term, and its classes don't belong to one module.")
             continue
         target = config.root / next(iter(modules_.values())).path / ONTOLOGY_FILE

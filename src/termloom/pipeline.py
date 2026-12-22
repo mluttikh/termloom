@@ -10,6 +10,7 @@ knowledge graph; see STAGES in config.py). This module holds what depends on it:
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -101,7 +102,7 @@ def readiness(project: LoadedProject, questions: dict | None = None) -> dict[str
     found = analyze(project, questions)["readiness"]
     out = {}
     for m in project.config.modules:
-        r = found.get(m.id) or {"next": next_stage(m), "checks": []}
+        r: dict = found.get(m.id) or {"next": next_stage(m), "checks": []}
         out[m.id] = Readiness(m, r["next"], [Check(**c) for c in r["checks"]])
     return out
 
@@ -177,7 +178,7 @@ class Question:
     file: str
     question: str
     query: str = ""
-    expect: object = "some"  # "some", "none", or a list of identifiers that must be among the answers
+    expect: str | list = "some"  # "some", "none", or a list of identifiers that must be among the answers
     data: list[str] = field(default_factory=list)  # example data files, relative to the project
     phrasings: list[str] = field(default_factory=list)  # other ways people ask it (2-4 is plenty)
     onboarding: bool = False  # a good first question for someone new to the module
@@ -202,7 +203,7 @@ class Result:
                 **({"onboarding": True} if self.onboarding else {})}
 
 
-def _question_files(cfg: Config, problems: list[str], texts: dict[str, str] | None = None):
+def _question_files(cfg: Config, problems: list[str], texts: Mapping[str, str | Path] | None = None):
     """(module id, file, [items]) for each questions file that can be read; problems with the others.
     `texts`: the files' texts by name (as at a Git revision), instead of those on disk."""
     folder = cfg.root / QUESTIONS_DIR

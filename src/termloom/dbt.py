@@ -75,6 +75,7 @@ class Vocabulary:
         """The vocabulary of a loaded project."""
         from rdflib import URIRef
         from rdflib.namespace import SKOS
+        from rdflib.term import Node
 
         from .codes import codes_of
 
@@ -83,9 +84,10 @@ class Vocabulary:
         def codes_below(term: str) -> dict[str, str]:
             out: dict[str, str] = {}
             seen: set = set()
-            todo = [URIRef(term)]
+            todo: list[Node] = [URIRef(term)]
             while todo:
-                for narrower in sorted(g.subjects(SKOS.broader, todo.pop()), key=str):
+                below: list[Node] = sorted(g.subjects(SKOS.broader, todo.pop()), key=str)
+                for narrower in below:
                     if narrower in seen:
                         continue
                     seen.add(narrower)
@@ -225,7 +227,7 @@ class Conversion:
             out["description"] = str(column["description"]).strip()
         joined = next((t for t in tests if t["name"] == "relationships" and t["other"]), None)
         target = (self.raw.get("nodes") or {}).get(joined["other"]) if joined else None
-        if target is not None:
+        if joined and target is not None:
             out["joins"] = self.relation(target)
             if joined["kwargs"].get("field"):
                 out["on"] = str(joined["kwargs"]["field"])

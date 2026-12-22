@@ -682,7 +682,7 @@ def make_handler(editor: LocalEditor, port: int):
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt, *args):  # keep the terminal quiet
+        def log_message(self, format, *args):  # keep the terminal quiet
             pass
 
         def send(self, status: int, body: bytes, content_type: str) -> None:

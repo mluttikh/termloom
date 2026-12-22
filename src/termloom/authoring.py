@@ -79,7 +79,7 @@ class ConceptSpec:
     see_also: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)  # dcterms:source: a web address is a link, else a text
     replaced_by: str | list[str] = ""  # one term, or several (a term split in parts)
-    translations: dict[str, dict[str, object]] = field(default_factory=dict)  # lang -> {label, definition, synonyms, search_names}
+    translations: dict[str, dict] = field(default_factory=dict)  # lang -> {label, definition, synonyms, search_names}
 
 
 class _Resolver:
@@ -102,6 +102,8 @@ class _Resolver:
             except Exception:  # noqa: BLE001 (a file that can't be read: validate reports it)
                 continue
             for c in g.subjects(RDF.type, SKOS.Concept):
+                if not isinstance(c, URIRef):
+                    continue
                 self.register(c, label_of(g, c, config.default_language))
                 cid = str(c)[len(config.base_iri):] if str(c).startswith(config.base_iri) else ""
                 if cid:
@@ -259,7 +261,7 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
         module = row.get("module") or default_module
         if not module:
             raise AuthoringError(f"Row {n}: no module given (add a 'module' column or pass --module).")
-        translations: dict[str, dict[str, object]] = {}
+        translations: dict[str, dict] = {}
         for key, value in row.items():
             if "@" in key and value:
                 field_name, lang = key.split("@", 1)
@@ -298,13 +300,14 @@ def import_csv(config: Config, csv_path: Path, default_module: str | None = None
     specs = read_csv_specs(config, csv_path, default_module)
     resolver = _Resolver(config)
     # Check every id before writing anything.
-    clashes, seen = [], dict(resolver.by_id)
+    clashes: list[str] = []
+    seen: set[str] = set(resolver.by_id)
     for spec in specs:
         spec.id = spec.id or slugify(spec.label)
         other = _case_clash(spec.id, seen)
         if other:
             clashes.append(f"'{spec.id}' and '{other}'")
-        seen[spec.id] = None
+        seen.add(spec.id)
     if clashes:
         raise AuthoringError(f"These identifiers differ only in upper/lower case: {'; '.join(clashes)}. {CASE_HINT}")
     # Existing terms are skipped (or, with overwrite, replaced in their own file); check them all first.

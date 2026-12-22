@@ -66,6 +66,10 @@ markers = ["speed: times something, so it runs by itself (not beside other tests
 
 [tool.ty.environment]
 python-version = "3.11"  # the oldest one termloom runs on
+extra-paths = ["tests"]  # scripts/github_check.py uses the tests' GitHub
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["playwright.**"]  # not a dependency: scripts/screens.py says how to run it
 
 [tool.ty.src]
 include = ["src", "scripts"]

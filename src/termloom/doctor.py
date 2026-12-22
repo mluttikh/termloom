@@ -99,6 +99,7 @@ class Doctor:
 
     def get(self, path: str):
         """GET from the API; returns (status, payload). 404/403 are answers, not errors."""
+        assert self.api is not None  # run() asks GitHub nothing without it
         try:
             return 200, self.api.request("GET", path)
         except GitHubError as e:
@@ -242,6 +243,7 @@ class Doctor:
 
     def check_labels(self):
         area = "Labels"
+        assert self.api is not None  # as in get
         try:
             names = {label["name"] for label in self.api.paginate("labels")}
         except GitHubError as e:

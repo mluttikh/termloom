@@ -242,7 +242,7 @@ def items(config: Config, g: Graph) -> list[Item]:
         e = config.external_for(str(s))
         if e is None:
             continue
-        types = [KINDS[t] for t in g.objects(s, RDF.type) if t in KINDS]
+        types = [KINDS[t] for t in g.objects(s, RDF.type) if isinstance(t, URIRef) and t in KINDS]
         if not types:
             continue
         kind = "class" if "class" in types else "concept" if "concept" in types else next(

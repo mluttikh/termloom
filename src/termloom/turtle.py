@@ -31,7 +31,7 @@ def keep_literals() -> None:
     "2024-11-20T10:15:00Z" to "2024-11-20T10:15:00+00:00" or "01"^^xsd:integer to "1", so that formatting a
     file changes its data. The browser editor (turtle.js) keeps them too. A global setting of rdflib, which
     pyshacl switches back after validating, so it is set again before reading."""
-    rdflib.NORMALIZE_LITERALS = False
+    setattr(rdflib, "NORMALIZE_LITERALS", False)  # noqa: B010 (typed as always True)
 
 
 keep_literals()
@@ -109,7 +109,7 @@ class _Writer:
         self._iris: dict[URIRef, tuple[str, str | None]] = {}  # each IRI written, and the prefix it used
 
     # -- terms ---------------------------------------------------------------
-    def iri(self, uri: URIRef, record: bool = True) -> str:
+    def iri(self, uri, record: bool = True) -> str:
         hit = self._iris.get(uri)
         if hit is None:
             hit = self._iris[uri] = self._shorten(str(uri))
@@ -194,7 +194,7 @@ class _Writer:
         inner = "\n".join(pad + self.obj(i, indent + 1, stack) for i in items)
         return "(\n" + inner + "\n" + INDENT * indent + ")"
 
-    def label(self, b: BNode) -> str:
+    def label(self, b) -> str:
         if b not in self.labels:
             self.labels[b] = f"_:b{len(self.labels)}"
         return self.labels[b]
@@ -208,7 +208,7 @@ class _Writer:
             return (1, self.lang_rank.get(lang, len(self.lang_rank)), lang + "\x00" + rendered)
         return (2, 0, rendered)
 
-    def predicate_key(self, p: URIRef):
+    def predicate_key(self, p):
         return (_PRED_RANK.get(p, len(_PRED_RANK)), self.iri(p, record=False))
 
     # -- blocks --------------------------------------------------------------
@@ -309,9 +309,7 @@ def to_jsonld(triples, prefixes: dict[str, str]) -> dict:
     rdf_type = str(RDF.type)
     for s_, p_, o in triples:
         key = ident(s_)
-        node = nodes.get(key)
-        if node is None:
-            node = nodes[key] = {"@id": key}
+        node = nodes.setdefault(key, {"@id": key})
         if str(p_) == rdf_type and not isinstance(o, Literal):
             prop, value = "@type", ident(o)
         else:

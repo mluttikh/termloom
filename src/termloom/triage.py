@@ -56,7 +56,7 @@ def _from_title(project: LoadedProject, concepts: set, title: str) -> list[URIRe
     from rdflib.namespace import SKOS
 
     return sorted({s for s, o in project.data.subject_objects(SKOS.prefLabel)
-                   if s in concepts and str(o).strip().casefold() == name})
+                   if isinstance(s, URIRef) and s in concepts and str(o).strip().casefold() == name})
 
 
 def _and(xs: list[str]) -> str:

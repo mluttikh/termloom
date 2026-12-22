@@ -253,7 +253,7 @@ def _outside(sb: SiteBuilder, own: list[dict]) -> list[dict]:
     wanted = sorted({i for e in own for f in REFERRING for i in e.get(f, []) if i not in mine and i not in out})
     for iri in wanted:
         node = URIRef(iri)
-        kinds = [KINDS[t] for t in ext.objects(node, RDF.type) if t in KINDS]
+        kinds = [KINDS[t] for t in ext.objects(node, RDF.type) if isinstance(t, URIRef) and t in KINDS]
         source = cfg.external_for(iri)
         if not kinds or source is None:
             continue

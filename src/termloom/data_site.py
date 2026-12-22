@@ -204,18 +204,23 @@ class DataSite:
                             for s in self.sources],
                 "entities": entities}
 
+    def meanings(self, entry: dict) -> list[str]:
+        """The names of what a table or column means and is about."""
+        links = [self.link(i, "") for i in [entry.get("is"), *[a.get("iri") for a in entry.get("about") or []]]]
+        return [x["label"] for x in links if x]
+
     def search_entries(self) -> list[dict]:
         """Tables and columns, for the site's search: found by name, title and the names of what they mean."""
         out = []
         for src in (s for s in self.sources if s.named):
             for t in src.manifest.get("tables") or []:
                 page = src.table_page(str(t.get("name")))
-                meant = [self.link(i, "")["label"] for i in [t.get("is"), *[a.get("iri") for a in t.get("about") or []]] if i]
+                meant = self.meanings(t)
                 out.append({"l": str(t.get("name")), "o": [], "s": [x for x in [t.get("title"), *meant] if x],
                             "d": str(t.get("description") or "") if src.full else "", "u": page, "x": "",
                             "m": f"{src.title} · table"})
                 for c in t.get("columns") or []:
-                    meant = [self.link(i, "")["label"] for i in [c.get("is"), *[a.get("iri") for a in c.get("about") or []]] if i]
+                    meant = self.meanings(c)
                     out.append({"l": f"{t.get('name')}.{c.get('name')}", "o": [],
                                 "s": [x for x in [c.get("name"), c.get("title"), *meant] if x],
                                 "d": str(c.get("description") or "") if src.full else "", "u": f"{page}#{c.get('name')}",

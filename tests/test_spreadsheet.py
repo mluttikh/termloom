@@ -538,3 +538,22 @@ def test_the_websites_csv_has_no_formulas(config, tmp_path):
     builder = SiteBuilder(load_project(config), tmp_path / "site")
     builder.build()
     assert "'=HYPERLINK(1)" in next((tmp_path / "site/downloads").glob("*.csv")).read_text()
+
+
+@pytest.mark.parametrize(("part", "old", "new", "says"), [
+    ("xl/workbook.xml", b"<sheet ", b"<other ", "it has no sheet"),
+    ("xl/worksheets/sheet1.xml", b'r="A1"', b'r="1"', "a cell is called '1'"),
+])
+def test_a_damaged_workbook_gets_a_message(part, old, new, says):
+    from termloom.spreadsheet import Sheet, SheetError
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(write_xlsx(Sheet(["id"], [["truck"]])))) as good, zipfile.ZipFile(out, "w") as bad:
+        for name in good.namelist():
+            data = good.read(name)
+            if name == part:
+                assert old in data
+                data = data.replace(old, new)
+            bad.writestr(name, data)
+    with pytest.raises(SheetError, match=says):
+        read_xlsx(out.getvalue())

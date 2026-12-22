@@ -22,6 +22,7 @@ import hashlib
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 from rdflib import Graph, Literal, URIRef
@@ -146,8 +147,12 @@ def files_for(config: Config, records_by_file: dict[Path, list[Record]], current
 def _parse(text: str) -> list[Record]:
     data = yaml.safe_load(text) or []
     names = set(Record.__dataclass_fields__)
-    return [Record(**{k: (bool(v) if k == "edited" else str(v)) for k, v in d.items() if k in names})
-            for d in (data if isinstance(data, list) else []) if isinstance(d, dict) and {"entity", "field", "text"} <= set(d)]
+
+    def record(d: dict) -> Record:
+        values: dict[str, Any] = {k: (bool(v) if k == "edited" else str(v)) for k, v in d.items() if k in names}
+        return Record(**values)
+
+    return [record(d) for d in (data if isinstance(data, list) else []) if isinstance(d, dict) and {"entity", "field", "text"} <= set(d)]
 
 
 # -- what a change brings in ------------------------------------------------------------------------------------

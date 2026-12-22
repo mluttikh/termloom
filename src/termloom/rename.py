@@ -39,8 +39,8 @@ def _swap(graph: Graph, old: URIRef, new: URIRef) -> Graph | None:
     if not any(old in t for t in graph):
         return None
     out = Graph()
-    for t in graph:
-        out.add(tuple(new if x == old else x for x in t))
+    for s, p, o in graph:
+        out.add((new if s == old else s, new if p == old else p, new if o == old else o))
     return out
 
 

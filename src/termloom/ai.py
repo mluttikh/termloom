@@ -98,8 +98,8 @@ class Assistant:
         output = {"format": {"type": "json_schema", "schema": schema}}
         if not model.startswith(NO_EFFORT):
             output["effort"] = "medium"
-        request = {"model": model, "max_tokens": 16000, "system": SYSTEM, "output_config": output,
-                   "messages": [{"role": "user", "content": prompt}]}
+        request: dict = {"model": model, "max_tokens": 16000, "system": SYSTEM, "output_config": output,
+                         "messages": [{"role": "user", "content": prompt}]}
         try:
             if model in FALLBACK_MODELS:
                 response = client.beta.messages.create(betas=["server-side-fallback-2026-07-01"],

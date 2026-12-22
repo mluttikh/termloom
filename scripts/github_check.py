@@ -45,7 +45,7 @@ class BrowserGitHub(FakeGitHub):
     def answer(self, method: str, url: str, body: str | None) -> tuple[int, object]:
         u = urlparse(url)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
-        data = json.loads(body) if body else None
+        data: dict = json.loads(body) if body else {}
         if u.path == "/user":
             return 200, {"login": self.login, "id": 7}
         if u.path == "/graphql":

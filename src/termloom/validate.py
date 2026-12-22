@@ -139,12 +139,13 @@ def _data_checks(project: LoadedProject, issues: list) -> None:
             status = status_of(g, node)
             if status not in ("deprecated", "withdrawn") and (node, OWL.deprecated, Literal(True)) not in g:
                 continue
+            home = project.file_of(node)
             instead = [project.describe(o) for o in g.objects(node, DCTERMS.isReplacedBy) if isinstance(o, URIRef)]
             then = (f"They'll be told to use {' or '.join(sorted(instead))} when they next pull the digest."
                     if instead else "Say what replaces it, so they know what to use instead.")
             issues.append(Issue(WARNING, "data-retired", f"{project.describe(node)} is {status or 'deprecated'}, but "
                                 f"{name} still uses it: {places(found)}. {then}", iri,
-                                str(cfg.rel(project.file_of(node)))))
+                                str(cfg.rel(home)) if home else ""))
     if readable:
         _data_name_checks(project, issues, known)
 

@@ -22,6 +22,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from markupsafe import Markup
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, SKOS
+from rdflib.term import Node
 
 from . import __version__
 from .article_site import INLINE_SCRIPT, SPECULATION_RULES
@@ -38,7 +39,9 @@ from .turtle import serialize, to_jsonld
 def _icons() -> dict[str, str]:
     """The icons the editor draws (editor/icons.js, written by scripts/vendor_js.py): the inside of each SVG."""
     text = (Path(__file__).parent / "editor" / "icons.js").read_text(encoding="utf-8")
-    return json.loads(re.search(r"^export const ICONS = (\{.*\});$", text, re.MULTILINE).group(1))
+    found = re.search(r"^export const ICONS = (\{.*\});$", text, re.MULTILINE)
+    assert found  # scripts/vendor_js.py writes it so
+    return json.loads(found.group(1))
 
 
 # The icon beside a status, as on the pages page.js draws (STATUS_ICONS there).
@@ -161,7 +164,7 @@ class Preview:
     discussion_url: str = ""  # where to comment on the proposal
     before: dict = field(default_factory=dict)  # changed files as they were: {path: text, or None if new}
     articles: list = field(default_factory=list)  # the paths of the articles it adds, changes or deletes
-    changed: list = field(default_factory=list)  # every file of the project it changes
+    changed: list | None = field(default_factory=list)  # every file of the project it changes; None: not known
     articles_before: dict = field(default_factory=dict)  # those articles as they were: {path: text}
     partial: bool = False  # only the pages it affects, with links to the website for the rest (preview.py)
     own_mermaid: bool = False  # the project's own Mermaid file (articles.mermaid) is as in the official version
@@ -284,10 +287,9 @@ class SiteBuilder:
             trim_blocks=True,
             lstrip_blocks=True,
         )
-        self.env.globals["inline_script"] = Markup(INLINE_SCRIPT)
-        self.env.globals["speculation_rules"] = Markup(SPECULATION_RULES)
-        self.env.globals["icon"] = icon
-        self.env.globals["status_icons"] = STATUS_ICONS
+        names: dict = self.env.globals
+        names.update({"inline_script": Markup(INLINE_SCRIPT), "speculation_rules": Markup(SPECULATION_RULES),
+                      "icon": icon, "status_icons": STATUS_ICONS})
         self.env.filters["change_html"] = change_html
         self.env.filters["isoday"] = _day
         self.env.filters["contributors"] = contributors
@@ -320,8 +322,8 @@ class SiteBuilder:
         local = s[len(base):] if s.startswith(base) else ""
         return local if re.fullmatch(r"[A-Za-z0-9_\-.]+", local or "") else hashlib.sha1(s.encode()).hexdigest()[:12]
 
-    def _narrower_index(self) -> dict[URIRef, set[URIRef]]:
-        idx: dict[URIRef, set[URIRef]] = {}
+    def _narrower_index(self) -> dict[Node, set[Node]]:
+        idx: dict[Node, set[Node]] = {}
         for c, b in self.g.subject_objects(SKOS.broader):
             idx.setdefault(b, set()).add(c)
         for b, c in self.g.subject_objects(SKOS.narrower):
@@ -738,7 +740,7 @@ class SiteBuilder:
             if t in views and not views[t].path:
                 views[t].path = self.first_path(t, "../")
         cards = self.review_cards() if campaign.cards else {}
-        items = []
+        items: list[dict] = []
         for t in campaign.terms:
             if t not in views:
                 continue
@@ -832,7 +834,7 @@ class SiteBuilder:
 
         self.articles = ArticleSite(self)  # Markdown pages about the terms (articles.py)
         self.articles.load_history(self.history)
-        modules = []
+        modules: list[dict] = []
         for m in self.cfg.modules:
             members = [v for v in views.values() if v.module and v.module.id == m.id]
             counts = {}
@@ -1046,6 +1048,8 @@ class SiteBuilder:
         return record
 
     def save_record(self, record: dict) -> None:
+        if not self.cache:
+            return
         self.cache.mkdir(parents=True, exist_ok=True)
         tmp = self.cache / (RECORD + ".tmp")
         tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")

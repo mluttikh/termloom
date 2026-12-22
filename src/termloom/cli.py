@@ -401,7 +401,7 @@ def _ai_readiness(cfg, project, args) -> int:
 
     from .pipeline import ai_readiness, render_ai_readiness
 
-    ready = ai_readiness(project)
+    ready: dict = ai_readiness(project)
     if args.module:
         ready = {**ready, "modules": {args.module: ready["modules"][args.module]}}
         m = ready["modules"][args.module]

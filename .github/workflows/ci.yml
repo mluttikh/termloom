@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv run --only-group dev ruff check --output-format github src tests scripts
+      - run: uv run ty check --output-format github  # types
       # Names the editor uses but never declares, which only fail when someone gets there (.oxlintrc.json).
       - uses: actions/setup-node@v4
         with:

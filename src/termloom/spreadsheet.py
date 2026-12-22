@@ -26,6 +26,7 @@ from xml.sax.saxutils import escape
 
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
+from rdflib.term import Node
 
 from .codes import NOTATION, Code, code_literal, code_systems, codes_cell, codes_from, parse_codes, system_refs, system_resolver
 from .config import STAGES, Config, ConfigError, Module
@@ -269,7 +270,7 @@ class Terms:
         """A module's terms in the order of its tree: top terms by name, each followed by its narrower terms."""
         mine = [c for c in self.concepts if self.module[c] == module_id]
         key = lambda c: (self.name(c).lower(), str(c))  # noqa: E731
-        children: dict[URIRef, list[URIRef]] = {}
+        children: dict[Node, list[URIRef]] = {}
         roots = []
         for c in mine:
             parents = [b for b in self.graph(c).objects(c, SKOS.broader) if self.module.get(b) == module_id]
@@ -399,7 +400,10 @@ def _col_name(n: int) -> str:
 
 def _col_index(ref: str) -> int:
     n = 0
-    for ch in re.match(r"[A-Z]+", ref).group(0):
+    letters = re.match(r"[A-Z]+", ref)
+    if letters is None:
+        raise SheetError(f"This is not an Excel workbook termloom can read (a cell is called '{ref}').")
+    for ch in letters.group(0):
         n = n * 26 + ord(ch) - 64
     return n - 1
 
@@ -511,9 +515,9 @@ def read_xlsx(data: bytes) -> list[list[str]]:
         z = zipfile.ZipFile(io.BytesIO(data))
         workbook = ET.fromstring(z.read("xl/workbook.xml"))
         first = workbook.find("m:sheets/m:sheet", _NS)
-        rid = first.get(f"{{{_NS['r']}}}id")
+        rid = first.get(f"{{{_NS['r']}}}id") if first is not None else None
         rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
-        target = next(r.get("Target") for r in rels if r.get("Id") == rid)
+        target = next(r.attrib["Target"] for r in rels if rid and r.get("Id") == rid)
         path = target.lstrip("/") if target.startswith("/") else "xl/" + target
         shared = []
         if "xl/sharedStrings.xml" in z.namelist():
@@ -521,7 +525,7 @@ def read_xlsx(data: bytes) -> list[list[str]]:
                 shared.append(_text_of(si))
         sheet = ET.fromstring(z.read(path))
     except (zipfile.BadZipFile, KeyError, ET.ParseError, StopIteration, AttributeError) as exc:
-        raise SheetError(f"This is not an Excel workbook termloom can read ({exc}).") from exc
+        raise SheetError(f"This is not an Excel workbook termloom can read ({str(exc) or 'it has no sheet'}).") from exc
     rows: list[list[str]] = []
     for row in sheet.iterfind("m:sheetData/m:row", _NS):
         r = int(row.get("r") or len(rows) + 1)
@@ -584,7 +588,7 @@ class Change:
 
 @dataclass
 class ImportPlan:
-    files: dict[Path, str | None] = field(default_factory=dict)
+    files: dict[Path, str] = field(default_factory=dict)
     changes: list[Change] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
@@ -905,7 +909,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
 
     # New terms.
     resolver = _Resolver(cfg)
-    existing_ids = dict(resolver.by_id)
+    existing_ids = set(resolver.by_id)
     for _, r, rid in new_rows:
         resolver.register(URIRef(cfg.concept_iri(rid)), r.get("label", ""))
     for n, r, rid in new_rows:
@@ -939,8 +943,9 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         if status not in STATUSES:
             plan.problems.append(f"Row {n} ({label}): unknown status '{r.get('status')}'. Use one of: {', '.join(STATUSES)}.")
             continue
-        targets = {k: refs(n, k, r.get(k, "")) for k in ("broader", "related", "replaced_by")}
-        if any(v is None for v in targets.values()):
+        found = {k: refs(n, k, r.get(k, "")) for k in ("broader", "related", "replaced_by")}
+        targets = {k: v for k, v in found.items() if v is not None}
+        if len(targets) < len(found):  # refs says what is wrong
             continue
         bad = [u for u in _items(r.get("see_also", "")) if not re.fullmatch(r"https?://\S+", u)]
         if bad:
@@ -996,7 +1001,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         if in_groups:
             memberships.append((c, set(), in_groups))
         graphs[path] = g
-        existing_ids[rid] = None
+        existing_ids.add(rid)
         plan.changes.append(Change(label, rid, new=True))
 
     from .groups import set_member
@@ -1004,6 +1009,8 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
     for c, now, want in memberships:
         for x in sorted(now ^ want, key=str):
             where = project.file_of(x)
+            if where is None:  # a group is read from a file
+                continue
             gg = graphs.setdefault(where, Graph() + project.files[where])
             set_member(gg, x, c, x in want)
 

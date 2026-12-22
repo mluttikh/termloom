@@ -37,7 +37,7 @@ def tag_name(config: Config, version: str) -> str:
 
 
 def _key(version: str) -> tuple:
-    numbers = re.match(r"[\d.]+", version).group(0).strip(".").split(".")
+    numbers = re.split(r"[^\d.]", version)[0].strip(".").split(".")
     return tuple(int(n) for n in numbers) + (0,) * (3 - len(numbers)) + (0 if "-" in version else 1,)
 
 

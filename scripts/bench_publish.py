@@ -33,7 +33,7 @@ class Counting:
     def __init__(self):
         self.trees, self.head, self.next, self.writes, self.sent = {"": {}}, "", "", 0, 0
 
-    def request(self, method, path, data=None, **_):
+    def request(self, method, path, data: dict = {}, **_):  # noqa: B006 (only read)
         if method == "GET":
             return self.read(path)
         self.writes += 1

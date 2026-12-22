@@ -25,6 +25,7 @@ from collections.abc import Callable
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import OWL, RDF, RDFS, XSD
+from rdflib.term import Node
 
 HOWS = ("some", "only", "value", "self", "min", "max", "exactly")
 COUNTS = {"min": "minCardinality", "max": "maxCardinality", "exactly": "cardinality"}
@@ -140,8 +141,9 @@ def _read(g: Graph, node):
             r.update(how="some" if p == OWL.someValuesFrom else "only", value="" if x == str(OWL.Thing) else x)
             return r
         if p == OWL.hasValue:
-            r.update(how="value", value=_term(o))
-            return r if r["value"] else None
+            value = _term(o)
+            r.update(how="value", value=value)
+            return r if value else None
         if p == OWL.hasSelf:
             r.update(how="self")
             return r if str(o) == "true" else None
@@ -208,7 +210,7 @@ def write(g: Graph, x, is_dt: Callable[[str], bool] | None = None):
     if t == "facets":
         g.add((b, RDF.type, RDFS.Datatype))
         g.add((b, OWL.onDatatype, URIRef(x["base"])))
-        items = []
+        items: list[Node] = []
         for f in x["facets"]:
             r = BNode()
             g.add((r, XSD[f["f"]], _literal(f["v"])))
@@ -280,7 +282,9 @@ def tokenize(text: str) -> list[tuple[str, str, str]]:
         if not m or m.end() == pos:
             break
         pos = m.end()
-        kind = m.lastgroup if m.lastgroup not in ("lang", "dt") else "string"
+        kind = m.lastgroup or ""
+        if kind in ("lang", "dt"):
+            kind = "string"
         if m.group("string") is not None:
             extra = ("@" + m.group("lang")) if m.group("lang") else ("^^" + m.group("dt")) if m.group("dt") else ""
             out.append(("string", re.sub(r"\\(.)", r"\1", m.group("string")), extra))
@@ -508,9 +512,10 @@ def to_text(x, short: Callable[[str], str]) -> str | None:
             return None
         if t in ("and", "or"):
             parts = [go(i, True) for i in x["items"]]
-            if any(p is None for p in parts):
+            words = [p for p in parts if p is not None]
+            if len(words) < len(parts):
                 return None
-            text = f" {t} ".join(parts)
+            text = f" {t} ".join(words)
             return f"({text})" if inner else text
         if t == "not":
             body = go(x["item"], True)  # brackets around anything but a name or a list

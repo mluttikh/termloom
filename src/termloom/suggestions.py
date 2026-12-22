@@ -23,6 +23,7 @@ from urllib.parse import quote, urlencode
 
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, SKOS
+from rdflib.term import Node
 
 from .config import Config
 from .experts import handle as expert_handle
@@ -254,9 +255,9 @@ def parse_changes(text: str) -> list[Change]:
     return out
 
 
-def _plan_several(project: LoadedProject, s: Suggestion, path: Path, g: Graph) -> Plan:
+def _plan_several(project: LoadedProject, s: Suggestion, t: URIRef, path: Path, g: Graph) -> Plan:
     cfg = project.config
-    t, name, default = s.term, project.label(s.term), cfg.default_language
+    name, default = project.label(t), cfg.default_language
     files = {path: g}
     details: list[str] = []
 
@@ -378,7 +379,8 @@ def _literals(g: Graph, s, p, lang: str) -> list[Literal]:
 
 
 def _descendants(project: LoadedProject, term: URIRef) -> set:
-    out, todo = set(), [term]
+    out: set[Node] = set()
+    todo: list[Node] = [term]
     while todo:
         for child in project.data.subjects(SKOS.broader, todo.pop()):
             if child not in out:
@@ -392,16 +394,16 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
         return _plan_new_term(project, s)
     cfg = project.config
     lang = cfg.default_language
-    path = project.file_of(s.term)
-    if path is None or path not in project.files:
+    t = s.term
+    path = project.file_of(t) if t is not None else None
+    if t is None or path is None or path not in project.files:
         raise SuggestionError("The term's file can't be found.")
     g = Graph() + project.files[path]
-    t = s.term
     name = project.label(t)
     details: list[str] = []
 
     if s.what == "several":
-        return _plan_several(project, s, path, g)
+        return _plan_several(project, s, t, path, g)
     if s.what == "definition":
         new = _one_line(s.text)
         old = _literals(g, t, SKOS.definition, lang)
@@ -492,7 +494,8 @@ def _plan_new_term(project: LoadedProject, s: Suggestion) -> Plan:
 
     cfg = project.config
     if s.term is not None:
-        module = cfg.module_for_path(project.file_of(s.term))
+        home = project.file_of(s.term)
+        module = cfg.module_for_path(home) if home else None
     elif len(cfg.modules) == 1:
         module = cfg.modules[0]
     else:

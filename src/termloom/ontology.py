@@ -20,6 +20,7 @@ import unicodedata
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
+from rdflib.term import Node
 
 from .config import Config, Module
 
@@ -94,11 +95,11 @@ def property_kind(g: Graph, s) -> str:
 
 def classes(config: Config, g: Graph) -> list[URIRef]:
     """The project's own classes (in the ontology namespace)."""
-    return sorted({s for t in CLASS_TYPES for s in g.subjects(RDF.type, t) if in_namespace(config, s)}, key=str)
+    return sorted({s for t in CLASS_TYPES for s in g.subjects(RDF.type, t) if isinstance(s, URIRef) and in_namespace(config, s)}, key=str)
 
 
 def properties(config: Config, g: Graph) -> list[URIRef]:
-    return sorted({s for t in PROPERTY_KINDS for s in g.subjects(RDF.type, t) if in_namespace(config, s)}, key=str)
+    return sorted({s for t in PROPERTY_KINDS for s in g.subjects(RDF.type, t) if isinstance(s, URIRef) and in_namespace(config, s)}, key=str)
 
 
 def is_individual(config: Config, g: Graph, s) -> bool:
@@ -113,7 +114,7 @@ def is_individual(config: Config, g: Graph, s) -> bool:
 
 def individuals(config: Config, g: Graph) -> list[URIRef]:
     """The project's own individuals."""
-    return sorted({s for s in g.subjects(RDF.type, None) if is_individual(config, g, s)}, key=str)
+    return sorted({s for s in g.subjects(RDF.type, None) if isinstance(s, URIRef) and is_individual(config, g, s)}, key=str)
 
 
 def types_of(g: Graph, s) -> list[URIRef]:
@@ -130,7 +131,7 @@ def individual_id(config: Config, node) -> str:
 
 def module_of(config: Config, g: Graph, s) -> Module | None:
     """The module a class or property belongs to (rdfs:isDefinedBy), or None."""
-    schemes = {URIRef(config.scheme_iri(m.id)): m for m in config.modules}
+    schemes: dict[Node, Module] = {URIRef(config.scheme_iri(m.id)): m for m in config.modules}
     found = [schemes[o] for o in g.objects(s, MODULE_LINK) if o in schemes]
     return found[0] if len(found) == 1 else None
 
@@ -410,7 +411,7 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
         Collection(g, head, [refs.prop(x) for x in text.split(",") if x.strip()])
         g.add((s, OWL.hasKey, head))
     for text in divided_into or []:  # kinds without overlap that make up the class: "Road, Rail, Sea"
-        parts = [refs.cls(x) for x in text.split(",") if x.strip()]
+        parts: list[Node] = [refs.cls(x) for x in text.split(",") if x.strip()]
         if len(parts) < 2:
             raise OntologyError(f"Divide a class into two or more classes, separated by commas: '{text}'.")
         if s in parts:
@@ -488,7 +489,7 @@ def add_property(config: Config, module_id: str, name: str, *, id: str = "", kin
     for ref in disjoint_with or []:
         g.add((s, OWL.propertyDisjointWith, refs.prop(ref)))
     for text in chains or []:
-        links = [prop(x) for x in text.split(",") if x.strip()]
+        links: list[Node] = [prop(x) for x in text.split(",") if x.strip()]
         if len(links) < 2:
             raise OntologyError(f"A chain needs at least two properties, separated by commas: '{text}'.")
         head = BNode()

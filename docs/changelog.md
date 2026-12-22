@@ -35,6 +35,7 @@ your computer, and CSV files.
 - **Publishing a big vocabulary.** GitHub cuts off a long list of files, and then neither the website nor a preview
   could be updated: from about 1,000 terms with three open pull requests. termloom now reads the list with Git.
 - **When GitHub asks to slow down,** termloom waits and goes on, instead of stopping with an error.
+- **A damaged Excel file gets a message.** `termloom import-sheet` stopped with an error when a cell had no proper name.
 - **No link to Reviews when there are none.** *How to give feedback* had one that led nowhere.
 - **No scripts from the vocabulary's texts.** A source, a link to another vocabulary or an expert with an address
   such as `javascript:…` was a link that ran it. Only web and e-mail addresses are links now; others are text.

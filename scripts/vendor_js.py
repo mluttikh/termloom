@@ -113,14 +113,21 @@ def fonts_digest(fonts: dict[str, bytes]) -> str:
     return h.hexdigest()
 
 
+def content(tar: tarfile.TarFile, member: str | tarfile.TarInfo) -> bytes:
+    f = tar.extractfile(member)
+    if f is None:
+        raise SystemExit(f"{member} isn't a file")
+    return f.read()
+
+
 def katex_assets() -> None:
     """KaTeX's style sheet (naming only the WOFF2 fonts) and the WOFF2 fonts, checked against the pinned hashes."""
     a = KATEX_ASSETS
     with tarball(a["package"], a["version"]) as tar:
-        css = tar.extractfile("package/dist/katex.min.css").read()
-        fonts = {m.name.rsplit("/", 1)[1]: tar.extractfile(m).read() for m in tar.getmembers()
+        css = content(tar, "package/dist/katex.min.css")
+        fonts = {m.name.rsplit("/", 1)[1]: content(tar, m) for m in tar.getmembers()
                  if m.isfile() and m.name.startswith("package/dist/fonts/") and m.name.endswith(".woff2")}
-        licence = tar.extractfile("package/LICENSE").read().decode("utf-8")
+        licence = content(tar, "package/LICENSE").decode("utf-8")
     if hashlib.sha256(css).hexdigest() != a["css_sha256"] or fonts_digest(fonts) != a["fonts_sha256"]:
         raise SystemExit(f"katex {a['version']}: the style sheet or fonts aren't the pinned ones. Check the release.")
     sheet = re.sub(r',url\(fonts/[^)]+\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)', "", css.decode("utf-8"))
@@ -153,7 +160,7 @@ def download(lib: dict) -> tuple[str, str]:
             member = tar.getmember(f"package/{name}")
             if not member.isfile():
                 raise SystemExit(f"{lib['package']}: {name} isn't a file")
-            return tar.extractfile(member).read()
+            return content(tar, member)
 
         source = read(lib["file"])
         licence = read("LICENSE").decode("utf-8")
@@ -195,11 +202,11 @@ def lucide_icons() -> None:
     if hashlib.sha256(data).hexdigest() != a["sha256"]:
         raise SystemExit(f"{a['package']} {a['version']}: the package isn't the pinned one. Check the release.")
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        licence = tar.extractfile("package/LICENSE").read().decode("utf-8")
+        licence = content(tar, "package/LICENSE").decode("utf-8")
         icons = {}
         for name in a["names"]:
-            svg = tar.extractfile(f"package/icons/{name}.svg").read().decode("utf-8")
-            body = re.search(r"<svg[^>]*>(.*)</svg>", svg, re.DOTALL).group(1)
+            svg = content(tar, f"package/icons/{name}.svg").decode("utf-8")
+            body = svg[svg.index(">", svg.index("<svg")) + 1:svg.rindex("</svg>")]
             icons[name] = "".join(line.strip() for line in body.splitlines()).replace(" />", "/>")
     licence = licence.split("\n---", 1)[0]  # Lucide's own; the Feather part names icons we don't ship
     ICONS_JS.write_text(icons_text(icons, licence), encoding="utf-8")

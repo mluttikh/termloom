@@ -286,7 +286,7 @@ def replace_files(project: LoadedProject, texts: dict[Path, str]) -> LoadedProje
                 if not any(tr in o for o in others):
                     target.remove(tr)
             for s in set(old.subjects()):
-                if path in project.subject_files.get(s, []):
+                if isinstance(s, URIRef) and path in project.subject_files.get(s, []):
                     project.subject_files[s].remove(path)
         for tr in g:
             target.add(tr)
