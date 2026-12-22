@@ -4,9 +4,10 @@ can't be saved (app.js mayChange). A visitor of a published editor once got "Can
 import re
 from pathlib import Path
 
+from editor_source import EDITOR, SHARED, screens
+
 ROOT = Path(__file__).resolve().parents[1]
-EDITOR = ROOT / "src" / "termloom" / "editor"
-APP = (EDITOR / "app.js").read_text(encoding="utf-8")
+APP = screens()
 
 
 def body(name: str) -> str:
@@ -65,7 +66,7 @@ def test_the_editor_has_fixed_places_with_a_status_bar():
     index = (EDITOR / "index.html").read_text(encoding="utf-8")
     for part in ('id="ed-statusbar"', 'id="ed-sb-where"', 'id="ed-sb-save"', 'id="ed-sb-checks"'):
         assert part in index
-    app = (EDITOR / "app.js").read_text(encoding="utf-8")
+    app = APP
     assert app.count("editor.statusEl.textContent =") == 1 == body("saveStatus").count("editor.statusEl.textContent =")  # so the status bar says it too
     assert "isShell" not in app and "old layout" not in app  # there is one layout
     css = (EDITOR / "editor.css").read_text(encoding="utf-8")
@@ -209,7 +210,7 @@ def test_ai_drafts_are_tracked_suggestions_with_the_checks_verdict():
     assert '"Keep"' in box and '"Edit"' in box and '"Discard"' in box and "DISCARD_REASONS" in box
     assert "Passes the checks." in box and "definitionHelp(" in box and "wordDiff(was, d.value)" in box
     assert "Other names will be: " in box and "Keep ${pick.length === items.length" in box
-    assert "B.commit(changes, message, ai, editor.aiDiscarded || [])" in (EDITOR / "app.js").read_text() and "discarded" in (EDITOR / "backends.js").read_text()
+    assert "B.commit(changes, message, ai, editor.aiDiscarded || [])" in APP and "discarded" in (EDITOR / "backends.js").read_text()
 
 
 def test_the_review_room_is_a_list_beside_a_detail():
@@ -248,7 +249,7 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
     assert site["projectValues"] is None and site["configText"] is None and site["settingsHelp"]
     from termloom import editing
 
-    app = (Path(editing.__file__).parent / "editor" / "app.js").read_text(encoding="utf-8")
+    app = APP
     assert "if (params.settings !== undefined) return renderSettings(params.settings);" in app
     assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight: compact() ? 22 : 26" in app
     assert 'const PICTURES_KEY = "termloom.editor.pictures";' in app and '"Show the picture")' in app  # Always / On request
@@ -267,3 +268,26 @@ def test_the_picture_walks_and_its_arrow_keys_follow_the_hierarchy():
                  "const next = along(selected, e.key) || nearest(selected, ...dirs[e.key]);", 'e.key === "c" || e.key === "C"',
                  'return `${e.from === c ? "broader" : "narrower"}', 'if (n.context) return "beside it";'):
         assert part in view, part
+
+
+def test_the_screens_and_app_js_agree_on_what_they_share():
+    """Each screen is a file that reads app.js's state and functions as E.<name> (shared.js). A name app.js doesn't
+    share would only fail when someone gets there; app.js itself is never imported, as that starts a second editor."""
+    app = (EDITOR / "app.js").read_text(encoding="utf-8")
+    listed = app[app.index("\nshare({\n"):app.index("\n});\n", app.index("\nshare({\n"))]
+    getters = re.findall(r"\bget (\w+)\(\)", listed)
+    names = getters + re.findall(r"\w+", re.sub(r"^  get .*$", "", listed, flags=re.MULTILINE).split("share({")[1])
+    assert len(names) == len(set(names))
+    state = set(re.findall(r"^let (\w+)", app, re.MULTILINE)) | set(re.findall(r"\w+", " ".join(re.findall(r"^let ([\w, ]+);", app, re.MULTILINE))))
+    assert not (set(names) - set(getters)) & state, "state is shared with a getter, or a screen keeps what it was at the start"
+    used = set()
+    for file in EDITOR.glob("*.js"):
+        text = file.read_text(encoding="utf-8")
+        assert "./app.js" not in text, file.name
+        if SHARED in text and file.name != "app.js":
+            here = set(re.findall(r"(?:(?<=\.\.\.)|(?<![\w.]))E\.(\w+)", text))
+            assert here <= set(names), (file.name, here - set(names))
+            used |= here
+            for name in re.findall(r"(?:(?<=\.\.\.)|(?<![\w.]))E\.(\w+) = ", text):
+                assert f"set {name}(" in listed, (file.name, name)
+    assert used == set(names), set(names) - used

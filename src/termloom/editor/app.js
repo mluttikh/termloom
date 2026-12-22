@@ -3,44 +3,46 @@
 // Locally (`termloom edit`) saves go to the project's files; on the website they become commits on a
 // personal branch, and "Submit for review" opens a pull request.
 
-import { Vocabulary, LINK_KINDS, TEXT_FIELDS, slugify, isWebAddress, textsOf } from "./model.js";
+import { articleHits, articleRows, articleSection, articlesOn, describePath, drawArticleRow, fillArticleSection,
+  isArticleFile, loadStale, newArticleDialog, openArticle, openNewArticle, overlayArticle, renderArticleTodo,
+  renderArticles, setupArticles, undoGroup, writeAction } from "./articleview.js";
+import { ConflictError, GitHubBackend, LocalBackend, blobSha, checkToken, moduleRequest, refusal, tokenUrl } from "./backends.js";
+import { branchOf, deprecatePlan, mergePlan, moveBranchPlan, renamePlan, replacePlan } from "./bulk.js";
+import { beforeModel, changesBetween } from "./compare.js";
+import { consequences } from "./consequences.js";
+import { oneSided, whereWords } from "./contrasts.js";
+import { dataEffects, requests, usedBy, usesOf } from "./datause.js";
+import { definitionHelp } from "./define.js";
+import { similarNames } from "./duplicates.js";
+import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
+import { ExpressionError, expressionWords, facetDatatype } from "./expressions.js";
+import { FACETS, VALUE_NAMES, facetCounts, facetRows as tableRows, filterRows, queryOrder, readView, viewKind,
+  viewPath, viewText } from "./facets.js";
+import { rank, reason } from "./find.js";
 import { changeMembers } from "./groups.js";
-import { FIELD_PATHS, screenRows, writeRules, impact } from "./termrules.js";
-import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex } from "./ontology.js";
-import { NS, compareStrings } from "./turtle.js";
-import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
-import { Shapes, SEVERITIES } from "./shapes.js";
-import { LocalBackend, GitHubBackend, ConflictError, blobSha, tokenUrl, checkToken, refusal, moduleRequest } from "./backends.js";
-import { exportSheet, columnHelp, writeXlsx, toCsv, readTable, planImport, sentence } from "./sheet.js";
-import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, renamePlan, branchOf } from "./bulk.js";
-import { lensView } from "./lensview.js";
 import { BAND, kindOf } from "./lens.js";
+import { lensView } from "./lensview.js";
+import { MATCH_KINDS, lookupOutside, lookupSources, mappingPlan, matchesOf, suggestLocal } from "./lookup.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
-import { beforeModel, changesBetween } from "./compare.js";
-import { consequences, proposalEffects } from "./consequences.js";
-import { usesOf, usedBy, dataEffects, requests } from "./datause.js";
-import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
-import { proposalChanges, leaveOut, overlaps, aboutComment, threads, reviewBody, wordDiff, proposalSummary, changesKey } from "./reviewroom.js";
-import { Graph } from "./store.js";
-import { readPattern, fillPattern } from "./patterns.js";
-import { similarNames } from "./duplicates.js";
 import { mentionsIn } from "./mentions.js";
-import { LIMITS, length, injection } from "./usage.js";
-import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
-import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
+import { LINK_KINDS, TEXT_FIELDS, Vocabulary, isWebAddress, slugify, textsOf } from "./model.js";
+import { CHARACTERISTICS, KIND_NAMES, Ontology, classId, classIndex, propertyId } from "./ontology.js";
+import { PAGE_KINDS, entity, historyHtml, moreHtml, pageHtml, statusBadge, summaryHtml, termTexts, usedByHtml } from "./page.js";
+import { fillPattern, readPattern } from "./patterns.js";
+import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
+import { wordDiff } from "./reviewroom.js";
+import { renderProposals, renderReviewRoom } from "./reviewroomview.js";
+import { SEVERITIES, Shapes } from "./shapes.js";
+import { share } from "./shared.js";
+import { columnHelp, exportSheet, planImport, readTable, sentence, toCsv, writeXlsx } from "./sheet.js";
 import { moduleSwitcher } from "./switcher.js";
-import { inboxItems, stillOpen, asksCount, notInInbox } from "./inbox.js";
-import { $, h, icon, placeIcons, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
-import { VirtualList, treeRows, pathsTo } from "./tree.js";
-import { rank, reason } from "./find.js";
-import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, moreHtml, PAGE_KINDS, statusBadge, termTexts } from "./page.js";
-import { oneSided, whereWords } from "./contrasts.js";
-import { definitionHelp } from "./define.js";
-import { setupArticles, articlesOn, isArticleFile, overlayArticle, loadStale, articleRows, drawArticleRow, articleHits, renderArticles,
-  newArticleDialog, openNewArticle, openArticle, articleSection, fillArticleSection, writeAction, describePath, undoGroup, articleChanges, articleTodo, renderArticleTodo, staleKnown } from "./articleview.js";
-import { articlesLeftOut, articlesReviewLines } from "./articleedit.js";
-import { FACETS, VALUE_NAMES, facetRows as tableRows, filterRows, facetCounts, queryOrder, queues, viewText, readView, viewPath, viewKind } from "./facets.js";
+import { FIELD_PATHS, impact, screenRows, writeRules } from "./termrules.js";
+import { VirtualList, pathsTo, treeRows } from "./tree.js";
+import { NS, compareStrings } from "./turtle.js";
+import { $, clone, day, failed, h, icon, markActive, notice, placeIcons, plainError, toast } from "./ui.js";
+import { LIMITS, injection, length } from "./usage.js";
+import { drawInbox, drawWaiting, refreshInbox, renderInbox } from "./workspaceview.js";
 
 const TOKEN_KEY = "termloom-editor-token";
 
@@ -2035,190 +2037,6 @@ function reportChecks(paths) {
   });
 }
 
-/** On the Workspace: the terms and classes opened last, if any. */
-function recentSection() {
-  const list = recentlyOpened();
-  if (!list.length) return [];
-  return [h("h2", {}, "Opened recently"), h("ul", { class: "ed-recent" }, list.map((v) => h("li", {},
-    h("a", { href: `#${pageHash(v)}` }, recentName(v)),
-    h("small", { class: "muted" }, ` ${V.terms.has(v) ? "term" : what(O.items.get(v).kind)} · ${moduleTitle((V.terms.get(v) || O.items.get(v)).module)}`))))];
-}
-
-/** The Workspace's Suggestions (the checks' findings, a card per kind with a count) and Problems by kind, once
- * the checks have run; the saved views' counts then too. */
-function drawTodo(todo, byRule, saved, at) {
-  Promise.all([projectChecks(), loadRules(), staleKnown()]).then(([result, rules]) => {
-    const issues = result ? result.issues : null;
-    if (lastHash !== at || !todo.isConnected) return;
-    if (checksRun) checksRun.done = issues;
-    const rows = currentRows(issues);
-    const { queues: qs, rules: rq } = queues(rows, rules, { languages: S.languages });
-    const card = (q) => h("a", { class: ["ed-queue", q.count ? "" : "empty", q.severity || ""].join(" ").trim(), href: "#" + facetHash({ title: q.title, filters: q.filters }) },
-      h("span", { class: "ed-queue-n" }, q.count.toLocaleString("en")), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
-    todo.removeAttribute("aria-busy");
-    todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card), ...articleTodo(),
-      ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
-    byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems, by kind (${rq.length})`),
-      h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),
-        h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`))))) : "");
-    drawSavedViews(saved, rows);
-  });
-}
-
-// -- the Inbox (the Workspace) ----------------------------------------------------------------
-
-/** What Done and Snooze keep, in this browser per vocabulary: { key: { done: stamp } or { until: ISO time } }. */
-const inboxKey = () => `termloom.editor.inbox.${S.baseIri}`;
-function inboxKept() { try { return JSON.parse(localStorage.getItem(inboxKey())) || {}; } catch { return {}; } }
-function keepInbox(key, value) {
-  const kept = inboxKept();
-  const now = new Date().toISOString();
-  for (const [k, v] of Object.entries(kept)) if (v.until && v.until < now) delete kept[k]; // past snoozes
-  kept[key] = value;
-  try { localStorage.setItem(inboxKey(), JSON.stringify(kept)); } catch { /* private mode */ }
-}
-
-let inboxRead = null; // { at, promise }: the pull requests for the Inbox, read at most every 2 minutes
-/** The Inbox's sections (inbox.js), from GitHub's pull requests and the open feedback; null without a sign-in. */
-async function inboxSections() {
-  if (!B) return null;
-  if (B.inbox && (!inboxRead || Date.now() - inboxRead.at > 2 * 60 * 1000)) {
-    inboxRead = { at: Date.now(), promise: B.inbox(S.modules, (p) => V.moduleOfPath(p)?.id || "").catch(() => null) };
-  }
-  const pulls = B.inbox ? await inboxRead.promise : [];
-  const item = (iri) => V.terms.get(iri) || O.items.get(iri);
-  return inboxItems({ me: B.login || "", pulls: pulls || [], feedback: feedbackAll || [], modules: S.modules,
-    moduleOfIri: (iri) => item(iri)?.module || "", nameOfIri: (iri) => (V.terms.has(iri) ? V.label(iri) : O.items.has(iri) ? O.name(iri) : ""),
-    today: new Date().toISOString().slice(0, 10), aim: waitingAim() });
-}
-
-/** The working days within which a decision is the aim (review.waiting_days). */
-const waitingAim = () => (S.review && S.review.waitingDays) || 5;
-
-/** The count on Workspace in the top bar: the asks of people still open. */
-async function refreshInbox() {
-  const count = $("#ed-home .ed-count");
-  const sections = await inboxSections();
-  const n = sections ? asksCount(sections, inboxKept(), new Date().toISOString()) : 0;
-  count.textContent = String(n);
-  count.hidden = !n;
-  $("#ed-home").title = n ? `${n} ask${n === 1 ? "" : "s"} for you in the Inbox` : "";
-}
-
-const INBOX_SECTIONS = [
-  ["decide", "Needs your decision", "Nothing waits for your decision."],
-  ["fix", "Needs your fix", "None of your proposals needs a fix."],
-  ["people", "New from people", "No open questions or suggestions from readers."],
-  ["waiting", "Waiting on others", "None of your proposals waits for a review."],
-];
-const INBOX_FOLD_KEY = "termloom.editor.inbox.folded";
-function foldedSections() { try { return JSON.parse(localStorage.getItem(INBOX_FOLD_KEY)) || ["waiting"]; } catch { return ["waiting"]; } }
-
-/** The Workspace: the Inbox (what needs you, in fixed sections; then the checks' findings as
- * Suggestions) beside Your work (opened recently, saved views, modules). J and K move through the Inbox. */
-function renderInbox() {
-  renderTree();
-  const at = lastHash;
-  const asks = h("div", { class: "ed-inbox", "aria-busy": "true" }, h("p", { class: "muted" }, "Looking for what needs you…"));
-  const todo = h("div", { class: "ed-queues", "aria-busy": "true" }, h("p", { class: "muted" }, "Checking the project…"));
-  const byRule = h("div", {});
-  const saved = h("div", {});
-  const wait = h("div", { class: "ed-also-waiting" });
-  const counts = {};
-  for (const t of V.terms.values()) counts[t.module] = (counts[t.module] || 0) + 1;
-  $("#ed-content").replaceChildren(h("div", { class: "ed-welcome ed-ws" },
-    h("h1", {}, "Workspace", helpLink("Workspace")),
-    h("p", { class: "ed-sub" }, "What needs you first, then your work. ", h("kbd", {}, "J"), " and ", h("kbd", {}, "K"), " move through the Inbox; Enter opens."),
-    h("div", { class: "ed-ws-cols" },
-      h("div", { class: "ed-ws-main" }, h("h2", {}, "Inbox"), asks, wait, h("h2", {}, "Suggestions"),
-        h("p", { class: "muted small" }, "What the checks find, a card per kind."), todo, byRule),
-      h("aside", { class: "ed-ws-side", "aria-label": "Your work" }, h("h2", {}, "Your work"),
-        ...recentSection().map((el) => (el.tagName === "H2" ? h("h3", {}, el.textContent) : el)),
-        saved,
-        h("h3", {}, "Modules"),
-        S.modules.length > 8 ? h("input", { type: "search", class: "module-filter", placeholder: `Filter the ${S.modules.length} modules…`, "aria-label": "Filter the modules",
-          oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
-        h("ul", { class: "ed-ws-modules" }, S.modules.map((m) => h("li", {}, h("a", { href: `#module=${m.id}` }, m.title),
-          h("small", { class: "muted" }, ` · ${m.stageLabel ? m.stageLabel.toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · ${m.steward}` : ""}`)))),
-        canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModuleDialog }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
-        h("h3", {}, "View"), viewSwitch(),
-        h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have.")))));
-  drawSavedViews(saved, currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null));
-  drawWaiting(wait);
-  drawTodo(todo, byRule, saved, at);
-  drawInbox(asks, at);
-}
-
-async function drawInbox(box, at) {
-  if (!B) {
-    box.removeAttribute("aria-busy");
-    box.replaceChildren(h("p", {}, h("a", { href: "#signin" }, "Sign in"), " to see what needs you: proposals to decide on, your own to fix, and questions from readers."));
-    return;
-  }
-  const sections = await inboxSections();
-  if (lastHash !== at || !box.isConnected) return;
-  box.removeAttribute("aria-busy");
-  const kept = inboxKept();
-  const now = new Date().toISOString();
-  const folded = foldedSections();
-  const github = !!B.inbox;
-  const redraw = () => { drawInbox(box, at); refreshInbox(); };
-  const verbs = (x) => h("span", { class: "ed-inbox-verbs" },
-    h("button", { type: "button", class: "ed-btn link small", title: "Hide it until something new happens to it",
-      onclick: () => { keepInbox(x.key, { done: x.stamp }); toast(`Done: “${x.title}”.`, { action: { label: "Undo", run: () => { keepInbox(x.key, undefined); redraw(); } } }); redraw(); } }, "Done"),
-    h("button", { type: "button", class: "ed-btn link small", title: "Hide it for three days",
-      onclick: () => { keepInbox(x.key, { until: new Date(Date.now() + 3 * 86400000).toISOString() }); toast(`Snoozed for three days: “${x.title}”.`, { action: { label: "Undo", run: () => { keepInbox(x.key, undefined); redraw(); } } }); redraw(); } }, "Snooze"));
-  const row = (x, id) => h("li", { class: "ed-inbox-item" },
-    h("div", {}, x.review && B.proposal
-      ? h("a", { class: "ed-inbox-open", href: `#review=${x.review}` }, x.title)
-      : h("a", { class: "ed-inbox-open", href: x.url, target: "_blank", rel: "noopener" }, x.title),
-    h("small", { class: `muted ed-inbox-why${x.over && id !== "waiting" ? " over" : ""}` }, x.reason, x.over && id !== "waiting" ? ", longer than the aim" : "")), verbs(x));
-  const parts = INBOX_SECTIONS.filter(([id]) => github || id === "people").map(([id, title, none]) => {
-    const all = sections[id];
-    const open = stillOpen(all, kept, now);
-    const hidden = all.length - open.length;
-    return h("details", { class: `ed-inbox-section ed-inbox-${id}`, open: !folded.includes(id), dataset: { section: id },
-      ontoggle: (e) => {
-        const now2 = foldedSections().filter((x) => x !== id);
-        if (!e.target.open) now2.push(id);
-        try { localStorage.setItem(INBOX_FOLD_KEY, JSON.stringify(now2)); } catch { /* private mode */ }
-      } },
-    h("summary", {}, h("span", { class: "ed-inbox-title" }, title), open.length ? h("span", { class: id === "waiting" ? "ed-count quiet" : "ed-count" }, String(open.length)) : null),
-    open.length ? h("ul", {}, open.map((x) => row(x, id))) : h("p", { class: "muted small" }, none),
-    hidden ? h("p", { class: "muted small" }, `${hidden} done or snoozed. `, h("button", { type: "button", class: "ed-btn link small",
-      onclick: () => { for (const x of all) keepInbox(x.key, undefined); redraw(); } }, "Show them again")) : null);
-  });
-  if (!github) parts.push(h("p", { class: "muted small" }, "Proposals to decide on, and your own, show here when the editor works on GitHub; on your computer, your changes are in the project's folder."));
-  box.replaceChildren(...parts);
-}
-
-/** "Also waiting for a decision": the open suggestions and pull requests that aren't in the Inbox, longest first,
- * with how many working days each has waited; those over review.waiting_days stand out (they are escalated:
- * termloom waiting). */
-let waitingList = null; // the backend's answer, read once per session
-function drawWaiting(box) {
-  if (!B || !B.waiting) return;
-  if (!waitingList) waitingList = B.waiting(S.modules).catch(() => null);
-  Promise.all([waitingList, inboxSections()]).then(([all, sections]) => {
-    const items = notInInbox(all || [], sections || {});
-    if (!box.isConnected) return;
-    if (!items.length) { box.replaceChildren(); return; }
-    const limit = waitingAim();
-    const over = items.filter((w) => w.days > limit).length;
-    const shown = items.slice(0, 8);
-    box.replaceChildren(h("h2", {}, "Also waiting for a decision", B.proposals ? h("a", { class: "ed-h2-link", href: "#review" }, "Review room") : ""),
-      h("p", { class: "muted small" }, `${items.length} open; the aim is a decision within ${limit} working days. `,
-        over ? `${over} waited longer: they are escalated, first to the module's steward, then to the maintainers.` : "None waited longer."),
-      h("ul", { class: "ed-waiting" }, shown.map((w) => h("li", { class: w.days > limit ? "over" : null },
-        h("span", { class: "ed-age", title: `Opened ${day(w.created)}` }, `${w.days} ${w.days === 1 ? "day" : "days"}`),
-        w.kind === "pull request" && B.proposal
-          ? h("a", { href: `#review=${w.number}` }, w.title)
-          : h("a", { href: w.url, target: "_blank", rel: "noopener" }, w.title.replace(/^\[[^\]]*\]\s*/, "")),
-        h("small", { class: "muted" }, ` · ${w.kind}${w.module ? ` · ${moduleTitle(w.module)}` : ""}`)))),
-      items.length > shown.length ? h("p", { class: "muted small" }, `And ${items.length - shown.length} more.`) : "");
-  });
-}
-
 // -- Rules for terms: how many of each field, from the vocabulary's shapes (termrules.js) --------------------
 
 /** The shape files, {path: {triples, prefixes}}. */
@@ -2451,14 +2269,6 @@ async function showConfigYaml() {
 
 // -- the Review room: a proposal's changes, accepted or left out one by one --------------------------
 
-function reviewUnavailable() {
-  renderMessage("Review room", B && B.kind === "local"
-    ? "The Review room reviews pull requests: open the editor on GitHub (the website's Edit link) to use it. Here, termloom diff lists what a branch changes."
-    : "Sign in to review proposals.");
-  const asked = dataRequests();
-  if (asked) $("#ed-content").append(asked);
-}
-
 /** The terms data teams ask for (the `wanted` of their manifests), each with a button that starts the term. */
 function dataRequests() {
   const asked = requests(dataUse);
@@ -2471,308 +2281,6 @@ function dataRequests() {
       h("strong", {}, r.place), h("small", { class: "muted" }, ` · ${r.label}`),
       r.description ? h("p", { class: "ed-comment" }, r.description) : null,
       canWrite ? h("a", { class: "ed-btn", href: `#${start(r)}` }, "Start a term…") : null))));
-}
-
-/** The open proposals, with the ones that change the same files. */
-async function renderProposals() {
-  renderTree();
-  if (!B || !B.proposals) return reviewUnavailable();
-  const at = lastHash;
-  $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposals…")));
-  let list;
-  try { list = await B.proposals(); } catch (e) { if (lastHash === at) renderMessage("Review room", `The proposals couldn't be loaded. ${plainError(e)}`); return; }
-  if (lastHash !== at) return;
-  const age = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
-  $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
-    h("h1", {}, "Review room"),
-    h("p", { class: "ed-sub" }, "Proposals waiting for a decision. Open one to see what it changes and does, accept or leave out each change, and comment on each term."),
-    list.length ? h("ul", { class: "ed-proposals" }, list.map((p) => {
-      const same = list.filter((o) => o !== p && o.files.some((f) => p.files.includes(f)));
-      return h("li", {},
-        h("a", { href: `#review=${p.number}` }, h("strong", {}, p.title)),
-        h("small", { class: "muted" }, ` #${p.number} · @${p.author} · ${plural(age(p.created), "day")} old · ${plural(p.files.length, "file")}${p.draft ? " · draft" : ""}`),
-        same.length ? h("small", { class: "ed-overlap" }, ` Changes the same files as ${same.map((o) => `#${o.number}`).join(", ")}`) : "");
-    })) : h("p", { class: "muted" }, "Nothing is waiting."), dataRequests() || ""));
-}
-
-const VIEWED_KEY = "termloom.editor.viewed";
-
-/** A change's text, with a changed text marked by word: struck out what goes, underlined what comes. */
-function changeText(c) {
-  if (c.op !== "change" || typeof c.from !== "string" || typeof c.to !== "string") return c.text;
-  const head = c.text.endsWith(`${c.from} → ${c.to}`) ? c.text.slice(0, c.text.length - `${c.from} → ${c.to}`.length) : null;
-  if (head === null) return c.text;
-  return [head, h("span", { class: "ed-diff" }, wordDiff(c.from, c.to).map((x) => (x.op === "same" ? x.text
-    : h(x.op === "del" ? "del" : "ins", { title: x.op === "del" ? "Taken out" : "Put in" }, x.text))))];
-}
-
-/** The vocabulary as it would be with `after` (a proposal's files) on the published version. */
-function modelWith(after) {
-  const files = Object.fromEntries(snapshotFiles);
-  for (const [path, text] of Object.entries(after)) { if (text === null) delete files[path]; else files[path] = text; }
-  const V1 = new Vocabulary(V.s, files);
-  const O1 = new Ontology(V1);
-  if (O1.g) O1.g.forget();
-  O1.external = O.external;
-  return { V: V1, O: O1 };
-}
-
-/** The open proposals beside the one being reviewed. */
-function reviewQueue(list, n) {
-  const age = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
-  return h("nav", { class: "ed-review-queue", "aria-label": "Proposals" },
-    h("p", { class: "ed-review-queue-head" }, h("a", { href: "#review" }, "Review room"), h("span", { class: "muted small" }, ` · ${list.length} open`)),
-    h("ul", {}, list.map((o) => h("li", {}, h("a", { href: `#review=${o.number}`, "aria-current": o.number === n ? "page" : null },
-      h("span", { class: "ed-review-queue-title" }, o.title),
-      h("small", { class: "muted" }, `#${o.number} · @${o.author} · ${plural(age(o.created), "day")}${o.draft ? " · draft" : ""}`))))));
-}
-
-/** A rule (a blank node) in words, for the list of changes. */
-function ruleWords(triples, node) {
-  const g = new Graph();
-  for (const t of triples) g.add(t);
-  return O.describe(node, (v) => O.name(v), g);
-}
-
-async function renderReviewRoom(n) {
-  renderTree();
-  if (!B || !B.proposal) return reviewUnavailable();
-  const at = lastHash;
-  $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposal…")));
-  let p, others;
-  try { [p, others] = await Promise.all([B.proposal(n), B.proposals()]); } catch (e) {
-    if (lastHash === at) renderMessage("Review room", `Proposal #${n} couldn't be loaded. ${plainError(e)}`);
-    return;
-  }
-  if (lastHash !== at) return;
-  const entities = proposalChanges(p.before, p.after, { name: (v) => O.name(v), describe: ruleWords, lang: S.defaultLanguage });
-  const same = overlaps(entities, others.filter((o) => o.number !== n));
-  const talk = threads(p.comments);
-  const leftOut = new Set(), reasons = {};
-  const articles = p.articles || [], articlesOut = new Set(), articleReasons = {}; // an article's change: accepted or left out
-  const link = (v, text) => (pageHash(v) ? h("a", { href: `#${pageHash(v)}&read` }, text) : text);
-  const when = (iso) => (iso ? day(iso) : "");
-  const comment = (c) => h("li", {}, h("small", { class: "muted" }, `@${c.author} · ${when(c.created)}`), h("p", { class: "ed-comment" }, c.text));
-  const thread = (iri, name) => {
-    const list = h("ul", { class: "ed-thread" }, ((iri ? talk.about.get(iri) : talk.general) || []).map(comment));
-    const box = h("textarea", { rows: 2, "aria-label": iri ? `Comment on ${name}` : "Comment on the proposal", placeholder: iri ? `A question or remark about ${name}` : "A question or remark about the whole proposal" });
-    const send = h("button", { class: "ed-btn", type: "button", onclick: async () => {
-      const text = box.value.trim();
-      if (!text) return box.focus();
-      busy(send, "Sending…");
-      try {
-        const c = await B.comment(n, iri ? aboutComment(iri, name, text) : text);
-        list.append(comment({ ...c, text }));
-        box.value = "";
-      } catch (e) { failed("The comment couldn't be sent", e); }
-      send.disabled = false; send.textContent = "Comment";
-    } }, "Comment");
-    return h("div", { class: "ed-thread-box" }, list, h("div", { class: "ed-thread-new" }, box, send));
-  };
-  const counter = h("p", { class: "ed-review-count", role: "status" });
-  const finish = h("div", { class: "ed-review-finish" });
-  const SIGN = { add: "+", remove: "−", change: "~", move: "→" };
-  /** Accept / Leave out, with an optional reason: for one change, or for one article's change. */
-  const choice = (label, setOut) => {
-    const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${label}`, hidden: true });
-    const keep = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "true" }, "Accept");
-    const drop = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "false" }, "Leave out");
-    const set = (out) => {
-      keep.setAttribute("aria-pressed", String(!out));
-      drop.setAttribute("aria-pressed", String(out));
-      reason.hidden = !out;
-      setOut(out, reason);
-      if (out) reason.focus();
-      drawFinish();
-    };
-    keep.onclick = () => set(false);
-    drop.onclick = () => set(true);
-    return [h("span", { class: "ed-choice", role: "group", "aria-label": label }, keep, drop), reason];
-  };
-  const articleReview = {
-    decide: (x, title) => {
-      if (!p.open) return null;
-      const [group, reason] = choice(`the article ${title}`, (out, r) => {
-        if (out) articlesOut.add(x.path); else articlesOut.delete(x.path);
-        r.closest(".ed-review-entity").classList.toggle("left-out", out);
-      });
-      reason.oninput = () => { articleReasons[x.path] = reason.value; };
-      return h("div", { class: "ed-art-choice" }, h("span", { class: "muted small" },
-        x.status === "added" ? "Leave out: the new article isn't added. " : x.status === "removed" ? "Leave out: the article stays. " : x.was ? "Leave out: it stays where it was, as it was. " : "Leave out: its text stays as it was. "), group, reason);
-    },
-    thread: (x, title) => thread(`article:${encodeURIComponent(x.path)}`, `the article ${title}`),
-  };
-  const changeRow = (e, c) => {
-    const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${c.text}`, hidden: true,
-      oninput: () => { reasons[c.id] = reason.value; } });
-    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, changeText(c)),
-      c.told ? [" ", h("span", { class: "ed-tag ai", title: "A usage rule: a major change, in any language. The module's steward approves it." }, "changes what AI assistants are told")] : null);
-    if (c.fixed) { row.append(h("small", { class: "muted" }, " (goes with the other changes)")); return row; }
-    const keep = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "true" }, "Accept");
-    const drop = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "false" }, "Leave out");
-    const set = (out) => {
-      if (out) leftOut.add(c.id); else leftOut.delete(c.id);
-      keep.setAttribute("aria-pressed", String(!out));
-      drop.setAttribute("aria-pressed", String(out));
-      row.classList.toggle("left-out", out);
-      reason.hidden = !out;
-      if (out) reason.focus();
-      drawFinish();
-    };
-    keep.onclick = () => set(false);
-    drop.onclick = () => set(true);
-    row.append(h("span", { class: "ed-choice", role: "group", "aria-label": c.text }, keep, drop), reason);
-    return row;
-  };
-  const canPush = canWrite && p.sameRepo && p.open;
-  const all = entities.flatMap((e) => e.changes.filter((c) => !c.fixed));
-  const taken = () => leftOut.size + articlesOut.size;
-  const note = h("textarea", { rows: 2, "aria-label": "A note with your review", placeholder: "A note with your review (optional)" });
-  async function finishWith(event, takeOut) {
-    const chosen = all.filter((c) => leftOut.has(c.id));
-    const files = takeOut ? { ...leaveOut(p.before, p.after, chosen, { prefixes: S.prefixes || {}, languages: S.languages }),
-      ...articlesLeftOut(articles, articlesOut, p.pictures || []) } : {};
-    const body = [all.length || !articles.length ? reviewBody(entities, leftOut, reasons, { committed: takeOut }) : "",
-      articlesReviewLines(articles, articlesOut, articleReasons, { committed: takeOut }).join("\n"), note.value.trim()].filter(Boolean).join("\n\n");
-    for (const b of finish.querySelectorAll("button")) b.disabled = true;
-    try {
-      await B.review(p, { event, body, files, message: `Leave out ${[chosen.length ? plural(chosen.length, "change") : "", articlesOut.size ? plural(articlesOut.size, "article change") : ""].filter(Boolean).join(" and ")} (review of #${n})` });
-      toast(event === "APPROVE" ? "Approved." : event === "REQUEST_CHANGES" ? "Changes asked for." : "Review added.");
-      inboxRead = null; // what needs this person changed
-      refreshInbox();
-      renderReviewRoom(n);
-    } catch (e) {
-      failed("The review couldn't be added", e);
-      if (e instanceof ConflictError) renderReviewRoom(n);
-      else for (const b of finish.querySelectorAll("button")) b.disabled = false;
-    }
-  }
-  function drawFinish() {
-    const k = taken();
-    const total = all.length + articles.length;
-    counter.textContent = total ? `${plural(total - k, "change")} accepted${k ? `, ${k} left out` : ""}.` : "";
-    const btn = (text, primary, run, hint) => h("button", { class: `ed-btn${primary ? " primary" : ""}`, type: "button", title: hint || null, onclick: run }, text);
-    const buttons = [];
-    if (!p.open) buttons.push(h("p", { class: "muted" }, p.merged ? "This proposal was accepted." : "This proposal was closed."));
-    else if (p.mine) {
-      buttons.push(h("p", { class: "muted small" }, "This is your own proposal: someone else approves it."));
-      if (k && canPush) buttons.push(btn(`Take ${plural(k, "change")} out`, true, () => finishWith("COMMENT", true)));
-      buttons.push(btn("Comment only", !k, () => finishWith("COMMENT", false)));
-    } else {
-      if (p.missing) buttons.push(h("p", { class: "muted small" }, "You can't approve it here, as part of it isn't shown. ", h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Review it on GitHub"), "."));
-      if (!k && !p.missing) buttons.push(btn("Approve", true, () => finishWith("APPROVE", false)));
-      if (k && canPush && !p.missing) buttons.push(btn("Take them out and approve the rest", true, () => finishWith("APPROVE", true), "One commit on the proposal leaves these changes out; then you approve it."));
-      if (k) buttons.push(btn("Ask for these changes", !canPush || p.missing > 0, () => finishWith("REQUEST_CHANGES", false), "The author is asked to leave them out."));
-      buttons.push(btn("Comment only", false, () => finishWith("COMMENT", false)));
-    }
-    finish.replaceChildren(...buttons);
-  }
-  const effects = h("div", { class: "ed-effects", hidden: true });
-  // Where it stands, in words: what it proposes is published already, or it can't be merged as it is.
-  const published = Object.entries(p.after).length > 0 && Object.entries(p.after).every(([path, text]) => (snapshotFiles.get(path) ?? null) === text);
-  const standing = !p.open ? null
-    : published ? h("p", { class: "ed-review-state" }, h("strong", {}, "Already published. "), "What it proposes is in the published vocabulary now, so it can be closed.")
-    : p.conflicted ? h("p", { class: "ed-review-state bad" }, h("strong", {}, "Conflicted. "), "Since it was proposed, the same lines changed in the published version. The author brings it up to date (on GitHub: Resolve conflicts) before it can be accepted.")
-    : null;
-  // What this page can't show, so that nobody approves it unseen.
-  const unseen = [
-    p.missing ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
-      `GitHub gave only part of this proposal's files: ${plural(p.missing, "changed file")} ${p.missing === 1 ? "is" : "are"} missing below.`) : null,
-    p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
-      `${p.others.slice(0, 8).join(", ")}${p.others.length > 8 ? ` and ${p.others.length - 8} more` : ""}. `,
-      h("a", { href: `${p.url}/files`, target: "_blank", rel: "noopener" }, "See them on GitHub")) : null].filter(Boolean);
-  const short = proposalSummary(entities);
-  // Each entity: Viewed, kept in this browser until its changes change; and its page as it would be.
-  const viewed = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
-  const viewKey = (e) => `${S.github?.repo || ""}#${n}|${e.subject}`;
-  let afterModel = null;
-  const previewOf = (e) => {
-    if (e.kind === "removed") return "";
-    const box = h("div", { class: "ed-page ed-review-preview" });
-    return h("details", { class: "ed-review-preview-box", ontoggle: (ev) => {
-      if (!ev.target.open || box.childElementCount) return;
-      afterModel ||= modelWith(p.after);
-      let d = null;
-      try { d = afterModel.V.terms.has(e.subject) || afterModel.O.items.has(e.subject) ? entity(afterModel.V, afterModel.O, e.subject) : null; } catch { d = null; }
-      if (!d) { box.textContent = "There is no page to show for it."; return; }
-      box.innerHTML = pageHtml(d, { ...pageCtx(), history: null, file: d.path, source: "", slots: { connections: "" } });
-      box.querySelectorAll("details.expert, .feedback, .fb-panel, .crumbs").forEach((x) => x.remove());
-    } }, h("summary", {}, "Preview as accepted"), h("p", { class: "muted small" }, "Its page with every change of this proposal accepted."), box);
-  };
-  const viewedBox = (e, section) => {
-    const key = changesKey(e);
-    const was = viewed[viewKey(e)];
-    const box = h("input", { type: "checkbox", checked: was === key });
-    const mark = was && was !== key ? h("span", { class: "badge changed" }, "Changed since you viewed it") : null;
-    section.classList.toggle("viewed", was === key);
-    box.addEventListener("change", () => {
-      const all = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
-      if (box.checked) all[viewKey(e)] = key; else delete all[viewKey(e)];
-      try { localStorage.setItem(VIEWED_KEY, JSON.stringify(all)); } catch { /* private mode */ }
-      section.classList.toggle("viewed", box.checked);
-      mark?.remove();
-      drawViewed();
-    });
-    return [mark, h("label", { class: "ed-viewed" }, box, " Viewed")];
-  };
-  const viewedCount = h("span", { class: "muted small" });
-  const drawViewed = () => {
-    const k = document.querySelectorAll(".ed-review-entity.viewed").length;
-    viewedCount.textContent = entities.length > 1 ? ` · ${k} of ${entities.length} viewed` : "";
-  };
-  const entitySection = (e) => {
-    const section = h("section", { class: `ed-review-entity ${e.kind}` });
-    section.append(
-      h("h3", {}, link(e.subject, e.name), h("span", { class: `badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`), ...viewedBox(e, section)),
-      same.has(e.subject) ? h("p", { class: "ed-overlap" }, "Also changed in ", ...same.get(e.subject).flatMap((o, i) => [i ? ", " : "", h("a", { href: `#review=${o.number}` }, `#${o.number} ${o.title}`)]),
-        ": whichever is accepted second may need to be brought up to date.") : "",
-      h("ul", { class: "ed-rv-changes" }, e.changes.map((c) => changeRow(e, c))),
-      previewOf(e),
-      thread(e.subject, e.name));
-    return section;
-  };
-  const reviewed = p.reviews.filter((r) => r.state !== "COMMENTED" || r.body);
-  const STATE = { APPROVED: "approved", CHANGES_REQUESTED: "asked for changes", COMMENTED: "commented", DISMISSED: "review dismissed" };
-  const detail = h("div", { class: "ed-review" },
-    h("p", { class: "ed-crumbs" }, h("a", { href: "#review" }, "Review room")),
-    h("h1", {}, p.title),
-    h("p", { class: "ed-sub" }, `#${p.number} by @${p.author}, opened ${when(p.created)}. `, h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Open on GitHub")),
-    standing || "",
-    ...unseen,
-    short ? h("p", { class: "ed-review-short" }, h("strong", {}, "In short: "), short.replace(/^It /, "it "),
-      h("span", { class: "muted small" }, " Said from the changes below.")) : "",
-    p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",
-    reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
-    effects,
-    h("h2", {}, entities.length ? `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities") : "What it changes", viewedCount),
-    entities.length ? "" : h("p", { class: "muted" }, (p.articles || []).length ? "It changes no terms, classes or properties: only articles." : "It changes no vocabulary or ontology files."),
-    ...entities.map(entitySection),
-    ...(articleChanges(articles, articleReview) || []),
-    h("h2", {}, "Conversation"), thread("", ""),
-    h("h2", {}, "Your decision"), counter, note, finish);
-  // The queue beside the proposal (list and detail), so the next one is a click away.
-  $("#ed-content").replaceChildren(h("div", { class: "ed-review-split" }, reviewQueue(others, n), detail));
-  drawViewed();
-  drawFinish();
-  // What it does: the test cards whose outcome changes, and the consequences (as on the pull request).
-  setTimeout(() => {
-    if (lastHash !== at || !entities.length) return;
-    const project = Object.fromEntries(snapshotFiles);
-    let found;
-    try {
-      found = proposalEffects({ before: { ...project, ...p.before }, after: { ...project, ...p.after },
-        testsBefore: testCards, testsAfter: testCards, subjects: entities.map((e) => e.subject) });
-    } catch { return; }
-    const items = [
-      ...found.tests.map((t) => ({ sign: t.outcome === "holds" ? "+" : "!", text: `Test: ${t.text} ${t.before ? `(${t.before} → ${t.outcome})` : `(${t.outcome})`}` })),
-      ...found.effects];
-    if (!items.length) return;
-    effects.hidden = false;
-    effects.replaceChildren(h("h2", {}, "What it does"),
-      h("ul", { class: "ed-effects-list" }, items.slice(0, 20).map((c) => h("li", { class: `ed-effect ${{ "+": "plus", "-": "minus", "!": "bad", "·": "also" }[c.sign] || ""}` },
-        h("span", { class: "ed-effect-mark", "aria-hidden": "true" }, c.sign), c.text))),
-      items.length > 20 ? h("p", { class: "muted small" }, `And ${items.length - 20} more.`) : "");
-  }, 0);
 }
 
 /** On a module's page: the patterns to make many similar terms or classes with. */
@@ -5541,11 +5049,11 @@ const SOURCES = {
   term: { placeholder: "Type to find a term", find: (q) => V.search(q, 12), label: (i) => V.label(i),
     sub: (i) => moduleTitle(V.terms.get(i)?.module), href: (i) => (V.terms.has(i) ? `#term=${encodeURIComponent(V.terms.get(i).id)}` : null) },
   class: { placeholder: "Type to find a class", find: (q) => O.search(q, { kinds: ["class"], limit: 12 }), label: (i) => O.name(i),
-    sub: (i) => (O.items.has(i) ? moduleTitle(O.items.get(i).module) : O.externalTitle(i)), href: itemHref, expand: (t) => O.expand(t) },
+    sub: (i) => (O.items.has(i) ? moduleTitle(O.items.get(i).module) : O.externalTitle(i)), href: (i) => itemHref(i), expand: (t) => O.expand(t) },
   property: { placeholder: "Type to find a property", find: (q) => O.search(q, { kinds: ["object", "datatype", "annotation", "property"], limit: 12 }),
-    label: (i) => O.name(i), sub: (i) => (O.items.has(i) ? KIND_NAMES[O.items.get(i).kind] : O.externalTitle(i)), href: itemHref, expand: (t) => O.expand(t) },
+    label: (i) => O.name(i), sub: (i) => (O.items.has(i) ? KIND_NAMES[O.items.get(i).kind] : O.externalTitle(i)), href: (i) => itemHref(i), expand: (t) => O.expand(t) },
   individual: { placeholder: "Type to find an individual", find: (q) => O.search(q, { kinds: ["individual"], limit: 12, external: false }), label: (i) => O.name(i),
-    sub: (i) => (O.items.has(i) ? O.items.get(i).types.map((t) => O.name(t)).join(", ") : ""), href: itemHref, expand: (t) => O.expand(t) },
+    sub: (i) => (O.items.has(i) ? O.items.get(i).types.map((t) => O.name(t)).join(", ") : ""), href: (i) => itemHref(i), expand: (t) => O.expand(t) },
   // A group's member: a term, or another group (groups.js).
   member: { placeholder: "Type to find a term or a group", label: (i) => (V.groups.has(i) ? V.groupName(i) : V.label(i)),
     find: (q) => [...V.search(q, 10), ...findGroups(q, 4)], sub: (i) => (V.groups.has(i) ? "group" : moduleTitle(V.terms.get(i)?.module)),
@@ -5553,7 +5061,7 @@ const SOURCES = {
   group: { placeholder: "Type to find a group", label: (i) => V.groupName(i), find: (q) => findGroups(q, 12),
     sub: (i) => `${V.groups.get(i)?.members.length ?? 0} terms · ${moduleTitle(V.groups.get(i)?.module)}`, href: (i) => (V.groups.has(i) ? `#group=${encodeURIComponent(V.groups.get(i).id)}` : null) },
   // The value of a rule: a class, or a kind of value (text, number, date, ...).
-  value: { placeholder: "Type a class, or text, number, date…", label: (i) => O.name(i), href: itemHref, expand: (t) => O.expand(t),
+  value: { placeholder: "Type a class, or text, number, date…", label: (i) => O.name(i), href: (i) => itemHref(i), expand: (t) => O.expand(t),
     find: (q) => [...S.datatypeChoices.filter(([, n]) => n.includes(q.trim().toLowerCase())).map(([v]) => v), ...O.search(q, { kinds: ["class"], limit: 10 })],
     sub: (i) => (O.items.has(i) ? moduleTitle(O.items.get(i).module) : O.isDatatype(i) ? "kind of value" : O.externalTitle(i)) },
 };
@@ -6622,6 +6130,23 @@ async function undo(path) {
     showChanges();
   }
 }
+
+// What the other files' screens use of this one, as E.<name> (shared.js): its functions, and its state as it is now.
+share({
+  get B() { return B; },
+  get canWrite() { return canWrite; },
+  get checksRun() { return checksRun; },
+  get feedbackAll() { return feedbackAll; },
+  get lastHash() { return lastHash; },
+  get O() { return O; },
+  get S() { return S; },
+  get snapshotFiles() { return snapshotFiles; },
+  get testCards() { return testCards; },
+  get V() { return V; },
+  busy, canAddModule, cantCheck, currentRows, dataRequests, drawSavedViews, facetHash, helpLink, loadRules,
+  moduleTitle, newModuleDialog, pageCtx, pageHash, plural, projectChecks, recentlyOpened, recentName,
+  renderMessage, renderTree, viewSwitch, what,
+});
 
 main().catch((e) => {
   console.error(e);

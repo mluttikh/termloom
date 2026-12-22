@@ -6,6 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from editor_source import screens
 from termloom.site import STATUS_ICONS, _icons, icon
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +46,6 @@ def test_an_icon_is_hidden_from_screen_readers_and_comes_with_words():
     index = (EDITOR / "index.html").read_text(encoding="utf-8")
     for tag in re.findall(r"<(?:a|button)\b[^>]*data-icon=[^>]*>(.*?)</(?:a|button)>", index, re.DOTALL):
         assert re.sub(r"<[^>]+>", "", tag).strip(), tag
-    app = (EDITOR / "app.js").read_text(encoding="utf-8")
+    app = screens()
     alone = re.findall(r'\}, icon\("[a-z0-9-]+"(?:, \{ end: true \})?\)\)', app)  # h(tag, {...}, icon(...))
     assert not alone, f"an icon alone in a control: {alone}"
