@@ -5,15 +5,24 @@ when they do.
 
 ## Unreleased
 
-The editor's new layout is now the layout: a status bar, a panel beside each term for its checks, feedback,
-proposals and history, a term form that shows what the term has, editing in place, and a Workspace that opens on
-an Inbox. The old layout stays for this version: **Use the old layout** on the Workspace, or ⌘K, *layout*.
+## 0.9.0 (2026-12-22)
 
-Approvals are stricter: they come from the stewards `main` names, and count for the version that was approved.
+Stricter approvals, and the editor's new layout. Who approves a major change is now what `main` says, so a pull
+request can no longer choose its own approver, and an approval counts for the version that was approved. When a
+module's steward is the author, someone else can now approve. If your project relies on the *Steward approval*
+check, upgrade: in earlier versions a pull request could get past it.
 
-Upgrading from 0.8: run `termloom codeowners` and commit the result, as the checks fail until
-`.github/CODEOWNERS` has its new lines. Copy the two lines marked *new* below into
-`.github/workflows/publish-site.yml`; the other workflows don't change.
+The editor opens in its new layout: a status bar, a panel beside each term for its checks, feedback, proposals
+and history, a term form that shows what the term has, editing in place, and a Workspace that opens on an Inbox.
+The old layout stays for this version: **Use the old layout** on the Workspace, or ⌘K, *layout*.
+
+Upgrading from 0.8:
+
+1. Change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.9.0` (or set the repository
+   variable `TERMLOOM_SPEC`). Until then your workflows keep the old approval check.
+2. With stewards: run `termloom codeowners` and commit the result. The checks fail until `.github/CODEOWNERS` has
+   its new lines.
+3. Copy the parts marked *new* into `.github/workflows/publish-site.yml`; the other workflows only need the version.
 
 ```yaml
 concurrency:                      # new, above "env:"
@@ -25,36 +34,55 @@ concurrency:                      # new, above "env:"
           ref: ${{ github.ref }}  # new
 ```
 
-- Fixed: a pull request could change or remove the steward in `ontology.yaml` and so choose who approves it. The
-  stewards and `review.escalate_to` are now read from `main`.
-- Fixed: an approval still counted after the pull request changed. It now counts for what was approved, and the
-  check says when it needs approving again. Bringing the branch up to date with `main` keeps it.
-- Fixed: **Approve** in the Review room could approve a version that came in while you were reading. The approval
-  is now for the version on your screen; when the proposal changed, it reloads instead.
-- Fixed: the Review room showed only the first 100 files of a proposal, without saying so. It now shows all of
-  them, lists the files it can't show, and doesn't offer *Approve* when GitHub leaves some out.
-- Fixed: of two builds of the website close together, the older could finish last and replace the newer one.
-- Changed: a steward's own major change can be approved by another member of the steward's team, by
-  `review.escalate_to`, or, without that, by anyone else who may change the repository. Before, nobody could
-  approve it when the steward was one person. See [Approve major changes](guides/stewards/approval.md#when-the-steward-is-the-author).
-- Changed: a change to the settings, the SHACL rules, the workflows or other files outside the modules waits for a
-  maintainer: `review.escalate_to`, or any module's steward. `termloom codeowners` gives them these files too.
-- Changed: moving a term to another module needs the approval of both modules' stewards.
-- Fixed: the settings reference left out the settings for review, AI, lookups, readiness, individuals and external
-  ontologies.
-- Added: `termloom doctor` says when only one person can change the repository, so that requiring *Steward
-  approval* would block their own major changes.
-- Changed: the editor opens in the new layout for everyone who hasn't chosen the old one.
-- Added: the new Workspace also lists **Waiting for a decision**, filters its modules when there are many, and
-  says how many classes each has.
-- Fixed: on GitHub, a proposal you approved, or asked changes on, leaves *Needs your decision*; it comes back
-  when its author changes it or asks you again.
-- Fixed: the panel beside a term no longer cuts off its *History* tab when it also has *Proposals*.
-- Fixed: saving no longer shows a yellow "problems" message for what is only a suggestion.
-- Fixed: the message to send experts has a name for screen readers.
-- Fixed: in a narrow window the panel beside a term no longer squeezes it; below 1100 pixels it is under the term.
-- Fixed: opening **+ Add field** at the end of a term's form no longer lets the page scroll past its end, which
-  moved the status bar up and cut the list in two.
+### Added
+
+- **Doctor on one-person projects.** `termloom doctor` says when only one person can change the repository, so
+  that requiring *Steward approval* would block their own major changes.
+- **More on the new Workspace.** The new Workspace also lists **Waiting for a decision**, filters its modules
+  when there are many, and says how many classes each has.
+
+### Changed
+
+- **Someone else approves a steward's own change.** A steward's own major change can be approved by another
+  member of the steward's team, by `review.escalate_to`, or, without that, by anyone else who may change the
+  repository. Before, nobody could approve it when the steward was one person. See [Approve major
+  changes](guides/stewards/approval.md#when-the-steward-is-the-author).
+- **Settings, rules and workflows wait for a maintainer.** A change to the settings, the SHACL rules, the
+  workflows or other files outside the modules waits for a maintainer: `review.escalate_to`, or any module's
+  steward. `termloom codeowners` gives them these files too.
+- **Moving a term needs both stewards.** Moving a term to another module needs the approval of both modules'
+  stewards.
+- **The new layout for everyone.** The editor opens in the new layout for everyone who hasn't chosen the old
+  one.
+
+### Fixed
+
+- **A pull request can't choose its approver.** A pull request could change or remove the steward in
+  `ontology.yaml` and so choose who approves it. The stewards and `review.escalate_to` are now read from `main`.
+- **An approval counts for what was approved.** An approval still counted after the pull request changed. It now
+  counts for what was approved, and the check says when it needs approving again. Bringing the branch up to date
+  with `main` keeps it.
+- **Approve means the version on your screen.** **Approve** in the Review room could approve a version that came
+  in while you were reading. The approval is now for the version on your screen; when the proposal changed, it
+  reloads instead.
+- **The Review room shows every file.** The Review room showed only the first 100 files of a proposal, without
+  saying so. It now shows all of them, lists the files it can't show, and doesn't offer *Approve* when GitHub
+  leaves some out.
+- **An older build never replaces a newer website.** Of two builds of the website close together, the older
+  could finish last and replace the newer one.
+- **The settings reference is complete.** The settings reference left out the settings for review, AI, lookups,
+  readiness, individuals and external ontologies.
+- **The Inbox knows what you decided.** On GitHub, a proposal you approved, or asked changes on, leaves *Needs
+  your decision*; it comes back when its author changes it or asks you again.
+- **The *History* tab fits.** The panel beside a term no longer cuts off its *History* tab when it also has
+  *Proposals*.
+- **Suggestions aren't problems.** Saving no longer shows a yellow "problems" message for what is only a
+  suggestion.
+- **A name for the message to experts.** The message to send experts has a name for screen readers.
+- **Narrow windows.** In a narrow window the panel beside a term no longer squeezes it; below 1100 pixels it is
+  under the term.
+- ***+ Add field* stays on the page.** Opening **+ Add field** at the end of a term's form no longer lets the
+  page scroll past its end, which moved the status bar up and cut the list in two.
 
 ## 0.8.0 (2026-12-21)
 
