@@ -127,7 +127,7 @@ The pull-request template has a checklist for changes people will see.
 
 The editor has a few fixed places, and every feature uses one of them. A new feature says in its pull
 request which place it uses; it doesn't get a button, sidebar entry, Workspace card or page section of its
-own. The old layout, which goes away after 0.9, has the same places less clearly.
+own.
 
 | Place | What goes there | Not there |
 |---|---|---|

@@ -213,10 +213,6 @@ a branch, changing the identifier and deleting stay in **More actions**, marked 
 find them. **What's hidden** lists all of it. ⌘K finds every action in both views, and the choice is yours,
 kept in this browser; the editor never switches it for you.
 
-**The old layout.** For one more version you can go back to the layout from before 0.9: **Use the old layout**
-under *Your work* on the Workspace, or ⌘K and type "layout". It is your own choice, kept in this browser. It has
-no status bar or side panel, and the form shows every field.
-
 ## The Workspace
 
 The editor opens on the **Workspace**. Its **Inbox** says what needs you, in fixed sections, and why each item

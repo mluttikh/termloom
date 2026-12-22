@@ -219,8 +219,7 @@ TRUNK_JS = """() => {
   const missing = [];
   if (!seen(document.querySelector('#ed-title'))) missing.push("the vocabulary's name");
   if (![...document.querySelectorAll('#ed-content h1, #ed-content h2')].some(seen)) missing.push("the page's title");
-  const module = document.querySelector('#ed-module');
-  if (!(module && module.getClientRects().length && module.value) && !seen(document.querySelector('#ed-module-btn')) && ![...document.querySelectorAll('.ed-crumbs, .crumbs')].some(seen)) missing.push('where you are');
+  if (!seen(document.querySelector('#ed-module-btn')) && ![...document.querySelectorAll('.ed-crumbs, .crumbs')].some(seen)) missing.push('where you are');
   if (!seen(document.querySelector('#ed-palette-btn'))) missing.push('search');
   return missing;
 }"""
@@ -474,12 +473,11 @@ def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
         print(f"    {i + 1}. {c[1]}")
 
 
-def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", old: bool = False) -> list[str]:
+def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light") -> list[str]:
     """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
-    the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme; with
-    old, the editor's pages only, in its old layout."""
+    the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme."""
     problems = []
-    pages = [] if old else [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
+    pages = [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
     if width >= 600:
         pages += [("editor", p.format(module=module, term=term)) for p in CHECK_EDITOR]
     page = ctx.new_page()
@@ -511,7 +509,7 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
             path += f" then {key}"
         if time.time() - t0 > 10:
             print(f"  {where} {path}: {time.time() - t0:.0f} s")
-        at = f"{where} {path} ({width}px, {theme}{', old layout' if old else ''})"
+        at = f"{where} {path} ({width}px, {theme})"
         for p in page.evaluate(OVERFLOW_JS):
             problems.append(f"{at}: {p}")
         for p in page.evaluate(CONTRAST_JS):
@@ -529,6 +527,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--shots", action="store_true", help="only the screenshots")
     ap.add_argument("--check", action="store_true", help="only the check")
+    ap.add_argument("--on", choices=["demo", "big"], help="check only the demo, or only the big module (to run both side by side)")
     ap.add_argument("--only", help="screenshots with these names, separated by commas")
     ap.add_argument("--out", type=Path, default=OUT, help="where the screenshots go (default docs/assets/screens)")
     ap.add_argument("--big", type=int, default=5000, help="terms in the big module of the check (default 5000)")
@@ -556,6 +555,8 @@ def main() -> int:
         if not args.shots:
             for label, big, module, term in [("the demo", 0, "shipping", "pallet"),
                                              (f"a module of {args.big:,} terms", args.big, "big", None)]:
+                if args.on and args.on != ("big" if big else "demo"):
+                    continue
                 print(f"Checking {label}")
                 where = Path(tmp) / f"check-{big}"
                 where.mkdir()
@@ -565,15 +566,12 @@ def main() -> int:
                 servers = Servers(project, where)
                 try:
                     # A laptop and a small phone (the website only), light and dark; the big module light only.
-                    # And the editor in a narrow window, and in its old layout (light and dark), the demo only.
-                    passes = [(w, t, False) for w in (WINDOW["width"], PHONE) for t in ("light", "dark") if not big or t == "light"]
-                    passes += [] if big else [(700, "light", False), (900, "light", False)]
-                    passes += [] if big else [(WINDOW["width"], t, True) for t in ("light", "dark")]
-                    for width, theme, old in passes:
+                    # And the editor in narrow windows, the demo only.
+                    passes = [(w, t) for w in (WINDOW["width"], PHONE) for t in ("light", "dark") if not big or t == "light"]
+                    passes += [] if big else [(700, "light"), (900, "light")]
+                    for width, theme in passes:
                         ctx = b.new_context(viewport={"width": width, "height": 800}, color_scheme=theme)
-                        if old:
-                            ctx.add_init_script("localStorage.setItem('termloom.editor.layout', 'old')")
-                        problems += check(ctx, servers, module, term, width, theme, old)
+                        problems += check(ctx, servers, module, term, width, theme)
                         ctx.close()
                 finally:
                     servers.close()

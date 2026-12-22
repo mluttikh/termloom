@@ -1,4 +1,4 @@
-// The module switcher of the new layout: a button that names the module and opens a list to filter by typing
+// The module switcher: a button that names the module and opens a list to filter by typing
 // (WAI-ARIA's combobox with a listbox), in place of the plain <select>. The select stays, hidden, and keeps the
 // value: choosing sets it and sends its change event, so everything that listens to it works as before.
 

@@ -65,7 +65,7 @@ ICONS = {
     "sha256": "87657154b89374c1d11842cfe2e86f128d5a0991ef28324e6442d8b1ec8fe124",  # the package's .tgz
     "names": [
         # the editor's header, sidebar and page toolbar
-        "layout-dashboard", "search", "git-pull-request", "file-diff", "table-2", "square-kanban", "network",
+        "layout-dashboard", "search", "git-pull-request", "file-diff",
         "pencil", "external-link", "download", "upload",
         # a term's status
         "circle-check", "circle-dashed", "archive", "ban",

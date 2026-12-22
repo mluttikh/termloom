@@ -1,4 +1,4 @@
-// The Inbox of the new layout's Workspace: what needs this person, in five fixed sections, each item with the
+// The Inbox of the Workspace: what needs this person, in five fixed sections, each item with the
 // reason it is there. Only the asks of people count for the badge in the top bar; the checks' findings are
 // Suggestions, counted per kind (the Workspace's To do cards). Done and Snooze are kept in this browser.
 

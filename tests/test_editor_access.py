@@ -59,26 +59,22 @@ def test_the_palette_knows_the_words_people_use():
     assert "actions().map((a) => matchAction(a, q))" in APP
 
 
-def test_the_new_layout_is_the_default_with_a_status_bar():
-    """The new layout is what the editor opens in; the old one is each person's choice, from the Workspace,
-    Settings and the palette. Its status bar
-    says where the changes are, the save state (the one place that sets it: saveStatus) and the module's
+def test_the_editor_has_fixed_places_with_a_status_bar():
+    """The status bar says where the changes are, the save state (the one place that sets it: saveStatus) and the module's
     problems; the contributors' guide says which place is for what."""
     index = (EDITOR / "index.html").read_text(encoding="utf-8")
     for part in ('id="ed-statusbar"', 'id="ed-sb-where"', 'id="ed-sb-save"', 'id="ed-sb-checks"'):
         assert part in index
     app = (EDITOR / "app.js").read_text(encoding="utf-8")
     assert app.count("editor.statusEl.textContent =") == 1 == body("saveStatus").count("editor.statusEl.textContent =")  # so the status bar says it too
-    assert 'localStorage.getItem(LAYOUT_KEY) !== "old"' in body("applyLayout")
-    assert "Use the old layout" in app and "Use the new layout" in app
+    assert "isShell" not in app and "old layout" not in app  # there is one layout
     css = (EDITOR / "editor.css").read_text(encoding="utf-8")
-    assert 'body.ed[data-layout="shell"]' in css and ".ed-statusbar[hidden] { display: none; }" in css
-    # the inspector: beside a term, class or individual; feedback and history leave the page for it
+    assert "data-layout" not in css and "data-layout" not in index
+    # the inspector: beside a term, class or individual, with its feedback and history
     assert 'id="ed-inspector"' in index
     for name in ("renderPage", "renderForm", "renderItemForm"):
         assert "renderInspector(" in body(name), name
-    assert "feedbackSection(" not in APP.replace("onPage(feedbackSection(", "").replace("function feedbackSection(", "")
-    assert "historySection(" not in APP.replace("onPage(historySection(", "").replace("function historySection(", "")
+    assert "feedbackList(" in body("renderInspector") and "loadHistory(" in body("renderInspector")
     # the navigator: the module switcher keeps the select's value, and follows it
     switcher = (EDITOR / "switcher.js").read_text(encoding="utf-8")
     assert 'role: "combobox"' in switcher and 'role: "listbox"' in switcher and 'dispatchEvent(new Event("change"))' in switcher
@@ -97,10 +93,10 @@ def test_a_dialog_has_one_footer_of_buttons():
     assert body("showChanges").count('class: "ed-actions" }') <= 1 + body("showChanges").count("} else")  # one per way through
 
 
-def test_the_new_layout_opens_on_an_inbox():
-    """In the new layout the Workspace is an Inbox in fixed sections, beside Your work; only the asks of people
+def test_the_editor_opens_on_an_inbox():
+    """The Workspace is an Inbox in fixed sections, beside Your work; only the asks of people
     count on the Workspace button, J and K move through it, and its file is served."""
-    assert "if (isShell()) return renderInbox();" in body("renderWelcome")
+    assert body("route").rstrip().rstrip("}").rstrip().endswith("renderInbox();")  # what no address names
     for title in ("Needs your decision", "Needs your fix", "New from people", "Waiting on others"):
         assert f'"{title}"' in APP, title
     assert "drawWaiting(wait)" in body("renderInbox")  # what waits project-wide, not only what asks you
@@ -111,12 +107,12 @@ def test_the_new_layout_opens_on_an_inbox():
 
 
 def test_a_term_form_keeps_its_head_in_view():
-    """In the new layout a term's form has a head that stays in view: its name, a version pill that says where
+    """A term's form has a head that stays in view: its name, a version pill that says where
     the term is (published, in your changes, in review, deprecated) and follows a save, the steward and the
     proposals of others that change it."""
     assert "...termHead(form, name, moduleTitle, view)" in body("renderForm")
     head = body("termHead")
-    assert "if (!isShell())" in head and "versionState(" in head and "steward" in head and "Pending changes (" in head
+    assert "versionState(" in head and "steward" in head and "Pending changes (" in head
     state = body("versionState")
     for words in ("in your changes", "in review", "not committed", '"Published"'):
         assert words in state, words
@@ -127,7 +123,7 @@ def test_a_term_form_keeps_its_head_in_view():
 def test_a_form_has_its_status_on_top_and_the_definition_after_the_name():
     """The status is beside the name, as on the website, and follows the Status field; the definition is the
     second field, before the other names, in the forms for terms and for the ontology."""
-    assert body("termHead").count("statusMark(form)") == 2  # both layouts
+    assert body("termHead").count("statusMark(form)") == 1
     assert "statusBadge(form.status)" in body("drawStatusMark") and "drawStatusMark(editor.form)" in body("updateFormState")
     form = body("renderForm")
     assert form.index('field("Name"') < form.index('field(["Definition"') < form.index('field(["Sources"') < form.index('field(["Other names"')
@@ -137,7 +133,7 @@ def test_a_form_has_its_status_on_top_and_the_definition_after_the_name():
 
 
 def test_show_changes_marks_each_changed_field():
-    """Show changes (new layout) compares the form with the published version (the official file when the term's
+    """Show changes compares the form with the published version (the official file when the term's
     file is among your changes), marks each changed field with what it was, and follows the typing."""
     assert '"Show changes"' in body("termHead")
     marks = body("markChanges")
@@ -146,11 +142,11 @@ def test_show_changes_marks_each_changed_field():
     assert "markChanges()" in body("updateFormState")
 
 
-def test_the_new_form_shows_what_the_term_has():
-    """In the new layout a field or section that is empty and not required is hidden, + Add field (with a search)
+def test_the_form_shows_what_the_term_has():
+    """A field or section that is empty and not required is hidden, + Add field (with a search)
     brings it back; linked terms carry a status dot and open in a peek beside the form, with the ones before and
     after them, and a modifier key still goes there."""
-    assert "if (isShell() && !ro) addFieldMenu(" in body("renderForm")
+    assert "if (!ro) addFieldMenu(" in body("renderForm")
     menu = body("addFieldMenu")
     assert "required(" in menu and '"+ Add field"' in menu and '"Find a field"' in menu and "Hidden while empty" in menu
     assert ".ed-form .ed-field[hidden] { display: none; }" in (EDITOR / "editor.css").read_text()
@@ -161,7 +157,7 @@ def test_the_new_form_shows_what_the_term_has():
 
 
 def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
-    """In the new layout, Read mode has a pencil (with a name) on the card, How to use and Examples; it opens just
+    """Read mode has a pencil (with a name) on the card, How to use and Examples; it opens just
     that part with Save and Cancel beside it, checks before saving, and leaving unsaved asks first (editor.save)."""
     assert "sectionPencils(article, v)" in body("renderPage")
     assert '"aria-label": `Edit ${part.name}`' in body("sectionPencils")
@@ -175,10 +171,10 @@ def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
 
 
 def test_essentials_is_a_choice_that_says_what_it_hides():
-    """Essentials or Full (new layout, Full by default) is each person's choice; Essentials hides only what
+    """Essentials or Full (the default) is each person's choice; Essentials hides only what
     ESSENTIALS_HIDES lists (What's hidden shows the same list), keeps a part that holds something, marks the
     structural actions instead of leaving them out, and the palette keeps them all."""
-    assert 'localStorage.getItem(VIEW_KEY) === "essentials"' in APP and "isShell() &&" in APP.split("const essentials = ")[1].split("\n")[0]
+    assert 'localStorage.getItem(VIEW_KEY) === "essentials"' in APP
     assert "ESSENTIALS_HIDES" in body("essentialsForm") and "ESSENTIALS_HIDES" in body("whatsHidden")
     assert "holds[title]" in body("essentialsForm")
     actions = body("termActions")
@@ -190,7 +186,7 @@ def test_essentials_is_a_choice_that_says_what_it_hides():
 
 
 def test_saving_can_go_on_to_checking_and_submitting():
-    """In the new layout on GitHub, Save has its choice beside it (Save, or Save and submit…, remembered); the
+    """On GitHub, Save has its choice beside it (Save, or Save and submit…, remembered); the
     changes are checked before submitting (what changed in each, Change, and that nothing is published until a
     maintainer approves it); in review, Save says it goes to the proposal; slow GitHub steps are said."""
     split = body("saveButtons")
@@ -205,11 +201,11 @@ def test_saving_can_go_on_to_checking_and_submitting():
 
 
 def test_ai_drafts_are_tracked_suggestions_with_the_checks_verdict():
-    """In the new layout an AI draft shows what it changes, what the checks would say, and Keep / Edit /
+    """An AI draft shows what it changes, what the checks would say, and Keep / Edit /
     Discard (with a reason, counted when saved); definitions can be compared three at a time; other names and
     translations are ticked and kept at once, with a preview."""
     box = body("aiBox")
-    assert "isShell()" in box and '"Compare three drafts"' in box and "run(3)" in box
+    assert '"Compare three drafts"' in box and "run(3)" in box
     assert '"Keep"' in box and '"Edit"' in box and '"Discard"' in box and "DISCARD_REASONS" in box
     assert "Passes the checks." in box and "definitionHelp(" in box and "wordDiff(was, d.value)" in box
     assert "Other names will be: " in box and "Keep ${pick.length === items.length" in box
@@ -217,10 +213,10 @@ def test_ai_drafts_are_tracked_suggestions_with_the_checks_verdict():
 
 
 def test_the_review_room_is_a_list_beside_a_detail():
-    """In the new layout the Review room has the queue beside the proposal, In short said from the
+    """The Review room has the queue beside the proposal, In short said from the
     changes, where it stands, marks by word, Viewed per term until its changes change, and a preview."""
     room = body("renderReviewRoom")
-    assert "reviewQueue(others, n)" in room and "isShell()" in room
+    assert "reviewQueue(others, n)" in room
     assert "proposalSummary(entities)" in room and "Said from the changes below." in room
     assert "Already published. " in room and "Conflicted. " in room
     assert "changesKey(e)" in room and "Changed since you viewed it" in room and "Preview as accepted" in room
@@ -257,7 +253,7 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
     assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight: compact() ? 22 : 26" in app
     assert 'const PICTURES_KEY = "termloom.editor.pictures";' in app and '"Show the picture")' in app  # Always / On request
     index = (Path(editing.__file__).parent / "editor" / "index.html").read_text(encoding="utf-8")
-    assert 'id="ed-settings" href="#settings">Settings</a>' in index and 'id="ed-sb-settings" href="#settings">Settings</a>' in index
+    assert 'id="ed-sb-settings" href="#settings">Settings</a>' in index
 
 
 def test_the_picture_walks_and_its_arrow_keys_follow_the_hierarchy():

@@ -54,7 +54,7 @@ let canWrite = false;
 let changed = new Map(); // path -> status, files changed in this session
 let snapshotFiles = new Map(); // path -> text, the files as the editor started from them
 let module = "";
-let switcher = null; // the module switcher of the new layout (switcher.js)
+let switcher = null; // the module switcher (switcher.js)
 let editor = null; // the open form: { form, original, file, id, dirty }
 let groupSeed = []; // the members a new group starts with (the table view's Add to a group…)
 let suppressHash = false;
@@ -86,15 +86,14 @@ function cantCheck(what, command) {
     h("details", { class: "ed-details" }, h("summary", {}, "For maintainers"), "The same answer on the command line: ", h("code", {}, command)));
 }
 
-// -- a long form's sections, as links beside it ---------------------------------------------------
+// -- a long form's sections, as links under its title -------------------------------------------------
 
-/** On a wide screen, list a long form's sections beside it, so that "Status" or "Other languages" is one
+/** List a long form's sections under its title, so that "Status" or "Other languages" is one
  * click away rather than a long scroll. Runs whenever the page changes. */
 function sectionIndex() {
   const content = $("#ed-content");
-  if (content.querySelector(":scope > .ed-index")) return; // already there: adding it was the change
-  content.classList.remove("with-index");
   const form = content.querySelector(":scope > .ed-form");
+  if (form?.querySelector(":scope > .ed-index-mini")) return; // already there
   const heads = form ? [...form.querySelectorAll(":scope > .ed-section > h2, :scope > details.ed-section > summary")] : [];
   if (heads.length < 4) return;
   const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -111,11 +110,7 @@ function sectionIndex() {
     sec.scrollIntoView({ behavior: "smooth", block: "start" });
     sec.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
   } }, label);
-  // Narrower screens: the same links as a compact list under the title (hidden where the column shows).
   form.querySelector(":scope > .ed-sub")?.after(h("nav", { class: "ed-index-mini", "aria-label": "Jump to a section" }, targets.map(link)));
-  content.append(h("nav", { class: "ed-index", "aria-label": "Sections of this form" },
-    h("p", { class: "ed-index-head" }, "On this page"), h("ul", {}, targets.map((x) => h("li", {}, link(x))))));
-  content.classList.add("with-index");
 }
 
 /** A form's less used sections, folded to one line that says what they hold ("Codes · 1 code"): only the
@@ -202,7 +197,6 @@ async function main() {
     setEditor: (x) => { editor = x; }, dialog, closeButton, moreMenu, moduleTitle, langName, MOD }, snapshot);
   $("#ed-tab-articles").hidden = !articlesOn();
   placeIcons();
-  applyLayout();
   applyDensity();
   document.title = `Editor · ${S.title}`;
   $("#ed-title").replaceChildren(S.title, h("span", { class: "ed-title-what" }, " · Editor"));
@@ -210,24 +204,22 @@ async function main() {
   if (S.mode === "local") $("#ed-title").removeAttribute("href");
   module = S.modules[0] ? S.modules[0].id : "";
 
-  // A new page in the content area: list a long form's sections beside it.
+  // A new page in the content area: list a long form's sections under its title.
   new MutationObserver(sectionIndex).observe($("#ed-content"), { childList: true });
 
   const sel = $("#ed-module");
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
   sel.addEventListener("change", () => go(`${side === "articles" ? "articles" : "module"}=${sel.value}`));
   switcher = moduleSwitcher(sel, { describe: (id) => { const n = [...V.terms.values()].filter((t) => t.module === id).length; return `${n.toLocaleString("en")} term${n === 1 ? "" : "s"}`; } });
-  $(".ed-module").after(switcher.el); // shown instead of the select in the new layout
+  $(".ed-module").after(switcher.el); // shown instead of the select, which keeps the value
   $("#ed-search").addEventListener("input", renderTree);
   $("#ed-new").addEventListener("click", (e) => { slowWay(e, "new"); quickAdd({ module }); }); // quickAdd asks mayChange
-  $("#ed-table").addEventListener("click", () => go(`table=${module}`));
-  $("#ed-board").addEventListener("click", () => go(`board=${module}`));
+
   $("#ed-palette-btn").addEventListener("click", openPalette);
   $("#ed-palette-btn kbd").textContent = `${MOD}K`;
   document.addEventListener("keydown", shortcut);
   $("#ed-new-class").addEventListener("click", () => mayChange() && go(`newclass=${module}`));
   $("#ed-new-property").addEventListener("click", () => mayChange() && go(`newproperty=${module}`));
-  $("#ed-map").addEventListener("click", () => go(`map=${module}${side === "ontology" ? "&classes" : ""}`));
   $("#ed-tab-terms").addEventListener("click", () => go(`module=${module}`));
   $("#ed-tab-onto").addEventListener("click", () => go(`onto=${module}`));
   $("#ed-tab-articles").addEventListener("click", () => go(`articles=${module}`));
@@ -252,11 +244,10 @@ async function connect() {
     }
     const token = sessionStorage.getItem(TOKEN_KEY);
     B = token ? new GitHubBackend(S, token) : null;
-    if (B) B.step = (text) => { if (isShell()) saveStatus(text); }; // slow steps, said in the status bar
+    if (B) B.step = saveStatus; // slow steps, said in the status bar
   }
   if (!B) {
     canWrite = false;
-    $("#ed-mode").hidden = true;
     $("#ed-user").replaceChildren(h("button", { class: "ed-btn", type: "button", onclick: () => go("signin") }, "Sign in to edit"));
     baseNotice = { text: "You are viewing the published vocabulary. Sign in with GitHub to make changes.", error: false };
     notice(baseNotice.text);
@@ -361,8 +352,6 @@ async function refreshChanges() {
 
 /** Where your changes are, in words: the published version, a draft, or in review. No branch names. */
 function renderState() {
-  const pill = $("#ed-mode");
-  pill.hidden = !B;
   const where = $("#ed-sb-where");
   if (!B) {
     where.replaceChildren("Viewing only · ", h("a", { href: "#signin" }, "Sign in"), " to make changes");
@@ -384,42 +373,14 @@ function renderState() {
     text = "Published version";
     title = "You see the vocabulary as published. Your first save starts a draft that only you see.";
   }
-  pill.replaceChildren(text);
-  pill.title = title;
-  // A second signal besides the pill: the top bar tinted while there are changes not yet published (as the
-  // website's preview bar), with the way back to the published version beside it.
   const state = B.kind === "local" ? "" : B.pull ? "review" : B.branch && n ? "draft" : "";
-  document.body.dataset.state = state;
-  if (state) pill.append(h("span", { class: "ed-pill-link" }, " · ", h("a", { href: "../index.html", target: "_blank", rel: "noopener" }, "See the published version")));
-  else if (B.kind === "local") pill.append(h("span", { class: "ed-pill-link" }, " · ", h("a", { href: DOCS + HELP["On your computer"], target: "_blank", rel: "noopener" }, "How to publish")));
-  where.replaceChildren(...[...pill.childNodes].map((n) => n.cloneNode(true)));
+  const link = state ? ["../index.html", "See the published version"] : B.kind === "local" ? [DOCS + HELP["On your computer"], "How to publish"] : null;
+  where.replaceChildren(text, link ? h("span", { class: "ed-sb-link" }, " · ", h("a", { href: link[0], target: "_blank", rel: "noopener" }, link[1])) : "");
   where.title = title;
   where.className = state ? `ed-sb-${state}` : "";
 }
 
-// -- the layout ---------------------------------------------------------------------------------------
-
-/** The layout: fixed places for everything, with a status bar at the bottom (docs/contributing, Where things
- * go, says which place is for what). The old one stays for a release as each person's choice, kept in this
- * browser. In the code and the style sheet the new one is "shell". */
-const LAYOUT_KEY = "termloom.editor.layout";
-const isShell = () => document.body.dataset.layout === "shell";
-function applyLayout() {
-  let on = true;
-  try { on = localStorage.getItem(LAYOUT_KEY) !== "old"; } catch { /* private mode */ }
-  if (on) document.body.dataset.layout = "shell"; else delete document.body.dataset.layout;
-  $("#ed-statusbar").hidden = !on;
-  window.dispatchEvent(new Event("resize")); // the sidebar ends above the status bar
-}
-function setLayout(on) {
-  try { if (on) localStorage.removeItem(LAYOUT_KEY); else localStorage.setItem(LAYOUT_KEY, "old"); } catch { /* private mode */ }
-  applyLayout();
-  route();
-  refreshInbox();
-  toast(on ? "This is the new layout." : "This is the old layout, which goes away in a later version. ⌘K, then “new layout”, goes back.");
-}
-
-// -- Essentials or Full view (new layout): each person's choice, never automatic ---------------------------
+// -- Essentials or Full view: each person's choice, never automatic ---------------------------
 
 /** Essentials shows what most people need to describe a term: its name and definition, connections, how to use
  * it, examples and status. It hides the parts below unless they hold something, and the structural actions say
@@ -427,7 +388,7 @@ function setLayout(on) {
  * Full, the default, shows everything. docs/contributing (Where things go) asks each new field or action to say
  * which view it is in. */
 const VIEW_KEY = "termloom.editor.view";
-const essentials = () => { try { return isShell() && localStorage.getItem(VIEW_KEY) === "essentials"; } catch { return false; } };
+const essentials = () => { try { return localStorage.getItem(VIEW_KEY) === "essentials"; } catch { return false; } };
 /** What Essentials hides: [its name, what it is, the section's title on the form (if it is one)]. */
 const ESSENTIALS_HIDES = [
   ["In the ontology", "The classes that model the term, for data and AI. Shown when it has one.", "In the ontology"],
@@ -467,7 +428,7 @@ const fullOnly = (what) => () => dialog(h("h2", {}, `${what}: in Full view`),
  * them (the checks run in a worker, so this comes a moment later). */
 function statusChecks() {
   const a = $("#ed-sb-checks");
-  if (!isShell() || !module) { a.hidden = true; return; }
+  if (!module) { a.hidden = true; return; }
   const m = module, at = V.version;
   projectChecks().then((r) => {
     if (!r || m !== module || at !== V.version) return;
@@ -490,7 +451,7 @@ function nothingToSave() {
   const at = savedNote(editor.form && editor.form.iri);
   saveStatus(at ? `${NOTHING_TO_SAVE} · ${at.toLowerCase()}` : NOTHING_TO_SAVE);
 }
-/** The save state of the open form: beside its Save button and, in the new layout, in the status bar. */
+/** The save state of the open form: in the status bar, and beside its Save button for screen readers. */
 function saveStatus(text) {
   if (editor && editor.statusEl) editor.statusEl.textContent = text;
   $("#ed-sb-save").textContent = text;
@@ -526,7 +487,8 @@ async function loadFeedback() {
     if (!list) return;
     feedback = new Map();
     feedbackAll = list;
-    if (isShell()) { refreshInbox(); if ($(".ed-inbox")) { drawInbox($(".ed-inbox"), lastHash); drawWaiting($(".ed-also-waiting")); } } // it came after the Inbox was drawn
+    refreshInbox();
+    if ($(".ed-inbox")) { drawInbox($(".ed-inbox"), lastHash); drawWaiting($(".ed-also-waiting")); } // it came after the Inbox was drawn
     for (const f of list) if (f.iri) (feedback.get(f.iri) || feedback.set(f.iri, []).get(f.iri)).push(f);
     renderTree();
     if (editor && editor.form && editor.form.iri && feedback.has(editor.form.iri)) route();
@@ -537,13 +499,7 @@ async function loadFeedback() {
 
 const FEEDBACK_KINDS = { comment: "Comment", change: "Suggested change", "new-term": "New term", review: "Review" };
 
-/** "Open feedback" on a form: what people asked about this term or class, with links to answer. */
-function feedbackSection(iriValue) {
-  const list = (feedback && feedback.get(iriValue)) || [];
-  if (!list.length) return null;
-  return h("section", { class: "ed-section ed-feedback" },
-    h("h3", {}, `Open feedback (${list.length})`), ...feedbackList(list));
-}
+/** What people asked about a term or class, with links to answer (the inspector's Feedback). */
 function feedbackList(list) {
   return [
     h("ul", {}, list.map((f) => h("li", {},
@@ -553,7 +509,6 @@ function feedbackList(list) {
     h("p", { class: "small muted" }, "Change the form to act on it, then answer on GitHub. Submitted changes that mention “Closes #n” close it when they are accepted.")];
 }
 
-/** The number of open feedback items, as a badge for the trees. */
 /** Where a term or class sits: each path down from the top, as links ("Shipping unit › Pallet"). A term
  * with several broader terms has several paths. */
 function breadcrumbs(v, parents, name, href) {
@@ -563,6 +518,7 @@ function breadcrumbs(v, parents, name, href) {
     paths.map((p) => h("div", {}, p.slice(0, -1).flatMap((x, i) => [i ? " › " : "", h("a", { href: href(x) }, name(x))]))));
 }
 
+/** The number of open feedback items, as a badge for the trees. */
 function feedbackBadge(iriValue) {
   const n = feedback && feedback.has(iriValue) ? feedback.get(iriValue).length : 0;
   return n ? h("span", { class: "ed-badge", title: `${n} open feedback` }, String(n)) : null;
@@ -570,17 +526,7 @@ function feedbackBadge(iriValue) {
 
 // -- history ------------------------------------------------------------------------------------------
 
-/** "History": the changes to the item's file, loaded when opened. */
-function historySection(path) {
-  if (!B || !B.history || !path) return null;
-  const list = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
-  const box = h("details", { class: "ed-section ed-history", ontoggle: (e) => {
-    if (!e.target.open || box.dataset.loaded) return;
-    box.dataset.loaded = "1";
-    loadHistory(path, list);
-  } }, h("summary", {}, "History"), list);
-  return box;
-}
+/** The changes to an item's file (the inspector's History). */
 async function loadHistory(path, list) {
   try {
     const commits = await B.history(path);
@@ -611,7 +557,7 @@ function setDensity(on) {
   route();
 }
 
-// -- the inspector (the new layout) -------------------------------------------------------------------
+// -- the inspector -------------------------------------------------------------------
 
 const INSPECTOR_KEY = "termloom.editor.inspector";
 let inspectorTab = "checks";
@@ -620,12 +566,12 @@ let proposalsCache = null; // { at, list }: the open proposals with their files,
 /** A window too narrow for the panel beside the item: it is below it (editor.css, the same width). */
 const panelBelow = () => window.matchMedia("(max-width: 1099px)").matches;
 
-/** Beside a term, class or individual in the new layout: what is about it rather than part of it (its checks,
+/** Beside a term, class or individual: what is about it rather than part of it (its checks,
  * open feedback, proposals and history), so the page holds only the item. Closed, it is a narrow strip that
  * opens it again; open or closed is kept in this browser. Elsewhere it isn't shown. */
 function renderInspector(v, path) {
   const box = $("#ed-inspector");
-  const show = isShell() && !!v;
+  const show = !!v;
   const was = !box.hidden;
   box.hidden = !show;
   document.body.classList.toggle("ed-has-inspector", show);
@@ -725,12 +671,10 @@ function drawStatusMark(form) {
   el.innerHTML = form.status ? statusBadge(form.status) : "";
 }
 
-/** The head of a term's form. In the new layout it stays in view as you scroll: its name, its status, the version pill,
+/** The head of a term's form, which stays in view as you scroll: its name, its status, the version pill,
  * the module with its steward and the term's experts, and the open proposals of others that change it. */
 function termHead(form, name, moduleTitle, view) {
   const title = h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id);
-  if (!isShell()) return [kindLine("term"), h("div", { class: "ed-form-title" }, title, statusMark(form)),
-    h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view])];
   const [tone, words, means] = versionState(form, editor.file.path);
   const steward = moduleOf(form.module).steward;
   const experts = (form.experts || []).filter(Boolean);
@@ -765,7 +709,7 @@ function termHead(form, name, moduleTitle, view) {
 // -- Show changes: what differs from the published version, marked at each field --------------------------
 
 const CHANGES_KEY = "termloom.editor.showChanges";
-const showingChanges = () => { try { return isShell() && localStorage.getItem(CHANGES_KEY) === "on"; } catch { return false; } };
+const showingChanges = () => { try { return localStorage.getItem(CHANGES_KEY) === "on"; } catch { return false; } };
 /** The form's fields that Show changes compares: [form key, the field's data-field, by language]. */
 const CHANGE_FIELDS = [["labels", "label", true], ["synonyms", "synonyms", true], ["searchNames", "searchNames", true],
   ["definitions", "definition", true], ["sources", "sources"], ["scopeNotes", "scope", true], ["usage", "usage", true],
@@ -860,9 +804,6 @@ async function markChanges() {
     : ["Nothing changed: it is as published."]));
 }
 
-/** Feedback and history are in the inspector in the new layout, on the page in the old one. */
-const onPage = (el) => (isShell() ? null : el);
-
 // -- routing ----------------------------------------------------------------------------------------
 
 function go(hash) {
@@ -911,12 +852,12 @@ function askLeave(hash) {
   (canSave ? saveAndGo : $("#ed-dialog").querySelector("button")).focus();
 }
 
-// -- the split Save (new layout, on GitHub): save, or save and submit for review ------------------------
+// -- the split Save (on GitHub): save, or save and submit for review ------------------------
 
 const SAVE_KEY = "termloom.editor.saveThen";
 const submitAfter = () => { try { return localStorage.getItem(SAVE_KEY) === "submit"; } catch { return false; } };
-/** Whether Save can go on to submitting: the new layout, on GitHub, with changes not yet submitted. */
-const splitSave = () => isShell() && !!B && B.kind === "github" && !B.pull;
+/** Whether Save can go on to submitting: on GitHub, with changes not yet submitted. */
+const splitSave = () => !!B && B.kind === "github" && !B.pull;
 
 /** Saves with `run` (save or saveItem); with "Save and submit…" chosen, then shows the changes to check and
  * submit, once it saved (or there was nothing to save). */
@@ -926,11 +867,11 @@ async function saveThen(run) {
   if (then && !isDirty()) showChanges();
 }
 
-/** The form's Save, with its choice beside it in the new layout on GitHub: Save (into your changes) or Save and
+/** The form's Save, with its choice beside it on GitHub: Save (into your changes) or Save and
  * submit… (then check your changes and submit them); the last choice is remembered. In review, Save says
  * where the change goes: to the proposal. */
 function saveButtons(saveBtn, run) {
-  if (!isShell() || !B || B.kind !== "github") return [saveBtn];
+  if (!B || B.kind !== "github") return [saveBtn];
   const base = saveBtn.textContent; // Save, or Add term
   if (B.pull) {
     if (base === "Save") saveBtn.textContent = `Save to proposal #${B.pull.number}`;
@@ -1074,7 +1015,7 @@ function route() {
   if (params.rules !== undefined) return renderTermRules();
   if (params.settings !== undefined) return renderSettings(params.settings);
   if (params.module) return renderModule(params.module);
-  renderWelcome();
+  renderInbox();
 }
 
 // -- Read mode: the entity page, as on the website ---------------------------------------------------
@@ -1141,17 +1082,14 @@ function renderPage(v) {
       : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
     h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website", icon("external-link", { end: true })),
     !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
-  const history = onPage(historySection(d.path)); // before the technical details, as on the website
-  const expert = article.querySelector("details.expert");
-  if (history && expert) expert.before(history);
-  const crumbs = isShell() ? article.querySelector(".crumbs") : null;
-  if (crumbs) { bar.prepend(crumbs); bar.classList.add("ed-page-head"); } // the new layout: where you are, then the actions
-  $("#ed-content").replaceChildren(bar, onPage(feedbackSection(v)) || "", article);
+  const crumbs = article.querySelector(".crumbs");
+  if (crumbs) { bar.prepend(crumbs); bar.classList.add("ed-page-head"); } // where you are, then the actions
+  $("#ed-content").replaceChildren(bar, article);
   renderInspector(v, d.path);
-  if (isShell() && kind === "term" && editable && B) sectionPencils(article, v);
+  if (kind === "term" && editable && B) sectionPencils(article, v);
 }
 
-// -- editing one part of a term from Read mode (new layout) --------------------------------------------
+// -- editing one part of a term from Read mode --------------------------------------------
 
 /** The parts of a term's page that a pencil edits in place: where it is on the page, its name, and its fields. */
 const PAGE_PARTS = [
@@ -1551,7 +1489,7 @@ function moduleActions(id) {
 
 function renderModule(id) {
   const m = moduleOf(id);
-  if (!m.id) return renderWelcome();
+  if (!m.id) return renderInbox();
   renderTree();
   const stages = S.stages || {};
   const keys = STAGE_ORDER.filter((k) => k in stages);
@@ -2106,39 +2044,7 @@ function recentSection() {
     h("small", { class: "muted" }, ` ${V.terms.has(v) ? "term" : what(O.items.get(v).kind)} · ${moduleTitle((V.terms.get(v) || O.items.get(v)).module)}`))))];
 }
 
-/** The home screen: what needs doing (queues), the saved views and the modules. */
-function renderWelcome() {
-  if (isShell()) return renderInbox();
-  renderTree();
-  const at = lastHash;
-  const counts = {};
-  for (const t of V.terms.values()) counts[t.module] = (counts[t.module] || 0) + 1;
-  const todo = h("div", { class: "ed-queues", "aria-busy": "true" }, h("p", { class: "muted" }, "Checking the project…"));
-  const byRule = h("div", {});
-  const saved = h("div", {});
-  const wait = h("div", {});
-  $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" },
-    h("h1", {}, "Workspace", helpLink("Workspace")),
-    // Where changes go is said once, in the top bar (renderState), and signing in beside its button.
-    h("p", { class: "ed-sub" }, "What needs doing, the saved views and the modules. Press ", h("kbd", {}, `${MOD}K`), " to find anything."),
-    h("h2", {}, "To do"), todo, byRule, wait, saved,
-    ...recentSection(),
-    h("h2", {}, "Modules"),
-    S.modules.length > 8 ? h("input", { type: "search", class: "module-filter", placeholder: `Filter the ${S.modules.length} modules…`, "aria-label": "Filter the modules",
-      oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
-    h("div", { class: "cards" }, S.modules.map((m) => h("a", { class: "card", href: `#module=${m.id}` },
-      h("h3", {}, m.title), h("p", { class: "muted" }, `${m.stageLabel || ""}${m.stageLabel ? " · " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""}`))),
-      canAddModule() ? h("button", { type: "button", class: "card ed-card-new", onclick: newModuleDialog },
-        h("h3", {}, S.mode === "local" ? "+ New module" : "+ Ask for a new module"), h("p", { class: "muted" }, "Start a new area of the vocabulary.")) : null),
-    h("p", { class: "ed-sub" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have, and which it needs."),
-    h("p", { class: "ed-sub" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(true) }, "Use the new layout"), ": the old one goes away in a later version.")));
-  const rowsNow = currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null);
-  drawSavedViews(saved, rowsNow);
-  drawWaiting(wait);
-  drawTodo(todo, byRule, saved, at);
-}
-
-/** The Workspace's To do cards (the checks' findings, a card per kind with a count) and Problems by kind, once
+/** The Workspace's Suggestions (the checks' findings, a card per kind with a count) and Problems by kind, once
  * the checks have run; the saved views' counts then too. */
 function drawTodo(todo, byRule, saved, at) {
   Promise.all([projectChecks(), loadRules(), staleKnown()]).then(([result, rules]) => {
@@ -2159,7 +2065,7 @@ function drawTodo(todo, byRule, saved, at) {
   });
 }
 
-// -- the Inbox (the new layout's Workspace) ----------------------------------------------------------------
+// -- the Inbox (the Workspace) ----------------------------------------------------------------
 
 /** What Done and Snooze keep, in this browser per vocabulary: { key: { done: stamp } or { until: ISO time } }. */
 const inboxKey = () => `termloom.editor.inbox.${S.baseIri}`;
@@ -2189,10 +2095,10 @@ async function inboxSections() {
 /** The working days within which a decision is the aim (review.waiting_days). */
 const waitingAim = () => (S.review && S.review.waitingDays) || 5;
 
-/** The count on Workspace in the top bar: the asks of people still open (new layout only). */
+/** The count on Workspace in the top bar: the asks of people still open. */
 async function refreshInbox() {
   const count = $("#ed-home .ed-count");
-  const sections = isShell() ? await inboxSections() : null;
+  const sections = await inboxSections();
   const n = sections ? asksCount(sections, inboxKept(), new Date().toISOString()) : 0;
   count.textContent = String(n);
   count.hidden = !n;
@@ -2208,7 +2114,7 @@ const INBOX_SECTIONS = [
 const INBOX_FOLD_KEY = "termloom.editor.inbox.folded";
 function foldedSections() { try { return JSON.parse(localStorage.getItem(INBOX_FOLD_KEY)) || ["waiting"]; } catch { return ["waiting"]; } }
 
-/** The Workspace in the new layout: the Inbox (what needs you, in fixed sections; then the checks' findings as
+/** The Workspace: the Inbox (what needs you, in fixed sections; then the checks' findings as
  * Suggestions) beside Your work (opened recently, saved views, modules). J and K move through the Inbox. */
 function renderInbox() {
   renderTree();
@@ -2236,8 +2142,7 @@ function renderInbox() {
           h("small", { class: "muted" }, ` · ${m.stageLabel ? m.stageLabel.toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · ${m.steward}` : ""}`)))),
         canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModuleDialog }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
         h("h3", {}, "View"), viewSwitch(),
-        h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have."),
-        h("p", { class: "small" }, h("button", { type: "button", class: "ed-btn link", onclick: () => setLayout(false) }, "Use the old layout"))))));
+        h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have.")))));
   drawSavedViews(saved, currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null));
   drawWaiting(wait);
   drawTodo(todo, byRule, saved, at);
@@ -2295,7 +2200,7 @@ function drawWaiting(box) {
   if (!B || !B.waiting) return;
   if (!waitingList) waitingList = B.waiting(S.modules).catch(() => null);
   Promise.all([waitingList, inboxSections()]).then(([all, sections]) => {
-    const items = notInInbox(all || [], isShell() ? sections : {});
+    const items = notInInbox(all || [], sections || {});
     if (!box.isConnected) return;
     if (!items.length) { box.replaceChildren(); return; }
     const limit = waitingAim();
@@ -2463,16 +2368,13 @@ function renderSettings(query = "") {
       h("div", { class: "ed-tabs ed-choice", role: "radiogroup", "aria-label": name }, buttons)) };
   };
   const theme = window.termloomTheme && !window.termloomTheme.locked ? window.termloomTheme() : null;
-  const newOnly = { disabled: !isShell(), note: isShell() ? "" : "In the new layout." };
   const common = [
     choice("Density", "Compact puts more rows on the screen in the tree, the table and the board; Read mode and forms stay as they are.",
       [["comfortable", "Comfortable"], ["compact", "Compact"]], compact() ? "compact" : "comfortable", (v) => setDensity(v === "compact")),
     choice("Connections picture", "Always shows the picture of what a term, class or property is connected to on its page; On request shows a Show the picture button instead. The lists under it stay.",
       [["always", "Always"], ["request", "On request"]], picturesOnRequest() ? "request" : "always", (v) => keep(PICTURES_KEY, v === "request", "request")),
     choice("Form view", "Essentials shows the fields most people need; What's hidden lists the rest. Full shows every field and action.",
-      [["full", "Full"], ["essentials", "Essentials"]], essentials() ? "essentials" : "full", (v) => setView(v === "essentials"), newOnly),
-    choice("Layout", "The new layout puts everything in fixed places, with a status bar at the bottom. The old one goes away in a later version.",
-      [["old", "Old"], ["new", "New"]], isShell() ? "new" : "old", (v) => { if ((v === "new") !== isShell()) setLayout(v === "new"); }),
+      [["full", "Full"], ["essentials", "Essentials"]], essentials() ? "essentials" : "full", (v) => setView(v === "essentials")),
     theme !== null ? choice("Theme", "Light or dark, or as your computer is set.", [["", "As the computer"], ["light", "Light"], ["dark", "Dark"]],
       theme, (v) => window.termloomTheme(v)) : null,
   ].filter(Boolean);
@@ -2481,11 +2383,11 @@ function renderSettings(query = "") {
   const keep = (key, on, value) => { try { if (on) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* private mode */ } };
   const yours = [
     B && B.kind === "github" ? choice("After Save", "Save keeps a change in your changes; Save and submit then shows them to check and submit for review.",
-      [["save", "Save"], ["submit", "Save and submit"]], submitAfter() ? "submit" : "save", (v) => keep(SAVE_KEY, v === "submit", "submit"), newOnly) : null,
+      [["save", "Save"], ["submit", "Save and submit"]], submitAfter() ? "submit" : "save", (v) => keep(SAVE_KEY, v === "submit", "submit")) : null,
     choice("Show changes", "Marks what differs from the published version at each field of a term's form, with what it was.",
-      [["off", "Off"], ["on", "On"]], showingChanges() ? "on" : "off", (v) => keep(CHANGES_KEY, v === "on", "on"), newOnly),
+      [["off", "Off"], ["on", "On"]], showingChanges() ? "on" : "off", (v) => keep(CHANGES_KEY, v === "on", "on")),
     choice("Side panel", "Beside a term: its checks, feedback, proposals and history.", [["open", "Open"], ["closed", "Closed"]],
-      inspectorClosed ? "closed" : "open", (v) => keep(INSPECTOR_KEY, v === "closed", "closed"), newOnly),
+      inspectorClosed ? "closed" : "open", (v) => keep(INSPECTOR_KEY, v === "closed", "closed")),
     { words: "Tips shortcut again", el: h("div", { class: "ed-setting" },
       h("div", { class: "ed-setting-text" }, h("h3", {}, "Tips"), h("p", { class: "muted small" }, "After the third click on a button with a shortcut, a tip says the shortcut, once.")),
       h("button", { type: "button", class: "ed-btn", onclick: () => { keep(TIPS_KEY, false); toast("The tips will show again."); } }, "Show the tips again")) },
@@ -2615,7 +2517,7 @@ function modelWith(after) {
   return { V: V1, O: O1 };
 }
 
-/** The open proposals beside the one being reviewed (new layout). */
+/** The open proposals beside the one being reviewed. */
 function reviewQueue(list, n) {
   const age = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
   return h("nav", { class: "ed-review-queue", "aria-label": "Proposals" },
@@ -2703,7 +2605,7 @@ async function renderReviewRoom(n) {
   const changeRow = (e, c) => {
     const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${c.text}`, hidden: true,
       oninput: () => { reasons[c.id] = reason.value; } });
-    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, fresh ? changeText(c) : c.text),
+    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, changeText(c)),
       c.told ? [" ", h("span", { class: "ed-tag ai", title: "A usage rule: a major change, in any language. The module's steward approves it." }, "changes what AI assistants are told")] : null);
     if (c.fixed) { row.append(h("small", { class: "muted" }, " (goes with the other changes)")); return row; }
     const keep = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "true" }, "Accept");
@@ -2723,7 +2625,6 @@ async function renderReviewRoom(n) {
     return row;
   };
   const canPush = canWrite && p.sameRepo && p.open;
-  const fresh = isShell(); // the new layout: word marks, In short, Viewed, the preview and the queue beside it
   const all = entities.flatMap((e) => e.changes.filter((c) => !c.fixed));
   const taken = () => leftOut.size + articlesOut.size;
   const note = h("textarea", { rows: 2, "aria-label": "A note with your review", placeholder: "A note with your review (optional)" });
@@ -2769,7 +2670,7 @@ async function renderReviewRoom(n) {
   const effects = h("div", { class: "ed-effects", hidden: true });
   // Where it stands, in words: what it proposes is published already, or it can't be merged as it is.
   const published = Object.entries(p.after).length > 0 && Object.entries(p.after).every(([path, text]) => (snapshotFiles.get(path) ?? null) === text);
-  const standing = !p.open || !fresh ? null
+  const standing = !p.open ? null
     : published ? h("p", { class: "ed-review-state" }, h("strong", {}, "Already published. "), "What it proposes is in the published vocabulary now, so it can be closed.")
     : p.conflicted ? h("p", { class: "ed-review-state bad" }, h("strong", {}, "Conflicted. "), "Since it was proposed, the same lines changed in the published version. The author brings it up to date (on GitHub: Resolve conflicts) before it can be accepted.")
     : null;
@@ -2780,13 +2681,13 @@ async function renderReviewRoom(n) {
     p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
       `${p.others.slice(0, 8).join(", ")}${p.others.length > 8 ? ` and ${p.others.length - 8} more` : ""}. `,
       h("a", { href: `${p.url}/files`, target: "_blank", rel: "noopener" }, "See them on GitHub")) : null].filter(Boolean);
-  const short = fresh ? proposalSummary(entities) : "";
+  const short = proposalSummary(entities);
   // Each entity: Viewed, kept in this browser until its changes change; and its page as it would be.
   const viewed = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
   const viewKey = (e) => `${S.github?.repo || ""}#${n}|${e.subject}`;
   let afterModel = null;
   const previewOf = (e) => {
-    if (e.kind === "removed" || !fresh) return "";
+    if (e.kind === "removed") return "";
     const box = h("div", { class: "ed-page ed-review-preview" });
     return h("details", { class: "ed-review-preview-box", ontoggle: (ev) => {
       if (!ev.target.open || box.childElementCount) return;
@@ -2799,7 +2700,6 @@ async function renderReviewRoom(n) {
     } }, h("summary", {}, "Preview as accepted"), h("p", { class: "muted small" }, "Its page with every change of this proposal accepted."), box);
   };
   const viewedBox = (e, section) => {
-    if (!fresh) return [];
     const key = changesKey(e);
     const was = viewed[viewKey(e)];
     const box = h("input", { type: "checkbox", checked: was === key });
@@ -2850,8 +2750,8 @@ async function renderReviewRoom(n) {
     ...(articleChanges(articles, articleReview) || []),
     h("h2", {}, "Conversation"), thread("", ""),
     h("h2", {}, "Your decision"), counter, note, finish);
-  // The new layout: the queue beside the proposal (list and detail), so the next one is a click away.
-  $("#ed-content").replaceChildren(isShell() ? h("div", { class: "ed-review-split" }, reviewQueue(others, n), detail) : detail);
+  // The queue beside the proposal (list and detail), so the next one is a click away.
+  $("#ed-content").replaceChildren(h("div", { class: "ed-review-split" }, reviewQueue(others, n), detail));
   drawViewed();
   drawFinish();
   // What it does: the test cards whose outcome changes, and the consequences (as on the pull request).
@@ -3522,7 +3422,6 @@ function renderForm() {
     ...termHead(form, name, moduleTitle, view),
     added,
     liveSummary(),
-    form.isNew ? null : onPage(feedbackSection(form.iri)),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
       extras("labels", lang),
@@ -3593,7 +3492,6 @@ function renderForm() {
         chipList(form.experts ||= [], { ro, label: "Experts", placeholder: "@name, then Enter", split: /[;,\n]+/,
           tidy: (v) => { const iri = expertIri(v, S.githubWeb); return iri ? expertHandle(iri, S.githubWeb) : ""; },
           invalid: "not a GitHub user or team (@name, @org/team), an e-mail address or a web page." }), "experts")),
-    form.isNew ? null : onPage(historySection(editor.file.path)),
     keptSection(form, editor.file.triples || []),
     sourceBox,
     effectsBox(),
@@ -3605,7 +3503,7 @@ function renderForm() {
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
-  if (isShell() && !ro) addFieldMenu($(".ed-form"), form, lang, sourceBox);
+  if (!ro) addFieldMenu($(".ed-form"), form, lang, sourceBox);
   if (essentials()) essentialsForm($(".ed-form"), form, sourceBox);
   addHelp($(".ed-form"));
   trackVisits($(".ed-form"));
@@ -3616,7 +3514,7 @@ function renderForm() {
   if (pendingAction && !form.isNew) { const run = pendingAction; pendingAction = null; run(); }
 }
 
-/** Essentials (new layout): the parts of the form ESSENTIALS_HIDES names are out of the way, unless they hold
+/** Essentials: the parts of the form ESSENTIALS_HIDES names are out of the way, unless they hold
  * something for this term, and a line says so, with What's hidden and the way to Full view. */
 function essentialsForm(formEl, form, sourceBox) {
   const holds = { "In the ontology": O.classesOfTerm(form.iri).length > 0 };
@@ -3633,7 +3531,7 @@ function essentialsForm(formEl, form, sourceBox) {
     h("button", { type: "button", class: "ed-btn link small", onclick: () => setView(false) }, "Full view")), sourceBox.nextSibling);
 }
 
-/** What + Add field offers (new layout): { name, section, field, adds (the button that adds one) }; `whole`: the
+/** What + Add field offers: { name, section, field, adds (the button that adds one) }; `whole`: the
  * section is hidden while it is empty, else the field alone. */
 const ADD_FIELDS = [
   { name: "Search-only names", section: "Name and definition", field: "searchNames", rule: "searchNames" },
@@ -3649,7 +3547,7 @@ const ADD_FIELDS = [
   { name: "Experts", section: "Status", field: "experts" },
 ];
 
-/** In the new layout the form shows only what the term has: a field or section that is empty, and isn't
+/** The form shows only what the term has: a field or section that is empty, and isn't
  * required, is hidden, and + Add field (with a search) brings back the one you need. */
 function addFieldMenu(formEl, form, lang, before) {
   const filled = (key) => Object.values(form[key] || {}).some((x) => (Array.isArray(x) ? x.some((y) => String(y).trim()) : String(x || "").trim()));
@@ -3732,12 +3630,12 @@ function addFieldMenu(formEl, form, lang, before) {
   before.before(row);
 }
 
-/** A look at a linked term beside the form, without leaving it (new layout): its page in the inspector, with
+/** A look at a linked term beside the form, without leaving it: its page in the inspector, with
  * the others of the same list before and after it, Open to go there and Back to the inspector. False where there
  * is no inspector, so the link is followed. */
 function peek(list, at) {
   const box = $("#ed-inspector");
-  if (!isShell() || box.hidden || !editor || panelBelow()) return false;
+  if (box.hidden || !editor || panelBelow()) return false;
   const v = list[at];
   if (!V.terms.has(v)) return false;
   const { iri, path } = { iri: editor.form.iri, path: editor.file.path };
@@ -3798,7 +3696,6 @@ function aiBox(form, task) {
   if (!S.ai || !B || B.kind !== "local") return null;
   const lang = S.defaultLanguage;
   const state = ((editor.ai ||= {})[task] ||= { busy: false, drafts: null, error: "", model: "" });
-  const fresh = isShell(); // the new layout: tracked suggestions with the checks' verdict, Keep / Edit / Discard
   const out = h("div", { class: "ed-ai-results", "aria-live": "polite" });
   /** Puts draft `d` (or, for other names, the `values` chosen of it) into `target`; `note` hears each text. */
   const apply = (target, d, note = () => {}, values = d.values) => {
@@ -3923,25 +3820,14 @@ function aiBox(form, task) {
         h("input", { type: "checkbox", checked: true, onchange: (e) => { if (e.target.checked) chosen.add(x); else chosen.delete(x); drawPreview(); } }), " ", x.words)))),
       preview, verdictBox, actions);
   };
-  const describe = (d) => d.kind === "definition" ? d.value
-    : d.kind === "synonyms" ? d.values.join("; ")
-    : d.kind === "broader" ? `Is a kind of ${V.label(d.iri)}`
-    : `${langName(d.lang)}: ${d.label}${d.value ? ` · ${d.value}` : ""}`;
   const draw = () => {
     if (state.busy) return out.replaceChildren(h("p", { class: "muted small" }, AI_TASKS[task].busy));
     if (state.error) return out.replaceChildren(h("p", { class: "bad small" }, state.error));
     if (!state.drafts) return out.replaceChildren();
     if (!state.drafts.length) return out.replaceChildren(h("p", { class: "muted small" }, "No suggestion."));
-    if (fresh) {
-      const n = state.drafts.length;
-      return out.replaceChildren(task === "synonyms" || task === "translations" ? many()
-        : h("div", { class: `ed-suggestions${n > 1 ? " ed-suggestions-compare" : ""}` }, state.drafts.map((d, i) => card(d, i, n))));
-    }
-    out.replaceChildren(h("ul", {}, state.drafts.map((d) => h("li", {},
-      h("span", { class: "ed-tag ai", title: `Drafted by ${state.model}` }, "AI draft"), " ", describe(d),
-      d.why ? h("span", { class: "muted small" }, ` (${d.why})`) : null, " ",
-      h("button", { class: "ed-btn link", type: "button", onclick: () => use(d) }, "Use"),
-      h("button", { class: "ed-btn link", type: "button", onclick: () => { state.drafts = state.drafts.filter((x) => x !== d); if (!state.drafts.length) state.drafts = null; draw(); } }, "Dismiss")))));
+    const n = state.drafts.length;
+    out.replaceChildren(task === "synonyms" || task === "translations" ? many()
+      : h("div", { class: `ed-suggestions${n > 1 ? " ed-suggestions-compare" : ""}` }, state.drafts.map((d, i) => card(d, i, n))));
   };
   const run = async (count = 1) => {
     if (!(form.labels[lang] || "").trim()) { state.error = "Fill in the name first."; return draw(); }
@@ -3965,7 +3851,7 @@ function aiBox(form, task) {
   const ask = `Asks ${S.ai.model}; sends this term and its neighbours`;
   return h("div", { class: "ed-ai" },
     h("button", { class: "ed-btn link", type: "button", onclick: () => run(), title: ask }, AI_TASKS[task].button),
-    fresh && task === "definition" ? h("button", { class: "ed-btn link", type: "button", onclick: () => run(3), title: ask }, "Compare three drafts") : null,
+    task === "definition" ? h("button", { class: "ed-btn link", type: "button", onclick: () => run(3), title: ask }, "Compare three drafts") : null,
     out);
 }
 
@@ -4697,7 +4583,7 @@ function picker(form, key, { single = false, ro = false, source = SOURCES.term, 
     else if (e.key === "Backspace" && !input.value && values().length) set(values().slice(0, -1));
   });
   function draw() {
-    const terms = source === SOURCES.term && isShell();
+    const terms = source === SOURCES.term;
     box.replaceChildren(...values().map((i, n) => h("span", { class: "ed-chip" },
       terms && V.terms.has(i) ? h("span", { class: `ed-dot s-${V.terms.get(i).status || "none"}`, title: V.terms.get(i).status || "", "aria-hidden": "true" }) : null,
       source.href(i) ? h("a", { href: source.href(i), title: terms ? "Have a look beside the form; with Ctrl or ⌘, go there" : null,
@@ -5479,8 +5365,7 @@ function actions() {
   add("Keyboard shortcuts", showShortcuts, "?", true, { also: "keys hotkeys help" });
   add("Settings", () => go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });
   add(compact() ? "Comfortable rows" : "Compact rows: more terms on the screen", () => setDensity(!compact()), "", true, { also: "density dense spacing tight small", rare: true });
-  add(isShell() ? "Use the old layout" : "Use the new layout", () => setLayout(!isShell()), "", true, { also: "layout status bar design old new", rare: true });
-  add(essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => setView(!essentials()), "", isShell(), { also: "simple simpler advanced expert basic view mode", rare: true });
+  add(essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => setView(!essentials()), "", true, { also: "simple simpler advanced expert basic view mode", rare: true });
   add("What's hidden in Essentials", whatsHidden, "", essentials(), { also: "hidden missing where", rare: true });
   if (window.termloomTheme && !window.termloomTheme.locked) {
     const theme = window.termloomTheme();
@@ -5545,7 +5430,7 @@ function showShortcuts() {
   dialog(h("h2", {}, "Keyboard shortcuts"),
     h("table", { class: "ed-keys" }, h("tbody", {}, [
       [`${MOD}K`, "Find a term, class or action"], [`${MOD}S`, "Save the open form"], ["/", "Find a term, class or action"],
-      ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["J / K", "The next or previous item of the Inbox (new layout)"],
+      ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["J / K", "The next or previous item of the Inbox"],
       ["?", "These shortcuts"], ["Esc", "Close a dialog"],
     ].map(([k, t]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, t))))),
     h("div", { class: "ed-actions" }, closeButton("Close")));
@@ -5681,10 +5566,9 @@ function setSide(s) {
   $("#ed-tab-onto").setAttribute("aria-pressed", String(s === "ontology"));
   $("#ed-tab-articles").classList.toggle("on", s === "articles");
   $("#ed-tab-articles").setAttribute("aria-pressed", String(s === "articles"));
-  for (const id of ["ed-new", "ed-table", "ed-board"]) $("#" + id).hidden = s !== "terms";
+  $("#ed-new").hidden = s !== "terms";
   for (const id of ["ed-new-class", "ed-new-property"]) $("#" + id).hidden = s !== "ontology";
   $("#ed-new-article").hidden = s !== "articles";
-  $("#ed-map").hidden = s === "articles";
   $("#ed-search").placeholder = "Filter this tree…"; // finding anything is the box in the top bar
 }
 
@@ -5985,8 +5869,7 @@ function renderItemForm() {
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
     liveSummary(),
-    form.isNew ? null : onPage(feedbackSection(form.iri)),
-    ...sections, form.isNew ? null : onPage(historySection(editor.file.path)), sourceBox, effectsBox(), problems,
+    ...sections, sourceBox, effectsBox(), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, saveItem),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
@@ -6126,7 +6009,6 @@ function divisionsField(form, name) {
 
 const COUNTED = ["exactly", "min", "max"];
 const GROUPS = { and: "all of", or: "any of" };
-const restrictionOf = (x) => x && typeof x === "object" && !x.fixed && (x.t || "restriction") === "restriction";
 
 /** A rule, or a full definition, in the class-expression builder: in words (groups of "all of" / "any of" /
  * "not", and rules of property · how many · what), or as text in Manchester syntax. Both views edit the
@@ -6580,7 +6462,7 @@ async function showChanges() {
     }
   }
   const hidden = new Set(movedFrom.values());
-  // Before submitting (new layout, on GitHub): what changed in each, with Change beside it (GOV.UK's check
+  // Before submitting (on GitHub): what changed in each, with Change beside it (GOV.UK's check
   // your answers).
   const checking = splitSave() && changed.size > 0;
   const items = [...changed.entries()].filter(([path]) => !hidden.has(path)).map(([path, st]) => {

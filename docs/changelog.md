@@ -17,6 +17,8 @@ your computer, and CSV files.
 - **A preview has only the pages a pull request may change.** Links to the others go to the website. At 5,000 terms
   a small change's preview has 2,600 files instead of 41,000. It still has every page when the proposal changes
   something they all may show, such as `ontology.yaml`. See [Previews](concepts/previews.md#which-pages-it-has).
+- **The editor has one layout.** The one from before 0.9, which you could go back to for a while, is gone. If you
+  still used it, the editor opens in the layout everyone else has.
 - **The Workspace shows each item once.** What is in the Inbox is no longer repeated under *Waiting for a decision*,
   now *Also waiting for a decision*. An item in the Inbox says so when it waits longer than the aim.
 - **The website's tree strikes through deprecated and withdrawn terms,** as the editor's does.

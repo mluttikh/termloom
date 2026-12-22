@@ -46,7 +46,6 @@
 <body class="ed">
 <header class="ed-top">
   <a class="brand" id="ed-title" href="../index.html">Editor</a>
-  <span class="ed-pill" id="ed-mode" hidden></span>
   <span class="ed-spacer"></span>
   <a class="ed-btn" id="ed-home" href="#" data-icon="layout-dashboard">Workspace <span class="ed-count" hidden></span></a>
   <button type="button" class="ed-find" id="ed-palette-btn" aria-haspopup="dialog" data-icon="search"><span>Find<span class="ed-find-more"> a term, class or action</span>…</span> <kbd>⌘K</kbd></button>
@@ -57,7 +56,7 @@
 <div class="ed-notice" id="ed-notice" role="status" hidden></div>
 <div class="ed-main">
   <aside class="ed-side" aria-label="Terms">
-    <label class="ed-module">Module <select id="ed-module"></select></label>
+    <label class="ed-module" hidden>Module <select id="ed-module"></select></label>
     <div class="ed-tabs" role="group" aria-label="Show">
       <button type="button" id="ed-tab-terms" class="on" aria-pressed="true">Terms</button>
       <button type="button" id="ed-tab-onto" aria-pressed="false">Ontology</button>
@@ -66,22 +65,19 @@
     <input id="ed-search" type="search" placeholder="Filter this tree…" autocomplete="off" aria-label="Filter this tree" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
     <div class="ed-side-actions">
       <button type="button" class="ed-btn" id="ed-new">+ New term</button>
-      <button type="button" class="ed-btn" id="ed-table" data-icon="table-2">Table view</button>
-      <button type="button" class="ed-btn" id="ed-board" data-icon="square-kanban">Board</button>
       <button type="button" class="ed-btn" id="ed-new-class" hidden>+ New class</button>
       <button type="button" class="ed-btn" id="ed-new-property" hidden>+ New property</button>
       <button type="button" class="ed-btn" id="ed-new-article" hidden>+ New article</button>
-      <button type="button" class="ed-btn" id="ed-map" data-icon="network">Map</button>
     </div>
     <nav id="ed-tree" class="ed-tree"></nav>
-    <div class="ed-side-foot"><p id="ed-tree-foot" class="ed-tree-foot"></p><a class="ed-settings-link" id="ed-settings" href="#settings">Settings</a></div>
+    <div class="ed-side-foot"><p id="ed-tree-foot" class="ed-tree-foot"></p></div>
   </aside>
   <main id="ed-content" class="ed-content"><p class="muted">Loading the vocabulary…</p></main>
   <aside id="ed-inspector" class="ed-inspector" aria-label="About this item" hidden></aside>
 </div>
 <dialog id="ed-dialog" class="ed-dialog"></dialog>
 <dialog id="ed-palette" class="ed-dialog ed-palette" aria-label="Find or do"></dialog>
-<footer class="ed-statusbar" id="ed-statusbar" aria-label="Status" hidden>
+<footer class="ed-statusbar" id="ed-statusbar" aria-label="Status">
   <span id="ed-sb-where"></span>
   <span id="ed-sb-save"></span>
   <span class="ed-spacer"></span>

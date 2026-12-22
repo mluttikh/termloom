@@ -1,12 +1,11 @@
 /* The editor: a sidebar with the module's terms, and a form or table on the right. */
-body.ed { min-height: 100vh; display: flex; flex-direction: column; }
+body.ed { --statusbar: 30px; min-height: 100vh; display: flex; flex-direction: column; }
 .ed-top { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .ed-top .brand { font-weight: 700; color: var(--ink); flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ed-top .ed-btn, .ed-top .ed-pill { flex: none; }
+.ed-top .ed-btn { flex: none; }
 .ed-spacer { flex: 1; }
 /* Signed in or out on GitHub the top bar holds more: the name goes without "· Editor" before it is cut short. */
 @media (max-width: 1399px) { .ed-top:has(.ed-user:not(:empty)) .ed-title-what { display: none; } }
-.ed-pill { font-size: var(--text-sm); padding: 2px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
 .ed-user { font-size: var(--text-base); color: var(--muted); }
 .ed-actions .ed-btn.link.danger { margin-left: auto; }
 .ed-changes li { display: flex; gap: 8px; align-items: baseline; }
@@ -17,16 +16,13 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
   /* not display: LastPass sets that on the element itself, which wins */
   visibility: hidden !important; opacity: 0 !important; clip-path: inset(100%) !important; pointer-events: none !important;
 }
-.ed-card-new { font: inherit; text-align: left; cursor: pointer; background: transparent; border-style: dashed; } /* Workspace: New module… */
 .ed-added { margin: 0 0 14px; padding: 9px 12px; border-radius: var(--radius-md); background: var(--accent-soft); font-size: var(--text-base); } /* a term just added, opened for details */
 .ed-notice { padding: 10px 20px; background: var(--warn-soft); border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--warn-soft)); font-size: var(--text-base); }
 .ed-notice.error { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 35%, var(--bad-soft)); color: var(--bad); }
 .ed-main { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
-.ed-side { border-right: 1px solid var(--line); background: var(--card); padding: 14px 14px 0; display: flex; flex-direction: column; gap: 10px; position: sticky; top: var(--top-h, 49px); height: var(--side-height, calc(100vh - 49px)); overflow: hidden; } /* app.js fitSidebar */
-.ed-module { font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
-.ed-module select, #ed-search { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; text-transform: none; letter-spacing: 0; }
-/* Making comes first, on a row of its own; the ways to look (Table view, Board, Map) share the next row. Each
-   label stays on one line. */
+.ed-side { border-right: 1px solid var(--line); background: var(--bg); padding: 14px 14px 0; display: flex; flex-direction: column; gap: 10px; position: sticky; top: var(--top-h, 49px); height: var(--side-height, calc(100vh - 49px)); overflow: hidden; } /* app.js fitSidebar */
+#ed-search { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; text-transform: none; letter-spacing: 0; }
+/* What you can add; each label stays on one line. */
 .ed-side-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .ed-side-actions [hidden] { display: none; }
 .ed-tabs { display: flex; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
@@ -63,18 +59,6 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 .ed-crumbs a { color: var(--muted); }
 .ed-crumbs a:hover { color: var(--accent); }
 .ed-content h1 { margin: 0 0 4px; font-size: var(--text-2xl); }
-/* A long form's sections beside it (sectionIndex in app.js), only where there is room. */
-.ed-index { display: none; }
-@media (min-width: 1240px) {
-  .ed-content.with-index { display: grid; grid-template-columns: minmax(0, 780px) 190px; gap: 0 40px; align-items: start; }
-  .ed-content.with-index > :not(.ed-index) { grid-column: 1; }
-  .ed-content.with-index > .ed-index { display: block; grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 73px; font-size: var(--text-base); }
-}
-.ed-index-head { margin: 0 0 6px; color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
-.ed-index ul { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--line); }
-.ed-index li { margin: 0 0 6px; }
-.ed-index a { color: var(--muted); }
-.ed-index a:hover { color: var(--accent); }
 .ed-sub { color: var(--muted); margin: 0 0 20px; font-size: var(--text-base); }
 .ed-form { max-width: 780px; }
 .ed-section { scroll-margin-top: 64px; padding: 16px 20px; margin: 0 0 16px; }
@@ -91,11 +75,10 @@ details.ed-fold[open] > summary { padding-bottom: 6px; }
 details.ed-fold[open] > summary .ed-fold-sum { display: none; }
 details.ed-fold > :not(summary) { margin-left: 20px; margin-right: 20px; }
 details.ed-fold[open] { padding-bottom: 16px; }
-/* The sections as a compact list under the title, where the column beside the form doesn't fit. */
+/* A long form's sections as a compact list under the title (sectionIndex). */
 .ed-index-mini { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: -10px 0 18px; font-size: var(--text-base); }
 .ed-index-mini a { color: var(--muted); }
 .ed-index-mini a:hover { color: var(--accent); }
-@media (min-width: 1240px) { .ed-index-mini { display: none; } }
 .ed-field { display: block; margin: 0 0 14px; }
 .ed-field:last-child { margin-bottom: 0; }
 .ed-field > span:first-child { display: block; font-weight: 600; font-size: var(--text-base); }
@@ -140,7 +123,8 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-problems .warning { background: var(--warn-soft); color: var(--warn); }
 .ed-problems .info { background: var(--soft); color: var(--muted); }
 .ed-actions { position: sticky; bottom: var(--statusbar, 0px); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; background: linear-gradient(transparent, var(--bg) 30%); }
-.ed-actions .ed-status { color: var(--muted); font-size: var(--text-base); }
+/* the save state is in the status bar: beside Save only for screen readers (it is read out there) */
+.ed-actions .ed-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ed-source { margin: 8px 0 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: auto; font-size: var(--text-sm); max-height: 360px; }
 .ed-welcome .cards { margin-top: 16px; }
 .ed-signin { max-width: 560px; }
@@ -176,7 +160,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 @keyframes ed-attention { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .ed-btn.ed-attention { animation: none; outline: 3px solid var(--accent); } }
 .ed-dialog ul { padding-left: 18px; }
-.ed-toast { box-shadow: var(--shadow-menu); position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); background: var(--ink); color: var(--card); padding: 8px 8px 8px 18px; border-radius: var(--radius-pill); font-size: var(--text-base); z-index: 20; }
+.ed-toast { box-shadow: var(--shadow-menu); position: fixed; bottom: calc(20px + var(--statusbar)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); background: var(--ink); color: var(--card); padding: 8px 8px 8px 18px; border-radius: var(--radius-pill); font-size: var(--text-base); z-index: 20; }
 .ed-toast[hidden] { display: none; }
 .ed-toast button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-width: 24px; min-height: 24px; border-radius: var(--radius-pill); }
 .ed-toast .ed-toast-action { font-weight: 600; text-decoration: underline; padding: 2px 8px; }
@@ -262,10 +246,6 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-kept .ed-btn.link { margin-left: 8px; }
 
 /* open feedback and history on forms */
-.ed-feedback { border-left: 3px solid var(--attention-line); padding-left: 12px; }
-.ed-feedback ul, .ed-history ol { margin: 0.4em 0; padding-left: 1.2em; }
-.ed-feedback li, .ed-history li { margin: 0.25em 0; }
-.ed-history summary { cursor: pointer; font-weight: 600; }
 .ed-answers { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px; }
 .ed-check { display: block; margin: 4px 0; font-weight: normal; }
 .ed-import { max-height: 40vh; overflow: auto; padding-left: 20px; }
@@ -313,8 +293,6 @@ details.ed-fold[open] { padding-bottom: 16px; }
 
 /* AI drafts: always labelled as such. */
 .ed-ai { margin: -6px 0 10px; }
-.ed-ai-results ul { margin: 4px 0 0; padding-left: 18px; }
-.ed-ai-results li { margin: 4px 0; }
 
 /* An individual's values: a property and a value per row, as the rules of a class. */
 .ed-values { display: grid; gap: 8px; margin: 8px 0 10px; }
@@ -474,9 +452,7 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 
 /* Changes not yet published (a draft, or in review): the top bar tinted, as the website's preview bar
    (app.js renderState). */
-body.ed[data-state="draft"] .ed-top, body.ed[data-state="review"] .ed-top { background: var(--warn-soft); border-bottom: 3px solid var(--warn); }
-.ed-pill a { color: inherit; text-decoration: underline; }
-@media (max-width: 900px) { .ed-pill-link { display: none; } }
+@media (max-width: 900px) { .ed-sb-link { display: none; } }
 
 /* More actions (app.js moreMenu): a menu of buttons under its summary; the destructive one set apart. */
 .ed-menu { position: relative; }
@@ -606,22 +582,15 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 /* Hover and press for the editor's own: a short change (none when the reader asks for less motion: tokens.css). */
 .ed-tabs button, .ed-menu-item { transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease); }
 
-/* The new layout (body[data-layout=shell]; docs/contributing, Where things go). The status bar at the
-   bottom says where your changes are, the save state and the module's problems; the top bar no longer does. */
+/* The status bar at the bottom says where your changes are, the save state and the module's problems
+   (docs/contributing, Where things go). */
 .ed-statusbar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 18px; min-height: 30px; box-sizing: border-box; padding: 4px 20px; background: var(--card); border-top: 1px solid var(--line); font-size: var(--text-sm); color: var(--muted); }
-.ed-statusbar[hidden] { display: none; }
 .ed-statusbar a { color: inherit; }
 .ed-statusbar a:hover { color: var(--accent); }
 #ed-sb-where.ed-sb-draft, #ed-sb-where.ed-sb-review { color: var(--warn); font-weight: 600; }
 #ed-sb-checks.bad { color: var(--bad); }
 #ed-sb-checks.warn { color: var(--warn); }
 #ed-sb-save:empty, #ed-sb-where:empty { display: none; }
-body.ed[data-layout="shell"] { --statusbar: 30px; }
-body.ed[data-layout="shell"] .ed-top .ed-pill { display: none; }
-body.ed[data-layout="shell"][data-state] .ed-top { background: var(--card); border-bottom: 1px solid var(--line); }
-body.ed[data-layout="shell"] .ed-toast { bottom: calc(20px + var(--statusbar)); }
-/* the save state is in the status bar: beside Save only for screen readers (it is read out there) */
-body.ed[data-layout="shell"] .ed-actions .ed-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* The inspector, beside a term, class or individual (renderInspector): checks, feedback, proposals, history. */
 .ed-inspector[hidden] { display: none; }
 body.ed-has-inspector .ed-main { grid-template-columns: 300px minmax(0, 1fr) 320px; }
@@ -651,15 +620,8 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
   .ed-side { grid-row: auto; }
   .ed-inspector { grid-column: 1; }
 }
-/* the form's sections as a list under the title: the column beside it is the inspector's now */
-body.ed[data-layout="shell"] .ed-content.with-index { display: block; }
-body.ed[data-layout="shell"] .ed-content > .ed-index { display: none; }
-body.ed[data-layout="shell"] .ed-index-mini { display: flex; }
-/* The navigator of the new layout: quieter than the content, with the module switcher (switcher.js). */
-.ed-switch-wrap { display: none; position: relative; }
-body.ed[data-layout="shell"] .ed-switch-wrap { display: block; }
-body.ed[data-layout="shell"] .ed-module { display: none; }
-body.ed[data-layout="shell"] .ed-side { background: var(--bg); }
+/* The module switcher (switcher.js). */
+.ed-switch-wrap { position: relative; }
 .ed-switch { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 4px 10px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .ed-switch:hover, .ed-switch[aria-expanded="true"] { background: var(--soft); border-color: var(--line); }
 .ed-switch-what { font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
@@ -672,7 +634,7 @@ body.ed[data-layout="shell"] .ed-side { background: var(--bg); }
 .ed-switch-pop li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
 .ed-switch-pop li[aria-selected="true"] { background: var(--accent-soft); }
 .ed-switch-pop li.current span { font-weight: 600; }
-/* Read mode in the new layout: where you are on the left, the actions on the right, in one row */
+/* Read mode: where you are on the left, the actions on the right, in one row */
 .ed-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ed-page-head > .crumbs { flex: 1 1 auto; min-width: 0; margin: 0; }
 /* The head of a module's views (moduleHead): name, a line under it, the views, + New term and More actions. */
@@ -683,10 +645,8 @@ body.ed[data-layout="shell"] .ed-side { background: var(--bg); }
 .ed-viewswitch a { padding: 6px 12px 8px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; }
 .ed-viewswitch a:hover { color: var(--ink); border-bottom-color: var(--control-line); text-decoration: none; }
 .ed-viewswitch a.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
-/* the new layout: the views are in the module's head, so not in the sidebar too */
-body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, body.ed[data-layout="shell"] #ed-map { display: none; }
 .ed-mod-bar .ed-menu-list { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; } /* in a head at the right edge: down and leftwards */
-/* The Workspace of the new layout: the Inbox beside Your work (renderInbox). */
+/* The Workspace: the Inbox beside Your work (renderInbox). */
 .ed-ws-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 40px; }
 @media (min-width: 1240px) { .ed-ws-cols { grid-template-columns: minmax(0, 1fr) 260px; } }
 .ed-ws-side h3 { margin: 18px 0 6px; font-size: var(--text-md); }
@@ -709,7 +669,7 @@ body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, 
 .ed-ws-side .ed-views li { padding: 3px 0; }
 .ed-ws-side h2 + .ed-views { margin-top: 0; }
 .ed-ws-side > div > h2 { margin: 18px 0 6px; font-size: var(--text-md); }
-/* The term form's head in the new layout: it stays in view under the top bar (termHead). */
+/* The term form's head: it stays in view under the top bar (termHead). */
 .ed-form-head { position: sticky; top: var(--top-h, 49px); z-index: 3; background: var(--bg); margin: -8px -4px 8px; padding: 8px 4px 10px; border-bottom: 1px solid var(--line); }
 .ed-form-head .ed-kind { margin: 0; }
 .ed-form-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
@@ -725,7 +685,7 @@ body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, 
 .ed-was { margin: 6px 0 0; font-size: var(--text-sm); color: var(--muted); white-space: pre-wrap; }
 .ed-was-word { color: var(--warn); font-weight: 600; }
 .ed-changed-mark { margin-left: 8px; }
-/* The term form in the new layout: + Add field (addFieldMenu), status dots on chips, the peek (peek). */
+/* The term form: + Add field (addFieldMenu), status dots on chips, the peek (peek). */
 .ed-form .ed-field[hidden] { display: none; } /* a field + Add field keeps out of the way */
 .ed-add-field { margin: 4px 0 16px; }
 /* In the page's flow, not floating: a floating list at the end of the form scrolls the window past <body>, and
@@ -793,7 +753,7 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-review-entity.viewed > h3 { opacity: 1; color: var(--muted); }
 .ed-review-preview-box { margin: 10px 0; }
 .ed-review-preview { margin-top: 6px; }
-/* AI suggestions in the new layout (item 21): tracked, with the checks' verdict, Keep / Edit / Discard. */
+/* AI suggestions: tracked, with the checks' verdict, Keep / Edit / Discard. */
 .ed-suggestions { display: grid; gap: 10px; margin-top: 6px; }
 .ed-suggestions-compare { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .ed-suggestion { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 12px; background: var(--card); margin-top: 6px; }
@@ -835,11 +795,8 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 [data-density="compact"] .ed-col { padding: 8px; }
 [data-density="compact"] .ed-col ul { gap: 4px; }
 [data-density="compact"] .ed-card { padding: 4px 8px; font-size: var(--text-base); }
-/* Settings: at the foot of the sidebar; in the new layout in the status bar, with what is about the whole editor. */
 .ed-side-foot { display: flex; align-items: baseline; gap: 8px; margin: 0 -14px; border-top: 1px solid var(--line); }
 .ed-side-foot .ed-tree-foot { flex: 1 1 auto; min-width: 0; margin: 0; border-top: 0; }
-.ed-settings-link { flex: none; padding: 5px 14px 0 0; font-size: var(--text-sm); }
-body.ed[data-layout="shell"] .ed-settings-link { display: none; }
 
 /* A group's members (the group form): a list, numbered when their order counts; dragged or moved with Alt+↑/↓. */
 .ed-group-members { list-style: none; padding: 0; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
