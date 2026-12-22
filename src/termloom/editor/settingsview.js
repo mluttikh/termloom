@@ -1,5 +1,6 @@
 // Settings: this person's choices, then the project's (ontology.yaml).
 
+import { CHANGES_KEY, INSPECTOR_KEY, showingChanges } from "./inspectorview.js";
 import { TIPS_KEY } from "./paletteview.js";
 import { E } from "./shared.js";
 import { $, h, icon, toast } from "./ui.js";
@@ -44,15 +45,15 @@ export function renderSettings(query = "") {
       theme, (v) => window.termloomTheme(v)) : null,
   ].filter(Boolean);
   let inspectorClosed = false;
-  try { inspectorClosed = localStorage.getItem(E.INSPECTOR_KEY) === "closed"; } catch { /* private mode */ }
+  try { inspectorClosed = localStorage.getItem(INSPECTOR_KEY) === "closed"; } catch { /* private mode */ }
   const keep = (key, on, value) => { try { if (on) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* private mode */ } };
   const yours = [
     E.B && E.B.kind === "github" ? choice("After Save", "Save keeps a change in your changes; Save and submit then shows them to check and submit for review.",
       [["save", "Save"], ["submit", "Save and submit"]], E.submitAfter() ? "submit" : "save", (v) => keep(E.SAVE_KEY, v === "submit", "submit")) : null,
     choice("Show changes", "Marks what differs from the published version at each field of a term's form, with what it was.",
-      [["off", "Off"], ["on", "On"]], E.showingChanges() ? "on" : "off", (v) => keep(E.CHANGES_KEY, v === "on", "on")),
+      [["off", "Off"], ["on", "On"]], showingChanges() ? "on" : "off", (v) => keep(CHANGES_KEY, v === "on", "on")),
     choice("Side panel", "Beside a term: its checks, feedback, proposals and history.", [["open", "Open"], ["closed", "Closed"]],
-      inspectorClosed ? "closed" : "open", (v) => keep(E.INSPECTOR_KEY, v === "closed", "closed")),
+      inspectorClosed ? "closed" : "open", (v) => keep(INSPECTOR_KEY, v === "closed", "closed")),
     { words: "Tips shortcut again", el: h("div", { class: "ed-setting" },
       h("div", { class: "ed-setting-text" }, h("h3", {}, "Tips"), h("p", { class: "muted small" }, "After the third click on a button with a shortcut, a tip says the shortcut, once.")),
       h("button", { type: "button", class: "ed-btn", onclick: () => { keep(TIPS_KEY, false); toast("The tips will show again."); } }, "Show the tips again")) },

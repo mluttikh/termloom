@@ -2,8 +2,10 @@
 
 import { articleHits } from "./articleview.js";
 import { askDeprecate, askMerge, askMoveBranch, askRename, askReplace } from "./bulkview.js";
+import { showChanges } from "./changesview.js";
 import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
+import { pageKey, recentName, recentlyOpened } from "./pageview.js";
 import { E } from "./shared.js";
 import { columnHelp, exportSheet, writeXlsx } from "./sheet.js";
 import { download } from "./tableview.js";
@@ -24,7 +26,7 @@ function actions() {
   const add = (title, run, keys = "", when = true, { also = "", rare = false } = {}) => { if (when) list.push({ title, run, keys, also, rare }); };
   const form = E.editor && E.editor.file && !E.editor.onto ? E.editor.form : null; // the term form (not the table)
   const item = E.editor && E.editor.file && E.editor.onto ? E.editor.form : null;
-  const reading = !E.editor && E.pageKey && location.hash.startsWith(`#${E.pageHash(E.pageKey)}`) ? E.pageKey : null; // in Read mode
+  const reading = !E.editor && pageKey && location.hash.startsWith(`#${E.pageHash(pageKey)}`) ? pageKey : null; // in Read mode
   if (E.editor && E.editor.saveBtn && !E.editor.readOnly) add(form && form.isNew ? "Add this term" : "Save", E.saveOpen, `${MOD}S`, true, { also: "store keep commit" });
   if (reading && E.canWrite && $(".ed-page-bar .ed-btn.primary")) add("Edit this page", () => $(".ed-page-bar .ed-btn.primary").click(), "E", true, { also: "change modify form" });
   const term = form && !form.isNew ? form : reading && E.V.terms.has(reading) ? E.V.terms.get(reading) : null;
@@ -69,7 +71,7 @@ function actions() {
   add("Workspace: what needs doing", () => E.go(""), "", true, { also: "home start dashboard to do todo" });
   add("Find and filter every term, class and property", () => E.go("facets="), "", true, { also: "search facets list all query" });
   add("Rules for terms: how many of each field a term may have", () => E.go("rules"), "", true, { also: "required fields limits cardinality shapes", rare: true });
-  add("Your changes", E.showChanges, "", !!E.B, { also: "changed diff undo pending commit" });
+  add("Your changes", showChanges, "", !!E.B, { also: "changed diff undo pending commit" });
   add("Review room: proposed changes waiting for a review", () => E.go("review"), "", !!(E.B && E.B.proposals), { also: "approve pull request proposal" });
   add("Filter the tree in the sidebar", () => $("#ed-search").focus(), "", true, { also: "narrow sidebar", rare: true });
   for (const m of E.S.modules) if (m.id !== E.module) add(`Go to module ${m.title}`, () => E.go(`module=${m.id}`), "", true, { rare: true });
@@ -193,7 +195,7 @@ export function openPalette() {
       .map((m) => ({ title: m.title, sub: `module · ${(m.stageLabel || m.stage || "").toLowerCase()}`, run: () => E.go(`module=${m.id}`) })) : [];
     const saved = find ? rank(q, [...E.views].map(([p, t]) => [p, [readView(t)?.title || p], p, readView(t)?.description || ""]),
       (p) => readView(E.views.get(p))?.title || p, 3).map((x) => ({ title: readView(E.views.get(x.key))?.title || x.key, sub: "saved view", run: () => E.go(`view=${encodeURIComponent(x.key)}`) })) : [];
-    const recent = q ? [] : E.recentlyOpened().slice(0, 5).map((v) => ({ title: E.recentName(v), sub: "opened recently", run: () => E.go(E.pageHash(v)) }));
+    const recent = q ? [] : recentlyOpened().slice(0, 5).map((v) => ({ title: recentName(v), sub: "opened recently", run: () => E.go(E.pageHash(v)) }));
     const articles = find ? articleHits(q) : [];
     // Terms and classes first; a module only when its name is what was typed, else after them.
     const exact = mods.filter((m) => m.title.toLowerCase() === q);

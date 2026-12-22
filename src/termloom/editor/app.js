@@ -3,27 +3,27 @@
 // Locally (`termloom edit`) saves go to the project's files; on the website they become commits on a
 // personal branch, and "Submit for review" opens a pull request.
 
-import { articleRows, articleSection, articlesOn, describePath, drawArticleRow, fillArticleSection, isArticleFile,
-  loadStale, newArticleDialog, openArticle, openNewArticle, overlayArticle, renderArticleTodo, renderArticles,
-  setupArticles, undoGroup, writeAction } from "./articleview.js";
+import { articleRows, articlesOn, drawArticleRow, isArticleFile, loadStale, newArticleDialog, openArticle,
+  openNewArticle, overlayArticle, renderArticleTodo, renderArticles, setupArticles } from "./articleview.js";
 import { ConflictError, GitHubBackend, LocalBackend, blobSha, checkToken, moduleRequest, refusal, tokenUrl } from "./backends.js";
 import { renderBoard } from "./boardview.js";
 import { askReplace } from "./bulkview.js";
+import { showChanges } from "./changesview.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { requests, usedBy, usesOf } from "./datause.js";
 import { definitionHelp } from "./define.js";
 import { facetRows as tableRows, readView } from "./facets.js";
 import { renderFacets, saveViewDialog } from "./facetsview.js";
 import { reason } from "./find.js";
-import { BAND } from "./lens.js";
-import { lensView } from "./lensview.js";
+import { renderInspector, versionState } from "./inspectorview.js";
 import { renderMapping } from "./mappingview.js";
 import { mentionsIn } from "./mentions.js";
 import { Vocabulary, slugify } from "./model.js";
 import { KIND_NAMES, Ontology } from "./ontology.js";
-import { FIELD_WORDS, changedFields, openItem, openNewItem, renderConnectionsView, renderItemForm, renderMap,
-  renderOntoWelcome, saveItem } from "./ontologyview.js";
-import { PAGE_KINDS, entity, historyHtml, pageHtml, statusBadge, summaryHtml, usedByHtml } from "./page.js";
+import { changedFields, openItem, openNewItem, renderConnectionsView, renderItemForm, renderMap, renderOntoWelcome,
+  saveItem } from "./ontologyview.js";
+import { PAGE_KINDS, entity, summaryHtml, usedByHtml } from "./page.js";
+import { renderPage } from "./pageview.js";
 import { MOD, openPalette, shortcut, slowWay } from "./paletteview.js";
 import { readPattern } from "./patterns.js";
 import { patternSection, renderPattern } from "./patternsview.js";
@@ -36,12 +36,12 @@ import { columnHelp, exportSheet, toCsv, writeXlsx } from "./sheet.js";
 import { moduleSwitcher } from "./switcher.js";
 import { download, renderTable, sheetSection } from "./tableview.js";
 import { renderTermRules } from "./termrulesview.js";
-import { markDirty, openNew, openTerm, quickAdd, renderForm, sameJson, save, termActions } from "./termview.js";
+import { markDirty, openNew, openTerm, quickAdd, renderForm, save } from "./termview.js";
 import { VirtualList, pathsTo, treeRows } from "./tree.js";
 import { NS, compareStrings } from "./turtle.js";
-import { $, clone, day, failed, h, icon, notice, placeIcons, plainError, toast } from "./ui.js";
+import { $, day, failed, h, icon, notice, placeIcons, plainError, toast } from "./ui.js";
 import { LIMITS, injection, length } from "./usage.js";
-import { SOURCES, chips, exampleList, picker, usageRules } from "./widgets.js";
+import { SOURCES, picker } from "./widgets.js";
 import { drawInbox, drawWaiting, refreshInbox, renderInbox } from "./workspaceview.js";
 
 const TOKEN_KEY = "termloom-editor-token";
@@ -526,19 +526,6 @@ function feedbackBadge(iriValue) {
   return n ? h("span", { class: "ed-badge", title: `${n} open feedback` }, String(n)) : null;
 }
 
-// -- history ------------------------------------------------------------------------------------------
-
-/** The changes to an item's file (the inspector's History). */
-async function loadHistory(path, list) {
-  try {
-    const commits = await B.history(path);
-    if (commits.length) list.innerHTML = historyHtml(commits).replace("<h2>History</h2>", ""); // as on the website
-    else list.replaceChildren(h("p", { class: "muted small" }, "No earlier changes."));
-  } catch (err) {
-    list.replaceChildren(h("p", { class: "muted small" }, `Could not read the history. ${plainError(err)}`));
-  }
-}
-
 // -- density: Comfortable (the default) or Compact, each person's choice -----------------------------------
 
 /** Compact puts more rows on the screen where people work through many terms: the tree, the table and the
@@ -557,253 +544,6 @@ function setDensity(on) {
   tree = null; // its rows are drawn at the new height
   renderTree();
   route();
-}
-
-// -- the inspector -------------------------------------------------------------------
-
-const INSPECTOR_KEY = "termloom.editor.inspector";
-let inspectorTab = "checks";
-let proposalsCache = null; // { at, list }: the open proposals with their files, read at most every 5 minutes
-
-/** A window too narrow for the panel beside the item: it is below it (editor.css, the same width). */
-const panelBelow = () => window.matchMedia("(max-width: 1099px)").matches;
-
-/** Beside a term, class or individual: what is about it rather than part of it (its checks,
- * open feedback, proposals and history), so the page holds only the item. Closed, it is a narrow strip that
- * opens it again; open or closed is kept in this browser. Elsewhere it isn't shown. */
-function renderInspector(v, path) {
-  const box = $("#ed-inspector");
-  const show = !!v;
-  const was = !box.hidden;
-  box.hidden = !show;
-  document.body.classList.toggle("ed-has-inspector", show);
-  if (show !== was) window.dispatchEvent(new Event("resize"));
-  if (!show) return;
-  let closed = false;
-  try { closed = localStorage.getItem(INSPECTOR_KEY) === "closed"; } catch { /* private mode */ }
-  document.body.classList.toggle("ed-inspector-closed", closed);
-  const toggle = (open) => {
-    try { if (open) localStorage.removeItem(INSPECTOR_KEY); else localStorage.setItem(INSPECTOR_KEY, "closed"); } catch { /* private mode */ }
-    renderInspector(v, path);
-    box.querySelector("button")?.focus();
-  };
-  if (closed) {
-    box.replaceChildren(h("button", { type: "button", class: "ed-insp-open", "aria-expanded": "false", onclick: () => toggle(true) }, "Checks, feedback and history"));
-    return;
-  }
-  const open = (feedback && feedback.get(v)) || [];
-  const tabs = [["checks", "Checks"], ["feedback", open.length ? `Feedback (${open.length})` : "Feedback"],
-    B && B.proposals ? ["proposals", "Proposals"] : null, B && B.history && path ? ["history", "History"] : null].filter(Boolean);
-  if (!tabs.some(([k]) => k === inspectorTab)) inspectorTab = "checks";
-  const panel = h("div", { class: "ed-insp-body" });
-  box.replaceChildren(h("div", { class: "ed-insp-head" },
-    h("div", { class: "ed-tabs", role: "group", "aria-label": "Show" }, tabs.map(([k, label]) => h("button", { type: "button", class: k === inspectorTab ? "on" : "",
-      "aria-pressed": String(k === inspectorTab), onclick: () => { inspectorTab = k; renderInspector(v, path); } }, label))),
-    h("button", { type: "button", class: "ed-btn link small", "aria-expanded": "true", title: "Hide this panel", onclick: () => toggle(false) }, "Hide")), panel);
-  if (inspectorTab === "checks") inspectChecks(panel, v);
-  else if (inspectorTab === "feedback") panel.replaceChildren(...(open.length ? feedbackList(open)
-    : [h("p", {}, "No open feedback."), h("p", { class: "muted small" }, "What people ask or suggest about it on the website shows here.")]));
-  else if (inspectorTab === "proposals") inspectProposals(panel, path);
-  else { panel.replaceChildren(h("p", { class: "muted small" }, "Loading…")); loadHistory(path, panel); }
-}
-
-const SEVERITY_WORD = { error: "Error", warning: "Warning", info: "Suggestion" };
-function inspectChecks(panel, v) {
-  panel.replaceChildren(h("p", { class: "muted small" }, "Checking…"));
-  const at = V.version;
-  projectChecks().then((r) => {
-    if (!panel.isConnected || at !== V.version) return;
-    if (!r) { panel.replaceChildren(h("p", { class: "muted small" }, "The checks could not run in this browser.")); return; }
-    const rank = { error: 0, warning: 1, info: 2 };
-    const found = r.issues.filter((i) => i.focus === v).sort((a, b) => (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9));
-    panel.replaceChildren(found.length
-      ? h("ul", { class: "ed-insp-list" }, found.map((i) => h("li", {}, h("span", { class: `ed-sev ${i.severity}` }, SEVERITY_WORD[i.severity] || i.severity), " ", i.message)))
-      : h("p", {}, "No problems found."),
-    h("p", { class: "muted small" }, "What termloom validate finds in the files as they are now, with your saved changes. A problem with a field you are filling in is said beside the field."));
-  });
-}
-
-/** The open proposals that change the file at `path`, besides your own (GitHub only); read at most every 5 minutes. */
-async function proposalsTouching(path) {
-  if (!proposalsCache || Date.now() - proposalsCache.at > 5 * 60 * 1000) proposalsCache = { at: Date.now(), list: await B.proposals() };
-  return proposalsCache.list.filter((p) => p.files.includes(path) && !(B.pull && p.number === B.pull.number));
-}
-
-async function inspectProposals(panel, path) {
-  panel.replaceChildren(h("p", { class: "muted small" }, "Looking for proposals…"));
-  try {
-    const touching = await proposalsTouching(path);
-    if (!panel.isConnected) return;
-    panel.replaceChildren(touching.length
-      ? h("ul", { class: "ed-insp-list" }, touching.map((p) => h("li", {}, h("a", { href: `#review=${p.number}` }, p.title),
-        h("span", { class: "muted small" }, ` · #${p.number}${p.author ? ` by @${p.author}` : ""}${p.draft ? " · draft" : ""}`))))
-      : h("p", {}, "No open proposal changes it."),
-    h("p", { class: "muted small" }, "Proposed changes to its file that wait for a review. The Review room shows them in full."));
-  } catch (err) {
-    proposalsCache = null;
-    if (panel.isConnected) panel.replaceChildren(h("p", { class: "muted small" }, `Could not read the proposals. ${plainError(err)}`));
-  }
-}
-
-/** Whether the open term has changes, and where they are, for the version pill: [class, words, what they mean]. */
-function versionState(form, path) {
-  if (form.isNew) return ["changed", "New", "Not saved yet: it is added when you save."];
-  const now = changed.get(path);
-  const local = B && B.kind === "local";
-  if (now) {
-    const what = now === "added" ? "New" : "Changed";
-    if (local) return [now === "added" ? "added" : "changed", `${what}, not committed`, "Saved in the project's files on this computer; commit and push them with Git to publish them."];
-    if (B.pull) return ["proposal", `${what} · in review`, `Part of your proposal #${B.pull.number}, which waits for a maintainer. The website shows the published version until it is accepted.`];
-    return [now === "added" ? "added" : "changed", `${what} in your changes`, "Saved in your changes, which nobody sees until you submit them. The website shows the published version."];
-  }
-  return ["", local ? "As committed" : "Published", local ? "As in the project's last Git commit." : "As on the website."];
-}
-
-/** The status in a form's head, as the website shows it; it follows the Status field (updateFormState). */
-function statusMark(form) {
-  editor.statusMarkEl = h("span", { class: "ed-status-mark" });
-  drawStatusMark(form);
-  return editor.statusMarkEl;
-}
-
-function drawStatusMark(form) {
-  const el = editor.statusMarkEl;
-  if (!el || el.dataset.status === form.status) return;
-  el.dataset.status = form.status || "";
-  el.innerHTML = form.status ? statusBadge(form.status) : "";
-}
-
-/** The head of a term's form, which stays in view as you scroll: its name, its status, the version pill,
- * the module with its steward and the term's experts, and the open proposals of others that change it. */
-function termHead(form, name, moduleTitle, view) {
-  const title = h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id);
-  const [tone, words, means] = versionState(form, editor.file.path);
-  const steward = moduleOf(form.module).steward;
-  const experts = (form.experts || []).filter(Boolean);
-  const pending = h("span", { class: "ed-pending" });
-  if (!form.isNew && B && B.proposals) {
-    proposalsTouching(editor.file.path).then((list) => {
-      if (!list.length || !pending.isConnected) return;
-      pending.replaceChildren(h("button", { type: "button", class: "ed-btn small", title: list.map((p) => `#${p.number} ${p.title}`).join("\n"),
-        onclick: () => { inspectorTab = "proposals"; try { localStorage.removeItem(INSPECTOR_KEY); } catch { /* private mode */ } renderInspector(form.iri, editor.file.path); if (panelBelow()) $("#ed-inspector").scrollIntoView({ block: "nearest" }); } },
-      `Pending changes (${list.length})`));
-    }).catch(() => {});
-  }
-  editor.pillEl = h("span", { class: `badge ed-version ${tone}`, title: means }, words);
-  const compare = form.isNew ? null : h("button", { type: "button", class: "ed-btn small ed-show-changes", "aria-pressed": String(showingChanges()),
-    title: "Mark what differs from the published version, with what it was", onclick: (e) => {
-      const on = !showingChanges();
-      try { if (on) localStorage.setItem(CHANGES_KEY, "on"); else localStorage.removeItem(CHANGES_KEY); } catch { /* private mode */ }
-      e.currentTarget.setAttribute("aria-pressed", String(on));
-      markChanges();
-    } }, "Show changes");
-  editor.changesLine = h("p", { class: "ed-changes-line small", "aria-live": "polite", hidden: true });
-  return [h("div", { class: "ed-form-head" },
-    kindLine("term"),
-    h("div", { class: "ed-form-title" }, title, statusMark(form), editor.pillEl, pending, h("span", { class: "ed-spacer" }), compare),
-    h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [
-      h("a", { href: `#module=${form.module}` }, moduleTitle),
-      steward ? ` · steward ${steward}` : "", experts.length ? ` · ${experts.length === 1 ? "expert" : "experts"} ${experts.join(", ")}` : "",
-      " · ", readLink(form.iri), view ? " · " : "", view]),
-    editor.changesLine)];
-}
-
-// -- Show changes: what differs from the published version, marked at each field --------------------------
-
-const CHANGES_KEY = "termloom.editor.showChanges";
-const showingChanges = () => { try { return localStorage.getItem(CHANGES_KEY) === "on"; } catch { return false; } };
-/** The form's fields that Show changes compares: [form key, the field's data-field, by language]. */
-const CHANGE_FIELDS = [["labels", "label", true], ["synonyms", "synonyms", true], ["searchNames", "searchNames", true],
-  ["definitions", "definition", true], ["sources", "sources"], ["scopeNotes", "scope", true], ["usage", "usage", true],
-  ["examples", "examples", true], ["history", "history", true], ["notes", "notes", true], ["editorial", "editorial", true],
-  ["codes", "codes"], ["module", "module"], ["broader", "broader"], ["related", "related"], ["links", "links"],
-  ["status", "status"], ["replacedBy", "replacedBy"], ["experts", "experts"]];
-
-/** The published version of the open term, as a form: from the official file when the term's file is among
- * your changes (null when the term is new in them), else the form as it was opened. */
-async function publishedForm() {
-  const { form, file } = editor;
-  if (!B || !changed.has(file.path)) return editor.original;
-  await changesNow();
-  const was = beforeCache && beforeCache.was;
-  const t = was && was.V.terms.get(form.iri);
-  return t ? was.V.toForm(form.iri, was.V.files.get(t.path).triples, t.module) : null;
-}
-
-/** A value of the form in words, for "Before: …". */
-function sayValue(x) {
-  if (x === undefined || x === null || x === "" || (Array.isArray(x) && !x.length)) return "";
-  if (Array.isArray(x)) return x.map(sayValue).filter(Boolean).join("; ");
-  if (typeof x === "object") return x.code !== undefined ? `${x.code}${x.system ? ` (${V.systemName(x.system)})` : ""}` : x.url || x.value || "";
-  if (V.terms.has(x)) return V.label(x);
-  return /^https?:/.test(x) && O.items.has(x) ? O.name(x) : String(x);
-}
-
-/** Marks each field that differs from the published version (saved or not), with what it was; a folded section
- * that holds one says so. Turned on and off with Show changes; kept up to date while you type. */
-let changesBase = null; // { iri, path, form }: what Show changes compares with
-async function markChanges() {
-  const formEl = $(".ed-form");
-  if (!editor || editor.onto || !formEl || !editor.changesLine) return;
-  formEl.querySelectorAll(".ed-was").forEach((x) => x.remove());
-  formEl.querySelectorAll(".ed-changed").forEach((x) => x.classList.remove("ed-changed"));
-  formEl.querySelectorAll(".ed-changed-mark").forEach((x) => x.remove());
-  const line = editor.changesLine;
-  if (!showingChanges()) { line.hidden = true; return; }
-  const { form } = editor;
-  if (!changesBase || changesBase.iri !== form.iri || changesBase.path !== editor.file.path || changesBase.version !== V.version) {
-    line.hidden = false;
-    line.textContent = "Comparing with the published version…";
-    try {
-      changesBase = { iri: form.iri, path: editor.file.path, version: V.version, form: await publishedForm() };
-    } catch (err) {
-      line.textContent = `Could not read the published version. ${plainError(err)}`;
-      return;
-    }
-    if (editor.form !== form) return; // another term meanwhile
-  }
-  const base = changesBase.form;
-  line.hidden = false;
-  if (!base) { line.textContent = "New in your changes: all of it is new."; return; }
-  const lang = S.defaultLanguage;
-  const pick = (f, key, byLang) => (byLang ? (f[key] || {})[lang] : f[key]);
-  const empty = (x) => x === undefined || x === null || x === "" || (Array.isArray(x) && !x.length);
-  const differ = (a, b) => (empty(a) && empty(b) ? false : sameJson(a) !== sameJson(b));
-  const found = [];
-  for (const [key, at, byLang] of CHANGE_FIELDS) {
-    const before = pick(base, key, byLang), now = pick(form, key, byLang);
-    if (!differ(before, now)) continue;
-    const el = formEl.querySelector(`[data-field="${at}"]`);
-    const name = el ? (el.querySelector(":scope > span")?.textContent || at).replace(/required$/, "").trim() : FIELD_WORDS[key] || key;
-    found.push(el ? [name, el] : name);
-    if (!el) continue;
-    el.classList.add("ed-changed");
-    const was = key === "status" ? (before ? before[0].toUpperCase() + before.slice(1) : "") : key === "module" ? moduleTitle(before) : sayValue(before);
-    el.append(h("p", { class: "ed-was" }, h("span", { class: "ed-was-word" }, "Before: "), was || h("em", {}, "empty")));
-    const fold = el.closest("details");
-    if (fold && !fold.querySelector(":scope > summary .ed-changed-mark")) fold.querySelector(":scope > summary").append(h("span", { class: "badge changed ed-changed-mark" }, "Changed"));
-  }
-  // Texts in the other languages: marked at their section.
-  const otherLang = CHANGE_FIELDS.filter(([, , byLang]) => byLang).some(([key]) =>
-    Object.keys({ ...(base[key] || {}), ...(form[key] || {}) }).some((l) => l !== lang && differ((base[key] || {})[l], (form[key] || {})[l])));
-  if (otherLang) {
-    found.push("other languages");
-    const head = [...formEl.querySelectorAll(".ed-section > h2, .ed-section > summary > h2")].find((x) => x.textContent === "Other languages");
-    if (head) head.after(h("span", { class: "badge changed ed-changed-mark" }, "Changed"));
-  }
-  const go = (el) => (e) => {
-    e.preventDefault();
-    const fold = el.closest("details"); if (fold) fold.open = true;
-    el.scrollIntoView({ block: "center" });
-    el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
-  };
-  // Only when it says something else: redrawn while a link in it is being clicked, the click would be lost.
-  const key = JSON.stringify(found.map((x) => (Array.isArray(x) ? x[0] : x)));
-  if (line.dataset.said === key) return; // the fields stay while the form is open; a new form has a new line
-  line.dataset.said = key;
-  line.replaceChildren(...(found.length ? ["Changed since it was published: ",
-    ...found.flatMap((x, i) => [i ? ", " : "", Array.isArray(x) ? h("a", { href: "#", onclick: go(x[1]) }, x[0]) : x]), "."]
-    : ["Nothing changed: it is as published."]));
 }
 
 // -- routing ----------------------------------------------------------------------------------------
@@ -1023,18 +763,6 @@ function route() {
 // -- Read mode: the entity page, as on the website ---------------------------------------------------
 
 const MODE_KEY = "termloom.editor.mode";
-
-/** The terms, classes and individuals opened last (at most 8, newest first), kept in this browser per
- * vocabulary: the Workspace and the palette offer them, to go back to without searching. */
-const RECENT = 8;
-const recentKey = () => `termloom.editor.recent.${S.baseIri}`;
-function recentlyOpened() {
-  try { return (JSON.parse(localStorage.getItem(recentKey())) || []).filter((v) => V.terms.has(v) || O.items.has(v)); } catch { return []; }
-}
-function remember(v) {
-  try { localStorage.setItem(recentKey(), JSON.stringify([v, ...recentlyOpened().filter((x) => x !== v)].slice(0, RECENT))); } catch { /* private mode */ }
-}
-const recentName = (v) => (V.terms.has(v) ? V.label(v) : O.name(v));
 /** Read or Edit: as the address says (&read, &edit), else as the person last chose (Read at first). Viewers
  * who can't change anything always read. */
 function modeOf(params) {
@@ -1051,146 +779,7 @@ function pageHash(v) {
   return item ? `${item.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(item.id)}` : "";
 }
 
-/** Read mode: the entity page (page.js), as the website shows it, built from the files as they are now,
- * with this editor's own additions: Edit, the open feedback and the history of the file. */
-function renderPage(v) {
-  editor = null;
-  pageKey = v;
-  remember(v);
-  renderTree();
-  const d = entity(V, O, v, { provenance, editorial: true }); // editors read their notes here; the website doesn't show them
-  const kind = d.kind;
-  const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : kind === "group" ? V.groups.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
-  const article = h("div", { class: "ed-page" });
-  article.innerHTML = pageHtml(d, {
-    ...pageCtx(),
-    moduleHref: (m) => `#${kind === "term" || kind === "group" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
-    history: null, file: d.path, source: V.files.get(d.path)?.text || "",
-    slots: { connections: '<div class="lens-slot"></div>' },
-    articles: articleSection(v),
-  });
-  fillArticleSection(article, v, { editable });
-  const slot = article.querySelector(".lens-slot");
-  const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, context: true, band: BAND, ...pictureSaving() });
-  if (lens && picturesOnRequest()) slot.replaceWith(h("button", { class: "ed-btn small", type: "button", onclick: (e) => e.currentTarget.replaceWith(lens) }, "Show the picture"));
-  else if (lens) slot.replaceWith(lens);
-  else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
-  for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
-  const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : kind === "group" ? "g" : "o"}/${encodeURIComponent(d.id)}.html`;
-  const bar = h("div", { class: "ed-page-bar" },
-    editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: (e) => { slowWay(e, "edit"); go(`${pageHash(v)}&edit`); } }, icon("pencil"), "Edit") : null,
-    moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))]
-      : kind === "group" ? [editable ? { label: "Delete group…", run: () => askDeleteGroup(v) } : null, { label: "Copy link", run: copyLink }]
-      : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
-    h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website", icon("external-link", { end: true })),
-    !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);
-  const crumbs = article.querySelector(".crumbs");
-  if (crumbs) { bar.prepend(crumbs); bar.classList.add("ed-page-head"); } // where you are, then the actions
-  $("#ed-content").replaceChildren(bar, article);
-  renderInspector(v, d.path);
-  if (kind === "term" && editable && B) sectionPencils(article, v);
-}
-
 // -- editing one part of a term from Read mode --------------------------------------------
-
-/** The parts of a term's page that a pencil edits in place: where it is on the page, its name, and its fields. */
-const PAGE_PARTS = [
-  { at: ".card-top", name: "the name and definition", fields: (form, lang) => [
-    inlineText(form, "labels", lang, "Name"), inlineText(form, "definitions", lang, "Definition", { long: true }),
-    h("div", { class: "ed-field" }, h("span", {}, "Other names"), chips(form, lang, false))] },
-  { at: "section.usage", name: "how to use it", fields: (form, lang) => [
-    inlineText(form, "scopeNotes", lang, "Scope", { long: true, rows: 2 }),
-    h("div", { class: "ed-field" }, h("span", {}, "Usage rules"), usageRules(form, lang, false))] },
-  { at: "section.examples", name: "the examples", fields: (form, lang) => [
-    h("div", { class: "ed-field" }, h("span", {}, "Examples"), exampleList(form, lang, false))] },
-];
-
-function inlineText(form, key, lang, label, { long = false, rows = 3 } = {}) {
-  const props = { class: "ed-input", value: form[key][lang] || "", name: `${key}-${lang}`, oninput: (e) => { form[key][lang] = e.target.value; markDirty(); } };
-  return h("label", { class: "ed-field" }, h("span", {}, label), long ? h("textarea", { ...props, rows }, form[key][lang] || "") : h("input", props));
-}
-
-/** A pencil on each part of the page that can be edited in place. */
-function sectionPencils(article, v) {
-  for (const part of PAGE_PARTS) {
-    const el = article.querySelector(part.at);
-    if (!el) continue;
-    const head = el.querySelector(":scope > h2");
-    const pencil = h("button", { type: "button", class: "ed-btn small ed-pencil", "aria-label": `Edit ${part.name}`, title: `Edit ${part.name} here`,
-      onclick: () => editPart(v, part, el) }, icon("pencil"), "Edit");
-    if (head) head.append(pencil); else el.prepend(pencil);
-  }
-}
-
-/** One part of the page as a small form in its place, with Save and Cancel beside it: a quick change without
- * opening the whole form. Saved, the page shows it again, where you were. */
-async function editPart(v, part, el) {
-  if (isDirty()) return saveFirst();
-  const t = V.terms.get(v);
-  let file;
-  try {
-    const live = await B.read(t.path);
-    if (live && live.text !== V.files.get(t.path)?.text) V.setFile(t.path, live.text);
-    const parsed = V.files.get(t.path);
-    file = { path: t.path, sha: live ? live.sha : null, text: parsed.text, prefixes: parsed.prefixes, triples: parsed.triples, error: parsed.error };
-  } catch (e) {
-    return failed("Could not load the term", e);
-  }
-  if (file.error) return toast(`This term's file can't be changed here: ${file.error}`);
-  const lang = S.defaultLanguage;
-  const form = V.toForm(v, file.triples, t.module);
-  const saveBtn = h("button", { type: "button", class: "ed-btn primary" }, "Save");
-  const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
-  const back = () => { editor = null; renderPage(v); };
-  editor = { form, original: clone(form), file, id: t.id, dirty: false, readOnly: false, inline: true, saveBtn,
-    save: () => saveInline(problems, back) };
-  saveBtn.addEventListener("click", () => editor.save());
-  const box = h("form", { class: "ed-part-edit", "aria-label": `Edit ${part.name}`, onsubmit: (e) => { e.preventDefault(); editor.save(); },
-    onkeydown: (e) => { if (e.key === "Escape" && !e.defaultPrevented && !e.target.closest(".ed-suggest")) { e.preventDefault(); cancel(); } } },
-    h("p", { class: "ed-part-edit-head" }, `Editing ${part.name}`), ...part.fields(form, lang), problems,
-    h("div", { class: "ed-part-edit-actions" }, saveBtn, h("button", { type: "button", class: "ed-btn", onclick: () => cancel() }, "Cancel"),
-      h("a", { href: `#${pageHash(v)}&edit`, class: "small" }, "All fields")));
-  const cancel = () => { if (editor) editor.dirty = false; back(); };
-  const keep = el.querySelector(":scope > .crumbs, :scope > .kind");
-  el.replaceChildren(...(keep ? [keep] : []), box);
-  box.querySelector("input, textarea")?.focus();
-}
-
-/** Saves the part edited in place (editPart): the checks first, then only the term's file. */
-async function saveInline(problemsEl, back) {
-  if (!editor || !editor.inline || editor.saving) return;
-  const { form } = editor;
-  if (!editor.dirty) { toast("Nothing to save: nothing was changed."); return back(); }
-  const errors = V.check(form, editor.id).filter((p) => p.level === "error");
-  problemsEl.replaceChildren(...errors.map((p) => h("li", { class: "error" }, p.message)));
-  if (errors.length) return;
-  const name = form.labels[S.defaultLanguage] || editor.id;
-  const changes = V.fileChanges(V.terms.get(form.iri), editor.file, { ...form });
-  if (changes.length === 1 && changes[0].text === editor.file.text) { editor.dirty = false; toast("Nothing to save: nothing was changed."); return back(); }
-  const what = Vocabulary.describe(editor.original, form);
-  editor.saving = true;
-  editor.saveBtn.disabled = true;
-  saveStatus("Saving…");
-  const y = scrollY;
-  try {
-    await B.commit(changes, `Change ${what || "details"} of "${name}"`, []);
-    for (const c of changes) V.setFile(c.path, c.text);
-    editor.dirty = false;
-    await refreshChanges();
-    savedAt.set(form.iri, new Date());
-    saveStatus(savedNote(form.iri));
-    toast(`Saved "${name}".`);
-    reportChecks(changes.map((c) => c.path));
-    back();
-    scrollTo(0, y);
-  } catch (e) {
-    editor.saving = false;
-    editor.saveBtn.disabled = false;
-    saveStatus("");
-    if (e instanceof ConflictError) { notice(e.message, true); editor.dirty = false; return back(); }
-    failed("Could not save", e);
-  }
-}
 /** A "More actions" menu: the actions not needed every time, out of the way, with the one that destroys
  * something set apart at the end. items: [{label, run, danger}] (null entries are left out). */
 function moreMenu(items) {
@@ -1209,7 +798,6 @@ function moreMenu(items) {
 
 /** An action on a term chosen in Read mode that needs its form (merge, deprecate…): open the form, then run it. */
 let pendingAction = null;
-let pageKey = null; // the entity Read mode showed last (renderPage), for the palette's actions on it
 function inForm(v, run) {
   return () => { pendingAction = run; go(`${pageHash(v)}&edit`); };
 }
@@ -2288,205 +1876,25 @@ function pictureSaving(path = null) {
   };
 }
 
-// -- changes and review ------------------------------------------------------------------------------
-
-async function showChanges() {
-  if (!B) return go("signin");
-  const dlg = $("#ed-dialog");
-  await refreshChanges();
-  const byPath = new Map([...V.terms.values(), ...O.items.values()].map((t) => [t.path, t]));
-  const labelOf = (t) => (V.terms.has(t.iri) ? V.label(t.iri) : O.name(t.iri));
-  const hrefOf = (t) => (V.terms.has(t.iri) ? `#term=${encodeURIComponent(t.id)}` : itemHref(t.iri));
-  const fileId = (p) => (isViewPath(p) ? `view "${readView(views.get(p) || "")?.title || p}"` : describePath(p) ? describePath(p).label : p.split("/").pop().replace(/\.ttl$/, ""));
-  const isRemoved = (st) => st === "removed" || st === "deleted";
-  // A moved term: its old file is removed and a file with the same name was added in another module.
-  const movedFrom = new Map();
-  for (const [path, st] of changed) {
-    const t = byPath.get(path);
-    if (t && !isRemoved(st)) {
-      const old = [...changed].find(([p, s]) => isRemoved(s) && p !== path && fileId(p) === t.id);
-      if (old) movedFrom.set(path, old[0]);
-    }
-  }
-  const hidden = new Set(movedFrom.values());
-  // Before submitting (on GitHub): what changed in each, with Change beside it (GOV.UK's check
-  // your answers).
-  const checking = splitSave() && changed.size > 0;
-  const items = [...changed.entries()].filter(([path]) => !hidden.has(path)).map(([path, st]) => {
-    const t = byPath.get(path);
-    const label = t ? labelOf(t) : fileId(path);
-    const from = movedFrom.has(path) ? V.moduleOfPath(movedFrom.get(path)) : null;
-    const kind = from ? `moved from ${from.title}` : st === "added" || st === "untracked" ? "new" : isRemoved(st) ? "deleted" : "changed";
-    const undoBtn = canWrite ? h("button", { class: "ed-btn link", type: "button", title: "Put back the official version",
-      onclick: async () => { undoBtn.disabled = true; await undo(path); } }, "Undo") : null;
-    const other = !t && describePath(path);
-    return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : other && other.href ? h("a", { href: other.href, onclick: () => dlg.close() }, label) : h("span", {}, label),
-      h("span", { class: "muted small" }, ` · ${kind}`),
-      checking && t && !isRemoved(st) ? h("a", { class: "small ed-change-link", href: `${hrefOf(t)}&edit`, onclick: () => dlg.close(), "aria-label": `Change ${label}` }, "Change") : null,
-      undoBtn,
-      checking && t && kind === "changed" ? h("small", { class: "ed-change-what muted", dataset: { path } }) : null);
-  });
-  const close = h("button", { class: "ed-btn", type: "button", onclick: () => dlg.close() }, "Close");
-  const parts = [h("h2", {}, checking ? "Check your changes" : "Your changes"),
-    checking ? h("p", { class: "small muted" }, "What you changed, before you submit it. Change opens it; Undo puts back the published version.") : null,
-    items.length ? h("ul", { class: "ed-changes" }, items) : h("p", { class: "muted" }, "No changes yet.")];
-  if (B.kind === "local") {
-    parts.push(h("p", { class: "small muted" }, "These changes are in your project folder. Commit them with Git and open a pull request, as usual."));
-    parts.push(h("div", { class: "ed-actions" }, close));
-  } else if (B.pull) {
-    const preview = S.siteUrl ? `${S.siteUrl}preview/pr-${B.pull.number}/` : "";
-    parts.push(h("p", {}, "In review: ", h("a", { href: B.pull.url, target: "_blank", rel: "noopener" }, `${B.pull.title} (#${B.pull.number})`), ". New changes you save are added to it."));
-    if (preview) {
-      const changesPage = `${preview}changes.html`;
-      const message = `Could you look at the changes I proposed to ${S.title}? Each one has a "Looks good" and a "Needs a change" button; no account needed.\n${changesPage}`;
-      const copy = h("button", { class: "ed-btn", type: "button", onclick: async () => {
-        try { await navigator.clipboard.writeText(message); toast("Copied. Paste it in an email or chat."); } catch (e) { toast("Select the text and copy it."); }
-      } }, "Copy message");
-      parts.push(h("p", {}, h("a", { href: preview, target: "_blank", rel: "noopener" }, "Preview website"), h("span", { class: "muted small" }, " (ready a few minutes after each change)")),
-        h("h3", {}, "Ask experts to review"),
-        h("p", { class: "small" }, "Send people who know the subject the page with your changes. They can say what they think without a GitHub account; their answers appear on the review."),
-        h("textarea", { class: "ed-input", rows: 3, readonly: true, "aria-label": "Message to send" }, message),
-        h("div", { class: "ed-actions-inline" }, copy, h("a", { class: "ed-btn", href: changesPage, target: "_blank", rel: "noopener" }, "Open the page")));
-    }
-    parts.push(h("div", { class: "ed-actions" }, close));
-  } else if (items.length) {
-    const modules = [...new Set([...changed.keys()].map((p) => V.moduleOfPath(p)?.title).filter(Boolean))];
-    const title = h("input", { class: "ed-input", value: `Changes to ${modules.join(" and ") || "the vocabulary"}` });
-    const body = h("textarea", { class: "ed-input", rows: 4, placeholder: "Why these changes? Sources, examples or discussions help the reviewers." });
-    // Open feedback about what changed: ticked ones are closed when the changes are accepted.
-    const answered = [];
-    for (const path of changed.keys()) {
-      const t = byPath.get(path);
-      for (const f of (t && feedback && feedback.get(t.iri)) || []) {
-        if (answered.some((a) => a.f.number === f.number)) continue;
-        answered.push({ f, box: h("input", { type: "checkbox", checked: true }) });
-      }
-    }
-    const submit = h("button", { class: "ed-btn primary", type: "button", onclick: async () => {
-      submit.disabled = true;
-      submit.textContent = "Submitting…";
-      try {
-        const list = [...changed.entries()].map(([path, st]) => {
-          const t = byPath.get(path);
-          const other = describePath(path);
-          const what = t ? `**${labelOf(t)}** (\`${path}\`)` : other ? `${other.label} (\`${path}\`)` : `\`${path}\``;
-          return `- ${st === "added" ? "New" : isRemoved(st) ? "Deleted" : "Changed"}: ${what}`;
-        }).join("\n");
-        const closes = answered.filter((a) => a.box.checked).map((a) => `Closes #${a.f.number}`).join("\n");
-        await B.submit(title.value.trim() || "Vocabulary changes",
-          `${body.value.trim() ? body.value.trim() + "\n\n" : ""}${list}\n\n${closes ? closes + "\n\n" : ""}_Made with the termloom editor. The checks and a preview website follow in a few minutes._`);
-        saveStatus("");
-        await refreshChanges();
-        showChanges();
-      } catch (e) {
-        saveStatus("");
-        submit.disabled = false;
-        submit.textContent = "Submit for review";
-        failed("Could not submit", e);
-      }
-    } }, "Submit for review");
-    parts.push(h("p", { class: "small" }, "When you're done, submit your changes. The maintainers review them, and the checks and a preview website show what changes."),
-      checking ? h("p", { class: "ed-not-published" }, h("strong", {}, "Nothing is published until a maintainer approves it."),
-        " Until then you can change or undo anything here, and the website shows the published version.") : null,
-      h("label", { class: "ed-field" }, h("span", {}, "Title"), title),
-      h("label", { class: "ed-field" }, h("span", {}, "Description"), h("span", { class: "ed-hint" }, "Optional."), body),
-      answered.length ? h("fieldset", { class: "ed-field ed-answers" }, h("legend", {}, "This answers feedback"),
-        h("span", { class: "ed-hint" }, "Ticked feedback is closed when your changes are accepted, and the sender is told."),
-        answered.map(({ f, box }) => h("label", { class: "ed-check" }, box, ` #${f.number} ${f.title}`))) : null,
-      h("div", { class: "ed-actions" }, submit, close));
-  } else parts.push(h("div", { class: "ed-actions" }, close));
-  dlg.replaceChildren(...parts.filter(Boolean)); // a part left out is null, not the word
-  if (!dlg.open) dlg.showModal();
-  if (checking) changeWords(dlg);
-}
-
-/** In Check your changes: which fields of each changed term or class differ from the published version. */
-async function changeWords(dlg) {
-  const slots = [...dlg.querySelectorAll(".ed-change-what")];
-  if (!slots.length) return;
-  try {
-    await changesNow();
-  } catch { return; }
-  const was = beforeCache && beforeCache.was;
-  if (!was || !dlg.open) return;
-  for (const slot of slots) {
-    const path = slot.dataset.path;
-    const t = [...V.terms.values(), ...O.items.values()].find((x) => x.path === path);
-    if (!t) continue;
-    let words = "";
-    if (V.terms.has(t.iri) && was.V.terms.has(t.iri)) {
-      const b = was.V.terms.get(t.iri);
-      words = Vocabulary.describe(was.V.toForm(t.iri, was.V.files.get(b.path).triples, b.module), V.toForm(t.iri, V.files.get(path).triples, t.module));
-    } else if (O.items.has(t.iri) && was.O.items.has(t.iri)) {
-      const b = was.O.items.get(t.iri);
-      words = changedFields(was.O.toForm(t.iri, was.V.files.get(b.path).triples, b.module), O.toForm(t.iri, V.files.get(path).triples, t.module)).join(", ");
-    }
-    slot.textContent = words ? `Changed: ${words}` : "";
-  }
-}
-
-/** Put back the official version of a changed file, and of the other changed files with the same terms
- * (a moved term is in two: its old file and its new one), in one commit. */
-async function undo(path) {
-  try {
-    const files = new Map();
-    const load = async (p) => {
-      if (!files.has(p)) {
-        const [original, live] = await Promise.all([B.original(p), B.read(p)]);
-        files.set(p, { official: original ? (original.base64 !== undefined ? original : original.text) : null, live });
-      }
-      return files.get(p);
-    };
-    const termsOf = (f) => [...V.termsIn(f.official), ...V.termsIn(f.live && f.live.text)];
-    const article = isArticleFile(path); // an article: it and the pictures only it shows
-    const view = isViewPath(path) || article; // a saved view: only its own file
-    const described = article ? describePath(path).label : "";
-    const terms = new Set(view ? [] : termsOf(await load(path)));
-    const paths = article ? undoGroup(path, [...changed.keys()]) : [path];
-    for (const p of paths) await load(p);
-    for (const p of view ? [] : changed.keys()) {
-      if (p !== path && p.endsWith(".ttl") && termsOf(await load(p)).some((x) => terms.has(x))) paths.push(p);
-    }
-    const changes = paths.map((p) => {
-      const f = files.get(p), sha = f.live ? f.live.sha : null;
-      return f.official && f.official.base64 !== undefined ? { path: p, base64: f.official.base64, sha } : { path: p, text: f.official ? f.official.text ?? f.official : null, sha };
-    }).filter((c) => c.text !== null || c.base64 || c.sha !== null);
-    const viewTitle = isViewPath(path) ? readView(files.get(path).live?.text || files.get(path).official || "")?.title : "";
-    const names = article ? `the ${described}` : view ? `the view "${viewTitle || path}"` : [...terms].map((x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x.split(/[/#]/).pop())).join(", ") || path;
-    if (changes.length) await B.commit(changes, `Undo changes to ${names}`);
-    for (const c of changes) {
-      if (isViewPath(c.path)) c.text === null ? views.delete(c.path) : views.set(c.path, c.text);
-      else if (isArticleFile(c.path)) overlayArticle(c.path, c.base64 ? "" : c.text);
-      else V.setFile(c.path, c.text);
-    }
-    await refreshChanges();
-    if (article) loadStale(); // "Still correct" undone: the mark may be back
-    toast(`Undid the changes to ${names}.`);
-    showChanges();
-    if (!isDirty()) route();
-  } catch (e) {
-    failed("Could not undo", e);
-    showChanges();
-  }
-}
-
 // What the other files' screens use of this one, as E.<name> (shared.js): its functions, and its state as it is now.
 share({
   get B() { return B; },
+  get beforeCache() { return beforeCache; },
   get canWrite() { return canWrite; },
   get changed() { return changed; },
   get checksRun() { return checksRun; },
   get dataUse() { return dataUse; },
   get editor() { return editor; }, set editor(x) { editor = x; },
+  get feedback() { return feedback; },
   get feedbackAll() { return feedbackAll; },
   get groupSeed() { return groupSeed; }, set groupSeed(x) { groupSeed = x; },
   get justAdded() { return justAdded; }, set justAdded(x) { justAdded = x; },
   get lastHash() { return lastHash; }, set lastHash(x) { lastHash = x; },
   get module() { return module; },
   get O() { return O; },
-  get pageKey() { return pageKey; },
   get patterns() { return patterns; },
   get pendingAction() { return pendingAction; }, set pendingAction(x) { pendingAction = x; },
+  get provenance() { return provenance; },
   get rulesInfo() { return rulesInfo; },
   get S() { return S; },
   get SHP() { return SHP; },
@@ -2495,16 +1903,15 @@ share({
   get testCards() { return testCards; },
   get V() { return V; },
   get views() { return views; },
-  addHelp, assistBox, atStage, breadcrumbs, busy, canAddModule, cantCheck, CHANGES_KEY, changesNow, closeButton,
-  commitAll, compact, copyLink, currentRows, dataRequests, dataVerdict, dialog, DOCS, drawStatusMark, essentials,
-  ESSENTIALS_HIDES, facetHash, feedbackBadge, findGroups, foldSections, formTurtle, fullOnly, go, hasOntology,
-  helpLink, HOW_MANY, howManyField, inForm, INSPECTOR_KEY, isDirty, itemHref, kindLine, langName, listOf,
-  liveSummary, loadRules, markChanges, mayChange, moduleHead, moduleOf, moduleTitle, moreMenu, newModuleDialog,
-  NOTHING_TO_SAVE, nothingToSave, pageCtx, pageHash, panelBelow, PICTURES_KEY, pictureSaving, picturesOnRequest,
-  plural, projectChecks, readLink, recentlyOpened, recentName, refreshChanges, remember, removedOf,
-  renderInspector, renderMessage, renderTree, reportChecks, route, SAVE_KEY, saveButtons, savedAt, savedNote,
-  saveFirst, saveOpen, saveStatus, saveThen, scheduleLive, setDensity, setModule, setView, shapeFiles, showChanges,
-  showingChanges, statusMark, submitAfter, termHead, termUrl, usedBySection, viewSwitch, what, whatsHidden,
+  addHelp, askDeleteGroup, assistBox, atStage, breadcrumbs, busy, canAddModule, cantCheck, changesNow, closeButton,
+  commitAll, compact, copyLink, currentRows, dataRequests, dataVerdict, dialog, DOCS, essentials, ESSENTIALS_HIDES,
+  facetHash, feedbackBadge, feedbackList, findGroups, foldSections, formTurtle, fullOnly, go, hasOntology,
+  helpLink, HOW_MANY, howManyField, inForm, isDirty, isViewPath, itemHref, kindLine, langName, listOf, liveSummary,
+  loadRules, mayChange, moduleHead, moduleOf, moduleTitle, moreMenu, newModuleDialog, NOTHING_TO_SAVE,
+  nothingToSave, pageCtx, pageHash, PICTURES_KEY, pictureSaving, picturesOnRequest, plural, projectChecks,
+  readLink, refreshChanges, removedOf, renderMessage, renderTree, reportChecks, route, SAVE_KEY, saveButtons,
+  savedAt, savedNote, saveFirst, saveOpen, saveStatus, saveThen, scheduleLive, setDensity, setModule, setView,
+  shapeFiles, splitSave, submitAfter, termUrl, usedBySection, viewSwitch, what, whatsHidden,
 });
 
 main().catch((e) => {

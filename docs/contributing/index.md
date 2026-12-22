@@ -233,6 +233,20 @@ alone without WebGL. Measured at 20,000 terms: 120 frames a second (111 with all
 screen), 64 with the 2D canvas. `tests/js/map.test.mjs` tests it; its budget in `tests/js/perf.test.mjs`
 is 150 ms (about 40 ms at 20,000 terms).
 
+### The editor's files
+
+`editor/app.js` starts the editor and holds its state (the vocabulary, the backend, the open form, what changed),
+the addresses, the sidebar and a module's page. Each screen is a file of its own, called after it: `termview.js`
+(a term's form), `ontologyview.js`, `reviewroomview.js`, `workspaceview.js`, `tableview.js` and so on. What a
+screen shows is worked out in files without a page, which the engine and the tests can run too, such as
+`reviewroom.js`, `inbox.js` and `facets.js`.
+
+A screen imports other files as usual, but not `app.js`: that is the page's script, and importing it would start a
+second editor. What it needs of `app.js` it reads from `E` (`shared.js`), as in `E.V` or `E.go("workspace")`, and
+`app.js` lists those names once, in `share({…})` at its end. State is listed with a getter, so a screen sees it as it
+is now. `tests/test_editor_access.py` checks that the list and the screens agree. A new file also goes in
+`EDITOR_FILES` in `editing.py`.
+
 ### Lens: the Connections picture
 
 `editor/lens.js` draws an entity's neighbourhood, for the website and the editor alike, without the DOM:

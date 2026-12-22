@@ -5,15 +5,16 @@ import { articleTodo, staleKnown } from "./articleview.js";
 import { queues } from "./facets.js";
 import { drawSavedViews } from "./facetsview.js";
 import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
+import { recentName, recentlyOpened } from "./pageview.js";
 import { E } from "./shared.js";
 import { $, day, h, toast } from "./ui.js";
 
 /** On the Workspace: the terms and classes opened last, if any. */
 function recentSection() {
-  const list = E.recentlyOpened();
+  const list = recentlyOpened();
   if (!list.length) return [];
   return [h("h2", {}, "Opened recently"), h("ul", { class: "ed-recent" }, list.map((v) => h("li", {},
-    h("a", { href: `#${E.pageHash(v)}` }, E.recentName(v)),
+    h("a", { href: `#${E.pageHash(v)}` }, recentName(v)),
     h("small", { class: "muted" }, ` ${E.V.terms.has(v) ? "term" : E.what(E.O.items.get(v).kind)} · ${E.moduleTitle((E.V.terms.get(v) || E.O.items.get(v)).module)}`))))];
 }
 

@@ -1,0 +1,190 @@
+// Your changes: what they are, undoing one, and submitting them for review.
+
+import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleview.js";
+import { readView } from "./facets.js";
+import { Vocabulary } from "./model.js";
+import { changedFields } from "./ontologyview.js";
+import { E } from "./shared.js";
+import { $, failed, h, toast } from "./ui.js";
+
+// -- changes and review ------------------------------------------------------------------------------
+
+export async function showChanges() {
+  if (!E.B) return E.go("signin");
+  const dlg = $("#ed-dialog");
+  await E.refreshChanges();
+  const byPath = new Map([...E.V.terms.values(), ...E.O.items.values()].map((t) => [t.path, t]));
+  const labelOf = (t) => (E.V.terms.has(t.iri) ? E.V.label(t.iri) : E.O.name(t.iri));
+  const hrefOf = (t) => (E.V.terms.has(t.iri) ? `#term=${encodeURIComponent(t.id)}` : E.itemHref(t.iri));
+  const fileId = (p) => (E.isViewPath(p) ? `view "${readView(E.views.get(p) || "")?.title || p}"` : describePath(p) ? describePath(p).label : p.split("/").pop().replace(/\.ttl$/, ""));
+  const isRemoved = (st) => st === "removed" || st === "deleted";
+  // A moved term: its old file is removed and a file with the same name was added in another module.
+  const movedFrom = new Map();
+  for (const [path, st] of E.changed) {
+    const t = byPath.get(path);
+    if (t && !isRemoved(st)) {
+      const old = [...E.changed].find(([p, s]) => isRemoved(s) && p !== path && fileId(p) === t.id);
+      if (old) movedFrom.set(path, old[0]);
+    }
+  }
+  const hidden = new Set(movedFrom.values());
+  // Before submitting (on GitHub): what changed in each, with Change beside it (GOV.UK's check
+  // your answers).
+  const checking = E.splitSave() && E.changed.size > 0;
+  const items = [...E.changed.entries()].filter(([path]) => !hidden.has(path)).map(([path, st]) => {
+    const t = byPath.get(path);
+    const label = t ? labelOf(t) : fileId(path);
+    const from = movedFrom.has(path) ? E.V.moduleOfPath(movedFrom.get(path)) : null;
+    const kind = from ? `moved from ${from.title}` : st === "added" || st === "untracked" ? "new" : isRemoved(st) ? "deleted" : "changed";
+    const undoBtn = E.canWrite ? h("button", { class: "ed-btn link", type: "button", title: "Put back the official version",
+      onclick: async () => { undoBtn.disabled = true; await undo(path); } }, "Undo") : null;
+    const other = !t && describePath(path);
+    return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : other && other.href ? h("a", { href: other.href, onclick: () => dlg.close() }, label) : h("span", {}, label),
+      h("span", { class: "muted small" }, ` · ${kind}`),
+      checking && t && !isRemoved(st) ? h("a", { class: "small ed-change-link", href: `${hrefOf(t)}&edit`, onclick: () => dlg.close(), "aria-label": `Change ${label}` }, "Change") : null,
+      undoBtn,
+      checking && t && kind === "changed" ? h("small", { class: "ed-change-what muted", dataset: { path } }) : null);
+  });
+  const close = h("button", { class: "ed-btn", type: "button", onclick: () => dlg.close() }, "Close");
+  const parts = [h("h2", {}, checking ? "Check your changes" : "Your changes"),
+    checking ? h("p", { class: "small muted" }, "What you changed, before you submit it. Change opens it; Undo puts back the published version.") : null,
+    items.length ? h("ul", { class: "ed-changes" }, items) : h("p", { class: "muted" }, "No changes yet.")];
+  if (E.B.kind === "local") {
+    parts.push(h("p", { class: "small muted" }, "These changes are in your project folder. Commit them with Git and open a pull request, as usual."));
+    parts.push(h("div", { class: "ed-actions" }, close));
+  } else if (E.B.pull) {
+    const preview = E.S.siteUrl ? `${E.S.siteUrl}preview/pr-${E.B.pull.number}/` : "";
+    parts.push(h("p", {}, "In review: ", h("a", { href: E.B.pull.url, target: "_blank", rel: "noopener" }, `${E.B.pull.title} (#${E.B.pull.number})`), ". New changes you save are added to it."));
+    if (preview) {
+      const changesPage = `${preview}changes.html`;
+      const message = `Could you look at the changes I proposed to ${E.S.title}? Each one has a "Looks good" and a "Needs a change" button; no account needed.\n${changesPage}`;
+      const copy = h("button", { class: "ed-btn", type: "button", onclick: async () => {
+        try { await navigator.clipboard.writeText(message); toast("Copied. Paste it in an email or chat."); } catch (e) { toast("Select the text and copy it."); }
+      } }, "Copy message");
+      parts.push(h("p", {}, h("a", { href: preview, target: "_blank", rel: "noopener" }, "Preview website"), h("span", { class: "muted small" }, " (ready a few minutes after each change)")),
+        h("h3", {}, "Ask experts to review"),
+        h("p", { class: "small" }, "Send people who know the subject the page with your changes. They can say what they think without a GitHub account; their answers appear on the review."),
+        h("textarea", { class: "ed-input", rows: 3, readonly: true, "aria-label": "Message to send" }, message),
+        h("div", { class: "ed-actions-inline" }, copy, h("a", { class: "ed-btn", href: changesPage, target: "_blank", rel: "noopener" }, "Open the page")));
+    }
+    parts.push(h("div", { class: "ed-actions" }, close));
+  } else if (items.length) {
+    const modules = [...new Set([...E.changed.keys()].map((p) => E.V.moduleOfPath(p)?.title).filter(Boolean))];
+    const title = h("input", { class: "ed-input", value: `Changes to ${modules.join(" and ") || "the vocabulary"}` });
+    const body = h("textarea", { class: "ed-input", rows: 4, placeholder: "Why these changes? Sources, examples or discussions help the reviewers." });
+    // Open feedback about what changed: ticked ones are closed when the changes are accepted.
+    const answered = [];
+    for (const path of E.changed.keys()) {
+      const t = byPath.get(path);
+      for (const f of (t && E.feedback && E.feedback.get(t.iri)) || []) {
+        if (answered.some((a) => a.f.number === f.number)) continue;
+        answered.push({ f, box: h("input", { type: "checkbox", checked: true }) });
+      }
+    }
+    const submit = h("button", { class: "ed-btn primary", type: "button", onclick: async () => {
+      submit.disabled = true;
+      submit.textContent = "Submitting…";
+      try {
+        const list = [...E.changed.entries()].map(([path, st]) => {
+          const t = byPath.get(path);
+          const other = describePath(path);
+          const what = t ? `**${labelOf(t)}** (\`${path}\`)` : other ? `${other.label} (\`${path}\`)` : `\`${path}\``;
+          return `- ${st === "added" ? "New" : isRemoved(st) ? "Deleted" : "Changed"}: ${what}`;
+        }).join("\n");
+        const closes = answered.filter((a) => a.box.checked).map((a) => `Closes #${a.f.number}`).join("\n");
+        await E.B.submit(title.value.trim() || "Vocabulary changes",
+          `${body.value.trim() ? body.value.trim() + "\n\n" : ""}${list}\n\n${closes ? closes + "\n\n" : ""}_Made with the termloom editor. The checks and a preview website follow in a few minutes._`);
+        E.saveStatus("");
+        await E.refreshChanges();
+        showChanges();
+      } catch (e) {
+        E.saveStatus("");
+        submit.disabled = false;
+        submit.textContent = "Submit for review";
+        failed("Could not submit", e);
+      }
+    } }, "Submit for review");
+    parts.push(h("p", { class: "small" }, "When you're done, submit your changes. The maintainers review them, and the checks and a preview website show what changes."),
+      checking ? h("p", { class: "ed-not-published" }, h("strong", {}, "Nothing is published until a maintainer approves it."),
+        " Until then you can change or undo anything here, and the website shows the published version.") : null,
+      h("label", { class: "ed-field" }, h("span", {}, "Title"), title),
+      h("label", { class: "ed-field" }, h("span", {}, "Description"), h("span", { class: "ed-hint" }, "Optional."), body),
+      answered.length ? h("fieldset", { class: "ed-field ed-answers" }, h("legend", {}, "This answers feedback"),
+        h("span", { class: "ed-hint" }, "Ticked feedback is closed when your changes are accepted, and the sender is told."),
+        answered.map(({ f, box }) => h("label", { class: "ed-check" }, box, ` #${f.number} ${f.title}`))) : null,
+      h("div", { class: "ed-actions" }, submit, close));
+  } else parts.push(h("div", { class: "ed-actions" }, close));
+  dlg.replaceChildren(...parts.filter(Boolean)); // a part left out is null, not the word
+  if (!dlg.open) dlg.showModal();
+  if (checking) changeWords(dlg);
+}
+
+/** In Check your changes: which fields of each changed term or class differ from the published version. */
+async function changeWords(dlg) {
+  const slots = [...dlg.querySelectorAll(".ed-change-what")];
+  if (!slots.length) return;
+  try {
+    await E.changesNow();
+  } catch { return; }
+  const was = E.beforeCache && E.beforeCache.was;
+  if (!was || !dlg.open) return;
+  for (const slot of slots) {
+    const path = slot.dataset.path;
+    const t = [...E.V.terms.values(), ...E.O.items.values()].find((x) => x.path === path);
+    if (!t) continue;
+    let words = "";
+    if (E.V.terms.has(t.iri) && was.V.terms.has(t.iri)) {
+      const b = was.V.terms.get(t.iri);
+      words = Vocabulary.describe(was.V.toForm(t.iri, was.V.files.get(b.path).triples, b.module), E.V.toForm(t.iri, E.V.files.get(path).triples, t.module));
+    } else if (E.O.items.has(t.iri) && was.O.items.has(t.iri)) {
+      const b = was.O.items.get(t.iri);
+      words = changedFields(was.O.toForm(t.iri, was.V.files.get(b.path).triples, b.module), E.O.toForm(t.iri, E.V.files.get(path).triples, t.module)).join(", ");
+    }
+    slot.textContent = words ? `Changed: ${words}` : "";
+  }
+}
+
+/** Put back the official version of a changed file, and of the other changed files with the same terms
+ * (a moved term is in two: its old file and its new one), in one commit. */
+async function undo(path) {
+  try {
+    const files = new Map();
+    const load = async (p) => {
+      if (!files.has(p)) {
+        const [original, live] = await Promise.all([E.B.original(p), E.B.read(p)]);
+        files.set(p, { official: original ? (original.base64 !== undefined ? original : original.text) : null, live });
+      }
+      return files.get(p);
+    };
+    const termsOf = (f) => [...E.V.termsIn(f.official), ...E.V.termsIn(f.live && f.live.text)];
+    const article = isArticleFile(path); // an article: it and the pictures only it shows
+    const view = E.isViewPath(path) || article; // a saved view: only its own file
+    const described = article ? describePath(path).label : "";
+    const terms = new Set(view ? [] : termsOf(await load(path)));
+    const paths = article ? undoGroup(path, [...E.changed.keys()]) : [path];
+    for (const p of paths) await load(p);
+    for (const p of view ? [] : E.changed.keys()) {
+      if (p !== path && p.endsWith(".ttl") && termsOf(await load(p)).some((x) => terms.has(x))) paths.push(p);
+    }
+    const changes = paths.map((p) => {
+      const f = files.get(p), sha = f.live ? f.live.sha : null;
+      return f.official && f.official.base64 !== undefined ? { path: p, base64: f.official.base64, sha } : { path: p, text: f.official ? f.official.text ?? f.official : null, sha };
+    }).filter((c) => c.text !== null || c.base64 || c.sha !== null);
+    const viewTitle = E.isViewPath(path) ? readView(files.get(path).live?.text || files.get(path).official || "")?.title : "";
+    const names = article ? `the ${described}` : view ? `the view "${viewTitle || path}"` : [...terms].map((x) => (E.V.terms.has(x) ? E.V.label(x) : E.O.items.has(x) ? E.O.name(x) : x.split(/[/#]/).pop())).join(", ") || path;
+    if (changes.length) await E.B.commit(changes, `Undo changes to ${names}`);
+    for (const c of changes) {
+      if (E.isViewPath(c.path)) c.text === null ? E.views.delete(c.path) : E.views.set(c.path, c.text);
+      else if (isArticleFile(c.path)) overlayArticle(c.path, c.base64 ? "" : c.text);
+      else E.V.setFile(c.path, c.text);
+    }
+    await E.refreshChanges();
+    if (article) loadStale(); // "Still correct" undone: the mark may be back
+    toast(`Undid the changes to ${names}.`);
+    showChanges();
+    if (!E.isDirty()) E.route();
+  } catch (e) {
+    failed("Could not undo", e);
+    showChanges();
+  }
+}

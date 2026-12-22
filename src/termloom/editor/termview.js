@@ -8,9 +8,11 @@ import { consequences } from "./consequences.js";
 import { dataEffects, usesOf } from "./datause.js";
 import { similarNames } from "./duplicates.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
+import { drawStatusMark, markChanges, panelBelow, renderInspector, showingChanges, termHead } from "./inspectorview.js";
 import { LINK_KINDS, TEXT_FIELDS, Vocabulary, slugify } from "./model.js";
 import { ontoProblems, openItem } from "./ontologyview.js";
 import { entity, moreHtml, pageHtml, summaryHtml } from "./page.js";
+import { remember } from "./pageview.js";
 import { slowWay } from "./paletteview.js";
 import { E } from "./shared.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
@@ -20,7 +22,7 @@ import { SOURCES, chipList, chips, exampleList, extraTexts, keptSection, matchin
 // -- the term form ----------------------------------------------------------------------------------
 
 export async function openTerm(iriValue) {
-  E.remember(iriValue);
+  remember(iriValue);
   const t = E.V.terms.get(iriValue);
   E.renderTree();
   $("#ed-content").replaceChildren(h("p", { class: "muted" }, `Loading ${E.V.label(iriValue)}…`));
@@ -150,7 +152,7 @@ export function markDirty() {
 
 export function renderForm() {
   const { form } = E.editor;
-  E.renderInspector(form.isNew ? null : form.iri, E.editor.file.path);
+  renderInspector(form.isNew ? null : form.iri, E.editor.file.path);
   const lang = E.S.defaultLanguage;
   const ro = E.editor.readOnly;
   const name = form.labels[lang] || "";
@@ -270,7 +272,7 @@ export function renderForm() {
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); save(); } },
     form.isNew ? null : E.breadcrumbs(form.iri, (v) => (E.V.terms.get(v)?.broader || []).filter((b) => E.V.terms.has(b)), (v) => E.V.label(v),
       (v) => `#term=${encodeURIComponent(E.V.terms.get(v).id)}`),
-    ...E.termHead(form, name, moduleTitle, view),
+    ...termHead(form, name, moduleTitle, view),
     added,
     E.liveSummary(),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
@@ -486,7 +488,7 @@ function addFieldMenu(formEl, form, lang, before) {
  * is no inspector, so the link is followed. */
 export function peek(list, at) {
   const box = $("#ed-inspector");
-  if (box.hidden || !E.editor || E.panelBelow()) return false;
+  if (box.hidden || !E.editor || panelBelow()) return false;
   const v = list[at];
   if (!E.V.terms.has(v)) return false;
   const { iri, path } = { iri: E.editor.form.iri, path: E.editor.file.path };
@@ -495,7 +497,7 @@ export function peek(list, at) {
   const page = h("div", { class: "ed-page ed-peek-page" });
   page.innerHTML = pageHtml(d, { ...E.pageCtx(), history: null, file: d.path, source: "" });
   page.querySelectorAll("details.expert, .feedback, .fb-panel").forEach((x) => x.remove());
-  const back = () => { E.renderInspector(iri, path); $(".ed-form a[href]")?.focus?.(); };
+  const back = () => { renderInspector(iri, path); $(".ed-form a[href]")?.focus?.(); };
   const nav = (step, label) => h("button", { type: "button", class: "ed-btn small", disabled: !list[at + step], "aria-label": label, onclick: () => peek(list, at + step) }, step < 0 ? "‹" : "›");
   box.replaceChildren(h("div", { class: "ed-peek-head", role: "group", "aria-label": `A look at ${E.V.label(v)}` },
     h("button", { type: "button", class: "ed-btn link small", onclick: back }, "‹ Back"),
@@ -605,8 +607,8 @@ export function trackVisits(formEl) {
 
 export function updateFormState() {
   if (!E.editor || !E.editor.saveBtn || E.editor.inline) return;
-  E.drawStatusMark(E.editor.form);
-  if (E.editor.changesLine && E.showingChanges()) E.markChanges();
+  drawStatusMark(E.editor.form);
+  if (E.editor.changesLine && showingChanges()) markChanges();
   const problems = (E.editor.onto ? ontoProblems() : E.V.check(E.editor.form, E.editor.id)).filter((p) => E.editor.dirty || p.level === "error" || !E.editor.form.isNew);
   const shown = E.editor.dirty || E.editor.attempted ? problems : problems.filter((p) => p.level === "warning" && !E.editor.form.isNew);
   const nameField = document.querySelector('.ed-form [data-field="label"]');

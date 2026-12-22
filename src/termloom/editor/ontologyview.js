@@ -7,12 +7,14 @@ import { facetDatatype } from "./expressions.js";
 import { checksSection, expressionBox, facetRows, inheritedRules, newRule } from "./expressionview.js";
 import { readView } from "./facets.js";
 import { saveViewDialog } from "./facetsview.js";
+import { renderInspector, statusMark } from "./inspectorview.js";
 import { kindOf } from "./lens.js";
 import { lensView } from "./lensview.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { slugify } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classId, classIndex, propertyId } from "./ontology.js";
+import { remember } from "./pageview.js";
 import { slowWay } from "./paletteview.js";
 import { E } from "./shared.js";
 import { discard, effectsBox, markDirty, sameJson, trackVisits, updateFormState } from "./termview.js";
@@ -111,7 +113,7 @@ export async function renderMap(moduleId, what, { at = "", colour = "", view: pa
 }
 
 export async function openItem(v) {
-  E.remember(v);
+  remember(v);
   const item = E.O.items.get(v);
   E.renderTree();
   $("#ed-content").replaceChildren(h("p", { class: "muted" }, `Loading ${E.O.name(v)}…`));
@@ -159,7 +161,7 @@ export function openNewItem(moduleId, kind, opts) {
 export function renderItemForm() {
   if (E.editor) E.editor.howMany = null; // made again by howManyField for a relationship
   const { form } = E.editor;
-  E.renderInspector(form.isNew ? null : form.iri, E.editor.file.path);
+  renderInspector(form.isNew ? null : form.iri, E.editor.file.path);
   const lang = E.S.defaultLanguage;
   const ro = E.editor.readOnly;
   const isClass = form.kind === "class";
@@ -322,7 +324,7 @@ export function renderItemForm() {
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveItem(); } },
     form.isNew || form.kind !== "class" ? null : E.breadcrumbs(form.iri, (v) => (E.O.items.get(v)?.parents || []).filter((p) => E.O.items.has(p)), (v) => E.O.name(v), E.itemHref),
     E.kindLine(form.kind),
-    h("div", { class: "ed-form-title" }, h("h1", {}, form.isNew ? `New ${E.what(form.kind)} in ${E.moduleTitle(form.module)}` : name || E.editor.id), E.statusMark(form)),
+    h("div", { class: "ed-form-title" }, h("h1", {}, form.isNew ? `New ${E.what(form.kind)} in ${E.moduleTitle(form.module)}` : name || E.editor.id), statusMark(form)),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [E.moduleTitle(form.module), " · ", E.readLink(form.iri), view ? " · " : "", view]),
     E.liveSummary(),
