@@ -205,7 +205,7 @@ async function main() {
   applyLayout();
   applyDensity();
   document.title = `Editor · ${S.title}`;
-  $("#ed-title").textContent = `${S.title} · Editor`;
+  $("#ed-title").replaceChildren(S.title, h("span", { class: "ed-title-what" }, " · Editor"));
   $("#ed-title").title = `${S.title} · Editor`; // the name is cut short on a narrow screen
   if (S.mode === "local") $("#ed-title").removeAttribute("href");
   module = S.modules[0] ? S.modules[0].id : "";

@@ -4,6 +4,8 @@ body.ed { min-height: 100vh; display: flex; flex-direction: column; }
 .ed-top .brand { font-weight: 700; color: var(--ink); flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-top .ed-btn, .ed-top .ed-pill { flex: none; }
 .ed-spacer { flex: 1; }
+/* Signed in or out on GitHub the top bar holds more: the name goes without "· Editor" before it is cut short. */
+@media (max-width: 1399px) { .ed-top:has(.ed-user:not(:empty)) .ed-title-what { display: none; } }
 .ed-pill { font-size: var(--text-sm); padding: 2px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
 .ed-user { font-size: var(--text-base); color: var(--muted); }
 .ed-actions .ed-btn.link.danger { margin-left: auto; }
