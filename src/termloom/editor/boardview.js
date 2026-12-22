@@ -13,7 +13,6 @@ const STATUS_HELP = { draft: "Still being worked on.", approved: "Agreed and rea
 export function renderBoard(moduleId) {
   E.renderTree();
   E.editor = null;
-  const m = E.moduleOf(moduleId);
   const terms = E.V.sortByLabel([...E.V.terms.values()].filter((t) => t.module === moduleId).map((t) => t.iri));
   const statuses = Object.keys(E.S.statuses);
   const other = terms.filter((i) => !statuses.includes(E.V.terms.get(i).status));

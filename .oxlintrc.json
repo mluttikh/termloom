@@ -1,0 +1,14 @@
+{
+  "plugins": ["import"],
+  "categories": { "correctness": "off" },
+  "env": { "browser": true, "worker": true, "es2024": true },
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": ["error", { "args": "none", "caughtErrors": "none", "ignoreRestSiblings": true }],
+    "no-const-assign": "error",
+    "no-dupe-keys": "error",
+    "import/named": "error"
+  },
+  "overrides": [{ "files": ["**/*.mjs"], "env": { "node": true } }],
+  "ignorePatterns": ["**/katex.js", "**/markdownit.js", "**/mdfootnote.js"]
+}

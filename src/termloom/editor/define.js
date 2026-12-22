@@ -109,13 +109,13 @@ export function definitionHelp(V, O, { key = "", kind, lang = V.s.defaultLanguag
   }
 
   // The genus: the longest name of a term (or class) the definition starts with.
-  let genus = null, phrase = "";
+  let genus = null;
   if (text.length) {
     const start = opening(definition, lang);
     for (let n = Math.min(MAX_GENUS_WORDS, start.length); n > 0 && !genus; n--) {
       const p = start.slice(0, n).join(" ");
       const hits = [...f.named(p, lang)].filter((v) => v !== key);
-      if (hits.length) { genus = hits; phrase = p; }
+      if (hits.length) genus = hits;
     }
   }
   const ancestors = new Set();

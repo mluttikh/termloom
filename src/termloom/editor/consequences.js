@@ -22,7 +22,6 @@ const THING = NS.owl + "Thing";
 const RDF_TYPE = NS.rdf + "type";
 const named = (t) => t && t.t === "iri";
 const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
-const An = (n) => (/^[aeiou]/i.test(n) ? "An " : "A ") + n;
 
 /** The steps from x up to y, the shortest way: [{text, focus}], or null. */
 function chain(k, x, y, nm) {

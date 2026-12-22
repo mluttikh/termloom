@@ -12,7 +12,6 @@ import { readExpression, writeExpression, expressionText, parseExpression, incom
 const RDF_TYPE = NS.rdf + "type";
 const RDF_FIRST = NS.rdf + "first";
 const RDF_REST = NS.rdf + "rest";
-const RDF_NIL = NS.rdf + "nil";
 const OWL = (n) => NS.owl + n;
 const RDFS = (n) => NS.rdfs + n;
 const SKOS = (n) => NS.skos + n;

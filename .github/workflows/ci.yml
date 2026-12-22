@@ -15,6 +15,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv run --only-group dev ruff check --output-format github src tests scripts
+      # Names the editor uses but never declares, which only fail when someone gets there (.oxlintrc.json).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - run: npx --yes oxlint@1.99.0 -c .oxlintrc.json src/termloom/editor
 
   # The oldest and the newest Python that termloom promises to run on (pyproject.toml).
   test:

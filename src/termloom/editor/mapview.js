@@ -37,7 +37,7 @@ const CATEGORY_COLOURS = {
 export function mapView(tree, { start = 0, today = new Date().toISOString().slice(0, 10), href = () => null, open = null, detail = null, noun = tree.what || "terms", colour = "", tools = [] } = {}) {
   const L = mapLayout(tree);
   const n = tree.parent.length;
-  const { rects, depth, leaves, children } = L;
+  const { rects, depth, children } = L;
   // The deepest depth below each node, and the nodes of each depth from top to bottom (depth first
   // order already is).
   const reach = Int32Array.from(depth);
@@ -347,7 +347,7 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
     tip.style.top = `${py + 16}px`;
   });
   textCanvas.addEventListener("pointerleave", () => { hovered = -1; tip.hidden = true; drag = null; draw(); });
-  textCanvas.addEventListener("pointerdown", (e) => { if (e.button === 0) { const [px, py] = point(e); drag = { py, view: { ...view }, moved: false }; } });
+  textCanvas.addEventListener("pointerdown", (e) => { if (e.button === 0) { const [, py] = point(e); drag = { py, view: { ...view }, moved: false }; } });
   textCanvas.addEventListener("pointerup", (e) => {
     const moved = drag?.moved;
     drag = null;

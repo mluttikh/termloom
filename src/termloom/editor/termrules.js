@@ -196,7 +196,7 @@ export function writeRules(files, before, wanted, { ns, dir = "shapes", write })
   const taken = new Set(Object.values(triples).flat().map(([s]) => termKey(s)));
   const fresh = (name) => { let v = ns + name; for (let n = 2; taken.has(termKey(iri(v))); n++) v = `${ns}${name}${n}`; taken.add(termKey(iri(v))); return iri(v); };
   for (const w of changed) {
-    const [, , kind, one, many, part] = SCREEN_FIELDS.find(([f]) => f === w.field);
+    const [, , , one, many, part] = SCREEN_FIELDS.find(([f]) => f === w.field);
     const path = FIELD_PATHS[w.field];
     const old = shapes.filter((s) => s.path === path && s.simple);
     const countOnly = old.find((s) => (s.unique || s.max !== null) && !s.min && s.id);

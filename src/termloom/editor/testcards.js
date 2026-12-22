@@ -32,7 +32,6 @@ const RDFS = (n) => NS.rdfs + n;
 const SKOS = (n) => NS.skos + n;
 const named = (t) => t && t.t === "iri";
 const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
-const An = (n) => (/^[aeiou]/i.test(n) ? "An " : "A ") + n;
 const node = (v) => ({ t: "iri", v });
 
 export const OUTCOMES = {
