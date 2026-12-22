@@ -4,10 +4,10 @@
     uv run --group screens python scripts/github_check.py --shots /tmp/gh   # and keep a picture of each step
 
 The demo's website is built and served, and every request the editor makes to GitHub is answered by the
-tests' FakeGitHub. A contributor signs in, edits a term, saves and submits; a steward finds the proposal in
+tests' FakeGitHub. A contributor signs in, edits a term and a class, saves and submits; a steward finds the proposal in
 the Inbox, reviews it and approves. In a laptop window and a narrow one. Each screen on the way is checked
 as scripts/screens.py checks pages (text out of its box, text too faint, controls without a name), and a
-script error or a request the fake doesn't know stops the run.
+script error, a message that something failed or a request the fake doesn't know stops the run.
 """
 
 from __future__ import annotations
@@ -197,6 +197,7 @@ class Run:
             self.problems += [f"{at}: {say}{p}" for p in self.page.evaluate(js)]
         self.problems += [f"{at}: {t}" for t in self.page.evaluate(CUT_TABS_JS)]
         self.problems += [f"{at}: {e}" for e in self.errors]
+        self.problems += [f"{at}: it says: {e}" for e in self.page.locator(".ed-notice.error:visible").all_inner_texts()]
         self.errors.clear()
 
     def expect(self, selector: str, text: str = ""):
@@ -220,6 +221,14 @@ def journey(run: Run) -> None:
     run.seen("saved")
     branch = next(r for r in gh.refs if r.startswith("heads/edit/contributor-"))
     assert b"by forklift" in gh.blobs[gh.trees[gh.commits[gh.refs[branch]]["tree"]]["vocab/shipping/pallet.ttl"]]
+
+    run.go("class=Party&edit")
+    page.locator(".ed-form textarea").first.fill("Someone who takes part in moving goods, such as a shipper.")
+    page.get_by_role("button", name="Save", exact=True).click()
+    run.expect("#ed-toast", 'Saved "Party".')
+    run.seen("a class saved")
+    tree = gh.trees[gh.commits[gh.refs[branch]]["tree"]]
+    assert any(b"takes part in moving goods" in gh.blobs[tree[path]] for path in tree if path.endswith(".ttl"))
 
     page.locator("#ed-changes").click()
     run.expect("dialog[open]")

@@ -29,6 +29,9 @@ your computer, and CSV files.
 
 ### Fixed
 
+- **Saving a class or property no longer says "Could not save".** Since 0.3.0 the file was written, but the editor
+  then stopped with *iriValue is not defined*, as if it wasn't. The arrow keys work again in the names suggested while
+  you write a rule as text.
 - **Publishing a big vocabulary.** GitHub cuts off a long list of files, and then neither the website nor a preview
   could be updated: from about 1,000 terms with three open pull requests. termloom now reads the list with Git.
 - **When GitHub asks to slow down,** termloom waits and goes on, instead of stopping with an error.

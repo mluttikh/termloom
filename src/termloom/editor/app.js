@@ -5,7 +5,7 @@
 
 import { Vocabulary, LINK_KINDS, TEXT_FIELDS, slugify, isWebAddress, textsOf } from "./model.js";
 import { changeMembers } from "./groups.js";
-import { FIELD_PATHS, SCREEN_FIELDS, screenRows, writeRules, impact } from "./termrules.js";
+import { FIELD_PATHS, screenRows, writeRules, impact } from "./termrules.js";
 import { Ontology, KIND_NAMES, CHARACTERISTICS, classId, propertyId, classIndex } from "./ontology.js";
 import { NS, compareStrings } from "./turtle.js";
 import { expressionWords, ExpressionError, facetDatatype } from "./expressions.js";
@@ -6229,7 +6229,7 @@ function exprText(holder, key, { ro, changed }) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       active = (active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
-      markActive(input, menu, active);
+      markActive(area, menu, active);
     } else if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
       pick(hits[active]);
@@ -6368,8 +6368,8 @@ async function saveItem() {
   saveStatus("Saving…");
   try {
     if (isNew && B.kind === "local" && await B.read(changes[0].path)) throw new ConflictError(`A file ${changes[0].path} already exists.`);
-    // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
-    const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: iriValue }));
+    // A new class's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
+    const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: target.iri }));
     await B.commit(changes, message, ai, editor.aiDiscarded || []);
     editor.aiUsed = [];
     editor.aiDiscarded = [];
@@ -6377,7 +6377,7 @@ async function saveItem() {
     editor.dirty = false;
     editor.saving = false;
     await refreshChanges();
-    savedAt.set(iriValue, new Date());
+    savedAt.set(target.iri, new Date());
     toast(isNew ? `Added "${name}".` : moved ? `Moved "${name}" to ${moduleTitle(form.module)}.` : `Saved "${name}".`);
     notice("");
     reportChecks(changes.map((c) => c.path));

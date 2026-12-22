@@ -8,12 +8,12 @@
 // On this computer the snapshot has the articles' texts; on the website only their index, and a text is read when its
 // article is opened (design D13).
 
-import { $, h, toast, notice, failed, day, darkTheme } from "./ui.js";
+import { $, h, toast, notice, failed, darkTheme } from "./ui.js";
 import { blobSha, ConflictError, articleFile, isPicture } from "./backends.js";
 import { rank } from "./find.js";
 import { articlesHtml } from "./page.js";
 import { indexArticles, indexFrom, updateArticle, draftArticle, renderArticle, articlesFor, moduleOfArticle, pageOf,
-  isArticlePath, resolveLink, svgProblem, curieOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, namesToDefine, nameKeys } from "./articles.js";
+  resolveLink, svgProblem, curieOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, namesToDefine, nameKeys } from "./articles.js";
 import { TOOLS, applyTool, linkQuery, linkChoices, completeLink, pictureExtension, pictureTarget, composeArticle,
   fieldsOf, articlePathFor, newArticleText, textDiff, relinkText } from "./articleedit.js";
 import { caretPoint } from "./caret.js";
