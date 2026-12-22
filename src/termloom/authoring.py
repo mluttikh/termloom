@@ -387,7 +387,7 @@ def add_module_to_config(config: Config, module_id: str, title: str, stage: str,
 
 def _insert_module_block(text: str, block: str) -> str:
     lines = text.split("\n")
-    start = next(i for i, l in enumerate(lines) if l.startswith("modules:"))
+    start = next(i for i, line in enumerate(lines) if line.startswith("modules:"))
     end = start + 1
     while end < len(lines) and (lines[end].startswith((" ", "\t")) or not lines[end].strip()):
         end += 1

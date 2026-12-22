@@ -1,6 +1,5 @@
 import json
 
-import pytest
 
 from termloom.config import load_config
 from termloom.doctor import FAIL, INFO, OK, SKIP, WARN, Doctor, render

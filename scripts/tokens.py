@@ -25,7 +25,7 @@ TARGET = ROOT / "src" / "termloom" / "templates" / "site" / "static" / "tokens.c
 DARK = "org.termloom.dark"
 
 
-def oklch_to_srgb(l: float, c: float, h: float) -> list[float]:
+def oklch_to_srgb(l: float, c: float, h: float) -> list[float]:  # noqa: E741 (its name in OKLCH)
     """OKLCH (Björn Ottosson's Oklab, in polar form) to sRGB components 0–1, clipped."""
     a, b = c * math.cos(math.radians(h)), c * math.sin(math.radians(h))
     l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3

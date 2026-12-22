@@ -7,7 +7,8 @@ termloom is developed at <https://github.com/mluttikh/termloom>. Issues and pull
 ```bash
 git clone https://github.com/mluttikh/termloom && cd termloom
 uv sync
-uv run pytest                                                       # also runs the editor's JavaScript tests
+uv run pytest -n auto                                               # also runs the editor's JavaScript tests
+uv run ruff check src tests scripts                                 # mistakes, not taste
 (cd src/termloom/templates/project/feedback-bot && node --test)     # the feedback bot
 ```
 

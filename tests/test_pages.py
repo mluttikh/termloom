@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 
 from termloom import pages
-from termloom.config import load_config
 from termloom.pages import PagesError, public_url, update_pages
 
 

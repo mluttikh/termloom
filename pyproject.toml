@@ -13,6 +13,11 @@ classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Text Processing :: Markup",
 ]
@@ -39,7 +44,7 @@ ai = ["anthropic>=2.17"]  # AI suggestions with Anthropic's models (termloom sug
 termloom = "termloom.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "anthropic>=2.17"]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.7", "anthropic>=2.17"]
 docs = ["zensical==0.1.5"]
 # scripts/screens.py: the docs' screenshots and the overflow check (never installed for users)
 screens = ["playwright>=1.50"]
@@ -57,3 +62,9 @@ packages = ["src/termloom"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]  # mistakes, not taste

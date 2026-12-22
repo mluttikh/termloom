@@ -9,8 +9,22 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --only-group dev ruff check --output-format github src tests scripts
+
+  # The oldest and the newest Python that termloom promises to run on (pyproject.toml).
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.15"]
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -18,7 +32,7 @@ jobs:
         with:
           node-version: "26"
       - run: uv sync
-      - run: uv run pytest -q
+      - run: uv run pytest -q -n auto
       - name: Test the feedback bot
         working-directory: src/termloom/templates/project/feedback-bot
         run: node --test

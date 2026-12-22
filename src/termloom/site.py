@@ -1388,7 +1388,7 @@ class SiteBuilder:
         row = lambda cells: writer.writerow([safe_cell(x) for x in cells])  # noqa: E731
         langs = self.cfg.languages
         row(["id", "module", "label", "definition", "broader", "synonyms", "related", "status",
-                         *[f"label@{l}" for l in langs[1:]], *[f"definition@{l}" for l in langs[1:]], "codes"])
+                         *[f"label@{lang}" for lang in langs[1:]], *[f"definition@{lang}" for lang in langs[1:]], "codes"])
         for c in self.concepts:
             m = self.module_of(c)
             row([
@@ -1397,8 +1397,8 @@ class SiteBuilder:
                 "; ".join(sorted(str(a) for a in self.g.objects(c, SKOS.altLabel) if getattr(a, "language", None) in (None, self.lang))),
                 "; ".join(sorted(self.slugs.get(r, str(r)) for r in self.g.objects(c, SKOS.related))),
                 status_of(self.g, c),
-                *[self._label_exact(c, l) for l in langs[1:]],
-                *[self._text_exact(c, SKOS.definition, l) for l in langs[1:]],
+                *[self._label_exact(c, lang) for lang in langs[1:]],
+                *[self._text_exact(c, SKOS.definition, lang) for lang in langs[1:]],
                 "; ".join(x.code if not x.system else f"{x.code} ({self.p.curie(URIRef(x.system))})" for x in codes_of(self.g, c)),
             ])
         (d / f"{name}.csv").write_text(buf.getvalue(), encoding="utf-8")

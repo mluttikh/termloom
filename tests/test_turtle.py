@@ -53,9 +53,9 @@ def test_idempotent():
 def test_layout_rules():
     out = serialize(parse_turtle(SAMPLE), PREFIXES, ["en", "nl"])
     # Only used prefixes, sorted.
-    prefix_lines = [l for l in out.splitlines() if l.startswith("@prefix")]
+    prefix_lines = [line for line in out.splitlines() if line.startswith("@prefix")]
     assert prefix_lines == sorted(prefix_lines)
-    assert not any("owl:" in l for l in prefix_lines)
+    assert not any("owl:" in line for line in prefix_lines)
     # Concept schemes come first; labels before definitions; default language first.
     assert out.index("ex:scheme") < out.index("ex:a\n")
     block = out[out.index("ex:b\n"):]
