@@ -78,11 +78,22 @@ export function slowdown() {
   return Math.min(3, Math.max(1, best / REFERENCE_MS));
 }
 
-test("the editor's model stays within its budgets at 20,000 terms", { timeout: 120000 }, () => {
+/** What is over its budget in one measurement: {key: message}. */
+function overBudget() {
   const factor = slowdown();
   const got = measure(SIZES.large);
   const budget = (k, max) => (k === "heapMB" ? max : max * factor);
-  const over = Object.entries(BUDGETS).filter(([k, [max]]) => got[k] > budget(k, max))
-    .map(([k, [max, what]]) => `${what}: ${got[k].toFixed(1)} (budget ${budget(k, max).toFixed(0)}${k !== "heapMB" && factor > 1 ? `, ${factor.toFixed(2)} x ${max} on this slower machine` : ""})`);
-  assert.deepEqual(over, []);
+  return Object.fromEntries(Object.entries(BUDGETS).filter(([k, [max]]) => got[k] > budget(k, max))
+    .map(([k, [max, what]]) => [k, `${what}: ${got[k].toFixed(1)} (budget ${budget(k, max).toFixed(0)}${k !== "heapMB" && factor > 1 ? `, ${factor.toFixed(2)} x ${max} on this slower machine` : ""})`]));
+}
+
+// A CI runner shares its machine, so one measurement can be slow for no reason of ours: what is over its budget is
+// measured again, and fails when it is over three times out of three. Code that got slower is over every time.
+test("the editor's model stays within its budgets at 20,000 terms", { timeout: 120000 }, () => {
+  let over = overBudget();
+  for (let again = 0; again < 2 && Object.keys(over).length; again++) {
+    const now = overBudget();
+    over = Object.fromEntries(Object.entries(now).filter(([k]) => k in over));
+  }
+  assert.deepEqual(Object.values(over), []);
 });
