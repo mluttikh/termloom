@@ -9,6 +9,10 @@ Fixes from a review of termloom: what a proposal can bring to the website, savin
 
 ### Changed
 
+- **The definition comes right after the name.** In the editor's forms it was below the other names, often out of
+  sight. Its sources follow it.
+- **A form's top shows the status.** *Approved*, *Draft* or *Deprecated* is beside the name, as on the website, and
+  follows the *Status* field. The label for unpublished changes, such as *As committed*, is grey when there are none.
 - **CSV files have no formulas.** A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe before it, in the
   website's CSV download and in *Download as CSV*, as a spreadsheet would run it. Importing takes it off again. A
   program that reads the website's CSV has to do so too; Turtle, JSON-LD and `api/` have the texts as they are.

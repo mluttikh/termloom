@@ -60,6 +60,9 @@ related terms, search-only names, history notes and links; an ontology gets the 
 [articles](articles.md#write-one-in-the-editor). A field that a term already uses is
 always shown. Pick a module in the sidebar to see its stage and what it still needs for the next one.
 
+**The top says what you are editing.** Beside the name is the term's status, such as *Approved*, as on the
+website, and whether it has changes that aren't published yet. The definition comes right after the name.
+
 **The essentials are open, the rest folded.** *Name and definition*, *Connections* and *Status* are
 open. The other sections show one line that says what they hold, such as *Codes · 1 code* or *Other
 languages · nl · fr missing*; click one to open it. A section you open stays open next time (kept in

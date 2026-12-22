@@ -34,7 +34,7 @@ import { inboxItems, stillOpen, asksCount } from "./inbox.js";
 import { $, h, icon, placeIcons, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
-import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, moreHtml, PAGE_KINDS, termTexts } from "./page.js";
+import { entity, pageHtml, historyHtml, summaryHtml, usedByHtml, moreHtml, PAGE_KINDS, statusBadge, termTexts } from "./page.js";
 import { oneSided, whereWords } from "./contrasts.js";
 import { definitionHelp } from "./define.js";
 import { setupArticles, articlesOn, isArticleFile, overlayArticle, loadStale, articleRows, drawArticleRow, articleHits, renderArticles,
@@ -697,11 +697,10 @@ async function inspectProposals(panel, path) {
   }
 }
 
-/** Where the open term is in its life, for the version pill: [class, words, what they mean]. */
+/** Whether the open term has changes, and where they are, for the version pill: [class, words, what they mean]. */
 function versionState(form, path) {
   if (form.isNew) return ["changed", "New", "Not saved yet: it is added when you save."];
   const now = changed.get(path);
-  const was = (editor.original && editor.original.status) || form.status;
   const local = B && B.kind === "local";
   if (now) {
     const what = now === "added" ? "New" : "Changed";
@@ -709,15 +708,28 @@ function versionState(form, path) {
     if (B.pull) return ["proposal", `${what} · in review`, `Part of your proposal #${B.pull.number}, which waits for a maintainer. The website shows the published version until it is accepted.`];
     return [now === "added" ? "added" : "changed", `${what} in your changes`, "Saved in your changes, which nobody sees until you submit them. The website shows the published version."];
   }
-  if (["deprecated", "withdrawn"].includes(was)) return ["removed", was === "deprecated" ? "Deprecated" : "Withdrawn", "No longer to be used; the website still shows it, marked."];
-  return ["added", local ? "As committed" : "Published", local ? "As in the project's last Git commit." : "As on the website."];
+  return ["", local ? "As committed" : "Published", local ? "As in the project's last Git commit." : "As on the website."];
 }
 
-/** The head of a term's form. In the new layout it stays in view as you scroll: its name, the version pill,
+/** The status in a form's head, as the website shows it; it follows the Status field (updateFormState). */
+function statusMark(form) {
+  editor.statusMarkEl = h("span", { class: "ed-status-mark" });
+  drawStatusMark(form);
+  return editor.statusMarkEl;
+}
+
+function drawStatusMark(form) {
+  const el = editor.statusMarkEl;
+  if (!el || el.dataset.status === form.status) return;
+  el.dataset.status = form.status || "";
+  el.innerHTML = form.status ? statusBadge(form.status) : "";
+}
+
+/** The head of a term's form. In the new layout it stays in view as you scroll: its name, its status, the version pill,
  * the module with its steward and the term's experts, and the open proposals of others that change it. */
 function termHead(form, name, moduleTitle, view) {
   const title = h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id);
-  if (!isShell()) return [kindLine("term"), title,
+  if (!isShell()) return [kindLine("term"), h("div", { class: "ed-form-title" }, title, statusMark(form)),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [`${moduleTitle}`, " · ", readLink(form.iri), view ? " · " : "", view])];
   const [tone, words, means] = versionState(form, editor.file.path);
   const steward = moduleOf(form.module).steward;
@@ -742,7 +754,7 @@ function termHead(form, name, moduleTitle, view) {
   editor.changesLine = h("p", { class: "ed-changes-line small", "aria-live": "polite", hidden: true });
   return [h("div", { class: "ed-form-head" },
     kindLine("term"),
-    h("div", { class: "ed-form-title" }, title, editor.pillEl, pending, h("span", { class: "ed-spacer" }), compare),
+    h("div", { class: "ed-form-title" }, title, statusMark(form), editor.pillEl, pending, h("span", { class: "ed-spacer" }), compare),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [
       h("a", { href: `#module=${form.module}` }, moduleTitle),
       steward ? ` · steward ${steward}` : "", experts.length ? ` · ${experts.length === 1 ? "expert" : "experts"} ${experts.join(", ")}` : "",
@@ -3508,17 +3520,17 @@ function renderForm() {
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
       extras("labels", lang),
-      field(["Other names", need("synonyms")], "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
-      ro ? null : aiBox(form, "synonyms"),
-      show.searchNames(lang) && !(ro && !(form.searchNames[lang] || []).length) ? field(["Search-only names", need("searchNames")], "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
-        chips(form, lang, ro, "searchNames", "Search-only names"), "searchNames") : null,
       field(["Definition", need("definitions")], "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
       extras("definitions", lang),
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
       ro ? null : lookupBox(form),
       ro && !form.sources.length ? null : field(["Sources", need("sources")], "Where the definition comes from: a standard, a contract, a web page. A web address becomes a link.",
-        sourceList(form, ro), "sources")),
+        sourceList(form, ro), "sources"),
+      field(["Other names", need("synonyms")], "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
+      ro ? null : aiBox(form, "synonyms"),
+      show.searchNames(lang) && !(ro && !(form.searchNames[lang] || []).length) ? field(["Search-only names", need("searchNames")], "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
+        chips(form, lang, ro, "searchNames", "Search-only names"), "searchNames") : null),
     h("section", { class: "ed-section" }, h("h2", {}, "How to use"),
       field(["Scope", need("scopeNotes")], rules.scopeNotes.single ? "What it covers and what it doesn't, and which term to use for the rest."
         : "One point each: what it includes, what it excludes, and which term to use instead.", text("scopeNotes", lang, { long: true, rows: 2 }), "scope"),
@@ -4096,6 +4108,7 @@ function trackVisits(formEl) {
 
 function updateFormState() {
   if (!editor || !editor.saveBtn || editor.inline) return;
+  drawStatusMark(editor.form);
   if (editor.changesLine && showingChanges()) markChanges();
   const problems = (editor.onto ? ontoProblems() : V.check(editor.form, editor.id)).filter((p) => editor.dirty || p.level === "error" || !editor.form.isNew);
   const shown = editor.dirty || editor.attempted ? problems : problems.filter((p) => p.level === "warning" && !editor.form.isNew);
@@ -5854,9 +5867,9 @@ function renderItemForm() {
     isClass || isIndividual ? null : field("Kind", "", h("select", { disabled: ro || !form.isNew, name: "kind", onchange: (e) => { form.kind = e.target.value; form.typeIri = NS.owl + (form.kind === "object" ? "ObjectProperty" : "DatatypeProperty"); form.range = ""; markDirty(); renderItemForm(); } },
       ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${KIND_NAMES[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
     field("Name", isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
-    field("Other names", "Other names people use for it. Press Enter after each.", chips(form, lang, ro, "otherNames"), "otherNames"),
     field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", text("definitions", lang, { long: true }), "definition"),
     isClass && !ro ? assistBox() : null,
+    field("Other names", "Other names people use for it. Press Enter after each.", chips(form, lang, ro, "otherNames"), "otherNames"),
     field("Comment", "Notes for people who use it in data: how, and when not.", text("comments", lang, { long: true, rows: 2 }), "comments"),
     isClass ? field("Models the term", "The term in the vocabulary that this class puts into data. Its name and definition are a good start.", picker(form, "term", { single: true, ro, source: SOURCES.term }), "term") : null));
 
@@ -5962,7 +5975,7 @@ function renderItemForm() {
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveItem(); } },
     form.isNew || form.kind !== "class" ? null : breadcrumbs(form.iri, (v) => (O.items.get(v)?.parents || []).filter((p) => O.items.has(p)), (v) => O.name(v), itemHref),
     kindLine(form.kind),
-    h("h1", {}, form.isNew ? `New ${what(form.kind)} in ${moduleTitle(form.module)}` : name || editor.id),
+    h("div", { class: "ed-form-title" }, h("h1", {}, form.isNew ? `New ${what(form.kind)} in ${moduleTitle(form.module)}` : name || editor.id), statusMark(form)),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
     liveSummary(),

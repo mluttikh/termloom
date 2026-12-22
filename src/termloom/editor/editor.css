@@ -714,7 +714,8 @@ body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, 
 .ed-form-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .ed-form-title h1 { margin: 2px 0; }
 .ed-form-head .ed-sub { margin: 2px 0 0; }
-.ed-version { margin-left: 0; }
+.ed-version, .ed-status-mark .badge { margin-left: 0; }
+.ed-status-mark:empty { display: none; }
 /* Show changes (markChanges): a changed field has a line beside it and says what it was. */
 .ed-form-title .ed-spacer { flex: 1; }
 .ed-btn.ed-show-changes[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }

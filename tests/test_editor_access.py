@@ -118,10 +118,22 @@ def test_a_term_form_keeps_its_head_in_view():
     head = body("termHead")
     assert "if (!isShell())" in head and "versionState(" in head and "steward" in head and "Pending changes (" in head
     state = body("versionState")
-    for words in ("in your changes", "in review", "not committed", '"Published"', '"Deprecated"'):
+    for words in ("in your changes", "in review", "not committed", '"Published"'):
         assert words in state, words
     assert "versionState(" in body("refreshChanges")
     assert ".ed-form-head { position: sticky;" in (EDITOR / "editor.css").read_text()
+
+
+def test_a_form_has_its_status_on_top_and_the_definition_after_the_name():
+    """The status is beside the name, as on the website, and follows the Status field; the definition is the
+    second field, before the other names, in the forms for terms and for the ontology."""
+    assert body("termHead").count("statusMark(form)") == 2  # both layouts
+    assert "statusBadge(form.status)" in body("drawStatusMark") and "drawStatusMark(editor.form)" in body("updateFormState")
+    form = body("renderForm")
+    assert form.index('field("Name"') < form.index('field(["Definition"') < form.index('field(["Sources"') < form.index('field(["Other names"')
+    onto = body("renderItemForm")
+    assert "statusMark(form)" in onto
+    assert onto.index('field("Name"') < onto.index('"Description" : "Definition"') < onto.index('field("Other names"')
 
 
 def test_show_changes_marks_each_changed_field():
