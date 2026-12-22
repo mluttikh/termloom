@@ -31,7 +31,7 @@ Add the label **`accepted`** to the issue. The **Accept suggestion** workflow:
 On the pull request:
 
 - the **Ontology checks** comment summarises the change by term name and reports any problems;
-- the **Preview** comment links to a copy of the website with the change, opening on a page that shows
+- the **Preview** comment links to a preview website with the change, opening on a page that shows
   what changes, with the changed words marked.
 
 Merge the pull request. The issue closes, and the website is republished with the new definition.

@@ -177,6 +177,14 @@ gives the same site as a full build, for several kinds of change. To time it:
 python scripts/bench_build.py                   # first build, nothing changed, one term changed
 ```
 
+A pull request's preview has only the pages it may change (`preview.py`, with `affected`); `tests/test_preview.py`
+checks that the pages it leaves out are the same on the website. What publishing takes is counted by
+`scripts/bench_publish.py`: files, megabytes and requests, at 5,000 terms, with a budget for each. CI runs it.
+
+```bash
+python scripts/bench_publish.py                 # the website, one definition changed, a preview
+```
+
 Paths: use `Config.rel` for a path relative to the project, not `Path.resolve()`, which is slow on
 tens of thousands of files.
 

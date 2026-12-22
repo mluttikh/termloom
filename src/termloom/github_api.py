@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -19,8 +20,8 @@ from urllib.parse import quote
 
 from .config import Config
 
-# transport(method, url, headers, body) -> (status, response body); replaceable in tests
-Transport = Callable[[str, str, dict, bytes | None], tuple[int, bytes]]
+# transport(method, url, headers, body) -> (status, response body[, response headers]); replaceable in tests
+Transport = Callable[[str, str, dict, bytes | None], tuple]
 
 
 class GitHubError(RuntimeError):
@@ -29,13 +30,31 @@ class GitHubError(RuntimeError):
         self.status = status
 
 
-def _urllib_transport(method: str, url: str, headers: dict, body: bytes | None) -> tuple[int, bytes]:
+MAX_WAIT = 20 * 60  # seconds a request waits in all when GitHub asks to slow down
+
+
+def _pause(status: int, headers: dict, raw: bytes, before: int) -> float | None:
+    """How long to wait when GitHub refused a request because there were too many (None: that isn't why). It says how
+    long, or when the hour is over; else a minute, and twice as long each time (`before`: the waits so far)."""
+    import time
+
+    if status not in (403, 429):
+        return None
+    headers = {k.lower(): v for k, v in headers.items()}
+    if str(headers.get("retry-after", "")).isdigit():
+        return int(headers["retry-after"])
+    if str(headers.get("x-ratelimit-remaining")) == "0" and str(headers.get("x-ratelimit-reset", "")).isdigit():
+        return max(1, int(headers["x-ratelimit-reset"]) - time.time() + 1)
+    return 60 * 2 ** before if status == 429 or b"rate limit" in raw.lower() else None
+
+
+def _urllib_transport(method: str, url: str, headers: dict, body: bytes | None) -> tuple:
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            return r.status, r.read()
+            return r.status, r.read(), dict(r.headers)
     except urllib.error.HTTPError as e:
-        return e.code, e.read()
+        return e.code, e.read(), dict(e.headers or {})
 
 
 @dataclass
@@ -83,15 +102,26 @@ class GitHubAPI:
         # Retry only what is safe to repeat: reads, updates, and Git objects (content-addressed). A POST
         # that creates an issue or comment might have succeeded despite the error.
         safe = method != "POST" or any(f"/git/{k}" in url for k in ("blobs", "trees", "commits"))
-        for delay in (*(self.retry_delays if safe else ()), None):
+        delays = iter((*(self.retry_delays if safe else ()), None))
+        waits, waited = 0, 0.0
+        while True:
             try:
-                status, raw = self.transport(method, url, headers, body)
+                status, raw, *more = self.transport(method, url, headers, body)
             except OSError:  # connection reset, timeout
+                delay = next(delays)
                 if delay is None:
                     raise
-                status, raw = 0, b""
+                time.sleep(delay)
+                continue
+            # Too many requests: GitHub did nothing with this one, so any request can be sent again.
+            pause = _pause(status, more[0] if more else {}, raw, waits)
+            if pause is not None and waited + pause <= MAX_WAIT:
+                print(f"GitHub asks to slow down: waiting {pause:.0f} seconds.", file=sys.stderr)
+                time.sleep(pause)
+                waits, waited = waits + 1, waited + pause
+                continue
             # 502/503/504: GitHub (or a proxy in between) is briefly unavailable.
-            if status not in (0, 502, 503, 504) or delay is None:
+            if status not in (502, 503, 504) or (delay := next(delays)) is None:
                 break
             time.sleep(delay)
         try:

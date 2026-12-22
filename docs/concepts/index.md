@@ -9,5 +9,5 @@ colleagues, or decide whether termloom fits.
 - [The ontology pipeline](pipeline.md): the stages from vocabulary to knowledge graph, and what each needs.
 - [Statuses](statuses.md): draft, approved, deprecated, withdrawn.
 - [How changes flow](how-changes-flow.md): from a comment on the website to a published change.
-- [Previews](previews.md): a copy of the website for every proposed change.
+- [Previews](previews.md): a website for every proposed change.
 - [Company GitHub](company-github.md): the rules termloom follows so that it works in large organisations.

@@ -62,7 +62,7 @@ flowchart LR
   history, an author and a review. [Why one term per file](concepts/one-term-per-file.md)
 - **Checks speak plainly.** "Roasted bean has no definition yet", not a SHACL report.
   [Validation rules](reference/validation-rules.md)
-- **Every change gets a preview.** A pull request gets its own copy of the website, opening on a
+- **Every change gets a preview.** A pull request gets its own preview website, opening on a
   page that shows what changes. [Previews](concepts/previews.md)
 - **Feedback needs no Git.** Buttons on every term page open a form; accepted suggestions become
   pull requests without retyping. [How changes flow](concepts/how-changes-flow.md)

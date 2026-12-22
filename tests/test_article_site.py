@@ -290,7 +290,7 @@ def test_a_proposal_cannot_bring_a_script_to_the_websites_address(config, tmp_pa
 
     def preview(name):
         out = tmp_path / name
-        assert main(["-C", str(config.root), "build", "--out", str(out), "--preview-base", "main", "--preview-number", "3"]) == 0
+        assert main(["-C", str(config.root), "build", "--out", str(out), "--preview-base", "main", "--preview-number", "3", "--full"]) == 0
         return out
 
     out = preview("same")  # the official version's own Mermaid file is fine

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from pathlib import PurePosixPath
 from urllib.parse import urlparse
 
 
@@ -22,6 +23,7 @@ class FakeGitHub:
         self.issue_labels: dict[int, set] = {}
         self.assignees: dict[int, set] = {}
         self.calls: list[tuple[str, str]] = []
+        self.longest_list = 100_000  # entries of a tree in one answer; more are cut off
         self.block_ref_updates = False  # simulate a ruleset that forbids updating the branch
         self.before_ref_update = None  # hook to simulate a concurrent publish
         self._next_id = 1
@@ -111,7 +113,14 @@ class FakeGitHub:
             return 200, {"sha": m.group(1), "tree": {"sha": self.commits[m.group(1)]["tree"]}}
         m = re.fullmatch(r"git/trees/(\w+)", route)
         if method == "GET" and m:
-            entries = [{"path": p, "type": "blob", "sha": s, "mode": "100644"} for p, s in self.trees[m.group(1)].items()]
+            files, deep = self.trees[m.group(1)], "recursive=1" in (query or "")
+            entries = [{"path": p, "type": "blob", "sha": s, "mode": "100644"} for p, s in files.items() if deep or "/" not in p]
+            for d in sorted({d.as_posix() for p in files for d in PurePosixPath(p).parents if d.name and (deep or "/" not in d.as_posix())}):
+                inside = {p[len(d) + 1:]: s for p, s in files.items() if p.startswith(d + "/")}
+                self.trees[_sha(sorted(inside.items()))] = inside
+                entries.append({"path": d, "type": "tree", "sha": _sha(sorted(inside.items())), "mode": "040000"})
+            if len(entries) > self.longest_list:
+                return 200, {"sha": m.group(1), "tree": entries[:self.longest_list], "truncated": True}
             return 200, {"sha": m.group(1), "tree": entries, "truncated": False}
         if method == "POST" and route == "git/blobs":
             import base64
@@ -122,6 +131,8 @@ class FakeGitHub:
             return 201, {"sha": sha}
         if method == "POST" and route == "git/trees":
             files = dict(self.trees[data["base_tree"]]) if data.get("base_tree") else {}
+            if not data["tree"]:
+                return 422, {"message": "Invalid tree info"}
             for e in data["tree"]:
                 if "content" in e:
                     raw = e["content"].encode()
@@ -131,7 +142,12 @@ class FakeGitHub:
                     if e["path"] not in files:
                         return 422, {"message": "path not in tree"}
                     del files[e["path"]]
+                elif e["type"] == "tree":
+                    files = {p: s for p, s in files.items() if not p.startswith(e["path"] + "/")}
+                    files.update({f"{e['path']}/{p}": s for p, s in self.trees[e["sha"]].items()})
                 else:
+                    if e["sha"] not in self.blobs:
+                        return 422, {"message": "tree.sha is not a valid blob"}
                     files[e["path"]] = e["sha"]
             sha = _sha(sorted(files.items()))
             self.trees[sha] = files

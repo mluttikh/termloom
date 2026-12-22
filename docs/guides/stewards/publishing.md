@@ -125,9 +125,19 @@ each member's page as *Member of*, by the group's name.
 
 ## Previews of pull requests
 
-Every pull request gets its own copy of the website at `<website>/preview/pr-<number>/`, linked from a
-comment on the pull request and updated with every push. See [Previews](../../concepts/previews.md).
+Every pull request gets a preview at `<website>/preview/pr-<number>/`, with the pages it may change, linked
+from a comment on the pull request and updated with every push. See [Previews](../../concepts/previews.md).
 The preview is removed when the pull request is closed.
+
+## How big it can get
+
+GitHub Pages publishes at most [1 GB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits),
+the website and its previews together. With 5,000 terms, 2,000 classes and 1,000 properties the website is about
+220 MB, and a preview of a small change about 35 MB. `termloom build` warns when the website alone is over
+600 MB.
+
+GitHub also limits how fast a workflow may publish. termloom waits when GitHub asks it to, at most 20 minutes, and
+says so in the workflow's log. This matters mostly for the first time a very big website is published.
 
 ## Building it yourself
 

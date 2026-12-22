@@ -161,6 +161,9 @@ class Preview:
     discussion_url: str = ""  # where to comment on the proposal
     before: dict = field(default_factory=dict)  # changed files as they were: {path: text, or None if new}
     articles: list = field(default_factory=list)  # the paths of the articles it adds, changes or deletes
+    changed: list = field(default_factory=list)  # every file of the project it changes
+    articles_before: dict = field(default_factory=dict)  # those articles as they were: {path: text}
+    partial: bool = False  # only the pages it affects, with links to the website for the rest (preview.py)
     own_mermaid: bool = False  # the project's own Mermaid file (articles.mermaid) is as in the official version
 
     @property
@@ -251,6 +254,7 @@ class SiteBuilder:
         self.cache = cache
         self.rendered = 0  # entity pages rendered by the last build (all, or those that changed)
         self.preview = preview
+        self.left_out = 0  # entity pages a preview doesn't have (preview.py)
         self.cfg: Config = project.config
         self.out = out
         self.g = project.data
@@ -796,7 +800,7 @@ class SiteBuilder:
         root = "../" * depth
         html_text = self.env.get_template(template).render(
             cfg=self.cfg, root=root, stages=STAGES, stage_help=STAGE_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
-            preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures),
+            preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures), has_reviews=bool(self.campaigns),
             has_data=bool(self.datasite), has_articles=bool(self.articles),
             mermaid=self.articles.mermaid if self.articles else None,
             built=datetime.now(timezone.utc).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
@@ -973,6 +977,11 @@ class SiteBuilder:
                         articles=self.articles.changed(self.preview.articles))
         self.write_search_index(views, onto, groups)
         self.ontology_pages = len(onto)
+        if self.preview and self.preview.partial:
+            from .preview import affected, trim
+
+            keep = affected(self, state, deps, items)
+            self.left_out = trim(self.out, [v.url for k, v in items.items() if k not in keep], self.cfg.site_url)
         if self.cfg.github.enabled and not self.preview:
             from .editing import write_editor
 

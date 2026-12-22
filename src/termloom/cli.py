@@ -622,22 +622,38 @@ def _build(args):
             file = cfg.root / cfg.articles_mermaid
             preview.own_mermaid = file.is_file() and file.read_text(encoding="utf-8") == text_at_revision(
                 cfg, args.preview_base, cfg.articles_mermaid)
-        if cfg.articles_path:  # the articles it adds, changes or deletes, listed on changes.html
-            from .project import changed_paths
+        from .project import changed_paths, text_at_revision
 
-            try:
-                paths = changed_paths(cfg, args.preview_base)
-            except Exception:  # noqa: BLE001 (no Git: no list)
-                paths = []
-            preview.articles = [p for p in paths if p.startswith(cfg.articles_path + "/") and p.lower().endswith(".md")]
+        try:
+            preview.changed = changed_paths(cfg, args.preview_base)
+        except Exception:  # noqa: BLE001 (no Git: no list)
+            preview.changed = None
+        if cfg.articles_path:  # the articles it adds, changes or deletes, listed on changes.html
+            preview.articles = [p for p in preview.changed or [] if p.startswith(cfg.articles_path + "/") and p.lower().endswith(".md")]
         if official and number:
             cfg.site_url = f"{official}{preview_path(number)}/"
+            # Only the pages it affects, when the rest is on the website: a proposal to change its branch.
+            from .preview import every_page_because
+
+            if args.full or preview.changed is None or args.preview_base.removeprefix("origin/") != cfg.github.branch:
+                pass
+            elif why := every_page_because(cfg, preview.changed):
+                print(f"The preview has every page, as the proposal changes {why}.")
+            else:
+                preview.partial = True
+                preview.articles_before = {p: text_at_revision(cfg, args.preview_base, p) for p in preview.articles}
     builder = SiteBuilder(project, out, preview=preview, cache=cache)
     n = builder.build(full=getattr(args, "full", False))
     extra = f" and {builder.ontology_pages} ontology pages (classes, properties, individuals)" if builder.ontology_pages else ""
     total = n + builder.ontology_pages
     redone = f" ({builder.rendered} of them made again, the rest unchanged)" if builder.rendered < total else ""
     print(f"Built {n} term pages{extra} in {out}{redone}")
+    if builder.left_out:
+        print(f"The preview has the {total - builder.left_out} of them the proposal may change; links to the others go to the website.")
+    from .pages import size_note
+
+    if cfg.github.enabled and (note := size_note(out)):
+        print(f"Warning: {note}", file=sys.stderr)
     if not preview and not cfg.github.enabled and not cfg.feedback.enabled:  # said here, not to the site's readers
         print("Note: the term pages have no feedback buttons. Add github.repo (or feedback.endpoint) to "
               f"{CONFIG_FILE} to let readers comment and suggest changes.", file=sys.stderr)
@@ -966,7 +982,9 @@ def cmd_pages(args) -> int:
         site, message = None, f"Remove preview of pull request #{args.preview}"
     try:
         if method == "api":
-            changed = update_pages_api(GitHubAPI.from_env(cfg), site, path, message)
+            api = GitHubAPI.from_env(cfg)
+            server = os.environ.get("GITHUB_SERVER_URL") or cfg.github.web_url
+            changed = update_pages_api(api, site, path, message, git_url=f"{server.rstrip('/')}/{api.repo}.git")
         else:
             changed = update_pages(cfg.root, site, path, message)
     except (PagesError, GitHubError) as exc:

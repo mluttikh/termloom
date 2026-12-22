@@ -82,7 +82,7 @@ termloom think the answer is yes.
 
 ## Seeing a proposed change
 
-Sometimes you get a link to a **preview**: a copy of the website with a proposed change, opening on
+Sometimes you get a link to a **preview**: the website with a proposed change in it, opening on
 a page that shows what would change, with removed words struck through and new words marked. Next to
 each change, and on the page of each changed term, are **Looks good** and **Needs a change**: your
 answer goes straight to the people who proposed it, before it is accepted. No account needed.

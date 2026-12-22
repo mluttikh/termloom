@@ -71,7 +71,7 @@
 {% if preview %}
 <div class="preview-bar" role="note">
   <div class="wrap">
-    <strong>Preview of {{ preview.title }}.</strong> This is not the official vocabulary.
+    <strong>Preview of {{ preview.title }}.</strong> This is not the official vocabulary.{% if preview.partial %} Pages it doesn't change open on the website.{% endif %}
     <a href="{{ root }}changes.html">What changed ({{ preview.items | length + preview.articles | length }})</a>
     {% if preview.discussion_url %} · <a href="{{ preview.discussion_url }}">Discuss this proposal</a>{% endif %}
     {% if preview.official_url %} · <a href="{{ preview.official_url }}">Official version</a>{% endif %}

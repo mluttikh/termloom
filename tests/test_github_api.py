@@ -48,13 +48,55 @@ def test_publishes_without_force_and_keeps_previews(gh, api, tmp_path):
 
 
 def test_only_changed_files_are_sent(gh, api, tmp_path):
-    files = {f"c/t{i}.html": f"term {i}" for i in range(250)}
+    files = {f"c/t{i}.html": f"term {i}" for i in range(700)}
     update_pages_api(api, site(tmp_path, "a", files))
-    assert sum(1 for m, r in gh.calls if r == "git/trees" and m == "POST") == 3  # batches of 100
+    assert sum(1 for m, r in gh.calls if r == "git/trees" and m == "POST") == 3  # batches of 300
     gh.calls.clear()
     files["c/t7.html"] = "changed"
     update_pages_api(api, site(tmp_path, "b", files))
     assert sum(1 for m, r in gh.calls if r == "git/trees" and m == "POST") == 1
+
+
+def test_a_list_that_github_cuts_off_is_read_folder_by_folder(gh, api, tmp_path):
+    files = {f"{d}/t{i}.html": f"{d} {i}" for d in "cog" for i in range(30)}
+    update_pages_api(api, site(tmp_path, "a", files))
+    update_pages_api(api, site(tmp_path, "p", {"c/new.html": "x"}), "preview/pr-1")
+    gh.longest_list = 40
+    files["o/t7.html"] = "changed"
+    assert update_pages_api(api, site(tmp_path, "b", files))
+    assert gh.files()["o/t7.html"] == b"changed" and len(gh.files()) == 92
+    gh.longest_list = 20
+    with pytest.raises(PagesError, match="too many files to list"):
+        update_pages_api(api, site(tmp_path, "c", {"index.html": "C"}))
+
+
+def test_a_preview_names_what_the_website_has_and_goes_in_one_request(gh, api, tmp_path):
+    files = {f"c/t{i}.html": f"term {i}" for i in range(700)}
+    update_pages_api(api, site(tmp_path, "p", files), "preview/pr-1")
+    gh.calls.clear()
+    assert update_pages_api(api, None, "preview/pr-1")
+    assert gh.files() == {".nojekyll": b""}
+    assert sum(1 for m, r in gh.calls if r == "git/trees" and m == "POST") == 1  # not a line per file
+
+
+def test_a_website_near_the_limit_of_github_pages_is_said(tmp_path, monkeypatch):
+    from termloom import pages
+
+    folder = site(tmp_path, "a", {"index.html": "x" * 500, "c/t.html": "y" * 200})
+    assert pages.size_note(folder) == ""
+    monkeypatch.setattr(pages, "SITE_LIMIT", 1000)
+    assert pages.size_note(folder).startswith("The website has 2 files and 0 MB.")
+
+
+def test_too_much_for_one_request_goes_in_halves(gh, tmp_path):
+    def transport(method, url, headers, body):
+        if url.endswith("git/trees") and method == "POST" and body.count(b'"path"') > 80:
+            return 502, b"<html>"
+        return gh(method, url, headers, body)
+    small = GitHubAPI(gh.api, "token", gh.repo, transport, retry_delays=())
+    files = {f"c/t{i}.html": f"term {i}" for i in range(290)}
+    assert update_pages_api(small, site(tmp_path, "a", files))
+    assert len(gh.files()) == 291
 
 
 def test_retries_after_a_concurrent_publish(gh, api, tmp_path):
@@ -125,6 +167,29 @@ def test_temporary_server_errors_are_retried():
         raise AssertionError("expected an error")
     except GitHubError as e:
         assert e.status == 502
+
+
+def test_waits_when_github_asks_to_slow_down(monkeypatch, capsys):
+    from termloom.github_api import GitHubError
+
+    slept = []
+    monkeypatch.setattr("time.sleep", slept.append)
+    monkeypatch.setattr("time.time", lambda: 1000.0)
+    answers = [(403, b'{"message": "You have exceeded a secondary rate limit"}', {"Retry-After": "7"}),
+               (429, b"{}", {}),
+               (403, b'{"message": "API rate limit exceeded"}', {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1030"}),
+               (201, b'{"number": 1}', {})]
+    api = GitHubAPI("https://api.example", "t", "acme/vocab", lambda *a: answers.pop(0), retry_delays=())
+    assert api.request("POST", "issues", {"title": "x"}) == {"number": 1}  # refused before: nothing was made twice
+    assert slept == [7, 120, 31] and "waiting 7 seconds" in capsys.readouterr().err
+
+    slept.clear()  # not allowed is another matter, and nobody waits an hour
+    for answer in ((403, b'{"message": "Resource not accessible by integration"}', {}),
+                   (403, b'{"message": "rate limit"}', {"Retry-After": "3000"})):
+        api = GitHubAPI("https://api.example", "t", "acme/vocab", lambda *a, answer=answer: answer, retry_delays=())
+        with pytest.raises(GitHubError):
+            api.request("GET", "")
+    assert not slept
 
 
 def test_creating_issues_is_not_retried():

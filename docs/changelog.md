@@ -5,7 +5,8 @@ when they do.
 
 ## Unreleased
 
-Fixes from a review of termloom: what a proposal can bring to the website, saving on your computer, and CSV files.
+Fixes from a review of termloom: publishing big vocabularies, what a proposal can bring to the website, saving on
+your computer, and CSV files.
 
 ### Changed
 
@@ -13,12 +14,19 @@ Fixes from a review of termloom: what a proposal can bring to the website, savin
   sight. Its sources follow it.
 - **A form's top shows the status.** *Approved*, *Draft* or *Deprecated* is beside the name, as on the website, and
   follows the *Status* field. The label for unpublished changes, such as *As committed*, is grey when there are none.
+- **A preview has only the pages a pull request may change.** Links to the others go to the website. At 5,000 terms
+  a small change's preview has 2,600 files instead of 41,000. It still has every page when the proposal changes
+  something they all may show, such as `ontology.yaml`. See [Previews](concepts/previews.md#which-pages-it-has).
 - **CSV files have no formulas.** A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe before it, in the
   website's CSV download and in *Download as CSV*, as a spreadsheet would run it. Importing takes it off again. A
   program that reads the website's CSV has to do so too; Turtle, JSON-LD and `api/` have the texts as they are.
 
 ### Fixed
 
+- **Publishing a big vocabulary.** GitHub cuts off a long list of files, and then neither the website nor a preview
+  could be updated: from about 1,000 terms with three open pull requests. termloom now reads the list with Git.
+- **When GitHub asks to slow down,** termloom waits and goes on, instead of stopping with an error.
+- **No link to Reviews when there are none.** *How to give feedback* had one that led nowhere.
 - **No scripts from the vocabulary's texts.** A source, a link to another vocabulary or an expert with an address
   such as `javascript:…` was a link that ran it. Only web and e-mail addresses are links now; others are text.
 - **An SVG with a script isn't published.** `termloom validate` reported it, but the website still had the file. The
