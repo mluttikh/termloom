@@ -7,6 +7,7 @@ import { rank, reason } from "./find.js";
 import { E } from "./shared.js";
 import { columnHelp, exportSheet, writeXlsx } from "./sheet.js";
 import { download } from "./tableview.js";
+import { askDelete, quickAdd, updateFormState } from "./termview.js";
 import { $, h, markActive, toast } from "./ui.js";
 
 // -- command palette and keyboard shortcuts --------------------------------------------------------------
@@ -38,17 +39,17 @@ function actions() {
   if (term) { // in its form, or read: then the form opens first (as More actions does)
     const inIt = form ? (run) => run : (run) => E.inForm(term.iri, run);
     if (form) add("Show the Turtle of this term", showSource, "", true, { also: "source rdf ttl code file", rare: true });
-    add("Add a narrower term", () => E.quickAdd({ module: term.module, broader: [term.iri] }), "", E.canWrite, { also: "child sub-term below under" });
+    add("Add a narrower term", () => quickAdd({ module: term.module, broader: [term.iri] }), "", E.canWrite, { also: "child sub-term below under" });
     add("Merge this term into another…", inIt(askMerge), "", E.canWrite, { also: "duplicate combine same", rare: true });
     add("Deprecate this term…", inIt(askDeprecate), "", E.canWrite && !["deprecated", "withdrawn"].includes(E.V.terms.get(term.iri)?.status), { also: "retire obsolete outdated replace replaced", rare: true });
     add("Move this term with its narrower terms…", inIt(askMoveBranch), "", E.canWrite && E.S.modules.length > 1, { also: "branch relocate another module", rare: true });
     add("Change the identifier of this term…", inIt(askRename), "", E.canWrite && !["deprecated", "withdrawn"].includes(E.V.terms.get(term.iri)?.status), { also: "rename id iri slug address", rare: true });
-    add("Delete this term…", inIt(E.askDelete), "", E.canWrite, { also: "remove erase", rare: true });
+    add("Delete this term…", inIt(askDelete), "", E.canWrite, { also: "remove erase", rare: true });
     add("View this term on the website", () => window.open(E.termUrl(E.V.terms.get(term.iri)?.id || ""), "_blank", "noopener"), "", true, { also: "published page open", rare: true });
   }
   if (item && !item.isNew) add(`Show the Turtle of this ${E.what(E.O.items.get(item.iri)?.kind)}`, showSource, "", true, { also: "source rdf ttl code file", rare: true });
   const title = E.moduleTitle(E.module);
-  add(`New term in ${title}`, () => E.quickAdd({ module: E.module }), "N", E.canWrite, { also: "add create concept" });
+  add(`New term in ${title}`, () => quickAdd({ module: E.module }), "N", E.canWrite, { also: "add create concept" });
   add(`New term in ${title}, with every field`, () => E.go(`new=${E.module}`), "", E.canWrite, { also: "add create concept full form", rare: true });
   add(`New group of terms in ${title}`, () => E.go(`newgroup=${E.module}`), "", E.canWrite, { also: "add create collection skos:Collection list", rare: true });
   for (const [, { pattern: pt }] of E.patterns) if (pt) add(`New from a pattern: ${pt.title}`, () => E.go(`pattern=${encodeURIComponent(pt.id)}&in=${E.module}`), "", E.canWrite, { also: "add create template", rare: true });
@@ -132,7 +133,7 @@ function showSource() {
   const box = E.editor && E.editor.sourceBox;
   if (!box) return;
   box.open = true;
-  E.updateFormState();
+  updateFormState();
   box.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
@@ -158,7 +159,7 @@ export function shortcut(e) {
   if (mod || e.altKey || typing(document.activeElement) || document.querySelector("dialog[open]")) return;
   if (e.key === "/") { e.preventDefault(); openPalette(); } // as on the website: / finds
   else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
-  else if (e.key === "n" && E.canWrite && E.side === "terms") { e.preventDefault(); E.quickAdd({ module: E.module }); }
+  else if (e.key === "n" && E.canWrite && E.side === "terms") { e.preventDefault(); quickAdd({ module: E.module }); }
   else if (e.key === "e" && !E.editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
   else if ((e.key === "j" || e.key === "k") && $(".ed-inbox")) {
     const links = [...document.querySelectorAll(".ed-inbox details[open] .ed-inbox-open")];

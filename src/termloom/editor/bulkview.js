@@ -6,6 +6,7 @@ import { usedBy, usesOf } from "./datause.js";
 import { changeMembers } from "./groups.js";
 import { E } from "./shared.js";
 import { $, h } from "./ui.js";
+import { SOURCES, picker } from "./widgets.js";
 
 /** Merge the open term into another: it is deprecated, and everything that pointed to it points to the other. */
 export function askMerge() {
@@ -36,10 +37,10 @@ export function askMerge() {
     E.busy(go_, "Merging…");
     if (await E.commitAll(plan.changes, `Merge "${name}" into "${E.V.label(choice.into)}"`, `Merged "${name}" into "${E.V.label(choice.into)}".`)) E.go(`term=${encodeURIComponent(E.V.terms.get(choice.into).id)}`);
   });
-  const source = { ...E.SOURCES.term, find: (q) => E.SOURCES.term.find(q).filter((i) => i !== from) };
+  const source = { ...SOURCES.term, find: (q) => SOURCES.term.find(q).filter((i) => i !== from) };
   E.dialog(h("h2", {}, `Merge "${name}" into another term`),
     h("p", {}, "Use this when two terms mean the same thing. Choose the term to keep:"),
-    E.picker(choice, "into", { single: true, source, onchange: update }), summary,
+    picker(choice, "into", { single: true, source, onchange: update }), summary,
     h("div", { class: "ed-actions" }, go_, E.closeButton()));
 }
 
@@ -64,7 +65,7 @@ export function askAddToGroup(terms) {
   });
   const module = E.V.terms.get(terms[0])?.module || E.S.modules[0]?.id;
   E.dialog(h("h2", {}, `Add ${terms.length === 1 ? "a term" : `${terms.length} terms`} to a group`),
-    ...(E.V.groups.size ? [h("p", { class: "ed-label" }, "Group"), E.picker(choice, "group", { single: true, source: E.SOURCES.group, onchange: update }), say] : [h("p", {}, "There are no groups yet.")]),
+    ...(E.V.groups.size ? [h("p", { class: "ed-label" }, "Group"), picker(choice, "group", { single: true, source: SOURCES.group, onchange: update }), say] : [h("p", {}, "There are no groups yet.")]),
     h("div", { class: "ed-actions" }, E.V.groups.size ? go_ : null,
       h("button", { class: "ed-btn", type: "button", onclick: () => { $("#ed-dialog").close(); E.groupSeed = [...terms]; E.go(`newgroup=${encodeURIComponent(module)}`); } }, "New group with them…"),
       E.closeButton()));
@@ -126,12 +127,12 @@ export function askDeprecate() {
     const verb = choice.status === "withdrawn" ? "Withdraw" : "Deprecate";
     if (await E.commitAll(plan.changes, `${verb} "${name}"${choice.into ? ` (replaced by "${E.V.label(choice.into)}")` : ""}`, `${verb === "Withdraw" ? "Withdrew" : "Deprecated"} "${name}".`)) E.go(`term=${encodeURIComponent(E.V.terms.get(from).id)}&read`);
   });
-  const source = { ...E.SOURCES.term, find: (q) => E.SOURCES.term.find(q).filter((i) => i !== from) };
+  const source = { ...SOURCES.term, find: (q) => SOURCES.term.find(q).filter((i) => i !== from) };
   E.dialog(h("h2", {}, `Deprecate "${name}"`),
     h("p", {}, "Use this when a term should no longer be used. To combine two terms that mean the same, use Merge instead."),
     status,
     h("label", { class: "ed-label" }, "Why", reason),
-    h("p", { class: "ed-label" }, "Replaced by (if one term replaces it)"), E.picker(choice, "into", { single: true, source, onchange: update }),
+    h("p", { class: "ed-label" }, "Replaced by (if one term replaces it)"), picker(choice, "into", { single: true, source, onchange: update }),
     summary, h("div", { class: "ed-actions" }, go_, E.closeButton()));
   update();
   reason.focus();
