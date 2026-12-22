@@ -182,7 +182,7 @@ OVERFLOW_JS = """() => {
   for (const el of document.body.querySelectorAll('*')) {
     if (el.closest('pre, code, svg, .tl-callout, input, textarea, select, [hidden], dialog:not([open])')) continue;
     const s = getComputedStyle(el);
-    if (s.display === 'inline' || s.display === 'none' || el.clientWidth === 0) continue;
+    if (s.display === 'inline' || s.display === 'none' || el.clientWidth <= 1) continue;  // 1px: for screen readers only
     if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
     if (el.scrollWidth > el.clientWidth + 1 && !clipped(el.parentElement || el))
       found.push(`${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).join('.') : ''}: "${el.textContent.trim().slice(0, 40)}" needs ${el.scrollWidth}px, has ${el.clientWidth}px`);

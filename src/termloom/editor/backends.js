@@ -519,7 +519,7 @@ export class GitHubBackend {
 
   /** For the Inbox (inbox.js): the open pull requests, with who is asked to review and the modules they change
    * (from their module: labels, else their files); for this person's own, whether changes were asked for and
-   * how the checks went. A read that is refused (such as the checks, without that permission) is left out. */
+   * how the checks went; for others', whether this person decided on them as they are now. A read that is refused (such as the checks, without that permission) is left out. */
   async inbox(modules, moduleOfPath) {
     const pulls = [];
     for (let page = 1; page <= 3; page++) {
@@ -539,7 +539,12 @@ export class GitHubBackend {
         mods = [...new Set(files.map((f) => this.fromRepoPath(f.filename)).filter(Boolean).map((f) => moduleOfPath(f)).filter(Boolean))];
       }
       const out = { number: p.number, title: p.title, url: p.html_url, author, created: p.created_at, updated: p.updated_at, draft: !!p.draft,
-        reviewers: (p.requested_reviewers || []).map((u) => u.login), modules: mods, changesRequested: false, checks: "" };
+        reviewers: (p.requested_reviewers || []).map((u) => u.login), modules: mods, changesRequested: false, checks: "", decided: false };
+      if (!own && !p.draft) {
+        const reviews = (await quiet(this.api("GET", `pulls/${p.number}/reviews?per_page=100`))) || [];
+        const last = reviews.filter((r) => r.user && r.user.login.toLowerCase() === me && r.state !== "COMMENTED").pop();
+        out.decided = !!last && last.commit_id === p.head.sha && ["APPROVED", "CHANGES_REQUESTED"].includes(last.state);
+      }
       if (own) {
         const reviews = (await quiet(this.api("GET", `pulls/${p.number}/reviews?per_page=100`))) || [];
         const last = new Map();

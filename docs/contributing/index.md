@@ -50,6 +50,10 @@ nothing, the script stops and says which; update `SHOTS` and the words under the
 It uses Google Chrome when installed, otherwise run `uv run --group screens playwright install
 chromium` once. Run it before a release and commit the pictures that changed.
 
+`scripts/github_check.py` goes through the editor on GitHub in a browser: a contributor signs in, edits and
+submits; a steward finds the proposal in the Inbox and approves it. GitHub is the tests' `FakeGitHub`, so it
+needs no account. CI runs it on every push; `--shots <folder>` keeps a picture of each step.
+
 The same script, with `--check`, opens the website's and the editor's main pages (and the editor's
 *+ New term* panel and ⌘K palette) for the demo and for a copy with a module of 5,000 terms, in a
 laptop-sized window and, for the website, a 360px phone, in the light and the dark theme. It fails when

@@ -220,7 +220,8 @@ The editor opens on the **Workspace**. Its **Inbox** says what needs you, in fix
 is there.
 
 - **Needs your decision**: proposals you were asked to review, and those that change a module you look after
-  (you are its steward), longest waiting first.
+  (you are its steward), longest waiting first. One you approved, or asked changes on, leaves the list until
+  its author changes it or asks you again.
 - **Needs your fix**: your own proposals that someone asked to change, or whose checks found problems.
 - **New from people**: what readers asked or suggested on the website, about what you look after first.
 - **Waiting on others**: your own proposals that wait for a review. Folded; click it to see them.

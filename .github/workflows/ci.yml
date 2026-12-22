@@ -45,6 +45,8 @@ jobs:
         run: uv run --group screens playwright install --with-deps chromium
       - name: Screenshots, then the check
         run: uv run --group screens python scripts/screens.py --out "$RUNNER_TEMP/screens"
+      - name: The editor on GitHub
+        run: uv run --group screens python scripts/github_check.py --shots "$RUNNER_TEMP/screens/github"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

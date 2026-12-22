@@ -2080,7 +2080,7 @@ function reportChecks(paths) {
   const mine = ++reports;
   projectChecks().then((r) => {
     if (!r || mine !== reports) return;
-    const found = r.issues.filter((i) => paths.includes(i.file));
+    const found = r.issues.filter((i) => paths.includes(i.file) && i.severity !== "info"); // a suggestion is no problem
     if (found.length) notice([`Saved, but the checks found ${found.length} problem(s): `, h("ul", {}, found.map((i) => h("li", {}, i.message)))], found.some((i) => i.severity === "error"));
   });
 }
@@ -2719,6 +2719,8 @@ async function renderReviewRoom(n) {
     try {
       await B.review(p, { event, body, files, message: `Leave out ${[chosen.length ? plural(chosen.length, "change") : "", articlesOut.size ? plural(articlesOut.size, "article change") : ""].filter(Boolean).join(" and ")} (review of #${n})` });
       toast(event === "APPROVE" ? "Approved." : event === "REQUEST_CHANGES" ? "Changes asked for." : "Review added.");
+      inboxRead = null; // what needs this person changed
+      refreshInbox();
       renderReviewRoom(n);
     } catch (e) {
       failed("The review couldn't be added", e);
@@ -6586,7 +6588,7 @@ async function showChanges() {
       parts.push(h("p", {}, h("a", { href: preview, target: "_blank", rel: "noopener" }, "Preview website"), h("span", { class: "muted small" }, " (ready a few minutes after each change)")),
         h("h3", {}, "Ask experts to review"),
         h("p", { class: "small" }, "Send people who know the subject the page with your changes. They can say what they think without a GitHub account; their answers appear on the review."),
-        h("textarea", { class: "ed-input", rows: 3, readonly: true }, message),
+        h("textarea", { class: "ed-input", rows: 3, readonly: true, "aria-label": "Message to send" }, message),
         h("div", { class: "ed-actions-inline" }, copy, h("a", { class: "ed-btn", href: changesPage, target: "_blank", rel: "noopener" }, "Open the page")));
     }
     parts.push(h("div", { class: "ed-actions" }, close));

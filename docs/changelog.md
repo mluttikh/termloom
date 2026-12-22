@@ -12,6 +12,11 @@ an Inbox. The old layout stays for this version: **Use the old layout** on the W
 - Changed: the editor opens in the new layout for everyone who hasn't chosen the old one.
 - Added: the new Workspace also lists **Waiting for a decision**, filters its modules when there are many, and
   says how many classes each has.
+- Fixed: on GitHub, a proposal you approved, or asked changes on, leaves *Needs your decision*; it comes back
+  when its author changes it or asks you again.
+- Fixed: the panel beside a term no longer cuts off its *History* tab when it also has *Proposals*.
+- Fixed: saving no longer shows a yellow "problems" message for what is only a suggestion.
+- Fixed: the message to send experts has a name for screen readers.
 - Fixed: in a narrow window the panel beside a term no longer squeezes it; below 1100 pixels it is under the term.
 - Fixed: opening **+ Add field** at the end of a term's form no longer lets the page scroll past its end, which
   moved the status bar up and cut the list in two.

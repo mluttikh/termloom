@@ -37,6 +37,14 @@ test("the sections: asked or looked after; your own to fix or waiting; drafts of
   assert.match(s.people[0].reason, /^A question or comment about Pallet \(Shipping, which you look after\) · 1 working day ago$/);
 });
 
+test("what you decided on leaves the Inbox, until it changes or you are asked again", () => {
+  const pulls = [
+    { number: 1, title: "Decided", author: "ben", created: "2026-12-14", reviewers: [], modules: ["shipping"], decided: true },
+    { number: 2, title: "Asked again", author: "ben", created: "2026-12-14", reviewers: ["ana"], modules: ["shipping"], decided: true },
+  ];
+  assert.deepEqual(inboxItems({ ...args, pulls }).decide.map((x) => x.review), [2]);
+});
+
 test("Done hides an item until it changes; Snooze until a time; the badge counts the asks of people", () => {
   const s = inboxItems(args);
   const kept = { "pr:1": { done: s.decide[0].stamp }, "pr:2": { until: "2026-12-20T00:00:00Z" }, "fb:10": { done: "an older stamp" } };
@@ -58,6 +66,8 @@ test("GitHub tells the Inbox who is asked to review, what each proposal changes,
       { number: 3, title: "Mine", html_url: "p3", user: { login: "Ana" }, created_at: "c", updated_at: "u", labels: [], requested_reviewers: [], head: { sha: "s3" } },
     ]);
     if (path === "/pulls/1/files") return json([{ filename: "vocab/vocabulary/shipping/reefer.ttl" }, { filename: "README.md" }]);
+    if (path === "/pulls/1/reviews") return json([{ user: { login: "Ana" }, state: "APPROVED", commit_id: "s1" }, { user: { login: "ana" }, state: "COMMENTED", commit_id: "s1" }]);
+    if (path === "/pulls/2/reviews") return json([{ user: { login: "ana" }, state: "APPROVED", commit_id: "an older one" }]);
     if (path === "/pulls/3/reviews") return json([{ user: { login: "ben" }, state: "CHANGES_REQUESTED" }, { user: { login: "ben" }, state: "COMMENTED" }]);
     if (path === "/commits/s3/check-runs") return json({ check_runs: [{ status: "completed", conclusion: "success" }, { status: "completed", conclusion: "failure" }] });
     return new Response("{}", { status: 404 });
@@ -71,4 +81,5 @@ test("GitHub tells the Inbox who is asked to review, what each proposal changes,
     [2, [], ["warehousing"], false, ""],
     [3, [], [], true, "failure"],
   ]);
+  assert.deepEqual(got.map((p) => p.decided), [true, false, false]); // approved as it is now; approved before a new commit
 });
