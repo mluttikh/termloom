@@ -702,6 +702,7 @@ body.ed[data-layout="shell"] #ed-table, body.ed[data-layout="shell"] #ed-board, 
 .ed-inbox-item > div { flex: 1; min-width: 0; }
 .ed-inbox-open { font-weight: 500; }
 .ed-inbox-why { display: block; }
+.ed-inbox-why.over { color: var(--attention-ink); font-weight: 600; }
 .ed-inbox-verbs { display: flex; gap: 2px; flex: none; }
 #ed-home .ed-count { margin-left: 4px; }
 .ed-ws-side .ed-views { padding-left: 0; list-style: none; } /* the saved views, in the narrow column */

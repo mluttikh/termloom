@@ -600,8 +600,7 @@ export function summaryHtml(d, ctx, { all = false } = {}) {
   const said = all ? d.summary : d.summary.filter((x) => !x.listed);
   if (!said.length) return "";
   const { parts } = kit(d, ctx);
-  const aspects = { is: "What it is", has: "What it has", not: "What it is not" };
-  return `<section class="summary" aria-label="In short"><ul>${said.map((x) => `<li class="aspect-${x.aspect}" title="${aspects[x.aspect]}">${parts(x.parts)}</li>`).join("")}</ul></section>`;
+  return `<section class="summary" aria-label="In short"><ul>${said.map((x) => `<li class="aspect-${x.aspect}">${parts(x.parts)}</li>`).join("")}</ul></section>`;
 }
 
 /** What uses it, by how ("" when nothing does). */

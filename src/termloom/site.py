@@ -526,8 +526,8 @@ class SiteBuilder:
         return v
 
     def write_trees(self, views: dict, onto: dict) -> None:
-        """m/<module>.tree.js: each module's terms and its classes as trees, [[name, page, [parents]]], for the
-        tree beside an entity's page (app.js). A script, not JSON, so that it loads when the site is opened from
+        """m/<module>.tree.js: each module's terms and its classes as trees, [[name, page, [parents]]], and the
+        status of one that is deprecated or withdrawn, for the tree beside an entity's page (app.js). A script, not JSON, so that it loads when the site is opened from
         disk too."""
         for m in self.cfg.modules:
             data = {}
@@ -536,7 +536,8 @@ class SiteBuilder:
                     ("classes", {s: o for s, o in onto.items() if o.is_class and o.module and o.module.id == m.id}, RDFS.subClassOf)):
                 keys = sorted((k for k in items if not is_tombstone(self.g, k)), key=lambda k: (items[k].label.casefold(), str(k)))
                 index = {k: i for i, k in enumerate(keys)}
-                data[kind] = [[items[k].label, items[k].url, sorted({index[p] for p in self.g.objects(k, parent) if p in index and p != k})]
+                data[kind] = [[items[k].label, items[k].url, sorted({index[p] for p in self.g.objects(k, parent) if p in index and p != k}),
+                               *([items[k].status] if items[k].status in ("deprecated", "withdrawn") else [])]
                               for k in keys]
             text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
             path = self.out / "m" / f"{m.id}.tree.js"

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inboxItems, myModules, stillOpen, asksCount } from "../../src/termloom/editor/inbox.js";
+import { inboxItems, myModules, stillOpen, asksCount, notInInbox } from "../../src/termloom/editor/inbox.js";
 
 const modules = [{ id: "shipping", title: "Shipping", steward: "@ana" }, { id: "warehousing", title: "Warehousing", steward: "@ben, @ana-ops" }];
 const pulls = [
@@ -82,4 +82,14 @@ test("GitHub tells the Inbox who is asked to review, what each proposal changes,
     [3, [], [], true, "failure"],
   ]);
   assert.deepEqual(got.map((p) => p.decided), [true, false, false]); // approved as it is now; approved before a new commit
+});
+
+test("what waits is shown once: in the Inbox, or below it", () => {
+  const sections = inboxItems({ me: "@ana", modules: [{ id: "shipping", title: "Shipping", steward: "@ana" }], today: "2026-12-22", aim: 5,
+    pulls: [{ number: 1, title: "Reefers", author: "ben", created: "2026-12-01", modules: ["shipping"] },
+      { number: 2, title: "Bins", author: "cleo", created: "2026-12-21", modules: ["warehousing"] }],
+    feedback: [{ number: 3, title: "[Change] Parcel", kind: "change", created: "2026-12-21" }] });
+  assert.deepEqual([sections.decide[0].over, sections.people[0].over], [true, false]);
+  const all = [{ kind: "pull request", number: 1 }, { kind: "pull request", number: 2 }, { kind: "suggestion", number: 3 }, { kind: "suggestion", number: 1 }];
+  assert.deepEqual(notInInbox(all, sections).map((w) => [w.kind, w.number]), [["pull request", 2], ["suggestion", 1]]);
 });

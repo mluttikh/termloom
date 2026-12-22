@@ -429,8 +429,7 @@ ul.changes p { margin: 6px 0 0; }
 .entity .summary ul { list-style: none; margin: 0; padding: 0; }
 .entity .summary li { margin: 4px 0; padding-left: 22px; position: relative; }
 .entity .summary li::before { position: absolute; left: 0; width: 16px; text-align: center; color: var(--muted); }
-.entity .summary .aspect-is::before { content: "="; }
-.entity .summary .aspect-has::before { content: "+"; }
+.entity .summary :is(.aspect-is, .aspect-has)::before { content: "•"; }
 .entity .summary .aspect-not::before { content: "≠"; color: var(--bad); }
 .entity .fallback { font-style: italic; }
 .entity p.fallback { margin-top: -0.4em; }
@@ -597,6 +596,8 @@ html.js main.with-side { max-width: 1400px; display: grid; grid-template-columns
 .side-tree .row { display: flex; align-items: flex-start; }
 .side-tree .row.leaf { padding-left: 22px; }
 .side-tree a { flex: 1; min-width: 0; padding: 3px 6px; border-radius: var(--radius-sm); color: var(--ink); }
+.side-tree a.retired { color: var(--muted); text-decoration: line-through; }
+.side-tree a.retired:hover { text-decoration: line-through; }
 .side-tree a:hover { background: var(--soft); text-decoration: none; }
 .side-tree a[aria-current="page"] { background: var(--accent-soft); font-weight: 600; }
 .side-tree .twisty { flex: none; width: 22px; height: 26px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; }

@@ -30,7 +30,7 @@ import { LIMITS, length, injection } from "./usage.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { MATCH_KINDS, lookupSources, suggestLocal, lookupOutside, matchesOf, mappingPlan } from "./lookup.js";
 import { moduleSwitcher } from "./switcher.js";
-import { inboxItems, stillOpen, asksCount } from "./inbox.js";
+import { inboxItems, stillOpen, asksCount, notInInbox } from "./inbox.js";
 import { $, h, icon, placeIcons, clone, toast, notice, failed, plainError, day, markActive } from "./ui.js";
 import { VirtualList, treeRows, pathsTo } from "./tree.js";
 import { rank, reason } from "./find.js";
@@ -526,7 +526,7 @@ async function loadFeedback() {
     if (!list) return;
     feedback = new Map();
     feedbackAll = list;
-    if (isShell()) { refreshInbox(); if ($(".ed-inbox")) drawInbox($(".ed-inbox"), lastHash); } // it came after the Inbox was drawn
+    if (isShell()) { refreshInbox(); if ($(".ed-inbox")) { drawInbox($(".ed-inbox"), lastHash); drawWaiting($(".ed-also-waiting")); } } // it came after the Inbox was drawn
     for (const f of list) if (f.iri) (feedback.get(f.iri) || feedback.set(f.iri, []).get(f.iri)).push(f);
     renderTree();
     if (editor && editor.form && editor.form.iri && feedback.has(editor.form.iri)) route();
@@ -2183,8 +2183,11 @@ async function inboxSections() {
   const item = (iri) => V.terms.get(iri) || O.items.get(iri);
   return inboxItems({ me: B.login || "", pulls: pulls || [], feedback: feedbackAll || [], modules: S.modules,
     moduleOfIri: (iri) => item(iri)?.module || "", nameOfIri: (iri) => (V.terms.has(iri) ? V.label(iri) : O.items.has(iri) ? O.name(iri) : ""),
-    today: new Date().toISOString().slice(0, 10) });
+    today: new Date().toISOString().slice(0, 10), aim: waitingAim() });
 }
+
+/** The working days within which a decision is the aim (review.waiting_days). */
+const waitingAim = () => (S.review && S.review.waitingDays) || 5;
 
 /** The count on Workspace in the top bar: the asks of people still open (new layout only). */
 async function refreshInbox() {
@@ -2214,7 +2217,7 @@ function renderInbox() {
   const todo = h("div", { class: "ed-queues", "aria-busy": "true" }, h("p", { class: "muted" }, "Checking the project…"));
   const byRule = h("div", {});
   const saved = h("div", {});
-  const wait = h("div", {});
+  const wait = h("div", { class: "ed-also-waiting" });
   const counts = {};
   for (const t of V.terms.values()) counts[t.module] = (counts[t.module] || 0) + 1;
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome ed-ws" },
@@ -2260,11 +2263,11 @@ async function drawInbox(box, at) {
       onclick: () => { keepInbox(x.key, { done: x.stamp }); toast(`Done: “${x.title}”.`, { action: { label: "Undo", run: () => { keepInbox(x.key, undefined); redraw(); } } }); redraw(); } }, "Done"),
     h("button", { type: "button", class: "ed-btn link small", title: "Hide it for three days",
       onclick: () => { keepInbox(x.key, { until: new Date(Date.now() + 3 * 86400000).toISOString() }); toast(`Snoozed for three days: “${x.title}”.`, { action: { label: "Undo", run: () => { keepInbox(x.key, undefined); redraw(); } } }); redraw(); } }, "Snooze"));
-  const row = (x) => h("li", { class: "ed-inbox-item" },
+  const row = (x, id) => h("li", { class: "ed-inbox-item" },
     h("div", {}, x.review && B.proposal
       ? h("a", { class: "ed-inbox-open", href: `#review=${x.review}` }, x.title)
       : h("a", { class: "ed-inbox-open", href: x.url, target: "_blank", rel: "noopener" }, x.title),
-    h("small", { class: "muted ed-inbox-why" }, x.reason)), verbs(x));
+    h("small", { class: `muted ed-inbox-why${x.over && id !== "waiting" ? " over" : ""}` }, x.reason, x.over && id !== "waiting" ? ", longer than the aim" : "")), verbs(x));
   const parts = INBOX_SECTIONS.filter(([id]) => github || id === "people").map(([id, title, none]) => {
     const all = sections[id];
     const open = stillOpen(all, kept, now);
@@ -2276,7 +2279,7 @@ async function drawInbox(box, at) {
         try { localStorage.setItem(INBOX_FOLD_KEY, JSON.stringify(now2)); } catch { /* private mode */ }
       } },
     h("summary", {}, h("span", { class: "ed-inbox-title" }, title), open.length ? h("span", { class: id === "waiting" ? "ed-count quiet" : "ed-count" }, String(open.length)) : null),
-    open.length ? h("ul", {}, open.map(row)) : h("p", { class: "muted small" }, none),
+    open.length ? h("ul", {}, open.map((x) => row(x, id))) : h("p", { class: "muted small" }, none),
     hidden ? h("p", { class: "muted small" }, `${hidden} done or snoozed. `, h("button", { type: "button", class: "ed-btn link small",
       onclick: () => { for (const x of all) keepInbox(x.key, undefined); redraw(); } }, "Show them again")) : null);
   });
@@ -2284,18 +2287,21 @@ async function drawInbox(box, at) {
   box.replaceChildren(...parts);
 }
 
-/** "Waiting for a decision": open suggestions and pull requests, longest first, with how many working days
- * each has waited; those over review.waiting_days stand out (they are escalated: termloom waiting). */
+/** "Also waiting for a decision": the open suggestions and pull requests that aren't in the Inbox, longest first,
+ * with how many working days each has waited; those over review.waiting_days stand out (they are escalated:
+ * termloom waiting). */
 let waitingList = null; // the backend's answer, read once per session
 function drawWaiting(box) {
   if (!B || !B.waiting) return;
   if (!waitingList) waitingList = B.waiting(S.modules).catch(() => null);
-  waitingList.then((items) => {
-    if (!items || !items.length || !box.isConnected) return;
-    const limit = (S.review && S.review.waitingDays) || 5;
+  Promise.all([waitingList, inboxSections()]).then(([all, sections]) => {
+    const items = notInInbox(all || [], isShell() ? sections : {});
+    if (!box.isConnected) return;
+    if (!items.length) { box.replaceChildren(); return; }
+    const limit = waitingAim();
     const over = items.filter((w) => w.days > limit).length;
     const shown = items.slice(0, 8);
-    box.replaceChildren(h("h2", {}, "Waiting for a decision", B.proposals ? h("a", { class: "ed-h2-link", href: "#review" }, "Review room") : ""),
+    box.replaceChildren(h("h2", {}, "Also waiting for a decision", B.proposals ? h("a", { class: "ed-h2-link", href: "#review" }, "Review room") : ""),
       h("p", { class: "muted small" }, `${items.length} open; the aim is a decision within ${limit} working days. `,
         over ? `${over} waited longer: they are escalated, first to the module's steward, then to the maintainers.` : "None waited longer."),
       h("ul", { class: "ed-waiting" }, shown.map((w) => h("li", { class: w.days > limit ? "over" : null },

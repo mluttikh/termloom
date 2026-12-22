@@ -5,7 +5,7 @@ A proposal is a pull request: changes someone made in the [editor](editor.md), o
 term, so you can accept or leave out each change without reading Turtle.
 
 Open it with **Reviews** in the editor's top bar, which shows how many proposals are waiting, with
-*Review room* in the command palette (⌘K), or from the Workspace (*Waiting for a decision* → *Review
+*Review room* in the command palette (⌘K), or from the Workspace (*Also waiting for a decision* → *Review
 room*, or a pull request in that list).
 It needs the editor on GitHub; on your own computer, `termloom diff` lists what a branch changes.
 

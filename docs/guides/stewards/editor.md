@@ -239,8 +239,9 @@ feedback from the website.
 
 **1** The Inbox. **2** *Your work*. **3** How this works.
 
-Under the Inbox, *Waiting for a decision* lists open suggestions and pull requests, longest waiting first, with
-how many working days each has waited; those past the aim stand out (see
+An item that waits longer than the aim says so. Under the Inbox, *Also waiting for a decision* lists the open
+suggestions and pull requests that aren't in it, longest waiting first, with how many working days each has
+waited; those past the aim stand out (see
 [Waiting too long](approval.md#waiting-too-long)); a pull request opens in the [Review room](review-room.md).
 
 On the right, **Your work** lists the terms and classes you opened last (kept in your browser; the command

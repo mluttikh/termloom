@@ -82,8 +82,14 @@ def test_an_entity_page_has_its_modules_tree_beside_it(config, tmp_path):
     script = (out / "m" / "fleet.tree.js").read_text(encoding="utf-8")
     assert script.startswith('(window.termloomTrees = window.termloomTrees || {})["fleet"] = ')
     data = json.loads(script.rsplit("] = ", 1)[1].rstrip().rstrip(";"))
-    terms = {name: (page, [data["terms"][i][0] for i in parents]) for name, page, parents in data["terms"]}
+    terms = {name: (page, [data["terms"][i][0] for i in parents]) for name, page, parents, *_ in data["terms"]}
     assert terms["Truck"] == ("c/truck.html", ["Vehicle"]) and terms["Vehicle"][1] == []
+    assert not [row for row in data["terms"] if len(row) > 3]  # a status only when it is no longer to be used
+    van = config.root / "vocab/fleet/van.ttl"
+    van.write_text(van.read_text().replace("admsstatus:UnderDevelopment", "admsstatus:Deprecated"))
+    SiteBuilder(load_project(load_config(config.root)), out).build()
+    script = (out / "m" / "fleet.tree.js").read_text(encoding="utf-8")
+    assert '["Van", "c/van.html"' in script.replace('","', '", "') and '"deprecated"]' in script
     page = (out / "c" / "truck.html").read_text(encoding="utf-8")
     assert '<script src="../m/fleet.tree.js" defer></script>' in page
     assert page.index("fleet.tree.js") < page.index("assets/app.js")

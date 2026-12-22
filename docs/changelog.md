@@ -17,6 +17,10 @@ your computer, and CSV files.
 - **A preview has only the pages a pull request may change.** Links to the others go to the website. At 5,000 terms
   a small change's preview has 2,600 files instead of 41,000. It still has every page when the proposal changes
   something they all may show, such as `ontology.yaml`. See [Previews](concepts/previews.md#which-pages-it-has).
+- **The Workspace shows each item once.** What is in the Inbox is no longer repeated under *Waiting for a decision*,
+  now *Also waiting for a decision*. An item in the Inbox says so when it waits longer than the aim.
+- **The website's tree strikes through deprecated and withdrawn terms,** as the editor's does.
+- **Plain bullets before a term's sentences,** instead of `=` and `+`. The red `≠` stays, for what it is not.
 - **CSV files have no formulas.** A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe before it, in the
   website's CSV download and in *Download as CSV*, as a spreadsheet would run it. Importing takes it off again. A
   program that reads the website's CSV has to do so too; Turtle, JSON-LD and `api/` have the texts as they are.

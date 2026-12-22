@@ -561,6 +561,11 @@
       const a = document.createElement("a");
       a.href = root + rows[i][1];
       a.textContent = rows[i][0];
+      if (rows[i][3]) { // deprecated or withdrawn: struck through, as in the editor, and said
+        a.className = "retired";
+        a.title = rows[i][3].charAt(0).toUpperCase() + rows[i][3].slice(1);
+        a.setAttribute("aria-label", rows[i][0] + ", " + rows[i][3]);
+      }
       if (i === here) a.setAttribute("aria-current", "page");
       if (kids[i].length) {
         const id = "side-tree-" + (n++);

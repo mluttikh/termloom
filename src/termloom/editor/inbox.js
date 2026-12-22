@@ -19,9 +19,9 @@ export function myModules(me, modules) {
  * feedback ({ number, title, url, kind, iri, created, updated, comments }); `moduleOfIri(iri)` the module of
  * the term or class it is about, `nameOfIri(iri)` its name. Returns { decide, fix, people, waiting }, each
  * item { key, title, url, review (the Review room's number, if any), reason, stamp (what Done remembers),
- * created }.
+ * created, over (it waits longer than the `aim`, in working days) }.
  */
-export function inboxItems({ me, pulls = [], feedback = [], modules = [], moduleOfIri = () => "", nameOfIri = () => "", today }) {
+export function inboxItems({ me, pulls = [], feedback = [], modules = [], moduleOfIri = () => "", nameOfIri = () => "", today, aim = Infinity }) {
   const mine = handle(me);
   const looked = new Set(myModules(me, modules));
   const title = (id) => (modules.find((m) => m.id === id) || {}).title || id;
@@ -29,7 +29,7 @@ export function inboxItems({ me, pulls = [], feedback = [], modules = [], module
   const waited = (x) => { const d = days(x); return d === 0 ? "opened today" : `waiting ${d} working day${d === 1 ? "" : "s"}`; };
   const out = { decide: [], fix: [], people: [], waiting: [] };
   for (const p of pulls) {
-    const item = { key: `pr:${p.number}`, title: p.title, url: p.url, review: p.number, stamp: p.updated || p.created, created: p.created };
+    const item = { key: `pr:${p.number}`, title: p.title, url: p.url, review: p.number, stamp: p.updated || p.created, created: p.created, over: days(p) > aim };
     if (handle(p.author) === mine) {
       if (p.changesRequested) out.fix.push({ ...item, reason: "Changes were asked for" });
       else if (p.checks === "failure") out.fix.push({ ...item, reason: "Its checks found problems" });
@@ -46,7 +46,7 @@ export function inboxItems({ me, pulls = [], feedback = [], modules = [], module
   for (const f of feedback) {
     const mod = f.iri ? moduleOfIri(f.iri) : "";
     const about = f.iri && nameOfIri(f.iri) ? ` about ${nameOfIri(f.iri)}` : "";
-    out.people.push({ key: `fb:${f.number}`, title: f.title.replace(/^\[[^\]]*\]\s*/, ""), url: f.url, stamp: f.updated || f.created, created: f.created,
+    out.people.push({ key: `fb:${f.number}`, title: f.title.replace(/^\[[^\]]*\]\s*/, ""), url: f.url, stamp: f.updated || f.created, created: f.created, over: days(f) > aim,
       reason: `${KIND[f.kind] || "Feedback"}${about}${mod && looked.has(mod) ? ` (${title(mod)}, which you look after)` : ""} · ${days(f) === 0 ? "today" : `${days(f)} working day${days(f) === 1 ? "" : "s"} ago`}`,
       yours: !!(mod && looked.has(mod)) });
   }
@@ -66,6 +66,13 @@ export function stillOpen(items, kept, now) {
     if (k.until) return k.until <= now;
     return k.done !== x.stamp; // changed since: back again
   });
+}
+
+/** What waits project-wide (waiting.js: { kind, number }) and isn't in the Inbox: each is shown once. One that
+ * was Done or Snoozed there doesn't come back here. */
+export function notInInbox(items, sections) {
+  const there = new Set(Object.values(sections).flat().map((x) => x.key));
+  return items.filter((w) => !there.has(`${w.kind === "pull request" ? "pr" : "fb"}:${w.number}`));
 }
 
 /** The top bar's count: the asks of people (decide, fix, people) still open. */
