@@ -9,6 +9,41 @@ The editor's new layout is now the layout: a status bar, a panel beside each ter
 proposals and history, a term form that shows what the term has, editing in place, and a Workspace that opens on
 an Inbox. The old layout stays for this version: **Use the old layout** on the Workspace, or ⌘K, *layout*.
 
+Approvals are stricter: they come from the stewards `main` names, and count for the version that was approved.
+
+Upgrading from 0.8: run `termloom codeowners` and commit the result, as the checks fail until
+`.github/CODEOWNERS` has its new lines. Copy the two lines marked *new* below into
+`.github/workflows/publish-site.yml`; the other workflows don't change.
+
+```yaml
+concurrency:                      # new, above "env:"
+  group: publish-site
+# ...
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}  # new
+```
+
+- Fixed: a pull request could change or remove the steward in `ontology.yaml` and so choose who approves it. The
+  stewards and `review.escalate_to` are now read from `main`.
+- Fixed: an approval still counted after the pull request changed. It now counts for what was approved, and the
+  check says when it needs approving again. Bringing the branch up to date with `main` keeps it.
+- Fixed: **Approve** in the Review room could approve a version that came in while you were reading. The approval
+  is now for the version on your screen; when the proposal changed, it reloads instead.
+- Fixed: the Review room showed only the first 100 files of a proposal, without saying so. It now shows all of
+  them, lists the files it can't show, and doesn't offer *Approve* when GitHub leaves some out.
+- Fixed: of two builds of the website close together, the older could finish last and replace the newer one.
+- Changed: a steward's own major change can be approved by another member of the steward's team, by
+  `review.escalate_to`, or, without that, by anyone else who may change the repository. Before, nobody could
+  approve it when the steward was one person. See [Approve major changes](guides/stewards/approval.md#when-the-steward-is-the-author).
+- Changed: a change to the settings, the SHACL rules, the workflows or other files outside the modules waits for a
+  maintainer: `review.escalate_to`, or any module's steward. `termloom codeowners` gives them these files too.
+- Changed: moving a term to another module needs the approval of both modules' stewards.
+- Fixed: the settings reference left out the settings for review, AI, lookups, readiness, individuals and external
+  ontologies.
+- Added: `termloom doctor` says when only one person can change the repository, so that requiring *Steward
+  approval* would block their own major changes.
 - Changed: the editor opens in the new layout for everyone who hasn't chosen the old one.
 - Added: the new Workspace also lists **Waiting for a decision**, filters its modules when there are many, and
   says how many classes each has.

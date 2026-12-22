@@ -400,7 +400,7 @@ export class GitHubBackend {
         }
       }
       this.step("Saving on GitHub…");
-      const errors = await this.commitOn(this.branch, head, changes, message);
+      const { errors } = await this.commitOn(this.branch, head, changes, message);
       if (!errors) return {};
       if (!/expected|head/i.test(errors)) throw new Error(`Saving failed: ${errors}`);
       // The branch moved (a save from another tab); check the files again and retry.
@@ -408,7 +408,7 @@ export class GitHubBackend {
     throw new Error("Saving failed: the branch keeps changing. Please reload the editor.");
   }
 
-  /** One commit on `branch`, which must be at `head`; returns the errors' text, or "" when it worked. */
+  /** One commit on `branch`, which must be at `head`: the errors' text ("" when it worked) and the commit's sha. */
   async commitOn(branch, head, changes, message) {
     const r = await fetch(this.graphqlUrl(), {
       method: "POST",
@@ -427,7 +427,7 @@ export class GitHubBackend {
       }),
     });
     const result = await (await check(r, "Saving")).json();
-    return result.errors ? result.errors.map((e) => e.message).join(" ") : "";
+    return { errors: (result.errors || []).map((e) => e.message).join(" "), oid: result.data?.createCommitOnBranch?.commit?.oid || "" };
   }
 
   async original(path) {
@@ -517,6 +517,17 @@ export class GitHubBackend {
     return waitingItems(await this.feedbackIssues(), pulls, modules || [], new Date().toISOString().slice(0, 10));
   }
 
+  /** Every item of a list, in as many pages of 100 as it takes (GitHub itself stops at 3,000 files). */
+  async every(path) {
+    const out = [];
+    for (let page = 1; page <= 30; page++) {
+      const r = await this.api("GET", `${path}?per_page=100&page=${page}`);
+      out.push(...r);
+      if (r.length < 100) break;
+    }
+    return out;
+  }
+
   /** For the Inbox (inbox.js): the open pull requests, with who is asked to review and the modules they change
    * (from their module: labels, else their files); for this person's own, whether changes were asked for and
    * how the checks went; for others', whether this person decided on them as they are now. A read that is refused (such as the checks, without that permission) is left out. */
@@ -535,18 +546,18 @@ export class GitHubBackend {
       const own = author.toLowerCase() === me;
       let mods = (p.labels || []).map((l) => l.name).filter((l) => l.startsWith("module:") && ids.has(l.slice(7))).map((l) => l.slice(7));
       if (!mods.length && !own && !p.draft) {
-        const files = (await quiet(this.api("GET", `pulls/${p.number}/files?per_page=100`))) || [];
+        const files = (await quiet(this.every(`pulls/${p.number}/files`))) || [];
         mods = [...new Set(files.map((f) => this.fromRepoPath(f.filename)).filter(Boolean).map((f) => moduleOfPath(f)).filter(Boolean))];
       }
       const out = { number: p.number, title: p.title, url: p.html_url, author, created: p.created_at, updated: p.updated_at, draft: !!p.draft,
         reviewers: (p.requested_reviewers || []).map((u) => u.login), modules: mods, changesRequested: false, checks: "", decided: false };
       if (!own && !p.draft) {
-        const reviews = (await quiet(this.api("GET", `pulls/${p.number}/reviews?per_page=100`))) || [];
+        const reviews = (await quiet(this.every(`pulls/${p.number}/reviews`))) || [];
         const last = reviews.filter((r) => r.user && r.user.login.toLowerCase() === me && r.state !== "COMMENTED").pop();
         out.decided = !!last && last.commit_id === p.head.sha && ["APPROVED", "CHANGES_REQUESTED"].includes(last.state);
       }
       if (own) {
-        const reviews = (await quiet(this.api("GET", `pulls/${p.number}/reviews?per_page=100`))) || [];
+        const reviews = (await quiet(this.every(`pulls/${p.number}/reviews`))) || [];
         const last = new Map();
         for (const r of reviews) if (r.user && r.state !== "COMMENTED") last.set(r.user.login, r.state);
         out.changesRequested = [...last.values()].includes("CHANGES_REQUESTED");
@@ -576,21 +587,24 @@ export class GitHubBackend {
     }
     return Promise.all(pulls.slice(0, 60).map(async (p) => ({
       number: p.number, title: p.title, url: p.html_url, author: (p.user && p.user.login) || "", created: p.created_at, draft: !!p.draft,
-      files: (await this.api("GET", `pulls/${p.number}/files?per_page=100`)).map((f) => this.fromRepoPath(f.filename))
+      files: (await this.every(`pulls/${p.number}/files`)).map((f) => this.fromRepoPath(f.filename))
         .filter((f) => f && (f.endsWith(".ttl") || (articleFile(this.s, f) && !isPicture(f)))),
     })));
   }
 
-  /** One proposal: its vocabulary files before (where it started from) and after, its comments and reviews. */
+  /** One proposal: its vocabulary files before (where it started from) and after, its comments and reviews; the
+   * files this editor doesn't show (`others`), and how many GitHub didn't give (`missing`; it stops at 3,000). */
   async proposal(number) {
     const p = await this.api("GET", `pulls/${number}`);
     const cmp = await this.api("GET", `compare/${encodeURIComponent(p.base.sha)}...${encodeURIComponent(p.head.sha)}`);
     const start = (cmp.merge_base_commit && cmp.merge_base_commit.sha) || p.base.sha;
-    const before = {}, after = {}, articles = [], pictures = [];
-    for (const f of await this.api("GET", `pulls/${number}/files?per_page=100`)) {
+    const before = {}, after = {}, articles = [], pictures = [], others = [];
+    const files = await this.every(`pulls/${number}/files`);
+    for (const f of files) {
       const path = this.fromRepoPath(f.filename);
       const was = f.previous_filename ? this.fromRepoPath(f.previous_filename) : path;
       if (path && isPicture(path) && articleFile(this.s, path) && f.status === "added") pictures.push(path); // for the Review room
+      if (![path, was].some((x) => x && (x.endsWith(".ttl") || articleFile(this.s, x)))) others.push(f.filename);
       if (path && articleFile(this.s, path) && !isPicture(path)) { // an article: its text before and after
         articles.push({ path, was: was !== path ? was : "", status: f.status,
           before: f.status === "added" ? null : ((await this.readAt(was || path, start)) || {}).text ?? null,
@@ -604,15 +618,15 @@ export class GitHubBackend {
       }
       if (path && path.endsWith(".ttl") && !(path in before)) before[path] = null;
     }
-    const comments = await this.api("GET", `issues/${number}/comments?per_page=100`);
-    const reviews = await this.api("GET", `pulls/${number}/reviews?per_page=100`);
+    const comments = await this.every(`issues/${number}/comments`);
+    const reviews = await this.every(`pulls/${number}/reviews`);
     const login = (x) => (x && x.login) || "";
     return {
       number: p.number, title: p.title, url: p.html_url, body: p.body || "", author: login(p.user), created: p.created_at,
       open: p.state === "open", merged: !!p.merged, draft: !!p.draft, mine: login(p.user) === this.login,
       conflicted: p.mergeable === false || p.mergeable_state === "dirty", // GitHub works it out a moment after a change: null until then
       head: { ref: p.head.ref, sha: p.head.sha }, sameRepo: !!(p.head.repo && p.head.repo.full_name === this.gh.repo),
-      before, after, articles, pictures,
+      before, after, articles, pictures, others, missing: Math.max(0, (p.changed_files || 0) - files.length),
       comments: comments.map((c) => ({ id: c.id, author: login(c.user), body: c.body || "", created: c.created_at, url: c.html_url })),
       reviews: reviews.map((r) => ({ author: login(r.user), state: r.state, body: r.body || "", created: r.submitted_at })),
     };
@@ -624,15 +638,26 @@ export class GitHubBackend {
   }
 
   /** Finishes a review: first takes the changes left out out of the proposal (`files`: {path: Turtle or
-   * null}, one commit on its branch), then adds the review: APPROVE, REQUEST_CHANGES or COMMENT. */
+   * null}, one commit on its branch), then adds the review: APPROVE, REQUEST_CHANGES or COMMENT. The review is
+   * for the commit that was looked at: without one, GitHub takes the newest, which nobody may have seen. */
   async review(proposal, { event, body, files = {}, message = "Leave out changes (review)" }) {
+    const moved = () => new ConflictError("The proposal changed while you reviewed it. It has been reloaded; please review it again.");
     const changes = Object.entries(files).map(([path, text]) => ({ path, text }));
+    let commit = proposal.head.sha;
     if (changes.length) {
-      const errors = await this.commitOn(proposal.head.ref, proposal.head.sha, changes, message);
-      if (errors && /expected|head/i.test(errors)) throw new ConflictError("The proposal changed while you reviewed it. It has been reloaded; please review it again.");
+      const { errors, oid } = await this.commitOn(proposal.head.ref, commit, changes, message);
+      if (errors && /expected|head/i.test(errors)) throw moved();
       if (errors) throw new Error(`Saving failed: ${errors}`);
+      commit = oid;
     }
-    await this.api("POST", `pulls/${proposal.number}/reviews`, { event, body });
+    for (let tries = 0; ; tries++) {
+      const head = (await this.api("GET", `pulls/${proposal.number}`)).head.sha;
+      if (head === commit) break;
+      if (head !== proposal.head.sha) throw moved();
+      if (tries === 5) throw new Error("The changes were left out, but GitHub hasn't taken that in yet, so your review isn't added. Reload the page and add it again.");
+      await new Promise((done) => setTimeout(done, 1000)); // it takes in the commit just made a moment later
+    }
+    await this.api("POST", `pulls/${proposal.number}/reviews`, { event, body, commit_id: commit });
   }
 
   async submit(title, body) {

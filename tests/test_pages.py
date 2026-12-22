@@ -100,3 +100,14 @@ def test_public_url(config):
     assert public_url(config) == "https://acme.github.io/test-vocab/"
     config.site_url = "https://vocab.example.com"
     assert public_url(config) == "https://vocab.example.com/"
+
+
+def test_an_older_build_never_replaces_a_newer_website():
+    """One run at a time, and each builds the branch as it is then: also a run that is started again."""
+    import yaml
+
+    text = (Path(pages.__file__).parent / "templates/project/_github/workflows/publish-site.yml").read_text()
+    wf = yaml.safe_load(text)
+    assert wf["concurrency"] == {"group": "publish-site"}  # the one that runs is finished; of those that wait, the newest
+    checkout = wf["jobs"]["publish"]["steps"][0]
+    assert checkout["uses"].startswith("actions/checkout") and checkout["with"]["ref"] == "${{ github.ref }}"

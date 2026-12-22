@@ -9,6 +9,11 @@ any language) and a module's guidance, a status (approving, deprecating), removi
 property, a module's stage (promotion), SHACL rules, settings, and files termloom doesn't know. A major change needs the approval of the steward of each module it touches
 (`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
 
+Who approves is read from the settings at the base revision, never from the proposal, which could name its own
+steward. What no steward can approve goes to `review.escalate_to`: a steward's own change, and what belongs to no
+module (settings, SHACL rules, workflows). An approval counts for what was approved: when the proposal changes
+after it, it has to be approved again.
+
 `termloom codeowners` writes .github/CODEOWNERS from the same stewards, so GitHub asks them to review.
 """
 
@@ -55,6 +60,20 @@ class Reason:
 
 
 @dataclass
+class Need:
+    """An approval a major change needs: one of `who` (@users and @org/teams), or, when nobody named can give it,
+    anyone but the author who may write to the repository."""
+
+    what: str  # "the steward of Fleet", "a maintainer"
+    who: list[str] = field(default_factory=list)
+    why: str = ""  # when it isn't simply the steward: "@ann, its author, is the steward of Fleet"
+
+    @property
+    def names(self) -> str:
+        return " or ".join(self.who) or "someone else who may change the repository"
+
+
+@dataclass
 class Route:
     reasons: list[Reason] = field(default_factory=list)
     experts: dict[str, list[str]] = field(default_factory=dict)  # @name -> the changed terms they know
@@ -66,9 +85,24 @@ class Route:
     def modules(self, level: str = MAJOR) -> list[str]:
         return sorted({r.module for r in self.reasons if r.level == level and r.module})
 
+    @property
+    def general(self) -> bool:
+        """Whether something major belongs to no module: settings, SHACL rules, workflows and other files."""
+        return any(r.level == MAJOR and not r.module for r in self.reasons)
+
     def to_dict(self, config: Config) -> dict:
         return {"level": self.level, "reasons": [r.__dict__ for r in self.reasons],
-                "stewards": {m: config.module(m).steward for m in self.modules()}, "experts": self.experts}
+                "stewards": {m: _steward(config, m) for m in self.modules()}, "experts": self.experts}
+
+
+def _steward(config: Config, module_id: str) -> str:
+    """The module's steward as "@name", or "": it has none, or `config` doesn't have the module (yet)."""
+    return next((_at(m.steward) for m in config.modules if m.id == module_id), "")
+
+
+def _at(name: str) -> str:
+    name = name.strip().lstrip("@")
+    return "@" + name if name else ""
 
 
 def _module(project: LoadedProject, s: URIRef) -> str:
@@ -92,6 +126,9 @@ def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange
             return [Reason(MINOR, f"adds the draft {what} {name}", module)]
         return [Reason(MAJOR, f"adds the {what} {name}" + (" as approved" if statuses & MAJOR_STATUSES else ""), module)]
     out: list[Reason] = []
+    was = _module(base, ch.subject)
+    if was and was != module:  # the steward who loses it approves too
+        out.append(Reason(MAJOR, f"moves {name} out of {base.config.module(was).title}", was))
     for p in sorted(set(ch.added) | set(ch.removed), key=str):
         values = ch.added.get(p, set()) | ch.removed.get(p, set())
         verb = "adds" if p not in ch.removed else "removes" if p not in ch.added else "changes"
@@ -127,12 +164,31 @@ def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange
     return out
 
 
-def _stages(text: str) -> dict[str, str]:
+def _settings(text: str) -> tuple[dict[str, dict], dict]:
+    """ontology.yaml's text: each module's stage and steward, and all the rest."""
     try:
         data = yaml.safe_load(text) or {}
     except yaml.YAMLError:
-        return {}
-    return {str(m.get("id")): str(m.get("stage", "")) for m in data.get("modules") or [] if isinstance(m, dict)}
+        return {}, {"unreadable": text}
+    if not isinstance(data, dict):
+        return {}, {"unreadable": text}
+    modules = [dict(m) for m in data.get("modules") or [] if isinstance(m, dict)]
+    own = {str(m.get("id")): {k: str(m.pop(k, "") or "") for k in ("stage", "steward")} for m in modules}
+    return own, {**data, "modules": modules}
+
+
+def _settings_reasons(before: str, after: str) -> list[Reason]:
+    (was, rest_was), (now, rest) = _settings(before), _settings(after)
+    out = []
+    for m in sorted(set(was) & set(now)):
+        if was[m]["stage"] != now[m]["stage"]:
+            out.append(Reason(MAJOR, f"moves the module {m} to the stage {now[m]['stage'] or 'none'}", m))
+        if was[m]["steward"] != now[m]["steward"]:
+            out.append(Reason(MAJOR, f"changes the steward of the module {m} from {was[m]['steward'] or 'nobody'} to "
+                              f"{now[m]['steward'] or 'nobody'}"))
+    if rest_was != rest or (before != after and not out):
+        out.append(Reason(MAJOR, "changes the settings (ontology.yaml)"))
+    return out
 
 
 def classify_files(config: Config, paths: list[str], settings_before: str = "", settings_after: str = "") -> list[Reason]:
@@ -143,12 +199,7 @@ def classify_files(config: Config, paths: list[str], settings_before: str = "", 
         if path.endswith(".ttl") and any(path.startswith(prefix) for prefix, _ in modules):
             continue  # its statements are classified one by one
         if path == "ontology.yaml":
-            before, after = _stages(settings_before), _stages(settings_after)
-            for m in sorted(set(before) | set(after)):
-                if before.get(m) != after.get(m) and m in before and m in after:
-                    out.append(Reason(MAJOR, f"moves the module {m} to the stage {after[m] or 'none'}", m))
-            if settings_before != settings_after and not any(r.text.startswith("moves the module") for r in out):
-                out.append(Reason(MAJOR, "changes the settings (ontology.yaml)"))
+            out += _settings_reasons(settings_before, settings_after)
             continue
         articles = config.articles_path + "/" if config.articles_path else ""
         if articles and path.startswith(articles):  # articles explain; they never change a term's meaning
@@ -170,6 +221,7 @@ def classify_files(config: Config, paths: list[str], settings_before: str = "", 
 
 def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange], paths: list[str],
           settings_before: str = "", settings_after: str = "") -> Route:
+    """Why the change from `base` to `head` is minor or major. Each project has the settings of its own revision."""
     reasons = [r for ch in changes for r in classify_subject(base, head, ch)]
     reasons += classify_files(head.config, paths, settings_before, settings_after)
     seen, unique = set(), []
@@ -178,7 +230,7 @@ def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]
             seen.add((r.level, r.text))
             unique.append(r)
     # The experts of what changed (as it is now, or was, when removed), to ask: their approval isn't needed.
-    stewards = {m.steward.strip().casefold() for m in head.config.modules if m.steward}
+    stewards = {m.steward.strip().casefold() for m in base.config.modules if m.steward}
     experts: dict[str, list[str]] = {}
     for ch in changes:
         project = base if ch.kind == "removed" else head
@@ -188,8 +240,50 @@ def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]
     return Route(unique, {k: sorted(set(v), key=str.casefold) for k, v in sorted(experts.items())})
 
 
-def render_route(config: Config, r: Route) -> str:
-    """The section of the pull request's comment that says who reviews it."""
+def needs(config: Config, r: Route, author: str = "", in_team=lambda team, login: False) -> list[Need]:
+    """The approvals a major change by `author` needs, with the base revision's settings in `config`: the steward of
+    each module it touches, and a maintainer for what belongs to no module. The author can't approve their own
+    change, so review.escalate_to stands in for them, or else anyone who may write. Without a steward (and, for
+    what belongs to no module, without anyone named at all) nothing is needed: the repository's own rules decide."""
+    if r.level != MAJOR:
+        return []
+    author, maintainer = _at(author), _at(config.review.escalate_to)
+
+    def others(names: list[str]) -> list[str]:  # each once, without the author; a team stays: another member can
+        return [n for n in dict.fromkeys(names) if n and n.casefold() != author.casefold()]
+
+    out = []
+    for m in r.modules():
+        steward = _steward(config, m)
+        if not steward:
+            continue
+        what = f"the steward of {config.module(m).title}"
+        own = bool(author) and (in_team(steward, author.lstrip("@")) if "/" in steward else
+                                steward.casefold() == author.casefold())
+        if own:
+            out.append(Need(what, others([steward, maintainer]), f"{author}, its author, is {what}"))
+        else:
+            out.append(Need(what, [steward]))
+    if r.general:
+        named = [maintainer] if maintainer else [_at(m.steward) for m in config.modules if m.steward]
+        if named:
+            who = others(named) or others([_at(m.steward) for m in config.modules])
+            out.append(Need("a maintainer", who, "" if others(named) else f"{author}, its author, is the maintainer"))
+    return out
+
+
+def _who_approves(found: list[Need]) -> str:
+    """The end of "it changes meaning or structure", and a sentence for each part its author can't approve."""
+    usual, own = [n for n in found if not n.why], [n for n in found if n.why]
+    stewards = [f"{n.what.removeprefix('the steward of ')} ({n.names})" for n in usual if n.what != "a maintainer"]
+    parts = [f"the steward of {', '.join(stewards)}"] if stewards else []
+    parts += [f"a maintainer ({n.names})" for n in usual if n.what == "a maintainer"]
+    said = f", so {' and '.join(parts)} {'approve' if len(parts) > 1 else 'approves'} it." if parts else "."
+    return said + "".join(f" {n.why}, so {n.names} approves instead." for n in own)
+
+
+def render_route(config: Config, r: Route, author: str = "") -> str:
+    """The section of the pull request's comment that says who reviews it. `config`: the base revision's."""
     majors = [x for x in r.reasons if x.level == MAJOR]
     lines = ["### Who reviews this", ""]
     if not r.reasons:
@@ -198,12 +292,9 @@ def render_route(config: Config, r: Route) -> str:
     if not majors:
         lines.append("**Minor change**: it adds without changing what anything means, so one approval is enough.")
     else:
-        who = []
-        for m in r.modules():
-            steward = config.module(m).steward
-            who.append(f"{config.module(m).title} ({steward})" if steward else f"{config.module(m).title} (no steward set)")
-        lines.append("**Major change**: it changes meaning or structure, so "
-                     + (f"the steward of {', '.join(who)} approves it." if who else "a maintainer approves it."))
+        found = needs(config, r, author)
+        lines.append("**Major change**: it changes meaning or structure"
+                     + (_who_approves(found) if found else ", so a maintainer approves it."))
     lines.append("")
     shown = majors or r.reasons
     lines += [f"- It {x.text}." for x in shown[:12]]
@@ -218,43 +309,59 @@ def render_route(config: Config, r: Route) -> str:
 
 # -- approval -------------------------------------------------------------------------------------------
 
-def _approvers(api, number: int | str) -> set[str]:
-    """The people whose latest review of the pull request approves it (lower-case logins)."""
-    latest: dict[str, str] = {}
+def _approvers(api, number: int | str) -> dict[str, str]:
+    """The people whose latest review of the pull request approves it (lower-case logins), and the commit they saw."""
+    latest: dict[str, tuple[str, str]] = {}
     for review in api.paginate(f"pulls/{number}/reviews"):
         user = (review.get("user") or {}).get("login", "").lower()
         if user and review.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-            latest[user] = review["state"]
-    return {u for u, s in latest.items() if s == "APPROVED"}
+            latest[user] = (review["state"], review.get("commit_id") or "")
+    return {u: commit for u, (s, commit) in latest.items() if s == "APPROVED"}
 
 
-def _is_steward(api, steward: str, login: str) -> bool:
-    name = steward.lstrip("@")
-    if "/" not in name:
-        return name.lower() == login
-    org, team = name.split("/", 1)
+def _in_team(api, team: str, login: str) -> bool:
+    org, name = team.lstrip("@").split("/", 1)
     from .github_api import GitHubError
 
     try:
-        m = api.request("GET", f"/orgs/{org}/teams/{team}/memberships/{login}")
+        m = api.request("GET", f"/orgs/{org}/teams/{name}/memberships/{login}")
     except GitHubError:
         return False
     return bool(m) and m.get("state") == "active"
 
 
-def missing_approvals(config: Config, r: Route, api, number: int | str) -> list[str]:
-    """For a major change: the modules whose steward hasn't approved the pull request (in words)."""
+def _is_one(api, who: str, login: str) -> bool:
+    """Whether the person `login` is `who`: @name, or a member of @org/team."""
+    return _in_team(api, who, login) if "/" in who else who.lstrip("@").lower() == login.lower()
+
+
+@dataclass
+class Approval:
+    """Where a pull request's approvals stand."""
+
+    needed: list[Need] = field(default_factory=list)
+    missing: list[Need] = field(default_factory=list)
+    outdated: set[str] = field(default_factory=set)  # who approved an earlier version of it
+
+
+def approval(config: Config, r: Route, api, number: int | str, base: str) -> Approval:
+    """The approvals the pull request needs, by the settings (`config`) at `base`, the revision it is compared with,
+    and those it lacks."""
+    from .github_api import may_write
+    from .project import same_proposal
+
     if r.level != MAJOR:
-        return []
-    approvers = _approvers(api, number)
-    missing = []
-    for m in r.modules():
-        module = config.module(m)
-        if not module.steward:
-            continue  # no steward: the repository's own rules decide
-        if not any(_is_steward(api, module.steward, a) for a in approvers):
-            missing.append(f"{module.title} ({module.steward})")
-    return missing
+        return Approval()
+    pull = api.request("GET", f"pulls/{number}")
+    author, head = (pull.get("user") or {}).get("login", ""), pull["head"]["sha"]
+    found = needs(config, r, author, lambda team, login: _in_team(api, team, login))
+    if not found:
+        return Approval()
+    approved = {u: commit for u, commit in _approvers(api, number).items() if u != author.lower()}
+    current = {u for u, commit in approved.items() if commit and same_proposal(config, base, commit, head)}
+    missing = [n for n in found if not any(any(_is_one(api, w, a) for w in n.who) if n.who else may_write(api, a)
+                                           for a in current)]
+    return Approval(found, missing, set(approved) - current if missing else set())
 
 
 def set_label(api, number: int | str, level: str) -> None:
@@ -273,14 +380,20 @@ def set_label(api, number: int | str, level: str) -> None:
 # -- CODEOWNERS -----------------------------------------------------------------------------------------
 
 def codeowners(config: Config) -> str:
-    """.github/CODEOWNERS: each module's folder, questions file and articles folder, owned by its steward."""
+    """.github/CODEOWNERS: each module's folder, questions file and articles folder, owned by its steward; the
+    settings, SHACL rules and .github, by the maintainers (review.escalate_to), or else by every steward."""
     lines = ["# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again.",
              "# GitHub asks a module's steward to review a pull request that touches the module. Which changes",
              "# need the steward's approval (major ones) is the 'Steward approval' check's (termloom route).", ""]
+    stewards = list(dict.fromkeys(_at(m.steward) for m in config.modules if m.steward))
+    maintainers = " ".join([_at(config.review.escalate_to)] if config.review.escalate_to else stewards)
+    if maintainers:
+        lines += [f"/{path} {maintainers}" for path in
+                  ("ontology.yaml", ".github/", *(f"{d.strip('/')}/" for d in config.shapes))] + [""]
     for m in config.modules:
         if not m.steward:
             continue
-        owner = m.steward if m.steward.startswith("@") else "@" + m.steward
+        owner = _at(m.steward)
         lines.append(f"/{m.path.strip('/')}/ {owner}")
         lines.append(f"/questions/{m.id}.yaml {owner}")
         if config.articles_path and (config.root / config.articles_path).is_dir():  # only once there are articles

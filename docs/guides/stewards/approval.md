@@ -34,6 +34,35 @@ request on GitHub (*Files changed* → *Review changes* → *Approve*). If the s
 changes, the check fails again. A minor change passes at once; the repository's own rules (for
 example: one approval) still apply to it.
 
+An approval counts for what was approved. When the pull request changes after it, the check says so and
+waits for a new approval. Bringing the branch up to date with `main` keeps the approval, unless `main`
+changed one of the same files.
+
+Who approves is read from `ontology.yaml` on `main`, not from the pull request, so a pull request can't
+choose its own steward. Changing a steward, the settings, the SHACL rules, the workflows or other files
+outside the modules needs a maintainer's approval: `review.escalate_to`, or any module's steward when that
+isn't set.
+
+## When the steward is the author
+
+Nobody can approve their own pull request on GitHub, not even the steward. For a major change by the
+module's steward, the check accepts someone else's approval:
+
+1. When the steward is a team, another member of the team, or `review.escalate_to`.
+2. Otherwise `review.escalate_to`.
+3. When that isn't set either, or is the author too, anyone else who may change the repository.
+
+The checks comment names who it is:
+
+```text
+Major change: it changes meaning or structure. @ann, its author, is the steward of Shipping, so @bo approves instead.
+```
+
+When the change also touches another module, that module's steward still approves their part.
+
+If you are the only one who can change the repository, nobody can approve your major changes. Then don't
+make the check required: it still says which changes are major. `termloom doctor` tells you when this is so.
+
 Run it on your own computer to see what a change will need:
 
 ```bash
@@ -51,8 +80,9 @@ termloom route --base origin/main
     ```
 
 2. Run `termloom codeowners`. It writes `.github/CODEOWNERS`, so GitHub asks the steward to review
-   every pull request that touches their module. Commit it. The checks fail when it no longer
-   matches `ontology.yaml`.
+   every pull request that touches their module, and the maintainers to review one that touches the
+   settings, the SHACL rules or `.github/`. Commit it. The checks fail when it no longer matches
+   `ontology.yaml`.
 3. Make **Steward approval** a required check on `main`: repository *Settings* → *Rules* →
    *Rulesets* → *Require status checks to pass* → add *Steward approval*. Without that, the check
    shows the steward's approval is missing but doesn't block merging. `termloom doctor` says whether
@@ -79,7 +109,8 @@ once:
 1. After `waiting_days`, the steward of its module is asked in a comment (for a pull request, also
    as a reviewer), and it gets the label *waiting too long*.
 2. After twice as long, or straight away for a module without a steward, `review.escalate_to` is
-   asked: the maintainers, as a user or a team.
+   asked: the maintainers, as a user or a team. They also approve [what a steward
+   can't](#when-the-steward-is-the-author).
 
 ```yaml
 review:

@@ -58,11 +58,12 @@ function fakeGitHub({ login = "ann", push = true } = {}) {
     m = rest.match(/^\/pulls\/(\d+)(\/files|\/reviews)?$/);
     if (m) {
       const p = gh.pulls.find((x) => x.number === +m[1]);
+      const paged = (list) => json(list.slice((+u.searchParams.get("page") - 1) * 100, +u.searchParams.get("page") * 100));
       if (!m[2]) return json({ ...p, head: { ...p.head, sha: gh.refs[p.head.ref] }, base: { ref: "main", sha: p.baseSha } });
       if (m[2] === "/reviews" && method === "POST") { (gh.reviews ||= []).push(JSON.parse(init.body)); return json({}, 200); }
       if (m[2] === "/reviews") return json([]);
       const a = gh.commits[p.baseSha], b = gh.commits[gh.refs[p.head.ref]];
-      return json([...new Set([...Object.keys(a), ...Object.keys(b)])].sort().filter((f) => a[f] !== b[f])
+      return paged([...new Set([...Object.keys(a), ...Object.keys(b)])].sort().filter((f) => a[f] !== b[f])
         .map((f) => ({ filename: f, status: !(f in b) ? "removed" : f in a ? "modified" : "added" })));
     }
     m = rest.match(/^\/issues\/(\d+)\/comments$/);
@@ -169,10 +170,30 @@ test("the Review room: a proposal's files before and after; leaving changes out 
   assert.equal((await b.proposal(3)).comments[0].body, "Why B?");
   await b.review(p, { event: "APPROVE", body: "ok", files: { "vocab/b.ttl": null } });
   assert.deepEqual(gh.commits[gh.refs["edit/ann-1"]], { "vocab/a.ttl": "A2\n" });
-  assert.deepEqual(gh.reviews, [{ event: "APPROVE", body: "ok" }]);
+  assert.deepEqual(gh.reviews, [{ event: "APPROVE", body: "ok", commit_id: gh.refs["edit/ann-1"] }]); // for the commit it made
   // the proposal moved on meanwhile: nothing is saved, and the review isn't added
   await assert.rejects(b.review(p, { event: "APPROVE", body: "ok", files: { "vocab/a.ttl": "A\n" } }), ConflictError);
+  await assert.rejects(b.review(p, { event: "APPROVE", body: "ok" }), ConflictError);
   assert.equal(gh.reviews.length, 1);
+  await b.review(await b.proposal(3), { event: "APPROVE", body: "again" });
+  assert.equal(gh.reviews[1].commit_id, gh.refs["edit/ann-1"]);
+});
+
+test("the Review room: a large proposal is read whole; what isn't shown is said", async () => {
+  const gh = fakeGitHub({ login: "steward" });
+  gh.commits.h1 = { "vocab/a.ttl": "A\n", "ontology.yaml": "title: x\n" };
+  for (let i = 0; i < 130; i++) gh.commits.h1[`vocab/t${i}.ttl`] = `${i}\n`;
+  gh.refs["edit/ann-1"] = "h1";
+  const pull = { number: 3, title: "Many", state: "open", html_url: "u", user: { login: "ann" }, created_at: "2026-12-01T09:00:00Z",
+    head: { ref: "edit/ann-1", repo: { full_name: "acme/vocab" } }, baseSha: "c0", changed_files: 131 };
+  gh.pulls.push(pull);
+  const b = new GitHubBackend(settings(), "t");
+  await b.start();
+  assert.equal((await b.proposals())[0].files.length, 130);
+  const p = await b.proposal(3);
+  assert.deepEqual([Object.keys(p.after).length, p.others, p.missing], [130, ["ontology.yaml"], 0]);
+  pull.changed_files = 140; // GitHub gives fewer files than the proposal has
+  assert.equal((await b.proposal(3)).missing, 9);
 });
 
 test("the token page comes filled in, and a pasted token is checked in plain words", async () => {

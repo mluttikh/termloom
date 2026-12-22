@@ -43,8 +43,10 @@ class FakeGitHub:
                          "html_url": f"https://github.example/{self.repo}/pull/{n}"}
         return n
 
-    def review(self, pr: int, login: str, state: str = "APPROVED") -> None:
-        self.reviews.setdefault(pr, []).append({"user": {"login": login}, "state": state})
+    def review(self, pr: int, login: str, state: str = "APPROVED", commit: str = "") -> None:
+        """A review of the pull request as it is now, or as it was at `commit`."""
+        head = self.pulls.get(pr, {}).get("head", {}).get("sha", "")
+        self.reviews.setdefault(pr, []).append({"user": {"login": login}, "state": state, "commit_id": commit or head})
 
     def open_issue(self, body, title="", labels=(), user="someone", user_id=0, created="2026-01-05T09:00:00Z") -> int:
         n = self._next_issue
@@ -251,6 +253,8 @@ class FakeGitHub:
             page = int(dict(p.split("=") for p in query.split("&")).get("page", 1)) if query else 1
             return 200, self.reviews.get(int(m.group(1)), []) if page == 1 else []
         m = re.fullmatch(r"pulls/(\d+)", route)
+        if method == "GET" and m:
+            return 200, self.pulls[int(m.group(1))]
         if method == "PATCH" and m:
             self.pulls[int(m.group(1))].update(data)
             return 200, self.pulls[int(m.group(1))]

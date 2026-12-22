@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Callable
+from urllib.parse import quote
 
 from .config import Config
 
@@ -141,6 +142,15 @@ def upsert_comment(api: GitHubAPI, number: int | str, marker: str, body: str) ->
             return "updated"
     api.request("POST", f"issues/{number}/comments", {"body": text})
     return "created"
+
+
+def may_write(api: GitHubAPI, user: str) -> bool:
+    """Whether this person may change the repository."""
+    try:
+        perm = api.request("GET", f"collaborators/{quote(user)}/permission")
+    except GitHubError:
+        return False
+    return perm.get("permission") in ("admin", "write") or perm.get("role_name") in ("admin", "maintain", "write")
 
 
 def ensure_label(api: GitHubAPI, name: str, color: str = "BFD4F2", description: str = "") -> None:

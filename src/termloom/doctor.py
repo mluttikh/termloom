@@ -373,7 +373,18 @@ class Doctor:
             return
         required = {c.get("context") for r in rules if r.get("type") == "required_status_checks"
                     for c in (r.get("parameters") or {}).get("required_status_checks", [])}
-        if "Steward approval" in required:
+        # Nobody can approve their own change, so with one person the check would block their major changes.
+        status, people = self.get("collaborators?permission=push&per_page=100")
+        alone = [p["login"] for p in people if p.get("type") != "Bot"] if status == 200 else []
+        if len(alone) == 1 and "Steward approval" in required:
+            self.add(area, WARN, f"Only @{alone[0]} can change this repository, and 'Steward approval' is required: "
+                     "nobody can approve their major changes.", "Give someone else write access, or stop requiring "
+                     f"the check on {self.cfg.github.branch}: it still says what is major.", admin=not self.is_admin)
+        elif len(alone) == 1:
+            self.add(area, INFO, f"Only @{alone[0]} can change this repository, so requiring 'Steward approval' would "
+                     "block their own major changes. The check still says which changes are major.",
+                     "Require it once someone else has write access.")
+        elif "Steward approval" in required:
             self.add(area, OK, f"Major changes need the steward's approval before they reach {self.cfg.github.branch}.")
         else:
             self.add(area, WARN, f"Major changes can reach {self.cfg.github.branch} without the steward's approval: the "

@@ -27,6 +27,7 @@ from rdflib.namespace import DCTERMS, SKOS
 from .config import Config
 from .experts import handle as expert_handle
 from .experts import iri_of as expert_iri
+from .github_api import may_write
 from .namespaces import CMNS_AV, DCAT
 from .project import LoadedProject
 from .reviews import parse_sections
@@ -589,14 +590,6 @@ def _pr_body(s: Suggestion, plan: Plan, by: str) -> str:
     return "\n".join(lines)
 
 
-def _may_accept(api, user: str) -> bool:
-    from .github_api import GitHubError
-
-    try:
-        perm = api.request("GET", f"collaborators/{quote(user)}/permission")
-    except GitHubError:
-        return False
-    return perm.get("permission") in ("admin", "write") or perm.get("role_name") in ("admin", "maintain", "write")
 
 
 def _remove_label(api, issue: int) -> None:
@@ -627,7 +620,7 @@ def apply_suggestion(api, config: Config, project: LoadedProject, number: int, b
     issue = api.request("GET", f"issues/{number}")
     if issue.get("state") != "open":
         return ["The issue is closed; nothing to do."]
-    if by and not _may_accept(api, by):
+    if by and not may_write(api, by):
         if not dry_run:
             _remove_label(api, number)
             upsert_comment(api, number, MARKER, f"Only people who may change this repository can accept a "

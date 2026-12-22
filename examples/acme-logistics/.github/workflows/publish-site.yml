@@ -15,6 +15,11 @@ permissions:
   pages: write
   id-token: write
 
+# One at a time, each from the newest commit: so an older build never replaces a newer website, not even
+# when its run is started again.
+concurrency:
+  group: publish-site
+
 env:
   # Company settings, as repository or organisation variables (Settings > Secrets and variables >
   # Actions > Variables); see README.md:
@@ -36,6 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # the whole history, for the History of each term
+          ref: ${{ github.ref }}  # the branch as it is now, not as it was when this run was asked for
       - uses: actions/setup-python@v5
         if: vars.TERMLOOM_SETUP_PYTHON != 'false'
         with:

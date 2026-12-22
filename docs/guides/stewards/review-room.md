@@ -41,6 +41,10 @@ the one you are reviewing on the right, so the next one is a click away. And:
   browser until the term's changes change; then it says *Changed since you viewed it*.
 - **Preview as accepted**: the term's page with every change of the proposal in it.
 
+When the proposal changes files this page doesn't show, such as the settings, it lists them, with a link to
+GitHub. When GitHub doesn't give all of a very large proposal's files (it stops at 3,000), the page says how
+many are missing, and you can't approve it here: review it on GitHub.
+
 ## Deciding
 
 Every change starts as *Accept*, each article's too. Press **Leave out** on the ones you don't want, and
@@ -57,7 +61,8 @@ Taking changes out needs write access to the repository, and works for proposals
 it (not from a fork). You can't approve your own proposal; you can still take changes out of it.
 
 A major change still needs the module steward's approval (see [Approve major changes](approval.md)):
-approving in the Review room is a GitHub approval, so it counts.
+approving in the Review room is a GitHub approval, so it counts. It counts for the version you reviewed: when
+the author changes the proposal afterwards, it needs your approval again.
 
 If the proposal changed while you were reviewing, nothing is saved: the room reloads, and you review the
 new version.

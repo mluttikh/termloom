@@ -58,10 +58,17 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `ontology.iri` | `&lt;base_iri&gt;ontology/` | Namespace of the ontology's classes and properties: a class's IRI is this + its id, e.g. `…/def/ontology/Pallet`. Must end with `/` or `#`. Choose it before adding the first class. |
-| `ontology.prefix` | `&lt;prefix&gt;o` | Short name for `ontology.iri`, such as `acmeo` in `acmeo:Pallet`. |
-| `ontology.title` | `&lt;title&gt; ontology` | The ontology's name, in the generated `owl:Ontology` header. |
+| `ontology.iri` | `<base_iri>ontology/` | Namespace of the ontology's classes and properties: a class's IRI is this + its id, e.g. `…/def/ontology/Pallet`. Must end with `/` or `#`. Choose it before adding the first class. |
+| `ontology.prefix` | `<prefix>o` | Short name for `ontology.iri`, such as `acmeo` in `acmeo:Pallet`. |
+| `ontology.title` | `<title> ontology` | The ontology's name, in the generated `owl:Ontology` header. |
 | `ontology.imports` | `[]` | IRIs of other ontologies this one imports (`owl:imports`), such as `https://www.w3.org/ns/org`. |
+
+## Individuals
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `individuals.iri` | `<base_iri>id/` | Namespace of the ontology's individuals (named things, such as a particular carrier or a transport mode): an individual's IRI is this + its id. When `base_iri` ends with `/def/`, the default is the `/id/` next to it, as is usual. Must end with `/` or `#`. |
+| `individuals.prefix` | `<prefix>id` | Short name for `individuals.iri`, such as `acmeid` in `acmeid:speedy-freight`. |
 
 ## Modules
 
@@ -71,11 +78,53 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `modules[].id` | (required) | The module's identifier; also the last part of its scheme's IRI. |
 | `modules[].title` | `the id` | The module's name, shown on the website. |
-| `modules[].path` | `vocab/&lt;id&gt;` | Folder with the module's term files. |
+| `modules[].path` | `vocab/<id>` | Folder with the module's term files. |
 | `modules[].steward` | `""` | GitHub user (`@name`) or team who looks after the module; feedback is assigned to them. |
 | `modules[].stage` | `vocabulary` | Maturity stage: `vocabulary`, `metadata`, `taxonomy`, `thesaurus`, `ontology` or `knowledge-graph`. |
 | `modules[].description` | `""` | A sentence about the module, shown on its page. |
 | `modules[].layout` | `flat` | `flat`: `&lt;path&gt;/&lt;id&gt;.ttl`. `by-letter`: `&lt;path&gt;/&lt;first letter&gt;/&lt;id&gt;.ttl`, for modules with more than about 800 terms. Change it with `termloom layout`. |
+
+## Review
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `review.waiting_days` | `5` | Working days a suggestion or pull request may wait for a decision. After that it is escalated: to the module's steward, and when it waited twice as long (or the module has none) to `review.escalate_to`. The Workspace shows how long each has waited. See [Approve major changes](../guides/stewards/approval.md#waiting-too-long). |
+| `review.escalate_to` | `""` | GitHub user (`@name`) or team who decides what waited too long with the steward: the maintainers. They also approve what no steward can: a steward's own major changes, and changes to the settings, the SHACL rules and the workflows. Empty: only the steward is asked. See [Approve major changes](../guides/stewards/approval.md#when-the-steward-is-the-author). |
+
+## Ontologies and vocabularies used read-only
+
+`external` is a list; each entry has these keys.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `external[].prefix` | (required) | Short name of an ontology or vocabulary used read-only, such as `schema`. Its classes, properties and terms are in `external/&lt;prefix&gt;.ttl`; add one with `termloom external add`. |
+| `external[].namespace` | (required) | The start of its identifiers, such as `https://schema.org/`. |
+| `external[].title` | `the prefix` | Its name, shown in the editor. |
+| `external[].source` | `""` | Where `termloom external add` downloaded it from, to update it later. |
+
+## Lookups
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `lookups.wikidata` | `false` | Offer *Look up* in Wikidata on the editor's term forms and in the mapping view. Off by default: it sends the term's name to Wikidata when someone clicks it. |
+| `lookups.vocabularies` | `[]` | Other vocabularies to look terms up in, through their Skosmos REST API: `{title, url, vocab, lang}` with `url` like `https://finto.fi/rest/v1/` and `vocab` like `yso`. Also off until listed. |
+
+## AI suggestions
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `ai.provider` | `""` | Which AI service drafts suggestions (`termloom suggest`, and *Suggest* in `termloom edit`): `anthropic`, or `openai` for any server with an OpenAI-compatible API (OpenAI, Azure OpenAI, Ollama, ...). Off when empty: the service receives the terms it is asked about. See [AI suggestions](../guides/engineers/ai.md). |
+| `ai.model` | `claude-opus-5-5` for anthropic | The model to use. Required for `openai`. |
+| `ai.url` | `""` | For `openai`: the server's API address, such as `https://api.openai.com/v1` (the default) or `http://localhost:11434/v1` for Ollama. |
+| `ai.key` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The name of the environment variable that holds the API key (on GitHub: a repository secret). Never the key itself. For anthropic, `ant auth login` also works. |
+
+## Readiness for AI
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `readiness.ai.checks` | `every check` | The checks of readiness for data and AI that count (`termloom readiness --ai`): definition, names, synonyms, datatype, owner, approved, ai-checked, disambiguated, clean-text, guidance and prefixes; expert only when named. |
+| `readiness.ai.minimum` | `none` | The lowest score (a percentage) `termloom readiness --ai` accepts; below it the exit code is 1, so the Ontology checks workflow fails. |
+| `readiness.ai.allow` | `[]` | Abbreviations names may use, such as `[SKU, ETA]`, besides well-known ones such as ID, ISO and VAT. |
 
 ## Data that uses the vocabulary
 

@@ -359,6 +359,30 @@ def text_at_revision(config: Config, rev: str | None, path: str) -> str:
         return ""
 
 
+def config_at_revision(config: Config, rev: str) -> Config:
+    """The project's settings as they were at a Git revision; `config` when it had none yet (a new project)."""
+    from .config import CONFIG_FILE, load_config
+
+    text = text_at_revision(config, rev, CONFIG_FILE)
+    return load_config(config.root, text) if text else config
+
+
+def same_proposal(config: Config, base: str, one: str, other: str) -> bool:
+    """Whether two commits of a branch propose the same: the same files changed since the branch left `base`, from
+    and to the same content. So merging `base` into the branch leaves a proposal as it was, unless `base` changed
+    one of its files too. False when a commit isn't in this clone (it was replaced by a forced push)."""
+    def proposed(rev: str) -> str:
+        start = _git(config.root, "merge-base", base, rev).strip()
+        return _git(config.root, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", start, rev)
+
+    if one == other:
+        return True
+    try:
+        return proposed(one) == proposed(other)
+    except RuntimeError:
+        return False
+
+
 def _git(cwd: Path, *args: str) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
     if result.returncode != 0:

@@ -2740,9 +2740,10 @@ async function renderReviewRoom(n) {
       if (k && canPush) buttons.push(btn(`Take ${plural(k, "change")} out`, true, () => finishWith("COMMENT", true)));
       buttons.push(btn("Comment only", !k, () => finishWith("COMMENT", false)));
     } else {
-      if (!k) buttons.push(btn("Approve", true, () => finishWith("APPROVE", false)));
-      if (k && canPush) buttons.push(btn("Take them out and approve the rest", true, () => finishWith("APPROVE", true), "One commit on the proposal leaves these changes out; then you approve it."));
-      if (k) buttons.push(btn("Ask for these changes", !canPush, () => finishWith("REQUEST_CHANGES", false), "The author is asked to leave them out."));
+      if (p.missing) buttons.push(h("p", { class: "muted small" }, "You can't approve it here, as part of it isn't shown. ", h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Review it on GitHub"), "."));
+      if (!k && !p.missing) buttons.push(btn("Approve", true, () => finishWith("APPROVE", false)));
+      if (k && canPush && !p.missing) buttons.push(btn("Take them out and approve the rest", true, () => finishWith("APPROVE", true), "One commit on the proposal leaves these changes out; then you approve it."));
+      if (k) buttons.push(btn("Ask for these changes", !canPush || p.missing > 0, () => finishWith("REQUEST_CHANGES", false), "The author is asked to leave them out."));
       buttons.push(btn("Comment only", false, () => finishWith("COMMENT", false)));
     }
     finish.replaceChildren(...buttons);
@@ -2754,6 +2755,13 @@ async function renderReviewRoom(n) {
     : published ? h("p", { class: "ed-review-state" }, h("strong", {}, "Already published. "), "What it proposes is in the published vocabulary now, so it can be closed.")
     : p.conflicted ? h("p", { class: "ed-review-state bad" }, h("strong", {}, "Conflicted. "), "Since it was proposed, the same lines changed in the published version. The author brings it up to date (on GitHub: Resolve conflicts) before it can be accepted.")
     : null;
+  // What this page can't show, so that nobody approves it unseen.
+  const unseen = [
+    p.missing ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
+      `GitHub gave only part of this proposal's files: ${plural(p.missing, "changed file")} ${p.missing === 1 ? "is" : "are"} missing below.`) : null,
+    p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
+      `${p.others.slice(0, 8).join(", ")}${p.others.length > 8 ? ` and ${p.others.length - 8} more` : ""}. `,
+      h("a", { href: `${p.url}/files`, target: "_blank", rel: "noopener" }, "See them on GitHub")) : null].filter(Boolean);
   const short = fresh ? proposalSummary(entities) : "";
   // Each entity: Viewed, kept in this browser until its changes change; and its page as it would be.
   const viewed = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
@@ -2812,6 +2820,7 @@ async function renderReviewRoom(n) {
     h("h1", {}, p.title),
     h("p", { class: "ed-sub" }, `#${p.number} by @${p.author}, opened ${when(p.created)}. `, h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Open on GitHub")),
     standing || "",
+    ...unseen,
     short ? h("p", { class: "ed-review-short" }, h("strong", {}, "In short: "), short.replace(/^It /, "it "),
       h("span", { class: "muted small" }, " Said from the changes below.")) : "",
     p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",

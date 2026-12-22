@@ -95,7 +95,9 @@ SETTINGS: list[tuple[str, str, str]] = [
      "`review.escalate_to`. The Workspace shows how long each has waited. See "
      "[Approve major changes](../guides/stewards/approval.md#waiting-too-long)."),
     ("review.escalate_to", '""', "GitHub user (`@name`) or team who decides what waited too long with the steward: "
-     "the maintainers. Empty: only the steward is asked."),
+     "the maintainers. They also approve what no steward can: a steward's own major changes, and changes to the "
+     "settings, the SHACL rules and the workflows. Empty: only the steward is asked. See "
+     "[Approve major changes](../guides/stewards/approval.md#when-the-steward-is-the-author)."),
     ("external[].prefix", "(required)", "Short name of an ontology or vocabulary used read-only, such as `schema`. "
      "Its classes, properties and terms are in `external/<prefix>.ttl`; add one with `termloom external add`."),
     ("external[].namespace", "(required)", "The start of its identifiers, such as `https://schema.org/`."),
@@ -497,9 +499,10 @@ def _publishing(value) -> str:
     return value
 
 
-def load_config(root: Path | None = None) -> Config:
+def load_config(root: Path | None = None, text: str | None = None) -> Config:
+    """The project's settings. `text`: read these instead of the file's, such as ontology.yaml at another revision."""
     root = find_root(root)
-    raw = yaml.safe_load((root / CONFIG_FILE).read_text(encoding="utf-8")) or {}
+    raw = yaml.safe_load((root / CONFIG_FILE).read_text(encoding="utf-8") if text is None else text) or {}
     if not isinstance(raw, dict):
         raise ConfigError(f"{CONFIG_FILE} must contain a mapping")
 

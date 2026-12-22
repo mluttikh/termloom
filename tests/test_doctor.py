@@ -78,6 +78,14 @@ def test_steward_approval_not_required(config):
     assert any("without the steward's approval" in m for m in by_status(checks, WARN)), render(config, checks)
 
 
+def test_steward_approval_with_one_person(config):
+    alone = {"collaborators": (200, [{"login": "ann", "type": "User"}, {"login": "helper", "type": "Bot"}])}
+    checks = run(config, healthy(**alone, **{"rules/branches/main": (200, [])}))
+    assert any("Only @ann can change this repository, so requiring" in m for m in by_status(checks, INFO))
+    assert not any("without the steward's approval" in m for m in by_status(checks, WARN))
+    assert any("nobody can approve their major changes" in m for m in by_status(run(config, healthy(**alone)), WARN))
+
+
 def test_locked_down_company_repository(config):
     routes = healthy(**{
         "": (200, {"full_name": REPO, "visibility": "internal", "has_issues": True, "default_branch": "main",

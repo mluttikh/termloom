@@ -108,10 +108,17 @@ def commands() -> str:
 
 def settings() -> str:
     groups = {"": "Project", "github.": "GitHub", "site.": "Website", "articles.": "Articles", "feedback.": "Feedback without a GitHub account",
-              "ontology.": "Ontology (OWL classes and properties)", "modules[].": "Modules",
-              "data[].": "Data that uses the vocabulary"}
+              "ontology.": "Ontology (OWL classes and properties)", "individuals.": "Individuals", "modules[].": "Modules",
+              "review.": "Review", "external[].": "Ontologies and vocabularies used read-only", "lookups.": "Lookups",
+              "ai.": "AI suggestions", "readiness.": "Readiness for AI", "data[].": "Data that uses the vocabulary"}
+    if left := [s[0] for s in config.SETTINGS if "." in s[0] and not s[0].startswith(tuple(g for g in groups if g))]:
+        raise SystemExit(f"settings.md has no section for {', '.join(left)}: add one to `groups`.")
     out = [header("SETTINGS in src/termloom/config.py"), "# `ontology.yaml` settings", "",
            "Every project has one `ontology.yaml` in its root folder. Unknown keys are ignored.", ""]
+
+    def default(d: str) -> str:  # as code, unless it is in words or has code in it already
+        return cell(d) if d.startswith("(") or "`" in d else f"`{d}`"
+
     for prefix, title in groups.items():
         rows = [s for s in config.SETTINGS if s[0].startswith(prefix) and (prefix or "." not in s[0])]
         if not rows:
@@ -119,11 +126,13 @@ def settings() -> str:
         out += [f"## {title}", ""]
         if prefix == "modules[].":
             out += ["`modules` is a list; each module has these keys.", ""]
+        if prefix == "external[].":
+            out += ["`external` is a list; each entry has these keys.", ""]
         if prefix == "data[].":
             out += ["`data` is a list of data sources whose tables and columns are bound to the vocabulary; each "
                     "has these keys. See [Data that uses the vocabulary](../guides/engineers/data.md).", ""]
         out += ["| Key | Default | Meaning |", "| --- | --- | --- |"]
-        out += [f"| `{k}` | {cell(d) if d.startswith('(') else f'`{cell(d)}`'} | {cell(text)} |" for k, d, text in rows]
+        out += [f"| `{k}` | {default(d)} | {cell(text)} |" for k, d, text in rows]
         out.append("")
     stages = ", ".join(f"`{k}` ({v})" for k, v in config.STAGES.items())
     example = (ROOT / "examples/acme-logistics/ontology.yaml").read_text(encoding="utf-8").strip()

@@ -425,11 +425,11 @@ def cmd_diff(args) -> int:
     from .diff import compute_changes, proposal_effects, render_effects, render_markdown
     from .pipeline import QUESTIONS_DIR, load_tests
     from .routing import render_route
-    from .project import files_at_revision, load_project, load_project_at_revision
+    from .project import config_at_revision, files_at_revision, load_project, load_project_at_revision
 
     cfg = _config(args)
     try:
-        base = load_project_at_revision(cfg, args.base)
+        base = load_project_at_revision(config_at_revision(cfg, args.base), args.base)
         head = load_project_at_revision(cfg, args.head) if args.head else load_project(cfg)
     except RuntimeError as exc:
         if "not a git repository" in str(exc):
@@ -451,8 +451,20 @@ def cmd_diff(args) -> int:
 
         if articles := pr_section(head, changes, changed_paths(cfg, args.base)):
             print(articles)
-    print(render_route(cfg, _route(cfg, base, head, changes, args.base, args.head)))
+    print(render_route(base.config, _route(cfg, base, head, changes, args.base, args.head), _event_author()))
     return 0
+
+
+def _event_author() -> str:
+    """In a workflow for a pull request: who opened it; "" elsewhere."""
+    import json
+    import os
+
+    try:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        return event["pull_request"]["user"]["login"]
+    except (KeyError, TypeError, OSError, ValueError):
+        return ""
 
 
 def _route(cfg, base, head, changes, base_rev: str, head_rev: str | None):
@@ -470,37 +482,48 @@ def cmd_route(args) -> int:
 
     from .diff import compute_changes
     from .github_api import GitHubAPI, GitHubError
-    from .project import load_project, load_project_at_revision
-    from .routing import MAJOR, missing_approvals, render_route, set_label
+    from .project import config_at_revision, load_project, load_project_at_revision
+    from .routing import MAJOR, approval, render_route, set_label
 
     cfg = _config(args)
     try:
-        base = load_project_at_revision(cfg, args.base)
+        # Who approves is what the base says: a proposal can't change the rules it is judged by.
+        rules = config_at_revision(cfg, args.base)
+        base = load_project_at_revision(rules, args.base)
         head = load_project_at_revision(cfg, args.head) if args.head else load_project(cfg)
         r = _route(cfg, base, head, compute_changes(base, head), args.base, args.head)
     except RuntimeError as exc:
         print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
         return 2
     if args.format == "json":
-        print(json.dumps(r.to_dict(cfg), indent=2, ensure_ascii=False))
+        print(json.dumps(r.to_dict(rules), indent=2, ensure_ascii=False))
     else:
-        print(render_route(cfg, r).rstrip())
+        print(render_route(rules, r, _event_author()).rstrip())
     if not args.pr:
         return 0
     try:
         api = GitHubAPI.from_env(cfg)
         if args.label and r.reasons:
             set_label(api, args.pr, r.level)
-        missing = missing_approvals(cfg, r, api, args.pr) if args.check else []
+        found = approval(rules, r, api, args.pr, args.base) if args.check else None
     except GitHubError as exc:
         print(f"Error: GitHub: {exc}", file=sys.stderr)
         return 2
-    if missing:
-        print(f"\nWaiting for the approval of the steward of {', '.join(missing)}: this {MAJOR} change "
-              "changes meaning or structure.", file=sys.stderr)
+    if found and found.missing:
+        print(f"\nWaiting for the approval of {'; and of '.join(f'{n.what} ({n.names})' for n in found.missing)}: "
+              f"this {MAJOR} change changes meaning or structure.", file=sys.stderr)
+        for n in found.missing:
+            if n.why:
+                print(f"{n.why}, and can't approve their own change.", file=sys.stderr)
+        if found.outdated:
+            print(f"It changed after {', '.join('@' + u for u in sorted(found.outdated))} approved it, so that approval "
+                  "doesn't count any more: look at it again.", file=sys.stderr)
         return 1
-    if args.check and r.level == MAJOR:
-        print("\nThe stewards have approved it.")
+    if found and found.needed:
+        print(f"\nApproved by everyone it needs: {'; '.join(n.what for n in found.needed)}.")
+    elif args.check and r.level == MAJOR:
+        print("\nNo module it touches has a steward, so nobody in particular has to approve it: the repository's own "
+              "rules decide.")
     return 0
 
 

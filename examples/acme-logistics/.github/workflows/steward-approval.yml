@@ -4,7 +4,8 @@ name: Steward approval
 # translation, a draft term) or major (it changes meaning or structure: a definition, moving, rules, a
 # status, removing, a module's stage). A major change needs the approval of the steward of each module it
 # touches (modules[].steward in ontology.yaml). This check says which, labels the pull request, and fails
-# until they have approved. Make it required: repository Settings > Rules > Rulesets > Require status
+# until they have approved. The stewards are those on the base branch, and when the author is the steward,
+# review.escalate_to approves instead. Make it required: repository Settings > Rules > Rulesets > Require status
 # checks to pass > "Steward approval" ('termloom doctor' says whether it is).
 # A steward that is a team (@org/team): add a secret TERMLOOM_ORG_TOKEN that can read the organisation's
 # teams (read:org), as the workflow's own token can't.

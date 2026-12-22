@@ -10,7 +10,7 @@ from termloom.config import load_config
 from termloom.diff import compute_changes
 from termloom.github_api import GitHubAPI
 from termloom.project import load_project, load_project_at_revision
-from termloom.routing import MAJOR, MINOR, missing_approvals, route, set_label
+from termloom.routing import MAJOR, MINOR, needs, render_route, route, set_label
 
 from fake_github import FakeGitHub
 
@@ -82,36 +82,185 @@ def test_route_says_who_reviews_in_the_diff(repo, capsys):
     assert {"level": "major", "text": "moves the module fleet to the stage thesaurus", "module": "fleet"} in reasons
 
 
-def test_a_major_change_waits_for_the_steward(repo):
+class Pull:
+    """Pull request 7, by `author`, against the project's last commit, on a GitHub in memory."""
+
+    def __init__(self, config, monkeypatch, author="carol", settings=""):
+        self.config = config
+        if settings:
+            path = config.root / "ontology.yaml"
+            path.write_text(path.read_text() + settings)
+            self.git("commit", "-qam", "settings")
+        self.git("branch", "-f", "base")
+        self.gh = FakeGitHub(repo="acme/test-vocab")
+        self.gh.pulls[7] = {"number": 7, "user": {"login": author}, "head": {"ref": "pr", "sha": ""}, "base": {"ref": "main"}}
+        self.api = GitHubAPI(self.gh.api, "t", self.gh.repo, self.gh)
+        monkeypatch.setattr(GitHubAPI, "from_env", lambda *a, **k: self.api)
+        event = config.root.parent / "event.json"
+        event.write_text(json.dumps({"pull_request": {"user": {"login": author}}}))
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+
+    def git(self, *args) -> str:
+        return subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", *args], cwd=self.config.root,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self) -> str:
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change")
+        self.gh.pulls[7]["head"]["sha"] = self.git("rev-parse", "HEAD")
+        return self.gh.pulls[7]["head"]["sha"]
+
+    def settings(self, old, new):
+        path = self.config.root / "ontology.yaml"
+        assert old in path.read_text()
+        path.write_text(path.read_text().replace(old, new))
+
+    def check(self) -> int:
+        return main(["-C", str(self.config.root), "route", "--base", "base", "--head", "HEAD", "--pr", "7", "--check"])
+
+
+def test_a_major_change_waits_for_the_steward(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch)
     edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
-    r = routed(repo)
-    gh = FakeGitHub(repo="acme/test-vocab")
-    api = GitHubAPI(gh.api, "t", gh.repo, gh)
-    gh.review(7, "someone-else")
-    assert missing_approvals(repo, r, api, 7) == ["Fleet (@fleet-owner)"]
-    gh.review(7, "Fleet-Owner")
-    assert missing_approvals(repo, r, api, 7) == []
-    gh.review(7, "fleet-owner", "CHANGES_REQUESTED")  # the latest review counts
-    assert missing_approvals(repo, r, api, 7) == ["Fleet (@fleet-owner)"]
-    set_label(api, 7, MAJOR)
-    assert gh.issue_labels[7] == {"major change"}
-    set_label(api, 7, MINOR)
-    assert gh.issue_labels[7] == {"minor change"}
+    pr.commit()
+    pr.gh.review(7, "someone-else")
+    assert pr.check() == 1
+    assert "Waiting for the approval of the steward of Fleet (@fleet-owner)" in capsys.readouterr().err
+    pr.gh.review(7, "Fleet-Owner")
+    assert pr.check() == 0
+    assert "Approved by everyone it needs: the steward of Fleet." in capsys.readouterr().out
+    pr.gh.review(7, "fleet-owner", "CHANGES_REQUESTED")  # the latest review counts
+    assert pr.check() == 1
+    set_label(pr.api, 7, MAJOR)
+    assert pr.gh.issue_labels[7] == {"major change"}
+    set_label(pr.api, 7, MINOR)
+    assert pr.gh.issue_labels[7] == {"minor change"}
 
 
-def test_a_team_as_steward(repo):
+def test_a_team_as_steward(repo, monkeypatch):
+    pr = Pull(repo, monkeypatch)
+    pr.settings("@fleet-owner", "@acme/fleet-team")
+    pr.git("commit", "-qam", "a team")
+    pr.git("branch", "-f", "base")
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.commit()
+    pr.gh.teams["acme/fleet-team"] = {"ann", "carol"}
+    pr.gh.review(7, "bob")
+    assert pr.check() == 1
+    pr.gh.review(7, "carol")  # its author, though in the team
+    assert pr.check() == 1
+    pr.gh.review(7, "ann")
+    assert pr.check() == 0
+
+
+@pytest.mark.parametrize("new", ["@mallory", ""])
+def test_a_proposal_cannot_choose_who_approves_it(repo, monkeypatch, capsys, new):
+    pr = Pull(repo, monkeypatch, author="eve")
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.settings('"@fleet-owner"' if '"@fleet-owner"' in (repo.root / "ontology.yaml").read_text() else "@fleet-owner", f'"{new}"')
+    pr.commit()
+    pr.gh.review(7, "mallory")
+    assert pr.check() == 1
+    said = capsys.readouterr()
+    assert f"changes the steward of the module fleet from @fleet-owner to {new or 'nobody'}" in said.out
+    assert "the steward of Fleet (@fleet-owner)" in said.err and "approved it" not in said.out
+    pr.gh.review(7, "fleet-owner")
+    assert pr.check() == 0
+
+
+def test_settings_rules_and_workflows_wait_for_a_maintainer(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch, settings='review:\n  escalate_to: "@boss"\n')
+    (repo.root / "shapes").mkdir(exist_ok=True)
+    (repo.root / "shapes" / "extra.ttl").write_text("# a rule\n")
+    (repo.root / ".github" / "workflows").mkdir(parents=True, exist_ok=True)
+    (repo.root / ".github" / "workflows" / "steward-approval.yml").write_text("name: nothing\n")
+    pr.settings("@boss", "@eve")
+    pr.commit()
+    pr.gh.review(7, "fleet-owner")
+    pr.gh.review(7, "eve")
+    assert pr.check() == 1
+    assert "Waiting for the approval of a maintainer (@boss)" in capsys.readouterr().err
+    pr.gh.review(7, "boss")
+    assert pr.check() == 0
+
+
+def test_an_approval_counts_for_what_was_approved(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch)
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.commit()
+    pr.gh.review(7, "fleet-owner")
+    assert pr.check() == 0
+    # main moves on elsewhere, and is merged into the branch: what it proposes is the same
+    pr.git("checkout", "-q", "-b", "work")
+    pr.git("checkout", "-q", "base")
+    (repo.root / "README.md").write_text("Hello\n")
+    pr.git("add", "-A")
+    pr.git("commit", "-qm", "main moves on")
+    pr.git("checkout", "-q", "work")
+    pr.git("merge", "-q", "--no-edit", "base")
+    pr.gh.pulls[7]["head"]["sha"] = pr.git("rev-parse", "HEAD")
+    assert pr.check() == 0
+    # another change after the approval: it has to be looked at again
+    edit(repo, "truck", "A heavy motor vehicle", "Any motor vehicle")
+    pr.commit()
+    capsys.readouterr()
+    assert pr.check() == 1
+    assert "It changed after @fleet-owner approved it" in capsys.readouterr().err
+    pr.gh.review(7, "fleet-owner", commit="0" * 40)  # a commit that is gone (a forced push)
+    assert pr.check() == 1
+    pr.gh.review(7, "fleet-owner")
+    assert pr.check() == 0
+
+
+def test_the_maintainers_stand_in_for_a_steward_who_is_the_author(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch, author="Fleet-Owner", settings='review:\n  escalate_to: "@ann"\n')
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.commit()
+    pr.gh.permissions["bob"] = "write"
+    pr.gh.review(7, "Fleet-Owner")
+    pr.gh.review(7, "bob")
+    assert pr.check() == 1
+    said = capsys.readouterr()
+    assert "@Fleet-Owner, its author, is the steward of Fleet, so @ann approves instead." in said.out
+    assert "can't approve their own change" in said.err
+    pr.gh.review(7, "ann")
+    assert pr.check() == 0
+
+
+def test_without_a_maintainer_anyone_else_who_may_write_stands_in(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch, author="fleet-owner")
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.settings("stage: taxonomy", "stage: thesaurus")
+    pr.commit()
+    pr.gh.permissions.update(reader="read", bob="write")
+    pr.gh.review(7, "reader")
+    assert pr.check() == 1
+    assert "someone else who may change the repository" in capsys.readouterr().out
+    pr.gh.review(7, "bob")
+    assert pr.check() == 0
+
+
+def test_another_modules_steward_still_approves_their_part(repo, monkeypatch):
     settings = (repo.root / "ontology.yaml").read_text()
-    (repo.root / "ontology.yaml").write_text(settings.replace("@fleet-owner", "@acme/fleet-team"))
-    cfg = load_config(repo.root)
-    edit(cfg, "truck", "A large motor vehicle", "A heavy motor vehicle")
-    r = routed(cfg)
-    gh = FakeGitHub(repo="acme/test-vocab")
-    api = GitHubAPI(gh.api, "t", gh.repo, gh)
-    gh.teams["acme/fleet-team"] = {"ann"}
-    gh.review(3, "bob")
-    assert missing_approvals(cfg, r, api, 3) == ["Fleet (@acme/fleet-team)"]
-    gh.review(3, "ann")
-    assert missing_approvals(cfg, r, api, 3) == []
+    config = load_config(repo.root, settings.replace("modules:\n", 'modules:\n  - id: depot\n    steward: "dora"\n', 1)
+                         + 'review:\n  escalate_to: "@ann"\n')
+    from termloom.routing import Reason, Route
+
+    r = Route([Reason(MAJOR, "changes a", "fleet"), Reason(MAJOR, "changes b", "depot"), Reason(MAJOR, "changes c")])
+    assert [n.who for n in needs(config, r, "dora")] == [["@ann"], ["@fleet-owner"], ["@ann"]]
+    assert [n.who for n in needs(config, r, "ann")] == [["@dora"], ["@fleet-owner"], ["@dora", "@fleet-owner"]]
+    assert "so the steward of depot (@dora), Fleet (@fleet-owner) and a maintainer (@ann) approve it." in render_route(config, r)
+
+
+def test_no_steward_leaves_it_to_the_repository(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch)
+    pr.settings("@fleet-owner", "")
+    pr.git("commit", "-qam", "nobody")
+    pr.git("branch", "-f", "base")
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.commit()
+    assert pr.check() == 0
+    assert "No module it touches has a steward" in capsys.readouterr().out
 
 
 def test_codeowners_from_the_stewards(config, capsys):
@@ -120,4 +269,9 @@ def test_codeowners_from_the_stewards(config, capsys):
     assert main(["-C", root, "codeowners"]) == 0
     text = (config.root / ".github" / "CODEOWNERS").read_text()
     assert "/vocab/fleet/ @fleet-owner\n/questions/fleet.yaml @fleet-owner\n" in text
+    assert "/ontology.yaml @fleet-owner\n/.github/ @fleet-owner\n/shapes/ @fleet-owner\n" in text
     assert main(["-C", root, "codeowners", "--check"]) == 0
+    with (config.root / "ontology.yaml").open("a") as f:
+        f.write('review:\n  escalate_to: "@acme/maintainers"\n')
+    assert main(["-C", root, "codeowners"]) == 0
+    assert "/.github/ @acme/maintainers\n" in (config.root / ".github" / "CODEOWNERS").read_text()
