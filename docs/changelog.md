@@ -5,6 +5,9 @@ when they do.
 
 ## Unreleased
 
+- Fixed: in the editor's new layout, opening **+ Add field** at the end of a term's form no longer lets the
+  page scroll past its end, which moved the status bar up and cut the list in two.
+
 ## 0.8.0 (2026-12-21)
 
 Groups of terms. A group (`skos:Collection`, or `skos:OrderedCollection` when the order matters) names

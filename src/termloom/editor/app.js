@@ -3690,7 +3690,7 @@ function addFieldMenu(formEl, form, lang, before) {
     const open = panel.hidden;
     panel.hidden = !open;
     btn.setAttribute("aria-expanded", String(open));
-    if (open) { search.value = ""; draw(); search.focus(); }
+    if (open) { search.value = ""; draw(); search.focus({ preventScroll: true }); panel.scrollIntoView({ block: "nearest" }); }
   });
   const row = h("div", { class: "ed-add-field" }, btn, hint, panel);
   before.before(row);
