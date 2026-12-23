@@ -176,6 +176,10 @@ So the page itself holds only the term. **Hide** folds the panel into a narrow s
 the strip to open it again. The editor remembers which you chose. In a narrow window the panel is below the
 term instead.
 
+In a window narrower than 760 pixels the sidebar is behind the button with the module's name, such as
+**☰ Shipping**, at the start of the top bar. It opens over the page and closes when you pick something, press Escape
+or click beside it.
+
 The sidebar names the module at the top: click it (or Tab to it and press Enter), type part of
 a module's name, and press Enter to go there. In Read mode, where a term sits (*Shipping › Shipping unit*) and
 its actions (*Edit*, *More actions*) share one row above it.

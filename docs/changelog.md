@@ -17,6 +17,10 @@ when they do.
   the drafts and the deprecated terms.
 - **In the editor's picture, `+` and `−` zoom.** `+` used to show a box's connections and `−` to hide them: Space now
   does both.
+- **In a narrow window the editor starts with the page, not the list.** Under 760 pixels the list of terms filled the
+  first screen and the term you opened was below it. The list is now behind a button with the module's name at the
+  start of the top bar: it opens over the page, and closes when you pick something, press Escape or click beside it.
+- **The editor's tree marks the term or class you are reading,** as it did for one you edit, and scrolls to it.
 - **Zooming with the hand.** Ctrl or ⌘ and the wheel, or a pinch, zooms the editor's Connections picture around the
   pointer. Two fingers on a touch screen now zoom the Map and the Network too.
 

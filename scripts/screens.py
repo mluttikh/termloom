@@ -17,7 +17,8 @@ The check: the same pages, and the same pages for a copy with a module of 5,000 
 over for text wider than its box (a count that runs into the words beside it), for pages wider than
 the window, and for text too faint on what is behind it (WCAG 2 contrast, as the browser draws it). In the
 Connections pictures: text outside its box, or smaller than 11px; and in the editor, that the picture's zoom
-buttons go the right way and keep the selected box in view. It opens them in a laptop window and a 360px phone (the website only), in the light and the dark theme,
+buttons go the right way and keep the selected box in view. In a narrow window: that the editor starts with the
+page and the button with the module's name opens the sidebar at the open term. It opens them in a laptop window and a 360px phone (the website only), in the light and the dark theme,
 and fails when it finds anything. CI runs it on every push.
 
 Uses Google Chrome when it is installed, otherwise Playwright's own Chromium (install it once with
@@ -260,7 +261,7 @@ TRUNK_JS = """() => {
   const missing = [];
   if (!seen(document.querySelector('#ed-title'))) missing.push("the vocabulary's name");
   if (![...document.querySelectorAll('#ed-content h1, #ed-content h2')].some(seen)) missing.push("the page's title");
-  if (!seen(document.querySelector('#ed-module-btn')) && ![...document.querySelectorAll('.ed-crumbs, .crumbs')].some(seen)) missing.push('where you are');
+  if (!['#ed-module-btn', '#ed-browse'].some((s) => seen(document.querySelector(s))) && ![...document.querySelectorAll('.ed-crumbs, .crumbs')].some(seen)) missing.push('where you are');
   if (!seen(document.querySelector('#ed-palette-btn'))) missing.push('search');
   return missing;
 }"""
@@ -534,6 +535,24 @@ def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
         print(f"    {i + 1}. {c[1]}")
 
 
+def browse(page) -> list[str]:
+    """The editor in a narrow window (sidebar.js): the page first, and the sidebar when you ask for it."""
+    problems = []
+    top = page.evaluate("() => document.querySelector('#ed-content').getBoundingClientRect().top")
+    if top > 200 or page.is_visible(".ed-side"):
+        problems.append(f"the page starts {top:.0f}px down, below the sidebar")
+        return problems
+    page.click("#ed-browse")
+    page.wait_for_timeout(100)
+    if not page.evaluate("() => !!document.activeElement?.closest('.ed-side a.current')"):
+        problems.append("the module's button didn't open the sidebar at the open term")
+    problems += page.evaluate(OVERFLOW_JS)
+    page.keyboard.press("Escape")
+    if page.is_visible(".ed-side") or not page.evaluate("() => document.activeElement?.id === 'ed-browse'"):
+        problems.append("Escape didn't close the sidebar and go back to its button")
+    return problems
+
+
 def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", broad: str = "") -> list[str]:
     """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
     the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme. `broad`: a
@@ -581,6 +600,8 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
             page.wait_for_selector(".lens-pane svg", timeout=20000)
             for p in page.evaluate(ZOOM_JS):
                 problems.append(f"{at}: {p}")
+        if where == "editor" and width <= 760 and path == f"#term={term}&read":
+            problems += [f"{at}: {p}" for p in browse(page)]
         for p in page.evaluate(CONTRAST_JS):
             problems.append(f"{at}: too faint: {p}")
         for p in page.evaluate(NAMES_JS):

@@ -136,7 +136,7 @@ own.
 | Place | What goes there | Not there |
 |---|---|---|
 | **Top bar** | The vocabulary's name, Workspace, search (⌘K), Reviews, Changes, who is signed in | Actions on one term or module |
-| **Navigator** (left) | The module, one switch between Terms, Ontology and Articles, the filter, the tree, *+ New* | Views of a module (they belong in its header) |
+| **Navigator** (left; behind the module's name in the top bar in a narrow window) | The module, one switch between Terms, Ontology and Articles, the filter, the tree, *+ New* | Views of a module (they belong in its header) |
 | **Content header** | Where you are (the path down), the title, its status, a view switch where there are views, at most three actions and *More actions* | A fourth button: it goes in *More actions* |
 | **Content** | One thing: a term, class, article, module, view or the Workspace | What's about the thing rather than the thing (checks, feedback, history: the inspector) |
 | **Inspector** (right; below the item in a narrow window) | About the open term, class or individual: its checks, open feedback, proposals and history | Anything you need to finish a task |

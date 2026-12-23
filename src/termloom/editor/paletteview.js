@@ -5,9 +5,10 @@ import { askDeprecate, askMerge, askMoveBranch, askRename, askReplace } from "./
 import { showChanges } from "./changesview.js";
 import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
-import { pageKey, recentName, recentlyOpened } from "./pageview.js";
+import { readingKey, recentName, recentlyOpened } from "./pageview.js";
 import { E } from "./shared.js";
 import { columnHelp, exportSheet, writeXlsx } from "./sheet.js";
+import { openSidebar } from "./sidebar.js";
 import { download } from "./tableview.js";
 import { askDelete, quickAdd, updateFormState } from "./termview.js";
 import { $, h, markActive, toast } from "./ui.js";
@@ -26,7 +27,7 @@ function actions() {
   const add = (title, run, keys = "", when = true, { also = "", rare = false } = {}) => { if (when) list.push({ title, run, keys, also, rare }); };
   const form = E.editor && E.editor.file && !E.editor.onto ? E.editor.form : null; // the term form (not the table)
   const item = E.editor && E.editor.file && E.editor.onto ? E.editor.form : null;
-  const reading = !E.editor && pageKey && location.hash.startsWith(`#${E.pageHash(pageKey)}`) ? pageKey : null; // in Read mode
+  const reading = readingKey(); // in Read mode
   if (E.editor && E.editor.saveBtn && !E.editor.readOnly) add(form && form.isNew ? "Add this term" : "Save", E.saveOpen, `${MOD}S`, true, { also: "store keep commit" });
   if (reading && E.canWrite && $(".ed-page-bar .ed-btn.primary")) add("Edit this page", () => $(".ed-page-bar .ed-btn.primary").click(), "E", true, { also: "change modify form" });
   const term = form && !form.isNew ? form : reading && E.V.terms.has(reading) ? E.V.terms.get(reading) : null;
@@ -73,7 +74,7 @@ function actions() {
   add("Rules for terms: how many of each field a term may have", () => E.go("rules"), "", true, { also: "required fields limits cardinality shapes", rare: true });
   add("Your changes", showChanges, "", !!E.B, { also: "changed diff undo pending commit" });
   add("Review room: proposed changes waiting for a review", () => E.go("review"), "", !!(E.B && E.B.proposals), { also: "approve pull request proposal" });
-  add("Filter the tree in the sidebar", () => $("#ed-search").focus(), "", true, { also: "narrow sidebar", rare: true });
+  add("Filter the tree in the sidebar", () => openSidebar($("#ed-search")), "", true, { also: "narrow sidebar browse", rare: true });
   for (const m of E.S.modules) if (m.id !== E.module) add(`Go to module ${m.title}`, () => E.go(`module=${m.id}`), "", true, { rare: true });
   add("Keyboard shortcuts", showShortcuts, "?", true, { also: "keys hotkeys help" });
   add("Settings", () => E.go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });

@@ -3,6 +3,7 @@ body.ed { --statusbar: 30px; min-height: 100vh; display: flex; flex-direction: c
 .ed-top { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .ed-top .brand { font-weight: 700; color: var(--ink); flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-top .ed-btn { flex: none; }
+.ed-top #ed-browse, .ed-side-back { display: none; } /* a narrow window only, below */
 .ed-spacer { flex: 1; }
 /* Signed in or out on GitHub the top bar holds more: the name goes without "· Editor" before it is cut short. */
 @media (max-width: 1399px) { .ed-top:has(.ed-user:not(:empty)) .ed-title-what { display: none; } }
@@ -168,12 +169,19 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-toast button:hover, .ed-toast button:focus-visible { background: color-mix(in srgb, var(--card) 18%, transparent); opacity: 1; }
 @media (max-width: 760px) {
   /* The top bar may take two rows here: nothing below it is sticky to its height. */
-  .ed-top { flex-wrap: wrap; }
+  .ed-top { flex-wrap: wrap; gap: 8px 12px; padding: 8px 16px; }
+  .ed-top #ed-browse { display: inline-flex; gap: 6px; }
+  #ed-browse-module { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-top .brand { flex-grow: 1; }
+  .ed-top :is(.ed-title-what, .icon) { display: none; } /* room for the name, on one row */
   .ed-top .ed-spacer { display: none; }
   .ed-find kbd { display: none; }
   .ed-main { grid-template-columns: 1fr; }
-  .ed-side { position: static; height: auto; }
-  .ed-tree { flex: none; height: 35vh; min-height: 120px; }
+  /* The sidebar is a panel over the page (sidebar.js): above the page it filled the first screen. */
+  .ed-side { display: none; position: fixed; z-index: 7; left: 0; bottom: var(--statusbar); height: auto; width: min(320px, calc(100vw - 48px)); box-sizing: border-box; box-shadow: var(--shadow-panel); }
+  .ed-side-open .ed-side { display: flex; }
+  .ed-side-open .ed-side-back { display: block; position: fixed; z-index: 6; inset: var(--top-h, 49px) 0 var(--statusbar); background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .ed-content:focus { outline: none; }
   .ed-grid2 { grid-template-columns: 1fr; }
   .ed-content { padding: 16px; }
 }
@@ -619,7 +627,6 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
 }
 @media (max-width: 760px) {
   body.ed-has-inspector .ed-main, body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: minmax(0, 1fr); }
-  .ed-side { grid-row: auto; }
   .ed-inspector { grid-column: 1; }
 }
 /* The module switcher (switcher.js). */

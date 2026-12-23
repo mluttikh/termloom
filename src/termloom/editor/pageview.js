@@ -166,4 +166,11 @@ async function saveInline(problemsEl, back) {
     failed("Could not save", e);
   }
 }
-export let pageKey = null; // the entity Read mode showed last (renderPage), for the palette's actions on it
+let pageKey = null; // the entity Read mode showed last (renderPage)
+
+/** The entity open in Read mode, or null: for the palette's actions on it and its place in the tree. */
+export function readingKey() {
+  if (E.editor || !pageKey) return null;
+  const at = `#${E.pageHash(pageKey)}`;
+  return location.hash === at || location.hash.startsWith(`${at}&`) ? pageKey : null;
+}

@@ -45,6 +45,7 @@
 </head>
 <body class="ed">
 <header class="ed-top">
+  <button type="button" class="ed-btn" id="ed-browse" aria-expanded="false" aria-controls="ed-side" title="Show the module's terms, classes and articles"><span aria-hidden="true">☰</span> <span id="ed-browse-module">Browse</span></button>
   <a class="brand" id="ed-title" href="../index.html">Editor</a>
   <span class="ed-spacer"></span>
   <a class="ed-btn" id="ed-home" href="#" data-icon="layout-dashboard">Workspace <span class="ed-count" hidden></span></a>
@@ -55,7 +56,7 @@
 </header>
 <div class="ed-notice" id="ed-notice" role="status" hidden></div>
 <div class="ed-main">
-  <aside class="ed-side" aria-label="Terms">
+  <aside class="ed-side" id="ed-side" aria-label="Terms">
     <label class="ed-module" hidden>Module <select id="ed-module"></select></label>
     <div class="ed-tabs" role="group" aria-label="Show">
       <button type="button" id="ed-tab-terms" class="on" aria-pressed="true">Terms</button>

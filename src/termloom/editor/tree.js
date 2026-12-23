@@ -128,7 +128,7 @@ export class VirtualList {
     if (i < 0 || i >= this.rows.length) return false;
     if (reveal) { this.reveal(i); this.render(); }
     const el = this.inner.querySelector(`[data-row="${i}"]`);
-    const target = el && (el.matches("a, button, [tabindex]") ? el : el.querySelector("a, [tabindex]"));
+    const target = el && (el.matches("a, button, [tabindex]") ? el : el.querySelector("a") || el.querySelector("[tabindex]")); // the name, not the arrow that folds
     if (!target) return false;
     target.focus({ preventScroll: true });
     return true;

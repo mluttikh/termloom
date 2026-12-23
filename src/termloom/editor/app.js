@@ -23,7 +23,7 @@ import { KIND_NAMES, Ontology } from "./ontology.js";
 import { changedFields, openItem, openNewItem, renderConnectionsView, renderItemForm, renderMap, renderOntoWelcome,
   saveItem } from "./ontologyview.js";
 import { PAGE_KINDS, entity, summaryHtml, usedByHtml } from "./page.js";
-import { renderPage } from "./pageview.js";
+import { readingKey, renderPage } from "./pageview.js";
 import { MOD, openPalette, shortcut, slowWay } from "./paletteview.js";
 import { readPattern } from "./patterns.js";
 import { patternSection, renderPattern } from "./patternsview.js";
@@ -33,6 +33,7 @@ import { renderSettings } from "./settingsview.js";
 import { Shapes } from "./shapes.js";
 import { share } from "./shared.js";
 import { columnHelp, exportSheet, toCsv, writeXlsx } from "./sheet.js";
+import { setupSidebar } from "./sidebar.js";
 import { moduleSwitcher } from "./switcher.js";
 import { download, renderTable, sheetSection } from "./tableview.js";
 import { renderTermRules } from "./termrulesview.js";
@@ -213,6 +214,7 @@ async function main() {
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
   sel.addEventListener("change", () => go(`${side === "articles" ? "articles" : "module"}=${sel.value}`));
   switcher = moduleSwitcher(sel, { describe: (id) => { const n = [...V.terms.values()].filter((t) => t.module === id).length; return `${n.toLocaleString("en")} term${n === 1 ? "" : "s"}`; } });
+  $("#ed-browse-module").textContent = moduleTitle(module) || "Browse";
   $(".ed-module").after(switcher.el); // shown instead of the select, which keeps the value
   $("#ed-search").addEventListener("input", renderTree);
   $("#ed-new").addEventListener("click", (e) => { slowWay(e, "new"); quickAdd({ module }); }); // quickAdd asks mayChange
@@ -229,6 +231,7 @@ async function main() {
   $("#ed-changes").addEventListener("click", showChanges);
   window.addEventListener("hashchange", route);
   fitSidebar();
+  setupSidebar(() => { treeCurrent = null; renderTree(); });
   window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
   await connect();
@@ -1367,6 +1370,7 @@ function setModule(id) {
   if (!S.modules.some((m) => m.id === id) || module === id) { renderTree(); return; }
   module = id;
   $("#ed-module").value = id;
+  $("#ed-browse-module").textContent = moduleTitle(id);
   switcher?.sync();
   $("#ed-tab-onto").hidden = !hasOntology(id);
   renderTree();
@@ -1376,6 +1380,8 @@ function setModule(id) {
 
 const collapsed = new Set(); // branches closed by hand (all are open at first)
 let tree = null; // the VirtualList in the sidebar
+/** The entity open in a form or in Read mode, which the tree marks. */
+const openKey = () => (editor ? editor.form && editor.form.iri : readingKey());
 let treeCurrent = null; // the item the tree showed as open last time, to scroll to it once
 
 /** The parents of `v` in the sidebar's hierarchy (broader terms, or broader classes). */
@@ -1420,7 +1426,7 @@ function renderTree() {
     box.setAttribute("role", "tree");
     box.addEventListener("keydown", treeKeys);
   }
-  const current = editor && editor.form.iri;
+  const current = openKey();
   if (current && current !== treeCurrent) openAbove(current);
   const rows = side === "ontology" ? ontologyRows() : side === "articles" ? articleRows(module, $("#ed-search").value) : termRows();
   const at = current && current !== treeCurrent ? rows.findIndex((r) => r.v === current && !r.again) : -1;
@@ -1490,7 +1496,7 @@ function drawTreeRow(r) {
   if (r.kind === "article") return drawArticleRow(r, !!(editor && editor.form && editor.form.iri === r.v));
   const onto = r.kind !== "term";
   const item = onto ? O.items.get(r.v) : V.terms.get(r.v);
-  const current = editor && editor.form.iri === r.v;
+  const current = openKey() === r.v;
   const cls = [current ? "current" : "", item && changed.has(item.path) ? "changed" : ""].join(" ").trim();
   const name = onto ? O.name(r.v) : V.label(r.v);
   const href = onto ? itemHref(r.v) : `#term=${encodeURIComponent(item.id)}`;
