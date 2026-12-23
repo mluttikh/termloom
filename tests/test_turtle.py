@@ -4,8 +4,8 @@ import pytest
 from rdflib import Graph
 from rdflib.compare import isomorphic
 
-from termloom.namespaces import STANDARD_PREFIXES
-from termloom.turtle import parse_turtle, serialize
+from termloom.files.namespaces import STANDARD_PREFIXES
+from termloom.files.turtle import parse_turtle, serialize
 
 PREFIXES = {**STANDARD_PREFIXES, "ex": "https://example.org/"}
 
@@ -72,7 +72,7 @@ def test_layout_rules():
 def test_to_jsonld_is_the_same_graph_in_order():
     import json
 
-    from termloom.turtle import to_jsonld
+    from termloom.files.turtle import to_jsonld
 
     text = """@prefix ex: <http://ex.org/> . @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 ex:b ex:p "y"@en, "x", "01"^^xsd:integer, [ ex:q ex:a ] ; a ex:C ; ex:r <http://other.org/a#c.>, ex:a .

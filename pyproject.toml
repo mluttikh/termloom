@@ -41,7 +41,7 @@ Issues = "https://github.com/mluttikh/termloom/issues"
 ai = ["anthropic>=2.17"]  # AI suggestions with Anthropic's models (termloom suggest); see ai in ontology.yaml
 
 [project.scripts]
-termloom = "termloom.cli:main"
+termloom = "termloom.apps.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.17,<0.18", "ty==1.5.0", "anthropic>=2.17"]

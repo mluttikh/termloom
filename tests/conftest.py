@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from termloom.authoring import add_module_to_config, import_csv
-from termloom.config import load_config
-from termloom.scaffold import init_project
+from termloom.apps.scaffold import init_project
+from termloom.changes.authoring import add_module_to_config, import_csv
+from termloom.files.config import load_config
 
 CSV = """id,module,label,definition,broader,synonyms,related,status,label@nl
 vehicle,fleet,Vehicle,A machine that transports people or goods.,,conveyance,,approved,Voertuig

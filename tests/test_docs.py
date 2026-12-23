@@ -5,7 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from termloom import config, validate
+from termloom.files import config
+from termloom.services import validate
 
 ROOT = Path(__file__).parents[1]
 
@@ -13,7 +14,7 @@ ROOT = Path(__file__).parents[1]
 def test_every_rule_validate_can_report_is_described():
     import json
 
-    source = "".join((ROOT / "src/termloom" / f).read_text() for f in ("validate.py", "pipeline.py", "cli.py"))
+    source = "".join((ROOT / "src/termloom" / f).read_text() for f in ("services/validate.py", "model/pipeline.py", "apps/cli.py"))
     python = set(re.findall(r'(?:add\(\s*(?:"(?:error|warning|info)"|severity),\s*|Issue\([A-Z_ ]+(?:if[^,]+)?,\s*)"([a-z-]+)"', source))
     checks = (ROOT / "src/termloom/editor/checks.js").read_text()
     engine = set(re.findall(r'(?:add\((?:ERROR|WARNING|INFO), |rule: )"([a-z-]+)"', checks))
@@ -51,7 +52,7 @@ def test_generated_reference_is_current():
 
 
 def test_diff_outside_git_says_what_to_do(tmp_path, capsys):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     assert main(["init", str(tmp_path / "p"), "--title", "T", "--base-iri", "https://e.org/", "--prefix", "e"]) == 0
     assert main(["-C", str(tmp_path / "p"), "diff", "--base", "HEAD"]) == 2

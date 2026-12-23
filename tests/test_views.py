@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from termloom.editing import EditError, LocalEditor
-from termloom.editor_data import snapshot
-from termloom.views import ViewError, canonical, check, is_view_path
+from termloom.apps.editing import EditError, LocalEditor
+from termloom.files.views import ViewError, canonical, check, is_view_path
+from termloom.model.editor_data import snapshot
 
 ROOT = Path(__file__).parents[1]
 
@@ -67,7 +67,7 @@ def test_a_picture_or_a_map_is_a_view():
 
 
 def test_the_editor_writes_pictures_and_maps_as_termloom_does():
-    from termloom import engine
+    from termloom.model import engine
 
     facets = engine.module("facets")
     for view in ({"title": "Trucks", "description": "For the fleet team", "connections": {"focus": T + "truck", "open": [T + "vehicle"], "hidden": ["related", "broader"]}},
@@ -84,7 +84,7 @@ def test_the_lists_of_connections_and_colours_are_the_editors():
     """views.py RELATIONS and COLOURS are lens.js RELATIONS and map.js MODES."""
     import re
 
-    from termloom import views
+    from termloom.files import views
 
     lens = (ROOT / "src/termloom/editor/lens.js").read_text()
     block = lens[lens.index("export const RELATIONS = {"):lens.index("};", lens.index("export const RELATIONS = {"))]
@@ -95,8 +95,8 @@ def test_the_lists_of_connections_and_colours_are_the_editors():
 
 
 def test_validate_says_when_a_view_shows_what_is_gone(config):
-    from termloom.project import load_project
-    from termloom.validate import validate
+    from termloom.files.project import load_project
+    from termloom.services.validate import validate
 
     (config.root / "views").mkdir()
     (config.root / "views/trucks.json").write_text(canonical({"title": "Trucks", "connections": {"focus": T + "truck"}}))
@@ -111,8 +111,8 @@ def test_validate_says_when_a_view_shows_what_is_gone(config):
 
 
 def test_the_website_shows_the_saved_pictures(config, tmp_path):
-    from termloom.project import load_project
-    from termloom.site import SiteBuilder
+    from termloom.files.project import load_project
+    from termloom.publishing.site import SiteBuilder
 
     (config.root / "views").mkdir()
     (config.root / "views/trucks.json").write_text(canonical({"title": "Trucks and what they are", "description": "For the fleet team",

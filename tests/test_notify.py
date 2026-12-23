@@ -2,8 +2,8 @@ import io
 import json
 from pathlib import Path
 
-from termloom.config import load_config
-from termloom.notify import notification, send
+from termloom.files.config import load_config
+from termloom.services.notify import notification, send
 
 WEBSITE = "### Term\n\nVehicle\n\n---\n_Sent from the website_\n<!-- termloom:website-form -->"
 
@@ -43,7 +43,7 @@ def test_send_posts_to_the_bot_with_the_secret(project_dir):
 
 
 def test_the_triage_message_matches_what_the_bot_writes():
-    from termloom.triage import EMAILED
+    from termloom.services.triage import EMAILED
 
     worker = (Path(__file__).parent.parent / "src/termloom/templates/project/feedback-bot/worker.js").read_text()
     assert EMAILED in worker

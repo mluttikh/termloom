@@ -61,8 +61,8 @@ the old name goes, and they say so.
 
 ## 7. The Python package has layers
 
-*23 December 2026.* Every module of `src/termloom` is in one of seven layers, and imports only from its own layer or one
-below it: files, model, adapters, changes, services, publishing, apps.
+*23 December 2026.* Every module is in one of seven layers, each a folder of `src/termloom`, and imports only from its own
+layer or one below it: files, model, adapters, changes, services, publishing, apps.
 
 - **Why:** any module could import any other, and thirteen of them formed one circle, so a small change could break
   something far away.

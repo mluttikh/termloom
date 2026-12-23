@@ -7,15 +7,15 @@ import yaml
 from rdflib import URIRef
 from rdflib.namespace import SKOS
 
-from termloom import ai
-from termloom.cli import main
-from termloom.config import ConfigError, load_config
-from termloom.editing import suggest
-from termloom.editor_data import settings
-from termloom.project import load_project
-from termloom.questions import load_questions
-from termloom.suggestions import _commit_message, _pr_body, parse_suggestion, plan_change
-from termloom.triage import triage
+from termloom.apps.cli import main
+from termloom.apps.editing import suggest
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.files.questions import load_questions
+from termloom.model.editor_data import settings
+from termloom.services import ai
+from termloom.services.suggestions import _commit_message, _pr_body, parse_suggestion, plan_change
+from termloom.services.triage import triage
 
 T = "https://example.org/test/"
 
@@ -38,7 +38,7 @@ def assistant(answer):
 
 
 def _off():
-    from termloom.config import AIConfig
+    from termloom.files.config import AIConfig
 
     return AIConfig()
 
@@ -282,7 +282,7 @@ def test_the_suggest_command(config, monkeypatch, capsys):
 
 
 def test_usage_rules_set_a_term_apart_from_one_people_mix_it_up_with(config):
-    from termloom.suggestions import with_provenance
+    from termloom.services.suggestions import with_provenance
 
     project = load_project(config)
     ctx = ai.Context(project)

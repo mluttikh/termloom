@@ -1,6 +1,6 @@
 // The ontology as the editor sees it: OWL classes and properties in <module>/_ontology/<Id>.ttl and
 // individuals in <module>/_individuals/<id>.ttl, their forms, rules in words and the checks while editing.
-// Mirrors src/termloom/ontology.py (identifiers, datatypes in words, describe, values), consistency.py
+// Mirrors src/termloom/model/ontology.py (identifiers, datatypes in words, describe, values), consistency.py
 // (classes that can never have members) and validate.py (_individual_checks).
 
 import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js";
@@ -370,7 +370,7 @@ export class Ontology {
     return v.startsWith(NS.xsd) || v === NS.rdf + "langString" || v in this.s.datatypeNames;
   }
 
-  // -- rules in words (as termloom.ontology.describe) -----------------------------------------------
+  // -- rules in words (as termloom.model.ontology.describe) -----------------------------------------------
 
   /** A class expression in words; `name(v)` gives a named class's or property's name. */
   describe(node, name = (v) => this.name(v), g = this.g) { return ruleWords(g, node, name); }

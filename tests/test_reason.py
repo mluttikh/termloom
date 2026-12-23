@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from termloom.config import load_config
-from termloom.project import load_project
-from termloom.reason import ReasonError, parse_explanations, reason, reasoner_input, robot_command, sentence
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.services.reason import ReasonError, parse_explanations, reason, reasoner_input, robot_command, sentence
 
 HERE = Path(__file__).parent
 DEMO = HERE.parent / "examples" / "acme-logistics"
@@ -123,7 +123,7 @@ def test_without_robot_it_says_where_to_get_it(monkeypatch, tmp_path):
 
 @pytest.mark.skipif(not os.environ.get("ROBOT_JAR"), reason="needs ROBOT: set ROBOT_JAR (and JAVA_HOME)")
 def test_a_real_reasoner_finds_and_explains(tmp_path, capsys):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     demo = tmp_path / "demo"
     shutil.copytree(DEMO, demo, ignore=shutil.ignore_patterns("_site", "dist"))

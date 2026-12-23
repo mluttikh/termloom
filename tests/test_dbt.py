@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from termloom import data
-from termloom.config import ConfigError, DataSource, load_config
-from termloom.dbt import Vocabulary, convert
+from termloom.files.config import ConfigError, DataSource, load_config
+from termloom.model import data
+from termloom.model.dbt import Vocabulary, convert
 
 FIXTURES = Path(__file__).parent / "fixtures" / "dbt"
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
@@ -150,7 +150,7 @@ def test_a_source_is_a_manifest_or_a_dbt_project(tmp_path):
 
 def test_pull_pins_a_dbt_project_with_the_vocabularys_codes(tmp_path):
     """End to end: the codes mean the demo's own terms, a draft (Rail transport) included."""
-    from termloom.project import load_project
+    from termloom.files.project import load_project
 
     root = tmp_path / "p"
     shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns(".termloom", "dist"))

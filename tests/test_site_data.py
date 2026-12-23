@@ -9,9 +9,9 @@ import pytest
 from rdflib import Graph
 from rdflib.compare import isomorphic
 
-from termloom.config import load_config
-from termloom.project import load_project
-from termloom.site import SiteBuilder
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.publishing.site import SiteBuilder
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:DeprecationWarning")  # rdflib's JSON-LD parser
@@ -167,7 +167,7 @@ def test_the_network_is_opt_in(config, tmp_path):
 
 
 def test_the_term_picker_has_its_data_script_and_page(site):
-    from termloom import engine
+    from termloom.model import engine
 
     index = json.loads((site / "api" / "index.json").read_text())
     assert index["picker"] == {"script": "assets/picker.js", "page": "picker.html",

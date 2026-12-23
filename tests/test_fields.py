@@ -11,12 +11,12 @@ import pytest
 from rdflib import Literal, URIRef
 from rdflib.namespace import SKOS
 
-from termloom.diff import compute_changes, render_markdown
-from termloom.editor_data import settings
-from termloom.fields import BY_PROPERTY, FIELDS, SOURCE
-from termloom.fmt import file_text
-from termloom.project import load_project, load_project_at_revision
-from termloom.spreadsheet import export, plan_import
+from termloom.changes.diff import compute_changes, render_markdown
+from termloom.changes.spreadsheet import export, plan_import
+from termloom.files.fields import BY_PROPERTY, FIELDS, SOURCE
+from termloom.files.fmt import file_text
+from termloom.files.project import load_project, load_project_at_revision
+from termloom.model.editor_data import settings
 
 T = "https://example.org/test/"
 TRUCK = URIRef(T + "truck")

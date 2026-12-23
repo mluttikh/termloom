@@ -5,11 +5,11 @@ import pytest
 from rdflib import Literal, URIRef
 from rdflib.namespace import SKOS
 
-from termloom.authoring import import_csv
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.project import load_project
-from termloom.spreadsheet import VERSION, apply_import, export, plan_import
+from termloom.apps.cli import main
+from termloom.changes.authoring import import_csv
+from termloom.changes.spreadsheet import VERSION, apply_import, export, plan_import
+from termloom.files.config import load_config
+from termloom.files.project import load_project
 
 T = "https://example.org/test/"
 pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:DeprecationWarning")

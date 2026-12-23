@@ -1,8 +1,8 @@
 import json
 
-from termloom.config import load_config
-from termloom.doctor import FAIL, INFO, OK, SKIP, WARN, Doctor, render
-from termloom.github_api import GitHubAPI
+from termloom.adapters.github_api import GitHubAPI
+from termloom.apps.doctor import FAIL, INFO, OK, SKIP, WARN, Doctor, render
+from termloom.files.config import load_config
 
 REPO = "acme/test-vocab"
 

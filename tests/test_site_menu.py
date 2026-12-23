@@ -6,10 +6,10 @@ import hashlib
 import re
 from pathlib import Path
 
-from termloom.authoring import add_module_to_config
-from termloom.config import load_config
-from termloom.project import load_project
-from termloom.site import SiteBuilder, nav_current
+from termloom.changes.authoring import add_module_to_config
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.publishing.site import SiteBuilder, nav_current
 
 
 def current(page: str) -> list[str]:
@@ -106,7 +106,7 @@ def test_pages_open_quickly_and_read_easily(config, tmp_path):
     motion for those who turned it off, and reading text sized for reading."""
     import json
 
-    from termloom.article_site import SPECULATION_RULES
+    from termloom.publishing.article_site import SPECULATION_RULES
 
     rules = json.loads(SPECULATION_RULES)["prerender"][0]
     assert rules["eagerness"] == "moderate"

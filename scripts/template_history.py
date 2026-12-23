@@ -18,8 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from termloom.scaffold import TEMPLATE_DIR, target_name, templates  # noqa: E402
-from termloom.upgrade import HISTORY, YOURS  # noqa: E402
+from termloom.apps.scaffold import TEMPLATE_DIR, target_name, templates  # noqa: E402
+from termloom.apps.upgrade import HISTORY, YOURS  # noqa: E402
 
 
 def git(*args: str) -> str:

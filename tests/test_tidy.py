@@ -8,14 +8,14 @@ from rdflib import Graph, URIRef
 from rdflib.compare import isomorphic
 from rdflib.namespace import OWL, RDF, SKOS
 
-from termloom.authoring import ConceptSpec, add_concept, import_csv
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.layout import relayout
-from termloom.names import AuthoringError
-from termloom.project import load_project
-from termloom.tidy import apply, plan
-from termloom.validate import validate
+from termloom.apps.cli import main
+from termloom.changes.authoring import ConceptSpec, add_concept, import_csv
+from termloom.changes.tidy import apply, plan
+from termloom.files.config import load_config
+from termloom.files.layout import relayout
+from termloom.files.names import AuthoringError
+from termloom.files.project import load_project
+from termloom.services.validate import validate
 
 T = "https://example.org/test/"
 FLEET = "vocab/fleet"
@@ -144,7 +144,7 @@ def test_blank_nodes_go_with_their_term(config):
 
 
 def test_only_the_selected_modules_are_tidied(config):
-    from termloom.authoring import add_module_to_config
+    from termloom.changes.authoring import add_module_to_config
 
     root = config.root
     combine(root, ["truck", "van"], "vehicles.ttl")

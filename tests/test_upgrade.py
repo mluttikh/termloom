@@ -6,10 +6,10 @@ import subprocess
 
 import pytest
 
-from termloom import upgrade
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.scaffold import init_project, template_values, templates
+from termloom.apps import upgrade
+from termloom.apps.cli import main
+from termloom.apps.scaffold import init_project, template_values, templates
+from termloom.files.config import load_config
 
 ABOUT = {"title": "Moving Goods", "base_iri": "https://example.org/goods/", "prefix": "goods", "repo": "your-org/goods"}
 HISTORY = json.loads(upgrade.HISTORY.read_text(encoding="utf-8"))
@@ -166,7 +166,7 @@ def test_windows_line_ends_stay_and_a_project_in_a_folder_has_its_workflows_at_t
 
 
 def test_codeowners_made_by_termloom_is_made_again(tmp_path):
-    from termloom.routing import CODEOWNERS, codeowners
+    from termloom.changes.routing import CODEOWNERS, codeowners
 
     root = old(tmp_path / "p")
     settings = root / "ontology.yaml"
@@ -203,7 +203,7 @@ def test_a_project_beside_another_projects_workflows_has_its_own(tmp_path, capsy
 
 
 def test_the_doctor_points_to_it(tmp_path):
-    from termloom.doctor import INFO, WARN, Doctor
+    from termloom.apps.doctor import INFO, WARN, Doctor
 
     def said(root):
         d = Doctor(load_config(root), None)

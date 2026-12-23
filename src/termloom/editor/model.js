@@ -1,5 +1,5 @@
 // The vocabulary as the editor sees it: files parsed into triples, an index of terms, and the mapping
-// between a term's triples and the edit form. Mirrors termloom's conventions (src/termloom/authoring.py):
+// between a term's triples and the edit form. Mirrors termloom's conventions (src/termloom/changes/authoring.py):
 // one term per file, only skos:broader stored, skos:topConceptOf when a term has no broader term,
 // status as an ADMS status, owl:deprecated true for deprecated terms.
 

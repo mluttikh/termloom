@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from termloom import mcp
-from termloom.config import ConfigError, load_config
-from termloom.packs import project_packs
-from termloom.project import load_project
-from termloom.site import SiteBuilder
+from termloom.apps import mcp
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.publishing.site import SiteBuilder
+from termloom.services.packs import project_packs
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 
@@ -113,7 +113,7 @@ def synthetic(n: int, extra: dict | None = None) -> dict:
 
 
 def build(entities: dict, size: int):
-    from termloom.packs import Builder
+    from termloom.services.packs import Builder
 
     b = Builder("V", "", "en", entities, {}, {"t": "https://example.org/t/"}, size)
     return b.packs({"id": "m", "title": "M", "description": ""}, [])

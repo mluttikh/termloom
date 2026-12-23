@@ -15,12 +15,12 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-from termloom.articles import picture_problem, svg_problem
-from termloom.config import load_config
-from termloom.editing import EditError, LocalEditor, blob_sha, make_handler
-from termloom.editor_data import settings, snapshot
-from termloom.project import load_project
-from termloom.site import SiteBuilder
+from termloom.apps.editing import EditError, LocalEditor, blob_sha, make_handler
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model.articles import picture_problem, svg_problem
+from termloom.model.editor_data import settings, snapshot
+from termloom.publishing.site import SiteBuilder
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 OK = {"X-Termloom": "1"}
@@ -186,7 +186,7 @@ def test_files_saved_together_are_all_written_or_none(config, monkeypatch):
         if len(calls) == 2:
             raise OSError(28, "No space left on device", str(b))
         real(a, b)
-    monkeypatch.setattr("termloom.editing.os.replace", full)
+    monkeypatch.setattr("termloom.apps.editing.os.replace", full)
     changes = [{"path": "vocab/fleet/driver.ttl", "text": None, "sha": editor.read("vocab/fleet/driver.ttl")["sha"]},
                {"path": "vocab/fleet/truck.ttl", "text": truck["text"].replace("A large", "A heavy"), "sha": truck["sha"]},
                {"path": "vocab/fleet/van.ttl", "text": van["text"].replace("@en", "@en", 1), "sha": van["sha"]}]
@@ -196,8 +196,8 @@ def test_files_saved_together_are_all_written_or_none(config, monkeypatch):
 
 
 def test_the_editor_page_runs_only_its_own_scripts(server, config, tmp_path):
-    from termloom.articles import MERMAID_CDN
-    from termloom.editor_site import write_editor
+    from termloom.model.articles import MERMAID_CDN
+    from termloom.publishing.editor_site import write_editor
 
     status, local, _ = call(server + "/edit/", raw=True)
     write_editor(config, tmp_path / "edit", version="abc")

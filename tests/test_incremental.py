@@ -8,9 +8,9 @@ import pytest
 from rdflib import Graph
 from rdflib.compare import isomorphic
 
-from termloom.config import CACHE_DIR, load_config
-from termloom.project import iter_ttl_files, load_project
-from termloom.site import SiteBuilder
+from termloom.files.config import CACHE_DIR, load_config
+from termloom.files.project import iter_ttl_files, load_project
+from termloom.publishing.site import SiteBuilder
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:DeprecationWarning")

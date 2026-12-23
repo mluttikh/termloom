@@ -9,10 +9,11 @@ from pathlib import Path
 import pytest
 from test_mcp import failing, rpc, tool
 
-from termloom import mcp, usage_log
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.gaps import gaps, render
+from termloom.apps import mcp
+from termloom.apps.cli import main
+from termloom.apps.gaps import gaps, render
+from termloom.files.config import load_config
+from termloom.services import usage_log
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME = "https://example.org/acme/def/"
@@ -118,7 +119,7 @@ def test_old_lines_are_dropped(project, monkeypatch):
         s.close()
     later = usage_log.now() + timedelta(days=31)
     monkeypatch.setattr(usage_log, "now", lambda: later)
-    import termloom.gaps as g
+    import termloom.apps.gaps as g
     monkeypatch.setattr(g, "now", lambda: later)
     usage_log.UsageLog(project)  # a server starting a month later
     assert (project / usage_log.FILE).read_text() == ""

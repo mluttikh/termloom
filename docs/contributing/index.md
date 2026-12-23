@@ -197,12 +197,23 @@ tens of thousands of files.
 
 ### Layers
 
-Each module of `src/termloom` is in one of seven layers, and imports only from its own layer or one below it. From the
-bottom: *files* (settings, Turtle, reading a project), *model* (terms, classes, the engine), *adapters* (GitHub),
-*changes* (spreadsheet, renaming, diff), *services* (checks, reviews, suggestions, AI drafts), *publishing* (the website,
-releases) and *apps* (the command line, the local editor, the MCP server). `LAYERS` in `tests/test_layers.py` says where
-each module is; a new module goes in that list. An import that points up fails there, also one inside a function. When you
-need something from a higher layer, move what both need down, or pass it in as an argument.
+The Python code is in seven folders of `src/termloom`, one per layer. A module imports only from its own layer or one below
+it. From the bottom:
+
+| Folder | What is in it |
+| --- | --- |
+| `files` | settings, Turtle, reading a project and its Git history |
+| `model` | terms, classes, groups, articles, data sources, the engine |
+| `adapters` | the connection to GitHub |
+| `changes` | adding and renaming terms, spreadsheets, comparing versions |
+| `services` | checks, reviews, suggestions, AI drafts |
+| `publishing` | the website, releases, the digest |
+| `apps` | the command line, the local editor, the MCP server |
+
+`tests/test_layers.py` refuses an import that points up, also one inside a function. When you need something from a higher
+layer, move what both need down, or pass it in as an argument. A file name is used once, so these pages and the comments in
+the code name a module by its file alone: `site.py` is `publishing/site.py`. The editor's JavaScript is in `editor/`, the
+website's templates and a new project's files in `templates/`.
 
 ### One engine
 

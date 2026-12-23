@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from termloom.articles import find, front_matter_yaml
-from termloom.config import ConfigError, load_config
-from termloom.project import load_project
-from termloom.routing import MINOR, classify_files, codeowners
-from termloom.validate import RULES, validate
+from termloom.changes.routing import MINOR, classify_files, codeowners
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.model.articles import find, front_matter_yaml
+from termloom.services.validate import RULES, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 T = "https://example.org/test/"

@@ -8,18 +8,18 @@ import pytest
 import yaml
 from rdflib import URIRef
 
-from termloom import mcp
-from termloom.config import load_config
-from termloom.diff import compute_changes
-from termloom.experts import handle, iri_of, parse
-from termloom.namespaces import DCAT
-from termloom.pipeline import ai_readiness
-from termloom.project import load_project, load_project_at_revision
-from termloom.routing import MINOR, render_route, route
-from termloom.site import SiteBuilder
-from termloom.spreadsheet import VERSION, apply_import, export, plan_import
-from termloom.triage import triage
-from termloom.validate import validate
+from termloom.apps import mcp
+from termloom.changes.diff import compute_changes
+from termloom.changes.routing import MINOR, render_route, route
+from termloom.changes.spreadsheet import VERSION, apply_import, export, plan_import
+from termloom.files.config import load_config
+from termloom.files.namespaces import DCAT
+from termloom.files.project import load_project, load_project_at_revision
+from termloom.model.experts import handle, iri_of, parse
+from termloom.model.pipeline import ai_readiness
+from termloom.publishing.site import SiteBuilder
+from termloom.services.triage import triage
+from termloom.services.validate import validate
 
 T = "https://example.org/test/"
 ANA = "https://github.com/ana-ops"

@@ -2,11 +2,11 @@
 
 import pytest
 
-from termloom.authoring import ConceptSpec, add_concept, import_csv
-from termloom.config import load_config
-from termloom.names import AuthoringError
-from termloom.project import load_texts
-from termloom.validate import validate
+from termloom.changes.authoring import ConceptSpec, add_concept, import_csv
+from termloom.files.config import load_config
+from termloom.files.names import AuthoringError
+from termloom.files.project import load_texts
+from termloom.services.validate import validate
 
 TERM = """@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix t: <https://example.org/test/> .
@@ -62,8 +62,8 @@ def test_csv_import_refuses_clashing_ids_before_writing_anything(config, tmp_pat
 
 
 def test_validate_command_fails_on_a_clash(project_dir):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     (project_dir / "vocab" / "fleet" / "big-van.ttl").write_text(TERM.format(id="Van", label="Big van"))
     assert main(["--project", str(project_dir), "validate"]) == 1
-    assert any(i.rule == "case-clash" for i in validate(__import__("termloom.project", fromlist=["x"]).load_project(load_config(project_dir))))
+    assert any(i.rule == "case-clash" for i in validate(__import__("termloom.files.project", fromlist=["x"]).load_project(load_config(project_dir))))

@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from test_digest import conforms
 
-from termloom import data
-from termloom.cli import main
-from termloom.config import ConfigError, load_config
-from termloom.project import load_project
-from termloom.validate import _data_checks
+from termloom.apps.cli import main
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.model import data
+from termloom.services.validate import _data_checks
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME, ACMEO = "https://example.org/acme/def/", "https://example.org/acme/def/ontology/"
@@ -175,7 +175,7 @@ def test_the_command_pulls_and_lists(project, capsys):
 
 def built(project, tmp_path, publish: str = "full") -> Path:
     """The example's website, with the data source shown as `publish` says."""
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     publish_to = tmp_path / "bindings.json"
     value = manifest(extra_columns=({"name": "packaging", "type": "string", "is": f"{ACME}package-unit",
@@ -241,7 +241,7 @@ def test_a_source_shows_only_what_it_publishes(project, tmp_path):
 
 
 def test_names_leave_out_the_descriptions_and_impact_only_shows_nothing(project, tmp_path):
-    from termloom.data_site import sources
+    from termloom.publishing.data_site import sources
 
     out = built(project, tmp_path, "names")
     table = text(out / "data/logistics-mart/mart.fct_shipment.html")
@@ -269,7 +269,7 @@ def test_the_example_pins_what_its_data_source_publishes():
 
 
 def test_the_editor_learns_where_data_uses_each_entity(project, tmp_path):
-    from termloom.editor_data import snapshot
+    from termloom.model.editor_data import snapshot
 
     publish(tmp_path, {**manifest(), "wanted": [{"column": "mart.fct_shipment.co2", "description": "CO2 emitted."}]})
     config = load_config(project)
@@ -323,7 +323,7 @@ def test_foreign_keys_are_checked_against_the_relationships_they_are_bound_to(tm
     is a foreign key bound to nothing."""
     from test_engine import anyone
 
-    from termloom.engine import analyze
+    from termloom.model.engine import analyze
 
     def found(root):
         return [i for i in analyze(load_project(load_config(root)))["issues"] if i["rule"].startswith("data-")]

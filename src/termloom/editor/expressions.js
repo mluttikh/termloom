@@ -1,5 +1,5 @@
 // OWL class expressions: read from a graph, written as triples, and as text in Manchester syntax. A port of
-// termloom's src/termloom/expressions.py: the same model, reader, writer, parser and printer, with the same
+// termloom's src/termloom/model/expressions.py: the same model, reader, writer, parser and printer, with the same
 // messages; tests/expression-cases.json keeps the two identical. An expression is:
 //
 //   "https://…/Vehicle"                                  a named class or datatype (a string)

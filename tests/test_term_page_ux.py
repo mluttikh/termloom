@@ -6,12 +6,12 @@ import re
 
 import pytest
 
-from termloom.authoring import add_module_to_config, import_csv
-from termloom.cli import main
-from termloom.config import ConfigError, load_config
-from termloom.project import load_project
-from termloom.scaffold import init_project
-from termloom.site import SiteBuilder
+from termloom.apps.cli import main
+from termloom.apps.scaffold import init_project
+from termloom.changes.authoring import add_module_to_config, import_csv
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.publishing.site import SiteBuilder
 
 
 def test_the_fact_box_says_who_looks_after_it(config, tmp_path):

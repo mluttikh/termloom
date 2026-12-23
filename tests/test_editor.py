@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from rdflib import BNode, Graph
 
-from termloom.config import load_config
-from termloom.fmt import format_text
-from termloom.project import iter_ttl_files
+from termloom.files.config import load_config
+from termloom.files.fmt import format_text
+from termloom.files.project import iter_ttl_files
 
 ROOT = Path(__file__).parent.parent
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
@@ -85,7 +85,7 @@ def test_awkward_blank_nodes_are_written_like_termloom_fmt(config):
 
 
 def test_opening_and_saving_a_term_changes_nothing():
-    from termloom.editor_data import settings, snapshot
+    from termloom.model.editor_data import settings, snapshot
 
     config = load_config(ROOT / "examples" / "acme-logistics")
     payload = {"settings": settings(config, "local"), "files": snapshot(config)["files"]}
@@ -103,7 +103,7 @@ def local_server(config):
     import threading
     from http.server import ThreadingHTTPServer
 
-    from termloom.editing import LocalEditor, make_handler
+    from termloom.apps.editing import LocalEditor, make_handler
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), None)
     port = server.server_address[1]
@@ -128,7 +128,7 @@ def call(url, method="GET", body=None, headers=None):
 
 
 def test_local_editor_reads_and_writes_term_files(local_server, config):
-    from termloom.editing import blob_sha
+    from termloom.apps.editing import blob_sha
 
     status, settings = call(local_server + "/edit/settings.json")
     assert status == 200 and settings["mode"] == "local" and settings["modules"][0]["id"] == "fleet"
@@ -162,9 +162,9 @@ def test_local_editor_refuses_other_files_and_sites(local_server):
 
 
 def test_website_includes_the_editor(project_dir, tmp_path):
-    from termloom.ontology import add_class
-    from termloom.project import load_project
-    from termloom.site import SiteBuilder
+    from termloom.files.project import load_project
+    from termloom.model.ontology import add_class
+    from termloom.publishing.site import SiteBuilder
 
     add_class(load_config(project_dir), "fleet", term="truck")
     out = tmp_path / "site"
@@ -207,7 +207,7 @@ def test_local_editor_refuses_a_new_file_differing_only_in_case(local_server, co
 
 def test_browser_formatter_matches_termloom_fmt_for_classes_and_properties(config):
     """The editor doesn't edit classes yet, but it rewrites files with the same writer as everything else."""
-    from termloom.ontology import add_class, add_property
+    from termloom.model.ontology import add_class, add_property
 
     add_class(config, "fleet", term="truck")
     add_class(config, "fleet", "Person", definition="A human being.", subclass_of=["schema:Person"])
@@ -223,7 +223,7 @@ def test_browser_formatter_matches_termloom_fmt_for_classes_and_properties(confi
 def test_local_editor_moves_deletes_and_puts_back_in_one_go(local_server, config):
     """A move is one commit of two files; nothing changes if one of them is stale; undo puts back the
     version of Git's last commit."""
-    from termloom.editing import blob_sha
+    from termloom.apps.editing import blob_sha
 
     root, ok = config.root, {"X-Termloom": "1"}
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
@@ -267,7 +267,7 @@ def test_local_editor_moves_deletes_and_puts_back_in_one_go(local_server, config
 
 
 def test_every_editor_file_is_served():
-    from termloom.editor_site import EDITOR_FILES
+    from termloom.publishing.editor_site import EDITOR_FILES
 
     folder = ROOT / "src" / "termloom" / "editor"
     assert sorted(EDITOR_FILES) == sorted(p.name for p in folder.iterdir() if p.suffix in (".js", ".css", ".html", ".json"))
@@ -315,7 +315,7 @@ def test_saving_classes_written_by_hand_loses_nothing(config):
     from rdflib.compare import isomorphic
     from rdflib.namespace import SKOS
 
-    from termloom.editor_data import settings
+    from termloom.model.editor_data import settings
 
     path = "vocab/fleet/_ontology/Lorry.ttl"
     payload = {"settings": settings(config, "local"), "files": {path: FOREIGN_ONTOLOGY}}
@@ -352,27 +352,27 @@ def test_local_editor_says_what_waits(config, monkeypatch):
     """The Workspace's "Waiting for a decision", from waiting.py, with a token that can read GitHub."""
     import sys
 
-    from termloom.editing import LocalEditor
-    from termloom.github_api import GitHubAPI
+    from termloom.adapters.github_api import GitHubAPI
+    from termloom.apps.editing import LocalEditor
 
     sys.path.insert(0, str(Path(__file__).parent))
     from fake_github import FakeGitHub
 
     gh = FakeGitHub(repo="acme/test-vocab")
     gh.open_issue("x", "[Change] Truck", ["feedback", "module:fleet"], created="2026-01-05T09:00:00Z")
-    monkeypatch.setattr("termloom.github_api.login", lambda cfg: GitHubAPI(gh.api, "t", gh.repo, gh))
+    monkeypatch.setattr("termloom.adapters.github_api.login", lambda cfg: GitHubAPI(gh.api, "t", gh.repo, gh))
     got = LocalEditor(config).waiting()
     assert got["available"] and [(w["title"], w["module"], w["created"]) for w in got["items"]] == [
         ("[Change] Truck", "fleet", "2026-01-05")]
-    monkeypatch.setattr("termloom.github_api.login", lambda cfg: None)
+    monkeypatch.setattr("termloom.adapters.github_api.login", lambda cfg: None)
     assert LocalEditor(config).waiting() == {"available": False, "items": []}
 
 
 def test_local_editor_makes_a_module_as_add_module_does(local_server, config):
     """The editor's New module… on this computer: ontology.yaml, the module's scheme and CODEOWNERS, and the
     same checks as termloom add-module (an identifier that is a term's, a steward that isn't a GitHub name)."""
-    from termloom.config import load_config
-    from termloom.routing import CODEOWNERS, codeowners
+    from termloom.changes.routing import CODEOWNERS, codeowners
+    from termloom.files.config import load_config
 
     ok = {"X-Termloom": "1"}
     (config.root / CODEOWNERS).parent.mkdir(parents=True, exist_ok=True)

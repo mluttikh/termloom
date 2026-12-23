@@ -7,8 +7,8 @@ import pytest
 from rdflib import Graph, URIRef
 from rdflib.namespace import OWL
 
-from termloom.expressions import ExpressionError, parse, read, to_text, write
-from termloom.turtle import parse_turtle, serialize
+from termloom.files.turtle import parse_turtle, serialize
+from termloom.model.expressions import ExpressionError, parse, read, to_text, write
 
 CASES = json.loads((Path(__file__).parent / "expression-cases.json").read_text(encoding="utf-8"))
 SUBJECT = URIRef(CASES["names"]["Vehicle"].rsplit("/", 1)[0] + "/Thing1")

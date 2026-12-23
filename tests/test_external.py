@@ -1,12 +1,12 @@
 from rdflib import URIRef
 from rdflib.namespace import RDF, SKOS
 
-from termloom.authoring import ConceptSpec, add_concept
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.editor_data import external_data, settings
-from termloom.project import load_project
-from termloom.validate import validate
+from termloom.apps.cli import main
+from termloom.changes.authoring import ConceptSpec, add_concept
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model.editor_data import external_data, settings
+from termloom.services.validate import validate
 
 PARTNER = """
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -53,7 +53,7 @@ def test_external_terms_are_not_part_of_the_vocabulary(config, tmp_path):
     assert (URIRef("https://partner.example/def/truck"), RDF.type, SKOS.Concept) not in project.data
     assert project.label(URIRef("https://partner.example/def/Lorry")) == "Lorry"
     assert not [i for i in validate(project) if i.severity == "error"]
-    from termloom.fmt import format_files
+    from termloom.files.fmt import format_files
 
     assert not [r for r in format_files(config, check=True) if r.path.parent.name == "external"]
     # A new term named like an external one doesn't refer to it.

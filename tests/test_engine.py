@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from termloom import engine
-from termloom.config import load_config
-from termloom.project import load_project
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model import engine
 
 DEMO = Path(__file__).parents[1] / "examples" / "acme-logistics"
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
@@ -46,7 +46,7 @@ def engine_with(monkeypatch):
 
 def test_the_engine_runs_without_node(monkeypatch, tmp_path):
     """termloom brings its own JavaScript engine: installing termloom is all it takes."""
-    from termloom.validate import validate
+    from termloom.services.validate import validate
 
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert engine.module("checks").v8 is not None, "mini-racer is a dependency on this system"
@@ -129,12 +129,12 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
     problems as validate's engine run (the demo, with a few problems added)."""
     import subprocess
 
-    from termloom.editor_data import settings, snapshot
+    from termloom.model.editor_data import settings, snapshot
 
     config = demo_with_problems(tmp_path)
     project = load_project(config)
-    from termloom.editing import LocalEditor
-    from termloom.pipeline import readiness
+    from termloom.apps.editing import LocalEditor
+    from termloom.model.pipeline import readiness
 
     expected = engine.analyze(project)
     payload = {"settings": settings(config, "local"), "snapshot": snapshot(config), "questions": LocalEditor(config).questions()}
@@ -154,7 +154,7 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
 @needs_node
 def test_the_website_is_the_same_with_node(tmp_path, engine_with):
     """The site's entity pages (editor/page.js) come out the same in V8 and in Node.js."""
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     def build(out):
         SiteBuilder(load_project(load_config(DEMO)), out).build()
@@ -194,7 +194,7 @@ def test_threads_share_one_module_and_take_turns():
 
 def test_the_local_servers_take_many_connections_at_once():
     """A browser fetches the editor's modules in parallel: socketserver's queue of 5 reset the rest."""
-    from termloom.editing import Server
+    from termloom.apps.editing import Server
 
     assert Server.request_queue_size >= 64
 
@@ -225,11 +225,12 @@ def test_the_editor_starts_the_engines_its_requests_use_before_it_answers():
     """Not in a request's thread: starting V8 there crashed termloom edit now and then."""
     import re
 
-    from termloom import editing
+    from termloom import PACKAGE
+    from termloom.apps import editing
 
     used = set()
-    for name in ("articles.py", "pipeline.py", "ai.py"):
-        text = (Path(editing.__file__).parent / name).read_text(encoding="utf-8")
+    for name in ("model/articles.py", "model/pipeline.py", "services/ai.py"):
+        text = (PACKAGE / name).read_text(encoding="utf-8")
         used |= set(re.findall(r'module\("([a-z]+)"\)', text))
     assert used <= set(editing.ENGINES), used - set(editing.ENGINES)
     source = Path(editing.__file__).read_text(encoding="utf-8")

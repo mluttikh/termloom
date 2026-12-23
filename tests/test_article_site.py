@@ -10,11 +10,11 @@ import pytest
 import yaml
 from rdflib import Graph, URIRef
 
-from termloom.articles import MERMAID_CDN, MERMAID_SRI, out_of_date, page_of, pr_section, slug_of
-from termloom.config import ConfigError, load_config
-from termloom.diff import FieldChange, SubjectChange
-from termloom.project import load_project
-from termloom.site import SiteBuilder
+from termloom.changes.diff import FieldChange, SubjectChange
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.model.articles import MERMAID_CDN, MERMAID_SRI, out_of_date, page_of, pr_section, slug_of
+from termloom.publishing.site import SiteBuilder
 
 T = "https://example.org/test/"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 100
@@ -181,8 +181,8 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
     git(root, "commit", "-qam", "Dutch", date="2026-12-21T12:00:00+00:00")
 
     def stale():
-        from termloom.articles import check
-        from termloom.history import project_history
+        from termloom.files.history import project_history
+        from termloom.model.articles import check
 
         project = load_project(load_config(root))
         history = project_history(root, ["vocab/fleet", "articles"])
@@ -205,7 +205,7 @@ def test_a_link_by_a_name_the_term_had_says_which_term_it_was(config):
     truck.write_text(truck.read_text().replace('"lorry"@en', '"heavy goods vehicle"@en'))
     git(root, "commit", "-qam", "Lorry is British", date="2026-12-20T12:00:00+00:00")
 
-    from termloom.articles import check
+    from termloom.model.articles import check
 
     def links():
         out = check(load_project(load_config(root)))
@@ -265,7 +265,7 @@ def test_the_pull_requests_comment_names_the_articles_to_check(config):
 
 
 def test_rename_changes_about_and_links_in_articles(config):
-    from termloom.rename import rename
+    from termloom.changes.rename import rename
 
     write(config.root, "articles/fleet/trucks.md", ARTICLE)
     result = rename(load_config(config.root), "driver", "operator")
@@ -274,7 +274,7 @@ def test_rename_changes_about_and_links_in_articles(config):
 
 
 def test_a_proposal_cannot_bring_a_script_to_the_websites_address(config, tmp_path):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     write(config.root, "articles/fleet/trucks.md", ARTICLE + "\n![A plan](plan.svg) ![A sign](sign.svg)\n")
     write(config.root, "articles/fleet/plan.svg", '<svg xmlns:x="http://www.w3.org/2000/svg"><x:script>steal()</x:script></svg>')

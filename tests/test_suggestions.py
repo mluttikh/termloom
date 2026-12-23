@@ -10,16 +10,16 @@ from fake_github import FakeGitHub
 from rdflib import URIRef
 from rdflib.namespace import SKOS
 
-from termloom import engine
-from termloom.editor_data import settings, snapshot
-from termloom.engine import EDITOR
-from termloom.fmt import format_text
-from termloom.github_api import GitHubAPI
-from termloom.project import load_project, load_texts
-from termloom.proposals import suggestion as proposal
-from termloom.spreadsheet import export, plan_import
-from termloom.suggestions import Plan, Suggestion, accept_hint, apply_suggestion, plan_change
-from termloom.validate import validate
+from termloom.adapters.github_api import GitHubAPI
+from termloom.changes.spreadsheet import export, plan_import
+from termloom.files.fmt import format_text
+from termloom.files.project import load_project, load_texts
+from termloom.model import engine
+from termloom.model.editor_data import settings, snapshot
+from termloom.model.engine import EDITOR
+from termloom.services.proposals import suggestion as proposal
+from termloom.services.suggestions import Plan, Suggestion, accept_hint, apply_suggestion, plan_change
+from termloom.services.validate import validate
 
 REPO = "acme/test-vocab"
 T = "https://example.org/test/"
@@ -292,7 +292,7 @@ def test_the_forms_choices_are_the_ones_the_workflow_understands(project_dir):
 
     import yaml
 
-    from termloom.suggestions import APPLICABLE, _field_key
+    from termloom.services.suggestions import APPLICABLE, _field_key
 
     root = __import__("pathlib").Path(__file__).parents[1] / "src" / "termloom" / "templates"
     issue_form = yaml.safe_load((root / "project/_github/ISSUE_TEMPLATE/suggest-change.yml").read_text())
@@ -372,7 +372,7 @@ def test_several_changes_that_cant_be_made_are_explained(gh, config, lines, reas
 
 
 def test_term_pages_offer_suggest_mode(config, tmp_path):
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()

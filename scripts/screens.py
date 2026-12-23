@@ -338,7 +338,7 @@ def run(cmd: list[str], cwd: Path, **kw) -> None:
 
 
 def termloom() -> list[str]:
-    return [sys.executable, "-c", "import sys; from termloom.cli import main; sys.exit(main())"]
+    return [sys.executable, "-c", "import sys; from termloom.apps.cli import main; sys.exit(main())"]
 
 
 def project_copy(where: Path, big: int = 0, drafts: bool = False) -> Path:
@@ -414,7 +414,7 @@ class Servers:
         run([*termloom(), "build", "--out", str(self.site_dir)], project)
         print(f"  built the website in {time.time() - t0:.0f} s")
         handler = functools.partial(_Quiet, directory=str(self.site_dir))
-        from termloom.editing import Server  # many files at once: see there
+        from termloom.apps.editing import Server  # many files at once: see there
 
         self.http = Server(("127.0.0.1", 0), handler)
         threading.Thread(target=self.http.serve_forever, daemon=True).start()

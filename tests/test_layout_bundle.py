@@ -6,14 +6,14 @@ import pytest
 from rdflib import URIRef
 from rdflib.namespace import OWL, RDF, SKOS
 
-from termloom.authoring import ConceptSpec, add_concept
-from termloom.bundle import BundleError, check_output, merge, split
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.layout import relayout
-from termloom.project import load_project
-from termloom.turtle import parse_turtle
-from termloom.validate import validate
+from termloom.apps.cli import main
+from termloom.changes.authoring import ConceptSpec, add_concept
+from termloom.changes.bundle import BundleError, check_output, merge, split
+from termloom.files.config import load_config
+from termloom.files.layout import relayout
+from termloom.files.project import load_project
+from termloom.files.turtle import parse_turtle
+from termloom.services.validate import validate
 
 T = "https://example.org/test/"
 
@@ -63,7 +63,7 @@ def test_a_file_in_the_wrong_place_is_reported(config):
 
 
 def test_crowded_folders_warn_then_fail(config, monkeypatch):
-    import termloom.layout as layout
+    import termloom.files.layout as layout
 
     monkeypatch.setattr(layout, "WARN_AT", 3)
     issues = [i for i in validate(load_project(config)) if i.rule == "crowded-folder"]
@@ -169,7 +169,7 @@ def test_removed_terms_are_kept_unless_deletion_is_allowed(config):
 
 
 def test_merge_of_one_module_only_touches_that_module(config):
-    from termloom.authoring import add_module_to_config
+    from termloom.changes.authoring import add_module_to_config
 
     add_module_to_config(config, "places", "Places", "vocabulary", "")
     cfg = load_config(config.root)

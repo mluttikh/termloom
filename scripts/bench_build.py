@@ -40,7 +40,7 @@ def make_project(folder: Path, size: str) -> None:
 
 def build(folder: Path, *args: str) -> tuple[float, str]:
     t = time.perf_counter()
-    cli = "import sys; from termloom.cli import main; sys.exit(main())"
+    cli = "import sys; from termloom.apps.cli import main; sys.exit(main())"
     r = subprocess.run([sys.executable, "-c", cli, "build", "--out", str(folder.parent / "site"), *args], cwd=folder,
                        capture_output=True, text=True, check=True)
     return time.perf_counter() - t, r.stdout.strip().splitlines()[-1]

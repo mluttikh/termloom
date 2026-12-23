@@ -4,12 +4,12 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS
 
-from termloom.bundle import merge, split
-from termloom.cli import main
-from termloom.config import ConfigError, load_config
-from termloom.ontology import OntologyError, add_class, add_property, class_id, describe, property_id
-from termloom.project import load_project
-from termloom.validate import validate
+from termloom.apps.cli import main
+from termloom.changes.bundle import merge, split
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.model.ontology import OntologyError, add_class, add_property, class_id, describe, property_id
+from termloom.services.validate import validate
 
 T = "https://example.org/test/"
 OT = T + "ontology/"
@@ -159,8 +159,8 @@ def test_the_ontology_goes_through_protege_and_back(model):
 
 
 def test_the_change_summary_names_classes_and_puts_rules_in_words(model):
-    from termloom.diff import compute_changes, render_markdown
-    from termloom.project import load_texts
+    from termloom.changes.diff import compute_changes, render_markdown
+    from termloom.files.project import load_texts
 
     base = load_project(model)
     root = model.root
@@ -191,7 +191,7 @@ def page(path) -> str:
 
 
 def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     (model.root / ONTO / "Truck.ttl").write_text((model.root / ONTO / "Truck.ttl").read_text().replace(
         "rdfs:subClassOf to:Vehicle", "rdfs:subClassOf to:Vehicle, [ a owl:Restriction ; owl:onProperty to:hasDriver ; "
@@ -222,7 +222,7 @@ def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
 
 
 def test_feedback_on_a_class_reaches_its_steward(model):
-    from termloom.triage import triage
+    from termloom.services.triage import triage
 
     result = triage(load_project(model), f"### Term\n\nTruck ({OT}Truck)\n\n### Your comment\n\nAnd vans?")
     assert result.found and result.concept == OT + "Truck" and result.module == "fleet"
@@ -276,7 +276,7 @@ def test_the_editor_finds_the_same_problems(model, content):
     import subprocess
     from pathlib import Path
 
-    from termloom.editor_data import settings, snapshot
+    from termloom.model.editor_data import settings, snapshot
 
     if not shutil.which("node"):
         pytest.skip("node is not installed")
@@ -300,7 +300,7 @@ def test_value_patterns_match_the_shared_cases():
 
     from rdflib.namespace import XSD
 
-    from termloom.ontology import fits
+    from termloom.model.ontology import fits
 
     cases = json.loads((Path(__file__).parent / "value-cases.json").read_text())["cases"]
     wrong = [(dt, v) for dt, v, ok in cases if fits(v, XSD[dt]) != ok]
@@ -309,7 +309,7 @@ def test_value_patterns_match_the_shared_cases():
 
 def test_rules_and_full_definitions_in_manchester_syntax(model):
     """add-class --rule / --defined-as take the editor's text view; names are ids, 'names' or prefix:name."""
-    from termloom.expressions import read, to_text
+    from termloom.model.expressions import read, to_text
 
     root = model.root
     assert main(["-C", str(root), "add-class", "--module", "fleet", "--label", "Driven truck", "--subclass-of", "Truck",
@@ -329,7 +329,7 @@ def test_rules_and_full_definitions_in_manchester_syntax(model):
 
 def test_property_characteristics_chains_and_same_properties(model, tmp_path):
     """add-property --characteristic / --same-as / --disjoint-with / --chain; validate and the website."""
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     root = model.root
     assert main(["-C", str(root), "add-property", "--module", "fleet", "--label", "has co-driver", "--domain", "Vehicle",
@@ -376,7 +376,7 @@ def test_keys_divisions_and_same_or_different_individuals(model, tmp_path):
     """add-class --key / --divided-into; add-individual --same-as / --different-from; validate and the website."""
     from rdflib.collection import Collection
 
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     root = model.root
     add_class(model, "fleet", "Van", definition="A small truck.", subclass_of=["Vehicle"])

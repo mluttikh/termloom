@@ -5,10 +5,10 @@ from datetime import date
 import pytest
 from fake_github import FakeGitHub
 
-from termloom.cli import main
-from termloom.config import ConfigError, load_config
-from termloom.github_api import GitHubAPI
-from termloom.waiting import MARKER, due_step, escalate, waiting, working_days
+from termloom.adapters.github_api import GitHubAPI
+from termloom.apps.cli import main
+from termloom.files.config import ConfigError, load_config
+from termloom.services.waiting import MARKER, due_step, escalate, waiting, working_days
 
 MONDAY = "2026-01-05T09:00:00Z"
 
@@ -95,7 +95,7 @@ def test_the_setting(config):
 
 def test_the_command(config, gh, monkeypatch, capsys):
     gh.open_issue("x", "[Change] Truck", ["feedback", "module:fleet"], created=MONDAY)
-    monkeypatch.setattr("termloom.github_api._urllib_transport", gh)
+    monkeypatch.setattr("termloom.adapters.github_api._urllib_transport", gh)
     monkeypatch.setenv("GITHUB_TOKEN", "t")
     monkeypatch.setenv("GITHUB_API_URL", gh.api)
     monkeypatch.setenv("GITHUB_REPOSITORY", gh.repo)

@@ -10,13 +10,13 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import SKOS
 from test_suggestions import accept, branch_file, gh  # noqa: F401 - the fixture
 
-from termloom import ai
-from termloom import provenance as prov
-from termloom.cli import main
-from termloom.editing import LocalEditor, blob_sha
-from termloom.fmt import format_text
-from termloom.project import load_project
-from termloom.suggestions import parse_suggestion
+from termloom.apps.cli import main
+from termloom.apps.editing import LocalEditor, blob_sha
+from termloom.files.fmt import format_text
+from termloom.files.project import load_project
+from termloom.model import provenance as prov
+from termloom.services import ai
+from termloom.services.suggestions import parse_suggestion
 
 T = "https://example.org/test/"
 VAN = URIRef(T + "van")

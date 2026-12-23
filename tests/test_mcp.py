@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from termloom import mcp
-from termloom.cli import main
-from termloom.config import load_config
+from termloom.apps import mcp
+from termloom.apps.cli import main
+from termloom.files.config import load_config
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME, ACMEO = "https://example.org/acme/def/", "https://example.org/acme/def/ontology/"
@@ -550,7 +550,7 @@ def test_a_proposal_that_cant_be_made_writes_nothing(repo, tmp_path):
 
 
 def test_a_proposal_never_writes_a_protected_branch(repo, monkeypatch):
-    from termloom import proposals
+    from termloom.services import proposals
 
     git(repo, "checkout", "-q", "-b", "work")
     assert proposals.protected(load_config(repo), repo) >= {"main", "master", "work"}
@@ -566,8 +566,8 @@ def test_a_proposal_never_writes_a_protected_branch(repo, monkeypatch):
 
 
 def test_a_proposal_says_what_the_checks_find_in_its_files(repo, monkeypatch):
-    from termloom import proposals
-    from termloom.suggestions import Plan
+    from termloom.services import proposals
+    from termloom.services.suggestions import Plan
 
     path = repo / "vocab" / "warehousing" / "cross-dock.ttl"
     broken = path.read_text(encoding="utf-8").replace("skos:broader acme:warehouse", "skos:broader acme:nowhere")
@@ -586,7 +586,7 @@ def test_files_are_replaced_in_a_loaded_project():
     from rdflib import URIRef
     from rdflib.namespace import SKOS
 
-    from termloom.project import load_project, replace_files
+    from termloom.files.project import load_project, replace_files
 
     cfg = load_config(DEMO)
     p = load_project(cfg)

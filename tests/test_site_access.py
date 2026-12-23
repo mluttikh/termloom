@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from termloom.article_site import INLINE_SCRIPT
-from termloom.config import load_config
-from termloom.project import load_project
-from termloom.site import SiteBuilder
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.publishing.article_site import INLINE_SCRIPT
+from termloom.publishing.site import SiteBuilder
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 CSS = Path(__file__).parent.parent / "src" / "termloom" / "templates" / "site" / "static" / "style.css"

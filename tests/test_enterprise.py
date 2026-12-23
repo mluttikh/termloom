@@ -5,13 +5,13 @@ import re
 import pytest
 import yaml
 
-from termloom.authoring import add_module_to_config, import_csv
-from termloom.cli import main
-from termloom.config import ConfigError, load_config, public_url
-from termloom.github_setup import set_site_url
-from termloom.project import load_project
-from termloom.scaffold import init_project
-from termloom.site import SiteBuilder
+from termloom.apps.cli import main
+from termloom.apps.github_setup import set_site_url
+from termloom.apps.scaffold import init_project
+from termloom.changes.authoring import add_module_to_config, import_csv
+from termloom.files.config import ConfigError, load_config, public_url
+from termloom.files.project import load_project
+from termloom.publishing.site import SiteBuilder
 
 CSV = "id,module,label,definition\ntruck,fleet,Truck,A large motor vehicle for goods.\n"
 

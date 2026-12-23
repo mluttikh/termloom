@@ -4,15 +4,15 @@ import subprocess
 
 import pytest
 
-from termloom.authoring import ConceptSpec, add_concept
-from termloom.cli import main
-from termloom.diff import compute_changes, render_markdown
-from termloom.fmt import format_files
-from termloom.names import AuthoringError
-from termloom.project import load_project, load_project_at_revision
-from termloom.site import SiteBuilder
-from termloom.triage import triage
-from termloom.validate import validate
+from termloom.apps.cli import main
+from termloom.changes.authoring import ConceptSpec, add_concept
+from termloom.changes.diff import compute_changes, render_markdown
+from termloom.files.fmt import format_files
+from termloom.files.names import AuthoringError
+from termloom.files.project import load_project, load_project_at_revision
+from termloom.publishing.site import SiteBuilder
+from termloom.services.triage import triage
+from termloom.services.validate import validate
 
 
 def rules(issues):
@@ -114,7 +114,7 @@ def test_site_build_with_feedback_links(config, tmp_path):
 
 
 def test_site_with_feedback_bot_shows_the_form(project_dir, tmp_path):
-    from termloom.config import load_config
+    from termloom.files.config import load_config
 
     cfg_path = project_dir / "ontology.yaml"
     cfg_path.write_text(cfg_path.read_text().replace('  endpoint: ""', '  endpoint: "https://bot.example.workers.dev"'))
@@ -263,7 +263,7 @@ def test_preview_with_the_feedback_bot_asks_for_verdicts_and_pages_show_history(
 def test_diff_says_what_the_change_does(config, capsys):
     """termloom diff, for a pull request's comment: test cards whose outcome changes, new test cards, and the
     consequences of each changed class, each with its steps (consequences.js proposalEffects)."""
-    from termloom.ontology import add_class
+    from termloom.model.ontology import add_class
 
     root = config.root
 

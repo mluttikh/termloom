@@ -11,12 +11,12 @@ import pytest
 from rdflib import Graph, URIRef
 from rdflib.namespace import SKOS
 
-from termloom.config import load_config
-from termloom.diff import compute_changes
-from termloom.groups import group_home, groups, inferred_members
-from termloom.project import load_project
-from termloom.site import SiteBuilder
-from termloom.tidy import plan
+from termloom.changes.diff import compute_changes
+from termloom.changes.tidy import plan
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model.groups import group_home, groups, inferred_members
+from termloom.publishing.site import SiteBuilder
 
 DEMO = Path(__file__).resolve().parent.parent / "examples" / "acme-logistics"
 ACME = "https://example.org/acme/def/"

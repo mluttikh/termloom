@@ -1,5 +1,5 @@
 // Canonical Turtle for the browser editor: a parser for the Turtle that `termloom fmt` writes, and a
-// serializer that produces exactly the same bytes as termloom's Python formatter (src/termloom/turtle.py),
+// serializer that produces exactly the same bytes as termloom's Python formatter (src/termloom/files/turtle.py),
 // so files saved from the browser pass the format check. The two are tested against each other.
 //
 // Terms: { t: "iri", v }, { t: "lit", v, lang?, dt? } or { t: "bnode", v }. A graph is a list of
@@ -358,7 +358,7 @@ function quote(lex) {
 }
 
 /** Canonical Turtle for `triples`, using `prefixes` ({name: namespace}) and the project's `languages`.
- * A port of termloom's Python writer (src/termloom/turtle.py), blank nodes included: the same graph gives
+ * A port of termloom's Python writer (src/termloom/files/turtle.py), blank nodes included: the same graph gives
  * the same bytes. Keep the two in step; tests/test_editor.py compares them on every file of the demo. */
 export function serialize(triples, prefixes, languages = []) {
   triples = dedupe(triples);

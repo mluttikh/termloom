@@ -5,10 +5,10 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL
 
-from termloom import release
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.project import load_project
+from termloom.apps.cli import main
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.publishing import release
 
 
 def git(root, *args):
@@ -79,7 +79,7 @@ def test_release_files_carry_the_version(repo, tmp_path):
 
 
 def test_the_ontology_header_has_the_version(config):
-    from termloom.ontology import header
+    from termloom.model.ontology import header
 
     config.version = "2.1.0"
     g = header(config)
@@ -89,7 +89,7 @@ def test_the_ontology_header_has_the_version(config):
 
 
 def test_publish_creates_the_release_once(repo, tmp_path):
-    from termloom.github_api import GitHubAPI
+    from termloom.adapters.github_api import GitHubAPI
 
     release.prepare(load_config(repo), "1.0.0")
     cfg = load_config(repo)

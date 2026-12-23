@@ -11,10 +11,10 @@ import pytest
 from rdflib import Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, SKOS
 
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.project import load_project
-from termloom.spreadsheet import VERSION, apply_import, column_help, export, plan_import, read_csv, read_xlsx, write_csv, write_xlsx
+from termloom.apps.cli import main
+from termloom.changes.spreadsheet import VERSION, apply_import, column_help, export, plan_import, read_csv, read_xlsx, write_csv, write_xlsx
+from termloom.files.config import load_config
+from termloom.files.project import load_project
 
 T = "https://example.org/test/"
 
@@ -120,7 +120,7 @@ def test_usage_rules_are_one_per_line_and_older_sheets_still_import(config):
     assert [c.sentence for c in plan.changes] == ["Truck: usage rules changed", "Van: usage rules changed"]
     apply_import(plan)
     g = load_project(load_config(config.root)).data
-    from termloom.namespaces import CMNS_AV
+    from termloom.files.namespaces import CMNS_AV
     assert {str(o) for o in g.objects(URIRef(T + "truck"), CMNS_AV.usageNote)} == {
         "Count trucks, not vans,\nfor fleet size.", "Ask whether trucks are owned or hired."}  # unchanged: kept as written
     assert [str(o) for o in g.objects(URIRef(T + "van"), CMNS_AV.usageNote)] == [
@@ -375,7 +375,7 @@ def test_sources_one_per_line_a_web_address_is_a_link(config):
 
 
 def run_js(config, read=()):
-    from termloom.editor_data import settings, snapshot
+    from termloom.model.editor_data import settings, snapshot
 
     payload = {"settings": settings(config, "local"), "files": snapshot(config)["files"],
                "read": [base64.b64encode(b).decode() for b in read]}
@@ -529,7 +529,7 @@ def test_a_new_name_leaves_the_other_names(config):
 
 
 def test_the_website_offers_each_module_as_a_spreadsheet(config, tmp_path_factory):
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     out = tmp_path_factory.mktemp("site")
     SiteBuilder(load_project(config), out).build()
@@ -538,7 +538,7 @@ def test_the_website_offers_each_module_as_a_spreadsheet(config, tmp_path_factor
 
 
 def test_csv_import_reads_search_only_names(config, tmp_path):
-    from termloom.authoring import import_csv
+    from termloom.changes.authoring import import_csv
 
     csv = tmp_path / "terms.csv"
     csv.write_text("label,module,search_names,hiddenLabel@nl\nTractor unit,fleet,tractor; tracter,trekker\n", encoding="utf-8")
@@ -562,7 +562,7 @@ def test_a_csv_cell_never_starts_a_formula_and_reads_back_exactly(config):
 
 
 def test_the_websites_csv_has_no_formulas(config, tmp_path):
-    from termloom.site import SiteBuilder
+    from termloom.publishing.site import SiteBuilder
 
     truck = config.root / "vocab/fleet/truck.ttl"
     truck.write_text(truck.read_text().replace('"lorry"@en', '"=HYPERLINK(1)"@en'))
@@ -576,7 +576,7 @@ def test_the_websites_csv_has_no_formulas(config, tmp_path):
     ("xl/worksheets/sheet1.xml", b'r="A1"', b'r="1"', "a cell is called '1'"),
 ])
 def test_a_damaged_workbook_gets_a_message(part, old, new, says):
-    from termloom.spreadsheet import Sheet, SheetError
+    from termloom.changes.spreadsheet import Sheet, SheetError
 
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(write_xlsx(Sheet(["id"], [["truck"]])))) as good, zipfile.ZipFile(out, "w") as bad:

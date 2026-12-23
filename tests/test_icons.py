@@ -8,7 +8,7 @@ from pathlib import Path
 
 from editor_source import screens
 
-from termloom.site import STATUS_ICONS, _icons, icon
+from termloom.publishing.site import STATUS_ICONS, _icons, icon
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / "src" / "termloom" / "editor"

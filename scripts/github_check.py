@@ -339,7 +339,7 @@ def main() -> int:
         screens.run([*screens.termloom(), "build", "--out", str(where / "site")], project)
         names = subprocess.run(["git", "ls-files"], cwd=project, capture_output=True, text=True, check=True).stdout.split("\n")
         files = {n: (project / n).read_text(encoding="utf-8") for n in names if n.endswith((".ttl", ".yaml", ".yml", ".md"))}
-        from termloom.editing import Server
+        from termloom.apps.editing import Server
 
         server = Server(("127.0.0.1", 0), functools.partial(screens._Quiet, directory=str(where / "site")))
         threading.Thread(target=server.serve_forever, daemon=True).start()

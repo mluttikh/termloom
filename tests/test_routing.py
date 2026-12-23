@@ -6,12 +6,12 @@ import subprocess
 import pytest
 from fake_github import FakeGitHub
 
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.diff import compute_changes
-from termloom.github_api import GitHubAPI
-from termloom.project import load_project, load_project_at_revision
-from termloom.routing import MAJOR, MINOR, needs, render_route, route, set_label
+from termloom.adapters.github_api import GitHubAPI
+from termloom.apps.cli import main
+from termloom.changes.diff import compute_changes
+from termloom.changes.routing import MAJOR, MINOR, needs, render_route, route, set_label
+from termloom.files.config import load_config
+from termloom.files.project import load_project, load_project_at_revision
 
 
 @pytest.fixture
@@ -278,7 +278,7 @@ def test_another_modules_steward_still_approves_their_part(repo, monkeypatch):
     settings = (repo.root / "ontology.yaml").read_text()
     config = load_config(repo.root, settings.replace("modules:\n", 'modules:\n  - id: depot\n    steward: "dora"\n', 1)
                          + 'review:\n  escalate_to: "@ann"\n')
-    from termloom.routing import Reason, Route
+    from termloom.changes.routing import Reason, Route
 
     r = Route([Reason(MAJOR, "changes a", "fleet"), Reason(MAJOR, "changes b", "depot"), Reason(MAJOR, "changes c")])
     assert [n.who for n in needs(config, r, "dora")] == [["@ann"], ["@fleet-owner"], ["@ann"]]

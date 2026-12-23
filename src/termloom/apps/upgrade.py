@@ -1,0 +1,257 @@
+"""``termloom upgrade``: bring the files termloom made in a project (workflows, issue forms, the feedback bot, ...) to
+this version.
+
+A file nobody changed is recognised by comparing it with the text every release gave it (templates/history.json, made by
+scripts/template_history.py), whatever the project's title or address: those are placeholders in the templates. It gets
+this version's text, with the same values. A file someone changed is left alone, and what is new in termloom's text is
+shown; only the version a workflow installs is updated in it. The project's own files (YOURS), its terms and its articles
+are never touched. Nothing is committed: Git shows what changed, and can undo it."""
+
+from __future__ import annotations
+
+import difflib
+import json
+import re
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .. import __version__
+from ..files.config import Config
+from .scaffold import DEFAULT_SPEC, TEMPLATE_DIR, template_values, templates
+
+HISTORY = TEMPLATE_DIR.parent / "history.json"
+YOURS = {"README.md", "ontology.yaml", "shapes/vocabulary.ttl"}  # a start, for the project to go on with
+WORKFLOWS = ".github/workflows"
+
+_PLACEHOLDER = re.compile(r"__[A-Z_]+__")
+# What a workflow installs when that is one version of termloom, or the versions of one minor release (~=0.12.0, ==0.12.*).
+# "~=0.12" and Git addresses move by themselves.
+_PIN = re.compile(r"\btermloom(?:(?P<up>~=)(\d+)\.(\d+)\.\d+|==(\d+)\.(\d+)(?P<patch>\.(?:\d+|\*))?)(?![\w.*])")
+
+
+class UpgradeError(Exception):
+    """Why the project can't be upgraded now, in words for people."""
+
+
+@dataclass
+class Change:
+    """A file to write: `kind` is "version" (only what it installs), "renewed", "added" or "owners"."""
+
+    name: str
+    path: Path
+    before: str
+    after: str
+    kind: str
+
+    def diff(self) -> list[str]:
+        lines = difflib.unified_diff(self.before.splitlines(), self.after.splitlines(), lineterm="", n=1)
+        return [x for x in lines if not x.startswith(("---", "+++"))]
+
+
+@dataclass
+class Plan:
+    pins: list[str]  # the versions the workflows install now: "0.10"
+    changes: list[Change] = field(default_factory=list)
+    kept: dict[str, list[str]] = field(default_factory=dict)  # changed by people -> what is new in termloom's text
+    missing: list[str] = field(default_factory=list)  # not in the project, though its version of termloom made them
+    spec: str = DEFAULT_SPEC  # what the workflows install afterwards
+
+
+def _minor(version: str) -> tuple[int, int]:
+    major, minor = version.split(".")[:2]
+    return int(major), int(minor)
+
+
+def behind(plan: Plan) -> list[str]:
+    """The older versions of termloom that the workflows install."""
+    return [p for p in plan.pins if _minor(p) < _minor(__version__)]
+
+
+def _pins(text: str) -> set[str]:
+    return {f"{m[2] or m[4]}.{m[3] or m[5]}" for line in text.splitlines() if not line.lstrip().startswith("#")
+            for m in _PIN.finditer(line)}
+
+
+def _repin(text: str) -> str:
+    """`text` with this version of termloom where it installs an older one. Comments stay as they are."""
+    major, minor = _minor(__version__)
+
+    def new(m: re.Match) -> str:
+        if m["up"]:
+            return m[0] if (int(m[2]), int(m[3])) == (major, minor) else f"termloom~={major}.{minor}.0"
+        return f"termloom=={major}.{minor}.*" if m["patch"] == ".*" else f"termloom=={__version__}"
+
+    return "".join(line if line.lstrip().startswith("#") else _PIN.sub(new, line) for line in text.splitlines(keepends=True))
+
+
+def _values_in(template: str, text: str) -> dict[str, str] | None:
+    """What the placeholders of `template` are in `text`, or None when `text` isn't made from it."""
+    seen: set[str] = set()
+    pattern, at = "", 0
+    for m in _PLACEHOLDER.finditer(template):
+        name = m[0].strip("_")
+        pattern += re.escape(template[at:m.start()]) + (f"(?P={name})" if name in seen else f"(?P<{name}>[^\\n]*?)")
+        seen.add(name)
+        at = m.end()
+    found = re.fullmatch(pattern + re.escape(template[at:]), text)
+    return {f"__{k}__": v for k, v in found.groupdict().items()} if found else None
+
+
+def _fill(template: str, values: dict[str, str]) -> str:
+    return _PLACEHOLDER.sub(lambda m: values.get(m[0], m[0]), template)
+
+
+def _news(was: str, now: str, theirs: str) -> list[str]:
+    """What a changed file lacks of termloom's text: the lines that came ("+ ...") or went ("- ...") since `was`."""
+    have = {line.rstrip() for line in theirs.splitlines()}
+    out = []
+    a, b = was.splitlines(), now.splitlines()
+    for op, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op != "equal":
+            out += [f"- {x}" for x in a[i:j] if x.strip() and x.rstrip() in have]
+            out += [f"+ {x}" for x in b[k:m] if x.strip() and x.rstrip() not in have]
+    return out
+
+
+def _read(path: Path) -> str | None:
+    """A file's text with plain line ends, or None when it isn't there or isn't text."""
+    try:
+        return path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
+
+
+def plan(cfg: Config) -> Plan:
+    """What `termloom upgrade` would do."""
+    top = _git(cfg.root, "rev-parse", "--show-toplevel")
+    repo = Path(top.stdout.strip()) if top.returncode == 0 else cfg.root
+    current = templates()
+    # GitHub reads .github at the top of the repository, also when the project is in a folder of it. Workflows of something
+    # else there don't count.
+    github = repo if any((repo / name).is_file() for name in current if name.startswith(WORKFLOWS)) else cfg.root
+
+    def path_of(name: str) -> Path:
+        return (github if name.startswith(".github/") else cfg.root) / name
+
+    folder = path_of(WORKFLOWS)
+    workflows = {f"{WORKFLOWS}/{f.name}": f for f in sorted(folder.iterdir()) if f.suffix in (".yml", ".yaml")} if folder.is_dir() else {}
+    texts = {name: _read(f) or "" for name, f in workflows.items()}
+    pins = sorted({p for text in texts.values() for p in _pins(text)}, key=_minor)
+    if pins and _minor(pins[-1]) > _minor(__version__):
+        raise UpgradeError(f"The project's workflows install termloom {pins[-1]}, which is newer than yours ({__version__}). "
+                           "Upgrade termloom first: pip install --upgrade termloom (or: uv tool upgrade termloom).")
+    out = Plan(pins)
+
+    spec = DEFAULT_SPEC
+    for text in texts.values():
+        if m := re.search(r"vars\.TERMLOOM_SPEC \|\| '([^']+)'", text):
+            spec = _repin(m[1])
+            break
+    values = template_values(cfg.title, cfg.base_iri, cfg.prefix, cfg.github.repo, cfg.description, spec, cfg.github.hostname)
+    history = json.loads(HISTORY.read_text(encoding="utf-8"))
+    for name, template in current.items():
+        if name in YOURS:
+            continue
+        path, past = path_of(name), history.get(name, {"since": __version__, "older": []})
+        text = _read(path)
+        if text is None:
+            if path.exists():
+                out.kept[name] = []
+            elif pins and _minor(past["since"]) > _minor(pins[0]):  # it came after the version the project is from
+                out.changes.append(Change(name, path, "", _fill(template, values), "added"))
+            else:
+                out.missing.append(name)
+            continue
+        found = next((v for t in (template, *(x["text"] for x in reversed(past["older"]))) if (v := _values_in(t, text)) is not None), None)
+        if found is None:
+            made = next((x["text"] for x in past["older"] if not pins or _minor(pins[0]) <= _minor(x["to"])), template)
+            out.kept[name] = _news(*(_repin(_fill(t, values)) for t in (made, template)), _repin(text))
+            after = _repin(text) if name in workflows else text
+        else:
+            after = _repin(_fill(template, {**values, **found}))
+        if after != text:
+            only = found is None or after == _repin(text)
+            out.changes.append(Change(name, path, text, after, "version" if only else "renewed"))
+    for name, text in texts.items():  # the project's own workflows
+        if name not in current and _repin(text) != text:
+            out.changes.append(Change(name, workflows[name], text, _repin(text), "version"))
+    _owners(cfg, out)
+    out.spec = spec
+    return out
+
+
+def _owners(cfg: Config, out: Plan) -> None:
+    from ..changes.routing import CODEOWNERS, codeowners
+
+    path = cfg.root / CODEOWNERS
+    text, want = _read(path), codeowners(cfg)
+    if text and text != want and text.splitlines()[0] == want.splitlines()[0]:  # termloom wrote it
+        out.changes.append(Change(CODEOWNERS, path, text, want, "owners"))
+
+
+def left_to_do(cfg: Config, out: Plan) -> list[str]:
+    """What a person still does after the upgrade."""
+    from ..files.fmt import format_files
+
+    todo = []
+    if any(c.name.startswith(WORKFLOWS) for c in out.changes):
+        todo.append("If the repository or organisation variable TERMLOOM_SPEC is set on GitHub, it decides which termloom the workflows "
+                    "install: change it there.")
+    if any(c.name.startswith("feedback-bot/") for c in out.changes):
+        todo.append("If you use the feedback bot, deploy it again: see feedback-bot/README.md.")
+    if stale := sum(r.changed for r in format_files(cfg, None, check=True)):
+        todo.append(f"Run termloom fmt: {stale} Turtle file{'s are' if stale > 1 else ' is'} not written as this version writes them.")
+    readme = _read(cfg.root / "README.md") or ""
+    if readme != _repin(readme):
+        todo.append(f"README.md still says to install an older termloom: change that to {out.spec}.")
+    return todo
+
+
+def check_undoable(cfg: Config, changes: list[Change]) -> None:
+    """Raise UpgradeError unless Git can undo writing these files."""
+    if _git(cfg.root, "rev-parse", "--show-toplevel").returncode != 0:
+        raise UpgradeError("The project isn't in Git, so this couldn't be undone. Run git init and commit everything first.")
+    status = _git(cfg.root, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--no-renames", "--", *(str(c.path) for c in changes))
+    if status.returncode != 0:
+        raise UpgradeError(f"Git couldn't say whether everything is committed: {status.stderr.strip()}")
+    if dirty := [x[3:] for x in status.stdout.split("\0") if x]:
+        raise UpgradeError("These files have changes that aren't committed, which would be lost: " + ", ".join(dirty) + ". Commit them first.")
+
+
+def apply(changes: list[Change]) -> None:
+    """Write the files, with the line ends they have."""
+    for c in changes:
+        crlf = c.path.is_file() and b"\r\n" in c.path.read_bytes()
+        c.path.parent.mkdir(parents=True, exist_ok=True)
+        c.path.write_bytes((c.after.replace("\n", "\r\n") if crlf else c.after).encode("utf-8"))
+
+
+def render(p: Plan) -> str:
+    """The plan in words, with the differences."""
+    lines = [f"termloom upgrade: {'from ' + ' and '.join(p.pins) + ' ' if p.pins and p.pins != ['.'.join(__version__.split('.')[:2])] else ''}to {__version__}", ""]
+
+    def part(title: str, body: list[str]) -> None:
+        if body:
+            lines.extend([title, *(f"  {x}" if x else "" for x in body), ""])
+
+    by_kind = {k: [c for c in p.changes if c.kind == k] for k in ("version", "renewed", "added", "owners")}
+    moves: dict[tuple[str, ...], list[str]] = {}  # the same lines in several workflows are said once
+    for c in by_kind["version"]:
+        moves.setdefault(tuple(x for x in c.diff() if not x.startswith(("@@", " "))), []).append(c.name)
+    for diff, names in moves.items():
+        part(f"Only the version it installs ({len(names)} file{'s' * (len(names) > 1)}):", [*names, "", *diff])
+    for c in by_kind["renewed"]:
+        part(f"Renewed: {c.name}", c.diff())
+    part("Added, new in termloom:", [c.name for c in by_kind["added"]])
+    for c in by_kind["owners"]:
+        part(f"Made again from the stewards in ontology.yaml: {c.name}", c.diff())
+    for name, news in p.kept.items():
+        part(f"Left as it is, because it was changed here: {name}", ["New in termloom's version, to copy if you want it:", *news] if news else
+             ["termloom has nothing new for it."])
+    part("Not in your project, so left out:", p.missing)
+    return "\n".join(lines).rstrip() + "\n"

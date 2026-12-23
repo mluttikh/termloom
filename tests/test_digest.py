@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from termloom.config import load_config
-from termloom.digest import FORMAT, SCHEMA, dumps, make
-from termloom.project import load_project
-from termloom.release import write_files
-from termloom.site import SiteBuilder
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.publishing.digest import FORMAT, SCHEMA, dumps, make
+from termloom.publishing.release import write_files
+from termloom.publishing.site import SiteBuilder
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME, ACMEO, XSD = "https://example.org/acme/def/", "https://example.org/acme/def/ontology/", "http://www.w3.org/2001/XMLSchema#"
@@ -175,7 +175,7 @@ def test_the_site_and_the_release_carry_it(project, tmp_path):
 def test_the_digest_carries_what_data_binds_to_from_outside(digest):
     """The standard properties, always, and the external classes the vocabulary's own entities build on, marked
     external and without a page; a data model binds a name to rdfs:label without restating it."""
-    from termloom.digest import STANDARD
+    from termloom.publishing.digest import STANDARD
 
     outside = {e["iri"]: e for e in digest["entities"] if "external" in e}
     label = outside["http://www.w3.org/2000/01/rdf-schema#label"]

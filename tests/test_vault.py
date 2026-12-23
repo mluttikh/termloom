@@ -2,12 +2,12 @@
 
 import json
 
-from termloom.articles import find
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.doctor import OK, WARN, Doctor
-from termloom.project import load_project
-from termloom.vault import MARK, SETTINGS, make_vault
+from termloom.apps.cli import main
+from termloom.apps.doctor import OK, WARN, Doctor
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model.articles import find
+from termloom.publishing.vault import MARK, SETTINGS, make_vault
 
 
 def test_a_card_per_term_with_its_names_and_place(config):
@@ -53,7 +53,7 @@ def test_gitignore_and_obsidian_settings_once(config):
 def test_names_are_quoted_where_yaml_would_read_them_otherwise():
     import yaml
 
-    from termloom.vault import _yaml_text
+    from termloom.publishing.vault import _yaml_text
 
     for name in ["Truck", "Yes", "No", "1.5", "Type: A", "#1 pick", "- dash", "it's", '"quoted"', "a #b", "Null", " pad"]:
         assert yaml.safe_load(f"x: {_yaml_text(name)}")["x"] == name, name

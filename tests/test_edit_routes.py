@@ -10,16 +10,16 @@ from pathlib import Path
 import pytest
 from rdflib import Graph, URIRef
 
-from termloom.config import load_config
-from termloom.editor_data import settings, snapshot
-from termloom.engine import EDITOR
-from termloom.fields import FIELDS
-from termloom.fmt import file_text
-from termloom.project import load_project
-from termloom.proposals import suggestion as proposal
-from termloom.spreadsheet import export, plan_import
-from termloom.suggestions import Suggestion, plan_change
-from termloom.turtle import parse_turtle
+from termloom.changes.spreadsheet import export, plan_import
+from termloom.files.config import load_config
+from termloom.files.fields import FIELDS
+from termloom.files.fmt import file_text
+from termloom.files.project import load_project
+from termloom.files.turtle import parse_turtle
+from termloom.model.editor_data import settings, snapshot
+from termloom.model.engine import EDITOR
+from termloom.services.proposals import suggestion as proposal
+from termloom.services.suggestions import Suggestion, plan_change
 
 HERE = Path(__file__).parent
 DATA = json.loads((HERE / "edit-cases.json").read_text(encoding="utf-8"))

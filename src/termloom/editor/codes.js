@@ -10,7 +10,7 @@
 // term: the ontology digest carries them, and data tools make their code lists from them. The checks: a code
 // is used by one term in its system, and a term beside or below coded terms has a code too (checks.js).
 //
-// The same rules as termloom's Python code (src/termloom/codes.py). Pure: no document, no fetch.
+// The same rules as termloom's Python code (src/termloom/model/codes.py). Pure: no document, no fetch.
 
 import { NS, lit, compareStrings } from "./turtle.js";
 

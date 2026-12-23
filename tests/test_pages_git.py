@@ -8,9 +8,9 @@ import subprocess
 
 import pytest
 
-from termloom import pages
-from termloom.github_api import GitHubAPI
-from termloom.pages import update_pages, update_pages_api
+from termloom.adapters.github_api import GitHubAPI
+from termloom.publishing import pages
+from termloom.publishing.pages import update_pages, update_pages_api
 
 
 class GitHub:

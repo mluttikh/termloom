@@ -104,7 +104,7 @@ def test_the_editor_opens_on_an_inbox():
     assert "asksCount(" in body("refreshInbox") and 'h2", {}, "Suggestions")' in body("renderInbox")
     assert '"Done")' in body("drawInbox") and '"Snooze")' in body("drawInbox")
     assert 'e.key === "j"' in body("shortcut")
-    assert '"inbox.js"' in (ROOT / "src/termloom/editor_site.py").read_text()
+    assert '"inbox.js"' in (ROOT / "src/termloom/publishing/editor_site.py").read_text()
 
 
 def test_a_term_form_keeps_its_head_in_view():
@@ -240,20 +240,20 @@ def test_every_view_of_a_module_has_its_head():
 def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_this_computer(config):
     """Item 28: what each project setting does, for the Settings screen; what the project set, and the file, only
     in termloom edit: the website's settings.json is public."""
-    from termloom.config import SETTINGS
-    from termloom.editor_data import settings
+    from termloom.files.config import SETTINGS
+    from termloom.model.editor_data import settings
 
     local, site = settings(config, "local"), settings(config, "github")
     assert local["configFile"] == "ontology.yaml" and local["settingsHelp"] == [list(x) for x in SETTINGS]
     assert local["projectValues"]["title"] == config.title and "title:" in local["configText"]
     assert site["projectValues"] is None and site["configText"] is None and site["settingsHelp"]
-    from termloom import editing
+    from termloom import PACKAGE
 
     app = APP
     assert "if (params.settings !== undefined) return renderSettings(params.settings);" in app
     assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight: compact() ? 22 : 26" in app
     assert 'const PICTURES_KEY = "termloom.editor.pictures";' in app and '"Show the picture")' in app  # Always / On request
-    index = (Path(editing.__file__).parent / "editor" / "index.html").read_text(encoding="utf-8")
+    index = (PACKAGE / "editor" / "index.html").read_text(encoding="utf-8")
     assert 'id="ed-sb-settings" href="#settings">Settings</a>' in index
 
 
@@ -261,9 +261,9 @@ def test_the_picture_walks_and_its_arrow_keys_follow_the_hierarchy():
     """Report 'Term connections diagram', 8 and 9: Centre on it with a trail back and a slide that respects reduced
     motion; Up broader, Down narrower, Left and Right beside it, else the nearest box; each box said with how it
     relates to the centre."""
-    from termloom import editing
+    from termloom import PACKAGE
 
-    view = (Path(editing.__file__).parent / "editor" / "lensview.js").read_text(encoding="utf-8")
+    view = (PACKAGE / "editor" / "lensview.js").read_text(encoding="utf-8")
     for part in ('button("Centre on it", () => centreOn(k))', 'button(`Back to ${back.name}`', '"(prefers-reduced-motion: reduce)"',
                  "const next = along(selected, e.key) || nearest(selected, ...dirs[e.key]);", 'e.key === "c" || e.key === "C"',
                  'return `${e.from === c ? "broader" : "narrower"}', 'if (n.context) return "beside it";',

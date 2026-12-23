@@ -1,5 +1,5 @@
 {
-  "comment": "Values checked against datatypes, by termloom.ontology.fits (Python) and fits() in editor/ontology.js. Both run these.",
+  "comment": "Values checked against datatypes, by termloom.model.ontology.fits (Python) and fits() in editor/ontology.js. Both run these.",
   "cases": [
     ["integer", "42", true], ["integer", "-7", true], ["integer", "4.5", false], ["integer", "", false],
     ["nonNegativeInteger", "0", true], ["nonNegativeInteger", "-1", false], ["positiveInteger", "0", false], ["positiveInteger", "12", true],

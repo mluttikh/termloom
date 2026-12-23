@@ -4,12 +4,12 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF
 
-from termloom.cli import main
-from termloom.config import ConfigError, load_config
-from termloom.editing import EditError, LocalEditor
-from termloom.ontology import OntologyError, add_class, add_individual, add_property, individuals
-from termloom.project import load_project
-from termloom.validate import validate
+from termloom.apps.cli import main
+from termloom.apps.editing import EditError, LocalEditor
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.model.ontology import OntologyError, add_class, add_individual, add_property, individuals
+from termloom.services.validate import validate
 
 ONS = "https://example.org/test/ontology/"
 IND = "https://example.org/test/id/"
@@ -110,7 +110,7 @@ def test_the_local_editor_writes_individual_files(onto):
 
 
 def test_the_local_editor_writes_shape_files_and_serves_them(onto):
-    from termloom.editor_data import settings, snapshot
+    from termloom.model.editor_data import settings, snapshot
 
     (onto.root / "shapes").mkdir(exist_ok=True)
     (onto.root / "shapes" / "Truck.ttl").write_text("", encoding="utf-8")
@@ -124,7 +124,7 @@ def test_the_local_editor_writes_shape_files_and_serves_them(onto):
 
 
 def test_split_puts_a_new_individual_in_its_folder(onto):
-    from termloom.bundle import merge, split
+    from termloom.changes.bundle import merge, split
 
     text = merge(onto) + f"""
 <{IND}van-3> a <{ONS}Truck>, <http://www.w3.org/2002/07/owl#NamedIndividual> ;
@@ -138,9 +138,9 @@ def test_split_puts_a_new_individual_in_its_folder(onto):
 
 def test_data_is_checked_against_the_classes_checks(tmp_path):
     """termloom validate --data: the demo's checks on Shipment, with its individuals mixed in for sh:class."""
-    from termloom.config import load_config
-    from termloom.project import load_project
-    from termloom.validate import check_data
+    from termloom.files.config import load_config
+    from termloom.files.project import load_project
+    from termloom.services.validate import check_data
 
     project = load_project(load_config(Path(__file__).parent.parent / "examples" / "acme-logistics"))
     good = project.config.root / "examples" / "shipments.ttl"

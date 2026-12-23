@@ -6,11 +6,11 @@ import json
 import pytest
 import yaml
 
-from termloom import provenance as prov
-from termloom.cli import main
-from termloom.config import ConfigError, load_config
-from termloom.pipeline import ai_readiness, render_ai_readiness
-from termloom.project import load_project
+from termloom.apps.cli import main
+from termloom.files.config import ConfigError, load_config
+from termloom.files.project import load_project
+from termloom.model import provenance as prov
+from termloom.model.pipeline import ai_readiness, render_ai_readiness
 
 T = "https://example.org/test/"
 
@@ -160,7 +160,7 @@ def test_render_without_modules():
 def test_the_website_shows_it(config, tmp_path):
     from urllib.parse import unquote
 
-    from termloom.site import SiteBuilder, badge
+    from termloom.publishing.site import SiteBuilder, badge
 
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()

@@ -16,8 +16,8 @@ from pathlib import Path
 from bench_build import build as build_site
 from bench_build import make_project
 
-from termloom.github_api import GitHubError
-from termloom.pages import SITE_LIMIT, _blob_sha, update_pages_api
+from termloom.adapters.github_api import GitHubError
+from termloom.publishing.pages import SITE_LIMIT, _blob_sha, update_pages_api
 
 # GitHub's limits: about 500 requests an hour that make something (docs.github.com, "Rate limits for the REST API"),
 # and 1 GB for a published website. The website must fit with room for previews; a preview must stay small.

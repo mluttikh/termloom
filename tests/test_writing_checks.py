@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from termloom.authoring import import_csv
-from termloom.config import load_config
-from termloom.project import load_project
-from termloom.validate import validate
+from termloom.changes.authoring import import_csv
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.services.validate import validate
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 CMNS = "@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .\n"

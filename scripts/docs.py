@@ -21,9 +21,10 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from termloom import config, validate  # noqa: E402
-from termloom.cli import build_parser  # noqa: E402
-from termloom.github_setup import LABELS  # noqa: E402
+from termloom.apps.cli import build_parser  # noqa: E402
+from termloom.apps.github_setup import LABELS  # noqa: E402
+from termloom.files import config  # noqa: E402
+from termloom.services import validate  # noqa: E402
 
 TEMPLATES = ROOT / "src/termloom/templates/project"
 OUT = ROOT / "docs/reference"
@@ -87,7 +88,7 @@ def _arguments(parser: argparse.ArgumentParser) -> list[str]:
 
 def commands() -> str:
     parser = build_parser()
-    out = [header("the command-line parser in src/termloom/cli.py"), "# Commands", "",
+    out = [header("the command-line parser in src/termloom/apps/cli.py"), "# Commands", "",
            "Every command, with its options. Run `termloom <command> --help` for the same text in a terminal.", "",
            "## Global options", "", "These go before the command, as in `termloom -C ../vocabulary validate`.", "",
            "| Option | Meaning |", "| --- | --- |", *_arguments(parser), ""]
@@ -113,7 +114,7 @@ def settings() -> str:
               "ai.": "AI suggestions", "readiness.": "Readiness for AI", "data[].": "Data that uses the vocabulary"}
     if left := [s[0] for s in config.SETTINGS if "." in s[0] and not s[0].startswith(tuple(g for g in groups if g))]:
         raise SystemExit(f"settings.md has no section for {', '.join(left)}: add one to `groups`.")
-    out = [header("SETTINGS in src/termloom/config.py"), "# `ontology.yaml` settings", "",
+    out = [header("SETTINGS in src/termloom/files/config.py"), "# `ontology.yaml` settings", "",
            "Every project has one `ontology.yaml` in its root folder. Unknown keys are ignored.", ""]
 
     def default(d: str) -> str:  # as code, unless it is in words or has code in it already
@@ -147,7 +148,7 @@ def rules() -> str:
     from rdflib import Graph
     from rdflib.namespace import RDF
 
-    from termloom.namespaces import SH
+    from termloom.files.namespaces import SH
 
     out = [header("src/termloom/editor/rules.json and the project template's shapes"),
            "# Validation rules", "",
@@ -254,7 +255,7 @@ def variables() -> str:
 # -- labels and issue forms -------------------------------------------------------------------------
 
 def labels() -> str:
-    out = [header("LABELS in src/termloom/github_setup.py and the issue form templates"),
+    out = [header("LABELS in src/termloom/apps/github_setup.py and the issue form templates"),
            "# Labels and issue forms", "", "## Labels", "",
            "`termloom setup-github` creates these, plus `module:<id>` for each module.", "",
            "| Label | Meaning |", "| --- | --- |"]
@@ -293,10 +294,10 @@ def digest() -> str:
     import json
     import tempfile
 
-    from termloom.config import load_config
-    from termloom.digest import make
-    from termloom.project import load_project
-    from termloom.site import SiteBuilder
+    from termloom.files.config import load_config
+    from termloom.files.project import load_project
+    from termloom.publishing.digest import make
+    from termloom.publishing.site import SiteBuilder
 
     schema = json.loads(DIGEST_SCHEMA.read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as tmp:

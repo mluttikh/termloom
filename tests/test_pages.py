@@ -3,9 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from termloom import pages
-from termloom.config import public_url
-from termloom.pages import PagesError, update_pages
+from termloom import PACKAGE
+from termloom.files.config import public_url
+from termloom.publishing import pages
+from termloom.publishing.pages import PagesError, update_pages
 
 
 def git(cwd, *args):
@@ -106,7 +107,7 @@ def test_an_older_build_never_replaces_a_newer_website():
     """One run at a time, and each builds the branch as it is then: also a run that is started again."""
     import yaml
 
-    text = (Path(pages.__file__).parent / "templates/project/_github/workflows/publish-site.yml").read_text()
+    text = (PACKAGE / "templates/project/_github/workflows/publish-site.yml").read_text()
     wf = yaml.safe_load(text)
     assert wf["concurrency"] == {"group": "publish-site"}  # the one that runs is finished; of those that wait, the newest
     checkout = wf["jobs"]["publish"]["steps"][0]

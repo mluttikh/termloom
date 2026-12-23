@@ -3,10 +3,10 @@ for a while loads the new ones after a new build, and the published editor's fil
 
 import re
 
-from termloom.config import load_config
-from termloom.editor_site import EDITOR_DIR, versioned
-from termloom.project import load_project
-from termloom.site import SiteBuilder, code_version
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.publishing.editor_site import EDITOR_DIR, versioned
+from termloom.publishing.site import SiteBuilder, code_version
 
 
 def test_pages_ask_for_this_builds_code(config, tmp_path):

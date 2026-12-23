@@ -1,10 +1,10 @@
 import pytest
 from fake_github import FakeGitHub
 
-from termloom.github_api import GitHubAPI, upsert_comment
-from termloom.pages import PagesError, update_pages_api
-from termloom.project import load_project
-from termloom.triage import apply_triage, triage
+from termloom.adapters.github_api import GitHubAPI, upsert_comment
+from termloom.files.project import load_project
+from termloom.publishing.pages import PagesError, update_pages_api
+from termloom.services.triage import apply_triage, triage
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ def test_a_preview_names_what_the_website_has_and_goes_in_one_request(gh, api, t
 
 
 def test_a_website_near_the_limit_of_github_pages_is_said(tmp_path, monkeypatch):
-    from termloom import pages
+    from termloom.publishing import pages
 
     folder = site(tmp_path, "a", {"index.html": "x" * 500, "c/t.html": "y" * 200})
     assert pages.size_note(folder) == ""
@@ -148,7 +148,7 @@ def test_from_env_uses_the_workflow_settings(monkeypatch, config):
 
 
 def test_temporary_server_errors_are_retried():
-    from termloom.github_api import GitHubAPI, GitHubError
+    from termloom.adapters.github_api import GitHubAPI, GitHubError
 
     answers = [(502, b"<html>Bad gateway</html>"), (503, b""), (200, b'{"ok": true}')]
     calls = []
@@ -170,7 +170,7 @@ def test_temporary_server_errors_are_retried():
 
 
 def test_waits_when_github_asks_to_slow_down(monkeypatch, capsys):
-    from termloom.github_api import GitHubError
+    from termloom.adapters.github_api import GitHubError
 
     slept = []
     monkeypatch.setattr("time.sleep", slept.append)
@@ -193,7 +193,7 @@ def test_waits_when_github_asks_to_slow_down(monkeypatch, capsys):
 
 
 def test_creating_issues_is_not_retried():
-    from termloom.github_api import GitHubAPI, GitHubError
+    from termloom.adapters.github_api import GitHubAPI, GitHubError
 
     calls = []
     api = GitHubAPI("https://api.example", "t", "acme/vocab", lambda *a: calls.append(1) or (502, b"<html>"), retry_delays=(0, 0))

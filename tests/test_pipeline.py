@@ -2,12 +2,12 @@ import re
 
 from rdflib import URIRef
 
-from termloom.authoring import ConceptSpec, add_concept
-from termloom.config import load_config
-from termloom.ontology import add_class, add_property
-from termloom.pipeline import readiness, run_questions
-from termloom.project import load_project
-from termloom.validate import validate
+from termloom.changes.authoring import ConceptSpec, add_concept
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model.ontology import add_class, add_property
+from termloom.model.pipeline import readiness, run_questions
+from termloom.services.validate import validate
 
 
 def set_stage(project_dir, stage):
@@ -131,7 +131,7 @@ def test_question_files_are_checked(project_dir):
 def test_module_page_and_editor_show_the_stage_and_what_is_missing(project_dir, tmp_path_factory):
     import json
 
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     cfg = set_stage(project_dir, "ontology")
     (project_dir / "questions").mkdir()
@@ -152,7 +152,7 @@ def test_module_page_and_editor_show_the_stage_and_what_is_missing(project_dir, 
 
 
 def test_readiness_command(project_dir, capsys):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     assert main(["-C", str(project_dir), "readiness"]) == 0
     out = capsys.readouterr().out
@@ -167,8 +167,8 @@ def test_test_cards(project_dir, tmp_path_factory):
     readiness, the module page and the editor."""
     import json
 
-    from termloom.cli import main
-    from termloom.questions import load_questions, load_tests
+    from termloom.apps.cli import main
+    from termloom.files.questions import load_questions, load_tests
 
     cfg = set_stage(project_dir, "ontology")
     add_class(cfg, "fleet", "Vehicle")
@@ -237,8 +237,8 @@ def test_questions_without_a_query_are_read_from_their_form(project_dir):
 def test_questions_have_phrasings_and_first_questions(project_dir, tmp_path_factory):
     import json
 
-    from termloom.cli import main
-    from termloom.questions import load_questions
+    from termloom.apps.cli import main
+    from termloom.files.questions import load_questions
 
     (project_dir / "questions").mkdir()
     (project_dir / "questions" / "fleet.yaml").write_text(

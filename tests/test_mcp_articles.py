@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from termloom import mcp
-from termloom.config import load_config
-from termloom.packs import ARTICLES_NOTICE
+from termloom.apps import mcp
+from termloom.files.config import load_config
+from termloom.services.packs import ARTICLES_NOTICE
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME = "https://example.org/acme/def/"
@@ -177,8 +177,8 @@ def test_the_packs_name_each_terms_main_article(server, project, tmp_path):
     with_drafts = tool(server, "get_context_pack", module="shipping", include_drafts=True, max_chars=200000)
     assert "(get_article shipping/drones" in with_drafts["text"]
     # The website's pack is the same, byte for byte.
-    from termloom.project import load_project
-    from termloom.site import SiteBuilder
+    from termloom.files.project import load_project
+    from termloom.publishing.site import SiteBuilder
 
     SiteBuilder(load_project(load_config(project)), tmp_path / "site").build()
     assert (tmp_path / f"site/packs/{part}.md").read_text(encoding="utf-8") == pack["text"]

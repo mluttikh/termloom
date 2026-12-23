@@ -3,13 +3,13 @@ from datetime import date
 import pytest
 from fake_github import FakeGitHub
 
-from termloom.campaigns import load_campaigns
-from termloom.config import load_config
-from termloom.github_api import GitHubAPI
-from termloom.project import load_project
-from termloom.reviews import apply_verdict, collect_verdicts, find_tracking_issue, parse_verdict, sync_campaign
-from termloom.site import SiteBuilder
-from termloom.validate import validate
+from termloom.adapters.github_api import GitHubAPI
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model.campaigns import load_campaigns
+from termloom.publishing.site import SiteBuilder
+from termloom.services.reviews import apply_verdict, collect_verdicts, find_tracking_issue, parse_verdict, sync_campaign
+from termloom.services.validate import validate
 
 BASE = "https://example.org/test/"
 SITE = "https://acme.github.io/test-vocab/"
@@ -180,7 +180,7 @@ def test_new_projects_get_the_review_workflow_and_form(project_dir):
 
 
 def test_review_list_command(project_dir, capsys):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     write_campaign(project_dir, text="title: Fleet terms check\ndeadline: 2999-01-31\nterms:\n  module: fleet\n")
     assert main(["--project", str(project_dir), "review", "list"]) == 0

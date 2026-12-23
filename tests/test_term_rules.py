@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from rdflib import Graph
 
-from termloom.config import load_config
-from termloom.doctor import INFO, Doctor
-from termloom.term_rules import term_rules
+from termloom.apps.doctor import INFO, Doctor
+from termloom.files.config import load_config
+from termloom.model.term_rules import term_rules
 
 ROOT = Path(__file__).parent.parent
 TEMPLATE = (ROOT / "src/termloom/templates/project/shapes/vocabulary.ttl").read_text().replace("__BASE_IRI__", "https://example.org/t/")
@@ -74,8 +74,8 @@ console.log(JSON.stringify({ text: c.text, rules: termRules({ a: parse(c.text).t
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_rules_saved_by_the_editor_are_read_alike_and_checked_by_validate(config):
-    from termloom.project import load_project
-    from termloom.validate import validate
+    from termloom.files.project import load_project
+    from termloom.services.validate import validate
 
     shapes = config.root / "shapes" / "vocabulary.ttl"
     r = subprocess.run(["node", "--input-type=module", "-e", WRITE], input=shapes.read_text(), capture_output=True, text=True,

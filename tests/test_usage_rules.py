@@ -11,18 +11,18 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
-from termloom import mcp
-from termloom.bundle import merge, split
-from termloom.config import load_config
-from termloom.diff import compute_changes
-from termloom.digest import make
-from termloom.fmt import format_files
-from termloom.namespaces import CMNS_AV, DCAT, STANDARD_PREFIXES
-from termloom.project import load_project, load_project_at_revision
-from termloom.routing import MAJOR, MINOR, route
-from termloom.site import SiteBuilder
-from termloom.turtle import serialize
-from termloom.validate import validate
+from termloom.apps import mcp
+from termloom.changes.bundle import merge, split
+from termloom.changes.diff import compute_changes
+from termloom.changes.routing import MAJOR, MINOR, route
+from termloom.files.config import load_config
+from termloom.files.fmt import format_files
+from termloom.files.namespaces import CMNS_AV, DCAT, STANDARD_PREFIXES
+from termloom.files.project import load_project, load_project_at_revision
+from termloom.files.turtle import serialize
+from termloom.publishing.digest import make
+from termloom.publishing.site import SiteBuilder
+from termloom.services.validate import validate
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME = "https://example.org/acme/def/"
@@ -218,7 +218,7 @@ def test_mcp_serves_the_rules_and_withholds_a_text_that_steers_the_assistant(dem
 
 
 def test_doctor_warns_when_the_workflows_install_a_termloom_too_old_for_the_files(config):
-    from termloom.doctor import WARN, Doctor
+    from termloom.apps.doctor import WARN, Doctor
 
     add_lines(config, "truck", 'cmns-av:usageNote "Count trucks, not vans, for fleet size."@en')
     folder = config.root / ".github" / "workflows"
@@ -236,9 +236,9 @@ def test_doctor_warns_when_the_workflows_install_a_termloom_too_old_for_the_file
 
 def test_doctor_says_when_the_website_is_built_with_an_older_termloom(config, monkeypatch):
     """People upgraded on their own computers, and the website kept its old pictures."""
-    from termloom.doctor import WARN, Doctor
+    from termloom.apps.doctor import WARN, Doctor
 
-    monkeypatch.setattr("termloom.upgrade.__version__", "0.12.1")
+    monkeypatch.setattr("termloom.apps.upgrade.__version__", "0.12.1")
     folder = config.root / ".github" / "workflows"
     folder.mkdir(parents=True, exist_ok=True)
     for f in folder.glob("*.yml"):
@@ -279,7 +279,7 @@ def test_a_contrast_made_from_one_side_and_a_shared_synonym_are_warned_about(con
 
 
 def test_the_pull_request_comment_reports_a_contrast_lost_to_a_rename(config, capsys):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     add_lines(config, "truck", 'cmns-av:usageNote "Count trucks, not vehicles, for heavy goods capacity."@en')
 

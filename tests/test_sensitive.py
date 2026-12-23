@@ -1,7 +1,7 @@
 """Personal data and secrets in what an AI assistant sends (sensitive.py): refused in a proposal, removed from
 the usage log."""
 
-from termloom.sensitive import found, mask
+from termloom.model.sensitive import found, mask
 
 TOKEN = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"  # split, so no scanner takes it for a real one
 

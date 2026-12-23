@@ -1,6 +1,6 @@
 import subprocess
 
-from termloom.history import contributors, file_history, project_history
+from termloom.files.history import contributors, file_history, project_history
 
 
 def git(root, *args, author="Ann <ann@example.org>"):

@@ -1,9 +1,9 @@
 """Pattern forms (patterns/*.yaml): termloom new-from-pattern, validate, and the editor's snapshot."""
 
-from termloom.config import load_config
-from termloom.editor_data import snapshot
-from termloom.project import load_project
-from termloom.validate import validate
+from termloom.files.config import load_config
+from termloom.files.project import load_project
+from termloom.model.editor_data import snapshot
+from termloom.services.validate import validate
 
 PATTERN = """title: Kind of vehicle
 creates: term
@@ -20,7 +20,7 @@ parents: [Vehicle]
 
 
 def test_new_from_pattern_creates_a_term_per_row(project_dir, capsys):
-    from termloom.cli import main
+    from termloom.apps.cli import main
 
     (project_dir / "patterns").mkdir()
     (project_dir / "patterns" / "vehicle-kind.yaml").write_text(PATTERN)

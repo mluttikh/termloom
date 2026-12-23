@@ -8,14 +8,14 @@ from pathlib import Path
 import pytest
 from rdflib import URIRef
 
-from termloom.codes import Code, code_systems, codes_of
-from termloom.config import load_config
-from termloom.digest import make
-from termloom.engine import analyze
-from termloom.fields import FIELDS
-from termloom.project import load_project
-from termloom.site import SiteBuilder
-from termloom.spreadsheet import VERSION, apply_import, export, plan_import
+from termloom.changes.spreadsheet import VERSION, apply_import, export, plan_import
+from termloom.files.config import load_config
+from termloom.files.fields import FIELDS
+from termloom.files.project import load_project
+from termloom.model.codes import Code, code_systems, codes_of
+from termloom.model.engine import analyze
+from termloom.publishing.digest import make
+from termloom.publishing.site import SiteBuilder
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME = "https://example.org/acme/def/"

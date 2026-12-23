@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from termloom.cli import main
-from termloom.config import load_config
-from termloom.preview import every_page_because
+from termloom.apps.cli import main
+from termloom.files.config import load_config
+from termloom.publishing.preview import every_page_because
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:DeprecationWarning")
