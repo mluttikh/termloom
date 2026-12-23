@@ -620,7 +620,7 @@ def _items(value: str) -> list[str]:
 def plan_import(project: LoadedProject, table: list[list[str]], module_id: str | None = None) -> ImportPlan:
     """What importing `table` would change. Nothing is written; see apply_import."""
     from .authoring import ConceptSpec, _case_clash, _Resolver, _target_problem, build_concept, concept_path, slugify
-    from .suggestions import _serialize
+    from .fmt import file_text
 
     cfg = project.config
     lang = cfg.default_language
@@ -991,7 +991,7 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
         plan.problems.append(f"The broader terms would make a loop: {names}.")
     if not plan.problems:
         for path, g in graphs.items():
-            text = _serialize(cfg, g)
+            text = file_text(cfg, g)
             if not path.exists() or path.read_text(encoding="utf-8") != text:
                 plan.files[path] = text
     return plan

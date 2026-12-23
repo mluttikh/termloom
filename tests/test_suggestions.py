@@ -10,6 +10,7 @@ from fake_github import FakeGitHub
 from rdflib import URIRef
 from rdflib.namespace import SKOS
 
+from termloom import engine
 from termloom.editing import settings, snapshot
 from termloom.engine import EDITOR
 from termloom.fmt import format_text
@@ -198,7 +199,7 @@ def test_renaming_keeps_the_old_name_as_a_synonym_and_credits_the_author(gh, con
 
 
 def test_synonyms_related_and_broader(gh, config):
-    n, _ = accept(gh, config, change("truck", "Synonyms", "lorry; heavy goods vehicle\n- HGV"), "[change] Truck", ["change"])
+    n, _ = accept(gh, config, change("truck", "Other names", "lorry; heavy goods vehicle\n- HGV"), "[change] Truck", ["change"])
     text = branch_file(gh, n, "vocab/fleet/truck.ttl")
     assert '"heavy goods vehicle"@en' in text and '"HGV"@en' in text and text.count('"lorry"@en') == 1
     n, _ = accept(gh, config, change("driver", "Broader term (place in the hierarchy)", "Vehicle"), "[change] Driver", ["change"])
@@ -333,8 +334,8 @@ def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
     lines = "\n".join([
         '- Definition (en): "A big motor vehicle for \\"heavy\\" goods."',
         '- Name (nl): "Vrachtauto"',
-        '- Add synonym (en): "HGV"',
-        '- Remove synonym (en): "lorry"',
+        '- Add other name (en): "HGV"',
+        '- Remove synonym (en): "lorry"',  # as issues from before 0.12 have it
         '- Add example (en): "A DAF XF."',
         '- Scope note (en): "Not vans."',
         '- Add related term: "Van"',
@@ -361,7 +362,7 @@ def test_several_changes_from_suggest_mode_in_one_pull_request(gh, config):
     ('- Colour (en): "red"', "I don't understand the change *Colour (en): \"red\"*"),
     ('- Definition (en): none', "can't be removed, only changed"),
     ('- Name (fr): "Camion"', "no language 'fr'"),
-    ('- Remove synonym (en): "truckie"', 'has no synonym "truckie"'),
+    ('- Remove other name (en): "truckie"', 'has no other name "truckie"'),
     ('- Add broader term: "Truck"', "the term itself"),
     ('- Remove source: "ISO 668"', 'has no source "ISO 668"'),
 ])
@@ -393,3 +394,28 @@ def test_a_suggested_scope_note_changes_the_one_shown_and_keeps_the_others(gh, c
     n, _ = accept(gh, config, change("truck", "Several changes (listed)", lines, website=True), "[change] Truck", ["change"])
     text = branch_file(gh, n, "vocab/fleet/truck.ttl")
     assert '"Includes tractor units."@en' in text and '"Not vans."@en' in text and "Includes tractors." not in text
+
+
+@pytest.mark.parametrize("runs_in", ["v8", pytest.param("node", marks=pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js"))])
+def test_the_files_reach_the_engine_also_when_it_cant_read_one(two_definitions, monkeypatch, runs_in):
+    """A file that only rdflib can read is given to the engine as termloom writes it. What `forget` gives back is loaded
+    again when it is needed."""
+    monkeypatch.setenv("TERMLOOM_ENGINE", runs_in)
+    engine.reset()
+    project, given, call = load_project(two_definitions), [], engine.Module.call
+
+    def fake(self, fn, arg):
+        out = call(self, fn, arg)
+        if fn == "open":
+            given.append(arg["files"]["vocab/fleet/lorry.ttl"])
+        return ["vocab/fleet/lorry.ttl"] if fn == "open" and len(given) == 1 else out
+
+    monkeypatch.setattr(engine.Module, "call", fake)
+    first = by_suggestion(project, two_definitions)
+    written = format_text(two_definitions, (two_definitions.root / "vocab/fleet/lorry.ttl").read_text())
+    assert len(given) == 2 and given[0] != given[1] == written
+    by_suggest_mode(project, two_definitions)
+    assert len(given) == 2  # the project is loaded once
+    engine.forget("edits")
+    assert by_suggestion(project, two_definitions).files == first.files and len(given) == 3
+    engine.reset()

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
 
+from . import engine
 from .config import Config
 from .sensitive import found as sensitive
 from .suggestions import Suggestion, SuggestionError, find_term, plan_change
@@ -185,15 +186,17 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
 
     cache = config.root / CACHE_DIR / "parsed.json"  # as termloom build and mcp: unchanged files aren't parsed again
     project = load_project_at_revision(config, base, cache)
-    s = suggestion(project, args)
-    if s.kind == "new-term" and similar and not args.get("force"):
-        near = similar([s.label, *s.synonyms])
-        if near:
-            raise Similar(near)
     try:
+        s = suggestion(project, args)
+        if s.kind == "new-term" and similar and not args.get("force"):
+            near = similar([s.label, *s.synonyms])
+            if near:
+                raise Similar(near)
         plan = plan_change(project, s)
     except SuggestionError as exc:
         raise ProposalError(str(exc)) from exc
+    finally:
+        engine.forget("edits")
     # Where its text came from, in the same commit: accepted when its pull request is (provenance.py).
     from .provenance import files_for, prompt_of, records_for_plan, today
 

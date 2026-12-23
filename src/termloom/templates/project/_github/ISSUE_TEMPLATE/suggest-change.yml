@@ -23,7 +23,7 @@ body:
       options:
         - Definition
         - Name
-        - Synonyms
+        - Other names
         - Broader term (place in the hierarchy)
         - Related terms
         - Usage rule

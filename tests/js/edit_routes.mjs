@@ -2,6 +2,8 @@
 // a term, through its form, a find and replace, a deprecation and a spreadsheet. Reads {settings, files, iri,
 // edit, table, module}, and writes {route: {path: text}} for the routes that can make this edit.
 import { deprecatePlan, replacePlan } from "../../src/termloom/editor/bulk.js";
+import { Edits } from "../../src/termloom/editor/edits.js";
+import { fieldNamed } from "../../src/termloom/editor/fields.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { planImport } from "../../src/termloom/editor/sheet.js";
 
@@ -22,8 +24,7 @@ const filesOf = (plan) => {
   const file = { path: t.path, sha: null, ...V.files.get(t.path) };
   const before = V.toForm(iri, file.triples, t.module);
   const form = structuredClone(before);
-  const FIELDS = { definition: "definitions", "scope note": "scopeNotes", synonym: "synonyms", example: "examples", "usage rule": "usage" };
-  const key = FIELDS[edit.field];
+  const key = edit.field && fieldNamed(edit.field).form;
   const ids = (xs) => xs.map((x) => settings.baseIri + x);
   if (edit.edit === "setText") form[key][edit.lang] = edit.to;
   if (edit.edit === "rename") form.labels[edit.lang] = edit.to;
@@ -34,6 +35,12 @@ const filesOf = (plan) => {
   if (edit.edit === "removeLink") form.related = form.related.filter((x) => !ids([edit.to]).includes(x));
   if (edit.edit === "setStatus") form.status = edit.to;
   out["the editor's form"] = filesOf({ problems: [], changes: V.fileChanges(t, file, V.renamed(form, before, { keepOldName: edit.keepOldName !== false })) });
+}
+if (edit.edit !== "setStatus") { // the named edit itself (edits.js), with addresses for the terms
+  const at = (x) => (Array.isArray(x) ? x.map(at) : settings.baseIri + x);
+  const edits = new Edits(V);
+  edits.apply({ ...edit, term: iri, ...(edit.edit === "move" || edit.edit.endsWith("Link") ? { to: at(edit.to) } : {}) });
+  out["the named edit"] = filesOf({ problems: [], changes: edits.changes() });
 }
 if (edit.edit === "rename") {
   out["find and replace"] = filesOf(replacePlan(V, module, edit.from, edit.to, { fields: ["labels"], matchCase: true, wholeWords: true, keepOld: edit.keepOldName }));

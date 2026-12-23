@@ -4,7 +4,7 @@ A maintainer adds the label `accepted` to a feedback issue (a suggested change, 
 term); the accept-suggestion workflow then runs `termloom suggestion apply`, which:
 
 1. reads the suggestion from the issue (the layout of the website's forms and the issue forms),
-2. makes the change in the term files (or explains why it can't be done automatically),
+2. makes the change in the term files, as the editor does (editor/edits.js; or explains why it can't be done automatically),
 3. commits it on the branch `suggestion/issue-N` (GitHub signs the commit; the person who made the
    suggestion is credited as co-author), and opens a pull request that closes the issue,
 4. starts the checks and the preview on it (GitHub doesn't run workflows for pull requests that a
@@ -17,19 +17,14 @@ pull request with one click instead.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import DCTERMS, SKOS
-from rdflib.term import Node
+from rdflib import URIRef
 
 from .config import Config
-from .experts import handle as expert_handle
-from .experts import iri_of as expert_iri
 from .github_api import may_write
-from .namespaces import CMNS_AV, DCAT
 from .project import LoadedProject
 from .reviews import parse_sections
 from .triage import WEBSITE_MARKER, triage
@@ -37,7 +32,7 @@ from .triage import WEBSITE_MARKER, triage
 ACCEPT_LABEL = "accepted"
 MARKER = "suggestion"  # the sticky comment on the issue
 WORKFLOWS_TO_START = ("ontology-checks.yml", "pr-preview.yml")
-APPLICABLE = {"definition": "Definition", "name": "Name", "synonyms": "Synonyms",
+APPLICABLE = {"definition": "Definition", "name": "Name", "synonyms": "Other names",
               "broader": "Broader term (place in the hierarchy)", "related": "Related terms", "usage": "Usage rule",
               "several": "Several changes (listed)"}  # from the website's Suggest mode (editor/suggest.js)
 
@@ -66,7 +61,7 @@ class Suggestion:
     why: str = ""
     label: str = ""  # new term
     definition: str = ""
-    synonyms: list[str] = field(default_factory=list)
+    synonyms: str | list[str] = ""  # as written in an issue, or a list
     example: str = ""
     author: str = ""  # GitHub login, "" when sent from the website
     author_id: int = 0
@@ -97,19 +92,6 @@ def _one_line(text: str) -> str:
     return re.sub(r"\s+", " ", _clean(text))
 
 
-def _items(text: str) -> list[str]:
-    """Names separated by semicolons or lines (or commas, when neither is used)."""
-    s = _clean(text)
-    parts = re.split(r"[;\n]", s) if re.search(r"[;\n]", s) else s.split(",")
-    out = []
-    for p in parts:
-        p = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", p)  # list bullets
-        p = _one_line(p)
-        if p and p not in out:
-            out.append(p)
-    return out
-
-
 def quote_user_text(text: str) -> str:
     """Text from an issue, shown in a pull request: as a quote, and without notifying anyone."""
     s = re.sub(r"@(?=[A-Za-z0-9])", "@\u200b", (text or "").strip())
@@ -118,8 +100,8 @@ def quote_user_text(text: str) -> str:
 
 def _field_key(text: str) -> str:
     t = text.strip().lower()
-    for key in APPLICABLE:
-        if t.startswith((key, key.rstrip("s"))):
+    for key, title in APPLICABLE.items():
+        if t.startswith((key, key.rstrip("s"), title.lower())):
             return key
     return t
 
@@ -149,7 +131,7 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
         s.kind = "new-term"
         s.label = _one_line(sections.get("Name of the new term", ""))
         s.definition = _one_line(sections.get("What does it mean?", ""))
-        s.synonyms = _items(sections.get("Other names people use", ""))
+        s.synonyms = sections.get("Other names people use", "")
         s.example = _clean(sections.get("Example or source", ""))
         parent = sections.get("Broader term", "").strip()
         if parent:
@@ -179,384 +161,27 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
 
 def find_term(project: LoadedProject, ref: str) -> URIRef:
     """A term named in an issue: its address, id, or name in any language (also 'Name (address)')."""
-    cfg = project.config
-    concepts = set(project.concepts())
-    ref = _one_line(ref)
-    for iri in re.findall(re.escape(cfg.base_iri) + r"[A-Za-z0-9_\-.]+", ref):
-        if URIRef(iri.rstrip(".")) in concepts:
-            return URIRef(iri.rstrip("."))
-    name = re.sub(r"\s*\(https?://[^)]*\)\s*$", "", ref).strip()
-    key = name.casefold()
-    if cfg.prefix and key.startswith(cfg.prefix.casefold() + ":"):
-        key = key[len(cfg.prefix) + 1:]
-    by_id = [c for c in concepts if str(c)[len(cfg.base_iri):].casefold() == key]
-    if len(by_id) == 1:
-        return by_id[0]
-    found = sorted({c for c in concepts for p in (SKOS.prefLabel, SKOS.altLabel)
-                    for o in project.data.objects(c, p) if str(o).strip().casefold() == key}, key=str)
-    preferred = [c for c in found if any(str(o).strip().casefold() == key for o in project.data.objects(c, SKOS.prefLabel))]
-    if len(preferred) == 1:
-        return preferred[0]
-    if len(found) == 1:
-        return found[0]
-    if found:
-        names = ", ".join(f"{project.label(c)} ({project.curie(c)})" for c in found)
-        raise SuggestionError(f"'{name}' could mean more than one term: {names}. Write the one that is meant.")
-    raise SuggestionError(f"There is no term called '{name}'.")
-
-
-# -- several changes, from Suggest mode -------------------------------------------------------------
-
-@dataclass
-class Change:
-    """One line of a list of changes (editor/suggest.js changeLines): set a text, or add or remove a value."""
-
-    op: str  # set | add | remove
-    field: str  # name, definition, scope note, synonym, example, usage rule, broader term, related term, expert, source
-    lang: str = ""
-    value: str = ""  # "" with set: remove the text in that language
-    line: str = ""
-
-
-SET_FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "scope note": SKOS.scopeNote}
-LIST_FIELDS = {"synonym": SKOS.altLabel, "example": SKOS.example, "usage rule": CMNS_AV.usageNote}
-REF_FIELDS = {"broader term": SKOS.broader, "related term": SKOS.related}
-_CHANGE = re.compile(r'^(?:(add|remove) )?(name|definition|scope note|synonym|example|usage rule|broader term|related term|expert|source)'
-                     r'(?: \(([A-Za-z][A-Za-z0-9-]*)\))?: (.+)$', re.IGNORECASE)
-
-
-def parse_changes(text: str) -> list[Change]:
-    """The changes listed in a suggestion. Raises SuggestionError for a line it doesn't understand."""
-    import json
-
-    out = []
-    for raw in (text or "").replace("@\u200b", "@").splitlines():
-        line = re.sub(r"^\s*[-*•]\s*", "", raw).strip()
-        if not line:
-            continue
-        m = _CHANGE.match(line)
-        if not m:
-            raise SuggestionError(f"I don't understand the change *{line}*. Each line should look like "
-                                  '`- Definition (en): "..."` or `- Add synonym (en): "..."`.')
-        op, fld, lang, value = (m.group(1) or "set").lower(), m.group(2).lower(), m.group(3) or "", m.group(4).strip()
-        if (op == "set") != (fld in SET_FIELDS) or (fld not in REF_FIELDS and fld not in ("expert", "source") and not lang):
-            raise SuggestionError(f"I don't understand the change *{line}*.")
-        if value.lower() == "none" and op == "set":
-            value = ""
-        else:
-            try:
-                value = json.loads(value) if value.startswith('"') else value
-            except ValueError:
-                raise SuggestionError(f"The text in *{line}* isn't quoted properly.") from None
-            value = _one_line(str(value))
-            if not value:
-                raise SuggestionError(f"The change *{line}* has no text.")
-        out.append(Change(op, fld, lang, value, line))
-    if not out:
-        raise SuggestionError("The list of changes is empty.")
-    return out
-
-
-def _plan_several(project: LoadedProject, s: Suggestion, t: URIRef, path: Path, g: Graph) -> Plan:
-    cfg = project.config
-    name, default = project.label(t), cfg.default_language
-    files = {path: g}
-    details: list[str] = []
-
-    def graph_of(other: URIRef) -> tuple[Path, Graph] | None:
-        p = project.file_of(other)
-        if p is None or p not in project.files:
-            return None
-        if p not in files:
-            files[p] = Graph() + project.files[p]
-        return p, files[p]
-
-    for c in parse_changes(s.text):
-        if c.lang and c.lang not in cfg.languages:
-            raise SuggestionError(f"*{c.line}*: the vocabulary has no language '{c.lang}' "
-                                  f"(it has {', '.join(cfg.languages)}).")
-        if c.field in SET_FIELDS:
-            p = SET_FIELDS[c.field]
-            # The text the page shows is the first in sorted order; a term with more (the form warns) keeps the others.
-            old = sorted(_literals(g, t, p, c.lang), key=str)
-            if not c.value and c.lang == default and c.field != "scope note":
-                raise SuggestionError(f"*{c.line}*: the {c.field} in the main language can't be removed, only changed.")
-            if old and c.value and str(old[0]) == c.value:
-                continue  # already so
-            for o in old[:1]:
-                g.remove((t, p, o))
-            if c.value:
-                g.add((t, p, Literal(c.value, lang=c.lang)))
-            if c.field == "name" and c.value:
-                _renamed(g, t, old[:1] if c.lang == default else [], c.value, c.lang)
-            before = str(old[0]) if old else "(none)"
-            details.append(f"- {c.field.capitalize()} ({c.lang}): {before} → {c.value or '(none)'}")
-        elif c.field in LIST_FIELDS:
-            p = LIST_FIELDS[c.field]
-            have = [o for o in _literals(g, t, p, c.lang) if str(o).casefold() == c.value.casefold()]
-            if c.op == "add":
-                names = [str(o).casefold() for o in _literals(g, t, SKOS.prefLabel, c.lang)] if c.field == "synonym" else []
-                if have or c.value.casefold() in names:
-                    continue
-                g.add((t, p, Literal(c.value, lang=c.lang)))
-            else:
-                if not have:
-                    raise SuggestionError(f"*{c.line}*: {name} has no {c.field} \"{c.value}\" in '{c.lang}'.")
-                for o in have:
-                    g.remove((t, p, o))
-            details.append(f"- {c.op.capitalize()} {c.field} ({c.lang}): {c.value}")
-        elif c.field == "source":  # a web address is a link; a text has no language (a title, a standard)
-            have = [o for o in g.objects(t, DCTERMS.source) if str(o).casefold() == c.value.casefold()]
-            if c.op == "add":
-                if have:
-                    continue
-                g.add((t, DCTERMS.source, URIRef(c.value) if re.fullmatch(r"https?://\S+", c.value) else Literal(c.value)))
-            else:
-                if not have:
-                    raise SuggestionError(f"*{c.line}*: {name} has no source \"{c.value}\".")
-                for o in have:
-                    g.remove((t, DCTERMS.source, o))
-            details.append(f"- {c.op.capitalize()} source: {c.value}")
-        elif c.field == "expert":
-            who = expert_iri(c.value, cfg.github.web_url)
-            if not who:
-                raise SuggestionError(f"*{c.line}*: '{c.value}' isn't a GitHub user or team. Write @name.")
-            if c.op == "add":
-                if (t, DCAT.contactPoint, URIRef(who)) in g:
-                    continue
-                g.add((t, DCAT.contactPoint, URIRef(who)))
-            else:
-                if (t, DCAT.contactPoint, URIRef(who)) not in g:
-                    raise SuggestionError(f"*{c.line}*: {c.value} isn't an expert of {name}.")
-                g.remove((t, DCAT.contactPoint, URIRef(who)))
-            details.append(f"- {c.op.capitalize()} expert: {expert_handle(who, cfg.github.web_url)}")
-        else:
-            p = REF_FIELDS[c.field]
-            other = find_term(project, c.value)
-            label = project.label(other)
-            if c.op == "add":
-                if other == t or (c.field == "broader term" and other in _descendants(project, t)):
-                    raise SuggestionError(f"*{c.line}*: '{label}' is {'the term itself' if other == t else 'below this term'}; "
-                                          "putting the term under it would make a loop.")
-                if (t, p, other) in g or (p == SKOS.related and (other, p, t) in project.data):
-                    continue
-                g.add((t, p, other))
-                if p == SKOS.broader:
-                    g.remove((t, SKOS.topConceptOf, None))
-            else:
-                found = (t, p, other) in g
-                g.remove((t, p, other))
-                if p == SKOS.related and (other, p, t) in project.data and (where := graph_of(other)):
-                    where[1].remove((other, p, t))
-                    found = True
-                if not found:
-                    raise SuggestionError(f"*{c.line}*: '{label}' isn't a {c.field} of {name}.")
-                if p == SKOS.broader and not list(g.objects(t, SKOS.broader)):  # a top term of its module now
-                    for scheme in g.objects(t, SKOS.inScheme):
-                        g.add((t, SKOS.topConceptOf, scheme))
-            details.append(f"- {c.op.capitalize()} {c.field}: {label}")
-    if not details:
-        raise SuggestionError("The term already looks like this: nothing changes.")
-    title = f'Change "{name}"' + (f" ({len(details)} changes)" if len(details) > 1 else "")
-    return Plan({p: _serialize(cfg, x) for p, x in files.items()}, title, ["**Changes**", "", *details])
+    return URIRef(_ask(project, "termMeant", ref)["iri"])
 
 
 # -- making the change ------------------------------------------------------------------------------
 
-def _serialize(config: Config, g: Graph) -> str:
-    from .fmt import prefixes_for
-    from .turtle import serialize
+def _ask(project: LoadedProject, fn: str, arg) -> dict:
+    """What editor/edits.js answers about the project. Raises SuggestionError when it can't be done."""
+    from . import engine
 
-    return serialize(g, prefixes_for(config, g), config.languages)
-
-
-def _literals(g: Graph, s, p, lang: str) -> list[Literal]:
-    return [o for o in g.objects(s, p) if isinstance(o, Literal) and (o.language or "") == lang]
-
-
-def _renamed(g: Graph, t: URIRef, old: list[Literal], new: str, lang: str) -> list[str]:
-    """After a rename: the new name is no longer another name, and the old ones become other names, because people
-    still search for them (editor/model.js renamed does the same). Returns the names added."""
-    for o in _literals(g, t, SKOS.altLabel, lang):
-        if str(o).casefold() == new.casefold():
-            g.remove((t, SKOS.altLabel, o))
-    kept = []
-    for o in map(str, old):
-        names = {str(x).casefold() for p in (SKOS.prefLabel, SKOS.altLabel, SKOS.hiddenLabel) for x in _literals(g, t, p, lang)}
-        if o.casefold() not in names:
-            g.add((t, SKOS.altLabel, Literal(o, lang=lang)))
-            kept.append(o)
-    return kept
-
-
-def _suggested_for(definitions: list[Literal], current: str) -> Literal | None:
-    """The definition a suggestion replaces: the one its sender saw (`current`), or the first when it doesn't say."""
-    if len(definitions) < 2 or not _clean(current):
-        return definitions[0] if definitions else None
-    for o in definitions:
-        if _one_line(str(o)) == _one_line(current):
-            return o
-    raise SuggestionError(f"The term has {len(definitions)} definitions, and *Current definition* is none of them. "
-                          "Put the definition to replace in that field: "
-                          + "; ".join(f'"{_one_line(str(o))}"' for o in definitions) + ".")
-
-
-def _descendants(project: LoadedProject, term: URIRef) -> set:
-    out: set[Node] = set()
-    todo: list[Node] = [term]
-    while todo:
-        for child in project.data.subjects(SKOS.broader, todo.pop()):
-            if child not in out:
-                out.add(child)
-                todo.append(child)
+    out = engine.ask(project, "edits", fn, arg)
+    if "problem" in out:
+        raise SuggestionError(out["problem"], out["editable"])
     return out
 
 
 def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
-    if s.kind == "new-term":
-        return _plan_new_term(project, s)
-    cfg = project.config
-    lang = cfg.default_language
-    t = s.term
-    path = project.file_of(t) if t is not None else None
-    if t is None or path is None or path not in project.files:
-        raise SuggestionError("The term's file can't be found.")
-    g = Graph() + project.files[path]
-    name = project.label(t)
-    details: list[str] = []
-
-    if s.what == "several":
-        return _plan_several(project, s, t, path, g)
-    if s.what == "definition":
-        new = _one_line(s.text)
-        have = sorted(_literals(g, t, SKOS.definition, lang), key=str)
-        old = _suggested_for(have, s.current)
-        if any(str(o) == new for o in have):
-            raise SuggestionError("The suggested definition is the same as the current one." if str(old) == new
-                                  else "The term already has the suggested definition, beside the current one.")
-        if old is not None:
-            g.remove((t, SKOS.definition, old))
-        g.add((t, SKOS.definition, Literal(new, lang=lang)))
-        title = f'Change the definition of "{name}"'
-        details += ["**Definition**", "", f"- Before: {old if old is not None else '(none)'}", f"- After: {new}",
-                    *(f"- Stays as it is: {o}" for o in have if o != old)]
-    elif s.what == "name":
-        new = _one_line(s.text)
-        if len(new) > 120:
-            raise SuggestionError("The suggested name is very long; put only the new name in *Your suggestion*.")
-        old = _literals(g, t, SKOS.prefLabel, lang)
-        if old and str(old[0]) == new:
-            raise SuggestionError("The suggested name is the same as the current one.")
-        for o in old:
-            g.remove((t, SKOS.prefLabel, o))
-        g.add((t, SKOS.prefLabel, Literal(new, lang=lang)))
-        kept = _renamed(g, t, old, new, lang)
-        title = f'Rename "{name}" to "{new}"'
-        details += ["**Name**", "", f"- Before: {', '.join(map(str, old)) or '(none)'}", f"- After: {new}"]
-        if kept:
-            details.append("- The old name stays as another name, so people still find the term under it.")
-    elif s.what == "synonyms":
-        existing = {str(o).casefold() for p in (SKOS.prefLabel, SKOS.altLabel) for o in _literals(g, t, p, lang)}
-        added = [x for x in _items(s.text) if x.casefold() not in existing]
-        if not added:
-            raise SuggestionError("The suggested other names are already there.")
-        for x in added:
-            g.add((t, SKOS.altLabel, Literal(x, lang=lang)))
-        title = f'Add {"other names" if len(added) > 1 else "another name"} to "{name}"'
-        details += ["**Other names added**", "", *(f"- {x}" for x in added)]
-    elif s.what == "usage":  # one rule per line
-        have = {str(o).casefold() for o in _literals(g, t, CMNS_AV.usageNote, lang)}
-        added = [x for x in dict.fromkeys(_one_line(line) for line in _clean(s.text).splitlines()) if x and x.casefold() not in have]
-        if not added:
-            raise SuggestionError("Write the usage rule in *Your suggestion*." if not _clean(s.text)
-                                  else "The suggested usage rule is already there.")
-        for x in added:
-            g.add((t, CMNS_AV.usageNote, Literal(x, lang=lang)))
-        title = f'Add {"usage rules" if len(added) > 1 else "a usage rule"} to "{name}"'
-        details += ["**Usage rules added**", "", *(f"- {x}" for x in added),
-                    "", "A usage rule changes what AI assistants are told: the module's steward approves it."]
-    elif s.what == "broader":
-        refs = _items(s.text)
-        if not refs:
-            raise SuggestionError("Name the broader term in *Your suggestion*.")
-        parents = [find_term(project, r) for r in refs]
-        below = _descendants(project, t)
-        for p in parents:
-            if p == t or p in below:
-                raise SuggestionError(f"'{project.label(p)}' is {'the term itself' if p == t else 'below this term'}; "
-                                      "putting the term under it would make a loop.")
-        before = sorted(project.label(o) for o in g.objects(t, SKOS.broader))
-        g.remove((t, SKOS.broader, None))
-        g.remove((t, SKOS.topConceptOf, None))
-        for p in parents:
-            g.add((t, SKOS.broader, p))
-        after = [project.label(p) for p in parents]
-        title = f'Move "{name}" under "{after[0]}"' if len(after) == 1 else f'Change the broader terms of "{name}"'
-        details += ["**Broader term**", "", f"- Before: {', '.join(before) or '(none: a top term)'}",
-                    f"- After: {', '.join(after)}"]
-    elif s.what == "related":
-        others = [find_term(project, r) for r in _items(s.text)]
-        new = [o for o in others if o != t and (t, SKOS.related, o) not in g and (o, SKOS.related, t) not in project.data]
-        if not new:
-            raise SuggestionError("These terms are already related.")
-        for o in new:
-            g.add((t, SKOS.related, o))
-        title = f'Relate "{name}" to ' + ", ".join(f'"{project.label(o)}"' for o in new)
-        details += ["**Related terms added**", "", *(f"- {project.label(o)}" for o in new)]
-    else:
-        kinds = ", ".join(v.split(" (")[0].lower() for v in APPLICABLE.values())
-        raise SuggestionError(f"Suggestions of the kind *{s.what or 'unknown'}* can't be applied automatically "
-                              f"(only {kinds}).", editable=False)
-    return Plan({path: _serialize(cfg, g)}, title, details)
-
-
-def _plan_new_term(project: LoadedProject, s: Suggestion) -> Plan:
-    from .authoring import AuthoringError, ConceptSpec, _case_clash, _Resolver, build_concept, slugify
-
-    cfg = project.config
-    if s.term is not None:
-        home = project.file_of(s.term)
-        module = cfg.module_for_path(home) if home else None
-    elif len(cfg.modules) == 1:
-        module = cfg.modules[0]
-    else:
-        raise SuggestionError("Fill in the *Broader term*, so the new term gets a place (and a module).")
-    if module is None:
-        raise SuggestionError("The broader term's module can't be found.")
-    cid = slugify(s.label)
-    existing = {str(c)[len(cfg.base_iri):] for c in project.concepts()}
-    if not cid:
-        raise SuggestionError("The name of the new term has no letters or digits.")
-    if cid in existing or _case_clash(cid, existing):
-        raise SuggestionError(f"There is already a term with the identifier '{cid}'. Is it the same term?")
-    same_name = [c for c in project.concepts() if any(str(o).casefold() == s.label.casefold()
-                                                      for o in project.data.objects(c, SKOS.prefLabel))]
-    if same_name:
-        raise SuggestionError(f"There is already a term called '{s.label}' ({project.curie(same_name[0])}).")
-    example, sources = s.example, []
-    if re.fullmatch(r"https?://\S+", example):  # "Example or source": a web address is where it comes from
-        example, sources = "", [example]
-    spec = ConceptSpec(label=s.label, module=module.id, id=cid, definition=s.definition,
-                       broader=[str(s.term)] if s.term is not None else [], synonyms=s.synonyms,
-                       example=example, sources=sources)
-    try:
-        _, g = build_concept(cfg, spec, _Resolver(cfg))
-    except AuthoringError as e:
-        raise SuggestionError(str(e)) from e
-    path = cfg.root / module.term_file(cid)
-    if path.exists():
-        raise SuggestionError(f"The file {module.term_file(cid)} already exists and holds other terms, so the new "
-                              "term can't get its own file. Run 'termloom tidy' in the repository first, or add the "
-                              "term by hand.", editable=False)
-    details = [f"**New term** in the *{module.title}* module, as a draft", "",
-               f"- Name: {s.label}", f"- Definition: {s.definition}"]
-    if s.term is not None:
-        details.append(f"- Broader term: {project.label(s.term)}")
-    if s.synonyms:
-        details.append(f"- Other names: {', '.join(s.synonyms)}")
-    if example or sources:
-        details.append(f"- {'Example' if example else 'Source'}: {example or sources[0]}")
-    return Plan({path: _serialize(cfg, g)}, f'Add the term "{s.label}"', details)
+    """What accepting the suggestion does. The edits are made as the editor makes them, in editor/edits.js."""
+    plan = _ask(project, "suggestionPlan", {
+        "kind": s.kind, "term": str(s.term or ""), "what": s.what, "text": s.text, "current": s.current,
+        "label": s.label, "definition": s.definition, "synonyms": s.synonyms, "example": s.example})
+    return Plan({project.config.root / c["path"]: c["text"] for c in plan["changes"]}, plan["title"], plan["details"])
 
 
 def with_provenance(project: LoadedProject, plan: Plan, s: Suggestion, by: str = "") -> Plan:

@@ -10,7 +10,7 @@ const JSON_ = {
   sources: [{ text: "ISO 445:2013", lang: "" }, { url: "https://www.epal-pallets.org/" }],
 };
 
-test("Suggest mode: each change as a line suggestions.py reads", () => {
+test("Suggest mode: each change as a line edits.js reads", () => {
   const before = fieldsOf(JSON_, { "https://e.org/shipping-unit": "Shipping unit" });
   assert.deepEqual([before.broader, before.sources], [["Shipping unit"], ["ISO 445:2013", "https://www.epal-pallets.org/"]]);
   const after = structuredClone(before);
@@ -27,7 +27,7 @@ test("Suggest mode: each change as a line suggestions.py reads", () => {
     '- Definition (en): "A flat structure that \\"supports\\" goods."',
     '- Scope note (en): "Not boxes."',
     "- Name (nl): none",
-    '- Add synonym (en): "dolly"',
+    '- Add other name (en): "dolly"',
     '- Remove example (en): "A Euro pallet."',
     '- Add usage rule (en): "Use Pallet, not Skid, in contracts; skid is the old word."',
     '- Add broader term: "Load carrier"',

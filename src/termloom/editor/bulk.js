@@ -4,6 +4,7 @@
 
 import { NS, iri, lit, termKey } from "./turtle.js";
 import { closureOf } from "./model.js";
+import { Draft } from "./edits.js";
 import { replaceMember } from "./groups.js";
 
 const SKOS = (n) => NS.skos + n;
@@ -35,41 +36,6 @@ export function writable(V, path) {
   if (!m || !path.endsWith(".ttl")) return false;
   const parts = path.slice(m.path.length + 1).split("/");
   return !parts[0].startsWith("_") || (["_ontology", "_individuals", "_groups"].includes(parts[0]) && parts.length === 2) || (parts.length === 1 && parts[0] === "_ontology.ttl");
-}
-
-/** The files being changed: read from V the first time, then kept here. */
-class Draft {
-  constructor(V) {
-    this.V = V;
-    this.files = new Map(); // path -> triples
-    this.prefixes = new Map();
-  }
-
-  get(path) {
-    if (!this.files.has(path)) {
-      const f = this.V.files.get(path);
-      this.files.set(path, f ? [...f.triples] : []);
-      this.prefixes.set(path, f ? f.prefixes : {});
-    }
-    return this.files.get(path);
-  }
-
-  set(path, triples, prefixes = null) {
-    this.get(path);
-    this.files.set(path, triples);
-    if (prefixes) this.prefixes.set(path, prefixes);
-  }
-
-  /** The changes, for the files whose text changed. */
-  changes() {
-    const out = [];
-    for (const [path, triples] of this.files) {
-      const before = this.V.files.get(path);
-      const text = triples.length ? this.V.write(triples, this.prefixes.get(path)) : null;
-      if (text !== (before ? before.text : null)) out.push({ path, text });
-    }
-    return out;
-  }
 }
 
 const has = (triples, s, p, o) => triples.some(([x, q, y]) => x.v === s && q.v === p && termKey(y) === termKey(o));

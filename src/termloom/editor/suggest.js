@@ -1,10 +1,10 @@
 // Suggest mode: what someone changed on a term's page, as a list of changes a steward can read and termloom
-// can apply (suggestions.py parse_changes; KGCL in spirit). One change per line:
+// can apply (edits.js parseLines; KGCL in spirit). One change per line:
 //
 //   - Name (en): "Pallet"                  set the name in a language ("none": remove that translation)
 //   - Definition (nl): "Een platte ..."    the same for the definition and the scope note
 //   - Scope note (en): none
-//   - Add synonym (en): "skid"             add or remove a synonym, an example or a usage rule
+//   - Add other name (en): "skid"          add or remove another name, an example or a usage rule
 //   - Remove example (en): "A Euro pallet."
 //   - Add broader term: "Shipping unit"    by name (or identifier); also related terms
 //   - Remove related term: "Container"
@@ -15,7 +15,7 @@
 
 export const SEVERAL = "Several changes (listed)"; // the value of "What should change?" for such a list
 const ONE = [["labels", "Name"], ["definitions", "Definition"], ["scope", "Scope note"]];
-const MANY = [["synonyms", "synonym"], ["examples", "example"], ["usage", "usage rule"]];
+const MANY = [["synonyms", "other name"], ["examples", "example"], ["usage", "usage rule"]];
 const REFS = [["broader", "broader term"], ["related", "related term"], ["experts", "expert"], ["sources", "source"]];
 
 const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();

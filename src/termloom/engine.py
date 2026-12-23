@@ -21,10 +21,13 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import weakref
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
 from .project import LoadedProject, is_shape_file
+from .turtle import serialize
 
 EDITOR = Path(__file__).parent / "editor"
 RUNNER = EDITOR / "run.mjs"  # runs a module with Node.js, where mini-racer has no build
@@ -107,6 +110,7 @@ class Module:
         self.name = name
         self.v8 = None
         self.process: subprocess.Popen | None = None
+        self.project: Callable[[], LoadedProject | None] = lambda: None  # the project whose files it keeps (ask)
         # One call at a time: a module keeps what a call loaded, and a server (termloom edit) answers in threads.
         self.lock = threading.RLock()
         if os.environ.get("TERMLOOM_ENGINE") != "node":
@@ -143,6 +147,7 @@ function __call(fn, input) {{
                 message = str(e).strip().splitlines()
                 raise EngineError(f"The checks engine failed: {message[0] if message else type(e).__name__}") from e
         if self.process is None or self.process.poll() is not None:
+            self.project = lambda: None
             self.errors = tempfile.TemporaryFile()  # noqa: SIM115 (closed with the process) not a pipe: a full one would stop Node.js
             self.process = subprocess.Popen([node(), str(RUNNER), self.name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=self.errors, text=True, encoding="utf-8")
@@ -219,17 +224,20 @@ def run(payload: dict) -> dict:
 def settings(config) -> dict:
     """What the engine needs to know about the project (a part of the editor's settings.json)."""
     from .config import STAGES
+    from .namespaces import STATUSES
     from .ontology import DATATYPE_NAMES
 
     return {
         "baseIri": config.base_iri,
+        "prefix": config.prefix,
         "ontologyNs": config.ontology_ns,
         "individualsNs": config.individuals_ns,
         "languages": config.languages,
         "defaultLanguage": config.default_language,
         "prefixes": config.all_prefixes(),
-        "modules": [{"id": m.id, "title": m.title, "path": m.path, "steward": m.steward, "stage": m.stage}
-                    for m in config.modules],
+        "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "layout": m.layout, "steward": m.steward,
+                     "stage": m.stage} for m in config.modules],
+        "statuses": {name: str(iri) for name, iri in STATUSES.items()},
         "stages": list(STAGES),
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         "datatypeNames": {str(k): v for k, v in DATATYPE_NAMES.items()},
@@ -237,6 +245,32 @@ def settings(config) -> dict:
         "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
         "packSize": config.site_pack_size,  # module guidance must leave room in its context packs
     }
+
+
+def ask(project: LoadedProject, name: str, fn: str, arg):
+    """Call `fn` of a module that keeps a project's files between calls: its `open` gets them the first time."""
+    m = module(name)
+    with m.lock:
+        if m.project() is not project:
+            cfg = project.config
+            files = {cfg.rel(path): text for path, text in project.texts.items() if not is_shape_file(cfg, path)}
+            given = {"settings": settings(cfg), "files": files}
+            if unreadable := m.call("open", given):  # the module's Turtle reader knows less than rdflib
+                files |= {cfg.rel(path): serialize(g, project.prefixes, cfg.languages) for path, g in project.files.items()
+                          if cfg.rel(path) in unreadable}
+                m.call("open", given)
+            m.project = weakref.ref(project)
+        return m.call(fn, arg)
+
+
+def forget(name: str) -> None:
+    """Give back the memory of the project that a module keeps for `ask`: for a program that keeps running."""
+    m = module(name)
+    with m.lock:
+        if m.project() is not None:
+            m.call("close", None)
+            m.project = lambda: None
+            m.release()
 
 
 def provenance_records(project: LoadedProject) -> list[dict]:
@@ -260,7 +294,6 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         return project.engine_results
     from .data import for_editor
     from .pipeline import load_tests, run_questions
-    from .turtle import serialize
 
     cfg = project.config
     rel = cfg.rel

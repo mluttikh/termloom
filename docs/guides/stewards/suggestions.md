@@ -32,7 +32,7 @@ accept them. Their pull request says they were drafted by AI.
 | --- | --- |
 | Definition | Replaces the definition in the default language. When a term has more than one, it replaces the one in *Current definition*; the others stay, and the pull request lists them. |
 | Name | Renames the term and keeps the old name as another name, so searches still find it. The identifier doesn't change. |
-| Synonyms | Adds the suggested other names (separated by semicolons) that the term doesn't have yet. |
+| Other names | Adds the suggested other names (separated by semicolons) that the term doesn't have yet. |
 | Broader term | Moves the term under the named term. |
 | Related terms | Adds links to the named terms. |
 | Usage rule | Adds the suggested [usage rules](usage-rules.md), one per line. A major change: the module's steward approves the pull request. |
@@ -45,7 +45,7 @@ example to leave one out:
 ```text
 - Definition (en): "A flat transport structure that supports goods."
 - Name (nl): "Pallet"
-- Add synonym (en): "dolly"
+- Add other name (en): "dolly"
 - Remove example (en): "A Euro pallet."
 - Add usage rule (en): "Count pallets, not cartons, for storage costs, because we pay per pallet place."
 - Scope note (en): none

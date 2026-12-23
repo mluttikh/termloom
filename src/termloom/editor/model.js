@@ -681,15 +681,20 @@ export class Vocabulary {
     return was && now && !has.some((x) => x.trim().toLowerCase() === was.toLowerCase()) ? was : "";
   }
 
-  /** `form` as it is saved. After a rename the old name becomes another name (unless `keepOldName` is false), so
-   * that people still find the term, and the new name is no longer another name: as suggestions.py does. */
+  /** `form` as it is saved. After a rename the old name in the main language becomes another name (unless `keepOldName`
+   * is false), so that people still find the term. In every language, the new name is no longer another name. */
   renamed(form, before, { keepOldName = true } = {}) {
-    const lang = this.s.defaultLanguage;
-    const now = (form.labels[lang] || "").trim().toLowerCase();
-    if (!before || !now || now === (before.labels[lang] || "").trim().toLowerCase()) return form;
-    const old = keepOldName ? this.oldName(form, before) : "";
-    const others = (form.synonyms[lang] || []).filter((x) => x.trim().toLowerCase() !== now);
-    return { ...form, synonyms: { ...form.synonyms, [lang]: old ? [...others, old] : others } };
+    if (!before) return form;
+    const synonyms = { ...form.synonyms };
+    for (const [lang, label] of Object.entries(form.labels)) {
+      const now = label.trim().toLowerCase();
+      if (!now || now === (before.labels[lang] || "").trim().toLowerCase()) continue;
+      const old = keepOldName && lang === this.s.defaultLanguage ? this.oldName(form, before) : "";
+      const others = (synonyms[lang] || []).filter((x) => x.trim().toLowerCase() !== now);
+      if (old) others.push(old);
+      if (others.length || synonyms[lang]) synonyms[lang] = others;
+    }
+    return { ...form, synonyms };
   }
 
   /** The file's new triples after applying `form` to term `form.iri`; other triples are kept. A term that

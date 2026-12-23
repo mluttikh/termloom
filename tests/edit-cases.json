@@ -16,7 +16,7 @@
   },
   {
    "case": "a new scope note",
-   "edit": {"edit": "setText", "field": "scope note", "lang": "en", "from": "", "to": "Not vans."},
+   "edit": {"edit": "setText", "field": "scopeNote", "lang": "en", "from": "", "to": "Not vans."},
    "removes": [],
    "adds": ["skos:scopeNote \"Not vans.\"@en"]
   },
@@ -50,15 +50,17 @@
    "removes": ["skos:prefLabel \"Vrachtauto\"@nl"],
    "adds": ["skos:prefLabel \"Vrachtwagen (GB)\"@nl"]
   },
-  {
+  {"case": "a rename in another language to one of its other names", "edit": {"edit": "rename", "lang": "nl", "from": "Vrachtauto", "to": "Camion", "keepOldName": false},
+     "removes": ["skos:prefLabel \"Vrachtauto\"@nl", "skos:altLabel \"Camion\"@nl"], "adds": ["skos:prefLabel \"Camion\"@nl"]},
+    {
    "case": "another name added",
-   "edit": {"edit": "addText", "field": "synonym", "lang": "en", "text": "Goods truck"},
+   "edit": {"edit": "addText", "field": "otherName", "lang": "en", "text": "Goods truck"},
    "removes": [],
    "adds": ["skos:altLabel \"Goods truck\"@en"]
   },
   {
    "case": "another name removed",
-   "edit": {"edit": "removeText", "field": "synonym", "lang": "en", "text": "HGV"},
+   "edit": {"edit": "removeText", "field": "otherName", "lang": "en", "text": "HGV"},
    "removes": ["skos:altLabel \"HGV\"@en"],
    "adds": []
   },
@@ -70,7 +72,7 @@
   },
   {
    "case": "a usage rule added",
-   "edit": {"edit": "addText", "field": "usage rule", "lang": "en", "text": "Use Truck, not Lorry, in reports; the board reads American English."},
+   "edit": {"edit": "addText", "field": "usageRule", "lang": "en", "text": "Use Truck, not Lorry, in reports; the board reads American English."},
    "removes": [],
    "adds": ["cmns-av:usageNote \"Use Truck, not Lorry, in reports; the board reads American English.\"@en"]
   },
@@ -94,13 +96,13 @@
   },
   {
    "case": "a related term added",
-   "edit": {"edit": "addLink", "field": "related term", "to": "driver"},
+   "edit": {"edit": "addLink", "field": "related", "to": "driver"},
    "removes": [],
    "adds": ["skos:related t:driver"]
   },
   {
    "case": "a related term removed",
-   "edit": {"edit": "removeLink", "field": "related term", "to": "van"},
+   "edit": {"edit": "removeLink", "field": "related", "to": "van"},
    "removes": ["skos:related t:van"],
    "adds": []
   },

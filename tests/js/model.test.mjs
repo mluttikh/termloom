@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { parse } from "../../src/termloom/editor/turtle.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 
 const BASE = "https://example.org/t/";
@@ -319,4 +320,9 @@ test("a rename keeps the old name as another name, unless told not to or it is t
   assert.deepEqual(names((f) => { f.labels.en = "Lorry"; f.searchNames.en = ["Truck"]; }), ["", "Lorry", []]); // a misspelling, say
   assert.deepEqual(names((f) => { f.definitions.en = "New."; }), ["", "Truck", []]);
   assert.deepEqual(before.synonyms, {}); // the form itself is left as it is
+});
+
+test("a prefix may be called a", () => {
+  const { triples } = parse("@prefix a: <http://e/> .\na:x a a:T ; a:p a:y .");
+  assert.deepEqual(triples.map(([, p, o]) => [p.v, o.v]), [["http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "http://e/T"], ["http://e/p", "http://e/y"]]);
 });

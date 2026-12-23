@@ -644,7 +644,7 @@ def issue(ctx: Context, d: Draft, model: str, by: str = "", run: str = "", tally
 
     why = _quote(d.why)
     if d.kind in ("definition", "synonyms", "broader", "usage"):
-        what = {"definition": "Definition", "synonyms": "Synonyms", "broader": "Broader term (place in the hierarchy)",
+        what = {"definition": "Definition", "synonyms": "Other names", "broader": "Broader term (place in the hierarchy)",
                 "usage": "Usage rule"}[d.kind]
         text = {"definition": d.value, "synonyms": "; ".join(d.values), "usage": d.value,
                 "broader": term_field(URIRef(ctx.cfg.base_iri + d.value))}[d.kind]

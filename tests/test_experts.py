@@ -18,7 +18,6 @@ from termloom.project import load_project, load_project_at_revision
 from termloom.routing import MINOR, render_route, route
 from termloom.site import SiteBuilder
 from termloom.spreadsheet import VERSION, apply_import, export, plan_import
-from termloom.suggestions import parse_changes
 from termloom.triage import triage
 from termloom.validate import validate
 
@@ -102,11 +101,6 @@ def test_the_spreadsheet_has_an_experts_column(config):
     assert truck[col] == "@acme/fleet; @ana-ops" and truck[again[0].index(VERSION)] != before
     truck[col] = "Ana from operations"
     assert "not a GitHub user or team" in plan_import(load_project(config), again, "fleet").problems[0]
-
-
-def test_suggest_mode_adds_and_removes_experts():
-    [add, remove] = parse_changes('- Add expert: "@ana-ops"\n- Remove expert: "@bo"')
-    assert (add.op, add.field, add.value, remove.op) == ("add", "expert", "@ana-ops", "remove")
 
 
 def test_feedback_mentions_the_experts_and_still_assigns_the_steward(config):

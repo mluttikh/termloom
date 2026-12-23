@@ -239,6 +239,12 @@ assistant's proposal. `tests/edit-cases.json` lists edits, each with the stateme
 `tests/test_edit_routes.py` makes each edit in every way that can make it: the files must be the same, to the letter. When
 you add a field, or a way to change terms, add it there.
 
+`src/termloom/editor/edits.js` makes named edits, such as `{edit: "rename", term, lang, to}`; the top of the file lists
+them. `Edits.apply` changes the term's form, as the editor does, and writes the file from it. A suggestion on the website or
+in an issue, an AI draft in an issue and an assistant's proposal all go that way: `suggestions.py` reads the issue and opens
+the pull request, and `edits.js` finds the term, makes the change and words it. Bulk changes and spreadsheets don't use it
+yet. A new rule about changing terms belongs in JavaScript ([decision 8](decisions.md#8-new-rules-are-written-in-javascript-only)).
+
 ### One page
 
 A term's, class's, property's or individual's page is made once, in JavaScript: `editor/page.js`.

@@ -2,28 +2,30 @@
 assistant's proposal, a spreadsheet, a bulk change (edit-cases.json). The files must be the same, to the letter."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 from rdflib import Graph, URIRef
-from rdflib.namespace import SKOS
 
 from termloom.config import load_config
 from termloom.editing import settings, snapshot
+from termloom.engine import EDITOR
+from termloom.fields import FIELDS
+from termloom.fmt import file_text
 from termloom.project import load_project
 from termloom.proposals import suggestion as proposal
 from termloom.spreadsheet import export, plan_import
-from termloom.suggestions import Suggestion, _serialize, plan_change
+from termloom.suggestions import Suggestion, plan_change
 from termloom.turtle import parse_turtle
 
 HERE = Path(__file__).parent
 DATA = json.loads((HERE / "edit-cases.json").read_text(encoding="utf-8"))
 T = "https://example.org/test/"
-SINGLE = {"definition": "definition", "synonym": "synonyms", "usage rule": "usage", "related term": "related"}
-COLUMNS = {"definition": "definition", "scope note": "scope_note", "synonym": "synonyms", "example": "examples",
-           "usage rule": "usage_rules", "related term": "related"}
+SINGLE = {"definition": "definition", "otherName": "synonyms", "usageRule": "usage", "related": "related"}
+FIELD = {f.id: f for f in FIELDS}
 
 
 def name(project, term_id):
@@ -52,11 +54,11 @@ def change_lines(project, e):
     if kind == "rename" and (e["keepOldName"] or lang != "en"):
         return [f'- Name ({lang}): {json.dumps(e["to"])}']
     if kind == "setText":
-        return [f'- {e["field"].capitalize()} ({lang}): {json.dumps(e["to"])}']
+        return [f'- {FIELD[e["field"]].one.capitalize()} ({lang}): {json.dumps(e["to"])}']
     if kind in ("addText", "removeText"):
-        return [f'- {kind[:-4].capitalize()} {e["field"]} ({lang}): {json.dumps(e["text"])}']
+        return [f'- {kind[:-4].capitalize()} {FIELD[e["field"]].one} ({lang}): {json.dumps(e["text"])}']
     if kind in ("addLink", "removeLink"):
-        return [f'- {kind[:-4].capitalize()} {e["field"]}: {json.dumps(name(project, e["to"]))}']
+        return [f'- {kind[:-4].capitalize()} {FIELD[e["field"]].one}: {json.dumps(name(project, e["to"]))}']
     if kind == "move":
         return [f'- {op} broader term: {json.dumps(name(project, x))}' for op, xs in (("Add", e["to"]), ("Remove", e["from"])) for x in xs]
     return None
@@ -82,13 +84,13 @@ def sheet(project, e, term):
         cell("synonyms", items(lambda xs: [x for x in xs if x.casefold() != e["to"].casefold()]
                                + ([e["from"]] if e["keepOldName"] and e["from"].casefold() != e["to"].casefold() else [])))
     elif kind == "setText":
-        cell(COLUMNS[e["field"]], items(lambda xs: [e["to"], *(x for x in xs if x != e["from"])], "\n"))
+        cell(FIELD[e["field"]].sheet["column"], items(lambda xs: [e["to"], *(x for x in xs if x != e["from"])], "\n"))
     elif kind in ("addText", "removeText"):
         change = (lambda xs: [*xs, e["text"]]) if kind == "addText" else (lambda xs: [x for x in xs if x != e["text"]])
-        cell(COLUMNS[e["field"]], items(change, "; " if e["field"] == "synonym" else "\n"))
+        cell(FIELD[e["field"]].sheet["column"], items(change, "; " if e["field"] == "otherName" else "\n"))
     elif kind in ("addLink", "removeLink"):
         other = name(project, e["to"])
-        cell(COLUMNS[e["field"]], items((lambda xs: [*xs, other]) if kind == "addLink" else (lambda xs: [x for x in xs if x != other])))
+        cell(FIELD[e["field"]].sheet["column"], items((lambda xs: [*xs, other]) if kind == "addLink" else (lambda xs: [x for x in xs if x != other])))
     elif kind == "move":
         cell("broader", lambda _: "; ".join(name(project, x) for x in e["to"]))
     elif kind == "setStatus":
@@ -130,7 +132,7 @@ def results(config, e, term):
 def lorry(config):
     prefixes = "".join(f"@prefix {p}: <{ns}> .\n" for p, ns in config.all_prefixes().items())
     path = config.root / "vocab" / "fleet" / "lorry.ttl"
-    path.write_text(_serialize(config, parse_turtle(prefixes + DATA["term"], "lorry")), encoding="utf-8")
+    path.write_text(file_text(config, parse_turtle(prefixes + DATA["term"], "lorry")), encoding="utf-8")
     return load_config(config.root)
 
 
@@ -147,7 +149,7 @@ def test_every_way_to_make_an_edit_gives_the_same_file(lorry, case):
     before = Graph() + load_project(lorry).files[lorry.root / path]
     gone = statements(case["removes"])
     assert all(t in before for t in gone), "the case removes something the term doesn't have"
-    expected = _serialize(lorry, before - gone + statements(case["adds"]))
+    expected = file_text(lorry, before - gone + statements(case["adds"]))
     found = results(lorry, e, term)
     assert len(found) >= (3 if shutil.which("node") else 1), sorted(found)  # at least the form and both spreadsheets
     different = {route: files for route, files in found.items() if files != {path: expected}}
@@ -155,10 +157,11 @@ def test_every_way_to_make_an_edit_gives_the_same_file(lorry, case):
         + f"\n\nexpected:\n{expected}"
 
 
-def test_the_cases_cover_every_field_a_route_can_change():
-    from termloom.suggestions import LIST_FIELDS, SET_FIELDS
-
+def test_the_cases_cover_every_edit_and_field_that_a_term_shares_with_them():
+    """edits.js says at its top which edits there are; a new one needs a case. Sources, experts and new terms have no
+    cell or box that works the same way: test_suggestions.py has them."""
     edits = [c["edit"] for c in DATA["cases"]]
-    fields = {e.get("field") for e in edits} | {"name" for e in edits if e["edit"] == "rename"} | {"broader term" for e in edits if e["edit"] == "move"}
-    assert {*SET_FIELDS, *LIST_FIELDS, "broader term", "related term"} <= fields
-    assert SKOS.prefLabel in SET_FIELDS.values()
+    known = set(re.findall(r"^//   (\w+)  ", (EDITOR / "edits.js").read_text(encoding="utf-8"), re.MULTILINE))
+    assert known - {e["edit"] for e in edits} == {"addTerm"}
+    lines = (EDITOR / "edits.js").read_text(encoding="utf-8").split("const LINE_FIELDS = ", 1)[1].split("]", 1)[0]
+    assert set(re.findall(r'"(\w+)"', lines)) - {e.get("field") for e in edits} == {"name", "broader", "expert", "source"}

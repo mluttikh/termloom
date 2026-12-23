@@ -25,9 +25,13 @@ def prefixes_for(config: Config, graph) -> dict[str, str]:
     return prefixes
 
 
-def format_text(config: Config, text: str) -> str:
-    graph = parse_turtle(text)
+def file_text(config: Config, graph) -> str:
+    """A file with these statements, as termloom writes it."""
     return serialize(graph, prefixes_for(config, graph), config.languages)
+
+
+def format_text(config: Config, text: str) -> str:
+    return file_text(config, parse_turtle(text))
 
 
 def format_files(config: Config, paths: list[Path] | None = None, check: bool = False) -> list[FormatResult]:

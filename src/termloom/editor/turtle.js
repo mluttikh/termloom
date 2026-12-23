@@ -263,7 +263,7 @@ export function parse(text) {
     for (;;) {
       skip();
       let p;
-      if (text[i] === "a" && /[\s<"'_:\[(]/.test(text[i + 1] || "")) { i++; p = iri(RDF_TYPE); } else p = term(false);
+      if (text[i] === "a" && /[\s<"'_\[(]/.test(text[i + 1] || "")) { i++; p = iri(RDF_TYPE); } else p = term(false);
       for (;;) {
         triples.push([s, p, term(true)]);
         skip();

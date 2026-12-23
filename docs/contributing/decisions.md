@@ -68,3 +68,13 @@ below it: files, model, adapters, changes, services, publishing, apps.
   something far away.
 - **Cost:** 19 imports point the wrong way today. `tests/test_layers.py` lists them and refuses a new one; the list only
   gets shorter. See [Layers](index.md#layers).
+
+## 8. New rules are written in JavaScript only
+
+*23 December 2026.* What a change to a term does, and whether it is allowed, is written once, in the editor's JavaScript. Python
+runs it in V8, as it runs the checks ([decision 3](#3-one-engine-for-the-checks-in-javascript)). Python keeps what
+JavaScript in a browser can't do: files, Git, GitHub, Excel, the website build and the command line.
+
+- **Why:** suggestions had a second version of every edit in Python, and the two gave different results.
+- **Cost:** a command that changes terms loads the project's files into V8 too. Spreadsheets and routing still have
+  rules in Python; they move when they are next changed.
