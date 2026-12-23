@@ -88,23 +88,8 @@ jobs:
       - run: uv sync
       - run: uv run python scripts/bench_publish.py
 
-  # termloom installs with pip alone: the checks engine runs in V8 from the mini-racer wheel, without Node.js.
+  # termloom installs with pip alone. A Mac is checked by macos.yml: for each version, and by hand.
   install:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest, windows-11-arm]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install .
-      - name: The engine runs in V8, not Node.js
-        run: python -c "from termloom import engine; assert engine.module('checks').v8 is not None"
-      - name: Check the demo project and build its website
-        working-directory: examples/acme-logistics
-        run: |
-          termloom validate
-          termloom build --out ../../_site
+    uses: ./.github/workflows/install.yml
+    with:
+      os: '["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "windows-11-arm"]'
