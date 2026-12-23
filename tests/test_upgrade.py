@@ -1,6 +1,7 @@
 """termloom upgrade: the files termloom made come to this version, and nothing a person changed is lost."""
 
 import json
+import shutil
 import subprocess
 
 import pytest
@@ -186,3 +187,32 @@ def test_every_kept_text_is_recognised_as_termlooms():
         for text in [template, *(x["text"] for x in HISTORY.get(name, {"older": []})["older"])]:
             found = upgrade._values_in(text, upgrade._fill(text, values))
             assert found is not None and upgrade._fill(text, found) == upgrade._fill(text, values), name
+
+
+def test_a_project_beside_another_projects_workflows_has_its_own(tmp_path, capsys):
+    repo = tmp_path / "repo"
+    root = old(repo / "examples" / "p", "0.8.0")
+    shutil.rmtree(root / ".git")
+    ci = repo / ".github" / "workflows" / "ci.yml"
+    ci.parent.mkdir(parents=True)
+    ci.write_text("on: push\n")
+    git(repo, "init", "-q")
+    commit(repo)
+    assert run(root, "--yes") == 0
+    assert "termloom~=0.12.0" in (root / PUBLISH).read_text() and "Not in your project" not in capsys.readouterr().out
+
+
+def test_the_doctor_points_to_it(tmp_path):
+    from termloom.doctor import INFO, WARN, Doctor
+
+    def said(root):
+        d = Doctor(load_config(root), None)
+        d.check_version()
+        return [(c.status, c.message) for c in d.checks]
+
+    root = old(tmp_path / "p", "0.8.0")
+    [(status, message)] = said(root)
+    assert status == WARN and "install termloom 0.8:" in message
+    assert run(root, "--yes") == 0 and said(root) == []
+    [(status, message)] = said(old(tmp_path / "git", "0.8.0", "termloom @ git+https://example.org/x"))  # new code, old workflows
+    assert status == INFO and message.startswith("3 files that termloom made are from an older version") and SUGGEST in message

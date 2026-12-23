@@ -36,6 +36,7 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 
 - [Set up termloom on company GitHub](admins/company-github.md)
 - [Read the doctor report](admins/doctor.md)
+- [Upgrade a project](admins/upgrade.md): bring the workflows and the website to a newer termloom
 - [Deploy the feedback bot](admins/feedback-bot.md)
 
 ## Domain experts

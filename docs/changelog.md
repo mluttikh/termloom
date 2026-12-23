@@ -11,6 +11,7 @@ when they do.
   workflows install, the workflows themselves, the issue forms, `AGENTS.md`, the feedback bot and `CODEOWNERS`. It shows the
   differences and asks before it changes anything (`--dry-run` only shows them). A file you changed stays as it is, and you see
   what is new for it. Your settings, README, SHACL rules, terms and articles are never touched.
+  See [Upgrade a project](guides/admins/upgrade.md).
 
 ### Fixed
 
@@ -29,8 +30,9 @@ when they do.
 - **The Review room marks each major change**, and says why. It uses the same words as the pull request's summary and
   approvals. A value that takes the place of another, such as a status or a broader term, is one change to accept or leave
   out, and so are the members of an ordered group.
-- `termloom doctor` says so when the workflows on GitHub install an older termloom than the one you use. The website and its
-  editor are built there, so they kept their old pages and pictures after an upgrade on your own computer.
+- `termloom doctor` says so when the workflows on GitHub install an older termloom than the one you use, or when files that
+  termloom made are from an older version. The website and its editor are built on GitHub, so they kept their old pages and
+  pictures after an upgrade on your own computer.
 
 ## 0.12.1 (2026-12-23)
 

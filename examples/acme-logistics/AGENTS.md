@@ -28,6 +28,9 @@ Configuration is in `ontology.yaml`; the published website is generated from the
   front matter's `about` lists the terms one explains (by id; the first is its main subject); link terms in
   the text as `[[id]]` or `[[id|text]]`. An article explains a definition and never replaces it: write the
   definition first. Files and folders starting with `_` or `.` aren't articles (`.obsidian/`).
+  Pictures go in an `assets/` folder next to the article, with alt text (`![what it shows](assets/x.png)`).
+  When a pull request changes a term's definition, its comment lists the articles that may now be out of
+  date: check them, and set their `checked` date once they still hold. A change to an article alone is minor.
 - Branches `edit/<user>-<time>` come from the browser editor (one commit per saved term).
 - `dist/`: generated output. Never edit it.
 

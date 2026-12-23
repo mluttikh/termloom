@@ -1350,9 +1350,9 @@ def cmd_upgrade(args) -> int:
     except upgrade.UpgradeError as exc:
         print(f"Nothing was changed. {exc}", file=sys.stderr)
         return 1
-    if plan.todo:
+    if todo := upgrade.left_to_do(cfg, plan):
         print("\nLeft for you:")
-        for line in plan.todo:
+        for line in todo:
             print(f"  - {line}")
     return 0
 

@@ -67,6 +67,9 @@ tracks the progress; it is closed after the deadline. `termloom review list` sho
 4. Run `termloom doctor` to check that everything is in place; it explains what to change, and what
    to ask your GitHub administrators.
 
+Later, for a newer termloom: install it on your computer and run `termloom upgrade` here. The website is built on GitHub, with
+the version the workflows install, and this brings them along.
+
 On company GitHub (Enterprise Cloud, `ghe.com` or your own server) see
 <https://mluttikh.github.io/termloom/guides/admins/company-github/>: which branch rules work,
 runner and package settings, and a checklist for the GitHub administrators.

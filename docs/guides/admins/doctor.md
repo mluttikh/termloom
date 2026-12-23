@@ -59,7 +59,7 @@ administrators:** means it needs an organisation or enterprise owner; send them 
 
 | Section | What it checks |
 | --- | --- |
-| Settings | `github.repo`, `github.host` and `site.publishing` in `ontology.yaml`. |
+| Settings | `github.repo`, `github.host` and `site.publishing` in `ontology.yaml`; whether the workflows install an older termloom than yours, and whether files that termloom made are from an older version ([Upgrade a project](upgrade.md)). |
 | Repository | The repository exists and your login can read it; whether you are an admin. |
 | Labels | The [feedback labels](../../reference/labels-and-forms.md) exist (`termloom setup-github` creates them). |
 | GitHub Pages | Pages is on, and publishes from where `site.publishing` says. |

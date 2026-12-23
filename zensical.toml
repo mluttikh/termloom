@@ -66,6 +66,7 @@ nav = [
     { "GitHub administrators" = [
       "guides/admins/company-github.md",
       "guides/admins/doctor.md",
+      "guides/admins/upgrade.md",
       "guides/admins/feedback-bot.md",
     ] },
     { "Domain experts" = [

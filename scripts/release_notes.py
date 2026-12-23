@@ -48,7 +48,7 @@ def notes(changelog: str, version: str) -> str:
         if items:
             text = "; ".join(items)
             out.append(f"**{head.strip()}:** {text}" + ("" if text.endswith("…") else "."))
-    out.append("```bash\npip install --upgrade termloom    # or: uv tool upgrade termloom\n```")
+    out.append("```bash\npip install --upgrade termloom    # or: uv tool upgrade termloom\ntermloom upgrade                  # in each project: its workflows and website\n```")
     out.append("\n".join([f"- Everything in this release: {DOCS}changelog/", f"- Documentation: {DOCS}",
                           f"- Demo: [website]({DEMO}), [repository]({DEMO_REPO})"]))
     # The changelog's links are relative to the documentation (guides/x.md#y); on GitHub they need the site.

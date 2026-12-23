@@ -55,12 +55,17 @@ class Plan:
     changes: list[Change] = field(default_factory=list)
     kept: dict[str, list[str]] = field(default_factory=dict)  # changed by people -> what is new in termloom's text
     missing: list[str] = field(default_factory=list)  # not in the project, though its version of termloom made them
-    todo: list[str] = field(default_factory=list)  # what a person still does
+    spec: str = DEFAULT_SPEC  # what the workflows install afterwards
 
 
 def _minor(version: str) -> tuple[int, int]:
     major, minor = version.split(".")[:2]
     return int(major), int(minor)
+
+
+def behind(plan: Plan) -> list[str]:
+    """The older versions of termloom that the workflows install."""
+    return [p for p in plan.pins if _minor(p) < _minor(__version__)]
 
 
 def _pins(text: str) -> set[str]:
@@ -125,8 +130,10 @@ def plan(cfg: Config) -> Plan:
     """What `termloom upgrade` would do."""
     top = _git(cfg.root, "rev-parse", "--show-toplevel")
     repo = Path(top.stdout.strip()) if top.returncode == 0 else cfg.root
-    # GitHub reads .github at the top of the repository, also when the project is in a folder of it.
-    github = repo if (repo / WORKFLOWS).is_dir() else cfg.root
+    current = templates()
+    # GitHub reads .github at the top of the repository, also when the project is in a folder of it. Workflows of something
+    # else there don't count.
+    github = repo if any((repo / name).is_file() for name in current if name.startswith(WORKFLOWS)) else cfg.root
 
     def path_of(name: str) -> Path:
         return (github if name.startswith(".github/") else cfg.root) / name
@@ -147,7 +154,6 @@ def plan(cfg: Config) -> Plan:
             break
     values = template_values(cfg.title, cfg.base_iri, cfg.prefix, cfg.github.repo, cfg.description, spec, cfg.github.hostname)
     history = json.loads(HISTORY.read_text(encoding="utf-8"))
-    current = templates()
     for name, template in current.items():
         if name in YOURS:
             continue
@@ -175,7 +181,7 @@ def plan(cfg: Config) -> Plan:
         if name not in current and _repin(text) != text:
             out.changes.append(Change(name, workflows[name], text, _repin(text), "version"))
     _owners(cfg, out)
-    out.todo = _todo(cfg, out, spec)
+    out.spec = spec
     return out
 
 
@@ -188,7 +194,8 @@ def _owners(cfg: Config, out: Plan) -> None:
         out.changes.append(Change(CODEOWNERS, path, text, want, "owners"))
 
 
-def _todo(cfg: Config, out: Plan, spec: str) -> list[str]:
+def left_to_do(cfg: Config, out: Plan) -> list[str]:
+    """What a person still does after the upgrade."""
     from .fmt import format_files
 
     todo = []
@@ -201,7 +208,7 @@ def _todo(cfg: Config, out: Plan, spec: str) -> list[str]:
         todo.append(f"Run termloom fmt: {stale} Turtle file{'s are' if stale > 1 else ' is'} not written as this version writes them.")
     readme = _read(cfg.root / "README.md") or ""
     if readme != _repin(readme):
-        todo.append(f"README.md still says to install an older termloom: change that to {spec}.")
+        todo.append(f"README.md still says to install an older termloom: change that to {out.spec}.")
     return todo
 
 

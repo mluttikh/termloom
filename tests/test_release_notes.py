@@ -40,7 +40,7 @@ def test_the_notes_of_a_release():
     assert "**Added:** Exports; Faster builds.\n" in notes
     assert "**Changed:** `termloom fmt` keeps comments in the files of a module.\n" in notes
     assert "Usage rules" not in notes  # the next version's part
-    assert "pip install --upgrade termloom" in notes and "changelog/" in notes
+    assert "pip install --upgrade termloom" in notes and "\ntermloom upgrade " in notes and "changelog/" in notes
 
 
 def test_a_version_the_changelog_has_no_heading_for():

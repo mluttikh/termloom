@@ -42,6 +42,11 @@ Check that it works:
 termloom --version
 ```
 
+## A newer version
+
+Update termloom on your computer, then run `termloom upgrade` in each project: the website is built on GitHub, with the
+version the project's workflows install. See [Upgrade a project](../guides/admins/upgrade.md).
+
 ## In a company
 
 If your computer can't install from GitHub or the internet, ask for termloom to be added to your

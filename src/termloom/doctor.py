@@ -198,35 +198,30 @@ class Doctor:
         doesn't know (usage rules and experts, since 0.2) in another place, and back again."""
         import re
 
-        from . import __version__
-
-        def minor(v: str) -> tuple[int, ...]:
-            return tuple(int(x) for x in v.split(".")[:2])
-
-        folder = _repo_top(self.cfg.root) / ".github" / "workflows"
-        # ~=0.10.0 stays on 0.10; ~=0.10 (two numbers) also takes later ones. Comments don't install anything.
-        pins = sorted({m.group(1) or m.group(2) for f in (folder.glob("*.yml") if folder.is_dir() else [])
-                       for line in f.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#")
-                       for m in re.finditer(r"termloom(?:~=(\d+\.\d+)\.\d+|==(\d+\.\d+))", line)}, key=minor)
-        behind = [p for p in pins if minor(p) < minor(__version__)]
-        if not behind:
-            return
+        from . import upgrade
         from .project import iter_ttl_files
 
-        here = ".".join(__version__.split(".")[:2])
-        fix = (f"Change the default termloom~=… in .github/workflows/*.yml to termloom~={here}.0, and publish the website "
-               "again. If the repository variable TERMLOOM_SPEC is set, it decides instead: change that one.")
-        old = [p for p in behind if minor(p) < (0, 2)]
+        try:
+            plan = upgrade.plan(self.cfg)
+        except upgrade.UpgradeError as exc:
+            self.add("Settings", WARN, str(exc))
+            return
+        fix = ("Run 'termloom upgrade': it shows what it would change, and asks first. If the repository variable TERMLOOM_SPEC "
+               "is set, it decides instead: change that one on GitHub.")
+        behind = upgrade.behind(plan)
         uses = next((f for f in iter_ttl_files(self.cfg.root)
                      if re.search(r"cmns-av:usageNote|AnnotationVocabulary/usageNote|dcat:contactPoint",
-                                  f.read_text(encoding="utf-8"))), None) if old else None
+                                  f.read_text(encoding="utf-8"))), None) if "0.1" in behind else None
         if uses:
             self.add("Settings", WARN, f"The files have usage rules or experts (such as {self.cfg.rel(uses)}), which "
-                     f"termloom 0.2 brought, but the workflows install termloom {', '.join(old)}: its `termloom fmt` "
+                     "termloom 0.2 brought, but the workflows install termloom 0.1: its `termloom fmt` "
                      "would move those lines, and back again with a newer termloom.", fix)
-        else:
-            self.add("Settings", WARN, f"You use termloom {__version__} here, but the workflows on GitHub install "
+        elif behind:
+            self.add("Settings", WARN, f"You use termloom {upgrade.__version__} here, but the workflows on GitHub install "
                      f"termloom {', '.join(behind)}: the website and its editor stay as they were in that version.", fix)
+        elif old := [c.name for c in plan.changes if c.kind != "version"]:
+            self.add("Settings", INFO, f"{len(old)} file{'s' if len(old) > 1 else ''} that termloom made {'are' if len(old) > 1 else 'is'} "
+                     f"from an older version: {', '.join(old)}.", "Run 'termloom upgrade': it shows what is new, and asks first.")
 
     def check_repository(self) -> bool:
         area = "Repository"
