@@ -3,6 +3,13 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Changed
+
+- `termloom doctor` says so when the workflows on GitHub install an older termloom than the one you use. The website and its
+  editor are built there, so they kept their old pages and pictures after an upgrade on your own computer.
+
 ## 0.12.1 (2026-12-23)
 
 Approvals now see every change of a rule. Until now a rule about no single class, such as *Pallet, Container and Parcel

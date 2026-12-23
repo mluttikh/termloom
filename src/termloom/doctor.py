@@ -193,27 +193,40 @@ class Doctor:
                  "Nothing changes until you do.")
 
     def check_version(self):
-        """The workflows must install a termloom that knows what the files hold: an older `termloom fmt` would put
-        what it doesn't know (usage rules and experts, since 0.2) in another place, and back again."""
+        """The workflows build the website and its editor, so they should install the termloom people use here:
+        with an older one the site keeps its old pages and pictures. And an older `termloom fmt` would put what it
+        doesn't know (usage rules and experts, since 0.2) in another place, and back again."""
         import re
 
+        from . import __version__
+
+        def minor(v: str) -> tuple[int, ...]:
+            return tuple(int(x) for x in v.split(".")[:2])
+
         folder = _repo_top(self.cfg.root) / ".github" / "workflows"
-        pins = sorted({m.group(1) for f in (folder.glob("*.yml") if folder.is_dir() else [])
-                       for m in re.finditer(r"termloom[~=]=(\d+\.\d+)", f.read_text(encoding="utf-8"))})
-        old = [p for p in pins if tuple(int(x) for x in p.split(".")) < (0, 2)]
-        if not old:
+        # ~=0.10.0 stays on 0.10; ~=0.10 (two numbers) also takes later ones. Comments don't install anything.
+        pins = sorted({m.group(1) or m.group(2) for f in (folder.glob("*.yml") if folder.is_dir() else [])
+                       for line in f.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#")
+                       for m in re.finditer(r"termloom(?:~=(\d+\.\d+)\.\d+|==(\d+\.\d+))", line)}, key=minor)
+        behind = [p for p in pins if minor(p) < minor(__version__)]
+        if not behind:
             return
         from .project import iter_ttl_files
 
+        here = ".".join(__version__.split(".")[:2])
+        fix = (f"Change the default termloom~=… in .github/workflows/*.yml to termloom~={here}.0, and publish the website "
+               "again. If the repository variable TERMLOOM_SPEC is set, it decides instead: change that one.")
+        old = [p for p in behind if minor(p) < (0, 2)]
         uses = next((f for f in iter_ttl_files(self.cfg.root)
                      if re.search(r"cmns-av:usageNote|AnnotationVocabulary/usageNote|dcat:contactPoint",
-                                  f.read_text(encoding="utf-8"))), None)
+                                  f.read_text(encoding="utf-8"))), None) if old else None
         if uses:
             self.add("Settings", WARN, f"The files have usage rules or experts (such as {self.cfg.rel(uses)}), which "
                      f"termloom 0.2 brought, but the workflows install termloom {', '.join(old)}: its `termloom fmt` "
-                     "would move those lines, and back again with a newer termloom.",
-                     "Change the default termloom~=… in .github/workflows/*.yml to the version you use (or set the "
-                     "repository variable TERMLOOM_SPEC).")
+                     "would move those lines, and back again with a newer termloom.", fix)
+        else:
+            self.add("Settings", WARN, f"You use termloom {__version__} here, but the workflows on GitHub install "
+                     f"termloom {', '.join(behind)}: the website and its editor stay as they were in that version.", fix)
 
     def check_repository(self) -> bool:
         area = "Repository"

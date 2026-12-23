@@ -231,7 +231,31 @@ def test_doctor_warns_when_the_workflows_install_a_termloom_too_old_for_the_file
         f.write_text(f.read_text().replace("termloom~=0.1.0", "termloom~=0.2.0"))
     d = Doctor(config, None)
     d.check_version()
-    assert not d.checks
+    assert "usage rules" not in d.checks[0].message  # 0.2 knows them; it is only older
+
+
+def test_doctor_says_when_the_website_is_built_with_an_older_termloom(config, monkeypatch):
+    """People upgraded on their own computers, and the website kept its old pictures."""
+    from termloom.doctor import WARN, Doctor
+
+    monkeypatch.setattr("termloom.__version__", "0.12.1")
+    folder = config.root / ".github" / "workflows"
+    folder.mkdir(parents=True, exist_ok=True)
+    for f in folder.glob("*.yml"):
+        f.unlink()
+
+    def said(spec):
+        (folder / "publish-site.yml").write_text(f"env:\n  # e.g. termloom==0.2.0\n  TERMLOOM_SPEC: ${{{{ vars.TERMLOOM_SPEC || '{spec}' }}}}\n")
+        d = Doctor(config, None)
+        d.check_version()
+        return [(c.status, c.message, c.fix) for c in d.checks]
+
+    [(status, message, fix)] = said("termloom~=0.10.0")
+    assert status == WARN and "You use termloom 0.12.1 here" in message and "install termloom 0.10:" in message
+    assert "termloom~=0.12.0" in fix and "TERMLOOM_SPEC" in fix
+    assert said("termloom==0.9.1")
+    for spec in ("termloom~=0.12.0", "termloom~=0.13.0", "termloom~=0.10", "termloom @ git+https://github.com/mluttikh/termloom"):
+        assert not said(spec), spec
 
 
 # -- "Not to be confused with", derived from the texts (contrasts.js) --------------------------------------------
