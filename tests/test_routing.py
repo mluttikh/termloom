@@ -78,6 +78,30 @@ def test_a_rule_about_no_single_class_waits_for_the_steward(repo, capsys):
     assert "- New rule: A and B never overlap" in out and "so the steward of Fleet (@fleet-owner) approves it" in out
 
 
+def test_removing_a_rule_about_several_classes_says_what_it_does(repo, capsys):
+    prefixes = "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix e: <https://e.org/> .\n"
+    classes = "".join(f'e:{x} a owl:Class ; rdfs:label "{x}"@en .\n' for x in ("Bus", "Tram"))
+    rules = repo.root / "vocab" / "fleet" / "_ontology.ttl"
+    rules.write_text(prefixes + classes + "[] a owl:AllDisjointClasses ; owl:members ( e:Bus e:Tram ) .\n")
+    subprocess.run(["git", "add", "."], cwd=repo.root, check=True)
+    subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", "commit", "-qm", "rules"], cwd=repo.root, check=True)
+    rules.write_text(prefixes + classes)
+    assert main(["-C", str(repo.root), "diff", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "Bus and Tram may overlap now." in out and "Tram and Bus may overlap" not in out  # once for the two
+
+
+def test_moving_only_the_file_to_another_module_needs_both_stewards(repo):
+    """Its folder decides who approves later changes, so this can't pass as formatting."""
+    settings = repo.root / "ontology.yaml"
+    settings.write_text(settings.read_text().replace("modules:\n", "modules:\n  - id: yard\n    title: Yard\n    path: vocab/yard\n", 1))
+    subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", "commit", "-qam", "yard"], cwd=repo.root, check=True)
+    (repo.root / "vocab" / "yard").mkdir()
+    (repo.root / "vocab" / "fleet" / "truck.ttl").rename(repo.root / "vocab" / "yard" / "truck.ttl")
+    assert [(x.level, x.module, x.text) for x in routed(load_config(repo.root)).reasons] == [
+        (MAJOR, "fleet", "moves Truck out of Fleet"), (MAJOR, "yard", "moves Truck (its place)")]
+
+
 def test_route_says_who_reviews_in_the_diff(repo, capsys):
     edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
     assert main(["-C", str(repo.root), "diff", "--base", "HEAD"]) == 0

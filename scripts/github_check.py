@@ -206,6 +206,30 @@ class Run:
         target.first.wait_for()
 
 
+def propose(gh: BrowserGitHub, login: str, title: str, change) -> tuple[int, str]:
+    """A pull request made outside the editor: `change` takes the files' texts and gives those that change."""
+    ref = f"proposal-{len(gh.pulls) + 1}"
+    gh.refs[f"heads/{ref}"] = gh.refs["heads/main"]
+    files = change({path: gh.blobs[sha].decode() for path, sha in gh.tree_at("main").items()})
+    adds = [{"path": p, "contents": base64.b64encode(t.encode()).decode()} for p, t in files.items()]
+    gh.graphql({"branch": {"branchName": ref}, "expectedHeadOid": gh.refs[f"heads/{ref}"], "message": {"headline": title},
+                "fileChanges": {"additions": adds, "deletions": []}})
+    gh.login = login
+    pull = gh.answer("POST", f"{API}/repos/{gh.repo}/pulls", json.dumps({"title": title, "body": "", "head": ref, "base": "main"}))[1]
+    assert isinstance(pull, dict)
+    return pull["number"], ref
+
+
+def rules_proposal(files: dict[str, str]) -> dict[str, str]:
+    """Pallet gets a rule and another name, its term is a draft again, and the classes may overlap from now on."""
+    pallet, term, rules = "vocab/shipping/_ontology/Pallet.ttl", "vocab/shipping/pallet.ttl", "vocab/shipping/_ontology.ttl"
+    assert "AllDisjointClasses" in files[rules] and "admsstatus:Completed" in files[term]
+    rule = "[ a owl:Restriction ; owl:onProperty acmeo:containsUnit ; owl:maxCardinality 4 ]"
+    return {pallet: files[pallet] + f"\nacmeo:Pallet rdfs:subClassOf {rule} .\n",
+            term: files[term].replace("admsstatus:Completed", "admsstatus:UnderDevelopment") + '\nacme:pallet skos:altLabel "platform"@en .\n',
+            rules: files[rules][:files[rules].index("_:b0")]}
+
+
 def journey(run: Run) -> None:
     page, gh = run.page, run.gh
     run.sign_in("contributor")
@@ -273,6 +297,31 @@ def journey(run: Run) -> None:
     run.go("workspace")
     run.expect(".ed-inbox-decide", "Nothing waits for your decision.")  # approved: no longer yours to decide
     run.seen("the inbox after approving")
+
+    # Someone else's proposal: a rule left out is really out, and what is major says so.
+    number, ref = propose(gh, "contributor", "Pallets hold at most four units", rules_proposal)
+    run.sign_in("mluttikh", f"review={number}")
+    run.expect(".ed-review-major", "major")
+    run.expect(".ed-review-entity h3", "never overlap")
+    run.expect(".ed-change", "Status: approved → draft")
+    row = page.locator(".ed-change", has_text="contains unit: at most 4")
+    assert row.locator(".badge.major").count() == 1, "a rule isn't marked major"
+    assert not page.locator(".ed-change", has_text="platform").locator(".badge.major").count(), "another name is marked major"
+    run.seen("reviewing rules")
+    row.get_by_role("button", name="Leave out").click()
+    row.locator(".ed-reason").fill("Some hold more")
+    run.seen("leaving a rule out")
+    page.get_by_role("button", name="Take them out and approve the rest").click()
+    run.expect("#ed-toast", "Approved.")
+    tree = gh.tree_at(ref)
+    pallet = gh.blobs[tree["vocab/shipping/_ontology/Pallet.ttl"]].decode()
+    assert "maxCardinality" not in pallet and "acmeo:Pallet" in pallet, pallet
+    assert "platform" in gh.blobs[tree["vocab/shipping/pallet.ttl"]].decode()
+    [review] = gh.reviews[number]
+    assert review["state"] == "APPROVED" and "at most 4 (Some hold more)" in review["body"], review
+    assert not page.locator(".ed-change", has_text="contains unit: at most 4").count(), "the rule is still in the proposal"
+    run.expect(".ed-effects", "Container and Pallet may overlap now")
+    run.seen("approved without the rule")
 
 
 def main() -> int:

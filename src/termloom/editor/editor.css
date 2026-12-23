@@ -412,13 +412,16 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-rv-changes { list-style: none; padding: 0; margin: 0 0 8px; }
 .ed-change { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; }
 .ed-change-text { flex: 1 1 300px; }
+:is(.ed-change, .ed-review-major) .badge { margin-left: 0; }
+.badge.major { background: var(--attention-soft); color: var(--attention-ink); }
+.ed-change-details { margin: 4px 0 0; padding-left: 18px; }
 .ed-change.left-out .ed-change-text { text-decoration: line-through; color: var(--muted); }
 .ed-sign { width: 1.2em; font-weight: 700; text-align: center; }
 .ed-change.add .ed-sign { color: var(--good); }
 .ed-change.remove .ed-sign { color: var(--bad); }
 .ed-choice { display: inline-flex; gap: 4px; }
-.ed-choice .ed-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.ed-reason { flex: 1 0 100%; margin-left: 1.9em; }
+.ed-choice .ed-btn[aria-pressed="true"], .ed-choice .ed-btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.ed-reason { flex: 1 0 calc(100% - 1.9em); min-width: 0; margin-left: 1.9em; }
 .ed-review textarea, .ed-review .ed-reason { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); box-sizing: border-box; max-width: 100%; }
 .ed-thread { list-style: none; padding: 0; margin: 4px 0; }
 .ed-thread li { border-left: 3px solid var(--line); padding: 2px 10px; margin: 6px 0; }

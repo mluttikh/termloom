@@ -5,8 +5,23 @@ when they do.
 
 ## Unreleased
 
+### Fixed
+
+- **A rule left out in the Review room is really left out.** *Take them out and approve the rest* left a new or changed rule
+  of a class in the proposal, while the review said that it was taken out. If you left out a rule this way, check the class.
+- **A file moved to another module is a major change.** Its folder decides which steward approves later changes, but moving
+  only the file counted as formatting. Both modules' stewards approve it now, as they do when a term's module changes too.
+- The Review room says *draft* instead of a status's web address, names each rule, and shows rules about no single class, such
+  as *Pallet, Container and Parcel never overlap*. More statements about an existing term are no longer shown as a new term.
+- *What this change does*, on the pull request and in the Review room, says that Pallet and Container may overlap when only the
+  rule that they never overlap is removed.
+- You can't approve a proposal in the Review room when one of its files can't be read. It showed the terms in it as removed.
+
 ### Changed
 
+- **The Review room marks each major change**, and says why. It uses the same words as the pull request's summary and
+  approvals. A value that takes the place of another, such as a status or a broader term, is one change to accept or leave
+  out, and so are the members of an ordered group.
 - `termloom doctor` says so when the workflows on GitHub install an older termloom than the one you use. The website and its
   editor are built there, so they kept their old pages and pictures after an upgrade on your own computer.
 

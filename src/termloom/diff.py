@@ -39,6 +39,7 @@ class SubjectChange:
     definition: str = ""  # of an added term, in the default language
     fields: list[FieldChange] = field(default_factory=list)  # of a changed resource
     reasons: list[Reason] = field(default_factory=list)  # why it is minor or major, for approvals (routing.py)
+    about: list[str] = field(default_factory=list)  # what a rule without a subject is about: IRIs
 
     @property
     def title(self) -> str:
@@ -73,7 +74,7 @@ def compute_changes(base: LoadedProject, head: LoadedProject) -> list[SubjectCha
     finally:
         engine.forget()
     return [SubjectChange(URIRef(c["subject"]), c["kind"], c["entity"], c["label"], c["curie"], c["parents"], c["definition"],
-                          [FieldChange(**f) for f in c["fields"]], [Reason(**r) for r in c["reasons"]]) for c in answer["changes"]]
+                          [FieldChange(**f) for f in c["fields"]], [Reason(**r) for r in c["reasons"]], c.get("about", [])) for c in answer["changes"]]
 
 
 def _external_names(project: LoadedProject, paths: list) -> dict[str, str]:
@@ -105,7 +106,7 @@ def proposal_effects(base: LoadedProject, head: LoadedProject, changes: list[Sub
     try:
         return m.call("proposalEffects", {
             "before": {rel(p): t for p, t in base.texts.items()}, "after": {rel(p): t for p, t in head.texts.items()},
-            "testsBefore": tests_before, "testsAfter": tests_after, "subjects": [str(c.subject) for c in changes if c.subject],
+            "testsBefore": tests_before, "testsAfter": tests_after, "subjects": sorted({x for c in changes for x in ([str(c.subject)] if c.subject else c.about)}),
             "data": for_editor(head.config), "lang": head.config.default_language,
         })
     finally:

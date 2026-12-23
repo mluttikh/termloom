@@ -12,6 +12,7 @@ from rdflib import Literal, URIRef
 from rdflib.namespace import SKOS
 
 from termloom.diff import compute_changes, render_markdown
+from termloom.editing import settings
 from termloom.fields import BY_PROPERTY, FIELDS, SOURCE
 from termloom.fmt import file_text
 from termloom.project import load_project, load_project_at_revision
@@ -73,8 +74,9 @@ def test_one_change_has_one_name_everywhere(config):
     assert (field.name, field.many) == ("other name", "other names")
     assert [r.text for r in changes[0].reasons] == ["adds another name to Truck"]
     [entity] = node("""import { proposalChanges } from "./src/termloom/editor/reviewroom.js";
-      const [before, after] = JSON.parse(process.argv[1]);
-      console.log(JSON.stringify(proposalChanges({ "truck.ttl": before }, { "truck.ttl": after })));""", [before, path.read_text(encoding="utf-8")])
+      const [before, after, settings] = JSON.parse(process.argv[1]);
+      console.log(JSON.stringify(proposalChanges({ "vocab/fleet/truck.ttl": before }, { "vocab/fleet/truck.ttl": after }, { settings })));""",
+                    [before, path.read_text(encoding="utf-8"), settings(config, "local")])
     assert [c["text"] for c in entity["changes"]] == ['Other name (en): "HGV"']
 
     path.write_text(before, encoding="utf-8")

@@ -34,7 +34,7 @@ test("a rule about no single class is seen when it comes, goes or changes, and i
   assert.deepEqual(why(swap(RULES, "to:Load )", "to:Load to:Van )")).sort(), [
     "major fleet: adds the rule that Truck, Load and Van never overlap", "major fleet: removes the rule that Truck and Load never overlap"]);
   const [added] = changes({ [RULES]: `${files[RULES]}\n[ a owl:Class ; owl:unionOf ( to:Truck to:Load ) ] rdfs:subClassOf to:Thing .` });
-  assert.deepEqual([added.subject, added.entity, added.label], ["", "rule", "Truck or Load is a kind of Thing"]);
+  assert.deepEqual([added.subject, added.entity, added.label, added.about], ["", "rule", "Truck or Load is a kind of Thing", [`${O}Load`, `${O}Truck`]]);
   assert.deepEqual(why({ [RULES]: `${files[RULES]}\n[] a owl:Axiom ; owl:annotatedSource to:Truck .` }), ["major fleet: adds a rule termloom can't put in words (owl:Axiom)"]);
   assert.deepEqual(why({ [RULES]: `${files[RULES]}\n_:a rdfs:seeAlso _:b . _:b rdfs:seeAlso _:a .` }), ["major fleet: adds a rule termloom can't put in words"]); // each points to the other
   assert.deepEqual(changes({ [RULES]: "_:x owl:members (\n to:Truck to:Load ) ; a owl:AllDisjointClasses ." }), []); // only written differently
@@ -70,6 +70,11 @@ test("new, removed and moved things; statements about a term in another file are
   assert.deepEqual(why({ [VAN]: null }), ["major fleet: removes the term Van"]);
   assert.deepEqual(why({ [VAN]: null, "vocab/yard/van.ttl": files[VAN].replace("t:fleet", "t:yard") }), ["major fleet: moves Van out of Fleet", "major yard: moves Van (its place)"]);
   assert.deepEqual(changes({ [VAN]: null, "vocab/fleet/old/van.ttl": files[VAN] }), []); // the same, in another folder of the module
+  // Only the file goes to another module: its steward would approve later changes, so both approve this one.
+  const file = { [VAN]: null, "vocab/yard/van.ttl": files[VAN] };
+  assert.deepEqual(why(file), ["major fleet: moves Van out of Fleet", "major yard: moves Van (its place)"]);
+  assert.deepEqual(changes(file)[0].fields.map((f) => [f.name, f.old, f.new]), [["file", [VAN], ["vocab/yard/van.ttl"]]]);
+  assert.deepEqual(why({ "vocab/a/more.ttl": 't:van skos:altLabel "Minivan"@en .' }), ["minor fleet: adds another name to Van"]); // not a move
   assert.deepEqual(why({ "vocab/yard/more.ttl": 't:van skos:altLabel "Minivan"@en .' }), ["minor fleet: adds another name to Van"]);
   assert.deepEqual(changes({ "shapes/x.ttl": "t:van skos:altLabel \"x\" ." }), []); // SHACL rules are judged by file
 });

@@ -2,185 +2,111 @@
 // accept or leave out each change; the files without the changes left out; which other open proposals
 // touch the same entities; and comments per entity.
 //
-//   proposalChanges(before, after, {name, describe})   [{subject, name, kind, paths, changes: [...]}]
+//   proposalChanges(before, after, {files, settings, names})   [{id, subject, name, entity, kind, paths, changes: [...]}]
+//   unreadable(before, after)                           the files whose changes can't be shown
 //   leaveOut(before, after, changes, {prefixes, languages})   {path: Turtle or null}: the files without `changes`
-//   overlaps(entities, proposals)                       Map subject -> [proposal] that changes the same file
-//   aboutComment(iri, name, text) / threads(comments)   comments about one entity, and grouping them
+//   overlaps(entities, proposals)                       Map id -> [proposal] that changes the same file
+//   aboutComment(id, name, text) / threads(comments)   comments about one entity, and grouping them
 //   reviewBody(entities, leftOut, reasons)              the review's text on the pull request
 //   wordDiff(a, b)                                      [{op: "same" | "del" | "ins", text}]: a text change, by word
 //   proposalSummary(entities)                           "In short": what it adds, changes and removes, in words
 //   changesKey(entity)                                  a short key that changes when the entity's changes do
 //
 // Pure, without the DOM.
-import { parse, serialize, prefixesFor, compareStrings } from "./turtle.js";
-import { closureOf } from "./model.js";
-import { fieldOf, labelOf } from "./fields.js";
+import { describeChanges, exactly, shortKey, unnamedRules } from "./changes.js";
+import { Graph } from "./store.js";
+import { parse, serialize, prefixesFor } from "./turtle.js";
 
-const NS = {
-  rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#", rdfs: "http://www.w3.org/2000/01/rdf-schema#",
-  owl: "http://www.w3.org/2002/07/owl#", skos: "http://www.w3.org/2004/02/skos/core#",
-  dct: "http://purl.org/dc/terms/", adms: "http://www.w3.org/ns/adms#",
-  cmnsav: "https://www.omg.org/spec/Commons/AnnotationVocabulary/", dcat: "http://www.w3.org/ns/dcat#",
-};
-const localName = (v) => decodeURIComponent(v.split(/[/#]/).pop() || v);
+/** A file's triples, or null when there is no file. */
+const read = (text) => (text === null || text === undefined ? null : parse(text));
 
-/** A file's triples, or null when it can't be read (validate says why). */
-function read(text) {
-  if (text === null || text === undefined) return null;
-  try { return parse(text); } catch { return null; }
-}
-
-/** A blank node by what it says, so that the same rule written twice compares equal. */
-function canon(by, o, seen = new Set()) {
-  if (o.t === "iri") return `<${o.v}>`;
-  if (o.t === "lit") return JSON.stringify(o.v) + (o.lang ? `@${o.lang.toLowerCase()}` : "") + (o.dt ? `^^${o.dt}` : "");
-  if (seen.has(o.v)) return "[…]";
-  const inner = (by.get(o.v) || []).map(([, p, x]) => `${p.v} ${canon(by, x, new Set([...seen, o.v]))}`).sort();
-  return `[${inner.join("; ")}]`;
-}
-
-/** {subject: Map(key -> {p, o, triples, path})} for every IRI subject of the files. */
-function statementsOf(files) {
-  const out = new Map();
-  for (const [path, text] of Object.entries(files)) {
-    const parsed = read(text);
-    if (!parsed) continue;
-    const blank = new Map();
-    for (const t of parsed.triples) if (t[0].t === "bnode") (blank.get(t[0].v) || blank.set(t[0].v, []).get(t[0].v)).push(t);
-    for (const t of parsed.triples) {
-      if (t[0].t !== "iri") continue;
-      const key = `${t[1].v} ${canon(blank, t[2])}`;
-      const mine = out.get(t[0].v) || out.set(t[0].v, new Map()).get(t[0].v);
-      if (mine.has(key)) continue;
-      const triples = t[2].t === "bnode" ? [t, ...closureOf(parsed.triples, t[2])] : [t];
-      mine.set(key, { p: t[1].v, o: t[2], triples, path });
-    }
-  }
-  return out;
-}
-
-function pathsOf(statements) {
-  return [...new Set([...(statements?.values() || [])].map((x) => x.path))].sort(compareStrings);
+/** The files of a proposal that can't be read (`termloom validate` says why): what they say can't be shown. */
+export function unreadable(before, after) {
+  return Object.keys({ ...before, ...after }).filter((path) => [before[path], after[path]].some((text) => {
+    try { read(text); return false; } catch { return true; }
+  })).sort();
 }
 
 /**
- * What a proposal changes, entity by entity: `before` and `after` are {path: Turtle, or null for a file that
- * isn't there}, for the files it changes. `name(iri)` names an entity; `describe(triples, node)` a rule (a
- * blank node) in words. An entity is added (only after has it), removed or changed; each of its changes is
- * {id, op: "add" | "remove" | "change" | "move", field, text, from, to, removed, added (statements),
- * fixed (true: can't be left out alone)}.
+ * What a proposal changes, thing by thing, in the words and with the reasons of the pull request's summary (changes.js):
+ * `before` and `after` are {path: Turtle, or null for a file that isn't there}, for the files it changes; `files` Map
+ * path -> {triples}, the rest of the project, so that what other files say counts too. Each is {id, subject ("" for a
+ * rule about no single thing), about (what it is about: [IRI]), name, entity, kind, paths, changes}; see itemsOf in changes.js for the changes. A file
+ * outside the modules, such as SHACL rules, is major as a whole, as for the approvals (routing.py). Files that can't
+ * be read are left out: see unreadable.
  */
-export function proposalChanges(before, after, { name: nameOf = localName, describe = () => "a rule", lang: main = "en" } = {}) {
-  const A = statementsOf(before), B = statementsOf(after);
-  // Names as the proposal has them (a new or renamed entity), else as `name` gives them.
-  const labels = new Map();
-  for (const X of [A, B]) for (const [s, st] of X) for (const x of st.values()) {
-    if ((x.p === NS.skos + "prefLabel" || x.p === NS.rdfs + "label") && x.o.t === "lit" && (!labels.has(s) || x.o.lang === main)) labels.set(s, x.o.v);
+export function proposalChanges(before, after, { files = new Map(), settings, names = {} }) {
+  const bad = new Set(unreadable(before, after)), paths = Object.keys({ ...before, ...after }).filter((path) => !bad.has(path));
+  const now = new Map(files);
+  for (const path of [...paths, ...bad]) now.delete(path);
+  for (const path of paths) if (after[path] ?? null) now.set(path, read(after[path]));
+  const ours = (path) => settings.modules.some((m) => path.startsWith(`${m.path}/`));
+  const changesOf = (mine, options) => (mine.length ? describeChanges(now, Object.fromEntries(mine.map((path) => [path, before[path] ?? null])),
+    { settings: options, names, items: true }) : []);
+  const other = changesOf(paths.filter((path) => !ours(path)), { ...settings, shapes: { dirs: [] } });
+  for (const e of other) {
+    for (const c of e.changes) {
+      const path = [...c.added, ...c.removed][0]?.path || e.paths[0];
+      const shapes = (settings.shapes?.dirs || []).some((d) => path.startsWith(`${d}/`));
+      Object.assign(c, { level: "major", reasons: [{ level: "major", module: "",
+        text: shapes ? `changes the SHACL rules (${path})` : `changes ${path}, which isn't part of the vocabulary` }] });
+    }
   }
-  const name = (v) => labels.get(v) || nameOf(v);
-  const value = (x) => {
-    if (x.o.t === "lit") return `"${x.o.v}"`;
-    if (x.o.t === "iri") return x.p === NS.rdf + "type" ? localName(x.o.v) : name(x.o.v);
-    return describe(x.triples, x.o);
-  };
-  const field = (x) => (fieldOf(x.p) ? labelOf(fieldOf(x.p)) : name(x.p));
-  const lang = (x) => (x.o.t === "lit" && x.o.lang ? ` (${x.o.lang})` : "");
-  const entities = [];
-  for (const s of [...new Set([...A.keys(), ...B.keys()])].sort(compareStrings)) {
-    const a = A.get(s) || new Map(), b = B.get(s) || new Map();
-    const removed = [...a].filter(([k]) => !b.has(k)).map(([key, x]) => ({ key, ...x }));
-    const added = [...b].filter(([k]) => !a.has(k)).map(([key, x]) => ({ key, ...x }));
-    const changes = [];
-    // Old → new, for a text there is one of per language.
-    const slot = (x) => (fieldOf(x.p)?.perLanguage && x.o.t === "lit" ? `${x.p} ${x.o.lang || ""}` : null);
-    const pairs = new Map();
-    for (const [side, list] of [["removed", removed], ["added", added]]) for (const x of list) {
-      const k = slot(x);
-      if (k) (pairs.get(k) || pairs.set(k, { removed: [], added: [] }).get(k))[side].push(x);
-    }
-    const paired = new Set();
-    for (const [k, p] of pairs) {
-      if (p.removed.length !== 1 || p.added.length !== 1) continue;
-      const [r, n] = [p.removed[0], p.added[0]];
-      paired.add(r).add(n);
-      changes.push({ id: `change ${s} ${k}`, op: "change", field: field(n), lang: lang(n), from: value(r), to: value(n),
-        text: `${field(n)}${lang(n)}: ${value(r)} → ${value(n)}`, removed: [r], added: [n] });
-    }
-    for (const r of removed) if (!paired.has(r)) changes.push({ id: `remove ${s} ${r.key}`, op: "remove", field: field(r), lang: lang(r),
-      to: value(r), text: `${field(r)}${lang(r)}: ${value(r)}`, removed: [r], added: [] });
-    for (const n of added) if (!paired.has(n)) changes.push({ id: `add ${s} ${n.key}`, op: "add", field: field(n), lang: lang(n),
-      to: value(n), text: `${field(n)}${lang(n)}: ${value(n)}`, removed: [], added: [n] });
-    const was = pathsOf(a), is = pathsOf(b);
-    if (a.size && b.size && was.join() !== is.join()) {
-      changes.push({ id: `move ${s}`, op: "move", field: "File", text: `Moved from ${was.join(", ")} to ${is.join(", ")}`,
-        removed: [], added: [], fixed: true });
-    }
-    if (!changes.length) continue;
-    if (!a.size || !b.size) { // a new or removed entity is one change, with everything it says
-      const all = [...changes];
-      changes.length = 0;
-      const verb = a.size ? "Removed" : "Added";
-      changes.push({ id: `${verb.toLowerCase()} ${s}`, op: a.size ? "remove" : "add", field: "Entity",
-        text: `${verb}, with ${all.filter((c) => c.field !== "Type").map((c) => c.text).join("; ") || "nothing else"}`,
-        removed: all.flatMap((c) => c.removed), added: all.flatMap((c) => c.added) });
-    }
-    for (const c of changes) if ([...c.removed, ...c.added].some((x) => fieldOf(x.p)?.told)) c.told = true;
-    const ORDER = { change: 0, add: 1, remove: 2, move: 3 };
-    changes.sort((x, y) => ORDER[x.op] - ORDER[y.op] || compareStrings(x.text, y.text));
-    entities.push({ subject: s, name: name(s), kind: !a.size ? "added" : !b.size ? "removed" : "changed", paths: is.length ? is : was, changes });
-  }
-  return entities;
+  return [...changesOf(paths.filter(ours), settings), ...other].map((e) => ({ id: e.id, subject: e.subject, about: e.about || [e.subject], name: e.label, entity: e.entity, kind: e.kind, paths: e.paths, changes: e.changes }));
 }
 
 /**
- * The files of the proposal without `changes` (from proposalChanges): what they add taken out, what they
- * remove put back (into the file the entity is in now, else the one it was in). Returns {path: Turtle, or
- * null to delete the file} for the files that change, written as termloom fmt writes them.
+ * The files of the proposal without `changes` (from proposalChanges): what they add taken out of every file that says it,
+ * what they remove put back (into the file it was in when the entity is still there, else the one the entity is in now).
+ * Statements are found by what they say: a rule has no name to find it by. Returns {path: Turtle, or null to delete the
+ * file} for the files that change, written as termloom fmt writes them.
  */
 export function leaveOut(before, after, changes, { prefixes = {}, languages = [] } = {}) {
-  const files = new Map();
-  const file = (path) => { // as the proposal has it; a file it deletes starts empty, with its old prefixes
-    if (!files.has(path)) {
-      const now = read(after[path] ?? null), was = read(before[path] ?? null);
-      files.set(path, { prefixes: (now || was || {}).prefixes || {}, triples: [...(now ? now.triples : [])], changed: false });
-    }
-    return files.get(path);
-  };
-  const key = (t) => `${t[0].t}:${t[0].v} ${t[1].v} ${t[2].t}:${t[2].v}:${t[2].lang || ""}:${t[2].dt || ""}`;
-  const now = new Map(); // subject -> the files it is in, after
-  for (const [path, text] of Object.entries(after)) for (const t of read(text)?.triples || []) {
-    if (t[0].t === "iri") (now.get(t[0].v) || now.set(t[0].v, new Set()).get(t[0].v)).add(path);
+  const bad = new Set(unreadable(before, after)), files = new Map();
+  for (const path of Object.keys({ ...before, ...after })) {
+    if (bad.has(path)) continue;
+    const now = read(after[path]), was = read(before[path]); // a file it deletes starts empty, with its old prefixes
+    files.set(path, { prefixes: (now || was || {}).prefixes || {}, triples: now ? now.triples : [], changed: false });
   }
-  for (const c of changes) {
-    for (const x of c.added) {
-      const f = file(x.path);
-      const drop = new Set(x.triples.map(key));
-      f.triples = f.triples.filter((t) => !drop.has(key(t)));
+  const about = (f, s) => f.triples.some((t) => t[0].t === "iri" && t[0].v === s);
+  for (const x of changes.flatMap((c) => c.added)) {
+    for (const [path, f] of files) {
+      if (x.s ? !about(f, x.s) : path !== x.path) continue;
+      const g = new Graph(f.triples), drop = new Set();
+      const gone = x.s ? f.triples.filter((t) => t[0].t === "iri" && t[0].v === x.s && t[1].v === x.p && exactly(g, t[2]) === x.key)
+        : unnamedRules(g, f.triples).filter((r) => exactly(g, r) === x.key).flatMap((r) => g.about(r));
+      for (const todo = [...gone]; todo.length;) {
+        const t = todo.pop();
+        if (drop.has(t)) continue;
+        drop.add(t);
+        if (t[2].t === "bnode") todo.push(...g.about(t[2]));
+      }
+      if (!drop.size) continue;
+      f.triples = f.triples.filter((t) => !drop.has(t));
       f.changed = true;
     }
-    for (const x of c.removed) {
-      const s = x.triples[0][0].v;
-      const target = [...(now.get(s) || [])].sort(compareStrings)[0] || x.path;
-      const f = file(target);
-      f.triples.push(...x.triples);
-      f.changed = true;
-    }
+  }
+  const now = new Map(Object.entries(after).filter(([path, text]) => files.has(path) && text).map(([path, text]) => [path, { triples: read(text).triples }]));
+  for (const x of changes.flatMap((c) => c.removed)) {
+    const path = !x.s || (now.has(x.path) && about(now.get(x.path), x.s)) ? x.path : [...now].find(([, f]) => about(f, x.s))?.[0] || x.path;
+    const f = files.get(path);
+    f.triples = [...f.triples, ...x.triples];
+    f.changed = true;
   }
   const out = {};
   for (const [path, f] of files) {
-    if (!f.changed) continue;
-    out[path] = f.triples.length ? serialize(f.triples, prefixesFor(prefixes, f.prefixes), languages) : null;
+    if (f.changed) out[path] = f.triples.length ? serialize(f.triples, prefixesFor(prefixes, f.prefixes), languages) : null;
   }
   return out;
 }
 
-/** The other open proposals that change a file an entity of this one is in: Map subject -> [proposal]. A
+/** The other open proposals that change a file an entity of this one is in: Map the entity's id -> [proposal]. A
  * proposal is {number, title, url, files: [path]}. */
 export function overlaps(entities, proposals) {
   const out = new Map();
   for (const e of entities) {
     const found = proposals.filter((p) => p.files.some((f) => e.paths.includes(f)));
-    if (found.length) out.set(e.subject, found);
+    if (found.length) out.set(e.id, found);
   }
   return out;
 }
@@ -188,11 +114,11 @@ export function overlaps(entities, proposals) {
 const ABOUT = /<!-- termloom:about (\S+) -->/;
 
 /** A comment about one entity of the proposal: the Review room shows it with that entity. */
-export function aboutComment(iri, name, text) {
-  return `**About ${name}**\n\n${text.trim()}\n\n<!-- termloom:about ${iri} -->`;
+export function aboutComment(id, name, text) {
+  return `**About ${name}**\n\n${text.trim()}\n\n<!-- termloom:about ${id} -->`;
 }
 
-/** Comments ({body, ...}) by what they are about: {about: Map iri -> [comment], general: [comment]}, each
+/** Comments ({body, ...}) by what they are about: {about: Map id -> [comment], general: [comment]}, each
  * with `text`, the body without the heading and the marker. */
 export function threads(comments) {
   const about = new Map(), general = [];
@@ -214,7 +140,7 @@ export function reviewBody(entities, leftOut, reasons = {}, { committed = false 
   const lines = [`Reviewed in termloom's Review room: ${n(all.length - out.length)} accepted${out.length ? `, ${n(out.length)} left out` : ""}.`];
   if (out.length) {
     lines.push("", committed ? "Left out (taken out of this proposal):" : "Please leave out:", "");
-    for (const { e, c } of out) lines.push(`- **${e.name}**: ${c.text}${reasons[c.id] ? ` (${reasons[c.id].trim()})` : ""}`);
+    for (const { e, c } of out) lines.push(`- **${e.name}**: ${c.text.replace(/^(Adds|Removes) this /, (_, v) => `${v.toLowerCase()} this `)}${reasons[c.id] ? ` (${reasons[c.id].trim()})` : ""}`);
   }
   return lines.join("\n");
 }
@@ -247,11 +173,13 @@ const listWords = (xs) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).joi
 /** "In short", from the changes themselves (so it can't say what they don't): what the proposal adds, changes
  * (which fields of which) and removes. */
 export function proposalSummary(entities) {
-  const added = entities.filter((e) => e.kind === "added").map((e) => e.name);
-  const removed = entities.filter((e) => e.kind === "removed").map((e) => e.name);
+  const twice = (e) => entities.some((x) => x !== e && x.name === e.name && x.entity !== e.entity); // a term and its class
+  const called = (e) => (e.entity === "rule" ? (e.name.startsWith("a rule") ? e.name : `the rule that ${e.name}`) : twice(e) ? `${e.name} (${e.entity})` : e.name);
+  const added = entities.filter((e) => e.kind === "added").map(called);
+  const removed = entities.filter((e) => e.kind === "removed").map(called);
   const changed = entities.filter((e) => e.kind === "changed").map((e) => {
-    const fields = [...new Set(e.changes.map((c) => (c.op === "move" ? "its file" : String(c.field || "").toLowerCase())).filter(Boolean))];
-    return `${listWords(fields.slice(0, 3))}${fields.length > 3 ? ` and ${fields.length - 3} more` : ""} of ${e.name}`;
+    const fields = [...new Set(e.changes.map((c) => c.name).filter(Boolean))];
+    return `${listWords(fields.slice(0, 3))}${fields.length > 3 ? ` and ${fields.length - 3} more` : ""} of ${called(e)}`;
   });
   const parts = [];
   const some = (list, n = 4) => `${listWords(list.slice(0, n))}${list.length > n ? ` and ${list.length - n} more` : ""}`;
@@ -265,8 +193,5 @@ export function proposalSummary(entities) {
 
 /** A short key of an entity's changes: a reviewer's "Viewed" holds until it changes. */
 export function changesKey(entity) {
-  const text = entity.changes.map((c) => c.id + "\u0000" + c.text).join("\u0001");
-  let h = 5381;
-  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
-  return h.toString(36);
+  return shortKey(entity.changes.map((c) => [c.id, c.text, ...(c.details || [])].join("\u0000")).join("\u0001"));
 }

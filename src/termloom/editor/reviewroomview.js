@@ -9,9 +9,9 @@ import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
 import { entity, pageHtml } from "./page.js";
 import { aboutComment, changesKey, leaveOut, overlaps, proposalChanges, proposalSummary, reviewBody, threads,
-  wordDiff } from "./reviewroom.js";
+  unreadable, wordDiff } from "./reviewroom.js";
 import { E } from "./shared.js";
-import { Graph } from "./store.js";
+import { parse } from "./turtle.js";
 import { $, day, failed, h, plainError, toast } from "./ui.js";
 import { inboxChanged } from "./workspaceview.js";
 
@@ -51,7 +51,7 @@ const VIEWED_KEY = "termloom.editor.viewed";
 
 /** A change's text, with a changed text marked by word: struck out what goes, underlined what comes. */
 function changeText(c) {
-  if (c.op !== "change" || typeof c.from !== "string" || typeof c.to !== "string") return c.text;
+  if (c.op !== "change" || typeof c.from !== "string" || typeof c.to !== "string" || !c.from.startsWith('"')) return c.text;
   const head = c.text.endsWith(`${c.from} → ${c.to}`) ? c.text.slice(0, c.text.length - `${c.from} → ${c.to}`.length) : null;
   if (head === null) return c.text;
   return [head, h("span", { class: "ed-diff" }, wordDiff(c.from, c.to).map((x) => (x.op === "same" ? x.text
@@ -79,11 +79,16 @@ function reviewQueue(list, n) {
       h("small", { class: "muted" }, `#${o.number} · @${o.author} · ${E.plural(age(o.created), "day")}${o.draft ? " · draft" : ""}`))))));
 }
 
-/** A rule (a blank node) in words, for the list of changes. */
-function ruleWords(triples, node) {
-  const g = new Graph();
-  for (const t of triples) g.add(t);
-  return E.O.describe(node, (v) => E.O.name(v), g);
+/** What the proposal changes, beside the rest of the published vocabulary. */
+function changesOf(p) {
+  const files = new Map();
+  for (const [path, text] of E.snapshotFiles) {
+    if (path in p.before || path in p.after) continue;
+    const open = E.V.files.get(path); // parsed already, unless it was edited here since
+    try { files.set(path, open?.text === text ? open : parse(text)); } catch { /* the checks say so */ }
+  }
+  const names = Object.fromEntries([...(E.O.external || [])].map(([v, x]) => [v, x.label]));
+  return proposalChanges(p.before, p.after, { files, settings: E.S, names });
 }
 
 export async function renderReviewRoom(n) {
@@ -97,7 +102,8 @@ export async function renderReviewRoom(n) {
     return;
   }
   if (E.lastHash !== at) return;
-  const entities = proposalChanges(p.before, p.after, { name: (v) => E.O.name(v), describe: ruleWords, lang: E.S.defaultLanguage });
+  const entities = changesOf(p), unread = unreadable(p.before, p.after);
+  const partial = p.missing > 0 || unread.length > 0; // nobody approves what isn't shown
   const same = overlaps(entities, others.filter((o) => o.number !== n));
   const talk = threads(p.comments);
   const leftOut = new Set(), reasons = {};
@@ -157,9 +163,11 @@ export async function renderReviewRoom(n) {
   const changeRow = (e, c) => {
     const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${c.text}`, hidden: true,
       oninput: () => { reasons[c.id] = reason.value; } });
-    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, changeText(c)),
-      c.told ? [" ", h("span", { class: "ed-tag ai", title: "A usage rule: a major change, in any language. The module's steward approves it." }, "changes what AI assistants are told")] : null);
-    if (c.fixed) { row.append(h("small", { class: "muted" }, " (goes with the other changes)")); return row; }
+    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, changeText(c),
+      c.details?.length ? h("ul", { class: "ed-change-details" }, c.details.map((x) => h("li", {}, x))) : null),
+      c.level === "major" ? h("span", { class: "badge major", title: `${c.reasons.map((r) => `It ${r.text}.`).join(" ")} A major change: a steward approves it.` }, "major") : null,
+      c.told ? h("span", { class: "ed-tag ai", title: "A usage rule: a major change, in any language." }, "changes what AI assistants are told") : null);
+    if (c.fixed) { row.append(h("small", { class: "muted" }, " (can't be left out on its own)")); return row; }
     const keep = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "true" }, "Accept");
     const drop = h("button", { type: "button", class: "ed-btn small", "aria-pressed": "false" }, "Leave out");
     const set = (out) => {
@@ -210,10 +218,10 @@ export async function renderReviewRoom(n) {
       if (k && canPush) buttons.push(btn(`Take ${E.plural(k, "change")} out`, true, () => finishWith("COMMENT", true)));
       buttons.push(btn("Comment only", !k, () => finishWith("COMMENT", false)));
     } else {
-      if (p.missing) buttons.push(h("p", { class: "muted small" }, "You can't approve it here, as part of it isn't shown. ", h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Review it on GitHub"), "."));
-      if (!k && !p.missing) buttons.push(btn("Approve", true, () => finishWith("APPROVE", false)));
-      if (k && canPush && !p.missing) buttons.push(btn("Take them out and approve the rest", true, () => finishWith("APPROVE", true), "One commit on the proposal leaves these changes out; then you approve it."));
-      if (k) buttons.push(btn("Ask for these changes", !canPush || p.missing > 0, () => finishWith("REQUEST_CHANGES", false), "The author is asked to leave them out."));
+      if (partial) buttons.push(h("p", { class: "muted small" }, "You can't approve it here, as part of it isn't shown. ", h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Review it on GitHub"), "."));
+      if (!k && !partial) buttons.push(btn("Approve", true, () => finishWith("APPROVE", false)));
+      if (k && canPush && !partial) buttons.push(btn("Take them out and approve the rest", true, () => finishWith("APPROVE", true), "One commit on the proposal leaves these changes out; then you approve it."));
+      if (k) buttons.push(btn("Ask for these changes", !canPush || partial, () => finishWith("REQUEST_CHANGES", false), "The author is asked to leave them out."));
       buttons.push(btn("Comment only", false, () => finishWith("COMMENT", false)));
     }
     finish.replaceChildren(...buttons);
@@ -229,16 +237,19 @@ export async function renderReviewRoom(n) {
   const unseen = [
     p.missing ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
       `GitHub gave only part of this proposal's files: ${E.plural(p.missing, "changed file")} ${p.missing === 1 ? "is" : "are"} missing below.`) : null,
+    unread.length ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
+      `${unread.join(", ")} can't be read: the checks on the pull request say why.`) : null,
     p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
       `${p.others.slice(0, 8).join(", ")}${p.others.length > 8 ? ` and ${p.others.length - 8} more` : ""}. `,
       h("a", { href: `${p.url}/files`, target: "_blank", rel: "noopener" }, "See them on GitHub")) : null].filter(Boolean);
   const short = proposalSummary(entities);
+  const every = entities.flatMap((e) => e.changes), major = every.filter((c) => c.level === "major").length;
   // Each entity: Viewed, kept in this browser until its changes change; and its page as it would be.
   const viewed = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
-  const viewKey = (e) => `${E.S.github?.repo || ""}#${n}|${e.subject}`;
+  const viewKey = (e) => `${E.S.github?.repo || ""}#${n}|${e.id}`;
   let afterModel = null;
   const previewOf = (e) => {
-    if (e.kind === "removed") return "";
+    if (e.kind === "removed" || !e.subject) return "";
     const box = h("div", { class: "ed-page ed-review-preview" });
     return h("details", { class: "ed-review-preview-box", ontoggle: (ev) => {
       if (!ev.target.open || box.childElementCount) return;
@@ -274,12 +285,12 @@ export async function renderReviewRoom(n) {
   const entitySection = (e) => {
     const section = h("section", { class: `ed-review-entity ${e.kind}` });
     section.append(
-      h("h3", {}, link(e.subject, e.name), h("span", { class: `badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.paths.join(", ")}`), ...viewedBox(e, section)),
-      same.has(e.subject) ? h("p", { class: "ed-overlap" }, "Also changed in ", ...same.get(e.subject).flatMap((o, i) => [i ? ", " : "", h("a", { href: `#review=${o.number}` }, `#${o.number} ${o.title}`)]),
+      h("h3", {}, e.subject ? link(e.subject, e.name) : e.name, h("span", { class: `badge ${e.kind}` }, e.kind), h("small", { class: "muted" }, ` ${e.entity} · ${e.paths.join(", ")}`), ...viewedBox(e, section)),
+      same.has(e.id) ? h("p", { class: "ed-overlap" }, "Also changed in ", ...same.get(e.id).flatMap((o, i) => [i ? ", " : "", h("a", { href: `#review=${o.number}` }, `#${o.number} ${o.title}`)]),
         ": whichever is accepted second may need to be brought up to date.") : "",
       h("ul", { class: "ed-rv-changes" }, e.changes.map((c) => changeRow(e, c))),
       previewOf(e),
-      thread(e.subject, e.name));
+      thread(e.id, e.name));
     return section;
   };
   const reviewed = p.reviews.filter((r) => r.state !== "COMMENTED" || r.body);
@@ -292,6 +303,8 @@ export async function renderReviewRoom(n) {
     ...unseen,
     short ? h("p", { class: "ed-review-short" }, h("strong", {}, "In short: "), short.replace(/^It /, "it "),
       h("span", { class: "muted small" }, " Said from the changes below.")) : "",
+    major ? h("p", { class: "ed-review-major" }, h("span", { class: "badge major" }, "major"),
+      ` ${major === every.length ? (major === 1 ? "The change below is major" : `All ${major} changes below are major`) : `${major} of the ${every.length} changes below ${major === 1 ? "is" : "are"} major`}: the meaning, the structure or what AI assistants are told changes. The checks on the pull request say who approves.`) : "",
     p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",
     reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
     effects,
@@ -312,7 +325,7 @@ export async function renderReviewRoom(n) {
     let found;
     try {
       found = proposalEffects({ before: { ...project, ...p.before }, after: { ...project, ...p.after },
-        testsBefore: E.testCards, testsAfter: E.testCards, subjects: entities.map((e) => e.subject) });
+        testsBefore: E.testCards, testsAfter: E.testCards, subjects: [...new Set(entities.flatMap((e) => e.about))] });
     } catch { return; }
     const items = [
       ...found.tests.map((t) => ({ sign: t.outcome === "holds" ? "+" : "!", text: `Test: ${t.text} ${t.before ? `(${t.before} → ${t.outcome})` : `(${t.outcome})`}` })),

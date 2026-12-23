@@ -253,8 +253,11 @@ JavaScript ([decision 8](decisions.md#8-new-rules-are-written-in-javascript-only
 `src/termloom/editor/changes.js` compares two versions of a project, statement by statement, and says for each term, class,
 group or rule what changed, in words, and why that is minor or major. The pull request's summary, the approvals, the release
 notes and a proposal's preview all read its answer (`diff.py` asks for it). It compares what the files say, never the words:
-a rule that reads the same can still have changed. A field says whether its change is minor in `fields.js`. The Review room
-still compares by itself (`reviewroom.js`).
+a rule that reads the same can still have changed. A field says whether its change is minor in `fields.js`.
+
+The Review room (`reviewroom.js`) asks for the same, with `items`: what a reviewer can accept or leave out on its own, each
+with the statements it takes away and adds and its own reasons. *Leave out* finds those statements in the proposal's files by
+all they say, as a rule has no name to find it by.
 
 ### One page
 

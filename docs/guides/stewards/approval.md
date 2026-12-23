@@ -7,7 +7,7 @@ what it changes:
 |---|---|
 | another name, an example, a scope note or other note | a name or definition in the main language |
 | an expert to ask about a term | a [usage rule](usage-rules.md), in any language: it changes what AI assistants are told |
-| a related term, a mapping, a link, a source | moving a term or class (its broader terms or classes) |
+| a related term, a mapping, a link, a source | moving a term or class (its broader terms or classes, or to another module) |
 | a name or definition in another language, also when it goes | rules and other statements about classes and properties, such as classes that never overlap |
 | a new draft term or individual, a new group | a new class or property, or an approved term |
 | competency questions and test cards, saved views, review campaigns | a status (approving, deprecating, withdrawing, or back to draft) |

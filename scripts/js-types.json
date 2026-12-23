@@ -129,11 +129,6 @@
  "relationships.js": {
   "TS2554": 1
  },
- "reviewroom.js": {
-  "TS2339 told": 1,
-  "TS2538": 1,
-  "TS2554": 1
- },
  "settingsview.js": {
   "TS2339 termloomTheme": 4
  },

@@ -13,9 +13,13 @@ It needs the editor on GitHub; on your own computer, `termloom diff` lists what 
 
 - **What it does**: the test cards whose outcome changes, and what the reasoner concludes differently
   about the classes and individuals it changes, as the checks comment on the pull request says.
-- **What it changes**: every term, class or individual it adds, changes or removes, one change per line:
+- **What it changes**: every term, class, individual or group it adds, changes or removes, one change per line:
   `Definition (en): "old" → "new"`, `+ Other name (en): "dolly"`, `− Related term: Container`. A new or
-  removed entity is one change.
+  removed entity is one change, with all it says; so are the members of an ordered group. A rule about no single
+  class, such as *Pallet, Container and Parcel never overlap*, is listed by itself.
+- **Major**: each change that changes the meaning, the structure or what AI assistants are told is marked *Major*. Point
+  at the mark to see why. These are the same words and the same rules as under *Who reviews this* on the pull request (see
+  [Approve major changes](approval.md)), which also says who approves.
 - **Also changed in**: another open proposal changes the same file. Whichever is accepted second may
   need to be brought up to date.
 - **Comments per term**: a question about one term stays with that term. On GitHub it is an ordinary
@@ -43,7 +47,7 @@ the one you are reviewing on the right, so the next one is a click away. And:
 
 When the proposal changes files this page doesn't show, such as the settings, it lists them, with a link to
 GitHub. When GitHub doesn't give all of a very large proposal's files (it stops at 3,000), the page says how
-many are missing, and you can't approve it here: review it on GitHub.
+many are missing, and you can't approve it here: review it on GitHub. The same goes for a file that can't be read.
 
 ## Deciding
 
