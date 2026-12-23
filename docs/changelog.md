@@ -3,7 +3,16 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.12.1 (2026-12-23)
+
+Approvals now see every change of a rule. Until now a rule about no single class, such as *Pallet, Container and Parcel
+never overlap*, could be added or removed without the steward's approval: the pull request said that only the formatting
+changed. If stewards approve major changes in your project and it has classes with rules, upgrade.
+
+A new name no longer asks the stewards of other modules whose rules only mention it.
+
+Upgrading from 0.12.0: a project whose workflows say `termloom~=0.12.0` gets this version by itself. From 0.11 or earlier,
+see [0.12.0](https://mluttikh.github.io/termloom/changelog/#0120-2026-12-23).
 
 ### Fixed
 
