@@ -544,7 +544,7 @@ class LocalEditor:
                            prompt=prompt_of(u["task"]), source="termloom edit", accepted_by=by, date=today())
                 if r.holds(g):
                     records.setdefault(path, []).append(r)
-        for path, text in files_for(self.cfg, records).items():
+        for path, text in files_for(self.cfg, records, texts={p: t for p, t in plan if t is not None}).items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
 

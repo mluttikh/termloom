@@ -10,7 +10,7 @@ import { Vocabulary } from "./model.js";
 import { entity, pageHtml } from "./page.js";
 import { slowWay } from "./paletteview.js";
 import { E } from "./shared.js";
-import { markDirty, termActions } from "./termview.js";
+import { markDirty, oldNameBox, savedForm, termActions } from "./termview.js";
 import { $, clone, failed, h, icon, notice, toast } from "./ui.js";
 import { chips, exampleList, usageRules } from "./widgets.js";
 
@@ -71,7 +71,7 @@ export function renderPage(v) {
 /** The parts of a term's page that a pencil edits in place: where it is on the page, its name, and its fields. */
 const PAGE_PARTS = [
   { at: ".card-top", name: "the name and definition", fields: (form, lang) => [
-    inlineText(form, "labels", lang, "Name"), inlineText(form, "definitions", lang, "Definition", { long: true }),
+    inlineText(form, "labels", lang, "Name"), oldNameBox(), inlineText(form, "definitions", lang, "Definition", { long: true }),
     h("div", { class: "ed-field" }, h("span", {}, "Other names"), chips(form, lang, false))] },
   { at: "section.usage", name: "how to use it", fields: (form, lang) => [
     inlineText(form, "scopeNotes", lang, "Scope", { long: true, rows: 2 }),
@@ -134,7 +134,7 @@ async function editPart(v, part, el) {
 /** Saves the part edited in place (editPart): the checks first, then only the term's file. */
 async function saveInline(problemsEl, back) {
   if (!E.editor || !E.editor.inline || E.editor.saving) return;
-  const { form } = E.editor;
+  const form = savedForm();
   if (!E.editor.dirty) { toast("Nothing to save: nothing was changed."); return back(); }
   const errors = E.V.check(form, E.editor.id).filter((p) => p.level === "error");
   problemsEl.replaceChildren(...errors.map((p) => h("li", { class: "error" }, p.message)));

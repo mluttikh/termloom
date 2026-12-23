@@ -63,6 +63,12 @@ always shown. Pick a module in the sidebar to see its stage and what it still ne
 **The top says what you are editing.** Beside the name is the term's status, such as *Approved*, as on the
 website, and whether it has changes that aren't published yet. The definition comes right after the name.
 
+**A new name keeps the old one.** When you change a term's name, a box under it says *Keep "Pallet" as
+another name*, so that people who search for the old name still find the term. Clear it when the old name
+was wrong. This is for the name in the default language, and the same happens when you edit the name on the
+term's page. In a module's table, which has its own *Other names* column, the old name goes unless you add it
+there; the row says so.
+
 **The essentials are open, the rest folded.** *Name and definition*, *Connections* and *Status* are
 open. The other sections show one line that says what they hold, such as *Codes · 1 code* or *Other
 languages · nl · fr missing*; click one to open it. A section you open stays open next time (kept in

@@ -5,8 +5,19 @@ when they do.
 
 ## Unreleased
 
+### Changed
+
+- **A new name keeps the old one, whichever way you rename.** Suggestions and *Find and replace* already kept a term's old
+  name as another name; the editor's form and the page's *Edit* did not. They now have a box, *Keep "Pallet" as another
+  name*, that you can clear. A spreadsheet and a module's table list the other names themselves, so there the old name still
+  goes unless you add it, and the import summary (`termloom import-sheet --dry-run` too) and the table's row now say so.
+
 ### Fixed
 
+- **A record of AI text is no longer lost when another definition changes.** When a term has several definitions and AI
+  text replaced one, the provenance records of the others in that language were removed too.
+- ***Find and replace* no longer adds the old name when only upper and lower case changed,** or when it was already a
+  search-only name.
 - **An accepted suggestion no longer deletes a second definition.** When a term has more than one definition in the main
   language, a new definition from an issue form, an AI draft or an AI assistant (`propose_change`) replaced all of them,
   and the pull request showed only one. It now replaces the one in the issue's *Current definition* field, or the first

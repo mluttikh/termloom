@@ -63,6 +63,21 @@ def test_records_are_kept_as_yaml_and_a_new_text_replaces_the_old_record(config)
     assert [(r.field, r.text) for r in prov._parse(again)] == [("definition", "second"), ("synonym", "lorry")]
 
 
+def test_a_new_definition_keeps_the_record_of_a_definition_that_stays(config):
+    """A term may have several definitions: only the record of the one that was replaced goes."""
+    ttl = config.root / "vocab" / "fleet" / "van.ttl"
+    for path, text in prov.files_for(config, {ttl: [record(text="stays")]}).items():
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+    van = "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n<%svan> skos:definition %s ."
+    now = {ttl: van % (T, '"stays"@en, "new"@en')}
+    [text] = prov.files_for(config, {ttl: [record(text="new")]}, texts=now).values()
+    assert [r.text for r in prov._parse(text)] == ["stays", "new"]
+    now = {ttl: van % (T, '"new"@en')}
+    [text] = prov.files_for(config, {ttl: [record(text="new")]}, texts=now).values()
+    assert [r.text for r in prov._parse(text)] == ["new"]
+
+
 def test_a_rename_keeps_the_old_name_as_a_synonym_but_it_isnt_new_text():
     before, after = Graph(), Graph()
     before.add((VAN, SKOS.prefLabel, Literal("Van", lang="en")))

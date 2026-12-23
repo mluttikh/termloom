@@ -231,6 +231,16 @@ def journey(run: Run) -> None:
     tree = gh.trees[gh.commits[gh.refs[branch]]["tree"]]
     assert any(b"takes part in moving goods" in gh.blobs[tree[path]] for path in tree if path.endswith(".ttl"))
 
+    run.go("term=parcel&edit")  # renamed: the old name stays as another name, unless the box is cleared
+    assert not page.locator(".ed-old-name").is_visible(), "the box is there before the name is changed"
+    page.locator(".ed-form [name=labels-en]").fill("Small parcel")
+    run.expect(".ed-old-name", "Keep “Parcel” as another name")
+    run.seen("renaming")
+    page.get_by_role("button", name="Save", exact=True).click()
+    run.expect("#ed-toast", 'Saved "Small parcel".')
+    parcel = gh.blobs[gh.trees[gh.commits[gh.refs[branch]]["tree"]]["vocab/shipping/parcel.ttl"]]
+    assert b'skos:prefLabel "Small parcel"@en' in parcel and b'"Parcel"@en' in parcel, parcel.decode()
+
     page.locator("#ed-changes").click()
     run.expect("dialog[open]")
     run.seen("your changes")

@@ -789,7 +789,11 @@ export function planImport(V, table, moduleId = "") {
         const word = FIELD_WORDS[base] + (l ? ` (${l})` : "");
         if (!words.includes(word)) words.push(word);
       }
-      plan.items.push({ label: name, id: r.id, isNew: false, fields: words });
+      // The sheet lists the other names itself, so a rename doesn't add the old one: say that it goes.
+      const was = current.label.toLowerCase();
+      const finds = [r.label ?? current.label, ...items(r.synonyms ?? current.synonyms ?? ""), ...items(r.search_names ?? current.search_names ?? "")];
+      const oldName = current.label && !finds.some((x) => x.toLowerCase() === was) ? current.label : "";
+      plan.items.push({ label: name, id: r.id, isNew: false, fields: words, oldName });
     }
   }
 
@@ -900,5 +904,6 @@ export function planImport(V, table, moduleId = "") {
 
 /** A sentence for one item of the plan. */
 export function sentence(item) {
-  return item.isNew ? `New term: ${item.label} (${item.id})` : `${item.label}: ${item.fields.join(", ")} changed`;
+  return item.isNew ? `New term: ${item.label} (${item.id})` : `${item.label}: ${item.fields.join(", ")} changed`
+    + (item.oldName ? `. The name "${item.oldName}" goes; to keep it as another name, add it to 'synonyms'` : "");
 }

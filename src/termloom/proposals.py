@@ -200,7 +200,7 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     records = records_for_plan(project, plan.files, task="proposal", model=model or "an AI assistant", prompt=prompt_of("proposal"),
                                source="termloom mcp", date=today())
     texts_at_base = dict(_record_files_at(top, base, config, records).items())
-    plan = type(plan)({**plan.files, **files_for(config, records, texts_at_base)}, plan.title, plan.details)
+    plan = type(plan)({**plan.files, **files_for(config, records, texts_at_base, plan.files)}, plan.title, plan.details)
 
     # The branch: proposal/<what it does>, -2, -3 ... when taken; never a protected one.
     taken = set(_git(top, "for-each-ref", "--format=%(refname:short)", "refs/heads/").split())

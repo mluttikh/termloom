@@ -299,3 +299,24 @@ test("several names, definitions or scope notes in a language: all on the form, 
   // A form from before replacements were a list still saves.
   assert.match(V.write(V.applyForm(file.triples, { ...form, replacedBy: BASE + "batch-picking" }), file.prefixes), /isReplacedBy t:batch-picking \.\n$/);
 });
+
+test("a rename keeps the old name as another name, unless told not to or it is there already", () => {
+  const V = new Vocabulary(settings, { "vocab/fleet/truck.ttl": term("truck", "Truck") });
+  const iriOf = BASE + "truck";
+  const before = V.toForm(iriOf, V.files.get("vocab/fleet/truck.ttl").triples, "fleet");
+  const names = (change, opts) => {
+    const form = structuredClone(before);
+    change(form);
+    const saved = V.renamed(form, before, opts);
+    return [V.oldName(form, before), saved.labels.en, saved.synonyms.en || []];
+  };
+  assert.deepEqual(names((f) => { f.labels.en = "Heavy truck"; }), ["Truck", "Heavy truck", ["Truck"]]);
+  assert.deepEqual(names((f) => { f.labels.en = "Heavy truck"; }, { keepOldName: false }), ["Truck", "Heavy truck", []]);
+  assert.deepEqual(names((f) => { f.labels.en = "TRUCK"; }), ["", "TRUCK", []]);
+  assert.deepEqual(names((f) => { f.labels.en = " "; }), ["", " ", []]); // no name: the checks say so
+  assert.deepEqual(names((f) => { f.labels.en = "Lorry"; f.synonyms.en = ["lorry", "HGV"]; }), ["Truck", "Lorry", ["HGV", "Truck"]]);
+  assert.deepEqual(names((f) => { f.labels.en = "Lorry"; f.synonyms.en = ["truck"]; }), ["", "Lorry", ["truck"]]);
+  assert.deepEqual(names((f) => { f.labels.en = "Lorry"; f.searchNames.en = ["Truck"]; }), ["", "Lorry", []]); // a misspelling, say
+  assert.deepEqual(names((f) => { f.definitions.en = "New."; }), ["", "Truck", []]);
+  assert.deepEqual(before.synonyms, {}); // the form itself is left as it is
+});

@@ -677,6 +677,27 @@ export class Vocabulary {
     };
   }
 
+  /** The name in the main language that `form` replaces and that no longer finds the term, or "": the old name, unless
+   * the form still has it (as another name, a search-only name) or only its upper and lower case changed. */
+  oldName(form, before) {
+    const lang = this.s.defaultLanguage;
+    const was = ((before && before.labels[lang]) || "").trim();
+    const now = (form.labels[lang] || "").trim();
+    const has = [now, ...(form.extra?.labels?.[lang] || []), ...(form.synonyms[lang] || []), ...(form.searchNames?.[lang] || [])];
+    return was && now && !has.some((x) => x.trim().toLowerCase() === was.toLowerCase()) ? was : "";
+  }
+
+  /** `form` as it is saved. After a rename the old name becomes another name (unless `keepOldName` is false), so
+   * that people still find the term, and the new name is no longer another name: as suggestions.py does. */
+  renamed(form, before, { keepOldName = true } = {}) {
+    const lang = this.s.defaultLanguage;
+    const now = (form.labels[lang] || "").trim().toLowerCase();
+    if (!before || !now || now === (before.labels[lang] || "").trim().toLowerCase()) return form;
+    const old = keepOldName ? this.oldName(form, before) : "";
+    const others = (form.synonyms[lang] || []).filter((x) => x.trim().toLowerCase() !== now);
+    return { ...form, synonyms: { ...form.synonyms, [lang]: old ? [...others, old] : others } };
+  }
+
   /** The file's new triples after applying `form` to term `form.iri`; other triples are kept. A term that
    * moves to another module (form.module differs from form.home) leaves its old module's skos:inScheme. */
   applyForm(triples, form) {

@@ -143,8 +143,31 @@ export const sameJson = (x) => JSON.stringify(x, (k, v) => {
   return Object.fromEntries(Object.entries(v).filter(([, y]) => y !== "" && !(Array.isArray(y) && !y.length)));
 });
 
+/** The open term's form as Save writes it: a renamed term keeps its old name as another name, unless its box under
+ * the name is cleared (oldNameBox). A class's or property's form as it is. */
+export function savedForm() {
+  const { form, original, onto } = E.editor;
+  return onto || form.isNew ? form : E.V.renamed(form, original, { keepOldName: E.editor.keepOldName !== false });
+}
+
+/** Under the name of a term: "Keep “Pallet” as another name", there once the name is changed. */
+export function oldNameBox() {
+  const text = h("span", {});
+  const box = h("input", { type: "checkbox", name: "keep-old-name", checked: E.editor.keepOldName !== false,
+    onchange: () => { E.editor.keepOldName = box.checked; markDirty(); } });
+  const el = h("label", { class: "ed-check ed-old-name", hidden: true }, box, " ", text);
+  E.editor.drawOldName = () => {
+    const old = E.V.oldName(E.editor.form, E.editor.original);
+    el.hidden = !old;
+    text.textContent = old ? `Keep “${old}” as another name` : "";
+  };
+  E.editor.drawOldName();
+  return el;
+}
+
 export function markDirty() {
   if (!E.editor) return;
+  E.editor.drawOldName?.();
   E.editor.dirty = E.editor.original ? sameJson(E.editor.form) !== sameJson(E.editor.original) : true;
   updateFormState();
 }
@@ -277,6 +300,7 @@ export function renderForm() {
     E.liveSummary(),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field("Name", "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
+      form.isNew || ro ? null : oldNameBox(),
       extras("labels", lang),
       field(["Definition", need("definitions")], "One or two sentences: what kind of thing it is, and what makes it different.", text("definitions", lang, { long: true }), "definition"),
       extras("definitions", lang),
@@ -609,7 +633,7 @@ export function updateFormState() {
   if (!E.editor || !E.editor.saveBtn || E.editor.inline) return;
   drawStatusMark(E.editor.form);
   if (E.editor.changesLine && showingChanges()) markChanges();
-  const problems = (E.editor.onto ? ontoProblems() : E.V.check(E.editor.form, E.editor.id)).filter((p) => E.editor.dirty || p.level === "error" || !E.editor.form.isNew);
+  const problems = (E.editor.onto ? ontoProblems() : E.V.check(savedForm(), E.editor.id)).filter((p) => E.editor.dirty || p.level === "error" || !E.editor.form.isNew);
   const shown = E.editor.dirty || E.editor.attempted ? problems : problems.filter((p) => p.level === "warning" && !E.editor.form.isNew);
   const nameField = document.querySelector('.ed-form [data-field="label"]');
   if (nameField) { // under the name, where it is seen while the name is typed
@@ -698,7 +722,7 @@ function drawEffects() {
   const logical = E.editor.onto && (form.kind === "class" || form.kind === "individual");
   const used = !form.isNew && usesOf(E.dataUse, form.iri).length > 0;
   const change = !E.editor.dirty || (!logical && !used) ? null : E.editor.onto ? E.O.afterSave(form, E.editor.id, file)
-    : { self: form.iri, after: E.O.g.with(file.triples, E.V.applyForm(file.triples, form)), key: "", same: true };
+    : { self: form.iri, after: E.O.g.with(file.triples, E.V.applyForm(file.triples, savedForm())), key: "", same: true };
   const names = [...Object.values(form.labels), ...Object.values(form.otherNames || {}).flat()].filter(Boolean);
   const logicalKey = logical && change && !change.same ? `${change.key}\n${E.testCards.length ? JSON.stringify(names) : ""}` : "";
   const dataKey = used && change ? sameJson(form) : "";
@@ -736,7 +760,7 @@ export async function save() {
   if (!E.editor || E.editor.readOnly || E.editor.saving) return;
   if (!E.editor.dirty && !E.editor.form.isNew) return E.nothingToSave();
   E.editor.attempted = true;
-  const { form } = E.editor;
+  const form = savedForm();
   const problems = E.V.check(form, E.editor.id);
   if (problems.some((p) => p.level === "error")) {
     E.editor.dirty = true;

@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -116,21 +117,26 @@ def text_of(records: list[Record]) -> str:
     return HEADER + yaml.safe_dump([r.to_dict() for r in records], allow_unicode=True, sort_keys=False, width=100)
 
 
-def merged(old: list[Record], new: list[Record]) -> list[Record]:
+def merged(old: list[Record], new: list[Record], now: Graph | None = None) -> list[Record]:
     """`old` with `new` added: a new record replaces one about the same text, and, for a name or definition,
-    one about the same field and language (the text it replaced)."""
+    one about the same field and language (the text it replaced), unless the term still has that text in `now`
+    (its file after the change: a term may have several definitions)."""
     out = list(old)
     for r in new:
         out = [o for o in out if o.key() != r.key() and not (
-            r.field in ("name", "definition") and (o.entity, o.field, o.lang) == (r.entity, r.field, r.lang))]
+            r.field in ("name", "definition") and (o.entity, o.field, o.lang) == (r.entity, r.field, r.lang)
+            and not (now is not None and o.holds(now)))]
         out.append(r)
     return out
 
 
-def files_for(config: Config, records_by_file: dict[Path, list[Record]], current: dict[Path, str] | None = None
-              ) -> dict[Path, str]:
+def files_for(config: Config, records_by_file: dict[Path, list[Record]], current: dict[Path, str] | None = None,
+              texts: Mapping[Path, str] | None = None) -> dict[Path, str]:
     """The record files to write, {path: text}, for new records of the entities in each .ttl file.
-    `current`: record files' texts as they are where the change is made (by default, read from disk)."""
+    `current`: record files' texts as they are where the change is made (by default, read from disk).
+    `texts`: the .ttl files after the change, to keep the records of what stays."""
+    from .turtle import parse_turtle
+
     out = {}
     for ttl, records in records_by_file.items():
         if not records:
@@ -140,7 +146,7 @@ def files_for(config: Config, records_by_file: dict[Path, list[Record]], current
             old = _parse(current[path])
         else:
             old = read(path) if path.is_file() else []
-        out[path] = text_of(merged(old, records))
+        out[path] = text_of(merged(old, records, parse_turtle(texts[ttl], str(ttl)) if texts and ttl in texts else None))
     return out
 
 

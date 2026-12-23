@@ -288,13 +288,7 @@ def _plan_several(project: LoadedProject, s: Suggestion, t: URIRef, path: Path, 
             if c.value:
                 g.add((t, p, Literal(c.value, lang=c.lang)))
             if c.field == "name" and c.value:
-                for o in _literals(g, t, SKOS.altLabel, c.lang):
-                    if str(o).casefold() == c.value.casefold():
-                        g.remove((t, SKOS.altLabel, o))
-                if c.lang == default:  # people still search for the old name
-                    for o in old:
-                        if str(o).casefold() != c.value.casefold():
-                            g.add((t, SKOS.altLabel, Literal(str(o), lang=c.lang)))
+                _renamed(g, t, old[:1] if c.lang == default else [], c.value, c.lang)
             before = str(old[0]) if old else "(none)"
             details.append(f"- {c.field.capitalize()} ({c.lang}): {before} → {c.value or '(none)'}")
         elif c.field in LIST_FIELDS:
@@ -380,6 +374,21 @@ def _literals(g: Graph, s, p, lang: str) -> list[Literal]:
     return [o for o in g.objects(s, p) if isinstance(o, Literal) and (o.language or "") == lang]
 
 
+def _renamed(g: Graph, t: URIRef, old: list[Literal], new: str, lang: str) -> list[str]:
+    """After a rename: the new name is no longer another name, and the old ones become other names, because people
+    still search for them (editor/model.js renamed does the same). Returns the names added."""
+    for o in _literals(g, t, SKOS.altLabel, lang):
+        if str(o).casefold() == new.casefold():
+            g.remove((t, SKOS.altLabel, o))
+    kept = []
+    for o in map(str, old):
+        names = {str(x).casefold() for p in (SKOS.prefLabel, SKOS.altLabel, SKOS.hiddenLabel) for x in _literals(g, t, p, lang)}
+        if o.casefold() not in names:
+            g.add((t, SKOS.altLabel, Literal(o, lang=lang)))
+            kept.append(o)
+    return kept
+
+
 def _suggested_for(definitions: list[Literal], current: str) -> Literal | None:
     """The definition a suggestion replaces: the one its sender saw (`current`), or the first when it doesn't say."""
     if len(definitions) < 2 or not _clean(current):
@@ -441,12 +450,7 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
         for o in old:
             g.remove((t, SKOS.prefLabel, o))
         g.add((t, SKOS.prefLabel, Literal(new, lang=lang)))
-        for o in _literals(g, t, SKOS.altLabel, lang):
-            if str(o).casefold() == new.casefold():
-                g.remove((t, SKOS.altLabel, o))
-        kept = [str(o) for o in old if str(o).casefold() != new.casefold()]
-        for o in kept:  # people still search for the old name
-            g.add((t, SKOS.altLabel, Literal(o, lang=lang)))
+        kept = _renamed(g, t, old, new, lang)
         title = f'Rename "{name}" to "{new}"'
         details += ["**Name**", "", f"- Before: {', '.join(map(str, old)) or '(none)'}", f"- After: {new}"]
         if kept:
@@ -563,7 +567,7 @@ def with_provenance(project: LoadedProject, plan: Plan, s: Suggestion, by: str =
     meta = {"task": task, "model": s.ai, "prompt": s.ai_prompt or prompt_of(task), "source": f"issue #{s.issue}",
             "accepted_by": by, "date": today(), "edited": s.ai_edited}
     records = records_for_plan(project, plan.files, **meta)
-    return Plan({**plan.files, **files_for(project.config, records)}, plan.title, plan.details)
+    return Plan({**plan.files, **files_for(project.config, records, texts=plan.files)}, plan.title, plan.details)
 
 
 # -- on GitHub --------------------------------------------------------------------------------------

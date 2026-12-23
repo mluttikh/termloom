@@ -27,6 +27,8 @@ function swapInGroups(V, d, from, into) {
 /** Whether triple `t` of file `path` says a group's member (skos:member, or an item of its list). */
 const ofGroup = (inGroups, path, [s, p]) => inGroups.paths.has(path) && (p.v === SKOS("member") || (s.t === "bnode" && p.v === NS.rdf + "first"));
 
+const NAMES = new Set([SKOS("prefLabel"), SKOS("altLabel"), SKOS("hiddenLabel")]);
+
 /** Files the editor may change: term and ontology files, not a module's own files such as _scheme.ttl. */
 export function writable(V, path) {
   const m = V.moduleOfPath(path);
@@ -286,7 +288,9 @@ export function replacePlan(V, moduleId, find, replace, { fields = ["labels"], m
       const lang = old.lang || "";
       // The new name is no longer another name; the old one becomes one, so people still find the term.
       out = out.filter(([s, p, o]) => !(s.v === t.iri && p.v === SKOS("altLabel") && (o.lang || "") === lang && o.v.toLowerCase() === value.toLowerCase()));
-      if (keepOld && !has(out, t.iri, SKOS("altLabel"), lit(old.v, lang))) out.push([iri(t.iri), iri(SKOS("altLabel")), lit(old.v, lang)]);
+      // Not when only its upper and lower case changed, or when it is still one of the term's names.
+      const still = out.some(([s, p, o]) => s.v === t.iri && NAMES.has(p.v) && o.t === "lit" && (o.lang || "") === lang && o.v.toLowerCase() === old.v.toLowerCase());
+      if (keepOld && !still) out.push([iri(t.iri), iri(SKOS("altLabel")), lit(old.v, lang)]);
       if (!value) problems.push(`"${old.v}" would have no name left.`);
     }
     d.set(t.path, out);

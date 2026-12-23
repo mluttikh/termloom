@@ -470,9 +470,7 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
     assert js["read"] == [tables["*"], tables["*"]]
     for spec, result in zip(imports, js["imports"]):
         plan = plan_import(project, spec["table"], spec["module"])
-        assert [c.sentence() for c in plan.changes] == [
-            f"New term: {i['label']} ({i['id']})" if i["isNew"] else f"{i['label']}: {', '.join(i['fields'])} changed"
-            for i in result["items"]]
+        assert [c.sentence() for c in plan.changes] == result["sentences"]
         assert len(plan.problems) == len(result["problems"])
         assert {p.relative_to(config.root).as_posix(): t for p, t in plan.files.items()} == \
             {c["path"]: c["text"] for c in result["changes"]}
@@ -495,6 +493,29 @@ def test_the_editor_exports_and_imports_like_termloom(which, config):
     if which == "test-project":
         assert len(js["imports"][-2]["changes"]) == 5 and not js["imports"][-2]["problems"]
         assert "unknown term 'Nothing like it'" in js["imports"][-1]["problems"][0]
+
+
+@needs_node
+def test_a_rename_in_a_sheet_says_that_the_old_name_goes(config):
+    """The sheet lists the other names itself, so an import doesn't add the old name to them; it says so."""
+    project = load_project(config)
+    goes = "Truck: name changed. The name \"Truck\" goes; to keep it as another name, add it to 'synonyms'"
+    tables, expected = [], []
+    for label, synonyms, sentence in [("Heavy truck", None, goes), ("TRUCK", None, "Truck: name changed"),
+                                      ("Heavy truck", "lorry; Truck", "Truck: name, synonyms changed")]:
+        tbl = table(export(project, ["fleet"]))
+        cell(tbl, "truck", "label", label)
+        if synonyms:
+            cell(tbl, "truck", "synonyms", synonyms)
+        tables.append(tbl)
+        expected.append([sentence])
+    tables.append([["id", "label"], ["truck", "Heavy truck"]])  # a sheet without the other names: they stay as they are
+    expected.append([goes])
+    tables.append([["id", "label"], ["truck", "Lorry"]])
+    expected.append([goes])
+    js = run_js(config, imports=[{"table": t, "module": "fleet"} for t in tables])
+    assert [[c.sentence() for c in plan_import(project, t, "fleet").changes] for t in tables] == expected
+    assert [r["sentences"] for r in js["imports"]] == expected
 
 
 def test_the_website_offers_each_module_as_a_spreadsheet(config, tmp_path_factory):

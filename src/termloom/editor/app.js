@@ -37,7 +37,7 @@ import { setupSidebar } from "./sidebar.js";
 import { moduleSwitcher } from "./switcher.js";
 import { download, renderTable, sheetSection } from "./tableview.js";
 import { renderTermRules } from "./termrulesview.js";
-import { markDirty, openNew, openTerm, quickAdd, renderForm, save } from "./termview.js";
+import { markDirty, openNew, openTerm, quickAdd, renderForm, save, savedForm } from "./termview.js";
 import { VirtualList, pathsTo, treeRows } from "./tree.js";
 import { NS, compareStrings } from "./turtle.js";
 import { $, day, failed, h, icon, notice, placeIcons, plainError, toast } from "./ui.js";
@@ -822,7 +822,7 @@ function formTurtle() {
   const key = formKey();
   return editor.onto
     ? V.write(O.applyForm(editor.file.triples, { ...O.tidy(editor.form), iri: key }), editor.file.prefixes)
-    : V.write(V.applyForm(editor.file.triples, { ...editor.form, iri: key }), editor.file.prefixes);
+    : V.write(V.applyForm(editor.file.triples, { ...savedForm(), iri: key }), editor.file.prefixes);
 }
 
 /** `draw(d)` with the page's data (page.js entity) as the form would make it: the form's file is put in the

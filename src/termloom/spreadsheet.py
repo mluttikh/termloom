@@ -579,11 +579,15 @@ class Change:
     id: str
     new: bool = False
     fields: list[str] = field(default_factory=list)
+    old_name: str = ""  # a name the change takes away
 
     def sentence(self) -> str:
         if self.new:
             return f"New term: {self.label} ({self.id})"
-        return f"{self.label}: {', '.join(self.fields)} changed"
+        said = f"{self.label}: {', '.join(self.fields)} changed"
+        if self.old_name:
+            said += f". The name \"{self.old_name}\" goes; to keep it as another name, add it to 'synonyms'"
+        return said
 
 
 @dataclass
@@ -905,7 +909,11 @@ def plan_import(project: LoadedProject, table: list[list[str]], module_id: str |
                 word = FIELD_WORDS[base] + (f" ({col_lang})" if col_lang else "")
                 if word not in words:
                     words.append(word)
-            plan.changes.append(Change(name, rid, fields=words))
+            # The sheet lists the other names itself, so a rename doesn't add the old one: say that it goes.
+            finds = [r.get("label", current["label"]), *_items(r.get("synonyms", current.get("synonyms", ""))),
+                     *_items(r.get("search_names", current.get("search_names", "")))]
+            gone = current["label"].casefold() not in {x.casefold() for x in finds}
+            plan.changes.append(Change(name, rid, fields=words, old_name=current["label"] if gone else ""))
 
     # New terms.
     resolver = _Resolver(cfg)

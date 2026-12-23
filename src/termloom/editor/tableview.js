@@ -32,6 +32,13 @@ export function renderTable(moduleId) {
     saveBtn.textContent = n ? `Save ${n} change${n > 1 ? "s" : ""}` : "Save changes";
     E.editor = n ? { dirty: true, form: { labels: { [lang]: `${n} row(s) in the table` } } } : null;
   };
+  // The table lists the other names itself, so a rename here doesn't add the old one: say that it goes.
+  const sayOldName = (row) => {
+    const was = row.start.label.trim();
+    const names = [row.values.label, ...row.values.synonyms.split(";")].map((x) => x.trim().toLowerCase());
+    row.msg.classList.add("note"); // no error: a consequence
+    row.msg.textContent = was && row.values.label.trim() && !names.includes(was.toLowerCase()) ? `“${was}” goes. To keep it, add it to Other names.` : "";
+  };
   // A big module's rows are drawn 200 at a time (5,000 at once took seconds): rows that were never
   // shown can't have changed, so saving only looks at the drawn ones.
   const makeRow = ({ iri: i, depth }) => {
@@ -44,7 +51,7 @@ export function renderTable(moduleId) {
       status: t.status,
     };
     const row = { iri: i, t, values: { ...values }, start: values, dirty: false, tr: null, msg: h("div", { class: "ed-row-msg" }) };
-    const edit = (k) => (e) => { row.values[k] = e.target.value; row.dirty = JSON.stringify(row.values) !== JSON.stringify(row.start); row.tr.classList.toggle("dirty", row.dirty); updateBtn(); };
+    const edit = (k) => (e) => { row.values[k] = e.target.value; row.dirty = JSON.stringify(row.values) !== JSON.stringify(row.start); row.tr.classList.toggle("dirty", row.dirty); if (k === "label" || k === "synonyms") sayOldName(row); updateBtn(); };
     const cell = (k, opts = {}) => opts.long
       ? h("textarea", { rows: 2, disabled: ro || !t.editable, oninput: edit(k), "aria-label": `${k} of ${E.V.label(i)}` }, values[k])
       : h("input", { value: values[k], disabled: ro || !t.editable, oninput: edit(k), list: opts.list || null, "aria-label": `${k} of ${E.V.label(i)}` });
@@ -79,6 +86,7 @@ export function renderTable(moduleId) {
     for (const [n, r] of todo.entries()) {
       status.textContent = `Saving ${n + 1} of ${todo.length}…`;
       r.msg.textContent = "";
+      r.msg.classList.remove("note");
       r.tr.classList.remove("failed");
       try {
         const live = await E.B.read(r.t.path);

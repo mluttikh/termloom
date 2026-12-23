@@ -149,6 +149,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-table tr.failed td { background: var(--bad-soft); }
 .ed-table textarea { min-height: 2.4em; resize: vertical; }
 .ed-table .ed-row-msg { color: var(--bad); font-size: var(--text-sm); }
+.ed-table .ed-row-msg.note { color: var(--muted); }
 .ed-dialog { width: min(640px, calc(100vw - 32px)); padding: 20px 24px; }
 .ed-dialog::backdrop { background: var(--backdrop); }
 /* In a dialog, the last row of buttons is its footer: it stays at the bottom edge while the rest scrolls under
@@ -256,6 +257,8 @@ details.ed-fold[open] { padding-bottom: 16px; }
 /* open feedback and history on forms */
 .ed-answers { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px; }
 .ed-check { display: block; margin: 4px 0; font-weight: normal; }
+.ed-old-name { margin: -6px 0 14px; }
+.ed-old-name[hidden] { display: none; } /* there once the name is changed */
 .ed-import { max-height: 40vh; overflow: auto; padding-left: 20px; }
 .ed-actions .ed-more { margin-left: auto; display: flex; gap: 2px; flex-wrap: wrap; }
 .ed-dialog .ed-checks { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 6px 0; }

@@ -213,6 +213,13 @@ longer validates after each write. `tests/test_engine.py` checks that the editor
 `settings.json` and `snapshot.json`, finds what `termloom validate` finds. `tests/js/engine.test.mjs` checks that the patched indexes always equal a
 full rebuild.
 
+### One edit, one result
+
+A term can be changed in many ways: the editor's form, *Find and replace*, a spreadsheet, a suggestion, *Suggest* mode, an
+assistant's proposal. `tests/edit-cases.json` lists edits, each with the statements it removes and adds, and
+`tests/test_edit_routes.py` makes each edit in every way that can make it: the files must be the same, to the letter. When
+you add a field, or a way to change terms, add it there.
+
 ### One page
 
 A term's, class's, property's or individual's page is made once, in JavaScript: `editor/page.js`.

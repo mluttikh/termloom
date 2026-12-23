@@ -55,6 +55,10 @@ The sheet changes nothing that it doesn't show. Links of other kinds, notes, and
 Protégé or by hand stay as they are. Removing a row doesn't delete the term. To withdraw a term, set
 its `status`. Moving a term to another module is done in the [editor](editor.md#move-a-term-to-another-module).
 
+**Renaming a term** in the sheet doesn't keep its old name, because the sheet has a column for the other names:
+add the old name to `synonyms` if people still search for it. The list of what will change says when a name
+goes.
+
 ## Import it
 
 - **Editor:** *Import a spreadsheet…* under *More actions* on any of a module's views. The editor lists what will change, and

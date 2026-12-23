@@ -1,0 +1,120 @@
+{
+ "about": "One edit, every way to make it, one result (tests/test_edit_routes.py). Each case is an edit to the term t:lorry (or `term`) and the statements it removes and adds; everything else in the file must stay, to the letter.",
+ "term": "t:lorry a skos:Concept ;\n    skos:prefLabel \"Lorry\"@en, \"Vrachtauto\"@nl ;\n    skos:altLabel \"HGV\"@en, \"Camion\"@nl ;\n    skos:definition \"A large goods vehicle.\"@en, \"A truck, in British English.\"@en, \"Een vrachtwagen.\"@nl ;\n    skos:changeNote \"Added for the UK.\"@en ;\n    rdfs:comment \"The editor has no field for this.\"@en ;\n    skos:inScheme t:fleet ;\n    skos:broader t:truck ;\n    skos:related t:van ;\n    adms:status admsstatus:Completed .\n",
+ "cases": [
+  {
+   "case": "a new definition",
+   "edit": {"edit": "setText", "field": "definition", "lang": "en", "from": "A large goods vehicle.", "to": "A heavy goods vehicle."},
+   "removes": ["skos:definition \"A large goods vehicle.\"@en"],
+   "adds": ["skos:definition \"A heavy goods vehicle.\"@en"]
+  },
+  {
+   "case": "a definition in another language",
+   "edit": {"edit": "setText", "field": "definition", "lang": "nl", "from": "Een vrachtwagen.", "to": "Een zware vrachtwagen."},
+   "removes": ["skos:definition \"Een vrachtwagen.\"@nl"],
+   "adds": ["skos:definition \"Een zware vrachtwagen.\"@nl"]
+  },
+  {
+   "case": "a new scope note",
+   "edit": {"edit": "setText", "field": "scope note", "lang": "en", "from": "", "to": "Not vans."},
+   "removes": [],
+   "adds": ["skos:scopeNote \"Not vans.\"@en"]
+  },
+  {
+   "case": "a rename that keeps the old name",
+   "edit": {"edit": "rename", "lang": "en", "from": "Lorry", "to": "Heavy lorry", "keepOldName": true},
+   "removes": ["skos:prefLabel \"Lorry\"@en"],
+   "adds": ["skos:prefLabel \"Heavy lorry\"@en", "skos:altLabel \"Lorry\"@en"]
+  },
+  {
+   "case": "a rename that drops the old name",
+   "edit": {"edit": "rename", "lang": "en", "from": "Lorry", "to": "Heavy lorry", "keepOldName": false},
+   "removes": ["skos:prefLabel \"Lorry\"@en"],
+   "adds": ["skos:prefLabel \"Heavy lorry\"@en"]
+  },
+  {
+   "case": "a rename to one of its other names",
+   "edit": {"edit": "rename", "lang": "en", "from": "Lorry", "to": "HGV", "keepOldName": true},
+   "removes": ["skos:prefLabel \"Lorry\"@en", "skos:altLabel \"HGV\"@en"],
+   "adds": ["skos:prefLabel \"HGV\"@en", "skos:altLabel \"Lorry\"@en"]
+  },
+  {
+   "case": "a rename in upper and lower case only",
+   "edit": {"edit": "rename", "lang": "en", "from": "Lorry", "to": "LORRY", "keepOldName": true},
+   "removes": ["skos:prefLabel \"Lorry\"@en"],
+   "adds": ["skos:prefLabel \"LORRY\"@en"]
+  },
+  {
+   "case": "a rename in another language",
+   "edit": {"edit": "rename", "lang": "nl", "from": "Vrachtauto", "to": "Vrachtwagen (GB)", "keepOldName": false},
+   "removes": ["skos:prefLabel \"Vrachtauto\"@nl"],
+   "adds": ["skos:prefLabel \"Vrachtwagen (GB)\"@nl"]
+  },
+  {
+   "case": "another name added",
+   "edit": {"edit": "addText", "field": "synonym", "lang": "en", "text": "Goods truck"},
+   "removes": [],
+   "adds": ["skos:altLabel \"Goods truck\"@en"]
+  },
+  {
+   "case": "another name removed",
+   "edit": {"edit": "removeText", "field": "synonym", "lang": "en", "text": "HGV"},
+   "removes": ["skos:altLabel \"HGV\"@en"],
+   "adds": []
+  },
+  {
+   "case": "an example added",
+   "edit": {"edit": "addText", "field": "example", "lang": "en", "text": "A Scania R 450."},
+   "removes": [],
+   "adds": ["skos:example \"A Scania R 450.\"@en"]
+  },
+  {
+   "case": "a usage rule added",
+   "edit": {"edit": "addText", "field": "usage rule", "lang": "en", "text": "Use Truck, not Lorry, in reports; the board reads American English."},
+   "removes": [],
+   "adds": ["cmns-av:usageNote \"Use Truck, not Lorry, in reports; the board reads American English.\"@en"]
+  },
+  {
+   "case": "a move to another broader term",
+   "edit": {"edit": "move", "from": [ "truck" ], "to": [ "vehicle" ]},
+   "removes": ["skos:broader t:truck"],
+   "adds": ["skos:broader t:vehicle"]
+  },
+  {
+   "case": "a move to the top",
+   "edit": {"edit": "move", "from": [ "truck" ], "to": []},
+   "removes": ["skos:broader t:truck"],
+   "adds": ["skos:topConceptOf t:fleet"]
+  },
+  {
+   "case": "a top term moved under another",
+   "edit": {"edit": "move", "term": "driver", "from": [], "to": [ "vehicle" ]},
+   "removes": ["skos:topConceptOf t:fleet"],
+   "adds": ["skos:broader t:vehicle"]
+  },
+  {
+   "case": "a related term added",
+   "edit": {"edit": "addLink", "field": "related term", "to": "driver"},
+   "removes": [],
+   "adds": ["skos:related t:driver"]
+  },
+  {
+   "case": "a related term removed",
+   "edit": {"edit": "removeLink", "field": "related term", "to": "van"},
+   "removes": ["skos:related t:van"],
+   "adds": []
+  },
+  {
+   "case": "a draft",
+   "edit": {"edit": "setStatus", "from": "approved", "to": "draft"},
+   "removes": ["adms:status admsstatus:Completed"],
+   "adds": ["adms:status admsstatus:UnderDevelopment"]
+  },
+  {
+   "case": "a term deprecated",
+   "edit": {"edit": "setStatus", "from": "approved", "to": "deprecated"},
+   "removes": ["adms:status admsstatus:Completed"],
+   "adds": ["adms:status admsstatus:Deprecated", "owl:deprecated true"]
+  }
+ ]
+}
