@@ -27,6 +27,7 @@ from xml.sax.saxutils import escape
 from ..files.config import Config
 from ..files.project import LoadedProject
 from ..model import engine
+from ..model.project_data import project_settings
 
 VERSION = "_version"
 
@@ -52,7 +53,7 @@ def export(project: LoadedProject, module_ids: list[str] | None = None) -> Sheet
 
 def column_help(config: Config) -> list[list[str]]:
     """The 'About' sheet: what each column means."""
-    return engine.module("forpython").call("columnHelp", engine.settings(config))
+    return engine.module("forpython").call("columnHelp", project_settings(config))
 
 
 # -- files: CSV and Excel ------------------------------------------------------------------------------

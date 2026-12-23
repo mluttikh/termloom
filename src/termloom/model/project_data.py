@@ -1,23 +1,33 @@
-"""What the browser editor needs of a project: its settings, its files, and the other vocabularies it uses. The checks of
-articles and `termloom rename` give the same to the engine."""
+"""A project as the JavaScript reads it: its settings and its files. The browser editor gets them as settings.json,
+snapshot.json and external.json; the engine (engine.py: the checks, the edits, the website's pages) gets the same settings.
+
+The settings and the snapshot have a format with a version, and a schema in schemas/ that names every field. A new field
+keeps the version. When a field goes or means something else, raise it here and in editor/app.js: an editor with older
+scripts then says that the page must be loaded again. They are for termloom's own parts; other tools read the
+digest (digest.py)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from .. import PACKAGE
 from ..files.config import CONFIG_FILE, SETTINGS, Config
 from ..files.namespaces import STATUSES
 
+SETTINGS_FORMAT = "project-settings/1"
+SNAPSHOT_FORMAT = "project-snapshot/1"
+SETTINGS_SCHEMA = PACKAGE / "schemas" / "project-settings-1.schema.json"
+SNAPSHOT_SCHEMA = PACKAGE / "schemas" / "project-snapshot-1.schema.json"
 
-def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
-    """What the editor needs to know about the project (settings.json). `readiness`: per module, what it
-    still needs for its next stage (pipeline.readiness), shown on the module's page in the editor."""
-    from ..files.config import LANGUAGE_NAMES, STAGE_HELP, STAGES, public_url
+
+def project_settings(config: Config) -> dict:
+    """The project's settings that every part reads: the checks, the edits and the pages in Python's engine, and the
+    editor. The schema's required fields (schemas/project-settings-1.schema.json)."""
+    from ..files.config import LANGUAGE_NAMES, STAGES
     from .ontology import DATATYPE_NAMES, DATATYPES
 
-    gh = config.github
     return {
-        "mode": mode,
+        "format": SETTINGS_FORMAT,
         "title": config.title,
         "baseIri": config.base_iri,
         "prefix": config.prefix,
@@ -35,18 +45,33 @@ def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
                                                              "duration", "link")],
         "statuses": {name: str(iri) for name, iri in STATUSES.items()},
         "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "steward": m.steward,
-                     "layout": m.layout, "stage": m.stage, "stageLabel": m.stage_label,
-                     **({"readiness": readiness[m.id].to_dict()} if readiness and m.id in readiness else {})}
-                    for m in config.modules],
+                     "layout": m.layout, "stage": m.stage, "stageLabel": m.stage_label} for m in config.modules],
         "stages": STAGES,
+        "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
+        "readinessAI": config.ai_readiness.to_dict(),
+        "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
+        "packSize": config.site_pack_size,  # module guidance must leave room in its context packs
+    }
+
+
+def editor_settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
+    """What the editor gets (settings.json): the project's settings, and what only its screens need. `mode`: "local"
+    (termloom edit) or "github" (on the website, where this file is public). `readiness`: per module, what it still
+    needs for its next stage (pipeline.readiness), shown on the module's page in the editor."""
+    from ..files.config import STAGE_HELP, public_url
+
+    gh = config.github
+    out = project_settings(config)
+    for m in out["modules"]:
+        if readiness and m["id"] in readiness:
+            m["readiness"] = readiness[m["id"]].to_dict()
+    return {
+        **out,
+        "mode": mode,
         "stageHelp": STAGE_HELP,
         "siteUrl": public_url(config),
         "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
         "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},
-        "readinessAI": config.ai_readiness.to_dict(),
-        "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
-        "packSize": config.site_pack_size,
-        "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         # Outside services: off unless the project switched them on (lookups in ontology.yaml).
         "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies},
         # AI drafts, only on this computer (termloom edit): the key stays in the server's environment.
@@ -146,7 +171,8 @@ def snapshot(config: Config, published: bool = False, articles=None) -> dict:
         path = config.root / e.file
         if path.is_file():
             external[Path(e.file).as_posix()] = path.read_text(encoding="utf-8")
-    return {"files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
+    return {"format": SNAPSHOT_FORMAT,
+            "files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
             "views": read_views(config), "tests": load_tests(config), "external": external,
             "patterns": read_patterns(config), "data": for_editor(config, published),
             "provenance": [r.to_dict() for r in load_provenance(config) if not r.edited],

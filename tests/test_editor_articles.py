@@ -19,7 +19,7 @@ from termloom.apps.editing import EditError, LocalEditor, blob_sha, make_handler
 from termloom.files.config import load_config
 from termloom.files.project import load_project
 from termloom.model.articles import picture_problem, svg_problem
-from termloom.model.editor_data import settings, snapshot
+from termloom.model.project_data import editor_settings, snapshot
 from termloom.publishing.site import SiteBuilder
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
@@ -214,11 +214,11 @@ def test_mermaid_from_the_project_and_no_articles(config):
     raw = (config.root / "ontology.yaml").read_text()
     (config.root / "ontology.yaml").write_text(raw + "articles:\n  mermaid: vendor/m.js\n")
     cfg = load_config(config.root)
-    assert settings(cfg, "local")["articles"]["mermaid"] == {"src": "api/mermaid.js", "sri": ""}
-    assert settings(cfg, "github")["articles"]["mermaid"] == {"src": "../assets/mermaid.js", "sri": ""}
+    assert editor_settings(cfg, "local")["articles"]["mermaid"] == {"src": "api/mermaid.js", "sri": ""}
+    assert editor_settings(cfg, "github")["articles"]["mermaid"] == {"src": "../assets/mermaid.js", "sri": ""}
     (config.root / "ontology.yaml").write_text(raw + "articles:\n  path: ''\n")
     cfg = load_config(config.root)
-    assert settings(cfg, "local")["articles"] is None and "articles" not in snapshot(cfg)
+    assert editor_settings(cfg, "local")["articles"] is None and "articles" not in snapshot(cfg)
 
 
 def test_the_websites_editor_gets_the_index_and_not_the_texts(config, tmp_path):

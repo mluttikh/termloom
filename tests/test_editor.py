@@ -85,10 +85,10 @@ def test_awkward_blank_nodes_are_written_like_termloom_fmt(config):
 
 
 def test_opening_and_saving_a_term_changes_nothing():
-    from termloom.model.editor_data import settings, snapshot
+    from termloom.model.project_data import editor_settings, snapshot
 
     config = load_config(ROOT / "examples" / "acme-logistics")
-    payload = {"settings": settings(config, "local"), "files": snapshot(config)["files"]}
+    payload = {"settings": editor_settings(config, "local"), "files": snapshot(config)["files"]}
     r = subprocess.run(["node", str(ROOT / "tests" / "js" / "model_roundtrip.mjs")], input=json.dumps(payload),
                        capture_output=True, text=True, check=True)
     result = json.loads(r.stdout)
@@ -315,10 +315,10 @@ def test_saving_classes_written_by_hand_loses_nothing(config):
     from rdflib.compare import isomorphic
     from rdflib.namespace import SKOS
 
-    from termloom.model.editor_data import settings
+    from termloom.model.project_data import editor_settings
 
     path = "vocab/fleet/_ontology/Lorry.ttl"
-    payload = {"settings": settings(config, "local"), "files": {path: FOREIGN_ONTOLOGY}}
+    payload = {"settings": editor_settings(config, "local"), "files": {path: FOREIGN_ONTOLOGY}}
     r = subprocess.run(["node", str(ROOT / "tests" / "js" / "ontology_roundtrip.mjs")], input=json.dumps(payload),
                        capture_output=True, text=True, check=True)
     result = json.loads(r.stdout)[path]

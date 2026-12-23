@@ -3,7 +3,8 @@
 // Only setState, at the end, changes which one it is. Below the state are short questions about it.
 
 /** @type {any} */
-export let S = null; // settings
+/** The settings (settings.json). @type {import("./project-data").EditorSettings} */
+export let S = null;
 /** @type {any} */
 export let V = null; // vocabulary
 /** @type {any} */
@@ -60,6 +61,7 @@ export let checksRun = null; // { version, promise }: the engine's last run, kep
 // -- questions about it ---------------------------------------------------------------------------
 
 export const langName = (l) => (S.languageNames || {})[l] || l;
+/** The module, or {} when there is none with this id. @returns {Partial<import("./project-data").Module>} */
 export const moduleOf = (id) => S.modules.find((m) => m.id === id) || {};
 export const moduleTitle = (id) => moduleOf(id).title || id || "";
 export const what = (kind) => (kind === "class" ? "class" : kind === "individual" ? "individual" : "property");

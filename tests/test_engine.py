@@ -129,7 +129,7 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
     problems as validate's engine run (the demo, with a few problems added)."""
     import subprocess
 
-    from termloom.model.editor_data import settings, snapshot
+    from termloom.model.project_data import editor_settings, snapshot
 
     config = demo_with_problems(tmp_path)
     project = load_project(config)
@@ -137,7 +137,7 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
     from termloom.model.pipeline import readiness
 
     expected = engine.analyze(project)
-    payload = {"settings": settings(config, "local"), "snapshot": snapshot(config), "questions": LocalEditor(config).questions()}
+    payload = {"settings": editor_settings(config, "local"), "snapshot": snapshot(config), "questions": LocalEditor(config).questions()}
     script = Path(__file__).parent / "js" / "workspace_parity.mjs"
     r = subprocess.run(["node", str(script)], input=json.dumps(payload), capture_output=True, text=True, check=True)
     found = json.loads(r.stdout)

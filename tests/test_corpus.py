@@ -12,7 +12,7 @@ from rdflib.compare import isomorphic, to_isomorphic
 from rdflib.namespace import SKOS
 
 from termloom.files.fmt import format_text
-from termloom.model.editor_data import settings
+from termloom.model.project_data import editor_settings
 
 ROOT = Path(__file__).parent.parent
 CORPUS = sorted((ROOT / "tests" / "corpus").glob("*.ttl"))
@@ -44,7 +44,7 @@ def test_the_editor_formats_like_termloom_fmt(path, config):
 def test_saving_changes_only_what_was_changed(path, config):
     text = path.read_text(encoding="utf-8")
     rel = f"vocab/fleet/{path.stem}.ttl"
-    result = node("corpus_roundtrip.mjs", {"settings": settings(config, "local"), "files": {rel: text}})
+    result = node("corpus_roundtrip.mjs", {"settings": editor_settings(config, "local"), "files": {rel: text}})
     assert result["errors"] == {}
     saved = result["saved"].get(rel, {})
     assert saved, "the editor found no term, class or property in the file"

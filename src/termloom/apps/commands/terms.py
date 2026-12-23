@@ -251,9 +251,8 @@ def cmd_new_from_pattern(args) -> int:
 
     from ...changes.spreadsheet import SheetError, read_table
     from ...model import engine
-    from ...model.editor_data import settings as editor_settings
-    from ...model.editor_data import snapshot
     from ...model.patterns import find_pattern, rows_of
+    from ...model.project_data import project_settings, snapshot
 
     cfg = config_of(args)
     if args.module:
@@ -276,7 +275,7 @@ def cmd_new_from_pattern(args) -> int:
     rows = rows_of(table, [f if isinstance(f, dict) else {"id": str(f)} for f in fields])
     snap = snapshot(cfg)
     plan = engine.module("patterns").call("patternPlan", {
-        "settings": editor_settings(cfg, "local"), "files": snap["files"], "raw": raw,
+        "settings": project_settings(cfg), "files": snap["files"], "raw": raw,
         "path": path.relative_to(cfg.root).as_posix() if path.is_relative_to(cfg.root) else path.name,
         "rows": rows, "module": args.module or ""})
     if plan["problems"]:

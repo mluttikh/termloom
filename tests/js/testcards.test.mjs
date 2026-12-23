@@ -90,7 +90,7 @@ test("can't be checked: a name that isn't there, a sentence termloom doesn't und
 });
 
 test("the engine: issues for contradictions and tests that can't run; readiness; the results", () => {
-  const S = { ...SETTINGS, stages: ["draft", "metadata", "taxonomy", "thesaurus", "ontology", "knowledge-graph"], modules: [{ id: "m", path: "vocab/m", title: "M", stage: "ontology" }] };
+  const S = { ...SETTINGS, stages: { draft: "Draft", metadata: "Metadata", taxonomy: "Taxonomy", thesaurus: "Thesaurus", ontology: "Ontology", "knowledge-graph": "Knowledge graph" }, modules: [{ id: "m", path: "vocab/m", title: "M", stage: "ontology" }] };
   const tests = ["Every Euro pallet is a Shipping unit", "Every Euro pallet is a Container", "Every Wibble is a Pallet", "Every Pallet is a Party"]
     .map((text) => ({ text, module: "m", file: "questions/m.yaml" }));
   const out = checkProject({ settings: S, files: { "vocab/m/_ontology/all.ttl": TTL }, tests });

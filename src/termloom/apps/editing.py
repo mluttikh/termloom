@@ -1,5 +1,5 @@
 """``termloom edit``: the local server of the browser editor (src/termloom/editor/), which saves straight into the
-project's files. Its settings and data are in editor_data.py, its page and files in editor_site.py."""
+project's files. Its settings and data are in project_data.py, its page and files in editor_site.py."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .. import PACKAGE
 from ..files.config import Config
-from ..model.editor_data import external_data, settings, snapshot
+from ..model.project_data import editor_settings, external_data, snapshot
 from ..publishing.editor_site import EDITOR_DIR, EDITOR_FILES, KATEX_DIR, editor_page
 
 SITE_STATIC = PACKAGE / "templates" / "site" / "static"
@@ -503,7 +503,7 @@ def make_handler(editor: LocalEditor, port: int):
                     self.end_headers()
                 elif p == "/edit/settings.json":
                     # No readiness: the editor works it out with the checks engine, quickly, as files change.
-                    self.send_json(settings(editor.cfg, "local"))
+                    self.send_json(editor_settings(editor.cfg, "local"))
                 elif p == "/edit/snapshot.json":
                     self.send_json(snapshot(editor.cfg))
                 elif p == "/edit/external.json":

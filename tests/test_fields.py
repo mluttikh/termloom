@@ -16,7 +16,7 @@ from termloom.changes.spreadsheet import export, plan_import
 from termloom.files.fields import BY_PROPERTY, FIELDS, SOURCE
 from termloom.files.fmt import file_text
 from termloom.files.project import load_project, load_project_at_revision
-from termloom.model.editor_data import settings
+from termloom.model.project_data import editor_settings
 
 T = "https://example.org/test/"
 TRUCK = URIRef(T + "truck")
@@ -76,7 +76,7 @@ def test_one_change_has_one_name_everywhere(config):
     [entity] = node("""import { proposalChanges } from "./src/termloom/editor/reviewroom.js";
       const [before, after, settings] = JSON.parse(process.argv[1]);
       console.log(JSON.stringify(proposalChanges({ "vocab/fleet/truck.ttl": before }, { "vocab/fleet/truck.ttl": after }, { settings })));""",
-                    [before, path.read_text(encoding="utf-8"), settings(config, "local")])
+                    [before, path.read_text(encoding="utf-8"), editor_settings(config, "local")])
     assert [c["text"] for c in entity["changes"]] == ['Other name (en): "HGV"']
 
     path.write_text(before, encoding="utf-8")

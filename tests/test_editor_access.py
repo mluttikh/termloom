@@ -240,9 +240,9 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
     """Item 28: what each project setting does, for the Settings screen; what the project set, and the file, only
     in termloom edit: the website's settings.json is public."""
     from termloom.files.config import SETTINGS
-    from termloom.model.editor_data import settings
+    from termloom.model.project_data import editor_settings
 
-    local, site = settings(config, "local"), settings(config, "github")
+    local, site = editor_settings(config, "local"), editor_settings(config, "github")
     assert local["configFile"] == "ontology.yaml" and local["settingsHelp"] == [list(x) for x in SETTINGS]
     assert local["projectValues"]["title"] == config.title and "title:" in local["configText"]
     assert site["projectValues"] is None and site["configText"] is None and site["settingsHelp"]

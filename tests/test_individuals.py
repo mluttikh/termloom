@@ -110,7 +110,7 @@ def test_the_local_editor_writes_individual_files(onto):
 
 
 def test_the_local_editor_writes_shape_files_and_serves_them(onto):
-    from termloom.model.editor_data import settings, snapshot
+    from termloom.model.project_data import editor_settings, snapshot
 
     (onto.root / "shapes").mkdir(exist_ok=True)
     (onto.root / "shapes" / "Truck.ttl").write_text("", encoding="utf-8")
@@ -120,7 +120,7 @@ def test_the_local_editor_writes_shape_files_and_serves_them(onto):
         with pytest.raises(EditError):
             editor.resolve(path)
     assert "shapes/Truck.ttl" in snapshot(onto)["files"]
-    assert settings(onto, "local")["shapes"] == {"dirs": ["shapes"], "ns": onto.base_iri + "shapes/"}
+    assert editor_settings(onto, "local")["shapes"] == {"dirs": ["shapes"], "ns": onto.base_iri + "shapes/"}
 
 
 def test_split_puts_a_new_individual_in_its_folder(onto):

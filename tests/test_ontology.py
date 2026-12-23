@@ -276,7 +276,7 @@ def test_the_editor_finds_the_same_problems(model, content):
     import subprocess
     from pathlib import Path
 
-    from termloom.model.editor_data import settings, snapshot
+    from termloom.model.project_data import editor_settings, snapshot
 
     if not shutil.which("node"):
         pytest.skip("node is not installed")
@@ -285,7 +285,7 @@ def test_the_editor_finds_the_same_problems(model, content):
         f"@prefix owl: <{OWL}> . @prefix to: <{OT}> .\n[] a owl:AllDisjointClasses ; owl:members ( to:Vehicle to:Person ) .\n")
     (root / ONTO / "extra.ttl").write_text(f"@prefix owl: <{OWL}> . @prefix rdfs: <{RDFS}> . @prefix to: <{OT}> .\n{content}\n")
     found = [i for i in validate(load_project(model)) if i.rule == "unsatisfiable-class"]
-    payload = {"settings": settings(model, "local"), "files": snapshot(model)["files"]}
+    payload = {"settings": editor_settings(model, "local"), "files": snapshot(model)["files"]}
     script = Path(__file__).parent / "js" / "consistency_parity.mjs"
     r = subprocess.run(["node", str(script)], input=json.dumps(payload), capture_output=True, text=True, check=True)
     editor = json.loads(r.stdout)

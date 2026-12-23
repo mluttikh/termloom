@@ -33,8 +33,9 @@ def read_patterns(config: Config) -> dict[str, object]:
 def check_patterns(config: Config) -> dict[str, list[str]]:
     """The problems of each pattern file, as the engine finds them."""
     from . import engine
+    from .project_data import project_settings
 
-    settings = engine.settings(config)
+    settings = project_settings(config)
     m = engine.module("patterns")
     out = {}
     for path, raw in read_patterns(config).items():

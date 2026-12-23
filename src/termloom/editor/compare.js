@@ -13,6 +13,7 @@ import { kindOf } from "./lens.js";
 /** The project before: V's files, with `before` ({path: text, or null for a file that wasn't there})
  * instead. The external ontologies are O's. */
 export function beforeModel(V, O, before) {
+  /** @type {Record<string, string>} */
   const files = {};
   for (const [path, f] of V.files) files[path] = f.text;
   for (const [path, text] of Object.entries(before)) {

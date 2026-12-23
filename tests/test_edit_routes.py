@@ -16,8 +16,8 @@ from termloom.files.fields import FIELDS
 from termloom.files.fmt import file_text
 from termloom.files.project import load_project
 from termloom.files.turtle import parse_turtle
-from termloom.model.editor_data import settings, snapshot
 from termloom.model.engine import EDITOR
+from termloom.model.project_data import editor_settings, snapshot
 from termloom.services.proposals import suggestion as proposal
 from termloom.services.suggestions import Suggestion, plan_change
 
@@ -124,7 +124,7 @@ def results(config, e, term):
     add("the spreadsheet", plan_import(project, table, "fleet"))
     if shutil.which("node"):
         r = subprocess.run(["node", str(HERE / "js" / "edit_routes.mjs")], capture_output=True, text=True, input=json.dumps(
-            {"settings": settings(config, "local"), "files": snapshot(config)["files"], "iri": iri, "edit": e, "table": table, "module": "fleet"}))
+            {"settings": editor_settings(config, "local"), "files": snapshot(config)["files"], "iri": iri, "edit": e, "table": table, "module": "fleet"}))
         assert r.returncode == 0, r.stderr
         out |= json.loads(r.stdout)
     return out

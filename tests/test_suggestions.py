@@ -15,8 +15,8 @@ from termloom.changes.spreadsheet import export, plan_import
 from termloom.files.fmt import format_text
 from termloom.files.project import load_project, load_texts
 from termloom.model import engine
-from termloom.model.editor_data import settings, snapshot
 from termloom.model.engine import EDITOR
+from termloom.model.project_data import editor_settings, snapshot
 from termloom.services.proposals import suggestion as proposal
 from termloom.services.suggestions import Plan, Suggestion, accept_hint, apply_suggestion, plan_change
 from termloom.services.validate import validate
@@ -168,7 +168,7 @@ def by_spreadsheet(project, config):
 
 def by_editor(project, config):
     """The term's form in the browser editor: its definition typed over, and saved."""
-    data = {"settings": settings(config, "local"), "files": snapshot(config)["files"], "iri": T + "lorry", "new": NEW}
+    data = {"settings": editor_settings(config, "local"), "files": snapshot(config)["files"], "iri": T + "lorry", "new": NEW}
     script = f"""import {{ Vocabulary }} from {json.dumps((EDITOR / "model.js").as_uri())};
 import fs from "node:fs";
 const d = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -408,7 +408,7 @@ def test_the_files_reach_the_engine_also_when_it_cant_read_one(two_definitions, 
         out = call(self, fn, arg)
         if fn == "open":
             given.append(arg["files"]["vocab/fleet/lorry.ttl"])
-        return ["vocab/fleet/lorry.ttl"] if fn == "open" and len(given) == 1 else out
+        return {"unreadable": ["vocab/fleet/lorry.ttl"]} if fn == "open" and len(given) == 1 else out
 
     monkeypatch.setattr(engine.Module, "call", fake)
     first = by_suggestion(project, two_definitions)

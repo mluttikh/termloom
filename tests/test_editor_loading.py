@@ -33,7 +33,7 @@ def test_what_loads_when_it_is_used_is_not_in_the_first_load():
 def test_only_loading_js_loads_on_demand():
     """The libraries' own files aside. In one place, the list of what loads later can be read and checked."""
     vendored = {"katex.js", "markdownit.js", "mdfootnote.js"}
-    assert [n for n in EDITOR_FILES if n.endswith(".js") and n not in vendored and re.search(r"\bimport\(", re.sub(r"//.*", "", source(n)))] == ["loading.js"]
+    assert [n for n in EDITOR_FILES if n.endswith(".js") and n not in vendored and re.search(r"\bimport\(", re.sub(r"//.*|/\*[\s\S]*?\*/", "", source(n)))] == ["loading.js"]
 
 
 def test_the_page_names_the_first_scripts(config, tmp_path):

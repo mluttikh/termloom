@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The files of a termloom project, version 1",
+  "description": "What the browser editor opens with, as snapshot.json (project_data.py): every file as text, by its path in the project. The external ontologies' names are in external.json.",
+  "type": "object",
+  "required": ["format", "files", "views", "tests", "external", "patterns", "data", "provenance"],
+  "properties": {
+    "format": {"const": "project-snapshot/1", "description": "The format and its version."},
+    "files": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The Turtle of the modules and the SHACL rules."},
+    "views": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The saved views (views/*.json)."},
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A test card.",
+        "required": ["text", "module", "file"],
+        "properties": {
+          "text": {"type": "string", "description": "What should hold: Every Pallet is a Shipping unit."},
+          "module": {"type": "string", "description": "Its module."},
+          "file": {"type": "string", "description": "The file it is in."}
+        }
+      },
+      "description": "The test cards of the questions files."
+    },
+    "external": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The Turtle of the external ontologies."},
+    "patterns": {"type": "object", "additionalProperties": {}, "description": "The patterns for new terms and classes, as read from their YAML files."},
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A data source.",
+        "required": ["name", "label"],
+        "properties": {
+          "name": {"type": "string", "description": "Its name in the settings."},
+          "label": {"type": "string", "description": "Its name and version."},
+          "uses": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "description": "A place.",
+                "required": ["table", "column", "how", "code"],
+                "properties": {
+                  "table": {"type": "string", "description": "The table."},
+                  "column": {"type": "string", "description": "The column, or empty for the table."},
+                  "how": {"type": "string", "description": "How it is used."},
+                  "code": {"type": "string", "description": "The code in the data, or empty."}
+                }
+              }
+            },
+            "description": "Where it uses each entity, by IRI."
+          },
+          "counts": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "How many places use each entity, when the website may not name them."},
+          "wanted": {"type": "array", "items": {"type": "object"}, "description": "The terms it asks for."},
+          "joins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A foreign key.",
+              "required": ["table", "column", "is", "joins", "on", "required", "from", "to"],
+              "properties": {
+                "table": {"type": "string", "description": "The table."},
+                "column": {"type": "string", "description": "The column."},
+                "is": {"type": "string", "description": "What the column is bound to."},
+                "joins": {"type": "string", "description": "The other table."},
+                "on": {"type": "string", "description": "The other table's column."},
+                "required": {"type": "boolean", "description": "Whether every row has one."},
+                "from": {"type": "string", "description": "The class of the table's rows."},
+                "to": {"type": "string", "description": "The class of the other table's rows."}
+              }
+            },
+            "description": "Its foreign keys."
+          }
+        }
+      },
+      "description": "Where data uses the vocabulary, from the binding manifests."
+    },
+    "provenance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A text.",
+        "required": ["entity", "field", "text"],
+        "properties": {
+          "entity": {"type": "string", "description": "The IRI of the term."},
+          "field": {"type": "string", "description": "The field."},
+          "text": {"type": "string", "description": "The text as accepted."},
+          "task": {"type": "string", "description": "What the AI was asked."},
+          "model": {"type": "string", "description": "The model."},
+          "lang": {"type": "string", "description": "The text's language."},
+          "prompt": {"type": "string", "description": "The prompt's name and version."},
+          "source": {"type": "string", "description": "Where it came from."},
+          "accepted_by": {"type": "string", "description": "Who accepted it."},
+          "date": {"type": "string", "description": "When."}
+        }
+      },
+      "description": "The texts that AI wrote and nobody changed since."
+    },
+    "articles": {
+      "type": "object",
+      "description": "The articles. Absent when the project has none.",
+      "required": ["folder", "assets"],
+      "properties": {
+        "folder": {"type": "string", "description": "Their folder."},
+        "assets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "description": "A file.",
+            "required": ["size"],
+            "properties": {"size": {"type": "integer", "description": "Its size in bytes."}, "text": {"type": "string", "description": "An SVG's text, to check it."}}
+          },
+          "description": "The pictures and other files, by path."
+        },
+        "texts": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Their Markdown, by path. Only on this computer."},
+        "index": {"type": "array", "items": {"type": "object"}, "description": "On the website instead of the texts: what each article is called, is about and links to (editor/articles.js)."},
+        "stale": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Which articles may be out of date, and why, by id."},
+        "former": {"type": "object", "additionalProperties": {"type": "object"}, "description": "Names that terms had before, from Git."}
+      }
+    }
+  }
+}

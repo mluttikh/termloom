@@ -9,12 +9,12 @@ import { columnHelp as helpFor, exportSheet, planImport, sentence } from "./shee
 
 let V = null;
 
-/** Keep the project's files. `unreadable`: files whose text can't be read at all, so that no new term takes their
- * place. Returns the files that this Turtle reader can't read. */
-export function open({ settings, files, unreadable = [] }) {
+/** Keep the project's files. `taken`: files whose text can't be read at all, so that no new term takes their
+ * place. Returns { unreadable: [path] }: the files that this Turtle reader can't read. */
+export function open({ settings, files, taken = [] }) {
   V = new Vocabulary(settings, files);
-  for (const path of unreadable) V.lowerPaths.add(path.toLowerCase(), path);
-  return [...V.files].filter(([, f]) => f.error).map(([path]) => path);
+  for (const path of taken) V.lowerPaths.add(path.toLowerCase(), path);
+  return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
 }
 export function close() { V = null; }
 

@@ -63,10 +63,10 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
     from ..files.turtle import parse_turtle, serialize
     from ..files.views import read_views
     from ..model import engine
-    from ..model.editor_data import module_files, settings, snapshot
+    from ..model.project_data import module_files, project_settings, snapshot
 
     plan = engine.module("rename").call("renameFiles", {
-        "settings": settings(cfg, "local"), "files": snapshot(cfg)["files"], "from": old, "to": new,
+        "settings": project_settings(cfg), "files": snapshot(cfg)["files"], "from": old, "to": new,
         "today": today or date.today().isoformat()})
     out = Renamed(old=plan.get("from", ""), new=plan.get("to", ""), name=plan.get("name", ""), path=plan.get("path", ""),
                   home=plan.get("home", ""),

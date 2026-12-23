@@ -12,8 +12,8 @@ from pathlib import Path
 
 from .. import PACKAGE
 from ..files.config import Config
-from ..model.editor_data import external_data, mermaid_source, settings, snapshot
 from ..model.engine import IMPORT
+from ..model.project_data import editor_settings, external_data, mermaid_source, snapshot
 
 EDITOR_DIR = PACKAGE / "editor"
 KATEX_DIR = PACKAGE / "templates" / "site" / "katex"  # served as edit/katex/, for the article preview
@@ -62,7 +62,7 @@ def write_editor(config: Config, out: Path, readiness: dict | None = None, versi
             (out / name).write_text(versioned((EDITOR_DIR / name).read_text(encoding="utf-8"), version), encoding="utf-8")
         else:
             shutil.copy(EDITOR_DIR / name, out / name)
-    (out / "settings.json").write_text(json.dumps(settings(config, "github", readiness), ensure_ascii=False),
+    (out / "settings.json").write_text(json.dumps(editor_settings(config, "github", readiness), ensure_ascii=False),
                                        encoding="utf-8")
     (out / "snapshot.json").write_text(json.dumps(snapshot(config, published=True, articles=articles), ensure_ascii=False),
                                        encoding="utf-8")

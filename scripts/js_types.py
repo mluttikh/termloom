@@ -8,6 +8,9 @@ js-types.json has the reports there were when the check began, counted per file 
 code changes nothing. Most come from a parameter's default value: TypeScript takes `{ lang = "" } = {}` to be
 everything the function accepts. A comment above it says what it takes: `/** @param {{lang?: string, name?: any}} o */`.
 The number only goes down: solve a new report rather than add it. Needs Node.js (npx).
+
+The types of settings.json and snapshot.json (editor/project-data.d.ts) are made from their schemas, so that TypeScript
+finds a setting that doesn't exist, or that the checks read and only the editor has. --update writes them too.
 """
 
 from __future__ import annotations
@@ -23,10 +26,56 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KNOWN = ROOT / "scripts" / "js-types.json"
+SCHEMAS = ROOT / "src" / "termloom" / "schemas"
 TYPESCRIPT = "typescript@5.9.3"
 EDITOR = "src/termloom/editor/"
 VENDORED = {"katex.js", "markdownit.js", "mdfootnote.js"}  # others' code, read because the editor imports it
+DATA_TYPES = ROOT / EDITOR / "project-data.d.ts"
 REPORT = re.compile(r"^(?P<file>[^(\s][^(]*)\((?P<line>\d+),\d+\): error (?P<code>TS\d+): (?P<text>.*)$")
+
+
+def type_of(schema: dict, pad: str = "") -> str:
+    """The TypeScript type of a part of a schema."""
+    if "$ref" in schema:
+        return schema["$ref"].rpartition("/")[2].title()
+    if "const" in schema or "enum" in schema:
+        return " | ".join(json.dumps(v) for v in schema.get("enum", [schema.get("const")]))
+    kinds = schema.get("type", [])
+    names = []
+    for kind in [kinds] if isinstance(kinds, str) else kinds:
+        if kind == "array":
+            names.append(f"{type_of(schema['items'], pad)}[]")
+        elif kind == "object" and "properties" in schema:
+            names.append("{\n" + fields(schema, schema["properties"], pad + "  ") + pad + "}")
+        elif kind == "object":
+            names.append(f"Record<string, {type_of(schema.get('additionalProperties', {}), pad)}>")
+        else:
+            names.append({"integer": "number"}.get(kind, kind))
+    return " | ".join(names) or "any"
+
+
+def fields(schema: dict, names, pad: str = "  ", every: bool = False) -> str:
+    out = ""
+    for name in names:
+        part = schema["properties"][name]
+        optional = "" if every or name in schema.get("required", []) else "?"
+        about = f"{pad}/** {part['description']} */\n" if "description" in part else ""
+        out += f"{about}{pad}{name}{optional}: {type_of(part, pad)};\n"
+    return out
+
+
+def data_types() -> str:
+    """project-data.d.ts: the settings that every part gets (the schema's required fields), those that the editor gets, and
+    the snapshot."""
+    settings, snapshot = (json.loads((SCHEMAS / f"project-{x}-1.schema.json").read_text(encoding="utf-8")) for x in ("settings", "snapshot"))
+    shared = settings["required"]
+    out = "// Made by scripts/js_types.py --update from src/termloom/schemas/project-*.schema.json. Don't edit this file.\n\n"
+    for name, part in settings["$defs"].items():
+        out += f"/** {part['description']} */\nexport interface {name.title()} {type_of(part)}\n\n"
+    out += "/** The settings that every part gets: the checks, the edits, the pages and the editor. */\n"
+    out += f"export interface ProjectSettings {{\n{fields(settings, shared)}}}\n\n/** settings.json: what the editor's screens get. */\n"
+    out += f"export interface EditorSettings extends ProjectSettings {{\n{fields(settings, [n for n in settings['properties'] if n not in shared], every=True)}}}\n\n"
+    return out + f"/** snapshot.json: the project's files. */\nexport interface Snapshot {type_of(snapshot)}\n"
 
 
 def reports(output: str) -> list[tuple[str, str, str]]:
@@ -76,6 +125,12 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="every report, with its line")
     ap.add_argument("--update", action="store_true", help="write js-types.json")
     args = ap.parse_args()
+    types = data_types()
+    if args.update:
+        DATA_TYPES.write_text(types, encoding="utf-8")
+    elif not DATA_TYPES.exists() or DATA_TYPES.read_text(encoding="utf-8") != types:
+        print(f"{DATA_TYPES.relative_to(ROOT)} isn't what the schemas say. Run python scripts/js_types.py --update.")
+        return 1
     found = reports(run())
     if args.list:
         print("\n".join(line for _, _, line in found))

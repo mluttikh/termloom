@@ -23,7 +23,6 @@ from rdflib.term import Node
 from ..files.config import Config, Module
 from ..files.history import project_history
 from ..files.project import LoadedProject, is_tombstone, status_of
-from ..files.turtle import serialize
 from .site_html import day_words
 
 if TYPE_CHECKING:
@@ -544,26 +543,18 @@ class SiteViews:
             yield None
             return
         from ..model import engine
-        from ..model.editor_data import external_data, settings
+        from ..model.project_data import external_data
 
-        rel = self.cfg.rel
-        files = {rel(path): text for path, text in self.p.texts.items()}
         urls = {v.iri: v.url for v in every.values()}
         pages = module or engine.module("sitepages")
-        payload = {"settings": settings(self.cfg, "github"), "files": files, "external": external_data(self.cfg), "urls": urls,
-                   "site": self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
-                   "chats": self.cfg.site_ai_chats,  # asked about a page by its address: only with site.url
-                   "before": self.preview.before if self.preview else {},  # a proposal: Lens and Map show what it does
-                   "provenance": self.provenance(),  # what AI drafted, marked while it holds (provenance.py)
-                   # the articles, for the article section of term pages and the article pages (article_site.py)
-                   "articles": self.articles.engine_payload()}
-        unreadable = pages.call("load", payload)["unreadable"]
-        if unreadable:  # Turtle the editor's parser can't read: as termloom writes it (as engine.analyze)
-            by_rel = {rel(path): path for path in self.p.texts}
-            for path in unreadable:
-                if path in by_rel and by_rel[path] in self.p.files:
-                    files[path] = serialize(self.p.files[by_rel[path]], self.p.prefixes, self.cfg.languages)
-            pages.call("load", payload)
+        engine.with_files(
+            self.p, lambda given: pages.call("load", given),
+            external=external_data(self.cfg), urls=urls,
+            site=self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
+            chats=self.cfg.site_ai_chats,  # asked about a page by its address: only with site.url
+            before=self.preview.before if self.preview else {},  # a proposal: Lens and Map show what it does
+            provenance=self.provenance(),  # what AI drafted, marked while it holds (provenance.py)
+            articles=self.articles.engine_payload())  # for the term pages' section and the article pages (article_site.py)
         try:
             yield pages
         finally:

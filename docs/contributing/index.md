@@ -244,6 +244,24 @@ longer validates after each write. `tests/test_engine.py` checks that the editor
 `settings.json` and `snapshot.json`, finds what `termloom validate` finds. `tests/js/engine.test.mjs` checks that the patched indexes always equal a
 full rebuild.
 
+### The project's data
+
+The JavaScript gets a project's settings from one function, `project_settings` in `project_data.py`: for the checks, the
+edits and the website's pages in Python's engine, and for the browser editor. The editor's screens need some more, such as
+the website's address; `editor_settings` adds those and makes `settings.json`. `snapshot` makes `snapshot.json`, the files
+the editor opens with. `engine.with_files` gives a loaded project to the engine, and gives a file again, as termloom writes
+it, when the engine can't read it.
+
+Both files have a schema that describes every field: `project-settings-1.schema.json` and `project-snapshot-1.schema.json` in
+`src/termloom/schemas/`. The required settings are the ones every part gets. To add a setting, add it to the function and to
+the schema, then run `python scripts/js_types.py --update`: it makes the types in `editor/project-data.d.ts`, and TypeScript
+then finds a setting that doesn't exist, or one that the engine reads and only the editor has. `tests/test_project_data.py`
+fails when the function and the schema differ.
+
+A new field keeps the version in `format`. When a field goes or means something else, raise the version: an editor whose
+scripts are older then asks to load the page again. Both files are for termloom's own parts and can change with any release;
+other tools read the [ontology digest](../reference/ontology-digest.md).
+
 ### What fields are called
 
 `src/termloom/editor/fields.js` says once, for each field, its name in a sentence, in a list and above its box, its RDF

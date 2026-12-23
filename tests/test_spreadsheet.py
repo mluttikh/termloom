@@ -386,9 +386,9 @@ def test_sources_one_per_line_a_web_address_is_a_link(config):
 
 
 def run_js(config, read=()):
-    from termloom.model.editor_data import settings, snapshot
+    from termloom.model.project_data import editor_settings, snapshot
 
-    payload = {"settings": settings(config, "local"), "files": snapshot(config)["files"],
+    payload = {"settings": editor_settings(config, "local"), "files": snapshot(config)["files"],
                "read": [base64.b64encode(b).decode() for b in read]}
     r = subprocess.run(["node", str(ROOT / "tests" / "js" / "sheet_parity.mjs")], input=json.dumps(payload),
                        capture_output=True, text=True, check=True)

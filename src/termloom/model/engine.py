@@ -28,6 +28,7 @@ from functools import cache
 from .. import PACKAGE
 from ..files.project import LoadedProject, is_shape_file
 from ..files.turtle import serialize
+from .project_data import project_settings
 
 EDITOR = PACKAGE / "editor"
 RUNNER = EDITOR / "run.mjs"  # runs a module with Node.js, where mini-racer has no build
@@ -221,32 +222,31 @@ def run(payload: dict) -> dict:
         checks.release()  # the project's model is garbage now: the site build loads its own next
 
 
-def settings(config) -> dict:
-    """What the engine needs to know about the project (a part of the editor's settings.json)."""
-    from ..files.config import STAGES
-    from ..files.namespaces import STATUSES
-    from .ontology import DATATYPE_NAMES
+def rewritten(project: LoadedProject, paths) -> dict[str, str]:
+    """These files' Turtle as termloom writes it: for the files the engine can't read, as its Turtle reader knows less
+    than rdflib."""
+    rel, languages = project.config.rel, project.config.languages
+    wanted = set(paths)
+    out = {rel(p): serialize(g, project.prefixes, languages) for p, g in project.files.items() if rel(p) in wanted}
+    for p, text in project.external_texts.items():
+        if rel(p) in wanted:
+            from ..files.turtle import parse_turtle
 
-    return {
-        "baseIri": config.base_iri,
-        "prefix": config.prefix,
-        "title": config.title,
-        "shapes": {"dirs": [d.strip("/") for d in config.shapes]},
-        "ontologyNs": config.ontology_ns,
-        "individualsNs": config.individuals_ns,
-        "languages": config.languages,
-        "defaultLanguage": config.default_language,
-        "prefixes": config.all_prefixes(),
-        "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "layout": m.layout, "steward": m.steward,
-                     "stage": m.stage} for m in config.modules],
-        "statuses": {name: str(iri) for name, iri in STATUSES.items()},
-        "stages": list(STAGES),
-        "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
-        "datatypeNames": {str(k): v for k, v in DATATYPE_NAMES.items()},
-        "readinessAI": config.ai_readiness.to_dict(),
-        "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
-        "packSize": config.site_pack_size,  # module guidance must leave room in its context packs
-    }
+            out[rel(p)] = serialize(parse_turtle(text, str(p)), project.prefixes, languages)
+    return out
+
+
+def with_files(project: LoadedProject, call, **given) -> dict:
+    """`call` with the project as the engine takes it: {settings, files: {path: text}} and what else is `given`. A second
+    time when the answer names files that the engine couldn't read (`unreadable`), with those as termloom writes them."""
+    cfg = project.config
+    files = {cfg.rel(path): text for path, text in project.texts.items()}
+    payload = {"settings": project_settings(cfg), "files": files, **given}
+    out = call(payload)
+    if out["unreadable"]:
+        files |= rewritten(project, set(out["unreadable"]) & set(files))
+        out = call(payload)
+    return out
 
 
 def ask(project: LoadedProject, fn: str, arg):
@@ -254,13 +254,8 @@ def ask(project: LoadedProject, fn: str, arg):
     m = module("forpython")
     with m.lock:
         if m.project() is not project:
-            cfg = project.config
-            files = {cfg.rel(path): text for path, text in project.texts.items()}
-            given = {"settings": settings(cfg), "files": files, "unreadable": [cfg.rel(e.path) for e in project.errors]}
-            if unreadable := m.call("open", given):  # the module's Turtle reader knows less than rdflib
-                files |= {cfg.rel(path): serialize(g, project.prefixes, cfg.languages) for path, g in project.files.items()
-                          if cfg.rel(path) in unreadable}
-                m.call("open", given)
+            with_files(project, lambda given: m.call("open", given),
+                       taken=[project.config.rel(e.path) for e in project.errors])
             m.project = weakref.ref(project)
         return m.call(fn, arg)
 
@@ -303,17 +298,16 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
 
     if questions is None:
         questions = run_questions(project)
-    files, others, by_rel, shapes = {}, [], {}, {}
+    files, others, shapes = {}, [], {}
     for path, text in project.texts.items():
         if is_shape_file(cfg, path):
             others.append(rel(path))
             shapes[rel(path)] = text  # the rules for terms (termrules.js)
         else:
             files[rel(path)] = text
-            by_rel[rel(path)] = project.files[path]
     external = {rel(p): t for p, t in project.external_texts.items()}
     payload = {
-        "settings": settings(cfg),
+        "settings": project_settings(cfg),
         "files": files,
         "external": external,
         "paths": others + [rel(e.path) for e in project.errors],
@@ -327,16 +321,8 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
     }
     out = run(payload)
     if out["unreadable"]:
-        ext_graphs = {}
-        for p in project.external_texts:
-            from ..files.turtle import parse_turtle
-
-            ext_graphs[rel(p)] = lambda p=p: parse_turtle(project.external_texts[p], str(p))
-        for path in out["unreadable"]:
-            if path in files:
-                files[path] = serialize(by_rel[path], project.prefixes, cfg.languages)
-            elif path in external:
-                external[path] = serialize(ext_graphs[path](), project.prefixes, cfg.languages)
+        for path, text in rewritten(project, out["unreadable"]).items():
+            (files if path in files else external)[path] = text
         out = run(payload)
     project.engine_results = out
     return out

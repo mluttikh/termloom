@@ -5,7 +5,7 @@ from termloom.apps.cli import main
 from termloom.changes.authoring import ConceptSpec, add_concept
 from termloom.files.config import load_config
 from termloom.files.project import load_project
-from termloom.model.editor_data import external_data, settings
+from termloom.model.project_data import editor_settings, external_data
 from termloom.services.validate import validate
 
 PARTNER = """
@@ -74,7 +74,7 @@ def test_a_class_that_refers_to_a_missing_external_class_is_reported(config, tmp
 
 def test_the_editor_gets_the_external_items(config, tmp_path):
     config = add_partner(config, tmp_path)
-    s = settings(config, "local")
+    s = editor_settings(config, "local")
     assert s["external"] == [{"prefix": "p", "namespace": "https://partner.example/def/", "title": "Partner"}]
     assert s["lookups"] == {"wikidata": False, "vocabularies": []}  # outside services: off by default
     items = {x["i"].rsplit("/", 1)[1]: x for x in external_data(config)["items"]}

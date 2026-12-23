@@ -12,7 +12,7 @@ from termloom.apps.editing import suggest
 from termloom.files.config import ConfigError, load_config
 from termloom.files.project import load_project
 from termloom.files.questions import load_questions
-from termloom.model.editor_data import settings
+from termloom.model.project_data import editor_settings
 from termloom.services import ai
 from termloom.services.suggestions import _commit_message, _pr_body, parse_suggestion, plan_change
 from termloom.services.triage import triage
@@ -51,15 +51,15 @@ def with_ai(config, text):
 
 def test_ai_is_off_unless_the_project_switches_it_on(config, capsys):
     assert not config.ai.enabled
-    assert settings(config, "local")["ai"] is None
+    assert editor_settings(config, "local")["ai"] is None
     with pytest.raises(ai.AIError, match="off for this project"):
         ai.Assistant(config.ai)
     assert main(["-C", str(config.root), "suggest", "definition", "truck"]) == 1
     assert "off for this project" in capsys.readouterr().err
     on = with_ai(config, "ai:\n  provider: anthropic\n")
     assert on.ai.model_name == "claude-opus-5-5" and on.ai.key_variable == "ANTHROPIC_API_KEY"
-    assert settings(on, "local")["ai"] == {"model": "claude-opus-5-5", "provider": "anthropic"}
-    assert settings(on, "github")["ai"] is None  # the website's editor never gets a key
+    assert editor_settings(on, "local")["ai"] == {"model": "claude-opus-5-5", "provider": "anthropic"}
+    assert editor_settings(on, "github")["ai"] is None  # the website's editor never gets a key
 
 
 def test_the_key_itself_is_refused_in_the_settings(config):

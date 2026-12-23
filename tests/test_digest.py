@@ -18,14 +18,15 @@ pytestmark = pytest.mark.filterwarnings("ignore:ConjunctiveGraph is deprecated:D
 
 
 def conforms(value, schema: dict, root: dict, where: str = "$") -> list[str]:
-    """The ways `value` breaks `schema`, for the parts of JSON Schema the digest's schema uses (no library)."""
+    """The ways `value` breaks `schema`, for the parts of JSON Schema that our schemas use (no library)."""
     if "$ref" in schema:
         target = root
         for part in schema["$ref"].removeprefix("#/").split("/"):
             target = target[part]
         return conforms(value, target, root, where)
     out = []
-    kinds = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+    kinds = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None),
+             "integer": int, "number": (int, float)}
     if "type" in schema:
         allowed = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
         if not any(isinstance(value, kinds[k]) for k in allowed):

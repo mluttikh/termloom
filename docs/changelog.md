@@ -36,6 +36,8 @@ when they do.
   pictures after an upgrade on your own computer.
 - **The editor opens faster.** It loads about 40% less before the first screen. The other screens, and what articles and
   spreadsheets need, load after it. On a slower connection the first screen of the demo shows in 0.9 instead of 1.4 seconds.
+- The editor on the website asks you to reload the page when your browser still has the scripts of an older version that
+  can't read the new files.
 
 ## 0.12.1 (2026-12-23)
 

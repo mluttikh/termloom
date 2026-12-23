@@ -81,6 +81,7 @@ function textsOf(g, node, pred) {
 
 /** A project: its files read into one graph, with what the messages need (names, short forms). */
 export class Project {
+  /** @param {import("./project-data").ProjectSettings} settings */
   constructor(settings, files, external = {}) {
     this.s = settings;
     this.data = new Graph();
@@ -112,7 +113,7 @@ export class Project {
     this.prefixUses = Object.fromEntries([...uses].filter(([, ps]) => ps.size > 1).map(([v, ps]) => [v, sortedStrings(ps)]));
     this.lang = settings.defaultLanguage;
     this.schemes = new Map(settings.modules.map((m) => [settings.baseIri + m.id, m]));
-    this.stages = Array.isArray(settings.stages) ? settings.stages : Object.keys(settings.stages || {});
+    this.stages = Object.keys(settings.stages || {});
   }
 
   // -- names, as project.py -------------------------------------------------------------------------

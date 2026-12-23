@@ -177,21 +177,15 @@ def check(project, history: dict | None = None) -> dict:
     found = find(cfg)
     if not found.texts and not found.assets:
         return {"issues": [], "articles": []}
-    from ..files.turtle import serialize
     from . import engine
-    from .editor_data import external_data, settings
+    from .project_data import external_data
 
-    rel = cfg.rel
-    files = {rel(path): text for path, text in project.texts.items()}
-    request = {"settings": settings(cfg, "github"), "files": files, "external": external_data(cfg),
-               **payload(cfg, found)}
-    out = engine.module("articles").call("checkProjectArticles", request)
-    if out["unreadable"]:  # Turtle the editor's parser can't read: as termloom writes it (as engine.analyze)
-        by_rel = {rel(path): path for path in project.texts}
-        for path in out["unreadable"]:
-            if path in by_rel and by_rel[path] in project.files:
-                files[path] = serialize(project.files[by_rel[path]], project.prefixes, cfg.languages)
-        out = engine.module("articles").call("checkProjectArticles", request)
+    given = {"external": external_data(cfg), **payload(cfg, found)}
+
+    def checked(**more) -> dict:
+        return engine.with_files(project, lambda x: engine.module("articles").call("checkProjectArticles", x), **given, **more)
+
+    out = checked()
     # Links that name nothing (articles.js names, link: true): perhaps by a name a term had before.
     dead = {n["name"].strip().lower() for a in out["articles"] for n in a.get("names", []) if n.get("link")}
     out["former"] = {}
@@ -201,8 +195,7 @@ def check(project, history: dict | None = None) -> dict:
             history = project_history(cfg.root, [m.path.strip("/") for m in cfg.modules])
         former = former_names(project, history, dead)
         if former:
-            request["former"] = former
-            out = engine.module("articles").call("checkProjectArticles", request)
+            out = checked(former=former)
             out["former"] = former
     return out
 

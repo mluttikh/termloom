@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The settings of a termloom project, version 1",
+  "description": "What termloom's JavaScript needs to know about a project (project_data.py). The required fields are for every part: the checks, the edits, the pages and the editor. The editor's screens also get the others, as settings.json.",
+  "type": "object",
+  "required": ["format", "title", "baseIri", "prefix", "languages", "defaultLanguage", "languageNames", "prefixes", "ontologyNs", "individualsNs", "shapes", "datatypeNames", "datatypeChoices", "statuses", "modules", "stages", "external", "readinessAI", "githubWeb", "packSize"],
+  "properties": {
+    "format": {"const": "project-settings/1", "description": "The format and its version."},
+    "title": {"type": "string", "description": "The vocabulary's name."},
+    "baseIri": {"type": "string", "description": "The namespace of the terms."},
+    "prefix": {"type": "string", "description": "The prefix of the terms' namespace."},
+    "languages": {"type": "array", "items": {"type": "string"}, "description": "The languages the vocabulary is written in, by their codes, the main one first."},
+    "defaultLanguage": {"type": "string", "description": "The main language."},
+    "languageNames": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The name of each language: en is English."},
+    "prefixes": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Every prefix the project's files may use, with its namespace."},
+    "ontologyNs": {"type": "string", "description": "The namespace of the classes and properties."},
+    "individualsNs": {"type": "string", "description": "The namespace of the individuals."},
+    "shapes": {
+      "type": "object",
+      "description": "The SHACL rules.",
+      "required": ["dirs", "ns"],
+      "properties": {
+        "dirs": {"type": "array", "items": {"type": "string"}, "description": "Their folders. A new rule for a class goes in the first."},
+        "ns": {"type": "string", "description": "The namespace of new shapes."}
+      }
+    },
+    "datatypeNames": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What a datatype is called in the editor and in messages, by its IRI."},
+    "datatypeChoices": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "description": "The datatypes to choose from, each as [IRI, name]."},
+    "statuses": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The statuses of a term, with their IRIs."},
+    "modules": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/module"},
+      "description": "The modules."
+    },
+    "stages": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The stages a module goes through, in order, with their names."},
+    "external": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "An ontology.",
+        "required": ["prefix", "namespace", "title"],
+        "properties": {
+          "prefix": {"type": "string", "description": "Its prefix."},
+          "namespace": {"type": "string", "description": "Its namespace."},
+          "title": {"type": "string", "description": "Its name."}
+        }
+      },
+      "description": "The ontologies the project uses and doesn't change."
+    },
+    "readinessAI": {
+      "type": "object",
+      "description": "What counts for *ready for data and AI*.",
+      "required": ["checks", "minimum", "allow"],
+      "properties": {
+        "checks": {"type": "array", "items": {"type": "string"}, "description": "The checks that count. Empty: all."},
+        "minimum": {"type": ["number", "null"], "description": "The lowest score that is accepted, in percent."},
+        "allow": {"type": "array", "items": {"type": "string"}, "description": "Abbreviations that may be in names."}
+      }
+    },
+    "githubWeb": {"type": "string", "description": "The address of the GitHub server that stewards and experts have their accounts on."},
+    "packSize": {"type": "integer", "description": "The largest context pack, in tokens."},
+    "mode": {"enum": ["local", "github"], "description": "local: termloom edit, on this computer. github: on the website."},
+    "stageHelp": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What each stage means."},
+    "siteUrl": {"type": "string", "description": "The address of the website, ending in /, or empty when it isn't known."},
+    "feedbackEndpoint": {"type": "string", "description": "The address of the feedback and sign-in service, or empty."},
+    "review": {
+      "type": "object",
+      "description": "Waiting proposals.",
+      "required": ["waitingDays", "escalateTo"],
+      "properties": {"waitingDays": {"type": "integer", "description": "After how many days a proposal is waiting."}, "escalateTo": {"type": "string", "description": "Who is asked then."}}
+    },
+    "lookups": {
+      "type": "object",
+      "description": "The outside services that the project allows.",
+      "required": ["wikidata", "vocabularies"],
+      "properties": {
+        "wikidata": {"type": "boolean", "description": "Wikidata."},
+        "vocabularies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A vocabulary.",
+            "required": ["title", "url", "vocab", "lang"],
+            "properties": {
+              "title": {"type": "string", "description": "Its name."},
+              "url": {"type": "string", "description": "The address of its Skosmos REST API."},
+              "vocab": {"type": "string", "description": "Its identifier there."},
+              "lang": {"type": "string", "description": "The language to search in, or empty."}
+            }
+          },
+          "description": "Other vocabularies to look terms up in."
+        }
+      }
+    },
+    "ai": {
+      "type": ["object", "null"],
+      "description": "The model that drafts texts, only on this computer.",
+      "required": ["model", "provider"],
+      "properties": {"model": {"type": "string", "description": "Its name."}, "provider": {"type": "string", "description": "Who offers it."}}
+    },
+    "github": {
+      "type": ["object", "null"],
+      "description": "The repository, when there is one.",
+      "required": ["repo", "branch", "path", "apiUrl", "webUrl"],
+      "properties": {
+        "repo": {"type": "string", "description": "Its owner and name."},
+        "branch": {"type": "string", "description": "Its main branch."},
+        "path": {"type": "string", "description": "The project's folder in it, or empty."},
+        "apiUrl": {"type": "string", "description": "The address of GitHub's API."},
+        "webUrl": {"type": "string", "description": "The address of GitHub."}
+      }
+    },
+    "articles": {
+      "type": ["object", "null"],
+      "description": "The articles, when the project has them.",
+      "required": ["path", "mermaid"],
+      "properties": {
+        "path": {"type": "string", "description": "Their folder."},
+        "mermaid": {
+          "type": ["object", "null"],
+          "description": "Where diagrams get Mermaid from. Null: they stay text.",
+          "required": ["src", "sri"],
+          "properties": {"src": {"type": "string", "description": "Its address."}, "sri": {"type": "string", "description": "Its checksum, or empty."}}
+        }
+      }
+    },
+    "configFile": {"type": "string", "description": "The settings' file."},
+    "settingsHelp": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "description": "Every setting, as [key, default, what it does]."},
+    "projectValues": {"type": ["object", "null"], "additionalProperties": {"type": "string"}, "description": "What the project sets, in words, by key. Only on this computer: the website's copy is public."},
+    "configText": {"type": ["string", "null"], "description": "The settings' file itself. Only on this computer."}
+  },
+  "$defs": {
+    "module": {
+      "type": "object",
+      "description": "A module of the vocabulary.",
+      "required": ["id", "title", "path", "steward", "layout", "stage", "stageLabel"],
+      "properties": {
+        "id": {"type": "string", "description": "Its identifier, also of its concept scheme."},
+        "title": {"type": "string", "description": "Its name."},
+        "path": {"type": "string", "description": "Its folder."},
+        "steward": {"type": "string", "description": "Who approves its major changes: a user or team on GitHub."},
+        "layout": {"type": "string", "description": "How its files are ordered: flat, or by the first letter."},
+        "stage": {"type": "string", "description": "Its stage, a key of `stages`."},
+        "stageLabel": {"type": "string", "description": "The stage's name."},
+        "readiness": {"$ref": "#/$defs/readiness"}
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "description": "What the module still needs for its next stage. Only on the website, where the build works it out.",
+      "required": ["stage", "next", "nextLabel", "ready", "checks"],
+      "properties": {
+        "stage": {"type": "string", "description": "Its stage."},
+        "next": {"type": ["string", "null"], "description": "The next stage, or null at the last."},
+        "nextLabel": {"type": "string", "description": "The next stage's name."},
+        "ready": {"type": "boolean", "description": "Whether nothing is missing."},
+        "checks": {"type": "array", "items": {"type": "object"}, "description": "The checks, as the engine gives them (editor/checks.js)."}
+      }
+    }
+  }
+}

@@ -118,7 +118,7 @@ export function slugify(text) {
 }
 
 export class Vocabulary {
-  /** settings: from settings.json; files: {path: text} */
+  /** @param {import("./project-data").ProjectSettings} settings @param {Record<string, string>} files {path: text} */
   constructor(settings, files) {
     this.s = settings;
     this.statusByIri = Object.fromEntries(Object.entries(settings.statuses).map(([k, v]) => [v, k]));

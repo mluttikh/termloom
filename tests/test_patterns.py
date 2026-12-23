@@ -2,7 +2,7 @@
 
 from termloom.files.config import load_config
 from termloom.files.project import load_project
-from termloom.model.editor_data import snapshot
+from termloom.model.project_data import snapshot
 from termloom.services.validate import validate
 
 PATTERN = """title: Kind of vehicle

@@ -40,14 +40,25 @@ let suppressHash = false;
 let signInProblem = ""; // why the last sign-in didn't hold (refusal), for the sign-in page
 let baseNotice = { text: "", error: false }; // what to show when no message is pending (e.g. "viewing only")
 
+// The formats of settings.json and snapshot.json that these scripts read (project_data.py).
+const FORMATS = { settings: "project-settings/1", snapshot: "project-snapshot/1" };
+
 // -- start ----------------------------------------------------------------------------------------
+
+/** The website was built again with another version of termloom, and the browser still has the scripts of before: it keeps
+ * them for a few minutes. */
+function outOfDate() {
+  renderMessage("The editor has been updated", "Reload this page to use the new version. If you still see this, try again in ten minutes.");
+}
 
 async function main() {
   setState({ S: await (await fetch("settings.json", { cache: "no-store" })).json() });
+  if (S.format !== FORMATS.settings) return outOfDate();
   const [snapshot, external] = await Promise.all([
     fetch("snapshot.json", { cache: "no-store" }).then((r) => r.json()),
     (S.external || []).length ? fetch("external.json").then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
   ]);
+  if (snapshot.format !== FORMATS.snapshot) return outOfDate();
   setState({
     V: new Vocabulary(S, snapshot.files),
     snapshotFiles: new Map(Object.entries(snapshot.files)),

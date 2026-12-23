@@ -9,7 +9,7 @@ import pytest
 
 from termloom.apps.editing import EditError, LocalEditor
 from termloom.files.views import ViewError, canonical, check, is_view_path
-from termloom.model.editor_data import snapshot
+from termloom.model.project_data import snapshot
 
 ROOT = Path(__file__).parents[1]
 
