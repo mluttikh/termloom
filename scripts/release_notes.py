@@ -43,7 +43,7 @@ def notes(changelog: str, version: str) -> str:
         for item in re.findall(r"^- (.+?)(?=^- |^\S|\Z)", body, re.MULTILINE | re.DOTALL):
             name = re.match(r"\*\*(.+?)\.?\*\*", item)
             words = item.split()
-            items.append(name.group(1).rstrip(".") if name else " ".join(words).rstrip(".") if len(words) <= 15
+            items.append(name.group(1).rstrip(".,") if name else " ".join(words).rstrip(".") if len(words) <= 15
                          else " ".join(words[:12]).rstrip(".,;:") + " …")
         if items:
             text = "; ".join(items)

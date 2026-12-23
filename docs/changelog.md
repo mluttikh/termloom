@@ -3,10 +3,18 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.10.0 (2026-12-23)
 
-Fixes from a review of termloom: publishing big vocabularies, what a proposal can bring to the website, saving on
-your computer, and CSV files.
+Saving a class or property works without a false alarm: since 0.3.0 the editor said "Could not save" although the
+file was written. If you edit classes or properties, upgrade.
+
+Big vocabularies publish reliably, and a pull request's preview has only the pages it may change. Texts and pictures
+in a vocabulary can no longer bring scripts to the website, and two saves at the same moment no longer undo each
+other. In the editor, a term's definition comes right after its name, with the status on top.
+
+Upgrading from 0.9: change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.10.0` (or set the
+repository variable `TERMLOOM_SPEC`). Nothing else in the workflows changes. If a program of yours reads the
+website's CSV files, see *CSV files have no formulas* below.
 
 ### Changed
 
