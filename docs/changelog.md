@@ -7,6 +7,14 @@ when they do.
 
 ### Fixed
 
+- **Approvals see every change of a rule.** Two kinds of change were called "formatting only", so no steward had to approve
+  them: a rule about no single class, such as *Pallet, Container and Parcel never overlap*, and a rule that changed but read
+  the same, such as the text "1" that became the number 1. Both are now major, and the pull request's summary, the release
+  notes and the preview show them.
+- A new name for a class or term no longer shows other classes and groups as changed because their rules or order mention
+  it. Their modules' stewards are no longer asked either.
+- The reasons under *Who reviews this* say what happens: *adds a rule to Pallet* instead of *moves Pallet (its place)*,
+  *removes a translation of the definition* instead of *translates the definition*.
 - `termloom import-sheet` and `termloom new-from-pattern` say so when the spreadsheet doesn't exist, instead of showing a
   Python error.
 

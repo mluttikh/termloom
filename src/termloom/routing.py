@@ -1,13 +1,10 @@
 """Who reviews a change: minor or major, and the stewards whose approval a major change needs.
 
-Every change is classified automatically. **Minor** changes add to what is there without changing what it
-means: other names, examples, notes, related terms, mappings, translations (names and definitions in other
-languages), a new draft term or individual, competency questions and test cards, saved views, review
-campaigns. **Major** changes change meaning or structure, or what AI assistants are told: a name or
-definition in the main language, a broader term or class (moving), rules and other axioms, usage rules (in
-any language) and a module's guidance, a status (approving, deprecating), removing anything, a new class or
-property, a module's stage (promotion), SHACL rules, settings, and files termloom doesn't know. A major change needs the approval of the steward of each module it touches
-(`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
+Every change is classified automatically. What happens to a term, class, property, individual, group or rule is judged by
+editor/changes.js (diff.py asks it), which says what is **minor** and what is **major**. Here are the other files: competency
+questions and test cards, saved views, review campaigns and articles are minor; a module's stage (promotion), SHACL rules,
+settings, and files termloom doesn't know are major. A major change needs the approval of the steward of each module it
+touches (`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
 
 Who approves is read from the settings at the base revision, never from the proposal, which could name its own
 steward. What no steward can approve goes to `review.escalate_to`: a steward's own change, and what belongs to no
@@ -24,30 +21,18 @@ from pathlib import Path
 from urllib.parse import quote
 
 import yaml
-from rdflib import Literal, URIRef
-from rdflib.namespace import RDF, RDFS, SKOS
 
 from .config import Config
-from .diff import SubjectChange, _entity, _field_name
+from .diff import Reason, SubjectChange
 from .experts import experts_of, mentions
-from .fields import BY_PROPERTY
-from .namespaces import STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 MINOR, MAJOR = "minor", "major"
-MAJOR_STATUSES = {STATUSES["approved"], STATUSES["deprecated"], STATUSES["withdrawn"]}
 MINOR_FOLDERS = ("questions/", "views/", "reviews/")
 CODEOWNERS = ".github/CODEOWNERS"
 LABELS = {MINOR: ("minor change", "C2E0C6", "Adds without changing meaning: one approval"),
           MAJOR: ("major change", "F9D0C4",
                   "Changes meaning, structure or what AI assistants are told: the module's steward approves")}
-
-
-@dataclass
-class Reason:
-    level: str
-    text: str
-    module: str = ""  # the module's id, "" when it isn't one module's
 
 
 @dataclass
@@ -96,66 +81,6 @@ def _at(name: str) -> str:
     return "@" + name if name else ""
 
 
-def _module(project: LoadedProject, s: URIRef) -> str:
-    path = project.file_of(s)
-    m = project.config.module_for_path(path) if path else None
-    return m.id if m else ""
-
-
-def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange) -> list[Reason]:
-    """Why one resource's change is minor or major, in words."""
-    project = base if ch.kind == "removed" else head
-    name, what, module = project.label(ch.subject), _entity(project, ch.subject), _module(project, ch.subject)
-    lang = head.config.default_language
-    if ch.kind == "removed":
-        return [Reason(MAJOR, f"removes the {what} {name}", module)]
-    if ch.kind == "added":
-        statuses = ch.added.get(URIRef("http://www.w3.org/ns/adms#status"), set())
-        if what == "group" and not (statuses & MAJOR_STATUSES):  # a group has no status of its own, usually
-            return [Reason(MINOR, f"adds the group {name}", module)]
-        if what in ("term", "individual") and not (statuses & MAJOR_STATUSES):
-            return [Reason(MINOR, f"adds the draft {what} {name}", module)]
-        return [Reason(MAJOR, f"adds the {what} {name}" + (" as approved" if statuses & MAJOR_STATUSES else ""), module)]
-    out: list[Reason] = []
-    was = _module(base, ch.subject)
-    if was and was != module:  # the steward who loses it approves too
-        out.append(Reason(MAJOR, f"moves {name} out of {base.config.module(was).title}", was))
-    for p in sorted(set(ch.added) | set(ch.removed), key=str):
-        values = ch.added.get(p, set()) | ch.removed.get(p, set())
-        field_ = BY_PROPERTY.get(p)
-        verb = "adds" if p not in ch.removed else "removes" if p not in ch.added else "changes"
-        if field_ and field_.told:  # usage rules steer AI assistants: in every language, a steward approves
-            scheme = (ch.subject, RDF.type, SKOS.ConceptScheme) in project.data
-            what_ = "the guidance of the module" if scheme else field_.with_article
-            out.append(Reason(MAJOR, f"{verb} {what_} {'to' if verb == 'adds' else 'of'} {name}, which changes what "
-                              "AI assistants are told", module))
-        elif p == SKOS.member and what == "group":  # a system that uses the group loses a value when one goes
-            for o in sorted(ch.added.get(p, set()), key=str):
-                out.append(Reason(MINOR, f"adds {project.label(o)} to the group {name}", module))
-            for o in sorted(ch.removed.get(p, set()), key=str):
-                out.append(Reason(MAJOR, f"takes {base.label(o)} out of the group {name}", module))
-        elif p == SKOS.memberList and what == "group":
-            if SKOS.member not in ch.added and SKOS.member not in ch.removed:  # else the members say it
-                out.append(Reason(MINOR, f"changes the order of the group {name}", module))
-        elif field_ and field_.change == "minor":
-            out.append(Reason(MINOR, f"{verb} {field_.with_article} {'to' if verb == 'adds' else 'of'} {name}", module))
-        elif field_ and field_.change == "language":
-            main = [o for o in values if not isinstance(o, Literal) or (o.language or lang) == lang]
-            level = MAJOR if main else MINOR
-            out.append(Reason(level, f"changes the {field_.one} of {name}" if main
-                              else f"translates the {field_.one} of {name}", module))
-        elif str(p).endswith("#status"):
-            new = ch.added.get(p, set())
-            level = MAJOR if (new | ch.removed.get(p, set())) & MAJOR_STATUSES else MINOR  # approving or un-approving
-            words = ", ".join(STATUS_NAMES.get(o, str(o)) for o in sorted(new, key=str)) or "none"
-            out.append(Reason(level, f"sets the status of {name} to {words}", module))
-        elif p in (SKOS.broader, SKOS.topConceptOf, RDFS.subClassOf, SKOS.inScheme, RDFS.isDefinedBy):
-            out.append(Reason(MAJOR, f"moves {name} (its {'broader terms' if p == SKOS.broader else 'place'})", module))
-        else:
-            out.append(Reason(MAJOR, f"changes the {_field_name(head, p)} of {name}", module))
-    return out
-
-
 def _settings(text: str) -> tuple[dict[str, dict], dict]:
     """ontology.yaml's text: each module's stage and steward, and all the rest."""
     try:
@@ -184,7 +109,7 @@ def _settings_reasons(before: str, after: str) -> list[Reason]:
 
 
 def classify_files(config: Config, paths: list[str], settings_before: str = "", settings_after: str = "") -> list[Reason]:
-    """Reasons for changed files outside the modules' Turtle (whose content classify_subject reads)."""
+    """Reasons for changed files outside the modules' Turtle (whose content editor/changes.js judges)."""
     out: list[Reason] = []
     modules = [(m.path.rstrip("/") + "/", m.id) for m in config.modules]
     for path in sorted(paths):
@@ -214,7 +139,7 @@ def classify_files(config: Config, paths: list[str], settings_before: str = "", 
 def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange], paths: list[str],
           settings_before: str = "", settings_after: str = "") -> Route:
     """Why the change from `base` to `head` is minor or major. Each project has the settings of its own revision."""
-    reasons = [r for ch in changes for r in classify_subject(base, head, ch)]
+    reasons = [r for ch in changes for r in ch.reasons]
     reasons += classify_files(head.config, paths, settings_before, settings_after)
     seen, unique = set(), []
     for r in reasons:
@@ -225,6 +150,8 @@ def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]
     stewards = {m.steward.strip().casefold() for m in base.config.modules if m.steward}
     experts: dict[str, list[str]] = {}
     for ch in changes:
+        if not ch.subject:
+            continue
         project = base if ch.kind == "removed" else head
         for who in mentions(experts_of(project.data, ch.subject, head.config.github.web_url)):
             if who.casefold() not in stewards:

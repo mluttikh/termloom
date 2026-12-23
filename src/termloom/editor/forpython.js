@@ -1,7 +1,10 @@
 // What Python asks about a project (engine.py ask), in V8: the project's files are loaded once, and kept for the calls that
-// follow. Suggestions (suggestions.py) and spreadsheets (spreadsheet.py) are planned here, by the editor's own code.
+// follow. Suggestions (suggestions.py) and spreadsheets (spreadsheet.py) are planned here, by the editor's own code, and
+// what changed since another version (diff.py) is described here.
+import { describeChanges } from "./changes.js";
 import { EditError, findTerm, planSuggestion } from "./edits.js";
 import { Vocabulary } from "./model.js";
+import { parse } from "./turtle.js";
 import { columnHelp as helpFor, exportSheet, planImport, sentence } from "./sheet.js";
 
 let V = null;
@@ -37,3 +40,12 @@ export function importPlan({ table, module }) {
 }
 /** The sheet that explains the columns; needs only the settings. */
 export function columnHelp(settings) { return helpFor(settings); }
+
+/** What changed since the files were as in `old` ({path: Turtle, or null for a file that wasn't there}): { changes }, or
+ * { unreadable: [path] }, files this Turtle reader can't read. */
+export function changesSince({ old, ...options }) {
+  const unreadable = Object.keys(old).filter((path) => {
+    try { if (old[path] !== null) parse(old[path]); return false; } catch { return true; }
+  });
+  return unreadable.length ? { unreadable } : { changes: describeChanges(V.files, old, { settings: V.s, ...options }) };
+}

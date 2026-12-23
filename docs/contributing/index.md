@@ -248,6 +248,14 @@ edits too, in `sheet.js`, for the editor and for `termloom import-sheet`. *Find 
 has the functions that Python calls, for a project that is loaded once. A new rule about changing terms belongs in
 JavaScript ([decision 8](decisions.md#8-new-rules-are-written-in-javascript-only)).
 
+### One description of a change
+
+`src/termloom/editor/changes.js` compares two versions of a project, statement by statement, and says for each term, class,
+group or rule what changed, in words, and why that is minor or major. The pull request's summary, the approvals, the release
+notes and a proposal's preview all read its answer (`diff.py` asks for it). It compares what the files say, never the words:
+a rule that reads the same can still have changed. A field says whether its change is minor in `fields.js`. The Review room
+still compares by itself (`reviewroom.js`).
+
 ### One page
 
 A term's, class's, property's or individual's page is made once, in JavaScript: `editor/page.js`.

@@ -176,7 +176,7 @@ def test_diff_against_git_revision(config):
     truck.write_text(truck.read_text().replace("A large motor vehicle", "A heavy motor vehicle"))
     base = load_project_at_revision(config, "HEAD")
     head = load_project(config)
-    md = render_markdown(base, head, compute_changes(base, head))
+    md = render_markdown(compute_changes(base, head))
     assert "New term **Tanker**" in md and "under *Truck*" in md
     assert "definition:" in md and "A heavy motor vehicle" in md
 

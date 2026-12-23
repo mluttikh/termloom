@@ -159,7 +159,7 @@ class Preview:
     """A site built for a proposed change (pull request) instead of the official version."""
 
     number: str  # pull-request number, or "" for a local preview
-    items: list  # diff.ChangeItem
+    items: list  # diff.SubjectChange
     official_url: str = ""  # address of the official site
     discussion_url: str = ""  # where to comment on the proposal
     before: dict = field(default_factory=dict)  # changed files as they were: {path: text, or None if new}
@@ -171,7 +171,7 @@ class Preview:
 
     @property
     def by_subject(self) -> dict:
-        return {str(i.subject): i for i in self.items}
+        return {str(i.subject): i for i in self.items if i.subject}
 
     @property
     def title(self) -> str:

@@ -15,7 +15,6 @@ from termloom.config import load_config
 from termloom.diff import compute_changes
 from termloom.groups import group_home, groups, inferred_members
 from termloom.project import load_project
-from termloom.routing import classify_subject
 from termloom.site import SiteBuilder
 from termloom.tidy import plan
 
@@ -88,7 +87,7 @@ def _copy(tmp_path):
 def _reasons(base_root, head_root, subject):
     base, head = load_project(load_config(base_root)), load_project(load_config(head_root))
     ch = next(c for c in compute_changes(base, head) if c.subject == URIRef(ACME + subject))
-    return [(r.level, r.text) for r in classify_subject(base, head, ch)]
+    return [(r.level, r.text) for r in ch.reasons]
 
 
 def test_review_levels_of_group_changes(tmp_path):

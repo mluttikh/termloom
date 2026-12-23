@@ -36,7 +36,7 @@
     {% endfor %}
     </ul>
     {% endif %}
-    {% if kind != "removed" or i.entity in ("term", "class", "property") %}{{ proposal_buttons({"iri": i.subject | string, "label": i.label, "definition": i.definition or "", "url": urls.get(i.subject, "changes.html")}) }}{% endif %}
+    {% if i.subject and (kind != "removed" or i.entity in ("term", "class", "property")) %}{{ proposal_buttons({"iri": i.subject | string, "label": i.label, "definition": i.definition or "", "url": urls.get(i.subject, "changes.html")}) }}{% endif %}
   </li>
 {% endfor %}
 </ul>

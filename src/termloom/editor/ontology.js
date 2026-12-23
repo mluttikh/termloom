@@ -8,7 +8,7 @@ import { fieldOf, labelOf } from "./fields.js";
 import { closureOf } from "./model.js";
 import { Graph, Lookup } from "./store.js";
 import { rank } from "./find.js";
-import { readExpression, writeExpression, expressionText, parseExpression, incomplete, restrictionsIn, facetWords, partsOf, facetDatatype } from "./expressions.js";
+import { readExpression, writeExpression, expressionText, parseExpression, incomplete, restrictionsIn, partsOf, facetDatatype, ruleWords } from "./expressions.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const RDF_FIRST = NS.rdf + "first";
@@ -373,47 +373,7 @@ export class Ontology {
   // -- rules in words (as termloom.ontology.describe) -----------------------------------------------
 
   /** A class expression in words; `name(v)` gives a named class's or property's name. */
-  describe(node, name = (v) => this.name(v), g = this.g) {
-    if (node.t === "iri") return name(node.v);
-    if (node.t === "lit") return node.v;
-    const sub = (n) => {
-      const text = this.describe(n, name, g);
-      return n.t === "bnode" && text.includes(" ") && !text.startsWith("one of") && !g.value(n, OWL("onDatatype")) ? `(${text})` : text;
-    };
-    for (const [p, joiner] of [[OWL("intersectionOf"), " and "], [OWL("unionOf"), " or "]]) {
-      const items = g.value(node, p);
-      if (items) return g.list(items).map(sub).join(joiner);
-    }
-    const inverse = g.value(node, OWL("inverseOf"));
-    if (inverse) return `the other direction of ${sub(inverse)}`;
-    const c = g.value(node, OWL("complementOf")) || g.value(node, OWL("datatypeComplementOf"));
-    if (c) return `not ${sub(c)}`;
-    const base = g.value(node, OWL("onDatatype"));
-    if (base) {
-      const facets = g.list(g.value(node, OWL("withRestrictions"))).map((r) => g.about(r)[0])
-        .filter(Boolean).map(([, p, o]) => [p.v.slice(NS.xsd.length), o.v]);
-      return facetWords(base.v, facets, name);
-    }
-    const one = g.value(node, OWL("oneOf"));
-    if (one) return "one of " + g.list(one).map((m) => (m.t === "iri" ? name(m.v) : m.v)).join(", ");
-    const prop = g.value(node, OWL("onProperty"));
-    if (!prop) return "an unnamed class";
-    const p = prop.t === "iri" ? name(prop.v) : `(inverse of ${name((g.value(prop, OWL("inverseOf")) || { v: "?" }).v)})`;
-    const filler = g.value(node, OWL("onClass")) || g.value(node, OWL("onDataRange"));
-    const of = filler ? ` ${sub(filler)}` : "";
-    let x;
-    if ((x = g.value(node, OWL("someValuesFrom")))) return `${p}: at least one ${sub(x)}`;
-    if ((x = g.value(node, OWL("allValuesFrom")))) return `${p}: only ${sub(x)}`;
-    if ((x = g.value(node, OWL("hasValue")))) return `${p}: ${x.t === "iri" ? name(x.v) : x.v}`;
-    if (g.value(node, OWL("hasSelf"))) return `${p}: itself`;
-    for (const [preds, w] of [[["minCardinality", "minQualifiedCardinality"], "at least"], [["maxCardinality", "maxQualifiedCardinality"], "at most"], [["cardinality", "qualifiedCardinality"], "exactly"]]) {
-      for (const q of preds) {
-        const n = g.value(node, OWL(q));
-        if (n) return `${p}: ${w} ${n.v}${of}`;
-      }
-    }
-    return `${p}: (a restriction termloom can't put in words)`;
-  }
+  describe(node, name = (v) => this.name(v), g = this.g) { return ruleWords(g, node, name); }
 
   // -- the forms --------------------------------------------------------------------------------------
 

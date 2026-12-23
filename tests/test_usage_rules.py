@@ -353,4 +353,4 @@ def test_guidance_is_checked_as_guidance_and_routed_to_the_steward(config):
     assert not issues(config, "long-usage-rule")  # guidance isn't a usage rule
     base, head = load_project_at_revision(config, "HEAD"), load_project(config)
     r = route(base, head, compute_changes(base, head), [])
-    assert r.level == MAJOR and any("adds the guidance of the module to Fleet" in x.text for x in r.reasons)
+    assert r.level == MAJOR and any("adds the guidance of the module Fleet" in x.text for x in r.reasons)

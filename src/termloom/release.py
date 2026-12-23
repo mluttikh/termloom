@@ -70,7 +70,7 @@ def _field_sentence(name: str, old: list[str], new: list[str], many: str) -> str
 
 def notes(base: LoadedProject | None, head: LoadedProject, previous: str = "") -> str:
     """What changed since `base` (the last release), in sentences, as Markdown. Without a base: a summary."""
-    from .diff import compute_changes, describe_changes
+    from .diff import compute_changes
     from .ontology import classes, properties
 
     cfg = head.config
@@ -82,21 +82,21 @@ def notes(base: LoadedProject | None, head: LoadedProject, previous: str = "") -
                          f"{n_props} propert{'ies' if n_props != 1 else 'y'}")
         modules = ", ".join(f"*{m.title}*" for m in cfg.modules)
         return f"The first release: {' and '.join(parts)}" + (f", in the modules {modules}." if modules else ".") + "\n"
-    items = describe_changes(base, head, compute_changes(base, head))
+    items = compute_changes(base, head)
     since = f" since {previous}" if previous else ""
     if not items:
         return f"No changes to the content{since}.\n"
     groups: dict[str, list[str]] = {"added": [], "changed": [], "removed": []}
     for item in items:
-        name = f"**{item.label}** (`{item.curie}`)"
+        name = item.title
         if item.kind == "added":
-            text = f"- New {item.entity} {name}"
+            text = f"- New {item.entity}{'' if item.curie else ':'} {name}"
             if item.parents:
                 text += f", a kind of {', '.join(f'*{p}*' for p in item.parents)}"
             text += f": {item.definition}" if item.definition else "."
             groups["added"].append(text)
         elif item.kind == "removed":
-            groups["removed"].append(f"- The {item.entity} {name} was removed.")
+            groups["removed"].append(f"- The {item.entity} {name} was removed." if item.curie else f"- This {item.entity} was removed: {name}.")
         else:
             said = "; ".join(_field_sentence(f.name, f.old, f.new, f.many) for f in item.fields)
             groups["changed"].append(f"- {name}: {said}." if said else f"- {name} changed.")

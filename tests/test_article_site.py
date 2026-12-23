@@ -13,7 +13,7 @@ from rdflib import Graph, URIRef
 from termloom.article_site import MERMAID_CDN, MERMAID_SRI
 from termloom.articles import out_of_date, page_of, pr_section, slug_of
 from termloom.config import ConfigError, load_config
-from termloom.diff import SubjectChange
+from termloom.diff import FieldChange, SubjectChange
 from termloom.project import load_project
 from termloom.site import SiteBuilder
 
@@ -252,13 +252,14 @@ def test_a_moved_article_leaves_a_redirect(config, tmp_path):
 def test_the_pull_requests_comment_names_the_articles_to_check(config):
     write(config.root, "articles/fleet/trucks.md", ARTICLE)
     project = load_project(load_config(config.root))
-    from rdflib import Literal
-    from rdflib.namespace import SKOS
 
-    change = SubjectChange(URIRef(T + "truck"), "changed", added={SKOS.definition: {Literal("New", lang="en")}})
+    def changed(field, main):
+        return SubjectChange(URIRef(T + "truck"), "changed", "term", "Truck", "t:truck", fields=[FieldChange(field, field, "", [], ['"New"'], main)])
+
+    change = changed("definition", True)
     text = pr_section(project, [change], ["vocab/fleet/truck.ttl"])
     assert "### Articles" in text and "1 article explains **Truck**: *Trucks in practice* (`articles/fleet/trucks.md`)" in text
-    dutch = SubjectChange(URIRef(T + "truck"), "changed", added={SKOS.prefLabel: {Literal("Wagen", lang="nl")}})
+    dutch = changed("name", False)
     assert pr_section(project, [dutch], []) == ""
     assert "Changes the article *Trucks in practice*" in pr_section(project, [], ["articles/fleet/trucks.md"])
     assert "Deletes the article (`articles/fleet/gone.md`)" in pr_section(project, [], ["articles/fleet/gone.md"])

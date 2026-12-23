@@ -10,8 +10,8 @@
 //   list         there are usually several: a change says "examples changed", not "example changed"
 //   text         its values are texts that people write
 //   perLanguage  one per language: a new text replaces the old one
-//   change       "minor": it adds without changing meaning (routing.py); "language": minor in a translation only.
-//                Without it a change is major, or routing.py says when
+//   change       "minor": it adds without changing meaning (changes.js); "language": minor in a translation only.
+//                Without it a change is major, or changes.js says when
 //   told         AI assistants are told it, so a change is major in every language
 //   form, onto   its key in a term's form (model.js) and in a class's, property's or individual's (ontology.js)
 //   at           its data-field on the form, when that isn't `form`

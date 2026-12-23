@@ -76,5 +76,5 @@ runs it in V8, as it runs the checks ([decision 3](#3-one-engine-for-the-checks-
 JavaScript in a browser can't do: files, Git, GitHub, Excel, the website build and the command line.
 
 - **Why:** suggestions had a second version of every edit in Python, and the two gave different results.
-- **Cost:** a command that changes terms loads the project's files into V8 too. Routing still has rules in Python;
-  they move when they are next changed.
+- **Cost:** a command that changes terms loads the project's files into V8 too. Python still judges files that
+  aren't about terms or classes: settings, SHACL rules, workflows (`routing.py`).

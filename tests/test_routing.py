@@ -67,6 +67,17 @@ def test_removing_and_files_outside_the_vocabulary(repo):
     assert texts["changes README.md, which isn't part of the vocabulary"] == MAJOR
 
 
+def test_a_rule_about_no_single_class_waits_for_the_steward(repo, capsys):
+    """Two classes that never overlap: no class of its own says it, so it was called formatting."""
+    rules = repo.root / "vocab" / "fleet" / "_ontology.ttl"
+    rules.write_text("@prefix owl: <http://www.w3.org/2002/07/owl#> .\n[] a owl:AllDisjointClasses ; owl:members ( <https://e.org/A> <https://e.org/B> ) .\n")
+    r = routed(repo)
+    assert [(x.level, x.module, x.text) for x in r.reasons] == [(MAJOR, "fleet", "adds the rule that A and B never overlap")]
+    assert main(["-C", str(repo.root), "diff", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "- New rule: A and B never overlap" in out and "so the steward of Fleet (@fleet-owner) approves it" in out
+
+
 def test_route_says_who_reviews_in_the_diff(repo, capsys):
     edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
     assert main(["-C", str(repo.root), "diff", "--base", "HEAD"]) == 0

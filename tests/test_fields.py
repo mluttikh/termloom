@@ -11,11 +11,10 @@ import pytest
 from rdflib import Literal, URIRef
 from rdflib.namespace import SKOS
 
-from termloom.diff import compute_changes, describe_changes, render_markdown
+from termloom.diff import compute_changes, render_markdown
 from termloom.fields import BY_PROPERTY, FIELDS, SOURCE
 from termloom.fmt import file_text
 from termloom.project import load_project, load_project_at_revision
-from termloom.routing import classify_subject
 from termloom.spreadsheet import export, plan_import
 
 T = "https://example.org/test/"
@@ -69,10 +68,10 @@ def test_one_change_has_one_name_everywhere(config):
     head = load_project(config)
     changes = compute_changes(base, head)
 
-    assert 'added other name: "HGV" (en)' in render_markdown(base, head, changes)
-    [field] = describe_changes(base, head, changes)[0].fields
+    assert 'added other name: "HGV" (en)' in render_markdown(changes)
+    [field] = changes[0].fields
     assert (field.name, field.many) == ("other name", "other names")
-    assert [r.text for r in classify_subject(base, head, changes[0])] == ["adds another name to Truck"]
+    assert [r.text for r in changes[0].reasons] == ["adds another name to Truck"]
     [entity] = node("""import { proposalChanges } from "./src/termloom/editor/reviewroom.js";
       const [before, after] = JSON.parse(process.argv[1]);
       console.log(JSON.stringify(proposalChanges({ "truck.ttl": before }, { "truck.ttl": after })));""", [before, path.read_text(encoding="utf-8")])

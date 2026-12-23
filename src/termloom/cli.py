@@ -442,7 +442,7 @@ def cmd_diff(args) -> int:
             print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
         return 2
     changes = compute_changes(base, head)
-    print(render_markdown(base, head, changes))
+    print(render_markdown(changes))
     # What the change does beyond its statements: test cards whose outcome changes, and the consequences.
     tests_before = load_tests(cfg, files_at_revision(cfg, args.base, QUESTIONS_DIR))
     tests_after = load_tests(cfg, files_at_revision(cfg, args.head, QUESTIONS_DIR)) if args.head else load_tests(cfg)
@@ -602,7 +602,7 @@ def _build(args):
         cfg.site_url = args.site_url
     preview = None
     if getattr(args, "preview_base", None):
-        from .diff import compute_changes, describe_changes
+        from .diff import compute_changes
         from .project import load_project_at_revision
         from .site import Preview
 
@@ -619,7 +619,7 @@ def _build(args):
         now = {cfg.rel(p): t for p, t in project.texts.items()}
         then = {cfg.rel(p): t for p, t in base.texts.items()}
         before = {p: then.get(p) for p in sorted(set(now) | set(then)) if now.get(p) != then.get(p)}
-        preview = Preview(number, describe_changes(base, project, compute_changes(base, project)), official, discussion, before)
+        preview = Preview(number, compute_changes(base, project), official, discussion, before)
         if cfg.articles_mermaid not in ("cdn", "off"):  # a script: the proposal's own doesn't run beside the website
             from .project import text_at_revision
 

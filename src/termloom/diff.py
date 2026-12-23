@@ -4,154 +4,85 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from rdflib import BNode, Literal, URIRef
-from rdflib.namespace import RDF, RDFS, SKOS
+from rdflib import URIRef
 
-from .fields import BY_PROPERTY
-from .namespaces import STATUS_NAMES
-from .project import LoadedProject
-
-
-class Expression(str):
-    """A class expression (an OWL restriction, a union, ...) in words, standing in for its blank node."""
-
-
-@dataclass
-class SubjectChange:
-    subject: URIRef
-    kind: str  # added | removed | changed
-    added: dict = field(default_factory=dict)  # predicate -> set(objects)
-    removed: dict = field(default_factory=dict)
-
-
-def _snapshot(project: LoadedProject) -> dict[URIRef, dict]:
-    """Every named resource's statements. Blank nodes (restrictions) are compared as words."""
-    from .groups import listed
-    from .ontology import describe
-
-    snap: dict[URIRef, dict] = {}
-    lang = project.config.default_language
-    for s, p, o in project.data:
-        if not isinstance(s, URIRef):
-            continue
-        if p == SKOS.memberList:  # an ordered group: its order in words; each item is a member too (S36)
-            items = listed(project.data, s)
-            o = Expression(", ".join(project.label(x) for x in items))
-            snap.setdefault(s, {}).setdefault(SKOS.member, set()).update(x for x in items if not isinstance(x, BNode))
-        elif isinstance(o, BNode):
-            o = Expression(describe(project.data, o, lang, name=project.label))
-        snap.setdefault(s, {}).setdefault(p, set()).add(o)
-    return snap
-
-
-def compute_changes(base: LoadedProject, head: LoadedProject) -> list[SubjectChange]:
-    a, b = _snapshot(base), _snapshot(head)
-    changes = []
-    for s in sorted(set(a) | set(b), key=str):
-        if s not in a:
-            changes.append(SubjectChange(s, "added", added=b[s]))
-        elif s not in b:
-            changes.append(SubjectChange(s, "removed", removed=a[s]))
-        else:
-            added, removed = {}, {}
-            for p in set(a[s]) | set(b[s]):
-                plus = b[s].get(p, set()) - a[s].get(p, set())
-                minus = a[s].get(p, set()) - b[s].get(p, set())
-                if plus:
-                    added[p] = plus
-                if minus:
-                    removed[p] = minus
-            if added or removed:
-                changes.append(SubjectChange(s, "changed", added, removed))
-    return changes
+from .project import LoadedProject, _named, label_of
 
 
 @dataclass
 class FieldChange:
-    name: str  # "definition", "other name", ... (fields.js)
-    old: list[str]
+    id: str  # its id in fields.js, "rule", or the property's IRI
+    name: str  # "definition", "other name", ...
+    many: str  # its plural
+    old: list[str]  # in words
     new: list[str]
-    many: str = ""  # its plural
+    main: bool  # whether it changes in the main language, or has no language
 
 
 @dataclass
-class ChangeItem:
-    """One added, changed or removed resource, described in words for people."""
+class Reason:
+    level: str  # "minor" or "major"
+    text: str  # "changes the definition of Truck"
+    module: str = ""  # the module's id, "" when it isn't one module's
 
+
+@dataclass
+class SubjectChange:
+    """One added, changed or removed thing, in words for people (editor/changes.js)."""
+
+    subject: URIRef  # empty for a rule about no single thing, such as "Truck and Van never overlap"
     kind: str  # added | changed | removed
-    entity: str  # term | module | resource
-    subject: URIRef
+    entity: str  # term | module | group | class | property | individual | resource | rule
     label: str
     curie: str
     parents: list[str] = field(default_factory=list)  # broader terms of an added term
     definition: str = ""  # of an added term, in the default language
     fields: list[FieldChange] = field(default_factory=list)  # of a changed resource
+    reasons: list[Reason] = field(default_factory=list)  # why it is minor or major, for approvals (routing.py)
+
+    @property
+    def title(self) -> str:
+        """Its name in Markdown: "**Truck** (`ex:truck`)"."""
+        return f"**{self.label}** (`{self.curie}`)" if self.curie else self.label
 
 
-def _show(project: LoadedProject, o) -> str:
-    if isinstance(o, Expression):
-        return str(o)
-    if isinstance(o, Literal):
-        return f"\"{o}\"" + (f" ({o.language})" if o.language else "")
-    if o in STATUS_NAMES:
-        return STATUS_NAMES[o]
-    if (o, None, None) in project.data:
-        return project.label(o)
-    return project.curie(o)
+def compute_changes(base: LoadedProject, head: LoadedProject) -> list[SubjectChange]:
+    """What changed from `base` to `head`, thing by thing: worked out by the editor's code (editor/changes.js)."""
+    from . import engine
+    from .turtle import serialize
+
+    before, after = base.config, head.config
+    was, now = {before.rel(p): p for p in base.texts}, {after.rel(p): p for p in head.texts}
+    changed = [p for p in sorted(was.keys() | now.keys())
+               if p not in was or p not in now or base.texts[was[p]] != head.texts[now[p]]]
+    if not changed:
+        return []
+    old = {p: base.texts[was[p]] if p in was else None for p in changed}
+    asked = {
+        "old": old,
+        "modulesBefore": [{"id": m.id, "title": m.title, "path": m.path.strip("/")} for m in before.modules],
+        "prefixes": {**base.prefixes, **head.prefixes},
+        "names": {**_external_names(base, [was[p] for p in changed if p in was]),
+                  **_external_names(head, [now[p] for p in changed if p in now])},
+    }
+    try:
+        answer = engine.ask(head, "changesSince", asked)
+        if "unreadable" in answer:  # the engine's Turtle reader knows less than rdflib
+            old |= {p: serialize(base.files[was[p]], base.prefixes, before.languages) for p in answer["unreadable"]}
+            answer = engine.ask(head, "changesSince", asked)
+    finally:
+        engine.forget()
+    return [SubjectChange(URIRef(c["subject"]), c["kind"], c["entity"], c["label"], c["curie"], c["parents"], c["definition"],
+                          [FieldChange(**f) for f in c["fields"]], [Reason(**r) for r in c["reasons"]]) for c in answer["changes"]]
 
 
-def _field_name(project: LoadedProject, p) -> str:
-    return BY_PROPERTY[p].one if p in BY_PROPERTY else project.curie(p)
-
-
-def _entity(project: LoadedProject, s) -> str:
-    from .ontology import is_class, is_individual, property_kind
-
-    types = set(project.data.objects(s, RDF.type))
-    if SKOS.ConceptScheme in types:
-        return "module"
-    if SKOS.Concept in types:
-        return "term"
-    from .groups import is_group
-
-    if is_group(project.data, s):
-        return "group"
-    if is_class(project.data, s):
-        return "class"
-    if property_kind(project.data, s):
-        return "property"
-    if is_individual(project.config, project.data, s):
-        return "individual"
-    return "resource"
-
-
-def describe_changes(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]) -> list[ChangeItem]:
-    items = []
-    for ch in changes:
-        project = base if ch.kind == "removed" else head
-        item = ChangeItem(ch.kind, _entity(project, ch.subject), ch.subject,
-                          project.label(ch.subject), project.curie(ch.subject))
-        if ch.kind == "added":
-            parents = ch.added.get(SKOS.broader, set()) | {o for o in ch.added.get(RDFS.subClassOf, set())
-                                                           if isinstance(o, URIRef)}
-            item.parents = sorted(_show(head, o) for o in parents)
-            defs = [o for p in (SKOS.definition, RDFS.comment) for o in ch.added.get(p, set())
-                    if isinstance(o, Literal) and o.language in (None, head.config.default_language)]
-            item.definition = str(defs[0]) if defs else ""
-        elif ch.kind == "changed":
-            fields: dict[str, tuple[list, list, str]] = {}
-            for p in set(ch.added) | set(ch.removed):
-                for is_rule in (False, True):  # restrictions are rules, not broader classes
-                    old = [o for o in ch.removed.get(p, set()) if isinstance(o, Expression) == is_rule]
-                    new = [o for o in ch.added.get(p, set()) if isinstance(o, Expression) == is_rule]
-                    if old or new:
-                        name = "rule" if is_rule and p == RDFS.subClassOf else _field_name(head, p)
-                        many = BY_PROPERTY[p].many if p in BY_PROPERTY and name != "rule" else name + "s"
-                        fields[name] = (sorted(_show(base, o) for o in old), sorted(_show(head, o) for o in new), many)
-            for name in sorted(fields):
-                item.fields.append(FieldChange(name, *fields[name]))
-        items.append(item)
-    return items
+def _external_names(project: LoadedProject, paths: list) -> dict[str, str]:
+    """The names of what these files use from other ontologies, for the rules in words."""
+    if not len(project.external):
+        return {}
+    used = {x for p in paths if p in project.files for t in project.files[p] for x in t[1:] if isinstance(x, URIRef)}
+    return {str(x): label_of(project.external, x, project.config.default_language) for x in used
+            if not _named(project.data, x) and _named(project.external, x)}
 
 
 OUTCOME_WORDS = {"holds": "holds", "absent": "doesn't follow yet", "contradicts": "contradicts the ontology",
@@ -174,7 +105,7 @@ def proposal_effects(base: LoadedProject, head: LoadedProject, changes: list[Sub
     try:
         return m.call("proposalEffects", {
             "before": {rel(p): t for p, t in base.texts.items()}, "after": {rel(p): t for p, t in head.texts.items()},
-            "testsBefore": tests_before, "testsAfter": tests_after, "subjects": [str(c.subject) for c in changes],
+            "testsBefore": tests_before, "testsAfter": tests_after, "subjects": [str(c.subject) for c in changes if c.subject],
             "data": for_editor(head.config), "lang": head.config.default_language,
         })
     finally:
@@ -223,18 +154,18 @@ def render_effects(effects: dict) -> str:
     return "\n".join(["### What this change does", "", *(lines or ["Nothing beyond the changes above."]), "", summary]).rstrip() + "\n"
 
 
-def render_markdown(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]) -> str:
+def render_markdown(changes: list[SubjectChange]) -> str:
     sections = {"added": [], "changed": [], "removed": []}
-    for item in describe_changes(base, head, changes):
-        name = f"**{item.label}** (`{item.curie}`)"
+    for item in changes:
+        name = item.title
         if item.kind == "added":
             where = f" under {', '.join(f'*{p}*' for p in item.parents)}" if item.parents else ""
-            text = f"- New {item.entity} {name}{where}"
+            text = f"- New {item.entity}{'' if item.curie else ':'} {name}{where}"
             if item.definition:
                 text += f"\n  > {item.definition}"
             sections["added"].append(text)
         elif item.kind == "removed":
-            sections["removed"].append(f"- Removed {item.entity} {name}")
+            sections["removed"].append(f"- Removed {item.entity}{'' if item.curie else ':'} {name}")
         else:
             lines = [f"- {name}"]
             for f in item.fields:

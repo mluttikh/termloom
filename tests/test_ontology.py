@@ -172,7 +172,7 @@ def test_the_change_summary_names_classes_and_puts_rules_in_words(model):
     add_class(model, "fleet", "Bus", definition="A vehicle for many passengers.", subclass_of=["Vehicle"])
     texts[root / ONTO / "Bus.ttl"] = (root / ONTO / "Bus.ttl").read_text()
     head = load_texts(model, texts)
-    text = render_markdown(base, head, compute_changes(base, head))
+    text = render_markdown(compute_changes(base, head))
     assert "- New class **Bus** (`to:Bus`) under *Vehicle*" in text
     assert "added rule: has driver: at least one Person" in text
 

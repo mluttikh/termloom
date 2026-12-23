@@ -498,6 +498,50 @@ export function facetWords(base, facets, name) {
   return `${name(base)} (${facets.map(([f, v]) => FACET_WORDS[f].replace("%", v)).join(", ")})`;
 }
 
+/** The class expression at `node` of store `g` in plain words: "has driver: at least one Driver", "Truck or Van".
+ * `name(iri)` names a class or property; `value(literal)` a value. */
+export function ruleWords(g, node, name, value = (x) => x.v) {
+  if (node.t === "iri") return name(node.v);
+  if (node.t === "lit") return value(node);
+  const sub = (n) => {
+    const text = ruleWords(g, n, name, value);
+    return n.t === "bnode" && text.includes(" ") && !text.startsWith("one of") && !g.value(n, OWL("onDatatype")) ? `(${text})` : text;
+  };
+  for (const [p, joiner] of [[OWL("intersectionOf"), " and "], [OWL("unionOf"), " or "]]) {
+    const items = g.value(node, p);
+    if (items) return g.list(items).map(sub).join(joiner);
+  }
+  const inverse = g.value(node, OWL("inverseOf"));
+  if (inverse) return `the other direction of ${sub(inverse)}`;
+  const c = g.value(node, OWL("complementOf")) || g.value(node, OWL("datatypeComplementOf"));
+  if (c) return `not ${sub(c)}`;
+  const base = g.value(node, OWL("onDatatype"));
+  if (base) {
+    const facets = g.list(g.value(node, OWL("withRestrictions"))).map((r) => g.about(r)[0])
+      .filter(Boolean).map(([, p, o]) => [p.v.slice(NS.xsd.length), o.v]).filter(([f]) => f in FACET_WORDS);
+    return facetWords(base.v, facets, name);
+  }
+  const one = g.value(node, OWL("oneOf"));
+  if (one) return "one of " + g.list(one).map((m) => (m.t === "iri" ? name(m.v) : value(m))).join(", ");
+  const prop = g.value(node, OWL("onProperty"));
+  if (!prop) return "an unnamed class";
+  const p = prop.t === "iri" ? name(prop.v) : `(inverse of ${name((g.value(prop, OWL("inverseOf")) || { v: "?" }).v)})`;
+  const filler = g.value(node, OWL("onClass")) || g.value(node, OWL("onDataRange"));
+  const of = filler ? ` ${sub(filler)}` : "";
+  let x;
+  if ((x = g.value(node, OWL("someValuesFrom")))) return `${p}: at least one ${sub(x)}`;
+  if ((x = g.value(node, OWL("allValuesFrom")))) return `${p}: only ${sub(x)}`;
+  if ((x = g.value(node, OWL("hasValue")))) return `${p}: ${x.t === "iri" ? name(x.v) : value(x)}`;
+  if (g.value(node, OWL("hasSelf"))) return `${p}: itself`;
+  for (const [preds, w] of [[["minCardinality", "minQualifiedCardinality"], "at least"], [["maxCardinality", "maxQualifiedCardinality"], "at most"], [["cardinality", "qualifiedCardinality"], "exactly"]]) {
+    for (const q of preds) {
+      const n = g.value(node, OWL(q));
+      if (n) return `${p}: ${w} ${n.v}${of}`;
+    }
+  }
+  return `${p}: (a restriction termloom can't put in words)`;
+}
+
 /** What is still missing in an expression, for people; "" when it is complete. */
 export function incomplete(x) {
   if (typeof x === "string") return x ? "" : "Choose a class, or remove the empty part.";

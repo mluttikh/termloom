@@ -378,11 +378,6 @@ def pr_section(project, changes: list, paths: list[str]) -> str:
     """The section 'Articles' of a pull request's comment (markdown), or "": the articles it adds, changes or
     deletes, and the articles about what it changes the meaning of (name, definition, usage rule, scope note,
     broader one, status), to check before it is merged: the earliest moment they can go out of date."""
-    from rdflib import Literal
-    from rdflib.namespace import OWL, RDFS, SKOS
-
-    from .namespaces import ADMS, CMNS_AV
-
     cfg = project.config
     if not cfg.articles_path:
         return ""
@@ -395,20 +390,14 @@ def pr_section(project, changes: list, paths: list[str]) -> str:
             continue
         a = by_path.get(path)
         lines.append(f"- {'Changes' if a else 'Deletes'} the article {'*' + a['title'] + '* ' if a else ''}(`{path}`)")
-    meaning = {SKOS.prefLabel, RDFS.label, SKOS.definition, CMNS_AV.usageNote, SKOS.scopeNote, SKOS.broader,
-               RDFS.subClassOf, ADMS.status, OWL.deprecated}
-    lang = cfg.default_language
+    meaning = {"name", "definition", "usageRule", "scopeNote", "broader", "superclass", "rule", "status", "deprecated"}
     touched = set(paths)
     check_lines = []
     for ch in changes:
         if ch.kind != "changed":
             continue
-        preds = {p for p in set(ch.added) | set(ch.removed) if p in meaning}
-        for p in {SKOS.prefLabel, RDFS.label} & preds:  # a translation of a name doesn't change the meaning
-            objects = ch.added.get(p, set()) | ch.removed.get(p, set())
-            if not any(isinstance(o, Literal) and o.language in (None, lang) for o in objects):
-                preds.discard(p)
-        if not preds:
+        # A translation of a name doesn't change the meaning.
+        if not any(f.id in meaning and (f.main or f.id != "name") for f in ch.fields):
             continue
         about = [a for a in index if str(ch.subject) in a["about"] and a["path"] not in touched]
         if about:
