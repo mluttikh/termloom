@@ -110,3 +110,30 @@ test("withdrawing a term with a replacement points everything to the replacement
   assert.match(V.files.get("vocab/fleet/truck.ttl").text, /skos:topConceptOf t:fleet/);
   assert.deepEqual(V.terms.get(BASE + "truck").broader, []);
 });
+
+test("a term with two names in a language, and a name in a language the vocabulary doesn't have: only what was found changes", () => {
+  const V = new Vocabulary(settings, { ...files(), "vocab/fleet/van.ttl": term("van", "Van", ', "Bus"@en, "Bus"@de ;\n    skos:altLabel "bus van"@en') });
+  const plan = replacePlan(V, "fleet", "bus", "coach", { fields: ["labels"], wholeWords: true });
+  assert.deepEqual(plan.problems, []);
+  assert.deepEqual(plan.items.map((i) => [i.lang, i.before, i.after]).sort(), [["de", "Bus", "Coach"], ["en", "Bus", "Coach"]]);
+  apply(V, plan.changes);
+  const text = V.files.get("vocab/fleet/van.ttl").text;
+  for (const name of [/"Van"@en/, /"Coach"@en/, /"Coach"@de/, /"bus van"@en/]) assert.match(text, name);
+  assert.match(text, /skos:altLabel [^;]*"Bus"@en/); // the old names stay as other names, in each language
+  assert.match(text, /skos:altLabel [^;]*"Bus"@de/);
+});
+
+test("find and replace says which term would have no name left, and changes nothing", () => {
+  const plan = replacePlan(new Vocabulary(settings, files()), "fleet", "Truck", "", { fields: ["labels"] });
+  assert.deepEqual([plan.changes, plan.problems], [[], ['"Truck" would have no name left.']]);
+});
+
+test("a merged term's search-only names stay search-only, unless the other term has them as a name", () => {
+  const V = new Vocabulary(settings, { ...files(), "vocab/fleet/lorry.ttl": term("lorry", "Lorry", ' ;\n    skos:hiddenLabel "lorrie"@en, "hgv"@en') });
+  const plan = mergePlan(V, BASE + "lorry", BASE + "truck");
+  assert.deepEqual(plan.names, ["Lorry"]);
+  apply(V, plan.changes);
+  const text = V.files.get("vocab/fleet/truck.ttl").text;
+  assert.match(text, /skos:hiddenLabel "lorrie"@en/);
+  assert.doesNotMatch(text, /"hgv"@en/);
+});

@@ -1,17 +1,18 @@
 // Changes to many terms at once: merge two terms, move a term with its narrower terms to another module,
 // and find and replace in names, synonyms and definitions. Each returns the file changes ({ path, text },
-// text null to delete) for one commit, plus words for the person to check first. Nothing is saved here.
+// text null to delete) for one commit, plus words for the person to check first. Nothing is saved here. What happens
+// to a term itself is a named edit (edits.js), made as its form does; what points to the term is updated here.
 
 import { NS, iri, lit, termKey } from "./turtle.js";
 import { closureOf } from "./model.js";
-import { Draft } from "./edits.js";
+import { Draft, Edits } from "./edits.js";
 import { replaceMember } from "./groups.js";
 
 const SKOS = (n) => NS.skos + n;
 const STATUS = NS.adms + "status";
 const DEPRECATED = NS.owl + "deprecated";
 const REPLACED_BY = NS.dcterms + "isReplacedBy";
-const BOOLEAN = NS.xsd + "boolean";
+const YES = lit("true", "", NS.xsd + "boolean");
 
 /** The groups that hold term `from`: with `into`, each has `into` in its place (an ordered group's in the same
  * place), in Draft `d`. Returns { held: [group IRIs], paths: the files they are in }; the loops that update what
@@ -27,8 +28,6 @@ function swapInGroups(V, d, from, into) {
 }
 /** Whether triple `t` of file `path` says a group's member (skos:member, or an item of its list). */
 const ofGroup = (inGroups, path, [s, p]) => inGroups.paths.has(path) && (p.v === SKOS("member") || (s.t === "bnode" && p.v === NS.rdf + "first"));
-
-const NAMES = new Set([SKOS("prefLabel"), SKOS("altLabel"), SKOS("hiddenLabel")]);
 
 /** Files the editor may change: term and ontology files, not a module's own files such as _scheme.ttl. */
 export function writable(V, path) {
@@ -54,35 +53,23 @@ export function mergePlan(V, from, into) {
   if (problems.length) return { changes: [], moved: [], names: [], problems };
   for (const path of [a.path, b.path]) if (!writable(V, path) || V.files.get(path).error) problems.push(`The file ${path} can't be changed here.`);
   if (problems.length) return { changes: [], moved: [], names: [], problems };
-  const d = new Draft(V);
+  const edits = new Edits(V), d = edits.draft;
 
-  // `into` gets the names of `from` as other names, in each language, unless it has them already.
-  const bt = d.get(b.path);
-  const at = d.get(a.path);
+  // `into` gets the names of `from`, unless it has them already: a name in a language it has no name in becomes its
+  // name there, others become other names, and search-only names stay that.
   const added = [];
-  const known = (lang) => new Set([...names(bt, into, SKOS("prefLabel")), ...names(bt, into, SKOS("altLabel"))]
-    .filter(([, , o]) => (o.lang || "") === lang).map(([, , o]) => o.v.toLowerCase()));
-  for (const [, p, o] of [...names(at, from, SKOS("prefLabel")), ...names(at, from, SKOS("altLabel"))]) {
-    const lang = o.lang || "";
-    if (known(lang).has(o.v.toLowerCase())) continue;
-    // A name in a language `into` has no name in becomes its name there; others become other names.
-    const named = names(bt, into, SKOS("prefLabel")).some(([, , x]) => (x.lang || "") === lang);
-    bt.push([iri(into), iri(p.v === SKOS("prefLabel") && !named ? p.v : SKOS("altLabel")), lit(o.v, lang)]);
-    added.push(o.v);
+  const at = d.get(a.path);
+  for (const [property, field] of [["prefLabel", "otherName"], ["altLabel", "otherName"], ["hiddenLabel", "searchName"]]) {
+    for (const [, , { v: text, lang = "" }] of names(at, from, SKOS(property))) {
+      const named = property !== "prefLabel" || names(d.get(b.path), into, SKOS("prefLabel")).some(([, , x]) => (x.lang || "") === lang);
+      const other = !named && names(d.get(b.path), into, SKOS("altLabel")).some(([, , x]) => (x.lang || "") === lang && x.v.toLowerCase() === text.toLowerCase());
+      if (other) continue;
+      const made = edits.apply(named ? { edit: "addText", term: into, field, lang, text } : { edit: "rename", term: into, lang, to: text, keepOldName: false });
+      if (made && field === "otherName") added.push(text);
+    }
   }
-  // Its search-only names stay search-only names of `into`, unless `into` has them as a name already.
-  const anyName = (lang) => new Set(["prefLabel", "altLabel", "hiddenLabel"].flatMap((p) => names(bt, into, SKOS(p)))
-    .filter(([, , o]) => (o.lang || "") === lang).map(([, , o]) => o.v.toLowerCase()));
-  for (const [, , o] of names(at, from, SKOS("hiddenLabel"))) {
-    if (!anyName(o.lang || "").has(o.v.toLowerCase())) bt.push([iri(into), iri(SKOS("hiddenLabel")), lit(o.v, o.lang || "")]);
-  }
-  d.set(b.path, bt);
-
-  // `from` is deprecated, replaced by `into`.
-  let ft = d.get(a.path).filter(([x, p]) => !(x.v === from && (p.v === STATUS || p.v === REPLACED_BY || p.v === DEPRECATED)));
-  ft.push([iri(from), iri(STATUS), iri(V.s.statuses.deprecated)], [iri(from), iri(DEPRECATED), lit("true", "", BOOLEAN)],
-    [iri(from), iri(REPLACED_BY), iri(into)]);
-  d.set(a.path, ft);
+  edits.apply({ edit: "setStatus", term: from, to: "deprecated" });
+  edits.apply({ edit: "setList", term: from, field: "replacement", to: [into] });
 
   // Everything else that pointed to `from` points to `into`; a statement that would point `into` to itself goes.
   // Its groups have `into` in its place.
@@ -123,18 +110,18 @@ export function deprecatePlan(V, from, { into = "", status = "deprecated", reaso
   if (!["deprecated", "withdrawn"].includes(status)) problems.push("The status must be deprecated or withdrawn.");
   if (!problems.length && (!writable(V, a.path) || V.files.get(a.path).error)) problems.push(`The file ${a.path} can't be changed here.`);
   if (problems.length) return { changes: [], moved: [], kept: [], problems };
-  const d = new Draft(V);
-  const lang = V.s.defaultLanguage;
-  const own = (x) => x.v === from;
-
-  let ft = d.get(a.path).filter(([x, p]) => !(own(x) && (p.v === STATUS || p.v === REPLACED_BY || p.v === DEPRECATED)));
-  ft.push([iri(from), iri(STATUS), iri(V.s.statuses[status])], [iri(from), iri(DEPRECATED), lit("true", "", BOOLEAN)]);
-  if (into) ft.push([iri(from), iri(REPLACED_BY), iri(into)]);
+  const edits = new Edits(V), d = edits.draft;
+  const ups = V.terms.get(from).broader;
+  edits.apply({ edit: "setStatus", term: from, to: status });
+  edits.apply({ edit: "setList", term: from, field: "replacement", to: into ? [into] : [] });
   const why = reason.trim();
-  if (why) ft.push([iri(from), iri(SKOS("historyNote")), lit(`${status === "withdrawn" ? "Withdrawn" : "Deprecated"}${today ? ` on ${today}` : ""}: ${why}`, lang)]);
-  d.set(a.path, ft);
+  if (why) {
+    edits.apply({ edit: "addText", term: from, field: "historyNote", lang: V.s.defaultLanguage,
+      text: `${status === "withdrawn" ? "Withdrawn" : "Deprecated"}${today ? ` on ${today}` : ""}: ${why}` });
+  }
+  // The form marks a deprecated term for other tools; a term withdrawn here gets the mark too.
+  if (!has(d.get(a.path), from, DEPRECATED, YES)) d.set(a.path, [...d.get(a.path), [iri(from), iri(DEPRECATED), YES]]);
 
-  const ups = ft.filter(([x, p, o]) => own(x) && p.v === SKOS("broader") && o.t === "iri").map(([, , o]) => o.v);
   const groups = swapInGroups(V, d, from, into); // without a replacement it stays in them, and the checks say so
   const moved = [], kept = [];
   for (const [path, f] of V.files) {
@@ -231,35 +218,33 @@ export function replacePlan(V, moduleId, find, replace, { fields = ["labels"], m
   const items = [];
   if (!find) return { changes: [], items, problems };
   const re = new RegExp((wholeWords ? "(?<![\\p{L}\\p{N}])" : "") + escapeRe(find) + (wholeWords ? "(?![\\p{L}\\p{N}])" : ""), matchCase ? "gu" : "giu");
-  const props = { labels: SKOS("prefLabel"), synonyms: SKOS("altLabel"), definitions: SKOS("definition") };
-  const fieldOf = Object.fromEntries(Object.entries(props).map(([k, v]) => [v, k]));
-  const wanted = new Set(fields.map((f) => props[f]));
-  const d = new Draft(V);
+  const swap = (text) => {
+    const next = text.replace(re, (found) => (matchCase ? replace : sameCase(found, replace)));
+    return next === text ? text : next.replace(/\s+/g, " ").trim();
+  };
+  const edits = new Edits(V), d = edits.draft;
   const newNames = new Map(); // lang + name -> iri, to find clashes
   for (const t of [...V.terms.values()].filter((x) => x.module === moduleId)) {
-    if (!writable(V, t.path) || V.files.get(t.path).error) continue;
-    const triples = d.get(t.path);
-    let out = [];
-    const renamed = [];
-    for (const tr of triples) {
-      const [s, p, o] = tr;
-      if (s.v !== t.iri || !wanted.has(p.v) || o.t !== "lit" || o.dt) { out.push(tr); continue; }
-      const value = o.v.replace(re, (found) => (matchCase ? replace : sameCase(found, replace))).replace(/\s+/g, " ").trim();
-      if (value === o.v) { out.push(tr); continue; }
-      items.push({ iri: t.iri, field: fieldOf[p.v], lang: o.lang || "", before: o.v, after: value });
-      if (value) out.push([s, p, lit(value, o.lang || "")]);
-      if (p.v === SKOS("prefLabel")) renamed.push([o, value]);
+    const file = V.files.get(t.path);
+    if (!writable(V, t.path) || file.error) continue;
+    const term = t.iri;
+    /** The texts of a field that change: [[lang, before, after]]. */
+    const found = (field, property) => {
+      const out = !fields.includes(field) ? [] : names(file.triples, term, SKOS(property)).map(([, , o]) => [o.lang || "", o.v, swap(o.v)]).filter(([, a, b]) => a !== b);
+      for (const [lang, before, after] of out) items.push({ iri: term, field, lang, before, after });
+      return out;
+    };
+    const labels = found("labels", "prefLabel"), synonyms = found("synonyms", "altLabel"), definitions = found("definitions", "definition");
+    for (const lang of new Set(synonyms.map(([l]) => l))) {
+      const all = names(file.triples, term, SKOS("altLabel")).filter(([, , o]) => (o.lang || "") === lang);
+      edits.apply({ edit: "setList", term, field: "otherName", lang, to: all.map(([, , o]) => swap(o.v)).filter(Boolean) });
     }
-    for (const [old, value] of renamed) {
-      const lang = old.lang || "";
-      // The new name is no longer another name; the old one becomes one, so people still find the term.
-      out = out.filter(([s, p, o]) => !(s.v === t.iri && p.v === SKOS("altLabel") && (o.lang || "") === lang && o.v.toLowerCase() === value.toLowerCase()));
-      // Not when only its upper and lower case changed, or when it is still one of the term's names.
-      const still = out.some(([s, p, o]) => s.v === t.iri && NAMES.has(p.v) && o.t === "lit" && (o.lang || "") === lang && o.v.toLowerCase() === old.v.toLowerCase());
-      if (keepOld && !still) out.push([iri(t.iri), iri(SKOS("altLabel")), lit(old.v, lang)]);
-      if (!value) problems.push(`"${old.v}" would have no name left.`);
+    for (const [lang, from, to] of definitions) edits.apply({ edit: "setText", term, field: "definition", lang, from, to });
+    // The names last: the new one is no longer another name, and the old one becomes one, so people still find the term.
+    for (const [lang, from, to] of labels) {
+      if (to) edits.apply({ edit: "rename", term, lang, from, to, keepOldName: keepOld });
+      else problems.push(`"${from}" would have no name left.`);
     }
-    d.set(t.path, out);
   }
   // Names that two terms of the module would share.
   for (const t of [...V.terms.values()].filter((x) => x.module === moduleId)) {
@@ -334,7 +319,7 @@ export function renamePlan(V, O, from, newId, { today = "" } = {}) {
     : [NS.rdf + "type", NS.rdfs + "label", SKOS("prefLabel"), SKOS("definition"), NS.rdfs + "comment", NS.rdfs + "isDefinedBy"];
   const stub = own.filter(([, p, o]) => keep.includes(p.v) && o.t !== "bnode");
   const lang = V.s.defaultLanguage;
-  stub.push([iri(from), iri(STATUS), iri(V.s.statuses.deprecated)], [iri(from), iri(DEPRECATED), lit("true", "", BOOLEAN)],
+  stub.push([iri(from), iri(STATUS), iri(V.s.statuses.deprecated)], [iri(from), iri(DEPRECATED), YES],
     [iri(from), iri(REPLACED_BY), iri(to)],
     [iri(from), iri(SKOS("historyNote")), lit(`Renamed${today ? ` on ${today}` : ""}: the identifier is now ${id}.`, lang)]);
   d.set(home, [...old.filter((t) => !keys.has(t)).map(swapAll), ...stub]);

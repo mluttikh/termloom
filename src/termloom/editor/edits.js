@@ -2,7 +2,9 @@
 // from the website, an issue, an AI draft and an AI assistant's proposal all become edits, and are made here, on the
 // term's form (model.js toForm, applyForm): the file is the same as when someone types the change in the editor.
 //
-//   rename        lang, to, keepOldName (true unless given)    a new name; "" removes a translation
+//   rename        lang, to, from, keepOldName                  a new name; "" removes a translation. The old one stays as
+//                                                              another name: in the main language unless keepOldName is
+//                                                              false, in another only when it is true
 //   setText       field, lang, to, from                        the text of a field with one per language; "" removes it.
 //                                                              `from`: the one it replaces, when a term has more
 //   addText       field, lang, text                            one of a list: another name, an example, a source (which
@@ -19,7 +21,7 @@
 // `term`, and the `to` of links and moves, are IRIs; `field` is an id of fields.js. The files stay the record: a list of
 // edits says how to change them, and is never kept instead. Pure, without the DOM; Python runs it in V8 (forpython.js).
 import { NS, compareStrings } from "./turtle.js";
-import { slugify } from "./model.js";
+import { slugify, textsOf } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { setMember } from "./groups.js";
 import { TITLES, fieldNamed, labelOf, withArticle } from "./fields.js";
@@ -30,6 +32,13 @@ const STATUS = NS.adms + "status";
 const isWebAddress = (s) => /^https?:\/\/\S+$/.test(s);
 const onOneLine = (s) => s.split(/\s+/).filter(Boolean).join(" ");
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const namesOf = (form, lang) => [...textsOf(form, "labels", lang), ...(form.synonyms[lang] || []), ...(form.searchNames[lang] || [])];
+/** Put `text`, one of the texts a term has in a field with one per language, in the field itself. */
+function takeFirst(form, key, lang, text) {
+  const all = textsOf(form, key, lang);
+  if (all.includes(text)) [form[key][lang], form.extra[key][lang]] = [text, all.filter((x) => x !== text)];
+}
 
 /** An edit that can't be made; the message is for the person who asked for it. `editable`: whether other words in the
  * suggestion could make it work. */
@@ -98,9 +107,6 @@ export class Edits {
     const t = this.V.terms.get(edit.term) || this.added.get(edit.term);
     if (!t) throw new EditError("The term's file can't be found.");
     if (this.V.files.get(t.path)?.error) throw new EditError(`${t.path} can't be read: ${this.V.files.get(t.path).error}`, false);
-    if (edit.lang && !this.V.s.languages.includes(edit.lang)) {
-      throw new EditError(`the vocabulary has no language '${edit.lang}' (it has ${this.V.s.languages.join(", ")}).`);
-    }
     const triples = this.draft.get(t.path);
     const module = t.module || this.moduleOf(t.iri, triples);
     const read = () => this.V.toForm(t.iri, triples, module);
@@ -121,11 +127,13 @@ export class Edits {
 
   rename(form, edit, before) {
     const { lang, to } = edit;
+    for (const x of edit.from ? [form, before] : []) takeFirst(x, "labels", lang, edit.from);
     const from = form.labels[lang] || "";
     if (!to && lang === this.lang) throw new EditError("the name in the main language can't be removed, only changed.");
     if (from === to) return null;
     form.labels[lang] = to;
     const next = this.V.renamed(form, before, { keepOldName: edit.keepOldName !== false });
+    if (edit.keepOldName && lang !== this.lang && from && !namesOf(next, lang).some((x) => same(x, from))) (next.synonyms[lang] ||= []).push(from);
     const kept = (next.synonyms[lang] || []).some((x) => x === from) && !(before.synonyms[lang] || []).includes(from);
     return { form: next, edit: { ...edit, from, keepOldName: kept } };
   }
@@ -154,7 +162,8 @@ export class Edits {
       form.experts.push(text);
     } else {
       const key = fieldNamed(field).form;
-      const have = [...(form[key][lang] || []), ...(field === "otherName" ? [form.labels[lang] || "", ...(form.extra.labels[lang] || [])] : [])];
+      // Another name isn't the name too, and a search-only name isn't one that readers see.
+      const have = [...(form[key][lang] || []), ...(field === "otherName" ? textsOf(form, "labels", lang) : field === "searchName" ? namesOf(form, lang) : [])];
       if (have.some((x) => same(x, text))) return null;
       (form[key][lang] ||= []).push(text);
     }
@@ -465,6 +474,7 @@ const WHAT = {
   several(V, edits, { term, text }, name) {
     const made = parseLines(text).map(({ line, edit }) => {
       try {
+        if (edit.lang && !V.s.languages.includes(edit.lang)) throw new EditError(`the vocabulary has no language '${edit.lang}' (it has ${V.s.languages.join(", ")}).`);
         if (edit.field === "definition" && !edit.to && edit.lang === V.s.defaultLanguage) throw new EditError("the definition in the main language can't be removed, only changed.");
         return edits.apply({ ...edit, term, ...(edit.edit.endsWith("Link") ? { to: findTerm(V, edit.to) } : {}) });
       } catch (e) {
