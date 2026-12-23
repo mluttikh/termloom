@@ -3,7 +3,20 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.11.0 (2026-12-23)
+
+The Connections picture is easier to read: its text is never tiny at first, long rows are stacked, text stays inside
+its box, and a draft has a small mark instead of a loud one. In the editor, zooming keeps your place, and Ctrl or ⌘
+with the wheel, or a pinch, zooms around the pointer.
+
+The website's pages fit a phone's screen, and in a narrow window the editor starts with the page you opened instead of
+the list of terms.
+
+One key changed its meaning: in the editor's Connections picture `+` and `−` now zoom, and Space shows or hides a box's
+connections.
+
+Upgrading from 0.10: change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.11.0` (or set the
+repository variable `TERMLOOM_SPEC`). Nothing else in the workflows changes.
 
 ### Changed
 
@@ -12,7 +25,7 @@ when they do.
   so pictures are taller and easier to read. *5 more narrower terms* comes after the terms it adds to.
 - **The picture's text is never under 11 pixels at first.** A picture that is still too wide, as on a phone, scrolls
   sideways and starts at the page's own term.
-- **A draft is marked more quietly in the picture:** a small dashed circle before its name, as on its badge, instead
+- **A draft is marked more quietly in the picture**: a small dashed circle before its name, as on its badge, instead
   of the word and a dashed border. A key under the picture says what it means, and *The picture in words* now lists
   the drafts and the deprecated terms.
 - **In the editor's picture, `+` and `−` zoom.** `+` used to show a box's connections and `−` to hide them: Space now
@@ -33,6 +46,8 @@ when they do.
 - **Pages fit a phone's screen.** A class or property with a long *Used by* or *Use* list, or a page with a long web
   address or file name, such as *Transport mode*, scrolled sideways as a whole. So did the pages of data tables: a
   wide table now scrolls in its own place.
+- **The arrow keys in the editor's tree go to a term's name.** On a term with narrower ones they went to the arrow that
+  folds its branch, so Enter folded it instead of opening the term.
 
 ## 0.10.0 (2026-12-23)
 
