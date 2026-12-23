@@ -170,6 +170,16 @@ def test_the_cli_exports_and_imports(config, capsys, tmp_path):
     assert "Someone who drives." in (config.root / "vocab/fleet/driver.ttl").read_text()
 
 
+def test_a_spreadsheet_that_isnt_there_is_said_plainly(config, capsys):
+    (config.root / "patterns").mkdir(exist_ok=True)
+    (config.root / "patterns/by-size.yaml").write_text("title: By size\n")
+    for command in (["import-sheet", "nope.csv"], ["new-from-pattern", "by-size", "nope.csv"]):
+        assert main(["-C", str(config.root), *command]) == 1
+        assert capsys.readouterr().err == "Can't read nope.csv: there is no such file.\n"
+    assert main(["-C", str(config.root), "import-sheet", str(config.root)]) == 1  # a folder
+    assert "Can't read" in capsys.readouterr().err
+
+
 def test_excel_files_saved_by_excel_are_read():
     """Excel writes shared strings, numbers and skips empty cells; the reader copes."""
     sheet = ('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'

@@ -258,7 +258,12 @@ def _text_of(el) -> str:
 
 
 def read_table(path: Path) -> list[list[str]]:
-    data = path.read_bytes()
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        raise SheetError("there is no such file.") from None
+    except OSError as exc:  # a folder, or a file you may not read
+        raise SheetError(f"{exc.strerror}.") from None
     if data[:2] == b"PK":
         return read_xlsx(data)
     return read_csv(data)

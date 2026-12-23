@@ -144,9 +144,13 @@ def cmd_new_from_pattern(args) -> int:
         return 1
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (yaml.YAMLError, UnicodeDecodeError) as exc:
+        print(f"Can't read {path}: {exc}", file=sys.stderr)
+        return 1
+    try:
         table = read_table(Path(args.rows))
-    except (yaml.YAMLError, SheetError, UnicodeDecodeError) as exc:
-        print(f"Can't read {exc}", file=sys.stderr)
+    except (SheetError, UnicodeDecodeError) as exc:
+        print(f"Can't read {args.rows}: {exc}", file=sys.stderr)
         return 1
     fields = (raw or {}).get("fields") or []
     rows = rows_of(table, [f if isinstance(f, dict) else {"id": str(f)} for f in fields])

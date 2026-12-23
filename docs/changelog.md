@@ -3,6 +3,13 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Fixed
+
+- `termloom import-sheet` and `termloom new-from-pattern` say so when the spreadsheet doesn't exist, instead of showing a
+  Python error.
+
 ## 0.12.0 (2026-12-23)
 
 An accepted suggestion no longer deletes a second definition, and the record of AI text stays when another definition
