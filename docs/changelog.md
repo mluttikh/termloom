@@ -3,7 +3,21 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.13.0 (2026-12-23)
+
+`termloom build` and `termloom serve` no longer delete a folder that holds something else than a website. In every earlier
+version, `termloom build --out .` deleted the project. If you use `--out`, upgrade.
+
+`termloom upgrade` is new: it brings your project's workflows and other files to the version you have, so the website and its
+editor get the new version too. There is also a small Python API, for scripts that check, change or export a vocabulary.
+
+The Review room shows which changes are major and why, and really leaves out a rule that you take out. A file moved to another
+module now needs the approval of both modules' stewards. The editor opens faster.
+
+Upgrading from 0.12: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). A script that imports termloom's own modules has to
+change, because they moved: `termloom.config` is now `termloom.files.config`, for example. Use the
+[Python API](reference/python-api.md) instead where you can.
 
 ### Added
 
@@ -20,8 +34,7 @@ when they do.
 ### Fixed
 
 - **`termloom build --out` and `termloom serve --out` no longer delete a folder that holds something else.** A build starts with an
-  empty folder, so `--out .` deleted the project. It now stops, unless the folder is empty or holds a website by termloom.
-
+  empty folder, so `--out .` deleted the project. It now stops, unless the folder is new, empty or holds a website by termloom.
 - **A rule left out in the Review room is really left out.** *Take them out and approve the rest* left a new or changed rule
   of a class in the proposal, while the review said that it was taken out. If you left out a rule this way, check the class.
 - **A file moved to another module is a major change.** Its folder decides which steward approves later changes, but moving
@@ -45,6 +58,8 @@ when they do.
   spreadsheets need, load after it. On a slower connection the first screen of the demo shows in 0.9 instead of 1.4 seconds.
 - The editor on the website asks you to reload the page when your browser still has the scripts of an older version that
   can't read the new files.
+- termloom's own Python modules are in folders now (`files`, `model`, `changes`, `publishing` and others), so their import
+  paths changed.
 
 ## 0.12.1 (2026-12-23)
 

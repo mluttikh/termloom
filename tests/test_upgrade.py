@@ -19,6 +19,7 @@ SUGGEST, APPROVAL, PUBLISH = ".github/ISSUE_TEMPLATE/suggest-change.yml", ".gith
 @pytest.fixture(autouse=True)
 def version(monkeypatch):
     monkeypatch.setattr(upgrade, "__version__", "0.12.1")
+    monkeypatch.setattr("termloom.apps.commands.project.__version__", "0.12.1")
     monkeypatch.setattr(upgrade, "DEFAULT_SPEC", "termloom~=0.12.0")
 
 

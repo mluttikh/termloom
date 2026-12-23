@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .apps.api import Issue, Project, ProjectError, export_formats, load
 
-__version__ = "0.12.1"
+__version__ = "0.13.0"
 __all__ = ["Issue", "Project", "ProjectError", "__version__", "export_formats", "load"]
 PACKAGE = Path(__file__).parent  # with the editor, the templates and the schemas in it
 
