@@ -309,3 +309,27 @@ def test_codeowners_from_the_stewards(config, capsys):
         f.write('review:\n  escalate_to: "@acme/maintainers"\n')
     assert main(["-C", root, "codeowners"]) == 0
     assert "/.github/ @acme/maintainers\n" in (config.root / ".github" / "CODEOWNERS").read_text()
+
+
+def test_codeowners_keeps_what_another_tool_marks_as_its_own(config, capsys):
+    root, path = str(config.root), config.root / ".github" / "CODEOWNERS"
+    varda = "# varda:begin data/mart\n# Written by `varda codeowners`\n/data/mart/tables/ @dana\n# varda:end data/mart\n"
+    other = varda.replace("data/mart", "data/stock")
+    assert main(["-C", root, "codeowners"]) == 0
+    own = path.read_text()
+    path.write_text(f"{own}\n{varda}\n{other}")  # as varda adds them
+    assert main(["-C", root, "codeowners", "--check"]) == 0
+    path.write_text(f"{varda}\n/old/ @bob\n\n{other}")
+    assert main(["-C", root, "codeowners", "--check"]) == 1
+    assert main(["-C", root, "codeowners"]) == 0
+    assert path.read_text() == f"{own}\n{varda}\n{other}"
+    path.write_text(own + "\n# varda:begin data/mart\n/lost/ @bob\n# varda:end data/other\n")  # not a pair
+    assert main(["-C", root, "codeowners"]) == 0 and path.read_text() == own
+
+
+def test_without_stewards_the_owners_are_somebody_elses(config, capsys):
+    settings, path = config.root / "ontology.yaml", config.root / ".github" / "CODEOWNERS"
+    settings.write_text("".join(line for line in settings.read_text().splitlines(True) if "steward:" not in line))
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("# varda:begin data/mart\n/data/mart/tables/ @dana\n# varda:end data/mart\n")
+    assert main(["-C", str(config.root), "codeowners", "--check"]) == 0

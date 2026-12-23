@@ -140,15 +140,15 @@ def options_codeowners(sub) -> None:
 
 def cmd_codeowners(args) -> int:
     """Write .github/CODEOWNERS from the modules' stewards (--check: say whether it is current)."""
-    from ...changes.routing import CODEOWNERS, codeowners
+    from ...changes.routing import CODEOWNERS, WRITTEN, codeowners
 
     cfg = config_of(args)
     path = cfg.root / CODEOWNERS
-    want = codeowners(cfg)
     has_stewards = any(m.steward for m in cfg.modules)
     current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    want = codeowners(cfg, current)
     if args.check:
-        if current == want or (not has_stewards and not current):
+        if current == want or (not has_stewards and WRITTEN not in current):
             print(f"{CODEOWNERS} is current.")
             return 0
         print(f"{CODEOWNERS} doesn't match the stewards in ontology.yaml: run 'termloom codeowners'.", file=sys.stderr)
