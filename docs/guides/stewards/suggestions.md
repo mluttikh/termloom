@@ -30,7 +30,7 @@ accept them. Their pull request says they were drafted by AI.
 
 | Suggestion | What termloom does |
 | --- | --- |
-| Definition | Replaces the definition in the default language. |
+| Definition | Replaces the definition in the default language. When a term has more than one, it replaces the one in *Current definition*; the others stay, and the pull request lists them. |
 | Name | Renames the term and keeps the old name as a synonym, so searches still find it. The identifier doesn't change. |
 | Synonyms | Adds the suggested synonyms (separated by semicolons) that the term doesn't have yet. |
 | Broader term | Moves the term under the named term. |

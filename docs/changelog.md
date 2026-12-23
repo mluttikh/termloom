@@ -3,6 +3,16 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Fixed
+
+- **An accepted suggestion no longer deletes a second definition.** When a term has more than one definition in the main
+  language, a new definition from an issue form, an AI draft or an AI assistant (`propose_change`) replaced all of them,
+  and the pull request showed only one. It now replaces the one in the issue's *Current definition* field, or the first
+  when there is none, and the pull request lists the definitions that stay. If that field matches none of them, termloom
+  asks which one to replace and changes nothing.
+
 ## 0.11.0 (2026-12-23)
 
 The Connections picture is easier to read: its text is never tiny at first, long rows are stacked, text stays inside

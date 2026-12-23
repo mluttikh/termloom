@@ -1,14 +1,23 @@
 """Accepted suggestions (feedback issues) become pull requests."""
 
+import json
+import shutil
+import subprocess
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fake_github import FakeGitHub
+from rdflib import URIRef
+from rdflib.namespace import SKOS
 
+from termloom.editing import settings, snapshot
+from termloom.engine import EDITOR
 from termloom.fmt import format_text
 from termloom.github_api import GitHubAPI
 from termloom.project import load_project, load_texts
-from termloom.suggestions import accept_hint, apply_suggestion
+from termloom.proposals import suggestion as proposal
+from termloom.spreadsheet import export, plan_import
+from termloom.suggestions import Plan, Suggestion, accept_hint, apply_suggestion, plan_change
 from termloom.validate import validate
 
 REPO = "acme/test-vocab"
@@ -23,8 +32,8 @@ def body(*sections, website=False):
     return "\n\n".join(parts + ([WEBSITE] if website else []))
 
 
-def change(term, what, suggestion, why="", website=False):
-    return body(("Term", f"{term.title()} ({T}{term})"), ("Current definition", "..."), ("What should change?", what),
+def change(term, what, suggestion, why="", website=False, current="..."):
+    return body(("Term", f"{term.title()} ({T}{term})"), ("Current definition", current), ("What should change?", what),
                 ("Your suggestion", suggestion), ("Why?", why), website=website)
 
 
@@ -84,6 +93,99 @@ def test_a_website_suggestion_becomes_a_pull_request(gh, config):
     assert gh.dispatches[0][1] == {"ref": f"suggestion/issue-{n}", "inputs": {"pr": str(pr["number"]), "base": "main"}}
     assert f"**Accepted.** Pull request #{pr['number']} makes this change" in comment(gh, n)
     assert "accepted" in gh.issue_labels[n]
+
+
+FIRST, SECOND, NEW = "A large goods vehicle.", "A truck, in British English.", "A heavy goods vehicle."
+
+
+@pytest.fixture
+def two_definitions(config):
+    """The project with a term that has two definitions in English, as an import can bring."""
+    (config.root / "vocab/fleet/lorry.ttl").write_text(f"""@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix t: <{T}> .
+
+t:lorry a skos:Concept ;
+    skos:prefLabel "Lorry"@en ;
+    skos:definition "{FIRST}"@en, "{SECOND}"@en, "Een vrachtwagen."@nl ;
+    skos:inScheme t:fleet ;
+    skos:broader t:vehicle .
+""")
+    return config
+
+
+def definitions(config, text):
+    g = load_texts(config, {config.root / "vocab/fleet/lorry.ttl": text}).data
+    return sorted(str(o) for o in g.objects(URIRef(T + "lorry"), SKOS.definition) if o.language == "en")
+
+
+@pytest.mark.parametrize("current, kept", [(FIRST, SECOND), (SECOND, FIRST), (f'"{SECOND}"', FIRST), ("", SECOND)])
+def test_a_new_definition_replaces_only_the_one_it_was_written_for(two_definitions, gh, current, kept):
+    n, _ = accept(gh, two_definitions, change("lorry", "Definition", NEW, current=current), "[change] Lorry", ["change"])
+    text = branch_file(gh, n, "vocab/fleet/lorry.ttl")
+    assert definitions(two_definitions, text) == sorted([NEW, kept])
+    assert '"Een vrachtwagen."@nl' in text
+    pr = next(iter(gh.pulls.values()))["body"]
+    replaced = FIRST if kept == SECOND else SECOND
+    assert f"- Before: {replaced}\n- After: {NEW}\n- Stays as it is: {kept}" in pr
+
+
+@pytest.mark.parametrize("new, current, reason", [
+    (NEW, "A definition from last year.", "The term has 2 definitions, and *Current definition* is none of them."),
+    (FIRST, FIRST, "The suggested definition is the same as the current one."),
+    (SECOND, FIRST, "The term already has the suggested definition, beside the current one."),
+])
+def test_a_new_definition_that_would_lose_or_repeat_one_changes_nothing(two_definitions, gh, new, current, reason):
+    n, _ = accept(gh, two_definitions, change("lorry", "Definition", new, current=current), "[change] Lorry", ["change"])
+    assert reason in comment(gh, n)
+    assert not gh.pulls and f"heads/suggestion/issue-{n}" not in gh.refs
+
+
+def by_suggestion(project, config):
+    return plan_change(project, Suggestion(issue=1, kind="change", term=URIRef(T + "lorry"), what="definition", text=NEW))
+
+
+def by_suggest_mode(project, config):
+    return plan_change(project, Suggestion(issue=1, kind="change", term=URIRef(T + "lorry"), what="several",
+                                           text=f'- Definition (en): "{NEW}"'))
+
+
+def by_assistant(project, config):
+    return plan_change(project, proposal(project, {"kind": "change", "term": "lorry", "what": "definition", "text": NEW,
+                                                   "why": "Clearer."}))
+
+
+def by_spreadsheet(project, config):
+    sheet = export(project, ["fleet"])
+    rows = [list(r) for r in sheet.rows]
+    row, col = next(r for r in rows if r[0] == "lorry"), sheet.columns.index("definition")
+    assert row[col] == f"{FIRST}\n{SECOND}"
+    row[col] = f"{NEW}\n{SECOND}"
+    plan = plan_import(project, [list(sheet.columns), *rows], "fleet")
+    assert not plan.problems
+    return plan
+
+
+def by_editor(project, config):
+    """The term's form in the browser editor: its definition typed over, and saved."""
+    data = {"settings": settings(config, "local"), "files": snapshot(config)["files"], "iri": T + "lorry", "new": NEW}
+    script = f"""import {{ Vocabulary }} from {json.dumps((EDITOR / "model.js").as_uri())};
+import fs from "node:fs";
+const d = JSON.parse(fs.readFileSync(0, "utf8"));
+const V = new Vocabulary(d.settings, d.files), t = V.terms.get(d.iri), file = {{ ...V.files.get(t.path), path: t.path }};
+const form = V.toForm(d.iri, file.triples, t.module);
+form.definitions.en = d.new;
+console.log(JSON.stringify(V.fileChanges(t, file, form)));"""
+    out = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(data), capture_output=True,
+                         text=True, check=True).stdout
+    return Plan({config.root / c["path"]: c["text"] for c in json.loads(out)}, "", [])
+
+
+@pytest.mark.parametrize("route", [by_suggestion, by_suggest_mode, by_assistant, by_spreadsheet,
+                                   pytest.param(by_editor, marks=pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js"))])
+def test_every_way_to_change_a_definition_keeps_the_other_one(two_definitions, route):
+    plan = route(load_project(two_definitions), two_definitions)
+    assert [p.name for p in plan.files] == ["lorry.ttl"]
+    assert definitions(two_definitions, next(iter(plan.files.values()))) == sorted([NEW, SECOND])
 
 
 def test_renaming_keeps_the_old_name_as_a_synonym_and_credits_the_author(gh, config):

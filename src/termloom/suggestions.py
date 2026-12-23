@@ -62,6 +62,7 @@ class Suggestion:
     term: URIRef | None  # the term to change; for a new term, its broader term (if any)
     what: str = ""  # change: one of APPLICABLE's keys, or the form's text
     text: str = ""
+    current: str = ""  # change: the definition the sender saw (a term may have more than one)
     why: str = ""
     label: str = ""  # new term
     definition: str = ""
@@ -166,6 +167,7 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
         s.term = URIRef(result.concept)
         s.what = _field_key(sections.get("What should change?", ""))
         s.text = sections.get("Your suggestion", "")
+        s.current = sections.get("Current definition", "")
         s.why = sections.get("Why?", "")
         if not _clean(s.text):
             raise SuggestionError("The suggestion itself (*Your suggestion*) is empty.")
@@ -378,6 +380,18 @@ def _literals(g: Graph, s, p, lang: str) -> list[Literal]:
     return [o for o in g.objects(s, p) if isinstance(o, Literal) and (o.language or "") == lang]
 
 
+def _suggested_for(definitions: list[Literal], current: str) -> Literal | None:
+    """The definition a suggestion replaces: the one its sender saw (`current`), or the first when it doesn't say."""
+    if len(definitions) < 2 or not _clean(current):
+        return definitions[0] if definitions else None
+    for o in definitions:
+        if _one_line(str(o)) == _one_line(current):
+            return o
+    raise SuggestionError(f"The term has {len(definitions)} definitions, and *Current definition* is none of them. "
+                          "Put the definition to replace in that field: "
+                          + "; ".join(f'"{_one_line(str(o))}"' for o in definitions) + ".")
+
+
 def _descendants(project: LoadedProject, term: URIRef) -> set:
     out: set[Node] = set()
     todo: list[Node] = [term]
@@ -406,14 +420,17 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
         return _plan_several(project, s, t, path, g)
     if s.what == "definition":
         new = _one_line(s.text)
-        old = _literals(g, t, SKOS.definition, lang)
-        if old and str(old[0]) == new:
-            raise SuggestionError("The suggested definition is the same as the current one.")
-        for o in old:
-            g.remove((t, SKOS.definition, o))
+        have = sorted(_literals(g, t, SKOS.definition, lang), key=str)
+        old = _suggested_for(have, s.current)
+        if any(str(o) == new for o in have):
+            raise SuggestionError("The suggested definition is the same as the current one." if str(old) == new
+                                  else "The term already has the suggested definition, beside the current one.")
+        if old is not None:
+            g.remove((t, SKOS.definition, old))
         g.add((t, SKOS.definition, Literal(new, lang=lang)))
         title = f'Change the definition of "{name}"'
-        details += ["**Definition**", "", f"- Before: {old[0] if old else '(none)'}", f"- After: {new}"]
+        details += ["**Definition**", "", f"- Before: {old if old is not None else '(none)'}", f"- After: {new}",
+                    *(f"- Stays as it is: {o}" for o in have if o != old)]
     elif s.what == "name":
         new = _one_line(s.text)
         if len(new) > 120:
