@@ -13,9 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # with the version tags, for template_history.py
       - uses: astral-sh/setup-uv@v6
       - run: uv run --only-group dev ruff check --output-format github src tests scripts
       - run: uv run ty check --output-format github  # types
+      - run: uv run python scripts/template_history.py --check  # termloom upgrade knows every released text
       # Names the editor uses but never declares, which only fail when someone gets there (.oxlintrc.json).
       - uses: actions/setup-node@v4
         with:

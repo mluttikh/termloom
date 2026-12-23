@@ -1323,6 +1323,40 @@ def cmd_release(args) -> int:
     return 0
 
 
+def cmd_upgrade(args) -> int:
+    from . import upgrade
+
+    cfg = _config(args)
+    try:
+        plan = upgrade.plan(cfg)
+        print(upgrade.render(plan))
+        if not plan.changes:
+            print(f"The files termloom made are up to date with termloom {__version__}.")
+        elif args.dry_run:
+            print("Nothing was changed (--dry-run).")
+        else:
+            upgrade.check_undoable(cfg, plan.changes)
+            many = f"{len(plan.changes)} file{'s' if len(plan.changes) > 1 else ''}"
+            if not args.yes:
+                if not sys.stdin.isatty():
+                    print("Nothing was changed. Run it with --yes to make these changes.")
+                    return 1
+                if input(f"Change {many}? [y/N] ").strip().lower() not in ("y", "yes"):
+                    print("Nothing was changed.")
+                    return 1
+            upgrade.apply(plan.changes)
+            print(f"Changed {many}. Look at them with git diff, then commit them and open a pull request. Once it is merged, "
+                  "the website is published again.")
+    except upgrade.UpgradeError as exc:
+        print(f"Nothing was changed. {exc}", file=sys.stderr)
+        return 1
+    if plan.todo:
+        print("\nLeft for you:")
+        for line in plan.todo:
+            print(f"  - {line}")
+    return 0
+
+
 def cmd_doctor(args) -> int:
     from .doctor import FAIL, Doctor, login, render
 
@@ -1698,6 +1732,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--issues", action="store_true", help="open each as a feedback issue, marked as made by AI")
     s.add_argument("--write", action="store_true", help="questions: add them to questions/<module>.yaml")
     s.set_defaults(func=cmd_suggest)
+
+    s = sub.add_parser("upgrade", help="bring the files termloom made (workflows, issue forms, ...) to this version",
+                       description="Compares the workflows, issue forms, AGENTS.md, the feedback bot and the other files that "
+                                   "'termloom init' made with this version's, shows what would change, and asks before it "
+                                   "changes anything. A file you changed is left as it is, and you see what is new for it; only "
+                                   "the version of termloom that a workflow installs is updated. ontology.yaml, README.md, your "
+                                   "SHACL rules, terms and articles are never touched, and nothing is committed.")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.add_argument("--yes", action="store_true", help="don't ask before changing the files")
+    s.set_defaults(func=cmd_upgrade)
 
     s = sub.add_parser("doctor", help="check the repository's GitHub settings and explain what to change")
     s.set_defaults(func=cmd_doctor)

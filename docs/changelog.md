@@ -5,6 +5,13 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **`termloom upgrade`** brings the files that termloom made in your project to the version you have: the version the
+  workflows install, the workflows themselves, the issue forms, `AGENTS.md`, the feedback bot and `CODEOWNERS`. It shows the
+  differences and asks before it changes anything (`--dry-run` only shows them). A file you changed stays as it is, and you see
+  what is new for it. Your settings, README, SHACL rules, terms and articles are never touched.
+
 ### Fixed
 
 - **A rule left out in the Review room is really left out.** *Take them out and approve the rest* left a new or changed rule

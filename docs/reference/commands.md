@@ -636,6 +636,21 @@ termloom suggest [--module MODULE] [--from SOURCE] [--lang LANG] [--limit LIMIT]
 | `--issues` | Open each as a feedback issue, marked as made by AI. |
 | `--write` | Questions: add them to questions/&lt;module&gt;.yaml. |
 
+## upgrade
+
+Bring the files termloom made (workflows, issue forms, ...) to this version.
+
+Compares the workflows, issue forms, AGENTS.md, the feedback bot and the other files that 'termloom init' made with this version's, shows what would change, and asks before it changes anything. A file you changed is left as it is, and you see what is new for it; only the version of termloom that a workflow installs is updated. ontology.yaml, README.md, your SHACL rules, terms and articles are never touched, and nothing is committed.
+
+```
+termloom upgrade [--dry-run] [--yes]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--dry-run` | Only show what would change. |
+| `--yes` | Don't ask before changing the files. |
+
 ## doctor
 
 Check the repository's GitHub settings and explain what to change.

@@ -1,0 +1,188 @@
+"""termloom upgrade: the files termloom made come to this version, and nothing a person changed is lost."""
+
+import json
+import subprocess
+
+import pytest
+
+from termloom import upgrade
+from termloom.cli import main
+from termloom.config import load_config
+from termloom.scaffold import init_project, template_values, templates
+
+ABOUT = {"title": "Moving Goods", "base_iri": "https://example.org/goods/", "prefix": "goods", "repo": "your-org/goods"}
+HISTORY = json.loads(upgrade.HISTORY.read_text(encoding="utf-8"))
+SUGGEST, APPROVAL, PUBLISH = ".github/ISSUE_TEMPLATE/suggest-change.yml", ".github/workflows/steward-approval.yml", ".github/workflows/publish-site.yml"
+
+
+@pytest.fixture(autouse=True)
+def version(monkeypatch):
+    monkeypatch.setattr(upgrade, "__version__", "0.12.1")
+    monkeypatch.setattr(upgrade, "DEFAULT_SPEC", "termloom~=0.12.0")
+
+
+def git(root, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args], cwd=root, check=True, capture_output=True)
+
+
+def commit(root):
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "x", "--allow-empty")
+
+
+def old(root, release="0.8.0", spec=None):
+    """A project as that release made it (its own files aside)."""
+    spec = spec or f"termloom~={release.rsplit('.', 1)[0]}.0"
+    init_project(root, **ABOUT, tool_spec=spec)
+    values = template_values(**ABOUT, tool_spec=spec)
+    for name, past in HISTORY.items():
+        for x in past["older"]:
+            if upgrade._minor(x["from"]) <= upgrade._minor(release) <= upgrade._minor(x["to"]):
+                (root / name).write_text(upgrade._fill(x["text"], values), encoding="utf-8")
+    git(root, "init", "-q")
+    commit(root)
+    return root
+
+
+def files(root):
+    return {n: (root / n).read_text(encoding="utf-8") for n in templates() if n not in upgrade.YOURS and (root / n).is_file()}
+
+
+def run(root, *args):
+    return main(["-C", str(root), "upgrade", *args])
+
+
+@pytest.mark.parametrize("release", ["0.1.0", "0.3.0", "0.8.0", "0.11.0"])
+def test_an_untouched_project_becomes_like_a_new_one(tmp_path, capsys, release):
+    new = tmp_path / "new"
+    init_project(new, **ABOUT, tool_spec="termloom~=0.12.0")
+    root = old(tmp_path / "old", release)
+    mine = {n: (root / n).read_bytes() for n in upgrade.YOURS}
+    assert files(root) != files(new)
+    assert run(root, "--yes") == 0
+    assert files(root) == files(new)
+    assert {n: (root / n).read_bytes() for n in upgrade.YOURS} == mine
+    out = capsys.readouterr().out
+    assert f"from {release[:-2]} to 0.12.1" in out and "README.md still says to install an older termloom" in out
+    assert run(root, "--yes") == 0 and "are up to date with termloom 0.12.1" in capsys.readouterr().out
+
+
+def test_a_changed_file_stays_and_shows_what_is_new(tmp_path, capsys):
+    root = old(tmp_path / "p")
+    form, flow = root / SUGGEST, root / APPROVAL
+    form.write_text(form.read_text() + "# ours\n")
+    flow.write_text(flow.read_text().replace("runs-on:", "timeout-minutes: 9\n    runs-on:", 1))
+    before = flow.read_text()
+    commit(root)
+    assert run(root, "--yes") == 0
+    out = capsys.readouterr().out
+    assert form.read_text().endswith("# ours\n") and "- Synonyms" in form.read_text()
+    assert f"Left as it is, because it was changed here: {SUGGEST}" in out and "+         - Other names" in out and "-         - Synonyms" in out
+    assert flow.read_text() == before.replace("termloom~=0.8.0", "termloom~=0.12.0")  # only the version
+    assert "review.escalate_to approves instead" in out
+
+
+def test_what_was_deleted_stays_deleted_and_what_is_new_is_added(tmp_path, capsys, monkeypatch):
+    root = old(tmp_path / "p")
+    (root / PUBLISH).unlink()
+    (root / SUGGEST).unlink()
+    commit(root)
+    monkeypatch.setitem(HISTORY, SUGGEST, {"since": "0.10.0", "older": []})  # as if 0.10 brought it
+    history = tmp_path / "history.json"
+    history.write_text(json.dumps(HISTORY))
+    monkeypatch.setattr(upgrade, "HISTORY", history)
+    assert run(root, "--yes") == 0
+    out = capsys.readouterr().out
+    assert not (root / PUBLISH).exists() and "Not in your project, so left out:\n  " + PUBLISH in out
+    assert (root / SUGGEST).read_text() == templates()[SUGGEST] and "Added, new in termloom:" in out
+
+
+@pytest.mark.parametrize("before, after", [
+    ("termloom==0.9.1", "termloom==0.12.1"), ("termloom==0.9.*", "termloom==0.12.*"), ("termloom~=0.12.0", "termloom~=0.12.0"),
+    ("termloom~=0.9", "termloom~=0.9"), ("termloom @ git+https://example.org/x", "termloom @ git+https://example.org/x"), ("my-termloom-x==0.1.0", "my-termloom-x==0.1.0")])
+def test_the_version_keeps_its_form(tmp_path, before, after):
+    root = old(tmp_path / "p", "0.11.0", before)
+    own = root / ".github/workflows/ours.yml"
+    own.write_text(f"# termloom==0.2.0 was fine\nrun: pip install '{before}'\n")
+    commit(root)
+    assert run(root, "--yes") == 0
+    assert own.read_text() == f"# termloom==0.2.0 was fine\nrun: pip install '{after}'\n"
+    assert f"|| '{after}'" in (root / PUBLISH).read_text()
+    assert 'e.g. "termloom==0.2.0"' in (root / PUBLISH).read_text()  # the comment
+
+
+def test_nothing_is_changed_without_a_yes(tmp_path, capsys, monkeypatch):
+    root = old(tmp_path / "p")
+    before = files(root)
+    assert run(root, "--dry-run") == 0 and "Nothing was changed (--dry-run)." in capsys.readouterr().out
+    assert run(root) == 1 and "Run it with --yes" in capsys.readouterr().out  # nobody to ask
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    assert run(root) == 1
+    assert files(root) == before
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    assert run(root) == 0
+    assert files(root) != before
+
+
+def test_it_stops_when_git_could_not_undo_it(tmp_path, capsys):
+    root = old(tmp_path / "p")
+    (root / "ontology.yaml").write_text((root / "ontology.yaml").read_text() + "# not in the way\n")
+    git(root, "rm", "-q", "--cached", SUGGEST)  # no longer in Git
+    before = files(root)
+    assert run(root, "--yes") == 1
+    err = capsys.readouterr().err
+    assert "aren't committed" in err and SUGGEST in err and "ontology.yaml" not in err
+    assert files(root) == before
+    plain = tmp_path / "plain"
+    init_project(plain, **ABOUT, tool_spec="termloom~=0.8.0")
+    assert run(plain, "--yes") == 1 and "isn't in Git" in capsys.readouterr().err
+
+
+def test_a_project_with_a_newer_termloom_is_left_alone(tmp_path, capsys):
+    root = old(tmp_path / "p", "0.11.0", "termloom~=0.13.0")
+    before = files(root)
+    assert run(root, "--yes") == 1
+    assert "newer than yours (0.12.1)" in capsys.readouterr().err and files(root) == before
+
+
+def test_windows_line_ends_stay_and_a_project_in_a_folder_has_its_workflows_at_the_top(tmp_path):
+    root = old(tmp_path / "p", "0.8.0")
+    form = root / SUGGEST
+    form.write_bytes(form.read_bytes().replace(b"\n", b"\r\n"))
+    commit(root)
+    assert run(root, "--yes") == 0
+    raw = form.read_bytes()
+    assert raw.replace(b"\r\n", b"\n").decode() == templates()[SUGGEST] and raw.count(b"\r\n") == raw.count(b"\n")
+
+    repo = old(tmp_path / "repo", "0.8.0")
+    (repo / "vocabulary").mkdir()
+    for f in ("ontology.yaml", "vocab", "shapes", "AGENTS.md"):
+        (repo / f).rename(repo / "vocabulary" / f)
+    commit(repo)
+    assert run(repo / "vocabulary", "--yes") == 0
+    assert "termloom~=0.12.0" in (repo / PUBLISH).read_text() and not (repo / "vocabulary/.github").exists()
+
+
+def test_codeowners_made_by_termloom_is_made_again(tmp_path):
+    from termloom.routing import CODEOWNERS, codeowners
+
+    root = old(tmp_path / "p")
+    settings = root / "ontology.yaml"
+    settings.write_text(settings.read_text().split("modules:")[0] + 'modules:\n  - id: fleet\n    title: Fleet\n    path: vocab/fleet\n    steward: "@ann"\n')
+    cfg = load_config(root)
+    owners, want = root / CODEOWNERS, codeowners(cfg)
+    owners.write_text(want.splitlines()[0] + "\n/old/ @bob\n")
+    commit(root)
+    assert run(root, "--yes") == 0 and owners.read_text() == want
+    owners.write_text("* @bob\n")  # someone's own
+    commit(root)
+    assert run(root, "--yes") == 0 and owners.read_text() == "* @bob\n"
+
+
+def test_every_kept_text_is_recognised_as_termlooms():
+    values = template_values(**ABOUT)
+    for name, template in templates().items():
+        for text in [template, *(x["text"] for x in HISTORY.get(name, {"older": []})["older"])]:
+            found = upgrade._values_in(text, upgrade._fill(text, values))
+            assert found is not None and upgrade._fill(text, found) == upgrade._fill(text, values), name

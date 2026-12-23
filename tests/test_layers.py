@@ -27,7 +27,7 @@ LAYERS = {
     # the website
     "publishing": "article_site data_site pages preview site",
     # what people and other programs start
-    "apps": "cli doctor editing github_setup mcp scaffold",
+    "apps": "cli doctor editing github_setup mcp scaffold upgrade",
 }
 LAYER_OF = {module: i for i, modules in enumerate(LAYERS.values()) for module in modules.split()}
 

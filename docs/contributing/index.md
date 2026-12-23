@@ -486,3 +486,7 @@ heading, the names of what it adds and changes, and links. So write a short summ
 it is what people read on GitHub. To check the notes first: `python scripts/release_notes.py 0.12.1`. A project's
 workflows install the minor release their templates came from (`termloom~=0.1.0` for projects made with
 0.1.x); `TERMLOOM_SPEC` overrides it.
+
+`termloom upgrade` (`upgrade.py`) brings a project's files to a newer version. It recognises a file nobody changed by the
+texts that released versions gave it, in `templates/history.json`. After changing a file in `templates/project`, run
+`python scripts/template_history.py`, which reads them from the version tags; CI checks it.
