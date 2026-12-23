@@ -2,7 +2,7 @@
 
 A data team can bind its database to the vocabulary: a table's rows are *Shipments*, a column is
 *gross weight*, the code `ROAD` means *Road transport*. [varda](https://github.com/mluttikh/varda)
-does this for a LinkML data model, and checks the bindings against the vocabulary's
+does this for a star schema, and checks the bindings against the vocabulary's
 [digest](../../reference/ontology-digest.md). It then publishes what it bound as a **binding
 manifest**, `bindings.json`, with every release of the data.
 
@@ -13,7 +13,7 @@ The data team doesn't have to bind every table and column by hand. `varda bind s
 bindings from the vocabulary: by name and synonym, by the relationship a foreign key's join
 follows, and by the codes a column holds. Each proposal comes with its reason, and nothing is
 written until the team accepts it. See
-[Have bindings proposed](https://mluttikh.github.io/varda/binding/#have-bindings-proposed) in
+[Have terms proposed](https://mluttikh.github.io/varda/binding/#have-terms-proposed) in
 varda's guide.
 
 ## List the data sources
@@ -79,7 +79,7 @@ holds. Or it's a mapping:
 | `codes` | A term: the column holds the codes (`skos:notation`) of the terms below it |
 | `unbound` | Why it means nothing in the vocabulary: `technical`, `pending`, `external` or `out_of_scope` |
 
-`pending` asks the vocabulary for a term, as varda's does: the description is the request, and it
+`pending` asks the vocabulary for a term, as `wanted` does in varda: the description is the request, and it
 shows in the Review room.
 
 In `ontology.yaml`, point `dbt` at the project's `target/manifest.json`, which `dbt parse` (or any
