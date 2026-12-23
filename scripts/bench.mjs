@@ -126,8 +126,9 @@ export function measure([terms, classes, properties]) {
   // termloom mcp runs in Python, not in the editor: its search's index isn't the editor's memory either.
   // A search (with a typo, so the slow tiers run; approved only), then the best hit's page as
   // get_term serves it, with the entities it names. The server adds the protocol's JSON to this.
+  const approved = [121, 122, 124, 125, 127]; // in every size (every third term is a draft)
   out.agent = ms((i) => {
-    const hits = agentSearch(V, O, `trem nubmer 12${i}`, { statuses: ["approved", ""] });
+    const hits = agentSearch(V, O, `trem nubmer ${approved[i]}`, { statuses: ["approved", ""] });
     const d = entity(V, O, hits[0].key);
     JSON.stringify(entityJson(d, { V, O }));
     neighbours(d);

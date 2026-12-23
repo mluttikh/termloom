@@ -96,7 +96,7 @@ nav = [
     "reference/binding-manifest.md",
   ] },
   { "Changelog" = "changelog.md" },
-  { "Contributing" = ["contributing/index.md", "contributing/usability-tests.md"] },
+  { "Contributing" = ["contributing/index.md", "contributing/decisions.md", "contributing/usability-tests.md"] },
 ]
 
 [project.theme]

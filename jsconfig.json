@@ -1,0 +1,10 @@
+{
+  // Types in the editor's plain JavaScript (scripts/js_types.py; VS Code reads this file too). Nothing is compiled.
+  "compilerOptions": {
+    "checkJs": true, "noEmit": true, "strict": false, "skipLibCheck": true, "types": [],
+    "target": "esnext", "module": "esnext", "moduleResolution": "bundler",
+    "lib": ["dom", "dom.iterable", "esnext", "webworker"]
+  },
+  "include": ["src/termloom/editor/*.js"],
+  "exclude": ["src/termloom/editor/katex.js", "src/termloom/editor/markdownit.js", "src/termloom/editor/mdfootnote.js"]
+}

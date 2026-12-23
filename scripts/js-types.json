@@ -1,0 +1,203 @@
+{
+ "aidraftview.js": {
+  "TS2339 focus": 1,
+  "TS2339 setSelectionRange": 1,
+  "TS2339 value": 2,
+  "TS2339 values": 1,
+  "TS2554": 5
+ },
+ "aiready.js": {
+  "TS2554": 1
+ },
+ "app.js": {
+  "TS2322": 2,
+  "TS2339 kind": 2,
+  "TS2339 published": 2,
+  "TS2353": 2
+ },
+ "articles.js": {
+  "TS2339 heading": 5,
+  "TS2339 id": 5,
+  "TS2339 key": 11,
+  "TS2339 problem": 6,
+  "TS2349": 1
+ },
+ "articleview.js": {
+  "TS2339 key": 1,
+  "TS2339 mermaid": 2,
+  "TS2353": 1
+ },
+ "backends.js": {
+  "TS2339 github": 1,
+  "TS2339 needs": 1,
+  "TS2339 status": 1,
+  "TS2339 step": 1,
+  "TS2554": 4
+ },
+ "checks.js": {
+  "TS2322": 1,
+  "TS2339 termRules": 1,
+  "TS2551 _contrasts": 1
+ },
+ "consequences.js": {
+  "TS2353": 1
+ },
+ "datause.js": {
+  "TS2339 name": 1
+ },
+ "expressions.js": {
+  "TS2322": 1,
+  "TS2367": 1
+ },
+ "facetsview.js": {
+  "TS2554": 1
+ },
+ "inbox.js": {
+  "TS2554": 3
+ },
+ "inspectorview.js": {
+  "TS2538": 8
+ },
+ "lens.js": {
+  "TS2339 fold": 1,
+  "TS2339 hidden": 1,
+  "TS2339 lang": 1,
+  "TS2339 open": 1,
+  "TS2362": 3,
+  "TS2363": 3,
+  "TS2554": 2
+ },
+ "lensview.js": {
+  "TS2339 lang": 1,
+  "TS2554": 5
+ },
+ "mapview.js": {
+  "TS2339 match": 1,
+  "TS2339 slice": 1,
+  "TS2339 startsWith": 1,
+  "TS2362": 1,
+  "TS2363": 1,
+  "TS2554": 3
+ },
+ "model.js": {
+  "TS2339 _known": 1,
+  "TS2339 ontology": 9
+ },
+ "network.js": {
+  "TS2339 edgesOf": 1
+ },
+ "networkview.js": {
+  "TS2339 match": 1,
+  "TS2339 slice": 1,
+  "TS2339 startsWith": 1,
+  "TS2554": 6
+ },
+ "ontologyview.js": {
+  "TS2345": 3
+ },
+ "page.js": {
+  "TS2339 broader": 1,
+  "TS2339 classes": 1,
+  "TS2339 codes": 1,
+  "TS2339 disjointSiblings": 1,
+  "TS2339 mappings": 1,
+  "TS2339 memberOf": 2,
+  "TS2339 members": 2,
+  "TS2339 mentionedIn": 1,
+  "TS2339 more": 1,
+  "TS2339 narrower": 2,
+  "TS2339 narrowerCodes": 1,
+  "TS2339 notConfusedWith": 1,
+  "TS2339 ordered": 1,
+  "TS2339 related": 1,
+  "TS2339 summary": 1,
+  "TS2339 terms": 2,
+  "TS2339 usedBy": 1,
+  "TS2551 nonExamples": 1,
+  "TS2740": 1
+ },
+ "paletteview.js": {
+  "TS2339 focus": 2,
+  "TS2339 termloomTheme": 6,
+  "TS2353": 3
+ },
+ "patternsview.js": {
+  "TS2365": 1
+ },
+ "pickerview.js": {
+  "TS2339 limit": 2,
+  "TS2339 src": 1,
+  "TS2339 termloom": 2
+ },
+ "relationships.js": {
+  "TS2554": 1
+ },
+ "reviewroom.js": {
+  "TS2339 told": 1,
+  "TS2538": 1,
+  "TS2554": 1
+ },
+ "settingsview.js": {
+  "TS2339 termloomTheme": 4
+ },
+ "sitepages.js": {
+  "TS2339 page": 1,
+  "TS2339 text": 1,
+  "TS2339 updated": 1,
+  "TS2353": 1
+ },
+ "sitesearch.js": {
+  "TS2362": 1,
+  "TS2363": 1
+ },
+ "store.js": {
+  "TS2339 _p": 1,
+  "TS2339 _po": 2,
+  "TS2339 _s": 1,
+  "TS2339 _sp": 3,
+  "TS2339 predicates": 1
+ },
+ "suggestview.js": {
+  "TS2339 click": 1,
+  "TS2339 elements": 3,
+  "TS2339 hidden": 1
+ },
+ "switcher.js": {
+  "TS2554": 2
+ },
+ "termrulesview.js": {
+  "TS2339 sha": 1
+ },
+ "termview.js": {
+  "TS2339 dataset": 1,
+  "TS2339 module": 1,
+  "TS2339 more": 1,
+  "TS2339 open": 1,
+  "TS2339 redraw": 1,
+  "TS2339 refresh": 1,
+  "TS2353": 4
+ },
+ "tree.js": {
+  "TS2339 dataset": 1,
+  "TS2339 focus": 1
+ },
+ "ui.js": {
+  "TS2339 dataset": 1,
+  "TS2339 state": 2,
+  "TS2345": 1
+ },
+ "usage.js": {
+  "TS2339 test": 1
+ },
+ "widgets.js": {
+  "TS2339 focus": 2,
+  "TS2339 label": 1,
+  "TS2345": 2,
+  "TS2353": 2
+ },
+ "writing.js": {
+  "TS2322": 1,
+  "TS2339 split": 1,
+  "TS2554": 2
+ }
+}

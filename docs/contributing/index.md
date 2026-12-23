@@ -1,6 +1,7 @@
 # Contributing
 
 termloom is developed at <https://github.com/mluttikh/termloom>. Issues and pull requests are welcome.
+Why termloom is built the way it is, is in [Decisions](decisions.md).
 
 ## Set up
 
@@ -12,6 +13,7 @@ uv run pytest -m speed                                              # time budge
 uv run ruff check src tests scripts                                 # mistakes and outdated Python (--fix mends most)
 uv run ty check                                                     # types
 npx --yes oxlint@1.99.0 -c .oxlintrc.json src/termloom/editor       # the same for the editor's JavaScript (needs Node.js)
+uv run python scripts/js_types.py                                   # types in the editor's JavaScript (needs Node.js)
 (cd src/termloom/templates/project/feedback-bot && node --test)     # the feedback bot
 ```
 
@@ -157,7 +159,7 @@ editor screen, in both layouts: the vocabulary's name, the page's title, where y
 The editor must stay fast on big vocabularies. `tests/js/perf.test.mjs` times its model on a synthetic
 project of 20,000 terms, 8,000 classes and 3,000 properties and fails when an operation goes over its
 budget: 16 ms to check a form while someone types, 100 ms after a structural change, 30 ms to save,
-160 MB of memory (it uses about 148). To see the timings for other sizes:
+175 MB of memory (it uses about 160). To see the timings for other sizes:
 
 ```bash
 node --expose-gc scripts/bench.mjs                 # 500, 5,000 and 20,000 terms
@@ -192,6 +194,15 @@ python scripts/bench_publish.py                 # the website, one definition ch
 
 Paths: use `Config.rel` for a path relative to the project, not `Path.resolve()`, which is slow on
 tens of thousands of files.
+
+### Layers
+
+Each module of `src/termloom` is in one of seven layers, and imports only from its own layer or one below it. From the
+bottom: *files* (settings, Turtle, reading a project), *model* (terms, classes, the engine), *adapters* (GitHub),
+*changes* (suggestions, spreadsheet, diff), *services* (checks, reviews, releases, AI drafts), *publishing* (the website)
+and *apps* (the command line, the local editor, the MCP server). `LAYERS` in `tests/test_layers.py` says where each module
+is; a new module goes in that list. `EXCEPTIONS` has the imports that still point up: that list only gets shorter. When you
+need something from a higher layer, move what both need down, or pass it in as an argument.
 
 ### One engine
 
@@ -257,6 +268,19 @@ second editor. What it needs of `app.js` it reads from `E` (`shared.js`), as in 
 `app.js` lists those names once, in `share({…})` at its end. State is listed with a getter, so a screen sees it as it
 is now. `tests/test_editor_access.py` checks that the list and the screens agree. A new file also goes in
 `EDITOR_FILES` in `editing.py`.
+
+### Types in the editor's JavaScript
+
+`scripts/js_types.py` lets TypeScript read the plain `.js` files, with the settings in `jsconfig.json`, which VS Code uses
+too. Nothing is compiled. `scripts/js-types.json` counts the reports there were when the check began (225), per file and
+kind; CI fails when there is a new one. Most come from a parameter's default value, `{ lang = "" } = {}`, which TypeScript
+takes to be everything the function accepts; a comment says what else it takes:
+
+```js
+/** @param {{ lang?: string, name?: (iri: string) => string }} [options] */
+```
+
+When you solve some, run `python scripts/js_types.py --update`, so that they don't come back.
 
 ### Lens: the Connections picture
 

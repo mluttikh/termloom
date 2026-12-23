@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: "26"
       - run: npx --yes oxlint@1.99.0 -c .oxlintrc.json src/termloom/editor
+      - run: uv run --only-group dev python scripts/js_types.py  # types in the editor's JavaScript: no new reports
 
   # The oldest and the newest Python that termloom promises to run on (pyproject.toml).
   test:
