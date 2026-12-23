@@ -4,6 +4,7 @@
 // (classes that can never have members) and validate.py (_individual_checks).
 
 import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js";
+import { fieldOf, labelOf } from "./fields.js";
 import { closureOf } from "./model.js";
 import { Graph, Lookup } from "./store.js";
 import { rank } from "./find.js";
@@ -71,13 +72,9 @@ export const CHARACTERISTICS = {
 
 // How statements the forms have no field for are named, when they are listed as "kept as written".
 const PREDICATE_WORDS = {
-  [RDF_TYPE]: "is a", [RDFS("label")]: "name", [PREF_LABEL]: "name", [ALT_LABEL]: "other name", [SKOS("definition")]: "definition",
-  [COMMENT]: "comment", [RDFS("seeAlso")]: "see also", [MODULE_LINK]: "defined by", [CONCEPT_LINK]: "models the term",
-  [OWL("equivalentClass")]: "is exactly", [OWL("equivalentProperty")]: "same as", [OWL("propertyDisjointWith")]: "never together with",
-  [OWL("propertyChainAxiom")]: "follows from", [RDFS("subClassOf")]: "is a kind of", [OWL("disjointWith")]: "never overlaps with",
-  [RDFS("domain")]: "used for", [RDFS("range")]: "value", [RDFS("subPropertyOf")]: "is a kind of", [OWL("inverseOf")]: "other direction",
-  [STATUS]: "status", [DEPRECATED]: "deprecated", [REPLACED_BY]: "replaced by", [OWL("hasKey")]: "identified by",
+  [RDF_TYPE]: "is a", [OWL("equivalentProperty")]: "same as", [OWL("propertyDisjointWith")]: "never together with", [OWL("propertyChainAxiom")]: "follows from",
 };
+const predicateWords = (p) => PREDICATE_WORDS[p] || (fieldOf(p) && labelOf(fieldOf(p)).toLowerCase());
 // Statements of an individual that its form's own fields make: everything else (but blank nodes) is a value.
 const INDIVIDUAL_FIELDS = new Set([RDF_TYPE, RDFS("label"), PREF_LABEL, ALT_LABEL, SKOS("definition"), COMMENT, STATUS, DEPRECATED, REPLACED_BY, MODULE_LINK,
   OWL("sameAs"), OWL("differentFrom")]);
@@ -503,7 +500,7 @@ export class Ontology {
 
   /** A statement the form has no field for, in words: "is exactly: Truck and (has driver: at least one Person)". */
   statementWords(g, p, o) {
-    const pred = PREDICATE_WORDS[p] || this.name(p);
+    const pred = predicateWords(p) || this.name(p);
     let obj;
     if (p === RDF_TYPE && TYPE_WORDS[o.v]) return TYPE_WORDS[o.v];
     if (o.t === "lit") obj = `"${o.v}"${o.lang ? ` (${this.s.languageNames?.[o.lang] || o.lang})` : ""}`;

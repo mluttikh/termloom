@@ -1,7 +1,7 @@
 """Who reviews a change: minor or major, and the stewards whose approval a major change needs.
 
 Every change is classified automatically. **Minor** changes add to what is there without changing what it
-means: synonyms, examples, notes, related terms, mappings, translations (names and definitions in other
+means: other names, examples, notes, related terms, mappings, translations (names and definitions in other
 languages), a new draft term or individual, competency questions and test cards, saved views, review
 campaigns. **Major** changes change meaning or structure, or what AI assistants are told: a name or
 definition in the main language, a broader term or class (moving), rules and other axioms, usage rules (in
@@ -25,25 +25,16 @@ from urllib.parse import quote
 
 import yaml
 from rdflib import Literal, URIRef
-from rdflib.namespace import DCTERMS, RDF, RDFS, SKOS
+from rdflib.namespace import RDF, RDFS, SKOS
 
 from .config import Config
 from .diff import SubjectChange, _entity, _field_name
 from .experts import experts_of, mentions
-from .namespaces import CMNS_AV, DCAT, STATUS_NAMES, STATUSES
+from .fields import BY_PROPERTY
+from .namespaces import STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
 MINOR, MAJOR = "minor", "major"
-MINOR_PREDICATES = {
-    SKOS.altLabel: "a synonym", SKOS.hiddenLabel: "a search-only name", SKOS.example: "an example",
-    SKOS.scopeNote: "a scope note", SKOS.editorialNote: "a note for editors", SKOS.changeNote: "a change note",
-    SKOS.historyNote: "a history note", SKOS.note: "a note", SKOS.related: "a related term",
-    RDFS.seeAlso: "a link", SKOS.exactMatch: "a mapping", SKOS.closeMatch: "a mapping", SKOS.broadMatch: "a mapping",
-    SKOS.narrowMatch: "a mapping", SKOS.relatedMatch: "a mapping", DCTERMS.source: "a source",
-    DCAT.contactPoint: "an expert",
-}
-LANGUAGE_PREDICATES = {SKOS.prefLabel: "the name", RDFS.label: "the name", SKOS.definition: "the definition",
-                       RDFS.comment: "the description"}
 MAJOR_STATUSES = {STATUSES["approved"], STATUSES["deprecated"], STATUSES["withdrawn"]}
 MINOR_FOLDERS = ("questions/", "views/", "reviews/")
 CODEOWNERS = ".github/CODEOWNERS"
@@ -131,10 +122,11 @@ def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange
         out.append(Reason(MAJOR, f"moves {name} out of {base.config.module(was).title}", was))
     for p in sorted(set(ch.added) | set(ch.removed), key=str):
         values = ch.added.get(p, set()) | ch.removed.get(p, set())
+        field_ = BY_PROPERTY.get(p)
         verb = "adds" if p not in ch.removed else "removes" if p not in ch.added else "changes"
-        if p == CMNS_AV.usageNote:  # usage rules steer AI assistants: in every language, a steward approves
+        if field_ and field_.told:  # usage rules steer AI assistants: in every language, a steward approves
             scheme = (ch.subject, RDF.type, SKOS.ConceptScheme) in project.data
-            what_ = "the guidance of the module" if scheme else "a usage rule"
+            what_ = "the guidance of the module" if scheme else field_.with_article
             out.append(Reason(MAJOR, f"{verb} {what_} {'to' if verb == 'adds' else 'of'} {name}, which changes what "
                               "AI assistants are told", module))
         elif p == SKOS.member and what == "group":  # a system that uses the group loses a value when one goes
@@ -145,13 +137,13 @@ def classify_subject(base: LoadedProject, head: LoadedProject, ch: SubjectChange
         elif p == SKOS.memberList and what == "group":
             if SKOS.member not in ch.added and SKOS.member not in ch.removed:  # else the members say it
                 out.append(Reason(MINOR, f"changes the order of the group {name}", module))
-        elif p in MINOR_PREDICATES:
-            out.append(Reason(MINOR, f"{verb} {MINOR_PREDICATES[p]} {'to' if verb == 'adds' else 'of'} {name}", module))
-        elif p in LANGUAGE_PREDICATES:
+        elif field_ and field_.change == "minor":
+            out.append(Reason(MINOR, f"{verb} {field_.with_article} {'to' if verb == 'adds' else 'of'} {name}", module))
+        elif field_ and field_.change == "language":
             main = [o for o in values if not isinstance(o, Literal) or (o.language or lang) == lang]
             level = MAJOR if main else MINOR
-            out.append(Reason(level, f"changes {LANGUAGE_PREDICATES[p]} of {name}" if main
-                              else f"translates {LANGUAGE_PREDICATES[p]} of {name}", module))
+            out.append(Reason(level, f"changes the {field_.one} of {name}" if main
+                              else f"translates the {field_.one} of {name}", module))
         elif str(p).endswith("#status"):
             new = ch.added.get(p, set())
             level = MAJOR if (new | ch.removed.get(p, set())) & MAJOR_STATUSES else MINOR  # approving or un-approving

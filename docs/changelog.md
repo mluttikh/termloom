@@ -11,9 +11,15 @@ when they do.
   name as another name; the editor's form and the page's *Edit* did not. They now have a box, *Keep "Pallet" as another
   name*, that you can clear. A spreadsheet and a module's table list the other names themselves, so there the old name still
   goes unless you add it, and the import summary (`termloom import-sheet --dry-run` too) and the table's row now say so.
+- **A field has one name everywhere.** What the form calls *Other names* was *synonym* in pull request summaries,
+  approvals, release notes, commit messages and the checks. All of them now say *other name*, and *comment*, *broader class*,
+  *replacement* and *status* where they said *description*, *superclass*, `dcterms:isReplacedBy` and an address. Approvals
+  name the kind of mapping, such as *an exact match*. The spreadsheet's `synonyms` column, the `--synonym` option, the
+  names of the rules (`shared-synonym`) and the lines of a listed suggestion (*Add synonym*) stay as they are.
 
 ### Fixed
 
+- A rule for terms that needs a usage rule no longer asks for *an usage rule*.
 - **A record of AI text is no longer lost when another definition changes.** When a term has several definitions and AI
   text replaced one, the provenance records of the others in that language were removed too.
 - ***Find and replace* no longer adds the old name when only upper and lower case changed,** or when it was already a

@@ -224,6 +224,14 @@ longer validates after each write. `tests/test_engine.py` checks that the editor
 `settings.json` and `snapshot.json`, finds what `termloom validate` finds. `tests/js/engine.test.mjs` checks that the patched indexes always equal a
 full rebuild.
 
+### What fields are called
+
+`src/termloom/editor/fields.js` says once, for each field, its name in a sentence, in a list and above its box, its RDF
+property, its column in a spreadsheet, and whether a change of it is minor or major. The form, the commit messages, the
+checks, the Review room and the spreadsheet take the words from it, and so do the change summaries, release notes and
+approvals in Python (`fields.py`). The list in the file is plain JSON, so that Python can read it. Don't write a field's
+name in a list of your own: import it. `tests/test_fields.py` checks that one change has one name everywhere.
+
 ### One edit, one result
 
 A term can be changed in many ways: the editor's form, *Find and replace*, a spreadsheet, a suggestion, *Suggest* mode, an

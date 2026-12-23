@@ -15,7 +15,7 @@ PACKAGE = Path(termloom.__file__).parent
 #: Lowest first.
 LAYERS = {
     # settings, Turtle, reading a project and its Git history
-    "files": "__init__ config external fmt history layout namespaces project turtle views",
+    "files": "__init__ config external fields fmt history layout namespaces project turtle views",
     # terms, classes, groups, codes, articles, data sources, the engine
     "model": "articles codes data engine experts expressions groups guidance ontology pipeline provenance term_rules",
     # GitHub

@@ -55,9 +55,6 @@
  "inbox.js": {
   "TS2554": 3
  },
- "inspectorview.js": {
-  "TS2538": 8
- },
  "lens.js": {
   "TS2339 fold": 1,
   "TS2339 hidden": 1,

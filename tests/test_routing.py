@@ -43,7 +43,7 @@ def test_a_synonym_or_a_translation_is_minor(repo):
     edit(repo, "van", '"Bestelbus"@nl', '"Bestelwagen"@nl')
     r = routed(repo)
     assert r.level == MINOR
-    assert [x.text for x in r.reasons] == ["adds a synonym to Truck", "translates the name of Van"]
+    assert [x.text for x in r.reasons] == ["adds another name to Truck", "translates the name of Van"]
     assert r.modules(MINOR) == ["fleet"] and r.modules() == []
 
 

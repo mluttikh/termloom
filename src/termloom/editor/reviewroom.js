@@ -14,6 +14,7 @@
 // Pure, without the DOM.
 import { parse, serialize, prefixesFor, compareStrings } from "./turtle.js";
 import { closureOf } from "./model.js";
+import { fieldOf, labelOf } from "./fields.js";
 
 const NS = {
   rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#", rdfs: "http://www.w3.org/2000/01/rdf-schema#",
@@ -21,29 +22,6 @@ const NS = {
   dct: "http://purl.org/dc/terms/", adms: "http://www.w3.org/ns/adms#",
   cmnsav: "https://www.omg.org/spec/Commons/AnnotationVocabulary/", dcat: "http://www.w3.org/ns/dcat#",
 };
-/** Statements that change what AI assistants are told (routing.py: a major change in any language). */
-const TOLD = new Set([NS.cmnsav + "usageNote"]);
-
-/** How each statement is named in the list of changes (as termloom diff names them). */
-export const FIELDS = {
-  [NS.skos + "prefLabel"]: "Name", [NS.rdfs + "label"]: "Name", [NS.skos + "altLabel"]: "Other name",
-  [NS.skos + "hiddenLabel"]: "Search-only name", [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note", [NS.skos + "notation"]: "Code",
-  [NS.skos + "example"]: "Example", [NS.skos + "note"]: "Note", [NS.skos + "broader"]: "Broader term", [NS.skos + "narrower"]: "Narrower term",
-  [NS.skos + "related"]: "Related term", [NS.skos + "inScheme"]: "Module", [NS.skos + "topConceptOf"]: "Top term of",
-  [NS.skos + "exactMatch"]: "Exact match", [NS.skos + "closeMatch"]: "Close match", [NS.skos + "broadMatch"]: "Broader match",
-  [NS.skos + "narrowMatch"]: "Narrower match", [NS.skos + "relatedMatch"]: "Related match", [NS.skos + "editorialNote"]: "Note for editors",
-  [NS.skos + "changeNote"]: "Change note", [NS.skos + "historyNote"]: "History note", [NS.skos + "notation"]: "Code",
-  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcat + "contactPoint"]: "Expert", [NS.dcterms + "source"]: "Source",
-  [NS.rdfs + "comment"]: "Comment", [NS.rdfs + "seeAlso"]: "See also", [NS.rdfs + "subClassOf"]: "Is a kind of",
-  [NS.owl + "equivalentClass"]: "Is exactly", [NS.owl + "disjointWith"]: "Never overlaps with", [NS.rdfs + "domain"]: "Used for",
-  [NS.rdfs + "range"]: "Value", [NS.rdfs + "subPropertyOf"]: "Is a kind of", [NS.owl + "inverseOf"]: "Other direction",
-  [NS.rdfs + "isDefinedBy"]: "Defined by", [NS.dcterms + "subject"]: "Models the term", [NS.rdf + "type"]: "Type",
-  [NS.adms + "status"]: "Status", [NS.owl + "deprecated"]: "Deprecated", [NS.dcterms + "isReplacedBy"]: "Replaced by",
-  [NS.owl + "sameAs"]: "Same as", [NS.owl + "differentFrom"]: "Different from", [NS.owl + "hasKey"]: "Identified by",
-};
-// One value per language: a change of it is one change (old → new), not a removal and an addition.
-const ONE_PER_LANGUAGE = new Set([NS.skos + "prefLabel", NS.rdfs + "label", NS.skos + "definition", NS.skos + "scopeNote", NS.rdfs + "comment"]);
-
 const localName = (v) => decodeURIComponent(v.split(/[/#]/).pop() || v);
 
 /** A file's triples, or null when it can't be read (validate says why). */
@@ -105,7 +83,7 @@ export function proposalChanges(before, after, { name: nameOf = localName, descr
     if (x.o.t === "iri") return x.p === NS.rdf + "type" ? localName(x.o.v) : name(x.o.v);
     return describe(x.triples, x.o);
   };
-  const field = (x) => FIELDS[x.p] || name(x.p);
+  const field = (x) => (fieldOf(x.p) ? labelOf(fieldOf(x.p)) : name(x.p));
   const lang = (x) => (x.o.t === "lit" && x.o.lang ? ` (${x.o.lang})` : "");
   const entities = [];
   for (const s of [...new Set([...A.keys(), ...B.keys()])].sort(compareStrings)) {
@@ -114,7 +92,7 @@ export function proposalChanges(before, after, { name: nameOf = localName, descr
     const added = [...b].filter(([k]) => !a.has(k)).map(([key, x]) => ({ key, ...x }));
     const changes = [];
     // Old → new, for a text there is one of per language.
-    const slot = (x) => (ONE_PER_LANGUAGE.has(x.p) && x.o.t === "lit" ? `${x.p} ${x.o.lang || ""}` : null);
+    const slot = (x) => (fieldOf(x.p)?.perLanguage && x.o.t === "lit" ? `${x.p} ${x.o.lang || ""}` : null);
     const pairs = new Map();
     for (const [side, list] of [["removed", removed], ["added", added]]) for (const x of list) {
       const k = slot(x);
@@ -146,7 +124,7 @@ export function proposalChanges(before, after, { name: nameOf = localName, descr
         text: `${verb}, with ${all.filter((c) => c.field !== "Type").map((c) => c.text).join("; ") || "nothing else"}`,
         removed: all.flatMap((c) => c.removed), added: all.flatMap((c) => c.added) });
     }
-    for (const c of changes) if ([...c.removed, ...c.added].some((x) => TOLD.has(x.p))) c.told = true;
+    for (const c of changes) if ([...c.removed, ...c.added].some((x) => fieldOf(x.p)?.told)) c.told = true;
     const ORDER = { change: 0, add: 1, remove: 2, move: 3 };
     changes.sort((x, y) => ORDER[x.op] - ORDER[y.op] || compareStrings(x.text, y.text));
     entities.push({ subject: s, name: name(s), kind: !a.size ? "added" : !b.size ? "removed" : "changed", paths: is.length ? is : was, changes });

@@ -248,7 +248,7 @@ def test_a_contrast_made_from_one_side_and_a_shared_synonym_are_warned_about(con
     add_lines(config, "driver", 'skos:altLabel "operator"@en')
     add_lines(config, "truck", 'skos:altLabel "Operator"@en')
     [shared] = issues(config, "shared-synonym")
-    assert 'shares the synonym "operator" with Truck' in shared.message
+    assert 'shares the other name "operator" with Truck' in shared.message
     add_lines(config, "driver", 'cmns-av:usageNote "Use Driver, not Truck, for the person at the wheel."@en')
     assert not issues(config, "shared-synonym")
 

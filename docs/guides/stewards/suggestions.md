@@ -31,8 +31,8 @@ accept them. Their pull request says they were drafted by AI.
 | Suggestion | What termloom does |
 | --- | --- |
 | Definition | Replaces the definition in the default language. When a term has more than one, it replaces the one in *Current definition*; the others stay, and the pull request lists them. |
-| Name | Renames the term and keeps the old name as a synonym, so searches still find it. The identifier doesn't change. |
-| Synonyms | Adds the suggested synonyms (separated by semicolons) that the term doesn't have yet. |
+| Name | Renames the term and keeps the old name as another name, so searches still find it. The identifier doesn't change. |
+| Synonyms | Adds the suggested other names (separated by semicolons) that the term doesn't have yet. |
 | Broader term | Moves the term under the named term. |
 | Related terms | Adds links to the named terms. |
 | Usage rule | Adds the suggested [usage rules](usage-rules.md), one per line. A major change: the module's steward approves the pull request. |
@@ -55,7 +55,7 @@ example to leave one out:
 ```
 
 *none* removes a text in that language (not the main language's name or definition). Renaming in the
-main language keeps the old name as a synonym. If one change can't be made, none is, and the issue says
+main language keeps the old name as another name. If one change can't be made, none is, and the issue says
 which.
 
 These can't be applied automatically: translations described in words, *Other*, and suggestions that would break a rule

@@ -1,6 +1,7 @@
 // The panel beside a term, class or individual: its checks, open feedback, proposals and history; and what a form
 // says about its changes (the version pill, Show changes).
 
+import { FIELDS } from "./fields.js";
 import { FIELD_WORDS } from "./ontologyview.js";
 import { historyHtml, statusBadge } from "./page.js";
 import { E } from "./shared.js";
@@ -173,12 +174,8 @@ export function termHead(form, name, moduleTitle, view) {
 
 export const CHANGES_KEY = "termloom.editor.showChanges";
 export const showingChanges = () => { try { return localStorage.getItem(CHANGES_KEY) === "on"; } catch { return false; } };
-/** The form's fields that Show changes compares: [form key, the field's data-field, by language]. */
-const CHANGE_FIELDS = [["labels", "label", true], ["synonyms", "synonyms", true], ["searchNames", "searchNames", true],
-  ["definitions", "definition", true], ["sources", "sources"], ["scopeNotes", "scope", true], ["usage", "usage", true],
-  ["examples", "examples", true], ["history", "history", true], ["notes", "notes", true], ["editorial", "editorial", true],
-  ["codes", "codes"], ["module", "module"], ["broader", "broader"], ["related", "related"], ["links", "links"],
-  ["status", "status"], ["replacedBy", "replacedBy"], ["experts", "experts"]];
+/** The form's fields that Show changes compares; the texts, but for a source, are by language. */
+const CHANGE_FIELDS = FIELDS.filter((f) => f.form && f.id !== "group").map((f) => ({ key: f.form, at: f.at || f.form, byLang: !!f.text && f.id !== "source" }));
 
 /** The published version of the open term, as a form: from the official file when the term's file is among
  * your changes (null when the term is new in them), else the form as it was opened. */
@@ -231,7 +228,7 @@ export async function markChanges() {
   const empty = (x) => x === undefined || x === null || x === "" || (Array.isArray(x) && !x.length);
   const differ = (a, b) => (empty(a) && empty(b) ? false : sameJson(a) !== sameJson(b));
   const found = [];
-  for (const [key, at, byLang] of CHANGE_FIELDS) {
+  for (const { key, at, byLang } of CHANGE_FIELDS) {
     const before = pick(base, key, byLang), now = pick(form, key, byLang);
     if (!differ(before, now)) continue;
     const el = formEl.querySelector(`[data-field="${at}"]`);
@@ -245,7 +242,7 @@ export async function markChanges() {
     if (fold && !fold.querySelector(":scope > summary .ed-changed-mark")) fold.querySelector(":scope > summary").append(h("span", { class: "badge changed ed-changed-mark" }, "Changed"));
   }
   // Texts in the other languages: marked at their section.
-  const otherLang = CHANGE_FIELDS.filter(([, , byLang]) => byLang).some(([key]) =>
+  const otherLang = CHANGE_FIELDS.filter((f) => f.byLang).some(({ key }) =>
     Object.keys({ ...(base[key] || {}), ...(form[key] || {}) }).some((l) => l !== lang && differ((base[key] || {})[l], (form[key] || {})[l])));
   if (otherLang) {
     found.push("other languages");

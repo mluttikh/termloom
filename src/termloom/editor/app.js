@@ -1088,8 +1088,8 @@ function renderModule(id) {
   const keys = STAGE_ORDER.filter((k) => k in stages);
   const at = keys.indexOf(m.stage);
   const offers = {
-    vocabulary: "names, synonyms, definitions, examples and statuses",
-    metadata: "names, synonyms, definitions, examples and statuses",
+    vocabulary: "names, other names, definitions, examples and statuses",
+    metadata: "names, other names, definitions, examples and statuses",
     taxonomy: "everything of a vocabulary, plus broader and narrower terms",
     thesaurus: "everything of a taxonomy, plus related terms, search-only names and links to other vocabularies",
     ontology: "everything of a thesaurus, plus classes and properties (the Ontology tab)",

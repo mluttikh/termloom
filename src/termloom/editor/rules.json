@@ -20,7 +20,7 @@
   "one-name-per-language": {
     "severity": "error",
     "what": "A term has more than one preferred name in the same language.",
-    "fix": "Keep one name; make the others synonyms (`skos:altLabel`).",
+    "fix": "Keep one name; the others can be other names (`skos:altLabel`).",
     "where": "engine"
   },
   "one-scope-note-per-language": {
@@ -31,14 +31,14 @@
   },
   "synonym-equals-name": {
     "severity": "error",
-    "what": "A synonym is the same as the term's own name.",
-    "fix": "Remove the synonym.",
+    "what": "Another name is the same as the term's own name.",
+    "fix": "Remove the other name.",
     "where": "engine"
   },
   "search-name-equals-name": {
     "severity": "error",
-    "what": "A search-only name (`skos:hiddenLabel`) is the same as the term's own name or one of its synonyms. SKOS keeps the three kinds of name apart.",
-    "fix": "Remove the search-only name: the term is found by its name and synonyms anyway.",
+    "what": "A search-only name (`skos:hiddenLabel`) is the same as the term's own name or one of its other names. SKOS keeps the three kinds of name apart.",
+    "fix": "Remove the search-only name: the term is found by its name and other names anyway.",
     "where": "engine"
   },
   "duplicate-name": {
@@ -145,7 +145,7 @@
   },
   "empty-text": {
     "severity": "error",
-    "what": "A term's name, synonym, search-only name, definition, note or other text is empty or only spaces, or holds an invisible control character (or, in a name, a line break). From qSKOS's \"empty labels\" and \"unprintable characters\".",
+    "what": "A term's name, other name, search-only name, definition, note or other text is empty or only spaces, or holds an invisible control character (or, in a name, a line break). From qSKOS's \"empty labels\" and \"unprintable characters\".",
     "fix": "Remove the empty text, or retype the text without the character.",
     "where": "engine"
   },
@@ -409,19 +409,19 @@
   },
   "synonym-is-other-term": {
     "severity": "warning",
-    "what": "A term's synonym is the name of another term in the module, so people can't tell which one is meant.",
-    "fix": "Remove the synonym, or merge the two terms.",
+    "what": "Another name of a term is the name of another term in the module, so people can't tell which one is meant.",
+    "fix": "Remove the other name, or merge the two terms.",
     "where": "engine"
   },
   "search-name-is-other-term": {
     "severity": "warning",
-    "what": "A term's search-only name (`skos:hiddenLabel`) is the name or a synonym of another term in the module, so a search offers both terms for it.",
+    "what": "A term's search-only name (`skos:hiddenLabel`) is the name or another name of another term in the module, so a search offers both terms for it.",
     "fix": "Remove the search-only name, or merge the two terms.",
     "where": "engine"
   },
   "instruction-in-text": {
     "severity": "error",
-    "what": "A definition, scope note, usage rule, example, synonym, search-only name, note, history note, note for editors or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom mcp, context packs), so they could be misused to steer them. termloom mcp withholds such a text too.",
+    "what": "A definition, scope note, usage rule, example, other name, search-only name, note, history note, note for editors or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom mcp, context packs), so they could be misused to steer them. termloom mcp withholds such a text too.",
     "fix": "Write about the business, not to the assistant: what the term means and how it is used. If the text is legitimate business wording that matched by accident, rephrase it.",
     "where": "engine"
   },
@@ -457,8 +457,8 @@
   },
   "shared-synonym": {
     "severity": "warning",
-    "what": "Two terms share a synonym, and neither's scope note or usage rules say when to use which. Whoever uses that word can't tell which term is meant; AI assistants guess.",
-    "fix": "Keep the synonym on one term only, or add a usage rule to each that sets them apart: \"Use …, not …, for …, because …\".",
+    "what": "Two terms share another name, and neither's scope note or usage rules say when to use which. Whoever uses that word can't tell which term is meant; AI assistants guess.",
+    "fix": "Keep the other name on one term only, or add a usage rule to each that sets them apart: \"Use …, not …, for …, because …\".",
     "where": "engine"
   },
   "long-guidance": {
@@ -565,7 +565,7 @@
   },
   "names-synonym": {
     "severity": "info",
-    "what": "A scope note or usage rule names another term by one of its other names (synonyms), not by its own name.",
+    "what": "A scope note or usage rule names another term by one of its other names, not by its own name.",
     "fix": "Name the term itself: then the page links it, and a contrast with it is found (Not to be confused with).",
     "where": "engine"
   },

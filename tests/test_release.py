@@ -49,7 +49,7 @@ def test_first_release_then_notes_in_sentences(repo, capsys):
     assert text.startswith("3 changes since 1.0.0: 0 new, 2 changed, 1 removed.")
     assert ("**Van** (`t:van`): the definition changed from \"A small motor vehicle for transporting goods.\" (en) to "
             "\"A small motor vehicle for goods and tools.\" (en); is now approved (was draft).") in text
-    assert "**Truck** (`t:truck`): added the synonym \"HGV\" (en)." in text
+    assert "**Truck** (`t:truck`): added the other name \"HGV\" (en)." in text
     assert "- The term **Driver** (`t:driver`) was removed." in text
     changelog = (repo / "CHANGELOG.md").read_text()
     assert changelog.index("## 1.1 (") < changelog.index("## 1.0.0 (")  # newest first

@@ -5,7 +5,7 @@ what it changes:
 
 | Minor: one approval is enough | Major: the module's steward approves |
 |---|---|
-| a synonym, an example, a scope note or other note | a name or definition in the main language |
+| another name, an example, a scope note or other note | a name or definition in the main language |
 | an expert to ask about a term | a [usage rule](usage-rules.md), in any language: it changes what AI assistants are told |
 | a related term, a mapping, a link, a source | moving a term or class (its broader terms or classes) |
 | a name or definition in another language | rules and other statements about classes and properties |
@@ -14,7 +14,7 @@ what it changes:
 | | removing anything |
 | | a module's stage (promotion), SHACL rules, the settings, other files |
 
-A pull request with one major change is major. Removing a synonym is minor; removing a term is
+A pull request with one major change is major. Removing one of the other names is minor; removing a term is
 major.
 
 ## On the pull request

@@ -454,16 +454,16 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
         title = f'Rename "{name}" to "{new}"'
         details += ["**Name**", "", f"- Before: {', '.join(map(str, old)) or '(none)'}", f"- After: {new}"]
         if kept:
-            details.append("- The old name stays as a synonym, so people still find the term under it.")
+            details.append("- The old name stays as another name, so people still find the term under it.")
     elif s.what == "synonyms":
         existing = {str(o).casefold() for p in (SKOS.prefLabel, SKOS.altLabel) for o in _literals(g, t, p, lang)}
         added = [x for x in _items(s.text) if x.casefold() not in existing]
         if not added:
-            raise SuggestionError("The suggested synonyms are already there.")
+            raise SuggestionError("The suggested other names are already there.")
         for x in added:
             g.add((t, SKOS.altLabel, Literal(x, lang=lang)))
-        title = f'Add {"synonyms" if len(added) > 1 else "a synonym"} to "{name}"'
-        details += ["**Synonyms added**", "", *(f"- {x}" for x in added)]
+        title = f'Add {"other names" if len(added) > 1 else "another name"} to "{name}"'
+        details += ["**Other names added**", "", *(f"- {x}" for x in added)]
     elif s.what == "usage":  # one rule per line
         have = {str(o).casefold() for o in _literals(g, t, CMNS_AV.usageNote, lang)}
         added = [x for x in dict.fromkeys(_one_line(line) for line in _clean(s.text).splitlines()) if x and x.casefold() not in have]
@@ -553,7 +553,7 @@ def _plan_new_term(project: LoadedProject, s: Suggestion) -> Plan:
     if s.term is not None:
         details.append(f"- Broader term: {project.label(s.term)}")
     if s.synonyms:
-        details.append(f"- Synonyms: {', '.join(s.synonyms)}")
+        details.append(f"- Other names: {', '.join(s.synonyms)}")
     if example or sources:
         details.append(f"- {'Example' if example else 'Source'}: {example or sources[0]}")
     return Plan({path: _serialize(cfg, g)}, f'Add the term "{s.label}"', details)

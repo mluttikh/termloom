@@ -41,7 +41,7 @@ def test_search_only_names_are_not_names_of_the_term_or_of_another(config):
     issues = [i for i in validate(load_project(config)) if i.rule.startswith("search-name")]
     said = sorted((i.rule, i.severity, i.message) for i in issues)
     assert [(r, s) for r, s, _ in said] == [("search-name-equals-name", "error")] * 3 + [("search-name-is-other-term", "warning")]
-    assert "has 'Lorry' both as a synonym and as a search-only name" in said[0][2]
+    assert "has 'Lorry' both as another name and as a search-only name" in said[0][2]
     assert "has 'TRUCK' both as its name and as a search-only name" in said[1][2]
     assert "has 'Vrachtwagen' both as its name" in said[2][2]  # in its own language
     assert "has the search-only name 'van', which is a name of another term" in said[3][2]
@@ -77,7 +77,7 @@ def test_readiness_lists_what_the_next_stage_needs(project_dir):
     assert by_text["Every term has a broader term, or is a top term"].ok
     translations = by_text["Names and definitions in every language (en, nl)"]
     assert not translations.ok and translations.detail == "0 of 4 terms" and len(translations.items) == 4
-    assert by_text["Synonyms are recorded"].ok
+    assert by_text["Other names are recorded"].ok
     assert {c.stage for c in r.checks} == {"metadata", "taxonomy", "thesaurus"}
     assert "Competency questions are written down" not in by_text  # that's for later
 
@@ -304,8 +304,8 @@ def test_skos_quality_checks_after_qskos(config):
     said = sorted((r, s, m.split(": ", 1)[1]) for r, s, m in found)
     assert said == [
         ("empty-text", "error", "has a note (en) with an invisible control character: 'Has a licence.␣'. Retype it."),
-        ("empty-text", "error", "has a synonym (en) with an invisible control character or a line break: 'chauf␣feur'. Retype it."),
-        ("empty-text", "error", "has an empty synonym (en). Remove it, or write it."),
+        ("empty-text", "error", "has an empty other name (en). Remove it, or write it."),
+        ("empty-text", "error", "has another name (en) with an invisible control character or a line break: 'chauf␣feur'. Retype it."),
         ("mapping-clash", "error", "has https://www.wikidata.org/wiki/Q193468 both as an exact match and as a broader match. "
                                    "It can't be the same and different; keep one."),
         ("mapping-inside", "warning", "has Driver, in the same module, as a close match. Matches link to other vocabularies; "

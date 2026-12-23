@@ -25,7 +25,7 @@ download.
 ## Identifiers never change
 
 A term's identifier is the project's `base_iri` plus its id: `https://data.example.com/def/green-bean`.
-Others link to it, so it stays the same even when the term is renamed; the old name becomes a synonym.
+Others link to it, so it stays the same even when the term is renamed; the old name becomes another name of it.
 The file name is the id, so renaming a term doesn't move its file.
 
 Ids that differ only in upper and lower case (`Pallet` and `pallet`) are refused: on Windows and macOS

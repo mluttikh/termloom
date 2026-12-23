@@ -127,10 +127,10 @@ def test_a_form_has_its_status_on_top_and_the_definition_after_the_name():
     assert body("termHead").count("statusMark(form)") == 1
     assert "statusBadge(form.status)" in body("drawStatusMark") and "drawStatusMark(editor.form)" in body("updateFormState")
     form = body("renderForm")
-    assert form.index('field("Name"') < form.index('field(["Definition"') < form.index('field(["Sources"') < form.index('field(["Other names"')
+    assert form.index("field(TITLES.name") < form.index("field([TITLES.definition") < form.index("field([TITLES.source") < form.index("field([TITLES.otherName")
     onto = body("renderItemForm")
     assert "statusMark(form)" in onto
-    assert onto.index('field("Name"') < onto.index('"Description" : "Definition"') < onto.index('field("Other names"')
+    assert onto.index("field(TITLES.name") < onto.index('"Description" : "Definition"') < onto.index("field(TITLES.otherName")
 
 
 def test_show_changes_marks_each_changed_field():

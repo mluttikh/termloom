@@ -32,6 +32,7 @@ from .codes import NOTATION, Code, code_literal, code_systems, codes_cell, codes
 from .config import STAGES, Config, ConfigError, Module
 from .experts import handle as expert_handle
 from .experts import iri_of as expert_iri
+from .fields import BY_COLUMN
 from .namespaces import ADMS, CMNS_AV, DCAT, STATUS_NAMES, STATUSES
 from .project import LoadedProject
 
@@ -42,55 +43,16 @@ SEPARATOR = "; "
 _SPLIT = re.compile(r"\s*[;|]\s*")
 
 # key: (what the column holds, the stage from which it is offered)
-FIELDS: dict[str, tuple[str, str]] = {
-    "id": ("Identifier, part of the term's web address. Leave it empty for a new term.", "vocabulary"),
-    "label": ("The preferred name.", "vocabulary"),
-    "synonyms": ("Other names, separated by semicolons.", "vocabulary"),
-    "search_names": ("Search-only names: misspellings, old spellings and other words people search with that aren't right as a name, separated by semicolons. Searches find the term by them; pages don't show them.", "thesaurus"),
-    "definition": ("One or two sentences: what kind of thing it is, and what makes it different.", "vocabulary"),
-    "examples": ("Examples of the term in use, one per line.", "vocabulary"),
-    "scope_note": ("When to use the term, and when not.", "vocabulary"),
-    "usage_rules": ("Usage rules: how the term is used (what to use for what, and why), one per line. AI assistants "
-                    "are told these; a change is approved by the module's steward.", "vocabulary"),
-    "codes": ("Codes that data stores for the term, separated by semicolons, each with its code system in brackets: "
-              "ROAD (Transport codes).", "vocabulary"),
-    "broader": ("The broader term(s), by name or identifier, separated by semicolons. Empty for a top term.", "taxonomy"),
-    "related": ("Related terms in other branches, separated by semicolons.", "thesaurus"),
-    "status": ("draft, approved, deprecated or withdrawn.", "vocabulary"),
-    "replaced_by": ("For a deprecated term: the term to use instead; for a term split in parts, each of them, separated by semicolons.", "vocabulary"),
-    "see_also": ("Web addresses about the same thing, separated by semicolons.", "thesaurus"),
-    "experts": ("Who to ask about the term: GitHub users or teams (@name, @organisation/team)"
-                ", separated by semicolons. Not taken over by narrower terms.", "vocabulary"),
-    "groups": ("The groups of terms it is in, by name or identifier, separated by semicolons. Only in a sheet whose terms"
-               " are in a group; add the column to add one. A change is made in the group's own file.", ""),
-    # Sources and notes: no stage offers them (""); a sheet has them when a term does, and an import takes them when given.
-    "sources": ("Where the definition comes from, one per line: a text (ISO 445:2013) or a web address."
-                " Only in a sheet whose terms have sources; add the column to add one.", ""),
-    "note": ("Notes: anything else readers should know, one per line."
-             " Only in a sheet whose terms have notes; add the column to add one.", ""),
-    "history_note": ("History notes: what the term used to mean or be called, one per line."
-                     " Only in a sheet whose terms have them; add the column to add one.", ""),
-    "editorial_note": ("Notes for editors: questions and to-dos, not shown on the website, one per line."
-                       " Only in a sheet whose terms have them; add the column to add one.", ""),
-}
-TRANSLATED = ("label", "synonyms", "search_names", "definition", "scope_note")
-ALIASES = {"name": "label", "preflabel": "label", "altlabel": "synonyms", "hiddenlabel": "search_names", "scopenote": "scope_note",
-           "historynote": "history_note", "editorialnote": "editorial_note", "source": "sources",
-           "example": "examples", "usage": "usage_rules", "usagenote": "usage_rules", "usage_note": "usage_rules", "usagerules": "usage_rules",
-           "seealso": "see_also", "replacedby": "replaced_by", "identifier": "id",
-           "expert": "experts", "contactpoint": "experts", "contact_point": "experts"}
+FIELDS = {column: (f.sheet["help"], f.sheet["stage"]) for column, f in BY_COLUMN.items()}
+TRANSLATED = tuple(column for column, f in BY_COLUMN.items() if f.sheet.get("translated"))
+ALIASES = {alias: column for column, f in BY_COLUMN.items() for alias in f.sheet.get("aliases", [])}
 LIST_FIELDS = {"synonyms", "search_names", "codes", "broader", "related", "see_also"}
-NAME_PROPS = {"synonyms": SKOS.altLabel, "search_names": SKOS.hiddenLabel}
+NAME_PROPS = {column: f.properties[0] for column, f in BY_COLUMN.items() if f.sheet.get("cell") == "names"}
 # Columns of texts, one per line in the cell.
-LINE_PROPS = {"examples": SKOS.example, "usage_rules": CMNS_AV.usageNote, "note": SKOS.note,
-              "history_note": SKOS.historyNote, "editorial_note": SKOS.editorialNote}
+LINE_PROPS = {column: f.properties[0] for column, f in BY_COLUMN.items() if f.sheet.get("cell") == "lines"}
 REF_FIELDS = {"broader", "related", "replaced_by"}
-TEXT_PROPS = {"label": SKOS.prefLabel, "definition": SKOS.definition,
-              "scope_note": SKOS.scopeNote}
-FIELD_WORDS = {"label": "name", "synonyms": "synonyms", "search_names": "search-only names", "definition": "definition", "examples": "examples",
-               "scope_note": "scope note", "usage_rules": "usage rules", "codes": "codes", "broader": "broader term", "related": "related terms",
-               "status": "status", "replaced_by": "replacement", "see_also": "links", "experts": "experts",
-               "note": "notes", "history_note": "history notes", "editorial_note": "notes for editors", "sources": "sources", "groups": "groups"}
+TEXT_PROPS = {column: f.properties[0] for column, f in BY_COLUMN.items() if f.sheet.get("cell") == "text"}
+FIELD_WORDS = {column: f.changed for column, f in BY_COLUMN.items()}
 
 
 class SheetError(Exception):

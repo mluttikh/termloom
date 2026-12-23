@@ -7,6 +7,7 @@ import { facetDatatype } from "./expressions.js";
 import { checksSection, expressionBox, facetRows, inheritedRules, newRule } from "./expressionview.js";
 import { readView } from "./facets.js";
 import { saveViewDialog } from "./facetsview.js";
+import { FIELDS, TITLES, changed } from "./fields.js";
 import { renderInspector, statusMark } from "./inspectorview.js";
 import { kindOf } from "./lens.js";
 import { lensView } from "./lensview.js";
@@ -36,12 +37,10 @@ function itemSummaries(form, others) {
 
 export const HOW = { some: "at least one", only: "only", exactly: "exactly", min: "at least", max: "at most" };
 const KIND_HINT = { object: "Links one thing to another, such as a shipment to its carrier.", datatype: "Holds a value, such as a weight, a date or a code." };
-export const FIELD_WORDS = { labels: "name", otherNames: "other names", definitions: "definition", comments: "comment", superclasses: "broader classes",
-  equivalent: "equivalent classes", defined: "full definition", disjoint: "classes it never overlaps with", rules: "rules", status: "status", replacedBy: "replacement",
-  term: "term", domain: "used for", range: "value", superproperties: "broader properties", inverse: "other direction",
-  characteristics: "characteristics", sameProperties: "same properties", disjointProperties: "properties never together", chains: "chains",
-  keys: "keys", divisions: "kinds it is divided into", sameAs: "same as", differentFrom: "different from",
-  kind: "kind", kept: "other statements", types: "classes", values: "values", checks: "checks on data" };
+/** What changed on the form of a class, property or individual, in words: fields.js, and the parts that aren't one property. */
+export const FIELD_WORDS = { ...Object.fromEntries(FIELDS.filter((f) => f.onto).map((f) => [f.onto, changed(f)])),
+  defined: "full definition", rules: "rules", characteristics: "characteristics", sameProperties: "same properties", disjointProperties: "properties never together",
+  chains: "chains", divisions: "kinds it is divided into", kind: "kind", kept: "other statements", types: "classes", values: "values", checks: "checks on data" };
 
 export function renderOntoWelcome(moduleId) {
   E.renderTree();
@@ -206,8 +205,8 @@ export function renderItemForm() {
   const statusHelp = { draft: "Still being worked on.", approved: "Agreed and ready to use.", deprecated: "No longer to be used.", withdrawn: "Taken back; it was never right." };
   const hint = h("p", { class: "ed-hint" }, statusHelp[form.status] || "");
   const replaced = h("div", { hidden: form.status !== "deprecated" },
-    field("Replaced by", `The ${E.what(form.kind)} to use instead.`, picker(form, "replacedBy", { single: true, ro, source: isClass ? SOURCES.class : isIndividual ? SOURCES.individual : SOURCES.property }), "replacedBy"));
-  const moduleField = E.S.modules.length > 1 ? field("Module", form.isNew ? "" : "Moving keeps the identifier, so data that uses it stays valid.",
+    field(TITLES.replacement, `The ${E.what(form.kind)} to use instead.`, picker(form, "replacedBy", { single: true, ro, source: isClass ? SOURCES.class : isIndividual ? SOURCES.individual : SOURCES.property }), "replacedBy"));
+  const moduleField = E.S.modules.length > 1 ? field(TITLES.module, form.isNew ? "" : "Moving keeps the identifier, so data that uses it stays valid.",
     h("select", { disabled: ro, name: "module", onchange: (e) => { form.module = e.target.value; markDirty(); } },
       E.S.modules.map((m) => h("option", { value: m.id, selected: m.id === form.module }, m.title))), "module") : null;
 
@@ -215,12 +214,12 @@ export function renderItemForm() {
   sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
     isClass || isIndividual ? null : field("Kind", "", h("select", { disabled: ro || !form.isNew, name: "kind", onchange: (e) => { form.kind = e.target.value; form.typeIri = NS.owl + (form.kind === "object" ? "ObjectProperty" : "DatatypeProperty"); form.range = ""; markDirty(); renderItemForm(); } },
       ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${KIND_NAMES[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
-    field("Name", isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
+    field(TITLES.name, isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
     field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", text("definitions", lang, { long: true }), "definition"),
     isClass && !ro ? E.assistBox() : null,
-    field("Other names", "Other names people use for it. Press Enter after each.", chips(form, lang, ro, "otherNames"), "otherNames"),
-    field("Comment", "Notes for people who use it in data: how, and when not.", text("comments", lang, { long: true, rows: 2 }), "comments"),
-    isClass ? field("Models the term", "The term in the vocabulary that this class puts into data. Its name and definition are a good start.", picker(form, "term", { single: true, ro, source: SOURCES.term }), "term") : null));
+    field(TITLES.otherName, "Other names people use for it. Press Enter after each.", chips(form, lang, ro, "otherNames"), "otherNames"),
+    field(TITLES.comment, "Notes for people who use it in data: how, and when not.", text("comments", lang, { long: true, rows: 2 }), "comments"),
+    isClass ? field(TITLES.modelledTerm, "The term in the vocabulary that this class puts into data. Its name and definition are a good start.", picker(form, "term", { single: true, ro, source: SOURCES.term }), "term") : null));
 
   if (isIndividual) {
     sections.push(...individualSections(form, ro, moduleField, field));
@@ -236,9 +235,9 @@ export function renderItemForm() {
     const inherited = inheritedRules(form.iri);
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Place among the classes"),
       moduleField,
-      field("Is a kind of", "Broader classes: every member of this class is also a member of these.", picker(form, "superclasses", { ro, source: SOURCES.class }), "superclasses"),
-      field("Exactly the same as", "Classes with exactly the same members, for example the same class in another ontology.", picker(form, "equivalent", { ro, source: SOURCES.class }), "equivalent"),
-      field("Never overlaps with", "Classes that can't share a member with this one: nothing is both.", picker(form, "disjoint", { ro, source: SOURCES.class }), "disjoint"),
+      field(TITLES.superclass, "Broader classes: every member of this class is also a member of these.", picker(form, "superclasses", { ro, source: SOURCES.class }), "superclasses"),
+      field(TITLES.equivalentClass, "Classes with exactly the same members, for example the same class in another ontology.", picker(form, "equivalent", { ro, source: SOURCES.class }), "equivalent"),
+      field(TITLES.disjointClass, "Classes that can't share a member with this one: nothing is both.", picker(form, "disjoint", { ro, source: SOURCES.class }), "disjoint"),
       disjointGroups(form.iri),
       divisionsField(form, name)));
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Full definition (equivalent class)"),
@@ -282,7 +281,7 @@ export function renderItemForm() {
       : picker(form, "range", { single: true, ro, source: SOURCES.class });
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "How it is used"),
       moduleField,
-      field("Used for", "The classes this property describes. Anything that has it is then a member of these.", picker(form, "domain", { ro, source: SOURCES.class }), "domain"),
+      field(TITLES.domain, "The classes this property describes. Anything that has it is then a member of these.", picker(form, "domain", { ro, source: SOURCES.class }), "domain"),
       field(form.kind === "datatype" ? "Kind of value" : "Links to", form.kind === "datatype" ? "" : "The class of the things it links to.", rangeControl, "range"),
       form.kind === "datatype" ? limitsBox : null,
       form.kind === "object" ? E.howManyField(form, ro) : null,
@@ -290,8 +289,8 @@ export function renderItemForm() {
         Object.entries(CHARACTERISTICS).filter(([k, c]) => c.kinds.includes(form.kind) && !(form.kind === "object" && E.HOW_MANY.includes(k))).map(([k, c]) => h("label", { class: "ed-check" },
           h("input", { type: "checkbox", checked: !!form.characteristics[k], disabled: ro, onchange: (e) => { form.characteristics[k] = e.target.checked; markDirty(); } }),
           h("span", {}, h("strong", {}, c.label), " ", h("span", { class: "ed-hint" }, c.hint))))),
-      field("Is a kind of", "Broader properties: whatever has this property also has these.", picker(form, "superproperties", { ro, source: SOURCES.property }), "superproperties"),
-      form.kind === "object" ? field("Other direction", "The property that says the same, the other way round: \"carries\" for \"carried by\".", picker(form, "inverse", { single: true, ro, source: SOURCES.property }), "inverse") : null,
+      field(TITLES.superproperty, "Broader properties: whatever has this property also has these.", picker(form, "superproperties", { ro, source: SOURCES.property }), "superproperties"),
+      form.kind === "object" ? field(TITLES.inverse, "The property that says the same, the other way round: \"carries\" for \"carried by\".", picker(form, "inverse", { single: true, ro, source: SOURCES.property }), "inverse") : null,
       field("Same as", "Properties that mean exactly the same, for example in another ontology: whatever has one has the other.", picker(form, "sameProperties", { ro, source: SOURCES.property }), "sameProperties"),
       field("Never together with", "Properties that never link the same two things: \"parent of\" and \"married to\".", picker(form, "disjointProperties", { ro, source: SOURCES.property }), "disjointProperties"),
       form.kind === "object" ? chainsField(form) : null));
@@ -300,12 +299,12 @@ export function renderItemForm() {
   if (others.length) {
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
       others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, l ? E.langName(l) : "Without a language"),
-        h("div", { class: "ed-grid2" }, field("Name", "", text("labels", l)), field("Other names", "", chips(form, l, ro, "otherNames"))),
-        field("Definition", "", text("definitions", l, { long: true, rows: 2 })),
-        form.comments[l] ? field("Comment", "", text("comments", l, { long: true, rows: 2 })) : null))));
+        h("div", { class: "ed-grid2" }, field(TITLES.name, "", text("labels", l)), field(TITLES.otherName, "", chips(form, l, ro, "otherNames"))),
+        field(TITLES.definition, "", text("definitions", l, { long: true, rows: 2 })),
+        form.comments[l] ? field(TITLES.comment, "", text("comments", l, { long: true, rows: 2 })) : null))));
   }
   sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Status"),
-    field("Status", "", h("select", { disabled: ro, name: "status", onchange: (e) => { form.status = e.target.value; form.deprecated = form.status === "deprecated"; replaced.hidden = form.status !== "deprecated"; hint.textContent = statusHelp[form.status] || ""; markDirty(); } },
+    field(TITLES.status, "", h("select", { disabled: ro, name: "status", onchange: (e) => { form.status = e.target.value; form.deprecated = form.status === "deprecated"; replaced.hidden = form.status !== "deprecated"; hint.textContent = statusHelp[form.status] || ""; markDirty(); } },
       form.status ? null : h("option", { value: "", selected: true }, "(none)"),
       Object.keys(E.S.statuses).map((k) => h("option", { value: k, selected: k === form.status }, k[0].toUpperCase() + k.slice(1)))), "status"),
     hint, replaced));
@@ -382,8 +381,8 @@ function individualSections(form, ro, moduleField, field) {
     h("section", { class: "ed-section" }, h("h2", {}, "What it is"),
       moduleField,
       field("Is a", "The classes it is a member of: a carrier, a transport mode.", picker(form, "types", { ro, source: SOURCES.class, onchange: () => draw() }), "types"),
-      field("Same as", "Other names for the same thing, such as the same individual in another dataset.", picker(form, "sameAs", { ro, source: SOURCES.individual }), "sameAs"),
-      field("Different from", "Individuals that are surely not this one, even if they look alike. Reasoners don't assume that two names mean two things.",
+      field(TITLES.sameAs, "Other names for the same thing, such as the same individual in another dataset.", picker(form, "sameAs", { ro, source: SOURCES.individual }), "sameAs"),
+      field(TITLES.differentFrom, "Individuals that are surely not this one, even if they look alike. Reasoners don't assume that two names mean two things.",
         picker(form, "differentFrom", { ro, source: SOURCES.individual }), "differentFrom")),
     h("section", { class: "ed-section" }, h("h2", {}, "Values"),
       h("p", { class: "ed-hint" }, "What is known about it: a property, and its value. A relationship links to another individual."),

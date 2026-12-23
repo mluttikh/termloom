@@ -431,7 +431,7 @@ screen. Where they allow several, as some vocabularies do for scope notes
 (*Includes …*, *Excludes …*), the form shows a list with *+ Add* instead, and no warning.
 
 Two **names** in one language are an error: SKOS allows one name per language. The other box offers
-**Make it a synonym** and **Use as the name**.
+**Make it another name** and **Use as the name**.
 
 A scope note can be given in every language: *Other languages* has a *Scope* field for each. The term's
 page shows every definition and scope note, numbered or as a list when there is more than one.
@@ -449,7 +449,7 @@ Searches find the term by them: the website's search box, the editor's Finder, t
 other pages, and AI assistants (`termloom mcp`). The term's page doesn't show them, and a search hit
 says it was found by one: *found by "palet"* on the website, *search-only name: palet* in the editor.
 
-A search-only name that is already the term's name or one of its synonyms can't be saved: the term is
+A search-only name that is already the term's name or one of its other names can't be saved: the term is
 found by those anyway (SKOS keeps the three kinds of name apart). One that is another term's name is
 allowed, but the form and `termloom validate` warn: a search would offer both terms. Adding or changing
 a search-only name is a minor change. When terms are merged, the merged term's search-only names stay

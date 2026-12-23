@@ -5,47 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from rdflib import BNode, Literal, URIRef
-from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS
+from rdflib.namespace import RDF, RDFS, SKOS
 
-from .namespaces import CMNS_AV, DCAT, STATUS_NAMES
+from .fields import BY_PROPERTY
+from .namespaces import STATUS_NAMES
 from .project import LoadedProject
-
-FIELD_NAMES = {
-    SKOS.prefLabel: "name",
-    SKOS.altLabel: "synonym",
-    SKOS.hiddenLabel: "search-only name",
-    SKOS.definition: "definition",
-    SKOS.scopeNote: "scope note",
-    SKOS.example: "example",
-    SKOS.note: "note",
-    SKOS.historyNote: "history note",
-    SKOS.editorialNote: "note for editors",
-    SKOS.changeNote: "change note",
-    CMNS_AV.usageNote: "usage rule",
-    DCAT.contactPoint: "expert",
-    DCTERMS.source: "source",
-    SKOS.notation: "code",
-    SKOS.broader: "broader term",
-    SKOS.related: "related term",
-    SKOS.inScheme: "module",
-    SKOS.topConceptOf: "top term of",
-    SKOS.exactMatch: "exact match",
-    SKOS.closeMatch: "close match",
-    RDFS.label: "name",
-    RDFS.comment: "comment",
-    RDFS.subClassOf: "superclass",
-    OWL.equivalentClass: "same as",
-    OWL.disjointWith: "disjoint with",
-    RDFS.domain: "domain",
-    RDFS.range: "range",
-    RDFS.subPropertyOf: "superproperty",
-    OWL.inverseOf: "inverse",
-    RDFS.isDefinedBy: "module",
-    DCTERMS.subject: "models the term",
-    RDF.type: "type",
-    SKOS.member: "member",
-    SKOS.memberList: "order",
-}
 
 
 class Expression(str):
@@ -104,9 +68,10 @@ def compute_changes(base: LoadedProject, head: LoadedProject) -> list[SubjectCha
 
 @dataclass
 class FieldChange:
-    name: str  # "definition", "synonym", ...
+    name: str  # "definition", "other name", ... (fields.js)
     old: list[str]
     new: list[str]
+    many: str = ""  # its plural
 
 
 @dataclass
@@ -136,7 +101,7 @@ def _show(project: LoadedProject, o) -> str:
 
 
 def _field_name(project: LoadedProject, p) -> str:
-    return FIELD_NAMES.get(p) or ("status" if str(p).endswith("#status") else project.curie(p))
+    return BY_PROPERTY[p].one if p in BY_PROPERTY else project.curie(p)
 
 
 def _entity(project: LoadedProject, s) -> str:
@@ -174,14 +139,15 @@ def describe_changes(base: LoadedProject, head: LoadedProject, changes: list[Sub
                     if isinstance(o, Literal) and o.language in (None, head.config.default_language)]
             item.definition = str(defs[0]) if defs else ""
         elif ch.kind == "changed":
-            fields: dict[str, tuple[list, list]] = {}
+            fields: dict[str, tuple[list, list, str]] = {}
             for p in set(ch.added) | set(ch.removed):
-                for is_rule in (False, True):  # restrictions are rules, not superclasses
+                for is_rule in (False, True):  # restrictions are rules, not broader classes
                     old = [o for o in ch.removed.get(p, set()) if isinstance(o, Expression) == is_rule]
                     new = [o for o in ch.added.get(p, set()) if isinstance(o, Expression) == is_rule]
                     if old or new:
                         name = "rule" if is_rule and p == RDFS.subClassOf else _field_name(head, p)
-                        fields[name] = (sorted(_show(base, o) for o in old), sorted(_show(head, o) for o in new))
+                        many = BY_PROPERTY[p].many if p in BY_PROPERTY and name != "rule" else name + "s"
+                        fields[name] = (sorted(_show(base, o) for o in old), sorted(_show(head, o) for o in new), many)
             for name in sorted(fields):
                 item.fields.append(FieldChange(name, *fields[name]))
         items.append(item)

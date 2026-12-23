@@ -56,7 +56,7 @@ Two checks keep this honest:
 - `one-sided-contrast`: one term's text sets it apart from another, but the other's text doesn't name it.
   Readers of the other term miss the difference. In the editor, *Draft the matching note* starts a usage
   rule on the other term.
-- `shared-synonym`: two terms share a synonym, and neither's text says when to use which.
+- `shared-synonym`: two terms share another name, and neither's text says when to use which.
 
 When a term is renamed, the notes that name it by its old name no longer set it apart. The pull
 request's comment says so, under *What this change does*, so the notes can be updated.
@@ -181,7 +181,7 @@ carries usage rules, scope notes and examples for tools that bind data to the vo
 | `long-ai-text` | warning | Scope note and rules together over 2,000 characters in one language |
 | `long-example` | warning | An example over 300 characters, or more than 5 examples |
 | `one-sided-contrast` | warning | A term's text sets it apart from another, but not the other way round |
-| `shared-synonym` | warning | Two terms share a synonym, and neither's text says when to use which |
+| `shared-synonym` | warning | Two terms share another name, and neither's text says when to use which |
 | `long-guidance` | warning | A module's guidance is longer than 2,000 characters |
 | `guidance-twice` | warning | A module has more than one text of guidance in one language |
 | `guidance-heading` | info | A module's guidance has a heading other than the four |

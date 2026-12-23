@@ -55,17 +55,16 @@ def _quote(text: str) -> str:
     return text if text.startswith(("\"", "“")) else f"*{text}*"
 
 
-def _field_sentence(name: str, old: list[str], new: list[str]) -> str:
+def _field_sentence(name: str, old: list[str], new: list[str], many: str) -> str:
     if name == "status" and len(new) == 1:
         return f"is now {new[0]}" + (f" (was {old[0]})" if len(old) == 1 else "")
-    plural = name if name.endswith("s") else name + "s"
     if len(old) == 1 and len(new) == 1:
         return f"the {name} changed from {_quote(old[0])} to {_quote(new[0])}"
     parts = []
     if new:
-        parts.append(f"added the {name if len(new) == 1 else plural} {', '.join(_quote(x) for x in new)}")
+        parts.append(f"added the {name if len(new) == 1 else many} {', '.join(_quote(x) for x in new)}")
     if old:
-        parts.append(f"removed the {name if len(old) == 1 else plural} {', '.join(_quote(x) for x in old)}")
+        parts.append(f"removed the {name if len(old) == 1 else many} {', '.join(_quote(x) for x in old)}")
     return " and ".join(parts)
 
 
@@ -99,7 +98,7 @@ def notes(base: LoadedProject | None, head: LoadedProject, previous: str = "") -
         elif item.kind == "removed":
             groups["removed"].append(f"- The {item.entity} {name} was removed.")
         else:
-            said = "; ".join(_field_sentence(f.name, f.old, f.new) for f in item.fields)
+            said = "; ".join(_field_sentence(f.name, f.old, f.new, f.many) for f in item.fields)
             groups["changed"].append(f"- {name}: {said}." if said else f"- {name} changed.")
     counts = [f"{len(groups['added'])} new", f"{len(groups['changed'])} changed", f"{len(groups['removed'])} removed"]
     out = [f"{len(items)} change{'s' if len(items) != 1 else ''}{since}: {', '.join(counts)}.", ""]

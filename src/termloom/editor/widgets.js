@@ -1,6 +1,7 @@
 // The parts forms are made of: chips, lists of texts, sources, notes, examples and the picker of terms or classes.
 
 import { oneSided, whereWords } from "./contrasts.js";
+import { TITLES, fieldNamed } from "./fields.js";
 import { LINK_KINDS, isWebAddress, textsOf } from "./model.js";
 import { KIND_NAMES } from "./ontology.js";
 import { termTexts } from "./page.js";
@@ -88,10 +89,10 @@ export function sourceList(form, ro) {
 
 /** The notes of a form, by who reads them: [form key, heading, one of them, hint]. */
 const NOTE_KINDS = [
-  ["history", "History", "history note", "What it used to mean or be called, and when that changed, such as \"Called skid until 2021.\" Shown on its page, under History."],
-  ["notes", "Notes", "note", "Anything else readers should know that isn't its definition, scope or a usage rule. Shown on its page."],
-  ["editorial", "Notes for editors", "note for editors", "Questions and to-dos for the people who keep the vocabulary. Shown here and in reviews, not on the website."],
-];
+  ["historyNote", "What it used to mean or be called, and when that changed, such as \"Called skid until 2021.\" Shown on its page, under History."],
+  ["note", "Anything else readers should know that isn't its definition, scope or a usage rule. Shown on its page."],
+  ["editorialNote", "Questions and to-dos for the people who keep the vocabulary. Shown here and in reviews, not on the website."],
+].map(([id, hint]) => [fieldNamed(id).form, TITLES[id], fieldNamed(id).one, hint]);
 
 /** The Notes section of a term's form: history notes (from the thesaurus stage, or when it has some), notes,
  * notes for editors, and its change notes, read-only (Git records changes; the file keeps them). */
@@ -205,7 +206,7 @@ export function extraTexts(form, key, lang, ro) {
         again(true);
       }),
       key === "labels"
-        ? act("Make it a synonym", () => { const x = take(i); const syn = ((form.synonyms ||= {})[lang] ||= []); if (x && !syn.includes(x)) syn.push(x); again(); })
+        ? act("Make it another name", () => { const x = take(i); const syn = ((form.synonyms ||= {})[lang] ||= []); if (x && !syn.includes(x)) syn.push(x); again(); })
         : act("Move to notes", () => { const x = take(i); if (x) ((form.notes ||= {})[lang] ||= []).push(x); again(); }),
       act("Delete", () => { take(i); again(); })));
   });

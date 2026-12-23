@@ -130,7 +130,7 @@ export function renderTable(moduleId) {
 
   E.editor = null;
   $("#ed-content").replaceChildren(
-    E.moduleHead(moduleId, "table", "Edit several terms at once. Separate several synonyms or broader terms with semicolons."),
+    E.moduleHead(moduleId, "table", "Edit several terms at once. Separate several other names or broader terms with semicolons."),
     datalist,
     h("div", { class: "ed-table-wrap" }, h("table", { class: "ed-table" },
       h("thead", {}, h("tr", {}, ["Name", "Other names", "Definition", "Broader term", "Status"].map((x) => h("th", {}, x)))), tbody)),

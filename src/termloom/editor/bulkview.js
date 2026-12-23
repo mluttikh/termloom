@@ -3,6 +3,7 @@
 
 import { branchOf, deprecatePlan, mergePlan, moveBranchPlan, renamePlan, replacePlan } from "./bulk.js";
 import { usedBy, usesOf } from "./datause.js";
+import { FIELDS } from "./fields.js";
 import { changeMembers } from "./groups.js";
 import { E } from "./shared.js";
 import { $, h } from "./ui.js";
@@ -248,10 +249,10 @@ export function askReplace(moduleId) {
     const n = new Set(plan.items.map((i) => i.iri)).size;
     apply.disabled = !plan.changes.length || plan.problems.length > 0;
     apply.textContent = n ? `Replace in ${E.plural(n, "term")}` : "Replace";
-    const fieldWords = { labels: "name", synonyms: "other name", definitions: "definition" };
+    const wordOf = (key) => FIELDS.find((f) => f.form === key).one;
     preview.replaceChildren(...[
       plan.problems.length ? h("ul", { class: "ed-problems" }, plan.problems.map((p) => h("li", { class: "error" }, p))) : null,
-      find.value ? (plan.items.length ? E.listOf(plan.items.map((i) => [h("span", { class: "muted small" }, `${fieldWords[i.field]}${i.lang && i.lang !== E.S.defaultLanguage ? ` (${i.lang})` : ""}: `), h("del", {}, i.before), " → ", h("ins", {}, i.after)])) : h("p", { class: "muted" }, "Not found.")) : null].filter(Boolean));
+      find.value ? (plan.items.length ? E.listOf(plan.items.map((i) => [h("span", { class: "muted small" }, `${wordOf(i.field)}${i.lang && i.lang !== E.S.defaultLanguage ? ` (${i.lang})` : ""}: `), h("del", {}, i.before), " → ", h("ins", {}, i.after)])) : h("p", { class: "muted" }, "Not found.")) : null].filter(Boolean));
   };
   for (const el of [find, repl]) el.addEventListener("input", update);
   for (const el of [names, syns, defs, mcase, words, keep]) el.addEventListener("change", update);

@@ -28,7 +28,7 @@ modules:
 The stage is a decision, made by the module's maintainers, and changed like anything else: in a pull
 request. termloom doesn't move a module up by itself. It does three things with the stage:
 
-- **The editor offers what the stage needs.** A vocabulary's form has names, synonyms, definitions
+- **The editor offers what the stage needs.** A vocabulary's form has names, other names, definitions
   and status; a taxonomy's adds the broader term; a thesaurus's adds related terms, search-only names,
   history notes and links; an
   ontology gets the *Ontology* tab with classes and properties. A field that a term already uses is
@@ -56,9 +56,9 @@ Warehousing: Taxonomy, next thesaurus
     · No term with only one narrower term (1 found) (advice)
         Distribution centre (acme:distribution-centre)
   Thesaurus (next stage)
-    ✓ Synonyms are recorded (12 of 15 terms have synonyms)
+    ✓ Other names are recorded (12 of 15 terms have other names)
     ✓ Related terms are linked (7 of 15 terms have related terms)
-    ✓ No synonym is the name of another term
+    ✓ No other name is the name of another term
     ✓ Names and definitions in every language (en, nl) (15 of 15 terms)
   Ready for the thesaurus stage. Change the module's stage in ontology.yaml.
 ```
@@ -72,7 +72,7 @@ worth doing but don't hold a module back. What each stage checks:
   own name; the module has a steward.
 - **Taxonomy:** every term has a broader term or is a top term; advice: at most 12 top terms, and no
   term with a single narrower term.
-- **Thesaurus:** synonyms and related terms are recorded; no synonym is the name of another term;
+- **Thesaurus:** other names and related terms are recorded; no other name is the name of another term;
   names and definitions in every language of the project.
 - **Ontology:** competency questions are written down; the ontology has classes, each with a
   definition; every property says what it is used for and what its value is; no class that can never

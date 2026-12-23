@@ -3,6 +3,7 @@
 
 import { articleSection, fillArticleSection, writeAction } from "./articleview.js";
 import { ConflictError } from "./backends.js";
+import { TITLES } from "./fields.js";
 import { renderInspector } from "./inspectorview.js";
 import { BAND } from "./lens.js";
 import { lensView } from "./lensview.js";
@@ -71,13 +72,13 @@ export function renderPage(v) {
 /** The parts of a term's page that a pencil edits in place: where it is on the page, its name, and its fields. */
 const PAGE_PARTS = [
   { at: ".card-top", name: "the name and definition", fields: (form, lang) => [
-    inlineText(form, "labels", lang, "Name"), oldNameBox(), inlineText(form, "definitions", lang, "Definition", { long: true }),
-    h("div", { class: "ed-field" }, h("span", {}, "Other names"), chips(form, lang, false))] },
+    inlineText(form, "labels", lang, TITLES.name), oldNameBox(), inlineText(form, "definitions", lang, TITLES.definition, { long: true }),
+    h("div", { class: "ed-field" }, h("span", {}, TITLES.otherName), chips(form, lang, false))] },
   { at: "section.usage", name: "how to use it", fields: (form, lang) => [
-    inlineText(form, "scopeNotes", lang, "Scope", { long: true, rows: 2 }),
-    h("div", { class: "ed-field" }, h("span", {}, "Usage rules"), usageRules(form, lang, false))] },
+    inlineText(form, "scopeNotes", lang, TITLES.scopeNote, { long: true, rows: 2 }),
+    h("div", { class: "ed-field" }, h("span", {}, TITLES.usageRule), usageRules(form, lang, false))] },
   { at: "section.examples", name: "the examples", fields: (form, lang) => [
-    h("div", { class: "ed-field" }, h("span", {}, "Examples"), exampleList(form, lang, false))] },
+    h("div", { class: "ed-field" }, h("span", {}, TITLES.example), exampleList(form, lang, false))] },
 ];
 
 function inlineText(form, key, lang, label, { long = false, rows = 3 } = {}) {

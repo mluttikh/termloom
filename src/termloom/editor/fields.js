@@ -1,0 +1,89 @@
+// What each field of a term, class, property or individual is called, once, for everything that names it: the form, the
+// commit messages, the checks, the Review room, the spreadsheet, the change summaries and the approvals. Python reads
+// the list too (fields.py), so between `export const FIELDS = ` and `];` it is plain JSON.
+//
+//   id           its name in the code
+//   one, many    its name in a sentence; `a`: with its article, when that isn't "a" or "an" as usual
+//   label        its name in a list of statements, when that isn't `one` ("Is a kind of: Vehicle")
+//   title        its name above its box in the form and on the page, when that isn't `label` or `one` either
+//   properties   the RDF properties it is; the first is the one a term has
+//   list         there are usually several: a change says "examples changed", not "example changed"
+//   text         its values are texts that people write
+//   perLanguage  one per language: a new text replaces the old one
+//   change       "minor": it adds without changing meaning (routing.py); "language": minor in a translation only.
+//                Without it a change is major, or routing.py says when
+//   told         AI assistants are told it, so a change is major in every language
+//   form, onto   its key in a term's form (model.js) and in a class's, property's or individual's (ontology.js)
+//   at           its data-field on the form, when that isn't `form`
+//   sheet        its column in a spreadsheet: help text, the stage that offers it ("": only when a term has one),
+//                other names of the column, whether other languages have one, and the kind of cell
+import { NS } from "./turtle.js";
+
+export const FIELDS = [
+  {"id": "id", "one": "identifier", "many": "identifiers", "sheet": {"column": "id", "help": "Identifier, part of the term's web address. Leave it empty for a new term.", "stage": "vocabulary", "aliases": ["identifier"]}},
+  {"id": "name", "one": "name", "many": "names", "properties": ["skos:prefLabel", "rdfs:label"], "change": "language", "perLanguage": true, "text": true, "form": "labels", "at": "label", "onto": "labels", "sheet": {"column": "label", "help": "The preferred name.", "stage": "vocabulary", "aliases": ["name", "preflabel"], "translated": true, "cell": "text"}},
+  {"id": "otherName", "one": "other name", "many": "other names", "properties": ["skos:altLabel"], "a": "another name", "list": true, "change": "minor", "text": true, "form": "synonyms", "onto": "otherNames", "sheet": {"column": "synonyms", "help": "Other names, separated by semicolons.", "stage": "vocabulary", "aliases": ["altlabel"], "translated": true, "cell": "names"}},
+  {"id": "searchName", "one": "search-only name", "many": "search-only names", "properties": ["skos:hiddenLabel"], "list": true, "change": "minor", "text": true, "form": "searchNames", "sheet": {"column": "search_names", "help": "Search-only names: misspellings, old spellings and other words people search with that aren't right as a name, separated by semicolons. Searches find the term by them; pages don't show them.", "stage": "thesaurus", "aliases": ["hiddenlabel"], "translated": true, "cell": "names"}},
+  {"id": "definition", "one": "definition", "many": "definitions", "properties": ["skos:definition"], "change": "language", "perLanguage": true, "text": true, "form": "definitions", "at": "definition", "onto": "definitions", "sheet": {"column": "definition", "help": "One or two sentences: what kind of thing it is, and what makes it different.", "stage": "vocabulary", "translated": true, "cell": "text"}},
+  {"id": "example", "one": "example", "many": "examples", "properties": ["skos:example"], "list": true, "change": "minor", "text": true, "form": "examples", "sheet": {"column": "examples", "help": "Examples of the term in use, one per line.", "stage": "vocabulary", "aliases": ["example"], "cell": "lines"}},
+  {"id": "scopeNote", "one": "scope note", "many": "scope notes", "properties": ["skos:scopeNote"], "change": "minor", "perLanguage": true, "text": true, "title": "Scope", "form": "scopeNotes", "at": "scope", "sheet": {"column": "scope_note", "help": "When to use the term, and when not.", "stage": "vocabulary", "aliases": ["scopenote"], "translated": true, "cell": "text"}},
+  {"id": "usageRule", "one": "usage rule", "many": "usage rules", "properties": ["cmns-av:usageNote"], "a": "a usage rule", "list": true, "told": true, "text": true, "form": "usage", "sheet": {"column": "usage_rules", "help": "Usage rules: how the term is used (what to use for what, and why), one per line. AI assistants are told these; a change is approved by the module's steward.", "stage": "vocabulary", "aliases": ["usage", "usagenote", "usage_note", "usagerules"], "cell": "lines"}},
+  {"id": "code", "one": "code", "many": "codes", "properties": ["skos:notation"], "list": true, "form": "codes", "sheet": {"column": "codes", "help": "Codes that data stores for the term, separated by semicolons, each with its code system in brackets: ROAD (Transport codes).", "stage": "vocabulary"}},
+  {"id": "broader", "one": "broader term", "many": "broader terms", "properties": ["skos:broader"], "form": "broader", "sheet": {"column": "broader", "help": "The broader term(s), by name or identifier, separated by semicolons. Empty for a top term.", "stage": "taxonomy"}},
+  {"id": "related", "one": "related term", "many": "related terms", "properties": ["skos:related"], "list": true, "change": "minor", "form": "related", "sheet": {"column": "related", "help": "Related terms in other branches, separated by semicolons.", "stage": "thesaurus"}},
+  {"id": "status", "one": "status", "many": "statuses", "properties": ["adms:status"], "form": "status", "onto": "status", "sheet": {"column": "status", "help": "draft, approved, deprecated or withdrawn.", "stage": "vocabulary"}},
+  {"id": "replacement", "one": "replacement", "many": "replacements", "properties": ["dcterms:isReplacedBy"], "label": "Replaced by", "form": "replacedBy", "onto": "replacedBy", "sheet": {"column": "replaced_by", "help": "For a deprecated term: the term to use instead; for a term split in parts, each of them, separated by semicolons.", "stage": "vocabulary", "aliases": ["replacedby"]}},
+  {"id": "link", "one": "link", "many": "links", "properties": ["rdfs:seeAlso"], "label": "See also", "title": "Links", "list": true, "change": "minor", "form": "links", "sheet": {"column": "see_also", "help": "Web addresses about the same thing, separated by semicolons.", "stage": "thesaurus", "aliases": ["seealso"]}},
+  {"id": "expert", "one": "expert", "many": "experts", "properties": ["dcat:contactPoint"], "list": true, "change": "minor", "form": "experts", "sheet": {"column": "experts", "help": "Who to ask about the term: GitHub users or teams (@name, @organisation/team), separated by semicolons. Not taken over by narrower terms.", "stage": "vocabulary", "aliases": ["expert", "contactpoint", "contact_point"]}},
+  {"id": "group", "one": "group", "many": "groups", "list": true, "form": "groups", "sheet": {"column": "groups", "help": "The groups of terms it is in, by name or identifier, separated by semicolons. Only in a sheet whose terms are in a group; add the column to add one. A change is made in the group's own file.", "stage": ""}},
+  {"id": "source", "one": "source", "many": "sources", "properties": ["dcterms:source"], "list": true, "change": "minor", "text": true, "form": "sources", "sheet": {"column": "sources", "help": "Where the definition comes from, one per line: a text (ISO 445:2013) or a web address. Only in a sheet whose terms have sources; add the column to add one.", "stage": "", "aliases": ["source"]}},
+  {"id": "note", "one": "note", "many": "notes", "properties": ["skos:note"], "list": true, "change": "minor", "text": true, "form": "notes", "sheet": {"column": "note", "help": "Notes: anything else readers should know, one per line. Only in a sheet whose terms have notes; add the column to add one.", "stage": "", "cell": "lines"}},
+  {"id": "historyNote", "one": "history note", "many": "history notes", "properties": ["skos:historyNote"], "list": true, "change": "minor", "text": true, "title": "History", "form": "history", "sheet": {"column": "history_note", "help": "History notes: what the term used to mean or be called, one per line. Only in a sheet whose terms have them; add the column to add one.", "stage": "", "aliases": ["historynote"], "cell": "lines"}},
+  {"id": "editorialNote", "one": "note for editors", "many": "notes for editors", "properties": ["skos:editorialNote"], "list": true, "change": "minor", "text": true, "form": "editorial", "sheet": {"column": "editorial_note", "help": "Notes for editors: questions and to-dos, not shown on the website, one per line. Only in a sheet whose terms have them; add the column to add one.", "stage": "", "aliases": ["editorialnote"], "cell": "lines"}},
+  {"id": "changeNote", "one": "change note", "many": "change notes", "properties": ["skos:changeNote"], "list": true, "change": "minor", "text": true},
+  {"id": "module", "one": "module", "many": "modules", "properties": ["skos:inScheme", "rdfs:isDefinedBy"], "form": "module"},
+  {"id": "topTerm", "one": "top term of", "many": "top term of", "properties": ["skos:topConceptOf"]},
+  {"id": "narrower", "one": "narrower term", "many": "narrower terms", "properties": ["skos:narrower"], "list": true},
+  {"id": "exactMatch", "one": "exact match", "many": "exact matches", "properties": ["skos:exactMatch"], "change": "minor"},
+  {"id": "closeMatch", "one": "close match", "many": "close matches", "properties": ["skos:closeMatch"], "change": "minor"},
+  {"id": "broadMatch", "one": "broader match", "many": "broader matches", "properties": ["skos:broadMatch"], "change": "minor"},
+  {"id": "narrowMatch", "one": "narrower match", "many": "narrower matches", "properties": ["skos:narrowMatch"], "change": "minor"},
+  {"id": "relatedMatch", "one": "related match", "many": "related matches", "properties": ["skos:relatedMatch"], "change": "minor"},
+  {"id": "member", "one": "member", "many": "members", "properties": ["skos:member"], "list": true},
+  {"id": "order", "one": "order", "many": "order", "properties": ["skos:memberList"]},
+  {"id": "deprecated", "one": "deprecated mark", "many": "deprecated marks", "properties": ["owl:deprecated"], "label": "Deprecated"},
+  {"id": "type", "one": "type", "many": "types", "properties": ["rdf:type"]},
+  {"id": "comment", "one": "comment", "many": "comments", "properties": ["rdfs:comment"], "change": "language", "perLanguage": true, "text": true, "onto": "comments"},
+  {"id": "superclass", "one": "broader class", "many": "broader classes", "properties": ["rdfs:subClassOf"], "label": "Is a kind of", "list": true, "onto": "superclasses"},
+  {"id": "equivalentClass", "one": "equivalent class", "many": "equivalent classes", "properties": ["owl:equivalentClass"], "label": "Exactly the same as", "list": true, "onto": "equivalent"},
+  {"id": "disjointClass", "one": "class it never overlaps with", "many": "classes it never overlaps with", "properties": ["owl:disjointWith"], "label": "Never overlaps with", "list": true, "onto": "disjoint"},
+  {"id": "modelledTerm", "one": "term it models", "many": "terms it models", "properties": ["dcterms:subject"], "label": "Models the term", "onto": "term"},
+  {"id": "domain", "one": "class it is used for", "many": "classes it is used for", "properties": ["rdfs:domain"], "label": "Used for", "list": true, "onto": "domain"},
+  {"id": "range", "one": "kind of value", "many": "kinds of value", "properties": ["rdfs:range"], "label": "Value", "onto": "range"},
+  {"id": "superproperty", "one": "broader property", "many": "broader properties", "properties": ["rdfs:subPropertyOf"], "label": "Is a kind of", "list": true, "onto": "superproperties"},
+  {"id": "inverse", "one": "other direction", "many": "other directions", "properties": ["owl:inverseOf"], "onto": "inverse"},
+  {"id": "sameAs", "one": "same individual", "many": "same individuals", "properties": ["owl:sameAs"], "a": "the same individual", "label": "Same as", "list": true, "onto": "sameAs"},
+  {"id": "differentFrom", "one": "different individual", "many": "different individuals", "properties": ["owl:differentFrom"], "label": "Different from", "list": true, "onto": "differentFrom"},
+  {"id": "key", "one": "key", "many": "keys", "properties": ["owl:hasKey"], "label": "Identified by", "list": true, "onto": "keys"}
+];
+
+const PREFIXES = { "cmns-av": NS.cmnsav };
+const iriOf = (curie) => { const [p, name] = curie.split(":"); return (PREFIXES[p] || NS[p]) + name; };
+const BY_ID = new Map(FIELDS.map((f) => [f.id, f]));
+const BY_PROPERTY = new Map(FIELDS.flatMap((f) => (f.properties || []).map((p) => [iriOf(p), f])));
+
+/** The field with this id. */
+export const fieldNamed = (id) => BY_ID.get(id);
+/** The field that is this RDF property (its IRI), or undefined. */
+export const fieldOf = (property) => BY_PROPERTY.get(property);
+/** The property a term has for the field: its IRI. */
+export const propertyOf = (f) => iriOf(f.properties[0]);
+/** "a scope note", "an example", "another name". */
+export const withArticle = (f) => f.a || `${/^[aeiou]/.test(f.one) ? "an" : "a"} ${f.one}`;
+/** Its name in a list of what changed: "definition", "examples". */
+export const changed = (f) => (f.list ? f.many : f.one);
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+/** Its name before a value, in a list of statements: "Other name", "Is a kind of". */
+export const labelOf = (f) => f.label || capital(f.one);
+/** The fields' names above their boxes in the form, by id: TITLES.otherName is "Other names". */
+export const TITLES = Object.fromEntries(FIELDS.map((f) => [f.id, f.title || f.label || capital(changed(f))]));

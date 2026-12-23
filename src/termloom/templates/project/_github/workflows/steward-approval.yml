@@ -1,6 +1,6 @@
 name: Steward approval
 
-# Every change to the vocabulary is minor (it adds without changing meaning: a synonym, an example, a
+# Every change to the vocabulary is minor (it adds without changing meaning: another name, an example, a
 # translation, a draft term) or major (it changes meaning or structure: a definition, moving, rules, a
 # status, removing, a module's stage). A major change needs the approval of the steward of each module it
 # touches (modules[].steward in ontology.yaml). This check says which, labels the pull request, and fails

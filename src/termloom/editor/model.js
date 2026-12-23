@@ -5,6 +5,7 @@
 
 import { NS, iri, lit, parse, serialize, prefixesFor, termKey, compareStrings } from "./turtle.js";
 import { Graph, Lookup } from "./store.js";
+import { FIELDS, changed, withArticle } from "./fields.js";
 import { rank } from "./find.js";
 import { NOTATION, codesFrom, codeLiteral, codeSystems, systemOf, systemName } from "./codes.js";
 import { LIMITS, length, injection } from "./usage.js";
@@ -94,15 +95,8 @@ export function firstByLanguage(literals) {
 export const replacements = (form) => (Array.isArray(form.replacedBy) ? form.replacedBy : form.replacedBy ? [form.replacedBy] : []).filter(Boolean);
 
 /** A text field's texts in one language: the field's, then the others the term has (form.extra). */
-/** The fields the rules for terms (termrules.js) are checked on in the form: [one, many, the problem's field]. */
-const RULE_WORDS = {
-  definitions: ["definition", "definitions", "definition"], scopeNotes: ["scope note", "scope notes", "scope"],
-  synonyms: ["other name", "other names", "synonyms"], searchNames: ["search-only name", "search-only names", "searchNames"],
-  examples: ["example", "examples", "examples"], usage: ["usage rule", "usage rules", "usage"], notes: ["note", "notes", "notes"],
-  history: ["history note", "history notes", "history"], editorial: ["note for editors", "notes for editors", "editorial"],
-  sources: ["source", "sources", "sources"], broader: ["broader term", "broader terms", "broader"],
-  related: ["related term", "related terms", "related"], replacedBy: ["replacement", "replacements", "replacedBy"],
-};
+/** The fields of a term's form. */
+const TERM_FIELDS = FIELDS.filter((f) => f.form);
 const filledIn = (form, field, lang) => textsOf(form, field, lang).some((x) => x.trim());
 /** How many values a form has for a field, in all languages together. */
 function countOf(form, field) {
@@ -873,7 +867,7 @@ export class Vocabulary {
       if (clash) err("label", `"${label}" is already the name of another term in this module.`);
     }
     for (const [l, list] of Object.entries(form.searchNames || {})) {
-      const own = new Map([[(form.labels[l] || "").trim().toLowerCase(), "its name"], ...(form.synonyms[l] || []).map((x) => [x.trim().toLowerCase(), "a synonym"])]);
+      const own = new Map([[(form.labels[l] || "").trim().toLowerCase(), "its name"], ...(form.synonyms[l] || []).map((x) => [x.trim().toLowerCase(), "another name"])]);
       for (const v of list) {
         const k = v.trim().toLowerCase();
         if (!k) continue;
@@ -929,7 +923,7 @@ export class Vocabulary {
         const n = count(field, l);
         if (n < 2) continue;
         const at = `extra-${field}-${l}`;
-        const message = field === "labels" ? `${n} names in ${langName(l)}: a term has one name per language. Keep one; the others can become synonyms.`
+        const message = field === "labels" ? `${n} names in ${langName(l)}: a term has one name per language. Keep one; the others can be other names.`
           : `${n} ${what} in ${langName(l)}: this vocabulary has one per language. Join them into one, or delete the one that's wrong.`;
         problems.push({ level: rule.severity, field: at, message, now: true });
       }
@@ -940,18 +934,19 @@ export class Vocabulary {
    * saved before it is complete; \`termloom validate\` holds the line), and the most a field may have. */
   checkRules(form, problems) {
     const lang = this.s.defaultLanguage;
-    for (const [field, [one, many, at]] of Object.entries(RULE_WORDS)) {
-      const rule = this.rules[field];
+    for (const f of TERM_FIELDS) {
+      const field = f.form, at = f.at || f.form, rule = this.rules[field];
+      if (!rule) continue; // no rule can be made about it (termrules.js)
       if (!rule.min && rule.max === null) continue;
       const n = countOf(form, field);
       if (n < rule.min && !(field === "definitions" && !(form.definitions[lang] || "").trim())) { // that one is said already
-        const need = rule.min === 1 ? `${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : `${rule.min} ${many}`;
+        const need = rule.min === 1 ? withArticle(f) : `${rule.min} ${f.many}`;
         problems.push({ level: rule.minSeverity === "info" ? "info" : "warning", field: at, message: `This vocabulary needs ${need} for each term.` });
       }
       // A second text in one language of a one-per-language field is checkExtra's: here, those in other languages.
       const m = rule.single && field in TEXT_FIELDS ? Object.keys(form[field]).filter((l) => filledIn(form, field, l)).length : n;
       if (rule.max !== null && m > rule.max) {
-        problems.push({ level: rule.severity, field: at, message: `${m} ${many}: this vocabulary allows at most ${rule.max}.` });
+        problems.push({ level: rule.severity, field: at, message: `${m} ${f.many}: this vocabulary allows at most ${rule.max}.` });
       }
     }
   }
@@ -1058,12 +1053,10 @@ export class Vocabulary {
     if (!before) return "added";
     const fields = [];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const names = { labels: "name", synonyms: "synonyms", searchNames: "search-only names", definitions: "definition", scopeNotes: "scope note", examples: "examples",
-      usage: "usage rules", history: "history notes", notes: "notes", editorial: "notes for editors", sources: "sources", experts: "experts", broader: "broader term", related: "related terms", codes: "codes", status: "status", replacedBy: "replacement", links: "links",
-      module: "module", groups: "groups" };
-    for (const [k, label] of Object.entries(names)) {
+    for (const f of TERM_FIELDS) {
+      const k = f.form;
       const all = (f) => (k in TEXT_FIELDS ? [norm(f[k]), norm(f.extra?.[k])] : k === "replacedBy" ? norm(replacements(f)) : norm(f[k]));
-      if (!same(all(before), all(after))) fields.push(label);
+      if (!same(all(before), all(after))) fields.push(changed(f));
     }
     return fields.join(", ");
     function norm(v) {

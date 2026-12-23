@@ -218,7 +218,7 @@ test("search-only names: a list per language, saved as skos:hiddenLabel, and che
   const said = (names) => V.check({ ...form, searchNames: { en: names } }).filter((p) => p.field === "searchNames").map((p) => `${p.level}: ${p.message}`);
   assert.deepEqual(said(["truk"]), []);
   assert.deepEqual(said(["truck"]), ['error: "truck" is its name already, so it is found anyway: remove it here.']);
-  assert.deepEqual(said(["Lorry"]), ['error: "Lorry" is a synonym already, so it is found anyway: remove it here.']);
+  assert.deepEqual(said(["Lorry"]), ['error: "Lorry" is another name already, so it is found anyway: remove it here.']);
   assert.deepEqual(said(["van"]), ['warning: "van" is the name of Van: a search would offer both terms.']);
   assert.deepEqual(V.newForm("fleet").searchNames, {});
 });
@@ -281,7 +281,7 @@ test("several names, definitions or scope notes in a language: all on the form, 
   // Each says what to do, at its own box; a second name is an error (SKOS), the rest warnings.
   const said = V.check(form, "picking").filter((p) => p.field.startsWith("extra-")).map((p) => [p.level, p.field, p.message, p.now]);
   assert.deepEqual(said, [
-    ["error", "extra-labels-en", "2 names in English: a term has one name per language. Keep one; the others can become synonyms.", true],
+    ["error", "extra-labels-en", "2 names in English: a term has one name per language. Keep one; the others can be other names.", true],
     ["warning", "extra-definitions-en", "2 definitions in English: this vocabulary has one per language. Join them into one, or delete the one that's wrong.", true],
     ["warning", "extra-scopeNotes-en", "2 scope notes in English: this vocabulary has one per language. Join them into one, or delete the one that's wrong.", true]]);
   // Changing the field changes only that text; joining (as the form's Join does) leaves one.

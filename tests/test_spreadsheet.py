@@ -81,7 +81,7 @@ def test_changed_cells_change_only_those_fields_and_new_rows_become_terms(config
     plan = plan_import(project, tbl, "fleet")
     assert plan.problems == []
     assert [c.sentence() for c in plan.changes] == [
-        "Driver: name (nl) changed", "Truck: synonyms, definition changed",
+        "Driver: name (nl) changed", "Truck: other names, definition changed",
         "Van: broader term, status, replacement changed", "New term: Small truck (small-truck)"]
     assert plan.message() == "Import a spreadsheet: change 3 terms and add 1 term"
     apply_import(plan)
@@ -502,7 +502,7 @@ def test_a_rename_in_a_sheet_says_that_the_old_name_goes(config):
     goes = "Truck: name changed. The name \"Truck\" goes; to keep it as another name, add it to 'synonyms'"
     tables, expected = [], []
     for label, synonyms, sentence in [("Heavy truck", None, goes), ("TRUCK", None, "Truck: name changed"),
-                                      ("Heavy truck", "lorry; Truck", "Truck: name, synonyms changed")]:
+                                      ("Heavy truck", "lorry; Truck", "Truck: name, other names changed")]:
         tbl = table(export(project, ["fleet"]))
         cell(tbl, "truck", "label", label)
         if synonyms:
