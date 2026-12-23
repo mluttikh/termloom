@@ -172,7 +172,7 @@ every term or every file.
 `termloom build` has a budget too: under 30 seconds after one term changed, at 20,000 terms. Two
 things make that possible. `project.ParseCache` keeps what each file parsed into, by the hash of its
 text, in `.termloom/cache/parsed.json` (JSON, not pickle: a cache that came with a cloned repository
-must not be able to run code). And `SiteBuilder` keeps a record of the build (`build.json`): each file's
+must not be able to run code). And `site_cache.py` keeps a record of the build (`build.json`): each file's
 hash and last commit, the entities each file is about and mentions, and each page's dependencies
 (`deps`, the entities it shows, from `sitepages.js`). The next build makes again only the pages
 `affected` gives; everything else (module pages, search, downloads, API) is made whole. When something
@@ -214,6 +214,11 @@ it. From the bottom:
 layer, move what both need down, or pass it in as an argument. A file name is used once, so these pages and the comments in
 the code name a module by its file alone: `site.py` is `publishing/site.py`. The editor's JavaScript is in `editor/`, the
 website's templates and a new project's files in `templates/`.
+
+The website is made by `SiteBuilder.build` in `site.py`, a list of named steps. What a page shows about a term, class or
+group is worked out in `site_views.py`, which writes nothing: `termloom mcp`, the digest and Obsidian's cards use it too. The
+files next to the pages (map, network, search, downloads, `api/`) are in `site_files.py`, and `site_cache.py` says which pages
+to make again.
 
 Each command of `termloom` has two functions next to each other in `apps/commands/`, in the file of its subject:
 `options_validate` adds its options and help, and `cmd_validate` does it. `COMMANDS` in `cli.py` lists them in the order of
@@ -361,7 +366,7 @@ takes about 370 ms at 20,000 terms and happens once per set of changed files; th
 `networkLayout` is ForceAtlas2 with a Barnes–Hut quadtree, started from a circle of modules with a seeded
 random generator, so a build gives the same picture every time; `networkColours` colours it.
 `editor/networkview.js` draws it with WebGL (one draw call for the links, one for the dots) and names on a
-2D canvas. `site.py` `write_network_data` runs it with the map's data, when `site.network` is on.
+2D canvas. `site_files.py` `write_network_data` runs it with the map's data, when `site.network` is on.
 `tests/js/network.test.mjs` tests it; its budget in `tests/js/perf.test.mjs` is 4 s at 20,000 terms
 (about 2.4 s).
 
@@ -390,7 +395,7 @@ on both. `tests/js/testcards.test.mjs` and `consequences.test.mjs` test them; th
 A saved view (`views/<name>.json`) is a table filter, a picture (`connections`) or a map (`map`):
 `facets.js` `viewText` and `readView` write and read them, `views.py` checks them (its `RELATIONS` and
 `COLOURS` are lens.js's and map.js's; `tests/test_views.py` compares them). The website draws the pictures
-with `sitepages.js` `pictureFiles` (`site.py` `write_picture_views`, with the map's data: a changed view
+with `sitepages.js` `pictureFiles` (`site_files.py` `write_picture_views`, with the map's data: a changed view
 changes the build's fingerprint, so it builds everything). `lens.js` `lensSvgFile` is the SVG file, with
 a copy of the website's Lens styles (`tests/js/views.test.mjs` checks it is the same), and `lensMermaid`
 the Mermaid text.

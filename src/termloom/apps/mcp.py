@@ -76,14 +76,14 @@ class Vocabulary:
     config: Config
     site: str = ""  # the website's address, ending in /, or ""
     pages: Any = None  # the engine (editor/sitepages.js) with the project loaded
-    items: dict = field(default_factory=dict)  # key -> view (site.py), as the website builds its pages
+    items: dict = field(default_factory=dict)  # key -> view (site_views.py), as the website builds its pages
     graph: Any = None  # the project's triples (rdflib), for the checks of validate_sparql
     modules: list[dict] = field(default_factory=list)
     manifests: list[tuple[Any, dict]] = field(default_factory=list)  # (DataSource, manifest)
     prefixes: dict = field(default_factory=dict)  # the project's, as its files declare them
     packs: dict = field(default_factory=dict)  # (module, statuses, size) -> [Pack]: made once per version
     guidance: dict = field(default_factory=dict)  # module id -> its guidance (guidance.py)
-    groups: list = field(default_factory=list)  # each group of terms as api/groups.json has it (site.group_record)
+    groups: list = field(default_factory=list)  # each group of terms as api/groups.json has it (SiteViews.group_record)
     articles: int = 0  # how many articles the project has
     article_site: Any = None  # article_site.ArticleSite, when it has some
     stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
@@ -94,31 +94,25 @@ class Vocabulary:
         from ..files.project import load_project
         from ..model.data import pinned
         from ..model.guidance import section, text_of
-        from ..publishing.site import SiteBuilder
+        from ..publishing.site_views import SiteViews
 
         project = load_project(config, cache=Path(config.root) / CACHE_DIR / "parsed.json")  # as termloom build
-        sb = SiteBuilder(project, Path(config.root) / "dist" / "site")  # nothing is written: only its views
+        site = SiteViews(project)
         if config.articles_path and (Path(config.root) / config.articles_path).is_dir():
-            from ..files.history import project_history
-            from ..publishing.article_site import ArticleSite
-
-            # The articles, and what Git says may be out of date in them, as the build has them.
-            sb.history = project_history(config.root, [m.path.strip("/") for m in config.modules] + [config.articles_path])
-            sb.articles = ArticleSite(sb)
-            sb.articles.load_history(sb.history)
-        views = {c: sb.view(c) for c in sb.concepts}
-        onto = {s: sb.onto_view(s) for s in sb.classes + sb.properties + sb.individuals}
+            site.read_articles()
+        views = {c: site.view(c) for c in site.concepts}
+        onto = {s: site.onto_view(s) for s in site.classes + site.properties + site.individuals}
         out = cls(config=config, site=public_url(config) if config.site_url or config.github.enabled else "",
-                  articles=len(sb.articles.articles), article_site=sb.articles or None)
+                  articles=len(site.articles.articles), article_site=site.articles or None)
         out.items = {str(k): v for k, v in {**views, **onto}.items()}
-        out.groups = [sb.group_record(x) for x in sb.groups]
+        out.groups = [site.group_record(x) for x in site.groups]
         out.graph = project.data
         out.prefixes = dict(project.prefixes)
         from ..model import engine
 
         own = engine.Module("sitepages")  # not the shared one: a build in this process loads its own project
         out.stack.callback(own.close)
-        out.pages = out.stack.enter_context(sb.pages_engine({**views, **onto}, module=own))
+        out.pages = out.stack.enter_context(site.pages_engine({**views, **onto}, module=own))
         for m in config.modules:
             count = {"terms": 0, "classes": 0, "properties": 0, "individuals": 0}
             for v in out.items.values():

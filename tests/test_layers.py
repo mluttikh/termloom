@@ -5,6 +5,7 @@ one below it. When a new import points up, move what both modules need into the 
 import ast
 import importlib
 import re
+from pathlib import Path
 
 from termloom import PACKAGE
 
@@ -60,7 +61,7 @@ def test_every_way_to_write_an_import_counts():
 
 def test_python_in_the_workflows_imports_what_exists():
     """The install check runs a line of Python that no other test runs."""
-    workflows = [*(PACKAGE.parents[1] / ".github/workflows").glob("*.yml"), *(PACKAGE / "templates/project/_github/workflows").glob("*.yml")]
+    workflows = [*(Path(__file__).parents[1] / ".github/workflows").glob("*.yml"), *(PACKAGE / "templates/project/_github/workflows").glob("*.yml")]
     lines = [m for f in workflows for m in re.findall(r"from (termloom[\w.]*) import (\w+)", f.read_text(encoding="utf-8"))]
     assert lines
     for module, name in lines:

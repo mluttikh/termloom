@@ -160,7 +160,8 @@ def test_render_without_modules():
 def test_the_website_shows_it(config, tmp_path):
     from urllib.parse import unquote
 
-    from termloom.publishing.site import SiteBuilder, badge
+    from termloom.publishing.site import SiteBuilder
+    from termloom.publishing.site_html import badge
 
     out = tmp_path / "site"
     SiteBuilder(load_project(config), out).build()

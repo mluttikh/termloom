@@ -42,7 +42,7 @@ from ..model.codes import code_systems, codes_of
 from ..model.ontology import CONCEPT_LINK, _members, is_class, module_of, property_kind, types_of
 
 if TYPE_CHECKING:
-    from .site import SiteBuilder
+    from .site_views import SiteViews
 
 FORMAT = "ontology-digest/1"
 
@@ -112,17 +112,17 @@ def _iris(nodes) -> list[str]:
     return sorted({str(n) for n in nodes if isinstance(n, URIRef)})
 
 
-def make(sb: SiteBuilder) -> dict:
-    """The digest of the project a SiteBuilder is building."""
-    g, cfg = sb.g, sb.cfg
+def make(views: SiteViews) -> dict:
+    """The digest of a project, with the pages its website has."""
+    g, cfg = views.g, views.cfg
     entities = []
 
     def common(s, kind: str, page: str, names: dict, definition: dict) -> dict:
         e: dict = {"iri": str(s), "kind": kind}
-        module = sb.module_of(s) if kind == "term" else module_of(cfg, g, s)
+        module = views.module_of(s) if kind == "term" else module_of(cfg, g, s)
         if module:
             e["module"] = module.id
-        e["name"] = names or {cfg.default_language: sb.p.label(s) if kind == "term" else sb.onto_label(s)}
+        e["name"] = names or {cfg.default_language: views.p.label(s) if kind == "term" else views.onto_label(s)}
         if definition:
             e["definition"] = definition
         status = status_of(g, s)
@@ -155,12 +155,12 @@ def make(sb: SiteBuilder) -> dict:
         return e
 
     models = {}  # term -> the classes that model it
-    for c in sb.classes:
+    for c in views.classes:
         for t in g.objects(c, CONCEPT_LINK):
             models.setdefault(t, set()).add(c)
 
-    for c in sb.concepts:
-        e = common(c, "term", f"c/{sb.slugs[c]}.html", _texts(g, c, SKOS.prefLabel), _texts(g, c, SKOS.definition))
+    for c in views.concepts:
+        e = common(c, "term", f"c/{views.slugs[c]}.html", _texts(g, c, SKOS.prefLabel), _texts(g, c, SKOS.definition))
         for prop, key in ((SKOS.altLabel, "otherNames"), (SKOS.hiddenLabel, "searchNames")):
             names: dict[str, list[str]] = {}
             for o in g.objects(c, prop):
@@ -181,9 +181,9 @@ def make(sb: SiteBuilder) -> dict:
             e["classes"] = _iris(models[c])
         entities.append(e)
 
-    for s in [*sb.classes, *sb.properties]:
+    for s in [*views.classes, *views.properties]:
         kind = "class" if is_class(g, s) else property_kind(g, s)
-        e = common(s, kind, f"o/{sb.onto_slugs[s]}.html", _texts(g, s, RDFS.label, SKOS.prefLabel),
+        e = common(s, kind, f"o/{views.onto_slugs[s]}.html", _texts(g, s, RDFS.label, SKOS.prefLabel),
                    _texts(g, s, SKOS.definition, RDFS.comment))
         if kind == "class":
             supers = _iris(o for o in g.objects(s, RDFS.subClassOf) if o != OWL.Thing)
@@ -208,19 +208,19 @@ def make(sb: SiteBuilder) -> dict:
                 e["terms"] = terms
         entities.append(e)
 
-    for i in sb.individuals:
-        e = common(i, "individual", f"i/{sb.ind_slugs[i]}.html", _texts(g, i, RDFS.label, SKOS.prefLabel),
+    for i in views.individuals:
+        e = common(i, "individual", f"i/{views.ind_slugs[i]}.html", _texts(g, i, RDFS.label, SKOS.prefLabel),
                    _texts(g, i, SKOS.definition, RDFS.comment))
         types = _iris(types_of(g, i))
         if types:
             e["types"] = types
         entities.append(e)
 
-    entities += _outside(sb, entities)
+    entities += _outside(views, entities)
     site = cfg.site_url.rstrip("/") + "/" if cfg.site_url else None
     ontology = {"title": cfg.title, "version": cfg.version or None, "site": site,
                 "languages": list(cfg.languages), "defaultLanguage": cfg.default_language,
-                "prefixes": {k: str(v) for k, v in sorted(sb.p.prefixes.items())},
+                "prefixes": {k: str(v) for k, v in sorted(views.p.prefixes.items())},
                 "modules": [{"id": m.id, "title": m.title, "iri": cfg.scheme_iri(m.id)} for m in cfg.modules]}
     if cfg.description:
         ontology["description"] = cfg.description
@@ -229,17 +229,17 @@ def make(sb: SiteBuilder) -> dict:
         ontology["codeSystems"] = [{"iri": x.iri, "name": x.labels, **({"definition": x.definition} if x.definition else {}),
                                     **({"module": x.module} if x.module else {})} for x in systems]
     out = {"format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
-    if sb.groups:  # since 0.8: a reader that doesn't know groups skips them
-        out["groups"] = [sb.group_record(x, full=False) for x in sb.groups]
+    if views.groups:  # since 0.8: a reader that doesn't know groups skips them
+        out["groups"] = [views.group_record(x, full=False) for x in views.groups]
     return out
 
 
-def _outside(sb: SiteBuilder, own: list[dict]) -> list[dict]:
+def _outside(views: SiteViews, own: list[dict]) -> list[dict]:
     """The entities from outside the vocabulary: the standard properties, and what its own entities refer to in
     the external ontologies."""
     from ..files.external import KINDS
 
-    ext, cfg = sb.p.external, sb.cfg
+    ext, cfg = views.p.external, views.cfg
     mine = {e["iri"] for e in own}
     lang = cfg.default_language
     out: dict[str, dict] = {}
@@ -260,7 +260,7 @@ def _outside(sb: SiteBuilder, own: list[dict]) -> list[dict]:
             continue
         kind = "term" if kinds[0] == "concept" else kinds[0]
         e = {"iri": iri, "kind": kind, "external": source.prefix,
-             "name": _texts(ext, node, SKOS.prefLabel, RDFS.label) or {lang: sb.p.curie(node)}}
+             "name": _texts(ext, node, SKOS.prefLabel, RDFS.label) or {lang: views.p.curie(node)}}
         definition = _texts(ext, node, SKOS.definition, RDFS.comment)
         if definition:
             e["definition"] = definition
@@ -290,7 +290,7 @@ def dumps(digest: dict) -> str:
     return out + "}\n"
 
 
-def write(sb: SiteBuilder, path: Path) -> Path:
+def write(views: SiteViews, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dumps(make(sb)), encoding="utf-8")
+    path.write_text(dumps(make(views)), encoding="utf-8")
     return path

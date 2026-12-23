@@ -50,7 +50,7 @@ def _build(args):
     if getattr(args, "preview_base", None):
         from ...changes.diff import compute_changes
         from ...files.project import load_project_at_revision
-        from ...publishing.site import Preview
+        from ...publishing.preview import Preview
 
         try:
             base = load_project_at_revision(cfg, args.preview_base)

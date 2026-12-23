@@ -58,7 +58,7 @@ KATEX_ASSETS = {
 KATEX_DIR = ROOT / "src" / "termloom" / "templates" / "site" / "katex"
 
 # The icons: a few of Lucide's, for recognition beside words (never alone). The editor and the website's
-# pages (site.py reads the same file) draw them inline, so they work in a page opened from a file too. To add
+# pages (site_html.py reads the same file) draw them inline, so they work in a page opened from a file too. To add
 # one, add its name (https://lucide.dev/icons) and run the script; the package is checked as a whole.
 ICONS = {
     "package": "lucide-static", "version": "1.94.0",
@@ -172,7 +172,7 @@ def download(lib: dict) -> tuple[str, str]:
 
 
 def icons_text(icons: dict[str, str], licence: str) -> str:
-    """editor/icons.js: the icons' inner SVG by name (one line of JSON, which site.py reads too) and the function
+    """editor/icons.js: the icons' inner SVG by name (one line of JSON, which site_html.py reads too) and the function
     that draws one."""
     a = ICONS
     notice = "\n".join(("// " + line).rstrip() for line in licence.strip().splitlines())
@@ -181,7 +181,7 @@ def icons_text(icons: dict[str, str], licence: str) -> str:
         f"// Written by scripts/vendor_js.py: don't edit. Its licence:\n//\n{notice}\n\n"
         f"export const ICONS = {json.dumps(icons, sort_keys=True, separators=(',', ':'))};\n\n"
         "/** An icon as SVG markup, the size of the text around it. It goes beside words, which name the control,\n"
-        " *  so screen readers skip it. site.py draws the same markup for the website's templates. */\n"
+        " *  so screen readers skip it. site_html.py draws the same markup for the website's templates. */\n"
         "export function iconSvg(name, cls = \"icon\") {\n"
         "  if (!(name in ICONS)) throw new Error(`No icon called ${name}: add it in scripts/vendor_js.py`);\n"
         f"  return `{ICON_SVG.replace('{cls}', '${cls}').replace('{body}', '${ICONS[name]}')}`;\n"

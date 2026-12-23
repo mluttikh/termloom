@@ -8,7 +8,7 @@ from pathlib import Path
 
 from editor_source import screens
 
-from termloom.publishing.site import STATUS_ICONS, _icons, icon
+from termloom.publishing.site_html import STATUS_ICONS, icon, icons
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / "src" / "termloom" / "editor"
@@ -27,7 +27,7 @@ def asked_for() -> set[str]:
 
 
 def test_every_icon_asked_for_is_there_and_every_one_there_is_used():
-    assert asked_for() == set(_icons())
+    assert asked_for() == set(icons())
 
 
 def test_the_website_draws_an_icon_as_the_editor_does():

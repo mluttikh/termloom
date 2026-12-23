@@ -292,17 +292,14 @@ DIGEST_SCHEMA = ROOT / "src/termloom/schemas/ontology-digest-1.schema.json"
 def digest() -> str:
     """The ontology digest's reference: its fields from the JSON Schema, and a few entities of the example's."""
     import json
-    import tempfile
 
     from termloom.files.config import load_config
     from termloom.files.project import load_project
     from termloom.publishing.digest import make
-    from termloom.publishing.site import SiteBuilder
+    from termloom.publishing.site_views import SiteViews
 
     schema = json.loads(DIGEST_SCHEMA.read_text(encoding="utf-8"))
-    with tempfile.TemporaryDirectory() as tmp:
-        sb = SiteBuilder(load_project(load_config(ROOT / "examples/acme-logistics")), Path(tmp))
-        example = make(sb)
+    example = make(SiteViews(load_project(load_config(ROOT / "examples/acme-logistics"))))
 
     def rows(props: dict, required: list[str]) -> list[str]:
         out = ["| Field | Required | Meaning |", "| --- | --- | --- |"]

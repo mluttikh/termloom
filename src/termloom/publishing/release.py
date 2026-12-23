@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import re
 import subprocess
-import tempfile
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -217,12 +216,12 @@ def write_files(project: LoadedProject, out: Path) -> list[Path]:
     """The release files: <prefix>-<version>.ttl, .jsonld, .csv, -shapes.ttl (if there are SHACL rules) and
     -digest.json (the ontology digest, for tools that bind data to it: see digest.py)."""
     from .digest import write as write_digest
-    from .site import SiteBuilder
+    from .site_files import write_downloads
+    from .site_views import SiteViews
 
     cfg = project.config
     name = f"{cfg.prefix}-{cfg.version}" if cfg.version else cfg.prefix
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        builder = SiteBuilder(project, Path(tmp))
-        files = [out / f["name"] for f in builder.write_downloads(out, name)]
-    return [*files, write_digest(builder, out / f"{name}-digest.json")]
+    views = SiteViews(project)
+    files = [out / f["name"] for f in write_downloads(views, out, name)]
+    return [*files, write_digest(views, out / f"{name}-digest.json")]

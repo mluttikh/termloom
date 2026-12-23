@@ -9,7 +9,8 @@ from pathlib import Path
 from termloom.changes.authoring import add_module_to_config
 from termloom.files.config import load_config
 from termloom.files.project import load_project
-from termloom.publishing.site import SiteBuilder, nav_current
+from termloom.publishing.site import SiteBuilder
+from termloom.publishing.site_html import nav_current
 
 
 def current(page: str) -> list[str]:

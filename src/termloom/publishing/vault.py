@@ -121,11 +121,11 @@ def make_vault(config: Config, project: LoadedProject) -> VaultResult:
     from ..files.config import public_url
 
     if config.site_url or config.github.enabled:
-        from .site import SiteBuilder
+        from .site_views import SiteViews
 
         site = public_url(config)
-        sb = SiteBuilder(project, config.root / "dist" / "site")  # only its addresses: nothing is written
-        pages = {c: f"{site}c/{sb.slugs[c]}.html" for c in terms if c in sb.slugs}
+        slugs = SiteViews(project).slugs
+        pages = {c: f"{site}c/{slugs[c]}.html" for c in terms if c in slugs}
     keep = set()
     for c in terms:
         path = cards / f"{ids[c]}.md"

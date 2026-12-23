@@ -14,7 +14,7 @@ function load(name) {
     files.set(name, new Promise((resolve, reject) => {
       waiting.set(name, resolve);
       const s = document.createElement("script");
-      s.src = `${root}search/${name}.js?v=${document.body.dataset.v || ""}`; // ?v=: see code_version in site.py
+      s.src = `${root}search/${name}.js?v=${document.body.dataset.v || ""}`; // ?v=: see code_version in site_html.py
       s.onload = () => s.remove();
       s.onerror = () => { s.remove(); files.delete(name); waiting.delete(name); reject(new Error(`The search index has no ${name}`)); };
       document.head.append(s);

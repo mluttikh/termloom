@@ -5,6 +5,7 @@ the vocabulary is. The pages that aren't about one entity (modules, search, map,
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..files.config import CONFIG_FILE, Config
@@ -13,6 +14,30 @@ EXTS = ("html", "json", "ttl", "jsonld", "md")  # an entity's page, and the same
 WEBSITE = "../../"  # from a preview's folder to the website's
 TEXTS = {".html", ".js", ".json", ".md", ".txt", ".svg"}
 _PATH = r"([a-z]/[\w%~.-]+\.(?:html|jsonld|json|ttl|md))"
+
+
+@dataclass
+class Preview:
+    """A site built for a proposed change (pull request) instead of the official version."""
+
+    number: str  # pull-request number, or "" for a local preview
+    items: list  # diff.SubjectChange
+    official_url: str = ""  # address of the official site
+    discussion_url: str = ""  # where to comment on the proposal
+    before: dict = field(default_factory=dict)  # changed files as they were: {path: text, or None if new}
+    articles: list = field(default_factory=list)  # the paths of the articles it adds, changes or deletes
+    changed: list | None = field(default_factory=list)  # every file of the project it changes; None: not known
+    articles_before: dict = field(default_factory=dict)  # those articles as they were: {path: text}
+    partial: bool = False  # only the pages it affects, with links to the website for the rest (preview.py)
+    own_mermaid: bool = False  # the project's own Mermaid file (articles.mermaid) is as in the official version
+
+    @property
+    def by_subject(self) -> dict:
+        return {str(i.subject): i for i in self.items if i.subject}
+
+    @property
+    def title(self) -> str:
+        return f"proposal #{self.number}" if self.number else "proposed changes"
 
 
 def every_page_because(config: Config, changed: list[str]) -> str:
@@ -39,7 +64,7 @@ def every_page_because(config: Config, changed: list[str]) -> str:
 
 
 def affected(site, state: dict, deps: dict, items: dict) -> set:
-    """The entities (of `items`) whose page the proposal may change, as SiteBuilder.affected says it for a build on
+    """The entities (of `items`) whose page the proposal may change, as site_cache.affected says it for a build on
     the last one: here the last build is the version the proposal changes, of which only its files are known."""
     from rdflib import Graph, URIRef
 
@@ -68,7 +93,9 @@ def affected(site, state: dict, deps: dict, items: dict) -> set:
     for path in preview.changed or []:
         if path.startswith(PROV_DIR + "/"):
             old["files"][str(Path(path).relative_to(PROV_DIR).with_suffix(".ttl").as_posix())] = "before"
-    return site.affected(old, new, items)
+    from .site_cache import affected as affected_since
+
+    return affected_since(site, old, new, items)
 
 
 def trim(out: Path, urls: list[str], address: str) -> int:

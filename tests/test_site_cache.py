@@ -6,7 +6,8 @@ import re
 from termloom.files.config import load_config
 from termloom.files.project import load_project
 from termloom.publishing.editor_site import EDITOR_DIR, versioned
-from termloom.publishing.site import SiteBuilder, code_version
+from termloom.publishing.site import SiteBuilder
+from termloom.publishing.site_html import code_version
 
 
 def test_pages_ask_for_this_builds_code(config, tmp_path):

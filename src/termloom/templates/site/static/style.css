@@ -85,7 +85,7 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 .ed-dialog, .fb-dialog, .ed-palette, .ed-panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow-dialog); }
 :is(.ed-dialog, .fb-dialog, .ed-palette)::backdrop { background: var(--backdrop); }
 
-/* Icons (icon() in ui.js and site.py): beside words, the size of the text, in its colour. */
+/* Icons (icon() in ui.js and site_html.py): beside words, the size of the text, in its colour. */
 .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; margin-inline-end: .4em; }
 .icon.icon-end { margin-inline: .3em 0; }
 .badge .icon { width: 1em; height: 1em; vertical-align: -0.125em; margin-inline-end: .25em; }
