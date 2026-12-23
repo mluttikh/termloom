@@ -16,6 +16,7 @@ after it, it has to be approved again.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
@@ -298,10 +299,17 @@ def set_label(api, number: int | str, level: str) -> None:
 
 # -- CODEOWNERS -----------------------------------------------------------------------------------------
 
-def codeowners(config: Config) -> str:
+WRITTEN = "# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again."
+# Lines another tool keeps between two marks, as varda does for a data model in the same repository:
+#   # varda:begin data/mart … # varda:end data/mart
+OTHERS = re.compile(r"^# (\S+):begin\b(.*)\n(?:.*\n)*?# \1:end\b\2$", re.MULTILINE)
+
+
+def codeowners(config: Config, current: str = "") -> str:
     """.github/CODEOWNERS: each module's folder, questions file and articles folder, owned by its steward; the
-    settings, SHACL rules and .github, by the maintainers (review.escalate_to), or else by every steward."""
-    lines = ["# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again.",
+    settings, SHACL rules and .github, by the maintainers (review.escalate_to), or else by every steward. What
+    another tool keeps between its marks in the `current` text stays, after these lines."""
+    lines = [WRITTEN,
              "# GitHub asks a module's steward to review a pull request that touches the module. Which changes",
              "# need the steward's approval (major ones) is the 'Steward approval' check's (termloom route).", ""]
     stewards = list(dict.fromkeys(_at(m.steward) for m in config.modules if m.steward))
@@ -317,4 +325,5 @@ def codeowners(config: Config) -> str:
         lines.append(f"/questions/{m.id}.yaml {owner}")
         if config.articles_path and (config.root / config.articles_path).is_dir():  # only once there are articles
             lines.append(f"/{config.articles_path}/{m.id}/ {owner}")
-    return "\n".join(lines) + "\n"
+    blocks = [m[0] for m in OTHERS.finditer(current)]
+    return "\n\n".join(["\n".join(lines).rstrip("\n"), *blocks]) + "\n"

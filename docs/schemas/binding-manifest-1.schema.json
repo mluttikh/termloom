@@ -135,7 +135,7 @@
         },
         "model": {
           "type": "string",
-          "description": "Its name in the model (the LinkML class)."
+          "description": "Its name in the model."
         },
         "role": {
           "enum": [
@@ -170,7 +170,7 @@
         },
         "about": {
           "type": "array",
-          "description": "What it is about, short of being it: LinkML's graded mappings, each an IRI and how closely it matches.",
+          "description": "What it is about, short of being it: each an IRI and how closely it matches.",
           "items": {
             "type": "object",
             "required": [
@@ -235,7 +235,7 @@
         },
         "type": {
           "type": "string",
-          "description": "What it holds, as a LinkML type: string, integer, decimal, date and so on. A column of codes is a string."
+          "description": "What it holds: string, integer, decimal, date and so on. A column of codes is a string."
         },
         "required": {
           "type": "boolean",
@@ -267,7 +267,7 @@
         },
         "about": {
           "type": "array",
-          "description": "What it is about, short of being it: LinkML's graded mappings, each an IRI and how closely it matches.",
+          "description": "What it is about, short of being it: each an IRI and how closely it matches.",
           "items": {
             "type": "object",
             "required": [

@@ -3,6 +3,20 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Changed
+
+- The example's data mart is described in table files, which varda 0.5 reads, instead of LinkML. It pins release 1.0.0 of the
+  demo vocabulary. varda's binding manifest has not changed, so projects that read one have nothing to do.
+
+### Fixed
+
+- **`termloom codeowners` keeps the lines of other tools.** It removed the lines that `varda codeowners` had written for a data
+  model in the same repository, and `--check` failed while they were there. Lines between two marks, such as
+  `# varda:begin data/mart` and `# varda:end data/mart`, now stay. The editor's *New module…* and `termloom upgrade` keep
+  them too.
+
 ## 0.13.0 (2026-12-23)
 
 `termloom build` and `termloom serve` no longer delete a folder that holds something else than a website. In every earlier

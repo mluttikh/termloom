@@ -189,7 +189,8 @@ def _owners(cfg: Config, out: Plan) -> None:
     from ..changes.routing import CODEOWNERS, codeowners
 
     path = cfg.root / CODEOWNERS
-    text, want = _read(path), codeowners(cfg)
+    text = _read(path)
+    want = codeowners(cfg, text or "")
     if text and text != want and text.splitlines()[0] == want.splitlines()[0]:  # termloom wrote it
         out.changes.append(Change(CODEOWNERS, path, text, want, "owners"))
 
