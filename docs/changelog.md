@@ -3,7 +3,21 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.12.0 (2026-12-23)
+
+An accepted suggestion no longer deletes a second definition, and the record of AI text stays when another definition
+changes. If your terms can have more than one definition in a language, upgrade.
+
+When you rename a term in the editor, its old name now stays as another name, as it already did with a suggestion; clear a
+box if you don't want that. The same change now gives the same file, whether you make it in the editor's form, with *Find
+and replace*, a spreadsheet, a suggestion or an AI assistant. And each field has one name everywhere: some places said
+*synonym* where the form says *other name*.
+
+Importing a large spreadsheet is about nine times as fast.
+
+Upgrading from 0.11: change the default `termloom~=…` in `.github/workflows/*.yml` to `termloom~=0.12.0` (or set the
+repository variable `TERMLOOM_SPEC`). Nothing else has to change. In a new project, the issue form *Suggest a change to a
+term* says *Other names* instead of *Synonyms*; a project's own form keeps working as it is.
 
 ### Changed
 
@@ -27,19 +41,19 @@ when they do.
 
 ### Fixed
 
-- A rule for terms that needs a usage rule no longer asks for *an usage rule*.
-- The editor can read a Turtle file with a prefix named `a:`.
-- In a spreadsheet, a new name that was one of the other names is no longer both. The import takes it out of the other names,
-  unless the cell with the other names was changed too.
-- **A record of AI text is no longer lost when another definition changes.** When a term has several definitions and AI
-  text replaced one, the provenance records of the others in that language were removed too.
-- ***Find and replace* no longer adds the old name when only upper and lower case changed,** or when it was already a
-  search-only name.
 - **An accepted suggestion no longer deletes a second definition.** When a term has more than one definition in the main
   language, a new definition from an issue form, an AI draft or an AI assistant (`propose_change`) replaced all of them,
   and the pull request showed only one. It now replaces the one in the issue's *Current definition* field, or the first
   when there is none, and the pull request lists the definitions that stay. If that field matches none of them, termloom
   asks which one to replace and changes nothing.
+- **A record of AI text is no longer lost when another definition changes.** When a term has several definitions and AI
+  text replaced one, the provenance records of the others in that language were removed too.
+- ***Find and replace* no longer adds the old name when only upper and lower case changed,** or when it was already a
+  search-only name.
+- A rule for terms that needs a usage rule no longer asks for *an usage rule*.
+- The editor can read a Turtle file with a prefix named `a:`.
+- In a spreadsheet, a new name that was one of the other names is no longer both. The import takes it out of the other names,
+  unless the cell with the other names was changed too.
 
 ## 0.11.0 (2026-12-23)
 

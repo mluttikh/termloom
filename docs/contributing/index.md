@@ -472,6 +472,6 @@ The workflow checks that the tag matches the version and that the changelog has 
 builds, and publishes on PyPI once the environment `pypi` is approved. Then it makes the GitHub release.
 Its notes come from the changelog (`scripts/release_notes.py`): the paragraphs under the version's
 heading, the names of what it adds and changes, and links. So write a short summary under the heading;
-it is what people read on GitHub. To check the notes first: `python scripts/release_notes.py 0.11.0`. A project's
+it is what people read on GitHub. To check the notes first: `python scripts/release_notes.py 0.12.0`. A project's
 workflows install the minor release their templates came from (`termloom~=0.1.0` for projects made with
 0.1.x); `TERMLOOM_SPEC` overrides it.
