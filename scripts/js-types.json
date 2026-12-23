@@ -10,10 +10,7 @@
   "TS2554": 1
  },
  "app.js": {
-  "TS2322": 2,
-  "TS2339 kind": 2,
-  "TS2339 published": 2,
-  "TS2353": 2
+  "TS2322": 2
  },
  "articles.js": {
   "TS2339 heading": 5,
@@ -115,8 +112,7 @@
  },
  "paletteview.js": {
   "TS2339 focus": 2,
-  "TS2339 termloomTheme": 6,
-  "TS2353": 3
+  "TS2339 termloomTheme": 6
  },
  "patternsview.js": {
   "TS2365": 1
@@ -162,12 +158,11 @@
  },
  "termview.js": {
   "TS2339 dataset": 1,
-  "TS2339 module": 1,
   "TS2339 more": 1,
   "TS2339 open": 1,
   "TS2339 redraw": 1,
   "TS2339 refresh": 1,
-  "TS2353": 4
+  "TS2353": 3
  },
  "tree.js": {
   "TS2339 dataset": 1,
@@ -185,7 +180,7 @@
   "TS2339 focus": 2,
   "TS2339 label": 1,
   "TS2345": 2,
-  "TS2353": 2
+  "TS2353": 1
  },
  "writing.js": {
   "TS2322": 1,

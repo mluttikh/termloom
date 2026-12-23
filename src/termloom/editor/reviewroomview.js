@@ -5,12 +5,15 @@ import { articlesLeftOut, articlesReviewLines } from "./articleedit.js";
 import { articleChanges } from "./articleview.js";
 import { ConflictError } from "./backends.js";
 import { proposalEffects } from "./consequences.js";
+import { requests } from "./datause.js";
 import { Vocabulary } from "./model.js";
+import { pageCtx, pageHash, renderTree } from "./nav.js";
 import { Ontology } from "./ontology.js";
 import { entity, pageHtml } from "./page.js";
+import { busy, plural, renderMessage } from "./parts.js";
 import { aboutComment, changesKey, leaveOut, overlaps, proposalChanges, proposalSummary, reviewBody, threads,
   unreadable, wordDiff } from "./reviewroom.js";
-import { E } from "./shared.js";
+import { B, canWrite, dataUse, lastHash, module, O, S, snapshotFiles, testCards, V } from "./state.js";
 import { parse } from "./turtle.js";
 import { $, day, failed, h, plainError, toast } from "./ui.js";
 import { inboxChanged } from "./workspaceview.js";
@@ -18,22 +21,22 @@ import { inboxChanged } from "./workspaceview.js";
 // -- the Review room: a proposal's changes, accepted or left out one by one --------------------------
 
 function reviewUnavailable() {
-  E.renderMessage("Review room", E.B && E.B.kind === "local"
+  renderMessage("Review room", B && B.kind === "local"
     ? "The Review room reviews pull requests: open the editor on GitHub (the website's Edit link) to use it. Here, termloom diff lists what a branch changes."
     : "Sign in to review proposals.");
-  const asked = E.dataRequests();
+  const asked = dataRequests();
   if (asked) $("#ed-content").append(asked);
 }
 
 /** The open proposals, with the ones that change the same files. */
 export async function renderProposals() {
-  E.renderTree();
-  if (!E.B || !E.B.proposals) return reviewUnavailable();
-  const at = E.lastHash;
+  renderTree();
+  if (!B || !B.proposals) return reviewUnavailable();
+  const at = lastHash;
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposals…")));
   let list;
-  try { list = await E.B.proposals(); } catch (e) { if (E.lastHash === at) E.renderMessage("Review room", `The proposals couldn't be loaded. ${plainError(e)}`); return; }
-  if (E.lastHash !== at) return;
+  try { list = await B.proposals(); } catch (e) { if (lastHash === at) renderMessage("Review room", `The proposals couldn't be loaded. ${plainError(e)}`); return; }
+  if (lastHash !== at) return;
   const age = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
     h("h1", {}, "Review room"),
@@ -42,9 +45,9 @@ export async function renderProposals() {
       const same = list.filter((o) => o !== p && o.files.some((f) => p.files.includes(f)));
       return h("li", {},
         h("a", { href: `#review=${p.number}` }, h("strong", {}, p.title)),
-        h("small", { class: "muted" }, ` #${p.number} · @${p.author} · ${E.plural(age(p.created), "day")} old · ${E.plural(p.files.length, "file")}${p.draft ? " · draft" : ""}`),
+        h("small", { class: "muted" }, ` #${p.number} · @${p.author} · ${plural(age(p.created), "day")} old · ${plural(p.files.length, "file")}${p.draft ? " · draft" : ""}`),
         same.length ? h("small", { class: "ed-overlap" }, ` Changes the same files as ${same.map((o) => `#${o.number}`).join(", ")}`) : "");
-    })) : h("p", { class: "muted" }, "Nothing is waiting."), E.dataRequests() || ""));
+    })) : h("p", { class: "muted" }, "Nothing is waiting."), dataRequests() || ""));
 }
 
 const VIEWED_KEY = "termloom.editor.viewed";
@@ -60,12 +63,12 @@ function changeText(c) {
 
 /** The vocabulary as it would be with `after` (a proposal's files) on the published version. */
 function modelWith(after) {
-  const files = Object.fromEntries(E.snapshotFiles);
+  const files = Object.fromEntries(snapshotFiles);
   for (const [path, text] of Object.entries(after)) { if (text === null) delete files[path]; else files[path] = text; }
-  const V1 = new Vocabulary(E.V.s, files);
+  const V1 = new Vocabulary(V.s, files);
   const O1 = new Ontology(V1);
   if (O1.g) O1.g.forget();
-  O1.external = E.O.external;
+  O1.external = O.external;
   return { V: V1, O: O1 };
 }
 
@@ -76,39 +79,39 @@ function reviewQueue(list, n) {
     h("p", { class: "ed-review-queue-head" }, h("a", { href: "#review" }, "Review room"), h("span", { class: "muted small" }, ` · ${list.length} open`)),
     h("ul", {}, list.map((o) => h("li", {}, h("a", { href: `#review=${o.number}`, "aria-current": o.number === n ? "page" : null },
       h("span", { class: "ed-review-queue-title" }, o.title),
-      h("small", { class: "muted" }, `#${o.number} · @${o.author} · ${E.plural(age(o.created), "day")}${o.draft ? " · draft" : ""}`))))));
+      h("small", { class: "muted" }, `#${o.number} · @${o.author} · ${plural(age(o.created), "day")}${o.draft ? " · draft" : ""}`))))));
 }
 
 /** What the proposal changes, beside the rest of the published vocabulary. */
 function changesOf(p) {
   const files = new Map();
-  for (const [path, text] of E.snapshotFiles) {
+  for (const [path, text] of snapshotFiles) {
     if (path in p.before || path in p.after) continue;
-    const open = E.V.files.get(path); // parsed already, unless it was edited here since
+    const open = V.files.get(path); // parsed already, unless it was edited here since
     try { files.set(path, open?.text === text ? open : parse(text)); } catch { /* the checks say so */ }
   }
-  const names = Object.fromEntries([...(E.O.external || [])].map(([v, x]) => [v, x.label]));
-  return proposalChanges(p.before, p.after, { files, settings: E.S, names });
+  const names = Object.fromEntries([...(O.external || [])].map(([v, x]) => [v, x.label]));
+  return proposalChanges(p.before, p.after, { files, settings: S, names });
 }
 
 export async function renderReviewRoom(n) {
-  E.renderTree();
-  if (!E.B || !E.B.proposal) return reviewUnavailable();
-  const at = E.lastHash;
+  renderTree();
+  if (!B || !B.proposal) return reviewUnavailable();
+  const at = lastHash;
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "Review room"), h("p", { class: "muted", "aria-busy": "true" }, "Loading the proposal…")));
   let p, others;
-  try { [p, others] = await Promise.all([E.B.proposal(n), E.B.proposals()]); } catch (e) {
-    if (E.lastHash === at) E.renderMessage("Review room", `Proposal #${n} couldn't be loaded. ${plainError(e)}`);
+  try { [p, others] = await Promise.all([B.proposal(n), B.proposals()]); } catch (e) {
+    if (lastHash === at) renderMessage("Review room", `Proposal #${n} couldn't be loaded. ${plainError(e)}`);
     return;
   }
-  if (E.lastHash !== at) return;
+  if (lastHash !== at) return;
   const entities = changesOf(p), unread = unreadable(p.before, p.after);
   const partial = p.missing > 0 || unread.length > 0; // nobody approves what isn't shown
   const same = overlaps(entities, others.filter((o) => o.number !== n));
   const talk = threads(p.comments);
   const leftOut = new Set(), reasons = {};
   const articles = p.articles || [], articlesOut = new Set(), articleReasons = {}; // an article's change: accepted or left out
-  const link = (v, text) => (E.pageHash(v) ? h("a", { href: `#${E.pageHash(v)}&read` }, text) : text);
+  const link = (v, text) => (pageHash(v) ? h("a", { href: `#${pageHash(v)}&read` }, text) : text);
   const when = (iso) => (iso ? day(iso) : "");
   const comment = (c) => h("li", {}, h("small", { class: "muted" }, `@${c.author} · ${when(c.created)}`), h("p", { class: "ed-comment" }, c.text));
   const thread = (iri, name) => {
@@ -117,9 +120,9 @@ export async function renderReviewRoom(n) {
     const send = h("button", { class: "ed-btn", type: "button", onclick: async () => {
       const text = box.value.trim();
       if (!text) return box.focus();
-      E.busy(send, "Sending…");
+      busy(send, "Sending…");
       try {
-        const c = await E.B.comment(n, iri ? aboutComment(iri, name, text) : text);
+        const c = await B.comment(n, iri ? aboutComment(iri, name, text) : text);
         list.append(comment({ ...c, text }));
         box.value = "";
       } catch (e) { failed("The comment couldn't be sent", e); }
@@ -184,19 +187,19 @@ export async function renderReviewRoom(n) {
     row.append(h("span", { class: "ed-choice", role: "group", "aria-label": c.text }, keep, drop), reason);
     return row;
   };
-  const canPush = E.canWrite && p.sameRepo && p.open;
+  const canPush = canWrite && p.sameRepo && p.open;
   const all = entities.flatMap((e) => e.changes.filter((c) => !c.fixed));
   const taken = () => leftOut.size + articlesOut.size;
   const note = h("textarea", { rows: 2, "aria-label": "A note with your review", placeholder: "A note with your review (optional)" });
   async function finishWith(event, takeOut) {
     const chosen = all.filter((c) => leftOut.has(c.id));
-    const files = takeOut ? { ...leaveOut(p.before, p.after, chosen, { prefixes: E.S.prefixes || {}, languages: E.S.languages }),
+    const files = takeOut ? { ...leaveOut(p.before, p.after, chosen, { prefixes: S.prefixes || {}, languages: S.languages }),
       ...articlesLeftOut(articles, articlesOut, p.pictures || []) } : {};
     const body = [all.length || !articles.length ? reviewBody(entities, leftOut, reasons, { committed: takeOut }) : "",
       articlesReviewLines(articles, articlesOut, articleReasons, { committed: takeOut }).join("\n"), note.value.trim()].filter(Boolean).join("\n\n");
     for (const b of finish.querySelectorAll("button")) b.disabled = true;
     try {
-      await E.B.review(p, { event, body, files, message: `Leave out ${[chosen.length ? E.plural(chosen.length, "change") : "", articlesOut.size ? E.plural(articlesOut.size, "article change") : ""].filter(Boolean).join(" and ")} (review of #${n})` });
+      await B.review(p, { event, body, files, message: `Leave out ${[chosen.length ? plural(chosen.length, "change") : "", articlesOut.size ? plural(articlesOut.size, "article change") : ""].filter(Boolean).join(" and ")} (review of #${n})` });
       toast(event === "APPROVE" ? "Approved." : event === "REQUEST_CHANGES" ? "Changes asked for." : "Review added.");
       inboxChanged();
       renderReviewRoom(n);
@@ -209,13 +212,13 @@ export async function renderReviewRoom(n) {
   function drawFinish() {
     const k = taken();
     const total = all.length + articles.length;
-    counter.textContent = total ? `${E.plural(total - k, "change")} accepted${k ? `, ${k} left out` : ""}.` : "";
+    counter.textContent = total ? `${plural(total - k, "change")} accepted${k ? `, ${k} left out` : ""}.` : "";
     const btn = (text, primary, run, hint) => h("button", { class: `ed-btn${primary ? " primary" : ""}`, type: "button", title: hint || null, onclick: run }, text);
     const buttons = [];
     if (!p.open) buttons.push(h("p", { class: "muted" }, p.merged ? "This proposal was accepted." : "This proposal was closed."));
     else if (p.mine) {
       buttons.push(h("p", { class: "muted small" }, "This is your own proposal: someone else approves it."));
-      if (k && canPush) buttons.push(btn(`Take ${E.plural(k, "change")} out`, true, () => finishWith("COMMENT", true)));
+      if (k && canPush) buttons.push(btn(`Take ${plural(k, "change")} out`, true, () => finishWith("COMMENT", true)));
       buttons.push(btn("Comment only", !k, () => finishWith("COMMENT", false)));
     } else {
       if (partial) buttons.push(h("p", { class: "muted small" }, "You can't approve it here, as part of it isn't shown. ", h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Review it on GitHub"), "."));
@@ -228,7 +231,7 @@ export async function renderReviewRoom(n) {
   }
   const effects = h("div", { class: "ed-effects", hidden: true });
   // Where it stands, in words: what it proposes is published already, or it can't be merged as it is.
-  const published = Object.entries(p.after).length > 0 && Object.entries(p.after).every(([path, text]) => (E.snapshotFiles.get(path) ?? null) === text);
+  const published = Object.entries(p.after).length > 0 && Object.entries(p.after).every(([path, text]) => (snapshotFiles.get(path) ?? null) === text);
   const standing = !p.open ? null
     : published ? h("p", { class: "ed-review-state" }, h("strong", {}, "Already published. "), "What it proposes is in the published vocabulary now, so it can be closed.")
     : p.conflicted ? h("p", { class: "ed-review-state bad" }, h("strong", {}, "Conflicted. "), "Since it was proposed, the same lines changed in the published version. The author brings it up to date (on GitHub: Resolve conflicts) before it can be accepted.")
@@ -236,7 +239,7 @@ export async function renderReviewRoom(n) {
   // What this page can't show, so that nobody approves it unseen.
   const unseen = [
     p.missing ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
-      `GitHub gave only part of this proposal's files: ${E.plural(p.missing, "changed file")} ${p.missing === 1 ? "is" : "are"} missing below.`) : null,
+      `GitHub gave only part of this proposal's files: ${plural(p.missing, "changed file")} ${p.missing === 1 ? "is" : "are"} missing below.`) : null,
     unread.length ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
       `${unread.join(", ")} can't be read: the checks on the pull request say why.`) : null,
     p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
@@ -246,7 +249,7 @@ export async function renderReviewRoom(n) {
   const every = entities.flatMap((e) => e.changes), major = every.filter((c) => c.level === "major").length;
   // Each entity: Viewed, kept in this browser until its changes change; and its page as it would be.
   const viewed = (() => { try { return JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; } catch { return {}; } })();
-  const viewKey = (e) => `${E.S.github?.repo || ""}#${n}|${e.id}`;
+  const viewKey = (e) => `${S.github?.repo || ""}#${n}|${e.id}`;
   let afterModel = null;
   const previewOf = (e) => {
     if (e.kind === "removed" || !e.subject) return "";
@@ -257,7 +260,7 @@ export async function renderReviewRoom(n) {
       let d = null;
       try { d = afterModel.V.terms.has(e.subject) || afterModel.O.items.has(e.subject) ? entity(afterModel.V, afterModel.O, e.subject) : null; } catch { d = null; }
       if (!d) { box.textContent = "There is no page to show for it."; return; }
-      box.innerHTML = pageHtml(d, { ...E.pageCtx(), history: null, file: d.path, source: "", slots: { connections: "" } });
+      box.innerHTML = pageHtml(d, { ...pageCtx(), history: null, file: d.path, source: "", slots: { connections: "" } });
       box.querySelectorAll("details.expert, .feedback, .fb-panel, .crumbs").forEach((x) => x.remove());
     } }, h("summary", {}, "Preview as accepted"), h("p", { class: "muted small" }, "Its page with every change of this proposal accepted."), box);
   };
@@ -308,7 +311,7 @@ export async function renderReviewRoom(n) {
     p.body ? h("details", { class: "ed-review-body" }, h("summary", {}, "The proposal's description"), h("p", { class: "ed-comment" }, p.body)) : "",
     reviewed.length ? h("ul", { class: "ed-reviews" }, reviewed.map((r) => h("li", {}, h("strong", {}, `@${r.author}`), ` ${STATE[r.state] || r.state.toLowerCase()}`, r.created ? h("small", { class: "muted" }, ` · ${when(r.created)}`) : ""))) : "",
     effects,
-    h("h2", {}, entities.length ? `What it changes (${E.plural(entities.length, "entity")})`.replace("entitys", "entities") : "What it changes", viewedCount),
+    h("h2", {}, entities.length ? `What it changes (${plural(entities.length, "entity")})`.replace("entitys", "entities") : "What it changes", viewedCount),
     entities.length ? "" : h("p", { class: "muted" }, (p.articles || []).length ? "It changes no terms, classes or properties: only articles." : "It changes no vocabulary or ontology files."),
     ...entities.map(entitySection),
     ...(articleChanges(articles, articleReview) || []),
@@ -320,12 +323,12 @@ export async function renderReviewRoom(n) {
   drawFinish();
   // What it does: the test cards whose outcome changes, and the consequences (as on the pull request).
   setTimeout(() => {
-    if (E.lastHash !== at || !entities.length) return;
-    const project = Object.fromEntries(E.snapshotFiles);
+    if (lastHash !== at || !entities.length) return;
+    const project = Object.fromEntries(snapshotFiles);
     let found;
     try {
       found = proposalEffects({ before: { ...project, ...p.before }, after: { ...project, ...p.after },
-        testsBefore: E.testCards, testsAfter: E.testCards, subjects: [...new Set(entities.flatMap((e) => e.about))] });
+        testsBefore: testCards, testsAfter: testCards, subjects: [...new Set(entities.flatMap((e) => e.about))] });
     } catch { return; }
     const items = [
       ...found.tests.map((t) => ({ sign: t.outcome === "holds" ? "+" : "!", text: `Test: ${t.text} ${t.before ? `(${t.before} → ${t.outcome})` : `(${t.outcome})`}` })),
@@ -337,4 +340,18 @@ export async function renderReviewRoom(n) {
         h("span", { class: "ed-effect-mark", "aria-hidden": "true" }, c.sign), c.text))),
       items.length > 20 ? h("p", { class: "muted small" }, `And ${items.length - 20} more.`) : "");
   }, 0);
+}
+
+/** The terms data teams ask for (the `wanted` of their manifests), each with a button that starts the term. */
+function dataRequests() {
+  const asked = requests(dataUse);
+  if (!asked.length) return null;
+  const start = (r) => `new=${encodeURIComponent(module)}&name=${encodeURIComponent(r.name)}&definition=${encodeURIComponent(r.description)}`;
+  return h("section", { class: "ed-section ed-requests" },
+    h("h2", {}, "Requests from data"),
+    h("p", { class: "ed-sub" }, "Columns and tables the data teams want a term for. Their description says what the term should mean; once the term is in a release, they bind to it."),
+    h("ul", { class: "ed-proposals" }, asked.map((r) => h("li", {},
+      h("strong", {}, r.place), h("small", { class: "muted" }, ` · ${r.label}`),
+      r.description ? h("p", { class: "ed-comment" }, r.description) : null,
+      canWrite ? h("a", { class: "ed-btn", href: `#${start(r)}` }, "Start a term…") : null))));
 }

@@ -4,35 +4,36 @@
 // section of a term's page, and an article's changes in the Review room. The text is plain Markdown; the preview is
 // articles.js renderArticle, as on the website, so they can't differ.
 //
-// app.js calls setupArticles once with what it shares (the vocabulary, the backend, navigation), then the rest.
-// On this computer the snapshot has the articles' texts; on the website only their index, and a text is read when its
+// app.js calls setupArticles once, with the snapshot. On this computer the snapshot has the articles' texts; on the website only their index, and a text is read when its
 // article is opened (design D13).
 
-import { $, h, toast, notice, failed, darkTheme } from "./ui.js";
-import { blobSha, ConflictError, articleFile, isPicture } from "./backends.js";
-import { rank } from "./find.js";
-import { articlesHtml } from "./page.js";
-import { indexArticles, indexFrom, updateArticle, draftArticle, renderArticle, articlesFor, moduleOfArticle, pageOf,
-  resolveLink, svgProblem, curieOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, namesToDefine, nameKeys } from "./articles.js";
-import { TOOLS, applyTool, linkQuery, linkChoices, completeLink, pictureExtension, pictureTarget, composeArticle,
-  fieldsOf, articlePathFor, newArticleText, textDiff, relinkText } from "./articleedit.js";
+import { applyTool, articlePathFor, completeLink, composeArticle, fieldsOf, linkChoices, linkQuery, newArticleText,
+  pictureExtension, pictureTarget, relinkText, textDiff, TOOLS } from "./articleedit.js";
+import { articlesFor, curieOf, draftArticle, indexArticles, indexFrom, moduleOfArticle, nameKeys, namesToDefine,
+  pageOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, renderArticle, resolveLink, svgProblem,
+  updateArticle } from "./articles.js";
+import { articleFile, blobSha, ConflictError, isPicture } from "./backends.js";
 import { caretPoint } from "./caret.js";
+import { rank } from "./find.js";
+import { go, pageHash, renderTree } from "./nav.js";
+import { articlesHtml } from "./page.js";
+import { closeButton, dialog, moreMenu } from "./parts.js";
+import { refreshChanges } from "./saving.js";
+import { B, canWrite, changed, langName, moduleTitle, O, S, setState, V } from "./state.js";
+import { $, darkTheme, failed, h, MOD, notice, toast } from "./ui.js";
 
-let E = null; // what app.js shares: {S, V, O, B(), canWrite(), go, pageHash, changed(), refreshChanges, renderTree,
-// setEditor, dialog, closeButton, moreMenu, moduleTitle, MOD}
 const X = { on: false, index: null, texts: new Map(), stale: {}, blobs: new Map(), loading: new Map(), former: {} };
 const VIEW_KEY = "termloom.editor.articleView";
 const GUIDE = "https://mluttikh.github.io/termloom/guides/stewards/articles/";
 
 /** Called once, with the snapshot: the articles' index (and texts, on this computer). */
-export function setupArticles(env, snapshot) {
-  E = env;
+export function setupArticles(snapshot) {
   const a = snapshot.articles;
-  X.on = !!(E.S.articles && E.S.articles.path && a);
+  X.on = !!(S.articles && S.articles.path && a);
   if (!X.on) return;
   // Names a link may still use after a rename: those of the entities as the editor opened (a rename in this session),
   // and the ones Git knows (the build's, or on this computer loadStale's).
-  X.former = Object.fromEntries(Object.entries(nameKeys(E.V, E.O)).map(([n, key]) => [n, { key, until: "" }]));
+  X.former = Object.fromEntries(Object.entries(nameKeys(V, O)).map(([n, key]) => [n, { key, until: "" }]));
   Object.assign(X.former, a.former || {});
   if (a.texts) {
     for (const [p, t] of Object.entries(a.texts)) X.texts.set(p, t);
@@ -43,11 +44,11 @@ export function setupArticles(env, snapshot) {
 
 /** The index made again from the texts (on this computer, where the editor has them all). */
 function reindex(folder, assets) {
-  X.index = indexArticles(E.V, E.O, Object.fromEntries([...X.texts].map(([p, t]) => [p, { text: t }])), { folder, assets, former: X.former });
+  X.index = indexArticles(V, O, Object.fromEntries([...X.texts].map(([p, t]) => [p, { text: t }])), { folder, assets, former: X.former });
 }
 
 export const articlesOn = () => X.on;
-export const isArticleFile = (path) => X.on && articleFile(E.S, path);
+export const isArticleFile = (path) => X.on && articleFile(S, path);
 
 /** A changed file from the backend (overlay): an article's new text, or a picture there (text "") or gone (null). */
 export function overlayArticle(path, text) {
@@ -58,13 +59,12 @@ export function overlayArticle(path, text) {
     return;
   }
   if (text === null) X.texts.delete(path); else X.texts.set(path, text);
-  updateArticle(E.V, E.O, X.index, path, text);
+  updateArticle(V, O, X.index, path, text);
 }
 
 /** What may be out of date, from the backend when the snapshot doesn't have it (on this computer, from Git). */
 export function loadStale() {
   X.staleRead = (async () => {
-    const B = E.B();
     if (!X.on || !B || !B.stale || !X.index.articles.length) return;
     try {
       const found = await B.stale(); // {stale, former}, from Git
@@ -74,7 +74,7 @@ export function loadStale() {
         Object.assign(X.former, found.former);
         reindex(X.index.folder, X.index.assets);
       }
-      E.renderTree();
+      renderTree();
     } catch (e) { /* no Git: no marks */ }
   })();
   return X.staleRead;
@@ -84,12 +84,12 @@ export function loadStale() {
 export const staleKnown = () => X.staleRead || Promise.resolve();
 
 const byId = (id) => X.index.articles.find((a) => a.id === id);
-const siteRoot = () => E.S.siteUrl || "../"; // for links to the published website
+const siteRoot = () => S.siteUrl || "../"; // for links to the published website
 const BUILT = "../"; // the website this editor was built with (edit/ is in it): texts and pictures as published
-const moduleOf = (a) => moduleOfArticle(E.V, E.O, a);
-const entityName = (key) => (E.V.terms.has(key) ? E.V.label(key) : E.O.items.has(key) ? E.O.name(key)
-  : ((E.S.modules || []).find((m) => E.S.baseIri + m.id === key) || {}).title || key);
-const hashOf = (key) => { const x = E.pageHash(key); return x ? `#${x}` : null; };
+const moduleOf = (a) => moduleOfArticle(V, O, a);
+const entityName = (key) => (V.terms.has(key) ? V.label(key) : O.items.has(key) ? O.name(key)
+  : ((S.modules || []).find((m) => S.baseIri + m.id === key) || {}).title || key);
+const hashOf = (key) => { const x = pageHash(key); return x ? `#${x}` : null; };
 const articleHash = (id) => `#article=${encodeURIComponent(id)}`;
 const sorted = (list) => [...list].sort((x, y) => x.title.localeCompare(y.title) || (x.id < y.id ? -1 : 1));
 
@@ -98,7 +98,6 @@ async function textOf(a) {
   if (X.texts.has(a.path)) return X.texts.get(a.path);
   if (!X.loading.has(a.path)) {
     X.loading.set(a.path, (async () => {
-      const B = E.B();
       let text = null;
       if (B) { const f = await B.read(a.path); text = f ? f.text : null; }
       else {
@@ -119,10 +118,9 @@ async function textOf(a) {
  * picture changed in this session its bytes from GitHub (read once, then `redraw`), else the website's copy. */
 function assetHref(path, pending, redraw) {
   if (pending && pending.has(path)) return pending.get(path).url;
-  const B = E.B();
   if (B && B.rawUrl) return B.rawUrl(path);
   if (X.blobs.has(path)) return X.blobs.get(path);
-  if (B && E.changed().has(path)) {
+  if (B && changed.has(path)) {
     X.blobs.set(path, "");
     B.read(path).then((f) => {
       if (!f || !f.base64) return;
@@ -149,7 +147,7 @@ function needKatex() {
 let mermaidLoad = null;
 /** Draws the diagrams in `box` with Mermaid (loaded the first time, as the website's pages load it). */
 function drawDiagrams(box) {
-  const m = E.S.articles && E.S.articles.mermaid;
+  const m = S.articles && S.articles.mermaid;
   const nodes = [...box.querySelectorAll("pre.mermaid:not([data-processed])")];
   if (!m || !nodes.length) return;
   mermaidLoad ||= new Promise((resolve, reject) => {
@@ -186,16 +184,15 @@ function replaceText(area, text, start, end) {
 
 /** The sidebar's rows for a module's articles (and those of no module), or the search hits. */
 export function articleRows(module, query) {
-  const changed = E.changed();
   const row = (a) => ({ kind: "article", v: "article:" + a.id, id: a.id, title: a.title, stale: X.stale[a.id] || "", changed: changed.has(a.path), depth: 0 });
   const q = query.trim();
   if (q) {
     const hits = searchArticles(q, 200);
-    return hits.length ? hits.map((a) => ({ ...row(a), sub: E.moduleTitle(moduleOf(a)) })) : [{ note: "No articles found." }];
+    return hits.length ? hits.map((a) => ({ ...row(a), sub: moduleTitle(moduleOf(a)) })) : [{ note: "No articles found." }];
   }
   const mine = sorted(X.index.articles.filter((a) => moduleOf(a) === module));
   const general = sorted(X.index.articles.filter((a) => !moduleOf(a)));
-  const rows = mine.length ? mine.map(row) : [{ note: "No articles yet.", action: E.canWrite() ? { label: "Write the first", href: `#newarticle=${encodeURIComponent(module)}` } : null }];
+  const rows = mine.length ? mine.map(row) : [{ note: "No articles yet.", action: canWrite ? { label: "Write the first", href: `#newarticle=${encodeURIComponent(module)}` } : null }];
   if (general.length) rows.push({ head: "Not in a module" }, ...general.map(row));
   return rows;
 }
@@ -217,13 +214,12 @@ function searchArticles(q, limit) {
 /** For the palette (⌘K): articles whose title, other name or summary match. */
 export function articleHits(q) {
   if (!X.on || !q) return [];
-  return searchArticles(q, 3).map((a) => ({ title: a.title, sub: `article${moduleOf(a) ? ` · ${E.moduleTitle(moduleOf(a))}` : ""}`, run: () => E.go(`article=${encodeURIComponent(a.id)}`) }));
+  return searchArticles(q, 3).map((a) => ({ title: a.title, sub: `article${moduleOf(a) ? ` · ${moduleTitle(moduleOf(a))}` : ""}`, run: () => go(`article=${encodeURIComponent(a.id)}`) }));
 }
 
 /** The page of a module's articles (the Articles tab). */
 export function renderArticles(moduleId) {
-  E.renderTree();
-  const changed = E.changed();
+  renderTree();
   const onlyStale = /(?:^#|&)stale(?:&|$)/.test(location.hash);
   const mine = sorted(X.index.articles.filter((a) => moduleOf(a) === moduleId));
   const general = sorted(X.index.articles.filter((a) => !moduleOf(a)));
@@ -236,15 +232,15 @@ export function renderArticles(moduleId) {
     a.about.length ? h("p", { class: "small" }, "About ", ...a.about.flatMap((k, i) => [i ? ", " : "", hashOf(k) ? h("a", { href: hashOf(k) }, entityName(k)) : entityName(k)])) : null);
   const list = (xs) => h("ul", { class: "ed-article-list" }, xs.filter((a) => !onlyStale || X.stale[a.id]).map(item));
   $("#ed-content").replaceChildren(
-    h("p", { class: "ed-crumbs" }, h("a", { href: `#module=${encodeURIComponent(moduleId)}` }, E.moduleTitle(moduleId))),
+    h("p", { class: "ed-crumbs" }, h("a", { href: `#module=${encodeURIComponent(moduleId)}` }, moduleTitle(moduleId))),
     h("h1", {}, "Articles"),
     h("p", { class: "ed-sub" }, "Longer explanations of the terms, with pictures, formulas and diagrams. An article explains a definition and never replaces it. ",
       h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "How to write one")),
     h("div", { class: "ed-page-bar" },
-      E.canWrite() ? h("button", { class: "ed-btn primary", type: "button", onclick: () => newArticleDialog(moduleId) }, "+ New article") : null,
+      canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => newArticleDialog(moduleId) }, "+ New article") : null,
       stale.length ? h("a", { href: `#articles=${encodeURIComponent(moduleId)}${onlyStale ? "" : "&stale"}`, class: "small" },
         onlyStale ? "Show all" : `Show only the ${stale.length} that may be out of date`) : null),
-    mine.length ? list(mine) : h("p", { class: "muted" }, `No article is about a term of ${E.moduleTitle(moduleId)} yet.`),
+    mine.length ? list(mine) : h("p", { class: "muted" }, `No article is about a term of ${moduleTitle(moduleId)} yet.`),
     ...(general.length ? [h("h2", {}, "Not in a module"), h("p", { class: "muted small" }, "Articles whose main subject isn't a term of a module, such as a topic of their own."), list(general)] : []));
 }
 
@@ -265,7 +261,7 @@ export function articleTodo() {
 
 /** The page the cards open: the articles to check, and the names articles use that aren't terms. */
 export function renderArticleTodo() {
-  E.renderTree();
+  renderTree();
   const stale = sorted(X.index.articles.filter((a) => X.stale[a.id]));
   const names = namesToDefine(X.index);
   const byId = (id) => X.index.articles.find((a) => a.id === id);
@@ -284,43 +280,43 @@ export function renderArticleTodo() {
     ...(names.length ? [
       h("p", { class: "muted small" }, "Written as a [[link]] that leads nowhere, or in bold in more than one article. When the vocabulary needs the term, add it; when it has it under another name, add that name as a synonym or link the term in the article."),
       h("ul", { class: "ed-article-list" }, names.map((n) => {
-        const mod = moduleOf(byId(n.articles[0])) || E.S.modules[0]?.id || "";
+        const mod = moduleOf(byId(n.articles[0])) || S.modules[0]?.id || "";
         return h("li", {}, h("strong", {}, n.name), n.link ? h("span", { class: "ed-tag", title: "Written as a [[link]] that leads nowhere" }, "[[link]]") : null,
           h("p", { class: "small" }, `In ${n.articles.length === 1 ? "" : n.articles.length + " articles: "}`, ...articleLinks(n.articles)),
-          E.canWrite() && mod ? h("a", { class: "ed-btn small", href: `#new=${encodeURIComponent(mod)}&name=${encodeURIComponent(n.name)}` }, "Add as a term…") : null);
+          canWrite && mod ? h("a", { class: "ed-btn small", href: `#new=${encodeURIComponent(mod)}&name=${encodeURIComponent(n.name)}` }, "Add as a term…") : null);
       }))]
       : [h("p", { class: "muted" }, "None: the articles use the vocabulary's names.")]));
 }
 
 // -- a new article --------------------------------------------------------------------------------------------------
 
-const takenPaths = () => new Set([...X.index.articles.map((a) => a.path), ...E.changed().keys()]);
+const takenPaths = () => new Set([...X.index.articles.map((a) => a.path), ...changed.keys()]);
 
 /** "+ New article": its title, then the article screen. */
 export function newArticleDialog(moduleId, about = "") {
   const title = h("input", { class: "ed-input", placeholder: "Pallet sizes and loading metres", "aria-label": "Title" });
   const err = h("p", { class: "ed-error", role: "alert" });
-  E.dialog(h("form", { onsubmit: (e) => {
+  dialog(h("form", { onsubmit: (e) => {
     e.preventDefault();
     if (!title.value.trim()) { err.textContent = "Give the article a title."; return; }
     $("#ed-dialog").close();
-    E.go(`newarticle=${encodeURIComponent(moduleId)}&title=${encodeURIComponent(title.value.trim())}${about ? `&about=${encodeURIComponent(about)}` : ""}`);
+    go(`newarticle=${encodeURIComponent(moduleId)}&title=${encodeURIComponent(title.value.trim())}${about ? `&about=${encodeURIComponent(about)}` : ""}`);
   } },
   h("h2", {}, "New article"),
   h("p", { class: "small muted" }, "An article explains terms at more length than a definition can: with examples, pictures, formulas and diagrams. It is saved as a Markdown file in ",
     h("code", {}, `${X.index.folder}/${moduleId}/`), "."),
   h("label", { class: "ed-field" }, h("span", {}, "Title"), title),
-  err, h("div", { class: "ed-actions" }, h("button", { class: "ed-btn primary", type: "submit" }, "Write it"), E.closeButton())));
+  err, h("div", { class: "ed-actions" }, h("button", { class: "ed-btn primary", type: "submit" }, "Write it"), closeButton())));
   title.focus();
 }
 
 /** The article screen for a new article: about a term ("Write an article"), or with a title. */
 export function openNewArticle(moduleId, { about = "", title = "" } = {}) {
-  const t = about && (E.V.terms.get(E.S.baseIri + about) || E.V.terms.get(about));
-  const item = about && !t && E.O.items.get(about);
-  const name = title || (t ? E.V.label(t.iri) : item ? E.O.name(item.iri) : "");
+  const t = about && (V.terms.get(S.baseIri + about) || V.terms.get(about));
+  const item = about && !t && O.items.get(about);
+  const name = title || (t ? V.label(t.iri) : item ? O.name(item.iri) : "");
   const path = articlePathFor(X.index.folder, moduleId, t && !title ? t.id : item && !title ? item.id || name : name, takenPaths());
-  const ref = t ? t.id : item ? curieOf(E.V, item.iri) : about;
+  const ref = t ? t.id : item ? curieOf(V, item.iri) : about;
   articleScreen({ path, text: newArticleText({ title: name, about: about ? [ref] : [] }), isNew: true, module: moduleId });
 }
 
@@ -349,9 +345,8 @@ function viewMode() {
 
 /** The screen: fields, toolbar, text and preview, problems, Save. */
 function articleScreen({ path, text, isNew, module }) {
-  const { S, V, O } = E;
   const id = path.slice(X.index.folder.length + 1).replace(/\.md$/i, "");
-  const ro = !E.canWrite();
+  const ro = !canWrite;
   const read = fieldsOf(text);
   const fm = read.fm;
   const fields = { ...read.fields };
@@ -360,7 +355,7 @@ function articleScreen({ path, text, isNew, module }) {
   const state = { article: true, dirty: isNew, readOnly: ro, form: { iri: "article:" + id }, saveBtn: null };
   state.subject = () => `the article "${titleNow()}"`;
   state.save = () => save();
-  E.setEditor(state);
+  setState({ editor: state });
 
   const area = h("textarea", { class: "ed-article-text", spellcheck: "true", "aria-label": "The article's text, in Markdown", readonly: ro });
   area.value = read.body;
@@ -422,8 +417,8 @@ function articleScreen({ path, text, isNew, module }) {
   const languages = S.languages || [];
   const langSelect = languages.length > 1 ? h("label", { class: "ed-field ed-art-lang" }, h("span", {}, "Language"),
     h("select", { class: "ed-input", disabled: ro, onchange: (e) => { fields.lang = e.target.value; dirty(); } },
-      h("option", { value: "" }, `${E.langName(S.defaultLanguage)} (the vocabulary's)`),
-      ...languages.filter((l) => l !== S.defaultLanguage).map((l) => h("option", { value: l, selected: fields.lang === l }, E.langName(l))))) : null;
+      h("option", { value: "" }, `${langName(S.defaultLanguage)} (the vocabulary's)`),
+      ...languages.filter((l) => l !== S.defaultLanguage).map((l) => h("option", { value: l, selected: fields.lang === l }, langName(l))))) : null;
   const more = h("details", { class: "ed-art-more" }, h("summary", {}, "Title, summary, other names and credit"),
     field("title", "Title", "Only when it isn't the first # heading of the text."),
     field("summary", "Summary", "One or two sentences for lists, search and AI assistants. Without one, the first paragraph is used.", { rows: 2 }),
@@ -444,7 +439,7 @@ function articleScreen({ path, text, isNew, module }) {
     ...[["write", "Write"], ["preview", "Preview"], ["both", "Both"]].map(([m, label]) => h("button", { type: "button", "data-mode": m, "aria-pressed": String(m === mode), onclick: () => setMode(m) }, label)));
   const tool = (name) => {
     const t = TOOLS[name];
-    return h("button", { type: "button", class: `ed-tool ed-tool-${name}`, title: t.keys ? `${t.title} (${E.MOD}${t.keys})` : t.title, disabled: ro,
+    return h("button", { type: "button", class: `ed-tool ed-tool-${name}`, title: t.keys ? `${t.title} (${MOD}${t.keys})` : t.title, disabled: ro,
       onmousedown: (e) => e.preventDefault(), onclick: () => (name === "picture" ? pickFile() : use(name)) }, t.label);
   };
   const toolbar = ro ? null : h("div", { class: "ed-art-toolbar", role: "toolbar", "aria-label": "Formatting" },
@@ -497,7 +492,7 @@ function articleScreen({ path, text, isNew, module }) {
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); return choose(choices[active]); }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); menu.hidden = true; return; }
     }
-    const mod = E.MOD === "⌘" ? e.metaKey : e.ctrlKey;
+    const mod = MOD === "⌘" ? e.metaKey : e.ctrlKey;
     if (mod && !e.altKey && !e.shiftKey && !ro) {
       const k = e.key.toLowerCase();
       const name = k === "b" ? "bold" : k === "i" ? "italic" : k === "k" ? "term" : "";
@@ -536,11 +531,11 @@ function articleScreen({ path, text, isNew, module }) {
     const url = URL.createObjectURL(file);
     const alt = h("input", { class: "ed-input", "aria-label": "What the picture shows", placeholder: "A Euro pallet seen from above, with its sizes" });
     const err = h("p", { class: "ed-error", role: "alert" });
-    E.dialog(h("form", { onsubmit: async (e) => {
+    dialog(h("form", { onsubmit: async (e) => {
       e.preventDefault();
       const text = alt.value.trim().replace(/[[\]]/g, "");
       if (!text) { err.textContent = "Say what the picture shows, for people who can't see it."; return; }
-      const target = pictureTarget(path, ext, new Set([...Object.keys(X.index.assets), ...pending.keys(), ...E.changed().keys()]));
+      const target = pictureTarget(path, ext, new Set([...Object.keys(X.index.assets), ...pending.keys(), ...changed.keys()]));
       const base64 = await new Promise((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(String(r.result).split(",")[1] || "");
@@ -560,7 +555,7 @@ function articleScreen({ path, text, isNew, module }) {
     h("img", { src: url, alt: "", class: "ed-art-picture" }),
     file.size > PICTURE_WARN ? h("p", { class: "ed-field-msg warning" }, `This picture is ${(file.size / 1048576).toFixed(1)} MB: pages load faster with pictures under 1 MB.`) : null,
     h("label", { class: "ed-field" }, h("span", {}, "What it shows"), h("span", { class: "ed-hint" }, "For people who can't see it, and for search and AI assistants."), alt),
-    err, h("div", { class: "ed-actions" }, h("button", { class: "ed-btn primary", type: "submit" }, "Add the picture"), E.closeButton())));
+    err, h("div", { class: "ed-actions" }, h("button", { class: "ed-btn primary", type: "submit" }, "Add the picture"), closeButton())));
     alt.focus();
   }
 
@@ -592,15 +587,14 @@ function articleScreen({ path, text, isNew, module }) {
   }
 
   // Saving: the text and the pictures it shows, in one commit.
-  const saveBtn = h("button", { class: "ed-btn primary", type: "button", disabled: ro, onclick: () => save() }, isNew ? "Save the article" : "Save");
+  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: () => save() }, isNew ? "Save the article" : "Save");
   state.saveBtn = saveBtn;
   async function save({ message = "", checked = "" } = {}) {
     if (ro) return;
     if (checked) fields.checked = checked;
     const now = textNow();
     if (!now.trim()) return notice("Write something first.", true);
-    const B = E.B();
-    if (!B) return E.go("signin");
+    if (!B) return go("signin");
     const pictures = [...pending].filter(([, x]) => now.includes(`(${x.ref})`)); // those it still shows
     saveBtn.disabled = true;
     saveBtn.textContent = "Saving…";
@@ -619,8 +613,8 @@ function articleScreen({ path, text, isNew, module }) {
       toast(isNew ? `Saved the article "${title}".` : checked ? "Marked as still correct." : "Saved.");
       const wasNew = isNew;
       isNew = false;
-      await E.refreshChanges();
-      if (wasNew) E.go(`article=${encodeURIComponent(id)}`);
+      await refreshChanges();
+      if (wasNew) go(`article=${encodeURIComponent(id)}`);
       else { status.textContent = `Saved ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`; drawStale(); }
     } catch (e) {
       e instanceof ConflictError ? notice("This article was changed elsewhere in the meantime. Reload the editor; copy your text first if you want to keep it.", true) : failed("Could not save", e);
@@ -643,9 +637,9 @@ function articleScreen({ path, text, isNew, module }) {
   const a = byId(id);
   const siteHref = a && !isNew ? siteRoot() + pageOf(path, X.index.folder) : "";
   const actions = h("div", { class: "ed-actions ed-art-actions" }, ro ? null : saveBtn, status,
-    E.moreMenu([
+    moreMenu([
       siteHref ? { label: "View on the website", run: () => window.open(siteHref, "_blank", "noopener") } : null,
-      a && a.main && hashOf(a.main) ? { label: `Go to ${entityName(a.main)}`, run: () => E.go(hashOf(a.main).slice(1)) } : null,
+      a && a.main && hashOf(a.main) ? { label: `Go to ${entityName(a.main)}`, run: () => go(hashOf(a.main).slice(1)) } : null,
       !ro && !isNew ? { label: "Delete this article…", danger: true, run: () => askDelete() } : null,
     ]));
   async function askDelete() {
@@ -655,7 +649,6 @@ function articleScreen({ path, text, isNew, module }) {
     const go = h("button", { class: "ed-btn primary danger", type: "button", onclick: async () => {
       go.disabled = true;
       try {
-        const B = E.B();
         const pictures = (await Promise.all(own.map(async (p) => { const f = await B.read(p); return f ? { path: p, text: null, sha: f.sha } : null; }))).filter(Boolean);
         await B.commit([{ path, text: null, sha: await blobSha(original) }, ...pictures], `Delete the article "${titleNow()}"`);
         X.texts.delete(path);
@@ -663,24 +656,24 @@ function articleScreen({ path, text, isNew, module }) {
         for (const p of own) delete X.index.assets[p];
         state.dirty = false;
         $("#ed-dialog").close();
-        await E.refreshChanges();
+        await refreshChanges();
         toast(`Deleted the article "${titleNow()}".`);
-        E.go(`articles=${encodeURIComponent(module || E.S.modules[0]?.id || "")}`);
+        go(`articles=${encodeURIComponent(module || S.modules[0]?.id || "")}`);
       } catch (e) { $("#ed-dialog").close(); failed("Could not delete", e); }
     } }, "Delete the article");
-    E.dialog(h("h2", {}, "Delete this article?"),
+    dialog(h("h2", {}, "Delete this article?"),
       h("p", {}, `"${titleNow()}" (`, h("code", {}, path), `) is deleted${own.length ? `, with ${own.length === 1 ? "its picture" : `its ${own.length} pictures`}` : ""}. The terms it is about don't change.`),
       h("p", { class: "muted small" }, "Until your changes are accepted, Undo in Your changes puts it back."),
-      h("div", { class: "ed-actions" }, go, E.closeButton()));
+      h("div", { class: "ed-actions" }, go, closeButton()));
   }
 
   $("#ed-content").replaceChildren(h("div", { class: "ed-article" },
-    h("p", { class: "ed-crumbs" }, h("a", { href: `#articles=${encodeURIComponent(module)}` }, `Articles${module ? ` · ${E.moduleTitle(module)}` : ""}`)),
+    h("p", { class: "ed-crumbs" }, h("a", { href: `#articles=${encodeURIComponent(module)}` }, `Articles${module ? ` · ${moduleTitle(module)}` : ""}`)),
     heading,
-    h("p", { class: "ed-sub" }, h("code", {}, path), isNew ? " · new, not saved yet" : E.changed().has(path) ? " · changed in your draft" : "",
+    h("p", { class: "ed-sub" }, h("code", {}, path), isNew ? " · new, not saved yet" : changed.has(path) ? " · changed in your draft" : "",
       " · explains the terms; their definitions decide"),
     staleBox,
-    ro && !E.B() && E.S.mode !== "local" ? h("p", { class: "muted small" }, "Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to change it.") : null,
+    ro && !B && S.mode !== "local" ? h("p", { class: "muted small" }, "Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to change it.") : null,
     h("div", { class: "ed-section ed-art-meta" },
       h("div", { class: "ed-art-row" }, h("div", { class: "ed-field ed-art-about" }, h("span", {}, "About"),
         h("span", { class: "ed-hint" }, "The terms it explains. The first is its main subject: the article shows on that term's page."), aboutBox), langSelect),
@@ -708,7 +701,7 @@ export function articleSection(key) {
   const out = { main: null, about: f.about.map(entry), mentions: f.mentions.slice(0, 5).map((id) => ({ title: byId(id).title, href: articleHash(id) })), more: Math.max(0, f.mentions.length - 5) };
   if (f.main) {
     const a = byId(f.main);
-    out.main = { title: a.title, href: articleHash(a.id), lead: X.texts.has(a.path) ? "" : `<p>${escapeHtml(a.summary)}</p>`, rest: "", stale: X.stale[a.id] || "", lang: a.lang !== E.S.defaultLanguage ? a.lang : "" };
+    out.main = { title: a.title, href: articleHash(a.id), lead: X.texts.has(a.path) ? "" : `<p>${escapeHtml(a.summary)}</p>`, rest: "", stale: X.stale[a.id] || "", lang: a.lang !== S.defaultLanguage ? a.lang : "" };
     if (X.texts.has(a.path)) Object.assign(out.main, mainParts(a, key, X.texts.get(a.path)));
   }
   return out;
@@ -717,7 +710,7 @@ export function articleSection(key) {
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function mainParts(a, key, text) {
-  const r = renderArticle(E.V, E.O, X.index, a.id, text, { ...linkCtx(null, null), self: key, dropTitle: true, shift: 1, idPrefix: "article-" });
+  const r = renderArticle(V, O, X.index, a.id, text, { ...linkCtx(null, null), self: key, dropTitle: true, shift: 1, idPrefix: "article-" });
   if (r.math) needKatex();
   return { lead: r.lead, rest: r.rest };
 }
@@ -742,18 +735,18 @@ export async function fillArticleSection(page, key, { editable }) {
     const main = section.querySelector(".article-main");
     if (main && editable) main.querySelector("p.small:last-child")?.append(" · ", h("a", { href: articleHash(a.id) }, "Edit the article"));
     drawDiagrams(section);
-  } else if (section && editable && E.canWrite()) {
+  } else if (section && editable && canWrite) {
     section.append(h("p", { class: "small" }, h("a", { href: `#newarticle=${encodeURIComponent(moduleOfKey(key))}&about=${encodeURIComponent(idOfKey(key))}` }, "Write an article about it")));
   }
 }
 
-const moduleOfKey = (key) => (E.V.terms.get(key) || E.O.items.get(key) || {}).module || E.S.modules[0]?.id || "";
-const idOfKey = (key) => (E.V.terms.has(key) ? E.V.terms.get(key).id : key);
+const moduleOfKey = (key) => (V.terms.get(key) || O.items.get(key) || {}).module || S.modules[0]?.id || "";
+const idOfKey = (key) => (V.terms.has(key) ? V.terms.get(key).id : key);
 
 /** The "Write an article" action of a term without a main article (its More actions menu), or null. */
 export function writeAction(key) {
-  if (!X.on || !E.canWrite() || articlesFor(X.index, key).main) return null;
-  return { label: "Write an article about it", run: () => E.go(`newarticle=${encodeURIComponent(moduleOfKey(key))}&about=${encodeURIComponent(idOfKey(key))}`) };
+  if (!X.on || !canWrite || articlesFor(X.index, key).main) return null;
+  return { label: "Write an article about it", run: () => go(`newarticle=${encodeURIComponent(moduleOfKey(key))}&about=${encodeURIComponent(idOfKey(key))}`) };
 }
 
 // -- Your changes ---------------------------------------------------------------------------------------------------
@@ -783,8 +776,7 @@ export function undoGroup(path, changedPaths) {
 /** A proposal's changed articles: for each, what changed in its text (by word) beside how it reads now. */
 export function articleChanges(list, review = null) {
   if (!list || !list.length) return null;
-  const { V, O } = E;
-  const index = X.index || indexFrom([], { folder: (E.S.articles || {}).path || "articles" });
+  const index = X.index || indexFrom([], { folder: (S.articles || {}).path || "articles" });
   return [h("h2", {}, `Articles (${list.length})`),
     h("p", { class: "ed-sub" }, "Articles explain terms and don't change them. What changed in each text is marked; beside it, the article as it will read."),
     ...list.map((x) => {

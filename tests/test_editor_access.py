@@ -1,10 +1,10 @@
 """Without the right to change the vocabulary, a way to add something leads to sign-in rather than to a form that
-can't be saved (app.js mayChange). A visitor of a published editor once got "Cannot read properties of null"."""
+can't be saved (nav.js mayChange). A visitor of a published editor once got "Cannot read properties of null"."""
 
 import re
 from pathlib import Path
 
-from editor_source import EDITOR, SHARED, screens
+from editor_source import EDITOR, screens
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = screens()
@@ -97,7 +97,7 @@ def test_a_dialog_has_one_footer_of_buttons():
 def test_the_editor_opens_on_an_inbox():
     """The Workspace is an Inbox in fixed sections, beside Your work; only the asks of people
     count on the Workspace button, J and K move through it, and its file is served."""
-    assert body("route").rstrip().rstrip("}").rstrip().endswith("renderInbox();")  # what no address names
+    assert body("drawPage").rstrip().rstrip("}").rstrip().endswith("renderInbox();")  # what no address names
     for title in ("Needs your decision", "Needs your fix", "New from people", "Waiting on others"):
         assert f'"{title}"' in APP, title
     assert "drawWaiting(wait)" in body("renderInbox")  # what waits project-wide, not only what asks you
@@ -168,7 +168,7 @@ def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
     assert '"Save"' in part and '"Cancel")' in part and 'e.key === "Escape"' in part and "inline: true" in part
     saving = body("saveInline")
     assert "V.check(" in saving and "B.commit(" in saving and "Nothing to save" in saving
-    assert "editor.save ? editor.save()" in APP and "editor.inline) return;" in body("updateFormState")
+    assert "saveOpen = () => editor.save();" in APP and "editor.inline) return;" in body("updateFormState")
 
 
 def test_essentials_is_a_choice_that_says_what_it_hides():
@@ -251,7 +251,7 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
 
     app = APP
     assert "if (params.settings !== undefined) return renderSettings(params.settings);" in app
-    assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight: compact() ? 22 : 26" in app
+    assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight = compact() ? 22 : 26" in app
     assert 'const PICTURES_KEY = "termloom.editor.pictures";' in app and '"Show the picture")' in app  # Always / On request
     index = (PACKAGE / "editor" / "index.html").read_text(encoding="utf-8")
     assert 'id="ed-sb-settings" href="#settings">Settings</a>' in index
@@ -271,24 +271,14 @@ def test_the_picture_walks_and_its_arrow_keys_follow_the_hierarchy():
         assert part in view, part
 
 
-def test_the_screens_and_app_js_agree_on_what_they_share():
-    """Each screen is a file that reads app.js's state and functions as E.<name> (shared.js). A name app.js doesn't
-    share would only fail when someone gets there; app.js itself is never imported, as that starts a second editor."""
-    app = (EDITOR / "app.js").read_text(encoding="utf-8")
-    listed = app[app.index("\nshare({\n"):app.index("\n});\n", app.index("\nshare({\n"))]
-    getters = re.findall(r"\bget (\w+)\(\)", listed)
-    names = getters + re.findall(r"\w+", re.sub(r"^  get .*$", "", listed, flags=re.MULTILINE).split("share({")[1])
-    assert len(names) == len(set(names))
-    state = set(re.findall(r"^let (\w+)", app, re.MULTILINE)) | set(re.findall(r"\w+", " ".join(re.findall(r"^let ([\w, ]+);", app, re.MULTILINE))))
-    assert not (set(names) - set(getters)) & state, "state is shared with a getter, or a screen keeps what it was at the start"
-    used = set()
+def test_the_state_is_in_one_file():
+    """A screen imports what it uses from state.js, where setState alone changes it: every part of the state has its
+    line there. app.js is never imported, as that starts a second editor."""
+    state = (EDITOR / "state.js").read_text(encoding="utf-8")
+    parts = re.findall(r"^export let (\w+)", state, re.MULTILINE)
+    assert len(parts) > 20 and parts == re.findall(r"^  (\w+): \(x\) => \{ \1 = x; \},$", state, re.MULTILINE)
     for file in EDITOR.glob("*.js"):
         text = file.read_text(encoding="utf-8")
         assert "./app.js" not in text, file.name
-        if SHARED in text and file.name != "app.js":
-            here = set(re.findall(r"(?:(?<=\.\.\.)|(?<![\w.]))E\.(\w+)", text))
-            assert here <= set(names), (file.name, here - set(names))
-            used |= here
-            for name in re.findall(r"(?:(?<=\.\.\.)|(?<![\w.]))E\.(\w+) = ", text):
-                assert f"set {name}(" in listed, (file.name, name)
-    assert used == set(names), set(names) - used
+        if file.name != "state.js":
+            assert not re.search(r"^export let ", text, re.MULTILINE), f"{file.name}: others would see it change"

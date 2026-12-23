@@ -150,3 +150,7 @@ export function darkTheme() {
   const chosen = document.documentElement.getAttribute("data-theme");
   return chosen ? chosen === "dark" : typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
 }
+
+/** The key of the shortcuts, as it is called on this computer: ⌘K or Ctrl+K. */
+export const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
+export const MOD = MAC ? "⌘" : "Ctrl+";

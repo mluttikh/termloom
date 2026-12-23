@@ -1,13 +1,18 @@
 // Pattern forms: many similar terms or classes at once (patterns.js).
 
+import { reportChecks } from "./checking.js";
+import { go, renderTree } from "./nav.js";
+import { busy, plural, renderMessage } from "./parts.js";
 import { fillPattern } from "./patterns.js";
-import { E } from "./shared.js";
+import { refreshChanges } from "./saving.js";
+import { B, canWrite, hasOntology, module, O, patterns, S, V } from "./state.js";
+import { setModule } from "./treeview.js";
 import { $, failed, h, toast } from "./ui.js";
 
 /** On a module's page: the patterns to make many similar terms or classes with. */
 export function patternSection(id) {
-  const list = [...E.patterns.values()].filter((x) => x.pattern && (x.pattern.creates === "term" || E.hasOntology(id)));
-  if (!list.length || !E.canWrite) return "";
+  const list = [...patterns.values()].filter((x) => x.pattern && (x.pattern.creates === "term" || hasOntology(id)));
+  if (!list.length || !canWrite) return "";
   return h("section", { class: "ed-section" }, h("h2", {}, "Many similar ones at once"),
     h("p", { class: "muted small" }, "Fill in a row per term or class, or paste the rows from a spreadsheet; each is checked before anything is made."),
     h("ul", {}, list.map(({ pattern: pt }) => h("li", {}, h("a", { href: `#pattern=${encodeURIComponent(pt.id)}&in=${id}` }, pt.title),
@@ -19,20 +24,20 @@ export function patternSection(id) {
 /** A pattern's form: a row per term or class to make, a column per field; rows can be pasted from a
  * spreadsheet. Every row is checked as you type, as the New form checks it. */
 export function renderPattern(id, moduleId) {
-  E.renderTree();
-  const found = [...E.patterns.values()].find((x) => x.pattern && x.pattern.id === id);
+  renderTree();
+  const found = [...patterns.values()].find((x) => x.pattern && x.pattern.id === id);
   if (!id || !found) {
-    const list = [...E.patterns.values()].filter((x) => x.pattern);
+    const list = [...patterns.values()].filter((x) => x.pattern);
     return $("#ed-content").replaceChildren(h("div", { class: "ed-pattern" }, h("h1", {}, "New from a pattern"),
-      list.length ? h("ul", {}, list.map(({ pattern: pt }) => h("li", {}, h("a", { href: `#pattern=${encodeURIComponent(pt.id)}&in=${E.module}` }, pt.title), pt.description ? h("small", { class: "muted" }, ` · ${pt.description}`) : "")))
+      list.length ? h("ul", {}, list.map(({ pattern: pt }) => h("li", {}, h("a", { href: `#pattern=${encodeURIComponent(pt.id)}&in=${module}` }, pt.title), pt.description ? h("small", { class: "muted" }, ` · ${pt.description}`) : "")))
         : h("p", { class: "muted" }, "The project has no patterns. An engineer adds them as files in patterns/; see Create many terms from a pattern.")));
   }
   const { pattern, problems: broken } = found;
-  if (broken.length) return E.renderMessage(pattern.title, `The pattern can't be used: ${broken.join(" ")} (${pattern.path})`);
+  if (broken.length) return renderMessage(pattern.title, `The pattern can't be used: ${broken.join(" ")} (${pattern.path})`);
   const what = pattern.creates === "class" ? "class" : "term";
-  const mods = E.S.modules.filter((m) => what === "term" || E.hasOntology(m.id));
-  let mod = [moduleId, pattern.module, E.module].find((m) => mods.some((x) => x.id === m)) || (mods[0] && mods[0].id) || "";
-  E.setModule(mod);
+  const mods = S.modules.filter((m) => what === "term" || hasOntology(m.id));
+  let mod = [moduleId, pattern.module, module].find((m) => mods.some((x) => x.id === m)) || (mods[0] && mods[0].id) || "";
+  setModule(mod);
   const rows = [];
   const body = h("tbody", {});
   const results = h("ol", { class: "ed-pattern-results", "aria-live": "polite" });
@@ -42,8 +47,8 @@ export function renderPattern(id, moduleId) {
   const choices = {};
   for (const f of pattern.fields) {
     if (f.kind === "text" || choices[f.kind]) continue;
-    const names = f.kind === "term" ? [...E.V.terms.values()].map((t) => E.V.label(t.iri))
-      : [...E.O.items.values()].filter((i) => (f.kind === "property" ? !["class", "individual"].includes(i.kind) : i.kind === f.kind)).map((i) => E.O.name(i.iri));
+    const names = f.kind === "term" ? [...V.terms.values()].map((t) => V.label(t.iri))
+      : [...O.items.values()].filter((i) => (f.kind === "property" ? !["class", "individual"].includes(i.kind) : i.kind === f.kind)).map((i) => O.name(i.iri));
     choices[f.kind] = h("datalist", { id: `ed-pattern-${f.kind}` }, [...new Set(names)].sort().map((n) => h("option", { value: n })));
   }
   let plan = { items: [], changes: [] };
@@ -52,7 +57,7 @@ export function renderPattern(id, moduleId) {
     .filter(([, v]) => Object.values(v).some((x) => x.trim()));
   const update = () => {
     const used = filled();
-    plan = fillPattern(E.V, E.O, pattern, used.map(([, v]) => v), { module: mod, memo });
+    plan = fillPattern(V, O, pattern, used.map(([, v]) => v), { module: mod, memo });
     const bad = plan.items.filter((i) => i.problems.length);
     results.replaceChildren(...plan.items.map((i, k) => h("li", { class: i.problems.length ? "bad" : "ok", value: used[k][0] + 1 },
       h("strong", {}, i.label || "(no name yet)"), i.id ? h("small", { class: "muted" }, ` ${i.id}`) : "",
@@ -62,9 +67,9 @@ export function renderPattern(id, moduleId) {
       r.tr.classList.toggle("bad", at >= 0 && plan.items[at].problems.length > 0);
     }
     const n = plan.changes.length;
-    create.disabled = !E.canWrite || !n || bad.length > 0;
-    create.textContent = `Create ${E.plural(n, what).replace("classs", "classes")}`;
-    status.textContent = !used.length ? "Fill in a row for each one to make." : bad.length ? `${E.plural(bad.length, "row")} to fix; nothing is created until every row is right.` : `${E.plural(n, what).replace("classs", "classes")} ready.`;
+    create.disabled = !canWrite || !n || bad.length > 0;
+    create.textContent = `Create ${plural(n, what).replace("classs", "classes")}`;
+    status.textContent = !used.length ? "Fill in a row for each one to make." : bad.length ? `${plural(bad.length, "row")} to fix; nothing is created until every row is right.` : `${plural(n, what).replace("classs", "classes")} ready.`;
   };
   const addRow = (values = {}) => {
     const inputs = {};
@@ -95,18 +100,18 @@ export function renderPattern(id, moduleId) {
   for (let k = 0; k < 3; k++) addRow();
   create.onclick = async () => {
     if (create.disabled) return;
-    E.busy(create, "Creating…");
+    busy(create, "Creating…");
     const n = plan.changes.length;
     try {
-      await E.B.commit(plan.changes, `Add ${E.plural(n, what).replace("classs", "classes")} from the pattern "${pattern.title}"`);
-      for (const c of plan.changes) E.V.setFile(c.path, c.text);
-      await E.refreshChanges();
-      E.reportChecks(plan.changes.map((c) => c.path));
-      toast(`Created ${E.plural(n, what).replace("classs", "classes")}.`);
-      E.go(what === "class" ? `onto=${mod}` : `module=${mod}`);
+      await B.commit(plan.changes, `Add ${plural(n, what).replace("classs", "classes")} from the pattern "${pattern.title}"`);
+      for (const c of plan.changes) V.setFile(c.path, c.text);
+      await refreshChanges();
+      reportChecks(plan.changes.map((c) => c.path));
+      toast(`Created ${plural(n, what).replace("classs", "classes")}.`);
+      go(what === "class" ? `onto=${mod}` : `module=${mod}`);
     } catch (e) { failed("Nothing was created", e); update(); }
   };
-  const moduleSel = h("select", { onchange: () => { mod = moduleSel.value; E.setModule(mod); update(); } }, mods.map((m) => h("option", { value: m.id, selected: m.id === mod }, m.title)));
+  const moduleSel = h("select", { onchange: () => { mod = moduleSel.value; setModule(mod); update(); } }, mods.map((m) => h("option", { value: m.id, selected: m.id === mod }, m.title)));
   $("#ed-content").replaceChildren(h("div", { class: "ed-pattern" },
     h("p", { class: "ed-crumbs" }, h("a", { href: "#pattern" }, "Patterns")),
     h("h1", {}, pattern.title),
@@ -119,7 +124,7 @@ export function renderPattern(id, moduleId) {
       f.hint ? h("small", { class: "muted" }, h("br"), f.hint) : "")))), body),
     h("p", {}, h("button", { class: "ed-btn", type: "button", onclick: () => { addRow().inputs[pattern.fields[0].id].focus(); update(); } }, "Add a row")),
     h("h2", {}, `The ${what === "class" ? "classes" : "terms"}`), status, results,
-    h("p", {}, create, E.canWrite ? "" : h("small", { class: "muted" }, " Sign in with write access to create them."))));
+    h("p", {}, create, canWrite ? "" : h("small", { class: "muted" }, " Sign in with write access to create them."))));
   update();
   rows[0].inputs[pattern.fields[0].id].focus();
 }

@@ -27,7 +27,9 @@ def test_pages_ask_for_this_builds_code(config, tmp_path):
     page = (edit / "index.html").read_text(encoding="utf-8")
     assert f'src="app.js?v={v}"' in page and f'href="editor.css?v={v}"' in page and f"../assets/style.css?v={v}" in page
     app = (edit / "app.js").read_text(encoding="utf-8")
-    assert f'from "./ui.js?v={v}"' in app and f'"checks-worker.js?v={v}"' in app and f'"rules.json?v={v}"' in app
+    assert f'from "./ui.js?v={v}"' in app
+    checking = (edit / "checking.js").read_text(encoding="utf-8")
+    assert f'"checks-worker.js?v={v}"' in checking and f'"rules.json?v={v}"' in checking
     # Every import of one of the editor's files carries the version, so no module is loaded twice.
     for f in edit.glob("*.js"):
         for spec in re.findall(r'from\s+"(\./[^"]+)"', f.read_text(encoding="utf-8")):

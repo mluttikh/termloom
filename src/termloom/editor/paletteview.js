@@ -2,22 +2,25 @@
 
 import { articleHits } from "./articleview.js";
 import { askDeprecate, askMerge, askMoveBranch, askRename, askReplace } from "./bulkview.js";
-import { showChanges } from "./changesview.js";
+import { currentRows } from "./checking.js";
 import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
-import { readingKey, recentName, recentlyOpened } from "./pageview.js";
-import { E } from "./shared.js";
+import { newModuleDialog } from "./moduleview.js";
+import { facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl } from "./nav.js";
+import { recentlyOpened, recentName } from "./pageview.js";
+import { closeButton, dialog } from "./parts.js";
+import { compact, essentials, setDensity, setView, whatsHidden } from "./prefs.js";
+import { saveOpen } from "./saving.js";
 import { columnHelp, exportSheet } from "./sheet.js";
-import { writeXlsx } from "./workbook.js";
 import { openSidebar } from "./sidebar.js";
+import { B, canAddModule, canWrite, editor, hasOntology, module, moduleTitle, O, patterns, S, side, V, views,
+  what } from "./state.js";
 import { download } from "./tableview.js";
 import { askDelete, quickAdd, updateFormState } from "./termview.js";
-import { $, h, markActive, toast } from "./ui.js";
+import { $, h, MAC, markActive, MOD, toast } from "./ui.js";
+import { writeXlsx } from "./workbook.js";
 
 // -- command palette and keyboard shortcuts --------------------------------------------------------------
-
-const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-export const MOD = MAC ? "⌘" : "Ctrl+";
 
 /** Everything the editor can do from where you are, for the palette (and its shortcuts). */
 /** Everything the palette can do from here: {title, run, keys, also, rare}. `also`: the words people use for it
@@ -26,13 +29,13 @@ export const MOD = MAC ? "⌘" : "Ctrl+";
 function actions() {
   const list = [];
   const add = (title, run, keys = "", when = true, { also = "", rare = false } = {}) => { if (when) list.push({ title, run, keys, also, rare }); };
-  const form = E.editor && E.editor.file && !E.editor.onto ? E.editor.form : null; // the term form (not the table)
-  const item = E.editor && E.editor.file && E.editor.onto ? E.editor.form : null;
+  const form = editor && editor.file && !editor.onto ? editor.form : null; // the term form (not the table)
+  const item = editor && editor.file && editor.onto ? editor.form : null;
   const reading = readingKey(); // in Read mode
-  if (E.editor && E.editor.saveBtn && !E.editor.readOnly) add(form && form.isNew ? "Add this term" : "Save", E.saveOpen, `${MOD}S`, true, { also: "store keep commit" });
-  if (reading && E.canWrite && $(".ed-page-bar .ed-btn.primary")) add("Edit this page", () => $(".ed-page-bar .ed-btn.primary").click(), "E", true, { also: "change modify form" });
-  const term = form && !form.isNew ? form : reading && E.V.terms.has(reading) ? E.V.terms.get(reading) : null;
-  if (term && E.canWrite) { // straight to a field of the term's form
+  if (editor && editor.saveBtn && !editor.readOnly) add(form && form.isNew ? "Add this term" : "Save", saveOpen, `${MOD}S`, true, { also: "store keep commit" });
+  if (reading && canWrite && $(".ed-page-bar .ed-btn.primary")) add("Edit this page", () => $(".ed-page-bar .ed-btn.primary").click(), "E", true, { also: "change modify form" });
+  const term = form && !form.isNew ? form : reading && V.terms.has(reading) ? V.terms.get(reading) : null;
+  if (term && canWrite) { // straight to a field of the term's form
     const fieldAction = (title, key, also) => add(title, () => toField(term.iri, key), "", true, { also, rare: true });
     fieldAction("Change the broader term", "broader", "parent move under hierarchy kind of");
     fieldAction("Change the other names", "synonyms", "synonym alias abbreviation alternative altlabel spelling");
@@ -41,54 +44,54 @@ function actions() {
     fieldAction("Change the experts", "experts", "owner contact who to ask person people");
   }
   if (term) { // in its form, or read: then the form opens first (as More actions does)
-    const inIt = form ? (run) => run : (run) => E.inForm(term.iri, run);
+    const inIt = form ? (run) => run : (run) => inForm(term.iri, run);
     if (form) add("Show the Turtle of this term", showSource, "", true, { also: "source rdf ttl code file", rare: true });
-    add("Add a narrower term", () => quickAdd({ module: term.module, broader: [term.iri] }), "", E.canWrite, { also: "child sub-term below under" });
-    add("Merge this term into another…", inIt(askMerge), "", E.canWrite, { also: "duplicate combine same", rare: true });
-    add("Deprecate this term…", inIt(askDeprecate), "", E.canWrite && !["deprecated", "withdrawn"].includes(E.V.terms.get(term.iri)?.status), { also: "retire obsolete outdated replace replaced", rare: true });
-    add("Move this term with its narrower terms…", inIt(askMoveBranch), "", E.canWrite && E.S.modules.length > 1, { also: "branch relocate another module", rare: true });
-    add("Change the identifier of this term…", inIt(askRename), "", E.canWrite && !["deprecated", "withdrawn"].includes(E.V.terms.get(term.iri)?.status), { also: "rename id iri slug address", rare: true });
-    add("Delete this term…", inIt(askDelete), "", E.canWrite, { also: "remove erase", rare: true });
-    add("View this term on the website", () => window.open(E.termUrl(E.V.terms.get(term.iri)?.id || ""), "_blank", "noopener"), "", true, { also: "published page open", rare: true });
+    add("Add a narrower term", () => quickAdd({ module: term.module, broader: [term.iri] }), "", canWrite, { also: "child sub-term below under" });
+    add("Merge this term into another…", inIt(askMerge), "", canWrite, { also: "duplicate combine same", rare: true });
+    add("Deprecate this term…", inIt(askDeprecate), "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(term.iri)?.status), { also: "retire obsolete outdated replace replaced", rare: true });
+    add("Move this term with its narrower terms…", inIt(askMoveBranch), "", canWrite && S.modules.length > 1, { also: "branch relocate another module", rare: true });
+    add("Change the identifier of this term…", inIt(askRename), "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(term.iri)?.status), { also: "rename id iri slug address", rare: true });
+    add("Delete this term…", inIt(askDelete), "", canWrite, { also: "remove erase", rare: true });
+    add("View this term on the website", () => window.open(termUrl(V.terms.get(term.iri)?.id || ""), "_blank", "noopener"), "", true, { also: "published page open", rare: true });
   }
-  if (item && !item.isNew) add(`Show the Turtle of this ${E.what(E.O.items.get(item.iri)?.kind)}`, showSource, "", true, { also: "source rdf ttl code file", rare: true });
-  const title = E.moduleTitle(E.module);
-  add(`New term in ${title}`, () => quickAdd({ module: E.module }), "N", E.canWrite, { also: "add create concept" });
-  add(`New term in ${title}, with every field`, () => E.go(`new=${E.module}`), "", E.canWrite, { also: "add create concept full form", rare: true });
-  add(`New group of terms in ${title}`, () => E.go(`newgroup=${E.module}`), "", E.canWrite, { also: "add create collection skos:Collection list", rare: true });
-  for (const [, { pattern: pt }] of E.patterns) if (pt) add(`New from a pattern: ${pt.title}`, () => E.go(`pattern=${encodeURIComponent(pt.id)}&in=${E.module}`), "", E.canWrite, { also: "add create template", rare: true });
-  add(`${title}: overview and stage`, () => E.go(`module=${E.module}`), "", true, { also: "module progress" });
-  add(`${title}: table view`, () => E.go(`table=${E.module}`), "", true, { also: "spreadsheet grid bulk many all terms list" });
-  add(`${title}: board`, () => E.go(`board=${E.module}`), "", true, { also: "kanban status columns" });
-  add(`${title}: match with other vocabularies`, () => E.go(`mapping=${E.module}`), "", true, { also: "mapping map link align exact close skos", rare: true });
-  add(`${title}: find and replace…`, () => askReplace(E.module), "", E.canWrite, { also: "rename search bulk change", rare: true });
-  add(`${title}: download for Excel`, () => download(`${E.module}.xlsx`, writeXlsx(exportSheet(E.V, [E.module]), columnHelp(E.S)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "", true, { also: "export xlsx spreadsheet save", rare: true });
-  add(`${title}: import a spreadsheet…`, () => { E.go(`module=${E.module}`); setTimeout(() => $("#ed-content .ed-sheet input[type=file]")?.click(), 50); }, "", E.canWrite, { also: "upload xlsx csv excel load", rare: true });
-  add(`${title}: ontology`, () => E.go(`onto=${E.module}`), "", E.hasOntology(E.module), { also: "classes properties owl" });
-  add(`${title}: map of the classes`, () => E.go(`graph=${E.module}`), "", E.hasOntology(E.module), { also: "graph diagram picture", rare: true });
-  add("New class", () => E.go(`newclass=${E.module}`), "", E.canWrite && E.hasOntology(E.module), { also: "add create owl", rare: true });
-  add("New property", () => E.go(`newproperty=${E.module}`), "", E.canWrite && E.hasOntology(E.module), { also: "add create relation attribute owl", rare: true });
-  add("New individual", () => E.go(`newindividual=${E.module}`), "", E.canWrite && E.O.classes().length > 0, { also: "add create instance example", rare: true });
-  add(E.S.mode === "local" ? "New module…" : "Ask for a new module…", E.newModuleDialog, "", E.canAddModule(), { also: "add create", rare: true });
-  add("Workspace: what needs doing", () => E.go(""), "", true, { also: "home start dashboard to do todo" });
-  add("Find and filter every term, class and property", () => E.go("facets="), "", true, { also: "search facets list all query" });
-  add("Rules for terms: how many of each field a term may have", () => E.go("rules"), "", true, { also: "required fields limits cardinality shapes", rare: true });
-  add("Your changes", showChanges, "", !!E.B, { also: "changed diff undo pending commit" });
-  add("Review room: proposed changes waiting for a review", () => E.go("review"), "", !!(E.B && E.B.proposals), { also: "approve pull request proposal" });
+  if (item && !item.isNew) add(`Show the Turtle of this ${what(O.items.get(item.iri)?.kind)}`, showSource, "", true, { also: "source rdf ttl code file", rare: true });
+  const title = moduleTitle(module);
+  add(`New term in ${title}`, () => quickAdd({ module }), "N", canWrite, { also: "add create concept" });
+  add(`New term in ${title}, with every field`, () => go(`new=${module}`), "", canWrite, { also: "add create concept full form", rare: true });
+  add(`New group of terms in ${title}`, () => go(`newgroup=${module}`), "", canWrite, { also: "add create collection skos:Collection list", rare: true });
+  for (const [, { pattern: pt }] of patterns) if (pt) add(`New from a pattern: ${pt.title}`, () => go(`pattern=${encodeURIComponent(pt.id)}&in=${module}`), "", canWrite, { also: "add create template", rare: true });
+  add(`${title}: overview and stage`, () => go(`module=${module}`), "", true, { also: "module progress" });
+  add(`${title}: table view`, () => go(`table=${module}`), "", true, { also: "spreadsheet grid bulk many all terms list" });
+  add(`${title}: board`, () => go(`board=${module}`), "", true, { also: "kanban status columns" });
+  add(`${title}: match with other vocabularies`, () => go(`mapping=${module}`), "", true, { also: "mapping map link align exact close skos", rare: true });
+  add(`${title}: find and replace…`, () => askReplace(module), "", canWrite, { also: "rename search bulk change", rare: true });
+  add(`${title}: download for Excel`, () => download(`${module}.xlsx`, writeXlsx(exportSheet(V, [module]), columnHelp(S)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "", true, { also: "export xlsx spreadsheet save", rare: true });
+  add(`${title}: import a spreadsheet…`, () => { go(`module=${module}`); setTimeout(() => $("#ed-content .ed-sheet input[type=file]")?.click(), 50); }, "", canWrite, { also: "upload xlsx csv excel load", rare: true });
+  add(`${title}: ontology`, () => go(`onto=${module}`), "", hasOntology(module), { also: "classes properties owl" });
+  add(`${title}: map of the classes`, () => go(`graph=${module}`), "", hasOntology(module), { also: "graph diagram picture", rare: true });
+  add("New class", () => go(`newclass=${module}`), "", canWrite && hasOntology(module), { also: "add create owl", rare: true });
+  add("New property", () => go(`newproperty=${module}`), "", canWrite && hasOntology(module), { also: "add create relation attribute owl", rare: true });
+  add("New individual", () => go(`newindividual=${module}`), "", canWrite && O.classes().length > 0, { also: "add create instance example", rare: true });
+  add(S.mode === "local" ? "New module…" : "Ask for a new module…", newModuleDialog, "", canAddModule(), { also: "add create", rare: true });
+  add("Workspace: what needs doing", () => go(""), "", true, { also: "home start dashboard to do todo" });
+  add("Find and filter every term, class and property", () => go("facets="), "", true, { also: "search facets list all query" });
+  add("Rules for terms: how many of each field a term may have", () => go("rules"), "", true, { also: "required fields limits cardinality shapes", rare: true });
+  add("Your changes", showChanges, "", !!B, { also: "changed diff undo pending commit" });
+  add("Review room: proposed changes waiting for a review", () => go("review"), "", !!(B && B.proposals), { also: "approve pull request proposal" });
   add("Filter the tree in the sidebar", () => openSidebar($("#ed-search")), "", true, { also: "narrow sidebar browse", rare: true });
-  for (const m of E.S.modules) if (m.id !== E.module) add(`Go to module ${m.title}`, () => E.go(`module=${m.id}`), "", true, { rare: true });
+  for (const m of S.modules) if (m.id !== module) add(`Go to module ${m.title}`, () => go(`module=${m.id}`), "", true, { rare: true });
   add("Keyboard shortcuts", showShortcuts, "?", true, { also: "keys hotkeys help" });
-  add("Settings", () => E.go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });
-  add(E.compact() ? "Comfortable rows" : "Compact rows: more terms on the screen", () => E.setDensity(!E.compact()), "", true, { also: "density dense spacing tight small", rare: true });
-  add(E.essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => E.setView(!E.essentials()), "", true, { also: "simple simpler advanced expert basic view mode", rare: true });
-  add("What's hidden in Essentials", E.whatsHidden, "", E.essentials(), { also: "hidden missing where", rare: true });
+  add("Settings", () => go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });
+  add(compact() ? "Comfortable rows" : "Compact rows: more terms on the screen", () => setDensity(!compact()), "", true, { also: "density dense spacing tight small", rare: true });
+  add(essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => setView(!essentials()), "", true, { also: "simple simpler advanced expert basic view mode", rare: true });
+  add("What's hidden in Essentials", whatsHidden, "", essentials(), { also: "hidden missing where", rare: true });
   if (window.termloomTheme && !window.termloomTheme.locked) {
     const theme = window.termloomTheme();
     add("Theme: light mode", () => window.termloomTheme("light"), "", theme !== "light", { also: "colours appearance", rare: true });
     add("Theme: dark mode", () => window.termloomTheme("dark"), "", theme !== "dark", { also: "colours appearance night", rare: true });
     add("Theme: light or dark mode as your computer is set", () => window.termloomTheme(""), "", theme !== "", { also: "colours appearance system", rare: true });
   }
-  add("Sign in", () => E.go("signin"), "", !E.B && E.S.mode !== "local", { also: "log in login github token" });
+  add("Sign in", () => go("signin"), "", !B && S.mode !== "local", { also: "log in login github token" });
   return list;
 }
 
@@ -129,12 +132,12 @@ function toField(iri, key) {
     el.scrollIntoView({ block: "center" });
     el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
   };
-  if (E.editor && E.editor.form && E.editor.form.iri === iri) return focus();
-  E.inForm(iri, focus)();
+  if (editor && editor.form && editor.form.iri === iri) return focus();
+  inForm(iri, focus)();
 }
 
 function showSource() {
-  const box = E.editor && E.editor.sourceBox;
+  const box = editor && editor.sourceBox;
   if (!box) return;
   box.open = true;
   updateFormState();
@@ -142,13 +145,13 @@ function showSource() {
 }
 
 function showShortcuts() {
-  E.dialog(h("h2", {}, "Keyboard shortcuts"),
+  dialog(h("h2", {}, "Keyboard shortcuts"),
     h("table", { class: "ed-keys" }, h("tbody", {}, [
       [`${MOD}K`, "Find a term, class or action"], [`${MOD}S`, "Save the open form"], ["/", "Find a term, class or action"],
       ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["J / K", "The next or previous item of the Inbox"],
       ["?", "These shortcuts"], ["Esc", "Close a dialog"],
     ].map(([k, t]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, t))))),
-    h("div", { class: "ed-actions" }, E.closeButton("Close")));
+    h("div", { class: "ed-actions" }, closeButton("Close")));
 }
 
 const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -157,14 +160,14 @@ export function shortcut(e) {
   const mod = MAC ? e.metaKey : e.ctrlKey;
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); return openPalette(); }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
-    if (E.editor && E.editor.saveBtn && !E.editor.readOnly) { e.preventDefault(); E.saveOpen(); }
+    if (editor && editor.saveBtn && !editor.readOnly) { e.preventDefault(); saveOpen(); }
     return;
   }
   if (mod || e.altKey || typing(document.activeElement) || document.querySelector("dialog[open]")) return;
   if (e.key === "/") { e.preventDefault(); openPalette(); } // as on the website: / finds
   else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
-  else if (e.key === "n" && E.canWrite && E.side === "terms") { e.preventDefault(); quickAdd({ module: E.module }); }
-  else if (e.key === "e" && !E.editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
+  else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); quickAdd({ module }); }
+  else if (e.key === "e" && !editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
   else if ((e.key === "j" || e.key === "k") && $(".ed-inbox")) {
     const links = [...document.querySelectorAll(".ed-inbox details[open] .ed-inbox-open")];
     if (!links.length) return;
@@ -190,21 +193,21 @@ export function openPalette() {
     const acts = actions().map((a) => matchAction(a, q)).filter(Boolean);
     const why = (x) => (reason(x) ? ` · ${reason(x)}` : "");
     const find = q && !onlyActions;
-    const terms = find ? E.V.find(q, 8).map((x) => ({ title: E.V.label(x.key), sub: `term · ${E.moduleTitle(E.V.terms.get(x.key).module)}${why(x)}`, run: () => E.go(`term=${encodeURIComponent(E.V.terms.get(x.key).id)}`) })) : [];
-    const items = find ? E.O.find(q, { limit: 6, external: false }).map((x) => ({ title: E.O.name(x.key), sub: `${E.what(E.O.items.get(x.key).kind)} · ${E.moduleTitle(E.O.items.get(x.key).module)}${why(x)}`, run: () => E.go(E.itemHref(x.key).slice(1)) })) : [];
-    const byId = new Map(E.S.modules.map((m) => [m.id, m]));
-    const mods = find ? rank(q, E.S.modules.map((m) => [m.id, [m.title], m.id, ""]), (id) => byId.get(id).title, 3).map((x) => byId.get(x.key))
-      .map((m) => ({ title: m.title, sub: `module · ${(m.stageLabel || m.stage || "").toLowerCase()}`, run: () => E.go(`module=${m.id}`) })) : [];
-    const saved = find ? rank(q, [...E.views].map(([p, t]) => [p, [readView(t)?.title || p], p, readView(t)?.description || ""]),
-      (p) => readView(E.views.get(p))?.title || p, 3).map((x) => ({ title: readView(E.views.get(x.key))?.title || x.key, sub: "saved view", run: () => E.go(`view=${encodeURIComponent(x.key)}`) })) : [];
-    const recent = q ? [] : recentlyOpened().slice(0, 5).map((v) => ({ title: recentName(v), sub: "opened recently", run: () => E.go(E.pageHash(v)) }));
+    const terms = find ? V.find(q, 8).map((x) => ({ title: V.label(x.key), sub: `term · ${moduleTitle(V.terms.get(x.key).module)}${why(x)}`, run: () => go(`term=${encodeURIComponent(V.terms.get(x.key).id)}`) })) : [];
+    const items = find ? O.find(q, { limit: 6, external: false }).map((x) => ({ title: O.name(x.key), sub: `${what(O.items.get(x.key).kind)} · ${moduleTitle(O.items.get(x.key).module)}${why(x)}`, run: () => go(itemHref(x.key).slice(1)) })) : [];
+    const byId = new Map(S.modules.map((m) => [m.id, m]));
+    const mods = find ? rank(q, S.modules.map((m) => [m.id, [m.title], m.id, ""]), (id) => byId.get(id).title, 3).map((x) => byId.get(x.key))
+      .map((m) => ({ title: m.title, sub: `module · ${(m.stageLabel || m.stage || "").toLowerCase()}`, run: () => go(`module=${m.id}`) })) : [];
+    const saved = find ? rank(q, [...views].map(([p, t]) => [p, [readView(t)?.title || p], p, readView(t)?.description || ""]),
+      (p) => readView(views.get(p))?.title || p, 3).map((x) => ({ title: readView(views.get(x.key))?.title || x.key, sub: "saved view", run: () => go(`view=${encodeURIComponent(x.key)}`) })) : [];
+    const recent = q ? [] : recentlyOpened().slice(0, 5).map((v) => ({ title: recentName(v), sub: "opened recently", run: () => go(pageHash(v)) }));
     const articles = find ? articleHits(q) : [];
     // Terms and classes first; a module only when its name is what was typed, else after them.
     const exact = mods.filter((m) => m.title.toLowerCase() === q);
     hits = [...recent, ...exact, ...terms, ...items, ...saved, ...articles, ...mods.filter((m) => !exact.includes(m)), ...acts].slice(0, 16);
     if (find) { // the way on to every match, with filters
-      const all = filterRows(E.currentRows(null), {}, queryOrder(E.V, E.O, raw)).length; // as Find and filter counts them
-      if (all) hits.push({ title: `See all ${all} in Find and filter`, sub: "with filters by module, status, kind and problems", run: () => E.go(E.facetHash({ query: raw })) });
+      const all = filterRows(currentRows(null), {}, queryOrder(V, O, raw)).length; // as Find and filter counts them
+      if (all) hits.push({ title: `See all ${all} in Find and filter`, sub: "with filters by module, status, kind and problems", run: () => go(facetHash({ query: raw })) });
     }
     active = Math.min(active, Math.max(hits.length - 1, 0));
     listEl.replaceChildren(...hits.map((x, n) => h("li", { role: "option", class: n === active ? "active" : null, "aria-selected": String(n === active),

@@ -1,6 +1,10 @@
 // Rules for terms: how many of each field a term may have, from the vocabulary's shapes (termrules.js).
 
-import { E } from "./shared.js";
+import { reportChecks, shapeFiles } from "./checking.js";
+import { renderTree } from "./nav.js";
+import { DOCS, helpLink } from "./parts.js";
+import { refreshChanges } from "./saving.js";
+import { B, canWrite, S, V } from "./state.js";
 import { FIELD_PATHS, impact, screenRows, writeRules } from "./termrules.js";
 import { NS } from "./turtle.js";
 import { $, failed, h, toast } from "./ui.js";
@@ -8,10 +12,10 @@ import { $, failed, h, toast } from "./ui.js";
 /** How many texts or links each term has of the screen's fields, by language: {iri: {path: {lang: n}}}. */
 function fieldCounts() {
   const paths = new Set(Object.values(FIELD_PATHS));
-  const shapes = new Set(Object.keys(E.shapeFiles()));
+  const shapes = new Set(Object.keys(shapeFiles()));
   const out = {};
-  for (const t of E.V.terms.values()) out[t.iri] = {};
-  for (const [p, f] of E.V.files) {
+  for (const t of V.terms.values()) out[t.iri] = {};
+  for (const [p, f] of V.files) {
     if (shapes.has(p) || f.error) continue;
     for (const [s, q, o] of f.triples) {
       if (!paths.has(q.v) || !out[s.v]) continue;
@@ -26,12 +30,12 @@ function fieldCounts() {
 /** The Rules for terms screen: per field, how many a term may have, and whether it needs one, as the shapes say;
  * saved in the shapes (through a pull request, on GitHub). */
 export function renderTermRules() {
-  E.renderTree();
-  const files = E.shapeFiles();
+  renderTree();
+  const files = shapeFiles();
   const { rows: before, others } = screenRows(Object.fromEntries(Object.entries(files).map(([p, f]) => [p, f.triples])));
   const wanted = before.map((r) => ({ ...r }));
   const counts = fieldCounts();
-  const ro = !E.canWrite;
+  const ro = !canWrite;
   const effects = h("ul", { class: "ed-rules-effects", "aria-live": "polite" });
   const problem = h("p", { class: "ed-error", role: "alert" });
   const save = h("button", { class: "ed-btn primary", type: "submit", disabled: true }, "Save the rules");
@@ -78,33 +82,33 @@ export function renderTermRules() {
   };
   // The file with the rules for terms (sh:targetClass skos:Concept): where new rules go too.
   const where = Object.keys(files).sort().find((p) => files[p].triples.some(([, q, o]) => q.v === "http://www.w3.org/ns/shacl#targetClass" && o.v === NS.skos + "Concept"))
-    || `${((E.S.shapes && E.S.shapes.dirs) || ["shapes"])[0]}/vocabulary.ttl`;
+    || `${((S.shapes && S.shapes.dirs) || ["shapes"])[0]}/vocabulary.ttl`;
   $("#ed-content").replaceChildren(h("form", { class: "ed-rules-page", onsubmit: async (e) => {
     e.preventDefault();
     if (save.disabled) return;
-    const ns = (E.S.shapes && E.S.shapes.ns) || E.S.baseIri + "shapes/";
-    const dir = ((E.S.shapes && E.S.shapes.dirs) || ["shapes"])[0];
-    const changes = writeRules(files, before, wanted, { ns, dir, write: (triples, prefixes) => E.V.write(triples, prefixes) });
+    const ns = (S.shapes && S.shapes.ns) || S.baseIri + "shapes/";
+    const dir = ((S.shapes && S.shapes.dirs) || ["shapes"])[0];
+    const changes = writeRules(files, before, wanted, { ns, dir, write: (triples, prefixes) => V.write(triples, prefixes) });
     if (!changes.length) return toast("Nothing to save.");
     const names = impact(counts, before, wanted).map((x) => x.words.split(":")[0].toLowerCase());
     save.disabled = true;
     try {
-      for (const c of changes) { const live = await E.B.read(c.path); c.sha = live ? live.sha : null; }
-      await E.B.commit(changes, `Change the rules for terms: ${names.join(", ")}`, []);
-      for (const c of changes) E.V.setFile(c.path, c.text);
-      await E.refreshChanges();
-      toast(E.B.kind === "github" ? "Saved in your changes. Submit them for review to make the rules count." : "Rules saved.");
-      E.reportChecks(changes.map((c) => c.path));
+      for (const c of changes) { const live = await B.read(c.path); c.sha = live ? live.sha : null; }
+      await B.commit(changes, `Change the rules for terms: ${names.join(", ")}`, []);
+      for (const c of changes) V.setFile(c.path, c.text);
+      await refreshChanges();
+      toast(B.kind === "github" ? "Saved in your changes. Submit them for review to make the rules count." : "Rules saved.");
+      reportChecks(changes.map((c) => c.path));
       renderTermRules();
     } catch (ex) {
       save.disabled = false;
       failed("Could not save the rules", ex);
     }
   } },
-  h("h1", {}, "Rules for terms", E.helpLink("Rules for terms")),
+  h("h1", {}, "Rules for terms", helpLink("Rules for terms")),
   h("p", { class: "ed-sub" }, "How many of each field a term may have, and which it needs. The form follows these rules, and so do the checks. ",
     "They are SHACL rules in ", h("code", {}, where), ", so other tools read them too. ",
-    ro ? (E.B ? "You can't change this vocabulary." : "Sign in to change them.") : E.B.kind === "github" ? "A change goes into your changes, for review." : "A change is saved in that file."),
+    ro ? (B ? "You can't change this vocabulary." : "Sign in to change them.") : B.kind === "github" ? "A change goes into your changes, for review." : "A change is saved in that file."),
   h("table", { class: "ed-rules-table" },
     h("thead", {}, h("tr", {}, ["Field", "How many", "If more", "Required", "If missing", ""].map((x) => h("th", { scope: "col" }, x)))),
     h("tbody", {}, wanted.map(row))),
@@ -113,6 +117,6 @@ export function renderTermRules() {
   h("div", { class: "ed-actions" }, save),
   others.length ? h("details", { class: "ed-rules-others" }, h("summary", {}, `Other rules for terms (${others.length}), which this screen leaves as they are`),
     h("ul", {}, others.map((o) => h("li", {}, o.id ? h("code", {}, o.id.replace(/^.*[/#]/, "")) : "A rule without a name", ": ", o.words))),
-    h("p", { class: "muted small" }, "Change them in the file; see ", h("a", { href: E.DOCS + "guides/engineers/shacl/", target: "_blank", rel: "noopener" }, "Write SHACL rules"), ".")) : null));
+    h("p", { class: "muted small" }, "Change them in the file; see ", h("a", { href: DOCS + "guides/engineers/shacl/", target: "_blank", rel: "noopener" }, "Write SHACL rules"), ".")) : null));
   update();
 }

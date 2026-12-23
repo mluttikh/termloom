@@ -193,7 +193,7 @@ export class LocalBackend {
   }
 
   async start() {
-    return { user: "", canWrite: true }; // where changes go is said once, in the top bar (app.js renderState)
+    return { user: "", canWrite: true }; // where changes go is said once, in the top bar (saving.js renderState)
   }
 
   async read(path) {

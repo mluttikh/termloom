@@ -4,11 +4,11 @@
 import { ExpressionError, expressionWords, facetDatatype } from "./expressions.js";
 import { HOW } from "./ontologyview.js";
 import { SEVERITIES } from "./shapes.js";
-import { E } from "./shared.js";
+import { editor, O, S, SHP } from "./state.js";
 import { markDirty } from "./termview.js";
 import { NS } from "./turtle.js";
 import { h, markActive, toast } from "./ui.js";
-import { SOURCES, picker } from "./widgets.js";
+import { picker, SOURCES } from "./widgets.js";
 
 // -- the class-expression builder -----------------------------------------------------------------------
 
@@ -30,7 +30,7 @@ export function expressionBox(holder, key, { ro = false, remove = null, field = 
   const body = h("div", { class: "ed-expr-body" });
   const words = h("p", { class: "ed-expr-words muted small", "aria-live": "polite" });
   const toggle = h("button", { class: "ed-btn link", type: "button", "aria-pressed": "false", title: "Write it in Manchester syntax, as in Protégé" });
-  const say = () => { words.textContent = `Means: ${expressionWords(holder[key], (v) => (v === NS.owl + "Thing" ? "thing" : E.O.name(v)))}.`; };
+  const say = () => { words.textContent = `Means: ${expressionWords(holder[key], (v) => (v === NS.owl + "Thing" ? "thing" : O.name(v)))}.`; };
   const changed = () => { say(); markDirty(); };
   const redraw = () => { draw(); changed(); };
   function draw() {
@@ -40,7 +40,7 @@ export function expressionBox(holder, key, { ro = false, remove = null, field = 
     say();
   }
   toggle.onclick = () => {
-    if (mode === "words" && E.O.expressionText(holder[key]) === null) return toast("Part of this is kept as written, so it can't be shown as text.");
+    if (mode === "words" && O.expressionText(holder[key]) === null) return toast("Part of this is kept as written, so it can't be shown as text.");
     mode = mode === "words" ? "text" : "words";
     draw();
   };
@@ -58,7 +58,7 @@ function exprNode(parent, key, ctx) {
   if (typeof x === "string") {
     return h("div", { class: "ed-expr-class" },
       h("div", { class: "ed-rule-value" }, picker(parent, key, { single: true, ro, source: SOURCES.value, onchange: changed })),
-      ro ? null : combineMenu(x, set, ctx.top, false, E.O.isDatatype(x || "-")));
+      ro ? null : combineMenu(x, set, ctx.top, false, O.isDatatype(x || "-")));
   }
   const t = x.t || "restriction";
   if (t === "and" || t === "or") {
@@ -85,8 +85,8 @@ function exprNode(parent, key, ctx) {
     return h("div", { class: "ed-expr-group" },
       h("div", { class: "ed-expr-head" },
         h("select", { disabled: ro, "aria-label": "Kind of value", onchange: (e) => { x.base = e.target.value; redraw(); } },
-          E.S.datatypeChoices.map(([v, n]) => h("option", { value: v, selected: v === x.base }, n)),
-          E.S.datatypeChoices.some(([v]) => v === x.base) ? null : h("option", { value: x.base, selected: true }, E.O.name(x.base))),
+          S.datatypeChoices.map(([v, n]) => h("option", { value: v, selected: v === x.base }, n)),
+          S.datatypeChoices.some(([v]) => v === x.base) ? null : h("option", { value: x.base, selected: true }, O.name(x.base))),
         h("strong", {}, "with limits"),
         ro ? null : h("button", { class: "ed-btn link", type: "button", onclick: () => set(x.base) }, "Drop the limits")),
       facetRows(() => x.base, x.facets, ro, changed, redraw));
@@ -104,7 +104,7 @@ function exprNode(parent, key, ctx) {
 /** A rule: [property] [at least one | only | exactly | at least | at most | is | itself] [n] [what]. */
 function ruleNode(r, ctx, set) {
   const { ro, changed, redraw } = ctx;
-  const kind = E.O.items.get(r.prop)?.kind;
+  const kind = O.items.get(r.prop)?.kind;
   const count = h("input", { class: "ed-input ed-count-input", type: "number", min: 0, step: 1, value: r.n, disabled: ro, "aria-label": "How many",
     oninput: (e) => { r.n = e.target.value === "" ? "" : Number(e.target.value); changed(); } });
   const hows = { ...HOW, value: "is", ...(kind === "datatype" ? {} : { self: "itself" }) };
@@ -112,9 +112,9 @@ function ruleNode(r, ctx, set) {
     if (r.how === "self") return null;
     if (r.how === "value") {
       if (kind === "datatype" || (r.value && r.value.t === "lit")) {
-        const range = (E.O.g.objects({ t: "iri", v: r.prop }, NS.rdfs + "range").find((o) => o.t === "iri") || {}).v || "";
-        const dt = (r.value && r.value.dt) || (range && E.O.isDatatype(range) && range !== NS.xsd + "string" ? range : "");
-        const kindName = dt ? E.S.datatypeNames[dt] || dt.split("#").pop() : "text";
+        const range = (O.g.objects({ t: "iri", v: r.prop }, NS.rdfs + "range").find((o) => o.t === "iri") || {}).v || "";
+        const dt = (r.value && r.value.dt) || (range && O.isDatatype(range) && range !== NS.xsd + "string" ? range : "");
+        const kindName = dt ? S.datatypeNames[dt] || dt.split("#").pop() : "text";
         return h("input", { class: "ed-input ed-rule-value", value: r.value ? r.value.v : "", disabled: ro, placeholder: kindName, "aria-label": `Value (${kindName})`,
           oninput: (e) => { r.value = { t: "lit", v: e.target.value.trim(), lang: "", dt }; changed(); } });
       }
@@ -123,7 +123,7 @@ function ruleNode(r, ctx, set) {
     }
     if (typeof r.value === "string") {
       return h("div", { class: "ed-expr-class ed-rule-value" }, picker(r, "value", { single: true, ro, source: SOURCES.value, onchange: changed }),
-        ro ? null : combineMenu(r.value, (y) => { r.value = y; redraw(); }, false, true, !!r.value && E.O.isDatatype(r.value)));
+        ro ? null : combineMenu(r.value, (y) => { r.value = y; redraw(); }, false, true, !!r.value && O.isDatatype(r.value)));
     }
     return h("div", { class: "ed-expr-nested" }, exprNode(r, "value", { ...ctx, top: false }));
   };
@@ -156,7 +156,7 @@ export function facetRows(base, facets, ro, changed, redraw) {
     h("select", { disabled: ro, "aria-label": "Limit", onchange: (e) => { f.f = e.target.value; f.v = { ...f.v, dt: facetDatatype(base(), f.f) }; changed(); } },
       Object.entries(FACET_CHOICES).filter(([v]) => fit(v) || v === f.f).map(([v, w]) => h("option", { value: v, selected: v === f.f }, w))),
     h("input", { class: "ed-input", value: f.v ? f.v.v : "", disabled: ro, "aria-label": "Limit value",
-      placeholder: f.f === "pattern" ? "^ACME-[0-9]+$" : f.f.endsWith("Length") || f.f === "length" ? "8" : E.S.datatypeNames[base()] || "value",
+      placeholder: f.f === "pattern" ? "^ACME-[0-9]+$" : f.f.endsWith("Length") || f.f === "length" ? "8" : S.datatypeNames[base()] || "value",
       oninput: (e) => { f.v = { t: "lit", v: e.target.value.trim(), lang: "", dt: (f.v && f.v.dt) || facetDatatype(base(), f.f) }; changed(); } }),
     ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": "Remove this limit", onclick: () => { facets.splice(k, 1); redraw(); } }, "×")));
   return h("div", { class: "ed-facets" }, rows,
@@ -186,7 +186,7 @@ function combineMenu(x, set, top, filler = false, datatype = false) {
 function exprText(holder, key, { ro, changed }) {
   const area = h("textarea", { class: "ed-input ed-expr-text", rows: 2, disabled: ro, spellcheck: "false", "aria-label": "In Manchester syntax", role: "combobox", "aria-autocomplete": "list",
     placeholder: "Vehicle and (hasDriver some Person)" });
-  area.value = E.O.expressionText(holder[key]) || "";
+  area.value = O.expressionText(holder[key]) || "";
   const message = h("p", { class: "ed-expr-error", role: "status" }, area.value.includes("…") ? "Replace each … with a name." : "");
   const menu = h("ul", { class: "ed-suggest", role: "listbox", hidden: true });
   let hits = [];
@@ -195,7 +195,7 @@ function exprText(holder, key, { ro, changed }) {
   const close = () => { menu.hidden = true; hits = []; markActive(area, menu, -1); };
   const pick = (v) => {
     const w = word();
-    const name = E.O.manchesterName(v);
+    const name = O.manchesterName(v);
     const at = area.selectionStart - w.length;
     area.value = area.value.slice(0, at) + name + area.value.slice(area.selectionStart);
     area.selectionStart = area.selectionEnd = at + name.length;
@@ -204,10 +204,10 @@ function exprText(holder, key, { ro, changed }) {
   };
   const suggest = () => {
     const w = word().replace(/^'/, "");
-    hits = w.length < 2 ? [] : [...E.S.datatypeChoices.filter(([, n]) => n.startsWith(w.toLowerCase())).map(([v]) => v), ...E.O.search(w, { limit: 8 })].slice(0, 8);
+    hits = w.length < 2 ? [] : [...S.datatypeChoices.filter(([, n]) => n.startsWith(w.toLowerCase())).map(([v]) => v), ...O.search(w, { limit: 8 })].slice(0, 8);
     active = 0;
     menu.replaceChildren(...hits.map((v, n) => h("li", { role: "option", class: n === active ? "active" : null, onmousedown: (e) => { e.preventDefault(); pick(v); } },
-      E.O.manchesterName(v), h("small", {}, E.O.name(v)))));
+      O.manchesterName(v), h("small", {}, O.name(v)))));
     menu.hidden = !hits.length;
     markActive(area, menu, active);
   };
@@ -216,7 +216,7 @@ function exprText(holder, key, { ro, changed }) {
   const check = (now = true) => {
     clearTimeout(timer);
     try {
-      holder[key] = E.O.parseExpression(area.value);
+      holder[key] = O.parseExpression(area.value);
       message.textContent = "";
       area.removeAttribute("aria-invalid");
       changed();
@@ -254,14 +254,14 @@ export function checksSection(form, ro, name) {
     fromRules.hidden = ro || form.checks.rows.length > 0;
   };
   const fromRules = h("button", { class: "ed-btn", type: "button", onclick: () => {
-    const rows = E.SHP.fromRules(E.O, form.iri || E.O.iriFor("class", E.editor.id));
+    const rows = SHP.fromRules(O, form.iri || O.iriFor("class", editor.id));
     if (!rows.length) return toast("This class has no rules or properties to start from.");
     form.checks.rows.push(...rows);
     draw();
     markDirty();
   } }, "Start from the rules");
   draw();
-  const where = form.checks.path || `${E.SHP.dirs[0]}/${E.editor.id || "…"}.ttl`;
+  const where = form.checks.path || `${SHP.dirs[0]}/${editor.id || "…"}.ttl`;
   return h("section", { class: "ed-section" }, h("h2", {}, "Checks on data (SHACL)"),
     h("p", { class: "ed-hint" }, `What data about a ${name || "member"} must contain to be accepted, for example "tracking number: exactly 1, text". `
       + `Rules say what is true; checks catch mistakes in data. They are SHACL rules, saved in ${where}.`),
@@ -285,7 +285,7 @@ function checkRow(r, k, ro, remove) {
   // The values allowed: individuals when the value is a class, otherwise typed text.
   const allowed = h("div", { class: "ed-allowed" });
   const drawAllowed = () => {
-    const isClass = r.value && !E.O.isDatatype(r.value);
+    const isClass = r.value && !O.isDatatype(r.value);
     if (isClass) {
       const holder = { iris: r.values.filter((x) => x.t === "iri").map((x) => x.v) };
       allowed.replaceChildren(h("span", { class: "small muted" }, "Only these"),
@@ -293,7 +293,7 @@ function checkRow(r, k, ro, remove) {
     } else {
       const dt = r.value && r.value !== NS.xsd + "string" ? r.value : "";
       allowed.replaceChildren(h("span", { class: "small muted" }, "Only these, separated by commas"),
-        h("input", { class: "ed-input", disabled: ro, value: r.values.map((x) => (x.t === "iri" ? E.O.name(x.v) : x.v)).join(", "), "aria-label": "Allowed values",
+        h("input", { class: "ed-input", disabled: ro, value: r.values.map((x) => (x.t === "iri" ? O.name(x.v) : x.v)).join(", "), "aria-label": "Allowed values",
           oninput: (e) => { r.values = e.target.value.split(",").map((x) => x.trim()).filter(Boolean).map((v) => ({ t: "lit", v, lang: "", dt })); markDirty(); } }));
     }
   };
@@ -323,9 +323,9 @@ function checkRow(r, k, ro, remove) {
 export function inheritedRules(v) {
   if (!v) return [];
   const out = [];
-  for (const owner of E.O.ancestors(v)) {
-    for (const b of E.O.g.objects({ t: "iri", v: owner }, NS.rdfs + "subClassOf")) {
-      if (b.t === "bnode") out.push([owner, E.O.describe(b)]);
+  for (const owner of O.ancestors(v)) {
+    for (const b of O.g.objects({ t: "iri", v: owner }, NS.rdfs + "subClassOf")) {
+      if (b.t === "bnode") out.push([owner, O.describe(b)]);
     }
   }
   return out;

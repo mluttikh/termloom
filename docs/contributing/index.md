@@ -147,7 +147,7 @@ own.
 | **Inbox** (the Workspace) | Asks of people that need someone's decision, fix or answer, each with why it's there; the checks' findings as Suggestions, a card per kind | Each finding as an item of its own; counts of findings on the Workspace button (it counts only the asks of people) |
 
 A new field or action also says whether **Essentials** shows it. Most do; one that is about the ontology, the
-files or the structure of the vocabulary goes in `ESSENTIALS_HIDES` (`app.js`), which is what *What's hidden*
+files or the structure of the vocabulary goes in `ESSENTIALS_HIDES` (`prefs.js`), which is what *What's hidden*
 lists, and an action is marked *Full view* in Essentials rather than left out.
 
 A problem with a field is said beside the field; a message that must be answered is a notice at the top of the
@@ -305,17 +305,28 @@ is 150 ms (about 40 ms at 20,000 terms).
 
 ### The editor's files
 
-`editor/app.js` starts the editor and holds its state (the vocabulary, the backend, the open form, what changed),
-the addresses, the sidebar and a module's page. Each screen is a file of its own, called after it: `termview.js`
-(a term's form), `ontologyview.js`, `reviewroomview.js`, `workspaceview.js`, `tableview.js` and so on. What a
-screen shows is worked out in files without a page, which the engine and the tests can run too, such as
+`editor/app.js` starts the editor, signs in, and draws the screen for an address. Each screen is a file of its own, called
+after it: `termview.js` (a term's form), `ontologyview.js`, `moduleview.js`, `reviewroomview.js`, `workspaceview.js` and so
+on. What a screen shows is worked out in files without a page, which the engine and the tests can run too, such as
 `reviewroom.js`, `inbox.js` and `facets.js`.
 
-A screen imports other files as usual, but not `app.js`: that is the page's script, and importing it would start a
-second editor. What it needs of `app.js` it reads from `E` (`shared.js`), as in `E.V` or `E.go("workspace")`, and
-`app.js` lists those names once, in `share({…})` at its end. State is listed with a getter, so a screen sees it as it
-is now. `tests/test_editor_access.py` checks that the list and the screens agree. A new file also goes in
-`EDITOR_FILES` in `editor_site.py`.
+The state is in `state.js`: the vocabulary (`V`), its ontology (`O`), the settings (`S`), the backend (`B`), the open form
+(`editor`), what changed. A screen imports the parts it uses. An import is live, so `V` is always the vocabulary as it is
+now; only `setState({ editor: null })` changes which one it is. What several screens use is in files by subject:
+
+| File | What it has |
+| --- | --- |
+| `nav.js` | The address of each page, and going there (`go`). `route()` draws the page again, `renderTree()` the sidebar |
+| `parts.js` | The dialog, menus, help links, the sections of a form |
+| `prefs.js` | Each person's choices: Essentials or Full view, density, pictures |
+| `saving.js` | The save state of the open form, your changes compared with the official version |
+| `checking.js` | Running the checks, and what they found |
+| `formview.js` | What the forms of a term and a class share |
+| `treeview.js` | The sidebar |
+
+Nothing imports `app.js`: it is the page's script, and importing it would start a second editor. It tells `nav.js` what to
+draw with, so a screen can ask for a page without knowing the others. `tests/js/screens.test.mjs` loads each file on its
+own. A new file also goes in `EDITOR_FILES` in `editor_site.py`.
 
 ### Types in the editor's JavaScript
 
@@ -354,7 +365,7 @@ screen readers and keyboards use on the website. `tests/js/lens.test.mjs` tests 
 changed files as they were, `changesBetween` says per entity whether it is added, removed or changed
 (what the changed files say about it differs; blank nodes, such as rules, are compared by what they
 say). `lensModel` and `mapTree` take them as options and mark nodes and edges with `diff`. In the
-editor, `changesNow` in `app.js` compares with `B.original` of each changed file; a preview build passes
+editor, `changesNow` in `saving.js` compares with `B.original` of each changed file; a preview build passes
 `Preview.before` (the changed files at the base revision) to `sitepages.load`. Making the project before
 takes about 370 ms at 20,000 terms and happens once per set of changed files; the rest under 15 ms.
 `tests/js/compare.test.mjs` tests it.
@@ -401,7 +412,7 @@ a copy of the website's Lens styles (`tests/js/views.test.mjs` checks it is the 
 the Mermaid text.
 
 Edit mode draws the page's sections with the same code: `summaryHtml` for *In short* (drawn from the
-form as it is, by putting the form's file in the model for a moment: see `withPreview` in `app.js`) and
+form as it is, by putting the form's file in the model for a moment: see `withPreview` in `formview.js`) and
 `usedByHtml`. A term's broader, narrower and related sentences are marked `listed` in `d.summary`: the page
 leaves them out of *In short*, as its lists show them, while the form's read-back (`{ all: true }`), the JSON
 and `llms-full.txt` keep them. Every term page has the Connections picture: `lensModel(…, { context: true })` gives a small term (fewer

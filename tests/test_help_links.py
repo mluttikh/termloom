@@ -1,4 +1,4 @@
-"""The editor's "How this works" links (app.js HELP) lead to a guide page and, where they name one, a heading on it."""
+"""The editor's "How this works" links (parts.js HELP) lead to a guide page and, where they name one, a heading on it."""
 
 import re
 from pathlib import Path
@@ -13,7 +13,7 @@ def slug(heading: str) -> str:
 
 
 def test_help_links_lead_somewhere():
-    app = (ROOT / "src/termloom/editor/app.js").read_text()
+    app = (ROOT / "src/termloom/editor/parts.js").read_text()
     block = app[app.index("const HELP = {"):]
     block = block[:block.index("};")]
     links = re.findall(r'"((?:guides|concepts)/[^"]+)"', block)

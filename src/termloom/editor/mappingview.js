@@ -1,8 +1,11 @@
 // Mapping: the module's terms next to another vocabulary, to say which mean the same (lookup.js).
 
-import { MATCH_KINDS, lookupOutside, lookupSources, mappingPlan, matchesOf, suggestLocal } from "./lookup.js";
+import { lookupOutside, lookupSources, mappingPlan, MATCH_KINDS, matchesOf, suggestLocal } from "./lookup.js";
 import { isWebAddress } from "./model.js";
-import { E } from "./shared.js";
+import { go, renderTree } from "./nav.js";
+import { plural } from "./parts.js";
+import { commitAll } from "./saving.js";
+import { canWrite, lastHash, moduleTitle, O, S, setState, V } from "./state.js";
 import { $, h } from "./ui.js";
 
 // -- mapping: the module's terms next to another vocabulary -------------------------------------------
@@ -11,11 +14,11 @@ let mapDraft = { module: "", adds: [], removes: [] }; // links chosen but not sa
 const mapFound = new Map(); // source + term -> results of an outside lookup
 
 export function renderMapping(moduleId, sourceId) {
-  E.renderTree();
-  E.editor = null;
+  renderTree();
+  setState({ editor: null });
   if (mapDraft.module !== moduleId) mapDraft = { module: moduleId, adds: [], removes: [] };
-  const title = E.moduleTitle(moduleId);
-  const sources = lookupSources(E.S, E.O);
+  const title = moduleTitle(moduleId);
+  const sources = lookupSources(S, O);
   const head = [h("h1", {}, `${title}: match with other vocabularies`)];
   if (!sources.length) {
     return $("#ed-content").replaceChildren(...head,
@@ -25,10 +28,10 @@ export function renderMapping(moduleId, sourceId) {
       h("p", {}, h("a", { href: `#module=${encodeURIComponent(moduleId)}` }, "Back")));
   }
   const src = sources.find((x) => x.id === sourceId) || sources[0];
-  const lang = E.S.defaultLanguage;
-  const terms = E.V.sortByLabel([...E.V.terms.values()].filter((t) => t.module === moduleId).map((t) => t.iri));
+  const lang = S.defaultLanguage;
+  const terms = V.sortByLabel([...V.terms.values()].filter((t) => t.module === moduleId).map((t) => t.iri));
   const kindLabel = Object.fromEntries(MATCH_KINDS.map((k) => [k.iri, k.label]));
-  const targetName = (v) => (E.O.external && E.O.external.has(v) ? E.O.name(v) : v.replace(/^https?:\/\/(www\.)?/, ""));
+  const targetName = (v) => (O.external && O.external.has(v) ? O.name(v) : v.replace(/^https?:\/\/(www\.)?/, ""));
   const isAdded = (t, k, v) => mapDraft.adds.some((x) => x.term === t && x.kind === k && x.target === v);
   const isRemoved = (t, k, v) => mapDraft.removes.some((x) => x.term === t && x.kind === k && x.target === v);
   const redraw = () => renderMapping(moduleId, src.id);
@@ -38,7 +41,7 @@ export function renderMapping(moduleId, sourceId) {
     redraw();
   };
   const add = (term, kind, target) => {
-    if (!isAdded(term, kind, target) && !matchesOf(E.V, term).some((m) => m.kind === kind && m.target === target)) mapDraft.adds.push({ term, kind, target });
+    if (!isAdded(term, kind, target) && !matchesOf(V, term).some((m) => m.kind === kind && m.target === target)) mapDraft.adds.push({ term, kind, target });
     redraw();
   };
   const findOutside = async (list) => {
@@ -49,18 +52,18 @@ export function renderMapping(moduleId, sourceId) {
     redraw();
     for (const t of list) {
       const key = `${src.id} ${t}`;
-      try { mapFound.set(key, await lookupOutside(src, E.V.label(t), lang)); }
+      try { mapFound.set(key, await lookupOutside(src, V.label(t), lang)); }
       catch (e) { mapFound.set(key, { error: e.message }); }
-      if (E.lastHash.startsWith("mapping=")) redraw();
+      if (lastHash.startsWith("mapping=")) redraw();
     }
   };
-  const ro = !E.canWrite;
+  const ro = !canWrite;
   const row = (t) => {
-    const term = E.V.terms.get(t);
-    const now = matchesOf(E.V, t);
+    const term = V.terms.get(t);
+    const now = matchesOf(V, t);
     const pending = mapDraft.adds.filter((x) => x.term === t);
     let found;
-    if (src.kind === "local") found = suggestLocal(E.O, src.prefix, [E.V.label(t), ...(term.synonyms || [])], { limit: 3 });
+    if (src.kind === "local") found = suggestLocal(O, src.prefix, [V.label(t), ...(term.synonyms || [])], { limit: 3 });
     else found = mapFound.get(`${src.id} ${t}`);
     const linked = new Set([...now, ...pending].map((m) => m.target));
     const chip = (m, cls, onclick, label) => h("li", { class: `ed-map-chip ${cls}` },
@@ -75,9 +78,9 @@ export function renderMapping(moduleId, sourceId) {
       h("a", { href: isWebAddress(r.iri) ? r.iri : null, target: "_blank", rel: "noopener", title: r.description || null }, r.label),
       r.description ? h("span", { class: "muted small" }, ` · ${r.description.length > 90 ? r.description.slice(0, 88) + "…" : r.description}`) : null,
       ro ? null : h("span", { class: "ed-map-kinds" }, MATCH_KINDS.slice(0, 3).map((k) => h("button", { class: "ed-btn small", type: "button",
-        title: `${E.V.label(t)}: ${k.label.toLowerCase()} ${r.label}`, onclick: () => add(t, k.iri, r.iri) }, k.label.replace(" match", "")))))));
+        title: `${V.label(t)}: ${k.label.toLowerCase()} ${r.label}`, onclick: () => add(t, k.iri, r.iri) }, k.label.replace(" match", "")))))));
     return h("tr", {},
-      h("td", { class: "ed-map-term" }, h("a", { href: `#term=${encodeURIComponent(term.id)}` }, E.V.label(t)),
+      h("td", { class: "ed-map-term" }, h("a", { href: `#term=${encodeURIComponent(term.id)}` }, V.label(t)),
         term.definition ? h("p", { class: "small muted" }, term.definition.length > 100 ? term.definition.slice(0, 98) + "…" : term.definition) : null),
       h("td", {}, now.length || pending.length ? h("ul", { class: "ed-map-now" },
         now.map((m) => isRemoved(t, m.kind, m.target)
@@ -88,26 +91,26 @@ export function renderMapping(moduleId, sourceId) {
   };
   const count = mapDraft.adds.length + mapDraft.removes.length;
   const save = async () => {
-    const plan = mappingPlan(E.V, mapDraft.adds, mapDraft.removes);
+    const plan = mappingPlan(V, mapDraft.adds, mapDraft.removes);
     if (!plan.changes.length) { mapDraft = { module: moduleId, adds: [], removes: [] }; return redraw(); }
     const n = plan.terms.length;
     const kept = mapDraft;
     mapDraft = { module: moduleId, adds: [], removes: [] }; // commitAll draws the view again
-    if (!(await E.commitAll(plan.changes, `Map ${E.plural(n, "term")} of ${title} to ${src.title}`, `Saved the links of ${E.plural(n, "term")}.`))) { mapDraft = kept; redraw(); }
+    if (!(await commitAll(plan.changes, `Map ${plural(n, "term")} of ${title} to ${src.title}`, `Saved the links of ${plural(n, "term")}.`))) { mapDraft = kept; redraw(); }
   };
-  const unmapped = terms.filter((t) => !matchesOf(E.V, t).length && !mapFound.has(`${src.id} ${t}`));
+  const unmapped = terms.filter((t) => !matchesOf(V, t).length && !mapFound.has(`${src.id} ${t}`));
   $("#ed-content").replaceChildren(...[...head,
     h("p", { class: "ed-sub" }, "Link each term to the same thing in another vocabulary, so data described with both can be joined. ",
       h("a", { href: `#module=${encodeURIComponent(moduleId)}` }, "Back")),
     h("div", { class: "ed-map-bar" },
-      h("label", {}, "Compare with ", h("select", { onchange: (e) => E.go(`mapping=${moduleId}&with=${encodeURIComponent(e.target.value)}`) },
+      h("label", {}, "Compare with ", h("select", { onchange: (e) => go(`mapping=${moduleId}&with=${encodeURIComponent(e.target.value)}`) },
         sources.map((x) => h("option", { value: x.id, selected: x.id === src.id }, x.title)))),
       src.outside && !ro && unmapped.length ? h("button", { class: "ed-btn", type: "button", onclick: () => findOutside(unmapped) },
         `Find all terms without links (${unmapped.length})`) : null,
       h("span", { class: "ed-hint" }, src.outside ? `Finding sends the terms' names to ${src.title}.` : `${src.title} is kept in the project; nothing is sent anywhere.`)),
     h("p", { class: "small muted" }, "Same: the same thing. Close: near enough for most uses. Broader: the other is more general."),
     count && !ro ? h("div", { class: "ed-actions ed-map-save" },
-      h("button", { class: "ed-btn primary", type: "button", onclick: save }, `Save ${E.plural(count, "change")}`),
+      h("button", { class: "ed-btn primary", type: "button", onclick: save }, `Save ${plural(count, "change")}`),
       h("button", { class: "ed-btn", type: "button", onclick: () => { mapDraft = { module: moduleId, adds: [], removes: [] }; redraw(); } }, "Undo")) : null,
     h("table", { class: "ed-table ed-map" },
       h("thead", {}, h("tr", {}, h("th", {}, "Term"), h("th", {}, "Links"), h("th", {}, `In ${src.title}`))),

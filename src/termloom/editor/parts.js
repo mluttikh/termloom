@@ -1,0 +1,148 @@
+// Small parts that several screens use: the dialog, menus, the help links and sections of a form.
+
+import { PAGE_KINDS } from "./page.js";
+import { pathsTo } from "./tree.js";
+import { $, h, toast } from "./ui.js";
+
+/** A note that something couldn't be worked out in the browser: what to try, and the command that gives the
+ * same answer folded away for maintainers. */
+export function cantCheck(what, command) {
+  return h("p", { class: "muted small" }, `${what} couldn't be worked out in this browser. Reload the page to try again. `,
+    h("details", { class: "ed-details" }, h("summary", {}, "For maintainers"), "The same answer on the command line: ", h("code", {}, command)));
+}
+
+// -- a long form's sections, as links under its title -------------------------------------------------
+
+/** List a long form's sections under its title, so that "Status" or "Other languages" is one
+ * click away rather than a long scroll. Runs whenever the page changes. */
+export function sectionIndex() {
+  const content = $("#ed-content");
+  const form = content.querySelector(":scope > .ed-form");
+  if (form?.querySelector(":scope > .ed-index-mini")) return; // already there
+  const heads = form ? [...form.querySelectorAll(":scope > .ed-section > h2, :scope > details.ed-section > summary")] : [];
+  if (heads.length < 4) return;
+  const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const targets = heads.map((hd) => {
+    const sec = hd.closest(".ed-section");
+    const label = [...(hd.querySelector("h2") || hd).childNodes].filter((n) => !n.classList?.contains("ed-help") && !n.classList?.contains("ed-fold-sum")) // not "How this works" or what it holds
+      .map((n) => n.textContent).join("").replace(/^[▸▾\s]+/, "").trim();
+    if (!sec.id) sec.id = slug(label);
+    return { sec, label };
+  });
+  const link = ({ sec, label }) => h("a", { href: `#${sec.id}`, onclick: (e) => {
+    e.preventDefault();
+    if (sec.tagName === "DETAILS") sec.open = true;
+    sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    sec.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
+  } }, label);
+  form.querySelector(":scope > .ed-sub")?.after(h("nav", { class: "ed-index-mini", "aria-label": "Jump to a section" }, targets.map(link)));
+}
+
+/** A form's less used sections, folded to one line that says what they hold ("Codes · 1 code"): only the
+ * essentials stay open. A section opens on click and stays open next time (kept in this browser), and opens
+ * by itself when it has a problem (updateFormState). summaries: {section title: () => text}; the sections
+ * named there are the ones folded. */
+/** termloom's guides, and which part of them explains each section of the forms (addHelp). */
+export const DOCS = "https://mluttikh.github.io/termloom/";
+export const HELP = {
+  "Name and definition": "guides/stewards/editor/#the-definition-assistant",
+  "How to use": "guides/stewards/usage-rules/",
+  Notes: "guides/stewards/editor/#notes",
+  Codes: "guides/stewards/editor/#codes",
+  Connections: "guides/stewards/editor/#connections-the-picture",
+  "In the ontology": "concepts/terms-and-classes/",
+  "Used by": "guides/engineers/data/",
+  "Links to other vocabularies": "guides/stewards/editor/#link-terms-to-other-vocabularies",
+  Status: "concepts/statuses/",
+  "Place among the classes": "guides/engineers/ontology/#add-classes-for-your-terms",
+  Rules: "guides/engineers/ontology/#add-rules",
+  "Full definition (equivalent class)": "guides/engineers/ontology/#full-definitions",
+  Keys: "guides/engineers/ontology/#keys-and-kinds-without-overlap",
+  Individuals: "guides/engineers/ontology/#add-individuals",
+  "Checks on data (SHACL)": "guides/engineers/shacl/",
+  Workspace: "guides/stewards/editor/#the-workspace",
+  "Rules for terms": "guides/stewards/rules-for-terms/",
+  "On your computer": "guides/stewards/editor/#on-your-computer", // the top bar's "How to publish"
+};
+export const helpLink = (key) => (HELP[key] ? h("a", { class: "ed-help", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "How this works") : null);
+/** "How this works", in the same place on every section that has a guide: at the right of its heading. */
+export function addHelp(formEl) {
+  for (const head of formEl.querySelectorAll(":scope > section.ed-section > h2, :scope > details.ed-fold > summary > h2")) {
+    const link = helpLink(head.textContent);
+    if (!link) continue;
+    if (head.parentElement.tagName === "SUMMARY") head.parentElement.append(link);
+    else head.append(link);
+  }
+}
+
+const FOLD_KEY = "termloom.editor.open";
+function openedSections() {
+  try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY)) || []); } catch { return new Set(); }
+}
+export function foldSections(formEl, summaries) {
+  const opened = openedSections();
+  for (const sec of [...formEl.querySelectorAll(":scope > section.ed-section")]) {
+    const head = sec.querySelector(":scope > h2");
+    const title = head && head.textContent;
+    if (!title || !summaries[title]) continue;
+    const say = h("span", { class: "ed-fold-sum" }, summaries[title]());
+    const summary = h("summary", {}, h("h2", {}, title), say);
+    const box = h("details", { class: "ed-section ed-fold", open: opened.has(title) });
+    box.refresh = () => { say.textContent = summaries[title](); };
+    summary.addEventListener("click", () => setTimeout(() => { // only what the person opens or closes is kept
+      const now = openedSections();
+      if (box.open) now.add(title); else now.delete(title);
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify([...now])); } catch { /* private mode */ }
+    }));
+    box.append(summary, ...[...sec.childNodes].filter((n) => n !== head));
+    sec.replaceWith(box);
+  }
+}
+
+/** Where a term or class sits: each path down from the top, as links ("Shipping unit › Pallet"). A term
+ * with several broader terms has several paths. */
+export function breadcrumbs(v, parents, name, href) {
+  const paths = pathsTo(v, parents, 4).filter((p) => p.length > 1);
+  if (!paths.length) return null;
+  return h("nav", { class: "ed-crumbs", "aria-label": paths.length > 1 ? "Where it sits (it has several broader ones)" : "Where it sits" },
+    paths.map((p) => h("div", {}, p.slice(0, -1).flatMap((x, i) => [i ? " › " : "", h("a", { href: href(x) }, name(x))]))));
+}
+
+/** A "More actions" menu: the actions not needed every time, out of the way, with the one that destroys
+ * something set apart at the end. items: [{label, run, danger}] (null entries are left out). */
+export function moreMenu(items) {
+  const menu = h("details", { class: "ed-menu" });
+  const list = items.filter(Boolean);
+  const plain = list.filter((x) => !x.danger);
+  const danger = list.filter((x) => x.danger);
+  const button = (x) => h("button", { type: "button", class: `ed-menu-item${x.danger ? " danger" : ""}`,
+    onclick: () => { menu.open = false; x.run(); } }, x.label);
+  menu.append(h("summary", { class: "ed-btn" }, "More actions"),
+    h("div", { class: "ed-menu-list" }, ...plain.map(button), danger.length ? h("hr") : "", ...danger.map(button)));
+  menu.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { e.stopPropagation(); menu.open = false; menu.querySelector("summary").focus(); } });
+  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  return menu;
+}
+
+/** Above a form's name, as on the page: what kind it is. */
+export const kindLine = (kind) => h("p", { class: "ed-kind" }, PAGE_KINDS[kind] || "Property");
+
+export function renderMessage(title, text) {
+  $("#ed-content").replaceChildren(h("h1", {}, title), h("p", {}, text));
+}
+
+/** Copy the address of the page that is open. */
+export async function copyLink() {
+  try { await navigator.clipboard.writeText(location.href); toast("Link copied."); } catch { toast(location.href); }
+}
+
+export function dialog(...parts) {
+  const dlg = $("#ed-dialog");
+  dlg.replaceChildren(...parts);
+  if (!dlg.open) dlg.showModal();
+  return dlg;
+}
+export const closeButton = (text = "Cancel") => h("button", { class: "ed-btn", type: "button", onclick: () => $("#ed-dialog").close() }, text);
+export const busy = (btn, text) => { btn.disabled = true; btn.textContent = text; };
+export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export const listOf = (xs, max = 40) => h("ul", { class: "ed-import" }, xs.slice(0, max).map((x) => h("li", {}, x)), xs.length > max ? h("li", { class: "muted" }, `and ${xs.length - max} more`) : null);
