@@ -283,8 +283,8 @@ def provenance_records(project: LoadedProject) -> list[dict]:
 
 
 def review_terms(project: LoadedProject) -> list[str]:
-    """The terms of the open review campaigns that ask with cards (reviews.py), for their cards."""
-    from .reviews import load_campaigns
+    """The terms of the open review campaigns that ask with cards (campaigns.py), for their cards."""
+    from .campaigns import load_campaigns
 
     return sorted({str(t) for c in load_campaigns(project)[0] if c.cards and c.active() for t in c.terms})
 
@@ -295,7 +295,8 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
     if project.engine_results is not None and questions is None:
         return project.engine_results
     from .data import for_editor
-    from .pipeline import load_tests, run_questions
+    from .pipeline import run_questions
+    from .questions import load_tests
 
     cfg = project.config
     rel = cfg.rel

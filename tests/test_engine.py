@@ -129,7 +129,7 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
     problems as validate's engine run (the demo, with a few problems added)."""
     import subprocess
 
-    from termloom.editing import settings, snapshot
+    from termloom.editor_data import settings, snapshot
 
     config = demo_with_problems(tmp_path)
     project = load_project(config)

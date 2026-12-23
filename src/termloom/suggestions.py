@@ -112,8 +112,7 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
     sections = parse_sections(body)
     user = issue.get("user") or {}
     from_website = WEBSITE_MARKER in body
-    from .ai import ai_marker
-    from .provenance import digest
+    from .provenance import ai_marker, digest
 
     marker = ai_marker(body)
     s = Suggestion(issue=int(issue["number"]), kind="", term=None, ai=marker.get("model", ""),
@@ -251,7 +250,7 @@ def _remove_label(api, issue: int) -> None:
 
 
 def _editor_link(config: Config, s: Suggestion) -> str:
-    from .pages import public_url
+    from .config import public_url
 
     site = public_url(config)
     if not site or s.term is None:

@@ -11,7 +11,7 @@ from rdflib import URIRef
 from rdflib.namespace import SKOS
 
 from termloom import engine
-from termloom.editing import settings, snapshot
+from termloom.editor_data import settings, snapshot
 from termloom.engine import EDITOR
 from termloom.fmt import format_text
 from termloom.github_api import GitHubAPI

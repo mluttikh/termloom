@@ -90,10 +90,9 @@ class Vocabulary:
 
     @classmethod
     def load(cls, config: Config) -> Vocabulary:
-        from .config import CACHE_DIR
+        from .config import CACHE_DIR, public_url
         from .data import pinned
         from .guidance import section, text_of
-        from .pages import public_url
         from .project import load_project
         from .site import SiteBuilder
 
@@ -192,7 +191,7 @@ def signature(config: Config, pause=None) -> tuple:
     data = config.root / DATA_DIR
     if data.is_dir():
         paths += sorted(data.glob("*.json"))
-    from .pipeline import QUESTIONS_DIR
+    from .questions import QUESTIONS_DIR
 
     questions = config.root / QUESTIONS_DIR  # the context packs have the competency questions
     if questions.is_dir():

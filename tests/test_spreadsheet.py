@@ -375,7 +375,7 @@ def test_sources_one_per_line_a_web_address_is_a_link(config):
 
 
 def run_js(config, read=()):
-    from termloom.editing import settings, snapshot
+    from termloom.editor_data import settings, snapshot
 
     payload = {"settings": settings(config, "local"), "files": snapshot(config)["files"],
                "read": [base64.b64encode(b).decode() for b in read]}

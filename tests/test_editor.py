@@ -85,7 +85,7 @@ def test_awkward_blank_nodes_are_written_like_termloom_fmt(config):
 
 
 def test_opening_and_saving_a_term_changes_nothing():
-    from termloom.editing import settings, snapshot
+    from termloom.editor_data import settings, snapshot
 
     config = load_config(ROOT / "examples" / "acme-logistics")
     payload = {"settings": settings(config, "local"), "files": snapshot(config)["files"]}
@@ -267,7 +267,7 @@ def test_local_editor_moves_deletes_and_puts_back_in_one_go(local_server, config
 
 
 def test_every_editor_file_is_served():
-    from termloom.editing import EDITOR_FILES
+    from termloom.editor_site import EDITOR_FILES
 
     folder = ROOT / "src" / "termloom" / "editor"
     assert sorted(EDITOR_FILES) == sorted(p.name for p in folder.iterdir() if p.suffix in (".js", ".css", ".html", ".json"))
@@ -315,7 +315,7 @@ def test_saving_classes_written_by_hand_loses_nothing(config):
     from rdflib.compare import isomorphic
     from rdflib.namespace import SKOS
 
-    from termloom.editing import settings
+    from termloom.editor_data import settings
 
     path = "vocab/fleet/_ontology/Lorry.ttl"
     payload = {"settings": settings(config, "local"), "files": {path: FOREIGN_ONTOLOGY}}

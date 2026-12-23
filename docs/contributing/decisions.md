@@ -66,8 +66,9 @@ below it: files, model, adapters, changes, services, publishing, apps.
 
 - **Why:** any module could import any other, and thirteen of them formed one circle, so a small change could break
   something far away.
-- **Cost:** 19 imports point the wrong way today. `tests/test_layers.py` lists them and refuses a new one; the list only
-  gets shorter. See [Layers](index.md#layers).
+- **Cost:** what two layers need goes into the lower one, so some subjects are in two files: `questions.py` reads the
+  competency questions and `pipeline.py` runs them. `tests/test_layers.py` refuses an import that points up. See
+  [Layers](index.md#layers).
 
 ## 8. New rules are written in JavaScript only
 

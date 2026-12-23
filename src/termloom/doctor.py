@@ -16,9 +16,8 @@ from pathlib import Path
 
 from rdflib.namespace import SKOS
 
-from .config import Config
+from .config import Config, public_url
 from .github_api import GitHubAPI, GitHubError, login  # noqa: F401  (login: used by the CLI)
-from .pages import public_url
 
 OK, INFO, WARN, FAIL, SKIP = "ok", "info", "warn", "fail", "skip"
 SYMBOLS = {OK: "✓", INFO: "i", WARN: "!", FAIL: "✗", SKIP: "–"}

@@ -166,6 +166,10 @@ RESERVED_PREFIX = "_"
 # New term ids: letters, digits, dashes, dots and underscores, starting with a letter or digit. No "/",
 # so <base_iri>ontology/... (the planned namespace of OWL classes and properties) can't clash with a term.
 ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+LANGUAGE_NAMES = {
+    "en": "English", "nl": "Dutch", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian",
+    "pt": "Portuguese", "da": "Danish", "sv": "Swedish", "no": "Norwegian", "fi": "Finnish", "pl": "Polish",
+}
 
 
 def reserved_id(cid: str) -> bool:
@@ -721,3 +725,17 @@ def _ai_readiness(raw) -> AIReadinessConfig:
     if not isinstance(allow, list):
         raise ConfigError("readiness.ai.allow is a list of abbreviations, such as [SKU, ETA]")
     return AIReadinessConfig(checks=checks, minimum=minimum, allow=[str(a) for a in allow])
+
+
+def public_url(config: Config) -> str:
+    """Address of the published site: site.url or, on github.com, the usual GitHub Pages address.
+
+    Elsewhere (Enterprise Server, ghe.com, or privately published sites, which get a random
+    address) the address can't be guessed: `termloom setup-github` stores it in site.url."""
+    if config.site_url:
+        return config.site_url.rstrip("/") + "/"
+    if config.github.enabled and config.github.hostname == "github.com":
+        owner, name = config.github.repo.split("/", 1)
+        host = f"{owner.lower()}.github.io"
+        return f"https://{host}/" if name.lower() == host else f"https://{host}/{name}/"
+    return ""

@@ -130,8 +130,8 @@ def cmd_new_from_pattern(args) -> int:
     import yaml
 
     from . import engine
-    from .editing import settings as editor_settings
-    from .editing import snapshot
+    from .editor_data import settings as editor_settings
+    from .editor_data import snapshot
     from .patterns import find_pattern, rows_of
     from .spreadsheet import SheetError, read_table
 
@@ -427,8 +427,8 @@ def _ai_readiness(cfg, project, args) -> int:
 
 def cmd_diff(args) -> int:
     from .diff import compute_changes, proposal_effects, render_effects, render_markdown
-    from .pipeline import QUESTIONS_DIR, load_tests
     from .project import config_at_revision, files_at_revision, load_project, load_project_at_revision
+    from .questions import QUESTIONS_DIR, load_tests
     from .routing import render_route
 
     cfg = _config(args)
@@ -611,7 +611,8 @@ def _build(args):
         except Exception as exc:  # noqa: BLE001 (unknown revision, not a Git repository, ...)
             print(f"Error: cannot read revision '{args.preview_base}': {exc}", file=sys.stderr)
             return None
-        from .pages import preview_path, public_url
+        from .config import public_url
+        from .pages import preview_path
 
         number = str(args.preview_number or "")
         official = public_url(cfg)
@@ -720,8 +721,8 @@ def cmd_provenance(args) -> int:
     if args.action == "yield":
         import json
 
-        from .ai import AI_LABEL
         from .github_api import GitHubError, login
+        from .provenance import AI_LABEL
 
         issues = None
         api = login(cfg) if cfg.github.enabled and not args.no_github else None
@@ -822,8 +823,8 @@ def cmd_triage(args) -> int:
     project = load_project(cfg)
     result = triage(project, body, title=args.title or "")
     if args.apply:
+        from .config import public_url
         from .github_api import GitHubAPI, GitHubError
-        from .pages import public_url
         from .reviews import apply_verdict
 
         try:
@@ -856,8 +857,9 @@ def cmd_triage(args) -> int:
 
 
 def cmd_review(args) -> int:
+    from .campaigns import load_campaigns
     from .project import load_project
-    from .reviews import load_campaigns, sync_campaign
+    from .reviews import sync_campaign
 
     cfg = _config(args)
     project = load_project(cfg)
@@ -873,8 +875,8 @@ def cmd_review(args) -> int:
             print(f"{c.id}: {c.title} ({len(c.terms)} terms, {state}{until})")
         return 1 if problems else 0
 
+    from .config import public_url
     from .github_api import GitHubAPI, GitHubError, login
-    from .pages import public_url
 
     chosen = [c for c in campaigns if not args.names or c.id in args.names]
     unknown = set(args.names) - {c.id for c in campaigns}
@@ -951,8 +953,9 @@ def cmd_setup_github(args) -> int:
 def cmd_pages(args) -> int:
     import os
 
+    from .config import public_url
     from .github_api import GitHubAPI, GitHubError
-    from .pages import PagesError, preview_path, public_url, update_pages, update_pages_api
+    from .pages import PagesError, preview_path, update_pages, update_pages_api
 
     cfg = _config(args)
     path = preview_path(args.preview) if args.preview else ""
@@ -1234,9 +1237,10 @@ def cmd_suggest(args) -> int:
             return 2
         try:
             from .github_api import ensure_label
+            from .provenance import AI_LABEL
 
             api = GitHubAPI.from_env(cfg)
-            ensure_label(api, ai.AI_LABEL, "8250DF", "Drafted by AI (termloom suggest); a person decides")
+            ensure_label(api, AI_LABEL, "8250DF", "Drafted by AI (termloom suggest); a person decides")
             by = os.environ.get("TERMLOOM_ASKED_BY", "")
             print()
             for d in drafts:
@@ -1778,9 +1782,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:
-        from .authoring import AuthoringError
         from .bundle import BundleError
         from .engine import EngineError
+        from .names import AuthoringError
         from .ontology import OntologyError
 
         if isinstance(exc, (AuthoringError, BundleError, OntologyError, EngineError)):

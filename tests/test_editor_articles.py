@@ -17,7 +17,8 @@ import pytest
 
 from termloom.articles import picture_problem, svg_problem
 from termloom.config import load_config
-from termloom.editing import EditError, LocalEditor, blob_sha, make_handler, settings, snapshot
+from termloom.editing import EditError, LocalEditor, blob_sha, make_handler
+from termloom.editor_data import settings, snapshot
 from termloom.project import load_project
 from termloom.site import SiteBuilder
 
@@ -195,8 +196,8 @@ def test_files_saved_together_are_all_written_or_none(config, monkeypatch):
 
 
 def test_the_editor_page_runs_only_its_own_scripts(server, config, tmp_path):
-    from termloom.article_site import MERMAID_CDN
-    from termloom.editing import write_editor
+    from termloom.articles import MERMAID_CDN
+    from termloom.editor_site import write_editor
 
     status, local, _ = call(server + "/edit/", raw=True)
     write_editor(config, tmp_path / "edit", version="abc")

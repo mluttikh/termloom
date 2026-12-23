@@ -22,18 +22,11 @@ from urllib.parse import urlencode
 
 from rdflib import URIRef
 
-from .articles import ArticleFiles, article_id, check, find, out_of_date, page_of, payload, svg_problem
+from .articles import MERMAID_CDN, MERMAID_SRI, ArticleFiles, article_id, check, find, out_of_date, page_of, payload, svg_problem
 
 if TYPE_CHECKING:
     from .site import SiteBuilder
 
-# Mermaid draws diagrams in the reader's browser. At 5.7 MB it isn't in termloom's package: by default it comes
-# from jsDelivr at this pinned version, and the browser checks it against this hash (Subresource Integrity), so a
-# changed file is refused. articles.mermaid: "off" shows the diagrams' text; a .js file of the project is served
-# from the website instead.
-MERMAID_VERSION = "12.4.1"
-MERMAID_CDN = f"https://cdn.jsdelivr.net/npm/mermaid@{MERMAID_VERSION}/dist/mermaid.min.js"
-MERMAID_SRI = "sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO"
 KATEX = Path(__file__).parent / "templates" / "site" / "katex"  # scripts/vendor_js.py writes it
 BATCH = 200  # article pages rendered per call of the page engine
 # The one inline script of the website's pages (base.html) and the editor (editor/index.html), allowed on article
@@ -297,7 +290,7 @@ class ArticleSite:
             shutil.copyfile(sb.cfg.root / sb.cfg.articles_mermaid, sb.out / "assets" / "mermaid.js")
 
     def lang_name(self, lang: str) -> str:
-        from .site import LANGUAGE_NAMES
+        from .config import LANGUAGE_NAMES
 
         return LANGUAGE_NAMES.get(lang, lang) if lang and lang != self.sb.cfg.default_language else ""
 
@@ -337,7 +330,7 @@ class ArticleSite:
         mcp's, which are byte for byte the same: get_article, and the Markdown's address when the website's is known."""
         if not self:
             return {}
-        from .pages import public_url
+        from .config import public_url
 
         cfg = self.sb.cfg
         site = public_url(cfg) if cfg.site_url or cfg.github.enabled else ""

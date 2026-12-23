@@ -1,9 +1,7 @@
 """The Python package has seven layers, and a module imports only from its own layer or one below it.
 
-The layers aren't folders yet: LAYERS says which module is where. EXCEPTIONS are the imports that still point up.
-The list only gets shorter: an import that points up and isn't in it fails here, and so does an entry that is no
-longer needed. When a new import points up, move what both modules need into the lower layer, or pass it in as an
-argument (docs/contributing/decisions.md)."""
+The layers aren't folders yet: LAYERS says which module is where. When a new import points up, move what both modules
+need into the lower layer, or pass it in as an argument (docs/contributing/decisions.md)."""
 
 import ast
 from pathlib import Path
@@ -15,44 +13,22 @@ PACKAGE = Path(termloom.__file__).parent
 #: Lowest first.
 LAYERS = {
     # settings, Turtle, reading a project and its Git history
-    "files": "__init__ config external fields fmt history layout namespaces project turtle views",
+    "files": "__init__ config external fields fmt history layout names namespaces project questions turtle views",
     # terms, classes, groups, codes, articles, data sources, the engine
-    "model": "articles codes data engine experts expressions groups guidance ontology pipeline provenance term_rules",
+    "model": "articles campaigns codes data dbt editor_data engine experts expressions groups guidance ontology patterns pipeline "
+             "provenance sensitive term_rules",
     # GitHub
     "adapters": "github_api",
     # everything that works out or describes a change
-    "changes": "authoring bundle diff patterns proposals rename routing spreadsheet suggestions tidy",
-    # checks, reviews, releases, AI drafts, what is sent and listed
-    "services": "ai dbt digest gaps notify packs reason release reviews sensitive triage usage_log validate vault waiting",
-    # the website
-    "publishing": "article_site data_site pages preview site",
+    "changes": "authoring bundle diff rename routing spreadsheet tidy",
+    # checks, reviews, suggestions, proposals, AI drafts, what is sent and listed
+    "services": "ai notify packs proposals reason reviews suggestions triage usage_log validate waiting",
+    # the website, and what else is made from the whole project: releases, the digest, Obsidian's cards
+    "publishing": "article_site data_site digest editor_site pages preview release site vault",
     # what people and other programs start
-    "apps": "cli doctor editing github_setup mcp scaffold upgrade",
+    "apps": "cli doctor editing gaps github_setup mcp scaffold upgrade",
 }
 LAYER_OF = {module: i for i, modules in enumerate(LAYERS.values()) for module in modules.split()}
-
-#: "module -> the module it imports from a higher layer".
-EXCEPTIONS = {
-    "articles -> editing",
-    "data -> dbt",
-    "digest -> site",
-    "engine -> reviews",
-    "gaps -> mcp",
-    "ontology -> authoring",
-    "project -> pipeline",
-    "proposals -> sensitive",
-    "proposals -> validate",
-    "provenance -> ai",
-    "release -> site",
-    "rename -> editing",
-    "site -> editing",
-    "suggestions -> ai",
-    "suggestions -> pages",
-    "suggestions -> reviews",
-    "suggestions -> triage",
-    "vault -> pages",
-    "vault -> site",
-}
 
 
 def imports(source: str, modules: set[str]) -> set[str]:
@@ -81,8 +57,7 @@ def test_every_module_has_a_layer():
 
 def test_imports_only_point_down():
     found = upward({p.stem: p.read_text(encoding="utf-8") for p in PACKAGE.glob("*.py")})
-    assert not found - EXCEPTIONS, "imports from a higher layer; see the top of this file"
-    assert not EXCEPTIONS - found, "these no longer point up: take them out of EXCEPTIONS"
+    assert not found, "imports from a higher layer; see the top of this file"
 
 
 def test_every_way_to_write_an_import_counts():

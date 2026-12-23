@@ -269,7 +269,7 @@ def test_the_example_pins_what_its_data_source_publishes():
 
 
 def test_the_editor_learns_where_data_uses_each_entity(project, tmp_path):
-    from termloom.editing import snapshot
+    from termloom.editor_data import snapshot
 
     publish(tmp_path, {**manifest(), "wanted": [{"column": "mart.fct_shipment.co2", "description": "CO2 emitted."}]})
     config = load_config(project)

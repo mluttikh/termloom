@@ -4,7 +4,7 @@ from rdflib.namespace import RDF, SKOS
 from termloom.authoring import ConceptSpec, add_concept
 from termloom.cli import main
 from termloom.config import load_config
-from termloom.editing import external_data, settings
+from termloom.editor_data import external_data, settings
 from termloom.project import load_project
 from termloom.validate import validate
 

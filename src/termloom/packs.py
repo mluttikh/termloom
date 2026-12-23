@@ -430,7 +430,7 @@ def project_packs(config, entities: dict[str, dict], names: dict[str, str], pref
     `guidance`: module id -> the module's guidance (guidance.py), at the head of each of its packs. `articles`:
     key -> (title, where to read it) of a term's main article, for a line in its entry."""
     from .ontology import DATATYPE_NAMES
-    from .pipeline import load_questions
+    from .questions import load_questions
 
     questions = load_questions(config)[0]
     b = Builder(config.title, config.version, config.default_language, entities,

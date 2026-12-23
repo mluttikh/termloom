@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from termloom.editing import EditError, LocalEditor, snapshot
+from termloom.editing import EditError, LocalEditor
+from termloom.editor_data import snapshot
 from termloom.views import ViewError, canonical, check, is_view_path
 
 ROOT = Path(__file__).parents[1]

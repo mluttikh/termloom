@@ -19,8 +19,8 @@ def every_page_because(config: Config, changed: list[str]) -> str:
     """The changed file (relative to the project) that may change every page, so that a preview has them all; ""
     when the changes stay with the entities they are about. A file that isn't known here counts as one."""
     from .patterns import PATTERNS_DIR
-    from .pipeline import QUESTIONS_DIR
     from .provenance import PROV_DIR
+    from .questions import QUESTIONS_DIR
 
     modules = tuple(m.path.strip("/") + "/" for m in config.modules)
     own = tuple(f"{d.strip('/')}/" for d in (config.articles_path, PATTERNS_DIR, QUESTIONS_DIR, ".github") if d)

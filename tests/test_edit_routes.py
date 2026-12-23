@@ -11,7 +11,7 @@ import pytest
 from rdflib import Graph, URIRef
 
 from termloom.config import load_config
-from termloom.editing import settings, snapshot
+from termloom.editor_data import settings, snapshot
 from termloom.engine import EDITOR
 from termloom.fields import FIELDS
 from termloom.fmt import file_text

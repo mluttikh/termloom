@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from termloom import pages
-from termloom.pages import PagesError, public_url, update_pages
+from termloom.config import public_url
+from termloom.pages import PagesError, update_pages
 
 
 def git(cwd, *args):

@@ -110,7 +110,7 @@ def test_the_local_editor_writes_individual_files(onto):
 
 
 def test_the_local_editor_writes_shape_files_and_serves_them(onto):
-    from termloom.editing import settings, snapshot
+    from termloom.editor_data import settings, snapshot
 
     (onto.root / "shapes").mkdir(exist_ok=True)
     (onto.root / "shapes" / "Truck.ttl").write_text("", encoding="utf-8")

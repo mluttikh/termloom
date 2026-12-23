@@ -1,5 +1,5 @@
-"""The browser editor (src/termloom/editor/): its settings and data, for the website and for
-``termloom edit``, which serves it locally and saves straight into the project's files."""
+"""``termloom edit``: the local server of the browser editor (src/termloom/editor/), which saves straight into the
+project's files. Its settings and data are in editor_data.py, its page and files in editor_site.py."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import base64
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import threading
@@ -17,236 +16,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .config import CONFIG_FILE, SETTINGS, Config
-from .namespaces import STATUSES
+from .config import Config
+from .editor_data import external_data, settings, snapshot
+from .editor_site import EDITOR_DIR, EDITOR_FILES, KATEX_DIR, editor_page
 
-EDITOR_DIR = Path(__file__).parent / "editor"
 SITE_STATIC = Path(__file__).parent / "templates" / "site" / "static"
-KATEX_DIR = Path(__file__).parent / "templates" / "site" / "katex"  # served as edit/katex/, for the article preview
-EDITOR_FILES = ["index.html", "app.js", "shared.js", "aidraftview.js", "boardview.js", "bulkview.js", "changes.js", "changesview.js", "expressionview.js", "facetsview.js", "inspectorview.js", "mappingview.js", "ontologyview.js", "pageview.js", "paletteview.js", "patternsview.js", "reviewroomview.js", "settingsview.js", "tableview.js", "termrulesview.js", "termview.js", "widgets.js", "workspaceview.js", "articleview.js", "articleedit.js", "caret.js", "ui.js", "icons.js", "switcher.js", "sidebar.js", "inbox.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "fields.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "workbook.js", "bulk.js", "lens.js", "lensview.js", "gestures.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "datause.js", "relationships.js", "agent.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "groups.js", "aiready.js", "usage.js", "writing.js", "contrasts.js", "experts.js", "edits.js", "forpython.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "termrules.js", "expressions.js", "articles.js", "markdownit.js", "mdfootnote.js", "katex.js", "editor.css"]
-
-
-def settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
-    """What the editor needs to know about the project (settings.json). `readiness`: per module, what it
-    still needs for its next stage (pipeline.readiness), shown on the module's page in the editor."""
-    from .config import STAGE_HELP, STAGES
-    from .ontology import DATATYPE_NAMES, DATATYPES
-    from .pages import public_url
-    from .site import LANGUAGE_NAMES
-
-    gh = config.github
-    return {
-        "mode": mode,
-        "title": config.title,
-        "baseIri": config.base_iri,
-        "prefix": config.prefix,
-        "languages": config.languages,
-        "defaultLanguage": config.default_language,
-        "languageNames": {lang: LANGUAGE_NAMES.get(lang, lang) for lang in config.languages},
-        "prefixes": config.all_prefixes(),
-        "ontologyNs": config.ontology_ns,
-        "individualsNs": config.individuals_ns,
-        # SHACL rules: their folders (new rules for a class go in the first) and the namespace of new shapes.
-        "shapes": {"dirs": [d.strip("/") for d in config.shapes], "ns": config.base_iri + "shapes/"},
-        "datatypeNames": {str(k): v for k, v in DATATYPE_NAMES.items()},
-        "datatypeChoices": [[str(DATATYPES[n]), n] for n in ("text", "language text", "number", "whole number",
-                                                             "yes/no", "date", "date and time", "time",
-                                                             "duration", "link")],
-        "statuses": {name: str(iri) for name, iri in STATUSES.items()},
-        "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "steward": m.steward,
-                     "layout": m.layout, "stage": m.stage, "stageLabel": m.stage_label,
-                     **({"readiness": readiness[m.id].to_dict()} if readiness and m.id in readiness else {})}
-                    for m in config.modules],
-        "stages": STAGES,
-        "stageHelp": STAGE_HELP,
-        "siteUrl": public_url(config),
-        "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
-        "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},
-        "readinessAI": config.ai_readiness.to_dict(),
-        "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
-        "packSize": config.site_pack_size,
-        "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
-        # Outside services: off unless the project switched them on (lookups in ontology.yaml).
-        "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies},
-        # AI drafts, only on this computer (termloom edit): the key stays in the server's environment.
-        "ai": {"model": config.ai.model_name, "provider": config.ai.provider}
-        if config.ai.enabled and mode == "local" else None,
-        "github": {"repo": gh.repo, "branch": gh.branch, "path": gh.path.strip("/"), "apiUrl": gh.api_url,
-                   "webUrl": gh.web_url} if gh.enabled else None,
-        # Articles (articles.py): their folder, and where the preview loads Mermaid from (None: diagrams as text).
-        "articles": {"path": config.articles_path, "mermaid": _mermaid(config, mode)} if config.articles_path else None,
-        # The Settings screen: every project setting with what it does, and the file they are in. What the project
-        # has set only on this computer: the website's copy of this file is public.
-        "configFile": CONFIG_FILE,
-        "settingsHelp": [list(row) for row in SETTINGS],
-        "projectValues": project_values(config) if mode == "local" else None,
-        "configText": _config_text(config) if mode == "local" else None,  # Open as YAML (on GitHub: read from the repository)
-    }
-
-
-def _config_text(config: Config) -> str | None:
-    try:
-        return (config.root / CONFIG_FILE).read_text(encoding="utf-8")
-    except OSError:
-        return None
-
-
-def project_values(config: Config) -> dict[str, str]:
-    """What ontology.yaml sets, as the Settings screen shows it: {"site.url": "https://…", "data[].name": "mart, crm"}."""
-    import yaml
-
-    try:
-        raw = yaml.safe_load((config.root / CONFIG_FILE).read_text(encoding="utf-8")) or {}
-    except (OSError, yaml.YAMLError):
-        return {}
-
-    def shown(value) -> str:
-        if isinstance(value, dict):
-            return f"{len(value)} {'entry' if len(value) == 1 else 'entries'}"
-        if isinstance(value, list):
-            return ", ".join(shown(x) for x in value) if all(not isinstance(x, dict | list) for x in value) else f"{len(value)} items"
-        if isinstance(value, bool):
-            return "true" if value else "false"
-        return str(value)
-
-    out = {}
-    for key, _default, _about in SETTINGS:
-        head, _, rest = key.partition("[].")
-        node = raw
-        for part in head.split("."):
-            node = node.get(part) if isinstance(node, dict) else None
-        if node is None:
-            continue
-        if rest:  # a field of each item of a list: theirs, one after the other
-            values = [x.get(rest) for x in node if isinstance(x, dict) and x.get(rest) is not None] if isinstance(node, list) else []
-            if values:
-                out[key] = ", ".join(shown(v) for v in values)
-        elif key != "modules":
-            out[key] = shown(node)
-    return out
-
-
-def _mermaid(config: Config, mode: str) -> dict | None:
-    """Where the editor's article preview loads Mermaid from: as the website's pages do (article_site.py)."""
-    from .article_site import MERMAID_CDN, MERMAID_SRI
-
-    if config.articles_mermaid == "off":
-        return None
-    if config.articles_mermaid == "cdn":
-        return {"src": MERMAID_CDN, "sri": MERMAID_SRI}
-    return {"src": "api/mermaid.js" if mode == "local" else "../assets/mermaid.js", "sri": ""}
-
-
-def module_files(config: Config) -> list[Path]:
-    """Every file in the module folders, and the SHACL rules. The editor changes term, ontology and shape
-    files, and reads the others too, for instance to see that a class models a term."""
-    files = []
-    for folder in [config.root / m.path for m in config.modules] + [config.root / d for d in config.shapes]:
-        if folder.is_dir():
-            files += sorted(p for p in folder.rglob("*.ttl") if p not in files)
-    return files
-
-
-def snapshot(config: Config, published: bool = False, articles=None) -> dict:
-    """The Turtle of every module file, the saved views, the test cards, the Turtle of the external
-    ontologies, which the checks engine needs to run in the browser, and where data uses each entity
-    (snapshot.json). `published`: for the editor on the website, which shows of each data source only what
-    the website may. And the articles: on this computer their texts; on the website (`articles`: the build's
-    article_site.ArticleSite) only their index and what may be out of date, as an article's text is read when
-    it is opened (design D13)."""
-    from .data import for_editor
-    from .patterns import read_patterns
-    from .pipeline import load_tests
-    from .provenance import load as load_provenance
-    from .views import read_views
-
-    external = {}
-    for e in config.external:
-        path = config.root / e.file
-        if path.is_file():
-            external[Path(e.file).as_posix()] = path.read_text(encoding="utf-8")
-    return {"files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
-            "views": read_views(config), "tests": load_tests(config), "external": external,
-            "patterns": read_patterns(config), "data": for_editor(config, published),
-            "provenance": [r.to_dict() for r in load_provenance(config) if not r.edited],
-            **({"articles": _articles(config, published, articles)} if config.articles_path else {})}
-
-
-def _articles(config: Config, published: bool, site) -> dict:
-    from .articles import find, payload
-
-    found = find(config)
-    if not published:
-        p = payload(config, found)
-        return {"folder": found.folder, "texts": {path: a["text"] for path, a in p["articles"].items()},
-                "assets": p["assets"]}
-    index = site.articles if site else []
-    return {"folder": found.folder, "index": index, "assets": {path: {"size": n} for path, n in found.assets.items()},
-            "stale": {a["id"]: site.info.get(a["id"], {}).get("stale", "") for a in index if site.info.get(a["id"], {}).get("stale")}
-            if site else {}, "former": site.former if site else {}}
-
-
-def external_data(config: Config) -> dict:
-    """The external ontologies' classes, properties and terms (external.json)."""
-    from rdflib import Graph
-
-    from .external import editor_data
-    from .turtle import parse_turtle
-
-    g = Graph()
-    for e in config.external:
-        path = config.root / e.file
-        if path.is_file():
-            g += parse_turtle(path.read_text(encoding="utf-8"), str(path))
-    return editor_data(config, g)
-
-
-def editor_page(config: Config, mode: str, version: str = "") -> str:
-    """index.html, with a policy that lets it run the editor's own scripts (and Mermaid, from where the project has
-    it) and nothing else: the page keeps the person's GitHub token, so a script that got into a text or an address
-    must not run. A meta tag, as GitHub Pages sends no headers of a site's own."""
-    page = (EDITOR_DIR / "index.html").read_text(encoding="utf-8")
-    if version:
-        page = versioned(page, version)
-    inline = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r"<script>(.*?)</script>", page, re.DOTALL)]
-    m = _mermaid(config, mode) if config.articles_path else None
-    scripts = " ".join(["'self'", *(f"'sha256-{x}'" for x in inline), *([m["src"]] if m and m["sri"] else [])])
-    policy = f"script-src {scripts}; object-src 'none'; base-uri 'self'"
-    return page.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{policy}">', 1)
-
-
-def write_editor(config: Config, out: Path, readiness: dict | None = None, version: str = "", articles=None) -> None:
-    """Put the editor at <site>/edit/, for editing on GitHub from the published website. With a `version`
-    (site.code_version), its files ask for each other with ?v=<version>, so that a browser loads all the new
-    ones after a new build rather than a mix of new and kept old ones (see versioned)."""
-    out.mkdir(parents=True, exist_ok=True)
-    for name in EDITOR_FILES:
-        if name == "index.html":
-            (out / name).write_text(editor_page(config, "github", version), encoding="utf-8")
-        elif version and name.endswith(".js"):
-            (out / name).write_text(versioned((EDITOR_DIR / name).read_text(encoding="utf-8"), version), encoding="utf-8")
-        else:
-            shutil.copy(EDITOR_DIR / name, out / name)
-    (out / "settings.json").write_text(json.dumps(settings(config, "github", readiness), ensure_ascii=False),
-                                       encoding="utf-8")
-    (out / "snapshot.json").write_text(json.dumps(snapshot(config, published=True, articles=articles), ensure_ascii=False),
-                                       encoding="utf-8")
-    shutil.rmtree(out / "katex", ignore_errors=True)
-    if config.articles_path:  # for formulas in the article preview
-        shutil.copytree(KATEX_DIR, out / "katex")
-    (out / "external.json").write_text(json.dumps(external_data(config), ensure_ascii=False, separators=(",", ":")),
-                                       encoding="utf-8")
-
-
-# The editor's own files as other files name them: "./ui.js" in an import, "checks-worker.js" for the Worker,
-# "rules.json", "app.js" and "editor.css" in index.html, and the site's "../assets/tokens.css" and "style.css".
-_OWN_FILE = re.compile(r"""(?P<q>["'])(?P<path>(?:\./)?(?:""" + "|".join(re.escape(n) for n in EDITOR_FILES if n != "index.html")
-                       + r""")|\.\./assets/(?:tokens|style)\.css)(?P=q)""")
-
-
-def versioned(text: str, version: str) -> str:
-    """`text` (one of the editor's files) with ?v=<version> on the names of the editor's own files."""
-    return _OWN_FILE.sub(lambda m: f"{m['q']}{m['path']}?v={version}{m['q']}", text)
 
 
 def blob_sha(data: bytes) -> str:
@@ -600,8 +374,9 @@ class LocalEditor:
     def questions(self) -> dict:
         """The competency questions' results per module, as the checks engine takes them for readiness. Their
         SPARQL queries need the whole project loaded, so that happens only when a question has a query."""
-        from .pipeline import load_questions, run_questions
+        from .pipeline import run_questions
         from .project import load_project
+        from .questions import load_questions
 
         questions = load_questions(self.cfg)[0]
         if any(q.query for q in questions):

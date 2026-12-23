@@ -58,7 +58,7 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
     """What renaming `old` (an IRI, prefix:name or identifier) to `new` (an identifier, or prefix:name or IRI
     in the same namespace) changes. Nothing is written."""
     from . import engine
-    from .editing import module_files, settings, snapshot
+    from .editor_data import module_files, settings, snapshot
     from .external import files as external_files
     from .fmt import prefixes_for
     from .project import iter_ttl_files

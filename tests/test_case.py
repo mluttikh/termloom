@@ -2,8 +2,9 @@
 
 import pytest
 
-from termloom.authoring import AuthoringError, ConceptSpec, add_concept, import_csv
+from termloom.authoring import ConceptSpec, add_concept, import_csv
 from termloom.config import load_config
+from termloom.names import AuthoringError
 from termloom.project import load_texts
 from termloom.validate import validate
 

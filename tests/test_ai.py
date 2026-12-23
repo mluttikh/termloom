@@ -10,9 +10,10 @@ from rdflib.namespace import SKOS
 from termloom import ai
 from termloom.cli import main
 from termloom.config import ConfigError, load_config
-from termloom.editing import settings, suggest
-from termloom.pipeline import load_questions
+from termloom.editing import suggest
+from termloom.editor_data import settings
 from termloom.project import load_project
+from termloom.questions import load_questions
 from termloom.suggestions import _commit_message, _pr_body, parse_suggestion, plan_change
 from termloom.triage import triage
 

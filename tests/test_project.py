@@ -4,10 +4,11 @@ import subprocess
 
 import pytest
 
-from termloom.authoring import AuthoringError, ConceptSpec, add_concept
+from termloom.authoring import ConceptSpec, add_concept
 from termloom.cli import main
 from termloom.diff import compute_changes, render_markdown
 from termloom.fmt import format_files
+from termloom.names import AuthoringError
 from termloom.project import load_project, load_project_at_revision
 from termloom.site import SiteBuilder
 from termloom.triage import triage

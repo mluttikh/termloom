@@ -8,10 +8,11 @@ from rdflib import Graph, URIRef
 from rdflib.compare import isomorphic
 from rdflib.namespace import OWL, RDF, SKOS
 
-from termloom.authoring import AuthoringError, ConceptSpec, add_concept, import_csv
+from termloom.authoring import ConceptSpec, add_concept, import_csv
 from termloom.cli import main
 from termloom.config import load_config
 from termloom.layout import relayout
+from termloom.names import AuthoringError
 from termloom.project import load_project
 from termloom.tidy import apply, plan
 from termloom.validate import validate

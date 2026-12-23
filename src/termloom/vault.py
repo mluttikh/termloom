@@ -118,7 +118,7 @@ def make_vault(config: Config, project: LoadedProject) -> VaultResult:
              and "/" not in str(c)[len(base):] and str(c)[len(base):]]
     ids = {c: str(c)[len(base):] for c in terms}
     pages = {}
-    from .pages import public_url
+    from .config import public_url
 
     if config.site_url or config.github.enabled:
         from .site import SiteBuilder

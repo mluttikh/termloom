@@ -10,8 +10,7 @@ import pytest
 import yaml
 from rdflib import Graph, URIRef
 
-from termloom.article_site import MERMAID_CDN, MERMAID_SRI
-from termloom.articles import out_of_date, page_of, pr_section, slug_of
+from termloom.articles import MERMAID_CDN, MERMAID_SRI, out_of_date, page_of, pr_section, slug_of
 from termloom.config import ConfigError, load_config
 from termloom.diff import FieldChange, SubjectChange
 from termloom.project import load_project

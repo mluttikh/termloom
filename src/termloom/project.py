@@ -198,7 +198,7 @@ def load_texts(config: Config, texts: dict[Path, str], cache: Path | None = None
     data, shapes = Graph(), Graph()
     prefixes = config.all_prefixes()
     project = LoadedProject(config=config, data=data, shapes=shapes, prefixes=prefixes)
-    from .pipeline import example_files
+    from .questions import example_files
 
     examples = example_files(config)  # example data of competency questions: not part of the vocabulary
     from .external import files as external_files

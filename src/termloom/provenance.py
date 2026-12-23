@@ -38,6 +38,8 @@ TRAILER = "Updated-using: AI"
 FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "synonym": SKOS.altLabel, "broader": SKOS.broader,
           "usage": CMNS_AV.usageNote}
 BY_PREDICATE = {p: f for f, p in FIELDS.items()}
+AI_LABEL = "ai-suggestion"
+AI_MARKER = "termloom:ai"  # <!-- termloom:ai model=... --> in an issue body
 #: The kinds of AI suggestion (ai.py Draft.kind), and proposals through termloom mcp.
 TASKS = ("definition", "synonyms", "translation", "broader", "usage", "duplicate", "new-term", "question", "proposal")
 HEADER = ("# Text in this term's file that AI drafted and a person accepted (termloom). A record holds while the "
@@ -413,7 +415,6 @@ def yield_of(config: Config, graph: Graph, issues: list[dict] | None = None) -> 
     """The yield of each kind of AI suggestion (KINDS), and a last row for proposals through termloom mcp.
     `issues`: the repository's issues labelled ai-suggestion (all states), as GitHub gives them; None when
     GitHub can't be asked, and then what depends on them stays 0."""
-    from .ai import AI_LABEL, ai_marker
 
     rows = {k: Yield(k) for k in [*KINDS, "proposal"]}
     runs: set = set()
@@ -444,7 +445,7 @@ def yield_of(config: Config, graph: Graph, issues: list[dict] | None = None) -> 
             row.waiting += 1
 
     # Competency questions are drafted into the questions files: kept once someone gives them a query.
-    from .pipeline import QUESTIONS_DIR
+    from .questions import QUESTIONS_DIR
 
     folder = config.root / QUESTIONS_DIR
     for path in sorted(folder.glob("*.yaml")) if folder.is_dir() else []:
@@ -524,3 +525,14 @@ def render_yield(rows: list[Yield], fmt: str = "text", github: bool = True) -> s
     lines = ["  ".join(c.ljust(w) if i == 0 else c.rjust(w) for i, (c, w) in enumerate(zip(row, widths, strict=True)))
              for row in [head, *body]]
     return "\n".join([*lines, "", *notes]) + "\n"
+
+
+def ai_marker(body: str) -> dict:
+    """What an AI suggestion's issue body says about it: {model, task, prompt, sha}, or {}."""
+    m = re.search(rf"<!-- {AI_MARKER} ((?:[a-z]+=[^\s>]+\s*)+)-->", body or "")
+    if not m:
+        return {}
+    out = dict(x.split("=", 1) for x in m.group(1).split())
+    if "prompt" in out:
+        out["prompt"] = out["prompt"].replace("/", " ")
+    return out

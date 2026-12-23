@@ -276,7 +276,7 @@ def test_the_editor_finds_the_same_problems(model, content):
     import subprocess
     from pathlib import Path
 
-    from termloom.editing import settings, snapshot
+    from termloom.editor_data import settings, snapshot
 
     if not shutil.which("node"):
         pytest.skip("node is not installed")

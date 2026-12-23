@@ -3,10 +3,11 @@ from datetime import date
 import pytest
 from fake_github import FakeGitHub
 
+from termloom.campaigns import load_campaigns
 from termloom.config import load_config
 from termloom.github_api import GitHubAPI
 from termloom.project import load_project
-from termloom.reviews import apply_verdict, collect_verdicts, find_tracking_issue, load_campaigns, parse_verdict, sync_campaign
+from termloom.reviews import apply_verdict, collect_verdicts, find_tracking_issue, parse_verdict, sync_campaign
 from termloom.site import SiteBuilder
 from termloom.validate import validate
 

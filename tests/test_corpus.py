@@ -11,7 +11,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.compare import isomorphic, to_isomorphic
 from rdflib.namespace import SKOS
 
-from termloom.editing import settings
+from termloom.editor_data import settings
 from termloom.fmt import format_text
 
 ROOT = Path(__file__).parent.parent

@@ -315,10 +315,10 @@ class _Refs:
         return self.cls(ref)
 
     def term(self, ref: str) -> URIRef:
-        from .authoring import AuthoringError, _Resolver
+        from .names import AuthoringError, Resolver
 
         try:
-            return _Resolver(self.config).resolve(ref)
+            return Resolver(self.config).resolve(ref)
         except AuthoringError as e:
             raise OntologyError(str(e)) from e
 
@@ -562,8 +562,8 @@ def add_individual(config: Config, module_id: str, name: str, *, types: list[str
     """Add an individual (a named member of classes) in its own file. `values`: (property, value) pairs; the
     value of a relationship is another individual (id, name, prefix:id or IRI), else a value of the
     property's kind."""
-    from .authoring import slugify
     from .config import ID_PATTERN, reserved_id
+    from .names import slugify
     from .project import load_project
 
     module = config.module(module_id)

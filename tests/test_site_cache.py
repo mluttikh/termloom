@@ -4,7 +4,7 @@ for a while loads the new ones after a new build, and the published editor's fil
 import re
 
 from termloom.config import load_config
-from termloom.editing import EDITOR_DIR, versioned
+from termloom.editor_site import EDITOR_DIR, versioned
 from termloom.project import load_project
 from termloom.site import SiteBuilder, code_version
 

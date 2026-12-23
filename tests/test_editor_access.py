@@ -104,7 +104,7 @@ def test_the_editor_opens_on_an_inbox():
     assert "asksCount(" in body("refreshInbox") and 'h2", {}, "Suggestions")' in body("renderInbox")
     assert '"Done")' in body("drawInbox") and '"Snooze")' in body("drawInbox")
     assert 'e.key === "j"' in body("shortcut")
-    assert '"inbox.js"' in (ROOT / "src/termloom/editing.py").read_text()
+    assert '"inbox.js"' in (ROOT / "src/termloom/editor_site.py").read_text()
 
 
 def test_a_term_form_keeps_its_head_in_view():
@@ -241,7 +241,7 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
     """Item 28: what each project setting does, for the Settings screen; what the project set, and the file, only
     in termloom edit: the website's settings.json is public."""
     from termloom.config import SETTINGS
-    from termloom.editing import settings
+    from termloom.editor_data import settings
 
     local, site = settings(config, "local"), settings(config, "github")
     assert local["configFile"] == "ontology.yaml" and local["settingsHelp"] == [list(x) for x in SETTINGS]

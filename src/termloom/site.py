@@ -295,7 +295,7 @@ class SiteBuilder:
         self.env.filters["contributors"] = contributors
         self.history: dict = {}  # file -> [Change], read once in build()
         self.env.filters["day"] = lambda d, year=True: f"{d.day} {d:%B}" + (f" {d.year}" if year else "")
-        from .reviews import load_campaigns
+        from .campaigns import load_campaigns
 
         # Review campaigns aren't shown in previews of pull requests: verdicts belong to the official site.
         self.campaigns = [] if preview else load_campaigns(project)[0]
@@ -991,7 +991,7 @@ class SiteBuilder:
             keep = affected(self, state, deps, items)
             self.left_out = trim(self.out, [v.url for k, v in items.items() if k not in keep], self.cfg.site_url)
         if self.cfg.github.enabled and not self.preview:
-            from .editing import write_editor
+            from .editor_site import write_editor
 
             write_editor(self.cfg, self.out / "edit", ready, version=code_version(), articles=self.articles)
         if self.cache and not self.preview:
@@ -1007,8 +1007,8 @@ class SiteBuilder:
         config_file = self.cfg.root / CONFIG_FILE
         h.update(config_file.read_bytes() if config_file.is_file() else b"")
         h.update(self.cfg.site_url.encode())
+        from .campaigns import REVIEW_DIR
         from .external import files as external_files
-        from .reviews import REVIEW_DIR
 
         reviews = self.cfg.root / REVIEW_DIR
         for f in [*external_files(self.cfg), *(sorted(reviews.rglob("*")) if reviews.is_dir() else [])]:
@@ -1106,7 +1106,7 @@ class SiteBuilder:
             yield None
             return
         from . import engine
-        from .editing import external_data, settings
+        from .editor_data import external_data, settings
 
         rel = self.cfg.rel
         files = {rel(path): text for path, text in self.p.texts.items()}
@@ -1504,11 +1504,6 @@ def code_version() -> str:
 
 
 RECORD = "build.json"  # in the cache folder: what the last build made, to build on it
-
-LANGUAGE_NAMES = {
-    "en": "English", "nl": "Dutch", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian",
-    "pt": "Portuguese", "da": "Danish", "sv": "Swedish", "no": "Norwegian", "fi": "Finnish", "pl": "Polish",
-}
 
 
 def _day(iso: str) -> str:

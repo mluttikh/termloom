@@ -168,7 +168,7 @@ def test_test_cards(project_dir, tmp_path_factory):
     import json
 
     from termloom.cli import main
-    from termloom.pipeline import load_questions, load_tests
+    from termloom.questions import load_questions, load_tests
 
     cfg = set_stage(project_dir, "ontology")
     add_class(cfg, "fleet", "Vehicle")
@@ -238,7 +238,7 @@ def test_questions_have_phrasings_and_first_questions(project_dir, tmp_path_fact
     import json
 
     from termloom.cli import main
-    from termloom.pipeline import load_questions
+    from termloom.questions import load_questions
 
     (project_dir / "questions").mkdir()
     (project_dir / "questions" / "fleet.yaml").write_text(

@@ -28,9 +28,8 @@ from rdflib.namespace import OWL, SKOS
 from .config import AIConfig
 from .namespaces import CMNS_AV
 from .project import LoadedProject
+from .provenance import AI_LABEL, AI_MARKER, ai_marker
 
-AI_LABEL = "ai-suggestion"
-AI_MARKER = "termloom:ai"  # <!-- termloom:ai model=... --> in an issue body
 MAX_DOCUMENT = 300_000  # characters of a document to find terms in; longer ones are refused, not cut
 
 # Models that accept the server-side refusal fallback (`fallbacks: "default"`).
@@ -584,7 +583,7 @@ def new_terms(project: LoadedProject, assistant: Assistant, module_id: str, docu
 
 def questions(project: LoadedProject, assistant: Assistant, module_id: str, limit: int = 10) -> list[Draft]:
     """Competency questions: what the module's data should be able to answer."""
-    from .pipeline import load_questions
+    from .questions import load_questions
 
     ctx = Context(project)
     m = next((x for x in ctx.cfg.modules if x.id == module_id), None)
@@ -682,21 +681,10 @@ def is_ai(body: str) -> str:
     return ai_marker(body).get("model", "")
 
 
-def ai_marker(body: str) -> dict:
-    """What an AI suggestion's issue body says about it: {model, task, prompt, sha}, or {}."""
-    m = re.search(rf"<!-- {AI_MARKER} ((?:[a-z]+=[^\s>]+\s*)+)-->", body or "")
-    if not m:
-        return {}
-    out = dict(x.split("=", 1) for x in m.group(1).split())
-    if "prompt" in out:
-        out["prompt"] = out["prompt"].replace("/", " ")
-    return out
-
-
 def write_questions(project: LoadedProject, module_id: str, drafts: list[Draft], model: str, run: str = "",
                     tally: list | None = None) -> Path:
     """Add drafted questions to questions/<module>.yaml, without a query yet, marked as drafted by AI."""
-    from .pipeline import questions_path
+    from .questions import questions_path
 
     path = questions_path(project.config, module_id)
     path.parent.mkdir(parents=True, exist_ok=True)

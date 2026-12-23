@@ -199,9 +199,9 @@ tens of thousands of files.
 
 Each module of `src/termloom` is in one of seven layers, and imports only from its own layer or one below it. From the
 bottom: *files* (settings, Turtle, reading a project), *model* (terms, classes, the engine), *adapters* (GitHub),
-*changes* (suggestions, spreadsheet, diff), *services* (checks, reviews, releases, AI drafts), *publishing* (the website)
-and *apps* (the command line, the local editor, the MCP server). `LAYERS` in `tests/test_layers.py` says where each module
-is; a new module goes in that list. `EXCEPTIONS` has the imports that still point up: that list only gets shorter. When you
+*changes* (spreadsheet, renaming, diff), *services* (checks, reviews, suggestions, AI drafts), *publishing* (the website,
+releases) and *apps* (the command line, the local editor, the MCP server). `LAYERS` in `tests/test_layers.py` says where
+each module is; a new module goes in that list. An import that points up fails there, also one inside a function. When you
 need something from a higher layer, move what both need down, or pass it in as an argument.
 
 ### One engine
@@ -295,7 +295,7 @@ A screen imports other files as usual, but not `app.js`: that is the page's scri
 second editor. What it needs of `app.js` it reads from `E` (`shared.js`), as in `E.V` or `E.go("workspace")`, and
 `app.js` lists those names once, in `share({…})` at its end. State is listed with a getter, so a screen sees it as it
 is now. `tests/test_editor_access.py` checks that the list and the screens agree. A new file also goes in
-`EDITOR_FILES` in `editing.py`.
+`EDITOR_FILES` in `editor_site.py`.
 
 ### Types in the editor's JavaScript
 

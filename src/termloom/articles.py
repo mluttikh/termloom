@@ -17,6 +17,13 @@ from .config import Config
 # Pictures and other files articles may show or link to. Others in the folder are ignored by the website.
 ASSET_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf")
 SVG_READ_LIMIT = 2 * 1024 * 1024  # bytes of an SVG read for article-unsafe-svg; a bigger one is checked in part
+# Mermaid draws diagrams in the reader's browser. At 5.7 MB it isn't in termloom's package: by default it comes
+# from jsDelivr at this pinned version, and the browser checks it against this hash (Subresource Integrity), so a
+# changed file is refused. articles.mermaid: "off" shows the diagrams' text; a .js file of the project is served
+# from the website instead.
+MERMAID_VERSION = "12.4.1"
+MERMAID_CDN = f"https://cdn.jsdelivr.net/npm/mermaid@{MERMAID_VERSION}/dist/mermaid.min.js"
+MERMAID_SRI = "sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO"
 
 
 def _reserved(rel: Path) -> bool:
@@ -171,7 +178,7 @@ def check(project, history: dict | None = None) -> dict:
     if not found.texts and not found.assets:
         return {"issues": [], "articles": []}
     from . import engine
-    from .editing import external_data, settings
+    from .editor_data import external_data, settings
     from .turtle import serialize
 
     rel = cfg.rel

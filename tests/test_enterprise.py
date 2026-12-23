@@ -7,9 +7,8 @@ import yaml
 
 from termloom.authoring import add_module_to_config, import_csv
 from termloom.cli import main
-from termloom.config import ConfigError, load_config
+from termloom.config import ConfigError, load_config, public_url
 from termloom.github_setup import set_site_url
-from termloom.pages import public_url
 from termloom.project import load_project
 from termloom.scaffold import init_project
 from termloom.site import SiteBuilder

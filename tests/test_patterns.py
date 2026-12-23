@@ -1,7 +1,7 @@
 """Pattern forms (patterns/*.yaml): termloom new-from-pattern, validate, and the editor's snapshot."""
 
 from termloom.config import load_config
-from termloom.editing import snapshot
+from termloom.editor_data import snapshot
 from termloom.project import load_project
 from termloom.validate import validate
 

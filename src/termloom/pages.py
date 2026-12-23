@@ -15,8 +15,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .config import Config
-
 BRANCH = "gh-pages"
 PREVIEW_DIR = "preview"
 BOT = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
@@ -37,20 +35,6 @@ def size_note(site: Path) -> str:
 
 class PagesError(RuntimeError):
     pass
-
-
-def public_url(config: Config) -> str:
-    """Address of the published site: site.url or, on github.com, the usual GitHub Pages address.
-
-    Elsewhere (Enterprise Server, ghe.com, or privately published sites, which get a random
-    address) the address can't be guessed: `termloom setup-github` stores it in site.url."""
-    if config.site_url:
-        return config.site_url.rstrip("/") + "/"
-    if config.github.enabled and config.github.hostname == "github.com":
-        owner, name = config.github.repo.split("/", 1)
-        host = f"{owner.lower()}.github.io"
-        return f"https://{host}/" if name.lower() == host else f"https://{host}/{name}/"
-    return ""
 
 
 def preview_path(number: str | int) -> str:

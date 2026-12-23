@@ -11,7 +11,6 @@ from __future__ import annotations
 import csv
 import json
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,22 +18,12 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
 from .config import ID_PATTERN, RESERVED_PREFIX, Config, ConfigError, Module, reserved_id, reserved_name
+from .names import AuthoringError, Resolver, slugify
 from .namespaces import ADMS, CMNS_AV, STATUSES
-from .project import iter_ttl_files, label_of
-from .turtle import parse_turtle, serialize
+from .turtle import serialize
 
 SCHEME_FILE = "_scheme.ttl"
 _SPLIT = re.compile(r"\s*[;|]\s*")
-
-
-class AuthoringError(Exception):
-    pass
-
-
-def slugify(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    text = re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-").lower()
-    return text or "term"
 
 
 def _write(config: Config, graph: Graph, path: Path) -> Path:
@@ -82,56 +71,7 @@ class ConceptSpec:
     translations: dict[str, dict] = field(default_factory=dict)  # lang -> {label, definition, synonyms, search_names}
 
 
-class _Resolver:
-    """Resolve a reference (id, prefixed name, IRI or label) to a concept IRI."""
-
-    def __init__(self, config: Config):
-        self.config = config
-        self.by_id: dict[str, URIRef] = {}
-        self.by_label: dict[str, URIRef] = {}
-        self.where: dict[str, Path] = {}  # id -> the file that describes the term (any file, not only its own)
-        self.files: dict[Path, set[str]] = {}  # file -> ids of the terms in it
-        from .external import files as external_files
-
-        external = set(external_files(config))
-        for path in iter_ttl_files(config.root):
-            if path.resolve() in external:  # other vocabularies' terms aren't ours to refer to by name
-                continue
-            try:
-                g = parse_turtle(path.read_text(encoding="utf-8"))
-            except Exception:  # noqa: BLE001 (a file that can't be read: validate reports it)
-                continue
-            for c in g.subjects(RDF.type, SKOS.Concept):
-                if not isinstance(c, URIRef):
-                    continue
-                self.register(c, label_of(g, c, config.default_language))
-                cid = str(c)[len(config.base_iri):] if str(c).startswith(config.base_iri) else ""
-                if cid:
-                    self.where.setdefault(cid, path)
-                    self.files.setdefault(path.resolve(), set()).add(cid)
-
-    def register(self, iri: URIRef, label: str) -> None:
-        s = str(iri)
-        if s.startswith(self.config.base_iri):
-            self.by_id[s[len(self.config.base_iri):]] = iri
-        self.by_label.setdefault(label.strip().lower(), iri)
-
-    def resolve(self, ref: str) -> URIRef:
-        ref = ref.strip()
-        if ref.startswith(("http://", "https://")):
-            return URIRef(ref)
-        if ref.startswith(self.config.prefix + ":"):
-            ref = ref[len(self.config.prefix) + 1:]
-        if ref in self.by_id:
-            return self.by_id[ref]
-        if ref.lower() in self.by_label:
-            return self.by_label[ref.lower()]
-        if slugify(ref) in self.by_id:
-            return self.by_id[slugify(ref)]
-        raise AuthoringError(f"Cannot find a term called '{ref}'.")
-
-
-def build_concept(config: Config, spec: ConceptSpec, resolver: _Resolver) -> tuple[URIRef, Graph]:
+def build_concept(config: Config, spec: ConceptSpec, resolver: Resolver) -> tuple[URIRef, Graph]:
     module = config.module(spec.module)
     cid = spec.id or slugify(spec.label)
     c = URIRef(config.concept_iri(cid))
@@ -203,7 +143,7 @@ def concept_path(config: Config, module: Module, cid: str) -> Path:
     return config.root / module.term_file(cid)
 
 
-def _target_problem(config: Config, resolver: _Resolver, cid: str, path: Path, overwrite: bool) -> str:
+def _target_problem(config: Config, resolver: Resolver, cid: str, path: Path, overwrite: bool) -> str:
     """Why the term `cid` can't be written to `path`, its own file; "" if it can. Terms may also be
     described in hand-written files with several terms; those are never overwritten."""
     if reserved_id(cid):
@@ -229,7 +169,7 @@ def _target_problem(config: Config, resolver: _Resolver, cid: str, path: Path, o
 def add_concept(config: Config, spec: ConceptSpec, overwrite: bool = False) -> Path:
     module = config.module(spec.module)
     ensure_module(config, module)
-    resolver = _Resolver(config)
+    resolver = Resolver(config)
     cid = spec.id or slugify(spec.label)
     clash = _case_clash(cid, resolver.by_id)
     if clash:
@@ -298,7 +238,7 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
 
 def import_csv(config: Config, csv_path: Path, default_module: str | None = None, overwrite: bool = False) -> list[Path]:
     specs = read_csv_specs(config, csv_path, default_module)
-    resolver = _Resolver(config)
+    resolver = Resolver(config)
     # Check every id before writing anything.
     clashes: list[str] = []
     seen: set[str] = set(resolver.by_id)

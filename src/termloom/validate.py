@@ -70,7 +70,7 @@ def validate(project: LoadedProject) -> list[Issue]:
     _shacl(project, add)
     question_checks(project, add, questions)
     _layout_checks(project, issues, rel)
-    from .reviews import load_campaigns
+    from .campaigns import load_campaigns
 
     for problem in load_campaigns(project)[1]:
         issues.append(Issue(ERROR, "review-campaign", f"Review campaign {problem.file}: {problem.message}", "", problem.file))
