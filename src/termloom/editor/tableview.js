@@ -1,9 +1,9 @@
 // The table: a module's terms in rows to edit, and the round trip through a spreadsheet (sheet.js).
 
 import { Vocabulary } from "./model.js";
-import { moduleHead } from "./moduleview.js";
+import { moduleHead } from "./modulehead.js";
 import { facetHash, renderTree } from "./nav.js";
-import { busy } from "./parts.js";
+import { busy, download } from "./parts.js";
 import { commitAll, NOTHING_TO_SAVE, refreshChanges, saveFirst } from "./saving.js";
 import { columnHelp, exportSheet, planImport, sentence } from "./sheet.js";
 import { B, canWrite, isDirty, S, setState, V } from "./state.js";
@@ -142,17 +142,6 @@ export function renderTable(moduleId) {
     moreBox,
     ro ? h("p", { class: "muted" }, "Viewing only.") : h("div", { class: "ed-actions" }, saveBtn, status),
     sheetSection(moduleId));
-}
-
-// -- the spreadsheet round trip -------------------------------------------------------------------------
-
-export function download(name, data, type) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const a = h("a", { href: url, download: name, hidden: true });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** "Work in a spreadsheet": download the module's terms, and import a changed sheet. */

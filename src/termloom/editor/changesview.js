@@ -2,9 +2,9 @@
 
 import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleview.js";
 import { readView } from "./facets.js";
+import { changedFields } from "./inspectorview.js";
 import { Vocabulary } from "./model.js";
 import { go, itemHref, route } from "./nav.js";
-import { changedFields } from "./ontologyview.js";
 import { changesNow, officially, refreshChanges, saveStatus } from "./saving.js";
 import { B, canWrite, changed, feedback, isDirty, isViewPath, O, S, splitSave, V, views } from "./state.js";
 import { $, failed, h, toast } from "./ui.js";

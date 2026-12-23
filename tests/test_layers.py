@@ -66,3 +66,48 @@ def test_python_in_the_workflows_imports_what_exists():
     assert lines
     for module, name in lines:
         assert hasattr(importlib.import_module(module), name) or importlib.import_module(f"{module}.{name}"), (module, name)
+
+
+# -- the editor's JavaScript --------------------------------------------------------------------------------------------
+
+#: What every screen uses. None of these files imports a screen: what they need of one, app.js gives to nav.js.
+SHARED = {"state", "ui", "nav", "parts", "prefs", "checking", "saving"}
+
+
+def editor_imports() -> dict[str, set[str]]:
+    """Each file of the editor -> the files it imports."""
+    return {p.stem: set(re.findall(r'^(?:import|export)\b[^;]*?from "\./(\w+)\.js"', p.read_text(encoding="utf-8"), re.MULTILINE))
+            for p in (PACKAGE / "editor").glob("*.js")}
+
+
+def reached(graph: dict[str, set[str]], start: str) -> set[str]:
+    """Every file that `start` imports, also through others."""
+    found: set[str] = set()
+    todo = [start]
+    while todo:
+        new = graph.get(todo.pop(), set()) - found
+        found |= new
+        todo += new
+    return found
+
+
+def test_the_editors_files_have_no_circle():
+    """A circle means that no file in it can be read, tested or loaded without the others. When two screens need each
+    other, move what both use to a file below them, let the open form bring it (formview.js), or go through nav.js."""
+    graph = editor_imports()
+    assert len(graph) > 80 and "app" in reached({"x": {"app"}}, "x")
+    assert not sorted(f for f in graph if f in reached(graph, f))
+
+
+def test_the_editors_shared_files_know_no_screen():
+    graph = editor_imports()
+    screens = {f for f in graph if "state" in reached(graph, f)} - SHARED
+    assert {"termview", "widgets", "treeview", "app"} <= screens
+    assert not {f: found for f in SHARED if (found := reached(graph, f) & screens)}
+
+
+def test_the_engine_needs_no_page():
+    """What Python runs in V8 (forpython.js, sitepages.js) and the checks' worker use no file of the screens."""
+    graph = editor_imports()
+    for start in ("forpython", "sitepages", "checks-worker"):
+        assert graph[start] and not reached(graph, start) & {"state", "ui", "nav"}, start

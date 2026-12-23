@@ -40,7 +40,8 @@
   "TS2353": 1
  },
  "datause.js": {
-  "TS2339 name": 1
+  "TS2339 name": 1,
+  "TS8024": 1
  },
  "expressions.js": {
   "TS2322": 1,
@@ -48,6 +49,11 @@
  },
  "facetsview.js": {
   "TS2554": 1
+ },
+ "formview.js": {
+  "TS2339 dataset": 1,
+  "TS2339 redraw": 1,
+  "TS2353": 1
  },
  "inbox.js": {
   "TS2554": 3
@@ -157,12 +163,7 @@
   "TS2339 sha": 1
  },
  "termview.js": {
-  "TS2339 dataset": 1,
-  "TS2339 more": 1,
-  "TS2339 open": 1,
-  "TS2339 redraw": 1,
-  "TS2339 refresh": 1,
-  "TS2353": 3
+  "TS2339 more": 1
  },
  "tree.js": {
   "TS2339 dataset": 1,
@@ -178,9 +179,7 @@
  },
  "widgets.js": {
   "TS2339 focus": 2,
-  "TS2339 label": 1,
-  "TS2345": 2,
-  "TS2353": 1
+  "TS2345": 2
  },
  "writing.js": {
   "TS2322": 1,

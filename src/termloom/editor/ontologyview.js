@@ -4,32 +4,32 @@
 import { ConflictError } from "./backends.js";
 import { askRename } from "./bulkview.js";
 import { dataVerdict, reportChecks } from "./checking.js";
+import { chips } from "./chips.js";
 import { facetDatatype } from "./expressions.js";
 import { checksSection, expressionBox, facetRows, inheritedRules, newRule } from "./expressionview.js";
 import { readView } from "./facets.js";
-import { saveViewDialog } from "./facetsview.js";
-import { changed as changedWords, FIELDS, TITLES } from "./fields.js";
-import { assistBox, HOW_MANY, howManyField, liveSummary, usedBySection } from "./formview.js";
-import { renderInspector, statusMark } from "./inspectorview.js";
+import { pictureSaving, saveViewDialog } from "./facetsview.js";
+import { TITLES } from "./fields.js";
+import { assistBox, discard, effectsBox, HOW_MANY, howManyField, liveSummary, markDirty, trackVisits, updateFormState,
+  usedBySection } from "./formview.js";
+import { changedFields, renderInspector, statusMark } from "./inspectorview.js";
 import { kindOf } from "./lens.js";
 import { lensView } from "./lensview.js";
 import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { slugify } from "./model.js";
-import { moduleHead } from "./moduleview.js";
+import { moduleHead } from "./modulehead.js";
 import { go, itemHref, pageCtx, pageHash, readLink, renderTree } from "./nav.js";
 import { CHARACTERISTICS, classId, classIndex, KIND_NAMES, propertyId } from "./ontology.js";
-import { remember } from "./pageview.js";
-import { slowWay } from "./paletteview.js";
 import { addHelp, breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
+import { remember, slowWay } from "./prefs.js";
 import { changesNow, nothingToSave, refreshChanges, removedOf, saveButtons, savedAt, savedNote, saveFirst, saveStatus,
   saveThen } from "./saving.js";
 import { B, canWrite, changed, editor, langName, moduleOf, moduleTitle, O, S, setState, SHP, snapshotFiles, V, views,
   what } from "./state.js";
-import { discard, effectsBox, markDirty, sameJson, trackVisits, updateFormState } from "./termview.js";
 import { NS } from "./turtle.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
-import { chips, picker, SOURCES } from "./widgets.js";
+import { picker, SOURCES } from "./widgets.js";
 
 /** What a class's, property's or individual's folded sections hold (foldSections). */
 function itemSummaries(form, others) {
@@ -40,15 +40,7 @@ function itemSummaries(form, others) {
     Individuals: () => "its members",
   };
 }
-
-// -- the ontology: classes and properties --------------------------------------------------------------
-
-export const HOW = { some: "at least one", only: "only", exactly: "exactly", min: "at least", max: "at most" };
 const KIND_HINT = { object: "Links one thing to another, such as a shipment to its carrier.", datatype: "Holds a value, such as a weight, a date or a code." };
-/** What changed on the form of a class, property or individual, in words: fields.js, and the parts that aren't one property. */
-export const FIELD_WORDS = { ...Object.fromEntries(FIELDS.filter((f) => f.onto).map((f) => [f.onto, changedWords(f)])),
-  defined: "full definition", rules: "rules", characteristics: "characteristics", sameProperties: "same properties", disjointProperties: "properties never together",
-  chains: "chains", divisions: "kinds it is divided into", kind: "kind", kept: "other statements", types: "classes", values: "values", checks: "checks on data" };
 
 export function renderOntoWelcome(moduleId) {
   renderTree();
@@ -121,6 +113,9 @@ export async function renderMap(moduleId, what, { at = "", colour = "", view: pa
     view].filter(Boolean));
 }
 
+/** What the open form can do (formview.js): save it, draw it again, open it again as it is saved, and its problems. */
+const FORM = { save: () => saveItem(), draw: () => renderItemForm(), reopen: () => openItem(editor.form.iri), problems: () => ontoProblems() };
+
 export async function openItem(v) {
   remember(v);
   const item = O.items.get(v);
@@ -152,7 +147,7 @@ export async function openItem(v) {
     form.checks = SHP.toForm(v, item.id);
   }
   const editable = ["class", "object", "datatype", "individual"].includes(form.kind);
-  setState({ editor: { onto: true, form, original: clone(form), file, id: item.id, dirty: false, shapeSha, readOnly: !canWrite || !!file.error || !editable, save: saveItem } });
+  setState({ editor: { onto: true, form, original: clone(form), file, id: item.id, dirty: false, shapeSha, readOnly: !canWrite || !!file.error || !editable, ...FORM } });
   renderItemForm();
   if (file.error) notice(`This file can't be changed here: ${file.error}`, true);
   else if (!editable) notice(`${KIND_NAMES[form.kind]} properties can't be changed in the editor; change the file instead.`);
@@ -163,7 +158,7 @@ export function openNewItem(moduleId, kind, opts) {
   if (kind === "class") form.checks = { path: "", node: null, rows: [], isNew: true };
   const name = form.labels[S.defaultLanguage] || "";
   setState({ editor: { onto: true, form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] },
-    id: name ? (kind === "class" ? classId(name) : kind === "individual" ? slugify(name) : propertyId(name)) : "", idTouched: false, dirty: !!name, readOnly: !canWrite, save: saveItem } });
+    id: name ? (kind === "class" ? classId(name) : kind === "individual" ? slugify(name) : propertyId(name)) : "", idTouched: false, dirty: !!name, readOnly: !canWrite, ...FORM } });
   renderItemForm();
 }
 
@@ -473,10 +468,6 @@ function divisionsField(form, name) {
       : `Means: every ${name || "member"} is exactly one of ${parts.map((c) => O.name(c)).join(", ")}; each of them is a kind of ${name || "this class"}.`) });
 }
 
-export function changedFields(before, after) {
-  return Object.keys(FIELD_WORDS).filter((k) => sameJson(before[k]) !== sameJson(after[k])).map((k) => FIELD_WORDS[k]);
-}
-
 export async function saveItem() {
   if (!editor || editor.readOnly || editor.saving) return;
   if (!editor.dirty && !editor.form.isNew) return nothingToSave();
@@ -586,14 +577,4 @@ async function askDeleteItem() {
       h("div", { class: "ed-actions" }, del, close("Cancel")));
   }
   if (!dlg.open) dlg.showModal();
-}
-
-/** The Connections picture's options for keeping it: "Save as a view…" (when you can save) and what to
- * say when it is copied. `path`: the saved view it shows, to update. */
-export function pictureSaving(path = null) {
-  const v = path && views.has(path) ? readView(views.get(path)) : null;
-  return {
-    copied: toast,
-    save: canWrite && B ? (st) => saveViewDialog({ connections: st }, { path, title: v?.title || `${V.terms.has(st.focus) ? V.label(st.focus) : O.name(st.focus)} and its connections`, what: "this picture" }) : null,
-  };
 }

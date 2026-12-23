@@ -2,13 +2,14 @@
 // data (shapes.js) and inherited rules beside it.
 
 import { ExpressionError, expressionWords, facetDatatype } from "./expressions.js";
-import { HOW } from "./ontologyview.js";
+import { markDirty } from "./formview.js";
 import { SEVERITIES } from "./shapes.js";
 import { editor, O, S, SHP } from "./state.js";
-import { markDirty } from "./termview.js";
 import { NS } from "./turtle.js";
 import { h, markActive, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
+
+const HOW = { some: "at least one", only: "only", exactly: "exactly", min: "at least", max: "at most" };
 
 // -- the class-expression builder -----------------------------------------------------------------------
 

@@ -176,3 +176,13 @@ export function saveViewDialog(fields, { path = null, title = "", what = "this",
   err, h("div", { class: "ed-actions" }, ok, closeButton())));
   name.focus();
 }
+
+/** The Connections picture's options for keeping it: "Save as a view…" (when you can save) and what to
+ * say when it is copied. `path`: the saved view it shows, to update. */
+export function pictureSaving(path = null) {
+  const v = path && views.has(path) ? readView(views.get(path)) : null;
+  return {
+    copied: toast,
+    save: canWrite && B ? (st) => saveViewDialog({ connections: st }, { path, title: v?.title || `${V.terms.has(st.focus) ? V.label(st.focus) : O.name(st.focus)} and its connections`, what: "this picture" }) : null,
+  };
+}

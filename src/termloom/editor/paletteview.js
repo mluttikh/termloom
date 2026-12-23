@@ -1,23 +1,22 @@
 // The command palette (find or do), the keyboard shortcuts and the tips that teach them.
 
 import { articleHits } from "./articleview.js";
-import { askDeprecate, askMerge, askMoveBranch, askRename, askReplace } from "./bulkview.js";
+import { askDelete, askDeprecate, askMerge, askMoveBranch, askRename, askReplace } from "./bulkview.js";
 import { currentRows } from "./checking.js";
 import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
+import { updateFormState } from "./formview.js";
 import { newModuleDialog } from "./moduleview.js";
 import { facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl } from "./nav.js";
-import { recentlyOpened, recentName } from "./pageview.js";
-import { closeButton, dialog } from "./parts.js";
-import { compact, essentials, setDensity, setView, whatsHidden } from "./prefs.js";
+import { closeButton, dialog, download } from "./parts.js";
+import { compact, essentials, recentlyOpened, recentName, setDensity, setView, whatsHidden } from "./prefs.js";
+import { quickAdd } from "./quickaddview.js";
 import { saveOpen } from "./saving.js";
 import { columnHelp, exportSheet } from "./sheet.js";
 import { openSidebar } from "./sidebar.js";
 import { B, canAddModule, canWrite, editor, hasOntology, module, moduleTitle, O, patterns, S, side, V, views,
   what } from "./state.js";
-import { download } from "./tableview.js";
-import { askDelete, quickAdd, updateFormState } from "./termview.js";
-import { $, h, MAC, markActive, MOD, toast } from "./ui.js";
+import { $, h, MAC, markActive, MOD } from "./ui.js";
 import { writeXlsx } from "./workbook.js";
 
 // -- command palette and keyboard shortcuts --------------------------------------------------------------
@@ -93,20 +92,6 @@ function actions() {
   }
   add("Sign in", () => go("signin"), "", !B && S.mode !== "local", { also: "log in login github token" });
   return list;
-}
-
-/** A calm tip, once: after the third click on a button that has a shortcut, say the shortcut, and never again
- * (kept in this browser). Clicks from the keyboard (Enter on the button) don't count. */
-export const TIPS_KEY = "termloom.editor.tips";
-const TIPS = { new: ["N", "adds a term from anywhere in the editor"], edit: ["E", "edits the page you're reading"], save: [`${MOD}S`, "saves the open form"] };
-export function slowWay(e, key) {
-  if (!e || !e.detail || !TIPS[key]) return; // detail 0: not a mouse click
-  let seen;
-  try { seen = JSON.parse(localStorage.getItem(TIPS_KEY) || "{}"); } catch { seen = {}; }
-  if (seen[key] === "told") return;
-  seen[key] = (seen[key] || 0) + 1;
-  if (seen[key] >= 3) { seen[key] = "told"; toast(`Tip: ${TIPS[key][0]} ${TIPS[key][1]}. ${MOD}K finds everything else.`); }
-  try { localStorage.setItem(TIPS_KEY, JSON.stringify(seen)); } catch { /* private mode: no tips */ }
 }
 
 /** An action found by what was typed: every word in its title, or in the words people use for it (then the

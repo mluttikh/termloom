@@ -1,15 +1,18 @@
-// Changes to many terms at once, each planned first and shown before it is saved (bulk.js): merge, deprecate, change
-// the identifier, move a branch, replace words, add to a group.
+// The actions on a term, and changes to many terms at once, each planned first and shown before it is saved (bulk.js):
+// merge, deprecate, change the identifier, move a branch, replace words, add to a group; and deleting a term.
 
+import { ConflictError } from "./backends.js";
 import { branchOf, deprecatePlan, mergePlan, moveBranchPlan, renamePlan, replacePlan } from "./bulk.js";
+import { dataVerdict } from "./checking.js";
 import { usedBy, usesOf } from "./datause.js";
 import { FIELDS } from "./fields.js";
 import { changeMembers } from "./groups.js";
 import { go } from "./nav.js";
-import { busy, closeButton, dialog, listOf, plural } from "./parts.js";
-import { commitAll, saveFirst } from "./saving.js";
-import { dataUse, editor, moduleTitle, O, S, setState, V, views, what } from "./state.js";
-import { $, h } from "./ui.js";
+import { busy, closeButton, copyLink, dialog, listOf, plural } from "./parts.js";
+import { essentials, fullOnly } from "./prefs.js";
+import { commitAll, refreshChanges, saveFirst } from "./saving.js";
+import { B, canWrite, dataUse, editor, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
+import { $, failed, h, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
 
 /** Merge the open term into another: it is deprecated, and everything that pointed to it points to the other. */
@@ -269,4 +272,71 @@ export function askReplace(moduleId) {
     h("p", { class: "ed-checks" }, namesL, synsL, defsL), h("p", { class: "ed-checks" }, mcaseL, wordsL, keepL),
     preview, h("div", { class: "ed-actions" }, apply, closeButton()));
   find.focus();
+}
+
+/** The actions on a term besides Save and Edit, for its More actions menu: wrap(run) turns an action that
+ * needs the open form into one that works from where the menu is (Read mode opens the form first). */
+export function termActions(v, wrap) {
+  const t = V.terms.get(v);
+  const live = t && !["deprecated", "withdrawn"].includes(t.status);
+  // In Essentials the structural ones stay in the menu and say where they are (fullOnly).
+  const ess = essentials();
+  const full = (label, what, run) => (ess ? { label: `${label} · Full view`, run: fullOnly(what) } : { label, run });
+  return [
+    canWrite ? full("Merge into another term…", "Merging two terms", wrap(askMerge)) : null,
+    canWrite && S.modules.length > 1 && V.childrenOf(v).some((k) => V.terms.get(k).module === t.module)
+      ? full("Move with its narrower terms…", "Moving a branch", wrap(askMoveBranch)) : null,
+    canWrite && live ? { label: "Deprecate…", run: wrap(askDeprecate) } : null,
+    canWrite && live ? full("Change identifier…", "Changing the identifier", wrap(askRename)) : null,
+    { label: "Copy link", run: copyLink },
+    canWrite ? { ...full("Delete term…", "Deleting a term", wrap(askDelete)), danger: !ess } : null,
+  ];
+}
+
+// -- deleting a term ---------------------------------------------------------------------------------
+
+export async function askDelete() {
+  if (!editor || editor.form.isNew) return;
+  if (editor.dirty) return saveFirst();
+  const t = V.terms.get(editor.form.iri);
+  const name = V.label(t.iri);
+  const dlg = $("#ed-dialog");
+  const close = (text) => h("button", { class: "ed-btn", type: "button", onclick: () => dlg.close() }, text);
+  let verdict, original;
+  try {
+    // The official version: what the editor started from, and the file as the backend has it officially.
+    original = await B.original(t.path);
+    verdict = dataVerdict(t.iri, name) || V.deletable(t, [...snapshotFiles.values(), ...(original ? [original.text] : [])]);
+  } catch (e) {
+    return failed("Could not check the term", e);
+  }
+  if (!verdict.ok) {
+    dlg.replaceChildren(h("h2", {}, `"${name}" can't be deleted`), h("p", {}, verdict.reason),
+      h("p", { class: "small muted" }, "Only terms that were never approved, and that no other term and no data refers to, can be deleted."),
+      h("div", { class: "ed-actions" }, close("Close")));
+  } else {
+    const del = h("button", { class: "ed-btn primary danger", type: "button", onclick: async () => {
+      del.disabled = true;
+      try {
+        const changes = V.deletion(t, editor.file);
+        await B.commit(changes, `Delete term "${name}"`);
+        for (const c of changes) V.setFile(c.path, c.text);
+        dlg.close();
+        setState({ editor: null });
+        await refreshChanges();
+        toast(`Deleted "${name}".`);
+        go(`module=${t.module}`);
+      } catch (e) {
+        dlg.close();
+        failed("Could not delete", e);
+        if (e instanceof ConflictError) editor.reopen();
+      }
+    } }, "Delete");
+    dlg.replaceChildren(h("h2", {}, `Delete "${name}"?`),
+      h("p", {}, !original ? "It is new in your changes, so this removes it completely."
+        : B.kind === "github" ? "The term is removed in your changes. Until they are accepted, Undo in Your changes brings it back."
+        : "The term's file is removed from your project folder. Until you commit, Undo in Your changes brings it back."),
+      h("div", { class: "ed-actions" }, del, close("Cancel")));
+  }
+  if (!dlg.open) dlg.showModal();
 }

@@ -69,6 +69,7 @@ const replacements = (g, v) => g.objects({ t: "iri", v }, NS.dcterms + "isReplac
  * name(iri): a name for the sentences; lang: the default language (the one the digest's texts are in).
  * Returns [{sign, text, why, focus}] as consequences() does: "!" for what the data team must act on,
  * "·" for what follows by itself.
+ * @param {{name?: (iri: string) => string, lang?: string}} [options]
  */
 export function dataEffects(before, after, self, data, { name, lang = "en" } = {}) {
   const found = usesOf(data, self);

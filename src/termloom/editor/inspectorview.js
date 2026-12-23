@@ -2,15 +2,13 @@
 // says about its changes (the version pill, Show changes).
 
 import { projectChecks } from "./checking.js";
-import { FIELDS } from "./fields.js";
-import { readLink } from "./nav.js";
-import { FIELD_WORDS } from "./ontologyview.js";
-import { historyHtml, statusBadge } from "./page.js";
+import { changed as changedWords, FIELDS } from "./fields.js";
+import { pageCtx, pageHash, readLink } from "./nav.js";
+import { entity, historyHtml, pageHtml, statusBadge } from "./page.js";
 import { kindLine } from "./parts.js";
 import { changesNow, officially, versionState } from "./saving.js";
 import { B, changed, editor, feedback, moduleOf, moduleTitle, O, S, V } from "./state.js";
-import { sameJson } from "./termview.js";
-import { $, day, h, plainError } from "./ui.js";
+import { $, day, h, plainError, sameJson } from "./ui.js";
 
 // -- history ------------------------------------------------------------------------------------------
 
@@ -264,4 +262,39 @@ function feedbackList(list) {
       h("a", { href: f.url, target: "_blank", rel: "noopener" }, f.title.replace(/^\[[^\]]*\]\s*/, "")),
       h("span", { class: "muted small" }, ` · ${day(f.created)}${f.comments ? ` · ${f.comments} ${f.comments === 1 ? "reply" : "replies"}` : ""}`)))),
     h("p", { class: "small muted" }, "Change the form to act on it, then answer on GitHub. Submitted changes that mention “Closes #n” close it when they are accepted.")];
+}
+
+/** What changed on the form of a class, property or individual, in words: fields.js, and the parts that aren't one property. */
+const FIELD_WORDS = { ...Object.fromEntries(FIELDS.filter((f) => f.onto).map((f) => [f.onto, changedWords(f)])),
+  defined: "full definition", rules: "rules", characteristics: "characteristics", sameProperties: "same properties", disjointProperties: "properties never together",
+  chains: "chains", divisions: "kinds it is divided into", kind: "kind", kept: "other statements", types: "classes", values: "values", checks: "checks on data" };
+
+export function changedFields(before, after) {
+  return Object.keys(FIELD_WORDS).filter((k) => sameJson(before[k]) !== sameJson(after[k])).map((k) => FIELD_WORDS[k]);
+}
+
+/** A look at a linked term beside the form, without leaving it: its page in the inspector, with
+ * the others of the same list before and after it, Open to go there and Back to the inspector. False where there
+ * is no inspector, so the link is followed. */
+export function peek(list, at) {
+  const box = $("#ed-inspector");
+  if (box.hidden || !editor || panelBelow()) return false;
+  const v = list[at];
+  if (!V.terms.has(v)) return false;
+  const { iri, path } = { iri: editor.form.iri, path: editor.file.path };
+  document.body.classList.remove("ed-inspector-closed");
+  const d = entity(V, O, v);
+  const page = h("div", { class: "ed-page ed-peek-page" });
+  page.innerHTML = pageHtml(d, { ...pageCtx(), history: null, file: d.path, source: "" });
+  page.querySelectorAll("details.expert, .feedback, .fb-panel").forEach((x) => x.remove());
+  const back = () => { renderInspector(iri, path); $(".ed-form a[href]")?.focus?.(); };
+  const nav = (step, label) => h("button", { type: "button", class: "ed-btn small", disabled: !list[at + step], "aria-label": label, onclick: () => peek(list, at + step) }, step < 0 ? "‹" : "›");
+  box.replaceChildren(h("div", { class: "ed-peek-head", role: "group", "aria-label": `A look at ${V.label(v)}` },
+    h("button", { type: "button", class: "ed-btn link small", onclick: back }, "‹ Back"),
+    list.length > 1 ? h("span", { class: "ed-peek-nav" }, nav(-1, "The one before"), h("span", { class: "muted small" }, `${at + 1} of ${list.length}`), nav(1, "The next one")) : h("span", {}),
+    h("a", { class: "ed-btn small", href: `#${pageHash(v)}` }, "Open")), page);
+  box.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); box.onkeydown = null; back(); } };
+  box.querySelector(".ed-peek-head button").focus();
+  box.scrollTop = 0;
+  return true;
 }

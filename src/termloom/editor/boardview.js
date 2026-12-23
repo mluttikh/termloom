@@ -2,7 +2,7 @@
 
 import { ConflictError } from "./backends.js";
 import { reportChecks } from "./checking.js";
-import { moduleHead } from "./moduleview.js";
+import { moduleHead } from "./modulehead.js";
 import { renderTree, route } from "./nav.js";
 import { refreshChanges } from "./saving.js";
 import { B, canWrite, changed, S, setState, V } from "./state.js";

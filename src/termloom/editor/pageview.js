@@ -3,38 +3,25 @@
 
 import { articleSection, fillArticleSection, writeAction } from "./articleview.js";
 import { ConflictError } from "./backends.js";
+import { termActions } from "./bulkview.js";
 import { reportChecks } from "./checking.js";
+import { chips } from "./chips.js";
+import { pictureSaving } from "./facetsview.js";
 import { TITLES } from "./fields.js";
+import { markDirty, oldNameBox, savedForm } from "./formview.js";
 import { askDeleteGroup } from "./groupview.js";
 import { renderInspector } from "./inspectorview.js";
 import { BAND } from "./lens.js";
 import { lensView } from "./lensview.js";
 import { Vocabulary } from "./model.js";
 import { go, inForm, pageCtx, pageHash, renderTree, setReading, termUrl } from "./nav.js";
-import { pictureSaving } from "./ontologyview.js";
 import { entity, pageHtml } from "./page.js";
-import { slowWay } from "./paletteview.js";
 import { copyLink, moreMenu } from "./parts.js";
-import { picturesOnRequest } from "./prefs.js";
+import { picturesOnRequest, remember, slowWay } from "./prefs.js";
 import { changesNow, refreshChanges, savedAt, savedNote, saveFirst, saveStatus } from "./saving.js";
 import { B, canWrite, changed, editor, isDirty, O, provenance, S, setState, V } from "./state.js";
-import { markDirty, oldNameBox, savedForm, termActions } from "./termview.js";
 import { $, clone, failed, h, icon, notice, toast } from "./ui.js";
-import { chips, exampleList, usageRules } from "./widgets.js";
-
-/** The terms, classes and individuals opened last (at most 8, newest first), kept in this browser per
- * vocabulary: the Workspace and the palette offer them, to go back to without searching. */
-const RECENT = 8;
-const recentKey = () => `termloom.editor.recent.${S.baseIri}`;
-export function recentlyOpened() {
-  try { return (JSON.parse(localStorage.getItem(recentKey())) || []).filter((v) => V.terms.has(v) || O.items.has(v)); } catch { return []; }
-}
-
-export function remember(v) {
-  try { localStorage.setItem(recentKey(), JSON.stringify([v, ...recentlyOpened().filter((x) => x !== v)].slice(0, RECENT))); } catch { /* private mode */ }
-}
-
-export const recentName = (v) => (V.terms.has(v) ? V.label(v) : O.name(v));
+import { exampleList, usageRules } from "./widgets.js";
 
 /** Read mode: the entity page (page.js), as the website shows it, built from the files as they are now,
  * with this editor's own additions: Edit, the open feedback and the history of the file. */

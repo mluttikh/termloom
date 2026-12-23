@@ -146,3 +146,13 @@ export const closeButton = (text = "Cancel") => h("button", { class: "ed-btn", t
 export const busy = (btn, text) => { btn.disabled = true; btn.textContent = text; };
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const listOf = (xs, max = 40) => h("ul", { class: "ed-import" }, xs.slice(0, max).map((x) => h("li", {}, x)), xs.length > max ? h("li", { class: "muted" }, `and ${xs.length - max} more`) : null);
+
+/** Save `data` as a file on the reader's computer. */
+export function download(name, data, type) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = h("a", { href: url, download: name, hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

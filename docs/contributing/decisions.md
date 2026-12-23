@@ -79,3 +79,14 @@ JavaScript in a browser can't do: files, Git, GitHub, Excel, the website build a
 - **Why:** suggestions had a second version of every edit in Python, and the two gave different results.
 - **Cost:** a command that changes terms loads the project's files into V8 too. Python still judges files that
   aren't about terms or classes: settings, SHACL rules, workflows (`routing.py`).
+
+## 9. The editor's state is in one file, and its files have no circle
+
+*23 December 2026.* `state.js` holds the vocabulary, the open form and what changed. A screen imports the parts it uses, which
+are always the current ones, and only `setState` changes them. No two of the editor's files import each other, also not
+through others.
+
+- **Why:** the screens read everything from one open object that `app.js` filled, so nobody could see what a screen needed,
+  and no screen could be loaded or tested without all the others.
+- **Cost:** a screen that needs another one asks for it through `nav.js`, or the open form brings the function along.
+  `tests/test_layers.py` refuses a circle. See [The editor's files](index.md#the-editors-files).

@@ -1,11 +1,11 @@
 // Help to fill in a term: AI drafts, tracked with the checks' verdict, and looking the name up elsewhere (lookup.js).
 
 import { definitionHelp } from "./define.js";
+import { markDirty } from "./formview.js";
 import { lookupOutside, lookupSources, MATCH_KINDS, suggestLocal } from "./lookup.js";
 import { isWebAddress } from "./model.js";
 import { wordDiff } from "./reviewroom.js";
 import { B, editor, langName, O, S, V } from "./state.js";
-import { markDirty, renderForm } from "./termview.js";
 import { clone, h, toast } from "./ui.js";
 
 /** On a term's form (termloom edit with ai in ontology.yaml): drafts by AI, to use or ignore. Nothing changes
@@ -50,7 +50,7 @@ export function aiBox(form, task) {
     apply(form, d, (field, l, text) => used.push({ entity, field, lang: field === "broader" ? "" : l, text, task: d.kind, model: state.model }), values);
     d.kept = true;
     drop([d]);
-    markDirty(); renderForm();
+    markDirty(); editor.draw();
     if (editing) {
       const box = document.querySelector(`[name="definitions-${d.lang || lang}"]`);
       if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
@@ -139,7 +139,7 @@ export function aiBox(form, task) {
           pick.filter((x) => x.d === d).map((x) => x.v));
       }
       state.drafts = null;
-      markDirty(); renderForm(); toast("Filled in. Check it before you save.");
+      markDirty(); editor.draw(); toast("Filled in. Check it before you save.");
     };
     drawPreview();
     return h("div", { class: "ed-suggestion" },
@@ -209,11 +209,11 @@ export function lookupBox(form) {
       r.description ? h("button", { class: "ed-btn link", type: "button", onclick: () => {
         const d = r.description.trim();
         form.definitions[lang] = d[0].toUpperCase() + d.slice(1) + (/[.!?]$/.test(d) ? "" : ".");
-        markDirty(); renderForm(); toast("Definition filled in. Make it say what makes this term different.");
+        markDirty(); editor.draw(); toast("Definition filled in. Make it say what makes this term different.");
       } }, "Use as definition") : null,
       linked.has(r.iri) ? h("span", { class: "muted small" }, " · linked") : h("button", { class: "ed-btn link", type: "button", onclick: () => {
         form.links.push({ kind: MATCH_KINDS[0].iri, url: r.iri });
-        markDirty(); renderForm(); toast(`Linked as the same as ${r.label}. Change the kind of link under Links.`);
+        markDirty(); editor.draw(); toast(`Linked as the same as ${r.label}. Change the kind of link under Links.`);
       } }, "Link as the same")))));
   };
   const run = async () => {

@@ -1,19 +1,22 @@
-// What the forms of a term and a class share: "In short" and the definition assistant, kept up to date while typing,
-// "How many", and "Used by".
+// What the forms of a term and a class share: whether they changed, their problems, "In short" and the definition
+// assistant, kept up to date while typing, what the change does, "How many", and "Used by". `editor` (state.js) is the
+// open form. What differs between a term and a class it brings itself: save(), draw() again, reopen() as it is saved,
+// and problems(), when they aren't the ones of a term.
 
-import { usedBy, usesOf } from "./datause.js";
+import { consequences } from "./consequences.js";
+import { dataEffects, usedBy, usesOf } from "./datause.js";
 import { definitionHelp } from "./define.js";
+import { similarNames } from "./duplicates.js";
+import { drawStatusMark, markChanges, showingChanges } from "./inspectorview.js";
 import { mentionsIn } from "./mentions.js";
-import { pageCtx, pageHash } from "./nav.js";
-import { renderItemForm } from "./ontologyview.js";
+import { go, pageCtx, pageHash } from "./nav.js";
 import { entity, summaryHtml, usedByHtml } from "./page.js";
+import { plural } from "./parts.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
-import { dataUse, editor, O, S, V } from "./state.js";
-import { markDirty, renderForm, savedForm } from "./termview.js";
+import { savedNote, saveStatus } from "./saving.js";
+import { dataUse, editor, moduleTitle, O, S, testCards, V } from "./state.js";
 import { NS } from "./turtle.js";
-import { $, h } from "./ui.js";
-
-// -- Edit mode: the page made editable ------------------------------------------------------------------
+import { $, h, sameJson } from "./ui.js";
 
 /** The key of what the open form is about (for a new one: the key it would get). */
 function formKey() {
@@ -95,7 +98,7 @@ function drawAssist() {
       n.add && !editor.readOnly ? [" ", h("button", { class: "ed-btn link", type: "button", onclick: () => {
         if (!form[parentsField].includes(n.add)) form[parentsField].push(n.add);
         markDirty();
-        editor.onto ? renderItemForm() : renderForm();
+        editor.draw();
       } }, `Add ${O.name(n.add) || V.label(n.add)} as ${kind === "term" ? "broader term" : "broader class"}`)] : null))));
   }
   // Other terms the definition names that aren't linked yet: link them as related terms.
@@ -109,7 +112,7 @@ function drawAssist() {
         ...loose.slice(0, 6).flatMap((v, k) => [k ? ", " : "", h("button", { class: "ed-btn link", type: "button", title: `Add ${V.label(v)} to the related terms`, onclick: () => {
           if (!form.related.includes(v)) form.related.push(v);
           markDirty();
-          renderForm();
+          editor.draw();
         } }, `+ ${V.label(v)}`)]), " (link as related)"));
     }
   }
@@ -191,4 +194,193 @@ export function usedBySection(form) {
     h("p", { class: "ed-hint" }, "Other parts of the project, and data, that use it. Check them when you change what it means."),
     html ? box : null,
     data.length ? h("ul", { class: "ed-data-use" }, data.map((u) => h("li", {}, "Data: ", usedBy(u), "."))) : null);
+}
+
+/** The open term's form as Save writes it: a renamed term keeps its old name as another name, unless its box under
+ * the name is cleared (oldNameBox). A class's or property's form as it is. */
+export function savedForm() {
+  const { form, original, onto } = editor;
+  return onto || form.isNew ? form : V.renamed(form, original, { keepOldName: editor.keepOldName !== false });
+}
+
+/** Under the name of a term: "Keep “Pallet” as another name", there once the name is changed. */
+export function oldNameBox() {
+  const text = h("span", {});
+  const box = h("input", { type: "checkbox", name: "keep-old-name", checked: editor.keepOldName !== false,
+    onchange: () => { editor.keepOldName = box.checked; markDirty(); } });
+  const el = h("label", { class: "ed-check ed-old-name", hidden: true }, box, " ", text);
+  editor.drawOldName = () => {
+    const old = V.oldName(editor.form, editor.original);
+    el.hidden = !old;
+    text.textContent = old ? `Keep “${old}” as another name` : "";
+  };
+  editor.drawOldName();
+  return el;
+}
+
+export function markDirty() {
+  if (!editor) return;
+  editor.drawOldName?.();
+  editor.dirty = editor.original ? sameJson(editor.form) !== sameJson(editor.original) : true;
+  updateFormState();
+}
+
+/** The near-duplicate guard on a new term's or class's form: those with nearly the same name already. */
+function similarWarning(form) {
+  if (!form.isNew || !editor.dirty || !["term", "class", undefined].includes(form.kind)) return [];
+  const kind = editor.onto ? "class" : "term";
+  if (editor.onto && form.kind !== "class") return [];
+  const names = [...Object.values(form.labels || {}), ...Object.values(form.synonyms || form.otherNames || {}).flat()];
+  const found = similarNames(V, O, names, { kind, module: form.module });
+  if (!found.length) return [];
+  return [h("li", { class: "warning ed-similar" }, `Is it one of these? There ${found.length === 1 ? "is" : "are"} already: `,
+    ...found.flatMap((x, k) => [k ? "; " : "", h("a", { href: `#${pageHash(x.iri)}&read`, target: "_blank" }, x.name),
+      ` (${x.module ? moduleTitle(x.module) + ", " : ""}${x.why})`]),
+    ". If so, add to that one instead of making a new one.")];
+}
+
+/** A problem's one-click fix (model.js check: {field, from, to}), such as a retired broader term replaced
+ * by the term that replaces it. */
+function applyFix(fix) {
+  const { form } = editor;
+  if (Array.isArray(form[fix.field])) form[fix.field] = form[fix.field].map((x) => (x === fix.from ? fix.to : x));
+  else if (form[fix.field] === fix.from) form[fix.field] = fix.to;
+  document.querySelector(`.ed-form [data-field="${fix.field}"] .ed-chips`)?.redraw?.();
+  markDirty();
+}
+
+/** A field counts as visited once focus leaves it: its errors show from then on (updateFormState). */
+export function trackVisits(formEl) {
+  editor.touched = new Set();
+  formEl.addEventListener("focusout", (e) => {
+    const f = e.target.closest?.("[data-field]")?.dataset.field;
+    if (!editor || !editor.touched) return; // the form was left while a field had focus
+    if (f && !editor.touched.has(f)) { editor.touched.add(f); updateFormState(); }
+  });
+}
+
+export function updateFormState() {
+  if (!editor || !editor.saveBtn || editor.inline) return;
+  drawStatusMark(editor.form);
+  if (editor.changesLine && showingChanges()) markChanges();
+  const problems = (editor.problems ? editor.problems() : V.check(savedForm(), editor.id)).filter((p) => editor.dirty || p.level === "error" || !editor.form.isNew);
+  const shown = editor.dirty || editor.attempted ? problems : problems.filter((p) => p.level === "warning" && !editor.form.isNew);
+  const nameField = document.querySelector('.ed-form [data-field="label"]');
+  if (nameField) { // under the name, where it is seen while the name is typed
+    let box = nameField.parentElement.querySelector(":scope > .ed-similar-box");
+    if (!box) { box = h("ul", { class: "ed-problems ed-similar-box", "aria-live": "polite" }); nameField.after(box); }
+    box.replaceChildren(...similarWarning(editor.form));
+  }
+  // Each problem under its field (linked with aria-describedby), the rest in the list above Save. A field's
+  // errors show once it was left or Save was tried, and then follow the typing.
+  const visible = (p) => p.now || editor.attempted || editor.touched?.has(p.field) || (p.level === "warning" && !editor.form.isNew);
+  document.querySelectorAll(".ed-form .ed-field-msg").forEach((x) => x.remove());
+  document.querySelectorAll(".ed-form [data-described]").forEach((x) => { x.removeAttribute("aria-describedby"); x.removeAttribute("data-described"); });
+  document.querySelectorAll(".ed-form [aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+  const atField = [];
+  const elsewhere = [];
+  shown.forEach((p, n) => {
+    const el = p.field && document.querySelector(`.ed-form [data-field="${p.field}"]`);
+    if (!el || el.closest("[hidden]")) return elsewhere.push(p);
+    if (!visible(p)) return;
+    const msg = h("p", { class: `ed-field-msg ${p.level}`, id: `ed-msg-${n}` }, p.message,
+      p.fix && !editor.readOnly ? [" ", h("button", { type: "button", class: "ed-btn small", onclick: () => applyFix(p.fix) }, p.fix.label)] : null);
+    if (el.tagName === "LABEL") el.after(msg); else el.append(msg);
+    const control = el.querySelector("input, textarea, select");
+    if (control) { control.setAttribute("aria-describedby", msg.id); control.dataset.described = "1"; }
+    if (p.level === "error") control?.setAttribute("aria-invalid", "true");
+    atField.push({ p, el });
+  });
+  const fieldName = (el) => (el.querySelector(":scope > span")?.textContent || "").trim() || "a field";
+  const jump = (el) => h("a", { href: "#", onclick: (e) => {
+    e.preventDefault();
+    const box = el.closest("details"); if (box) box.open = true;
+    el.scrollIntoView({ block: "center" });
+    el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
+  } }, fieldName(el));
+  const worst = (list) => (list.some((p) => p.level === "error") ? "error" : list.some((p) => p.level === "warning") ? "warning" : "info");
+  editor.problemsEl.replaceChildren(...elsewhere.map((p) => h("li", { class: p.level }, p.message)),
+    atField.length ? h("li", { class: worst(atField.map((x) => x.p)) },
+      `${plural(atField.length, "note")} at ${atField.length === 1 ? "its field" : "their fields"}: `, ...atField.map(({ el }, i) => [i ? " · " : "", jump(el)])) : "");
+  // After Save was tried with errors: a summary at the top, with a link to each, which takes focus.
+  const errors = [...atField.filter((x) => x.p.level === "error"), ...elsewhere.filter((p) => p.level === "error").map((p) => ({ p, el: null }))];
+  if (editor.attempted && errors.length) { // updated in place, so that it keeps focus
+    const box = editor.errorSummaryEl?.isConnected ? editor.errorSummaryEl : h("div", { class: "ed-error-summary", role: "alert", tabindex: "-1" });
+    box.replaceChildren(h("h2", {}, `${plural(errors.length, "problem")} to fix before saving`),
+      h("ul", {}, errors.map(({ p, el }) => h("li", {}, el ? [jump(el), `: ${p.message}`] : p.message))));
+    if (!box.isConnected) ($(".ed-form > .ed-index-mini") || $(".ed-form > .ed-sub"))?.after(box);
+    editor.errorSummaryEl = box;
+  } else {
+    editor.errorSummaryEl?.remove();
+    editor.errorSummaryEl = null;
+  }
+  for (const box of /** @type {NodeListOf<any>} */ (document.querySelectorAll(".ed-form > details.ed-fold"))) box.refresh();
+  for (const p of shown) { // a folded section with a problem opens by itself
+    const box = /** @type {HTMLDetailsElement | null | undefined} */ (document.querySelector(`.ed-form [data-field="${p.field}"]`)?.closest("details.ed-fold"));
+    if (box) box.open = true;
+  }
+  // Save is never turned off (it would not say why): with nothing changed, it says so beside it (nothingToSave).
+  if (editor.dirty && editor.addedEl) { editor.addedEl.remove(); editor.addedEl = null; }
+  saveStatus(editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri));
+  if (editor.sourceBox.open) {
+    try {
+      editor.source.textContent = formTurtle();
+    } catch (e) {
+      editor.source.textContent = e.message;
+    }
+  }
+  drawEffects();
+  scheduleLive();
+}
+
+/** The Consequence panel: what saving the change does, beyond the statements it changes. On a class or
+ * individual form, what follows from it (consequences.js), each line with the steps of why; on every form,
+ * what it does to the data that uses it (datause.js). */
+export function effectsBox() {
+  const logical = editor.onto && (editor.form.kind === "class" || editor.form.kind === "individual");
+  if (!logical && (editor.form.isNew || !usesOf(dataUse, editor.form.iri).length)) return null;
+  editor.effectsEl = h("section", { class: "ed-effects", hidden: true, "aria-live": "polite", "aria-label": "What this change does" });
+  editor.effectsKey = null;
+  return editor.effectsEl;
+}
+
+function drawEffects() {
+  const box = editor && editor.effectsEl;
+  if (!box) return;
+  const { form } = editor;
+  const file = form.isNew ? null : editor.file;
+  const logical = editor.onto && (form.kind === "class" || form.kind === "individual");
+  const used = !form.isNew && usesOf(dataUse, form.iri).length > 0;
+  const change = !editor.dirty || (!logical && !used) ? null : editor.onto ? O.afterSave(form, editor.id, file)
+    : { self: form.iri, after: O.g.with(file.triples, V.applyForm(file.triples, savedForm())), key: "", same: true };
+  const names = [...Object.values(form.labels), ...Object.values(form.otherNames || {}).flat()].filter(Boolean);
+  const logicalKey = logical && change && !change.same ? `${change.key}\n${testCards.length ? JSON.stringify(names) : ""}` : "";
+  const dataKey = used && change ? sameJson(form) : "";
+  const key = logicalKey || dataKey ? `${V.version}\n${logicalKey}\n${dataKey}` : "";
+  if (key === editor.effectsKey) return;
+  editor.effectsKey = key;
+  if (!key) { box.hidden = true; box.replaceChildren(); return; }
+  const own = form.labels[S.defaultLanguage] || editor.id;
+  const name = (v) => (v === change.self ? own : V.terms.has(v) ? V.label(v) : O.name(v));
+  const found = [...(dataKey ? dataEffects(O.g, change.after, change.self, dataUse, { name, lang: S.defaultLanguage }) : []),
+    ...(logicalKey ? consequences(O.g, change.after, { self: change.self, kind: form.kind, names, name, tests: testCards }) : [])];
+  const link = (v, text) => { const href = v && v !== change.self && (V.terms.has(v) || O.items.has(v)) ? `#${pageHash(v)}` : null; return href ? h("a", { href }, text) : text; };
+  const shown = found.slice(0, 12);
+  box.hidden = !found.length;
+  box.replaceChildren(...(found.length ? [
+    h("h2", {}, "What this change does"),
+    h("ul", { class: "ed-effects-list" }, shown.map((c) => h("li", { class: `ed-effect ${{ "+": "plus", "-": "minus", "!": "bad", "·": "also" }[c.sign]}` },
+      h("span", { class: "ed-effect-mark", "aria-hidden": "true" }, c.sign === "·" ? "•" : c.sign === "!" ? "!" : c.sign === "+" ? "+" : "−"), " ",
+      c.text,
+      c.why.length ? h("details", { class: "ed-why" }, h("summary", {}, "Why?"),
+        h("ol", {}, c.why.map((w) => h("li", {}, link(w.focus, w.text))))) : null))),
+    found.length > shown.length ? h("p", { class: "muted small" }, `And ${found.length - shown.length} more.`) : null,
+  ].filter(Boolean) : []));
+}
+
+export function discard() {
+  if (!editor) return;
+  editor.dirty = false;
+  if (editor.form.isNew) go(editor.onto ? `onto=${editor.form.module}` : `module=${editor.form.module}`);
+  else editor.reopen();
 }

@@ -8,9 +8,8 @@ import { drawSavedViews } from "./facetsview.js";
 import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
 import { newModuleDialog } from "./moduleview.js";
 import { facetHash, pageHash, renderTree } from "./nav.js";
-import { recentlyOpened, recentName } from "./pageview.js";
 import { cantCheck, helpLink } from "./parts.js";
-import { viewSwitch } from "./prefs.js";
+import { recentlyOpened, recentName, viewSwitch } from "./prefs.js";
 import { B, canAddModule, checksRun, feedbackAll, lastHash, moduleTitle, O, S, V, what } from "./state.js";
 import { $, day, h, toast } from "./ui.js";
 

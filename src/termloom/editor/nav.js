@@ -4,7 +4,8 @@ import { B, canWrite, editor, O, S, setState, V } from "./state.js";
 import { h, toast } from "./ui.js";
 
 // What app.js draws with, so that a screen can ask for it without importing app.js or the other screens.
-let draw = { page() {}, tree() {}, changes() {} };
+/** @type {{page: () => void, tree: () => void, changes: () => void, addTerm: (options: object) => void}} */
+let draw = { page() {}, tree() {}, changes() {}, addTerm() {} };
 export const setDrawing = (functions) => { draw = functions; };
 /** Draw the page for the address again. */
 export const route = () => draw.page();
@@ -12,6 +13,8 @@ export const route = () => draw.page();
 export const renderTree = () => draw.tree();
 /** Open Your changes. */
 export const showChanges = () => draw.changes();
+/** Open the panel that adds a term (quickaddview.js), from a picker, which that panel uses itself. */
+export const addTerm = (options) => draw.addTerm(options);
 
 /** Whether this person may change the vocabulary. If not, it shows how they could: without a sign-in, the sign-in
  * page; signed in without the right to change it, a message. Every way to start adding something asks it first, so

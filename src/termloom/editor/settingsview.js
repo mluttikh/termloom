@@ -1,9 +1,8 @@
 // Settings: this person's choices, then the project's (ontology.yaml).
 
 import { CHANGES_KEY, INSPECTOR_KEY, showingChanges } from "./inspectorview.js";
-import { TIPS_KEY } from "./paletteview.js";
 import { closeButton, dialog, DOCS } from "./parts.js";
-import { compact, essentials, PICTURES_KEY, picturesOnRequest, setDensity, setView } from "./prefs.js";
+import { compact, essentials, PICTURES_KEY, picturesOnRequest, setDensity, setView, TIPS_KEY } from "./prefs.js";
 import { SAVE_KEY, submitAfter } from "./saving.js";
 import { B, S } from "./state.js";
 import { $, h, icon, toast } from "./ui.js";

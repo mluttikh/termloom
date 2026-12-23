@@ -321,12 +321,19 @@ now; only `setState({ editor: null })` changes which one it is. What several scr
 | `prefs.js` | Each person's choices: Essentials or Full view, density, pictures |
 | `saving.js` | The save state of the open form, your changes compared with the official version |
 | `checking.js` | Running the checks, and what they found |
-| `formview.js` | What the forms of a term and a class share |
+| `formview.js` | What the forms of a term and a class share: whether they changed, their problems, the preview while typing |
+| `widgets.js`, `chips.js` | The controls of a form: a picker, a list of texts, a chip for each value |
+| `inspectorview.js` | The panel beside a form |
+| `bulkview.js` | The actions on a term: merge, deprecate, move, change the identifier, delete |
 | `treeview.js` | The sidebar |
 
 Nothing imports `app.js`: it is the page's script, and importing it would start a second editor. It tells `nav.js` what to
-draw with, so a screen can ask for a page without knowing the others. `tests/js/screens.test.mjs` loads each file on its
-own. A new file also goes in `EDITOR_FILES` in `editor_site.py`.
+draw with, so a screen can ask for a page without knowing the others. The open form brings what differs between a term and a
+class: `editor.save()`, `editor.draw()`, `editor.reopen()` and `editor.problems()`.
+
+No two files import each other, also not through others: `tests/test_layers.py` checks it, and that the files every screen
+uses know no screen. When two screens need each other, move what both use to a file below them. `tests/js/screens.test.mjs`
+loads each file on its own. A new file also goes in `EDITOR_FILES` in `editor_site.py`.
 
 ### Types in the editor's JavaScript
 

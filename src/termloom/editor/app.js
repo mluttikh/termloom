@@ -14,31 +14,31 @@ import { statusChecks } from "./checking.js";
 import { readView } from "./facets.js";
 import { renderFacets } from "./facetsview.js";
 import { renderGroupForm } from "./groupview.js";
-import { renderInspector } from "./inspectorview.js";
+import { changedFields, renderInspector } from "./inspectorview.js";
 import { renderMapping } from "./mappingview.js";
 import { Vocabulary } from "./model.js";
 import { renderModule } from "./moduleview.js";
 import { go, mayChange, renderTree, route, setDrawing } from "./nav.js";
 import { Ontology } from "./ontology.js";
-import { changedFields, openItem, openNewItem, renderConnectionsView, renderMap,
-  renderOntoWelcome } from "./ontologyview.js";
+import { openItem, openNewItem, renderConnectionsView, renderMap, renderOntoWelcome } from "./ontologyview.js";
 import { renderPage } from "./pageview.js";
-import { openPalette, shortcut, slowWay } from "./paletteview.js";
+import { openPalette, shortcut } from "./paletteview.js";
 import { closeButton, dialog, renderMessage, sectionIndex } from "./parts.js";
 import { readPattern } from "./patterns.js";
 import { renderPattern } from "./patternsview.js";
-import { applyDensity } from "./prefs.js";
+import { applyDensity, slowWay } from "./prefs.js";
+import { quickAdd } from "./quickaddview.js";
 import { renderProposals, renderReviewRoom } from "./reviewroomview.js";
 import { editorSubject, refreshChanges, renderState, saveOpen, saveStatus } from "./saving.js";
 import { renderSettings } from "./settingsview.js";
 import { Shapes } from "./shapes.js";
 import { setupSidebar } from "./sidebar.js";
-import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleTitle, O, S, setState,
+import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, S, setState,
   side, V, views } from "./state.js";
 import { moduleSwitcher } from "./switcher.js";
 import { renderTable } from "./tableview.js";
 import { renderTermRules } from "./termrulesview.js";
-import { openNew, openTerm, quickAdd } from "./termview.js";
+import { openNew, openTerm } from "./termview.js";
 import { drawTree, fitSidebar, setModule, setSide, setSwitcher, showCurrent } from "./treeview.js";
 import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
 import { drawInbox, drawWaiting, refreshInbox, renderInbox } from "./workspaceview.js";
@@ -69,7 +69,7 @@ async function main() {
   });
   setState({ O: new Ontology(V), SHP: new Shapes(V) });
   O.setExternal(external);
-  setDrawing({ page: drawPage, tree: drawTree, changes: showChanges });
+  setDrawing({ page: drawPage, tree: drawTree, changes: showChanges, addTerm: quickAdd });
   setupArticles(snapshot);
   $("#ed-tab-articles").hidden = !articlesOn();
   placeIcons();
@@ -340,7 +340,7 @@ function drawPage() {
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
   if (params.rules !== undefined) return renderTermRules();
   if (params.settings !== undefined) return renderSettings(params.settings);
-  if (params.module) return renderModule(params.module);
+  if (moduleOf(params.module).id) return renderModule(params.module);
   renderInbox();
 }
 

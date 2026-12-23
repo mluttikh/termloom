@@ -2,63 +2,16 @@
 
 import { oneSided, whereWords } from "./contrasts.js";
 import { fieldNamed, TITLES } from "./fields.js";
+import { markDirty } from "./formview.js";
+import { peek } from "./inspectorview.js";
 import { isWebAddress, LINK_KINDS, textsOf } from "./model.js";
-import { itemHref } from "./nav.js";
+import { addTerm, itemHref } from "./nav.js";
 import { KIND_NAMES } from "./ontology.js";
 import { termTexts } from "./page.js";
 import { atStage, canWrite, editor, langName, moduleTitle, O, S, V } from "./state.js";
-import { markDirty, peek, quickAdd, renderForm } from "./termview.js";
 import { NS } from "./turtle.js";
 import { h, markActive } from "./ui.js";
 import { length, LIMITS } from "./usage.js";
-
-// -- form widgets --------------------------------------------------------------------------------------
-
-export function chips(form, lang, ro, key = "synonyms", what = "Other names") {
-  return chipList((form[key] ||= {})[lang] ||= [], { ro, label: `${what} (${langName(lang)})` });
-}
-
-/** One control for several values, everywhere: a chip each, added with Enter (or ; or ,), removed with its × or
- * Backspace; a pasted text is split at `split`. `list` is changed in place, then `onchange` runs (markDirty, for the open form). `tidy` turns what
- * was typed into the value to keep, or "" with `invalid` saying why it can't be kept (it stays in the box). */
-export function chipList(list, { ro = false, label, placeholder = "Type a name and press Enter", onchange = markDirty, tidy = (v) => v, invalid = "", split = /;/ } = {}) {
-  const box = h("div", { class: "ed-chips" });
-  const why = h("span", { class: "ed-chip-why", role: "status" });
-  const input = h("input", { type: "text", disabled: ro, placeholder: list.length ? "" : placeholder, "aria-label": label, autocomplete: "off",
-    onkeydown: (e) => {
-      if ((e.key === "Enter" || e.key === ";" || e.key === ",") && input.value.trim()) {
-        e.preventDefault();
-        add(input.value);
-      } else if (e.key === "Backspace" && !input.value && list.length) {
-        list.pop();
-        draw();
-        onchange();
-      }
-    },
-    oninput: () => { if (why.textContent) { why.textContent = ""; input.removeAttribute("aria-invalid"); } },
-    onblur: () => { if (input.value.trim()) add(input.value, false); } });
-  function add(v, focus = true) {
-    const bad = [];
-    for (const part of v.split(split).map((x) => x.trim()).filter(Boolean)) {
-      const value = tidy(part);
-      if (!value) bad.push(part);
-      else if (!list.includes(value)) list.push(value);
-    }
-    input.value = bad.join("; ");
-    why.textContent = bad.length ? `${bad.join(", ")}: ${invalid}` : "";
-    if (bad.length) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
-    draw();
-    onchange();
-    if (focus) input.focus();
-  }
-  function draw() {
-    input.placeholder = list.length ? "" : placeholder;
-    box.replaceChildren(...list.map((s, i) => h("span", { class: "ed-chip" }, s,
-      ro ? null : h("button", { type: "button", "aria-label": `Remove ${s}`, onclick: () => { list.splice(i, 1); draw(); onchange(); } }, "×"))), input, why);
-  }
-  draw();
-  return box;
-}
 
 /** The usage rules of a term in one language: one text each, with its length, and patterns to start from. */
 const USAGE_PATTERNS = [
@@ -176,7 +129,7 @@ export function extraTexts(form, key, lang, ro) {
   const [one, many] = EXTRA_WORDS[key];
   // Redraw, keeping the section open: it opened by itself for the warning, which is now gone.
   const again = (focus) => {
-    renderForm();
+    editor.draw();
     markDirty();
     const box = document.querySelector(`.ed-form [name="${key}-${lang}"]`);
     for (let d = box?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
@@ -215,7 +168,7 @@ export function extraTexts(form, key, lang, ro) {
     const total = Object.keys({ ...form[key], ...(form.extra?.[key] || {}) }).reduce((n, l) => n + textsOf(form, key, l).filter((x) => x.trim()).length, 0);
     const add = ro || (rule.max !== null && total >= rule.max) ? null : h("button", { class: "ed-btn", type: "button", onclick: () => {
       (((form.extra ||= {})[key] ||= {})[lang] ||= []).push("");
-      renderForm();
+      editor.draw();
       markDirty();
       const box = document.querySelector(`.ed-form [name="${key}-${lang}-more-${form.extra[key][lang].length - 1}"]`);
       for (let d = box?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true; // as again()
@@ -276,7 +229,7 @@ export function matchingNotes(form, lang) {
       h("button", { class: "ed-btn link", type: "button", onclick: () => {
         (form.usage[lang] ||= []).push(`Use ${form.labels[lang] || V.label(form.iri, lang)}, not ${other}, for …, because ….`);
         found = found.filter((y) => y !== x);
-        renderForm(); markDirty();
+        editor.draw(); markDirty();
       } }, "Draft the matching note"));
   }));
   draw();
@@ -307,7 +260,7 @@ export function picker(form, key, { single = false, ro = false, source = SOURCES
       const typed = input.value.trim();
       closeMenu();
       input.value = "";
-      return quickAdd({ module: editor.form.module, name: typed, onAdded: (made) => { pick(made); } });
+      return addTerm({ module: editor.form.module, name: typed, onAdded: (made) => { pick(made); } });
     }
     if (repeat || !values().includes(iriValue)) set(single ? [iriValue] : [...values(), iriValue]);
     input.value = "";

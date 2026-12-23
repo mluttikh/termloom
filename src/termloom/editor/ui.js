@@ -2,6 +2,12 @@
 
 import { iconSvg } from "./icons.js";
 
+/** A form value as JSON, without empty texts and lists: an emptied field is no change. */
+export const sameJson = (x) => JSON.stringify(x, (k, v) => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+  return Object.fromEntries(Object.entries(v).filter(([, y]) => y !== "" && !(Array.isArray(y) && !y.length)));
+});
+
 export const $ = (sel) => document.querySelector(sel);
 
 /** An element: h("a", { href, onclick }, "text", child, [more children]). */

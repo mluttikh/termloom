@@ -10,8 +10,7 @@
 import { applyTool, articlePathFor, completeLink, composeArticle, fieldsOf, linkChoices, linkQuery, newArticleText,
   pictureExtension, pictureTarget, relinkText, textDiff, TOOLS } from "./articleedit.js";
 import { articlesFor, curieOf, draftArticle, indexArticles, indexFrom, moduleOfArticle, nameKeys, namesToDefine,
-  pageOf, PICTURE_LIMIT, PICTURE_WARN, readFrontMatter, renderArticle, resolveLink, svgProblem,
-  updateArticle } from "./articles.js";
+  pageOf, PICTURE_LIMIT, PICTURE_WARN, renderArticle, resolveLink, svgProblem, updateArticle } from "./articles.js";
 import { articleFile, blobSha, ConflictError, isPicture } from "./backends.js";
 import { caretPoint } from "./caret.js";
 import { rank } from "./find.js";
@@ -801,5 +800,3 @@ export function articleChanges(list, review = null) {
         review ? review.thread(x, title) : null);
     })];
 }
-
-export { readFrontMatter };
