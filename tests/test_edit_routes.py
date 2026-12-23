@@ -88,6 +88,8 @@ def sheet(project, e, term):
     elif kind in ("addText", "removeText"):
         change = (lambda xs: [*xs, e["text"]]) if kind == "addText" else (lambda xs: [x for x in xs if x != e["text"]])
         cell(FIELD[e["field"]].sheet["column"], items(change, "; " if e["field"] == "otherName" else "\n"))
+    elif kind == "setList":
+        cell(FIELD[e["field"]].sheet["column"], lambda _: "; ".join(e["to"]))
     elif kind in ("addLink", "removeLink"):
         other = name(project, e["to"])
         cell(FIELD[e["field"]].sheet["column"], items((lambda xs: [*xs, other]) if kind == "addLink" else (lambda xs: [x for x in xs if x != other])))
@@ -159,9 +161,9 @@ def test_every_way_to_make_an_edit_gives_the_same_file(lorry, case):
 
 def test_the_cases_cover_every_edit_and_field_that_a_term_shares_with_them():
     """edits.js says at its top which edits there are; a new one needs a case. Sources, experts and new terms have no
-    cell or box that works the same way: test_suggestions.py has them."""
+    cell or box that works the same way: test_suggestions.py has them. test_spreadsheet.py has groups."""
     edits = [c["edit"] for c in DATA["cases"]]
     known = set(re.findall(r"^//   (\w+)  ", (EDITOR / "edits.js").read_text(encoding="utf-8"), re.MULTILINE))
-    assert known - {e["edit"] for e in edits} == {"addTerm"}
+    assert known - {e["edit"] for e in edits} == {"addTerm", "setGroups"}
     lines = (EDITOR / "edits.js").read_text(encoding="utf-8").split("const LINE_FIELDS = ", 1)[1].split("]", 1)[0]
     assert set(re.findall(r'"(\w+)"', lines)) - {e.get("field") for e in edits} == {"name", "broader", "expert", "source"}

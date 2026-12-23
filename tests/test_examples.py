@@ -35,7 +35,7 @@ def test_the_spreadsheet_has_one_example_per_line_and_takes_the_old_column_name(
     assert not plan_import(project, tbl, "fleet").changes
     row[col] = "A DAF XF.\r\nA Scania R."
     plan = plan_import(project, tbl, "fleet")
-    assert [c.sentence() for c in plan.changes] == ["Truck: examples changed"]
+    assert [c.sentence for c in plan.changes] == ["Truck: examples changed"]
     apply_import(plan)
     assert examples(config, "truck") == {"A DAF\nXF.", "A Scania R."}  # the unchanged one is kept as written
     old = table(export(load_project(config), ["fleet"]))  # a sheet made before the column was renamed
@@ -44,7 +44,7 @@ def test_the_spreadsheet_has_one_example_per_line_and_takes_the_old_column_name(
     before = van[old[0].index(VERSION)]
     van[old[0].index("example")] = "A Ford Transit."
     plan = plan_import(load_project(config), old, "fleet")
-    assert [c.sentence() for c in plan.changes] == ["Van: examples changed"] and before
+    assert [c.sentence for c in plan.changes] == ["Van: examples changed"] and before
     apply_import(plan)
     assert examples(config, "van") == {"A Ford Transit."}
 

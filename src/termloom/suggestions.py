@@ -170,7 +170,7 @@ def _ask(project: LoadedProject, fn: str, arg) -> dict:
     """What editor/edits.js answers about the project. Raises SuggestionError when it can't be done."""
     from . import engine
 
-    out = engine.ask(project, "edits", fn, arg)
+    out = engine.ask(project, fn, arg)
     if "problem" in out:
         raise SuggestionError(out["problem"], out["editable"])
     return out

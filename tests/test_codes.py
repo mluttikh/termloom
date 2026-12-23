@@ -8,13 +8,14 @@ from pathlib import Path
 import pytest
 from rdflib import URIRef
 
-from termloom.codes import Code, code_systems, codes_cell, codes_of, parse_codes, system_refs, system_resolver
+from termloom.codes import Code, code_systems, codes_of
 from termloom.config import load_config
 from termloom.digest import make
 from termloom.engine import analyze
+from termloom.fields import FIELDS
 from termloom.project import load_project
 from termloom.site import SiteBuilder
-from termloom.spreadsheet import VERSION, apply_import, export, fnv1a, plan_import
+from termloom.spreadsheet import VERSION, apply_import, export, plan_import
 
 DEMO = Path(__file__).parent.parent / "examples" / "acme-logistics"
 ACME = "https://example.org/acme/def/"
@@ -51,20 +52,6 @@ def test_code_systems_and_codes_of_the_example():
     assert codes_of(project.data, URIRef(ACME + "transport-mode")) == []
     # A restricted datatype is a kind of value, not a code system.
     assert not [s for s in systems if "unitCount" in s.iri]
-
-
-def test_cells_name_systems_and_read_them_back():
-    project = load_project(load_config(DEMO))
-    systems = code_systems(project.data, project.config)
-    refs = system_refs(systems, "en")
-    assert refs == {SYSTEM: "Transport codes"}
-    assert codes_cell([Code(SYSTEM, "ROAD"), Code("", "R")], refs) == "R; ROAD (Transport codes)"
-    resolve = system_resolver(systems, project.config)
-    for name in ("Transport codes", "vervoerscodes", "transport-codes", "acme:transport-codes", SYSTEM):
-        assert resolve(name) == SYSTEM, name
-    assert parse_codes(["ROAD (Transport codes)", "R", "ROAD (transport-codes)"], resolve) == \
-        ([Code("", "R"), Code(SYSTEM, "ROAD")], "")
-    assert parse_codes(["X (Nope)"], resolve) == ([], "Nope")
 
 
 def test_the_example_has_no_code_problems():
@@ -144,14 +131,17 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     # Without codes (or usage rules, experts, search-only names or notes), the checksum leaves the column out, as
     # before the column existed: the checksum of a sheet made by termloom 0.1.
     project = load_project(config)
-    from termloom.spreadsheet import OPTIONAL, Terms, all_columns
-    values = Terms(project).values(URIRef(ACME + "transport-mode"))
-    assert set(OPTIONAL) == {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups"}
-    optional = OPTIONAL
+    values = dict(zip(cols, row(sheet, "transport-mode")))  # a column the sheet leaves out is empty in every row
+    later = {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups"}
+    columns = {f.sheet["column"]: f for f in FIELDS if f.sheet}
+    first = [k for k in columns if k not in later] + [f"{k}@nl" for k, f in columns.items() if f.sheet.get("translated") and k not in later]
     # Nor the scope note in another language (scope_note@nl, since 0.6.0) while it is empty.
-    assert values["scope_note@nl"] == ""
-    assert row(sheet, "transport-mode")[cols.index(VERSION)] == \
-        fnv1a("\x1f".join(values[k] for k in all_columns(config) if k.split("@")[0] not in optional and k != "scope_note@nl"))
+    assert not values.get("scope_note@nl")
+    text = "\x1f".join(values.get(k, "") for k in first if k != "scope_note@nl")
+    checksum = 0x811C9DC5  # 32-bit FNV-1a
+    for b in text.encode():
+        checksum = ((checksum ^ b) * 0x01000193) & 0xFFFFFFFF
+    assert values[VERSION] == f"{checksum:08x}"
 
     row(sheet, "road-transport")[cols.index("codes")] = "RD (transport-codes); R"
     row(sheet, "rail-transport")[cols.index("codes")] = "RAIL (Transport codes)"  # the same, written as it was
@@ -160,7 +150,7 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     sheet.append([new[c] for c in cols])
     plan = plan_import(project, sheet, "shipping")
     assert not plan.problems
-    assert [c.sentence() for c in plan.changes] == ["Road transport: codes changed", "New term: Pipeline transport (pipeline-transport)"]
+    assert [c.sentence for c in plan.changes] == ["Road transport: codes changed", "New term: Pipeline transport (pipeline-transport)"]
     apply_import(plan)
     after = load_project(config)
     assert codes_of(after.data, URIRef(ACME + "road-transport")) == [Code("", "R"), Code(SYSTEM, "RD")]

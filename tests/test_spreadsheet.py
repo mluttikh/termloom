@@ -80,10 +80,10 @@ def test_changed_cells_change_only_those_fields_and_new_rows_become_terms(config
     before = snapshot(config.root)
     plan = plan_import(project, tbl, "fleet")
     assert plan.problems == []
-    assert [c.sentence() for c in plan.changes] == [
+    assert [c.sentence for c in plan.changes] == [
         "Driver: name (nl) changed", "Truck: other names, definition changed",
         "Van: broader term, status, replacement changed", "New term: Small truck (small-truck)"]
-    assert plan.message() == "Import a spreadsheet: change 3 terms and add 1 term"
+    assert plan.message == "Import a spreadsheet: change 3 terms and add 1 term"
     apply_import(plan)
     after = snapshot(config.root)
     assert sorted(p.name for p in after if after[p] != before.get(p)) == ["driver.ttl", "small-truck.ttl", "truck.ttl", "van.ttl"]
@@ -117,7 +117,7 @@ def test_usage_rules_are_one_per_line_and_older_sheets_still_import(config):
     cell(tbl, "truck", "usage_rules", "Count trucks, not vans, for fleet size.\r\nAsk whether trucks are owned or hired.")
     cell(tbl, "van", "usage_rules", "Use Van, not Truck, for city deliveries; it fits the low-emission zones.")
     plan = plan_import(project, tbl, "fleet")
-    assert [c.sentence() for c in plan.changes] == ["Truck: usage rules changed", "Van: usage rules changed"]
+    assert [c.sentence for c in plan.changes] == ["Truck: usage rules changed", "Van: usage rules changed"]
     apply_import(plan)
     g = load_project(load_config(config.root)).data
     from termloom.namespaces import CMNS_AV
@@ -258,7 +258,7 @@ def test_several_definitions_scope_notes_and_replacements_each_on_a_line(config)
     cell(tbl, "truck", "scope_note@nl", "Niet voor bestelbussen.")
     plan = plan_import(project, tbl, "fleet")
     assert not plan.problems, plan.problems
-    assert sorted(c.sentence() for c in plan.changes) == [
+    assert sorted(c.sentence for c in plan.changes) == [
         "Lorry: scope note, replacement, scope note (nl) changed", "Truck: scope note (nl) changed"]
     apply_import(plan)
     g = load_project(load_config(config.root)).data
@@ -307,7 +307,7 @@ def test_search_only_names_have_a_column_from_the_thesaurus_stage(config):
     new.update(label="Small truck", broader="truck", search_names="smal truck", **{"search_names@nl": "kleine vrachtwagon"})
     tbl.append([new[c] for c in tbl[0]])
     plan = plan_import(project, tbl, "fleet")
-    assert [c.sentence() for c in plan.changes] == ["Truck: search-only names, search-only names (nl) changed",
+    assert [c.sentence for c in plan.changes] == ["Truck: search-only names, search-only names (nl) changed",
                                                     "New term: Small truck (small-truck)"]
     apply_import(plan)
     g = load_project(load_config(config.root)).data
@@ -330,7 +330,7 @@ def test_notes_have_columns_when_a_term_has_one_and_import_when_given(config):
     cell(tbl, "truck", "history_note", "Called lorry until 2021.")
     cell(tbl, "van", "editorialNote", "Ask whether pick-ups count.")
     plan = plan_import(project, tbl, "fleet")
-    assert [c.sentence() for c in plan.changes] == ["Truck: notes, history notes changed", "Van: notes for editors changed"]
+    assert [c.sentence for c in plan.changes] == ["Truck: notes, history notes changed", "Van: notes for editors changed"]
     apply_import(plan)
     project = load_project(load_config(config.root))
     g = project.data
@@ -351,7 +351,7 @@ def test_sources_one_per_line_a_web_address_is_a_link(config):
         row.insert(-1, "")
     cell(tbl, "truck", "source", "EU Directive 96/53/EC\nhttps://en.wikipedia.org/wiki/Truck")
     plan = plan_import(project, tbl, "fleet")
-    assert [c.sentence() for c in plan.changes] == ["Truck: sources changed"]
+    assert [c.sentence for c in plan.changes] == ["Truck: sources changed"]
     apply_import(plan)
     project = load_project(load_config(config.root))
     assert set(project.data.objects(URIRef(T + "truck"), DCTERMS.source)) == {
@@ -364,11 +364,11 @@ def test_sources_one_per_line_a_web_address_is_a_link(config):
         URIRef("https://en.wikipedia.org/wiki/Truck")]
 
 
-def run_js(config, read=(), imports=()):
+def run_js(config, read=()):
     from termloom.editing import settings, snapshot
 
     payload = {"settings": settings(config, "local"), "files": snapshot(config)["files"],
-               "read": [base64.b64encode(b).decode() for b in read], "imports": list(imports)}
+               "read": [base64.b64encode(b).decode() for b in read]}
     r = subprocess.run(["node", str(ROOT / "tests" / "js" / "sheet_parity.mjs")], input=json.dumps(payload),
                        capture_output=True, text=True, check=True)
     return json.loads(r.stdout)
@@ -394,108 +394,101 @@ def _edited(tbl):
 
 
 @needs_node
-@pytest.mark.parametrize("which", ["test-project", "demo", "several", "list"])
-def test_the_editor_exports_and_imports_like_termloom(which, config):
+@pytest.mark.parametrize("which", ["test-project", "demo", "several"])
+def test_the_browser_and_termloom_read_each_others_files(which, config):
     if which == "demo":
         config = load_config(ROOT / "examples" / "acme-logistics")
-    if which in ("several", "list"):
+    if which == "several":
         config = with_several(config)
-    if which == "list":
-        config = allowing_several_scope_notes(config)
     project = load_project(config)
-    modules = [m.id for m in config.modules]
-    tables = {m: table(export(project, [m])) for m in modules}
+    tables = {m.id: table(export(project, [m.id])) for m in config.modules}
     tables["*"] = table(export(project))
-    imports = [{"table": tables[m], "module": m} for m in modules]
-    if which == "several":  # change one of two scope notes, the Dutch one, and one of two replacements
-        tbl = [list(r) for r in tables["fleet"]]
-        cols = tbl[0]
-        lorry = next(r for r in tbl if r[0] == "lorry")
-        lorry[cols.index("scope_note")] = "Excludes vans; use Van.\nIncludes tippers and dump trucks."
-        lorry[cols.index("scope_note@nl")] = "Omvat kiepwagens."
-        lorry[cols.index("replaced_by")] = "Van"
-        new = dict.fromkeys(cols, "")
-        new.update(label="Old truck", status="deprecated", replaced_by="Truck; Lorry", **{"scope_note@nl": "Oud."})
-        tbl.append([new[c] for c in cols])
-        imports += [{"table": tbl, "module": "fleet"}]
-    if which == "list":  # several scope notes allowed: a line each, for a term that had one and a new one
-        tbl = [list(r) for r in tables["fleet"]]
-        cols = tbl[0]
-        assert next(r for r in tbl if r[0] == "van")[cols.index("scope_note")] == ""
-        next(r for r in tbl if r[0] == "van")[cols.index("scope_note")] = "Not trucks.\nIncludes pick-ups."
-        new = dict.fromkeys(cols, "")
-        new.update(label="Tipper", broader="Truck", scope_note="Includes dumpers.\nNot for skips.", **{"scope_note@nl": "Omvat kippers.\nGeen containers."})
-        tbl.append([new[c] for c in cols])
-        imports += [{"table": tbl, "module": "fleet"}]
-    if which == "test-project":
-        imports += [{"table": _edited(tables["fleet"]), "module": "fleet"}]
-        broken = _edited(tables["fleet"])
-        broken[1][broken[0].index("broader")] = "Nothing like it"
-        imports += [{"table": broken, "module": "fleet"}]
-    elif which == "demo":  # codes: changed, the same written otherwise, on a new term, and in a system that doesn't exist
-        coded = [list(r) for r in tables["shipping"]]
-        c = coded[0].index("codes")
-        for r in coded[1:]:
-            r[c] = {"road-transport": "RD (transport-codes); R", "rail-transport": "RAIL (Vervoerscodes)"}.get(r[0], r[c])
-        h = coded[0].index("search_names")
-        for r in coded[1:]:
-            r[h] = {"pallet": "palet; pallett", "container": "contianer"}.get(r[0], r[h])
-        new = dict.fromkeys(coded[0], "")
-        new.update(label="Pipeline transport", broader="Transport mode", codes="PIPE (Transport codes)", search_names="pipe line",
-                   **{"search_names@nl": "pijpleiding"})
-        coded.append([new[k] for k in coded[0]])
-        wrong = [list(r) for r in coded[:-1]]
-        wrong[-1][c] = "X (Lorry codes)"
-        imports += [{"table": coded, "module": "shipping"}, {"table": wrong, "module": "shipping"}]
-        # groups: in their own files, an ordered one keeping its order; by name or identifier; one that doesn't exist
-        grouped = [list(r) for r in tables["shipping"]]
-        g = grouped[0].index("groups")
-        for r in grouped[1:]:
-            r[g] = {"parcel": "Load carriers; Customer tracking", "pallet": "", "shipment": "customer-tracking; Warehouse flow"}.get(r[0], r[g])
-        new = dict.fromkeys(grouped[0], "")
-        new.update(label="Crate", broader="Shipping unit", groups="acme:load-carriers")
-        grouped.append([new[k] for k in grouped[0]])
-        lost = [list(r) for r in grouped[:-1]]
-        lost[1][g] = "Loading docks"
-        imports += [{"table": grouped, "module": "shipping"}, {"table": lost, "module": "shipping"}]
     xlsx = write_xlsx(export(project), column_help(config))
     tricky = export(project)
     tricky.rows = [[text] * len(tricky.columns) for text in FORMULAS]
-    js = run_js(config, read=[xlsx, write_csv(export(project)), write_csv(tricky)], imports=imports)
-    assert js["read"].pop() == table(tricky)
+    js = run_js(config, read=[xlsx, write_csv(export(project)), write_csv(tricky)])
+    assert js["read"] == [tables["*"], tables["*"], table(tricky)]
     for key, tbl in tables.items():
-        assert [js["sheets"][key]["columns"], *js["sheets"][key]["rows"]] == tbl, key
+        assert [js["sheets"][key]["columns"], *js["sheets"][key]["rows"]] == tbl, key  # in V8 as in Node.js
         assert read_xlsx(base64.b64decode(js["xlsx"][key])) == tbl
         assert read_csv(js["csv"][key].encode()) == tbl
-    assert js["read"] == [tables["*"], tables["*"]]
-    for spec, result in zip(imports, js["imports"]):
-        plan = plan_import(project, spec["table"], spec["module"])
-        assert [c.sentence() for c in plan.changes] == result["sentences"]
-        assert len(plan.problems) == len(result["problems"])
-        assert {p.relative_to(config.root).as_posix(): t for p, t in plan.files.items()} == \
-            {c["path"]: c["text"] for c in result["changes"]}
-        assert plan.message() == result["message"]
-    if which == "demo":
-        assert len(js["imports"][-4]["changes"]) == 4 and not js["imports"][-4]["problems"]  # 2 codes, 2 search-only names
-        assert "unknown code system 'Lorry codes'" in js["imports"][-3]["problems"][0]
-        changes = {c["path"]: c["text"] for c in js["imports"][-2]["changes"]}
-        assert not js["imports"][-2]["problems"]
-        assert sorted(changes) == ["vocab/shipping/_groups/load-carriers.ttl", "vocab/shipping/crate.ttl",
-                                   "vocab/warehousing/_groups/warehouse-flow.ttl"]
-        assert "acme:crate,\n        acme:euro-pallet,\n        acme:parcel ." in changes["vocab/shipping/_groups/load-carriers.ttl"]
-        assert "acme:dispatch acme:shipment )" in changes["vocab/warehousing/_groups/warehouse-flow.ttl"]
-        assert "there is no group 'Loading docks' in 'groups'" in js["imports"][-1]["problems"][0]
-    if which == "list":
-        assert len(js["imports"][-1]["changes"]) == 2 and not js["imports"][-1]["problems"]
-        assert any('"Includes pick-ups."@en,' in c["text"] for c in js["imports"][-1]["changes"])
-    if which == "several":
-        assert len(js["imports"][-1]["changes"]) == 2 and not js["imports"][-1]["problems"]  # lorry.ttl, old-truck.ttl
-    if which == "test-project":
-        assert len(js["imports"][-2]["changes"]) == 5 and not js["imports"][-2]["problems"]
-        assert "unknown term 'Nothing like it'" in js["imports"][-1]["problems"][0]
 
 
-@needs_node
+def planned(config, tbl, module):
+    """What importing the table does: the plan, and its files by their path in the project."""
+    plan = plan_import(load_project(config), tbl, module)
+    return plan, {p.relative_to(config.root).as_posix(): text for p, text in plan.files.items()}
+
+
+def test_an_import_changes_a_file_per_term_or_nothing(config):
+    tbl = _edited(table(export(load_project(config), ["fleet"])))
+    plan, files = planned(config, tbl, "fleet")
+    assert not plan.problems and len(files) == 5
+    assert plan.message == "Import a spreadsheet: change 4 terms and add 1 term"
+    tbl[1][tbl[0].index("broader")] = "Nothing like it"
+    plan, files = planned(config, tbl, "fleet")
+    assert "unknown term 'Nothing like it'" in plan.problems[0] and not files
+
+
+def test_a_cell_with_several_values_changes_only_those_that_differ(config):
+    config = with_several(config)
+    tbl = table(export(load_project(config), ["fleet"]))
+    for column, value in [("scope_note", "Excludes vans; use Van.\nIncludes tippers and dump trucks."), ("scope_note@nl", "Omvat kiepwagens."), ("replaced_by", "Van")]:
+        cell(tbl, "lorry", column, value)
+    new = dict.fromkeys(tbl[0], "")
+    new.update(label="Old truck", status="deprecated", replaced_by="Truck; Lorry", **{"scope_note@nl": "Oud."})
+    plan, files = planned(config, [*tbl, [new[c] for c in tbl[0]]], "fleet")
+    assert not plan.problems and sorted(files) == ["vocab/fleet/lorry.ttl", "vocab/fleet/old-truck.ttl"]
+    assert "dcterms:isReplacedBy t:lorry,\n        t:truck" in files["vocab/fleet/old-truck.ttl"] and "owl:deprecated true" in files["vocab/fleet/old-truck.ttl"]
+
+
+def test_codes_and_groups_in_the_demos_sheet():
+    config = load_config(ROOT / "examples" / "acme-logistics")
+    tbl = table(export(load_project(config), ["shipping"]))
+    # Codes: changed, the same written otherwise, on a new term, and in a system that doesn't exist.
+    coded = [list(r) for r in tbl]
+    cell(coded, "road-transport", "codes", "RD (transport-codes); R")
+    cell(coded, "rail-transport", "codes", "RAIL (Vervoerscodes)")
+    new = dict.fromkeys(coded[0], "")
+    new.update(label="Pipeline transport", broader="Transport mode", codes="PIPE (Transport codes)")
+    plan, files = planned(config, [*coded, [new[c] for c in coded[0]]], "shipping")
+    assert not plan.problems and sorted(files) == ["vocab/shipping/pipeline-transport.ttl", "vocab/shipping/road-transport.ttl"]
+    cell(coded, "road-transport", "codes", "X (Lorry codes)")
+    assert "unknown code system 'Lorry codes'" in planned(config, coded, "shipping")[0].problems[0]
+    # Groups: in their own files, an ordered one keeping its order; by name or identifier; one that doesn't exist.
+    for term, value in [("parcel", "Load carriers; Customer tracking"), ("pallet", ""), ("shipment", "customer-tracking; Warehouse flow")]:
+        cell(tbl, term, "groups", value)
+    new = dict.fromkeys(tbl[0], "")
+    new.update(label="Crate", broader="Shipping unit", groups="acme:load-carriers")
+    plan, files = planned(config, [*tbl, [new[c] for c in tbl[0]]], "shipping")
+    assert not plan.problems
+    assert sorted(files) == ["vocab/shipping/_groups/load-carriers.ttl", "vocab/shipping/crate.ttl", "vocab/warehousing/_groups/warehouse-flow.ttl"]
+    assert "acme:crate,\n        acme:euro-pallet,\n        acme:parcel ." in files["vocab/shipping/_groups/load-carriers.ttl"]
+    assert "acme:dispatch acme:shipment )" in files["vocab/warehousing/_groups/warehouse-flow.ttl"]
+    cell(tbl, "parcel", "groups", "Loading docks")
+    assert "there is no group 'Loading docks' in 'groups'" in planned(config, tbl, "shipping")[0].problems[0]
+
+
+def test_rows_may_move_terms_around_each_other(config):
+    """Truck goes under Van, which was beside it, and Vehicle under Truck: fine together only if no loop is left."""
+    tbl = table(export(load_project(config), ["fleet"]))
+    cell(tbl, "vehicle", "broader", "Truck")
+    cell(tbl, "truck", "broader", "")
+    plan, files = planned(config, tbl, "fleet")
+    assert not plan.problems and "skos:broader t:truck" in files["vocab/fleet/vehicle.ttl"]
+    cell(tbl, "truck", "broader", "Van")
+    assert planned(config, tbl, "fleet")[0].problems == ["The broader terms would make a loop: Truck → Van → Vehicle → Truck."]
+
+
+def test_a_new_row_never_takes_the_place_of_a_file_that_cant_be_read(config):
+    (config.root / "vocab/fleet/tipper.ttl").write_text("this isn't Turtle")
+    tbl = table(export(load_project(config), ["fleet"]))
+    new = dict.fromkeys(tbl[0], "")
+    new.update(label="Tipper")
+    plan, _ = planned(config, [*tbl, [new[c] for c in tbl[0]]], "fleet")
+    assert "vocab/fleet/tipper.ttl already exists" in plan.problems[0]
+
+
 def test_a_rename_in_a_sheet_says_that_the_old_name_goes(config):
     """The sheet lists the other names itself, so an import doesn't add the old name to them; it says so."""
     project = load_project(config)
@@ -513,9 +506,16 @@ def test_a_rename_in_a_sheet_says_that_the_old_name_goes(config):
     expected.append([goes])
     tables.append([["id", "label"], ["truck", "Lorry"]])
     expected.append([goes])
-    js = run_js(config, imports=[{"table": t, "module": "fleet"} for t in tables])
-    assert [[c.sentence() for c in plan_import(project, t, "fleet").changes] for t in tables] == expected
-    assert [r["sentences"] for r in js["imports"]] == expected
+    assert [[c.sentence for c in plan_import(project, t, "fleet").changes] for t in tables] == expected
+
+
+def test_a_new_name_leaves_the_other_names(config):
+    """Truck becomes Lorry, one of its other names: the cell with those didn't change, and it isn't both."""
+    tbl = table(export(load_project(config), ["fleet"]))
+    assert "lorry" in cell(tbl, "truck", "synonyms")
+    cell(tbl, "truck", "label", "Lorry")
+    _, files = planned(config, tbl, "fleet")
+    assert 'skos:prefLabel "Lorry"@en' in files["vocab/fleet/truck.ttl"] and '"lorry"@en' not in files["vocab/fleet/truck.ttl"]
 
 
 def test_the_website_offers_each_module_as_a_spreadsheet(config, tmp_path_factory):

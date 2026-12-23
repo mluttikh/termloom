@@ -10,18 +10,25 @@
 //   addLink       field, to                                    a broader or related term
 //   removeLink
 //   move          to: [terms]                                  its broader terms, all of them; [] makes it a top term
-//   addTerm       module, name, definition, otherNames,        a new draft term; it has no `term`
-//                 example, source, broader: [terms]
+//   setList       field, lang, to: [values]                    all the values of a field, as a spreadsheet's cell lists them
+//   setStatus     to                                           "draft", "approved", ...
+//   setGroups     to: [groups]                                 the groups it is in, all of them (in the groups' own files)
+//   addTerm       module, name, definition, otherNames,        a new draft term; it has no `term`. `id`: its identifier,
+//                 example, source, broader: [terms], id        when not from its name
 //
 // `term`, and the `to` of links and moves, are IRIs; `field` is an id of fields.js. The files stay the record: a list of
-// edits says how to change them, and is never kept instead. Pure, without the DOM; suggestions.py runs it in V8.
+// edits says how to change them, and is never kept instead. Pure, without the DOM; Python runs it in V8 (forpython.js).
 import { NS, compareStrings } from "./turtle.js";
-import { Vocabulary, slugify } from "./model.js";
+import { slugify } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
+import { setMember } from "./groups.js";
 import { TITLES, fieldNamed, labelOf, withArticle } from "./fields.js";
 
 const RELATED = NS.skos + "related";
+const SEE_ALSO = NS.rdfs + "seeAlso";
+const STATUS = NS.adms + "status";
 const isWebAddress = (s) => /^https?:\/\/\S+$/.test(s);
+const onOneLine = (s) => s.split(/\s+/).filter(Boolean).join(" ");
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** An edit that can't be made; the message is for the person who asked for it. `editable`: whether other words in the
@@ -70,10 +77,13 @@ export class Draft {
 
 // -- making edits ------------------------------------------------------------------------------------
 
-/** Makes edits, one after the other: each sees what the earlier ones did. */
+/** Makes edits, one after the other: each sees what the earlier ones did. `loops`: a term may go under one below it,
+ * because a later edit may move that one; the caller checks the hierarchy at the end. */
 export class Edits {
-  constructor(V) {
+  constructor(V, { loops = false } = {}) {
     this.V = V;
+    this.loops = loops;
+    this.added = new Map(); // the terms that addTerm made: IRI -> { iri, path, module }
     this.draft = new Draft(V);
     this.lang = V.s.defaultLanguage;
   }
@@ -82,11 +92,12 @@ export class Edits {
   apply(edit) {
     if (edit.edit === "addTerm") return this.addTerm(edit);
     const make = { rename: this.rename, setText: this.setText, addText: this.addText, removeText: this.removeText,
-      addLink: this.addLink, removeLink: this.removeLink, move: this.move }[edit.edit];
+      addLink: this.addLink, removeLink: this.removeLink, move: this.move,
+      setList: this.setList, setStatus: this.setStatus, setGroups: this.setGroups }[edit.edit];
     if (!make) throw new EditError(`There is no edit called '${edit.edit}'.`, false);
-    const t = this.V.terms.get(edit.term);
+    const t = this.V.terms.get(edit.term) || this.added.get(edit.term);
     if (!t) throw new EditError("The term's file can't be found.");
-    if (this.V.files.get(t.path).error) throw new EditError(`${t.path} can't be read: ${this.V.files.get(t.path).error}`, false);
+    if (this.V.files.get(t.path)?.error) throw new EditError(`${t.path} can't be read: ${this.V.files.get(t.path).error}`, false);
     if (edit.lang && !this.V.s.languages.includes(edit.lang)) {
       throw new EditError(`the vocabulary has no language '${edit.lang}' (it has ${this.V.s.languages.join(", ")}).`);
     }
@@ -122,7 +133,6 @@ export class Edits {
   setText(form, edit) {
     const { field, lang, to } = edit;
     const f = fieldNamed(field), key = f.form;
-    if (!to && lang === this.lang && field === "definition") throw new EditError("the definition in the main language can't be removed, only changed.");
     const first = form[key][lang] || "", others = form.extra[key][lang] || [];
     const from = edit.from || first;
     if (from === to) return null;
@@ -206,7 +216,57 @@ export class Edits {
     return { form, edit: { ...edit, from } };
   }
 
+  /** Values that stay are left as they are written in the file: a cell has a text of several lines on one. */
+  setList(form, edit) {
+    const { field, lang = "" } = edit, f = fieldNamed(field), key = f.form;
+    const to = [...new Set(field === "expert" ? edit.to.map((x) => this.expert(x)) : edit.to)];
+    const list = (have, shown = (x) => x) => [...have.filter((x) => to.includes(shown(x))), ...to.filter((x) => !have.some((y) => shown(y) === x))];
+    let from;
+    if (field === "source") { // a text in another language isn't in the cell
+      const shown = (x) => x.iri || ["", this.lang].includes(x.lang);
+      from = form.sources.filter(shown).map((x) => x.value);
+      form.sources = [...form.sources.filter((x) => !shown(x) || to.includes(onOneLine(x.value))),
+        ...to.filter((x) => !from.some((y) => onOneLine(y) === x)).map((x) => ({ value: x, iri: isWebAddress(x), lang: "" }))];
+    } else if (field === "link") {
+      const links = form.links.filter((x) => x.kind === SEE_ALSO);
+      from = links.map((x) => x.url);
+      form.links = [...form.links.filter((x) => x.kind !== SEE_ALSO), ...to.map((url) => ({ kind: SEE_ALSO, url }))];
+    } else if (field === "code") { // { code, system }
+      from = form.codes;
+      form.codes = edit.to;
+    } else if (f.perLanguage) {
+      from = [form[key][lang], ...(form.extra[key][lang] || [])].filter(Boolean);
+      const [first = "", ...others] = list(from, onOneLine);
+      form[key][lang] = first;
+      form.extra[key][lang] = others;
+    } else if (f.text) {
+      from = form[key][lang] || [];
+      form[key][lang] = f.sheet?.cell === "names" ? to : list(from, onOneLine);
+    } else {
+      from = form[key];
+      form[key] = to;
+    }
+    return { form, edit: { ...edit, from } };
+  }
+
+  setStatus(form, edit, before) {
+    form.status = edit.to;
+    form.kept = form.kept.filter(([, p]) => p.v !== STATUS); // a second status
+    return { form, edit: { ...edit, from: before.status } };
+  }
+
+  setGroups(form, edit) {
+    const { term, to } = edit, from = this.V.groupsHolding(term);
+    for (const g of [...new Set([...from, ...to])].filter((x) => from.includes(x) !== to.includes(x)).sort(compareStrings)) {
+      const path = this.V.groups.get(g).path;
+      const next = setMember(this.draft.get(path), g, term, to.includes(g));
+      if (next) this.draft.set(path, next);
+    }
+    return { form, edit: { ...edit, from } };
+  }
+
   checkPlace(term, parent) {
+    if (this.loops && parent !== term) return;
     if (parent !== term && !this.V.ancestors(parent).has(term)) return;
     throw new EditError(`'${this.V.label(parent)}' is ${parent === term ? "the term itself" : "below this term"}; putting the term under it would make a loop.`);
   }
@@ -219,25 +279,26 @@ export class Edits {
 
   addTerm(edit) {
     const V = this.V, lang = this.lang;
-    const id = slugify(edit.name);
+    const id = edit.id || slugify(edit.name);
     const [twin] = [...V.termIds.get(id.toLowerCase())];
     if (twin) throw new EditError(`There is already a term with the identifier '${V.terms.get(twin).id}'. Is it the same term?`);
-    const named = [...V.terms.values()].find((t) => Object.values(t.labels).some((x) => same(x, edit.name)));
+    const named = !edit.id && [...V.terms.values()].find((t) => Object.values(t.labels).some((x) => same(x, edit.name)));
     if (named) throw new EditError(`There is already a term called '${edit.name}' (${curie(V, named.iri)}).`);
     const path = V.pathFor(edit.module, id);
-    if ([...V.lowerPaths.get(path.toLowerCase())].length) {
+    if (this.draft.files.has(path) || [...V.lowerPaths.get(path.toLowerCase())].length) {
       throw new EditError(`The file ${path} already exists and holds other terms, so the new term can't get its own file. `
         + "Run 'termloom tidy' in the repository first, or add the term by hand.", false);
     }
     const form = V.newForm(edit.module, edit.broader || []);
     form.iri = V.s.baseIri + id;
     form.labels[lang] = edit.name;
-    form.definitions[lang] = edit.definition;
+    form.definitions[lang] = edit.definition || "";
     form.synonyms[lang] = [];
     for (const x of edit.otherNames || []) if (![edit.name, ...form.synonyms[lang]].some((y) => same(x, y))) form.synonyms[lang].push(x);
     if (edit.example) form.examples[lang] = [edit.example];
     if (edit.source) form.sources = [{ value: edit.source, iri: isWebAddress(edit.source), lang: "" }];
     this.draft.set(path, V.applyForm([], form));
+    this.added.set(form.iri, { iri: form.iri, path, module: edit.module });
     return { ...edit, term: form.iri, otherNames: form.synonyms[lang] };
   }
 }
@@ -404,6 +465,7 @@ const WHAT = {
   several(V, edits, { term, text }, name) {
     const made = parseLines(text).map(({ line, edit }) => {
       try {
+        if (edit.field === "definition" && !edit.to && edit.lang === V.s.defaultLanguage) throw new EditError("the definition in the main language can't be removed, only changed.");
         return edits.apply({ ...edit, term, ...(edit.edit.endsWith("Link") ? { to: findTerm(V, edit.to) } : {}) });
       } catch (e) {
         throw e instanceof EditError ? new EditError(`*${line}*: ${e.message}`, e.editable) : e;
@@ -446,25 +508,3 @@ function newTerm(V, edits, s) {
     ...line("name", made.name), ...line("definition", made.definition), ...line("broader", parent ? V.label(parent.iri) : ""),
     ...(made.otherNames.length ? [`- ${TITLES.otherName}: ${made.otherNames.join(", ")}`] : []), ...line("example", made.example), ...line("source", made.source)] };
 }
-
-// -- for Python (engine.py ask) ----------------------------------------------------------------------------
-
-let vocabulary = null;
-
-/** Keep the project's files for the calls that follow. Returns the files that can't be read. */
-export function open({ settings, files }) {
-  vocabulary = new Vocabulary(settings, files);
-  return [...vocabulary.files].filter(([, f]) => f.error).map(([path]) => path);
-}
-export function close() { vocabulary = null; }
-
-const answer = (make) => (input) => {
-  try {
-    return make(input);
-  } catch (e) {
-    if (e instanceof EditError) return { problem: e.message, editable: e.editable };
-    throw e;
-  }
-};
-export const suggestionPlan = answer((s) => planSuggestion(vocabulary, s));
-export const termMeant = answer((text) => ({ iri: findTerm(vocabulary, text) }));

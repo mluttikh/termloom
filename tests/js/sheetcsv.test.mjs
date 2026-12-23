@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toCsv, parseCsv } from "../../src/termloom/editor/sheet.js";
+import { toCsv, parseCsv } from "../../src/termloom/editor/workbook.js";
 
 test("CSV: no cell starts a formula, and every text reads back exactly", () => {
   const texts = ["=HYPERLINK(1)", "+31", "-20 degrees", "@home", "'=quoted", "''-twice", "'plain", "it's = fine", "\t=x", 'a "b", c', ""];

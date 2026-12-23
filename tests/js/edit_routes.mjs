@@ -30,13 +30,14 @@ const filesOf = (plan) => {
   if (edit.edit === "rename") form.labels[edit.lang] = edit.to;
   if (edit.edit === "addText") (form[key][edit.lang] ||= []).push(edit.text);
   if (edit.edit === "removeText") form[key][edit.lang] = form[key][edit.lang].filter((x) => x !== edit.text);
+  if (edit.edit === "setList") form[key][edit.lang] = edit.to;
   if (edit.edit === "move") form.broader = ids(edit.to);
   if (edit.edit === "addLink") form.related.push(...ids([edit.to]));
   if (edit.edit === "removeLink") form.related = form.related.filter((x) => !ids([edit.to]).includes(x));
   if (edit.edit === "setStatus") form.status = edit.to;
   out["the editor's form"] = filesOf({ problems: [], changes: V.fileChanges(t, file, V.renamed(form, before, { keepOldName: edit.keepOldName !== false })) });
 }
-if (edit.edit !== "setStatus") { // the named edit itself (edits.js), with addresses for the terms
+{ // the named edit itself (edits.js), with addresses for the terms
   const at = (x) => (Array.isArray(x) ? x.map(at) : settings.baseIri + x);
   const edits = new Edits(V);
   edits.apply({ ...edit, term: iri, ...(edit.edit === "move" || edit.edit.endsWith("Link") ? { to: at(edit.to) } : {}) });

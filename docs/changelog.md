@@ -21,11 +21,16 @@ when they do.
   suggestion says *Add other name*, and so does the choice in the forms; issues that say *Add synonym* or *Synonyms* still
   work. Moving a term to the place it already has is now refused, instead of opening an empty pull request.
 - A new name in a translation is no longer also another name in that language, as was already so in the main language.
+- **One spreadsheet import.** `termloom import-sheet` and `export-sheet` now run the editor's code instead of a copy in
+  Python, so both always do the same. Importing a large sheet is about nine times as fast (5,000 terms, half of them
+  changed: 0.6 seconds instead of 5.7).
 
 ### Fixed
 
 - A rule for terms that needs a usage rule no longer asks for *an usage rule*.
 - The editor can read a Turtle file with a prefix named `a:`.
+- In a spreadsheet, a new name that was one of the other names is no longer both. The import takes it out of the other names,
+  unless the cell with the other names was changed too.
 - **A record of AI text is no longer lost when another definition changes.** When a term has several definitions and AI
   text replaced one, the provenance records of the others in that language were removed too.
 - ***Find and replace* no longer adds the old name when only upper and lower case changed,** or when it was already a

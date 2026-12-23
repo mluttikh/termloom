@@ -40,5 +40,3 @@ def _read(text: str) -> list[Field]:
 
 FIELDS = _read(SOURCE.read_text(encoding="utf-8"))
 BY_PROPERTY = {p: f for f in FIELDS for p in f.properties}
-#: The fields with a column in a spreadsheet, by column.
-BY_COLUMN = {f.sheet["column"]: f for f in FIELDS if f.sheet}

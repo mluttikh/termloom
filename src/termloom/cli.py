@@ -212,12 +212,12 @@ def cmd_import_sheet(args) -> int:
         print(f"No changes: the sheet's {plan.unchanged} terms are as they are in the files.")
         return 0
     for c in plan.changes:
-        print(f"  - {c.sentence()}")
+        print(f"  - {c.sentence}")
     if args.dry_run:
-        print(f"Would {plan.message()[len('Import a spreadsheet: '):]} (nothing written: --dry-run).")
+        print(f"Would {plan.message[len('Import a spreadsheet: '):]} (nothing written: --dry-run).")
         return 0
     apply_import(plan)
-    print(f"Done: {plan.message()[len('Import a spreadsheet: '):]}. Run 'termloom validate', then commit the "
+    print(f"Done: {plan.message[len('Import a spreadsheet: '):]}. Run 'termloom validate', then commit the "
           "changes on a branch and open a pull request, so they are reviewed as one change.")
     return 0
 

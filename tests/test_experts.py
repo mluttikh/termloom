@@ -92,7 +92,7 @@ def test_the_spreadsheet_has_an_experts_column(config):
     before = row[tbl[0].index(VERSION)]
     row[col] = "@ana-ops; @acme/fleet"
     plan = plan_import(project, tbl, "fleet")
-    assert [c.sentence() for c in plan.changes] == ["Truck: experts changed"]
+    assert [c.sentence for c in plan.changes] == ["Truck: experts changed"]
     apply_import(plan)
     g = load_project(load_config(config.root)).data
     assert set(g.objects(URIRef(T + "truck"), DCAT.contactPoint)) == {URIRef(ANA), URIRef("https://github.com/orgs/acme/teams/fleet")}

@@ -64,7 +64,9 @@
    "removes": ["skos:altLabel \"HGV\"@en"],
    "adds": []
   },
-  {
+  {"case": "all its other names, as a cell lists them", "edit": {"edit": "setList", "field": "otherName", "lang": "en", "from": ["HGV"], "to": ["Goods truck", "Lorrie"]},
+     "removes": ["skos:altLabel \"HGV\"@en"], "adds": ["skos:altLabel \"Goods truck\"@en", "skos:altLabel \"Lorrie\"@en"]},
+    {
    "case": "an example added",
    "edit": {"edit": "addText", "field": "example", "lang": "en", "text": "A Scania R 450."},
    "removes": [],

@@ -230,6 +230,8 @@ def settings(config) -> dict:
     return {
         "baseIri": config.base_iri,
         "prefix": config.prefix,
+        "title": config.title,
+        "shapes": {"dirs": [d.strip("/") for d in config.shapes]},
         "ontologyNs": config.ontology_ns,
         "individualsNs": config.individuals_ns,
         "languages": config.languages,
@@ -247,14 +249,14 @@ def settings(config) -> dict:
     }
 
 
-def ask(project: LoadedProject, name: str, fn: str, arg):
-    """Call `fn` of a module that keeps a project's files between calls: its `open` gets them the first time."""
-    m = module(name)
+def ask(project: LoadedProject, fn: str, arg):
+    """Call `fn` of editor/forpython.js, which keeps the project's files between calls."""
+    m = module("forpython")
     with m.lock:
         if m.project() is not project:
             cfg = project.config
-            files = {cfg.rel(path): text for path, text in project.texts.items() if not is_shape_file(cfg, path)}
-            given = {"settings": settings(cfg), "files": files}
+            files = {cfg.rel(path): text for path, text in project.texts.items()}
+            given = {"settings": settings(cfg), "files": files, "unreadable": [cfg.rel(e.path) for e in project.errors]}
             if unreadable := m.call("open", given):  # the module's Turtle reader knows less than rdflib
                 files |= {cfg.rel(path): serialize(g, project.prefixes, cfg.languages) for path, g in project.files.items()
                           if cfg.rel(path) in unreadable}
@@ -263,9 +265,9 @@ def ask(project: LoadedProject, name: str, fn: str, arg):
         return m.call(fn, arg)
 
 
-def forget(name: str) -> None:
-    """Give back the memory of the project that a module keeps for `ask`: for a program that keeps running."""
-    m = module(name)
+def forget() -> None:
+    """Give back the memory of the project that is kept for `ask`: for a program that goes on with other work."""
+    m = module("forpython")
     with m.lock:
         if m.project() is not None:
             m.call("close", None)

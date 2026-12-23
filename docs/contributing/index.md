@@ -242,8 +242,10 @@ you add a field, or a way to change terms, add it there.
 `src/termloom/editor/edits.js` makes named edits, such as `{edit: "rename", term, lang, to}`; the top of the file lists
 them. `Edits.apply` changes the term's form, as the editor does, and writes the file from it. A suggestion on the website or
 in an issue, an AI draft in an issue and an assistant's proposal all go that way: `suggestions.py` reads the issue and opens
-the pull request, and `edits.js` finds the term, makes the change and words it. Bulk changes and spreadsheets don't use it
-yet. A new rule about changing terms belongs in JavaScript ([decision 8](decisions.md#8-new-rules-are-written-in-javascript-only)).
+the pull request, and `edits.js` finds the term, makes the change and words it. A spreadsheet's cells become named
+edits too, in `sheet.js`, for the editor and for `termloom import-sheet`. Bulk changes don't use them yet. `forpython.js`
+has the functions that Python calls, for a project that is loaded once. A new rule about changing terms belongs in
+JavaScript ([decision 8](decisions.md#8-new-rules-are-written-in-javascript-only)).
 
 ### One page
 

@@ -89,3 +89,27 @@ test("a new term has its other names once, and isn't one that exists", () => {
   assert.match(file.text, /skos:altLabel "roll cage"@en ;/);
   assert.throws(() => plan("pallet"), /already a term with the identifier 'pallet'/);
 });
+
+test("a list as a cell shows it: a value that stays keeps how it is written, and what the cell doesn't show is kept", () => {
+  const V = vocabulary();
+  V.setFile("vocab/shipping/pallet.ttl", `${HEAD}acme:pallet a skos:Concept ; skos:prefLabel "Pallet"@en ; skos:inScheme acme:shipping ; skos:broader acme:load-carrier ;
+    skos:example """Over
+two lines"""@en, "Gone"@en ; dcterms:source "ISO 445", "Norm"@nl ; skos:closeMatch <https://e.org/m> .`);
+  const edits = new Edits(V);
+  edits.apply({ edit: "setList", term: P, field: "example", lang: "en", to: ["Over two lines", "New"] });
+  const made = edits.apply({ edit: "setList", term: P, field: "source", to: ["https://e.org/s"] });
+  edits.apply({ edit: "setList", term: P, field: "link", to: ["https://e.org/l"] });
+  assert.deepEqual(made.from, ["ISO 445"]);
+  const text = textOf(edits, "pallet");
+  for (const part of [/Over\\ntwo lines|"""Over\ntwo lines"""/, /"New"@en/, /"Norm"@nl/, /<https:\/\/e\.org\/s>/, /skos:closeMatch <https:\/\/e\.org\/m>/, /seeAlso> <https:\/\/e\.org\/l>|rdfs:seeAlso <https:\/\/e\.org\/l>/]) assert.match(text, part);
+  assert.doesNotMatch(text, /Gone|ISO 445/);
+});
+
+test("a new term can be changed by later edits, also with an identifier of its own", () => {
+  const edits = new Edits(vocabulary());
+  const { term: added } = edits.apply({ edit: "addTerm", module: "shipping", id: "cage", name: "Pallet" }); // two terms may share a name
+  edits.apply({ edit: "move", term: added, to: [`${B}load-carrier`] });
+  edits.apply({ edit: "setText", term: added, field: "definition", lang: "nl", to: "Een kooi." });
+  assert.match(textOf(edits, "cage"), /"Een kooi\."@nl ;[^]*skos:broader acme:load-carrier/);
+  assert.throws(() => edits.apply({ edit: "addTerm", module: "shipping", id: "cage", name: "Again" }), /already exists/);
+});

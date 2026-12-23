@@ -84,4 +84,4 @@ def test_one_change_has_one_name_everywhere(config):
     rows = [list(r) for r in sheet.rows]
     row = next(r for r in rows if r[0] == "truck")
     row[sheet.columns.index("synonyms")] += "; HGV"
-    assert [c.sentence() for c in plan_import(project, [list(sheet.columns), *rows], "fleet").changes] == ["Truck: other names changed"]
+    assert [c.sentence for c in plan_import(project, [list(sheet.columns), *rows], "fleet").changes] == ["Truck: other names changed"]

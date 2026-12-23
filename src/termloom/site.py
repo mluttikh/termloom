@@ -871,12 +871,16 @@ class SiteBuilder:
                     ai_modules={m["module"].id: ai["modules"].get(m["module"].id) for m in modules},
                     ready={m["module"].id: ready.get(m["module"].id) for m in modules})
         cards = self.test_cards()
+        from . import engine
         from .spreadsheet import column_help, export, write_xlsx
 
+        about = column_help(self.cfg)
+        sheets = {m["module"].id: write_xlsx(export(self.p, [m["module"].id]), about) for m in modules}
+        engine.forget()
         for item in modules:
             m = item["module"]
             sheet = f"downloads/{m.id}.xlsx"  # the module's terms, to change in Excel and import again
-            (self.out / sheet).write_bytes(write_xlsx(export(self.p, [m.id]), column_help(self.cfg)))
+            (self.out / sheet).write_bytes(sheets[m.id])
             props = sorted((o for o in onto.values() if not o.is_class and o.kind != "individual" and o.module
                             and o.module.id == m.id), key=lambda o: o.label.lower())
             inds = sorted((o for o in onto.values() if o.kind == "individual" and o.module and o.module.id == m.id),

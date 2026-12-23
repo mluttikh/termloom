@@ -196,7 +196,7 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     except SuggestionError as exc:
         raise ProposalError(str(exc)) from exc
     finally:
-        engine.forget("edits")
+        engine.forget()
     # Where its text came from, in the same commit: accepted when its pull request is (provenance.py).
     from .provenance import files_for, prompt_of, records_for_plan, today
 

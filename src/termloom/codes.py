@@ -15,7 +15,6 @@ engine (editor/checks.js); the browser editor reads and writes codes the same wa
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 
 from rdflib import RDF, RDFS, SKOS, XSD, Graph, Literal, URIRef
@@ -64,10 +63,6 @@ def codes_of(g: Graph, s) -> list[Code]:
     return codes_from(g.objects(s, NOTATION))
 
 
-def code_literal(code: str, system: str = "") -> Literal:
-    return Literal(code.strip(), datatype=URIRef(system)) if system else Literal(code.strip())
-
-
 def is_code_system(g: Graph, node, base_iri: str) -> bool:
     """A named datatype of the project's (under its base IRI) that is not a restricted or combined one."""
     return isinstance(node, URIRef) and str(node).startswith(base_iri) and (node, RDF.type, RDFS.Datatype) in g \
@@ -92,58 +87,3 @@ def code_systems(g: Graph, cfg: Config) -> list[CodeSystem]:
         module = next((schemes[str(o)] for o in g.objects(s, RDFS.isDefinedBy) if str(o) in schemes), "")
         out.append(CodeSystem(str(s), str(s)[len(base):], labels, definition, module))
     return sorted(out, key=lambda x: x.iri)
-
-
-# -- in the spreadsheet: "ROAD (Transport codes); R (Short codes); X" ---------------------------------------
-
-
-def system_refs(systems: list[CodeSystem], main: str) -> dict[str, str]:
-    """How the sheet names each system: its name if no other system has it, else its identifier."""
-    count: dict[str, int] = {}
-    for s in systems:
-        n = s.name(main, main).lower()
-        count[n] = count.get(n, 0) + 1
-    return {s.iri: (s.name(main, main) if count[s.name(main, main).lower()] == 1 else s.id) for s in systems}
-
-
-def codes_cell(codes: list[Code], refs: dict[str, str]) -> str:
-    """A term's codes as one cell: "CODE (system)", or "CODE" for one in no system; sorted."""
-    return "; ".join(sorted(f"{c.code} ({refs.get(c.system, c.system)})" if c.system else c.code for c in codes))
-
-
-_ITEM = re.compile(r"^(.*?)\s*\(([^()]*)\)$")
-
-
-def parse_codes(items: list[str], resolve) -> tuple[list[Code], str]:
-    """The codes of a cell's items, and "" ; or [] and the name of a system `resolve` can't find."""
-    out = []
-    for item in items:
-        m = _ITEM.match(item)
-        if not m:
-            out.append(Code("", item))
-            continue
-        system = resolve(m.group(2).strip())
-        if not system:
-            return [], m.group(2).strip()
-        if m.group(1).strip():
-            out.append(Code(system, m.group(1).strip()))
-    return sorted(set(out)), ""
-
-
-def system_resolver(systems: list[CodeSystem], cfg: Config):
-    """Systems by what a person may call them: name (any language), identifier, prefix:identifier or IRI."""
-    by_text = {k.lower(): s.iri for s in systems for k in (s.iri, s.id, f"{cfg.prefix}:{s.id}")}
-    names: dict[str, str | None] = {}
-    for s in systems:
-        for n in s.labels.values():
-            k = n.lower()
-            names[k] = None if k in names and names[k] != s.iri else s.iri
-
-    def resolve(text: str) -> str | None:
-        k = text.strip().lower()
-        hit = by_text.get(k) or names.get(k)
-        if hit:
-            return hit
-        return text.strip() if re.fullmatch(r"https?://\S+", text.strip()) else None
-
-    return resolve

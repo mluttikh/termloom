@@ -416,6 +416,6 @@ def test_the_files_reach_the_engine_also_when_it_cant_read_one(two_definitions, 
     assert len(given) == 2 and given[0] != given[1] == written
     by_suggest_mode(project, two_definitions)
     assert len(given) == 2  # the project is loaded once
-    engine.forget("edits")
+    engine.forget()
     assert by_suggestion(project, two_definitions).files == first.files and len(given) == 3
     engine.reset()

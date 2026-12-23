@@ -2,7 +2,8 @@
 
 import { Vocabulary } from "./model.js";
 import { E } from "./shared.js";
-import { columnHelp, exportSheet, planImport, readTable, sentence, toCsv, writeXlsx } from "./sheet.js";
+import { columnHelp, exportSheet, planImport, sentence } from "./sheet.js";
+import { readTable, toCsv, writeXlsx } from "./workbook.js";
 import { $, clone, h, icon, notice } from "./ui.js";
 
 // -- the table ---------------------------------------------------------------------------------------
