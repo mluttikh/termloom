@@ -266,7 +266,8 @@ def test_the_picture_walks_and_its_arrow_keys_follow_the_hierarchy():
     view = (Path(editing.__file__).parent / "editor" / "lensview.js").read_text(encoding="utf-8")
     for part in ('button("Centre on it", () => centreOn(k))', 'button(`Back to ${back.name}`', '"(prefers-reduced-motion: reduce)"',
                  "const next = along(selected, e.key) || nearest(selected, ...dirs[e.key]);", 'e.key === "c" || e.key === "C"',
-                 'return `${e.from === c ? "broader" : "narrower"}', 'if (n.context) return "beside it";'):
+                 'return `${e.from === c ? "broader" : "narrower"}', 'if (n.context) return "beside it";',
+                 'zoomStep(e.key === "-" ? -1 : 1);', 'zoomGestures(pane,'):
         assert part in view, part
 
 

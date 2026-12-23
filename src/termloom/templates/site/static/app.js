@@ -681,6 +681,25 @@
   mark();
 })();
 
+// ---- a Connections picture wider than its place: starts at its own term, and scrolls with the keyboard too --------
+(function () {
+  if (!window.ResizeObserver) return;
+  for (const box of document.querySelectorAll(".lens-scroll")) {
+    let placed = false;
+    new ResizeObserver(() => {
+      if (!box.clientWidth) return;
+      const wide = box.scrollWidth > box.clientWidth + 1;
+      if (wide) { box.tabIndex = 0; box.setAttribute("role", "group"); box.setAttribute("aria-label", "Connections picture, scrolls sideways"); }
+      else for (const a of ["tabindex", "role", "aria-label"]) box.removeAttribute(a);
+      const focus = box.querySelector(".lens-focus");
+      if (placed || !wide || !focus) return;
+      placed = true;
+      const f = focus.getBoundingClientRect(), b = box.getBoundingClientRect();
+      box.scrollLeft += f.left + f.width / 2 - b.left - box.clientWidth / 2;
+    }).observe(box);
+  }
+})();
+
 // ---- hover cards: a term's name, status, where it sits and the start of its definition, on its links -------
 // From the page's .json, so only on a website (a browser doesn't let a page opened from disk read files). On
 // hover after a moment, or on keyboard focus; the pointer can move onto the card; Escape closes it; no card on

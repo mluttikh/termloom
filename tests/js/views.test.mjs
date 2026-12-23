@@ -77,13 +77,24 @@ test("an SVG file of its own: styles in it, readable, titled", () => {
   assert.match(svg, /href="https:\/\/example.org\/o\/Unit.html"/);
 });
 
+test("an SVG file with a draft in it says what the small circle means", () => {
+  const V2 = new Vocabulary(SETTINGS, { ...files, "vocab/m/rack.ttl": files["vocab/m/rack.ttl"].replace(/ \.\n$/, ` ; <http://www.w3.org/ns/adms#status> <${SETTINGS.statuses.draft}> .\n`) }), O2 = new Ontology(V2);
+  const model = lensModel(V2, O2, T + "pallet"), layout = lensLayout(model);
+  assert.ok(model.nodes.some((n) => n.status === "draft"));
+  const height = (svg) => Number(svg.match(/ height="(\d+)" role/)[1]);
+  const plain = height(lensSvgFile(lensModel(V, O, T + "pallet"), lensLayout(lensModel(V, O, T + "pallet"))));
+  const svg = lensSvgFile(model, layout);
+  assert.match(svg, /class="lens-mark"[^>]*\/><text class="lens-count"[^>]*>draft<\/text><\/g><\/svg>\n$/);
+  assert.equal(height(svg), plain + 16);
+});
+
 test("the SVG file's styles are the website's", () => {
   const css = readFileSync(new URL("../../src/termloom/templates/site/static/style.css", import.meta.url), "utf8");
   const rules = (text) => new Map(text.split("\n").map((l) => l.trim()).filter((l) => /^(svg\.lens|\.lens-[a-z-]+( rect| text)?|\.lens-e\.lens-|\.lens-d-)/.test(l) && l.endsWith("}") && !l.includes("--ink"))
     .map((l) => [l.slice(0, l.indexOf("{")).trim(), l]));
   const site = rules(css), file = rules(LENS_STYLE);
   // Every rule of the picture on the website, except what only a page has (hover, selection, the list, the key).
-  const drawn = [...site.keys()].filter((s) => !/hover|selected|lens-list|lens-key|lens-diff-key/.test(s));
+  const drawn = [...site.keys()].filter((s) => !/hover|selected|lens-list|lens-key|lens-(diff|draft)-key|lens-scroll/.test(s));
   assert.ok(drawn.length > 20);
   for (const s of drawn) assert.equal(file.get(s), site.get(s), s);
 });

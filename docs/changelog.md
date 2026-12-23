@@ -3,6 +3,30 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Changed
+
+- **Long rows in the Connections picture are stacked.** Many terms side by side made the picture so wide that its
+  text shrank to a few pixels. When it gets too wide, the row now goes along one line, as in an organisation chart,
+  so pictures are taller and easier to read. *5 more narrower terms* comes after the terms it adds to.
+- **The picture's text is never under 11 pixels at first.** A picture that is still too wide, as on a phone, scrolls
+  sideways and starts at the page's own term.
+- **A draft is marked more quietly in the picture:** a small dashed circle before its name, as on its badge, instead
+  of the word and a dashed border. A key under the picture says what it means, and *The picture in words* now lists
+  the drafts and the deprecated terms.
+- **In the editor's picture, `+` and `−` zoom.** `+` used to show a box's connections and `−` to hide them: Space now
+  does both.
+- **Zooming with the hand.** Ctrl or ⌘ and the wheel, or a pinch, zooms the editor's Connections picture around the
+  pointer. Two fingers on a touch screen now zoom the Map and the Network too.
+
+### Fixed
+
+- **Text stays inside its box in the Connections picture.** A term with a short name, such as *Bag*, had a box too
+  narrow for *draft · 2 narrower*; names in capitals or Chinese could run out of theirs too.
+- **The picture's zoom buttons keep your place.** **+** moved the selected box out of view, and **−** made a picture
+  that started under 50% larger. They now go by 25%, and the number between them says how large it is.
+
 ## 0.10.0 (2026-12-23)
 
 Saving a class or property works without a false alarm: since 0.3.0 the editor said "Could not save" although the

@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { edgesOf, kindOf, lensModel, lensLayout, lensSvg, lensList, lensFigure } from "../../src/termloom/editor/lens.js";
+import { edgesOf, kindOf, lensModel, lensLayout, lensSvg, lensList, lensFigure, textWidth, FLOOR } from "../../src/termloom/editor/lens.js";
+import { wheelFactor, zoomGestures } from "../../src/termloom/editor/gestures.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
 const T = SETTINGS.baseIri, OT = SETTINGS.ontologyNs, ID = SETTINGS.individualsNs;
@@ -119,15 +120,113 @@ test("a page's picture: a long row shows its first five, then one N more box tha
   assert.equal(lensModel(V, O, T + "unit").nodes.find((n) => n.kind === "group").name, "21 narrower terms");
 });
 
-test("a box says its status in words and with its border, not in colour alone; the hierarchy has no arrowheads", () => {
-  const { V, O, href } = setup({ "vocab/m/new.ttl": term("new", `skos:prefLabel "New"@en ; skos:broader t:unit ; <http://www.w3.org/ns/adms#status> <${SETTINGS.statuses.draft}>`) });
+const status = (st) => `<http://www.w3.org/ns/adms#status> <${SETTINGS.statuses[st]}>`;
+
+test("a draft has a small circle, said in the tooltip, the key and the list; deprecated is a word in the box; no arrowheads", () => {
+  const { V, O, href } = setup({ "vocab/m/new.ttl": term("new", `skos:prefLabel "New"@en ; skos:broader t:unit ; ${status("draft")}`),
+    "vocab/m/old.ttl": term("old", `skos:prefLabel "Old"@en ; skos:broader t:unit`) });
+  V.terms.get(T + "old").status = "deprecated"; // not one of the fixture's statuses
   const m = lensModel(V, O, T + "unit");
-  const st = Object.fromEntries(m.nodes.filter((n) => n.status).map((n) => [n.name, n.status]));
-  assert.equal(st.New, "draft");
   const svg = lensSvg(m, lensLayout(m), { href });
-  assert.match(svg, /lens-s-draft[^>]*>[^]*?<text[^>]*class="lens-name">New<\/text><text[^>]*class="lens-count">draft<\/text>/);
-  assert.match(svg, /<title>New \(term\), draft<\/title>/);
+  assert.match(svg, /<g class="lens-n lens-term lens-s-draft"[^>]*><title>New \(term\), draft<\/title><rect[^>]*\/><circle class="lens-mark"[^>]*\/><text[^>]*class="lens-name">New<\/text><\/g>/);
+  assert.match(svg, /class="lens-name">Old<\/text><text[^>]*class="lens-count">deprecated<\/text>/);
+  assert.equal((svg.match(/lens-mark/g) || []).length, 1);
   assert.doesNotMatch(svg, /-up\)/, "no arrowhead on broader and narrower lines");
+  assert.match(lensList(m, { href }), /<li>Draft: <a href="..\/c\/new.html">New<\/a><\/li><li>Deprecated: <a/);
+  assert.match(lensFigure(V, O, T + "unit", { href }), /lens-draft-key[^]*<\/svg> draft<\/p>/);
+  const none = setup();
+  assert.doesNotMatch(lensFigure(none.V, none.O, T + "unit", { href }), /lens-draft-key/, "the key only when there is one");
+});
+
+test("a box is as wide as its widest line, in any script; a long name is cut by its width", () => {
+  const names = { a: "Bag", b: "WAREHOUSE MANAGEMENT", c: "集装箱运输单位的种类", d: "Intermediate bulk container", e: "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMM" };
+  const extra = {};
+  for (const [k, n] of Object.entries(names)) extra[`vocab/m/${k}.ttl`] = term(k, `skos:prefLabel "${n}"@en ; skos:broader t:unit ; ${status("draft")}`);
+  for (const i of [1, 2]) extra[`vocab/m/a${i}.ttl`] = term(`a${i}`, `skos:prefLabel "Bag ${i}"@en ; skos:broader t:a`);
+  const { V, O } = setup(extra);
+  const m = lensModel(V, O, T + "unit", { context: true }), { pos } = lensLayout(m), svg = lensSvg(m, { pos, width: 1, height: 1 });
+  assert.equal(m.nodes.find((n) => n.name === "Bag").below, 2);
+  assert.ok(pos.get(T + "a").w >= textWidth("2 narrower") + 16, "the line under a short name");
+  for (const k of ["b", "c", "d"]) assert.ok(pos.get(T + k).w >= textWidth(names[k]) + 13 + 16, names[k]);
+  // What a browser measured, bold at 12.5px (Chrome, macOS): never more than we reckon.
+  for (const [s, px] of [["WAREHOUSE MANAGEMENT", 177], ["集装箱运输单位的种类", 124], ["Intermediate bulk container", 171], ["MMMMMMMMMMMMMMMM", 179], ["Контейнерная перевозка грузов", 209]]) {
+    assert.ok(textWidth(s) >= px && textWidth(s) < px * 1.25, `${s}: ${textWidth(s)} for ${px}`);
+  }
+  assert.match(svg, />M{10,20}…</);
+  assert.ok(pos.get(T + "e").w <= 260);
+});
+
+const many = (n, of = "unit", name = "Kind") => Object.fromEntries(Array.from({ length: n }, (_, i) => [`vocab/m/${name}${i}.ttl`.toLowerCase(), term(`${name}${i}`.toLowerCase(), `skos:prefLabel "${name} of shipping unit ${i}"@en ; skos:broader t:${of}`)]));
+const noOverlap = (pos, what) => {
+  const boxes = [...pos.values()];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const [p, q] = [boxes[i], boxes[j]];
+    assert.ok(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y, `${what}: overlap`);
+  }
+};
+
+test("a long row is stacked along one line under its broader one, a short one is not; the N more box comes last", () => {
+  const { V, O } = setup(many(9));
+  const m = lensModel(V, O, T + "unit", { band: 5 }), a = lensLayout(m);
+  assert.ok(a.width <= 650, `${a.width} wide`);
+  const kids = m.nodes.filter((n) => n.key !== T + "unit" && a.pos.get(n.key).stack);
+  assert.equal(kids.length, 6);
+  assert.equal(a.pos.get(m.nodes.find((n) => n.kind === "group").key).stack.i, 5, "N more last");
+  for (const n of kids) assert.ok(a.pos.get(n.key).y > a.pos.get(T + "unit").y, "still below its broader one");
+  noOverlap(a.pos, "stacked");
+  assert.deepEqual([...a.pos], [...lensLayout(lensModel(V, O, T + "unit", { band: 5 })).pos], "the same every time");
+  const few = setup(many(1)), row = lensLayout(lensModel(few.V, few.O, T + "unit"));
+  assert.ok(![...row.pos.values()].some((p) => p.stack), "fits: a row");
+  // In a row too, N more is last.
+  const small = setup(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`vocab/m/x${i}.ttl`, term(`x${i}`, `skos:prefLabel "X${i}"@en ; skos:broader t:unit`)])));
+  const sm = lensModel(small.V, small.O, T + "unit", { band: 2 }), { pos } = lensLayout(sm), g = sm.nodes.find((n) => n.kind === "group").key;
+  assert.ok(!pos.get(g).stack && [...pos].every(([k, p]) => k === g || k === T + "unit" || p.side || p.x < pos.get(g).x));
+});
+
+test("a small term's many siblings: one column beside it; two broader ones and opened boxes stay clear of the lines", () => {
+  const { V, O } = setup({ ...many(9, "rack"), ...many(9, "unit", "Sort") });
+  const one = lensModel(V, O, T + "kind1", { context: true }), a = lensLayout(one);
+  assert.ok(a.width <= 650);
+  for (const n of one.nodes.filter((x) => x.context)) assert.ok(a.pos.get(n.key).x > a.pos.get(T + "kind1").x + a.pos.get(T + "kind1").w, "on its right");
+  // Every edge is drawn, and none twice.
+  assert.equal((lensSvg(one, a).match(/class="lens-e /g) || []).length, one.edges.length);
+  for (const [k, options] of [["pallet", { context: true }], ["pallet", { open: [T + "unit", T + "rack"] }], ["unit", { open: [T + "sort1", T + "sort2"], fold: 50 }], ["kind1", { open: [T + "rack", T + "kind1"] }]]) {
+    const m = lensModel(V, O, T + k, options), l = lensLayout(m);
+    noOverlap(l.pos, `${k} ${JSON.stringify(options)}`);
+    assert.equal(l.pos.size, m.nodes.length);
+    for (const p of l.pos.values()) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= l.width && p.y + p.h <= l.height);
+  }
+});
+
+test("a page never shows it with text under 11px: it scrolls instead", () => {
+  const { V, O } = setup();
+  const m = lensModel(V, O, OT + "Pallet"), { width } = lensLayout(m);
+  assert.equal(12.5 * FLOOR, 11);
+  assert.match(lensFigure(V, O, OT + "Pallet"), new RegExp(`<div class="lens-scroll"><svg class="lens" style="min-width:${Math.floor(width * FLOOR)}px"`));
+});
+
+test("zoom gestures: Ctrl and the wheel, two fingers; the wheel alone and one finger are the page's", () => {
+  assert.ok(wheelFactor({ deltaY: -100 }) > 1.2 && wheelFactor({ deltaY: -100 }) < 1.25, "a mouse's notch");
+  assert.ok(wheelFactor({ deltaY: 4 }) < 1 && wheelFactor({ deltaY: 4 }) > 0.95, "a trackpad's small step");
+  assert.equal(wheelFactor({ deltaY: 3, deltaMode: 1 }), wheelFactor({ deltaY: 100 }), "Firefox counts lines");
+  const on = {}, zooms = [];
+  let began = 0, prevented = 0;
+  zoomGestures({ addEventListener: (type, f) => { on[type] = f; }, getBoundingClientRect: () => ({ left: 10, top: 20 }) }, (...z) => zooms.push(z), () => began++);
+  const say = (type, e) => on[type]({ preventDefault: () => prevented++, touches: [], ...e });
+  const finger = (clientX, clientY) => ({ clientX, clientY });
+  say("wheel", { deltaY: -100 });
+  say("touchstart", { touches: [finger(0, 0)] });
+  say("touchmove", { touches: [finger(5, 5)] });
+  assert.deepEqual([zooms.length, prevented, began], [0, 0, 0]);
+  say("wheel", { deltaY: -100, metaKey: true, clientX: 110, clientY: 70 });
+  assert.deepEqual(zooms.pop().slice(1), [100, 50]);
+  say("touchstart", { touches: [finger(100, 100), finger(200, 100)] });
+  say("touchmove", { touches: [finger(50, 100), finger(250, 100)] });
+  assert.deepEqual(zooms.pop(), [2, 140, 80]);
+  assert.equal(began, 1);
+  say("touchend", { touches: [finger(50, 100)] });
+  say("touchmove", { touches: [finger(80, 100)] });
+  assert.equal(zooms.length, 0);
 });
 
 test("relation kinds can be hidden", () => {

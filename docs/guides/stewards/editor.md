@@ -107,9 +107,10 @@ exactly 1*), the class that models a term, a property's domain and range. A term
 to show also shows where it sits: the other narrower terms of its broader one, lighter, on its right (at
 most five, then *N more narrower terms*), and its other connections on its left. A box says how many
 narrower terms it has when they aren't in the picture, such as *Shipping unit · 3 narrower*. A long row
-shows its first five and then one box such as *16 more narrower terms*. A draft has a dashed border and
-the word *draft* under its name; a deprecated one is struck through. Broader ones are always above, so the
-lines between them have no arrowheads. It starts small, at the page's own entity, and you grow it:
+shows its first five and then one box such as *16 more narrower terms*; when the picture would get too wide,
+the row is stacked along one line instead, as in an organisation chart. A draft has a small dashed circle
+before its name, as on its badge, and the key under the picture says so; a deprecated one says *deprecated*
+and is struck through. Broader ones are always above, so the lines between them have no arrowheads. It starts small, at the page's own entity, and you grow it:
 
 - Click a box to select it: under the picture, its status and the first sentence of its definition. **Show
   its connections** adds that one's own neighbours to the picture; **Go to its page** (or a double click)
@@ -118,12 +119,16 @@ lines between them have no arrowheads. It starts small, at the page's own entity
   can walk through the vocabulary without leaving the page. A trail above the picture says where you went:
   **Back to …**, or click any step. **Reset** goes back to the page's own entity.
 - A large group is one box, such as *16 more narrower terms*: **Show them all** opens it.
-- The buttons above it hide or show kinds of connection (*Related terms*, *Rules*, …). **−**, **Fit**
-  and **+** zoom; drag the picture to move around in it. **Reset** puts it back as it was.
+- The buttons above it hide or show kinds of connection (*Related terms*, *Rules*, …). **Reset** puts the
+  picture back as it was.
+- **−** and **+** zoom by 25%, around the selected box; the number between them says how large the picture is,
+  and pressing it shows it at 100%. **Fit** shows the full width, however small. Ctrl or ⌘ and the wheel, or a
+  pinch, zoom around the pointer; drag the picture to move around in it. It starts as large as fits, but never
+  with text under 11 pixels: a wider one scrolls sideways, starting at the page's own entity.
 - With the keyboard: Tab to the picture, then the arrow keys follow the hierarchy: Up to a broader one,
   Down to a narrower one, Left and Right to the one beside it under the same broader one. Where there is
   none, they move to the nearest box in that direction. Enter opens its page, `C` centres the picture on
-  it, `+` shows its connections and `−` hides them again, Escape goes back to the centre. A screen reader
+  it, Space shows its connections and hides them again, `+` and `−` zoom, Escape goes back to the centre. A screen reader
   says each box, how it relates to the centre (*Container, term, broader term*) and how it is connected.
 - **The picture in words**, under it, lists every connection shown as a sentence.
 - **What changed** (there when you have changes that aren't official yet) shows what your changes do,
@@ -131,7 +136,8 @@ lines between them have no arrowheads. It starts small, at the page's own entity
   removed ones in red with a dashed line. The picture in words says it too, and a removed box has no
   page to go to.
 
-The website has the same picture, as it first appears, with every box a link to its page; pointing at a
+The website has the same picture, as it first appears, with every box a link to its page (and on a phone it
+scrolls sideways rather than shrink); pointing at a
 box shows its card, as for any link to a term. On a
 [preview of a proposal](../../concepts/previews.md) it shows what the proposal does in the same way.
 

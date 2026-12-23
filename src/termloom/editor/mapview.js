@@ -14,6 +14,7 @@
 //   words (an aria-live region). The map is never the only way: the module pages list every term.
 // - Zooming is animated, unless the system asks for reduced motion.
 import { mapLayout, mapColours, MODES, KINDS, MULTI, NO_DEFINITION, NO_NAME } from "./map.js";
+import { zoomGestures } from "./gestures.js";
 
 const ONE = { terms: "term", classes: "class" };
 const MAX_COLUMNS = 5; // depths shown side by side
@@ -349,9 +350,9 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
   textCanvas.addEventListener("pointerleave", () => { hovered = -1; tip.hidden = true; drag = null; draw(); });
   textCanvas.addEventListener("pointerdown", (e) => { if (e.button === 0) { const [, py] = point(e); drag = { py, view: { ...view }, moved: false }; } });
   textCanvas.addEventListener("pointerup", (e) => {
-    const moved = drag?.moved;
+    const d = drag;
     drag = null;
-    if (moved) return;
+    if (!d || d.moved) return; // moved, or two fingers zoomed
     const i = at(...point(e));
     if (i < 0) return;
     if (i === zoomed && tree.parent[i] >= 0) { zoomTo(tree.parent[i]); choose(i, { show: false }); }
@@ -359,18 +360,14 @@ export function mapView(tree, { start = 0, today = new Date().toISOString().slic
     else choose(i);
   });
   textCanvas.addEventListener("dblclick", (e) => { const i = at(...point(e)); if (i >= 0 && !children[i].length) openPage(i); });
-  // The wheel zooms with Ctrl or ⌘ (and a trackpad's pinch); without, it scrolls the page as everywhere.
-  textCanvas.addEventListener("wheel", (e) => {
-    if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    const [, py] = point(e);
+  // Ctrl or ⌘ and the wheel, or a pinch (gestures.js); the wheel alone scrolls the page as everywhere.
+  zoomGestures(textCanvas, (f, px, py) => {
     const y = view.y0 + (py / H) * (view.y1 - view.y0);
-    const k = Math.exp(e.deltaY * 0.002);
-    const h = Math.min(1, Math.max(1e-7, (view.y1 - view.y0) * k));
+    const h = Math.min(1, Math.max(1e-7, (view.y1 - view.y0) / f));
     const y0 = Math.min(1 - h, Math.max(0, y - ((y - view.y0) / (view.y1 - view.y0)) * h));
     view = { ...view, y0, y1: y0 + h };
     draw();
-  }, { passive: false });
+  }, () => { drag = null; });
 
   // -- keyboard -------------------------------------------------------------------------------------
   textCanvas.addEventListener("keydown", (e) => {

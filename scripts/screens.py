@@ -15,8 +15,9 @@ page under each picture; the run prints them.
 
 The check: the same pages, and the same pages for a copy with a module of 5,000 terms, are looked
 over for text wider than its box (a count that runs into the words beside it), for pages wider than
-the window, and for text too faint on what is behind it (WCAG 2 contrast, as the browser draws it). It
-opens them in a laptop window and a 360px phone (the website only), in the light and the dark theme,
+the window, and for text too faint on what is behind it (WCAG 2 contrast, as the browser draws it). In the
+Connections pictures: text outside its box, or smaller than 11px; and in the editor, that the picture's zoom
+buttons go the right way and keep the selected box in view. It opens them in a laptop window and a 360px phone (the website only), in the light and the dark theme,
 and fails when it finds anything. CI runs it on every push.
 
 Uses Google Chrome when it is installed, otherwise Playwright's own Chromium (install it once with
@@ -133,10 +134,10 @@ SHOTS = [
 ]
 
 # Pages the check opens; {module} and {term} are filled in.
-CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "progress.html",
+CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "c/{broad}.html", "progress.html",
               "reviews.html", "map.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
-                "#term={term}&read", "#map={module}", "#articles={module}", "#articletodo", "#settings",
+                "#term={term}&read", "#term={broad}&read", "#map={module}", "#articles={module}", "#articletodo", "#settings",
                 "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
 
 CALLOUTS_JS = """(items) => {
@@ -189,6 +190,45 @@ OVERFLOW_JS = """() => {
   }
   if (document.documentElement.scrollWidth > innerWidth + 1) found.push(`the page is ${document.documentElement.scrollWidth}px wide in a ${innerWidth}px window`);
   return found.slice(0, 10);
+}"""
+
+
+# In a Connections picture (lens.js): a box's text outside the box, which is sized without a browser, and text
+# smaller than its floor. Zoomed by nobody yet, so what a reader sees first.
+PICTURE_JS = """() => {
+  const found = [];
+  for (const svg of document.querySelectorAll('svg.lens')) {
+    if (!svg.getClientRects().length) continue;
+    const size = 12.5 * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+    if (size < 10.9) found.push(`the picture's text is ${size.toFixed(1)}px`);
+    for (const g of svg.querySelectorAll('.lens-n')) {
+      const box = g.querySelector('rect').getBBox();
+      for (const el of g.querySelectorAll('text, circle')) {
+        const b = el.getBBox();
+        if (b.x < box.x + 1 || b.x + b.width > box.x + box.width - 1)
+          found.push(`"${el.textContent || 'the draft circle'}" is outside its box in the picture (${Math.round(b.width)}px in ${Math.round(box.width)}px)`);
+      }
+    }
+  }
+  return found.slice(0, 10);
+}"""
+
+# The editor's zoom buttons, from the size a picture starts at: what each press does.
+ZOOM_JS = """() => {
+  const pane = document.querySelector('.lens-pane'), found = [];
+  const press = (name) => document.querySelector(`.lens-tools [aria-label="${name}"]`).click();
+  const width = () => pane.querySelector('svg').getBoundingClientRect().width;
+  const seen = () => { const b = pane.querySelector('.lens-selected rect').getBoundingClientRect(), p = pane.getBoundingClientRect();
+    return b.left >= p.left - 1 && b.right <= p.right + 1 && b.top >= p.top - 1 && b.bottom <= p.bottom + 1; };
+  if (!seen()) found.push('the selected box is out of view at first');
+  for (const [name, way] of [...Array(4).fill(['Zoom in', 1]), ...Array(8).fill(['Zoom out', -1]), ['Zoom in', 1]]) {
+    const was = width();
+    press(name);
+    if ((width() - was) * way < -0.5) found.push(`${name} went the other way, from ${Math.round(was)}px wide to ${Math.round(width())}px`);
+    if (!seen()) found.push(`${name} put the selected box out of view`);
+  }
+  document.querySelector('.lens-tools [title="Show it as it was at first"]').click();
+  return [...new Set(found)];
 }"""
 
 
@@ -299,12 +339,15 @@ def termloom() -> list[str]:
     return [sys.executable, "-c", "import sys; from termloom.cli import main; sys.exit(main())"]
 
 
-def project_copy(where: Path, big: int = 0) -> Path:
-    """The demo project in `where`, with one commit on a fixed date; with `big`, a module of that many terms."""
+def project_copy(where: Path, big: int = 0, drafts: bool = False) -> Path:
+    """The demo project in `where`, with one commit on a fixed date; with `big`, a module of that many terms; with
+    `drafts`, more shipping units (add_drafts)."""
     dst = where / "project"
     shutil.copytree(DEMO, dst, ignore=shutil.ignore_patterns(".git", "_site", "site", "__pycache__", ".cache"))
     if big:
         add_big_module(dst, big)
+    if drafts:
+        add_drafts(dst)
     env = {**os.environ, "GIT_AUTHOR_NAME": "Example Steward", "GIT_AUTHOR_EMAIL": "steward@example.org",
            "GIT_COMMITTER_NAME": "Example Steward", "GIT_COMMITTER_EMAIL": "steward@example.org",
            "GIT_AUTHOR_DATE": "2026-12-01T10:00:00+01:00", "GIT_COMMITTER_DATE": "2026-12-01T10:00:00+01:00"}
@@ -312,6 +355,23 @@ def project_copy(where: Path, big: int = 0) -> Path:
     run(["git", "add", "-A"], dst)
     run(["git", "commit", "-q", "--no-gpg-sign", "-m", "The Acme Logistics vocabulary"], dst, env=env)
     return dst
+
+
+def add_drafts(project: Path) -> None:
+    """More shipping units for the check: a long row under Shipping unit, with drafts that have a short name and
+    narrower terms (the line under the name is then the widest), a name in capitals and one in Chinese."""
+    head = ("@prefix acme: <https://example.org/acme/def/> .\n@prefix adms: <http://www.w3.org/ns/adms#> .\n"
+            "@prefix admsstatus: <http://purl.org/adms/status/> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n\n")
+    for tid, name, broader, status in [
+            ("bag", "Bag", "shipping-unit", "UnderDevelopment"), ("mail-bag", "Mail bag", "bag", "UnderDevelopment"),
+            ("bulk-bag", "Bulk bag", "bag", "UnderDevelopment"), ("air-device", "AIR CARGO UNIT LOAD DEVICE", "shipping-unit", "UnderDevelopment"),
+            ("box", "集装箱运输单位的种类", "shipping-unit", "Completed"), ("bin", "Bin", "shipping-unit", "Deprecated"),
+            ("small-bin", "Small bin", "bin", "UnderDevelopment"), ("crate", "Crate", "shipping-unit", "Completed"),
+            ("bulk-container", "Intermediate bulk container", "shipping-unit", "UnderDevelopment")]:
+        (project / "vocab" / "shipping" / f"{tid}.ttl").write_text(
+            head + f'acme:{tid} a skos:Concept ;\n    skos:prefLabel "{name}"@en ;\n'
+            f'    skos:definition "A made-up shipping unit, to see how a long row looks."@en ;\n'
+            f"    skos:broader acme:{broader} ;\n    skos:inScheme acme:shipping ;\n    adms:status admsstatus:{status} .\n", encoding="utf-8")
 
 
 def add_big_module(project: Path, n: int) -> None:
@@ -473,13 +533,15 @@ def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
         print(f"    {i + 1}. {c[1]}")
 
 
-def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light") -> list[str]:
+def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", broad: str = "") -> list[str]:
     """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
-    the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme."""
+    the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme. `broad`: a
+    term with many narrower ones, whose picture is wide."""
     problems = []
-    pages = [("site", p.format(module=module, term=term)) for p in CHECK_SITE]
+    names = {"module": module, "term": term, "broad": broad or term}
+    pages = [("site", p.format(**names)) for p in CHECK_SITE]
     if width >= 600:
-        pages += [("editor", p.format(module=module, term=term)) for p in CHECK_EDITOR]
+        pages += [("editor", p.format(**names)) for p in CHECK_EDITOR]
     page = ctx.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e).splitlines()[0][:160]))
@@ -512,6 +574,12 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
         at = f"{where} {path} ({width}px, {theme})"
         for p in page.evaluate(OVERFLOW_JS):
             problems.append(f"{at}: {p}")
+        for p in page.evaluate(PICTURE_JS):
+            problems.append(f"{at}: {p}")
+        if where == "editor" and path.endswith("&read"):
+            page.wait_for_selector(".lens-pane svg", timeout=20000)
+            for p in page.evaluate(ZOOM_JS):
+                problems.append(f"{at}: {p}")
         for p in page.evaluate(CONTRAST_JS):
             problems.append(f"{at}: too faint: {p}")
         for p in page.evaluate(NAMES_JS):
@@ -560,7 +628,7 @@ def main() -> int:
                 print(f"Checking {label}")
                 where = Path(tmp) / f"check-{big}"
                 where.mkdir()
-                project = project_copy(where, big)
+                project = project_copy(where, big, drafts=not big)
                 if term is None:
                     term = min(f.stem for f in (project / "vocab" / module).glob("b-*.ttl"))
                 servers = Servers(project, where)
@@ -571,7 +639,7 @@ def main() -> int:
                     passes += [] if big else [(700, "light"), (900, "light")]
                     for width, theme in passes:
                         ctx = b.new_context(viewport={"width": width, "height": 800}, color_scheme=theme)
-                        problems += check(ctx, servers, module, term, width, theme)
+                        problems += check(ctx, servers, module, term, width, theme, "" if big else "shipping-unit")
                         ctx.close()
                 finally:
                     servers.close()
@@ -582,7 +650,8 @@ def main() -> int:
             print("  " + line)
         return 1
     if not args.shots:
-        print("No text runs out of its box or is too faint to read, every control has a name, and every editor screen\n"
+        print("No text runs out of its box or is too faint to read, the pictures' text is 11px or more and their zoom keeps\n"
+              "the selected box in view, every control has a name, and every editor screen\n"
               "shows the vocabulary, the page's title, where you are and search.")
     return 0
 

@@ -229,6 +229,7 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
     }
   };
   include(focus);
+  nodes.get(focus).centre = true;
   // The broader ones up to the top: the ancestor chart.
   let level = [focus];
   for (let depth = 0; depth < MAX_DEPTH && level.length; depth++) {
@@ -290,26 +291,92 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
 
 // -- layout ------------------------------------------------------------------------------------------
 
-const ROW = 92, GAP = 22, H = 34, CHAR = 6.9, PAD = 26, MAX_CHARS = 30;
-const shortName = (s) => (s.length > MAX_CHARS ? s.slice(0, MAX_CHARS - 1).trimEnd() + "…" : s);
-const widthOf = (n) => Math.max(84, Math.min(240, Math.round(shortName(n.name).length * CHAR + PAD)));
+const ROW = 92, GAP = 22, H = 34, PAD = 24, MAX_TEXT = 214;
+/** Names are drawn at this many pixels (--text-graph), and a page never shows them below FLOOR of that (11px):
+ * a picture too wide for its place scrolls sideways instead. */
+const TEXT = 12.5;
+export const FLOOR = 11 / TEXT;
+/** How wide a letter is at that size. The website's build has no browser to measure with, so by kind of letter: the
+ * wider of the system font and Arial, in the centre's bold, so that a box fits its text in other fonts too. */
+const letterWidth = (c) => (/[ .,:;'!|/\\·ijlI]/.test(c) ? 4.2 : /[-()[\]{}"tfr]/.test(c) ? 5.3 : /[mMW@%]/.test(c) ? 12 : c === "w" ? 10.4
+  : /[a-z]/.test(c) ? 7.7 : /[0-9]/.test(c) ? 8.5 : /\p{M}/u.test(c) ? 0
+  : /[\p{Ideographic}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{Extended_Pictographic}…\u3000-\u303f\uff00-\uff60]/u.test(c) ? 13
+  : /[ЖШЩЮФ]/.test(c) ? 13 : /[жшщмюфы]/.test(c) ? 11 : /\p{Lu}/u.test(c) ? 9.6 : 8.4);
+export const textWidth = (s) => [...s].reduce((t, c) => t + letterWidth(c), 0);
+const shortName = (s) => {
+  if (textWidth(s) <= MAX_TEXT) return s;
+  let out = "", w = letterWidth("…");
+  for (const c of s) { w += letterWidth(c); if (w > MAX_TEXT) break; out += c; }
+  return `${out.trimEnd()}…`;
+};
+// A draft has a small dashed circle before its name (its badge's icon), and the word where there is room: the
+// tooltip, the card, the key and the list. The other statuses say "don't use this": a word in the box.
+const isDraft = (n) => n.status === "draft";
+const MARK = 13; // the circle and the space after it
+const underName = (n) => [isDraft(n) ? "" : n.status, n.below ? `${n.below} narrower` : ""].filter(Boolean).join(" · ");
+// The centre's name is bold, which some fonts (DejaVu, on Linux) draw wider still.
+const nameWidth = (n) => textWidth(shortName(n.name)) * (n.centre ? 1.1 : 1) + (isDraft(n) ? MARK : 0);
+const widthOf = (n) => Math.max(64, Math.round(Math.max(nameWidth(n), textWidth(underName(n))) + PAD));
 const TALL = 46; // a box with a second line: how many narrower terms it has
-const heightOf = (n) => (n.below || n.status ? TALL : H);
-const belowText = (n) => [n.status, n.below ? `${n.below} narrower` : ""].filter(Boolean).join(" · ");
+const heightOf = (n) => (underName(n) ? TALL : H);
 
 const LABEL_CHAR = 6.1, MAX_LABEL = 34;
 const shortLabel = (s) => (s.length > MAX_LABEL ? s.slice(0, MAX_LABEL - 1).trimEnd() + "…" : s);
 const edgeText = (e) => (e.labels.length ? e.labels.join(", ") : e.rel === "disjoint" ? "never also" : e.rel === "term" ? "models" : "");
 
+const ROOM = 650; // as wide as a picture gets before its long rows are stacked: what a page has room for at 11px
+const STACK = 3; // boxes in a row, at least, to stack them
+
 /**
- * Where each node goes: {pos: Map key -> {x, y, w, h, side}, width, height}. The hierarchy in layers
+ * Where each node goes (layOut), with long rows stacked when the picture is wider than ROOM: a broader one's
+ * narrower ones along one line, as in an organisation chart, which turns width into height. The focus's go under
+ * it, in two columns; another's (a small term's siblings) in one column on the right, or else the left. The widest
+ * row first, only until the picture fits, and never where a line would run through a box.
+ */
+export function lensLayout(model) {
+  let best = layOut(model);
+  if (best.width <= ROOM) return best;
+  const stacks = [];
+  for (const row of stackable(model)) {
+    for (const side of row.of === model.focus ? ["below", "right", "left"] : ["right", "left"]) {
+      if (stacks.some((s) => s.side === side)) continue;
+      const tried = layOut(model, [...stacks, { ...row, side }]);
+      if (!tried.clear || tried.width >= best.width) continue;
+      best = tried;
+      stacks.push({ ...row, side });
+      break;
+    }
+    if (best.width <= ROOM) break;
+  }
+  return best;
+}
+
+/** The rows that can be stacked, the widest first: [{of, keys}], the narrower ones of `of` that connect to nothing
+ * else in the picture; a "5 more" box last. */
+function stackable(model) {
+  const byKey = new Map(model.nodes.map((n) => [n.key, n])), edges = new Map(), rows = new Map();
+  for (const e of model.edges) for (const k of [e.from, e.to]) edges.set(k, (edges.get(k) || 0) + 1);
+  for (const e of model.edges) {
+    if (HIERARCHY.has(e.rel) && e.from !== model.focus && edges.get(e.from) === 1) (rows.get(e.to) || rows.set(e.to, []).get(e.to)).push(e.from);
+  }
+  const wide = (r) => r.keys.reduce((t, k) => t + widthOf(byKey.get(k)) + GAP, 0);
+  return [...rows].map(([of, keys]) => ({ of, keys: keys.sort((a, b) => inOrder(byKey.get(a), byKey.get(b))) }))
+    .filter((r) => r.keys.length >= STACK).sort((a, b) => wide(b) - wide(a));
+}
+/** By name, a group ("5 more narrower terms") after the ones it adds to. */
+const inOrder = (a, b) => (a.kind === "group") - (b.kind === "group") || a.name.localeCompare(b.name);
+
+/**
+ * Where each node goes: {pos: Map key -> {x, y, w, h, side, stack?}, width, height, clear}. The hierarchy in layers
  * (broader ones above, longest path; the order in each layer by the barycentre of the neighbours, a few
  * sweeps; then each node pulled towards its neighbours without overlapping). The other neighbours in
  * columns beside it, one per row, next to what they connect to: those it points to on the right, those
  * pointing at it on the left, so it reads from left to right. Deterministic: the same model always gives
- * the same picture.
+ * the same picture. `stacks`: [{of, keys, side}], the rows that are stacked instead (lensLayout); `clear`: no
+ * stack is in the way of anything.
  */
-export function lensLayout(model) {
+function layOut(model, stacks = []) {
+  const stacked = new Set(stacks.flatMap((s) => s.keys));
   const byKey = new Map(model.nodes.map((n) => [n.key, n]));
   const up = model.edges.filter((e) => HIERARCHY.has(e.rel));
   // A small term's siblings (context) go on its right, and its other connections all on its left, so that
@@ -327,7 +394,7 @@ export function lensLayout(model) {
     if (!changed) break;
   }
   const layers = [];
-  for (const k of tree) (layers[rank.get(k)] ||= []).push(k);
+  for (const k of tree) if (!stacked.has(k)) (layers[rank.get(k)] ||= []).push(k);
   for (let i = 0; i < layers.length; i++) layers[i] ||= [];
   const index = new Map();
   const place = () => layers.forEach((l) => l.forEach((k, i) => index.set(k, i / Math.max(1, l.length - 1))));
@@ -336,7 +403,7 @@ export function lensLayout(model) {
     for (const li of sweep % 2 ? [...layers.keys()].reverse() : [...layers.keys()]) {
       const bary = (k) => { const ns = nbrs.get(k).filter((n) => index.has(n) && rank.get(n) !== rank.get(k)); return ns.length ? ns.reduce((t, n) => t + index.get(n), 0) / ns.length : index.get(k); };
       const b = new Map(layers[li].map((k) => [k, bary(k)]));
-      layers[li].sort((x, y) => b.get(x) - b.get(y) || (beside && ((x === model.focus) - (y === model.focus)) * -1) || byKey.get(x).name.localeCompare(byKey.get(y).name));
+      layers[li].sort((x, y) => b.get(x) - b.get(y) || (beside && ((x === model.focus) - (y === model.focus)) * -1) || inOrder(byKey.get(x), byKey.get(y)));
       place();
     }
   }
@@ -351,7 +418,7 @@ export function lensLayout(model) {
     for (const l of layers) {
       const want = new Map();
       for (const k of l) {
-        const ns = nbrs.get(k).filter((n) => rank.has(n) && rank.get(n) !== rank.get(k));
+        const ns = nbrs.get(k).filter((n) => rank.has(n) && !stacked.has(n) && rank.get(n) !== rank.get(k));
         if (ns.length) want.set(k, ns.reduce((t, n) => t + centre(n), 0) / ns.length);
         if (ns.length) pos.get(k).x += (want.get(k) - centre(k)) * 0.5;
       }
@@ -364,6 +431,22 @@ export function lensLayout(model) {
       }
     }
   }
+  // The stacks: each box on its line, which it reaches from the one before it (the first from the broader one).
+  for (const { of, keys, side } of [...stacks].sort((a, b) => (b.side === "below") - (a.side === "below"))) {
+    const p = pos.get(of), step = TALL + 8;
+    const boxes = [...pos.values()];
+    const x = side === "below" ? p.x + p.w / 2 : side === "right" ? Math.max(...boxes.map((q) => q.x + q.w)) + 24 : Math.min(...boxes.map((q) => q.x)) - 24;
+    const half = side === "below" ? Math.ceil(keys.length / 2) : keys.length; // the first half left of the line
+    const y0 = p.y + p.h + 20 + TALL / 2;
+    keys.forEach((k, i) => {
+      const w = widthOf(byKey.get(k)), h = heightOf(byKey.get(k)), row = i % half, y = y0 + row * step;
+      const left = side === "left" || (side === "below" && i < half);
+      const from = i >= half ? null : row ? y - step : side === "below" ? p.y + p.h : p.y + p.h / 2;
+      pos.set(k, { x: left ? x - 16 - w : x + 16, y: y - h / 2, w, h, side: null,
+        stack: { i, x, from, start: side === "below" || i ? null : side === "right" ? p.x + p.w : p.x, side } });
+    });
+  }
+  const under = stacks.some((s) => s.side === "below"); // then nothing beside the focus is lower than it
   // The other nodes: in columns, next to the node they connect to (the focus first, then the nodes
   // opened). A neighbour of a node in a column goes one column further out, on the same side.
   const column = new Map(); // key -> {side: "left"|"right", level, anchor}
@@ -402,7 +485,7 @@ export function lensLayout(model) {
       let next = -Infinity;
       for (const [anchor, ks] of groups) {
         const ay = pos.get(anchor)?.y ?? 0;
-        let y = Math.max(next, ay - ((ks.length - 1) * (H + 12)) / 2);
+        let y = Math.max(next, ay - ((ks.length - 1) * (H + 12)) / (under && anchor === model.focus ? 1 : 2));
         for (const k of ks) {
           const w = widthOf(byKey.get(k)), h = heightOf(byKey.get(k));
           const x = side === "right" ? edge + gap : edge - gap - w;
@@ -414,12 +497,36 @@ export function lensLayout(model) {
       edge = side === "right" ? edge + gap + wide : edge - gap - wide;
     }
   }
+  const clear = !stacks.length || isClear(pos, stacks);
   let minY = Infinity, maxY = -Infinity;
   minX = Infinity; maxX = -Infinity;
   for (const p of pos.values()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x + p.w); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y + p.h); }
   const margin = 12, top = 30; // room above the top layer for arcs and their labels
   for (const p of pos.values()) { p.x = Math.round(p.x - minX + margin); p.y = Math.round(p.y - minY + top); }
-  return { pos, width: Math.round(maxX - minX + 2 * margin), height: Math.round(maxY - minY + top + margin + 20) };
+  for (const { stack: s } of pos.values()) {
+    if (!s) continue;
+    s.x = Math.round(s.x - minX + margin);
+    if (s.start !== null) s.start = Math.round(s.start - minX + margin);
+    if (s.from !== null) s.from = Math.round(s.from - minY + top);
+  }
+  return { pos, clear, width: Math.round(maxX - minX + 2 * margin), height: Math.round(maxY - minY + top + margin + 20) };
+}
+
+/** Whether the stacks are in nobody's way: no box over another, no line of theirs through a box, and no column of
+ * other connections on the side of one (its lines would have to cross it). */
+function isClear(pos, stacks) {
+  const boxes = [...pos];
+  if (boxes.some(([, p]) => p.side && stacks.some((s) => s.side === p.side))) return false;
+  const hit = (x0, y0, x1, y1, not) => boxes.some(([k, q]) => !not.includes(k) && q.x < Math.max(x0, x1) && Math.min(x0, x1) < q.x + q.w && q.y < Math.max(y0, y1) && Math.min(y0, y1) < q.y + q.h);
+  for (const { of, keys } of stacks) {
+    for (const k of keys) {
+      const p = pos.get(k), s = p.stack, y = p.y + p.h / 2;
+      if (hit(p.x, p.y, p.x + p.w, p.y + p.h, [k])) return false;
+      if (s.from !== null && hit(s.x - 1, s.from, s.x + 1, y, [of])) return false;
+      if (s.start !== null && hit(s.start, s.from - 1, s.x, s.from + 1, [of])) return false;
+    }
+  }
+  return true;
 }
 
 // -- drawing -----------------------------------------------------------------------------------------
@@ -471,7 +578,12 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
     pairs.set(pair, nth + 1);
     const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
     let d, lx, ly, anchor = "middle";
-    if (a.side || b.side) {
+    if (a.stack) {
+      // In a stack: along its line from the one before, then across to the box.
+      const { x, from, start } = a.stack, y = a.y + a.h / 2;
+      d = `${from === null ? `M${x},${y}` : start === null ? `M${x},${from} V${y}` : `M${start},${from} H${x} V${y}`} H${a.x < x ? a.x + a.w : a.x}`;
+      lx = x; ly = y;
+    } else if (a.side || b.side) {
       // To or from a column: across, from the facing sides; the label next to the node in the column.
       const [l, r] = ax < bx ? [a, b] : [b, a];
       const [lk, rk] = ax < bx ? [e.from, e.to] : [e.to, e.from];
@@ -534,10 +646,16 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
     const shape = n.kind === "class" || n.kind === "external" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="${p.h / 2}"/>`
       : n.kind === "individual" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="3" class="lens-ind"/>`
       : `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7"/>`;
-    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]}${n.context && n.kind !== "group" ? ", beside it" : ""})` : ""}${n.below || n.status ? `, ${belowText(n)}` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
-    const text = n.below || n.status
-      ? `<text x="${p.w / 2}" y="${p.h / 2 - 8}" text-anchor="middle" dominant-baseline="central" class="lens-name">${esc(shortName(n.name))}</text><text x="${p.w / 2}" y="${p.h / 2 + 10}" text-anchor="middle" dominant-baseline="central" class="lens-count">${esc(belowText(n))}</text>`
-      : `<text x="${p.w / 2}" y="${p.h / 2}" text-anchor="middle" dominant-baseline="central">${esc(shortName(n.name))}</text>`;
+    const said = [n.status, n.below ? `${n.below} narrower` : ""].filter(Boolean).join(" · "), under = underName(n);
+    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]}${n.context && n.kind !== "group" ? ", beside it" : ""})` : ""}${said ? `, ${said}` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
+    const middle = p.w / 2, y = under ? p.h / 2 - 8 : p.h / 2;
+    // A draft's circle and its name, together in the middle: the name starts after the circle, however wide it is drawn.
+    const drawn = MARK + textWidth(shortName(n.name)) * (n.centre ? 1 : 0.93); // letterWidth is of bold ones
+    const left = Math.round(Math.max(8, middle - drawn / 2));
+    const text = (isDraft(n)
+      ? `<circle class="lens-mark" cx="${left + 4}" cy="${y}" r="4"/><text x="${left + MARK}" y="${y}" dominant-baseline="central" class="lens-name">${esc(shortName(n.name))}</text>`
+      : `<text x="${middle}" y="${y}" text-anchor="middle" dominant-baseline="central" class="lens-name">${esc(shortName(n.name))}</text>`)
+      + (under ? `<text x="${middle}" y="${p.h / 2 + 10}" text-anchor="middle" dominant-baseline="central" class="lens-count">${esc(under)}</text>` : "");
     const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}${text}</g>`;
     out.push(link ? `<a href="${esc(link)}" tabindex="-1">${body}</a>` : body);
   }
@@ -583,6 +701,10 @@ export function lensList(model, { href = () => null } = {}) {
     const all = [...terms, ...more.map((m) => `${m} more`)];
     items.push(`Beside it, also narrower than ${link(b)}: ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0]}`);
   }
+  for (const st of ["draft", "deprecated", "withdrawn"]) {
+    const ns = model.nodes.filter((n) => n.status === st);
+    if (ns.length) items.push(`${st[0].toUpperCase()}${st.slice(1)}: ${ns.map((n) => link(n.key)).join(", ")}`);
+  }
   for (const n of model.nodes) if (n.below && n.key !== model.focus) items.push(`${link(n.key)} has ${n.below} narrower ${n.below === 1 ? "term" : "terms"}`);
   return `<ul class="lens-list">${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
 }
@@ -596,9 +718,11 @@ export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, op
   const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes, context, band });
   if (model && seen) for (const n of model.nodes) if (n.kind !== "group") seen.add(n.key); // what the page shows (the site's deps)
   if (!model || model.nodes.length < 2) return "";
-  const svg = lensSvg(model, lensLayout(model), { href, id });
+  const layout = lensLayout(model);
+  // Never smaller than FLOOR: then it scrolls sideways (site app.js starts it at the focus).
+  const svg = lensSvg(model, layout, { href, id }).replace('<svg class="lens"', `<svg class="lens" style="min-width:${Math.floor(layout.width * FLOOR)}px"`);
   const more = model.more ? ` <span class="muted small">(${model.more} more not shown)</span>` : "";
-  return `<figure class="graph-wrap lens-wrap">${svg}<figcaption>${diffKey(model)}<details class="lens-words"><summary>The picture in words</summary>${lensList(model, { href })}</details>${more}</figcaption></figure>`;
+  return `<figure class="graph-wrap lens-wrap"><div class="lens-scroll">${svg}</div><figcaption>${diffKey(model)}${draftKey(model)}<details class="lens-words"><summary>The picture in words</summary>${lensList(model, { href })}</details>${more}</figcaption></figure>`;
 }
 
 /** The key to diff mode's colours, when the picture shows a change: "" otherwise. */
@@ -607,6 +731,12 @@ export function diffKey(model) {
   const parts = [has("added") && '<span class="lens-key lens-key-added">new</span>', has("changed") && '<span class="lens-key lens-key-changed">changed</span>',
     has("removed") && '<span class="lens-key lens-key-removed">removed</span>'].filter(Boolean);
   return parts.length ? `<p class="lens-diff-key small">What this change does: ${parts.join(" ")}</p>` : "";
+}
+
+const MARK_KEY = '<circle class="lens-mark" cx="6" cy="6" r="4"/>';
+/** What the small dashed circle says, when the picture has one: "" otherwise. */
+export function draftKey(model) {
+  return model.nodes.some(isDraft) ? `<p class="lens-draft-key small"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">${MARK_KEY}</svg> draft</p>` : "";
 }
 
 // -- exports: a picture to keep or put elsewhere ---------------------------------------------------------
@@ -630,7 +760,7 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-context text, .lens-count { fill: var(--muted); }
 .lens-count { font-size: var(--text-graph-small); }
 .lens-e.lens-context { opacity: .5; }
-.lens-s-draft rect { stroke-dasharray: 6 3; }
+.lens-mark { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 2.2 1.6; }
 .lens-s-deprecated .lens-name, .lens-s-withdrawn .lens-name { text-decoration: line-through; }
 .lens-focus rect { fill: var(--accent-soft); stroke-width: 2.5; }
 .lens-focus text { font-weight: 650; }
@@ -654,6 +784,11 @@ export { LENS_STYLE };
 export function lensSvgFile(model, layout, { href = () => null, title = "" } = {}) {
   let svg = lensSvg(model, layout, { href, id: "lens", title });
   svg = svg.replace(' aria-hidden="true"', ` role="img"${title ? ` aria-label="${esc(title)}"` : ""}`).replace(/ tabindex="-1"/g, "");
+  if (model.nodes.some(isDraft)) { // on its own it needs the key too
+    const [, x, y, w, h] = svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).map(Number);
+    svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${x} ${y} ${w} ${h + 16}"`).replace(` height="${h}"`, ` height="${h + 16}"`)
+      .replace(/<\/svg>$/, `<g transform="translate(12,${y + h - 4})">${MARK_KEY}<text class="lens-count" x="16" y="6" dominant-baseline="central">draft</text></g></svg>`);
+  }
   const defs = svg.indexOf("<defs>");
   return `<?xml version="1.0" encoding="UTF-8"?>\n${svg.slice(0, defs)}<style>\n${LENS_STYLE}\n</style>${svg.slice(defs)}\n`;
 }

@@ -11,6 +11,7 @@
 //   the most connected dot; then Right and Left go through its connections one by one (each said in words
 //   in an aria-live region), Enter goes to the one said, Escape goes back; + and − zoom; Home shows all.
 // - It is never the only way: under it, what needs attention is listed in words, each linked to its page.
+import { zoomGestures } from "./gestures.js";
 import { networkColours, NETWORK_MODES, ALONE, NO_DEFINITION, DRAFT, networkPieces } from "./network.js";
 
 const CATEGORY_COLOURS = {
@@ -334,12 +335,7 @@ export function networkView(graph, xy, { href = () => null, open = null, today =
     choose(at(px, py));
   });
   textCanvas.addEventListener("dblclick", (e) => { const [px, py] = point(e); const i = at(px, py); if (i >= 0) openPage(i); });
-  textCanvas.addEventListener("wheel", (e) => {
-    if (!e.ctrlKey && !e.metaKey) return; // without, the wheel scrolls the page as everywhere
-    e.preventDefault();
-    const [px, py] = point(e);
-    zoomAt(Math.exp(-e.deltaY * 0.002), px, py);
-  }, { passive: false });
+  zoomGestures(textCanvas, zoomAt, () => { drag = null; }); // the wheel alone scrolls the page as everywhere
   zoomIn.onclick = () => zoomAt(1.5); zoomOut.onclick = () => zoomAt(1 / 1.5);
   fitBtn.onclick = () => { view = fitView(); draw(); };
   textCanvas.addEventListener("keydown", (e) => {

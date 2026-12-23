@@ -1,27 +1,30 @@
 // Lens in the editor: the Connections picture of lens.js made something to explore. The website shows
 // the same picture without this (a static SVG and its list in words).
 //
-// - Click a node to select it; double-click (or Enter) goes to its page. "Show its connections" (or +)
-//   adds a selected node's own neighbours, and opens a folded group ("21 narrower terms"); − folds it again.
-// - The buttons above it hide or show kinds of relation, and zoom; drag the picture to move around it.
+// - Click a node to select it; double-click (or Enter) goes to its page. "Show its connections" (or Space)
+//   adds a selected node's own neighbours, and opens a folded group ("21 narrower terms"); again folds it.
+// - The buttons above it hide or show kinds of relation, and zoom in steps of 25% around the selected box; Ctrl
+//   or ⌘ and the wheel, or a pinch, zoom around the pointer (gestures.js); drag the picture to move around it.
+//   It starts as large as fits, but never with text under 11px (lens.js FLOOR), with the centre in view.
 // - Centre on it (or C): the picture is drawn again around the selected box, which slides to its new place
 //   with the others it keeps (300 ms; not when the computer asks for less motion); a trail above it goes
 //   back. The page stays the page of its own entity: this is a walk through the vocabulary from there.
 // - Keyboard: the picture is one stop for Tab; the arrow keys follow the hierarchy (Up a broader one, Down
 //   a narrower one, Left and Right the ones beside it under the same broader one) and otherwise move to the
-//   nearest box in that direction. Each move is said in words (an aria-live region) for screen readers: the
+//   nearest box in that direction. + and − zoom, Space shows or hides a box's connections. Each move is said in words (an aria-live region) for screen readers: the
 //   box, its kind, how it relates to the centre and how it is connected. Escape goes back to the centre.
 // - Diff mode: with changes not yet official, "What changed" marks what they add (green), change (amber)
 //   and remove (red, dashed), compared with the official version (compare.js).
 // - Under it: "Save as a view…" (a saved view: views/<name>.json, facets.js), "Copy as Mermaid" and
 //   "Download as SVG", to keep the picture or put it in Markdown, a pull request or a slide.
 // - Nothing moves by itself; only centring on a box animates, and not under prefers-reduced-motion.
-import { RELATIONS, statusOf, definitionOf, lensModel, lensLayout, lensSvg, lensList, diffKey, lensSvgFile, lensMermaid } from "./lens.js";
+import { RELATIONS, statusOf, definitionOf, lensModel, lensLayout, lensSvg, lensList, diffKey, lensSvgFile, lensMermaid, draftKey, FLOOR } from "./lens.js";
+import { zoomGestures } from "./gestures.js";
 
 const KIND = { term: "term", class: "class", object: "relationship", datatype: "attribute", annotation: "annotation property",
   individual: "individual", external: "from another vocabulary", group: "group" };
-const states = new Map(); // focus key -> {open, hidden, zoom}: kept while the editor is open
-const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
+const states = new Map(); // focus key -> {open, hidden, zoom, …}: kept while the editor is open
+const STEP = 0.25, MOST = 3; // zoom: by a quarter, up to three times
 const firstSentence = (t) => {
   const text = String(t || "").trim(), m = text.match(/^.+?[.!?](?=\s|$)/), s = m ? m[0] : text;
   return s.length > 220 ? s.slice(0, 217).replace(/\s+\S*$/, "") + "…" : s;
@@ -36,7 +39,7 @@ const firstSentence = (t) => {
  * (a term's page: a small term's siblings beside it, as lensModel's), band (a page's picture: long rows folded).
  */
 export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, diff = null, initial = null, stateKey = focus, title = "", save = null, copied = () => {}, context = false, band = null } = {}) {
-  const state = states.get(stateKey) || states.set(stateKey, { open: [...(initial?.open || [])], hidden: [...(initial?.hidden || [])], zoom: 0, diff: false, focus, trail: [] }).get(stateKey); // zoom 0: fit
+  const state = states.get(stateKey) || states.set(stateKey, { open: [...(initial?.open || [])], hidden: [...(initial?.hidden || [])], zoom: 0, diff: false, focus, trail: [] }).get(stateKey); // zoom: 0 as at first, "fit" all of it, or how large
   let compared = null; // diff(): {before, changes}, once asked
   const first = lensModel(V, O, focus, { lang, context, band });
   if (!first || first.nodes.length < 2) return null;
@@ -48,14 +51,15 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
   const figure = el("figure", { class: "graph-wrap lens-wrap lens-live" });
   const tools = el("div", { class: "lens-tools", role: "toolbar", "aria-label": "Connections" });
   const pane = el("div", { class: "lens-pane", tabindex: "0", role: "group",
-    "aria-label": "Connections picture. Arrow keys follow the hierarchy: up broader, down narrower, left and right beside it. Enter opens one's page, C centres the picture on it, plus shows its connections, Escape goes back to the centre." });
+    "aria-label": "Connections picture. Arrow keys follow the hierarchy: up broader, down narrower, left and right beside it. Enter opens one's page, C centres the picture on it, Space shows its connections, plus and minus zoom, Escape goes back to the centre." });
   const status = el("p", { class: "lens-status small", "aria-live": "polite" });
   const bar = el("div", { class: "lens-bar small" });
   const words = el("details", { class: "lens-words" });
   const trail = el("nav", { class: "lens-trail small", "aria-label": "Where you went in the picture" });
   const key = el("div", { class: "lens-diff" });
   const keep = el("p", { class: "lens-keep small" });
-  figure.append(tools, key, trail, pane, bar, status, words, keep);
+  const drafts = el("div"); // what a draft's circle means, when there is one
+  figure.append(tools, key, trail, pane, drafts, bar, status, words, keep);
 
   // Toolbar: a button per kind of relation (pressed: shown), zoom, and back to how it started.
   const names = new Map();
@@ -72,19 +76,17 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
       tools.append(b);
     }
   }
-  const zoomBy = (d) => {
-    const now = state.zoom || fitZoom();
-    state.zoom = d ? ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.findIndex((z) => z >= now - 1e-6) + d))] : 0;
-    draw();
-  };
   const spacer = el("span", { class: "lens-spacer" });
   const out = el("button", { type: "button", class: "lens-chip", title: "Zoom out", "aria-label": "Zoom out" }, "−");
-  const fit = el("button", { type: "button", class: "lens-chip", title: "Fit to the width" }, "Fit");
+  const percent = el("button", { type: "button", class: "lens-chip lens-percent" }, "100%");
+  const fit = el("button", { type: "button", class: "lens-chip", title: "Show the full width, however small" }, "Fit");
   const inn = el("button", { type: "button", class: "lens-chip", title: "Zoom in", "aria-label": "Zoom in" }, "+");
   const reset = el("button", { type: "button", class: "lens-chip", title: "Show it as it was at first" }, "Reset");
-  out.onclick = () => zoomBy(-1); inn.onclick = () => zoomBy(1); fit.onclick = () => zoomBy(0);
-  reset.onclick = () => { state.open = [...(initial?.open || [])]; state.hidden = [...(initial?.hidden || [])]; state.zoom = 0; state.focus = focus; state.trail = []; selected = focus; for (const b of tools.querySelectorAll("[aria-pressed]")) b.setAttribute("aria-pressed", "true"); draw(); };
-  tools.append(spacer, out, fit, inn, reset);
+  out.onclick = () => zoomStep(-1); inn.onclick = () => zoomStep(1); percent.onclick = () => zoomTo(1); fit.onclick = () => zoomTo("fit");
+  reset.onclick = () => { state.open = [...(initial?.open || [])]; state.hidden = [...(initial?.hidden || [])]; state.zoom = 0; state.focus = focus; state.trail = []; selected = focus; for (const b of tools.querySelectorAll("[aria-pressed]")) b.setAttribute("aria-pressed", "true"); draw(); middle(focus); };
+  const zoom = el("span", { class: "lens-zoom" }); // together, also when the buttons take two lines
+  zoom.append(out, percent, inn, fit, reset);
+  tools.append(spacer, zoom);
   // What changed: only when there are changes (diff() says), off until pressed.
   if (diff) {
     const b = el("button", { type: "button", class: "lens-chip", "aria-pressed": String(state.diff), hidden: "", title: "Show what your changes do, compared with the official version" }, "What changed");
@@ -113,20 +115,81 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }));
 
-  function fitZoom() {
-    const svg = pane.querySelector("svg");
-    return svg ? Math.min(1, pane.clientWidth / Number(svg.getAttribute("width"))) || 1 : 1;
+  // Zoom: the picture is an <svg> as wide as state.zoom says in a pane that scrolls.
+  const drawing = () => pane.querySelector("svg");
+  /** How large it is now: 1 is its own size, with names at 12.5px. */
+  const scale = () => drawing().getBoundingClientRect().width / layout.width || 1;
+  function size() {
+    const s = drawing().style, z = state.zoom;
+    s.width = typeof z === "number" && z ? `${layout.width * z}px` : "";
+    s.maxWidth = s.width ? "none" : "";
+    s.minWidth = z === 0 ? `${Math.floor(layout.width * FLOOR)}px` : "";
+    said();
   }
+  function said() {
+    if (!pane.clientWidth) return; // not on the page yet
+    percent.textContent = `${Math.round(scale() * 100)}%`;
+    percent.title = "Show it at 100%";
+    percent.setAttribute("aria-label", `Zoom ${percent.textContent}: show it at 100%`);
+  }
+  /** Where the middle of a box is in the pane; null without one. */
+  function spot(k) {
+    const g = pane.querySelector(`.lens-n[data-key="${CSS.escape(k)}"]`);
+    if (!g || !pane.clientWidth) return null;
+    const b = g.getBoundingClientRect(), p = pane.getBoundingClientRect();
+    return { x: b.left + b.width / 2 - p.left, y: b.top + b.height / 2 - p.top, w: b.width, h: b.height };
+  }
+  /** Scroll so that box `k` is at `to` (where it was), or in the middle when that leaves it out of view. */
+  function put(k, to) {
+    const now = spot(k);
+    if (!now) return;
+    if (to) { pane.scrollLeft += now.x - to.x; pane.scrollTop += now.y - to.y; }
+    const at = to ? spot(k) : null;
+    if (at && at.x >= at.w / 2 && at.x <= pane.clientWidth - at.w / 2 && at.y >= at.h / 2 && at.y <= pane.clientHeight - at.h / 2) return;
+    const s = at || now;
+    pane.scrollLeft += s.x - pane.clientWidth / 2;
+    pane.scrollTop += s.y - pane.clientHeight / 2;
+  }
+  const middle = (k) => put(k, null);
+  /** Zoom to `z`, around a point of the pane (the pointer's), or else the selected box. */
+  function zoomTo(z, point = null) {
+    const before = scale(), held = spot(selected), p = pane.getBoundingClientRect(), r = drawing().getBoundingClientRect();
+    state.zoom = z;
+    size();
+    if (point) {
+      const [x, y] = point, f = scale() / before, now = drawing().getBoundingClientRect();
+      pane.scrollLeft += now.left - p.left + (x + p.left - r.left) * f - x;
+      pane.scrollTop += now.top - p.top + (y + p.top - r.top) * f - y;
+    } else {
+      put(selected, held);
+      status.textContent = `Zoom ${percent.textContent}.`;
+    }
+  }
+  /** One step of 25% in or out (d: 1 or −1), from any size: never the other way. */
+  function zoomStep(d) {
+    const now = scale(), z = d > 0 ? (Math.floor(now / STEP + 0.01) + 1) * STEP : (Math.ceil(now / STEP - 0.01) - 1) * STEP;
+    zoomTo(d > 0 ? Math.max(now, Math.min(MOST, z)) : Math.min(now, Math.max(STEP, z)));
+  }
+  zoomGestures(pane, (f, x, y) => { const now = scale(); zoomTo(Math.max(Math.min(now, STEP), Math.min(MOST, now * f)), [x, y]); });
+  // In view only once it is on the page and has a width.
+  let shown = false;
+  new ResizeObserver(() => {
+    if (!pane.clientWidth) return;
+    said();
+    if (!shown) { shown = true; middle(selected); }
+  }).observe(pane);
 
   function draw() {
     model = lensModel(V, O, centre(), { lang, open: state.open, hidden: state.hidden, context, band, ...(state.diff && compared ? compared : {}) });
     key.innerHTML = diffKey(model);
+    drafts.innerHTML = draftKey(model);
+    const held = layout ? spot(selected) : null;
     if (!model.nodes.some((n) => n.key === selected)) selected = centre();
     layout = lensLayout(model);
     pane.innerHTML = lensSvg(model, layout, { href, id: "lens-ed" });
-    const svg = pane.querySelector("svg");
-    if (state.zoom) { svg.style.maxWidth = "none"; svg.style.width = `${layout.width * state.zoom}px`; svg.style.height = `${layout.height * state.zoom}px`; }
-    for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => e.preventDefault()); // a click selects
+    size();
+    if (held) put(selected, held); // what is selected stays where it was
+    for (const a of drawing().querySelectorAll("a")) a.addEventListener("click", (e) => e.preventDefault()); // a click selects
     words.innerHTML = `<summary>The picture in words</summary>${lensList(model, { href })}`;
     if (model.more) words.insertAdjacentHTML("beforeend", `<p class="muted small">${model.more} more not shown.</p>`);
     drawTrail();
@@ -150,6 +213,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
     state.open = [];
     selected = k;
     draw();
+    middle(k);
     slide(before);
     pane.focus({ preventScroll: true }); // first: focusing says the selected box, and this says more
     status.textContent = `Centred on ${node(k)?.name || ""}. ${how(k)}.`;
@@ -234,11 +298,15 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
   function along(from, key) {
     const up = (e) => RELATIONS[e.rel]?.up;
     const x = (k) => { const p = layout.pos.get(k); return p ? p.x + p.w / 2 : 0; };
-    const nearestX = (ks) => ks.sort((a, b) => Math.abs(x(a) - x(from)) - Math.abs(x(b) - x(from)))[0] || null;
+    const stack = (k) => layout.pos.get(k)?.stack;
+    const far = (k) => (stack(k) ? 1e6 + stack(k).i : Math.abs(x(k) - x(from))); // of a stack, its first
+    const nearestX = (ks) => ks.sort((a, b) => far(a) - far(b))[0] || null;
+    // Beside one another: from left to right, and along a stack.
+    const place = (k) => (stack(k) ? (stack(k).side === "left" ? -1e6 : 1e6) + stack(k).i : x(k));
     const broader = model.edges.filter((e) => up(e) && e.from === from).map((e) => e.to);
     if (key === "ArrowUp") return nearestX(broader);
     if (key === "ArrowDown") return nearestX(model.edges.filter((e) => up(e) && e.to === from).map((e) => e.from));
-    const row = [...new Set(model.edges.filter((e) => up(e) && broader.includes(e.to)).map((e) => e.from))].sort((a, b) => x(a) - x(b));
+    const row = [...new Set(model.edges.filter((e) => up(e) && broader.includes(e.to)).map((e) => e.from))].sort((a, b) => place(a) - place(b));
     const i = row.indexOf(from);
     if (i < 0) return null;
     return (key === "ArrowLeft" ? row[i - 1] : row[i + 1]) || null;
@@ -257,7 +325,7 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
   pane.addEventListener("click", (e) => { const g = e.target.closest(".lens-n"); if (g) select(g.dataset.key); });
   pane.addEventListener("dblclick", (e) => { const g = e.target.closest(".lens-n"); if (!g) return; if (g.classList.contains("lens-group")) toggle(g.dataset.key); else if (g.dataset.key !== focus) go(g.dataset.key); });
   let drag = null;
-  pane.addEventListener("pointerdown", (e) => { if (e.button === 0 && !e.target.closest(".lens-n")) drag = { x: e.clientX, y: e.clientY, l: pane.scrollLeft, t: pane.scrollTop }; });
+  pane.addEventListener("pointerdown", (e) => { if (e.button === 0 && e.pointerType !== "touch" && !e.target.closest(".lens-n")) drag = { x: e.clientX, y: e.clientY, l: pane.scrollLeft, t: pane.scrollTop }; });
   pane.addEventListener("pointermove", (e) => { if (drag) { pane.scrollLeft = drag.l - (e.clientX - drag.x); pane.scrollTop = drag.t - (e.clientY - drag.y); } });
   for (const ev of ["pointerup", "pointerleave"]) pane.addEventListener(ev, () => { drag = null; });
 
@@ -274,10 +342,13 @@ export function lensView(V, O, focus, { href = () => null, go = () => {}, lang, 
     } else if ((e.key === "c" || e.key === "C") && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       if (selected !== centre() && node(selected).kind !== "group" && node(selected).diff !== "removed") centreOn(selected);
-    } else if (e.key === "+" || e.key === "=" || e.key === " ") {
+    } else if ((e.key === "+" || e.key === "=" || e.key === "-") && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      if (selected !== centre() && !isOpen(selected)) toggle(selected);
-    } else if (e.key === "-" || e.key === "Backspace") {
+      zoomStep(e.key === "-" ? -1 : 1);
+    } else if (e.key === " ") {
+      e.preventDefault();
+      if (selected !== centre()) toggle(selected);
+    } else if (e.key === "Backspace") {
       if (isOpen(selected)) { e.preventDefault(); toggle(selected); }
     } else if (e.key === "Escape") {
       if (selected !== centre()) { e.preventDefault(); select(centre()); }

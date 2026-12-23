@@ -61,7 +61,8 @@ needs no account. CI runs it on every push; `--shots <folder>` keeps a picture o
 The same script, with `--check`, opens the website's and the editor's main pages (and the editor's
 *+ New term* panel and ⌘K palette) for the demo and for a copy with a module of 5,000 terms, in a
 laptop-sized window and, for the website, a 360px phone, in the light and the dark theme. It fails when
-text is wider than its box, such as a count running into the words beside it, when a page is wider
+text is wider than its box, such as a count running into the words beside it or a line in a Connections
+picture, when that picture's text is under 11 pixels or its zoom loses the selected box, when a page is wider
 than the window, or when text is too faint on what is behind it (WCAG 2: 4.5:1, 3:1 for large text),
 as the browser draws it, so colours set by scripts count too. `tests/test_contrast.py` checks the
 stylesheets' colour pairs without a browser.
@@ -256,10 +257,13 @@ is now. `tests/test_editor_access.py` checks that the list and the screens agree
 `lensModel` chooses what to show (the entity's broader ones up to the top, its narrower ones, its direct
 connections; a group of more than 12 of one kind folds into one node; at most 120 nodes), `lensLayout`
 places it (the hierarchy in layers, Sugiyama-style: longest-path ranks, barycentre ordering; the other
-neighbours in columns beside it, what it points to on the right) and `lensSvg` and `lensList` draw it
+neighbours in columns beside it, what it points to on the right; a picture wider than 650 pixels gets its
+long rows stacked, never where a line would run through a box) and `lensSvg` and `lensList` draw it
 and say it in words. Only the edges at the entity and at the nodes opened are drawn, not every edge
 between neighbours: that is what makes pictures of whole graphs unreadable. Its layout is
-deterministic, so a page doesn't change when nothing it shows changed. `editor/lensview.js` makes it
+deterministic, so a page doesn't change when nothing it shows changed. The build has no browser to measure
+text with, so `textWidth` reckons it by kind of letter; `scripts/screens.py --check` compares each box with
+its text in a browser. `editor/lensview.js` makes it
 something to explore in the editor (selecting, opening, filters, zoom, the keyboard and an aria-live
 region). The picture is `aria-hidden` and its links are out of the Tab order; the list in words is what
 screen readers and keyboards use on the website. `tests/js/lens.test.mjs` tests it; its budget in
