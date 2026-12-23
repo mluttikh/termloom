@@ -1,19 +1,20 @@
 // The website's entity pages, made with the editor's own page (page.js) when the site is built: termloom
 // build calls load() once with the project, then render() for the pages, a few hundred at a time (engine.py).
 
-import { Vocabulary } from "./model.js";
-import { Ontology } from "./ontology.js";
-import { entity, pageHtml, entityJson, entityText, nameOf } from "./page.js";
-import { toJsonLd } from "./turtle.js";
-import { BAND, lensFigure, lensModel, lensLayout, lensSvgFile, lensMermaid, edgesOf } from "./lens.js";
-import { mapTree, mapData } from "./map.js";
+import { neighbours as agentNeighbours, search as agentSearch } from "./agent.js";
+import { articlesFor, curieOf, moduleOfArticle } from "./articleindex.js";
+import { articleText, indexArticles, renderArticle } from "./articles.js";
 import { beforeModel, changesBetween } from "./compare.js";
-import { networkGraph, networkLayout, networkData } from "./network.js";
-import { search as agentSearch, neighbours as agentNeighbours } from "./agent.js";
-import { withhold, injection } from "./usage.js";
-import { indexArticles, renderArticle, articlesFor, articleText, curieOf, moduleOfArticle } from "./articles.js";
-import { rank } from "./find.js";
 import { similarNames } from "./duplicates.js";
+import { rank } from "./find.js";
+import { BAND, edgesOf, lensFigure, lensLayout, lensMermaid, lensModel, lensSvgFile } from "./lens.js";
+import { mapData, mapTree } from "./map.js";
+import { Vocabulary } from "./model.js";
+import { networkData, networkGraph, networkLayout } from "./network.js";
+import { Ontology } from "./ontology.js";
+import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
+import { toJsonLd } from "./turtle.js";
+import { injection, withhold } from "./usage.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null, provenance = [], chats = [];
 // The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},

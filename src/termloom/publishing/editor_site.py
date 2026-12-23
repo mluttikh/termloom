@@ -7,22 +7,40 @@ import hashlib
 import json
 import re
 import shutil
+from functools import cache
 from pathlib import Path
 
 from .. import PACKAGE
 from ..files.config import Config
 from ..model.editor_data import external_data, mermaid_source, settings, snapshot
+from ..model.engine import IMPORT
 
 EDITOR_DIR = PACKAGE / "editor"
 KATEX_DIR = PACKAGE / "templates" / "site" / "katex"  # served as edit/katex/, for the article preview
-EDITOR_FILES = ["index.html", "app.js", "state.js", "nav.js", "parts.js", "prefs.js", "saving.js", "checking.js", "treeview.js", "formview.js", "moduleview.js", "groupview.js", "modulehead.js", "chips.js", "quickaddview.js", "aidraftview.js", "boardview.js", "bulkview.js", "changes.js", "changesview.js", "expressionview.js", "facetsview.js", "inspectorview.js", "mappingview.js", "ontologyview.js", "pageview.js", "paletteview.js", "patternsview.js", "reviewroomview.js", "settingsview.js", "tableview.js", "termrulesview.js", "termview.js", "widgets.js", "workspaceview.js", "articleview.js", "articleedit.js", "caret.js", "ui.js", "icons.js", "switcher.js", "sidebar.js", "inbox.js", "model.js", "ontology.js", "backends.js", "turtle.js", "store.js", "tree.js", "fields.js", "find.js", "facets.js", "page.js", "define.js", "sitepages.js", "sitesearch.js", "checks-worker.js", "checks.js", "rules.json", "sheet.js", "workbook.js", "bulk.js", "lens.js", "lensview.js", "gestures.js", "map.js", "mapview.js", "compare.js", "testcards.js", "consequences.js", "datause.js", "relationships.js", "agent.js", "questions.js", "el.js", "waiting.js", "reviewcards.js", "suggest.js", "suggestview.js", "picker.js", "pickerview.js", "reviewroom.js", "patterns.js", "duplicates.js", "mentions.js", "codes.js", "groups.js", "aiready.js", "usage.js", "writing.js", "contrasts.js", "experts.js", "edits.js", "forpython.js", "rename.js", "network.js", "networkview.js", "lookup.js", "shapes.js", "termrules.js", "expressions.js", "articles.js", "markdownit.js", "mdfootnote.js", "katex.js", "editor.css"]
+EDITOR_FILES = sorted(p.name for p in EDITOR_DIR.iterdir() if p.suffix in (".js", ".css", ".html", ".json"))
+
+
+@cache
+def first_load() -> list[str]:
+    """The scripts that load before the editor's first screen: app.js and what it imports, also through others, the ones
+    needed first in front. The others load when they are used (editor/loading.js)."""
+    found = ["app.js"]
+    for name in found:  # it grows while it is read
+        new = [f"{dep}.js" for _, dep in IMPORT.findall((EDITOR_DIR / name).read_text(encoding="utf-8"))]
+        found += [n for n in new if n not in found]
+    return found
 
 
 def editor_page(config: Config, mode: str, version: str = "") -> str:
     """index.html, with a policy that lets it run the editor's own scripts (and Mermaid, from where the project has
     it) and nothing else: the page keeps the person's GitHub token, so a script that got into a text or an address
-    must not run. A meta tag, as GitHub Pages sends no headers of a site's own."""
+    must not run. A meta tag, as GitHub Pages sends no headers of a site's own.
+
+    It names every script of the first screen, so that the browser asks for all of them at once, instead of finding them
+    one level of imports after another."""
     page = (EDITOR_DIR / "index.html").read_text(encoding="utf-8")
+    start = '<script type="module" src="app.js"></script>'
+    page = page.replace(start, "\n".join([*(f'<link rel="modulepreload" href="{n}">' for n in first_load()), start]), 1)
     if version:
         page = versioned(page, version)
     inline = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r"<script>(.*?)</script>", page, re.DOTALL)]

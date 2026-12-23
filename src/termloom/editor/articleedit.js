@@ -15,7 +15,7 @@
 //   relinkText(text, from, to)               the text with each [[from]] and [[from|text]] linking to `to` instead
 //   articlesLeftOut(list, out, pictures)     {path: text | null}: a proposal without the article changes left out
 //   articlesReviewLines(list, out, reasons, {committed})  the review's lines about them
-import { readFrontMatter, writeFrontMatter, curieOf, slugOf } from "./articles.js";
+import { curieOf, readFrontMatter, slugOf, writeFrontMatter } from "./articleindex.js";
 
 const lineStart = (text, i) => text.lastIndexOf("\n", i - 1) + 1;
 const lineEnd = (text, i) => { const e = text.indexOf("\n", i); return e < 0 ? text.length : e; };

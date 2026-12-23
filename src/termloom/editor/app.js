@@ -5,22 +5,19 @@
 // This file starts the editor, signs in, and draws the screen for an address (drawPage). Nothing imports it: it is the
 // page's script, and importing it would start a second editor.
 
-import { articlesOn, isArticleFile, loadStale, newArticleDialog, openArticle, openNewArticle, overlayArticle,
-  renderArticles, renderArticleTodo, setupArticles } from "./articleview.js";
+import { articlesOn, isArticleFile, loadStale, overlayArticle, setupArticles } from "./articleparts.js";
 import { checkToken, GitHubBackend, LocalBackend, refusal, tokenUrl } from "./backends.js";
-import { renderBoard } from "./boardview.js";
 import { showChanges } from "./changesview.js";
 import { statusChecks } from "./checking.js";
 import { readView } from "./facets.js";
 import { renderFacets } from "./facetsview.js";
 import { renderGroupForm } from "./groupview.js";
 import { changedFields, renderInspector } from "./inspectorview.js";
-import { renderMapping } from "./mappingview.js";
+import { load, loaded, loadRest } from "./loading.js";
 import { Vocabulary } from "./model.js";
 import { renderModule } from "./moduleview.js";
 import { go, mayChange, renderTree, route, setDrawing } from "./nav.js";
 import { Ontology } from "./ontology.js";
-import { openItem, openNewItem, renderConnectionsView, renderMap, renderOntoWelcome } from "./ontologyview.js";
 import { renderPage } from "./pageview.js";
 import { openPalette, shortcut } from "./paletteview.js";
 import { closeButton, dialog, renderMessage, sectionIndex } from "./parts.js";
@@ -28,17 +25,12 @@ import { readPattern } from "./patterns.js";
 import { renderPattern } from "./patternsview.js";
 import { applyDensity, slowWay } from "./prefs.js";
 import { quickAdd } from "./quickaddview.js";
-import { renderProposals, renderReviewRoom } from "./reviewroomview.js";
 import { editorSubject, refreshChanges, renderState, saveOpen, saveStatus } from "./saving.js";
-import { renderSettings } from "./settingsview.js";
 import { Shapes } from "./shapes.js";
 import { setupSidebar } from "./sidebar.js";
-import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, S, setState,
-  side, V, views } from "./state.js";
+import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, S,
+  setState, side, V, views } from "./state.js";
 import { moduleSwitcher } from "./switcher.js";
-import { renderTable } from "./tableview.js";
-import { renderTermRules } from "./termrulesview.js";
-import { openNew, openTerm } from "./termview.js";
 import { drawTree, fitSidebar, setModule, setSide, setSwitcher, showCurrent } from "./treeview.js";
 import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
 import { drawInbox, drawWaiting, refreshInbox, renderInbox } from "./workspaceview.js";
@@ -70,7 +62,7 @@ async function main() {
   setState({ O: new Ontology(V), SHP: new Shapes(V) });
   O.setExternal(external);
   setDrawing({ page: drawPage, tree: drawTree, changes: showChanges, addTerm: quickAdd });
-  setupArticles(snapshot);
+  await setupArticles(snapshot);
   $("#ed-tab-articles").hidden = !articlesOn();
   placeIcons();
   applyDensity();
@@ -100,7 +92,7 @@ async function main() {
   $("#ed-tab-terms").addEventListener("click", () => go(`module=${module}`));
   $("#ed-tab-onto").addEventListener("click", () => go(`onto=${module}`));
   $("#ed-tab-articles").addEventListener("click", () => go(`articles=${module}`));
-  $("#ed-new-article").addEventListener("click", () => mayChange() && newArticleDialog(module));
+  $("#ed-new-article").addEventListener("click", async () => { if (mayChange()) (await load("article")).newArticleDialog(module); });
   $("#ed-changes").addEventListener("click", () => showChanges());
   window.addEventListener("hashchange", route);
   fitSidebar();
@@ -109,6 +101,8 @@ async function main() {
 
   await connect();
   route();
+  loadRest(["term", "ontology", "table", "review", "board", "settings", "mapping", "rules", "sheet", "workbook",
+    ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
 async function connect() {
@@ -138,7 +132,7 @@ async function connect() {
     const overlay = await B.overlay();
     for (const [path, text] of Object.entries(overlay)) {
       if (isViewPath(path)) text === null ? views.delete(path) : views.set(path, text);
-      else if (isArticleFile(path)) overlayArticle(path, text);
+      else if (isArticleFile(path)) await overlayArticle(path, text);
       else V.setFile(path, text);
     }
     await refreshChanges();
@@ -238,6 +232,22 @@ function askLeave(hash) {
   (canSave ? saveAndGo : $("#ed-dialog").querySelector("button")).focus();
 }
 
+let drawing = 0; // a number for each time a page is drawn: a screen that loads late doesn't replace a newer page
+
+/** Draw a page with a screen that loads when it is first opened (loading.js).
+ * @template {Parameters<typeof load>[0]} K
+ * @param {K} name
+ * @param {(screen: Awaited<ReturnType<typeof load<K>>>) => void} draw */
+function show(name, draw) {
+  const screen = loaded(name);
+  if (screen) return draw(screen);
+  const mine = drawing;
+  $("#ed-content").replaceChildren(h("p", { class: "muted", "aria-busy": "true" }, "Loading…"));
+  load(name).then((x) => { if (mine === drawing) draw(x); }, (e) => {
+    if (mine === drawing) renderMessage("This page couldn't be opened", `${e.message[0].toUpperCase()}${e.message.slice(1)}.`);
+  });
+}
+
 /** Draw the screen for the address; with unsaved changes, ask first. */
 function drawPage() {
   if (suppressHash) { suppressHash = false; return; }
@@ -258,6 +268,7 @@ function drawPage() {
     $("#ed-content").scrollTop = 0;
   }
   setState({ lastHash: hash });
+  drawing++;
   $("#ed-sb-save").textContent = "";
   queueMicrotask(statusChecks); // once the page has set the module
   if (!/(?:^|&)(?:term|group|class|individual)=/.test(hash)) renderInspector(null);
@@ -268,41 +279,41 @@ function drawPage() {
   const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "classes"].some((k) => params[k] !== undefined);
   if (articlesOn() && ["article", "newarticle", "articles", "articletodo"].some((k) => params[k] !== undefined)) {
     setSide("articles");
-    if (params.articletodo !== undefined) return renderArticleTodo();
-    if (params.articles !== undefined) { setModule(params.articles || module); return renderArticles(params.articles || module); }
+    if (params.articletodo !== undefined) return show("article", (x) => x.renderArticleTodo());
+    if (params.articles !== undefined) { setModule(params.articles || module); return show("article", (x) => x.renderArticles(params.articles || module)); }
     if (params.newarticle !== undefined) {
       setModule(params.newarticle || module);
       if (!canWrite) return renderMessage("New article", B ? "You can't change this vocabulary." : "Sign in to write an article.");
       renderTree();
-      return openNewArticle(params.newarticle || module, { about: params.about || "", title: params.title || "" });
+      return show("article", (x) => x.openNewArticle(params.newarticle || module, { about: params.about || "", title: params.title || "" }));
     }
     renderTree();
-    return openArticle(params.article);
+    return show("article", (x) => x.openArticle(params.article));
   }
   if (onto || params.term || params.group || params.newgroup || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
-  if (params.onto) { setModule(params.onto); return renderOntoWelcome(params.onto); }
-  if (params.map !== undefined) { if (params.map) setModule(params.map); return renderMap(params.map, params.classes !== undefined ? "classes" : "terms"); }
+  if (params.onto) { setModule(params.onto); return show("ontology", (x) => x.renderOntoWelcome(params.onto)); }
+  if (params.map !== undefined) { if (params.map) setModule(params.map); return show("ontology", (x) => x.renderMap(params.map, params.classes !== undefined ? "classes" : "terms")); }
   if (params.class) {
     const item = O.items.get(S.ontologyNs + params.class) || O.items.get(params.class);
     if (item && item.module) setModule(item.module);
     if (!item) return renderMessage("Not found", `There is no class or property "${params.class}".`);
-    return modeOf(params) === "read" ? renderPage(item.iri) : openItem(item.iri);
+    return modeOf(params) === "read" ? renderPage(item.iri) : show("ontology", (x) => x.openItem(item.iri));
   }
   if (params.newclass) {
     setModule(params.newclass);
-    return openNewItem(params.newclass, "class", { parent: params.under ? S.ontologyNs + params.under : "", term: params.term ? S.baseIri + params.term : "" });
+    return show("ontology", (x) => x.openNewItem(params.newclass, "class", { parent: params.under ? S.ontologyNs + params.under : "", term: params.term ? S.baseIri + params.term : "" }));
   }
-  if (params.newproperty) { setModule(params.newproperty); return openNewItem(params.newproperty, "object", { domain: params.domain ? S.ontologyNs + params.domain : "" }); }
+  if (params.newproperty) { setModule(params.newproperty); return show("ontology", (x) => x.openNewItem(params.newproperty, "object", { domain: params.domain ? S.ontologyNs + params.domain : "" })); }
   if (params.individual) {
     const item = O.items.get(S.individualsNs + params.individual) || O.items.get(params.individual);
     if (item && item.module) setModule(item.module);
     if (!item || item.kind !== "individual") return renderMessage("Not found", `There is no individual "${params.individual}".`);
-    return modeOf(params) === "read" ? renderPage(item.iri) : openItem(item.iri);
+    return modeOf(params) === "read" ? renderPage(item.iri) : show("ontology", (x) => x.openItem(item.iri));
   }
   if (params.newindividual) {
     setModule(params.newindividual);
-    return openNewItem(params.newindividual, "individual", { type: params.type ? S.ontologyNs + params.type : "" });
+    return show("ontology", (x) => x.openNewItem(params.newindividual, "individual", { type: params.type ? S.ontologyNs + params.type : "" }));
   }
   if (params.group) { // a group of terms (skos:Collection): its page
     const x = V.groups.get(S.baseIri + params.group) || V.groups.get(params.group);
@@ -321,25 +332,25 @@ function drawPage() {
     const t = V.terms.get(S.baseIri + params.term) || V.terms.get(params.term);
     if (t && t.module) setModule(t.module);
     if (!t) return renderMessage("Term not found", `There is no term "${params.term}".`);
-    return modeOf(params) === "read" ? renderPage(t.iri) : openTerm(t.iri);
+    return modeOf(params) === "read" ? renderPage(t.iri) : show("term", (x) => x.openTerm(t.iri));
   }
-  if (params.new) { setModule(params.new); return openNew(params.new, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition }); }
-  if (params.table) { setModule(params.table); return renderTable(params.table); }
-  if (params.board) { setModule(params.board); return renderBoard(params.board); }
-  if (params.mapping) { setModule(params.mapping); return renderMapping(params.mapping, params.with || ""); }
+  if (params.new) { setModule(params.new); return show("term", (x) => x.openNew(params.new, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition })); }
+  if (params.table) { setModule(params.table); return show("table", (x) => x.renderTable(params.table)); }
+  if (params.board) { setModule(params.board); return show("board", (x) => x.renderBoard(params.board)); }
+  if (params.mapping) { setModule(params.mapping); return show("mapping", (x) => x.renderMapping(params.mapping, params.with || "")); }
   if (params.facets !== undefined) return renderFacets(readState(params.facets));
   if (params.view) {
     const v = views.has(params.view) ? readView(views.get(params.view)) : null;
     if (!v) return renderMessage("View not found", `There is no saved view "${params.view}".`);
-    if (v.connections) return renderConnectionsView(params.view, v);
-    if (v.map) return renderMap(V.s.modules?.some((m) => m.id === v.map.at) ? v.map.at : "", v.map.of, { at: v.map.at, colour: v.map.colour, view: params.view });
+    if (v.connections) return show("ontology", (x) => x.renderConnectionsView(params.view, v));
+    if (v.map) return show("ontology", (x) => x.renderMap(V.s.modules?.some((m) => m.id === v.map.at) ? v.map.at : "", v.map.of, { at: v.map.at, colour: v.map.colour, view: params.view }));
     return renderFacets({ ...v, view: params.view });
   }
   if (params.pattern !== undefined) return renderPattern(params.pattern, params.in || "");
-  if (params.review !== undefined) return params.review ? renderReviewRoom(Number(params.review)) : renderProposals();
+  if (params.review !== undefined) return show("review", (x) => (params.review ? x.renderReviewRoom(Number(params.review)) : x.renderProposals()));
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
-  if (params.rules !== undefined) return renderTermRules();
-  if (params.settings !== undefined) return renderSettings(params.settings);
+  if (params.rules !== undefined) return show("rules", (x) => x.renderTermRules());
+  if (params.settings !== undefined) return show("settings", (x) => x.renderSettings(params.settings));
   if (moduleOf(params.module).id) return renderModule(params.module);
   renderInbox();
 }

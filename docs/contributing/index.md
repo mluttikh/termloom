@@ -333,7 +333,14 @@ class: `editor.save()`, `editor.draw()`, `editor.reopen()` and `editor.problems(
 
 No two files import each other, also not through others: `tests/test_layers.py` checks it, and that the files every screen
 uses know no screen. When two screens need each other, move what both use to a file below them. `tests/js/screens.test.mjs`
-loads each file on its own. A new file also goes in `EDITOR_FILES` in `editor_site.py`.
+loads each file on its own. `editor_site.py` serves every file in the folder, so a new one needs no list.
+
+Most screens load when they are first opened: `load("ontology")` in `loading.js` gives the file's functions, and nothing
+else in the editor uses `import()`. So do Markdown and formulas for articles (`articles.js`; what an article is called and
+links to is in `articleindex.js`), and the spreadsheet files. Once the first screen is there, the editor loads the other
+screens too, one at a time, so they open at once. `editor_site.py` puts the files of the first screen in the page, so
+that the browser asks for them together. `tests/test_editor_loading.py` keeps them under 340 KB compressed: when it fails,
+look first for an import at the top of a file that could be a `load()`.
 
 ### Types in the editor's JavaScript
 

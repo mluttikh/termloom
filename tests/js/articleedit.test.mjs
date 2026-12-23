@@ -1,10 +1,11 @@
-// Writing articles in the editor (articleedit.js, and articles.js's functions for the editor): the toolbar, [[
+// Writing articles in the editor (articleedit.js, and articles.js's and articleindex.js's functions for the editor): the toolbar, [[
 // completion, picture names, the text saved from the form, the review room's diff, and the index kept up to date.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { indexArticles, indexFrom, updateArticle, draftArticle, moduleOfArticle, pageOf, articlesFor, readFrontMatter } from "../../src/termloom/editor/articles.js";
+import { articlesFor, indexFrom, moduleOfArticle, pageOf, readFrontMatter } from "../../src/termloom/editor/articleindex.js";
+import { draftArticle, indexArticles, updateArticle } from "../../src/termloom/editor/articles.js";
 import { applyTool, linkQuery, linkChoices, completeLink, pictureExtension, pictureTarget, composeArticle, fieldsOf,
   articlePathFor, newArticleText, textDiff } from "../../src/termloom/editor/articleedit.js";
 import { articleFile } from "../../src/termloom/editor/backends.js";

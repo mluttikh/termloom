@@ -1,12 +1,15 @@
-// Articles (articles.js): front matter, links, the index, checks, the text for AI, and HTML that is safe whatever
+// Articles (articles.js, articleindex.js): front matter, links, the index, checks, the text for AI, and HTML that is safe whatever
 // the Markdown says (the XSS suite: articles are served on the origin that holds the editor's GitHub token).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import {
-  readFrontMatter, writeFrontMatter, isArticlePath, articleId, slugOf, indexArticles, resolveLink, renderArticle,
-  articleText, checkArticles, articlesFor, svgProblem, checkProjectArticles, namesToDefine, nameKeys, draftArticle,
+  readFrontMatter, writeFrontMatter, isArticlePath, articleId, slugOf, resolveLink, articlesFor, namesToDefine,
+  nameKeys,
+} from "../../src/termloom/editor/articleindex.js";
+import {
+  indexArticles, renderArticle, articleText, checkArticles, svgProblem, checkProjectArticles, draftArticle,
 } from "../../src/termloom/editor/articles.js";
 import { SETTINGS, syntheticFiles } from "./fixtures/synthetic.mjs";
 

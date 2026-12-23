@@ -12,6 +12,10 @@
  "app.js": {
   "TS2322": 2
  },
+ "articleparts.js": {
+  "TS2339 mermaid": 2,
+  "TS2353": 1
+ },
  "articles.js": {
   "TS2339 heading": 5,
   "TS2339 id": 5,
@@ -20,9 +24,7 @@
   "TS2349": 1
  },
  "articleview.js": {
-  "TS2339 key": 1,
-  "TS2339 mermaid": 2,
-  "TS2353": 1
+  "TS2339 key": 1
  },
  "backends.js": {
   "TS2339 github": 1,

@@ -2,12 +2,11 @@
 
 import { askReplace } from "./bulkview.js";
 import { go } from "./nav.js";
-import { download, moreMenu } from "./parts.js";
+import { moreMenu } from "./parts.js";
 import { quickAdd } from "./quickaddview.js";
-import { columnHelp, exportSheet } from "./sheet.js";
-import { canWrite, hasOntology, lastHash, moduleOf, patterns, S, side, V } from "./state.js";
+import { downloadSheet } from "./sheetview.js";
+import { canWrite, hasOntology, lastHash, moduleOf, patterns, side } from "./state.js";
 import { $, h } from "./ui.js";
-import { toCsv, writeXlsx } from "./workbook.js";
 
 const MODULE_VIEWS = [["module", "Overview"], ["table", "Table"], ["board", "Board"], ["map", "Map"]];
 
@@ -38,8 +37,8 @@ function moduleActions(id) {
     canWrite ? { label: "New group of terms", run: () => go(`newgroup=${id}`) } : null,
     { label: "Match with other vocabularies", run: () => go(`mapping=${id}`) },
     canWrite ? { label: "Find and replace…", run: () => askReplace(id) } : null,
-    { label: "Download for Excel", run: () => download(`${id}.xlsx`, writeXlsx(exportSheet(V, [id]), columnHelp(S)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") },
-    { label: "Download as CSV", run: () => download(`${id}.csv`, toCsv(exportSheet(V, [id])), "text/csv;charset=utf-8") },
+    { label: "Download for Excel", run: () => downloadSheet(id) },
+    { label: "Download as CSV", run: () => downloadSheet(id, "csv") },
     canWrite ? { label: "Import a spreadsheet…", run: importSheet } : null,
     ...(canWrite ? [...patterns.values()].filter((x) => x.pattern && (x.pattern.creates === "term" || hasOntology(id)))
       .map(({ pattern: pt }) => ({ label: `New from a pattern: ${pt.title}`, run: () => go(`pattern=${encodeURIComponent(pt.id)}&in=${id}`) })) : []),

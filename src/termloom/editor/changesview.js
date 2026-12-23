@@ -1,6 +1,6 @@
 // Your changes: what they are, undoing one, and submitting them for review.
 
-import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleview.js";
+import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleparts.js";
 import { readView } from "./facets.js";
 import { changedFields } from "./inspectorview.js";
 import { Vocabulary } from "./model.js";
@@ -177,7 +177,7 @@ async function undo(path) {
     if (changes.length) await B.commit(changes, `Undo changes to ${names}`);
     for (const c of changes) {
       if (isViewPath(c.path)) c.text === null ? views.delete(c.path) : views.set(c.path, c.text);
-      else if (isArticleFile(c.path)) overlayArticle(c.path, c.base64 ? "" : c.text);
+      else if (isArticleFile(c.path)) await overlayArticle(c.path, c.base64 ? "" : c.text);
       else V.setFile(c.path, c.text);
     }
     await refreshChanges();

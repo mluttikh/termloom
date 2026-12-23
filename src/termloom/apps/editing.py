@@ -601,7 +601,7 @@ def make_handler(editor: LocalEditor, port: int):
 
 
 class Server(ThreadingHTTPServer):
-    """A local server for a browser that asks for many files at once: the editor is some 60 JavaScript modules,
+    """A local server for a browser that asks for many files at once: the editor starts with some 70 JavaScript files,
     which a browser fetches in parallel. With socketserver's queue of 5 waiting connections, the rest were reset
     and a page could stay at "Loading the vocabulary…"."""
 

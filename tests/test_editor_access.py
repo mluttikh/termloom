@@ -96,7 +96,7 @@ def test_a_dialog_has_one_footer_of_buttons():
 
 def test_the_editor_opens_on_an_inbox():
     """The Workspace is an Inbox in fixed sections, beside Your work; only the asks of people
-    count on the Workspace button, J and K move through it, and its file is served."""
+    count on the Workspace button, and J and K move through it."""
     assert body("drawPage").rstrip().rstrip("}").rstrip().endswith("renderInbox();")  # what no address names
     for title in ("Needs your decision", "Needs your fix", "New from people", "Waiting on others"):
         assert f'"{title}"' in APP, title
@@ -104,7 +104,6 @@ def test_the_editor_opens_on_an_inbox():
     assert "asksCount(" in body("refreshInbox") and 'h2", {}, "Suggestions")' in body("renderInbox")
     assert '"Done")' in body("drawInbox") and '"Snooze")' in body("drawInbox")
     assert 'e.key === "j"' in body("shortcut")
-    assert '"inbox.js"' in (ROOT / "src/termloom/publishing/editor_site.py").read_text()
 
 
 def test_a_term_form_keeps_its_head_in_view():
@@ -250,7 +249,7 @@ def test_the_settings_screen_has_every_project_setting_and_its_values_only_on_th
     from termloom import PACKAGE
 
     app = APP
-    assert "if (params.settings !== undefined) return renderSettings(params.settings);" in app
+    assert "if (params.settings !== undefined) return show(\"settings\", (x) => x.renderSettings(params.settings));" in app
     assert 'const DENSITY_KEY = "termloom.editor.density";' in app and "rowHeight = compact() ? 22 : 26" in app
     assert 'const PICTURES_KEY = "termloom.editor.pictures";' in app and '"Show the picture")' in app  # Always / On request
     index = (PACKAGE / "editor" / "index.html").read_text(encoding="utf-8")

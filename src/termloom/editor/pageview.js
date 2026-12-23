@@ -1,7 +1,7 @@
 // Read mode: a term, class or individual as on the website (page.js), with a pencil on the parts that can be edited in
 // place.
 
-import { articleSection, fillArticleSection, writeAction } from "./articleview.js";
+import { articleSection, fillArticleSection, writeAction } from "./articleparts.js";
 import { ConflictError } from "./backends.js";
 import { termActions } from "./bulkview.js";
 import { reportChecks } from "./checking.js";

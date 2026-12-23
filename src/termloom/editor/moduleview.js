@@ -8,8 +8,8 @@ import { facetHash, mayChange, renderTree } from "./nav.js";
 import { busy, cantCheck } from "./parts.js";
 import { patternSection } from "./patternsview.js";
 import { refreshChanges, saveFirst } from "./saving.js";
+import { sheetSection } from "./sheetview.js";
 import { B, canWrite, isDirty, lastHash, moduleOf, moduleTitle, O, S, setState, STAGE_ORDER, V } from "./state.js";
-import { sheetSection } from "./tableview.js";
 import { $, failed, h, plainError, toast } from "./ui.js";
 import { injection, length, LIMITS } from "./usage.js";
 

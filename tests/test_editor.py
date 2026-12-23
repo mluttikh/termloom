@@ -269,8 +269,8 @@ def test_local_editor_moves_deletes_and_puts_back_in_one_go(local_server, config
 def test_every_editor_file_is_served():
     from termloom.publishing.editor_site import EDITOR_FILES
 
-    folder = ROOT / "src" / "termloom" / "editor"
-    assert sorted(EDITOR_FILES) == sorted(p.name for p in folder.iterdir() if p.suffix in (".js", ".css", ".html", ".json"))
+    assert {"index.html", "app.js", "editor.css", "rules.json", "checks-worker.js"} < set(EDITOR_FILES)
+    assert "run.mjs" not in EDITOR_FILES  # only for Node.js (engine.py)
 
 
 FOREIGN_ONTOLOGY = """

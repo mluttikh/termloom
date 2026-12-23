@@ -1,7 +1,7 @@
 // The Workspace: the Inbox (inbox.js) in fixed sections, what else waits for a decision, the checks' findings as
 // Suggestions, and Your work beside them.
 
-import { articleTodo, staleKnown } from "./articleview.js";
+import { articleTodo, staleKnown } from "./articleparts.js";
 import { currentRows, loadRules, projectChecks } from "./checking.js";
 import { queues } from "./facets.js";
 import { drawSavedViews } from "./facetsview.js";

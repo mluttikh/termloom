@@ -1,6 +1,6 @@
 // The command palette (find or do), the keyboard shortcuts and the tips that teach them.
 
-import { articleHits } from "./articleview.js";
+import { articleHits } from "./articleparts.js";
 import { askDelete, askDeprecate, askMerge, askMoveBranch, askRename, askReplace } from "./bulkview.js";
 import { currentRows } from "./checking.js";
 import { filterRows, queryOrder, readView } from "./facets.js";
@@ -8,16 +8,15 @@ import { rank, reason } from "./find.js";
 import { updateFormState } from "./formview.js";
 import { newModuleDialog } from "./moduleview.js";
 import { facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl } from "./nav.js";
-import { closeButton, dialog, download } from "./parts.js";
+import { closeButton, dialog } from "./parts.js";
 import { compact, essentials, recentlyOpened, recentName, setDensity, setView, whatsHidden } from "./prefs.js";
 import { quickAdd } from "./quickaddview.js";
 import { saveOpen } from "./saving.js";
-import { columnHelp, exportSheet } from "./sheet.js";
+import { downloadSheet } from "./sheetview.js";
 import { openSidebar } from "./sidebar.js";
 import { B, canAddModule, canWrite, editor, hasOntology, module, moduleTitle, O, patterns, S, side, V, views,
   what } from "./state.js";
 import { $, h, MAC, markActive, MOD } from "./ui.js";
-import { writeXlsx } from "./workbook.js";
 
 // -- command palette and keyboard shortcuts --------------------------------------------------------------
 
@@ -64,7 +63,7 @@ function actions() {
   add(`${title}: board`, () => go(`board=${module}`), "", true, { also: "kanban status columns" });
   add(`${title}: match with other vocabularies`, () => go(`mapping=${module}`), "", true, { also: "mapping map link align exact close skos", rare: true });
   add(`${title}: find and replace…`, () => askReplace(module), "", canWrite, { also: "rename search bulk change", rare: true });
-  add(`${title}: download for Excel`, () => download(`${module}.xlsx`, writeXlsx(exportSheet(V, [module]), columnHelp(S)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "", true, { also: "export xlsx spreadsheet save", rare: true });
+  add(`${title}: download for Excel`, () => downloadSheet(module), "", true, { also: "export xlsx spreadsheet save", rare: true });
   add(`${title}: import a spreadsheet…`, () => { go(`module=${module}`); setTimeout(() => $("#ed-content .ed-sheet input[type=file]")?.click(), 50); }, "", canWrite, { also: "upload xlsx csv excel load", rare: true });
   add(`${title}: ontology`, () => go(`onto=${module}`), "", hasOntology(module), { also: "classes properties owl" });
   add(`${title}: map of the classes`, () => go(`graph=${module}`), "", hasOntology(module), { also: "graph diagram picture", rare: true });

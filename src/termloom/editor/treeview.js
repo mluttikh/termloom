@@ -1,6 +1,6 @@
 // The sidebar: its tree (tree.js), its tabs, and the module it shows.
 
-import { articleRows, drawArticleRow } from "./articleview.js";
+import { articleRows, drawArticleRow } from "./articleparts.js";
 import { reason } from "./find.js";
 import { itemHref, readingKey, renderTree } from "./nav.js";
 import { KIND_NAMES } from "./ontology.js";

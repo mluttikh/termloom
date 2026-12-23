@@ -34,6 +34,8 @@ when they do.
 - `termloom doctor` says so when the workflows on GitHub install an older termloom than the one you use, or when files that
   termloom made are from an older version. The website and its editor are built on GitHub, so they kept their old pages and
   pictures after an upgrade on your own computer.
+- **The editor opens faster.** It loads about 40% less before the first screen. The other screens, and what articles and
+  spreadsheets need, load after it. On a slower connection the first screen of the demo shows in 0.9 instead of 1.4 seconds.
 
 ## 0.12.1 (2026-12-23)
 
