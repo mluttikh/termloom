@@ -262,6 +262,16 @@ A new field keeps the version in `format`. When a field goes or means something 
 scripts are older then asks to load the page again. Both files are for termloom's own parts and can change with any release;
 other tools read the [ontology digest](../reference/ontology-digest.md).
 
+### The Python API
+
+`import termloom` offers what `__all__` in `__init__.py` lists, from `apps/api.py`. That is all we promise to other programs, so
+think twice before you add a name ([decision 10](decisions.md#10-the-python-api-is-small)). termloom's own code doesn't use it.
+The edits of `Project.apply` are those of `edits.js`; `scriptedits.js` checks their form first, because a program wrote
+them. A new edit or field needs a line in its table and in the [Python API](../reference/python-api.md) page. `tests/test_api.py` runs that page's
+examples in order and compares what they print.
+
+A format that everyone needs goes in `DOWNLOADS` in `site_files.py`; the website, the releases and `termloom export` then have it.
+
 ### What fields are called
 
 `src/termloom/editor/fields.js` says once, for each field, its name in a sentence, in a list and above its box, its RDF

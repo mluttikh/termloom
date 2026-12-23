@@ -354,24 +354,23 @@ def published_graph(views: SiteViews) -> Graph:
     return g
 
 
-def write_downloads(views: SiteViews, d: Path, name: str = "") -> list[dict]:
-    """The vocabulary as files in the folder `d`: Turtle, JSON-LD, the SHACL rules and CSV. Also a release's files."""
+def _shapes(views: SiteViews, _graph) -> str:
+    return serialize(views.p.shapes, views.p.prefixes, views.cfg.languages)
+
+
+def _turtle(views: SiteViews, graph) -> str:
+    return serialize(graph(), views.p.prefixes, views.cfg.languages)
+
+
+def _jsonld(views: SiteViews, graph) -> str:
+    g = graph()
+    # Without indent: much faster (the C encoder), and smaller.
+    return json.dumps(to_jsonld(g, {**dict(g.namespaces()), **views.p.prefixes}), ensure_ascii=False, separators=(",", ":"))
+
+
+def _csv(views: SiteViews, _graph) -> str:
     from ..changes.spreadsheet import safe_cell
 
-    d.mkdir(parents=True, exist_ok=True)
-    g = published_graph(views)
-    name = name or views.cfg.prefix
-    files = []
-    ttl = serialize(g, views.p.prefixes, views.cfg.languages)
-    (d / f"{name}.ttl").write_text(ttl, encoding="utf-8")
-    files.append({"name": f"{name}.ttl", "label": "Turtle (RDF)"})
-    with (d / f"{name}.jsonld").open("w", encoding="utf-8") as f:
-        # Without indent: much faster (the C encoder), and smaller.
-        f.write(json.dumps(to_jsonld(g, {**dict(g.namespaces()), **views.p.prefixes}), ensure_ascii=False, separators=(",", ":")))
-    files.append({"name": f"{name}.jsonld", "label": "JSON-LD"})
-    if len(views.p.shapes):
-        (d / f"{name}-shapes.ttl").write_text(serialize(views.p.shapes, views.p.prefixes, views.cfg.languages), encoding="utf-8")
-        files.append({"name": f"{name}-shapes.ttl", "label": "SHACL rules"})
     buf = io.StringIO()
     writer = csv.writer(buf)
     row = lambda cells: writer.writerow([safe_cell(x) for x in cells])  # noqa: E731
@@ -390,8 +389,35 @@ def write_downloads(views: SiteViews, d: Path, name: str = "") -> list[dict]:
             *[_text_exact(views, c, SKOS.definition, lang) for lang in langs[1:]],
             "; ".join(x.code if not x.system else f"{x.code} ({views.p.curie(URIRef(x.system))})" for x in codes_of(views.g, c)),
         ])
-    (d / f"{name}.csv").write_text(buf.getvalue(), encoding="utf-8")
-    files.append({"name": f"{name}.csv", "label": "Spreadsheet (CSV)"})
+    return buf.getvalue()
+
+
+#: The vocabulary as one text: format -> (the end of its file's name, what the website calls it, how to make it from the
+#: views and the published graph). `termloom export` offers these too, with the digest and those of other packages (api.py).
+DOWNLOADS = {
+    "turtle": (".ttl", "Turtle (RDF)", _turtle),
+    "jsonld": (".jsonld", "JSON-LD", _jsonld),
+    "shacl": ("-shapes.ttl", "SHACL rules", _shapes),
+    "csv": (".csv", "Spreadsheet (CSV)", _csv),
+}
+
+
+def download(views: SiteViews, name: str) -> str:
+    """The vocabulary in one of the DOWNLOADS formats."""
+    return DOWNLOADS[name][2](views, lambda: published_graph(views))
+
+
+def write_downloads(views: SiteViews, d: Path, name: str = "") -> list[dict]:
+    """The vocabulary as files in the folder `d`: Turtle, JSON-LD, the SHACL rules and CSV. Also a release's files."""
+    d.mkdir(parents=True, exist_ok=True)
+    g = published_graph(views)
+    files = []
+    for fmt, (suffix, label, make) in DOWNLOADS.items():
+        if fmt == "shacl" and not len(views.p.shapes):
+            continue
+        file = f"{name or views.cfg.prefix}{suffix}"
+        (d / file).write_text(make(views, lambda: g), encoding="utf-8")
+        files.append({"name": file, "label": label})
     return files
 
 

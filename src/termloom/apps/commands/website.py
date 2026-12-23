@@ -141,6 +141,30 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def options_export(sub) -> None:
+    s = sub.add_parser("export", help="write the vocabulary in another format, also one that an installed package adds")
+    s.add_argument("format", nargs="?", help="turtle, jsonld, shacl, csv, digest, or a package's own (default: list them)")
+    s.add_argument("-o", "--output", help="the file to write (default: print it)")
+    s.set_defaults(func=cmd_export)
+
+
+def cmd_export(args) -> int:
+    from ..api import export_formats, load
+
+    if not args.format:
+        print("\n".join(export_formats()))
+        return 0
+    made = load(args.project).export(args.format)
+    data = made.encode("utf-8") if isinstance(made, str) else made
+    if args.output:
+        Path(args.output).write_bytes(data)
+        print(f"Wrote {args.output}")
+    else:
+        sys.stdout.buffer.write(data)
+        sys.stdout.flush()
+    return 0
+
+
 def options_edit(sub) -> None:
     s = sub.add_parser("edit", help="open the editor in your browser; changes are saved to the project's files")
     s.add_argument("term", nargs="?", help="open this term (its id)")

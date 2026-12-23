@@ -12,8 +12,15 @@ when they do.
   differences and asks before it changes anything (`--dry-run` only shows them). A file you changed stays as it is, and you see
   what is new for it. Your settings, README, SHACL rules, terms and articles are never touched.
   See [Upgrade a project](guides/admins/upgrade.md).
+- **A small [Python API](reference/python-api.md).** `import termloom` lets a script load a project, check it, change its terms,
+  build the website and export it. It can still change until version 1.0.
+- **`termloom export`** writes the vocabulary as Turtle, JSON-LD, SHACL rules, CSV or the ontology digest, without building the
+  website. An installed package can [add a format](reference/python-api.md#add-an-export-format).
 
 ### Fixed
+
+- **`termloom build --out` and `termloom serve --out` no longer delete a folder that holds something else.** A build starts with an
+  empty folder, so `--out .` deleted the project. It now stops, unless the folder is empty or holds a website by termloom.
 
 - **A rule left out in the Review room is really left out.** *Take them out and approve the rest* left a new or changed rule
   of a class in the proposal, while the review said that it was taken out. If you left out a rule this way, check the class.

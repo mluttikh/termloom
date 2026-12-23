@@ -95,6 +95,7 @@ nav = [
     "reference/labels-and-forms.md",
     "reference/ontology-digest.md",
     "reference/binding-manifest.md",
+    "reference/python-api.md",
   ] },
   { "Changelog" = "changelog.md" },
   { "Contributing" = ["contributing/index.md", "contributing/decisions.md", "contributing/usability-tests.md"] },

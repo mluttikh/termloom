@@ -5,6 +5,7 @@ import { describeChanges } from "./changes.js";
 import { EditError, findTerm, planSuggestion } from "./edits.js";
 import { Vocabulary } from "./model.js";
 import { parse } from "./turtle.js";
+import { makeEdits } from "./scriptedits.js";
 import { columnHelp as helpFor, exportSheet, planImport, sentence } from "./sheet.js";
 
 let V = null;
@@ -22,7 +23,7 @@ const answer = (make) => (input) => {
   try {
     return make(input);
   } catch (e) {
-    if (e instanceof EditError) return { problem: e.message, editable: e.editable };
+    if (e instanceof EditError) return { problem: e.message, editable: e.editable, at: e.at };
     throw e;
   }
 };
@@ -30,6 +31,9 @@ const answer = (make) => (input) => {
 export const suggestionPlan = answer((s) => planSuggestion(V, s));
 /** The term someone means, or { problem, editable }. */
 export const termMeant = answer((text) => ({ iri: findTerm(V, text) }));
+
+/** Makes a program's edits (api.py) in the files kept here: { changes, made }, or { problem, at } and nothing changed. */
+export const edit = answer((edits) => makeEdits(V, edits));
 
 /** The sheet of these modules (null: all). */
 export function sheetOf({ modules }) { return exportSheet(V, modules); }

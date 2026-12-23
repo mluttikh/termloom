@@ -441,6 +441,19 @@ Writes &lt;articles&gt;/_terms/&lt;id&gt;.md for every term (its names, definiti
 termloom vault
 ```
 
+## export
+
+Write the vocabulary in another format, also one that an installed package adds.
+
+```
+termloom export [-o OUTPUT] [format]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `format` | Turtle, jsonld, shacl, csv, digest, or a package's own (default: list them) |
+| `-o`, `--output` `OUTPUT` | The file to write (default: print it) |
+
 ## edit
 
 Open the editor in your browser; changes are saved to the project's files.

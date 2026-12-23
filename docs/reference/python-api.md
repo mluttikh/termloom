@@ -1,0 +1,172 @@
+# Python API
+
+Use termloom from a Python script: load a project, check it, change its terms, build its website and export it. For example
+to take over names from another system every night, or to write the vocabulary in a format your company uses.
+
+The API is small on purpose: only the names on this page are meant for other programs. Until version 1.0 they can still
+change; the [changelog](../changelog.md) then says so. Everything else in the package can change with any release.
+
+The examples run on the [demo project](https://github.com/mluttikh/termloom/tree/main/examples/acme-logistics), in its folder.
+
+## Load and check
+
+```python
+import termloom
+
+project = termloom.load()
+
+for issue in project.check():
+    if issue.severity == "error":
+        print(issue.file, issue.message)
+```
+
+`termloom.load(path)` takes the project's folder. Without it, termloom looks in the current folder and the ones above it, like
+the commands do. A file that can't be read doesn't stop it: `check()` reports it.
+
+`check()` gives what [`termloom validate`](commands.md#validate) reports, as a list. Each issue has `severity`
+(`"error"`, `"warning"` or `"info"`), `rule` (see [Validation rules](validation-rules.md)), `message`, `focus` (the web address of
+the term or class, or empty) and `file`.
+
+## Change terms
+
+```python
+project.apply([
+    {"edit": "rename", "term": "pallet", "to": "Load pallet"},
+    {"edit": "addText", "term": "pallet", "field": "example", "text": "A wooden pallet with 40 boxes."},
+    {"edit": "addTerm", "module": "shipping", "name": "Half pallet", "broader": ["Load pallet"]},
+])
+
+for issue in project.check():
+    if issue.severity == "error":
+        print(issue.message)
+```
+
+```text
+Half pallet (acme:half-pallet): has no definition yet.
+```
+
+`apply` makes the changes in memory, in the order of the list. So you can check the result before you write it:
+
+```python
+project.apply([
+    {"edit": "setText", "term": "half-pallet", "field": "definition", "to": "A pallet of half the usual size."},
+])
+
+for path in project.save():
+    print(path.name)
+```
+
+```text
+pallet.ttl
+half-pallet.ttl
+```
+
+- An edit does what the same change does in the editor: the old name *Pallet* is now another name of the term.
+- When one edit can't be made, none of the list is. You get a `termloom.ProjectError` that says which one and why.
+- `apply` returns the edits that changed something, with what they replaced in `from`.
+- `save` writes only the files that changed. If one of them was changed on disk since you loaded the project, it writes nothing
+  and raises a `ProjectError`.
+
+`save` only writes files. To publish the changes, commit them and open a pull request: it gets the same checks and approvals as
+any other.
+
+### The edits
+
+| Edit | Keys | What it does |
+| --- | --- | --- |
+| `rename` | `term`, `to`, `lang`, `keepOldName` | A new name. The old one stays as another name, unless `keepOldName` is `False`. In another language it stays only when `keepOldName` is `True`, and an empty `to` removes the translation. |
+| `setText` | `term`, `field`, `to`, `lang`, `from` | A new `definition` or `scopeNote`; an empty `to` removes it. `from` says which text it replaces, when there are several. |
+| `addText`, `removeText` | `term`, `field`, `text`, `lang` | One `otherName`, `searchName`, `example`, `usageRule`, `source`, `note`, `historyNote`, `editorialNote` or `expert`. |
+| `addLink`, `removeLink` | `term`, `field`, `to` | One `broader` or `related` term. |
+| `move` | `term`, `to` | All its broader terms, as a list. An empty list makes it a top term. |
+| `setList` | `term`, `field`, `to`, `lang` | All values of a field, as a list: the fields of `setText` and `addText`, and `related`, `replacement`, `link` and `code`. |
+| `setStatus` | `term`, `to` | `draft`, `approved`, `deprecated` or `withdrawn`. |
+| `setGroups` | `term`, `to` | All [groups](../guides/stewards/groups.md) it is in, as a list. |
+| `addTerm` | `module`, `name`, `id`, `definition`, `otherNames`, `example`, `source`, `broader` | A new draft term. Only `module` and `name` are needed; the identifier comes from the name. `otherNames` and `broader` are lists. |
+
+- A term or group is its identifier, its web address, or one of its names when no other has it.
+- `lang` is the project's main language when you leave it out. A `source`, `expert`, `link` or `code` has no language.
+- Write a code as in a spreadsheet: `"PAL"`, or `"PAL (Package types)"` with the name of its code system.
+
+## Read the vocabulary
+
+```python
+digest = project.digest()
+pallet = next(e for e in digest["entities"] if e["iri"].endswith("/pallet"))
+print(pallet["name"]["en"], pallet["otherNames"]["en"])
+```
+
+```text
+Load pallet ['Pallet', 'skid']
+```
+
+`digest()` gives every term, class, property and individual as plain data. [Ontology digest](ontology-digest.md) describes each
+field. For questions about the RDF itself, `graph()` gives an [rdflib](https://rdflib.readthedocs.io/) graph with the published
+data, including the narrower terms that the files leave out.
+
+```python
+from rdflib.namespace import SKOS
+
+for term in project.graph().objects(None, SKOS.narrower):
+    if term.endswith("half-pallet"):
+        print(term)
+```
+
+```text
+https://example.org/acme/def/half-pallet
+```
+
+## Build and export
+
+```python
+project.build("dist/site")
+
+with open("acme.ttl", "w", encoding="utf-8") as file:
+    file.write(project.export("turtle"))
+
+print(termloom.export_formats())
+```
+
+```text
+['turtle', 'jsonld', 'shacl', 'csv', 'digest']
+```
+
+`build` makes the whole website in a new or empty folder, or in place of an earlier one. In a folder that holds something else
+it stops with a `ProjectError`. Both work with the changes in memory, also when you haven't saved them, and need files that can
+all be read.
+
+The command [`termloom export`](commands.md#export) writes the same formats.
+
+## Add an export format
+
+A format is a function that takes the project and returns a text or bytes. This one makes a word list in Markdown:
+
+```python title="acme_formats.py"
+def word_list(project):
+    lines = [f"# {project.digest()['ontology']['title']}", ""]
+    for entity in project.digest()["entities"]:
+        if entity["kind"] == "term":
+            lines.append(f"- **{entity['name']['en']}**: {entity.get('definition', {}).get('en', '')}")
+    return "\n".join(lines) + "\n"
+```
+
+Say in the package's `pyproject.toml` what the format is called:
+
+```toml title="pyproject.toml"
+[project]
+name = "acme-formats"
+version = "1.0"
+
+[project.entry-points."termloom.exports"]
+word-list = "acme_formats:word_list"
+```
+
+After `pip install` of that package, next to termloom, the format works in `project.export("word-list")` and on the command
+line:
+
+```sh
+termloom export word-list --output words.md
+```
+
+termloom loads the package only when someone asks for its format. The website's downloads and the release files stay
+termloom's own; to publish yours too, run the command in a workflow.

@@ -90,3 +90,14 @@ through others.
   and no screen could be loaded or tested without all the others.
 - **Cost:** a screen that needs another one asks for it through `nav.js`, or the open form brings the function along.
   `tests/test_layers.py` refuses a circle. See [The editor's files](index.md#the-editors-files).
+
+## 10. The Python API is small
+
+*23 December 2026.* Other programs may use five names: `load`, `Project`, `ProjectError`, `Issue` and `export_formats`. They load,
+check, edit, build and export. Until version 1.0 they can change, and the changelog says so. One thing can be extended from
+outside: the export formats.
+
+- **Why:** the package's own modules move, as they did when it got its layers, and that breaks a script that imports them. A
+  small API can stay the same while the rest changes. An export is safe to extend: it only reads.
+- **Cost:** a script that needs more has to run the command line, or ask for it. See
+  [Python API](../reference/python-api.md).

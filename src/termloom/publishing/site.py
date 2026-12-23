@@ -285,6 +285,9 @@ class SiteBuilder(SiteViews):
 
     def _start(self, record: dict | None) -> None:
         """An empty folder, or the last build's when building on it (`record`), with the website's own files in it."""
+        if self.out.exists() and not (self.out / SITE_MARKER).is_file() and (not self.out.is_dir() or any(self.out.iterdir())):
+            raise FileExistsError(f"{self.out} holds something else than a website built by termloom, and building there would "
+                                  "delete it. Choose an empty or new folder.")
         if self.cache:
             (self.cache / RECORD).unlink(missing_ok=True)  # written again at the end: a build that fails leaves none
         if record is None and self.out.exists():

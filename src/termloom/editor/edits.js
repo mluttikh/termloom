@@ -46,6 +46,8 @@ export class EditError extends Error {
   constructor(message, editable = true) {
     super(message);
     this.editable = editable;
+    /** @type {number | undefined} its place in a list of edits (scriptedits.js) */
+    this.at = undefined;
   }
 }
 

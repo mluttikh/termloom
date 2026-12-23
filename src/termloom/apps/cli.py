@@ -17,7 +17,7 @@ COMMANDS = [
     checks.options_fmt, checks.options_validate, checks.options_readiness, checks.options_diff, reviews.options_route,
     reviews.options_waiting, reviews.options_codeowners, website.options_build, website.options_serve,
     assistants.options_provenance, assistants.options_mcp, assistants.options_gaps, website.options_vault,
-    website.options_edit, website.options_pages, reviews.options_comment, reviews.options_notify,
+    website.options_export, website.options_edit, website.options_pages, reviews.options_comment, reviews.options_notify,
     assistants.options_suggestion, terms.options_rename, terms.options_merge, terms.options_split,
     project.options_layout, checks.options_tidy, website.options_release, checks.options_reason,
     assistants.options_suggest, project.options_upgrade, project.options_doctor, project.options_setup_github,
@@ -48,8 +48,9 @@ def main(argv: list[str] | None = None) -> int:
         from ..files.names import AuthoringError
         from ..model.engine import EngineError
         from ..model.ontology import OntologyError
+        from .api import ProjectError
 
-        if isinstance(exc, (AuthoringError, BundleError, OntologyError, EngineError)):
+        if isinstance(exc, (AuthoringError, BundleError, OntologyError, EngineError, ProjectError)):
             print(f"Error: {exc}", file=sys.stderr)
             return 2
         raise

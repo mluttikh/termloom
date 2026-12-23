@@ -1,7 +1,8 @@
 # Reference
 
-Exact descriptions, for looking things up. Except for this one, these pages are generated from
-termloom's code and templates, so they match the version they were published with.
+Exact descriptions, for looking things up. Except for this one and the Python API, these pages are
+generated from termloom's code and templates, so they match the version they were published with. The examples of the Python
+API run as tests.
 
 | Page | What's in it |
 | --- | --- |
@@ -13,6 +14,7 @@ termloom's code and templates, so they match the version they were published wit
 | [Labels and issue forms](labels-and-forms.md) | The feedback labels and the fields of each form. |
 | [Ontology digest](ontology-digest.md) | The file tools that bind data to the ontology read: every field. |
 | [Binding manifest](binding-manifest.md) | The file a data source publishes to say what its tables and columns mean: every field. |
+| [Python API](python-api.md) | Load, check, change, build and export a project from a Python script, and add an export format. |
 
 ## Files of a project
 
