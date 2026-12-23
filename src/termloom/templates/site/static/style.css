@@ -147,6 +147,7 @@ html.js .no-js { display: none !important; }
 .results .r-note { padding: 8px 10px; font-size: var(--text-sm); }
 
 main.wrap { padding-top: 24px; padding-bottom: 64px; }
+main.wrap, .entity { overflow-wrap: break-word; } /* a long web address goes on on the next line */
 h1 { font-size: var(--text-3xl); margin: 0.2em 0 0.4em; line-height: 1.2; }
 h2 { font-size: var(--text-lg); margin: 1.8em 0 0.6em; }
 h3 { font-size: var(--text-base); margin: 0 0 0.4em; color: var(--muted); font-weight: 600; }
@@ -168,7 +169,7 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
   /* not display: LastPass sets that on the element itself, which wins */
   visibility: hidden !important; opacity: 0 !important; clip-path: inset(100%) !important; pointer-events: none !important;
 }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 .card, .panel { padding: 18px 20px; }
 .card:hover { border-color: var(--accent); text-decoration: none; }
 .card h3 { color: var(--ink); font-size: var(--text-lg); }
@@ -322,7 +323,7 @@ ul.tree .count { font-size: var(--text-sm); color: var(--muted); margin-left: 8p
 @media (max-width: 860px) {
   /* minmax(0, …): a wide table or long identifier scrolls in its own box, not the whole page sideways. */
   .concept, .two { grid-template-columns: minmax(0, 1fr); }
-  .langs, .props { display: block; overflow-x: auto; }
+  .langs, .props, main.wrap > table.plain { display: block; overflow-x: auto; }
   .feedback { position: static; }
   .fb-jump { display: block; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
   .grid3 { grid-template-columns: 1fr; }
@@ -402,6 +403,7 @@ ul.changes p { margin: 6px 0 0; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
+@media (max-width: 600px) { .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; } .facts dd { margin-bottom: 8px; } } /* as .more-facts */
 .tree + h3 { margin-top: 1.4rem; }
 
 /* history of a term or class */

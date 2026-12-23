@@ -26,6 +26,9 @@ when they do.
   narrow for *draft · 2 narrower*; names in capitals or Chinese could run out of theirs too.
 - **The picture's zoom buttons keep your place.** **+** moved the selected box out of view, and **−** made a picture
   that started under 50% larger. They now go by 25%, and the number between them says how large it is.
+- **Pages fit a phone's screen.** A class or property with a long *Used by* or *Use* list, or a page with a long web
+  address or file name, such as *Transport mode*, scrolled sideways as a whole. So did the pages of data tables: a
+  wide table now scrolls in its own place.
 
 ## 0.10.0 (2026-12-23)
 
