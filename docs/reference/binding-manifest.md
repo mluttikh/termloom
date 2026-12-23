@@ -35,14 +35,14 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `name` | yes | The table's name in the database, schema-qualified. |
-| `model` |  | Its name in the model (the LinkML class). |
+| `model` |  | Its name in the model. |
 | `role` |  | Its part in a star schema. Absent from a producer that knows no star schemas. |
 | `title` |  | What a person calls it. |
 | `description` |  | What it holds, in the data team's words. |
 | `grain` |  | The columns that together identify one row. |
 | `grain_statement` |  | What one row is, as a sentence: one row per shipment. |
 | `is` |  | The class each row is an instance of (class_uri). |
-| `about` |  | What it is about, short of being it: LinkML's graded mappings, each an IRI and how closely it matches. |
+| `about` |  | What it is about, short of being it: each an IRI and how closely it matches. |
 | `unbound` |  | Why it means nothing in the ontology: it serves the machinery (technical), needs a term the ontology doesn't have yet (pending), means something outside the pinned ontologies (external), or is deliberately not covered (out_of_scope). |
 | `columns` | yes | Its columns, in the order the table has them. |
 | `row_iri` |  | Reserved for an IRI template naming each row, in a later version. |
@@ -53,7 +53,7 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | --- | --- | --- |
 | `name` | yes | The column's name in the database. |
 | `model` |  | Its name in the model, where that differs. |
-| `type` | yes | What it holds, as a LinkML type: string, integer, decimal, date and so on. A column of codes is a string. |
+| `type` | yes | What it holds: string, integer, decimal, date and so on. A column of codes is a string. |
 | `required` |  | Whether every row has a value. |
 | `role` |  | Its part in a star schema: surrogate_key, natural_key, durable_key, foreign_key, measure, attribute, degenerate_dimension, version_start, version_end, is_current or version_number. Absent from a producer that knows no star schemas. |
 | `title` |  | What a person calls it. |
@@ -61,7 +61,7 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `joins` |  | For a foreign key, the table it joins, schema-qualified. |
 | `on` |  | For a foreign key, the column of that table it joins on. |
 | `is` |  | The property it is (slot_uri): its values are that property's values for the row's thing, or for a foreign key the things it links to. |
-| `about` |  | What it is about, short of being it: LinkML's graded mappings, each an IRI and how closely it matches. |
+| `about` |  | What it is about, short of being it: each an IRI and how closely it matches. |
 | `codes` |  | The code list its values come from: the name of one of code_lists. |
 | `unit` |  | The unit its numbers are in. |
 | `additivity` |  | For a measure, whether it may be summed: across everything, across everything but not_summed_over, or not at all. |

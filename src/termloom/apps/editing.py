@@ -170,7 +170,7 @@ class LocalEditor:
             raise EditError(400, str(e)) from e
         owners = self.cfg.root / CODEOWNERS
         if owners.is_file():
-            owners.write_text(codeowners(self.cfg), encoding="utf-8")
+            owners.write_text(codeowners(self.cfg, owners.read_text(encoding="utf-8")), encoding="utf-8")
         return {"id": module.id, "path": module.path}
 
     def commit(self, changes: list[dict], ai: list | None = None, discarded: list | None = None) -> dict:

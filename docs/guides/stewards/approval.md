@@ -82,7 +82,9 @@ termloom route --base origin/main
 2. Run `termloom codeowners`. It writes `.github/CODEOWNERS`, so GitHub asks the steward to review
    every pull request that touches their module, and the maintainers to review one that touches the
    settings, the SHACL rules or `.github/`. Commit it. The checks fail when it no longer matches
-   `ontology.yaml`.
+   `ontology.yaml`. Lines that another tool keeps between its own marks, as
+   [varda](https://mluttikh.github.io/varda/table-files/#owners-on-github) does for a data model in
+   the same repository, stay as they are.
 3. Make **Steward approval** a required check on `main`: repository *Settings* → *Rules* →
    *Rulesets* → *Require status checks to pass* → add *Steward approval*. Without that, the check
    shows the steward's approval is missing but doesn't block merging. `termloom doctor` says whether
