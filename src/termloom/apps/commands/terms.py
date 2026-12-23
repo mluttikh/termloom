@@ -1,0 +1,508 @@
+"""Commands that add, change, import and export terms, classes, properties and individuals, and what the project uses of others."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from . import config_of
+
+
+def options_add(sub) -> None:
+    s = sub.add_parser("add", help="add a term")
+    s.add_argument("--module", required=True, help="module the term belongs to")
+    s.add_argument("--label", required=True, help="the term's name in the default language")
+    s.add_argument("--id", help="identifier (default: made from the name, e.g. bonded-warehouse)")
+    s.add_argument("--definition", help="one or two sentences: the kind of thing, then what makes it different")
+    s.add_argument("--broader", action="append", help="id or name of a broader term")
+    s.add_argument("--related", action="append", help="id or name of a related term")
+    s.add_argument("--synonym", action="append", help="another name people use")
+    s.add_argument("--example", action="append", help="an example of the term in use")
+    s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
+                   help="the term's status")
+    s.add_argument("--overwrite", action="store_true", help="replace the term's file if it exists")
+    s.set_defaults(func=cmd_add)
+
+
+def cmd_add(args) -> int:
+    from ...changes.authoring import ConceptSpec, add_concept
+
+    cfg = config_of(args)
+    spec = ConceptSpec(
+        label=args.label, module=args.module, id=args.id or "", definition=args.definition or "",
+        broader=args.broader or [], related=args.related or [], synonyms=args.synonym or [],
+        status=args.status, examples=args.example or [],
+    )
+    path = add_concept(cfg, spec, overwrite=args.overwrite)
+    print(f"Added {path.relative_to(cfg.root)}")
+    return 0
+
+
+def options_add_class(sub) -> None:
+    s = sub.add_parser("add-class", help="add an OWL class to a module's ontology",
+                       description="Writes <module>/_ontology/<Id>.ttl. With --term the class models that term: "
+                                   "it gets the term's names and definitions unless you give them, and a link to it.")
+    s.add_argument("--module", required=True, help="module the class belongs to")
+    s.add_argument("--label", help="the class's name, e.g. Pallet (default: the term's name)")
+    s.add_argument("--term", help="the term (id or name) the class models, e.g. pallet")
+    s.add_argument("--id", help="identifier (default: made from the name, e.g. PalletJack)")
+    s.add_argument("--definition", help="what every member of the class is")
+    s.add_argument("--subclass-of", action="append", help="a broader class: id, name, prefix:name or IRI")
+    s.add_argument("--rule", action="append", help="what is true of every member, in Manchester syntax, "
+                   "e.g. 'hasDriver exactly 1 Person'")
+    s.add_argument("--key", action="append", help="properties whose values together identify a member, "
+                   "separated by commas, e.g. 'tracking number'")
+    s.add_argument("--divided-into", action="append", help="kinds without overlap that make up the class, "
+                   "separated by commas, e.g. 'Road shipment, Rail shipment'")
+    s.add_argument("--defined-as", action="append", help="a full definition in Manchester syntax, "
+                   "e.g. \"Vehicle and (hasDriver some Person)\"")
+    s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
+                   help="the class's status")
+    s.set_defaults(func=cmd_add_class)
+
+
+def cmd_add_class(args) -> int:
+    from ...model.ontology import add_class
+
+    cfg = config_of(args)
+    path = add_class(cfg, args.module, args.label or "", id=args.id or "", definition=args.definition or "",
+                     subclass_of=args.subclass_of or [], term=args.term or "", status=args.status,
+                     rules=args.rule or [], defined_as=args.defined_as or [],
+                     keys=args.key or [], divided_into=args.divided_into or [])
+    print(f"Added {path.relative_to(cfg.root)}")
+    return 0
+
+
+def options_add_property(sub) -> None:
+    s = sub.add_parser("add-property", help="add an OWL property to a module's ontology",
+                       description="Writes <module>/_ontology/<id>.ttl. An object property links things (a truck "
+                                   "has a driver); a datatype property holds a value (a pallet has a weight).")
+    s.add_argument("--module", required=True, help="module the property belongs to")
+    s.add_argument("--label", required=True, help="the property's name, e.g. has driver")
+    s.add_argument("--id", help="identifier (default: made from the name, e.g. hasDriver)")
+    s.add_argument("--kind", choices=["object", "datatype", "annotation"],
+                   help="default: datatype when the range is a datatype, else object")
+    s.add_argument("--definition", help="what the property means")
+    s.add_argument("--domain", action="append", help="the class whose members have this property")
+    s.add_argument("--range", help="a class, or a datatype: text, number, whole number, yes/no, date, "
+                                   "date and time, link, or xsd:...; with limits: 'whole number[>= 0]', "
+                                   "'text[maxLength 8]'")
+    s.add_argument("--subproperty-of", action="append", help="a broader property")
+    s.add_argument("--inverse-of", help="the property in the other direction (object properties)")
+    s.add_argument("--characteristic", action="append", choices=["functional", "identifies", "transitive", "symmetric",
+                                                                  "asymmetric", "irreflexive", "reflexive"],
+                   help="functional: at most one value; identifies: no two things have it to the same thing; "
+                        "transitive: passes along; symmetric: both ways; asymmetric: never both ways; "
+                        "irreflexive: never to itself; reflexive: always to itself")
+    s.add_argument("--same-as", action="append", help="a property that means exactly the same")
+    s.add_argument("--disjoint-with", action="append", help="a property that never links the same two things")
+    s.add_argument("--chain", action="append", help="properties one after the other that imply this one, "
+                   "separated by commas, e.g. 'has parent, has parent' for has grandparent")
+    s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
+                   help="the property's status")
+    s.set_defaults(func=cmd_add_property)
+
+
+def cmd_add_property(args) -> int:
+    from ...model.ontology import add_property
+
+    cfg = config_of(args)
+    path = add_property(cfg, args.module, args.label, id=args.id or "", kind=args.kind or "",
+                        definition=args.definition or "", domain=args.domain or [], range=args.range or "",
+                        subproperty_of=args.subproperty_of or [], inverse_of=args.inverse_of or "",
+                        status=args.status, characteristics=args.characteristic or [], same_as=args.same_as or [],
+                        disjoint_with=args.disjoint_with or [], chains=args.chain or [])
+    print(f"Added {path.relative_to(cfg.root)}")
+    return 0
+
+
+def options_add_individual(sub) -> None:
+    s = sub.add_parser("add-individual", help="add an individual (a named member of a class) to a module's ontology",
+                       description="Writes <module>/_individuals/<id>.ttl, with the IRI individuals.iri + id. For "
+                                   "named things the ontology itself needs, such as transport modes or units.")
+    s.add_argument("--module", required=True, help="module the individual belongs to")
+    s.add_argument("--label", required=True, help="its name, e.g. Road transport")
+    s.add_argument("--type", action="append", help="a class it is a member of: id, name, prefix:name or IRI "
+                                                   "(repeatable; at least one)")
+    s.add_argument("--id", help="identifier (default: made from the name, e.g. road-transport)")
+    s.add_argument("--definition", help="what it is")
+    s.add_argument("--value", action="append", help="a value: property=value, such as 'max speed=90' or "
+                                                    "'operated by=speedy-freight' (repeatable)")
+    s.add_argument("--same-as", action="append", help="the same individual under another name, e.g. in another "
+                   "dataset: id, name, prefix:name or IRI")
+    s.add_argument("--different-from", action="append", help="an individual that is surely not this one")
+    s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
+                   help="its status")
+    s.set_defaults(func=cmd_add_individual)
+
+
+def cmd_add_individual(args) -> int:
+    from ...model.ontology import add_individual
+
+    cfg = config_of(args)
+    values = []
+    for v in args.value or []:
+        prop, sep, value = v.partition("=")
+        if not sep:
+            print(f"Error: write a value as property=value, not '{v}'.", file=sys.stderr)
+            return 2
+        values.append((prop.strip(), value))
+    path = add_individual(cfg, args.module, args.label, types=args.type or [], id=args.id or "",
+                          definition=args.definition or "", values=values, status=args.status,
+                          same_as=args.same_as or [], different_from=args.different_from or [])
+    print(f"Added {path.relative_to(cfg.root)}")
+    return 0
+
+
+def options_import_csv(sub) -> None:
+    s = sub.add_parser("import-csv", help="import terms from a spreadsheet (CSV)")
+    s.add_argument("file", help="CSV file with a header row; see the spreadsheet guide for the columns")
+    s.add_argument("--module", help="module for rows without a 'module' column")
+    s.add_argument("--overwrite", action="store_true", help="replace terms that already exist")
+    s.set_defaults(func=cmd_import_csv)
+
+
+def cmd_import_csv(args) -> int:
+    from ...changes.authoring import import_csv
+
+    cfg = config_of(args)
+    written = import_csv(cfg, Path(args.file), args.module, overwrite=args.overwrite)
+    print(f"Imported {len(written)} terms from {args.file}")
+    return 0
+
+
+def options_export_sheet(sub) -> None:
+    s = sub.add_parser("export-sheet", help="export terms to a spreadsheet (Excel or CSV) to edit and import back")
+    s.add_argument("--module", action="append", help="the module to export (repeat for several; default: all)")
+    s.add_argument("-o", "--output", help="the file to write, .xlsx or .csv (default: <module>.xlsx)")
+    s.set_defaults(func=cmd_export_sheet)
+
+
+def cmd_export_sheet(args) -> int:
+    from ...changes.spreadsheet import export, save
+    from ...files.project import load_project
+
+    cfg = config_of(args)
+    modules = args.module or None
+    for m in modules or []:
+        cfg.module(m)  # an unknown module stops here, with its message
+    sheet = export(load_project(cfg), modules)
+    out = Path(args.output or f"{modules[0] if modules and len(modules) == 1 else cfg.prefix}.xlsx")
+    save(sheet, out, cfg)
+    print(f"Wrote {len(sheet.rows)} terms to {out}")
+    if out.suffix.lower() != ".csv":
+        print("Change cells or add rows, then run: termloom import-sheet " + out.as_posix())
+    return 0
+
+
+def options_import_sheet(sub) -> None:
+    s = sub.add_parser("import-sheet", help="import changed and new terms from a spreadsheet made by export-sheet")
+    s.add_argument("file", help="the .xlsx or .csv file")
+    s.add_argument("--module", help="the module of new terms, for a sheet without a 'module' column")
+    s.add_argument("--dry-run", action="store_true", help="only list what would change")
+    s.set_defaults(func=cmd_import_sheet)
+
+
+def cmd_import_sheet(args) -> int:
+    from ...changes.spreadsheet import SheetError, apply_import, plan_import, read_table
+    from ...files.project import load_project
+
+    cfg = config_of(args)
+    if args.module:
+        cfg.module(args.module)
+    try:
+        table = read_table(Path(args.file))
+    except (SheetError, UnicodeDecodeError) as exc:
+        print(f"Can't read {args.file}: {exc}", file=sys.stderr)
+        return 1
+    plan = plan_import(load_project(cfg), table, args.module)
+    for note in plan.notes:
+        print(f"Note: {note}")
+    if plan.problems:
+        print("Nothing was imported. Fix these rows and try again:", file=sys.stderr)
+        for p in plan.problems:
+            print(f"  - {p}", file=sys.stderr)
+        return 1
+    if not plan.changes:
+        print(f"No changes: the sheet's {plan.unchanged} terms are as they are in the files.")
+        return 0
+    for c in plan.changes:
+        print(f"  - {c.sentence}")
+    if args.dry_run:
+        print(f"Would {plan.message[len('Import a spreadsheet: '):]} (nothing written: --dry-run).")
+        return 0
+    apply_import(plan)
+    print(f"Done: {plan.message[len('Import a spreadsheet: '):]}. Run 'termloom validate', then commit the "
+          "changes on a branch and open a pull request, so they are reviewed as one change.")
+    return 0
+
+
+def options_new_from_pattern(sub) -> None:
+    s = sub.add_parser("new-from-pattern", help="create many similar terms or classes from a pattern (patterns/) and a spreadsheet")
+    s.add_argument("pattern", help="the pattern: its file name in patterns/, such as shipment-by-mode")
+    s.add_argument("rows", help="a .csv or .xlsx file: a column per field of the pattern (its id or title), a row per term or class")
+    s.add_argument("--module", help="the module to create them in (default: the pattern's module, else the first)")
+    s.add_argument("--dry-run", action="store_true", help="only list what would be created")
+    s.set_defaults(func=cmd_new_from_pattern)
+
+
+def cmd_new_from_pattern(args) -> int:
+    import yaml
+
+    from ...changes.spreadsheet import SheetError, read_table
+    from ...model import engine
+    from ...model.editor_data import settings as editor_settings
+    from ...model.editor_data import snapshot
+    from ...model.patterns import find_pattern, rows_of
+
+    cfg = config_of(args)
+    if args.module:
+        cfg.module(args.module)
+    path = find_pattern(cfg, args.pattern)
+    if path is None:
+        print(f"There is no pattern '{args.pattern}' in patterns/.", file=sys.stderr)
+        return 1
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (yaml.YAMLError, UnicodeDecodeError) as exc:
+        print(f"Can't read {path}: {exc}", file=sys.stderr)
+        return 1
+    try:
+        table = read_table(Path(args.rows))
+    except (SheetError, UnicodeDecodeError) as exc:
+        print(f"Can't read {args.rows}: {exc}", file=sys.stderr)
+        return 1
+    fields = (raw or {}).get("fields") or []
+    rows = rows_of(table, [f if isinstance(f, dict) else {"id": str(f)} for f in fields])
+    snap = snapshot(cfg)
+    plan = engine.module("patterns").call("patternPlan", {
+        "settings": editor_settings(cfg, "local"), "files": snap["files"], "raw": raw,
+        "path": path.relative_to(cfg.root).as_posix() if path.is_relative_to(cfg.root) else path.name,
+        "rows": rows, "module": args.module or ""})
+    if plan["problems"]:
+        print("The pattern can't be used:", file=sys.stderr)
+        for p in plan["problems"]:
+            print(f"  - {p}", file=sys.stderr)
+        return 1
+    bad = [i for i in plan["items"] if i["problems"]]
+    for i in plan["items"]:
+        mark = "x" if i["problems"] else "+"
+        print(f"  {mark} row {i['row'] + 1}: {i['label'] or '(no name)'}" + (f" ({i['id']})" if i["id"] else ""))
+        for p in i["problems"]:
+            print(f"      - {p}")
+        for n in i["notes"][:1] if not i["problems"] else []:
+            print(f"      ~ {n}")
+    if not plan["items"]:
+        print("The spreadsheet has no rows.", file=sys.stderr)
+        return 1
+    if bad:
+        print(f"Nothing was created: {len(bad)} of {len(plan['items'])} rows have problems. Fix them and try again.",
+              file=sys.stderr)
+        return 1
+    what = "classes" if plan["pattern"]["creates"] == "class" else "terms"
+    if args.dry_run:
+        print(f"Would create {len(plan['changes'])} {what} (nothing written: --dry-run).")
+        return 0
+    for c in plan["changes"]:
+        target = cfg.root / c["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(c["text"], encoding="utf-8")
+    print(f"Created {len(plan['changes'])} {what} from the pattern \"{plan['pattern']['title']}\". Run 'termloom "
+          "validate', then commit them on a branch and open a pull request.")
+    return 0
+
+
+def options_rename(sub) -> None:
+    s = sub.add_parser("rename", help="change the identifier (IRI) of a term, class, property or individual")
+    s.add_argument("old", help="what to rename: its identifier, prefix:name or IRI")
+    s.add_argument("new", help="the new identifier (or prefix:name in the same namespace)")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_rename)
+
+
+def cmd_rename(args) -> int:
+    from ...changes.rename import rename, write
+
+    cfg = config_of(args)
+    result = rename(cfg, args.old, args.new)
+    if result.problems:
+        for p in result.problems:
+            print(p, file=sys.stderr)
+        return 1
+    short = cfg.all_prefixes()
+
+    def curie(v: str) -> str:
+        hits = [f"{k}:{v[len(ns):]}" for k, ns in short.items() if k and v.startswith(ns) and v != ns]
+        return min(hits, key=len) if hits else v
+
+    print(f"{result.name}: {curie(result.old)} becomes {curie(result.new)}.")
+    for path in sorted(result.changes):
+        what = ("new file" if path in result.created else "the old identifier: deprecated, renamed" if path == result.home
+                else "now uses the new identifier")
+        print(f"  {path}  ({what})")
+    for k in result.kept:
+        print(f"  ! {k['path']} still uses the old identifier and can't be changed here", file=sys.stderr)
+    if args.dry_run:
+        print(f"Would change {len(result.changes)} files (nothing written: --dry-run).")
+        return 0
+    write(cfg, result)
+    print("Run 'termloom validate', then commit on a branch and open a pull request. The old identifier stays, "
+          "deprecated and replaced by the new one, so links and data that use it learn where it went.")
+    return 0
+
+
+def options_merge(sub) -> None:
+    s = sub.add_parser("merge", help="write all terms into one Turtle file, for tools like Protégé")
+    s.add_argument("-o", "--output", help="where to write it (default: dist/edit/<prefix>.ttl)")
+    s.add_argument("--module", action="append", help="only this module")
+    s.set_defaults(func=cmd_merge)
+
+
+def cmd_merge(args) -> int:
+    from ...changes.bundle import check_output, merge
+
+    cfg = config_of(args)
+    out = Path(args.output) if args.output else cfg.root / "dist" / "edit" / f"{cfg.prefix}.ttl"
+    check_output(cfg, out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(merge(cfg, args.module), encoding="utf-8")
+    print(f"Wrote {out}")
+    print("Open it in your ontology tool, save it as Turtle, then run: termloom split " + str(out)
+          + (" --module " + " --module ".join(args.module) if args.module else ""))
+    return 0
+
+
+def options_split(sub) -> None:
+    s = sub.add_parser("split", help="put an edited merged file back into the term files")
+    s.add_argument("file", help="Turtle (.ttl), RDF/XML (.owl, .rdf), N-Triples (.nt) or JSON-LD (.jsonld)")
+    s.add_argument("--module", action="append", help="a module the file was merged from")
+    s.add_argument("--allow-delete", action="store_true", help="delete files whose terms were removed")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_split)
+
+
+def cmd_split(args) -> int:
+    from ...changes.bundle import read_edited, split
+
+    cfg = config_of(args)
+    r = split(cfg, read_edited(Path(args.file)), args.module, args.allow_delete, args.dry_run)
+    def rel(p):
+        return p.relative_to(cfg.root).as_posix()
+
+    if r.problems:
+        print("Nothing was changed, because:")
+        for p in r.problems:
+            print(f"  - {p}")
+        return 1
+    dry = args.dry_run
+    for p in r.changed:
+        print(f"{'Would change' if dry else 'Changed'}: {rel(p)}")
+    for p in r.added:
+        print(f"{'Would add' if dry else 'Added'}: {rel(p)}")
+    for p in r.removed:
+        if args.allow_delete:
+            print(f"{'Would delete' if dry else 'Deleted'}: {rel(p)}")
+        else:
+            print(f"Kept (its terms are no longer in the file; use --allow-delete to delete it): {rel(p)}")
+    for what in r.ignored:
+        print(f"Ignored {what} (added by the editing tool; not part of the vocabulary files)")
+    if not (r.changed or r.added or (r.removed and args.allow_delete)):
+        print("No changes.")
+    elif not args.dry_run:
+        print("Next: termloom validate, then commit the changes and open a pull request.")
+    return 0
+
+
+def options_external(sub) -> None:
+    s = sub.add_parser("external", help="use another ontology or vocabulary read-only (schema.org, PROV, ...)")
+    s.add_argument("action", choices=["add", "remove", "list"])
+    s.add_argument("name", nargs="?", help="a known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or "
+                                           "web address (then give --prefix and --namespace); for remove: its prefix")
+    s.add_argument("--prefix", help="its short name, such as gist")
+    s.add_argument("--namespace", help="the start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/")
+    s.add_argument("--title", help="its name, shown in the editor")
+    s.add_argument("--source", help="download from here instead (for a known ontology)")
+    s.set_defaults(func=cmd_external)
+
+
+def cmd_external(args) -> int:
+    from ...files import external
+
+    cfg = config_of(args)
+    if args.action == "list":
+        if not cfg.external:
+            print("No external ontologies. Add one with: termloom external add schema "
+                  f"(known: {', '.join(external.PRESETS)})")
+        for e in cfg.external:
+            print(f"{e.prefix:<10} {e.title}  <{e.namespace}>  {e.file}")
+        return 0
+    if not args.name:
+        print("Name the ontology, for example: termloom external add schema", file=sys.stderr)
+        return 2
+    if args.action == "remove":
+        external.remove(cfg, args.name)
+        print(f"Removed {args.name}.")
+        return 0
+    try:
+        entry, n = external.add(cfg, args.name, source=args.source or "", prefix=args.prefix or "",
+                                namespace=args.namespace or "", title=args.title or "")
+    except external.ExternalError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    print(f"Added {entry.title} as '{entry.prefix}': {n} classes, properties and terms in {entry.file}.")
+    print("The editor now offers them, and the website shows their names. Commit the file and ontology.yaml.")
+    return 0
+
+
+def options_data(sub) -> None:
+    s = sub.add_parser("data", help="pin the binding manifests of the data sources that use the vocabulary "
+                       "(data in ontology.yaml; a dbt project's manifest.json is read as one), and say what changed")
+    s.add_argument("action", choices=["pull", "list"])
+    s.add_argument("name", nargs="?", help="for pull: only this source (default: all)")
+    s.set_defaults(func=cmd_data)
+
+
+def cmd_data(args) -> int:
+    from rdflib import URIRef
+
+    from ...files.project import load_project
+    from ...model import data
+
+    cfg = config_of(args)
+    if args.action == "list":
+        if not cfg.data:
+            print("No data sources. List them under 'data' in ontology.yaml; see 'Data that uses the vocabulary' "
+                  "in the documentation.")
+        for source, manifest, problem in data.pinned(cfg):
+            if manifest is None:
+                state = problem or "not pulled yet: run 'termloom data pull " + source.name + "'"
+            else:
+                used = data.by_entity(manifest)
+                tables = manifest.get("tables") or []
+                state = (f"{data.label(manifest)}: {len(tables)} tables, "
+                         f"{sum(len(t.get('columns') or []) for t in tables)} columns, {len(used)} entities used")
+            print(f"{source.name:<20} {state}")
+        return 0
+    from ...model.dbt import Vocabulary
+
+    project = load_project(cfg)
+    try:
+        pulled = data.pull(cfg, args.name or "", lambda iri: project.describe(URIRef(iri)),
+                           Vocabulary.of(project, cfg))
+    except data.DataError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    for p in pulled:
+        where = cfg.rel(p.path)
+        for note in p.notes:
+            print(f"{p.source.name}: {note}", file=sys.stderr)
+        if p.unchanged:
+            print(f"{p.source.name}: {p.new}, unchanged.")
+            continue
+        moved = f"{p.old} → {p.new}" if p.old is not None and p.old != p.new else p.new
+        print(f"{p.source.name}: {moved}, pinned in {where}.")
+        for line in p.changes:
+            print(f"  {line}")
+    if any(not p.unchanged for p in pulled):
+        print("Run 'termloom validate' to see whether a change of the vocabulary affects it, and commit the files.")
+    return 0

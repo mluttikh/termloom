@@ -14,7 +14,7 @@ ROOT = Path(__file__).parents[1]
 def test_every_rule_validate_can_report_is_described():
     import json
 
-    source = "".join((ROOT / "src/termloom" / f).read_text() for f in ("services/validate.py", "model/pipeline.py", "apps/cli.py"))
+    source = "".join((ROOT / "src/termloom" / f).read_text() for f in ("services/validate.py", "model/pipeline.py", "apps/commands/checks.py"))
     python = set(re.findall(r'(?:add\(\s*(?:"(?:error|warning|info)"|severity),\s*|Issue\([A-Z_ ]+(?:if[^,]+)?,\s*)"([a-z-]+)"', source))
     checks = (ROOT / "src/termloom/editor/checks.js").read_text()
     engine = set(re.findall(r'(?:add\((?:ERROR|WARNING|INFO), |rule: )"([a-z-]+)"', checks))

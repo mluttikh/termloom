@@ -215,6 +215,10 @@ layer, move what both need down, or pass it in as an argument. A file name is us
 the code name a module by its file alone: `site.py` is `publishing/site.py`. The editor's JavaScript is in `editor/`, the
 website's templates and a new project's files in `templates/`.
 
+Each command of `termloom` has two functions next to each other in `apps/commands/`, in the file of its subject:
+`options_validate` adds its options and help, and `cmd_validate` does it. `COMMANDS` in `cli.py` lists them in the order of
+`termloom --help`. After changing a command's options, run `python scripts/docs.py`.
+
 ### One engine
 
 The checks of terms, classes, properties and individuals, and what a module needs for its next stage,

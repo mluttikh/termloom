@@ -88,7 +88,7 @@ def _arguments(parser: argparse.ArgumentParser) -> list[str]:
 
 def commands() -> str:
     parser = build_parser()
-    out = [header("the command-line parser in src/termloom/apps/cli.py"), "# Commands", "",
+    out = [header("the commands in src/termloom/apps/commands/"), "# Commands", "",
            "Every command, with its options. Run `termloom <command> --help` for the same text in a terminal.", "",
            "## Global options", "", "These go before the command, as in `termloom -C ../vocabulary validate`.", "",
            "| Option | Meaning |", "| --- | --- |", *_arguments(parser), ""]

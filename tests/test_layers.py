@@ -13,13 +13,15 @@ LAYERS = ["files", "model", "adapters", "changes", "services", "publishing", "ap
 
 
 def imports(source: str, layer: str) -> set[str]:
-    """The layers that a module in `layer` imports from, also inside functions."""
+    """The layers that a module in `layer` (a folder, such as "files" or "apps/commands") imports from, also inside
+    functions."""
+    package = ["termloom", *layer.split("/")]
     found = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
             paths = [a.name.split(".") for a in node.names]
         elif isinstance(node, ast.ImportFrom):
-            base = {0: [], 1: ["termloom", layer], 2: ["termloom"]}[node.level] + (node.module.split(".") if node.module else [])
+            base = (package[:len(package) - node.level + 1] if node.level else []) + (node.module.split(".") if node.module else [])
             paths = [[*base, a.name] for a in node.names]
         else:
             continue
@@ -28,19 +30,21 @@ def imports(source: str, layer: str) -> set[str]:
 
 
 def upward(source: str, layer: str) -> set[str]:
-    return {other for other in imports(source, layer) if LAYERS.index(other) > LAYERS.index(layer)}
+    return {other for other in imports(source, layer) if LAYERS.index(other) > LAYERS.index(layer.split("/")[0])}
 
 
 def test_every_module_is_in_a_layer():
     assert [p.name for p in PACKAGE.glob("*.py")] == ["__init__.py"], "put a new module in the folder of its layer"
-    assert sorted(p.parent.name for p in PACKAGE.glob("*/__init__.py")) == sorted(LAYERS)
+    folders = {p.parent.relative_to(PACKAGE).as_posix() for p in PACKAGE.glob("*/**/*.py")}
+    assert folders == {*LAYERS, "apps/commands"}
+    assert all((PACKAGE / f / "__init__.py").is_file() for f in folders)
     names = [p.name for p in PACKAGE.glob("*/*.py") if p.name != "__init__.py"]
     assert len(names) == len(set(names)), "the docs and comments name a module by its file alone, so a name is used once"
 
 
 def test_imports_only_point_down():
-    found = {f"{p.parent.name}/{p.name} -> {other}" for p in PACKAGE.glob("*/*.py")
-             for other in upward(p.read_text(encoding="utf-8"), p.parent.name)}
+    found = {f"{p.relative_to(PACKAGE).as_posix()} -> {other}" for p in PACKAGE.glob("*/**/*.py")
+             for other in upward(p.read_text(encoding="utf-8"), p.parent.relative_to(PACKAGE).as_posix())}
     assert not found, "imports from a higher layer; see the top of this file"
 
 
@@ -50,6 +54,7 @@ def test_every_way_to_write_an_import_counts():
                  "from termloom import publishing", "def f():\n    from ..publishing.site import SiteBuilder"):
         assert upward(line, "files") == {"publishing"}, line
         assert not upward(line, "publishing") and not upward(line, "apps"), line
+    assert imports("from ...files.config import Config\nfrom ..editing import Server\nfrom . import config_of", "apps/commands") == {"files", "apps"}
     assert not imports("from pathlib import site\nimport site\nfrom .. import __version__", "apps")
 
 
