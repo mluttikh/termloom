@@ -24,6 +24,7 @@ when they do.
 - *What this change does*, on the pull request and in the Review room, says that Pallet and Container may overlap when only the
   rule that they never overlap is removed.
 - You can't approve a proposal in the Review room when one of its files can't be read. It showed the terms in it as removed.
+- `termloom import-csv` says so when the file doesn't exist, or isn't a CSV file in UTF-8, instead of showing a Python error.
 
 ### Changed
 

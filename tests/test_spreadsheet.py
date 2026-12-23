@@ -180,6 +180,17 @@ def test_a_spreadsheet_that_isnt_there_is_said_plainly(config, capsys):
     assert "Can't read" in capsys.readouterr().err
 
 
+def test_import_csv_says_when_it_cannot_read_the_file(project_dir, capsys):
+    excel, old = project_dir / "terms.xlsx", project_dir / "old.csv"
+    excel.write_bytes(b"PK\x03\x04\x14\x00\x08\x08\xff\xfe\x00")
+    old.write_bytes("label,definition\nCafé,A place\n".encode("cp1252"))
+    for file, why in ((project_dir / "nope.csv", "there is no such file."), (project_dir, "."), (excel, "it isn't a CSV file in UTF-8."),
+                      (old, "In Excel, save it as 'CSV UTF-8'.")):
+        assert main(["-C", str(project_dir), "import-csv", str(file)]) == 2
+        err = capsys.readouterr().err
+        assert err.startswith(f"Error: Can't read {file}: ") and why in err and err.count("\n") == 1
+
+
 def test_excel_files_saved_by_excel_are_read():
     """Excel writes shared strings, numbers and skips empty cells; the reader copes."""
     sheet = ('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'

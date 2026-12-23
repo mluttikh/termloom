@@ -190,8 +190,15 @@ def _split(value: str | None) -> list[str]:
 def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -> list[ConceptSpec]:
     from .spreadsheet import plain_cell
 
-    with csv_path.open(newline="", encoding="utf-8-sig") as fh:
-        rows = list(csv.DictReader(fh))
+    try:
+        with csv_path.open(newline="", encoding="utf-8-sig") as fh:
+            rows = list(csv.DictReader(fh))
+    except FileNotFoundError:
+        raise AuthoringError(f"Can't read {csv_path}: there is no such file.") from None
+    except OSError as exc:  # a folder, or a file you may not read
+        raise AuthoringError(f"Can't read {csv_path}: {exc.strerror}.") from None
+    except (UnicodeDecodeError, csv.Error):
+        raise AuthoringError(f"Can't read {csv_path}: it isn't a CSV file in UTF-8. In Excel, save it as 'CSV UTF-8'.") from None
     specs = []
     for n, raw in enumerate(rows, start=2):
         row = {(k or "").strip().lower(): plain_cell((v or "").strip()) for k, v in raw.items()}
