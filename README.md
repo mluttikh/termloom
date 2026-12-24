@@ -27,9 +27,11 @@ uv tool install termloom
 
 termloom init my-vocabulary --title "My Vocabulary" --base-iri https://data.example.com/def/ --prefix ex
 cd my-vocabulary
+termloom check
+termloom serve                       # the website, still empty: Ctrl+C stops it
 termloom add-module products --title "Products" --steward @your-github-name
 termloom add --module products --label "Bundle" --definition "A product sold as a set of other products."
-termloom validate && termloom serve
+termloom edit                        # or write terms in the browser
 ```
 
 Push the folder to GitHub and run `termloom setup-github`; the workflows do the rest.

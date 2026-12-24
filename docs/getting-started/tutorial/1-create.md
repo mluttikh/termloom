@@ -1,12 +1,20 @@
 # 1. Create a vocabulary
 
 In this tutorial you build a small vocabulary for a coffee roastery, put it on GitHub, and handle the
-first feedback. You need termloom [installed](../install.md) and about half an hour.
+first feedback. It takes about half an hour.
 
 !!! note "Tested"
 
     The commands of parts 1 and 2 run in termloom's own tests on every change, so they work as
     written.
+
+## Install termloom
+
+```bash
+uv tool install termloom
+```
+
+There are [other ways to install it](../install.md), such as with pip.
 
 ## Create the project
 
@@ -31,6 +39,25 @@ termloom creates a folder with everything a project needs:
 The **base IRI** is the start of every term's identifier: the term `green-bean` becomes
 `https://data.example.com/def/green-bean`. Choose it once; changing it later changes every identifier.
 The **prefix** is its short name in files and messages: `rst:green-bean`.
+
+## See that it works
+
+<!-- test -->
+```bash
+termloom check
+```
+
+```bash
+termloom serve
+```
+
+`check` finds no problems, as there is nothing in it yet. `serve` builds the website and opens it in your
+browser: an empty one, that the next steps fill. Press Ctrl+C in the terminal to stop it.
+
+!!! note "Do you also describe data?"
+
+    [varda](https://mluttikh.github.io/varda/getting-started/), for data marts, starts with the same commands:
+    `varda init`, `varda check` and `varda serve`. Its tables link to the terms you make here.
 
 ## Add a module
 

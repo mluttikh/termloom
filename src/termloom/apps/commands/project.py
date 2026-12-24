@@ -37,7 +37,9 @@ def cmd_init(args) -> int:
         host=args.host,
     )
     print(f"Created {len(written)} files in {target}")
-    print("Next: termloom add-module <id> --title \"...\"  then  termloom add --module <id> --label \"...\"")
+    into = "" if target == Path.cwd() else f"cd {args.directory}, then "
+    print(f"Next: {into}termloom check, and termloom serve to see the website.")
+    print("Then: termloom add-module <id> --title \"...\", and termloom edit to write terms in the browser.")
     print("On GitHub: push the folder, then run 'termloom setup-github' (labels and Pages).")
     return 0
 
