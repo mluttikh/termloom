@@ -165,7 +165,7 @@ export function openNewItem(moduleId, kind, opts) {
 export function renderItemForm() {
   if (editor) editor.howMany = null; // made again by howManyField for a relationship
   const { form } = editor;
-  renderInspector(form.isNew ? null : form.iri, editor.file.path);
+  renderInspector(form.isNew ? null : form.iri, editor.file.path, { form: true });
   const lang = S.defaultLanguage;
   const ro = editor.readOnly;
   const isClass = form.kind === "class";
@@ -189,15 +189,11 @@ export function renderItemForm() {
   const idInput = h("input", { class: "ed-input", value: editor.id, disabled: ro || !form.isNew, name: "id",
     oninput: (e) => { editor.id = e.target.value.trim(); editor.idTouched = true; markDirty(); } });
 
-  const source = h("pre", { class: "ed-source" });
-  const sourceBox = h("details", { class: "ed-section", ontoggle: updateFormState },
+  const detailsBox = h("details", { class: "ed-section" },
     h("summary", {}, h("strong", {}, "Technical details")),
     h("div", { class: "ed-grid2", style: "margin-top:12px" },
       field("Identifier", form.isNew ? `Part of the ${what(form.kind)}'s web address; can't be changed later.` : `Part of the ${what(form.kind)}'s web address.`, idInput, "id"),
-      field("File", "", h("input", { class: "ed-input", value: editor.file.path || "(new file)", disabled: true }))),
-    h("span", { class: "ed-hint", style: "margin-top:10px" }, "The file as it will be saved (Turtle):"), source);
-  editor.source = source;
-  editor.sourceBox = sourceBox;
+      field("File", "", h("input", { class: "ed-input", value: editor.file.path || "(new file)", disabled: true }))));
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   editor.problemsEl = problems;
   const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: (e) => { slowWay(e, "save"); saveThen(saveItem); } }, form.isNew ? `Add ${what(form.kind)}` : "Save");
@@ -332,7 +328,7 @@ export function renderItemForm() {
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
     liveSummary(),
-    ...sections, sourceBox, effectsBox(), problems,
+    ...sections, detailsBox, effectsBox(), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, saveItem),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),

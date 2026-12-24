@@ -13,7 +13,7 @@ const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
 /** Names of one kind in one language, by first word: unambiguous names only (one entity each). */
 function names(V, O, kind, lang) {
   const memo = (V._mentions ||= { version: -1 });
-  if (memo.version !== V.version) { memo.version = V.version; memo.byKind = {}; }
+  if (memo.version !== V.version && memo.version !== V.trying) { memo.version = V.version; memo.byKind = {}; }
   const key = `${kind} ${lang}`;
   if (memo.byKind[key]) return memo.byKind[key];
   const phrases = new Map(); // phrase -> iri, or null when two have it

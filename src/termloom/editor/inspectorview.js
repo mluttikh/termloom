@@ -6,6 +6,7 @@ import { changed as changedWords, FIELDS } from "./fields.js";
 import { pageCtx, pageHash, readLink } from "./nav.js";
 import { entity, historyHtml, pageHtml, statusBadge } from "./page.js";
 import { kindLine } from "./parts.js";
+import { essentials } from "./prefs.js";
 import { changesNow, officially, versionState } from "./saving.js";
 import { B, changed, editor, feedback, moduleOf, moduleTitle, O, S, V } from "./state.js";
 import { $, day, h, plainError, sameJson } from "./ui.js";
@@ -27,17 +28,22 @@ async function loadHistory(path, list) {
 
 export const INSPECTOR_KEY = "termloom.editor.inspector";
 let inspectorTab = "checks";
+let formTab = "page"; // on a form, which has two tabs more: its page and its file, as they will be
+let pageScroll = 0; // how far down its page was
+let preview = null; // on one of those: { key, tab, el, html, scroll }, filled by the form as you type (formview.js)
 let proposalsCache = null; // { at, list }: the open proposals with their files, read at most every 5 minutes
 
 /** A window too narrow for the panel beside the item: it is below it (editor.css, the same width). */
 export const panelBelow = () => window.matchMedia("(max-width: 1099px)").matches;
 
 /** Beside a term, class or individual: what is about it rather than part of it (its checks,
- * open feedback, proposals and history), so the page holds only the item. Closed, it is a narrow strip that
+ * open feedback, proposals and history), so the page holds only the item. Beside its form (`form`), also a new one's
+ * (`v` null), first the page and the file as saving would make them. Closed, it is a narrow strip that
  * opens it again; open or closed is kept in this browser. Elsewhere it isn't shown. */
-export function renderInspector(v, path) {
+export function renderInspector(v, path, { form = false } = {}) {
   const box = $("#ed-inspector");
-  const show = !!v;
+  const show = !!v || form;
+  if (previewTab() === "page") pageScroll = box.scrollTop;
   const was = !box.hidden;
   box.hidden = !show;
   document.body.classList.toggle("ed-has-inspector", show);
@@ -48,27 +54,81 @@ export function renderInspector(v, path) {
   document.body.classList.toggle("ed-inspector-closed", closed);
   const toggle = (open) => {
     try { if (open) localStorage.removeItem(INSPECTOR_KEY); else localStorage.setItem(INSPECTOR_KEY, "closed"); } catch { /* private mode */ }
-    renderInspector(v, path);
+    renderInspector(v, path, { form });
     box.querySelector("button")?.focus();
   };
+  document.body.classList.toggle("ed-previewing", form && !closed);
   if (closed) {
-    box.replaceChildren(h("button", { type: "button", class: "ed-insp-open", "aria-expanded": "false", onclick: () => toggle(true) }, "Checks, feedback and history"));
+    box.replaceChildren(h("button", { type: "button", class: "ed-insp-open", "aria-expanded": "false", onclick: () => toggle(true) }, !form ? "Checks, feedback and history" : v ? "Page, checks, feedback and history" : "Page"));
+    if (form) editor.drawLive?.(); // "In short" is on the form again
     return;
   }
   const open = (feedback && feedback.get(v)) || [];
-  const tabs = [["checks", "Checks"], ["feedback", open.length ? `Feedback (${open.length})` : "Feedback"],
-    B && B.proposals ? ["proposals", "Proposals"] : null, B && B.history && path ? ["history", "History"] : null].filter(Boolean);
-  if (!tabs.some(([k]) => k === inspectorTab)) inspectorTab = "checks";
+  const tabs = [...(form ? [["page", "Page"], !essentials() || formTab === "file" ? ["file", "File"] : null] : []),
+    ...(v ? [["checks", "Checks"], ["feedback", open.length ? `Feedback (${open.length})` : "Feedback"],
+      B && B.proposals ? ["proposals", "Proposals"] : null, B && B.history && path ? ["history", "History"] : null] : [])].filter(Boolean);
+  const chosen = form ? formTab : inspectorTab;
+  const tab = tabs.some(([k]) => k === chosen) ? chosen : tabs[0][0];
+  const choose = (k) => { if (form) formTab = k; else inspectorTab = k; renderInspector(v, path, { form }); };
   const panel = h("div", { class: "ed-insp-body" });
   box.replaceChildren(h("div", { class: "ed-insp-head" },
-    h("div", { class: "ed-tabs", role: "group", "aria-label": "Show" }, tabs.map(([k, label]) => h("button", { type: "button", class: k === inspectorTab ? "on" : "",
-      "aria-pressed": String(k === inspectorTab), onclick: () => { inspectorTab = k; renderInspector(v, path); } }, label))),
+    h("div", { class: "ed-tabs", role: "group", "aria-label": "Show" }, tabs.map(([k, label]) => h("button", { type: "button", class: k === tab ? "on" : "",
+      "aria-pressed": String(k === tab), onclick: () => choose(k) }, label))),
     h("button", { type: "button", class: "ed-btn link small", "aria-expanded": "true", title: "Hide this panel", onclick: () => toggle(false) }, "Hide")), panel);
-  if (inspectorTab === "checks") inspectChecks(panel, v);
-  else if (inspectorTab === "feedback") panel.replaceChildren(...(open.length ? feedbackList(open)
+  if (tab === "page" || tab === "file") renderPreview(panel, tab, v || path || "new");
+  else if (tab === "checks") inspectChecks(panel, v);
+  else if (tab === "feedback") panel.replaceChildren(...(open.length ? feedbackList(open)
     : [h("p", {}, "No open feedback."), h("p", { class: "muted small" }, "What people ask or suggest about it on the website shows here.")]));
-  else if (inspectorTab === "proposals") inspectProposals(panel, path);
+  else if (tab === "proposals") inspectProposals(panel, path);
   else { panel.replaceChildren(h("p", { class: "muted small" }, "Loading…")); loadHistory(path, panel); }
+  if (form) editor.drawLive?.(); // the page or the file, and "In short" on the form when neither says it
+}
+
+// -- the page and the file, beside the form ----------------------------------------------------------
+
+/** The place for the page or the file. The form fills it (drawLive); the page of the same item is where it was. */
+function renderPreview(panel, tab, key) {
+  if (preview?.key !== key) pageScroll = 0;
+  const el = tab === "page" ? h("div", { class: "ed-page ed-peek-page", role: "region", "aria-label": "The page, as you've filled it in" })
+    : h("div", { class: "ed-file", role: "region", "aria-label": "The file, as it will be saved" });
+  preview = { key, tab, el, html: "", scroll: tab === "page" ? pageScroll : 0 };
+  panel.replaceChildren(el);
+}
+
+/** Which of the two the panel shows now: "page", "file", or "" (another tab, a look at another term, closed). */
+export const previewTab = () => (preview?.el.isConnected ? preview.tab : "");
+
+/** The website's page of the form as it is now (page.js), or `words` when there is none yet. */
+export function showPage(html, words = "") {
+  if (html && html === preview.html) return; // what is folded open, selected or being clicked stays
+  const { el } = preview;
+  const name = (x) => x.querySelector("summary")?.textContent;
+  const open = new Set([...el.querySelectorAll("details[open]")].map(name));
+  preview.html = html;
+  if (html) el.innerHTML = html;
+  else el.replaceChildren(h("p", { class: "muted" }, words));
+  for (const x of el.querySelectorAll("details")) if (open.has(name(x))) x.open = true;
+  el.querySelectorAll("button.copy").forEach((x) => x.remove()); // to copy, open the page itself
+  if (html && preview.scroll) { $("#ed-inspector").scrollTop = preview.scroll; preview.scroll = 0; }
+}
+
+/** The file of the form as saving would write it (`changes`: formview.js), and which other files change with it. */
+export function showFile(changes, wrong) {
+  const { el } = preview;
+  if (!changes) return el.replaceChildren(h("p", { class: "muted" }, `The file can't be made. ${wrong}`));
+  const { own, others } = changes;
+  if (preview.html === (preview.html = JSON.stringify(changes))) return;
+  el.replaceChildren(h("p", { class: "ed-hint" }, h("code", {}, own.path), " as it will be saved. To change what the form can't, edit the file itself."),
+    h("pre", { class: "ed-source", tabindex: "0" }, own.text),
+    others.length ? h("p", { class: "ed-hint" }, "Saving also changes ", others.flatMap((c, i) => [i ? ", " : "", h("code", {}, c.path), c.text === null ? " (it goes away)" : ""]), ".") : "");
+}
+
+/** Opens the panel beside the form at one of its tabs: the page or the file (from the palette), the proposals. */
+export function openTab(tab) {
+  formTab = tab;
+  try { localStorage.removeItem(INSPECTOR_KEY); } catch { /* private mode */ }
+  renderInspector(editor.form.isNew ? null : editor.form.iri, editor.file.path, { form: true });
+  if (panelBelow()) $("#ed-inspector").scrollIntoView({ block: "nearest" });
 }
 
 const SEVERITY_WORD = { error: "Error", warning: "Warning", info: "Suggestion" };
@@ -135,7 +195,7 @@ export function termHead(form, name, moduleTitle, view) {
     proposalsTouching(editor.file.path).then((list) => {
       if (!list.length || !pending.isConnected) return;
       pending.replaceChildren(h("button", { type: "button", class: "ed-btn small", title: list.map((p) => `#${p.number} ${p.title}`).join("\n"),
-        onclick: () => { inspectorTab = "proposals"; try { localStorage.removeItem(INSPECTOR_KEY); } catch { /* private mode */ } renderInspector(form.iri, editor.file.path); if (panelBelow()) $("#ed-inspector").scrollIntoView({ block: "nearest" }); } },
+        onclick: () => openTab("proposals") },
       `Pending changes (${list.length})`));
     }).catch(() => {});
   }
@@ -287,7 +347,7 @@ export function peek(list, at) {
   const page = h("div", { class: "ed-page ed-peek-page" });
   page.innerHTML = pageHtml(d, { ...pageCtx(), history: null, file: d.path, source: "" });
   page.querySelectorAll("details.expert, .feedback, .fb-panel").forEach((x) => x.remove());
-  const back = () => { renderInspector(iri, path); $(".ed-form a[href]")?.focus?.(); };
+  const back = () => { renderInspector(iri, path, { form: true }); $(".ed-form a[href]")?.focus?.(); };
   const nav = (step, label) => h("button", { type: "button", class: "ed-btn small", disabled: !list[at + step], "aria-label": label, onclick: () => peek(list, at + step) }, step < 0 ? "‹" : "›");
   box.replaceChildren(h("div", { class: "ed-peek-head", role: "group", "aria-label": `A look at ${V.label(v)}` },
     h("button", { type: "button", class: "ed-btn link small", onclick: back }, "‹ Back"),

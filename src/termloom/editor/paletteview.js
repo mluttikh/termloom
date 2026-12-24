@@ -5,7 +5,7 @@ import { askDelete, askDeprecate, askMerge, askMoveBranch, askRename, askReplace
 import { currentRows } from "./checking.js";
 import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
-import { updateFormState } from "./formview.js";
+import { openTab } from "./inspectorview.js";
 import { newModuleDialog } from "./moduleview.js";
 import { facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl } from "./nav.js";
 import { closeButton, dialog } from "./parts.js";
@@ -43,7 +43,7 @@ function actions() {
   }
   if (term) { // in its form, or read: then the form opens first (as More actions does)
     const inIt = form ? (run) => run : (run) => inForm(term.iri, run);
-    if (form) add("Show the Turtle of this term", showSource, "", true, { also: "source rdf ttl code file", rare: true });
+    if (form) add("Show the file of this term, in Turtle", () => openTab("file"), "", true, { also: "source rdf ttl code technical", rare: true });
     add("Add a narrower term", () => quickAdd({ module: term.module, broader: [term.iri] }), "", canWrite, { also: "child sub-term below under" });
     add("Merge this term into another…", inIt(askMerge), "", canWrite, { also: "duplicate combine same", rare: true });
     add("Deprecate this term…", inIt(askDeprecate), "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(term.iri)?.status), { also: "retire obsolete outdated replace replaced", rare: true });
@@ -52,7 +52,8 @@ function actions() {
     add("Delete this term…", inIt(askDelete), "", canWrite, { also: "remove erase", rare: true });
     add("View this term on the website", () => window.open(termUrl(V.terms.get(term.iri)?.id || ""), "_blank", "noopener"), "", true, { also: "published page open", rare: true });
   }
-  if (item && !item.isNew) add(`Show the Turtle of this ${what(O.items.get(item.iri)?.kind)}`, showSource, "", true, { also: "source rdf ttl code file", rare: true });
+  if (item) add(`Show the file of this ${what(item.kind)}, in Turtle`, () => openTab("file"), "", true, { also: "source rdf ttl code technical", rare: true });
+  if (form || item) add("Show the page beside the form", () => openTab("page"), "", true, { also: "preview website look live", rare: true });
   const title = moduleTitle(module);
   add(`New term in ${title}`, () => quickAdd({ module }), "N", canWrite, { also: "add create concept" });
   add(`New term in ${title}, with every field`, () => go(`new=${module}`), "", canWrite, { also: "add create concept full form", rare: true });
@@ -118,14 +119,6 @@ function toField(iri, key) {
   };
   if (editor && editor.form && editor.form.iri === iri) return focus();
   inForm(iri, focus)();
-}
-
-function showSource() {
-  const box = editor && editor.sourceBox;
-  if (!box) return;
-  box.open = true;
-  updateFormState();
-  box.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
 function showShortcuts() {

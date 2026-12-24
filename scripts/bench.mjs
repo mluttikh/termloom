@@ -106,6 +106,14 @@ export function measure([terms, classes, properties]) {
     V.setFile(path, saved.replace('"Class 42"', `"Class 42 ${i}"`));
     try { summaryHtml(entity(V, O, ONS + "C42"), ctx); } finally { V.setFile(path, saved); }
   });
+  // The page and the file beside a term's form, while typing (formview.js refreshLive): what saving would write, put in
+  // the model, the whole page drawn, everything as it was. As in the editor, the assistant ran before.
+  const saved42 = { path: tpath, triples: V.files.get(tpath).triples, prefixes: V.files.get(tpath).prefixes };
+  const live = V.toForm(SETTINGS.baseIri + "t42", saved42.triples, "m");
+  out.livePage = ms((i) => {
+    live.labels.en = `term forty-two ${i}`;
+    V.asIf(V.saveChanges(live, { id: "t42", file: saved42 }), () => pageHtml(entity(V, O, SETTINGS.baseIri + "t42"), ctx));
+  });
   out.assist = ms((i) => definitionHelp(V, O, { key: SETTINGS.baseIri + "t42", kind: "term", label: "term 42",
     definition: `A term number 12 that ${i}`, parents: V.terms.get(SETTINGS.baseIri + "t42").broader }));
   // The near-duplicate guard: its index of every name (once per version of the files), then while a new
