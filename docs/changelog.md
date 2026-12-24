@@ -13,6 +13,10 @@ when they do.
   older manifest works as before. varda writes it when `varda.yaml` has a `site`. See
   [Link to the data's own website](guides/engineers/data.md#link-to-the-datas-own-website).
 - AI assistants get a table's title, owner and page from `list_tables` and `get_table`.
+- **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
+  default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With
+  `advisory`, the check says who should approve and never fails. See
+  [Choose how strict the check is](guides/stewards/approval.md#choose-how-strict-the-check-is).
 
 ### Changed
 
