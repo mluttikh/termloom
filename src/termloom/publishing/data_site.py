@@ -138,6 +138,13 @@ class DataSite:
         return b"".join(json.dumps([s.source.name, s.source.title, s.source.publish, s.manifest], sort_keys=True).encode()
                         for s in self.sources)
 
+    def switch(self, root: str) -> dict:
+        """Where "Data" in the top bar goes: the data's own website when there is one source and it has one,
+        else the page that lists the sources."""
+        away = self.sources[0].site if len(self.sources) == 1 else ""
+        return {"href": away or f"{root}data/index.html", "away": bool(away),
+                "title": self.sources[0].title if away else "The data that uses this vocabulary"}
+
     # -- on an entity's page -----------------------------------------------------------------------------------
     def related(self, iri: str) -> list[tuple[str, str]]:
         """The entities whose uses an entity's page shows too, with how they relate: a term's classes (the classes

@@ -13,7 +13,7 @@
   root.classList.add("js");
   for (var i = 0; i < document.styleSheets.length; i++) {
     var sheet = document.styleSheets[i], rules;
-    try { rules = sheet.cssRules; } catch (e) { locked = locked || /(tokens|style|editor)\.css/.test(sheet.href); continue; }
+    try { rules = sheet.cssRules; } catch (e) { locked = locked || /(tokens|style|site|editor)\.css/.test(sheet.href); continue; }
     for (var j = 0; j < rules.length; j++) {
       var m = rules[j].media;
       if (m && /prefers-color-scheme:\s*dark/.test(m.mediaText)) dark.push([m, m.mediaText]);

@@ -156,6 +156,11 @@ set `site` in `varda.yaml` to the address where you publish the output of `varda
 website, such as many dbt projects, keeps its table pages here, and so does a table that has no page
 on the source's website.
 
+The top bar has a switch between *Vocabulary* and *Data*. With one source that has a website, *Data*
+goes straight there, and the list of sources is under *Explore*. varda's website has the same switch and
+the same frame, so the two read as one. With more sources, or without such a website, *Data* goes to
+the list.
+
 A join bound to a relationship is explained on both sides, in the same words: "Many-to-one: exactly
 one Shipper per Shipment; any number of Shipments per Shipper". The
 [digest](../../reference/ontology-digest.md#relationship) carries them, so the data's website can

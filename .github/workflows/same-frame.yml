@@ -1,0 +1,31 @@
+name: Same frame
+
+# The two example websites, the vocabulary's and the data's, are made by two tools and should look like one. Once a
+# week this opens a term and its table in a browser and compares what is around them (scripts/same_frame.py). It isn't
+# part of CI: after a change to the frame here, it fails until varda has the new design kit and both websites are made
+# again. The pictures are kept as a download.
+on:
+  schedule:
+    - cron: "37 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --group screens
+      - name: Install the browser
+        run: uv run --group screens playwright install --with-deps chromium
+      - name: Compare the two websites
+        run: uv run --group screens python scripts/same_frame.py --out "$RUNNER_TEMP/frame"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frame
+          path: ${{ runner.temp }}/frame
+          if-no-files-found: ignore
