@@ -245,18 +245,18 @@ def on_its_own_site(value: dict, site: str = ELSEWHERE["site"]) -> dict:
 def test_a_term_links_to_the_table_on_the_datas_own_website(project, tmp_path):
     out = built(project, tmp_path, change=on_its_own_site)
     term = (out / "c/road-transport.html").read_text(encoding="utf-8")
-    assert '<a href="https://data.example.org/mart/tables/shipment.html#mode">Shipment</a>' in term
+    assert '<a href="https://data.example.org/mart/tables/shipment.html#mode" data-card=' in term
     assert "Shipment ( mart.fct_shipment.mode ) holds the code ROAD for it Owner: Transport" in text(out / "c/road-transport.html")
     # A column without a place of its own there: its table's page. A table without a page there: the one here.
-    assert 'href="https://data.example.org/mart/tables/shipment.html">Shipment</a>' in \
+    assert 'href="https://data.example.org/mart/tables/shipment.html" data-card=' in \
         (out / "o/grossWeight.html").read_text(encoding="utf-8")
-    assert 'href="../data/logistics-mart/mart.dim_party.html"><code>mart.dim_party</code></a>' in \
+    assert '<a href="../data/logistics-mart/mart.dim_party.html" data-card="../data/logistics-mart/mart.dim_party.json">' in \
         (out / "o/Party.html").read_text(encoding="utf-8")
     # The pages here say where it is, and who answers for it.
     assert 'href="https://data.example.org/mart/">its website</a>' in \
         (out / "data/logistics-mart.html").read_text(encoding="utf-8")
     assert "Shipment mart.fct_shipment Transport Fact table" in text(out / "data/logistics-mart.html")
-    assert '<a href="https://data.example.org/mart/tables/shipment.html">Shipment</a>' in \
+    assert '<a href="https://data.example.org/mart/tables/shipment.html" data-card=' in \
         (out / "data/logistics-mart.html").read_text(encoding="utf-8")
     api = json.loads((out / "api/data.json").read_text(encoding="utf-8"))
     assert api["sources"][0]["site"] == "https://data.example.org/mart/"
@@ -291,6 +291,56 @@ def test_a_name_from_a_manifest_cannot_become_a_script(project, tmp_path):
     out = built(project, tmp_path, change=change)
     old = (out / "data/logistics-mart/mart.fct_shipment.html").read_text(encoding="utf-8")
     assert old.count("<script>") == 1 and old.count("</script>") == 1
+
+
+def test_a_link_to_a_table_has_a_card(project, tmp_path):
+    """What the website shows when someone points at the link: from a file here, also when the table's page isn't."""
+    out = built(project, tmp_path, change=on_its_own_site)
+    term = (out / "c/road-transport.html").read_text(encoding="utf-8")
+    assert 'data-card="../data/logistics-mart/mart.fct_shipment.json" data-column="mode">Shipment</a>' in term
+    assert 'data-card="../data/logistics-mart/mart.dim_party.json">' in (out / "data/logistics-mart.html").read_text(encoding="utf-8")
+    card = json.loads((out / "data/logistics-mart/mart.fct_shipment.json").read_text(encoding="utf-8"))
+    assert {k: v for k, v in card.items() if k != "columns"} == {
+        "name": "mart.fct_shipment", "title": "Shipment", "kind": "Fact table", "source": "Logistics data mart",
+        "owner": "Transport", "grain": ["shipment_number"], "description": "Every shipment sent."}
+    assert card["columns"]["weight"] == {"type": "decimal", "unit": "kg"}
+    assert card["columns"]["packaging"]["description"] == "How the goods are packed."
+    app = (out / "assets/app.js").read_text(encoding="utf-8")
+    assert "a.dataset.card" in app and "fillTable(d, a.dataset.column)" in app
+
+
+def test_a_card_says_no_more_than_the_source_publishes(project, tmp_path):
+    out = built(project, tmp_path, "names", change=on_its_own_site)
+    said = (out / "data/logistics-mart/mart.fct_shipment.json").read_text(encoding="utf-8")
+    assert "mode" in said and not any(x in said for x in ("owner", "Transport", "description", "Every shipment"))
+
+
+def test_counts_give_no_cards(project, tmp_path):
+    out = built(project, tmp_path, "counts")
+    assert not list((out / "data").rglob("*.json"))
+
+
+def test_the_search_finds_a_table_by_the_other_names_of_what_it_means(project, tmp_path):
+    from termloom.model import engine
+    from termloom.publishing.data_site import DataSite
+    from termloom.publishing.site import SiteBuilder
+
+    built(project, tmp_path, change=on_its_own_site)
+    site = DataSite(SiteBuilder(load_project(load_config(project)), tmp_path / "again"))
+    [table] = [e for e in site.search_entries() if e["l"] == "Shipment"]
+    assert "consignment" in table["s"] and "mart.fct_shipment" in table["s"]
+    assert table["m"] == "Logistics data mart · table mart.fct_shipment"
+    files = engine.module("sitesearch").call("indexFiles", {"entries": site.search_entries()})
+    assert "consignment" in "".join(files.values())
+
+
+def test_data_is_in_the_top_bar(project, tmp_path):
+    out = built(project, tmp_path)
+    home = (out / "index.html").read_text(encoding="utf-8")
+    nav = home[home.index('<nav class="site-nav"'):home.index("</nav>")]
+    assert nav.index("Modules</summary>") < nav.index('<a href="data/index.html">Data</a>') < nav.index("Explore</summary>")
+    assert '<a href="../data/index.html" aria-current="page">Data</a>' in (out / "data/logistics-mart.html").read_text(encoding="utf-8")
+    assert 'aria-label="Search terms and tables"' in home
 
 
 def test_names_say_no_owner(project, tmp_path):

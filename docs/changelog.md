@@ -16,6 +16,11 @@ when they do.
 - **The digest says how many each side of a relationship has**, in the new field `relationship`: "exactly one Shipper per
   Shipment; any number of Shipments per Shipper". varda's website explains a join with it. A reader of the old digest reads
   the new one.
+- **Point at a link to a table** to see what it holds, what one row is and who owns it, as you can with a term. Also from the
+  keyboard. What the card says is in a `.json` beside each table's page.
+- **The search finds a table by the other names of what it means**: *consignment* finds the table of shipments. It shows a
+  table by its title.
+- **Data is in the website's top bar**, for a project with data sources, and no longer under *Explore*.
 - AI assistants get a table's title, owner and page from `list_tables` and `get_table`.
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
   default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With

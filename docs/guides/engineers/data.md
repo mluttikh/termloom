@@ -132,12 +132,15 @@ Once a manifest is pinned, the website shows the data:
   table, column and code, how it uses it ("holds the code `ROAD` for it", "is close to it") and who
   owns the table. A term's page includes what uses the classes that model it, and a class's page what
   uses its terms.
-- **Data**, in the menu: a page per source, listing its tables, and a page per table that has none on
+- **A card** on every link to a table or column: point at it, or move to it with the keyboard, to see
+  what it holds, what one row is and who owns it.
+- **Data**, in the top bar: a page per source, listing its tables, and a page per table that has none on
   [a website of its own](#link-to-the-datas-own-website). A table's page has
   each column, what it holds and means, its codes, its unit, what it joins and what not to sum. Beside
   a join bound to a relationship, how many each side has.
-- **Search** finds tables and columns, by their names and by the names of what they mean, so
-  *gross weight* finds `mart.fct_shipment.weight`.
+- **Search** finds tables and columns, by their names and by all the names of what they mean. *Gross
+  weight* finds `mart.fct_shipment.weight`, and *consignment*, another name of Shipment, finds the
+  table of shipments.
 - **`api/data.json`** lists, for every entity, where data uses it, for programs; `llms.txt` links to
   it and to the source pages.
 

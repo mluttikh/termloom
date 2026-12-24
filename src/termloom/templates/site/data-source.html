@@ -11,7 +11,7 @@
   <thead><tr><th>Table</th>{% if owned %}<th>Owner</th>{% endif %}<th>Kind</th><th>Each row</th>{% if src.full %}<th>What it holds</th>{% endif %}</tr></thead>
   <tbody>
   {% for x in tables %}
-    <tr><td><a href="{{ x.href }}">{% if x.t.title %}{{ x.t.title }}</a><br><code>{{ x.t.name }}</code>{% else %}<code>{{ x.t.name }}</code></a>{% endif %}</td>{% if owned %}<td>{{ x.t.owner or "" }}</td>{% endif %}<td>{{ x.role }}</td><td>{{ meaning(x.is, x.about) }}</td>
+    <tr><td><a href="{{ x.href }}" data-card="{{ x.card }}">{% if x.t.title %}{{ x.t.title }}</a><br><code>{{ x.t.name }}</code>{% else %}<code>{{ x.t.name }}</code></a>{% endif %}</td>{% if owned %}<td>{{ x.t.owner or "" }}</td>{% endif %}<td>{{ x.role }}</td><td>{{ meaning(x.is, x.about) }}</td>
       {% if src.full %}<td>{{ x.t.description or "" }}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>

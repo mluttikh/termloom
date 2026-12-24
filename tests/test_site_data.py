@@ -87,7 +87,7 @@ def test_search_and_content_negotiation_files(site):
 
 def test_search_only_names_are_searched_and_never_shown(site):
     # In the search index after a null, so the search box finds Pallet by "palet" but shows it as found by it.
-    assert '[6,"Pallet","Pallet","skid",null,"palet"]' in (site / "search" / "n" / "pa.js").read_text()
+    assert ',"Pallet","Pallet","skid",null,"palet"]' in (site / "search" / "n" / "pa.js").read_text()
     page = (site / "c" / "pallet.html").read_text()
     shown = page.replace("skos:hiddenLabel &quot;palet&quot;@en,\n        &quot;palet&quot;@nl", "")  # the Turtle source
     # Not the list of changes: it shows commit messages, and a checkout with one commit (CI) gives every file

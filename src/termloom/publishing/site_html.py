@@ -58,7 +58,6 @@ def badge(label: str, score: float | None, minimum: float | None = None) -> str:
 NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures",
              "data": "data", "reviews.html": "reviews", "r": "reviews", "terms.html": "terms", "recent.html": "changes",
              "changes.html": "changes"}
-EXPLORE = ("map", "network", "pictures", "data")  # the menu items under Explore
 
 
 def nav_current(target: str, ctx: dict) -> str:

@@ -6,6 +6,9 @@ How much is shown is each source's `publish`: `full` shows tables, columns and t
 same without descriptions; `counts` only how many places use each entity, with no names; `impact-only` nothing,
 so only the checks and the editor know.
 
+Beside a table's page is the same for its card (data/<source>/<table>.json): what the website shows when someone points
+at a link to the table or to one of its columns (app.js).
+
 A source may have a website of its own, with a page per table (`site` and `page` in its manifest; varda writes
 both). That page is then the table's only one: everything here links to it, and the address the table has here sends
 readers on.
@@ -20,7 +23,8 @@ from functools import cached_property
 from html import escape
 from typing import TYPE_CHECKING
 
-from rdflib import URIRef
+from rdflib import Literal, URIRef
+from rdflib.namespace import SKOS
 
 from ..model.data import Use, label, page_of, pinned, uses, website
 from ..model.ontology import CONCEPT_LINK
@@ -86,6 +90,10 @@ class Source:
     def page_of(self, table: str, column: str = "") -> str:
         """The page of a table or column on the source's own website, or ""."""
         return page_of(self.manifest, self.elements.get((table, column)), self.elements.get((table, "")))
+
+    def card(self, table: str, root: str = "") -> str:
+        """What a link to the table shows of it when someone points at it (data-card, app.js)."""
+        return root + self.table_page(table).removesuffix(".html") + ".json"
 
     def href(self, table: str, column: str = "", root: str = "") -> str:
         """Where a table or column is described: on the source's own website, or else on its page here."""
@@ -161,7 +169,7 @@ class DataSite:
         table = src.elements.get((u.table, "")) or {}
         return {"table": u.table, "column": u.column, "code": u.code, "how": how, "through": through,
                 "title": table.get("title") or "", "owner": (table.get("owner") or "") if src.full else "",
-                "href": src.href(u.table, u.column, root)}
+                "href": src.href(u.table, u.column, root), "card": src.card(u.table, root)}
 
     # -- the pages ---------------------------------------------------------------------------------------------
     def link(self, iri: str | None, root: str) -> dict | None:
@@ -184,7 +192,8 @@ class DataSite:
             lists = {c.get("name"): c for c in src.manifest.get("code_lists") or []}
             tables = []
             for t in src.manifest.get("tables") or []:
-                tables.append({"t": t, "href": src.href(str(t.get("name")), root="../"), "role": ROLES.get(t.get("role"), ""),
+                tables.append({"t": t, "href": src.href(str(t.get("name")), root="../"),
+                               "card": src.card(str(t.get("name")), "../"), "role": ROLES.get(t.get("role"), ""),
                                "is": self.link(t.get("is"), "../"),
                                "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), "../"))
                                          for a in t.get("about") or []]})
@@ -195,6 +204,9 @@ class DataSite:
                 continue
             for t in src.manifest.get("tables") or []:
                 root = "../../"
+                path = sb.out / src.card(str(t.get("name")))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(self._card(src, t), ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
                 if src.page_of(str(t.get("name"))):
                     self._send_on(src, t)
                     continue
@@ -206,6 +218,7 @@ class DataSite:
                         "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), root))
                                   for a in c.get("about") or []],
                         "joins": src.href(c["joins"], root=root) if (c.get("joins"), "") in src.elements else "",
+                        "card": src.card(c["joins"], root) if c.get("joins") else "",
                         "relationship": self.relationships.get(str(c.get("is"))) if c.get("joins") else None,
                         "codes": codes and {"kinds_of": self.link(codes.get("kinds_of"), root),
                                             "codes": [(x.get("code"), self.link(x.get("means"), root), x.get("title"))
@@ -215,6 +228,16 @@ class DataSite:
                           role=ROLES.get(t.get("role"), ""), is_=self.link(t.get("is"), root),
                           about=[(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), root))
                                  for a in t.get("about") or []])
+
+    def _card(self, src: Source, t: dict) -> dict:
+        """What the card of a table says, and of each of its columns: no more than the source publishes."""
+        def said(x: dict, *keys: str) -> dict:
+            return {k: x[k] for k in keys if x.get(k)}
+
+        words = ("description", "owner", "grain_statement") if src.full else ()
+        return {**said(t, "name", "title", "grain", *words), "kind": ROLES.get(str(t.get("role")), "Table"), "source": src.title,
+                "columns": {str(c.get("name")): said(c, "title", "type", "unit", *(("description",) if src.full else ()))
+                            for c in t.get("columns") or []}}
 
     def _send_on(self, src: Source, t: dict) -> None:
         """At a table's address here: on to its page on the source's own website, and to the column asked for."""
@@ -252,20 +275,29 @@ class DataSite:
         links = [self.link(i, "") for i in [entry.get("is"), *[a.get("iri") for a in entry.get("about") or []]]]
         return [x["label"] for x in links if x]
 
+    def other_names(self, entry: dict, prop: URIRef = SKOS.altLabel) -> list[str]:
+        """The other names of what a table or column means and is about, and of the terms those model: a table of
+        shipments is found as "consignment" too. `prop`: skos:hiddenLabel for the names only a search knows."""
+        g = self.sb.g
+        meant = [URIRef(i) for i in [entry.get("is"), *[a.get("iri") for a in entry.get("about") or []]] if i]
+        terms = dict.fromkeys(x for m in meant for x in [m, *sorted(g.objects(m, CONCEPT_LINK), key=str)])
+        return list(dict.fromkeys(str(o) for x in terms for o in sorted(g.objects(x, prop), key=str) if isinstance(o, Literal)))
+
     def search_entries(self) -> list[dict]:
-        """Tables and columns, for the site's search: found by name, title and the names of what they mean."""
+        """Tables and columns, for the site's search: found by name, title and all the names of what they mean."""
         out = []
         for src in (s for s in self.sources if s.named):
             for t in src.manifest.get("tables") or []:
                 name = str(t.get("name"))
-                meant = self.meanings(t)
-                out.append({"l": str(t.get("name")), "o": [], "s": [x for x in [t.get("title"), *meant] if x],
+                title = str(t.get("title") or "")
+                out.append({"l": title or name, "o": [], "h": self.other_names(t, SKOS.hiddenLabel),
+                            "s": [x for x in [name if title else "", *self.meanings(t), *self.other_names(t)] if x],
                             "d": str(t.get("description") or "") if src.full else "", "u": src.href(name), "x": "",
-                            "m": f"{src.title} · table"})
+                            "m": f"{src.title} · table{' ' + name if title else ''}"})
                 for c in t.get("columns") or []:
-                    meant = self.meanings(c)
                     out.append({"l": f"{t.get('name')}.{c.get('name')}", "o": [],
-                                "s": [x for x in [c.get("name"), c.get("title"), *meant] if x],
+                                "h": self.other_names(c, SKOS.hiddenLabel),
+                                "s": [x for x in [c.get("name"), c.get("title"), *self.meanings(c), *self.other_names(c)] if x],
                                 "d": str(c.get("description") or "") if src.full else "",
                                 "u": src.href(name, str(c.get("name"))), "x": "", "m": f"{src.title} · column"})
         return out

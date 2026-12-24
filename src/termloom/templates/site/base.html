@@ -23,8 +23,7 @@
     {%- macro item(href, key, label, cls="") -%}
       <li{% if cls %} class="{{ cls }}"{% endif %}><a href="{{ root }}{{ href }}"{% if nav_current == key %} aria-current="page"{% endif %}>{{ label }}</a></li>
     {%- endmacro %}
-    {#- The sections, as docs websites have them: Terms, Modules, Articles, Changes, and the rest under Explore. -#}
-    {%- set explore = (["data"] if has_data else []) + (["pictures"] if has_pictures else []) -%}
+    {#- The sections, as docs websites have them: Terms, Modules, Data, Articles, Changes, and the rest under Explore. -#}
     <nav class="site-nav" aria-label="Sections">
       <ul class="nav-list">
         {{ item("terms.html", "terms", "Terms") }}
@@ -34,16 +33,16 @@
             {% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}
             <li class="nav-all"><a href="{{ root }}index.html#modules">{% if cfg.modules|length > 1 %}All {{ cfg.modules|length }} modules, with their progress{% else %}The module, with its progress{% endif %}</a></li>
           </ul>
-        </details></li>{% if has_articles %}
+        </details></li>{% if has_data %}
+        {{ item("data/index.html", "data", "Data") }}{% endif %}{% if has_articles %}
         {{ item("a/index.html", "articles", "Articles") }}{% endif %}
         {{ item("changes.html" if preview else "recent.html", "changes", "Changes") }}
-        <li class="nav-keep{% if not explore %} js-only{% endif %}"><details class="nav-menu nav-explore">
-          <summary{% if nav_current in ("map", "network", "pictures", "data") %} aria-current="page"{% endif %}>Explore</summary>
+        <li class="nav-keep{% if not has_pictures %} js-only{% endif %}"><details class="nav-menu nav-explore">
+          <summary{% if nav_current in ("map", "network", "pictures") %} aria-current="page"{% endif %}>Explore</summary>
           <ul class="nav-menu-list">
             {{ item("map.html", "map", "Map", "js-only") }}{% if cfg.site_network %}
             {{ item("network.html", "network", "Network", "js-only") }}{% endif %}{% if has_pictures %}
-            {{ item("views.html", "pictures", "Pictures") }}{% endif %}{% if has_data %}
-            {{ item("data/index.html", "data", "Data") }}{% endif %}
+            {{ item("views.html", "pictures", "Pictures") }}{% endif %}
           </ul>
         </details></li>{% if active_campaigns %}
         <li class="nav-keep"><a href="{{ root }}reviews.html" class="nav-review"{% if nav_current == "reviews" %} aria-current="page"{% endif %}>Reviews <span class="count">{{ active_campaigns|length }}</span></a></li>{% endif %}
@@ -54,7 +53,7 @@
       </details>
     </nav>
     <div class="search js-only">
-      <input id="q" type="search" placeholder="Search terms (/ or ⌘K)" autocomplete="off" aria-label="Search terms"
+      <input id="q" type="search" placeholder="Search {{ "terms and tables" if has_data else "terms (/ or ⌘K)" }}" autocomplete="off" aria-label="Search terms{{ " and tables" if has_data }}"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results"{% if cfg.github.enabled and not preview %}
         data-propose="{{ cfg.github.url }}/issues/new?template=new-term.yml"{% endif %}>
       <div class="search-pop" hidden>

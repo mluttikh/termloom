@@ -702,7 +702,8 @@
 })();
 
 // ---- hover cards: a term's name, status, where it sits and the start of its definition, on its links -------
-// From the page's .json, so only on a website (a browser doesn't let a page opened from disk read files). On
+// A link to a table or column (data-card, data-column) has one too: what it holds, its grain and its owner.
+// From the .json beside the page, so only on a website (a browser doesn't let a page opened from disk read files). On
 // hover after a moment, or on keyboard focus; the pointer can move onto the card; Escape closes it; no card on
 // touch screens (WCAG 1.4.13).
 (function () {
@@ -727,13 +728,14 @@
   const target = (el) => {
     const a = el && el.closest && el.closest("a[href]");
     if (!a || !main.contains(a) || a.closest(SKIP)) return null;
+    if (a.dataset.card) return a; // a table: its page may be on another website, its card is here
     const url = new URL(a.getAttribute("href"), location.href);
     if (url.origin !== location.origin || !PAGE.test(url.pathname) || url.pathname === location.pathname) return null;
     return a;
   };
   const data = (a) => {
-    const url = new URL(a.getAttribute("href"), location.href);
-    const json = url.pathname.replace(/\.html$/, ".json");
+    const json = a.dataset.card ? new URL(a.dataset.card, location.href).pathname
+      : new URL(a.getAttribute("href"), location.href).pathname.replace(/\.html$/, ".json");
     if (!cache.has(json)) cache.set(json, fetch(json).then((r) => (r.ok ? r.json() : null)).catch(() => null));
     return cache.get(json);
   };
@@ -745,7 +747,20 @@
     return s.length > 220 ? s.slice(0, 217).replace(/\s+\S*$/, "") + "…" : s;
   };
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
-  const fill = (d) => {
+  const fillTable = (d, column) => {
+    const c = column && d.columns[column];
+    const name = el("p", "hc-name", c ? c.title || column : d.title || d.name);
+    const about = [], full = c ? d.name + "." + column : d.name;
+    if (name.textContent !== full) about.push(full);
+    if (c) { if (c.type) about.push(c.type + (c.unit ? ", in " + c.unit : "")); }
+    else about.push(d.grain_statement || (d.grain ? "one row per " + d.grain.join(", ") : ""), d.owner ? "owner: " + d.owner : "");
+    const said = (c || d).description;
+    card.replaceChildren(...[el("p", "hc-where", [d.source, c ? d.title || d.name : d.kind].join(" \u203a ")), name,
+      said ? el("p", "hc-def", firstSentence(said)) : null, el("p", "hc-about muted", about.filter(Boolean).join(" \u00b7 "))]
+      .filter((x) => x && x.textContent));
+  };
+  const fill = (d, a) => {
+    if (a.dataset.card) return fillTable(d, a.dataset.column);
     const defs = d.definitions || {};
     const def = defs[lang] || Object.values(defs)[0] || "";
     const parts = [];
@@ -770,7 +785,7 @@
     clearTimeout(hiding);
     const d = await data(a);
     if (!d || (showing && showing !== a) || !a.isConnected) return;
-    fill(d);
+    fill(d, a);
     card.hidden = false;
     place(a);
     showing = a;
