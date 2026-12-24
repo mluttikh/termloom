@@ -132,10 +132,10 @@ Once a manifest is pinned, the website shows the data:
   table, column and code, how it uses it ("holds the code `ROAD` for it", "is close to it") and who
   owns the table. A term's page includes what uses the classes that model it, and a class's page what
   uses its terms.
-- **Data**, in the menu: a page per source, listing its tables, and a page per table, with each
-  column, what it holds and means, its codes, its unit, what it joins and what not to sum. Beside a
-  join bound to a relationship, how many each side has: "Many-to-one: exactly one Shipper per
-  Shipment; any number of Shipments per Shipper".
+- **Data**, in the menu: a page per source, listing its tables, and a page per table that has none on
+  [a website of its own](#link-to-the-datas-own-website). A table's page has
+  each column, what it holds and means, its codes, its unit, what it joins and what not to sum. Beside
+  a join bound to a relationship, how many each side has.
 - **Search** finds tables and columns, by their names and by the names of what they mean, so
   *gross weight* finds `mart.fct_shipment.weight`.
 - **`api/data.json`** lists, for every entity, where data uses it, for programs; `llms.txt` links to
@@ -143,12 +143,20 @@ Once a manifest is pinned, the website shows the data:
 
 ### Link to the data's own website
 
-A table is best described by the team that made it. When the data has a website of its own, *In the
-data* links to the table's page there, and to the line of the column. The manifest says where that is:
-`site` for the source, `page` for each table and column. With varda, set `site` in `varda.yaml` to the
-address where you publish the output of `varda site`; see
-[Link to your site](https://mluttikh.github.io/varda/binding/#link-to-your-site). Without a website of
-its own, or for a table that has no page there, the links go to the *Data* pages here.
+A table is best described by the team that made it. When the data has a website of its own, a table's
+page there is its only one. *In the data*, the source's page and the search all link to it, and to the
+line of the column. The page that the table had here sends readers on, so old links keep working.
+
+The manifest says where that is: `site` for the source, `page` for each table and column. With varda,
+set `site` in `varda.yaml` to the address where you publish the output of `varda site`; see
+[Link to your site](https://mluttikh.github.io/varda/binding/#link-to-your-site). A source without a
+website, such as many dbt projects, keeps its table pages here, and so does a table that has no page
+on the source's website.
+
+A join bound to a relationship is explained on both sides, in the same words: "Many-to-one: exactly
+one Shipper per Shipment; any number of Shipments per Shipper". The
+[digest](../../reference/ontology-digest.md#relationship) carries them, so the data's website can
+show them.
 
 The two example websites show this:
 [Transport mode](https://mluttikh.github.io/acme-logistics-demo/c/transport-mode.html) in the vocabulary

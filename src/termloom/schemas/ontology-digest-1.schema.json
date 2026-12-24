@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mluttikh.github.io/termloom/schemas/ontology-digest-1.schema.json",
   "title": "Ontology digest, version 1",
-  "description": "Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as <prefix>-<version>-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. The standard properties data binds to, and the external classes and properties the vocabulary refers to, are in it too, marked `external`. IRIs are written in full.",
+  "description": "Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, a property's domain and range, and how many each side of a relationship has. termloom writes it as api/digest.json on every build and as <prefix>-<version>-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. The standard properties data binds to, and the external classes and properties the vocabulary refers to, are in it too, marked `external`. IRIs are written in full.",
   "type": "object",
   "required": ["format", "ontology", "entities"],
   "properties": {
@@ -80,6 +80,26 @@
       "description": "Text by language code; \"\" for text without a language."
     },
     "iris": {"type": "array", "items": {"type": "string"}, "description": "IRIs, sorted."},
+    "count": {
+      "type": "object",
+      "required": ["min", "max"],
+      "properties": {
+        "min": {"type": "integer", "description": "At least this many; 0 when the ontology asks for none."},
+        "max": {"type": ["integer", "null"], "description": "At most this many, or null when the ontology sets no limit."}
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "required": ["shape", "forward", "reverse", "text"],
+      "properties": {
+        "shape": {"enum": ["many-to-one", "one-to-many", "one-to-one", "many-to-many"], "description": "Which side has at most one. `many-to-one`: each `from` has at most one `to`."},
+        "from": {"type": "string", "description": "The IRI of the class it goes from (the first of its domain). Absent when it names none."},
+        "to": {"type": "string", "description": "The IRI of the class it goes to (the first of its range). Absent when it names none."},
+        "forward": {"$ref": "#/$defs/count", "description": "How many `to` one `from` has."},
+        "reverse": {"$ref": "#/$defs/count", "description": "How many `from` one `to` has."},
+        "text": {"type": "string", "description": "Both in English words, with the names of the classes: exactly one Shipper per Shipment; any number of Shipments per Shipper."}
+      }
+    },
     "entity": {
       "type": "object",
       "required": ["iri", "kind", "name"],
@@ -123,6 +143,7 @@
         "range": {"$ref": "#/$defs/iris", "description": "The named classes or datatypes of a property's values; for a restricted datatype (a whole number of at least 0), its base datatype."},
         "superproperties": {"$ref": "#/$defs/iris", "description": "A property's broader properties."},
         "inverse": {"$ref": "#/$defs/iris", "description": "A property's inverses, either way round."},
+        "relationship": {"$ref": "#/$defs/relationship", "description": "For an object property: how many things each side can have. A column that joins another table and means this property can be explained with it. Since termloom 0.14."},
         "types": {"$ref": "#/$defs/iris", "description": "The classes an individual is a member of."}
       }
     }

@@ -75,7 +75,8 @@
   function hitHtml(e) {
     const via = e.via === "in the definition" ? "in the definition" : e.searchOnly ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
     const where = (e.group || "term") === "term" && e.module ? [e.module, e.where].filter(Boolean).join(" \u203a ") : e.what;
-    return '<li role="option"><a tabindex="-1" href="' + root + e.url + '"><span class="r-name">' + escapeHtml(e.name) + "</span>" +
+    const href = (/^https?:\/\//.test(e.url) ? "" : root) + escapeHtml(e.url); // a table may have its page on another website
+    return '<li role="option"><a tabindex="-1" href="' + href + '"><span class="r-name">' + escapeHtml(e.name) + "</span>" +
       (e.status && e.status !== "approved" ? ' <span class="badge s-' + escapeHtml(e.status) + '">' + escapeHtml(STATUS(e.status)) + "</span>" : "") +
       '<span class="r-meta">' + escapeHtml(where || "") + (via ? '<span class="r-via"> · ' + via + "</span>" : "") + "</span>" +
       (e.definition ? '<span class="r-def">' + escapeHtml(e.definition) + "</span>" : "") + "</a></li>";

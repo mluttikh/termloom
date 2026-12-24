@@ -4,8 +4,9 @@ ontology needs from it, in one file, and nothing else.
 A data model says "this table's rows are Shipments", "this column is gross weight", "this code means Road
 transport". To check that, and to document it, a tool needs each class, property, term and individual with
 its kind, names, definition, status and replacement, how terms are ordered (broader), a term's codes and the
-code systems they are in (codes.py), which class models which term, and a property's domain and range. Not the rules, shapes or axioms: the full ontology is in the release's
-Turtle and JSON-LD for that.
+code systems they are in (codes.py), which class models which term, a property's domain and range, and how many each
+side of a relationship has (relationships.js), which explains a join. Not the rules, shapes or axioms: the full
+ontology is in the release's Turtle and JSON-LD for that.
 
 A consumer pins one version of this file (varda's `varda bind pull` does), so its checks are offline and
 reproducible and an update arrives as a diff. The format is ontology-digest/1, described by
@@ -112,10 +113,29 @@ def _iris(nodes) -> list[str]:
     return sorted({str(n) for n in nodes if isinstance(n, URIRef)})
 
 
-def make(views: SiteViews) -> dict:
-    """The digest of a project, with the pages its website has."""
+def _relationships(views: SiteViews, facts: dict[str, dict] | None) -> dict[str, dict]:
+    """How many each side of each relationship has, by its IRI, from what its page says (page.js): `facts` when a
+    website's build has them, else asked of the engine."""
+    keys = [str(s) for s in views.properties if property_kind(views.g, s) == "object"]
+    if facts is None:
+        from ..model.engine import ask
+        from ..model.project_data import external_data
+
+        facts = ask(views.p, "relationships", {"keys": keys, "external": external_data(views.cfg)}) if keys else {}
+    out = {}
+    for key in keys:
+        if f := facts.get(key):
+            out[key] = {"shape": f["shape"], **{k: f[k] for k in ("from", "to") if f[k]},
+                        **{k: {"min": f[k]["min"], "max": f[k]["max"]} for k in ("forward", "reverse")}, "text": f["short"]}
+    return out
+
+
+def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict:
+    """The digest of a project, with the pages its website has. `relationships`: what a website's build knows of
+    them already (Made.packdata)."""
     g, cfg = views.g, views.cfg
     entities = []
+    how_many = _relationships(views, relationships)
 
     def common(s, kind: str, page: str, names: dict, definition: dict) -> dict:
         e: dict = {"iri": str(s), "kind": kind}
@@ -203,6 +223,8 @@ def make(views: SiteViews) -> dict:
             inverse = _iris([*g.objects(s, OWL.inverseOf), *g.subjects(OWL.inverseOf, s)])
             if inverse:
                 e["inverse"] = inverse
+            if str(s) in how_many:
+                e["relationship"] = how_many[str(s)]
             terms = _iris(g.objects(s, CONCEPT_LINK))
             if terms:
                 e["terms"] = terms
@@ -290,7 +312,7 @@ def dumps(digest: dict) -> str:
     return out + "}\n"
 
 
-def write(views: SiteViews, path: Path) -> Path:
+def write(views: SiteViews, path: Path, relationships: dict[str, dict] | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dumps(make(views)), encoding="utf-8")
+    path.write_text(dumps(make(views, relationships)), encoding="utf-8")
     return path

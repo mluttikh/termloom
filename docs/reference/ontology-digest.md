@@ -2,7 +2,7 @@
 
 # Ontology digest
 
-Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, and a property's domain and range. termloom writes it as api/digest.json on every build and as &lt;prefix&gt;-&lt;version&gt;-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. The standard properties data binds to, and the external classes and properties the vocabulary refers to, are in it too, marked `external`. IRIs are written in full.
+Everything a tool that binds data to an ontology needs from it: each term, class, property and individual with its kind, names, definition, status and replacement, how terms are ordered, a term's codes, which class models which term, a property's domain and range, and how many each side of a relationship has. termloom writes it as api/digest.json on every build and as &lt;prefix&gt;-&lt;version&gt;-digest.json with every release. A consumer refuses another major version of the format and ignores fields it doesn't know. The standard properties data binds to, and the external classes and properties the vocabulary refers to, are in it too, marked `external`. IRIs are written in full.
 
 The format is described by a JSON Schema: [ontology-digest-1.schema.json](../schemas/ontology-digest-1.schema.json). Its address is its `$id`, `https://mluttikh.github.io/termloom/schemas/ontology-digest-1.schema.json`.
 
@@ -73,7 +73,23 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `range` |  | The named classes or datatypes of a property's values; for a restricted datatype (a whole number of at least 0), its base datatype. |
 | `superproperties` |  | A property's broader properties. |
 | `inverse` |  | A property's inverses, either way round. |
+| `relationship` |  | For an object property: how many things each side can have. A column that joins another table and means this property can be explained with it. Since termloom 0.14. |
 | `types` |  | The classes an individual is a member of. |
+
+## `relationship`
+
+How many things each side of an object property can have, from the property's characteristics and the rules of the classes on both sides.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `shape` | yes | Which side has at most one. `many-to-one`: each `from` has at most one `to`. |
+| `from` |  | The IRI of the class it goes from (the first of its domain). Absent when it names none. |
+| `to` |  | The IRI of the class it goes to (the first of its range). Absent when it names none. |
+| `forward` | yes | How many `to` one `from` has. |
+| `reverse` | yes | How many `from` one `to` has. |
+| `text` | yes | Both in English words, with the names of the classes: exactly one Shipper per Shipment; any number of Shipments per Shipper. |
+
+`forward` and `reverse` each have a `min`, and a `max` that is null when there is no limit.
 
 ## Each group
 
@@ -150,6 +166,20 @@ Five entities and a group of the example project's digest (prefixes and modules 
    "range": [
     "https://example.org/acme/def/ontology/Shipper"
    ],
+   "relationship": {
+    "forward": {
+     "max": 1,
+     "min": 1
+    },
+    "from": "https://example.org/acme/def/ontology/Shipment",
+    "reverse": {
+     "max": null,
+     "min": 0
+    },
+    "shape": "many-to-one",
+    "text": "exactly one Shipper per Shipment; any number of Shipments per Shipper",
+    "to": "https://example.org/acme/def/ontology/Shipper"
+   },
    "status": "approved"
   },
   {

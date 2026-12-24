@@ -213,7 +213,7 @@ def test_the_website_shows_where_data_uses_each_entity(project, tmp_path):
     assert "Every shipment sent." in table and "How the goods are packed." in table
     assert "is Package unit Deprecated" in table  # the status badge, in sentence case
     assert "codes, each a kind of Transport mode : ROAD Road transport RAIL Rail transport" in table
-    assert "joins mart.dim_party on party_key" in table
+    assert "joins mart.dim_party on party_key Many-to-one: exactly one Shipper per Shipment; any number" in table
     source = text(out / "data/logistics-mart.html")
     assert "Asked for" in source and "mart.fct_shipment.temp_c : The temperature kept at." in source
     assert 'href="../data/index.html">Data</a>' in (out / "c/shipment.html").read_text(encoding="utf-8")
@@ -256,11 +256,41 @@ def test_a_term_links_to_the_table_on_the_datas_own_website(project, tmp_path):
     assert 'href="https://data.example.org/mart/">its website</a>' in \
         (out / "data/logistics-mart.html").read_text(encoding="utf-8")
     assert "Shipment mart.fct_shipment Transport Fact table" in text(out / "data/logistics-mart.html")
-    assert 'href="https://data.example.org/mart/tables/shipment.html">Shipment on the website of Logistics data mart</a>' \
-        in (out / "data/logistics-mart/mart.fct_shipment.html").read_text(encoding="utf-8")
+    assert '<a href="https://data.example.org/mart/tables/shipment.html">Shipment</a>' in \
+        (out / "data/logistics-mart.html").read_text(encoding="utf-8")
     api = json.loads((out / "api/data.json").read_text(encoding="utf-8"))
     assert api["sources"][0]["site"] == "https://data.example.org/mart/"
     assert api["entities"][f"{ACME}road-transport"][0]["page"] == "https://data.example.org/mart/tables/shipment.html#mode"
+
+
+def test_a_table_has_one_page(project, tmp_path):
+    """The address a table has here sends readers on to its page on the data's own website, to the column they came
+    for; and nothing here links to the old address."""
+    out = built(project, tmp_path, change=on_its_own_site)
+    old = (out / "data/logistics-mart/mart.fct_shipment.html").read_text(encoding="utf-8")
+    there = "https://data.example.org/mart/tables/shipment.html"
+    assert f'<meta http-equiv="refresh" content="0; url={there}">' in old and f'<link rel="canonical" href="{there}">' in old
+    assert f'var p={{"mode": "{there}#mode"}}' in old and f'location.replace(Object.prototype.hasOwnProperty.call(p,h)?p[h]:"{there}")' in old
+    assert "Shipment (mart.fct_shipment) is on the website of Logistics data mart." in text(out / "data/logistics-mart/mart.fct_shipment.html").replace("</a>", "")
+    assert "<table" not in old
+    # The other table has no page there: it keeps the one here.
+    assert "party_key" in text(out / "data/logistics-mart/mart.dim_party.html")
+    for page in [*out.rglob("*.html"), *(out / "search").rglob("*.js")]:
+        assert "logistics-mart/mart.fct_shipment.html" not in page.read_text(encoding="utf-8"), page
+    index = "".join(p.read_text(encoding="utf-8") for p in (out / "search").rglob("*.js"))
+    assert f'"{there}#mode"' in index and f'"{there}"' in index and '"data/logistics-mart/mart.dim_party.html"' in index
+
+
+def test_a_name_from_a_manifest_cannot_become_a_script(project, tmp_path):
+    def change(value: dict) -> dict:
+        on_its_own_site(value)
+        value["tables"][0]["title"] = "</script><script>alert(1)</script>"
+        value["tables"][0]["columns"][1]["page"] = "tables/shipment.html#</script><script>alert(1)</script>"
+        return value
+
+    out = built(project, tmp_path, change=change)
+    old = (out / "data/logistics-mart/mart.fct_shipment.html").read_text(encoding="utf-8")
+    assert old.count("<script>") == 1 and old.count("</script>") == 1
 
 
 def test_names_say_no_owner(project, tmp_path):

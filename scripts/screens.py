@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import functools
 import http.server
+import json
 import os
 import random
 import shutil
@@ -137,7 +138,7 @@ SHOTS = [
 # Pages the check opens; {module} and {term} are filled in.
 CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "c/{broad}.html",
               "o/TransportMode.html", "o/usesTransportMode.html", "c/last-mile-delivery.html",  # long labels and a long web address
-              "data/logistics-mart/mart.fct_shipment.html", "progress.html", "reviews.html", "map.html", "feedback.html"]
+              "data/logistics-mart.html", "data/logistics-mart/mart.fct_shipment.html", "progress.html", "reviews.html", "map.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
                 "#term={term}&read", "#term={broad}&read", "#map={module}", "#articles={module}", "#articletodo", "#settings",
                 "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
@@ -346,6 +347,7 @@ def project_copy(where: Path, big: int = 0, drafts: bool = False) -> Path:
     `drafts`, more shipping units (add_drafts)."""
     dst = where / "project"
     shutil.copytree(DEMO, dst, ignore=shutil.ignore_patterns(".git", "_site", "site", "__pycache__", ".cache"))
+    keep_table_page(dst)
     if big:
         add_big_module(dst, big)
     if drafts:
@@ -357,6 +359,17 @@ def project_copy(where: Path, big: int = 0, drafts: bool = False) -> Path:
     run(["git", "add", "-A"], dst)
     run(["git", "commit", "-q", "--no-gpg-sign", "-m", "The Acme Logistics vocabulary"], dst, env=env)
     return dst
+
+
+def keep_table_page(project: Path) -> None:
+    """The data mart has a website of its own, where its tables have their pages. Take the page of one away, so the
+    website here has a table page to look at."""
+    path = project / "data" / "logistics-mart.bindings.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    for t in manifest["tables"]:
+        if t["name"] == "mart.fct_shipment":
+            t.pop("page", None)
+    path.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
 
 
 def add_drafts(project: Path) -> None:
