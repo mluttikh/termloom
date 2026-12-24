@@ -193,6 +193,11 @@ export class LocalBackend {
     return this.call("POST", "module", m);
   }
 
+  /** The editors of data that run on this computer now (beside.py). */
+  async beside() {
+    return this.call("GET", "beside");
+  }
+
   async start() {
     return { user: "", canWrite: true }; // where changes go is said once, in the top bar (saving.js renderState)
   }

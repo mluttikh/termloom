@@ -3,6 +3,7 @@
 
 import { answersPath, withAnswer } from "./answers.js";
 import { ConflictError } from "./backends.js";
+import { openBeside } from "./beside.js";
 import { requests } from "./datause.js";
 import { itemHref, route } from "./nav.js";
 import { busy, closeButton, dialog } from "./parts.js";
@@ -15,8 +16,17 @@ const nameOf = (iri) => (V.terms.has(iri) ? V.label(iri) : O.name(iri));
 const hrefOf = (iri) => (V.terms.has(iri) ? `#term=${encodeURIComponent(V.terms.get(iri).id)}` : itemHref(iri));
 const all = () => requests(dataUse, standing);
 
-/** The request that an address names (#new=…&answers=logistics-mart/InventorySnapshot.quantity_on_hand), or null. */
-export const requestNamed = (key) => (key && all().find((r) => r.key === key)) || null;
+/** The request that an address names (#new=…&answers=logistics-mart/InventorySnapshot.quantity_on_hand), or null. From
+ * the data team's own editor (beside.py) it can be one that the pinned manifest doesn't have yet: then it is what the
+ * address says, `asked` in these words. */
+export function requestNamed(key, asked = "") {
+  if (!key) return null;
+  const found = all().find((r) => r.key === key && (!asked || r.description === asked));
+  if (found) return found;
+  const [source, id] = [key.slice(0, key.indexOf("/")), key.slice(key.indexOf("/") + 1)];
+  const s = dataUse.find((x) => x.name === source && x.wanted);
+  return s && id && asked ? { source, label: s.label, id, key, place: id, description: asked, name: "", answer: null } : null;
+}
 
 /** The change to the file of answers that gives a request this answer ({term} or {no}; null takes it back), for a commit,
  * or null when there is nothing to change. Read just before saving: somebody else may have answered another one. */
@@ -88,7 +98,7 @@ function item(r) {
     save(r, null, `Take back the answer to ${r.source}: ${r.id}`, "The request is open again.");
   } }, "Take the answer back");
   return h("li", {},
-    h("strong", {}, r.place), h("small", { class: "muted" }, ` · ${r.label}`),
+    h("strong", {}, r.place), h("small", { class: "muted" }, ` · ${r.label}`), openBeside(r.source, r.place),
     r.description ? h("p", { class: "ed-comment" }, r.description) : null,
     term ? h("p", { class: "ed-answer" }, h("span", { class: "badge approved" }, "Answered"), " ",
       h("a", { href: hrefOf(term) }, nameOf(term)), h("span", { class: "muted" }, ". The data team gets it when they next pull the digest. "), canWrite ? back() : null)

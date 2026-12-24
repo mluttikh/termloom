@@ -427,6 +427,7 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-thread li { border-left: 3px solid var(--line); padding: 2px 10px; margin: 6px 0; }
 .ed-comment { white-space: pre-wrap; margin: 2px 0; }
 .ed-answer { margin: 4px 0 0; }
+.ed-data-places { margin: 4px 0 0; padding-left: 20px; }
 .ed-answer .badge { margin-left: 0; }
 .ed-thread-new { display: flex; gap: 8px; align-items: flex-start; }
 .ed-thread-new textarea, .ed-review > textarea { flex: 1; width: 100%; }

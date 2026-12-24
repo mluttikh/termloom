@@ -9,3 +9,5 @@ node_modules/
 # Obsidian: what it keeps for one person, and termloom vault's term cards
 **/.obsidian/workspace*.json
 /articles/_terms/
+# Where the editors of the data are on this computer (termloom edit)
+ontology.local.yaml

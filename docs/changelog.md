@@ -39,6 +39,11 @@ when they do.
   answers: start a term, use one that is there, or say why there will be none. Also with `termloom data requests`,
   `termloom data answer` and `termloom add --answers`. The answers are in the digest, and varda offers the term where it was
   asked for. See [Answer what data asks for](guides/engineers/data.md#answer-what-data-asks-for).
+- **Two editors that know each other.** Run `termloom edit` and `varda edit` on one computer, and each opens the right thing
+  in the other: a column from its term, a term from its column, and *Start this term* from a column that wants one. A term's
+  page in the editor now also has *In data*. See
+  [Work beside the data's editor](guides/engineers/data.md#work-beside-the-datas-editor).
+- An address for the editor that names anything by its IRI: `#iri=…`.
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
   default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With
   `advisory`, the check says who should approve and never fails. See
@@ -51,6 +56,8 @@ when they do.
 
 ### Fixed
 
+- The comment on a pull request no longer says that the proposal changes `summary.md`: the check wrote that file itself. Run
+  `termloom upgrade` to get the new workflow.
 - `termloom serve` says so when its port is taken, instead of ending in a Python error.
 - **`termloom codeowners` keeps the lines of other tools.** It removed the lines that `varda codeowners` had written for a data
   model in the same repository, and `--check` failed while they were there. Lines between two marks, such as

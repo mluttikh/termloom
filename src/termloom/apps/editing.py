@@ -20,6 +20,7 @@ from .. import PACKAGE
 from ..files.config import Config
 from ..model.project_data import editor_settings, external_data, snapshot
 from ..publishing.editor_site import EDITOR_DIR, EDITOR_FILES, KATEX_DIR, editor_page
+from . import beside
 
 SITE_STATIC = PACKAGE / "templates" / "site" / "static"
 
@@ -79,6 +80,9 @@ class LocalEditor:
         self._saving = threading.Lock()  # one save at a time: each checks the files, then writes them
         self._feedback: dict | None = None
         self._waiting: dict | None = None
+        self.beside = beside.addresses(config)  # where the editors of the data sources are, on this computer
+        self._digest: tuple[tuple, bytes] | None = None  # the files it was made of, and the digest
+        self._digesting = threading.Lock()
 
     def resolve(self, rel: str, deleting: bool = False) -> Path:
         """Only term and ontology files may be read or written: .ttl files inside a module folder, but not the
@@ -344,6 +348,35 @@ class LocalEditor:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
 
+    def digest(self) -> bytes:
+        """The digest of the files as they are now, for the editors of data (beside.py); made again when a file changed."""
+        from ..publishing.digest import dumps
+        from . import api
+
+        with self._digesting:
+            now = self._stamp()
+            if self._digest is None or self._digest[0] != now:
+                try:
+                    text = dumps(api.load(self.cfg.root).digest())
+                except api.ProjectError as exc:
+                    raise EditError(409, f"The digest can't be made: {exc}") from exc
+                self._digest = (now, text.encode("utf-8"))
+            return self._digest[1]
+
+    def _stamp(self) -> tuple:
+        """The project's data files as they are on disk now: another program may change them too."""
+        out = []
+        for folder, inside, names in os.walk(self.cfg.root):
+            inside[:] = sorted(d for d in inside if not d.startswith(".") and d not in ("dist", "_site", "node_modules"))
+            for name in sorted(names):
+                if name.endswith((".ttl", ".yaml", ".yml", ".json")):
+                    try:
+                        s = os.stat(os.path.join(folder, name))
+                    except OSError:  # gone in the meantime
+                        continue
+                    out.append((folder, name, s.st_mtime_ns, s.st_size))
+        return tuple(out)
+
     def original(self, rel: str) -> dict:
         """The file as in Git's last commit (HEAD), the version before this editing session."""
         path = self.resolve(rel)
@@ -483,8 +516,10 @@ def make_handler(editor: LocalEditor, port: int):
         def log_message(self, format, *args):  # keep the terminal quiet
             pass
 
-        def send(self, status: int, body: bytes, content_type: str) -> None:
+        def send(self, status: int, body: bytes, content_type: str, headers: dict[str, str] | None = None) -> None:
             self.send_response(status)
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
@@ -546,6 +581,10 @@ def make_handler(editor: LocalEditor, port: int):
                     self.send_json(editor.waiting())
                 elif p == "/edit/api/stale":
                     self.send_json(editor.stale())
+                elif p == "/edit/api/beside":
+                    self.send_json(beside.running(editor.beside))
+                elif p == "/api/digest.json":  # for the editors of data (beside.py)
+                    self.send(200, editor.digest(), "application/json; charset=utf-8", {"Link-Template": beside.OFFERS})
                 elif p == "/edit/api/raw":
                     data, kind = editor.raw(parse_qs(url.query).get("path", [""])[0])
                     self.send_raw(data, kind)
@@ -631,8 +670,8 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-#: The checks engine's parts the server's requests use (articles, questions; writing and usage for AI drafts).
-ENGINES = ("articles", "questions", "writing", "usage")
+#: The checks engine's parts the server's requests use (articles, questions; writing and usage for AI drafts; the digest's relationships).
+ENGINES = ("articles", "questions", "writing", "usage", "relationships")
 
 
 def start_engines() -> None:
