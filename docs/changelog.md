@@ -3,7 +3,14 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.14.1 (2026-12-25)
+
+A new project could fail its first check on GitHub, because `termloom add-module` with a steward didn't write
+`.github/CODEOWNERS`. A colon in the description of a new project made settings that couldn't be read. Both are fixed, and
+`termloom validate` no longer gives a false warning about codes.
+
+Upgrading from 0.14.0: a project whose workflows say `termloom~=0.14.0` gets this version by itself. From 0.13 or earlier,
+see [0.14.0](https://mluttikh.github.io/termloom/changelog/#0140-2026-12-24).
 
 ### Fixed
 
