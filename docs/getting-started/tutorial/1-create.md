@@ -10,12 +10,11 @@ first feedback. It takes about half an hour.
 
 ## Install termloom
 
-<!-- until 0.14.0 -->
 ```bash
-uv tool install "termloom @ git+https://github.com/mluttikh/termloom"
+uv tool install termloom
 ```
 
-This tutorial needs the newest version, which isn't on PyPI yet, so this installs it from GitHub. There are
+This tutorial needs termloom 0.14 or newer; `uv tool upgrade termloom` gets you there from an older one. There are
 [other ways to install termloom](../install.md).
 
 ## Create the project
