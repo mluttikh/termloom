@@ -33,6 +33,7 @@ const BUDGETS = {
   tableFilter: [50, "choosing a value in the Facet table"],
   page: [50, "opening a class's page (Read mode)"],
   preview: [30, "Edit mode's summary of a class, while typing"],
+  livePage: [30, "the page beside a term's form, while typing"],
   assist: [16, "the definition assistant, while typing"],
   similarFirst: [150, "the near-duplicate guard's index of every name (once after each change of the files)"],
   similar: [16, "the near-duplicate guard, while a new name is typed"],

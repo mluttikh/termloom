@@ -133,7 +133,8 @@ export class Vocabulary {
   /** Set (or with null, delete) a file. The indexes are patched for what the file had and has: the work is
    * proportional to the file, not to the vocabulary. */
   setFile(path, text) {
-    this.version = (this.version || 0) + 1; // what is computed from all files can be kept until this changes
+    this.latest = (this.latest || 0) + 1;
+    this.version = this.latest; // what is computed from all files can be kept until this changes
     const old = this.files.get(path) || null;
     let now = null;
     if (text === null) {
@@ -153,6 +154,32 @@ export class Vocabulary {
     }
     this.patch(path, old ? old.triples : [], now ? now.triples : []);
     if (this.ontology) this.ontology.patch(path, old ? old.triples : [], now ? now.triples : []);
+  }
+
+  /** What `draw()` returns with the files as `changes` ([{ path, text }], a text of null: no file) would make them.
+   * Then everything is as it was, and what was computed from all files still counts: a form does this at every pause
+   * in the typing. While it runs, `trying` is the version it started from (mentions.js: the others' names are the same). */
+  asIf(changes, draw) {
+    const { version } = this;
+    const before = changes.map(({ path }) => ({ path, text: this.files.get(path)?.text ?? null, at: this.order.get(path) }));
+    // What reads every file, and stays the same unless these files say something about it: code systems, rules for terms.
+    const systems = () => changes.some(({ path }) => this.files.get(path)?.triples.some(([, p, o]) => p.v === RDF_TYPE && o.v === DATATYPE));
+    const { systemsAt, systems: hadSystems, rulesAt, rulesMemo } = this;
+    let same = systemsAt === version && !systems();
+    this.trying = version;
+    try {
+      for (const { path, text } of changes) this.setFile(path, text);
+      same &&= !systems();
+      if (same) this.systemsAt = this.version;
+      if (rulesAt === version && !changes.some(({ path }) => this.isShapeFile(path))) this.rulesAt = this.version;
+      return draw();
+    } finally {
+      for (const { path, text, at } of before.reverse()) {
+        if (at !== undefined) this.order.set(path, at); // a file that went and came back is where it was
+        this.setFile(path, text);
+      }
+      Object.assign(this, { version, trying: null, systemsAt, systems: hadSystems, rulesAt, rulesMemo });
+    }
   }
 
   moduleOfPath(path) {
@@ -797,6 +824,17 @@ export class Vocabulary {
     ];
   }
 
+  /** Every file that saving `form` writes: [{ path, text, sha? }], the term's own file(s) first. `id` is a new term's
+   * identifier, `file` the file of one that is there, `had` the groups it was in. Without a `sha`, the file is as V has it. */
+  saveChanges(form, { id, file, had = [] }) {
+    const target = { ...form, iri: form.isNew ? this.s.baseIri + id : form.iri };
+    const own = form.isNew ? [{ path: this.pathFor(form.module, id), text: this.write(this.applyForm([], target), {}), sha: null }]
+      : this.fileChanges(this.terms.get(form.iri), file, target);
+    const systems = this.systemChanges(target); // a new code system, declared in the module's _scheme.ttl
+    // Its groups: each group's own file (groups.js), as Move changes two files.
+    return [...own, ...(systems ? [systems] : []), ...this.membershipChanges(target.iri, form.groups || [], had)];
+  }
+
   /** Can term `t` be deleted? `officialTexts` are files of the official version (the term may be in any
    * of them, or in none if it is new). Only terms that were never approved, and that no other term refers
    * to, can be; others are deprecated instead. */
@@ -833,12 +871,15 @@ export class Vocabulary {
 
   // -- checks while editing (CI runs the full validation) ----------------------------------------
 
+  isShapeFile(path) {
+    return (this.s.shapes?.dirs || ["shapes"]).some((d) => path.startsWith(d + "/"));
+  }
+
   /** The rules for terms (termrules.js): how many of each field, from the project's shape files. */
   get rules() {
     if (this.rulesAt === this.version) return this.rulesMemo;
-    const dirs = (this.s.shapes && this.s.shapes.dirs) || ["shapes"];
     const files = {};
-    for (const [p, f] of this.files) if (!f.error && dirs.some((d) => p.startsWith(d + "/"))) files[p] = f.triples;
+    for (const [p, f] of this.files) if (!f.error && this.isShapeFile(p)) files[p] = f.triples;
     this.rulesAt = this.version;
     return (this.rulesMemo = termRules(files));
   }

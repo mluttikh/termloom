@@ -50,7 +50,7 @@ export const essentials = () => { try { return localStorage.getItem(VIEW_KEY) ==
 export const ESSENTIALS_HIDES = [
   ["In the ontology", "The classes that model the term, for data and AI. Shown when it has one.", "In the ontology"],
   ["Used by", "What refers to the term: other terms, classes and data. Check it before changing what a term means.", "Used by"],
-  ["Technical details", "The identifier, the file and the term as it will be saved (Turtle).", "Technical details"],
+  ["Technical details", "The identifier, the file, and what it says that the form has no field for. Also the File tab beside the form.", "Technical details"],
   ["Module", "Moving a term to another module.", null],
   ["Merge, move a branch, change the identifier, delete", "The structural actions. They stay in More actions, marked \"Full view\", and say where to find them.", null],
 ];

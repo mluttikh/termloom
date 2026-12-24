@@ -60,7 +60,7 @@ export function openNew(moduleId, broader, start = {}) {
 
 export function renderForm() {
   const { form } = editor;
-  renderInspector(form.isNew ? null : form.iri, editor.file.path);
+  renderInspector(form.isNew ? null : form.iri, editor.file.path, { form: true });
   const lang = S.defaultLanguage;
   const ro = editor.readOnly;
   const name = form.labels[lang] || "";
@@ -134,7 +134,6 @@ export function renderForm() {
   const replaced = h("div", { hidden: form.status !== "deprecated" },
     field(TITLES.replacement, "The term to use instead; for a term split in two, each of them.", picker(form, "replacedBy", { ro, max: V.rules.replacedBy.max }), "replacedBy"));
 
-  const source = h("pre", { class: "ed-source" });
   // What the form has no field for, as the page lists it under "Other facts": kept as the file has it.
   const known = !form.isNew && V.terms.has(form.iri) ? entity(V, O, form.iri) : null;
   let more = null;
@@ -144,15 +143,12 @@ export function renderForm() {
     more.innerHTML = moreHtml(known, pageCtx(), { bare: true });
     more.append(h("p", { class: "ed-hint" }, "The form has no field for these: they stay as they are when you save. To change one, edit the file."));
   }
-  const sourceBox = h("details", { class: "ed-section", ontoggle: updateFormState },
+  const detailsBox = h("details", { class: "ed-section" },
     h("summary", {}, h("strong", {}, "Technical details"), more ? h("span", { class: "ed-fold-sum" }, ` ${facts} other fact${facts === 1 ? "" : "s"}`) : null),
     h("div", { class: "ed-grid2", style: "margin-top:12px" },
       field("Identifier", form.isNew ? "Part of the term's web address; can't be changed later." : "Part of the term's web address.", idInput, "id"),
       field("File", "", h("input", { class: "ed-input", value: editor.file.path || "(new file)", disabled: true }))),
-    more,
-    h("span", { class: "ed-hint", style: "margin-top:10px" }, "The file as it will be saved (Turtle):"), source);
-  editor.source = source;
-  editor.sourceBox = sourceBox;
+    more);
 
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   editor.problemsEl = problems;
@@ -256,7 +252,7 @@ export function renderForm() {
           tidy: (v) => { const iri = expertIri(v, S.githubWeb); return iri ? expertHandle(iri, S.githubWeb) : ""; },
           invalid: "not a GitHub user or team (@name, @org/team), an e-mail address or a web page." }), "experts")),
     keptSection(form, editor.file.triples || []),
-    sourceBox,
+    detailsBox,
     effectsBox(),
     problems,
     ro ? h("p", { class: "muted" }, B ? "You can't change this term here." : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
@@ -266,8 +262,8 @@ export function renderForm() {
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
-  if (!ro) addFieldMenu($(".ed-form"), form, lang, sourceBox);
-  if (essentials()) essentialsForm($(".ed-form"), form, sourceBox);
+  if (!ro) addFieldMenu($(".ed-form"), form, lang, detailsBox);
+  if (essentials()) essentialsForm($(".ed-form"), form, detailsBox);
   addHelp($(".ed-form"));
   trackVisits($(".ed-form"));
   const hint = $(".ed-form [data-field=status] + .ed-hint");
@@ -279,7 +275,7 @@ export function renderForm() {
 
 /** Essentials: the parts of the form ESSENTIALS_HIDES names are out of the way, unless they hold
  * something for this term, and a line says so, with What's hidden and the way to Full view. */
-function essentialsForm(formEl, form, sourceBox) {
+function essentialsForm(formEl, form, detailsBox) {
   const holds = { "In the ontology": O.classesOfTerm(form.iri).length > 0 };
   const hid = [];
   for (const sec of formEl.querySelectorAll(":scope > .ed-section")) {
@@ -291,7 +287,7 @@ function essentialsForm(formEl, form, sourceBox) {
   if (moduleField && !form.isNew) { moduleField.hidden = true; hid.push("Module"); }
   formEl.insertBefore(h("p", { class: "ed-ess-line muted small" }, `Essentials view: ${hid.join(", ") || "nothing here"} ${hid.length === 1 ? "is" : "are"} out of the way. `,
     h("button", { type: "button", class: "ed-btn link small", onclick: whatsHidden }, "What's hidden"), " · ",
-    h("button", { type: "button", class: "ed-btn link small", onclick: () => setView(false) }, "Full view")), sourceBox.nextSibling);
+    h("button", { type: "button", class: "ed-btn link small", onclick: () => setView(false) }, "Full view")), detailsBox.nextSibling);
 }
 
 /** What + Add field offers: { name, section, field, adds (the button that adds one) }; `whole`: the
@@ -453,16 +449,8 @@ export async function save() {
   const id = editor.id;
   const iriValue = isNew ? S.baseIri + id : form.iri;
   const path = isNew ? V.pathFor(form.module, id) : editor.file.path;
-  const target = { ...form, iri: iriValue };
-  const changes = isNew
-    ? [{ path, text: V.write(V.applyForm([], target), {}), sha: null }]
-    : V.fileChanges(V.terms.get(form.iri), editor.file, target);
-  const systems = V.systemChanges(target); // a new code system, declared in the module's _scheme.ttl
-  if (systems) changes.push({ ...systems, sha: V.files.has(systems.path) ? await blobSha(V.files.get(systems.path).text) : null });
-  // Its groups: each group's own file (groups.js), as Move changes two files.
-  for (const c of V.membershipChanges(iriValue, form.groups || [], isNew ? [] : editor.original.groups || [])) {
-    changes.push({ ...c, sha: await blobSha(V.files.get(c.path).text) });
-  }
+  const changes = await Promise.all(V.saveChanges(form, { id, file: editor.file, had: isNew ? [] : editor.original.groups || [] })
+    .map(async (c) => (c.sha !== undefined ? c : { ...c, sha: V.files.has(c.path) ? await blobSha(V.files.get(c.path).text) : null })));
   const answered = isNew ? editor.answers : null; // the request from data that it answers, saved with it
   const name = form.labels[S.defaultLanguage] || id;
   if (changes.length === 1 && changes[0].text === editor.file.text) {

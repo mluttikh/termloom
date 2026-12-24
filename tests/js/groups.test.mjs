@@ -234,3 +234,58 @@ test("deprecating or merging a term puts its replacement in its place in its gro
   const renamed = renamePlan(V, O, T + "picking", "order-picking");
   assert.match(text(V, renamed.changes, "vocab/m/_groups/flow.ttl"), /t:order-picking/);
 });
+
+test("the page beside a form: drawn as saving would make the files, and then nothing has changed", () => {
+  const { V, O, ctx } = setup();
+  const file = { path: "vocab/m/pallet.ttl", ...V.files.get("vocab/m/pallet.ttl") };
+  const form = V.toForm(T + "pallet", file.triples, "m");
+  const was = JSON.stringify([...V.files].map(([p, f]) => [p, f.text]).sort());
+  const { version } = V;
+  const systems = V.codeSystems(), { rules } = V;
+  form.labels.en = "Loading pallet";
+  form.groups = [T + "flow"];
+  const changes = V.saveChanges(form, { file, had: [T + "load-carriers"] });
+  assert.deepEqual(changes.map((c) => c.path).sort(), ["vocab/m/_groups/flow.ttl", "vocab/m/_groups/load-carriers.ttl", "vocab/m/pallet.ttl"]);
+  assert.equal(changes[0].path, file.path, "its own file first");
+  const html = V.asIf(changes, () => pageHtml(entity(V, O, T + "pallet"), ctx));
+  assert.match(html, /<h1[^>]*>Loading pallet/);
+  assert.match(html, /Member of<\/dt><dd>.*Warehouse flow/);
+  assert.doesNotMatch(html, /Load carriers/);
+  // The narrower term's page names it by the name typed.
+  assert.match(V.asIf(changes, () => pageHtml(entity(V, O, T + "euro-pallet"), ctx)), /Loading pallet/);
+  const same = () => {
+    assert.equal(JSON.stringify([...V.files].map(([p, f]) => [p, f.text]).sort()), was);
+    assert.equal(V.label(T + "pallet"), "Pallet");
+    assert.deepEqual(V.groupsHolding(T + "pallet"), [T + "load-carriers"]);
+    assert.equal(V.version, version, "what was computed from all files still counts");
+    assert.equal(V.codeSystems(), systems);
+    assert.equal(V.rules, rules);
+  };
+  same();
+  assert.throws(() => V.asIf(changes, () => { throw new Error("no page"); }), /no page/);
+  same();
+  V.setFile("vocab/m/crate.ttl", term("crate", "Crate"));
+  assert.notEqual(V.version, version);
+  assert.ok(V.version > version + 1, "a version that a try had is never given again");
+});
+
+test("the page beside a form: a new code system, a new term, a term that moves", () => {
+  const SYSTEM = `${T}iso-6346`;
+  const { V, O } = setup();
+  assert.deepEqual(V.codeSystems(), []);
+  const scheme = "vocab/m/_scheme.ttl";
+  const declared = `${FILES[scheme]}t:iso-6346 a <http://www.w3.org/2000/01/rdf-schema#Datatype> ; <http://www.w3.org/2000/01/rdf-schema#label> "ISO 6346"@en .\n`;
+  assert.deepEqual(V.asIf([{ path: scheme, text: declared }], () => V.codeSystems().map((s) => s.iri)), [SYSTEM]);
+  assert.deepEqual(V.codeSystems(), [], "as before the try");
+  const form = V.newForm("m", [T + "unit"]);
+  form.labels.en = "Pallet collar";
+  const changes = V.saveChanges(form, { id: "pallet-collar", file: { path: "", triples: [], prefixes: {} } });
+  assert.deepEqual(changes.map((c) => c.path), ["vocab/m/pallet-collar.ttl"]);
+  assert.equal(V.asIf(changes, () => entity(V, O, T + "pallet-collar").labels.en), "Pallet collar");
+  assert.equal(V.terms.has(T + "pallet-collar"), false);
+  // A file that goes and comes back keeps its place: the later of two files that have a term is the one that counts.
+  const at = V.order.get("vocab/m/pallet.ttl");
+  assert.equal(V.asIf([{ path: "vocab/m/pallet.ttl", text: null }], () => V.terms.has(T + "pallet")), false);
+  assert.equal(V.order.get("vocab/m/pallet.ttl"), at);
+  assert.equal(V.terms.get(T + "pallet").path, "vocab/m/pallet.ttl");
+});

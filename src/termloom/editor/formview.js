@@ -8,14 +8,14 @@ import { openBeside } from "./beside.js";
 import { dataEffects, usedBy, usesOf } from "./datause.js";
 import { definitionHelp } from "./define.js";
 import { similarNames } from "./duplicates.js";
-import { drawStatusMark, markChanges, showingChanges } from "./inspectorview.js";
+import { drawStatusMark, markChanges, panelBelow, previewTab, showFile, showingChanges, showPage } from "./inspectorview.js";
 import { mentionsIn } from "./mentions.js";
 import { go, pageCtx, pageHash } from "./nav.js";
-import { entity, summaryHtml, usedByHtml } from "./page.js";
+import { entity, pageHtml, summaryHtml, usedByHtml } from "./page.js";
 import { plural } from "./parts.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
 import { savedNote, saveStatus } from "./saving.js";
-import { dataUse, editor, moduleTitle, O, S, testCards, V } from "./state.js";
+import { dataUse, editor, moduleTitle, O, provenance, S, SHP, testCards, V } from "./state.js";
 import { NS } from "./turtle.js";
 import { $, h, sameJson } from "./ui.js";
 
@@ -26,36 +26,21 @@ function formKey() {
   return editor.onto ? O.iriFor(form.kind, editor.id || "new") : S.baseIri + (editor.id || "new");
 }
 
-/** The open form's file as it would be saved (Turtle). */
-export function formTurtle() {
-  const key = formKey();
-  return editor.onto
-    ? V.write(O.applyForm(editor.file.triples, { ...O.tidy(editor.form), iri: key }), editor.file.prefixes)
-    : V.write(V.applyForm(editor.file.triples, { ...savedForm(), iri: key }), editor.file.prefixes);
-}
-
-/** `draw(d)` with the page's data (page.js entity) as the form would make it: the form's file is put in the
- * model, drawn from and taken out again (so names come from the form too). Proportional to the file: about
- * 10 ms for a class at 20,000 terms. */
-function withPreview(draw) {
-  const { form } = editor;
-  if (editor.file.error) return null;
-  const key = formKey();
-  const path = editor.file.path || (editor.onto ? O.pathFor(form.module, editor.id || "new", form.kind) : V.pathFor(form.module, editor.id || "new"));
-  let text;
-  try { text = formTurtle(); } catch { return null; }
-  const before = V.files.has(path) ? V.files.get(path).text : null;
-  V.setFile(path, text);
-  try {
-    const d = entity(V, O, key);
-    return d ? draw(d) : null;
-  } finally {
-    V.setFile(path, before);
-  }
+/** The files that saving the open form would write now: { own, others }, each { path, text }. `own` has the entity;
+ * `others` are, say, the groups a term joins, and the file it leaves when it moves to another module. */
+function formChanges() {
+  const { form, original, file, onto } = editor;
+  const id = editor.id || "new";
+  const all = onto ? O.fileChanges(form.isNew ? null : O.items.get(form.iri), file, { ...O.tidy(form), iri: formKey() }, id)
+    : V.saveChanges(savedForm(), { id, file, had: original?.groups || [] });
+  const own = all[form.home && form.home !== form.module ? 1 : 0]; // a move writes the old file first
+  if (onto && form.checks) all.push(...SHP.fileChanges(form.checks, original?.checks || null, formKey(), id)); // a class's checks have a file of their own
+  return { own, others: all.filter((c) => c !== own && c.text !== (V.files.get(c.path)?.text ?? null)) };
 }
 
 /** Under a form's name, as on the page: "In short", kept up to date while typing. */
 export function liveSummary() {
+  editor.drawLive = refreshLive; // for the panel, when another tab is chosen
   editor.summaryEl = h("div", { class: "entity ed-live", "aria-live": "polite", "aria-label": "In short, as you've filled it in", hidden: true });
   return editor.summaryEl;
 }
@@ -135,11 +120,25 @@ export function scheduleLive() {
   liveTimer = setTimeout(refreshLive, 150);
 }
 
+/** Draws what follows the typing: "In short", the page or the file beside the form (the panel's tab that is open:
+ * inspectorview.js), the assistant. The entity is drawn from the files as saving would make them, so names come from
+ * the form too, and the page is the website's own (page.js). About 10 ms for a class at 20,000 terms. */
 function refreshLive() {
   if (!editor || !editor.summaryEl) return;
-  const html = withPreview((d) => summaryHtml(d, pageCtx(), { all: true })) || "";
-  editor.summaryEl.innerHTML = html;
-  editor.summaryEl.hidden = !html;
+  const { form, file } = editor;
+  const tab = previewTab();
+  let changes = null, wrong = file.error;
+  try { if (!wrong) changes = formChanges(); } catch (e) { wrong = e.message; }
+  const empty = form.isNew && ![...Object.values(form.labels), ...Object.values(form.definitions)].some((x) => x.trim());
+  const drawn = changes && !empty ? V.asIf([changes.own, ...changes.others], () => {
+    const d = entity(V, O, formKey(), { provenance });
+    return d && { summary: summaryHtml(d, pageCtx(), { all: true }), page: tab === "page" ? pageHtml(d, { ...pageCtx(), history: null, file: changes.own.path, source: "" }) : "" };
+  }) : null;
+  editor.summaryEl.innerHTML = drawn?.summary || "";
+  // The page beside the form says it too.
+  editor.summaryEl.hidden = !drawn?.summary || (tab === "page" && !panelBelow());
+  if (tab === "page") showPage(drawn?.page || "", wrong ? `The page can't be drawn. ${wrong}` : "Give it a name, and its page appears here.");
+  else if (tab === "file") showFile(changes, wrong);
   drawAssist();
   drawHowMany();
 }
@@ -335,13 +334,6 @@ export function updateFormState() {
   // Save is never turned off (it would not say why): with nothing changed, it says so beside it (nothingToSave).
   if (editor.dirty && editor.addedEl) { editor.addedEl.remove(); editor.addedEl = null; }
   saveStatus(editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri));
-  if (editor.sourceBox.open) {
-    try {
-      editor.source.textContent = formTurtle();
-    } catch (e) {
-      editor.source.textContent = e.message;
-    }
-  }
   drawEffects();
   scheduleLive();
 }

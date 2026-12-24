@@ -38,15 +38,14 @@ export function quickAdd({ module: moduleId, name = "", broader = [], onAdded = 
     const id = idOf();
     const iriValue = S.baseIri + (id || "new");
     const path = V.pathFor(moduleId, id || "new");
-    const before = V.files.has(path) ? V.files.get(path).text : null;
     let html = "";
     const clash = V.check(form, id).some((p) => p.field === "id" && p.level === "error"); // the preview would replace that term
     if (form.labels[lang].trim() && !clash) {
       try {
-        V.setFile(path, V.write(V.applyForm([], { ...form, iri: iriValue }), {}));
-        const d = entity(V, O, iriValue);
-        html = d ? summaryHtml(d, pageCtx(), { all: true }) : "";
-      } catch { html = ""; } finally { V.setFile(path, before); }
+        const text = V.write(V.applyForm([], { ...form, iri: iriValue }), {});
+        const d = () => entity(V, O, iriValue);
+        html = V.asIf([{ path, text }], () => (d() ? summaryHtml(d(), pageCtx(), { all: true }) : ""));
+      } catch { html = ""; }
     }
     readBack.innerHTML = html;
     readBack.hidden = !html;

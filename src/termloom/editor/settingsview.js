@@ -55,7 +55,7 @@ export function renderSettings(query = "") {
       [["save", "Save"], ["submit", "Save and submit"]], submitAfter() ? "submit" : "save", (v) => keep(SAVE_KEY, v === "submit", "submit")) : null,
     choice("Show changes", "Marks what differs from the published version at each field of a term's form, with what it was.",
       [["off", "Off"], ["on", "On"]], showingChanges() ? "on" : "off", (v) => keep(CHANGES_KEY, v === "on", "on")),
-    choice("Side panel", "Beside a term: its checks, feedback, proposals and history.", [["open", "Open"], ["closed", "Closed"]],
+    choice("Side panel", "Beside a term: its checks, feedback, proposals and history, and beside its form the page as you change it.", [["open", "Open"], ["closed", "Closed"]],
       inspectorClosed ? "closed" : "open", (v) => keep(INSPECTOR_KEY, v === "closed", "closed")),
     { words: "Tips shortcut again", el: h("div", { class: "ed-setting" },
       h("div", { class: "ed-setting-text" }, h("h3", {}, "Tips"), h("p", { class: "muted small" }, "After the third click on a button with a shortcut, a tip says the shortcut, once.")),

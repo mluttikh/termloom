@@ -79,7 +79,8 @@ the part of this guide (or the ontology guide) that explains it.
 ![The editor's form for a term: the essentials open, the other sections folded to one line](../../assets/screens/editor-form.png)
 
 **1** A section. **2** *How this works* for it. **3** Find a term, a class or an action (⌘K or `/`).
-**4** Pick a module; the tree below has its terms, from general to specific.
+**4** Pick a module; the tree below has its terms, from general to specific. **5** The page as the website will show it, as you
+type; the file and the checks are beside it.
 
 The editor checks while you type: a missing name or definition, a name another term in the module
 already has, a loop in the hierarchy, related terms in the same branch, malformed links. Each problem
@@ -100,7 +101,8 @@ to change it in the form; **Read**, next to the module's name on the form, goes 
 editor remembers which of the two you used last. People who can only view always see the page.
 
 Edit mode is the page made editable, in the page's order: the name and definition, examples and scope,
-connections, *Used by*, other languages, links, status, history. Under the name, **In short** says in
+connections, *Used by*, other languages, links, status, history. Beside it is the page itself, as you type (see
+[The layout](#the-layout)). With another tab open there, or the panel hidden, **In short** under the name says in
 plain words what the form now says (*Euro pallet is a kind of Pallet.*), and changes as you type: change
 a broader term or a rule and you see what it means before you save. *Used by* lists what else in the
 project uses it, to check when you change what it means.
@@ -171,14 +173,21 @@ The editor has fixed places. A **status bar** is at the bottom of the window. On
 changes are (*Your files*, *Draft · 3 changes* or *In review*), in the middle whether the open form is saved (*Unsaved changes*,
 *Saved 14:02*), and on the right how many problems the module has, as a link to them.
 
-Beside a term, class or individual, a **panel on the right** holds what is about it rather than part of it:
+Beside a term, class or individual, a **panel on the right** holds what is about it rather than part of it. Beside a form
+it starts with two tabs that follow what you type:
+
+- **Page**: the page as the website will show it. A new term has one as soon as it has a name.
+- **File**: the file as it will be saved, in Turtle, and which other files saving changes, such as those of its groups. It is
+  read-only; change the file itself for anything the form can't do. The *Essentials* view leaves this tab out.
+
+Then, also beside a page you read:
 
 - **Checks**: the problems the checks find in it (as `termloom validate` does), with your saved changes.
 - **Feedback**: what people asked or suggested about it on the website, with links to answer.
 - **Proposals** (on GitHub): proposed changes to it that wait for a review, linking to the Review room.
 - **History**: the earlier changes to its file.
 
-So the page itself holds only the term. **Hide** folds the panel into a narrow strip at the right edge; click
+So the page itself holds only the term. While *Page* is open, *In short* isn't repeated under the form's name. **Hide** folds the panel into a narrow strip at the right edge; click
 the strip to open it again. The editor remembers which you chose. In a narrow window the panel is below the
 term instead.
 
@@ -750,9 +759,8 @@ several broader ones. The tree stays quick with tens of thousands of terms.
 *light mode* in ⌘K to choose one, or choose *System · Light · Dark* at the bottom of a page of the
 website; your browser remembers it for both. (`termloom edit` on your computer keeps a choice of its own.)
 
-**The Turtle of a term or class.** *Technical details* at the bottom of a form (or *Show the Turtle*
-in ⌘K) shows its file as it will be saved, updated while you type. It is read-only; change the
-file itself for anything the form can't do. Above it, for a term, *Other facts* lists what the file says
+**The Turtle of a term or class.** The *File* tab beside a form (or *Show the file* in ⌘K) shows its file as it will be
+saved: see [The layout](#the-layout). For a term, *Other facts* under *Technical details* lists what the file says
 that the form has no field for (as the term's page does: see [Other facts](publishing.md#other-facts));
 its line says how many there are. Saving keeps them as they are.
 

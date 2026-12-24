@@ -111,6 +111,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-effects h2 { font-size: var(--text-md); margin: 0 0 6px; }
 .ed-effects-list { list-style: none; padding: 0; margin: 0; }
 .ed-effect { margin: 4px 0; padding-left: 1.4em; text-indent: -1.4em; }
+.ed-effect, .ed-data-use, .ed-data-places { overflow-wrap: anywhere; } /* a column's long name */
 .ed-effect-mark { display: inline-block; width: 1.2em; text-indent: 0; font-weight: 700; }
 .ed-effect.plus .ed-effect-mark { color: var(--good); }
 .ed-effect.minus .ed-effect-mark { color: var(--warn); }
@@ -615,9 +616,14 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 body.ed-has-inspector .ed-main { grid-template-columns: 300px minmax(0, 1fr) 320px; }
 body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300px minmax(0, 1fr) 40px; }
 .ed-inspector { position: sticky; top: var(--top-h, 49px); height: calc(100vh - var(--top-h, 49px) - var(--statusbar, 0px)); overflow: auto; box-sizing: border-box; border-left: 1px solid var(--line); background: var(--card); padding: 14px 16px; font-size: var(--text-base); }
+/* Beside a form, the page needs room: half of what the sidebar leaves (the tabs beside it keep that width). */
+@media (min-width: 1240px) { body.ed-previewing .ed-main { grid-template-columns: 300px minmax(440px, 1fr) minmax(0, 1fr); } }
+.ed-file .ed-source { max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ed-file code { overflow-wrap: anywhere; }
 /* Hide above the tabs: four of them need the panel's whole width */
 .ed-insp-head { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 6px; margin-bottom: 14px; }
-.ed-insp-head .ed-tabs { align-self: stretch; }
+@media (min-width: 1100px) { .ed-insp-head { position: sticky; top: -14px; z-index: 2; margin: -14px 0 6px; padding: 14px 0 8px; background: var(--card); } }
+.ed-insp-head .ed-tabs { align-self: stretch; flex-wrap: wrap; }
 .ed-insp-head .ed-tabs button { flex: 1 1 auto; padding: 5px 4px; font-size: var(--text-sm); white-space: nowrap; }
 .ed-insp-body > p { margin: 0 0 10px; }
 .ed-insp-body ul { list-style: none; margin: 0 0 12px; padding: 0; }

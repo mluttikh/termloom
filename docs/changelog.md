@@ -44,6 +44,10 @@ when they do.
   page in the editor now also has *In data*. See
   [Work beside the data's editor](guides/engineers/data.md#work-beside-the-datas-editor).
 - An address for the editor that names anything by its IRI: `#iri=…`.
+- **See the page while you write.** Beside the form of a term, class, property or individual, *Page* shows its page as the
+  website will, and changes as you type; a new one has its page as soon as it has a name. *File* shows the file as it will be
+  saved, and which other files saving changes. Checks, feedback, proposals and history are the tabs after them. See
+  [The layout](guides/stewards/editor.md#the-layout).
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
   default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With
   `advisory`, the check says who should approve and never fails. See
@@ -51,6 +55,7 @@ when they do.
 
 ### Changed
 
+- The Turtle of a term or class is in the *File* tab beside its form. It was at the bottom, under *Technical details*.
 - The example's data mart is described in table files, which varda 0.5 reads, instead of LinkML. It pins release 1.0.0 of the
   demo vocabulary. varda's binding manifest has not changed, so projects that read one have nothing to do.
 
