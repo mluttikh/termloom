@@ -324,6 +324,15 @@ export const SOURCES = {
     label: (i) => O.name(i), sub: (i) => (O.items.has(i) ? KIND_NAMES[O.items.get(i).kind] : O.externalTitle(i)), href: (i) => itemHref(i), expand: (t) => O.expand(t) },
   individual: { placeholder: "Type to find an individual", find: (q) => O.search(q, { kinds: ["individual"], limit: 12, external: false }), label: (i) => O.name(i),
     sub: (i) => (O.items.has(i) ? O.items.get(i).types.map((t) => O.name(t)).join(", ") : ""), href: (i) => itemHref(i), expand: (t) => O.expand(t) },
+  // What a table or column can mean: a term, or a class or property.
+  meaning: { placeholder: "Type to find a term, class or property", label: (i) => (V.terms.has(i) ? V.label(i) : O.name(i)),
+    find: (q) => { // the names with these words first, of either kind; then what is only spelled like them
+      const found = [...V.search(q, 8), ...O.search(q, { kinds: ["class", "object", "datatype", "annotation", "property"], limit: 8 })];
+      const near = (i) => Number(!SOURCES.meaning.label(i).toLowerCase().includes(q.trim().toLowerCase()));
+      return found.sort((a, b) => near(a) - near(b));
+    },
+    sub: (i) => (V.terms.has(i) ? `term · ${moduleTitle(V.terms.get(i).module)}` : O.items.has(i) ? KIND_NAMES[O.items.get(i).kind] : O.externalTitle(i)),
+    href: (i) => (V.terms.has(i) ? `#term=${encodeURIComponent(V.terms.get(i).id)}` : itemHref(i)), expand: (t) => O.expand(t) },
   // A group's member: a term, or another group (groups.js).
   member: { placeholder: "Type to find a term or a group", label: (i) => (V.groups.has(i) ? V.groupName(i) : V.label(i)),
     find: (q) => [...V.search(q, 10), ...findGroups(q, 4)], sub: (i) => (V.groups.has(i) ? "group" : moduleTitle(V.terms.get(i)?.module)),

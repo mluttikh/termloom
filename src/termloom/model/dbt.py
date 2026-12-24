@@ -239,7 +239,7 @@ class Conversion:
             if name_of:
                 out["codes"] = name_of
         if out.get("unbound") == "pending":
-            self.wanted.append({"column": f"{table}.{name}", "description": out.get("description")
+            self.wanted.append({"id": where, "column": f"{table}.{name}", "description": out.get("description")
                                 or f"{name}, a column of {table}"})
         return out
 
@@ -278,7 +278,7 @@ class Conversion:
         out.update(self.bound(self.meta(node, where), where))
         out["columns"] = [self.column(node, c, name, typed) for c, typed in self.columns(node)]
         if out.get("unbound") == "pending":
-            self.wanted.append({"table": name, "description": out.get("description") or f"the table {name}"})
+            self.wanted.append({"id": where, "table": name, "description": out.get("description") or f"the table {name}"})
         return out
 
     def manifest(self) -> dict:

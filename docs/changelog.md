@@ -35,6 +35,10 @@ when they do.
 - **`termloom check`** is a second name for `termloom validate`, and **`--no-open`** for `--no-browser`: varda's words. The
   tutorials of the two now start with the same commands. The old names keep working.
 - AI assistants get a table's title, owner and page from `list_tables` and `get_table`.
+- **Answer what data asks for.** The *Review room* lists the terms a data team asks for, and each request now has three
+  answers: start a term, use one that is there, or say why there will be none. Also with `termloom data requests`,
+  `termloom data answer` and `termloom add --answers`. The answers are in the digest, and varda offers the term where it was
+  asked for. See [Answer what data asks for](guides/engineers/data.md#answer-what-data-asks-for).
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
   default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With
   `advisory`, the check says who should approve and never fails. See

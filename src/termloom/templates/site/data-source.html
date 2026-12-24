@@ -18,8 +18,9 @@
 </table>
 {% if wanted and src.full %}
 <h2>Asked for</h2>
-<p class="muted">The data team marked these as needing a term the vocabulary doesn't have yet.</p>
-<ul>{% for w in wanted %}<li><code>{{ w.column or w.table }}</code>: {{ w.description }}</li>{% endfor %}</ul>
+<p class="muted">The data team marked these as needing a term. One with an answer leaves this list when the data uses it.</p>
+<ul>{% for w in wanted %}<li><code>{{ w.place }}</code>: {{ w.asked }}
+  {%- if w.term %}<br><strong>Answered:</strong> <a href="{{ w.term.url }}">{{ w.term.label }}</a>{% elif w.no %}<br><strong>No term:</strong> {{ w.no }}{% endif %}</li>{% endfor %}</ul>
 {% endif %}
 {% else %}
 <p>This source doesn't publish its tables and columns. The pages of the terms, classes and properties it uses say how often it uses them.</p>

@@ -5,6 +5,7 @@
 // This file starts the editor, signs in, and draws the screen for an address (drawPage). Nothing imports it: it is the
 // page's script, and importing it would start a second editor.
 
+import { isAnswersPath } from "./answers.js";
 import { articlesOn, isArticleFile, loadStale, overlayArticle, setupArticles } from "./articleparts.js";
 import { checkToken, GitHubBackend, LocalBackend, refusal, tokenUrl } from "./backends.js";
 import { showChanges } from "./changesview.js";
@@ -29,7 +30,7 @@ import { editorSubject, refreshChanges, renderState, saveOpen, saveStatus } from
 import { Shapes } from "./shapes.js";
 import { setupSidebar } from "./sidebar.js";
 import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, S,
-  setState, side, V, views } from "./state.js";
+  setAnswers, setState, side, V, views } from "./state.js";
 import { moduleSwitcher } from "./switcher.js";
 import { drawTree, fitSidebar, setModule, setSide, setSwitcher, showCurrent } from "./treeview.js";
 import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
@@ -143,6 +144,7 @@ async function connect() {
     const overlay = await B.overlay();
     for (const [path, text] of Object.entries(overlay)) {
       if (isViewPath(path)) text === null ? views.delete(path) : views.set(path, text);
+      else if (isAnswersPath(path)) setAnswers(path, text);
       else if (isArticleFile(path)) await overlayArticle(path, text);
       else V.setFile(path, text);
     }
@@ -345,7 +347,7 @@ function drawPage() {
     if (!t) return renderMessage("Term not found", `There is no term "${params.term}".`);
     return modeOf(params) === "read" ? renderPage(t.iri) : show("term", (x) => x.openTerm(t.iri));
   }
-  if (params.new) { setModule(params.new); return show("term", (x) => x.openNew(params.new, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition })); }
+  if (params.new) { setModule(params.new); return show("term", (x) => x.openNew(params.new, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition, answers: params.answers })); }
   if (params.table) { setModule(params.table); return show("table", (x) => x.renderTable(params.table)); }
   if (params.board) { setModule(params.board); return show("board", (x) => x.renderBoard(params.board)); }
   if (params.mapping) { setModule(params.mapping); return show("mapping", (x) => x.renderMapping(params.mapping, params.with || "")); }

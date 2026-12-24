@@ -26,6 +26,7 @@ import yaml
 
 from ..files.config import Config
 from ..files.project import LoadedProject
+from ..model.answers import FILE as ANSWERS
 from ..model.experts import experts_of, mentions
 from .diff import Reason, SubjectChange
 
@@ -132,6 +133,8 @@ def classify_files(config: Config, paths: list[str], settings_before: str = "", 
             stem = Path(path).stem
             module = stem if folder == "questions/" and any(m.id == stem for m in config.modules) else ""
             out.append(Reason(MINOR, f"changes {path}", module))
+        elif ANSWERS.fullmatch(path):
+            out.append(Reason(MINOR, f"answers what data asks for ({path})"))
         elif path.startswith("shapes/"):
             out.append(Reason(MAJOR, f"changes the SHACL rules ({path})"))
         else:

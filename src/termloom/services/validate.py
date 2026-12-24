@@ -128,6 +128,7 @@ def _data_checks(project: LoadedProject, issues: list) -> None:
                 cname = str(column.get("name", "")).lower()
                 known.update({cname, f"{tname}.{cname}", f"{tname.rsplit('.', 1)[-1]}.{cname}"})
         name = label(manifest)
+        _answer_checks(project, issues, source.name, manifest)
         for iri, found in sorted(by_entity(manifest).items()):
             node = URIRef(iri)
             if not iri.startswith(own):
@@ -149,6 +150,28 @@ def _data_checks(project: LoadedProject, issues: list) -> None:
                                 str(cfg.rel(home)) if home else ""))
     if readable:
         _data_name_checks(project, issues, known)
+
+
+def _answer_checks(project: LoadedProject, issues: list, source: str, manifest: dict) -> None:
+    """The answers to what a source asks for (answers.py): readable, and to terms that are there. An answer whose term
+    is gone counts as none, so the request is open again; without this nobody would hear of it."""
+    from ..model.answers import AnswersError, answers_file, asked, read, request_id, standing
+    from ..model.data import wanted
+
+    where = project.config.rel(answers_file(project.config, source))
+    try:
+        given = read(project.config, source)
+    except AnswersError as exc:
+        issues.append(Issue(ERROR, "data-answers", f"The answers to '{source}' can't be read: {exc}.", "", where))
+        return
+    now = {request_id(w): asked(w) for w in wanted(manifest)}
+    for key, a in given.items():
+        if "term" in a and now.get(key) == a["asked"] and not standing(project, a["term"]):
+            node = URIRef(a["term"])
+            gone = "isn't in the vocabulary" if project.file_of(node) is None else "is retired without one replacement"
+            issues.append(Issue(WARNING, "data-answers", f"The answer to {source}/{key} is {project.curie(node)}, which "
+                                f"{gone}. The request is open again: answer it in the Review room, or with 'termloom data "
+                                f"answer {source}/{key} TERM'.", a["term"], where))
 
 
 DATA_NAME = re.compile(r"(?<![\w.@/-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?:\.[a-z][a-z0-9_]*)*(?![\w@/-])"

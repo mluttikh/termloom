@@ -60,7 +60,7 @@ Add a term.
 ```
 termloom add --module MODULE --label LABEL [--id ID] [--definition DEFINITION] [--broader \
     BROADER] [--related RELATED] [--synonym SYNONYM] [--example EXAMPLE] [--status \
-    {draft,approved,deprecated,withdrawn}] [--overwrite]
+    {draft,approved,deprecated,withdrawn}] [--overwrite] [--answers SOURCE/ID]
 ```
 
 | Argument | Meaning |
@@ -75,6 +75,7 @@ termloom add --module MODULE --label LABEL [--id ID] [--definition DEFINITION] [
 | `--example` `EXAMPLE` | An example of the term in use. Can be given more than once. |
 | `--status` `STATUS` | The term's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 | `--overwrite` | Replace the term's file if it exists. |
+| `--answers` `SOURCE/ID` | A request from data that this term answers; 'termloom data requests' lists them. |
 
 ## add-class
 
@@ -234,16 +235,19 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 
 ## data
 
-Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml; a dbt project's manifest.json is read as one), and say what changed.
+Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml; a dbt project's manifest.json is read as one), say what changed, and answer the terms they ask for.
 
 ```
-termloom data {pull,list} [name]
+termloom data [--no WHY] [--reopen] {pull,list,requests,answer} [name] [term]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `action` | One of: `pull`, `list`. |
-| `name` | For pull: only this source (default: all) |
+| `action` | One of: `pull`, `list`, `requests`, `answer`. |
+| `name` | For pull and requests: only this source (default: all); for answer: the request, as 'termloom data requests' names it. |
+| `term` | For answer: the term, class or property to use: its id, name or IRI. |
+| `--no` `WHY` | For answer: there will be no term, and why. |
+| `--reopen` | For answer: take the answer back. |
 
 ## fmt
 

@@ -23,11 +23,13 @@ from typing import TYPE_CHECKING
 from urllib.parse import urljoin
 
 from .. import PACKAGE
+from . import answers as ans
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from ..files.config import Config, DataSource
+    from ..files.project import LoadedProject
 
 FORMAT = "binding-manifest/1"
 SCHEMA = PACKAGE / "schemas" / "binding-manifest-1.schema.json"
@@ -196,9 +198,77 @@ def joins(manifest: dict) -> list[dict]:
     return out
 
 
+# -- the terms data asks for ---------------------------------------------------------------------------------
+
+
+def wanted(manifest: dict) -> list[dict]:
+    """The requests in a manifest: the tables and columns whose data team asks for a term."""
+    return [w for w in manifest.get("wanted") or [] if isinstance(w, dict)]
+
+
+@dataclass(frozen=True)
+class Request:
+    """A term a data source asks for, and the answer to it: {"term": IRI}, {"no": why}, or None while it is open."""
+
+    source: DataSource
+    manifest: dict = field(repr=False)
+    id: str
+    place: str  # the table or column, by its name in the database
+    asked: str
+    answer: dict[str, str] | None
+
+    @property
+    def name(self) -> str:
+        """How a command names it: logistics-mart/InventorySnapshot.quantity_on_hand."""
+        return f"{self.source.name}/{self.id}"
+
+
+def requests(project: LoadedProject) -> list[Request]:
+    """Every request of the pinned manifests, with its answer. A file of answers that can't be read has none: the
+    checks say so (validate.py)."""
+    out = []
+    for source, manifest, _ in pinned(project.config):
+        if manifest is None:
+            continue
+        given = _answers(project.config, source)
+        out += [Request(source, manifest, ans.request_id(w), str(w.get("column") or w.get("table") or ""), ans.asked(w),
+                        ans.answer_to(project, given, w)) for w in wanted(manifest)]
+    return out
+
+
+def _answers(config: Config, source: DataSource) -> dict[str, dict[str, str]]:
+    try:
+        return ans.read(config, source.name)
+    except ans.AnswersError:
+        return {}
+
+
+def request(project: LoadedProject, name: str) -> Request:
+    """The request a command names: SOURCE/ID, or its id alone when one source has it."""
+    every = requests(project)
+    found = [r for r in every if name in (r.name, f"{r.source.name}/{r.place}")] or [r for r in every if name in (r.id, r.place)]
+    if len(found) == 1:
+        return found[0]
+    if found:
+        raise DataError(f"More than one source asks for '{name}': {', '.join(r.name for r in found)}.")
+    raise DataError(f"No data source asks for '{name}'. 'termloom data requests' lists what they ask for.")
+
+
+def answer(config: Config, r: Request, *, term: str = "", no: str = "") -> Path:
+    """Keep the answer to a request: a term's IRI, or why there is none; with neither, it is open again."""
+    try:
+        given = ans.read(config, r.source.name)
+    except ans.AnswersError as exc:
+        raise DataError(str(exc)) from exc
+    given.pop(r.id, None)
+    if term or no:
+        given[r.id] = {"asked": r.asked, **({"term": term} if term else {"no": no})}
+    return ans.write(config, r.source.name, given)
+
+
 def for_editor(config: Config, published: bool = False) -> list[dict]:
     """The pinned manifests as the editor and the engine read them (editor/datause.js, relationships.js): per source,
-    where it uses each entity, the terms it asks for and its foreign keys. In the editor published with the website (`published`), a source that
+    where it uses each entity, the terms it asks for with the answers, and its foreign keys. In the editor published with the website (`published`), a source that
     shows no names there (publish counts or impact-only) only says how many places use each entity."""
     out = []
     for source, manifest, _ in pinned(config):
@@ -211,7 +281,8 @@ def for_editor(config: Config, published: bool = False) -> list[dict]:
         else:
             entry["uses"] = {iri: [{"table": u.table, "column": u.column, "how": u.how, "code": u.code} for u in us]
                              for iri, us in found.items()}
-            entry["wanted"] = [w for w in manifest.get("wanted") or [] if isinstance(w, dict)]
+            entry["wanted"] = wanted(manifest)
+            entry["answers"] = _answers(config, source)
             entry["joins"] = joins(manifest)
         out.append(entry)
     return out
@@ -228,6 +299,7 @@ class Pulled:
     new: str = ""
     unchanged: bool = False
     changes: list[str] = field(default_factory=list)
+    answers: list[str] = field(default_factory=list)  # what became of the answers to its requests
     notes: list[str] = field(default_factory=list)  # of a dbt project: what in its meta couldn't be read
 
 
@@ -265,8 +337,12 @@ def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str, vo
         if not unchanged:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
+        given = _answers(config, source)
+        kept, settled = ans.settle(given, wanted(manifest), name_of)
+        if settled:
+            ans.write(config, source.name, kept)
         out.append(Pulled(source, path, _version(old) if old else None, _version(manifest), unchanged,
-                          changes(old, manifest, name_of) if old else [], notes))
+                          changes(old, manifest, name_of) if old else [], settled, notes))
     return out
 
 
@@ -316,9 +392,10 @@ def changes(old: dict, new: dict, name_of: Callable[[str], str] = str) -> list[s
             out.append(f"no longer used: {name_of(iri)}")
         elif diff < 0:
             out.append(f"{_counted(-diff, 'fewer place')} {'uses' if diff == -1 else 'use'} {name_of(iri)}")
-    wanted_before = {json.dumps(w, sort_keys=True) for w in old.get("wanted") or []}
-    asked = [w for w in new.get("wanted") or [] if json.dumps(w, sort_keys=True) not in wanted_before]
+    place = lambda w: str(w.get("column") or w.get("table"))  # noqa: E731
+    wanted_before = {(place(w), ans.asked(w)) for w in wanted(old)}
+    asked = [w for w in wanted(new) if (place(w), ans.asked(w)) not in wanted_before]
     if asked:
         out.append(f"{_counted(len(asked), 'new request')} for a term: "
-                   + ", ".join(str(w.get("column") or w.get("table")) for w in asked[:SHOWN]))
+                   + ", ".join(place(w) for w in asked[:SHOWN]))
     return out

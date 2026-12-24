@@ -96,6 +96,7 @@ Each of its `codes`:
 
 | Field | Required | Meaning |
 | --- | --- | --- |
+| `id` |  | What the request goes by, unique in the source: the producer's own name for the table or column, which stays when the database's name changes. The answer in the vocabulary's digest repeats it. Without it, the column or table is used. Since termloom 0.14. |
 | `table` |  | The table, schema-qualified. |
 | `column` |  | The column, as schema.table.column. |
 | `description` | yes | What it holds, which is what the term should mean. |

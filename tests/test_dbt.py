@@ -58,7 +58,7 @@ def test_a_dbt_project_is_a_binding_manifest():
     assert manifest["code_lists"] == [{"name": "transport-mode", "kinds_of": ACME + "transport-mode", "codes": [
         {"code": "ROAD", "means": ACME + "road-transport"}, {"code": "SEA", "means": ACME + "sea-transport"},
         {"code": "AIR", "means": ACME + "air-transport"}, {"code": "RAIL", "means": ACME + "rail-transport"}]}]
-    assert manifest["wanted"] == [{"column": "mart.fct_shipment.pallet_count",
+    assert manifest["wanted"] == [{"id": "fct_shipment.pallet_count", "column": "mart.fct_shipment.pallet_count",
                                    "description": "How many pallets the shipment holds."}]
     # What termloom reads of any manifest: the uses of each entity.
     used = data.by_entity(data.read(json.dumps(manifest), "x"))

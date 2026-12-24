@@ -68,7 +68,8 @@ test("a code the data holds, a new definition, and removing a term data uses", (
 });
 
 test("the terms data teams ask for, with a first guess at a name", () => {
-  assert.deepEqual(requests(DATA), [{ source: "logistics-mart", label: "logistics-mart 1.0.0", place: "mart.fct_inventory_snapshot.quantity_on_hand",
+  assert.deepEqual(requests(DATA), [{ source: "logistics-mart", label: "logistics-mart 1.0.0", id: "mart.fct_inventory_snapshot.quantity_on_hand",
+    key: "logistics-mart/mart.fct_inventory_snapshot.quantity_on_hand", answer: null, place: "mart.fct_inventory_snapshot.quantity_on_hand",
     description: "Units in stock at close of business.", name: "Quantity on hand" }]);
 });
 

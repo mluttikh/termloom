@@ -53,6 +53,20 @@
           },
           "counts": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "How many places use each entity, when the website may not name them."},
           "wanted": {"type": "array", "items": {"type": "object"}, "description": "The terms it asks for."},
+          "answers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "description": "An answer: to which words, and a term or a no.",
+              "required": ["asked"],
+              "properties": {
+                "asked": {"type": "string", "description": "The request's words it answers."},
+                "term": {"type": "string", "description": "The term's IRI."},
+                "no": {"type": "string", "description": "Why there is no term."}
+              }
+            },
+            "description": "The answers to those requests (data/<name>.answers.json), by request."
+          },
           "joins": {
             "type": "array",
             "items": {

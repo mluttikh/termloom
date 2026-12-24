@@ -73,6 +73,22 @@
           "page": {"type": "string", "description": "Its page, relative to ontology.site."}
         }
       }
+    },
+    "requests": {
+      "type": "array",
+      "description": "The answers to the terms that data asked for (`wanted` in a binding manifest), sorted by source and id. A request without an answer isn't here, and one leaves when the source no longer asks. Absent when there are none. Since termloom 0.14.",
+      "items": {
+        "type": "object",
+        "required": ["source", "id", "asked", "status"],
+        "properties": {
+          "source": {"type": "string", "description": "The source that asked, by the `source.name` of its manifest."},
+          "id": {"type": "string", "description": "The request, by its `id` in the manifest, or else its column or table."},
+          "asked": {"type": "string", "description": "What was asked for, in the request's words (its `description`). When the source asks something else by now, the answer isn't to that."},
+          "status": {"enum": ["answered", "declined"], "description": "Whether there is a term for it, or the vocabulary will not have one."},
+          "iri": {"type": "string", "description": "When answered: the entity of the digest to use."},
+          "why": {"type": "string", "description": "When declined: why there is no term."}
+        }
+      }
     }
   },
   "$defs": {

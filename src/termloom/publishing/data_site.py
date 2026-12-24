@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING
 from rdflib import Literal, URIRef
 from rdflib.namespace import SKOS
 
-from ..model.data import Use, label, page_of, pinned, uses, website
+from ..model.data import Use, label, page_of, pinned, requests, uses, website
 from ..model.ontology import CONCEPT_LINK
 from .site_html import sends_on
 
@@ -121,6 +121,7 @@ class DataSite:
         self.sb = sb
         self.relationships: dict[str, dict] = {}  # property IRI -> how many each side has (page.js), set by the build
         self.sources = sources(sb)
+        self.requests = requests(sb.p) if self.sources else []
         # entity IRI -> [(source, [uses])], direct uses only
         self.direct: dict[str, list[tuple[Source, list[Use]]]] = {}
         for src in self.sources:
@@ -134,9 +135,10 @@ class DataSite:
         return bool(self.sources)
 
     def fingerprint(self) -> bytes:
-        """The pinned manifests and how much of each is shown: every entity page may say where data uses it."""
+        """The pinned manifests, how much of each is shown and the answers to their requests: every entity page may
+        say where data uses it."""
         return b"".join(json.dumps([s.source.name, s.source.title, s.source.publish, s.manifest], sort_keys=True).encode()
-                        for s in self.sources)
+                        for s in self.sources) + json.dumps([[r.name, r.answer] for r in self.requests]).encode()
 
     def switch(self, root: str) -> dict:
         """Where "Data" in the top bar goes: the data's own website when there is one source and it has one,
@@ -206,7 +208,9 @@ class DataSite:
                                          for a in t.get("about") or []]})
             sb.render("data-source.html", src.page, src=src, tables=tables, label=label(src.manifest),
                       owned=src.full and any(t.get("owner") for t in src.manifest.get("tables") or []),
-                      wanted=src.manifest.get("wanted") or [])
+                      wanted=[{"place": r.place, "asked": r.asked, "no": (r.answer or {}).get("no"),
+                               "term": self.link((r.answer or {}).get("term"), "../")}
+                              for r in self.requests if r.source.name == src.source.name])
             if not src.named:
                 continue
             for t in src.manifest.get("tables") or []:
