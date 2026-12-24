@@ -10,11 +10,13 @@ first feedback. It takes about half an hour.
 
 ## Install termloom
 
+<!-- until 0.14.0 -->
 ```bash
-uv tool install termloom
+uv tool install "termloom @ git+https://github.com/mluttikh/termloom"
 ```
 
-There are [other ways to install it](../install.md), such as with pip.
+This tutorial needs the newest version, which isn't on PyPI yet, so this installs it from GitHub. There are
+[other ways to install termloom](../install.md).
 
 ## Create the project
 
@@ -57,7 +59,7 @@ browser: an empty one, that the next steps fill. Press Ctrl+C in the terminal to
 !!! note "Do you also describe data?"
 
     [varda](https://mluttikh.github.io/varda/getting-started/), for data marts, starts with the same commands:
-    `varda init`, `varda check` and `varda serve`. Its tables link to the terms you make here.
+    `varda init`, `varda check` and `varda serve`. [Terms and data together](../with-data.md) uses both.
 
 ## Add a module
 

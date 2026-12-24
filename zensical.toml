@@ -25,6 +25,7 @@ nav = [
       "getting-started/tutorial/3-github.md",
       "getting-started/tutorial/4-feedback.md",
     ] },
+    "getting-started/with-data.md",
     "getting-started/demo.md",
   ] },
   { "Guides" = [
