@@ -402,6 +402,24 @@ def test_codeowners_keeps_what_another_tool_marks_as_its_own(config, capsys):
     assert main(["-C", root, "codeowners"]) == 0 and path.read_text() == own
 
 
+def test_add_module_writes_the_owners_unless_somebody_wrote_them_by_hand(config, capsys):
+    """A new project's first check on GitHub fails without .github/CODEOWNERS."""
+    root, path = str(config.root), config.root / ".github" / "CODEOWNERS"
+    path.unlink(missing_ok=True)
+    assert main(["-C", root, "add-module", "customs", "--steward", "@ann"]) == 0
+    assert "Wrote .github/CODEOWNERS" in capsys.readouterr().out
+    assert "/vocab/customs/ @ann" in path.read_text() and main(["-C", root, "codeowners", "--check"]) == 0
+    # With only another tool's lines in it, those stay.
+    varda = "# varda:begin data/mart\n/data/mart/tables/ @dana\n# varda:end data/mart\n"
+    path.write_text(varda)
+    assert main(["-C", root, "add-module", "claims", "--steward", "@bob"]) == 0
+    assert "/vocab/claims/ @bob" in path.read_text() and varda in path.read_text()
+    path.write_text("/vocab/ @the-boss\n")
+    capsys.readouterr()
+    assert main(["-C", root, "add-module", "rates", "--steward", "@cas"]) == 0
+    assert "'termloom codeowners' replaces it" in capsys.readouterr().out and path.read_text() == "/vocab/ @the-boss\n"
+
+
 def test_without_stewards_the_owners_are_somebody_elses(config, capsys):
     settings, path = config.root / "ontology.yaml", config.root / ".github" / "CODEOWNERS"
     settings.write_text("".join(line for line in settings.read_text().splitlines(True) if "steward:" not in line))

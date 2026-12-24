@@ -56,10 +56,17 @@ def options_add_module(sub) -> None:
 
 def cmd_add_module(args) -> int:
     from ...changes.authoring import add_module_to_config
+    from ...changes.routing import CODEOWNERS, update_codeowners
 
     cfg = config_of(args)
     module = add_module_to_config(cfg, args.id, args.title or "", args.stage, args.steward or "", args.description or "")
     print(f"Module '{module.id}' ready in {module.path}/")
+    written = update_codeowners(cfg)
+    if written:
+        print(f"Wrote {CODEOWNERS}, so that GitHub asks the stewards to review.")
+    elif written is None:
+        print(f"{CODEOWNERS} was written by hand, so it stays as it is. The checks on GitHub want termloom's own: "
+              "'termloom codeowners' replaces it.")
     return 0
 
 

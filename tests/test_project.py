@@ -5,8 +5,10 @@ import subprocess
 import pytest
 
 from termloom.apps.cli import main
+from termloom.apps.scaffold import init_project
 from termloom.changes.authoring import ConceptSpec, add_concept
 from termloom.changes.diff import compute_changes, render_markdown
+from termloom.files.config import load_config
 from termloom.files.fmt import format_files
 from termloom.files.names import AuthoringError
 from termloom.files.project import load_project, load_project_at_revision
@@ -291,3 +293,19 @@ def test_diff_says_what_the_change_does(config, capsys):
     assert "- Vehicle is now also a kind of Asset." in out
     assert "- 1 narrower class changes with it (now also Asset): Lorry." in out
     assert "Test cards: 2 hold, 1 can't be checked (3 in all)." in out
+
+
+@pytest.mark.parametrize("text", [
+    "What the words mean: trains, delays and causes.", 'The "official" list', "Beans # and more", "'t Gooi", "No", "2026",
+    "- a list", "Coffee & tea, thé en koffie", "[draft] Terms", "A back\\slash: here",
+])
+def test_any_title_and_description_make_settings_that_can_be_read(tmp_path, text):
+    init_project(tmp_path, title=text, base_iri="https://example.org/x/", prefix="no", description=text)
+    config = load_config(tmp_path)
+    assert (config.title, config.description, config.prefix) == (text, text, "no")
+    assert (tmp_path / "README.md").read_text(encoding="utf-8").startswith(f"# {text}\n\n{text}\n")
+
+
+def test_plain_texts_stay_without_quotes(tmp_path):
+    init_project(tmp_path, title="Coffee terms", base_iri="https://example.org/x/", prefix="cof")
+    assert "\ntitle: Coffee terms\ndescription: Shared vocabulary for Coffee terms.\n" in (tmp_path / "ontology.yaml").read_text()

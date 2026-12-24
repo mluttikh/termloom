@@ -181,7 +181,7 @@
   },
   "code-missing": {
     "severity": "warning",
-    "what": "A term has no code in a code system that its broader term, or the other narrower terms of its broader term, have codes in. Data tools make their code lists from those terms, so this one would be missing from the list. Deprecated and withdrawn terms are left out.",
+    "what": "A term has no code in a code system that its broader term, or the other narrower terms of its broader term, have codes in. A broader term may have its code in another system than all the terms below it, as groups often do. Data tools make their code lists from those terms, so this one would be missing from the list. Deprecated and withdrawn terms are left out.",
     "fix": "Give the term its code in that system.",
     "where": "engine"
   },

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+
+import yaml
 
 from .. import PACKAGE
 
@@ -32,6 +35,17 @@ def templates() -> dict[str, str]:
             for src in sorted(TEMPLATE_DIR.rglob("*")) if src.is_file() and src.name != ".DS_Store"}
 
 
+def yaml_text(text: str) -> str:
+    """`text` as a value in a YAML file: as it is when YAML reads it back as the same text, else in quotes. A
+    colon, a # or a word such as `no` would otherwise make it something else, or the file unreadable."""
+    try:
+        if yaml.safe_load(f"value: {text}\n") == {"value": text}:
+            return text
+    except yaml.YAMLError:
+        pass
+    return json.dumps(text, ensure_ascii=False)
+
+
 def template_values(title: str, base_iri: str, prefix: str, repo: str = "", description: str = "",
                     tool_spec: str = DEFAULT_SPEC, host: str = "github.com") -> dict[str, str]:
     """What the templates' placeholders stand for in a project."""
@@ -40,11 +54,15 @@ def template_values(title: str, base_iri: str, prefix: str, repo: str = "", desc
     gh = GitHubConfig(repo=repo, host=host or "github.com")
     owner, _, name = (repo or "").partition("/")
     slug = "".join(ch if ch.isalnum() else "-" for ch in (name or prefix).lower()).strip("-") or "vocabulary"
+    description = description or f"Shared vocabulary for {title}."
     return {
         "__TITLE__": title,
-        "__DESCRIPTION__": description or f"Shared vocabulary for {title}.",
+        "__TITLE_YAML__": yaml_text(title),
+        "__DESCRIPTION__": description,
+        "__DESCRIPTION_YAML__": yaml_text(description),
         "__BASE_IRI__": base_iri,
         "__PREFIX__": prefix,
+        "__PREFIX_YAML__": yaml_text(prefix),
         "__REPO__": repo or "your-org/your-repo",
         "__TERMLOOM_SPEC__": tool_spec,
         "__SLUG__": slug,

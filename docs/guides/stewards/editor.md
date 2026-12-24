@@ -501,7 +501,7 @@ address (the project's base address and the identifier, as a term's is) and its 
 the identifier of a term, and it is hard to change later.
 
 - In `termloom edit` on your computer, **Make module** adds it as `termloom add-module` does, writes
-  `.github/CODEOWNERS` again when the project has one, and opens the new module's page. Commit the
+  `.github/CODEOWNERS` for its steward, and opens the new module's page. Commit the
   changes with Git as usual.
 - On the website, where the modules come from the build, **+ Ask for a new module** opens a new GitHub
   issue for the maintainers, filled in with your answers and the commands to run. Submit it there; the

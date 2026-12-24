@@ -512,15 +512,20 @@ function codeChecks(P, add) {
     }
   }
   // Below or beside coded terms: the systems a term's broader terms and the terms beside it (the other
-  // narrower terms of its broader terms) use.
+  // narrower terms of its broader terms) use. A broader term's system doesn't count when the terms below it
+  // have codes, but all in other systems: groups of causes have one list of codes, and the causes another.
   const narrower = new Map();
   for (const c of concepts) for (const b of g.objects(c, SKOS("broader"))) (narrower.get(b.v) || narrower.set(b.v, []).get(b.v)).push(c.v);
+  const used = new Map(); // term -> the scopes of the codes of its narrower terms
+  const usedBelow = (t) => used.get(t) || used.set(t, new Set((narrower.get(t) || []).filter((k) => !retired(iri(k)))
+    .flatMap((k) => codes.get(k).map((x) => scope(iri(k), x.system))))).get(t);
   for (const c of concepts) {
     if (retired(c)) continue;
     const mine = new Set(codes.get(c.v).map((x) => scope(c, x.system)));
     const wanted = new Map(); // scope -> [system, why]
     for (const b of g.objects(c, SKOS("broader"))) {
-      for (const x of codes.get(b.v) || []) if (!x.system || systems.has(x.system)) wanted.set(scope(c, x.system), [x.system, `its broader term ${P.label(b)} has one`]);
+      const below = usedBelow(b.v);
+      for (const x of codes.get(b.v) || []) if ((!x.system || systems.has(x.system)) && (!below.size || below.has(scope(c, x.system)))) wanted.set(scope(c, x.system), [x.system, `its broader term ${P.label(b)} has one`]);
       for (const k of narrower.get(b.v) || []) {
         if (k === c.v || retired(iri(k))) continue;
         for (const x of codes.get(k)) {
