@@ -41,7 +41,7 @@ export function noFill(el) {
 }
 
 /** An icon before words (after them with end: true), such as the pencil of Edit. The words name the control,
- *  so screen readers skip the icon; never use one alone. The names are in scripts/vendor_js.py. */
+ *  so screen readers skip the icon; never use one alone (but for copying: sourceHtml in page.js). The names are in scripts/vendor_js.py. */
 export function icon(name, { end = false } = {}) {
   const t = document.createElement("template");
   t.innerHTML = iconSvg(name, end ? "icon icon-end" : "icon");
@@ -51,6 +51,25 @@ export function icon(name, { end = false } = {}) {
 /** The icons the page's own HTML asks for (data-icon="search"), put before the words. */
 export function placeIcons(root = document) {
   for (const el of root.querySelectorAll("[data-icon]")) if (!el.querySelector(":scope > .icon")) el.prepend(icon(el.dataset.icon));
+}
+
+/** Makes the icon in the corner of a file (page.js sourceHtml) work: a check mark for a moment, as on the website (app.js). */
+export function wireCopy(root) {
+  for (const btn of root.querySelectorAll(".copy-icon")) {
+    const box = btn.parentElement.querySelector("pre"), said = btn.parentElement.querySelector(".copy-said");
+    let timer = 0;
+    const done = (yes) => { btn.classList.toggle("done", yes); said.textContent = yes ? "Copied" : ""; };
+    btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(box.textContent); } catch {
+        getSelection().selectAllChildren(box);
+        toast("The browser didn't let it be copied. It is selected: copy it from there.");
+        return;
+      }
+      done(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => done(false), 2000);
+    });
+  }
 }
 
 export const clone = (x) => JSON.parse(JSON.stringify(x));

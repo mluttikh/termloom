@@ -21,7 +21,7 @@ import { copyLink, moreMenu } from "./parts.js";
 import { picturesOnRequest, remember, slowWay } from "./prefs.js";
 import { changesNow, refreshChanges, savedAt, savedNote, saveFirst, saveStatus } from "./saving.js";
 import { B, canWrite, changed, dataUse, editor, isDirty, O, provenance, S, setState, V } from "./state.js";
-import { $, clone, failed, h, icon, notice, toast } from "./ui.js";
+import { $, clone, failed, h, icon, notice, toast, wireCopy } from "./ui.js";
 import { exampleList, usageRules } from "./widgets.js";
 
 /** Read mode: the entity page (page.js), as the website shows it, built from the files as they are now,
@@ -52,6 +52,7 @@ export function renderPage(v) {
   else if (lens) slot.replaceWith(lens);
   else if (slot) { if (slot.previousElementSibling?.textContent === "Connections" && kind !== "term") slot.previousElementSibling.remove(); slot.remove(); }
   for (const b of article.querySelectorAll("button.copy")) b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.copy); toast("Copied."); });
+  wireCopy(article);
   const site = kind === "term" ? termUrl(d.id) : `${S.siteUrl || "../"}${kind === "individual" ? "i" : kind === "group" ? "g" : "o"}/${encodeURIComponent(d.id)}.html`;
   const bar = h("div", { class: "ed-page-bar" },
     editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: (e) => { slowWay(e, "edit"); go(`${pageHash(v)}&edit`); } }, icon("pencil"), "Edit") : null,

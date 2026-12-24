@@ -127,7 +127,6 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-actions { position: sticky; bottom: var(--statusbar, 0px); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; background: linear-gradient(transparent, var(--bg) 30%); }
 /* the save state is in the status bar: beside Save only for screen readers (it is read out there) */
 .ed-actions .ed-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.ed-source { margin: 8px 0 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: auto; font-size: var(--text-sm); max-height: 360px; }
 .ed-welcome .cards { margin-top: 16px; }
 .ed-signin { max-width: 560px; }
 .ed-signin details { margin-top: 16px; }
@@ -618,7 +617,8 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
 .ed-inspector { position: sticky; top: var(--top-h, 49px); height: calc(100vh - var(--top-h, 49px) - var(--statusbar, 0px)); overflow: auto; box-sizing: border-box; border-left: 1px solid var(--line); background: var(--card); padding: 14px 16px; font-size: var(--text-base); }
 /* Beside a form, the page needs room: half of what the sidebar leaves (the tabs beside it keep that width). */
 @media (min-width: 1240px) { body.ed-previewing .ed-main { grid-template-columns: 300px minmax(440px, 1fr) minmax(0, 1fr); } }
-.ed-file .ed-source { max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ed-file .source { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ed-file .source::before { content: ""; float: right; width: 28px; height: 1lh; } /* the first line keeps clear of the icon */
 .ed-file code { overflow-wrap: anywhere; }
 /* Hide above the tabs: four of them need the panel's whole width */
 .ed-insp-head { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 6px; margin-bottom: 14px; }

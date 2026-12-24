@@ -47,8 +47,10 @@ when they do.
 - An address for the editor that names anything by its IRI: `#iri=…`.
 - **See the page while you write.** Beside the form of a term, class, property or individual, *Page* shows its page as the
   website will, and changes as you type; a new one has its page as soon as it has a name. *File* shows the file as it will be
-  saved, and which other files saving changes. Checks, feedback, proposals and history are the tabs after them. See
+  saved, with an icon to copy it, and which other files saving changes. Checks, feedback, proposals and history are the tabs after them. See
   [The layout](guides/stewards/editor.md#the-layout).
+- **Copy the file of a term or class** with the icon in its corner: on the website and in the editor, under *Technical details*,
+  and in the *File* tab beside a form. Handy to ask a colleague or an AI chat for feedback, also before you save.
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
   default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With
   `advisory`, the check says who should approve and never fails. See
