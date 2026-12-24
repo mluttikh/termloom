@@ -14,14 +14,13 @@ It takes about twenty minutes, all on your own computer, and you need no knowled
 
 ## Install both
 
-<!-- until 0.14.0 -->
 ```bash
-uv tool install "termloom @ git+https://github.com/mluttikh/termloom"
-uv tool install "varda @ git+https://github.com/mluttikh/varda"
+uv tool install termloom
+uv tool install varda
 ```
 
-This tutorial needs the newest version of both, which isn't on PyPI yet, so this installs them from GitHub. There
-are [other ways to install termloom](install.md).
+This tutorial needs termloom 0.14 and varda 0.6, or newer; `uv tool upgrade termloom varda` gets you there from older ones.
+There are [other ways to install termloom](install.md).
 
 Make a folder for the two projects:
 

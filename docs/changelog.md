@@ -3,7 +3,22 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.14.0 (2026-12-24)
+
+termloom and [varda](https://mluttikh.github.io/varda/), a tool for data models, now work as one. A term leads to its table on
+the data's own website and back, the two editors open the right thing in each other, and a data team that asks for a term gets
+an answer. Each tool still works without the other. A new tutorial builds
+[terms and data together](getting-started/with-data.md).
+
+In the editor you see the page and the file while you write. The forms of classes and properties use the standard names, such
+as *Domain* and *Range*, with a sentence under each that says what it means.
+
+A property with two domains was described wrongly: RDF means that everything with the property is *both*, not *either*. The page
+now says so, and a new check warns about it. If your ontology has such properties, look at what `termloom validate` says.
+
+Upgrading from 0.13: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). It renews the workflow that checks a proposal, which no
+longer lists its own `summary.md` as a change.
 
 ### Added
 
