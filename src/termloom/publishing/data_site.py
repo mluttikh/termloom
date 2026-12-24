@@ -5,6 +5,9 @@ columns in search, and a section of llms.txt.
 How much is shown is each source's `publish`: `full` shows tables, columns and their descriptions; `names` the
 same without descriptions; `counts` only how many places use each entity, with no names; `impact-only` nothing,
 so only the checks and the editor know.
+
+A source may have a website of its own, with a page per table (`site` and `page` in its manifest; varda writes
+both). An entity's page then links there, where a table is described best, and the pages here say where it is.
 """
 
 from __future__ import annotations
@@ -12,11 +15,12 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from rdflib import URIRef
 
-from ..model.data import Use, label, pinned, uses
+from ..model.data import Use, label, page_of, pinned, uses, website
 from ..model.ontology import CONCEPT_LINK
 
 if TYPE_CHECKING:
@@ -58,8 +62,27 @@ class Source:
     def page(self) -> str:
         return f"data/{self.source.name}.html"
 
+    @property
+    def site(self) -> str:
+        """The address of its own website, or ""."""
+        return website(self.manifest)
+
     def table_page(self, name: str) -> str:
         return f"data/{self.source.name}/{slug(name)}.html"
+
+    @cached_property
+    def elements(self) -> dict[tuple[str, str], dict]:
+        """Each table, by its name and "", and each column, by its table's name and its own."""
+        out = {}
+        for t in self.manifest.get("tables") or []:
+            name = str(t.get("name", ""))
+            out[name, ""] = t
+            out.update({(name, str(c.get("name", ""))): c for c in t.get("columns") or []})
+        return out
+
+    def page_of(self, table: str, column: str = "") -> str:
+        """The page of a table or column on the source's own website, or ""."""
+        return page_of(self.manifest, self.elements.get((table, column)), self.elements.get((table, "")))
 
     @property
     def columns(self) -> int:
@@ -125,18 +148,14 @@ class DataSite:
     def _place(self, src: Source, u: Use, root: str, through) -> dict:
         how = HOW[u.how]
         if u.how == "about":
-            element = self._element(src, u)
+            element = src.elements.get((u.table, u.column))
             match = next((a.get("match") for a in (element or {}).get("about") or [] if a.get("iri") == u.iri), "")
             how = MATCH.get(match or "unspecified", "about")
-        return {"table": u.table, "column": u.column, "code": u.code, "how": how,
-                "href": root + src.table_page(u.table) + (f"#{u.column}" if u.column else ""), "through": through}
-
-    @staticmethod
-    def _element(src: Source, u: Use) -> dict | None:
-        table = next((t for t in src.manifest.get("tables") or [] if t.get("name") == u.table), None)
-        if table is None or not u.column:
-            return table
-        return next((c for c in table.get("columns") or [] if c.get("name") == u.column), None)
+        table = src.elements.get((u.table, "")) or {}
+        here = root + src.table_page(u.table) + (f"#{u.column}" if u.column else "")
+        return {"table": u.table, "column": u.column, "code": u.code, "how": how, "through": through,
+                "title": table.get("title") or "", "owner": (table.get("owner") or "") if src.full else "",
+                "href": src.page_of(u.table, u.column) or here}
 
     # -- the pages ---------------------------------------------------------------------------------------------
     def link(self, iri: str | None, root: str) -> dict | None:
@@ -163,6 +182,7 @@ class DataSite:
                                "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), "../"))
                                          for a in t.get("about") or []]})
             sb.render("data-source.html", src.page, src=src, tables=tables, label=label(src.manifest),
+                      owned=src.full and any(t.get("owner") for t in src.manifest.get("tables") or []),
                       wanted=src.manifest.get("wanted") or [])
             if not src.named:
                 continue
@@ -183,6 +203,7 @@ class DataSite:
                                                       for x in codes.get("codes") or []]},
                     })
                 sb.render("data-table.html", src.table_page(str(t.get("name"))), src=src, t=t, columns=columns,
+                          elsewhere=src.page_of(str(t.get("name"))),
                           role=ROLES.get(t.get("role"), ""), is_=self.link(t.get("is"), root),
                           about=[(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), root))
                                  for a in t.get("about") or []])
@@ -193,13 +214,15 @@ class DataSite:
         for iri, found in sorted(self.direct.items()):
             for src, us in found:
                 if src.named:
-                    entities.setdefault(iri, []).extend(
-                        {"source": src.source.name, "table": u.table, **({"column": u.column} if u.column else {}),
-                         "how": u.how, **({"code": u.code} if u.code else {})} for u in us)
+                    for u in us:
+                        page = src.page_of(u.table, u.column)
+                        entities.setdefault(iri, []).append(
+                            {"source": src.source.name, "table": u.table, **({"column": u.column} if u.column else {}),
+                             "how": u.how, **({"code": u.code} if u.code else {}), **({"page": page} if page else {})})
                 else:
                     entities.setdefault(iri, []).append({"source": src.source.name, "count": len(us)})
         return {"sources": [{"name": s.source.name, "title": s.title, "version": s.version or None,
-                             "publish": s.source.publish, "page": s.page,
+                             "publish": s.source.publish, "page": s.page, **({"site": s.site} if s.site else {}),
                              "tables": len(s.manifest.get("tables") or []), "columns": s.columns}
                             for s in self.sources],
                 "entities": entities}

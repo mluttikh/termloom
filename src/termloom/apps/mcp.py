@@ -898,13 +898,14 @@ class Server:
         rows = list(self._tables(v, source))
         names = v.call("names", {"keys": sorted({t["is"] for _, _, t in rows if t.get("is")})})
         return {"tables": [{"source": s.name, "version": label(m), "table": t.get("name"),
+                            **({"title": t["title"]} if t.get("title") else {}),
                             **({"role": t["role"]} if t.get("role") else {}),
                             **({"row_is": {"iri": t["is"], "name": names.get(t["is"], t["is"])}} if t.get("is") else {}),
                             "description": (t.get("description") or "")[:200],
                             "columns": len(t.get("columns") or [])} for s, m, t in rows]}
 
     def tool_get_table(self, table: str, source: str = "") -> dict:
-        from ..model.data import label
+        from ..model.data import label, page_of
 
         v = self.current()
         wanted = str(table).strip()
@@ -969,8 +970,9 @@ class Server:
                                             **({"title": x["title"]} if x.get("title") else {})}
                                            for x in codes.get("codes") or []]}
             columns.append(col)
-        head = {k: t[k] for k in ("name", "role", "description", "grain") if t.get(k) not in (None, "", [])}
-        return {"source": s.name, "version": label(m), **head, **meaning(t), "columns": columns, "notice": NOTICE}
+        head = {k: t[k] for k in ("name", "title", "role", "description", "owner", "grain") if t.get(k) not in (None, "", [])}
+        page = page_of(m, t)
+        return {"source": s.name, "version": label(m), **head, **({"page": page} if page else {}), **meaning(t), "columns": columns, "notice": NOTICE}
 
 
 # -- the protocol -----------------------------------------------------------------------------------------------

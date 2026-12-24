@@ -20,6 +20,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urljoin
 
 from .. import PACKAGE
 
@@ -98,6 +99,23 @@ def label(manifest: dict) -> str:
     """'logistics-mart 2.3.0': the source and the version of it a manifest is of."""
     source = manifest["source"]
     return f"{source['name']} {source['version']}" if source.get("version") else str(source["name"])
+
+
+def website(manifest: dict) -> str:
+    """The address of the source's own website, ending in '/', or "" when it names none. Another project wrote
+    it, and it becomes a link: so only an address on the web counts."""
+    found = re.match(r"https?://[^\s/]+(/\S*)?$", str(manifest["source"].get("site") or ""))
+    return found[0].rstrip("/") + "/" if found else ""
+
+
+def page_of(manifest: dict, *elements: dict | None) -> str:
+    """The page on that website of the first of `elements` (a column, then its table) that has one, or ""."""
+    site = website(manifest)
+    for element in elements if site else ():
+        page = urljoin(site, str((element or {}).get("page") or ""))
+        if page != site and page.startswith(site):
+            return page
+    return ""
 
 
 # -- where data uses an entity ------------------------------------------------------------------------------

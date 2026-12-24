@@ -45,6 +45,10 @@
           "type": "string",
           "description": "Where its model is kept."
         },
+        "site": {
+          "type": "string",
+          "description": "Its website for people, ending in /. The page of a table or column starts there."
+        },
         "producer": {
           "type": "string",
           "description": "The tool that wrote the manifest."
@@ -153,6 +157,14 @@
           "type": "string",
           "description": "What it holds, in the data team's words."
         },
+        "page": {
+          "type": "string",
+          "description": "Its page on the source's site, relative to that address: tables/shipment.html."
+        },
+        "owner": {
+          "type": "string",
+          "description": "Who answers for it, in the data team's words: a team, or a name on GitHub with its @."
+        },
         "grain": {
           "type": "array",
           "items": {
@@ -252,6 +264,10 @@
         "description": {
           "type": "string",
           "description": "What it holds, in the data team's words."
+        },
+        "page": {
+          "type": "string",
+          "description": "Where that site describes it, relative to its address: tables/shipment.html#shipper_key. Absent when it has no place of its own there."
         },
         "joins": {
           "type": "string",

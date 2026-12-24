@@ -3,6 +3,8 @@ title: Logistics data mart
 description: Acme's shipments and warehouse stock.
 version: 1.0.0
 iri: https://example.org/acme/data/logistics
+# Where `varda site` is published: each term of the vocabulary links to the tables there.
+site: https://mluttikh.github.io/acme-logistics-mart-demo/
 
 # Types you can use in any table, so a weight is a weight everywhere.
 types:

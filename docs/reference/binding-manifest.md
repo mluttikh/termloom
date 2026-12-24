@@ -28,6 +28,7 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `engine` |  | The database it is built for: postgres, duckdb, snowflake, sqlserver. |
 | `schema` |  | The database schema its tables are in. |
 | `repository` |  | Where its model is kept. |
+| `site` |  | Its website for people, ending in /. The page of a table or column starts there. |
 | `producer` |  | The tool that wrote the manifest. |
 
 ## Each table
@@ -39,6 +40,8 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `role` |  | Its part in a star schema. Absent from a producer that knows no star schemas. |
 | `title` |  | What a person calls it. |
 | `description` |  | What it holds, in the data team's words. |
+| `page` |  | Its page on the source's site, relative to that address: tables/shipment.html. |
+| `owner` |  | Who answers for it, in the data team's words: a team, or a name on GitHub with its @. |
 | `grain` |  | The columns that together identify one row. |
 | `grain_statement` |  | What one row is, as a sentence: one row per shipment. |
 | `is` |  | The class each row is an instance of (class_uri). |
@@ -58,6 +61,7 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `role` |  | Its part in a star schema: surrogate_key, natural_key, durable_key, foreign_key, measure, attribute, degenerate_dimension, version_start, version_end, is_current or version_number. Absent from a producer that knows no star schemas. |
 | `title` |  | What a person calls it. |
 | `description` |  | What it holds, in the data team's words. |
+| `page` |  | Where that site describes it, relative to its address: tables/shipment.html#shipper_key. Absent when it has no place of its own there. |
 | `joins` |  | For a foreign key, the table it joins, schema-qualified. |
 | `on` |  | For a foreign key, the column of that table it joins on. |
 | `is` |  | The property it is (slot_uri): its values are that property's values for the row's thing, or for a foreign key the things it links to. |

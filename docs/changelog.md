@@ -5,6 +5,15 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **A term links to the table on the data's own website.** A binding manifest can now say where the data is documented:
+  `site` for the source, and `page` for a table or column. *In the data* on a term's page then links there, instead of to the
+  shorter page that termloom makes. It also names a table by its title and says who owns it. All of this is optional, so an
+  older manifest works as before. varda writes it when `varda.yaml` has a `site`. See
+  [Link to the data's own website](guides/engineers/data.md#link-to-the-datas-own-website).
+- AI assistants get a table's title, owner and page from `list_tables` and `get_table`.
+
 ### Changed
 
 - The example's data mart is described in table files, which varda 0.5 reads, instead of LinkML. It pins release 1.0.0 of the

@@ -129,8 +129,9 @@ workflow that opens a pull request when a file changed, just as the data side pu
 Once a manifest is pinned, the website shows the data:
 
 - **In the data**, on the page of every term, class, property and individual that data uses: each
-  table, column and code, and how it uses it ("holds the code `ROAD` for it", "is close to it"). A
-  term's page includes what uses the classes that model it, and a class's page what uses its terms.
+  table, column and code, how it uses it ("holds the code `ROAD` for it", "is close to it") and who
+  owns the table. A term's page includes what uses the classes that model it, and a class's page what
+  uses its terms.
 - **Data**, in the menu: a page per source, listing its tables, and a page per table, with each
   column, what it holds and means, its codes, its unit, what it joins and what not to sum. Beside a
   join bound to a relationship, how many each side has: "Many-to-one: exactly one Shipper per
@@ -140,12 +141,28 @@ Once a manifest is pinned, the website shows the data:
 - **`api/data.json`** lists, for every entity, where data uses it, for programs; `llms.txt` links to
   it and to the source pages.
 
+### Link to the data's own website
+
+A table is best described by the team that made it. When the data has a website of its own, *In the
+data* links to the table's page there, and to the line of the column. The manifest says where that is:
+`site` for the source, `page` for each table and column. With varda, set `site` in `varda.yaml` to the
+address where you publish the output of `varda site`; see
+[Link to your site](https://mluttikh.github.io/varda/binding/#link-to-your-site). Without a website of
+its own, or for a table that has no page there, the links go to the *Data* pages here.
+
+The two example websites show this:
+[Transport mode](https://mluttikh.github.io/acme-logistics-demo/c/transport-mode.html) in the vocabulary
+links to [its table](https://mluttikh.github.io/acme-logistics-mart-demo/tables/transport-mode.html) in the
+data mart, and the table links back to the term.
+
+### What a source shows
+
 How much of a source is shown is its `publish` setting:
 
 | `publish` | Shows |
 | --- | --- |
-| `full` | Tables and columns, with their descriptions. The default. |
-| `names` | Tables and columns, without descriptions. |
+| `full` | Tables and columns, with their descriptions and owners. The default. |
+| `names` | Tables and columns, without descriptions and owners. |
 | `counts` | Only how often a source uses each entity: no tables or columns by name. |
 | `impact-only` | Nothing. Only the checks and the editor know about the source. |
 

@@ -137,7 +137,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `data[].dbt` | (this or `manifest`) | For a dbt project: where its `target/manifest.json` is, a web address or a file. `termloom data pull` reads the models, their columns and tests, and what the `ontology` key of their `meta` says they mean. See [dbt projects](../guides/engineers/data.md#dbt-projects). |
 | `data[].include` | `every model` | Of a dbt project, the models to read: patterns of their names or paths, such as `[marts.*]` or `[dim_*, fct_*]`. |
 | `data[].title` | `the name` | The source's name, shown on the website. |
-| `data[].publish` | `full` | How much of the source the website shows: `full` (tables, columns and their descriptions), `names` (tables and columns, without descriptions), `counts` (how many columns use each term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private source, choose less than `full`. |
+| `data[].publish` | `full` | How much of the source the website shows: `full` (tables and columns, with descriptions and owners), `names` (tables and columns, without descriptions), `counts` (how many columns use each term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private source, choose less than `full`. |
 
 ## Maturity stages
 
