@@ -37,6 +37,8 @@ import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
 import { drawInbox, drawWaiting, refreshInbox, renderInbox } from "./workspaceview.js";
 
 const TOKEN_KEY = "termloom-editor-token";
+const BACK_KEY = "termloom-editor-back"; // the page to go back to, while somebody signs in at GitHub
+let pageBefore = ""; // the page that was open before the sign-in page
 let suppressHash = false;
 let signInProblem = ""; // why the last sign-in didn't hold (refusal), for the sign-in page
 let baseNotice = { text: "", error: false }; // what to show when no message is pending (e.g. "viewing only")
@@ -123,8 +125,12 @@ async function connect() {
   } else {
     const m = location.hash.match(/(?:^#|&)token=([^&]+)/);
     if (m) {
-      sessionStorage.setItem(TOKEN_KEY, decodeURIComponent(m[1]));
-      history.replaceState(null, "", location.pathname + location.search);
+      // Only when this tab went to sign in: a link from elsewhere could hold somebody else's token.
+      const back = sessionStorage.getItem(BACK_KEY);
+      sessionStorage.removeItem(BACK_KEY);
+      if (back === null) signInProblem = "It was not started in this tab. Please sign in here.";
+      else sessionStorage.setItem(TOKEN_KEY, decodeURIComponent(m[1]));
+      history.replaceState(null, "", location.pathname + location.search + (back === null ? "#signin" : back && `#${back}`));
     }
     const token = sessionStorage.getItem(TOKEN_KEY);
     setState({ B: token ? new GitHubBackend(S, token) : null });
@@ -281,6 +287,7 @@ function drawPage() {
     $("#ed-content").scrollTop = 0;
   }
   setState({ lastHash: hash });
+  if (hash !== "signin") pageBefore = hash;
   drawing++;
   $("#ed-sb-save").textContent = "";
   queueMicrotask(statusChecks); // once the page has set the module
@@ -424,7 +431,7 @@ function renderSignIn() {
     result.textContent = `Signed in as ${check.login}.`;
     sessionStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
     await connect();
-    go("");
+    go(pageBefore);
   } }, "Check and sign in");
   tokenInput.addEventListener("keydown", (ev) => { if (ev.key === "Enter") signIn.click(); });
   content.append(h("details", { open: !S.feedbackEndpoint },
@@ -447,7 +454,7 @@ function renderSignIn() {
     fetch(S.feedbackEndpoint.replace(/\/+$/, "") + "/auth/config").then((r) => r.json()).then((c) => {
       if (!c.enabled) throw new Error("off");
       const back = location.href.split("#")[0];
-      loginBox.replaceChildren(h("a", { class: "ed-btn primary", href: `${S.feedbackEndpoint.replace(/\/+$/, "")}/auth/login?return=${encodeURIComponent(back)}` }, "Sign in with GitHub"));
+      loginBox.replaceChildren(h("a", { class: "ed-btn primary", onclick: () => sessionStorage.setItem(BACK_KEY, pageBefore), href: `${S.feedbackEndpoint.replace(/\/+$/, "")}/auth/login?return=${encodeURIComponent(back)}` }, "Sign in with GitHub"));
     }).catch(() => loginBox.replaceChildren());
   } else loginBox.replaceChildren();
 }

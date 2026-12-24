@@ -209,6 +209,8 @@ export interface Snapshot {
       /** The code in the data, or empty. */
       code: string;
     }[]>;
+    /** How the editor on its website opens a table or column: a URI template with {place}. */
+    open?: string;
     /** How many places use each entity, when the website may not name them. */
     counts?: Record<string, number>;
     /** The terms it asks for. */

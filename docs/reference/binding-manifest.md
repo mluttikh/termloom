@@ -30,6 +30,7 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `schema` |  | The database schema its tables are in. |
 | `repository` |  | Where its model is kept. |
 | `site` |  | Its website for people, ending in /. The page of a table or column starts there. |
+| `links` |  | How to open something in the editor on its website, by link relation (RFC 6861). Each is a URI template (RFC 6570), relative to site. Only when the website has an editor. Since varda 0.6. |
 | `producer` |  | The tool that wrote the manifest. |
 
 ## Each table
@@ -115,7 +116,7 @@ The file's `@context` is [binding-manifest-1.context.json](../schemas/binding-ma
 | `repository` | `sdo:codeRepository` |
 | `site` | `foaf:homepage` |
 
-Not in the RDF: `engine`, `schema`, `producer`.
+Not in the RDF: `engine`, `schema`, `links`, `producer`.
 
 **Each table**
 

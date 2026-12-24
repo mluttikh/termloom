@@ -17,6 +17,7 @@
     "description": "dcterms:description",
     "version": "dcat:version",
     "site": {"@id": "foaf:homepage", "@type": "@id"},
+    "links": null,
     "repository": {"@id": "sdo:codeRepository", "@type": "@id"},
     "ontologies": "dcterms:references",
     "is": {"@id": "rr:class", "@type": "@id"},

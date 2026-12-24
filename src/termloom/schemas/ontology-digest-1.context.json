@@ -18,6 +18,7 @@
     "description": "dcterms:description",
     "version": "owl:versionInfo",
     "site": {"@id": "foaf:homepage", "@type": "@id"},
+    "links": null,
     "modules": "dcterms:hasPart",
     "codeSystems": {"@id": "dcterms:hasPart", "@context": {"name": {"@id": "rdfs:label", "@container": "@language"}}},
     "iri": "@id",

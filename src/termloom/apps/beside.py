@@ -7,7 +7,8 @@ link relations edit-form and create-form (RFC 6861):
 
     Link-Template: "/#/at/{place}"; rel="edit-form"
 
-So neither file needs a field for it, and neither tool has to know the other's addresses. The variables of this
+So neither tool has to know the other's addresses. An editor on a website can't send a header: there the files say it,
+in `links` (digest.py, data.py). An editor that runs here goes before the one on the website. The variables of this
 editor's own: `iri` (any entity), and for a new term `name`, `definition`, `request` (SOURCE/ID, which the term then
 answers) and `near` (an entity whose module it belongs in).
 
@@ -33,6 +34,7 @@ from urllib.parse import urljoin, urlsplit
 import yaml
 
 from ..files.config import ConfigError
+from ..publishing.digest import LINKS
 
 if TYPE_CHECKING:
     from ..files.config import Config
@@ -44,8 +46,7 @@ TIMEOUT = 3
 LARGEST = 50_000_000  # bytes; more isn't a manifest
 
 #: What this editor offers others: the header of api/digest.json.
-OFFERS = ('"/edit/#iri={iri}"; rel="edit-form", '
-          '"/edit/#new=&name={name}&definition={definition}&answers={request}&near={near}"; rel="create-form"')
+OFFERS = ", ".join(f'"/{template}"; rel="{relation}"' for relation, template in LINKS.items())
 
 _LINK = re.compile(r'"((?:[^"\\]|\\.)*)"((?:\s*;\s*[a-z*][a-z0-9_.*-]*(?:="(?:[^"\\]|\\.)*")?)*)')
 

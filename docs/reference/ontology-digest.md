@@ -35,6 +35,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 | `description` |  | What it covers. |
 | `version` |  | The version this digest is of (ontology.yaml's version), or null for an unreleased build. |
 | `site` |  | The address of its website, ending in /; each entity's page is relative to it. Null when the project doesn't set one. |
+| `links` |  | How to open something in the editor on its website, by link relation (RFC 6861). Each is a URI template (RFC 6570), relative to site. Only when the website has an editor. Since termloom 0.14. |
 | `languages` | yes | The languages it is written in, the main one first. |
 | `defaultLanguage` | yes | The main language. |
 | `prefixes` | yes | Short names for namespaces, to show IRIs as CURIEs. The IRIs in this file are never shortened. |
@@ -123,7 +124,7 @@ The file's `@context` is [ontology-digest-1.context.json](../schemas/ontology-di
 | `modules` | `dcterms:hasPart` |
 | `codeSystems` | `dcterms:hasPart` |
 
-Not in the RDF: `languages`, `defaultLanguage`, `prefixes`.
+Not in the RDF: `links`, `languages`, `defaultLanguage`, `prefixes`.
 
 **Each entity**
 
@@ -355,6 +356,10 @@ Five entities and a group of the example project's digest (prefixes and modules 
    "en",
    "nl"
   ],
+  "links": {
+   "create-form": "edit/#new=&name={name}&definition={definition}&answers={request}&near={near}",
+   "edit-form": "edit/#iri={iri}"
+  },
   "site": "https://mluttikh.github.io/acme-logistics-demo/",
   "title": "Acme Logistics Vocabulary",
   "version": null

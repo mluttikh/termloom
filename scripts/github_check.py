@@ -179,6 +179,8 @@ class Run:
 
     def sign_in(self, login: str, address: str = ""):
         self.gh.login = login
+        self.page.goto(f"{self.site}edit/index.html")  # the tab that went to sign in is the one that takes the token
+        self.page.evaluate("sessionStorage.setItem('termloom-editor-back', '')")
         self.page.goto("about:blank")
         self.open(f"#token={login}")
         if address:
@@ -232,6 +234,19 @@ def rules_proposal(files: dict[str, str]) -> dict[str, str]:
 
 def journey(run: Run) -> None:
     page, gh = run.page, run.gh
+    gh.login = "contributor"
+    run.open("#token=mallory")  # a link that somebody else made
+    run.expect(".ed-signin", "not started in this tab")
+    assert not page.evaluate("sessionStorage.getItem('termloom-editor-token')")
+    run.go("new=&name=Yard%20slot&definition=&near=https%3A%2F%2Fexample.org%2Facme%2Fdef%2Fpallet")  # as varda's editor asks
+    run.go("signin")
+    page.locator("#ed-token").fill("github_pat_x")
+    page.get_by_role("button", name="Check and sign in").click()
+    run.expect(".ed-form [name=labels-en]")
+    assert page.locator(".ed-form [name=labels-en]").input_value() == "Yard slot", "the page of before the sign-in is lost"
+    run.seen("signed in on a new term")
+    page.evaluate("sessionStorage.clear()")
+
     run.sign_in("contributor")
     run.expect("h1", "Workspace")
     run.expect(".ed-inbox-section")

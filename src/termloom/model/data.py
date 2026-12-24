@@ -120,6 +120,15 @@ def page_of(manifest: dict, *elements: dict | None) -> str:
     return ""
 
 
+def editor_of(manifest: dict) -> str:
+    """How to open a table or column in the editor on that website: a URI template with {place}, or "". Only when it is
+    on the website itself, as a page is."""
+    site, links = website(manifest), manifest["source"].get("links")
+    template = str((links if isinstance(links, dict) else {}).get("edit-form") or "")
+    address = urljoin(site, template)
+    return address if site and "{place}" in template and address.startswith(site) else ""
+
+
 # -- where data uses an entity ------------------------------------------------------------------------------
 
 
@@ -298,6 +307,8 @@ def for_editor(config: Config, published: bool = False) -> list[dict]:
             entry["wanted"] = wanted(manifest)
             entry["answers"] = _answers(config, source)
             entry["joins"] = joins(manifest)
+            if at := editor_of(manifest):
+                entry["open"] = at
         out.append(entry)
     return out
 

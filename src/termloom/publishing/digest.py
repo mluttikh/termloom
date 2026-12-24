@@ -55,6 +55,12 @@ FORMAT = "ontology-digest/1"
 # standard isn't in it, and so isn't in the RDF.
 CONTEXT = "https://mluttikh.github.io/termloom/schemas/ontology-digest-1.context.json"
 
+# How the editor opens an entity, or starts a term, by link relation (RFC 6861): URI templates (RFC 6570), relative to the
+# site as a page is. `request` is SOURCE/ID, which the term then answers; `near` an entity whose module it belongs in.
+# `termloom edit` says the same in a header (beside.py).
+LINKS = {"edit-form": "edit/#iri={iri}",
+         "create-form": "edit/#new=&name={name}&definition={definition}&answers={request}&near={near}"}
+
 # The standard properties every digest carries (external: "standard"), with the names and definitions their own
 # specifications give: RDF Schema, SKOS and DCMI Metadata Terms. Always these, also when the project keeps one of
 # them in external/: there DCMI's definition is a comment beside a usage note, and RDF Schema's names have no
@@ -253,6 +259,8 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
                 "languages": list(cfg.languages), "defaultLanguage": cfg.default_language,
                 "prefixes": {k: str(v) for k, v in sorted(views.p.prefixes.items())},
                 "modules": [{"id": m.id, "title": m.title, "iri": cfg.scheme_iri(m.id)} for m in cfg.modules]}
+    if site and cfg.github.enabled:  # the website has the editor (site.py); since 0.14
+        ontology["links"] = LINKS
     if cfg.description:
         ontology["description"] = cfg.description
     systems = code_systems(g, cfg)

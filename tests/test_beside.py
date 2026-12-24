@@ -121,3 +121,21 @@ def test_the_checks_workflow_writes_its_summary_outside_the_project():
     workflow = Path(beside.__file__).parents[1] / "templates/project/_github/workflows/ontology-checks.yml"
     text = workflow.read_text(encoding="utf-8")
     assert text.count("summary.md") == text.count('"$RUNNER_TEMP/summary.md"') > 0
+
+
+def test_the_files_say_how_the_editors_on_the_websites_open_something(project):  # noqa: F811
+    """What a website can't say in a header: the same templates, relative to its address, and only within it."""
+    from termloom.files.project import load_project
+    from termloom.publishing import digest
+    from termloom.publishing.site_views import SiteViews
+
+    config = load_config(project)
+    made = digest.make(SiteViews(load_project(config)))["ontology"]
+    assert made["links"] == digest.LINKS and made["site"].endswith("/")
+    assert beside.offers(beside.OFFERS, "http://127.0.0.1:1/") == {k: f"http://127.0.0.1:1/{v}" for k, v in made["links"].items()}
+    site = "https://acme.example/mart/"
+    for links, found in [({"edit-form": "edit/#/at/{place}"}, f"{site}edit/#/at/{{place}}"), (None, ""), ([], ""), ({}, ""),
+                         ({"edit-form": "https://evil.example/{place}"}, ""), ({"edit-form": "../{place}"}, ""),
+                         ({"edit-form": "javascript:x{place}"}, ""), ({"edit-form": "edit/"}, "")]:
+        assert data.editor_of({"source": {"name": "m", "site": site, "links": links}}) == found
+    assert data.editor_of({"source": {"name": "m", "links": {"edit-form": "edit/{place}"}}}) == ""

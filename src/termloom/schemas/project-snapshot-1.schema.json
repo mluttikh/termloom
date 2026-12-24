@@ -51,6 +51,7 @@
             },
             "description": "Where it uses each entity, by IRI."
           },
+          "open": {"type": "string", "description": "How the editor on its website opens a table or column: a URI template with {place}."},
           "counts": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "How many places use each entity, when the website may not name them."},
           "wanted": {"type": "array", "items": {"type": "object"}, "description": "The terms it asks for."},
           "answers": {

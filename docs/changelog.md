@@ -53,6 +53,12 @@ when they do.
   default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With
   `advisory`, the check says who should approve and never fails. See
   [Choose how strict the check is](guides/stewards/approval.md#choose-how-strict-the-check-is).
+- **From a term to its data in varda's web editor, and back.** *Open* beside a table or column now also works on the
+  websites, and varda's editor there opens and starts terms in termloom's. The digest and the binding manifest say how, in the
+  new field `links`. See [On the websites](guides/engineers/data.md#on-the-websites).
+- **Signing in takes you back to the page you were on**, also to a new term that another tool had filled in. The feedback bot's
+  *Sign in with GitHub* can now serve varda's web editor too: see its
+  [README](guides/admins/feedback-bot.md#sign-in-with-github-for-the-editor-optional).
 
 ### Changed
 
@@ -62,6 +68,9 @@ when they do.
 
 ### Fixed
 
+- **A draft started within a minute of the last one, after that was accepted, is found again** when you come back.
+- **The editor only takes a sign-in that was started in the same tab.** A link made by somebody else could sign you in as them,
+  so that your changes went to their draft.
 - **A term that you moved to another module is no longer there twice** when you come back to a draft on GitHub.
 - **When a save meets somebody else's change, the message says so** in every form. In some places it gave the technical error.
 - The comment on a pull request no longer says that the proposal changes `summary.md`: the check wrote that file itself. Run

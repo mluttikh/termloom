@@ -17,6 +17,14 @@
         "description": {"type": "string", "description": "What it covers."},
         "version": {"type": ["string", "null"], "description": "The version this digest is of (ontology.yaml's version), or null for an unreleased build."},
         "site": {"type": ["string", "null"], "description": "The address of its website, ending in /; each entity's page is relative to it. Null when the project doesn't set one."},
+        "links": {
+          "type": "object",
+          "description": "How to open something in the editor on its website, by link relation (RFC 6861). Each is a URI template (RFC 6570), relative to site. Only when the website has an editor. Since termloom 0.14.",
+          "properties": {
+            "edit-form": {"type": "string", "description": "Opens an entity. Its variable: iri."},
+            "create-form": {"type": "string", "description": "Starts a new term. Its variables: name, definition, request (source and request, as in logistics-mart/Party.country_code) and near (the IRI of something in the module it belongs in)."}
+          }
+        },
         "languages": {"type": "array", "items": {"type": "string"}, "description": "The languages it is written in, the main one first."},
         "defaultLanguage": {"type": "string", "description": "The main language."},
         "prefixes": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Short names for namespaces, to show IRIs as CURIEs. The IRIs in this file are never shortened."},
