@@ -40,6 +40,17 @@ doesn't describe, or when `ontology.yaml` has a setting `SETTINGS` doesn't descr
 Commands in the tutorial marked `<!-- test -->` run in the tests too (`<!-- test: fails -->` must fail),
 so keep their output in the page in step.
 
+*Terms and data together* needs varda too, so its test is skipped where varda isn't installed. The workflow *Shared
+tutorial* runs it with the newest varda, once a week and when the page changes. On your computer:
+
+```bash
+uv pip install "varda @ git+https://github.com/mluttikh/varda"
+uv run --no-sync pytest tests/test_shared_tutorial.py
+```
+
+While a page needs a version that isn't released yet, it installs termloom from GitHub, under a mark such as
+`<!-- until 0.14.0 -->`. A test fails when that version is there and the mark is too.
+
 ### Screenshots
 
 The pictures in the guides (`docs/assets/screens/`) are made by a script, from the demo project, so

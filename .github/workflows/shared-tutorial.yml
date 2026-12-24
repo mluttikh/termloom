@@ -1,0 +1,26 @@
+name: Shared tutorial
+
+# "Terms and data together" uses termloom and varda. Once a week, and when the page changes, this follows it with the
+# newest version of both (tests/test_shared_tutorial.py). It isn't part of CI, where varda isn't installed: a change in
+# varda shouldn't stop one here.
+on:
+  schedule:
+    - cron: "52 6 * * 1"
+  push:
+    branches: [main]
+    paths: [docs/getting-started/with-data.md, tests/test_shared_tutorial.py, .github/workflows/shared-tutorial.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv pip install "varda @ git+https://github.com/mluttikh/varda"
+      - name: Follow the tutorial
+        run: uv run --no-sync pytest -q tests/test_shared_tutorial.py

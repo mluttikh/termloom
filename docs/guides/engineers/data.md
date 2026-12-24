@@ -16,6 +16,8 @@ written until the team accepts it. See
 [Have terms proposed](https://mluttikh.github.io/varda/binding/#have-terms-proposed) in
 varda's guide.
 
+To try both sides yourself, follow [Terms and data together](../../getting-started/with-data.md).
+
 ## List the data sources
 
 Add each source to `ontology.yaml`:

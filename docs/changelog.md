@@ -30,6 +30,8 @@ when they do.
   own website when there is one source and it has one, and varda's website has the same switch back. The two have the same
   frame, and on one address (`organisation.github.io`) the theme you choose comes along. Without such a website, *Data* goes to
   the list of data sources, which was under *Explore*.
+- A tutorial for [terms and data together](getting-started/with-data.md): a small vocabulary and a small data model, made
+  with termloom and varda, that link to each other.
 - **`termloom check`** is a second name for `termloom validate`, and **`--no-open`** for `--no-browser`: varda's words. The
   tutorials of the two now start with the same commands. The old names keep working.
 - AI assistants get a table's title, owner and page from `list_tables` and `get_table`.
