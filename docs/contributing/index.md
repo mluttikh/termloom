@@ -129,6 +129,33 @@ there, and `scripts/screens.py --check` that no control in the running pages is 
 
 The pull-request template has a checklist for changes people will see.
 
+### The design kit
+
+[varda](https://mluttikh.github.io/varda/) documents data, and its pages look like termloom's: a table and the
+term it links to should read as one piece of documentation. The two share no code. termloom publishes a
+**design kit**, and varda keeps a copy of it. The kit is the folder `docs/design-kit`, served at
+`https://mluttikh.github.io/termloom/design-kit/`:
+
+| File | What it is |
+|---|---|
+| `tokens.css` | The tokens, as termloom's own pages load them |
+| `parts.css` | The look of the parts both have: `.btn`, `.input`, `.badge` with a status, `.chip`, `.card`, `.icon`, `.label`, `.hovercard` |
+| `icons.json` | The icons with their licence, and which one goes beside which status |
+| `kit.json` | A version, and a checksum of each file |
+
+It is generated, so don't edit it. `parts.css` is taken from the *Components* block of `style.css`: the rules for
+the classes listed in `PARTS`, in `scripts/design_kit.py`.
+
+```bash
+python scripts/tokens.py       # after changing a token: writes the kit too
+python scripts/design_kit.py   # after changing the Components block or the icons
+```
+
+In varda, `python scripts/design_kit.py` then brings the published kit. Give it a folder to try a change that
+isn't published yet: `python scripts/design_kit.py ../termloom/docs/design-kit`. A token that only varda needs,
+such as `--bridge` for a bridge table, is here as well, so that there is one list. Changing a class in the kit or
+removing one can change varda's pages, so look at those too.
+
 ### Where things go
 
 The editor has a few fixed places, and every feature uses one of them. A new feature says in its pull

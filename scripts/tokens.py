@@ -1,6 +1,6 @@
 """termloom's design tokens: src/termloom/design/tokens.tokens.json -> templates/site/static/tokens.css.
 
-    python scripts/tokens.py           # write tokens.css (and tidy the JSON's layout)
+    python scripts/tokens.py           # write tokens.css (and tidy the JSON's layout), and the design kit made from it
     python scripts/tokens.py --check   # fail when tokens.css is not what the JSON makes
 
 The tokens are in the W3C Design Tokens Format (2025.10). Colours are written as hex; a colour in another
@@ -168,7 +168,9 @@ def main() -> int:
     SOURCE.write_text(layout(data) + "\n", encoding="utf-8")
     TARGET.write_text(css, encoding="utf-8")
     print(f"wrote {TARGET.relative_to(ROOT)}")
-    return 0
+    import design_kit  # the copy other tools take
+
+    return design_kit.main()
 
 
 if __name__ == "__main__":

@@ -17,7 +17,8 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 
 /* == Components: one look for each kind of control, on the website and in the editor =======================
    The editor loads this file too, so its classes are here beside the website's. docs/contributing (Components)
-   says which to use; the rules further down set only where things go and how wide they are. */
+   says which to use; the rules further down set only where things go and how wide they are. Down to "header", the
+   general classes are also in the design kit that varda's website and editor use (scripts/design_kit.py). */
 
 /* Buttons: secondary unless said otherwise; .primary for the one main action of a view; .ghost (the editor's
    .link) for a quiet one; .danger for what destroys; .small, and the editor's toolbar buttons, smaller. */
@@ -93,6 +94,18 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 
 /* Labels: the small name before a value (Other names, Steward): sentence case, not capitals. */
 .label { font-size: var(--text-sm); font-weight: 600; color: var(--muted); margin-right: 6px; }
+
+/* Hover cards on links to a term or a table (app.js). */
+.hovercard { position: absolute; z-index: 30; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); font-size: var(--text-sm); line-height: 1.45; }
+.hovercard[hidden] { display: none; }
+.hovercard p { margin: 0; }
+.hovercard .hc-where { color: var(--muted); margin-bottom: 2px; }
+.hovercard .hc-name { font-weight: 600; font-size: var(--text-base); margin-bottom: 4px; }
+.hovercard .hc-def + .hc-about { margin-top: 4px; }
+.hovercard .hc-note { color: var(--bad); margin-bottom: 4px; }
+
+/* One clear focus ring for the keyboard (WCAG 2.2). */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* header */
 .top { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
@@ -500,9 +513,8 @@ details.guidance { border-left: 0; padding: 0; }
 details.guidance[open] > :not(summary) { margin-left: 1em; }
 .guidance h3 { font-size: var(--text-md); margin: 0.8em 0 0.2em; }
 
-/* Accessibility (WCAG 2.2): one clear focus ring for the keyboard, a focused element never hidden under the
-   sticky header, and controls at least 24 by 24 pixels. */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Accessibility (WCAG 2.2): a focused element never hidden under the sticky header, and controls at least 24 by
+   24 pixels. The focus ring is with the components. */
 html { scroll-padding-top: 80px; }
 .copy, .btn, .nav-menu > summary, [data-tree] { min-height: 24px; }
 
@@ -649,14 +661,6 @@ html.js main.with-side { max-width: 1400px; display: grid; grid-template-columns
 .feedback .fb-buttons > .btn, .feedback .fb-buttons > .fb-more > .btn { display: inline-block; margin: 0; padding: 7px 12px; }
 .feedback .fb-buttons > p { flex-basis: 100%; margin: 4px 0 0; }
 
-/* Hover cards on links to a term (app.js). */
-.hovercard { position: absolute; z-index: 30; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); font-size: var(--text-sm); line-height: 1.45; }
-.hovercard[hidden] { display: none; }
-.hovercard p { margin: 0; }
-.hovercard .hc-where { color: var(--muted); margin-bottom: 2px; }
-.hovercard .hc-name { font-weight: 600; font-size: var(--text-base); margin-bottom: 4px; }
-.hovercard .hc-def + .hc-about { margin-top: 4px; }
-.hovercard .hc-note { color: var(--bad); margin-bottom: 4px; }
 
 /* The page's actions (page.js pageActions): one menu in the fact box for copying, the page as data and GitHub. */
 .facts-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
