@@ -20,6 +20,9 @@ when they do.
   keyboard. What the card says is in a `.json` beside each table's page.
 - **The search finds a table by the other names of what it means**: *consignment* finds the table of shipments. It shows a
   table by its title.
+- **The digest and the binding manifest can be read as RDF.** Each has a line `@context` that makes the same file JSON-LD, in
+  the words of SKOS, OWL, Dublin Core, CSVW and R2RML. A tool that reads them as plain JSON ignores the line. A group in the
+  digest also has a `kind`. See [Both files as RDF](guides/engineers/data.md#both-files-as-rdf).
 - **Data is in the website's top bar**, for a project with data sources, and no longer under *Explore*.
 - AI assistants get a table's title, owner and page from `list_tables` and `get_table`.
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the

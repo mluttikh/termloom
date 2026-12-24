@@ -156,7 +156,7 @@ def test_one_entity_a_line_and_the_same_bytes_each_time(project, digest, tmp_pat
     text = dumps(digest)
     assert json.loads(text) == digest
     lines = text.splitlines()
-    assert lines[0].startswith('{"format": "ontology-digest/1"') and lines[1] == '"entities": ['
+    assert lines[0].startswith('{"@context": "') and '"format": "ontology-digest/1"' in lines[0] and lines[1] == '"entities": ['
     assert len(lines) == len(digest["entities"]) + len(digest["groups"]) + 5  # head, and each list: its opening, a line each, the close
     assert dumps(make(SiteBuilder(project, tmp_path))) == text
     assert [e["iri"] for e in digest["entities"]] == sorted(e["iri"] for e in digest["entities"])

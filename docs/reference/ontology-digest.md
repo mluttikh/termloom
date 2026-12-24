@@ -21,6 +21,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `format` | yes | The format and its major version. |
+| `@context` |  | The address of the JSON-LD context that says what each field is in RDF. With it the file is JSON-LD too, and RDF tools can read it. Ignore it to read the file as plain JSON. Since termloom 0.14. |
 | `ontology` | yes | The ontology the entities belong to. |
 | `entities` | yes | Every term, class, property and individual, sorted by IRI. Deprecated and withdrawn ones stay, with their replacement. |
 | `groups` |  | The groups of terms (skos:Collection and skos:OrderedCollection), sorted by IRI: terms picked from any level and module for a purpose, such as the choices a system offers or the steps of a process. Absent when there are none. Since termloom 0.8. |
@@ -97,6 +98,7 @@ How many things each side of an object property can have, from the property's ch
 | --- | --- | --- |
 | `iri` | yes | Its IRI. |
 | `id` | yes | Its identifier. |
+| `kind` |  | The same as ordered, in a word, for the RDF: a skos:Collection or a skos:OrderedCollection. Since termloom 0.14. |
 | `module` |  | The id of the module that looks after it. |
 | `name` | yes | Its name, by language. |
 | `definition` |  | What its members have in common, or what it is for, by language. |
@@ -105,12 +107,85 @@ How many things each side of an object property can have, from the property's ch
 | `members` | yes | Its members' IRIs: terms, or other groups. In its order when ordered; else sorted. |
 | `page` | yes | Its page, relative to ontology.site. |
 
+## As RDF
+
+The file's `@context` is [ontology-digest-1.context.json](../schemas/ontology-digest-1.context.json), a JSON-LD context. With it any tool that reads JSON-LD reads the file as RDF, with these words. All of them are from existing standards. A field without a word in one isn't in the RDF; read it from the JSON.
+
+**The ontology**
+
+| Field | In RDF |
+| --- | --- |
+| `title` | `dcterms:title` |
+| `description` | `dcterms:description` |
+| `version` | `owl:versionInfo` |
+| `site` | `foaf:homepage` |
+| `modules` | `dcterms:hasPart` |
+| `codeSystems` | `dcterms:hasPart` |
+
+Not in the RDF: `languages`, `defaultLanguage`, `prefixes`.
+
+**Each entity**
+
+| Field | In RDF |
+| --- | --- |
+| `iri` | the IRI itself |
+| `kind` | `rdf:type` |
+| `name` | `skos:prefLabel` |
+| `definition` | `skos:definition` |
+| `status` | `adms:status` |
+| `replacedBy` | `dcterms:isReplacedBy` |
+| `usage` | `cmns-av:usageNote` |
+| `scope` | `skos:scopeNote` |
+| `examples` | `skos:example` |
+| `definitions` | `skos:definition` |
+| `scopes` | `skos:scopeNote` |
+| `otherNames` | `skos:altLabel` |
+| `searchNames` | `skos:hiddenLabel` |
+| `broader` | `skos:broader` |
+| `notations` | `skos:notation` |
+| `schemes` | `skos:inScheme` |
+| `terms` | `dcterms:subject` |
+| `superclasses` | `rdfs:subClassOf` |
+| `domain` | `sdo:domainIncludes` |
+| `range` | `sdo:rangeIncludes` |
+| `superproperties` | `rdfs:subPropertyOf` |
+| `inverse` | `owl:inverseOf` |
+| `types` | `rdf:type` |
+
+Not in the RDF: `external`, `module`, `why`, `renamed`, `page`, `classes`, `relationship`.
+
+**Each group**
+
+| Field | In RDF |
+| --- | --- |
+| `iri` | the IRI itself |
+| `kind` | `rdf:type` |
+| `name` | `skos:prefLabel` |
+| `definition` | `skos:definition` |
+| `status` | `adms:status` |
+| `members` | `skos:member` |
+
+Not in the RDF: `id`, `module`, `ordered`, `page`.
+
+Of the kinds, `term` is `skos:Concept`, `class` is `owl:Class`, `object` is `owl:ObjectProperty`, `datatype` is `owl:DatatypeProperty`, `annotation` is `owl:AnnotationProperty`, `property` is `rdf:Property`, `individual` is `owl:NamedIndividual`. The name of a class, property or individual is `rdfs:label`, and the members of an ordered group are its `skos:memberList`. A property's `domain` and `range` list the classes of a union, so they are `sdo:domainIncludes` and `sdo:rangeIncludes`: several `rdfs:domain` would say that a thing is of all those classes at once. `sdo:` is schema.org. A term's `classes` say the same as the `terms` of those classes, which are in it.
+
+With rdflib, in Python:
+
+```python
+from rdflib import Graph
+
+graph = Graph().parse("https://mluttikh.github.io/acme-logistics-demo/api/digest.json", format="json-ld")
+```
+
+The digest is a summary. The full vocabulary, with its rules and every note, is in the release's Turtle and JSON-LD files.
+
 ## Example
 
 Five entities and a group of the example project's digest (prefixes and modules left out):
 
 ```json
 {
+ "@context": "https://mluttikh.github.io/termloom/schemas/ontology-digest-1.context.json",
  "entities": [
   {
    "definition": {
@@ -244,6 +319,7 @@ Five entities and a group of the example project's digest (prefixes and modules 
    },
    "id": "warehouse-flow",
    "iri": "https://example.org/acme/def/warehouse-flow",
+   "kind": "orderedGroup",
    "members": [
     "https://example.org/acme/def/receiving",
     "https://example.org/acme/def/put-away",

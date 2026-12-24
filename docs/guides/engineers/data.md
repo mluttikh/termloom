@@ -181,6 +181,36 @@ The editor published with the website follows the same setting: for a `counts` o
 source it knows only how many places use each entity. The editor on your own computer
 (`termloom edit`) shows everything.
 
+### Both files as RDF
+
+The digest and the manifest are JSON, and also JSON-LD: their `@context` says what each field is in SKOS,
+OWL, Dublin Core, CSVW and R2RML. So a triple store or an RDF library can load both and join them. This
+asks which tables and columns hold which term or property, with rdflib in Python:
+
+```python
+from rdflib import Graph
+
+graph = Graph()
+for file in ("https://mluttikh.github.io/acme-logistics-demo/api/digest.json",
+             "https://mluttikh.github.io/acme-logistics-mart-demo/bindings.json"):
+    graph.parse(file, format="json-ld")
+
+for row in graph.query("""
+    PREFIX csvw: <http://www.w3.org/ns/csvw#>
+    PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+    PREFIX rr:   <http://www.w3.org/ns/r2rml#>
+    SELECT ?table ?column ?property WHERE {
+      ?t rr:tableName ?table ; csvw:column/rdf:rest*/rdf:first ?c .
+      ?c csvw:name ?column ; rr:predicate/rdfs:label ?property .
+    }"""):
+    print(*row)
+```
+
+The library fetches the contexts from termloom's documentation, so this needs a connection. Nothing in
+termloom or varda does: they read the files as plain JSON. The reference says what each field becomes:
+[digest](../../reference/ontology-digest.md#as-rdf), [manifest](../../reference/binding-manifest.md#as-rdf).
+
 ## In the editor and on pull requests
 
 Before a change is saved, the editor says what it does to the data that uses it, in the same words
