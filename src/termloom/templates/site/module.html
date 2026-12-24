@@ -52,10 +52,10 @@
 {% if properties %}
 <h3>Properties</h3>
 <table class="props">
-  <thead><tr><th>Property</th><th>Used on</th><th>Value</th></tr></thead>
+  <thead><tr><th>Property</th><th>Domain</th><th>Range</th></tr></thead>
   <tbody>
   {% for p in properties %}
-    <tr><td><a href="{{ root }}{{ p.url }}" title="{{ p.definition }}">{{ p.label }}</a></td><td>{{ p.domain|join(", ") if p.domain else "anything" }}</td><td>{{ p.range|join(", ") if p.range else "anything" }}</td></tr>
+    <tr><td><a href="{{ root }}{{ p.url }}" title="{{ p.definition }}">{{ p.label }}</a></td><td>{{ p.domain|join(" and ") if p.domain else "anything" }}</td><td>{{ p.range|join(" and ") if p.range else "anything" }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

@@ -36,6 +36,20 @@ def test_ids_follow_owl_conventions():
     assert property_id("has weight") == "hasWeight" and property_id("Weight in kg") == "weightInKg"
 
 
+def test_several_domains_mean_both(model):
+    """RDF: whatever has the property is a member of every domain. People often mean either, so validate says it."""
+    def said():
+        return [i.message for i in validate(load_project(model)) if i.rule == "several-domains"]
+
+    add_property(model, "fleet", "is insured by", definition="Who insures it.", domain=["Vehicle", "Truck"], range="Person")
+    assert not said()  # a truck is a vehicle already
+    add_property(model, "fleet", "is owned by", definition="Who owns it.", domain=["Vehicle", "Person"], range="Person")
+    assert len(said()) == 1 and "has several domains. Everything that has this property then counts as both Person and Vehicle." in said()[0]
+    path = model.root / ONTO / "isInsuredBy.ttl"
+    path.write_text(path.read_text().replace("rdfs:range to:Person", "rdfs:range to:Person, to:Vehicle"))
+    assert any("has several ranges. Everything this property links to then counts as both" in m for m in said())
+
+
 def test_classes_and_properties_get_their_own_files(model):
     from rdflib.namespace import XSD
 
@@ -349,9 +363,9 @@ def test_property_characteristics_chains_and_same_properties(model, tmp_path):
     out = tmp_path / "site"
     SiteBuilder(load_project(model), out).build()
     chain = page(out / "o/hasDriverOfDriver.html")
-    assert 'Follows from</dt><dd><a href="../o/hasDriver.html">has driver</a>, then <a href="../o/hasDriver.html">' in chain
-    assert "Same as</dt>" in chain
-    assert "<dd>never to itself</dd>" in page(out / "o/hasCoDriver.html")
+    assert 'Property chain</dt><dd><a href="../o/hasDriver.html">has driver</a>, then <a href="../o/hasDriver.html">' in chain
+    assert "Equivalent to</dt>" in chain and "<dt>Domain</dt>" in chain and "<dt>Range</dt>" in chain
+    assert "<dd>irreflexive</dd>" in page(out / "o/hasCoDriver.html")
     # A chain on a property with at most one value is something reasoners can't handle.
     path = root / ONTO / "hasDriverOfDriver.ttl"
     path.write_text(path.read_text().replace("a owl:ObjectProperty", "a owl:ObjectProperty, owl:FunctionalProperty"))

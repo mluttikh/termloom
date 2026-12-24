@@ -329,8 +329,8 @@ function feedbackList(list) {
 
 /** What changed on the form of a class, property or individual, in words: fields.js, and the parts that aren't one property. */
 const FIELD_WORDS = { ...Object.fromEntries(FIELDS.filter((f) => f.onto).map((f) => [f.onto, changedWords(f)])),
-  defined: "full definition", rules: "rules", characteristics: "characteristics", sameProperties: "same properties", disjointProperties: "properties never together",
-  chains: "chains", divisions: "kinds it is divided into", kind: "kind", kept: "other statements", types: "classes", values: "values", checks: "checks on data" };
+  defined: "full definition", rules: "rules", characteristics: "characteristics", sameProperties: "equivalent properties", disjointProperties: "disjoint properties",
+  chains: "property chains", divisions: "disjoint union", kind: "kind", kept: "other statements", types: "classes", values: "values", checks: "checks on data" };
 
 export function changedFields(before, after) {
   return Object.keys(FIELD_WORDS).filter((k) => sameJson(before[k]) !== sameJson(after[k])).map((k) => FIELD_WORDS[k]);

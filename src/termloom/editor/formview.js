@@ -11,6 +11,7 @@ import { similarNames } from "./duplicates.js";
 import { drawStatusMark, markChanges, panelBelow, previewTab, showFile, showingChanges, showPage } from "./inspectorview.js";
 import { mentionsIn } from "./mentions.js";
 import { go, pageCtx, pageHash } from "./nav.js";
+import { CHARACTERISTICS } from "./ontology.js";
 import { entity, pageHtml, summaryHtml, usedByHtml } from "./page.js";
 import { plural } from "./parts.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
@@ -146,14 +147,14 @@ function refreshLive() {
 // The characteristics a relationship's form asks as "how many" (one side each), not as checkboxes.
 export const HOW_MANY = ["functional", "inverseFunctional"];
 
-/** "How many" on a relationship's form: for each side, at most one or any number (the characteristics At most one
- * value and Identifies), and under it the whole in words, with what the rules of the classes on each side add
+/** "How many" on a relationship's form: for each side, at most one or any number (the characteristics
+ * functional and inverse functional), and under it the whole in words, with what the rules of the classes on each side add
  * (relationships.js), and the foreign keys in data bound to it. The questions and the sentence follow the form
  * (drawHowMany, from refreshLive); the choices are made once, so a choice keeps the focus. */
 export function howManyField(form, ro) {
   const choice = (k) => h("select", { disabled: ro, name: k, onchange: (e) => { form.characteristics[k] = e.target.value === "one"; markDirty(); } },
     h("option", { value: "many", selected: !form.characteristics[k] }, "Any number"),
-    h("option", { value: "one", selected: !!form.characteristics[k] }, "At most one"));
+    h("option", { value: "one", selected: !!form.characteristics[k] }, `At most one (${CHARACTERISTICS[k].label.toLowerCase()})`));
   const parts = { forward: h("span", {}), reverse: h("span", {}), words: h("p", { class: "ed-hint", "aria-live": "polite" }), data: h("p", { class: "ed-hint" }) };
   editor.howMany = parts;
   const box = h("fieldset", { class: "ed-checks ed-howmany", dataset: { field: "howMany" } }, h("legend", {}, "How many"),

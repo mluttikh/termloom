@@ -84,9 +84,24 @@ test("a class: what it is, has and can't be; properties from its broader class; 
 test("a property: what it links, in words, and who uses it", () => {
   const { V, O } = setup();
   const d = entity(V, O, OT + "weight");
-  assert.deepEqual(d.summary.map(words), ["[weight] gives [Unit] a value: [decimal].", "It is at most one value."]);
+  assert.deepEqual(d.summary.map(words), ["[weight] gives [Unit] a value: [decimal].", "It is functional: a thing has it once, or not at all."]);
   assert.deepEqual(d.usedBy, [{ how: "Given a value by", keys: [ID + "p1"] }]);
   assert.deepEqual(entity(V, O, OT + "Unit").usedBy, [{ how: "In the rules of", keys: [OT + "Pallet"] }, { how: "The value of", keys: [OT + "carries"] }]);
+});
+
+test("a property with two domains is about things that are both; what a characteristic means is said", () => {
+  const V = new Vocabulary(SETTINGS, { ...files, "vocab/m/_ontology/partOf.ttl": HEAD + 'to:partOf a owl:ObjectProperty, owl:TransitiveProperty, owl:FunctionalProperty ; '
+    + 'rdfs:label "part of"@en ; rdfs:domain to:Crate, to:Pallet ; rdfs:range to:Unit ; owl:equivalentProperty to:carries ; rdfs:isDefinedBy t:m .\n' });
+  const O = new Ontology(V);
+  const d = entity(V, O, OT + "partOf");
+  const said = d.summary.map(words);
+  assert.equal(said[0], "[partOf] links anything that is both [Crate] and [Pallet] to [Unit].");
+  assert.ok(said.includes("It means exactly the same as [carries]."));
+  assert.ok(said.includes("It is transitive: if A has it to B, and B to C, then A has it to C."));
+  assert.ok(!said.some((s) => s.includes("functional")), "how many is said in the sentence before");
+  const html = pageHtml(d, { V, O, href: () => null, home: null });
+  assert.match(html, /<dt>Domain<\/dt><dd>.*Crate.* and .*Pallet.*<\/dd><dt>Range<\/dt>/);
+  assert.match(html, /<dt>Characteristics<\/dt><dd>functional, transitive<\/dd>/);
 });
 
 test("an individual: its classes and values", () => {

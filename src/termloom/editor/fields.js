@@ -4,7 +4,7 @@
 //
 //   id           its name in the code
 //   one, many    its name in a sentence; `a`: with its article, when that isn't "a" or "an" as usual
-//   label        its name in a list of statements, when that isn't `one` ("Is a kind of: Vehicle")
+//   label        its name in a list of statements, when that isn't `one` ("Subclass of: Vehicle")
 //   title        its name above its box in the form and on the page, when that isn't `label` or `one` either
 //   properties   the RDF properties it is; the first is the one a term has
 //   list         there are usually several: a change says "examples changed", not "example changed"
@@ -54,17 +54,17 @@ export const FIELDS = [
   {"id": "deprecated", "one": "deprecated mark", "many": "deprecated marks", "properties": ["owl:deprecated"], "label": "Deprecated"},
   {"id": "type", "one": "type", "many": "types", "properties": ["rdf:type"]},
   {"id": "comment", "one": "comment", "many": "comments", "properties": ["rdfs:comment"], "change": "language", "perLanguage": true, "text": true, "onto": "comments"},
-  {"id": "superclass", "one": "broader class", "many": "broader classes", "properties": ["rdfs:subClassOf"], "label": "Is a kind of", "list": true, "onto": "superclasses"},
-  {"id": "equivalentClass", "one": "equivalent class", "many": "equivalent classes", "properties": ["owl:equivalentClass"], "label": "Exactly the same as", "list": true, "onto": "equivalent"},
-  {"id": "disjointClass", "one": "class it never overlaps with", "many": "classes it never overlaps with", "properties": ["owl:disjointWith"], "label": "Never overlaps with", "list": true, "onto": "disjoint"},
+  {"id": "superclass", "one": "superclass", "many": "superclasses", "properties": ["rdfs:subClassOf"], "label": "Subclass of", "list": true, "onto": "superclasses"},
+  {"id": "equivalentClass", "one": "equivalent class", "many": "equivalent classes", "properties": ["owl:equivalentClass"], "label": "Equivalent to", "list": true, "onto": "equivalent"},
+  {"id": "disjointClass", "one": "disjoint class", "many": "disjoint classes", "properties": ["owl:disjointWith"], "label": "Disjoint with", "list": true, "onto": "disjoint"},
   {"id": "modelledTerm", "one": "term it models", "many": "terms it models", "properties": ["dcterms:subject"], "label": "Models the term", "onto": "term"},
-  {"id": "domain", "one": "class it is used for", "many": "classes it is used for", "properties": ["rdfs:domain"], "label": "Used for", "list": true, "onto": "domain"},
-  {"id": "range", "one": "kind of value", "many": "kinds of value", "properties": ["rdfs:range"], "label": "Value", "onto": "range"},
-  {"id": "superproperty", "one": "broader property", "many": "broader properties", "properties": ["rdfs:subPropertyOf"], "label": "Is a kind of", "list": true, "onto": "superproperties"},
-  {"id": "inverse", "one": "other direction", "many": "other directions", "properties": ["owl:inverseOf"], "onto": "inverse"},
+  {"id": "domain", "one": "domain", "many": "domains", "properties": ["rdfs:domain"], "label": "Domain", "list": true, "onto": "domain"},
+  {"id": "range", "one": "range", "many": "ranges", "properties": ["rdfs:range"], "onto": "range"},
+  {"id": "superproperty", "one": "superproperty", "many": "superproperties", "properties": ["rdfs:subPropertyOf"], "label": "Subproperty of", "list": true, "onto": "superproperties"},
+  {"id": "inverse", "one": "inverse", "many": "inverses", "properties": ["owl:inverseOf"], "label": "Inverse of", "onto": "inverse"},
   {"id": "sameAs", "one": "same individual", "many": "same individuals", "properties": ["owl:sameAs"], "a": "the same individual", "label": "Same as", "list": true, "onto": "sameAs"},
   {"id": "differentFrom", "one": "different individual", "many": "different individuals", "properties": ["owl:differentFrom"], "label": "Different from", "list": true, "onto": "differentFrom"},
-  {"id": "key", "one": "key", "many": "keys", "properties": ["owl:hasKey"], "label": "Identified by", "list": true, "onto": "keys"}
+  {"id": "key", "one": "key", "many": "keys", "properties": ["owl:hasKey"], "label": "Key", "list": true, "onto": "keys"}
 ];
 
 const PREFIXES = { "cmns-av": NS.cmnsav };
@@ -83,7 +83,7 @@ export const withArticle = (f) => f.a || `${/^[aeiou]/.test(f.one) ? "an" : "a"}
 /** Its name in a list of what changed: "definition", "examples". */
 export const changed = (f) => (f.list ? f.many : f.one);
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
-/** Its name before a value, in a list of statements: "Other name", "Is a kind of". */
+/** Its name before a value, in a list of statements: "Other name", "Subclass of". */
 export const labelOf = (f) => f.label || capital(f.one);
 /** The fields' names above their boxes in the form, by id: TITLES.otherName is "Other names". */
 export const TITLES = Object.fromEntries(FIELDS.map((f) => [f.id, f.title || f.label || capital(changed(f))]));

@@ -32,13 +32,13 @@ CONCEPT_LINK = DCTERMS.subject  # class -> the term (skos:Concept) it models
 # Property characteristics, as `add-property --characteristic` names them, with their OWL type and words (as
 # CHARACTERISTICS in editor/ontology.js), and which kinds of property may have them.
 CHARACTERISTICS = {
-    "functional": (OWL.FunctionalProperty, "at most one value", ("object", "datatype")),
-    "identifies": (OWL.InverseFunctionalProperty, "identifies", ("object",)),
-    "transitive": (OWL.TransitiveProperty, "passes along", ("object",)),
-    "symmetric": (OWL.SymmetricProperty, "both ways", ("object",)),
-    "asymmetric": (OWL.AsymmetricProperty, "never both ways", ("object",)),
-    "irreflexive": (OWL.IrreflexiveProperty, "never to itself", ("object",)),
-    "reflexive": (OWL.ReflexiveProperty, "always to itself", ("object",)),
+    "functional": (OWL.FunctionalProperty, "functional", ("object", "datatype")),
+    "identifies": (OWL.InverseFunctionalProperty, "inverse functional", ("object",)),
+    "transitive": (OWL.TransitiveProperty, "transitive", ("object",)),
+    "symmetric": (OWL.SymmetricProperty, "symmetric", ("object",)),
+    "asymmetric": (OWL.AsymmetricProperty, "asymmetric", ("object",)),
+    "irreflexive": (OWL.IrreflexiveProperty, "irreflexive", ("object",)),
+    "reflexive": (OWL.ReflexiveProperty, "reflexive", ("object",)),
 }
 MODULE_LINK = RDFS.isDefinedBy  # class or property -> its module
 

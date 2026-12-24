@@ -44,6 +44,11 @@ when they do.
   in the other: a column from its term, a term from its column, and *Start this term* from a column that wants one. A term's
   page in the editor now also has *In data*. See
   [Work beside the data's editor](guides/engineers/data.md#work-beside-the-datas-editor).
+- **A warning when a property has two domains, or two ranges** (`several-domains`), on the form and in `termloom validate`. With
+  the domains Shipment and Shipping unit, everything that has the property counts as *both*, while people often mean
+  *either*. It suggests a class that covers them. See [Domain and range](guides/engineers/ontology.md#domain-and-range).
+- **⌘K finds the fields of a class or property**, by the standard name and by an everyday word: *range* and *links to* both lead
+  to *Range*.
 - An address for the editor that names anything by its IRI: `#iri=…`.
 - **See the page while you write.** Beside the form of a term, class, property or individual, *Page* shows its page as the
   website will, and changes as you type; a new one has its page as soon as it has a name. *File* shows the file as it will be
@@ -64,12 +69,19 @@ when they do.
 
 ### Changed
 
+- **The forms of classes and properties use the standard names**, as Protégé and the files do: *Domain* and *Range* instead of
+  *Used for* and *Links to*, and *Subclass of*, *Disjoint with*, *Inverse of*, *Transitive* and so on. Under each, a sentence says
+  what it means. The facts on a property's page have the same names, and so do change summaries, commit messages and checks. The
+  form of a term and the pages of classes keep their everyday words. See
+  [Classes and properties](guides/stewards/editor.md#classes-and-properties).
 - The Turtle of a term or class is in the *File* tab beside its form. It was at the bottom, under *Technical details*.
 - The example's data mart is described in table files, which varda 0.5 reads, instead of LinkML. It pins release 1.0.0 of the
   demo vocabulary. varda's binding manifest has not changed, so projects that read one have nothing to do.
 
 ### Fixed
 
+- **A property with two domains is described correctly.** Its page said that it links a Shipment *or* a Shipping unit; RDF means
+  *and*. AI assistants were told the same.
 - **A draft started within a minute of the last one, after that was accepted, is found again** when you come back.
 - **The editor only takes a sign-in that was started in the same tab.** A link made by somebody else could sign you in as them,
   so that your changes went to their draft.

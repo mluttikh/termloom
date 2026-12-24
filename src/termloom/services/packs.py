@@ -60,12 +60,12 @@ def essentials(page: dict) -> dict:
 def _from_to(on: list[str], to: list[str], rel: dict | None) -> str:
     """"From Shipment to Shipper.", and for a relationship how many each side has (page.js), short: "From Shipment to
     exactly one Shipper (many-to-one)."; the other side too when its shape doesn't say it (at least one, a number)."""
-    start = f"From {' or '.join(on) or 'anything'}"
+    start = f"From {' and '.join(on) or 'anything'}"
     if not rel:
-        return f"{start} to {' or '.join(to) or 'anything'}."
+        return f"{start} to {' and '.join(to) or 'anything'}."
     back = rel.get("reverse") or {}
     other = str(rel.get("short", "")).partition("; ")[2] if back.get("min") or back.get("max") not in (None, 1) else ""
-    target = rel["toWords"] if len(to) <= 1 else f"{' or '.join(to)}"
+    target = rel["toWords"] if len(to) <= 1 else f"{' and '.join(to)}"
     return f"{start} to {target} ({rel['shape']}{'; ' + other if other else ''})."
 
 

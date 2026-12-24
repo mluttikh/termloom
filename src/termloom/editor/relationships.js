@@ -11,7 +11,7 @@
 // A foreign key in a binding manifest (data.py `joins`: a column that holds one key of another table) means one
 // thing on its row's side: a row has at most one. So the data is many-to-one; when the property it is bound to
 // lets a thing have more, the data keeps only one of them, or the ontology says too little (rule data-cardinality).
-// When the rows' classes don't fit what the property is used for and links to (rule data-relationship), the column
+// When the rows' classes don't fit the property's domain and range (rule data-relationship), the column
 // is bound to the wrong property, or to the property of the other direction.
 //
 //   bound(g, prop, {from, to, reverse, over})    {min, max}: how many `to`s one `from` has through prop (max null: no limit)
@@ -167,7 +167,7 @@ export function joinChecks(g, data, { name = (v) => v, own = () => true } = {}) 
   const out = [];
   const seen = new Set();
   const related = (x, cs) => !x || !cs.length || cs.some((c) => k.up(x).includes(c) || k.up(c).includes(x));
-  const names = (vs) => (vs.length ? vs.map(name).join(" or ") : "anything");
+  const names = (vs) => (vs.length ? vs.map(name).join(" and ") : "anything");
   for (const j of joinsOf(data)) {
     const p = j.is;
     if (!p || !own(p) || !g.has(node(p), RDF_TYPE, node(OWL("ObjectProperty")))) continue;
@@ -186,10 +186,10 @@ export function joinChecks(g, data, { name = (v) => v, own = () => true } = {}) 
       const invs = inversesOf(g, p);
       out.push({ severity: "warning", rule: "data-relationship", prop: p,
         text: `${j.label} binds ${place} to it, ${rows}${target}: the other direction, since it links ${names(domains)} to ${names(ranges)}. `
-          + (invs.length ? `Bind the column to ${invs.map(name).join(" or ")} instead.` : "Bind the column to a property for that direction (give it one with Other direction), or swap what it is used for and links to.") });
+          + (invs.length ? `Bind the column to ${invs.map(name).join(" or ")} instead.` : "Bind the column to a property for that direction (its inverse), or swap its domain and range.") });
     } else if (!forward) {
       out.push({ severity: "warning", rule: "data-relationship", prop: p,
-        text: `${j.label} binds ${place} to it, ${rows}${target}, but it links ${names(domains)} to ${names(ranges)}. Check the binding, or what it is used for and links to.` });
+        text: `${j.label} binds ${place} to it, ${rows}${target}, but it links ${names(domains)} to ${names(ranges)}. Check the binding, or its domain and range.` });
       continue;
     }
     const reverse = !forward;
@@ -198,7 +198,7 @@ export function joinChecks(g, data, { name = (v) => v, own = () => true } = {}) 
     const b = bound(g, p, { from: one, to: [other, ...(reverse ? domains : ranges)].filter(Boolean), reverse });
     if (b.max === 1) continue;
     const a = one ? name(one) : "row's thing", v = other ? name(other) : "value";
-    const fix = reverse ? `make it "Identifies" (no two ${plural(v)} have it to the same ${a})` : `make it "At most one value"`;
+    const fix = reverse ? `make it inverse functional (no two ${plural(v)} have it to the same ${a})` : `make it functional (under How many: at most one)`;
     const rule = j.required ? ` and give ${a} the rule "${name(p)}: exactly 1 ${v}"` : "";
     out.push({ severity: "info", rule: "data-cardinality", prop: p,
       text: `${j.label} keeps at most one ${v} for each ${a}, in ${place}, but the ontology lets a ${a} have any number. `
