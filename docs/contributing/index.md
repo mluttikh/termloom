@@ -140,21 +140,31 @@ term it links to should read as one piece of documentation. The two share no cod
 |---|---|
 | `tokens.css` | The tokens, as termloom's own pages load them |
 | `parts.css` | The look of the parts both have: `.btn`, `.input`, `.badge` with a status, `.chip`, `.card`, `.icon`, `.label`, `.hovercard` |
+| `frame.css` | What is around a page: the top bar, the switch between Vocabulary and Data, the search, where you are, the fact box, *On this page*, the theme and the footer |
+| `theme.js` | Light, dark or as the computer is set, with the button and the switch for it |
 | `icons.json` | The icons with their licence, and which one goes beside which status |
 | `kit.json` | A version, and a checksum of each file |
 
-It is generated, so don't edit it. `parts.css` is taken from the *Components* block of `style.css`: the rules for
-the classes listed in `PARTS`, in `scripts/design_kit.py`.
+It is generated, so don't edit it. `parts.css` and `frame.css` are taken from the blocks *Components* and *The
+frame* of `style.css`: the rules for the classes listed in `PARTS` and `FRAME`, in `scripts/design_kit.py`.
 
 ```bash
 python scripts/tokens.py       # after changing a token: writes the kit too
-python scripts/design_kit.py   # after changing the Components block or the icons
+python scripts/design_kit.py   # after changing the Components or Frame block, the theme's script or the icons
 ```
 
 In varda, `python scripts/design_kit.py` then brings the published kit. Give it a folder to try a change that
 isn't published yet: `python scripts/design_kit.py ../termloom/docs/design-kit`. A token that only varda needs,
 such as `--bridge` for a bridge table, is here as well, so that there is one list. Changing a class in the kit or
-removing one can change varda's pages, so look at those too.
+removing one can change varda's pages, so look at those too:
+
+```bash
+uv run --group screens python scripts/same_frame.py --out /tmp/frame                # as published
+uv run --group screens python scripts/same_frame.py --out /tmp/frame --from FOLDER  # as built on your computer
+```
+
+It opens a term and its table in light, dark and on a phone, says each size, colour or place in the frame that
+differs, and keeps pictures of the two side by side. A workflow runs it every week on the two example websites.
 
 ### Where things go
 

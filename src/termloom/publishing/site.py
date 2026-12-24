@@ -218,7 +218,7 @@ class SiteBuilder(SiteViews):
         html_text = self.env.get_template(template).render(
             cfg=self.cfg, root=root, stages=STAGES, stage_help=STAGE_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures), has_reviews=bool(self.campaigns),
-            has_data=bool(self.datasite), has_articles=bool(self.articles),
+            has_data=bool(self.datasite), data_site=self.datasite.switch(root) if self.datasite else None, has_articles=bool(self.articles),
             mermaid=self.articles.mermaid if self.articles else None,
             built=datetime.now(UTC).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
         )

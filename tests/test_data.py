@@ -1,6 +1,7 @@
 """Data that uses the vocabulary: the data sources' binding manifests (data.py), pulled, summarised and checked."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -216,7 +217,7 @@ def test_the_website_shows_where_data_uses_each_entity(project, tmp_path):
     assert "joins mart.dim_party on party_key Many-to-one: exactly one Shipper per Shipment; any number" in table
     source = text(out / "data/logistics-mart.html")
     assert "Asked for" in source and "mart.fct_shipment.temp_c : The temperature kept at." in source
-    assert 'href="../data/index.html">Data</a>' in (out / "c/shipment.html").read_text(encoding="utf-8")
+    assert switch(out / "c/shipment.html")[1] == ("Data", "../data/index.html", False)
 
     api = json.loads((out / "api/data.json").read_text(encoding="utf-8"))
     assert api["sources"][0] == {"name": "logistics-mart", "title": "Logistics data mart", "version": "2.3.0",
@@ -334,13 +335,29 @@ def test_the_search_finds_a_table_by_the_other_names_of_what_it_means(project, t
     assert "consignment" in "".join(files.values())
 
 
-def test_data_is_in_the_top_bar(project, tmp_path):
+def switch(page: Path) -> list[tuple[str, str, bool]]:
+    """The top bar's switch: each side's name, where it goes, and whether you are there."""
+    found = re.search(r'<nav class="site-switch"[^>]*>(.*?)</nav>', page.read_text(encoding="utf-8"))
+    return [(name, href, "aria-current" in rest) for href, rest, name in
+            re.findall(r'<a href="([^"]*)"([^>]*)>(\w+)</a>', found[1])] if found else []
+
+
+def test_the_top_bar_switches_to_the_data(project, tmp_path):
     out = built(project, tmp_path)
+    assert switch(out / "index.html") == [("Vocabulary", "index.html", True), ("Data", "data/index.html", False)]
+    assert switch(out / "data/logistics-mart.html") == [("Vocabulary", "../index.html", False), ("Data", "../data/index.html", True)]
     home = (out / "index.html").read_text(encoding="utf-8")
-    nav = home[home.index('<nav class="site-nav"'):home.index("</nav>")]
-    assert nav.index("Modules</summary>") < nav.index('<a href="data/index.html">Data</a>') < nav.index("Explore</summary>")
-    assert '<a href="../data/index.html" aria-current="page">Data</a>' in (out / "data/logistics-mart.html").read_text(encoding="utf-8")
+    assert "Data sources</a>" not in home  # the switch goes there already
     assert 'aria-label="Search terms and tables"' in home
+
+
+def test_the_switch_goes_to_the_datas_own_website(project, tmp_path):
+    """The list of sources is then under Explore."""
+    out = built(project, tmp_path, change=on_its_own_site)
+    assert switch(out / "c/shipment.html") == [("Vocabulary", "../index.html", True), ("Data", "https://data.example.org/mart/", False)]
+    listed = out / "data/index.html"
+    assert switch(listed)[0] == ("Vocabulary", "../index.html", True)
+    assert '<a href="../data/index.html" aria-current="page">Data sources</a>' in listed.read_text(encoding="utf-8")
 
 
 def test_names_say_no_owner(project, tmp_path):
