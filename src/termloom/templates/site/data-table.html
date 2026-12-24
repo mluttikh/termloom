@@ -15,7 +15,7 @@
       <td><code>{{ c.name }}</code>{% if c.required %} <span class="muted small">required</span>{% endif %}</td>
       <td>{{ c.type }}{% if c.unit %}, in {{ c.unit }}{% endif %}{% if c.role %}<br><span class="muted small">{{ c.role|replace("_", " ") }}</span>{% endif %}</td>
       <td>{{ meaning(x.is, x.about) }}
-        {% if x.joins %}{% if x.is or x.about %}<br>{% endif %}joins <a href="{{ x.joins }}"><code>{{ c.joins }}</code></a>{% if c.on %} on <code>{{ c.on }}</code>{% endif %}{% elif c.joins %}{% if x.is or x.about %}<br>{% endif %}joins <code>{{ c.joins }}</code>{% endif %}
+        {% if x.joins %}{% if x.is or x.about %}<br>{% endif %}joins <a href="{{ x.joins }}" data-card="{{ x.card }}"><code>{{ c.joins }}</code></a>{% if c.on %} on <code>{{ c.on }}</code>{% endif %}{% elif c.joins %}{% if x.is or x.about %}<br>{% endif %}joins <code>{{ c.joins }}</code>{% endif %}
         {% if x.relationship %}<br><span class="muted">{{ x.relationship.shape|capitalize }}: {{ x.relationship.short }}</span>{% endif %}
         {% if x.codes %}<br>codes{% if x.codes.kinds_of %}, each a kind of {{ entity(x.codes.kinds_of) }}{% endif %}:
           <ul class="codes">{% for code, e, title in x.codes.codes %}<li><code>{{ code }}</code> {% if e %}{{ entity(e) }}{% else %}{{ title or "" }}{% endif %}</li>{% endfor %}</ul>{% endif %}

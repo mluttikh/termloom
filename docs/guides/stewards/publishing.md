@@ -8,8 +8,8 @@ minutes; the workflow's run under **Actions** shows the progress.
 
 The website has:
 
-- a top bar with the sections: **Terms**, **Modules** (a menu), **Articles** (if there are any),
-  **Changes** and **Explore** (a menu with the Map, the Network, Pictures and Data, those the project
+- a top bar with the sections: **Terms**, **Modules** (a menu), **Data** and **Articles** (if there are
+  any), **Changes** and **Explore** (a menu with the Map, the Network and Pictures, those the project
   has), the search box (press `/` or ⌘K) and a button for the theme (as the computer is set, light or
   dark);
 - **Terms**: every term, A to Z, with its module and the start of its definition;
