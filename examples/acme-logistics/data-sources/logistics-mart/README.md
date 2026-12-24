@@ -20,9 +20,12 @@ varda generate . --out . --only bindings
 ```
 
 Then run `termloom data pull` in the vocabulary's folder. It pins the manifest as
-`data/logistics-mart.bindings.json`. The website shows the tables on its Data pages, and where they
-use each term on the term's page.
+`data/logistics-mart.bindings.json`. The website shows the tables on its Data pages. The page of each
+term says where they use it, with a link to the table's own page on the
+[data mart's website](https://mluttikh.github.io/acme-logistics-mart-demo/).
 
 In a real setup the data model lives in the data team's own repository, and `manifest` in
-`ontology.yaml` is the address of their latest release's `bindings.json`. Here both are in the
-example, so it works offline.
+`ontology.yaml` is the address of their latest `bindings.json`. Here both are in the example, so it
+works offline. The data mart also has
+[a repository of its own](https://github.com/mluttikh/acme-logistics-mart-demo), which shows how that
+looks.

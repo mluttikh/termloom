@@ -19,7 +19,7 @@
     {% for d in in_data %}
     <p>{% if d.href %}<a href="{{ d.href }}">{{ d.source.title }}</a>{% else %}{{ d.source.title }}{% endif %}{% if d.source.version %} {{ d.source.version }}{% endif %}: {% if d.places %}{{ d.places|length }} place{{ "s" if d.places|length != 1 }}{% else %}used {{ d.count }} time{{ "s" if d.count != 1 }}{% endif %}</p>
     {% if d.places %}<ul class="data-uses">
-      {% for u in d.places %}<li><a href="{{ u.href }}"><code>{{ u.table }}{% if u.column %}.{{ u.column }}{% endif %}</code></a> {% if u.code %}holds the code <code>{{ u.code }}</code> for it{% elif u.how == "codes are kinds of" %}holds codes for kinds of it{% elif u.how == "is" %}{% if u.column %}is it{% else %}has a row for each{% endif %}{% else %}is {{ u.how }} it{% endif %}{% if u.through %} (through <a href="{{ u.through.url }}">{{ u.through.label }}</a>){% endif %}</li>{% endfor %}
+      {% for u in d.places %}<li>{% set name %}<code>{{ u.table }}{% if u.column %}.{{ u.column }}{% endif %}</code>{% endset %}<a href="{{ u.href }}">{{ u.title or name }}</a>{% if u.title %} ({{ name }}){% endif %} {% if u.code %}holds the code <code>{{ u.code }}</code> for it{% elif u.how == "codes are kinds of" %}holds codes for kinds of it{% elif u.how == "is" %}{% if u.column %}is it{% else %}has a row for each{% endif %}{% else %}is {{ u.how }} it{% endif %}{% if u.through %} (through <a href="{{ u.through.url }}">{{ u.through.label }}</a>){% endif %}{% if u.owner %} <span class="muted small">Owner: {{ u.owner }}</span>{% endif %}</li>{% endfor %}
     </ul>{% endif %}
     {% endfor %}
   </section>

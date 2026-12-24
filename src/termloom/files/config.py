@@ -115,8 +115,8 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("data[].include", "every model", "Of a dbt project, the models to read: patterns of their names or paths, "
      "such as `[marts.*]` or `[dim_*, fct_*]`."),
     ("data[].title", "the name", "The source's name, shown on the website."),
-    ("data[].publish", "full", "How much of the source the website shows: `full` (tables, columns and their "
-     "descriptions), `names` (tables and columns, without descriptions), `counts` (how many columns use each "
+    ("data[].publish", "full", "How much of the source the website shows: `full` (tables and columns, "
+     "with descriptions and owners), `names` (tables and columns, without descriptions), `counts` (how many columns use each "
      "term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private "
      "source, choose less than `full`."),
     ("lookups.wikidata", "false", "Offer *Look up* in Wikidata on the editor's term forms and in the mapping view. "

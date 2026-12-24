@@ -66,6 +66,7 @@ def test_the_manifest_schema_describes_what_varda_writes():
     schema = json.loads(data.SCHEMA.read_text(encoding="utf-8"))
     assert schema["properties"]["format"]["const"] == data.FORMAT
     assert conforms(manifest(), schema, schema) == []
+    assert conforms(on_its_own_site(manifest()), schema, schema) == []
     wrong = manifest()
     wrong["tables"][0]["columns"][2]["additivity"] = "summable"
     assert conforms(wrong, schema, schema) == ["$.tables[0].columns[2].additivity: 'summable' not one of "
@@ -173,8 +174,8 @@ def test_the_command_pulls_and_lists(project, capsys):
 # -- on the website -----------------------------------------------------------------------------------------
 
 
-def built(project, tmp_path, publish: str = "full") -> Path:
-    """The example's website, with the data source shown as `publish` says."""
+def built(project, tmp_path, publish: str = "full", change=None) -> Path:
+    """The example's website, with the data source shown as `publish` says; `change` edits its manifest first."""
     from termloom.publishing.site import SiteBuilder
 
     publish_to = tmp_path / "bindings.json"
@@ -182,7 +183,7 @@ def built(project, tmp_path, publish: str = "full") -> Path:
                                      "description": "How the goods are packed."},))
     value["tables"][0]["description"] = "Every shipment sent."
     value["wanted"] = [{"column": "mart.fct_shipment.temp_c", "description": "The temperature kept at."}]
-    publish_to.write_text(json.dumps(value), encoding="utf-8")
+    publish_to.write_text(json.dumps(change(value) if change else value), encoding="utf-8")
     with (project / "ontology.yaml").open("a", encoding="utf-8") as f:
         f.write(f"    title: Logistics data mart\n    publish: {publish}\n")
     cfg = load_config(project)
@@ -226,6 +227,63 @@ def test_the_website_shows_where_data_uses_each_entity(project, tmp_path):
     assert "## Data that uses the vocabulary" in (out / "llms.txt").read_text(encoding="utf-8")
     index = "".join(p.read_text(encoding="utf-8") for p in (out / "search").rglob("*") if p.is_file())
     assert "mart.fct_shipment.weight" in index
+
+
+# What varda adds to a manifest when the data's documentation has an address of its own.
+ELSEWHERE = {"site": "https://data.example.org/mart", "table": {"title": "Shipment", "owner": "Transport",
+                                                                "page": "tables/shipment.html"},
+             "column": "tables/shipment.html#mode"}
+
+
+def on_its_own_site(value: dict, site: str = ELSEWHERE["site"]) -> dict:
+    value["source"]["site"] = site
+    value["tables"][0].update(ELSEWHERE["table"])
+    value["tables"][0]["columns"][1]["page"] = ELSEWHERE["column"]
+    return value
+
+
+def test_a_term_links_to_the_table_on_the_datas_own_website(project, tmp_path):
+    out = built(project, tmp_path, change=on_its_own_site)
+    term = (out / "c/road-transport.html").read_text(encoding="utf-8")
+    assert '<a href="https://data.example.org/mart/tables/shipment.html#mode">Shipment</a>' in term
+    assert "Shipment ( mart.fct_shipment.mode ) holds the code ROAD for it Owner: Transport" in text(out / "c/road-transport.html")
+    # A column without a place of its own there: its table's page. A table without a page there: the one here.
+    assert 'href="https://data.example.org/mart/tables/shipment.html">Shipment</a>' in \
+        (out / "o/grossWeight.html").read_text(encoding="utf-8")
+    assert 'href="../data/logistics-mart/mart.dim_party.html"><code>mart.dim_party</code></a>' in \
+        (out / "o/Party.html").read_text(encoding="utf-8")
+    # The pages here say where it is, and who answers for it.
+    assert 'href="https://data.example.org/mart/">its website</a>' in \
+        (out / "data/logistics-mart.html").read_text(encoding="utf-8")
+    assert "Shipment mart.fct_shipment Transport Fact table" in text(out / "data/logistics-mart.html")
+    assert 'href="https://data.example.org/mart/tables/shipment.html">Shipment on the website of Logistics data mart</a>' \
+        in (out / "data/logistics-mart/mart.fct_shipment.html").read_text(encoding="utf-8")
+    api = json.loads((out / "api/data.json").read_text(encoding="utf-8"))
+    assert api["sources"][0]["site"] == "https://data.example.org/mart/"
+    assert api["entities"][f"{ACME}road-transport"][0]["page"] == "https://data.example.org/mart/tables/shipment.html#mode"
+
+
+def test_names_say_no_owner(project, tmp_path):
+    out = built(project, tmp_path, "names", change=on_its_own_site)
+    assert "Shipment ( mart.fct_shipment.mode )" in text(out / "c/road-transport.html")
+    for page in ("c/road-transport.html", "data/logistics-mart.html", "data/logistics-mart/mart.fct_shipment.html"):
+        assert "Transport</td>" not in (out / page).read_text(encoding="utf-8")
+        assert "wner: Transport" not in text(out / page)
+
+
+@pytest.mark.parametrize("site", ["javascript:alert(1)//", "data.example.org", "//data.example.org/", "https://", ""])
+def test_only_an_address_on_the_web_becomes_a_link(site):
+    value = on_its_own_site(manifest(), site)
+    assert data.website(value) == ""
+    assert data.page_of(value, value["tables"][0]) == ""
+
+
+@pytest.mark.parametrize("page", ["https://elsewhere.example.org/x.html", "//elsewhere.example.org/x.html", "../x.html",
+                                  "javascript:alert(1)", ""])
+def test_a_page_is_on_the_sources_own_website(page):
+    value = on_its_own_site(manifest())
+    assert data.page_of(value, {"page": page}) == ""
+    assert data.page_of(value, {"page": page}, value["tables"][0]) == "https://data.example.org/mart/tables/shipment.html"
 
 
 def test_a_source_shows_only_what_it_publishes(project, tmp_path):

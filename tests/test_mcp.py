@@ -286,8 +286,11 @@ def test_tables_are_served_with_what_their_columns_mean(server):
     tables = tool(server, "list_tables")["tables"]
     fact = next(t for t in tables if t["table"] == "mart.fct_shipment")
     assert fact["row_is"] == {"iri": ACMEO + "Shipment", "name": "Shipment"} and fact["columns"] > 3
+    assert fact["title"] == "Shipment"
     got = tool(server, "get_table", table="fct_shipment")
     assert got["name"] == "mart.fct_shipment" and got["is"]["name"] == "Shipment"
+    assert got["owner"] == "Transport"
+    assert got["page"] == "https://mluttikh.github.io/acme-logistics-mart-demo/tables/shipment.html"
     number = next(c for c in got["columns"] if c["name"] == "shipment_number")
     assert number["is"] == {"iri": "http://purl.org/dc/terms/identifier", "name": "Identifier"}
     weight = next(c for c in got["columns"] if c.get("unit"))
