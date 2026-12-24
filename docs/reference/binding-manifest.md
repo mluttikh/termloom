@@ -11,6 +11,7 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `format` | yes | The format and its major version. |
+| `@context` |  | The address of the JSON-LD context that says what each field is in RDF. With it the file is JSON-LD too, and RDF tools can read it. Ignore it to read the file as plain JSON. Since varda 0.6. |
 | `source` | yes | The data source the tables are in. |
 | `ontologies` |  | The ontology digests its bindings were checked against. |
 | `tables` | yes | Every table, sorted by its name in the model. |
@@ -99,10 +100,77 @@ Each of its `codes`:
 | `column` |  | The column, as schema.table.column. |
 | `description` | yes | What it holds, which is what the term should mean. |
 
+## As RDF
+
+The file's `@context` is [binding-manifest-1.context.json](../schemas/binding-manifest-1.context.json), a JSON-LD context. With it any tool that reads JSON-LD reads the file as RDF, with these words. All of them are from existing standards. A field without a word in one isn't in the RDF; read it from the JSON.
+
+**The source**
+
+| Field | In RDF |
+| --- | --- |
+| `name` | `dcterms:identifier` |
+| `title` | `dcterms:title` |
+| `version` | `dcat:version` |
+| `repository` | `sdo:codeRepository` |
+| `site` | `foaf:homepage` |
+
+Not in the RDF: `engine`, `schema`, `producer`.
+
+**Each table**
+
+| Field | In RDF |
+| --- | --- |
+| `name` | `rr:tableName` |
+| `title` | `dcterms:title` |
+| `description` | `dcterms:description` |
+| `owner` | `sdo:maintainer` |
+| `grain` | `csvw:primaryKey` |
+| `grain_statement` | `rdfs:comment` |
+| `is` | `rr:class` |
+| `about` | `dcterms:subject` |
+| `columns` | `csvw:column` |
+
+Not in the RDF: `model`, `role`, `page`, `unbound`.
+
+**Each column**
+
+| Field | In RDF |
+| --- | --- |
+| `name` | `csvw:name` |
+| `type` | `csvw:datatype` |
+| `required` | `csvw:required` |
+| `title` | `csvw:title` |
+| `description` | `dcterms:description` |
+| `is` | `rr:predicate` |
+| `about` | `dcterms:subject` |
+| `unit` | `sdo:unitText` |
+
+Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `codes`, `additivity`, `not_summed_over`, `aggregate`, `unbound`.
+
+**Each code list**
+
+| Field | In RDF |
+| --- | --- |
+| `name` | `dcterms:identifier` |
+| `kinds_of` | `dcterms:subject` |
+| `system` | `dcterms:conformsTo` |
+| `codes` | `skos:hasTopConcept` |
+
+**Each code**
+
+| Field | In RDF |
+| --- | --- |
+| `code` | `skos:notation` |
+| `means` | `skos:exactMatch` |
+| `title` | `skos:prefLabel` |
+
+`rr:` is R2RML, the W3C's language for database tables as RDF, and `csvw:` its vocabulary for tables on the web; `sdo:` is schema.org. `rr:class` says that each row is one of that class, and `rr:predicate` that a column holds that property. Whatever a table or column is `about` is its `dcterms:subject`; how closely (`match`) is only in the JSON. `wanted` isn't in the RDF.
+
 ## Example
 
 ```json
 {
+ "@context": "https://mluttikh.github.io/termloom/schemas/binding-manifest-1.context.json",
  "format": "binding-manifest/1",
  "source": {
   "name": "logistics-mart",

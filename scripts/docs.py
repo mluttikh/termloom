@@ -284,6 +284,45 @@ def labels() -> str:
     return "\n".join(out)
 
 
+# -- the exchange files as RDF -------------------------------------------------------------------------
+
+SCHEMAS = ROOT / "src/termloom/schemas"
+SCHEMAS_AT = "https://mluttikh.github.io/termloom/schemas/"
+
+
+def as_rdf(name: str, parts: list[tuple[str, list[str], dict, tuple[str, ...]]], notes: list[str]) -> list[str]:
+    """A file's section "As RDF": what each field is, from its JSON-LD context, and which fields aren't in the RDF.
+    `parts`: a title, the fields the schema has there, the definitions in force there and the fields not to list."""
+    lines = ["## As RDF", "",
+             f"The file's `@context` is [{name}.context.json](../schemas/{name}.context.json), a JSON-LD context. With it "
+             "any tool that reads JSON-LD reads the file as RDF, with these words. All of them are from existing "
+             "standards. A field without a word in one isn't in the RDF; read it from the JSON.", ""]
+    for title, fields, words, skip in parts:
+        lines += [f"**{title}**", "", "| Field | In RDF |", "| --- | --- |"]
+        without = []
+        for field in fields:
+            word = words.get(field)
+            iri = word.get("@id") if isinstance(word, dict) else word
+            if field in skip:
+                continue
+            if iri is None:
+                without.append(f"`{field}`")
+            else:
+                lines.append(f"| `{field}` | {RDF_KEYWORDS.get(iri, f'`{iri}`')} |")
+        lines += ["", *([f"Not in the RDF: {', '.join(without)}.", ""] if without else [])]
+    return [*lines, *notes, ""]
+
+
+RDF_KEYWORDS = {"@id": "the IRI itself", "@type": "`rdf:type`", "@included": "each is described by itself",
+                "@nest": "the file itself is described"}
+
+
+def context(name: str) -> dict:
+    import json
+
+    return json.loads((SCHEMAS / f"{name}.context.json").read_text(encoding="utf-8"))["@context"]
+
+
 # -- the ontology digest ----------------------------------------------------------------------------
 
 DIGEST_SCHEMA = ROOT / "src/termloom/schemas/ontology-digest-1.schema.json"
@@ -309,9 +348,12 @@ def digest() -> str:
 
     onto = schema["properties"]["ontology"]
     entity = schema["$defs"]["entity"]
+    words = context("ontology-digest-1")
+    kinds = ", ".join(f"`{k}` is `{words[k]['@id'] if isinstance(words[k], dict) else words[k]}`"
+                      for k in entity["properties"]["kind"]["enum"])
     picked = [e for e in example["entities"] if e["iri"].rsplit("/", 1)[-1] in
               ("Shipment", "hasShipper", "grossWeight", "road-transport", "package-unit")]
-    sample = {"format": example["format"],
+    sample = {"@context": example["@context"], "format": example["format"],
               "ontology": {k: v for k, v in example["ontology"].items() if k not in ("prefixes", "modules")},
               "entities": picked, "groups": [g for g in example.get("groups", []) if g["id"] == "warehouse-flow"]}
     lines = [header("src/termloom/schemas/ontology-digest-1.schema.json") + "# Ontology digest", "",
@@ -343,6 +385,20 @@ def digest() -> str:
              "`forward` and `reverse` each have a `min`, and a `max` that is null when there is no limit.", "",
              "## Each group", "",
              *rows(schema["properties"]["groups"]["items"]["properties"], schema["properties"]["groups"]["items"]["required"]), "",
+             *as_rdf("ontology-digest-1",
+                     [("The ontology", list(onto["properties"]), words, ()),
+                      ("Each entity", list(entity["properties"]), words, ()),
+                      ("Each group", list(schema["properties"]["groups"]["items"]["properties"]), words, ())],
+                     [f"Of the kinds, {kinds}. The name of a class, property or individual is `rdfs:label`, and the members of an "
+                      "ordered group are its `skos:memberList`. A property's `domain` and `range` list the classes of a "
+                      "union, so they are `sdo:domainIncludes` and `sdo:rangeIncludes`: several `rdfs:domain` would say "
+                      "that a thing is of all those classes at once. `sdo:` is schema.org. A term's `classes` say the same as "
+                      "the `terms` of those classes, which are in it.", "",
+                      "With rdflib, in Python:", "", "```python", "from rdflib import Graph", "",
+                      'graph = Graph().parse("https://mluttikh.github.io/acme-logistics-demo/api/digest.json", format="json-ld")',
+                      "```", "",
+                      "The digest is a summary. The full vocabulary, with its rules and every note, is in the release's "
+                      "Turtle and JSON-LD files."]),
              "## Example", "", "Five entities and a group of the example project's digest (prefixes and modules left out):", "",
              "```json", json.dumps(sample, ensure_ascii=False, indent=1, sort_keys=True), "```"]
     return "\n".join(lines)
@@ -365,7 +421,13 @@ def manifest() -> str:
         return out
 
     item = lambda name: schema["properties"][name]["items"]  # noqa: E731
+    words = context("binding-manifest-1")
+    of_table = {**words, **words["tables"]["@context"]}
+    of_column = {**of_table, **of_table["columns"]["@context"]}
+    of_code = {**words, **words["codes"]["@context"]}
+    code_list = schema["$defs"]["code_list"]["properties"]
     example = {
+        "@context": SCHEMAS_AT + "binding-manifest-1.context.json",
         "format": "binding-manifest/1",
         "source": {"name": "logistics-mart", "version": "2.3.0", "engine": "postgres", "schema": "mart",
                    "producer": "varda"},
@@ -398,6 +460,16 @@ def manifest() -> str:
              "## Each code list", "", *rows(schema["$defs"]["code_list"]), "",
              "Each of its `codes`:", "", *rows(schema["$defs"]["code_list"]["properties"]["codes"]["items"]), "",
              "## Each of `wanted`", "", *rows(item("wanted")), "",
+             *as_rdf("binding-manifest-1",
+                     [("The source", list(schema["properties"]["source"]["properties"]), words, ()),
+                      ("Each table", list(schema["$defs"]["table"]["properties"]), of_table, ("row_iri",)),
+                      ("Each column", list(schema["$defs"]["column"]["properties"]), of_column, ("row_iri",)),
+                      ("Each code list", list(code_list), words, ()),
+                      ("Each code", list(code_list["codes"]["items"]["properties"]), of_code, ())],
+                     ["`rr:` is R2RML, the W3C's language for database tables as RDF, and `csvw:` its vocabulary for tables "
+                      "on the web; `sdo:` is schema.org. `rr:class` says that each row is one of that class, and `rr:predicate` that a column "
+                      "holds that property. Whatever a table or column is `about` is its `dcterms:subject`; how closely "
+                      "(`match`) is only in the JSON. `wanted` isn't in the RDF."]),
              "## Example", "", "```json", json.dumps(example, ensure_ascii=False, indent=1), "```"]
     return "\n".join(lines)
 
@@ -405,9 +477,12 @@ def manifest() -> str:
 PAGES = {"commands.md": commands, "settings.md": settings, "validation-rules.md": rules,
          "workflows.md": workflows, "variables.md": variables, "labels-and-forms.md": labels,
          "ontology-digest.md": digest, "binding-manifest.md": manifest}
-# Files the documentation serves as they are: the JSON Schemas, at the address in their $id.
+# Files the documentation serves as they are: the JSON Schemas, at the address in their $id, and the JSON-LD contexts, at
+# the address each file's @context gives.
 COPIES = {ROOT / "docs/schemas/ontology-digest-1.schema.json": DIGEST_SCHEMA,
-          ROOT / "docs/schemas/binding-manifest-1.schema.json": MANIFEST_SCHEMA}
+          ROOT / "docs/schemas/binding-manifest-1.schema.json": MANIFEST_SCHEMA,
+          **{ROOT / f"docs/schemas/{name}.context.json": SCHEMAS / f"{name}.context.json"
+             for name in ("ontology-digest-1", "binding-manifest-1")}}
 
 
 def main() -> int:

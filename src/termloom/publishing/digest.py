@@ -46,6 +46,10 @@ if TYPE_CHECKING:
     from .site_views import SiteViews
 
 FORMAT = "ontology-digest/1"
+# With this line the same file is JSON-LD, so any RDF tool reads it: schemas/ontology-digest-1.context.json, published
+# with the documentation, says what each field is in SKOS, OWL, RDF Schema and Dublin Core. A field without a word in a
+# standard isn't in it, and so isn't in the RDF.
+CONTEXT = "https://mluttikh.github.io/termloom/schemas/ontology-digest-1.context.json"
 
 # The standard properties every digest carries (external: "standard"), with the names and definitions their own
 # specifications give: RDF Schema, SKOS and DCMI Metadata Terms. Always these, also when the project keeps one of
@@ -250,9 +254,10 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
     if systems:
         ontology["codeSystems"] = [{"iri": x.iri, "name": x.labels, **({"definition": x.definition} if x.definition else {}),
                                     **({"module": x.module} if x.module else {})} for x in systems]
-    out = {"format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
+    out = {"@context": CONTEXT, "format": FORMAT, "ontology": ontology, "entities": sorted(entities, key=lambda e: e["iri"])}
     if views.groups:  # since 0.8: a reader that doesn't know groups skips them
-        out["groups"] = [views.group_record(x, full=False) for x in views.groups]
+        out["groups"] = [{**views.group_record(x, full=False), "kind": "orderedGroup" if x.ordered else "group"}
+                         for x in views.groups]
     return out
 
 

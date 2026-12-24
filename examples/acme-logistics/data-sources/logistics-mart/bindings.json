@@ -1,4 +1,5 @@
 {
+  "@context": "https://mluttikh.github.io/termloom/schemas/binding-manifest-1.context.json",
   "format": "binding-manifest/1",
   "source": {
     "name": "logistics-mart",

@@ -7,6 +7,7 @@
   "required": ["format", "ontology", "entities"],
   "properties": {
     "format": {"const": "ontology-digest/1", "description": "The format and its major version."},
+    "@context": {"type": "string", "description": "The address of the JSON-LD context that says what each field is in RDF. With it the file is JSON-LD too, and RDF tools can read it. Ignore it to read the file as plain JSON. Since termloom 0.14."},
     "ontology": {
       "type": "object",
       "description": "The ontology the entities belong to.",
@@ -62,6 +63,7 @@
         "properties": {
           "iri": {"type": "string", "description": "Its IRI."},
           "id": {"type": "string", "description": "Its identifier."},
+          "kind": {"enum": ["group", "orderedGroup"], "description": "The same as ordered, in a word, for the RDF: a skos:Collection or a skos:OrderedCollection. Since termloom 0.14."},
           "module": {"type": "string", "description": "The id of the module that looks after it."},
           "name": {"$ref": "#/$defs/texts", "description": "Its name, by language."},
           "definition": {"$ref": "#/$defs/texts", "description": "What its members have in common, or what it is for, by language."},
