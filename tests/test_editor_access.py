@@ -195,9 +195,9 @@ def test_saving_can_go_on_to_checking_and_submitting():
     changes = body("showChanges")
     assert '"Check your changes"' in changes and "Nothing is published until a maintainer approves it." in changes
     assert '"Change")' in changes and "changeWords(dlg)" in changes and "parts.filter(Boolean)" in changes
-    backends = (EDITOR / "backends.js").read_text()
+    github = (EDITOR / "github.js").read_text()
     for step in ("Starting your changes on GitHub…", "Checking that nobody else changed it…", "Saving on GitHub…", "Opening your proposal on GitHub…"):
-        assert f'this.step("{step}")' in backends, step
+        assert f'this.step("{step}")' in github, step
 
 
 def test_ai_drafts_are_tracked_suggestions_with_the_checks_verdict():

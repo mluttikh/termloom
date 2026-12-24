@@ -1,4 +1,5 @@
-"""The design kit: termloom's colours, shared parts and icons as a folder another tool can copy, so its pages look the same.
+"""The design kit: termloom's colours, shared parts and icons as a folder another tool can copy, so its pages look the same;
+and what an editor in a browser needs to save on GitHub, so that both do it in the same way.
 
     python scripts/tokens.py              # writes the tokens, and then this kit
     python scripts/design_kit.py          # writes only the kit, after a change to style.css or the icons
@@ -6,7 +7,7 @@
 
 It is made from what termloom's own pages use, so it can't say anything else: tokens.css as it is, parts.css and
 frame.css from the top of style.css (its Components, and The frame), theme.js from the script in every page's head and
-the theme's part of app.js, and the icons. style.css also has the editor's classes there; the kit has only the rules for
+the theme's part of app.js, the icons, and github.js from the editor as it is. style.css also has the editor's classes there; the kit has only the rules for
 the classes in PARTS and FRAME. The documentation serves the folder, at
 https://mluttikh.github.io/termloom/design-kit/. varda keeps a copy, and its tests fail when that copy is changed by
 hand. kit.json says what is in it, with a checksum of each file; `version` changes when any of them does.
@@ -112,7 +113,8 @@ def build() -> dict[str, str]:
     parts, frame = looks((STATIC / "style.css").read_text(encoding="utf-8"))
     files = {"tokens.css": (STATIC / "tokens.css").read_text(encoding="utf-8"),
              "parts.css": parts, "frame.css": frame, "theme.js": theme(),
-             "icons.json": icons()}
+             "icons.json": icons(),
+             "github.js": (ROOT / "src/termloom/editor/github.js").read_text(encoding="utf-8")}
     sums = {name: hashlib.sha256(text.encode()).hexdigest() for name, text in sorted(files.items())}
     version = hashlib.sha256("".join(sums.values()).encode()).hexdigest()[:12]
     return {**files, "kit.json": json.dumps({"name": "termloom design kit", "version": version, "files": sums}, indent=1) + "\n"}

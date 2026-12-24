@@ -26,13 +26,6 @@
  "articleview.js": {
   "TS2339 key": 1
  },
- "backends.js": {
-  "TS2339 github": 1,
-  "TS2339 needs": 1,
-  "TS2339 status": 1,
-  "TS2339 step": 1,
-  "TS2554": 4
- },
  "checks.js": {
   "TS2322": 1,
   "TS2339 termRules": 1,
@@ -56,6 +49,9 @@
   "TS2339 dataset": 1,
   "TS2339 redraw": 1,
   "TS2353": 1
+ },
+ "github.js": {
+  "TS2554": 4
  },
  "inbox.js": {
   "TS2554": 3
