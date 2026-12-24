@@ -286,6 +286,12 @@ termloom -C vocabulary build
 `check` says that the terms are still drafts. That is right: nobody has approved them yet. Reload the pages in your
 browser: the machine has a term, and the term has a table.
 
+!!! tip "The same in two editors"
+
+    Run `termloom -C vocabulary edit` in one terminal and `varda -C mart edit` in another. They find each other: *Start
+    this term* in varda opens the new term in termloom, and *Open* on a term's page opens the column in varda. See
+    [Work beside the data's editor](../guides/engineers/data.md#work-beside-the-datas-editor).
+
 ## With your own team
 
 What you did by hand on one computer goes by itself on GitHub:

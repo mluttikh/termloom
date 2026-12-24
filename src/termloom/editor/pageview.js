@@ -6,9 +6,10 @@ import { ConflictError } from "./backends.js";
 import { termActions } from "./bulkview.js";
 import { reportChecks } from "./checking.js";
 import { chips } from "./chips.js";
+import { usedBy, usesOf } from "./datause.js";
 import { pictureSaving } from "./facetsview.js";
 import { TITLES } from "./fields.js";
-import { markDirty, oldNameBox, savedForm } from "./formview.js";
+import { dataPlaces, markDirty, oldNameBox, savedForm } from "./formview.js";
 import { askDeleteGroup } from "./groupview.js";
 import { renderInspector } from "./inspectorview.js";
 import { BAND } from "./lens.js";
@@ -19,7 +20,7 @@ import { entity, pageHtml } from "./page.js";
 import { copyLink, moreMenu } from "./parts.js";
 import { picturesOnRequest, remember, slowWay } from "./prefs.js";
 import { changesNow, refreshChanges, savedAt, savedNote, saveFirst, saveStatus } from "./saving.js";
-import { B, canWrite, changed, editor, isDirty, O, provenance, S, setState, V } from "./state.js";
+import { B, canWrite, changed, dataUse, editor, isDirty, O, provenance, S, setState, V } from "./state.js";
 import { $, clone, failed, h, icon, notice, toast } from "./ui.js";
 import { exampleList, usageRules } from "./widgets.js";
 
@@ -33,15 +34,18 @@ export function renderPage(v) {
   const d = entity(V, O, v, { provenance, editorial: true }); // editors read their notes here; the website doesn't show them
   const kind = d.kind;
   const editable = canWrite && (kind === "term" ? V.terms.get(v).editable : kind === "group" ? V.groups.get(v).editable : O.items.get(v).editable && ["class", "object", "datatype", "individual"].includes(kind));
+  const inData = usesOf(dataUse, v);
   const article = h("div", { class: "ed-page" });
   article.innerHTML = pageHtml(d, {
     ...pageCtx(),
     moduleHref: (m) => `#${kind === "term" || kind === "group" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
     history: null, file: d.path, source: V.files.get(d.path)?.text || "",
-    slots: { connections: '<div class="lens-slot"></div>' },
+    slots: { connections: '<div class="lens-slot"></div>', inData: inData.length ? '<div class="ed-in-data"></div>' : "" },
     articles: articleSection(v),
   });
   fillArticleSection(article, v, { editable });
+  article.querySelector(".ed-in-data")?.append(h("h2", {}, "In data"),
+    ...inData.map((u) => h("div", {}, u.places.length ? `${u.label}:` : `${usedBy(u)}.`, dataPlaces([u]))));
   const slot = article.querySelector(".lens-slot");
   const lens = slot && lensView(V, O, v, { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: changed.size ? changesNow : null, context: true, band: BAND, ...pictureSaving() });
   if (lens && picturesOnRequest()) slot.replaceWith(h("button", { class: "ed-btn small", type: "button", onclick: (e) => e.currentTarget.replaceWith(lens) }, "Show the picture"));

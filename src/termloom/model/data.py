@@ -236,6 +236,20 @@ def requests(project: LoadedProject) -> list[Request]:
     return out
 
 
+def answers_given(project: LoadedProject) -> list[tuple[DataSource, dict, str, dict[str, str]]]:
+    """Every answer that holds, as (source, manifest, request, {asked, and term or no}): also one given ahead of the
+    manifest that asks for it."""
+    out = []
+    for source, manifest, _ in pinned(project.config):
+        if manifest is None:
+            continue
+        for key, a in _answers(project.config, source).items():
+            found = ans.answer_to(project, {key: a}, {"id": key, "description": a["asked"]})
+            if found:
+                out.append((source, manifest, key, {"asked": a["asked"], **found}))
+    return out
+
+
 def _answers(config: Config, source: DataSource) -> dict[str, dict[str, str]]:
     try:
         return ans.read(config, source.name)
@@ -338,7 +352,7 @@ def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str, vo
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         given = _answers(config, source)
-        kept, settled = ans.settle(given, wanted(manifest), name_of)
+        kept, settled = ans.settle(given, wanted(manifest), wanted(old) if old else [], name_of)
         if settled:
             ans.write(config, source.name, kept)
         out.append(Pulled(source, path, _version(old) if old else None, _version(manifest), unchanged,

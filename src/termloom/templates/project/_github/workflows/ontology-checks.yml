@@ -55,8 +55,8 @@ jobs:
             termloom diff --base "origin/$BASE_REF"
             echo
             termloom validate --format markdown || true
-          } > summary.md
-          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          } > "$RUNNER_TEMP/summary.md"  # outside the project, or it would be one of its changes
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post summary on the pull request
         if: >-
@@ -65,7 +65,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number || inputs.pr }}
-        run: termloom comment "$PR" --marker checks --body-file summary.md
+        run: termloom comment "$PR" --marker checks --body-file "$RUNNER_TEMP/summary.md"
 
       - name: Formatting
         if: always()

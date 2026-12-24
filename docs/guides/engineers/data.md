@@ -272,6 +272,53 @@ for the column, or the term is deleted, the request is open again.
 The digest and the website are public when your website is. Only a source with `publish: full` or `names`
 has its requests and answers in the digest, and only `full` shows them on its page.
 
+## Work beside the data's editor
+
+When you keep the vocabulary and the data on one computer, run both editors:
+
+```bash
+termloom edit          # in the vocabulary's project
+varda edit             # in the data's project
+```
+
+They find each other, without any settings:
+
+- *In data* on a term's page, and *Used by* on its form, have a link **Open** beside each table and
+  column. It opens that column in varda. So does each request in the *Review room*.
+- In varda, **Start this term** beside a column that wants one opens a new term here, with the name,
+  the definition and the module filled in. Saving it answers the request, also when the data team
+  hasn't published the request yet.
+- varda offers the new term at once, and says that it is newer than the release the data uses.
+
+The pinned files remain what counts: `termloom validate` and `varda check` don't look at the other
+project. The data team can use the new term once you release the vocabulary and they pull that release.
+
+termloom looks for varda at its usual address, `http://127.0.0.1:8765/`. For another address, or to stop
+looking, write a file `ontology.local.yaml` beside `ontology.yaml`. It is for your computer only, so keep it
+out of Git (a new project's `.gitignore` has it), and start the editor again:
+
+```yaml title="ontology.local.yaml"
+data:
+  logistics-mart: http://127.0.0.1:9000/
+  finance-mart: false
+```
+
+??? info "For another tool that wants to join in"
+
+    `termloom edit` serves the [digest](../../reference/ontology-digest.md) of the files as they are now at
+    `/api/digest.json`. The header `Link-Template` ([RFC 9652](https://www.rfc-editor.org/rfc/rfc9652)) of
+    the answer says how to open something, with the relations `edit-form` and `create-form`
+    ([RFC 6861](https://www.rfc-editor.org/rfc/rfc6861)):
+
+    | Relation | Variables |
+    |---|---|
+    | `edit-form` | `iri`: any term, class, property or individual |
+    | `create-form` | `name`, `definition`, `request` (source and request, as in `logistics-mart/Party.country_code`) and `near` (the IRI of something in the module it belongs in) |
+
+    An editor of data does the same: it serves its [binding manifest](../../reference/binding-manifest.md) at
+    `/bindings.json`, with an `edit-form` that has the variable `place`, the name of a table or column as in the
+    manifest (`mart.dim_party.country_code`).
+
 ## What the checks say
 
 With the manifests pinned, `termloom validate` adds these checks:

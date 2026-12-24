@@ -4,6 +4,7 @@
 // and problems(), when they aren't the ones of a term.
 
 import { consequences } from "./consequences.js";
+import { openBeside } from "./beside.js";
 import { dataEffects, usedBy, usesOf } from "./datause.js";
 import { definitionHelp } from "./define.js";
 import { similarNames } from "./duplicates.js";
@@ -193,7 +194,19 @@ export function usedBySection(form) {
   return h("section", { class: "ed-section" }, h("h2", {}, "Used by"),
     h("p", { class: "ed-hint" }, "Other parts of the project, and data, that use it. Check them when you change what it means."),
     html ? box : null,
-    data.length ? h("ul", { class: "ed-data-use" }, data.map((u) => h("li", {}, "Data: ", usedBy(u), "."))) : null);
+    data.length ? h("ul", { class: "ed-data-use" }, data.map((u) => h("li", {}, "Data: ", usedBy(u), "."))) : null,
+    dataPlaces(data));
+}
+
+const PLACES = 12; // of a source, before "and 30 more"
+/** Each table and column that uses it, with a link to it in the data's own editor when that runs (beside.js). */
+export function dataPlaces(data) {
+  const named = data.filter((u) => u.uses.length);
+  return named.length ? h("ul", { class: "ed-data-places" }, named.flatMap((u) => {
+    const places = [...new Set(u.uses.map((x) => (x.column ? `${x.table}.${x.column}` : x.table)))];
+    return [...places.slice(0, PLACES).map((p) => h("li", {}, h("code", {}, p), openBeside(u.source, p))),
+      places.length > PLACES ? h("li", { class: "muted small" }, `and ${places.length - PLACES} more in ${u.label}`) : null];
+  })) : null;
 }
 
 /** The open term's form as Save writes it: a renamed term keeps its old name as another name, unless its box under

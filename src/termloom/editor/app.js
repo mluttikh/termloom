@@ -17,7 +17,7 @@ import { changedFields, renderInspector } from "./inspectorview.js";
 import { load, loaded, loadRest } from "./loading.js";
 import { Vocabulary } from "./model.js";
 import { renderModule } from "./moduleview.js";
-import { go, mayChange, renderTree, route, setDrawing } from "./nav.js";
+import { go, mayChange, pageHash, renderTree, route, setDrawing } from "./nav.js";
 import { Ontology } from "./ontology.js";
 import { renderPage } from "./pageview.js";
 import { openPalette, shortcut } from "./paletteview.js";
@@ -289,6 +289,11 @@ function drawPage() {
   const params = Object.fromEntries(hash.split("&").filter(Boolean).map((kv) => { const [k, v = ""] = kv.split("=").map(decodeURIComponent); return [k, v]; }));
   setState({ editor: null });
   if (params.graph) { params.map = params.graph; params.classes = ""; } // the old whole-module graph's address
+  if (params.iri) { // any entity by its IRI, as another tool knows it (beside.py)
+    const to = pageHash(params.iri);
+    if (to) return location.replace(`#${to}`);
+    return renderMessage("Not found", `Nothing here has the identifier ${params.iri}.`);
+  }
   const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "classes"].some((k) => params[k] !== undefined);
   if (articlesOn() && ["article", "newarticle", "articles", "articletodo"].some((k) => params[k] !== undefined)) {
     setSide("articles");
@@ -303,7 +308,7 @@ function drawPage() {
     renderTree();
     return show("article", (x) => x.openArticle(params.article));
   }
-  if (onto || params.term || params.group || params.newgroup || params.new || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
+  if (onto || params.term || params.group || params.newgroup || params.new !== undefined || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return show("ontology", (x) => x.renderOntoWelcome(params.onto)); }
   if (params.map !== undefined) { if (params.map) setModule(params.map); return show("ontology", (x) => x.renderMap(params.map, params.classes !== undefined ? "classes" : "terms")); }
@@ -347,7 +352,11 @@ function drawPage() {
     if (!t) return renderMessage("Term not found", `There is no term "${params.term}".`);
     return modeOf(params) === "read" ? renderPage(t.iri) : show("term", (x) => x.openTerm(t.iri));
   }
-  if (params.new) { setModule(params.new); return show("term", (x) => x.openNew(params.new, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition, answers: params.answers })); }
+  if (params.new !== undefined) { // without a module: that of the entity it is near, or the one that is open
+    const at = params.new || (V.terms.get(params.near) || O.items.get(params.near) || {}).module || module;
+    setModule(at);
+    return show("term", (x) => x.openNew(at, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition, answers: params.answers }));
+  }
   if (params.table) { setModule(params.table); return show("table", (x) => x.renderTable(params.table)); }
   if (params.board) { setModule(params.board); return show("board", (x) => x.renderBoard(params.board)); }
   if (params.mapping) { setModule(params.mapping); return show("mapping", (x) => x.renderMapping(params.mapping, params.with || "")); }

@@ -43,7 +43,7 @@ from .. import PACKAGE
 from ..files.namespaces import CMNS_AV
 from ..files.project import status_of
 from ..model.codes import code_systems, codes_of
-from ..model.data import requests
+from ..model.data import answers_given
 from ..model.ontology import CONCEPT_LINK, _members, is_class, module_of, property_kind, types_of
 
 if TYPE_CHECKING:
@@ -274,11 +274,11 @@ def _requests(views: SiteViews) -> list[dict]:
     """The answers to the terms data asks for (answers.py), for the data teams to take over. A source that shows no
     names (publish counts or impact-only) gets none: its requests would name its tables here."""
     out = []
-    for r in requests(views.p):
-        if r.answer is None or r.source.publish not in ("full", "names"):
+    for source, manifest, key, a in answers_given(views.p):
+        if source.publish not in ("full", "names"):
             continue
-        given = {"status": "answered", "iri": r.answer["term"]} if "term" in r.answer else {"status": "declined", "why": r.answer["no"]}
-        out.append({"source": str(r.manifest["source"]["name"]), "id": r.id, "asked": r.asked, **given})
+        given = {"status": "answered", "iri": a["term"]} if "term" in a else {"status": "declined", "why": a["no"]}
+        out.append({"source": str(manifest["source"]["name"]), "id": key, "asked": a["asked"], **given})
     return sorted(out, key=lambda r: (r["source"], r["id"]))
 
 

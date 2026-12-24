@@ -126,13 +126,15 @@ def answer_to(project: LoadedProject, answers: dict[str, dict[str, str]], wanted
     return {"term": term} if term else None
 
 
-def settle(answers: dict[str, dict[str, str]], wanted: list[dict],
+def settle(answers: dict[str, dict[str, str]], wanted: list[dict], before: list[dict],
            name_of: Callable[[str], str] = str) -> tuple[dict[str, dict[str, str]], list[str]]:
-    """The answers that a new manifest still asks for, and what became of the others, in words."""
-    now = {request_id(w): asked(w) for w in wanted}
+    """The answers to keep with a new manifest, and what became of the others, in words. One goes when its request was in
+    the manifest `before` and isn't any more. One that was given ahead, from the data team's own editor (beside.py),
+    waits for a manifest that asks for it."""
+    now, was = ({request_id(w): asked(w) for w in some} for some in (wanted, before))
     kept, said = {}, []
     for key, a in answers.items():
-        if now.get(key) == a["asked"]:
+        if now.get(key) == a["asked"] or was.get(key) != a["asked"]:
             kept[key] = a
         elif key in now:
             said.append(f"asked again, in other words: {key}")
