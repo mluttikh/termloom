@@ -216,4 +216,6 @@ def test_the_doctor_points_to_it(tmp_path):
     assert status == WARN and "install termloom 0.8:" in message
     assert run(root, "--yes") == 0 and said(root) == []
     [(status, message)] = said(old(tmp_path / "git", "0.8.0", "termloom @ git+https://example.org/x"))  # new code, old workflows
-    assert status == INFO and message.startswith("3 files that termloom made are from an older version") and SUGGEST in message
+    then = [n for n, past in HISTORY.items() if n not in upgrade.YOURS
+            and any(upgrade._minor(x["from"]) <= (0, 8) <= upgrade._minor(x["to"]) for x in past["older"])]
+    assert status == INFO and message.startswith(f"{len(then)} files that termloom made are from an older version") and SUGGEST in message

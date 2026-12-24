@@ -52,7 +52,13 @@
  },
  ".github/workflows/ontology-checks.yml": {
   "since": "0.1.0",
-  "older": []
+  "older": [
+   {
+    "from": "0.1.0",
+    "to": "0.13.0",
+    "text": "name: Ontology checks\n\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:  # started by the accept-suggestion workflow for the pull requests it opens\n    inputs:\n      pr:\n        description: Pull request number\n        required: false\n      base:\n        description: Its base branch\n        required: false\n\npermissions:\n  contents: read\n  pull-requests: write\n\nenv:\n  # Company settings, as repository or organisation variables (Settings > Secrets and variables >\n  # Actions > Variables); see README.md:\n  #   TERMLOOM_SPEC          what to install, e.g. \"termloom==0.2.0\" from an internal mirror\n  #   PIP_INDEX_URL          internal package index (Artifactory, Nexus, ...)\n  #   TERMLOOM_RUNS_ON       runner as JSON, e.g. [\"self-hosted\", \"linux\"]\n  #   TERMLOOM_SETUP_PYTHON  \"false\" on runners that already have Python 3.11+\n  TERMLOOM_SPEC: ${{ vars.TERMLOOM_SPEC || '__TERMLOOM_SPEC__' }}\n  PIP_INDEX: ${{ vars.PIP_INDEX_URL }}\n\njobs:\n  check:\n    runs-on: ${{ fromJSON(vars.TERMLOOM_RUNS_ON || '\"ubuntu-latest\"') }}\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - uses: actions/setup-python@v5\n        if: vars.TERMLOOM_SETUP_PYTHON != 'false'\n        with:\n          python-version: \"3.12\"\n      - name: Install termloom\n        run: |\n          python3 -m venv \"$RUNNER_TEMP/termloom\"\n          if [ -n \"$PIP_INDEX\" ]; then export PIP_INDEX_URL=\"$PIP_INDEX\"; fi\n          \"$RUNNER_TEMP/termloom/bin/python\" -m pip install --quiet \"$TERMLOOM_SPEC\"\n          echo \"$RUNNER_TEMP/termloom/bin\" >> \"$GITHUB_PATH\"\n\n      - name: Summarise changes for reviewers\n        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr)\n        env:\n          BASE_REF: ${{ github.base_ref || inputs.base }}\n        run: |\n          {\n            echo \"<!-- termloom:checks -->\"\n            termloom diff --base \"origin/$BASE_REF\"\n            echo\n            termloom validate --format markdown || true\n          } > summary.md\n          cat summary.md >> \"$GITHUB_STEP_SUMMARY\"\n\n      - name: Post summary on the pull request\n        if: >-\n          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||\n          (github.event_name == 'workflow_dispatch' && inputs.pr)\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n          PR: ${{ github.event.pull_request.number || inputs.pr }}\n        run: termloom comment \"$PR\" --marker checks --body-file summary.md\n\n      - name: Formatting\n        if: always()\n        run: termloom fmt --check\n\n      - name: Code owners\n        if: always()\n        run: termloom codeowners --check\n\n      - name: Where AI text came from\n        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr))\n        env:\n          BASE_REF: ${{ github.base_ref || inputs.base }}\n        run: termloom provenance check --base \"origin/$BASE_REF\"\n\n      - name: Ready for data and AI\n        # Fails only below the minimum score set in ontology.yaml (readiness.ai.minimum).\n        if: always()\n        run: termloom readiness --ai --format markdown | tee -a \"$GITHUB_STEP_SUMMARY\"\n\n      - name: Validation\n        if: always()\n        run: termloom validate --format github\n"
+   }
+  ]
  },
  ".github/workflows/pr-preview.yml": {
   "since": "0.1.0",
@@ -106,6 +112,11 @@
     "from": "0.1.0",
     "to": "0.3.0",
     "text": "dist/\n_site/\n__pycache__/\n.venv/\n.DS_Store\nnode_modules/\n.wrangler/\n.termloom/\n"
+   },
+   {
+    "from": "0.4.0",
+    "to": "0.13.0",
+    "text": "dist/\n_site/\n__pycache__/\n.venv/\n.DS_Store\nnode_modules/\n.wrangler/\n.termloom/\n# Obsidian: what it keeps for one person, and termloom vault's term cards\n**/.obsidian/workspace*.json\n/articles/_terms/\n"
    }
   ]
  },
