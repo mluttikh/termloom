@@ -178,7 +178,8 @@ it starts with two tabs that follow what you type:
 
 - **Page**: the page as the website will show it. A new term has one as soon as it has a name.
 - **File**: the file as it will be saved, in Turtle, and which other files saving changes, such as those of its groups. It is
-  read-only; change the file itself for anything the form can't do. The *Essentials* view leaves this tab out.
+  read-only; change the file itself for anything the form can't do. The icon in its corner copies the whole
+  file, to paste in a message or an AI chat, also before you save. The *Essentials* view leaves this tab out.
 
 Then, also beside a page you read:
 

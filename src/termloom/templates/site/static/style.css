@@ -263,6 +263,13 @@ ul.plain li { margin: 4px 0; }
 .expert { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 12px; }
 .expert summary { cursor: pointer; color: var(--muted); }
 .source { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; overflow: auto; font-size: var(--text-sm); }
+/* Copying what a box holds: a quiet icon in its corner, a check mark once it is done (page.js sourceHtml). */
+.copy-box { position: relative; }
+.copy-icon { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--card); color: var(--muted); cursor: pointer; }
+.copy-icon:hover, .copy-icon:focus-visible { background: var(--accent-soft); color: var(--ink); }
+.copy-icon.done { color: var(--good); }
+.copy-icon:not(.done) .icon:last-child, .copy-icon.done .icon:first-child { display: none; }
+.copy-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* neighbourhood diagram */
 /* Lens: an entity's neighbourhood as a graph (editor/lens.js). Shape and border say the kind as well as colour:

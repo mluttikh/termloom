@@ -17,7 +17,7 @@ The check: the same pages, and the same pages for a copy with a module of 5,000 
 over for text wider than its box (a count that runs into the words beside it), for pages wider than
 the window, and for text too faint on what is behind it (WCAG 2 contrast, as the browser draws it). In the
 Connections pictures: text outside its box, or smaller than 11px; and in the editor, that the picture's zoom
-buttons go the right way and keep the selected box in view. In a narrow window: that the editor starts with the
+buttons go the right way and keep the selected box in view, and that the icon beside a form copies its file (as on a page of the website). In a narrow window: that the editor starts with the
 page and the button with the module's name opens the sidebar at the open term. It opens them in a laptop window and a 360px phone (the website only), in the light and the dark theme,
 and fails when it finds anything. CI runs it on every push.
 
@@ -567,6 +567,28 @@ def browse(page) -> list[str]:
     return problems
 
 
+def copy_file(page) -> list[str]:
+    """The icon in the corner of a file, beside a form or on a page of the website: it copies the whole file; when the
+    browser refuses, the file is selected."""
+    problems = []
+    if page.query_selector("#ed-inspector"):
+        page.click(".ed-inspector .ed-tabs button:text-is('File')")
+        page.wait_for_selector(".ed-file .copy-box")
+    else:
+        page.click("details.expert > summary")
+    shown = page.text_content(".copy-box pre")
+    for write, got in [("async (text) => { window.copied = text; }", "() => window.copied"),
+                       ("async () => { throw new Error('refused'); }", "() => getSelection().toString()")]:
+        page.evaluate(f"() => {{ navigator.clipboard.writeText = {write}; }}")
+        page.click(".copy-box .copy-icon")
+        page.wait_for_timeout(100)
+        if (page.evaluate(got) or "").strip() != shown.strip():
+            problems.append("Copy didn't give the file")
+        if "copied" in write and page.text_content(".copy-box .copy-said") != "Copied":
+            problems.append("Copy didn't say that it is done")
+    return problems + page.evaluate(OVERFLOW_JS)
+
+
 def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", broad: str = "") -> list[str]:
     """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
     the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme. `broad`: a
@@ -623,6 +645,8 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
         if where == "editor" and not key:
             for p in page.evaluate(TRUNK_JS):
                 problems.append(f"{at}: not in view: {p}")
+        if (where, path) in [("editor", f"#term={term}&edit"), ("site", f"c/{term}.html")]:
+            problems += [f"{at}: {p}" for p in copy_file(page)]
     page.close()
     return problems
 

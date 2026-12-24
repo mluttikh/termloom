@@ -210,6 +210,22 @@
       }
     });
   });
+  // The icon in the corner of a file (page.js sourceHtml): a check mark for a moment. Refused: the text is selected.
+  document.querySelectorAll(".copy-icon").forEach((btn) => {
+    const box = btn.parentElement.querySelector("pre"), said = btn.parentElement.querySelector(".copy-said");
+    let timer = 0;
+    const done = (yes) => { btn.classList.toggle("done", yes); said.textContent = yes ? "Copied" : ""; };
+    btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(box.textContent); } catch (e) {
+        getSelection().selectAllChildren(box);
+        said.textContent = "Not copied: the text is selected";
+        return;
+      }
+      done(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => done(false), 2000);
+    });
+  });
   // ---- the page's actions menu (a <details>): closes on Escape and a click elsewhere ----
   const menus = document.querySelectorAll("details.page-actions");
   if (menus.length) {

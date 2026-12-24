@@ -4,12 +4,12 @@
 import { projectChecks } from "./checking.js";
 import { changed as changedWords, FIELDS } from "./fields.js";
 import { pageCtx, pageHash, readLink } from "./nav.js";
-import { entity, historyHtml, pageHtml, statusBadge } from "./page.js";
+import { entity, historyHtml, pageHtml, sourceHtml, statusBadge } from "./page.js";
 import { kindLine } from "./parts.js";
 import { essentials } from "./prefs.js";
 import { changesNow, officially, versionState } from "./saving.js";
 import { B, changed, editor, feedback, moduleOf, moduleTitle, O, S, V } from "./state.js";
-import { $, day, h, plainError, sameJson } from "./ui.js";
+import { $, day, h, plainError, sameJson, wireCopy } from "./ui.js";
 
 // -- history ------------------------------------------------------------------------------------------
 
@@ -118,8 +118,11 @@ export function showFile(changes, wrong) {
   if (!changes) return el.replaceChildren(h("p", { class: "muted" }, `The file can't be made. ${wrong}`));
   const { own, others } = changes;
   if (preview.html === (preview.html = JSON.stringify(changes))) return;
+  const source = h("div");
+  source.innerHTML = sourceHtml(own.text);
+  wireCopy(source);
   el.replaceChildren(h("p", { class: "ed-hint" }, h("code", {}, own.path), " as it will be saved. To change what the form can't, edit the file itself."),
-    h("pre", { class: "ed-source", tabindex: "0" }, own.text),
+    source,
     others.length ? h("p", { class: "ed-hint" }, "Saving also changes ", others.flatMap((c, i) => [i ? ", " : "", h("code", {}, c.path), c.text === null ? " (it goes away)" : ""]), ".") : "");
 }
 

@@ -57,7 +57,7 @@ KATEX_ASSETS = {
 }
 KATEX_DIR = ROOT / "src" / "termloom" / "templates" / "site" / "katex"
 
-# The icons: a few of Lucide's, for recognition beside words (never alone). The editor and the website's
+# The icons: a few of Lucide's, for recognition beside words (alone only to copy). The editor and the website's
 # pages (site_html.py reads the same file) draw them inline, so they work in a page opened from a file too. To add
 # one, add its name (https://lucide.dev/icons) and run the script; the package is checked as a whole.
 ICONS = {
@@ -67,6 +67,8 @@ ICONS = {
         # the editor's header, sidebar and page toolbar
         "layout-dashboard", "search", "git-pull-request", "file-diff",
         "pencil", "external-link", "download", "upload",
+        # copying what a box holds, and that it is done
+        "copy", "check",
         # a term's status
         "circle-check", "circle-dashed", "archive", "ban",
         # what a page is about: a term, a group of terms, a class, an individual, a relationship, a value, an annotation

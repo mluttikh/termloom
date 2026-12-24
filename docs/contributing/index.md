@@ -136,7 +136,9 @@ always goes beside words, which name the control: `icon("pencil")` in the editor
 in `editor/index.html`, `{{ icon("pencil") }}` in the website's templates, and `iconSvg` in `page.js`, which the
 engine runs too. They are drawn inline, so a page opened from a file shows them. To add one, add its name to
 `ICONS` in `scripts/vendor_js.py` and run the script; `tests/test_icons.py` checks that every icon used is
-there, and `scripts/screens.py --check` that no control in the running pages is without a name.
+there, and `scripts/screens.py --check` that no control in the running pages is without a name. The one icon alone is the
+copy icon in the corner of a box (`sourceHtml` in `page.js`): people know it, and its name is in its
+`title` and `aria-label`.
 
 The pull-request template has a checklist for changes people will see.
 
