@@ -18,6 +18,8 @@
   --bad: #9e2d28; /* Errors, removed, danger */
   --bad-soft: #ffe8e6; /* Background for errors */
   --individual: #7750b1; /* Individuals in the Connections picture */
+  --bridge: #60438d; /* A bridge table, in varda */
+  --bridge-soft: #f1ebff; /* Background of a bridge table's badge */
   --preview-ink: #5b3b00; /* Text of the bar over a preview of proposed changes */
   --preview-line: #e6c99a; /* Borders of the preview bar and What changed */
   --preview-soft: #fff9ef; /* Background of What changed, in a preview */
@@ -98,6 +100,8 @@
     --bad: #fda19a;
     --bad-soft: #3a1d1b;
     --individual: #b093e5;
+    --bridge: #ceb6fc;
+    --bridge-soft: #2a2139;
     --preview-ink: #f0d3a3;
     --preview-line: #564527;
     --preview-soft: #201a10;
