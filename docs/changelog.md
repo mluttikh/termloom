@@ -24,7 +24,8 @@ when they do.
   the words of SKOS, OWL, Dublin Core, CSVW and R2RML. A tool that reads them as plain JSON ignores the line. A group in the
   digest also has a `kind`. See [Both files as RDF](guides/engineers/data.md#both-files-as-rdf).
 - **A design kit for tools beside termloom**: its colours, shared parts, the frame of a page and icons, as a folder
-  published with the documentation. varda's website and editor use it, so the two look the same. See
+  published with the documentation. varda's website and editor use it, so the two look the same. It also has the part of the
+  editor that saves on GitHub, so that both propose a change in the same way. See
   [The design kit](contributing/index.md#the-design-kit).
 - **Switch between Vocabulary and Data** in the website's top bar, for a project with data sources. *Data* goes to the data's
   own website when there is one source and it has one, and varda's website has the same switch back. The two have the same
@@ -61,6 +62,8 @@ when they do.
 
 ### Fixed
 
+- **A term that you moved to another module is no longer there twice** when you come back to a draft on GitHub.
+- **When a save meets somebody else's change, the message says so** in every form. In some places it gave the technical error.
 - The comment on a pull request no longer says that the proposal changes `summary.md`: the check wrote that file itself. Run
   `termloom upgrade` to get the new workflow.
 - `termloom serve` says so when its port is taken, instead of ending in a Python error.

@@ -143,7 +143,7 @@ The pull-request template has a checklist for changes people will see.
 ### The design kit
 
 [varda](https://mluttikh.github.io/varda/) documents data, and its pages look like termloom's: a table and the
-term it links to should read as one piece of documentation. The two share no code. termloom publishes a
+term it links to should read as one piece of documentation. Neither needs the other installed: termloom publishes a
 **design kit**, and varda keeps a copy of it. The kit is the folder `docs/design-kit`, served at
 `https://mluttikh.github.io/termloom/design-kit/`:
 
@@ -154,6 +154,7 @@ term it links to should read as one piece of documentation. The two share no cod
 | `frame.css` | What is around a page: the top bar, the switch between Vocabulary and Data, the search, where you are, the fact box, *On this page*, the theme and the footer |
 | `theme.js` | Light, dark or as the computer is set, with the button and the switch for it |
 | `icons.json` | The icons with their licence, and which one goes beside which status |
+| `github.js` | What an editor in a browser needs to save on GitHub: sign in with a token, a draft on a branch of one's own, several files in one commit unless somebody else changed one, and a pull request. It is the editor's own file, and imports nothing |
 | `kit.json` | A version, and a checksum of each file |
 
 It is generated, so don't edit it. `parts.css` and `frame.css` are taken from the blocks *Components* and *The
@@ -161,7 +162,7 @@ frame* of `style.css`: the rules for the classes listed in `PARTS` and `FRAME`, 
 
 ```bash
 python scripts/tokens.py       # after changing a token: writes the kit too
-python scripts/design_kit.py   # after changing the Components or Frame block, the theme's script or the icons
+python scripts/design_kit.py   # after changing the Components or Frame block, the theme's script, the icons or github.js
 ```
 
 In varda, `python scripts/design_kit.py` then brings the published kit. Give it a folder to try a change that

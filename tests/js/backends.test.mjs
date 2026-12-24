@@ -105,6 +105,7 @@ test("a save based on an old version is refused", async () => {
   const a = await b.read("vocab/a.ttl");
   await b.write("vocab/a.ttl", "A2\n", a.sha, "first");
   await assert.rejects(b.write("vocab/a.ttl", "A3\n", a.sha, "stale"), ConflictError);
+  await assert.rejects(b.write("vocab/a.ttl", "A3\n", a.sha, "stale"), { name: "ConflictError" }); // as ui.js knows it
   await assert.rejects(b.write("vocab/a.ttl", "A3\n", null, "creating an existing file"), ConflictError);
   assert.equal(gh.commits[gh.refs[b.branch]]["vocab/a.ttl"], "A2\n");
 });
@@ -304,4 +305,19 @@ test("an answer to what data asks for is a change, and a proposal's answers are 
 
 test("on your computer there is no notice: where changes go is said once, in the top bar", async () => {
   assert.deepEqual(await new LocalBackend({}).start(), { user: "", canWrite: true });
+});
+
+test("a file that moved on the branch is one less and one more, so nothing is there twice", async () => {
+  const gh = fakeGitHub();
+  gh.refs["edit/ann-1"] = "c1";
+  gh.commits.c1 = { "vocab/b.ttl": "A\n" };
+  const usual = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (/\/compare\//.test(String(url)) // as GitHub answers it
+    ? new Response(JSON.stringify({ merge_base_commit: { sha: "c0" }, commits: [], files: [{ status: "renamed", filename: "vocab/b.ttl", previous_filename: "vocab/a.ttl" }] }))
+    : usual(url, init));
+  const b = new GitHubBackend(settings(), "t");
+  await b.start();
+  assert.deepEqual(await b.changes(), [{ path: "vocab/a.ttl", status: "removed" }, { path: "vocab/b.ttl", status: "added" }]);
+  assert.deepEqual(await b.overlay(), { "vocab/a.ttl": null, "vocab/b.ttl": "A\n" });
+  assert.equal(b.began, "c0");
 });
