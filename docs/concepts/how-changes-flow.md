@@ -53,4 +53,4 @@ request with `Closes #N` (as accepted suggestions are) is closed, and its author
 Write access to the repository is the permission to change the vocabulary. Stewards are assigned the
 feedback for their modules, and GitHub asks them to review pull requests that touch their module
 (`termloom codeowners`). A major change needs their approval: the **Steward approval** check fails
-until they give it. See [Approve major changes](../guides/stewards/approval.md).
+until they give it, unless the project chose a milder setting. See [Approve major changes](../guides/stewards/approval.md).

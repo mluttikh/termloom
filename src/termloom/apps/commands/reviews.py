@@ -42,7 +42,8 @@ def route_of(cfg, base, head, changes, base_rev: str, head_rev: str | None):
 
 def cmd_route(args) -> int:
     """Minor or major, and whose approval a major change needs; with --pr, label the pull request, and
-    with --check, fail while a steward's approval is missing (the required check 'Steward approval')."""
+    with --check, fail while a steward's approval is missing (the required check 'Steward approval'), unless
+    review.steward_approval is "advisory"."""
     import json
 
     from ...adapters.github_api import GitHubAPI, GitHubError
@@ -83,10 +84,16 @@ def cmd_route(args) -> int:
         if found.outdated:
             print(f"It changed after {', '.join('@' + u for u in sorted(found.outdated))} approved it, so that approval "
                   "doesn't count any more: look at it again.", file=sys.stderr)
+        if rules.review.steward_approval == "advisory":
+            print("The check passes all the same: review.steward_approval is 'advisory' in ontology.yaml.")
+            return 0
         return 1
+    if found and found.own:
+        print("\n" + "\n".join(f"{n.why}: nobody else has to approve that (review.steward_approval is 'others' in "
+                               "ontology.yaml)." for n in found.own))
     if found and found.needed:
         print(f"\nApproved by everyone it needs: {'; '.join(n.what for n in found.needed)}.")
-    elif args.check and r.level == MAJOR:
+    elif args.check and r.level == MAJOR and not (found and found.own):
         print("\nNo module it touches has a steward, so nobody in particular has to approve it: the repository's own "
               "rules decide.")
     return 0

@@ -90,6 +90,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `review.waiting_days` | `5` | Working days a suggestion or pull request may wait for a decision. After that it is escalated: to the module's steward, and when it waited twice as long (or the module has none) to `review.escalate_to`. The Workspace shows how long each has waited. See [Approve major changes](../guides/stewards/approval.md#waiting-too-long). |
 | `review.escalate_to` | `""` | GitHub user (`@name`) or team who decides what waited too long with the steward: the maintainers. They also approve what no steward can: a steward's own major changes, and changes to the settings, the SHACL rules and the workflows. Empty: only the steward is asked. See [Approve major changes](../guides/stewards/approval.md#when-the-steward-is-the-author). |
+| `review.steward_approval` | `required` | What the *Steward approval* check does with a major change. `required`: it fails until the steward has approved, and someone else approves a steward's own change. `others`: a steward's own change passes, and everyone else's needs the steward. `advisory`: it says who should approve, and never fails. See [Choose how strict the check is](../guides/stewards/approval.md#choose-how-strict-the-check-is). |
 
 ## Ontologies and vocabularies used read-only
 

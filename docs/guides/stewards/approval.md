@@ -60,14 +60,40 @@ Major change: it changes meaning or structure. @ann, its author, is the steward 
 
 When the change also touches another module, that module's steward still approves their part.
 
-If you are the only one who can change the repository, nobody can approve your major changes. Then don't
-make the check required: it still says which changes are major. `termloom doctor` tells you when this is so.
+If you are the only one who can change the repository, nobody can approve your major changes. Then set
+`steward_approval` to `others`, as below. `termloom doctor` tells you when this is so.
 
 Run it on your own computer to see what a change will need:
 
 ```bash
 termloom route --base origin/main
 ```
+
+## Choose how strict the check is
+
+`review.steward_approval` in `ontology.yaml` says what the check does with a major change:
+
+| Value | A change by someone else | A steward's own change |
+|---|---|---|
+| `required` (the default) | fails until the steward approves | fails until someone else approves |
+| `others` | fails until the steward approves | passes |
+| `advisory` | passes, and says who should approve | passes, and says who should approve |
+
+```yaml
+review:
+  steward_approval: others
+```
+
+- **`required`** suits a team where a second person looks at every major change.
+- **`others`** suits a vocabulary with one maintainer, or stewards who may decide about their own
+  module alone. A steward's change to someone else's module still needs that module's steward. What
+  belongs to no module, such as the settings, passes when its author is `review.escalate_to`, or any
+  module's steward when that isn't set. The check looks at who opened the pull request, not at who
+  added commits to it later.
+- **`advisory`** suits a project that is just starting. The labels and the checks comment stay.
+
+Like the stewards, the value is read from `main`. A pull request that changes it is still judged by
+the old value.
 
 ## Set it up
 

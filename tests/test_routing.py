@@ -10,7 +10,7 @@ from termloom.adapters.github_api import GitHubAPI
 from termloom.apps.cli import main
 from termloom.changes.diff import compute_changes
 from termloom.changes.routing import MAJOR, MINOR, needs, render_route, route, set_label
-from termloom.files.config import load_config
+from termloom.files.config import ConfigError, load_config
 from termloom.files.project import load_project, load_project_at_revision
 
 
@@ -284,6 +284,81 @@ def test_another_modules_steward_still_approves_their_part(repo, monkeypatch):
     assert [n.who for n in needs(config, r, "dora")] == [["@ann"], ["@fleet-owner"], ["@ann"]]
     assert [n.who for n in needs(config, r, "ann")] == [["@dora"], ["@fleet-owner"], ["@dora", "@fleet-owner"]]
     assert "so the steward of depot (@dora), Fleet (@fleet-owner) and a maintainer (@ann) approve it." in render_route(config, r)
+
+
+OTHERS = "review:\n  steward_approval: others\n"
+
+
+def test_a_stewards_own_change_can_pass(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch, author="Fleet-Owner", settings=OTHERS)
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.settings("stage: taxonomy", "stage: thesaurus")
+    (repo.root / "notes.txt").write_text("belongs to no module\n")
+    pr.commit()
+    assert pr.check() == 0
+    said = capsys.readouterr().out
+    assert "@Fleet-Owner, its author, is the steward of Fleet, so nobody else has to approve that." in said
+    assert "@Fleet-Owner, its author, is a maintainer: nobody else has to approve that" in said
+    assert "No module it touches has a steward" not in said
+
+
+def test_only_the_stewards_own_part_passes(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch, settings=OTHERS)  # by carol, who is no steward
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.commit()
+    assert pr.check() == 1
+    assert "Waiting for the approval of the steward of Fleet (@fleet-owner)" in capsys.readouterr().err
+    pr.gh.review(7, "fleet-owner")
+    assert pr.check() == 0
+    # a steward who isn't the maintainer still needs them for the settings
+    named = Pull(repo, monkeypatch, author="fleet-owner")
+    named.settings(OTHERS, OTHERS + '  escalate_to: "@ann"\n')
+    named.git("commit", "-qam", "a maintainer")
+    named.git("branch", "-f", "base")
+    edit(repo, "truck", "A heavy motor vehicle", "Any motor vehicle")
+    named.settings("@ann", "@fleet-owner")
+    named.commit()
+    capsys.readouterr()
+    assert named.check() == 1
+    said = capsys.readouterr()
+    assert "Waiting for the approval of a maintainer (@ann)" in said.err and "steward of Fleet (" not in said.err
+
+
+def test_a_member_of_the_stewards_team_can_pass(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch, settings=OTHERS)
+    pr.settings("@fleet-owner", "@acme/fleet-team")
+    pr.git("commit", "-qam", "a team")
+    pr.git("branch", "-f", "base")
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.commit()
+    assert pr.check() == 1
+    assert "When its author is in that team, nobody else has to." in capsys.readouterr().out
+    pr.gh.teams["acme/fleet-team"] = {"carol"}
+    assert pr.check() == 0
+
+
+def test_advice_never_fails(repo, monkeypatch, capsys):
+    pr = Pull(repo, monkeypatch, settings="review:\n  steward_approval: advisory\n")
+    edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
+    pr.commit()
+    assert pr.check() == 0
+    said = capsys.readouterr()
+    assert "(@fleet-owner) approves it. That is advice in this project" in said.out
+    assert "Waiting for the approval of the steward of Fleet" in said.err and "passes all the same" in said.out
+
+
+@pytest.mark.parametrize("new", ["others", "advisory"])
+def test_a_proposal_cannot_relax_its_own_check(repo, monkeypatch, new):
+    pr = Pull(repo, monkeypatch, author="fleet-owner", settings="review:\n  steward_approval: required\n")
+    pr.settings("steward_approval: required", f"steward_approval: {new}")
+    pr.commit()
+    assert pr.check() == 1
+
+
+def test_an_unknown_strictness_is_an_error(repo):
+    text = (repo.root / "ontology.yaml").read_text()
+    with pytest.raises(ConfigError, match="steward_approval must be"):
+        load_config(repo.root, text + "review:\n  steward_approval: sometimes\n")
 
 
 def test_no_steward_leaves_it_to_the_repository(repo, monkeypatch, capsys):

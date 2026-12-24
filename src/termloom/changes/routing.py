@@ -9,7 +9,8 @@ touches (`modules[].steward` in ontology.yaml); `termloom route --check` is the 
 Who approves is read from the settings at the base revision, never from the proposal, which could name its own
 steward. What no steward can approve goes to `review.escalate_to`: a steward's own change, and what belongs to no
 module (settings, SHACL rules, workflows). An approval counts for what was approved: when the proposal changes
-after it, it has to be approved again.
+after it, it has to be approved again. `review.steward_approval` says how strict the check is: with "others", a
+steward's own change needs nobody else, and with "advisory" the check never fails.
 
 `termloom codeowners` writes .github/CODEOWNERS from the same stewards, so GitHub asks them to review.
 """
@@ -44,6 +45,7 @@ class Need:
     what: str  # "the steward of Fleet", "a maintainer"
     who: list[str] = field(default_factory=list)
     why: str = ""  # when it isn't simply the steward: "@ann, its author, is the steward of Fleet"
+    own: bool = False  # nobody else has to approve: its author is who would (review.steward_approval: others)
 
     @property
     def names(self) -> str:
@@ -163,11 +165,16 @@ def route(base: LoadedProject, head: LoadedProject, changes: list[SubjectChange]
 def needs(config: Config, r: Route, author: str = "", in_team=lambda team, login: False) -> list[Need]:
     """The approvals a major change by `author` needs, with the base revision's settings in `config`: the steward of
     each module it touches, and a maintainer for what belongs to no module. The author can't approve their own
-    change, so review.escalate_to stands in for them, or else anyone who may write. Without a steward (and, for
-    what belongs to no module, without anyone named at all) nothing is needed: the repository's own rules decide."""
+    change, so review.escalate_to stands in for them, or else anyone who may write; with review.steward_approval
+    "others" that part is `own`, and needs nobody. Without a steward (and, for what belongs to no module, without
+    anyone named at all) nothing is needed: the repository's own rules decide."""
     if r.level != MAJOR:
         return []
     author, maintainer = _at(author), _at(config.review.escalate_to)
+    trusted = config.review.steward_approval == "others"
+
+    def is_author(name: str) -> bool:
+        return bool(author) and (in_team(name, author.lstrip("@")) if "/" in name else name.casefold() == author.casefold())
 
     def others(names: list[str]) -> list[str]:  # each once, without the author; a team stays: another member can
         return [n for n in dict.fromkeys(names) if n and n.casefold() != author.casefold()]
@@ -178,15 +185,15 @@ def needs(config: Config, r: Route, author: str = "", in_team=lambda team, login
         if not steward:
             continue
         what = f"the steward of {config.module(m).title}"
-        own = bool(author) and (in_team(steward, author.lstrip("@")) if "/" in steward else
-                                steward.casefold() == author.casefold())
-        if own:
-            out.append(Need(what, others([steward, maintainer]), f"{author}, its author, is {what}"))
+        if is_author(steward):
+            out.append(Need(what, others([steward, maintainer]), f"{author}, its author, is {what}", own=trusted))
         else:
             out.append(Need(what, [steward]))
     if r.general:
         named = [maintainer] if maintainer else [_at(m.steward) for m in config.modules if m.steward]
-        if named:
+        if trusted and any(is_author(n) for n in named):
+            out.append(Need("a maintainer", [], f"{author}, its author, is a maintainer", own=True))
+        elif named:
             who = others(named) or others([_at(m.steward) for m in config.modules])
             out.append(Need("a maintainer", who, "" if others(named) else f"{author}, its author, is the maintainer"))
     return out
@@ -199,7 +206,8 @@ def _who_approves(found: list[Need]) -> str:
     parts = [f"the steward of {', '.join(stewards)}"] if stewards else []
     parts += [f"a maintainer ({n.names})" for n in usual if n.what == "a maintainer"]
     said = f", so {' and '.join(parts)} {'approve' if len(parts) > 1 else 'approves'} it." if parts else "."
-    return said + "".join(f" {n.why}, so {n.names} approves instead." for n in own)
+    return said + "".join(f" {n.why}, so {'nobody else has to approve that' if n.own else f'{n.names} approves instead'}."
+                          for n in own)
 
 
 def render_route(config: Config, r: Route, author: str = "") -> str:
@@ -215,6 +223,10 @@ def render_route(config: Config, r: Route, author: str = "") -> str:
         found = needs(config, r, author)
         lines.append("**Major change**: it changes meaning or structure"
                      + (_who_approves(found) if found else ", so a maintainer approves it."))
+        if config.review.steward_approval == "others" and any("/" in w for n in found if not n.own for w in n.who):
+            lines[-1] += " When its author is in that team, nobody else has to."  # who is in a team isn't known here
+        elif found and config.review.steward_approval == "advisory":
+            lines[-1] += " That is advice in this project: the check doesn't wait for it."
     lines.append("")
     shown = majors or r.reasons
     lines += [f"- It {x.text}." for x in shown[:12]]
@@ -261,6 +273,7 @@ class Approval:
 
     needed: list[Need] = field(default_factory=list)
     missing: list[Need] = field(default_factory=list)
+    own: list[Need] = field(default_factory=list)  # what its author, a steward or maintainer, needs nobody for
     outdated: set[str] = field(default_factory=set)  # who approved an earlier version of it
 
 
@@ -274,14 +287,15 @@ def approval(config: Config, r: Route, api, number: int | str, base: str) -> App
         return Approval()
     pull = api.request("GET", f"pulls/{number}")
     author, head = (pull.get("user") or {}).get("login", ""), pull["head"]["sha"]
-    found = needs(config, r, author, lambda team, login: _in_team(api, team, login))
+    every = needs(config, r, author, lambda team, login: _in_team(api, team, login))
+    found, own = [n for n in every if not n.own], [n for n in every if n.own]
     if not found:
-        return Approval()
+        return Approval(own=own)
     approved = {u: commit for u, commit in _approvers(api, number).items() if u != author.lower()}
     current = {u for u, commit in approved.items() if commit and same_proposal(config, base, commit, head)}
     missing = [n for n in found if not any(any(_is_one(api, w, a) for w in n.who) if n.who else may_write(api, a)
                                            for a in current)]
-    return Approval(found, missing, set(approved) - current if missing else set())
+    return Approval(found, missing, own, set(approved) - current if missing else set())
 
 
 def set_label(api, number: int | str, level: str) -> None:

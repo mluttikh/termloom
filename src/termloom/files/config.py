@@ -98,6 +98,10 @@ SETTINGS: list[tuple[str, str, str]] = [
      "the maintainers. They also approve what no steward can: a steward's own major changes, and changes to the "
      "settings, the SHACL rules and the workflows. Empty: only the steward is asked. See "
      "[Approve major changes](../guides/stewards/approval.md#when-the-steward-is-the-author)."),
+    ("review.steward_approval", "required", "What the *Steward approval* check does with a major change. `required`: it "
+     "fails until the steward has approved, and someone else approves a steward's own change. `others`: a steward's "
+     "own change passes, and everyone else's needs the steward. `advisory`: it says who should approve, and never "
+     "fails. See [Choose how strict the check is](../guides/stewards/approval.md#choose-how-strict-the-check-is)."),
     ("external[].prefix", "(required)", "Short name of an ontology or vocabulary used read-only, such as `schema`. "
      "Its classes, properties and terms are in `external/<prefix>.ttl`; add one with `termloom external add`."),
     ("external[].namespace", "(required)", "The start of its identifiers, such as `https://schema.org/`."),
@@ -265,6 +269,10 @@ class FeedbackConfig:
 class ReviewConfig:
     waiting_days: int = 5  # working days a suggestion or pull request may wait for a decision
     escalate_to: str = ""  # who is asked after the steward (the maintainers): @user or @org/team
+    steward_approval: str = "required"  # one of STEWARD_APPROVAL: how strict the 'Steward approval' check is
+
+
+STEWARD_APPROVAL = ("required", "others", "advisory")
 
 
 @dataclass
@@ -611,7 +619,11 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         waiting = 0
     if waiting < 1:
         raise ConfigError("review.waiting_days must be a whole number of working days, 1 or more")
-    review = ReviewConfig(waiting_days=waiting, escalate_to=str(rv.get("escalate_to") or "").strip())
+    strict = str(rv.get("steward_approval") or "required").strip().lower()
+    if strict not in STEWARD_APPROVAL:
+        raise ConfigError(f"review.steward_approval must be 'required', 'others' or 'advisory', not '{strict}'")
+    review = ReviewConfig(waiting_days=waiting, escalate_to=str(rv.get("escalate_to") or "").strip(),
+                          steward_approval=strict)
     articles = _articles(raw.get("articles"), modules)
     reasoner = str(raw.get("reasoner") or "").strip().lower()
     if reasoner not in ("", "hermit", "elk"):

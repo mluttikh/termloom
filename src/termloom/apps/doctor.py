@@ -376,6 +376,11 @@ class Doctor:
             self.add(area, INFO, "No module has a steward, so every change needs only the repository's own approvals.",
                      "Set modules[].steward in ontology.yaml to have major changes approved by a module's steward.")
             return
+        strict = self.cfg.review.steward_approval
+        if strict == "advisory":
+            self.add(area, INFO, "The check says who should approve a major change, and never fails "
+                     "(review.steward_approval: advisory).")
+            return
         status, rules = self.get(f"rules/branches/{self.cfg.github.branch}")
         if status != 200:
             self.add(area, SKIP, f"Could not read the rules for {self.cfg.github.branch} ({rules}).")
@@ -385,14 +390,20 @@ class Doctor:
         # Nobody can approve their own change, so with one person the check would block their major changes.
         status, people = self.get("collaborators?permission=push&per_page=100")
         alone = [p["login"] for p in people if p.get("type") != "Bot"] if status == 200 else []
+        if strict == "others" and len(alone) == 1:  # unless they pass as the steward and maintainer of everything
+            named = {n.strip().lstrip("@").casefold() for n in (*(m.steward for m in stewards), self.cfg.review.escalate_to)}
+            if named - {""} == {alone[0].casefold()}:
+                alone = []
         if len(alone) == 1 and "Steward approval" in required:
             self.add(area, WARN, f"Only @{alone[0]} can change this repository, and 'Steward approval' is required: "
-                     "nobody can approve their major changes.", "Give someone else write access, or stop requiring "
-                     f"the check on {self.cfg.github.branch}: it still says what is major.", admin=not self.is_admin)
+                     "nobody can approve their major changes.", "Give someone else write access, or set "
+                     "review.steward_approval to 'others' in ontology.yaml, with them as every module's steward: then "
+                     "their own changes pass.", admin=not self.is_admin)
         elif len(alone) == 1:
             self.add(area, INFO, f"Only @{alone[0]} can change this repository, so requiring 'Steward approval' would "
                      "block their own major changes. The check still says which changes are major.",
-                     "Require it once someone else has write access.")
+                     "Require it once someone else has write access, or set review.steward_approval to 'others' in "
+                     "ontology.yaml, with them as every module's steward: then their own changes pass.")
         elif "Steward approval" in required:
             self.add(area, OK, f"Major changes need the steward's approval before they reach {self.cfg.github.branch}.")
         else:
