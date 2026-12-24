@@ -114,6 +114,31 @@ acme:old-mode a skos:Concept ;
     assert set(found) == {ACME + "crude-pipeline"} and "its broader term Pipeline transport has one" in found[ACME + "crude-pipeline"]
 
 
+def test_a_group_may_have_its_code_in_another_system_than_the_terms_below_it(demo):
+    """Transport mode is a group in one list; the modes below it are the codes of another."""
+    scheme, mode = demo / "vocab/shipping/_scheme.ttl", demo / "vocab/shipping/transport-mode.ttl"
+    scheme.write_text(scheme.read_text() + """
+acme:group-codes a rdfs:Datatype ;
+    rdfs:label "Group codes"@en ;
+    rdfs:isDefinedBy acme:shipping .
+""")
+    text = mode.read_text().rstrip()
+    mode.write_text(text[:-1].rstrip() + ' ;\n    skos:notation "MODE"^^acme:group-codes .\n')
+    assert issues(demo, "code-missing") == []
+    # Once one of them has a code in the group's system, the others need one too.
+    road = demo / "vocab/shipping/road-transport.ttl"
+    road.write_text(road.read_text().replace('"ROAD"^^acme:transport-codes', '"ROAD"^^acme:transport-codes, "R"^^acme:group-codes'))
+    found = {i["focus"]: i["message"] for i in issues(demo, "code-missing")}
+    assert set(found) == {ACME + f"{m}-transport" for m in ("air", "rail", "sea")}
+    assert all("has no code in Group codes, though its broader term Transport mode has one" in m for m in found.values())
+    # A term with no code at all is still missing from the list of the terms beside it, and only from that one.
+    road.write_text(road.read_text().replace('"ROAD"^^acme:transport-codes, "R"^^acme:group-codes', '"ROAD"^^acme:transport-codes'))
+    sea = demo / "vocab/shipping/sea-transport.ttl"
+    sea.write_text(sea.read_text().replace(' ;\n    skos:notation "SEA"^^acme:transport-codes', ""))
+    [found] = issues(demo, "code-missing")
+    assert found["focus"] == ACME + "sea-transport" and "has no code in Transport codes" in found["message"]
+
+
 def test_a_code_in_a_system_the_project_does_not_declare(demo):
     f = demo / "vocab/shipping/sea-transport.ttl"
     f.write_text(f.read_text().replace("acme:transport-codes", "acme:transport-code"))

@@ -105,7 +105,7 @@ the old value.
         steward: "@ann"            # or a team: "@acme/shipping-experts"
     ```
 
-2. Run `termloom codeowners`. It writes `.github/CODEOWNERS`, so GitHub asks the steward to review
+2. Run `termloom codeowners` (`termloom add-module` with a steward does it for you). It writes `.github/CODEOWNERS`, so GitHub asks the steward to review
    every pull request that touches their module, and the maintainers to review one that touches the
    settings, the SHACL rules or `.github/`. Commit it. The checks fail when it no longer matches
    `ontology.yaml`. Lines that another tool keeps between its own marks, as

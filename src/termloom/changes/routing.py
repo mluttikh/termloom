@@ -344,3 +344,20 @@ def codeowners(config: Config, current: str = "") -> str:
             lines.append(f"/{config.articles_path}/{m.id}/ {owner}")
     blocks = [m[0] for m in OTHERS.finditer(current)]
     return "\n\n".join(["\n".join(lines).rstrip("\n"), *blocks]) + "\n"
+
+
+def update_codeowners(config: Config) -> bool | None:
+    """Make .github/CODEOWNERS follow the stewards after a module was added: the checks on GitHub fail while it
+    doesn't. True when it was written; None when it should be, but somebody wrote the file by hand, so it is
+    theirs to replace (`termloom codeowners`). A project without a .github folder has no such checks."""
+    path = config.root / CODEOWNERS
+    if not path.parent.is_dir() or not any(m.steward for m in config.modules):
+        return False
+    current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    want = codeowners(config, current)
+    if current == want:
+        return False
+    if OTHERS.sub("", current).strip() and WRITTEN not in current:
+        return None
+    path.write_text(want, encoding="utf-8")
+    return True

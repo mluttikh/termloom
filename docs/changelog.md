@@ -3,6 +3,18 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Fixed
+
+- **`termloom init` with a colon in the title or description** wrote an `ontology.yaml` that no command could read. Texts
+  that YAML would read as something else now get quotes.
+- **`termloom add-module` with a steward writes `.github/CODEOWNERS`.** The first check on GitHub failed without it, and
+  nothing said so before. *New module…* in the editor on your computer does it too. A `CODEOWNERS` that you wrote by hand
+  stays as it is.
+- **A term with a code is no longer told that it has none** (`code-missing`) because its broader term has a code in another
+  system. A group of load carriers can have its code in one system, and the pallets and containers below it in another.
+
 ## 0.14.0 (2026-12-24)
 
 termloom and [varda](https://mluttikh.github.io/varda/), a tool for data models, now work as one. A term leads to its table on

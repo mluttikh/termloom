@@ -1,10 +1,10 @@
 # termloom project configuration. See README.md for how to work in this repository.
-title: __TITLE__
-description: __DESCRIPTION__
+title: __TITLE_YAML__
+description: __DESCRIPTION_YAML__
 
 # Every term's identifier is base_iri + id. Choose these once; never change them later.
 base_iri: __BASE_IRI__
-prefix: __PREFIX__
+prefix: __PREFIX_YAML__
 
 # The first language is the default. Add more for translations, e.g. [en, nl, de].
 languages: [en]

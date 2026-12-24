@@ -171,7 +171,7 @@ class LocalEditor:
 
     def _add_module(self, data: dict) -> dict:
         from ..changes.authoring import add_module_to_config
-        from ..changes.routing import CODEOWNERS, codeowners
+        from ..changes.routing import update_codeowners
         from ..files.config import ConfigError
 
         module_id = str(data.get("id", "")).strip()
@@ -182,9 +182,7 @@ class LocalEditor:
                                           str(data.get("steward", "")), str(data.get("description", "")))
         except ConfigError as e:
             raise EditError(400, str(e)) from e
-        owners = self.cfg.root / CODEOWNERS
-        if owners.is_file():
-            owners.write_text(codeowners(self.cfg, owners.read_text(encoding="utf-8")), encoding="utf-8")
+        update_codeowners(self.cfg)
         return {"id": module.id, "path": module.path}
 
     def commit(self, changes: list[dict], ai: list | None = None, discarded: list | None = None) -> dict:
