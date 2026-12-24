@@ -24,6 +24,7 @@ from rdflib import URIRef
 
 from .. import PACKAGE
 from ..model.articles import MERMAID_CDN, MERMAID_SRI, ArticleFiles, article_id, check, find, out_of_date, page_of, payload, svg_problem
+from .site_html import sends_on
 
 if TYPE_CHECKING:
     from .site import SiteBuilder
@@ -312,10 +313,7 @@ class ArticleSite:
             target = site.out / src
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(
-                f'<!DOCTYPE html>\n<html lang="{escape(cfg.default_language)}"><head><meta charset="utf-8">'
-                f'<meta http-equiv="refresh" content="0; url={escape(href)}"><link rel="canonical" href="{escape(href)}">'
-                f'<meta name="robots" content="noindex"><title>Moved</title></head>'
-                f'<body><p>This article moved: <a href="{escape(href)}">{escape(href)}</a>.</p></body></html>\n',
+                sends_on(cfg.default_language, href, f'This article moved: <a href="{escape(href)}">{escape(href)}</a>.'),
                 encoding="utf-8")
 
     def changed(self, paths: list[str]) -> list[dict]:

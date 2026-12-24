@@ -300,7 +300,7 @@ function propertyFacts(V, O, key, order) {
 
 /** How many each side of a relationship has (relationships.js), in words: {shape, text, short, toWords, from, to, forward,
  * reverse}; toWords: "exactly one Shipper". */
-function relationshipFacts(V, O, key) {
+export function relationshipFacts(V, O, key) {
   const rel = relationship(O.g, key);
   const name = (v) => nameOf(V, O, v);
   return { ...rel, text: relationshipText(rel, name), short: relationshipShort(rel, name), toWords: countWords(rel.forward, rel.to, name) };

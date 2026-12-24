@@ -336,6 +336,11 @@ def digest() -> str:
              "## Each entity", "",
              "Fields that don't apply to an entity's kind, or that it has no value for, are left out.", "",
              *rows(entity["properties"], entity["required"]), "",
+             "## `relationship`", "",
+             "How many things each side of an object property can have, from the property's characteristics and the rules "
+             "of the classes on both sides.", "",
+             *rows(schema["$defs"]["relationship"]["properties"], schema["$defs"]["relationship"]["required"]), "",
+             "`forward` and `reverse` each have a `min`, and a `max` that is null when there is no limit.", "",
              "## Each group", "",
              *rows(schema["properties"]["groups"]["items"]["properties"], schema["properties"]["groups"]["items"]["required"]), "",
              "## Example", "", "Five entities and a group of the example project's digest (prefixes and modules left out):", "",

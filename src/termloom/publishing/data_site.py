@@ -7,7 +7,8 @@ same without descriptions; `counts` only how many places use each entity, with n
 so only the checks and the editor know.
 
 A source may have a website of its own, with a page per table (`site` and `page` in its manifest; varda writes
-both). An entity's page then links there, where a table is described best, and the pages here say where it is.
+both). That page is then the table's only one: everything here links to it, and the address the table has here sends
+readers on.
 """
 
 from __future__ import annotations
@@ -16,12 +17,14 @@ import json
 import re
 from dataclasses import dataclass, field
 from functools import cached_property
+from html import escape
 from typing import TYPE_CHECKING
 
 from rdflib import URIRef
 
 from ..model.data import Use, label, page_of, pinned, uses, website
 from ..model.ontology import CONCEPT_LINK
+from .site_html import sends_on
 
 if TYPE_CHECKING:
     from ..files.config import DataSource
@@ -83,6 +86,10 @@ class Source:
     def page_of(self, table: str, column: str = "") -> str:
         """The page of a table or column on the source's own website, or ""."""
         return page_of(self.manifest, self.elements.get((table, column)), self.elements.get((table, "")))
+
+    def href(self, table: str, column: str = "", root: str = "") -> str:
+        """Where a table or column is described: on the source's own website, or else on its page here."""
+        return self.page_of(table, column) or root + self.table_page(table) + (f"#{column}" if column else "")
 
     @property
     def columns(self) -> int:
@@ -152,10 +159,9 @@ class DataSite:
             match = next((a.get("match") for a in (element or {}).get("about") or [] if a.get("iri") == u.iri), "")
             how = MATCH.get(match or "unspecified", "about")
         table = src.elements.get((u.table, "")) or {}
-        here = root + src.table_page(u.table) + (f"#{u.column}" if u.column else "")
         return {"table": u.table, "column": u.column, "code": u.code, "how": how, "through": through,
                 "title": table.get("title") or "", "owner": (table.get("owner") or "") if src.full else "",
-                "href": src.page_of(u.table, u.column) or here}
+                "href": src.href(u.table, u.column, root)}
 
     # -- the pages ---------------------------------------------------------------------------------------------
     def link(self, iri: str | None, root: str) -> dict | None:
@@ -168,7 +174,8 @@ class DataSite:
                 "status": ref.status, "iri": iri}
 
     def write(self) -> None:
-        """The Data section: an overview, a page per source and, for those that show names, per table."""
+        """The Data section: an overview, a page per source and, for those that show names, per table: what it holds,
+        or where its page is, when the source's own website has one."""
         sb = self.sb
         if not self.sources:
             return
@@ -177,7 +184,7 @@ class DataSite:
             lists = {c.get("name"): c for c in src.manifest.get("code_lists") or []}
             tables = []
             for t in src.manifest.get("tables") or []:
-                tables.append({"t": t, "page": src.table_page(str(t.get("name"))), "role": ROLES.get(t.get("role"), ""),
+                tables.append({"t": t, "href": src.href(str(t.get("name")), root="../"), "role": ROLES.get(t.get("role"), ""),
                                "is": self.link(t.get("is"), "../"),
                                "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), "../"))
                                          for a in t.get("about") or []]})
@@ -186,9 +193,11 @@ class DataSite:
                       wanted=src.manifest.get("wanted") or [])
             if not src.named:
                 continue
-            pages = {str(t.get("name")): src.table_page(str(t.get("name"))) for t in src.manifest.get("tables") or []}
             for t in src.manifest.get("tables") or []:
                 root = "../../"
+                if src.page_of(str(t.get("name"))):
+                    self._send_on(src, t)
+                    continue
                 columns = []
                 for c in t.get("columns") or []:
                     codes = lists.get(c.get("codes"))
@@ -196,17 +205,28 @@ class DataSite:
                         "c": c, "is": self.link(c.get("is"), root),
                         "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), root))
                                   for a in c.get("about") or []],
-                        "joins": root + pages[c["joins"]] if c.get("joins") in pages else "",
+                        "joins": src.href(c["joins"], root=root) if (c.get("joins"), "") in src.elements else "",
                         "relationship": self.relationships.get(str(c.get("is"))) if c.get("joins") else None,
                         "codes": codes and {"kinds_of": self.link(codes.get("kinds_of"), root),
                                             "codes": [(x.get("code"), self.link(x.get("means"), root), x.get("title"))
                                                       for x in codes.get("codes") or []]},
                     })
                 sb.render("data-table.html", src.table_page(str(t.get("name"))), src=src, t=t, columns=columns,
-                          elsewhere=src.page_of(str(t.get("name"))),
                           role=ROLES.get(t.get("role"), ""), is_=self.link(t.get("is"), root),
                           about=[(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), root))
                                  for a in t.get("about") or []])
+
+    def _send_on(self, src: Source, t: dict) -> None:
+        """At a table's address here: on to its page on the source's own website, and to the column asked for."""
+        name = str(t.get("name"))
+        there = src.page_of(name)
+        columns = [str(c.get("name")) for c in t.get("columns") or []]
+        places = {c: src.page_of(name, c) for c in columns if src.page_of(name, c) != there}
+        target = self.sb.out / src.table_page(name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(sends_on(
+            self.sb.cfg.default_language, there, f'<a href="{escape(there)}">{escape(str(t.get("title") or name))}</a> '
+            f"({escape(name)}) is on the website of {escape(src.title)}.", title=name, places=places), encoding="utf-8")
 
     def api(self) -> dict:
         """api/data.json: the sources, and for each entity where data uses it (or how often, for `counts`)."""
@@ -237,17 +257,17 @@ class DataSite:
         out = []
         for src in (s for s in self.sources if s.named):
             for t in src.manifest.get("tables") or []:
-                page = src.table_page(str(t.get("name")))
+                name = str(t.get("name"))
                 meant = self.meanings(t)
                 out.append({"l": str(t.get("name")), "o": [], "s": [x for x in [t.get("title"), *meant] if x],
-                            "d": str(t.get("description") or "") if src.full else "", "u": page, "x": "",
+                            "d": str(t.get("description") or "") if src.full else "", "u": src.href(name), "x": "",
                             "m": f"{src.title} · table"})
                 for c in t.get("columns") or []:
                     meant = self.meanings(c)
                     out.append({"l": f"{t.get('name')}.{c.get('name')}", "o": [],
                                 "s": [x for x in [c.get("name"), c.get("title"), *meant] if x],
-                                "d": str(c.get("description") or "") if src.full else "", "u": f"{page}#{c.get('name')}",
-                                "x": "", "m": f"{src.title} · column"})
+                                "d": str(c.get("description") or "") if src.full else "",
+                                "u": src.href(name, str(c.get("name"))), "x": "", "m": f"{src.title} · column"})
         return out
 
     def llms(self, site: str) -> list[str]:

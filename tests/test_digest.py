@@ -173,6 +173,20 @@ def test_the_site_and_the_release_carry_it(project, tmp_path):
     assert any(n.endswith("-digest.json") for n in names) and all(f.exists() for f in files)
 
 
+def test_a_relationship_says_how_many_each_side_has(project, digest, tmp_path):
+    """So that a data model can explain a join; the website's digest, which a build makes from its pages, says the same."""
+    assert entity(digest, ACMEO + "hasShipper")["relationship"] == {
+        "shape": "many-to-one", "from": ACMEO + "Shipment", "to": ACMEO + "Shipper", "forward": {"min": 1, "max": 1},
+        "reverse": {"min": 0, "max": None},
+        "text": "exactly one Shipper per Shipment; any number of Shipments per Shipper"}
+    unsaid = entity(digest, ACMEO + "shippedBy")["relationship"]  # no domain or range of its own
+    assert unsaid["shape"] == "many-to-many" and "from" not in unsaid
+    for e in digest["entities"]:
+        assert ("relationship" in e) == (e["kind"] == "object" and "external" not in e), e["iri"]
+    SiteBuilder(project, tmp_path / "site").build()
+    assert json.loads((tmp_path / "site" / "api" / "digest.json").read_text()) == digest
+
+
 def test_the_digest_carries_what_data_binds_to_from_outside(digest):
     """The standard properties, always, and the external classes the vocabulary's own entities build on, marked
     external and without a page; a data model binds a name to rdfs:label without restating it."""

@@ -1,9 +1,11 @@
 // What Python asks about a project (engine.py ask), in V8: the project's files are loaded once, and kept for the calls that
 // follow. Suggestions (suggestions.py) and spreadsheets (spreadsheet.py) are planned here, by the editor's own code, and
-// what changed since another version (diff.py) is described here.
+// what changed since another version (diff.py) and how many each side of a relationship has (digest.py) is said here.
 import { describeChanges } from "./changes.js";
 import { EditError, findTerm, planSuggestion } from "./edits.js";
 import { Vocabulary } from "./model.js";
+import { Ontology } from "./ontology.js";
+import { relationshipFacts } from "./page.js";
 import { parse } from "./turtle.js";
 import { makeEdits } from "./scriptedits.js";
 import { columnHelp as helpFor, exportSheet, planImport, sentence } from "./sheet.js";
@@ -44,6 +46,13 @@ export function importPlan({ table, module }) {
 }
 /** The sheet that explains the columns; needs only the settings. */
 export function columnHelp(settings) { return helpFor(settings); }
+
+/** How many each side of these relationships has, as their pages say it: {iri: {shape, short, from, to, forward, ...}}. */
+export function relationships({ keys, external }) {
+  const O = new Ontology(V);
+  O.setExternal(external);
+  return Object.fromEntries(keys.map((key) => [key, relationshipFacts(V, O, key)]));
+}
 
 /** What changed since the files were as in `old` ({path: Turtle, or null for a file that wasn't there}): { changes }, or
  * { unreadable: [path] }, files this Turtle reader can't read. */

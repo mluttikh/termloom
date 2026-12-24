@@ -6,7 +6,6 @@
 <h1><code>{{ t.name }}</code></h1>
 {% if t.title %}<p class="lead">{{ t.title }}</p>{% endif %}
 {% if src.full and t.description %}<p>{{ t.description }}</p>{% endif %}
-{% if elsewhere %}<p><a href="{{ elsewhere }}">{{ t.title or t.name }} on the website of {{ src.title }}</a> says more about it.</p>{% endif %}
 <p class="muted">{% if role %}{{ role }}{% endif %}{% if is_ or about %}{% if role %} · {% endif %}each row {{ meaning(is_, about) }}{% endif %}{% if t.grain %} · one row per {{ t.grain|join(", ") }}{% if src.full and t.grain_statement %} ({{ t.grain_statement }}){% endif %}{% endif %}{% if src.full and t.owner %} · owner: {{ t.owner }}{% endif %}</p>
 <table class="plain data-columns">
   <thead><tr><th>Column</th><th>Holds</th><th>Means</th>{% if src.full %}<th>Description</th>{% endif %}</tr></thead>

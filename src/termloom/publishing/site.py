@@ -460,7 +460,8 @@ class SiteBuilder(SiteViews):
         self.datasite.write()
         from .digest import write as write_digest
 
-        write_digest(self, self.out / "api" / "digest.json")  # for tools that bind data to the ontology
+        # for tools that bind data to the ontology
+        write_digest(self, self.out / "api" / "digest.json", self.datasite.relationships)
 
     def _review_and_change_pages(self, c: Content) -> None:
         """How to give feedback, the review campaigns, and in a preview what the proposal changes."""

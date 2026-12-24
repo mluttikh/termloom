@@ -177,6 +177,6 @@ def test_relationships_say_how_many_each_side_has(built):
     assert "From Shipment to at least one Shipping unit (many-to-many)." in packs
     page = (out / "o" / "hasShipper.html").read_text()
     assert "(many-to-one)." in page and "<dt>How many</dt>" in page
-    table = (out / "data" / "logistics-mart" / "mart.fct_shipment.html").read_text()
-    assert "Many-to-one: exactly one Shipper per Shipment" in table
-    assert "Many-to-one: at most one Carrier per Shipment" in table
+    digest = {e["iri"].rsplit("/", 1)[-1]: e for e in json.loads((out / "api" / "digest.json").read_text())["entities"]}
+    assert digest["hasShipper"]["relationship"]["text"].startswith("exactly one Shipper per Shipment")
+    assert digest["hasCarrier"]["relationship"]["text"].startswith("at most one Carrier per Shipment")
