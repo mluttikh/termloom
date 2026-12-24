@@ -5,15 +5,15 @@ import { articlesLeftOut, articlesReviewLines } from "./articleedit.js";
 import { articleChanges } from "./articleview.js";
 import { ConflictError } from "./backends.js";
 import { proposalEffects } from "./consequences.js";
-import { requests } from "./datause.js";
 import { Vocabulary } from "./model.js";
 import { pageCtx, pageHash, renderTree } from "./nav.js";
 import { Ontology } from "./ontology.js";
 import { entity, pageHtml } from "./page.js";
 import { busy, plural, renderMessage } from "./parts.js";
+import { answeredIn, dataRequests } from "./requestsview.js";
 import { aboutComment, changesKey, leaveOut, overlaps, proposalChanges, proposalSummary, reviewBody, threads,
   unreadable, wordDiff } from "./reviewroom.js";
-import { B, canWrite, dataUse, lastHash, module, O, S, snapshotFiles, testCards, V } from "./state.js";
+import { B, canWrite, lastHash, O, S, snapshotFiles, testCards, V } from "./state.js";
 import { parse } from "./turtle.js";
 import { $, day, failed, h, plainError, toast } from "./ui.js";
 import { inboxChanged } from "./workspaceview.js";
@@ -242,6 +242,7 @@ export async function renderReviewRoom(n) {
       `GitHub gave only part of this proposal's files: ${plural(p.missing, "changed file")} ${p.missing === 1 ? "is" : "are"} missing below.`) : null,
     unread.length ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
       `${unread.join(", ")} can't be read: the checks on the pull request say why.`) : null,
+    p.answers.length ? h("div", { class: "ed-review-state" }, h("strong", {}, "It answers what data asks for: "), h("ul", {}, answeredIn(p.answers).map((x) => h("li", {}, x)))) : null,
     p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
       `${p.others.slice(0, 8).join(", ")}${p.others.length > 8 ? ` and ${p.others.length - 8} more` : ""}. `,
       h("a", { href: `${p.url}/files`, target: "_blank", rel: "noopener" }, "See them on GitHub")) : null].filter(Boolean);
@@ -340,18 +341,4 @@ export async function renderReviewRoom(n) {
         h("span", { class: "ed-effect-mark", "aria-hidden": "true" }, c.sign), c.text))),
       items.length > 20 ? h("p", { class: "muted small" }, `And ${items.length - 20} more.`) : "");
   }, 0);
-}
-
-/** The terms data teams ask for (the `wanted` of their manifests), each with a button that starts the term. */
-function dataRequests() {
-  const asked = requests(dataUse);
-  if (!asked.length) return null;
-  const start = (r) => `new=${encodeURIComponent(module)}&name=${encodeURIComponent(r.name)}&definition=${encodeURIComponent(r.description)}`;
-  return h("section", { class: "ed-section ed-requests" },
-    h("h2", {}, "Requests from data"),
-    h("p", { class: "ed-sub" }, "Columns and tables the data teams want a term for. Their description says what the term should mean; once the term is in a release, they bind to it."),
-    h("ul", { class: "ed-proposals" }, asked.map((r) => h("li", {},
-      h("strong", {}, r.place), h("small", { class: "muted" }, ` · ${r.label}`),
-      r.description ? h("p", { class: "ed-comment" }, r.description) : null,
-      canWrite ? h("a", { class: "ed-btn", href: `#${start(r)}` }, "Start a term…") : null))));
 }

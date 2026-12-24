@@ -25,6 +25,7 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 | `ontology` | yes | The ontology the entities belong to. |
 | `entities` | yes | Every term, class, property and individual, sorted by IRI. Deprecated and withdrawn ones stay, with their replacement. |
 | `groups` |  | The groups of terms (skos:Collection and skos:OrderedCollection), sorted by IRI: terms picked from any level and module for a purpose, such as the choices a system offers or the steps of a process. Absent when there are none. Since termloom 0.8. |
+| `requests` |  | The answers to the terms that data asked for (`wanted` in a binding manifest), sorted by source and id. A request without an answer isn't here, and one leaves when the source no longer asks. Absent when there are none. Since termloom 0.14. |
 
 ## `ontology`
 

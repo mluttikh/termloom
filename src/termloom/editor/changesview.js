@@ -1,12 +1,13 @@
 // Your changes: what they are, undoing one, and submitting them for review.
 
+import { answersText, isAnswersPath, readAnswers, sourceOf } from "./answers.js";
 import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleparts.js";
 import { readView } from "./facets.js";
 import { changedFields } from "./inspectorview.js";
 import { Vocabulary } from "./model.js";
 import { go, itemHref, route } from "./nav.js";
 import { changesNow, officially, refreshChanges, saveStatus } from "./saving.js";
-import { B, canWrite, changed, feedback, isDirty, isViewPath, O, S, splitSave, V, views } from "./state.js";
+import { B, canWrite, changed, feedback, isDirty, isViewPath, O, S, setAnswers, splitSave, V, views } from "./state.js";
 import { $, failed, h, toast } from "./ui.js";
 
 // -- changes and review ------------------------------------------------------------------------------
@@ -18,7 +19,7 @@ export async function showChanges() {
   const byPath = new Map([...V.terms.values(), ...O.items.values()].map((t) => [t.path, t]));
   const labelOf = (t) => (V.terms.has(t.iri) ? V.label(t.iri) : O.name(t.iri));
   const hrefOf = (t) => (V.terms.has(t.iri) ? `#term=${encodeURIComponent(t.id)}` : itemHref(t.iri));
-  const fileId = (p) => (isViewPath(p) ? `view "${readView(views.get(p) || "")?.title || p}"` : describePath(p) ? describePath(p).label : p.split("/").pop().replace(/\.ttl$/, ""));
+  const fileId = (p) => (isAnswersPath(p) ? `Answers to ${sourceOf(p)}` : isViewPath(p) ? `view "${readView(views.get(p) || "")?.title || p}"` : describePath(p) ? describePath(p).label : p.split("/").pop().replace(/\.ttl$/, ""));
   const isRemoved = (st) => st === "removed" || st === "deleted";
   // A moved term: its old file is removed and a file with the same name was added in another module.
   const movedFrom = new Map();
@@ -40,7 +41,7 @@ export async function showChanges() {
     const kind = from ? `moved from ${from.title}` : st === "added" || st === "untracked" ? "new" : isRemoved(st) ? "deleted" : "changed";
     const undoBtn = canWrite ? h("button", { class: "ed-btn link", type: "button", title: "Put back the official version",
       onclick: async () => { undoBtn.disabled = true; await undo(path); } }, "Undo") : null;
-    const other = !t && describePath(path);
+    const other = !t && (isAnswersPath(path) ? { href: "#review" } : describePath(path));
     return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : other && other.href ? h("a", { href: other.href, onclick: () => dlg.close() }, label) : h("span", {}, label),
       h("span", { class: "muted small" }, ` · ${kind}`),
       checking && t && !isRemoved(st) ? h("a", { class: "small ed-change-link", href: `${hrefOf(t)}&edit`, onclick: () => dlg.close(), "aria-label": `Change ${label}` }, "Change") : null,
@@ -160,7 +161,8 @@ async function undo(path) {
     };
     const termsOf = (f) => [...V.termsIn(f.official), ...V.termsIn(f.live && f.live.text)];
     const article = isArticleFile(path); // an article: it and the pictures only it shows
-    const view = isViewPath(path) || article; // a saved view: only its own file
+    const answers = isAnswersPath(path);
+    const view = isViewPath(path) || article || answers; // a saved view, or answers: only its own file
     const described = article ? describePath(path).label : "";
     const terms = new Set(view ? [] : termsOf(await load(path)));
     const paths = article ? undoGroup(path, [...changed.keys()]) : [path];
@@ -173,10 +175,18 @@ async function undo(path) {
       return f.official && f.official.base64 !== undefined ? { path: p, base64: f.official.base64, sha } : { path: p, text: f.official ? f.official.text ?? f.official : null, sha };
     }).filter((c) => c.text !== null || c.base64 || c.sha !== null);
     const viewTitle = isViewPath(path) ? readView(files.get(path).live?.text || files.get(path).official || "")?.title : "";
-    const names = article ? `the ${described}` : view ? `the view "${viewTitle || path}"` : [...terms].map((x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x.split(/[/#]/).pop())).join(", ") || path;
+    const names = article ? `the ${described}` : answers ? `the answers to ${sourceOf(path)}` : view ? `the view "${viewTitle || path}"` : [...terms].map((x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x.split(/[/#]/).pop())).join(", ") || path;
+    // A new term that goes takes the answers it gave with it: those requests from data are open again.
+    const gone = new Set(view ? [] : [...terms].filter((x) => !paths.some((p) => V.termsIn(files.get(p).official).has(x))));
+    for (const p of gone.size ? [...changed.keys()].filter(isAnswersPath) : []) {
+      const { live } = await load(p);
+      const kept = Object.fromEntries(Object.entries(readAnswers(live && live.text)).filter(([, a]) => !gone.has(a.term)));
+      if (live && answersText(kept) !== live.text) changes.push({ path: p, text: answersText(kept), sha: live.sha });
+    }
     if (changes.length) await B.commit(changes, `Undo changes to ${names}`);
     for (const c of changes) {
       if (isViewPath(c.path)) c.text === null ? views.delete(c.path) : views.set(c.path, c.text);
+      else if (isAnswersPath(c.path)) setAnswers(c.path, c.text);
       else if (isArticleFile(c.path)) await overlayArticle(c.path, c.base64 ? "" : c.text);
       else V.setFile(c.path, c.text);
     }

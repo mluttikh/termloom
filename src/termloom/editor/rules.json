@@ -641,6 +641,12 @@
     "fix": "Put it back and deprecate it, with what replaces it; or use `termloom rename`, which leaves the old identifier.",
     "where": "python"
   },
+  "data-answers": {
+    "severity": "warning",
+    "what": "An answer to a term that data asked for names a term that is gone, or retired without one replacement, so the request is open again. An error when the file of answers can't be read.",
+    "fix": "Answer the request again, in the editor's Review room or with `termloom data answer`.",
+    "where": "python"
+  },
   "data-retired": {
     "severity": "warning",
     "what": "A deprecated or withdrawn entity is still used by a data source: a table or column is it or is about it, or a code means it.",

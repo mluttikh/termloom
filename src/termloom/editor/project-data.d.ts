@@ -213,6 +213,15 @@ export interface Snapshot {
     counts?: Record<string, number>;
     /** The terms it asks for. */
     wanted?: Record<string, any>[];
+    /** The answers to those requests (data/<name>.answers.json), by request. */
+    answers?: Record<string, {
+      /** The request's words it answers. */
+      asked: string;
+      /** The term's IRI. */
+      term?: string;
+      /** Why there is no term. */
+      no?: string;
+    }>;
     /** Its foreign keys. */
     joins?: {
       /** The table. */

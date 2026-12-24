@@ -2,7 +2,8 @@
 // (data/<source>.bindings.json, data.py), as snapshot.json gives them to the editor and `termloom diff` to
 // the engine:
 //
-//   [{name, label: "logistics-mart 1.0.0", uses: {iri: [{table, column, how, code}]}, wanted: [...]}]
+//   [{name, label: "logistics-mart 1.0.0", uses: {iri: [{table, column, how, code}]}, wanted: [...],
+//     answers: {request id: {asked, term | no}}}]
 //
 // A source whose names the published editor may not show (publish counts or impact-only) has `counts`
 // ({iri: places}) instead of `uses`. `how` is is | about | code | codes, as in data.py.
@@ -10,9 +11,10 @@
 //   usesOf(data, iri)                    [{label, places: ["mart.dim_warehouse.warehouse_type (code XD)"], columns, tables, count}]
 //   usedBy(use)                          "2 columns in logistics-mart 1.0.0: mart.dim_warehouse.warehouse_type (code XD), …"
 //   dataEffects(before, after, self, data, {name, lang})   the lines for the Consequence panel and the pull request
-//   requests(data)                       the terms data teams ask for (a manifest's `wanted`)
+//   requests(data, standing)             the terms data teams ask for (a manifest's `wanted`), with the answers
 //
 // Pure.
+import { answerTo, requestId } from "./answers.js";
 import { NS } from "./turtle.js";
 
 const SHOWN = 5; // places a line names before it says how many more there are (data.py SHOWN)
@@ -108,16 +110,18 @@ export function dataEffects(before, after, self, data, { name, lang = "en" } = {
   return out;
 }
 
-/** The terms data teams ask for: [{source, label, place, description, name}], `name` a first guess from the
- * column's (or table's) own name. */
-export function requests(data) {
+/** The terms data teams ask for: [{source, label, id, key, place, description, name, answer}]. `key` is how an address
+ * names it, `name` a first guess from the column's (or table's) own name, and `answer` {term} or {no}, or null while
+ * it is open. standing(iri): what an answered term is now (answers.js). */
+export function requests(data, standing = (iri) => iri) {
   const out = [];
   for (const s of data || []) {
     for (const w of s.wanted || []) {
       const where = w.column || w.table || "";
       const last = where.split(".").pop() || "";
       const words = last.replace(/^(dim|fct|fact|bridge)_/, "").replace(/_(key|id|code)$/, "").replace(/_/g, " ").trim();
-      out.push({ source: s.name, label: s.label, place: where, description: w.description || "",
+      const id = requestId(w);
+      out.push({ source: s.name, label: s.label, id, key: `${s.name}/${id}`, answer: answerTo(s.answers, w, standing), place: where, description: w.description || "",
         name: words ? words[0].toUpperCase() + words.slice(1) : "" });
     }
   }

@@ -82,7 +82,7 @@ holds. Or it's a mapping:
 | `unbound` | Why it means nothing in the vocabulary: `technical`, `pending`, `external` or `out_of_scope` |
 
 `pending` asks the vocabulary for a term, as `wanted` does in varda: the description is the request, and it
-shows in the Review room.
+shows in the Review room. See [Answer what data asks for](#answer-what-data-asks-for).
 
 In `ontology.yaml`, point `dbt` at the project's `target/manifest.json`, which `dbt parse` (or any
 dbt build) writes. Publish it with the project, as a file or a release download:
@@ -234,8 +234,43 @@ as the pull request's comment (`termloom diff`, under *What this change does*):
 - **Deleting** an entity data uses is refused: deprecate it instead.
 
 A term's form lists where data uses it under *Used by*. The *Review room* lists the **requests from
-data**: the columns and tables a data team marked as waiting for a term (`wanted` in the manifest),
-each with its description and a button that starts the term from it.
+data**, to answer there.
+
+## Answer what data asks for
+
+A data team marks a column or table that needs a term the vocabulary doesn't have, and says what the
+term should mean. The *Review room* lists these requests. Answer each one in one of three ways:
+
+- **Start a term…** opens a new term with that text as its definition. Saving the term also saves the
+  answer.
+- **Use a term that is there…** picks a term, class or property that means it already.
+- **No term…** says why there will be none.
+
+On the command line:
+
+```bash
+termloom data requests                                         # what is asked, and the answers
+termloom add --module warehousing --label "Quantity on hand" \
+    --answers logistics-mart/InventorySnapshot.quantity_on_hand  # a new term
+termloom data answer InventorySnapshot.quantity_on_hand acmeo:grossWeight  # a term that is there
+termloom data answer Party.country_code --no "Use the ISO country codes."  # no term
+```
+
+The answers to a source are in `data/<source>.answers.json`, beside its manifest, and are reviewed with
+your other changes. An answer by itself is a [minor change](../../concepts/how-changes-flow.md).
+
+The data team gets the answers with the vocabulary: the [digest](../../reference/ontology-digest.md)
+lists them under `requests`. varda then offers the term in the place that asked for it, and one command
+writes it in the table's file; see
+[Get an answer to a request](https://mluttikh.github.io/varda/binding/#get-an-answer-to-a-request). In a
+dbt project you write it in `meta` yourself.
+
+When the column uses the term, the request is gone from the next manifest, and `termloom data pull` takes
+the answer out of the file. An answer is to the words of a request: if the data team asks something else
+for the column, or the term is deleted, the request is open again.
+
+The digest and the website are public when your website is. Only a source with `publish: full` or `names`
+has its requests and answers in the digest, and only `full` shows them on its page.
 
 ## What the checks say
 
@@ -246,6 +281,7 @@ With the manifests pinned, `termloom validate` adds these checks:
 | `data-retired` | warning | A deprecated or withdrawn entity is still used by a data source. The message names the tables, columns and codes, so the reviewers of a deprecation see who follows it. |
 | `data-missing` | error | A data source uses an identifier that is no longer in the vocabulary. Deprecate instead of deleting, or use `termloom rename`, which leaves the old identifier. |
 | `data-manifest` | error | A pinned manifest can't be read. |
+| `data-answers` | warning | An answer to a request names a term that is gone, or the file of answers can't be read (an error). |
 | `data-not-pulled` | warning | A source is listed but not pulled yet. |
 | `data-relationship` | warning | A foreign key is bound to a relationship whose classes don't fit the two tables, or that runs the other way. See below. |
 | `data-cardinality` | info | A foreign key keeps one value per row, but the relationship it is bound to lets a thing have any number. See below. |

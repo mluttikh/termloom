@@ -2,7 +2,8 @@
 // what it uses, so its imports say what it depends on. An import is live: `V` is always the vocabulary as it is now.
 // Only setState, at the end, changes which one it is. Below the state are short questions about it.
 
-/** @type {any} */
+import { readAnswers, sourceOf } from "./answers.js";
+
 /** The settings (settings.json). @type {import("./project-data").EditorSettings} */
 export let S = null;
 /** @type {any} */
@@ -65,6 +66,23 @@ export const langName = (l) => (S.languageNames || {})[l] || l;
 export const moduleOf = (id) => S.modules.find((m) => m.id === id) || {};
 export const moduleTitle = (id) => moduleOf(id).title || id || "";
 export const what = (kind) => (kind === "class" ? "class" : kind === "individual" ? "individual" : "property");
+/** Keep the text of a file of answers to what data asks for (answers.js), or null when it is gone. */
+export function setAnswers(path, text) {
+  dataUse = dataUse.map((s) => (s.name === sourceOf(path) && s.wanted ? { ...s, answers: readAnswers(text) } : s));
+}
+/** What an answer's term is now: itself, what replaced it, or "" when it is gone or retired without one replacement. One
+ * from outside the vocabulary stands as it is (answers.py standing). */
+export function standing(iri) {
+  for (const seen = new Set(); !seen.has(iri);) {
+    seen.add(iri);
+    const x = V.terms.get(iri) || O.items.get(iri);
+    if (!x) return [S.baseIri, S.ontologyNs, S.individualsNs].some((ns) => iri.startsWith(ns)) ? "" : iri;
+    if (!["deprecated", "withdrawn"].includes(x.status) && !x.deprecated) return iri;
+    if ((x.replacedBy || []).length !== 1) return "";
+    iri = x.replacedBy[0];
+  }
+  return "";
+}
 export const isViewPath = (p) => /^views\/[a-z0-9][a-z0-9-]*\.json$/.test(p);
 
 // A module's stage (ontology.yaml) decides what the forms offer: a vocabulary has names and definitions,

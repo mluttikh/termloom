@@ -116,7 +116,7 @@ varda -C mart check
 ```
 
 ```text
-2 tables checked against 51 rules (varda 0.5.0): 0 errors, 0 warnings
+2 tables checked against 52 rules (varda 0.5.0): 0 errors, 0 warnings
 ```
 
 ## Say what the tables mean
@@ -249,31 +249,34 @@ termloom -C vocabulary data pull
   1 new request for a term: mart.dim_machine
 ```
 
-The person who looks after the vocabulary adds the term:
+The person who looks after the vocabulary adds the term, and says which request it answers:
 
 <!-- test -->
 ```bash
 termloom -C vocabulary add --module roasting --label "Roasting machine" \
-    --definition "A machine that roasts coffee beans."
+    --definition "A machine that roasts coffee beans." --answers Machine
 termloom -C vocabulary build
-varda -C mart bind pull rst vocabulary/dist/site/api/digest.json
 ```
 
-And the table can say what it means. Replace `wanted`:
+In the editor, the *Review room* lists the requests, each with a button that starts the term.
 
-```yaml title="mart/tables/machine.yaml" hl_lines="3"
-dimension: Machine
-description: A machine that roasts coffee beans.
-means: rst:roasting-machine
-scd_type: 1
-natural_key: machine_code
-attributes:
-  machine_code: {type: text(10), means: dcterms:identifier}
-  machine_name: {type: text(60), means: rdfs:label}
-```
+The answer comes back with the vocabulary, to the table that asked:
 
 <!-- test -->
 ```bash
+varda -C mart bind pull rst vocabulary/dist/site/api/digest.json
+```
+
+```text
+answers to what these files ask for:
+  Machine: "Roasting machine" (rst:roasting-machine)
+```
+
+Take it over. This writes `means: rst:roasting-machine` where `wanted` was, as *Use it* does in `varda edit`:
+
+<!-- test -->
+```bash
+varda -C mart bind suggest --accept Machine
 varda -C mart check
 varda -C mart generate --only bindings --out mart/out
 termloom -C vocabulary data pull

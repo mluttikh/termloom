@@ -286,6 +286,22 @@ test("articles: a picture is committed as its bytes; articles and pictures are c
   assert.deepEqual(p.pictures, ["articles/m/assets/a-1.png"], "the pictures it adds: they go with a left-out article");
 });
 
+test("an answer to what data asks for is a change, and a proposal's answers are read before and after", async () => {
+  const gh = fakeGitHub();
+  const b = new GitHubBackend(settings(), "t");
+  await b.start();
+  const path = "data/mart.answers.json", text = '{\n "Party.fax": {\n  "asked": "A fax",\n  "no": "Nobody uses it."\n }\n}\n';
+  await b.commit([{ path, text, sha: null }, { path: "data/mart.bindings.json", text: "{}", sha: null }], "Answer mart");
+  assert.deepEqual(await b.changes(), [{ path, status: "added" }], "not the manifest");
+  assert.deepEqual(await b.overlay(), { [path]: text });
+  gh.pulls.push({ number: 5, title: "Answers", state: "open", html_url: "u", user: { login: "bo" }, created_at: "2026-12-01T09:00:00Z",
+    head: { ref: b.branch, repo: { full_name: "acme/vocab" } }, baseSha: "c0" });
+  assert.deepEqual((await b.proposals())[0].files, [path]);
+  const p = await b.proposal(5);
+  assert.deepEqual(p.answers, [{ source: "mart", before: {}, after: { "Party.fax": { asked: "A fax", no: "Nobody uses it." } } }]);
+  assert.deepEqual(p.others, ["data/mart.bindings.json"]);
+});
+
 test("on your computer there is no notice: where changes go is said once, in the top bar", async () => {
   assert.deepEqual(await new LocalBackend({}).start(), { user: "", canWrite: true });
 });

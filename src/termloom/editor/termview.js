@@ -16,9 +16,10 @@ import { entity, moreHtml } from "./page.js";
 import { addHelp, breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./parts.js";
 import { essentials, ESSENTIALS_HIDES, remember, setView, slowWay, whatsHidden } from "./prefs.js";
 import { quickAdd } from "./quickaddview.js";
+import { answerChange, answersNote, requestNamed } from "./requestsview.js";
 import { nothingToSave, refreshChanges, saveButtons, savedAt, savedNote, saveStatus, saveThen } from "./saving.js";
 import { atStage, B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, moduleTitle, O, pendingAction, S,
-  setState, V } from "./state.js";
+  setAnswers, setState, V } from "./state.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
 import { exampleList, extraTexts, keptSection, matchingNotes, notesSection, otherNotes, picker, sourceList, SOURCES,
   usageRules } from "./widgets.js";
@@ -53,7 +54,7 @@ export function openNew(moduleId, broader, start = {}) {
   const form = V.newForm(moduleId, broader);
   if (start.name) form.labels[S.defaultLanguage] = start.name; // from a request from data, say
   if (start.definition) form.definitions[S.defaultLanguage] = start.definition;
-  setState({ editor: { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: start.name ? slugify(start.name) : "", idTouched: false, dirty: !!start.name, readOnly: !canWrite, ...FORM } });
+  setState({ editor: { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: start.name ? slugify(start.name) : "", idTouched: false, dirty: !!start.name, readOnly: !canWrite, answers: requestNamed(start.answers), ...FORM } });
   renderForm();
 }
 
@@ -181,6 +182,7 @@ export function renderForm() {
       (v) => `#term=${encodeURIComponent(V.terms.get(v).id)}`),
     ...termHead(form, name, moduleTitle, view),
     added,
+    answersNote(editor.answers),
     liveSummary(),
     h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
       field(TITLES.name, "The preferred name, as people in the domain say it.", text("labels", lang), "label"),
@@ -461,6 +463,7 @@ export async function save() {
   for (const c of V.membershipChanges(iriValue, form.groups || [], isNew ? [] : editor.original.groups || [])) {
     changes.push({ ...c, sha: await blobSha(V.files.get(c.path).text) });
   }
+  const answered = isNew ? editor.answers : null; // the request from data that it answers, saved with it
   const name = form.labels[S.defaultLanguage] || id;
   if (changes.length === 1 && changes[0].text === editor.file.text) {
     editor.dirty = false;
@@ -478,17 +481,19 @@ export async function save() {
   saveStatus("Saving…");
   try {
     if (isNew && B.kind === "local" && await B.read(path)) throw new ConflictError(`A file ${path} already exists.`);
+    const answer = answered && await answerChange(answered, { term: iriValue });
     // A new term's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
     const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: iriValue }));
-    await B.commit(changes, message, ai, editor.aiDiscarded || []);
+    await B.commit(answer ? [...changes, answer] : changes, message, ai, editor.aiDiscarded || []);
     editor.aiUsed = [];
     editor.aiDiscarded = [];
     for (const c of changes) V.setFile(c.path, c.text);
+    if (answer) setAnswers(answer.path, answer.text);
     editor.dirty = false;
     editor.saving = false;
     await refreshChanges();
     savedAt.set(iriValue, new Date());
-    toast(isNew ? `Added "${name}".` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".`);
+    toast(isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".`);
     notice("");
     reportChecks(changes.map((c) => c.path));
     if (isNew || moved) go(`term=${encodeURIComponent(id)}`);

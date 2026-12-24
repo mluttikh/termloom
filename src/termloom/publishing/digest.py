@@ -20,6 +20,9 @@ replaced them and why, so a data model bound to one learns what to use instead.
 Groups of terms (groups.py) are in `groups`, beside the entities: each with its members, in its order when it
 has one, for a code list or a choice list made from a group (varda). A reader that doesn't know them skips them.
 
+The terms data asked for, with the answers (answers.py), are in `requests`: a data team that pulls the digest is offered
+the term where it asked for it.
+
 Entities from outside the vocabulary are in it too, marked `external`: the few standard properties data binds to
 all the time (a name is rdfs:label, a code dcterms:identifier), so no ontology has to restate them, and the classes
 and properties of the external ontologies (external/) that the vocabulary's own entities refer to, such as the
@@ -40,6 +43,7 @@ from .. import PACKAGE
 from ..files.namespaces import CMNS_AV
 from ..files.project import status_of
 from ..model.codes import code_systems, codes_of
+from ..model.data import requests
 from ..model.ontology import CONCEPT_LINK, _members, is_class, module_of, property_kind, types_of
 
 if TYPE_CHECKING:
@@ -242,7 +246,8 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
             e["types"] = types
         entities.append(e)
 
-    entities += _outside(views, entities)
+    asked = _requests(views)
+    entities += _outside(views, entities, [r["iri"] for r in asked if "iri" in r])
     site = cfg.site_url.rstrip("/") + "/" if cfg.site_url else None
     ontology = {"title": cfg.title, "version": cfg.version or None, "site": site,
                 "languages": list(cfg.languages), "defaultLanguage": cfg.default_language,
@@ -258,12 +263,28 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
     if views.groups:  # since 0.8: a reader that doesn't know groups skips them
         out["groups"] = [{**views.group_record(x, full=False), "kind": "orderedGroup" if x.ordered else "group"}
                          for x in views.groups]
+    there = {e["iri"] for e in entities}
+    asked = [r for r in asked if r.get("iri", "") in there or "why" in r]
+    if asked:  # since 0.14
+        out["requests"] = asked
     return out
 
 
-def _outside(views: SiteViews, own: list[dict]) -> list[dict]:
+def _requests(views: SiteViews) -> list[dict]:
+    """The answers to the terms data asks for (answers.py), for the data teams to take over. A source that shows no
+    names (publish counts or impact-only) gets none: its requests would name its tables here."""
+    out = []
+    for r in requests(views.p):
+        if r.answer is None or r.source.publish not in ("full", "names"):
+            continue
+        given = {"status": "answered", "iri": r.answer["term"]} if "term" in r.answer else {"status": "declined", "why": r.answer["no"]}
+        out.append({"source": str(r.manifest["source"]["name"]), "id": r.id, "asked": r.asked, **given})
+    return sorted(out, key=lambda r: (r["source"], r["id"]))
+
+
+def _outside(views: SiteViews, own: list[dict], answers: list[str]) -> list[dict]:
     """The entities from outside the vocabulary: the standard properties, and what its own entities refer to in
-    the external ontologies."""
+    the external ontologies, or answers a request for a term."""
     from ..files.external import KINDS
 
     ext, cfg = views.p.external, views.cfg
@@ -278,7 +299,7 @@ def _outside(views: SiteViews, own: list[dict]) -> list[dict]:
         if rng is not None:
             e["range"] = [str(rng)]
         out[str(iri)] = e
-    wanted = sorted({i for e in own for f in REFERRING for i in e.get(f, []) if i not in mine and i not in out})
+    wanted = sorted({i for i in [*answers, *(x for e in own for f in REFERRING for x in e.get(f, []))] if i not in mine and i not in out})
     for iri in wanted:
         node = URIRef(iri)
         kinds = [KINDS[t] for t in ext.objects(node, RDF.type) if isinstance(t, URIRef) and t in KINDS]
@@ -308,9 +329,9 @@ def _outside(views: SiteViews, own: list[dict]) -> list[dict]:
 
 def dumps(digest: dict) -> str:
     """One entity a line, so a pinned digest diffs entity by entity."""
-    head = json.dumps({k: v for k, v in digest.items() if k not in ("entities", "groups")}, ensure_ascii=False, sort_keys=True)
+    head = json.dumps({k: v for k, v in digest.items() if k not in ("entities", "groups", "requests")}, ensure_ascii=False, sort_keys=True)
     out = head[:-1]
-    for key in ("entities", "groups"):
+    for key in ("entities", "groups", "requests"):
         if key in digest:
             lines = [json.dumps(e, ensure_ascii=False, sort_keys=True) for e in digest[key]]
             out += f',\n"{key}": [\n' + ",\n".join(lines) + "\n]"

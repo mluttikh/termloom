@@ -21,13 +21,25 @@ def options_add(sub) -> None:
     s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
                    help="the term's status")
     s.add_argument("--overwrite", action="store_true", help="replace the term's file if it exists")
+    s.add_argument("--answers", metavar="SOURCE/ID", help="a request from data that this term answers; "
+                   "'termloom data requests' lists them")
     s.set_defaults(func=cmd_add)
 
 
 def cmd_add(args) -> int:
-    from ...changes.authoring import ConceptSpec, add_concept
+    from ...changes.authoring import ConceptSpec, add_concept, slugify
 
     cfg = config_of(args)
+    asked = None
+    if args.answers:  # before anything is written
+        from ...files.project import load_project
+        from ...model import data
+
+        try:
+            asked = data.request(load_project(cfg), args.answers)
+        except data.DataError as exc:
+            print(exc, file=sys.stderr)
+            return 1
     spec = ConceptSpec(
         label=args.label, module=args.module, id=args.id or "", definition=args.definition or "",
         broader=args.broader or [], related=args.related or [], synonyms=args.synonym or [],
@@ -35,6 +47,9 @@ def cmd_add(args) -> int:
     )
     path = add_concept(cfg, spec, overwrite=args.overwrite)
     print(f"Added {path.relative_to(cfg.root)}")
+    if asked:
+        kept = data.answer(cfg, asked, term=cfg.concept_iri(spec.id or slugify(spec.label)))
+        print(f"It answers {asked.name}, in {cfg.rel(kept)}. The data team is offered it when they next pull the digest.")
     return 0
 
 
@@ -455,9 +470,14 @@ def cmd_external(args) -> int:
 
 def options_data(sub) -> None:
     s = sub.add_parser("data", help="pin the binding manifests of the data sources that use the vocabulary "
-                       "(data in ontology.yaml; a dbt project's manifest.json is read as one), and say what changed")
-    s.add_argument("action", choices=["pull", "list"])
-    s.add_argument("name", nargs="?", help="for pull: only this source (default: all)")
+                       "(data in ontology.yaml; a dbt project's manifest.json is read as one), say what changed, and "
+                       "answer the terms they ask for")
+    s.add_argument("action", choices=["pull", "list", "requests", "answer"])
+    s.add_argument("name", nargs="?", help="for pull and requests: only this source (default: all); for answer: the "
+                   "request, as 'termloom data requests' names it")
+    s.add_argument("term", nargs="?", help="for answer: the term, class or property to use: its id, name or IRI")
+    s.add_argument("--no", metavar="WHY", help="for answer: there will be no term, and why")
+    s.add_argument("--reopen", action="store_true", help="for answer: take the answer back")
     s.set_defaults(func=cmd_data)
 
 
@@ -468,6 +488,8 @@ def cmd_data(args) -> int:
     from ...model import data
 
     cfg = config_of(args)
+    if args.action in ("requests", "answer"):
+        return _requests(args, load_project(cfg)) if args.action == "requests" else _answer(args, load_project(cfg))
     if args.action == "list":
         if not cfg.data:
             print("No data sources. List them under 'data' in ontology.yaml; see 'Data that uses the vocabulary' "
@@ -502,6 +524,91 @@ def cmd_data(args) -> int:
         print(f"{p.source.name}: {moved}, pinned in {where}.")
         for line in p.changes:
             print(f"  {line}")
+    for p in pulled:
+        for line in p.answers:
+            print(f"  {line}" if not p.unchanged else f"{p.source.name}: {line}")
     if any(not p.unchanged for p in pulled):
         print("Run 'termloom validate' to see whether a change of the vocabulary affects it, and commit the files.")
     return 0
+
+
+
+def _requests(args, project) -> int:
+    """List what the data sources ask for, with the answers."""
+    from rdflib import URIRef
+
+    from ...model import data
+
+    found = [r for r in data.requests(project) if not args.name or r.source.name == args.name]
+    for r in found:
+        print(f"{r.name}  ({r.place})")
+        print(f"    {r.asked}")
+        if r.answer is None:
+            print("    open")
+        elif "no" in r.answer:
+            print(f"    no term: {r.answer['no']}")
+        else:
+            print(f"    answered: {project.describe(URIRef(r.answer['term']))}; waiting for the data team to use it")
+    n = sum(r.answer is None for r in found)
+    if not found:
+        print("No data source asks for a term.")
+    elif n:
+        print(f"\n{n} open. Answer one with 'termloom add --answers SOURCE/ID', 'termloom data answer SOURCE/ID TERM' or "
+              "'termloom data answer SOURCE/ID --no WHY'.")
+    return 0
+
+
+def _answer(args, project) -> int:
+    """Answer one request: with a term that is there, or with a no; or take the answer back."""
+    from rdflib import URIRef
+
+    from ...model import data
+    from ...model.answers import standing
+
+    if not args.name or sum(map(bool, (args.term, args.no, args.reopen))) != 1:
+        print("Name the request and one answer: a term, --no WHY, or --reopen.", file=sys.stderr)
+        return 2
+    try:
+        r = data.request(project, args.name)
+        iri = _entity(project, args.term) if args.term else ""
+        if iri and standing(project, iri) != iri:
+            raise data.DataError(f"{project.describe(URIRef(iri))} is retired. Answer with the term that is used now.")
+        path = data.answer(project.config, r, term=iri, no=args.no or "")
+    except data.DataError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    if args.reopen:
+        print(f"{r.name} is open again.")
+        return 0
+    print(f"{r.name}: " + (project.describe(URIRef(iri)) if iri else f"no term: {args.no.rstrip('.')}") + f", in {project.config.rel(path)}.")
+    print("Commit the file. The data team gets the answer when they next pull the digest.")
+    return 0
+
+
+def _entity(project, written: str) -> str:
+    """The IRI of the term, class, property or individual that `written` names: its IRI, prefix:id, id or name."""
+    from rdflib import OWL, RDF, SKOS, URIRef
+
+    from ...model.data import DataError
+    from ...model.ontology import is_class, property_kind, types_of
+
+    def usable(s) -> bool:  # not a module, a group or a SHACL rule
+        g = project.data
+        return (s, RDF.type, SKOS.Concept) in g or is_class(g, s) or bool(property_kind(g, s)) or OWL.NamedIndividual in types_of(g, s)
+
+    prefix, colon, local = written.partition(":")
+    full = str(project.prefixes[prefix]) + local if colon and prefix in project.prefixes else written
+    own = [str(s) for s in project.subject_files if usable(s)]
+    if full in own:
+        return full
+    if colon and any(True for _ in project.external.triples((URIRef(full), None, None))):
+        return full
+    said = written.casefold()
+    found = [i for i in own if i in (project.config.concept_iri(written), project.config.ontology_ns + written)] \
+        or [i for i in own if project.label(URIRef(i)).casefold() == said]
+    if len(found) == 1:
+        return found[0]
+    if found:
+        raise DataError(f"'{written}' names more than one thing: {', '.join(sorted(project.curie(URIRef(i)) for i in found))}. "
+                        "Use one of these.")
+    raise DataError(f"There is no term, class or property '{written}' in the vocabulary.")
