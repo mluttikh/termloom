@@ -21,7 +21,7 @@ The same project is in termloom's repository, in `examples/acme-logistics`:
 git clone https://github.com/mluttikh/termloom && cd termloom
 uv sync
 cd examples/acme-logistics
-uv run termloom validate     # no problems
+uv run termloom check        # no problems
 uv run termloom serve        # the website, on http://127.0.0.1:8000
 uv run termloom edit         # the editor, saving into the files
 ```

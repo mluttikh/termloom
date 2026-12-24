@@ -4,7 +4,7 @@
 
 <!-- test: fails -->
 ```bash
-termloom validate
+termloom check
 ```
 
 ```text
@@ -13,9 +13,10 @@ ERROR    Roasted bean (rst:roasted-bean): has no definition yet.  [vocab/beans/r
 1 error(s), 0 warning(s).
 ```
 
-We left out a definition on purpose. `validate` runs the project's [rules](../../reference/validation-rules.md)
+We left out a definition on purpose. `check` runs the project's [rules](../../reference/validation-rules.md)
 and says, in plain words, which term has which problem and in which file. On GitHub, every pull request
-runs the same check, and an error blocks the change from being merged.
+runs the same check, and an error blocks the change from being merged. `termloom validate` is the same
+command under its first name, which you will see in the workflows.
 
 Give the term a definition. `--overwrite` replaces the file:
 
@@ -23,7 +24,7 @@ Give the term a definition. `--overwrite` replaces the file:
 ```bash
 termloom add --module beans --label "Roasted bean" --broader "Coffee bean" --overwrite \
     --definition "A coffee bean that has been heated until it turns brown and develops its flavour."
-termloom validate
+termloom check
 ```
 
 ```text

@@ -51,18 +51,25 @@ def sentence(text: str) -> str:
 
 # -- commands ---------------------------------------------------------------------------------------
 
-def _subparsers(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentParser]:
+def _subparsers(parser: argparse.ArgumentParser) -> dict[str, tuple[argparse.ArgumentParser, list[str]]]:
+    """Each command by its name, with the other names it has."""
+    out: dict[str, tuple[argparse.ArgumentParser, list[str]]] = {}
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
-            return dict(action.choices)
-    return {}
+            for name, sub in action.choices.items():
+                first = next((n for n, (p, _) in out.items() if p is sub), None)
+                if first:
+                    out[first][1].append(name)
+                else:
+                    out[name] = (sub, [])
+    return out
 
 
 def _help_of(parser: argparse.ArgumentParser, name: str) -> str:
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             for choice in action._choices_actions:
-                if choice.dest == name:
+                if choice.dest.split(" (")[0] == name:  # "validate (check)"
                     return choice.help or ""
     return ""
 
@@ -92,10 +99,11 @@ def commands() -> str:
            "Every command, with its options. Run `termloom <command> --help` for the same text in a terminal.", "",
            "## Global options", "", "These go before the command, as in `termloom -C ../vocabulary validate`.", "",
            "| Option | Meaning |", "| --- | --- |", *_arguments(parser), ""]
-    for name, sub in _subparsers(parser).items():
+    for name, (sub, others) in _subparsers(parser).items():
         usage = " ".join(sub.format_usage().split())[len("usage: "):].replace(" [-h]", "")
         usage = " \\\n    ".join(textwrap.wrap(usage, 90, break_long_words=False, break_on_hyphens=False))
-        out += [f"## {name}", "", cell(sentence(_help_of(parser, name))), ""]
+        also = f" `termloom {'`, `termloom '.join(others)}` is the same command." if others else ""
+        out += [f"## {name}", "", cell(sentence(_help_of(parser, name))) + also, ""]
         if sub.description:
             out += [cell(sub.description), ""]
         out += ["```", usage, "```", ""]

@@ -86,6 +86,14 @@ def test_tutorial_commands_work(tmp_path):
     assert (tmp_path / "roastery/dist/site/index.html").exists()
 
 
+def test_the_tutorial_starts_with_vardas_commands():
+    """Install, init, cd, check, serve: varda's tests ask the same of its own tutorial."""
+    text = (ROOT / "docs/getting-started/tutorial/1-create.md").read_text(encoding="utf-8")
+    blocks = "".join(re.findall(r"```bash\n(.*?)```", text, flags=re.DOTALL)).replace("\\\n", " ")
+    words = [line.replace("termloom", "TOOL").split()[:2] for line in blocks.splitlines()[:5]]
+    assert [w[0] if w[0] == "cd" else " ".join(w) for w in words] == ["uv tool", "TOOL init", "cd", "TOOL check", "TOOL serve"]
+
+
 def test_no_package_file_is_gitignored():
     """The package build leaves out gitignored files; a broad pattern (like site/) once dropped the templates."""
     files = [str(p.relative_to(ROOT)) for p in (ROOT / "src/termloom").rglob("*")
@@ -93,3 +101,21 @@ def test_no_package_file_is_gitignored():
     r = subprocess.run(["git", "check-ignore", "--no-index", "--stdin"], cwd=ROOT, input="\n".join(files),
                        capture_output=True, text=True)
     assert r.stdout.strip() == "", f"gitignored, so missing from the package:\n{r.stdout}"
+
+
+def test_the_words_of_varda_work_too(tmp_path, capsys, monkeypatch):
+    """`check` is `validate`, `--no-open` is `--no-browser`, and a port in use is said."""
+    import socket
+
+    from termloom.apps.cli import build_parser, main
+
+    parser = build_parser()
+    assert parser.parse_args(["check", "--strict"]).func is parser.parse_args(["validate"]).func
+    assert parser.parse_args(["edit", "--no-open"]).no_browser
+    assert main(["init", str(tmp_path / "p"), "--title", "T", "--base-iri", "https://e.org/", "--prefix", "e"]) == 0
+    assert main(["-C", str(tmp_path / "p"), "check"]) == 0
+    with socket.create_server(("127.0.0.1", 0)) as taken:
+        port = str(taken.getsockname()[1])
+        monkeypatch.setattr("termloom.apps.editing.Server.allow_reuse_address", False)
+        assert main(["-C", str(tmp_path / "p"), "serve", "--no-open", "--port", port]) == 1
+    assert "Try --port" in capsys.readouterr().err

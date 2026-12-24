@@ -14,7 +14,9 @@ project and check it; after that, most work happens on GitHub and on the publish
     ```bash
     termloom init my-vocabulary --title "My Vocabulary" --base-iri https://data.example.com/def/ --prefix ex
     cd my-vocabulary
+    termloom check
+    termloom serve
     termloom add-module products --title "Products"
     termloom add --module products --label "Bundle" --definition "A product sold as a set of other products."
-    termloom validate && termloom serve
+    termloom edit
     ```

@@ -11,7 +11,7 @@ from .reviews import event_author, route_of
 
 
 def options_validate(sub) -> None:
-    s = sub.add_parser("validate", help="check the ontology and report problems in plain language")
+    s = sub.add_parser("validate", aliases=["check"], help="check the ontology and report problems in plain language")
     s.add_argument("--format", default="text", choices=["text", "github", "markdown", "json"],
                    help="text for people, github for annotations in workflows, markdown for comments, json for tools")
     s.add_argument("--strict", action="store_true", help="fail on warnings too")

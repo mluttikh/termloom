@@ -118,7 +118,7 @@ def cmd_build(args) -> int:
 def options_serve(sub) -> None:
     s = _site_options(sub, "serve", cmd_serve, "build and preview the website locally")
     s.add_argument("--port", type=int, default=8000, help="port on this computer")
-    s.add_argument("--no-browser", action="store_true", help="don't open a browser")
+    s.add_argument("--no-browser", "--no-open", action="store_true", help="don't open a browser")
 
 
 def cmd_serve(args) -> int:
@@ -129,7 +129,12 @@ def cmd_serve(args) -> int:
 
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
     Server.allow_reuse_address = True
-    with Server(("127.0.0.1", args.port), handler) as httpd:
+    try:
+        httpd = Server(("127.0.0.1", args.port), handler)
+    except OSError as exc:
+        print(f"Error: could not show the website on port {args.port}: {exc}. Try --port.", file=sys.stderr)
+        return 1
+    with httpd:
         url = f"http://127.0.0.1:{args.port}/index.html"
         print(f"Serving {out} at {url}  (Ctrl+C to stop)")
         if not args.no_browser:
@@ -169,7 +174,7 @@ def options_edit(sub) -> None:
     s = sub.add_parser("edit", help="open the editor in your browser; changes are saved to the project's files")
     s.add_argument("term", nargs="?", help="open this term (its id)")
     s.add_argument("--port", type=int, default=8001, help="port on this computer")
-    s.add_argument("--no-browser", action="store_true", help="don't open a browser")
+    s.add_argument("--no-browser", "--no-open", action="store_true", help="don't open a browser")
     s.set_defaults(func=cmd_edit)
 
 

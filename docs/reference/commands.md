@@ -260,7 +260,7 @@ termloom fmt [--check] [paths ...]
 
 ## validate
 
-Check the ontology and report problems in plain language.
+Check the ontology and report problems in plain language. `termloom check` is the same command.
 
 ```
 termloom validate [--format {text,github,markdown,json}] [--strict] [--data FILE [FILE \
@@ -379,7 +379,7 @@ termloom serve [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview
 | `--preview-number` `N` | Pull-request number of the preview. |
 | `--full` | Make every page again (by default only the pages a change may affect, after a first build) |
 | `--port` `PORT` | Port on this computer. Default: `8000`. |
-| `--no-browser` | Don't open a browser. |
+| `--no-browser`, `--no-open` | Don't open a browser. |
 
 ## provenance
 
@@ -466,7 +466,7 @@ termloom edit [--port PORT] [--no-browser] [term]
 | --- | --- |
 | `term` | Open this term (its id) |
 | `--port` `PORT` | Port on this computer. Default: `8001`. |
-| `--no-browser` | Don't open a browser. |
+| `--no-browser`, `--no-open` | Don't open a browser. |
 
 ## pages
 

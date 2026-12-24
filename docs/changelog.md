@@ -30,6 +30,8 @@ when they do.
   own website when there is one source and it has one, and varda's website has the same switch back. The two have the same
   frame, and on one address (`organisation.github.io`) the theme you choose comes along. Without such a website, *Data* goes to
   the list of data sources, which was under *Explore*.
+- **`termloom check`** is a second name for `termloom validate`, and **`--no-open`** for `--no-browser`: varda's words. The
+  tutorials of the two now start with the same commands. The old names keep working.
 - AI assistants get a table's title, owner and page from `list_tables` and `get_table`.
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
   default and works as before. With `others`, a steward's own change passes, for a vocabulary with one maintainer. With
@@ -43,6 +45,7 @@ when they do.
 
 ### Fixed
 
+- `termloom serve` says so when its port is taken, instead of ending in a Python error.
 - **`termloom codeowners` keeps the lines of other tools.** It removed the lines that `varda codeowners` had written for a data
   model in the same repository, and `--check` failed while they were there. Lines between two marks, such as
   `# varda:begin data/mart` and `# varda:end data/mart`, now stay. The editor's *New module…* and `termloom upgrade` keep
