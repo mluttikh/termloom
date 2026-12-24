@@ -100,7 +100,7 @@ test("a foreign key bound to a relationship that lets a thing have more: the dat
   assert.deepEqual(found.map((x) => [x.rule, x.prop.slice(O.length)]), [["data-cardinality", "hasCarrier"]]);
   assert.equal(found[0].severity, "info");
   assert.equal(found[0].text, "logistics-mart 1.0.0 keeps at most one Carrier for each Shipment, in mart.fct_shipment.carrier_key → mart.dim_carrier, "
-    + "but the ontology lets a Shipment have any number. If a Shipment never has more than one, make it \"At most one value\" and give Shipment "
+    + "but the ontology lets a Shipment have any number. If a Shipment never has more than one, make it functional (under How many: at most one) and give Shipment "
     + "the rule \"has carrier: exactly 1 Carrier\"; if it can, the data keeps only one of them: tell the data team.");
   assert.deepEqual(joinsOf(DATA).length, 5);
 });
@@ -114,7 +114,7 @@ test("a foreign key bound to the other direction, or to a relationship between o
   assert.deepEqual(found.map((x) => [x.rule, x.prop.slice(O.length), x.severity]),
     [["data-relationship", "carries", "warning"], ["data-cardinality", "carries", "info"], ["data-relationship", "hasShipper", "warning"]]);
   assert.match(found[0].text, /the other direction, since it links Carrier to Shipment\. Bind the column to has carrier instead\./);
-  assert.match(found[1].text, /make it "Identifies" \(no two Carriers have it to the same Shipment\)/);
+  assert.match(found[1].text, /make it inverse functional \(no two Carriers have it to the same Shipment\)/);
   assert.match(found[2].text, /whose rows are Shipments, joined to Warehouses, but it links Shipment to Shipper/);
 });
 

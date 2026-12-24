@@ -301,7 +301,7 @@
   },
   "property-axioms": {
     "severity": "error",
-    "what": "A property's characteristics or links contradict each other, or break the rules that OWL reasoners need: always and never to itself, the same as and never together with one property, or a property that follows from a chain and has at most one value, identifies, is never both ways or never to itself.",
+    "what": "A property's characteristics or links contradict each other, or break the rules that OWL reasoners need: both reflexive and irreflexive, both equivalent to and disjoint with one property, or a property that has a chain and is functional, inverse functional, asymmetric or irreflexive.",
     "fix": "Remove the characteristic or link that is wrong.",
     "where": "engine"
   },
@@ -309,6 +309,12 @@
     "severity": "error",
     "what": "An object property has a datatype as its range, or a datatype property a class.",
     "fix": "Change the kind of property, or the range.",
+    "where": "engine"
+  },
+  "several-domains": {
+    "severity": "warning",
+    "what": "A property has several domains, or several ranges, and none is a kind of another. In RDF that means *and*: everything that has the property is a member of each of them. People often mean *or*.",
+    "fix": "Choose one class that covers them, such as their shared broader class. If you do mean both, leave it: it is only a warning.",
     "where": "engine"
   },
   "class-loop": {
@@ -319,7 +325,7 @@
   },
   "unsatisfiable-class": {
     "severity": "error",
-    "what": "A class can never have members: it is a kind of two classes that never overlap, its rules (also those of its broader classes) contradict each other, or that follows through its rules, what properties are used for and their values (termloom's reasoner, which says the statements that make it so).",
+    "what": "A class can never have members: it is a kind of two classes that never overlap, its rules (also those of its broader classes) contradict each other, or that follows through its rules, the domains and ranges of its properties (termloom's reasoner, which says the statements that make it so).",
     "fix": "Read the explanation, then remove the subclass link, the disjointness or the rule that is wrong.",
     "where": "engine"
   },
@@ -607,7 +613,7 @@
   },
   "property-domain-range": {
     "severity": "warning",
-    "what": "From the *ontology* stage: a property doesn't say which classes it is used for (`rdfs:domain`) or what its value is (`rdfs:range`).",
+    "what": "From the *ontology* stage: a property has no domain (`rdfs:domain`: the class that has it) or no range (`rdfs:range`: what it links to, or the kind of value).",
     "fix": "Add both; they are what make the property usable in data.",
     "where": "engine"
   },
@@ -655,14 +661,14 @@
   },
   "data-relationship": {
     "severity": "warning",
-    "what": "A data source binds a foreign key (a column that holds a key of another table) to a relationship whose classes don't fit the two tables: their rows are of classes it isn't used for, or doesn't link to. Or it fits the other way round: the column is bound to the property of the other direction.",
-    "fix": "Bind the column to the right property (for the other direction, the one given as Other direction), or correct what the property is used for and links to.",
+    "what": "A data source binds a foreign key (a column that holds a key of another table) to a relationship whose classes don't fit the two tables: their rows aren't of its domain or its range. Or it fits the other way round: the column is bound to the property of the other direction.",
+    "fix": "Bind the column to the right property (for the other direction, its inverse), or correct the property's domain and range.",
     "where": "engine"
   },
   "data-cardinality": {
     "severity": "info",
     "what": "A data source keeps one value for each row in a foreign key that is bound to a relationship, but the ontology lets a thing have any number of them: the data is many-to-one, the relationship many-to-many.",
-    "fix": "If a thing never has more than one, make the relationship *At most one value* (or give the class a rule such as `has carrier: exactly 1 Carrier`); if it can have more, tell the data team that the data keeps only one.",
+    "fix": "If a thing never has more than one, make the relationship functional (*How many*: at most one) (or give the class a rule such as `has carrier: exactly 1 Carrier`); if it can have more, tell the data team that the data keeps only one.",
     "where": "engine"
   },
   "unknown-data-name": {

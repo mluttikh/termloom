@@ -567,15 +567,15 @@ either: the editor says which ones, so you can change them first.
 If your project has an [ontology](../engineers/ontology.md), **Ontology** at the top of the sidebar
 shows the module's classes as a tree and its properties as a list. They have forms like terms:
 
-- **A class**: its name and definition, the term it models, what it is a kind of, which classes it
-  never overlaps with, a full definition, and its rules (see [below](#rules-and-full-definitions)).
+- **A class**: its name and definition, the term it models, its broader classes (*Subclass of*), the classes it
+  never overlaps with (*Disjoint with*), a full definition, and its rules (see [below](#rules-and-full-definitions)).
   Rules of broader classes are listed below the class's own, because they apply too.
 - **A property**: a *relationship* (it links to things of a class) or a *value* (text, a number, a
-  date, ...), which classes it is used for, and its characteristics: *at most one value*,
-  *identifies*, *passes along* (transitive), *both ways* (symmetric), *never both ways*, *never to
-  itself* and *always to itself*. *Same as* and *Never together with* name other properties. *Follows
-  from* gives chains of properties, one after the other, that imply this one: "has vehicle, then has
-  driver" for a shipment's driver. A chain may use the same property twice.
+  date, ...). Its *Domain* is the class that has it, and its *Range* what it links to, or the kind of value; see
+  [Domain and range](../engineers/ontology.md#domain-and-range). Its characteristics, such as *Transitive* and
+  *Symmetric*, each say what they mean. *Inverse of*, *Equivalent to* and *Disjoint with* name other properties. A *Property
+  chain* gives properties, one after the other, that imply this one: "has vehicle, then has driver" for a shipment's
+  driver. A chain may use the same property twice.
 - **An individual**: one particular thing, such as the transport mode *Road*. Its classes (*Is a*),
   and its values, a property and a value per line. A relationship links to another individual; a
   value must fit the property, so a date looks like `2026-12-06`. The properties meant for its
@@ -587,6 +587,9 @@ such as *tracking number: at least 1, at most 1, text*, with a pattern and a mes
 see [Checks on data for a class](../engineers/shacl.md#checks-on-data-for-a-class).
 
 Both have other names and a comment, besides the name and definition.
+
+The fields have the names of the OWL and RDF standards, as in Protégé, with a sentence under each that says what it means.
+⌘K finds a field by that name or by an everyday word: *range* and *links to* both lead to *Range*.
 
 **Files written elsewhere.** Ontologies made in Protégé or another tool often say more than the form
 has fields for: a full definition (`owl:equivalentClass` with an expression), keys, property chains,
@@ -631,7 +634,7 @@ a member, and nothing else, such as "Shipment and uses transport mode: Road" for
 **Combine…** next to a class turns it into a group: *all of* (this and that), *any of* (this or
 that), *not*, *one of these individuals*, or a rule about a property. Next to a kind of value it adds
 *limits*: *at least*, *more than*, *at most*, *less than*, a number of characters, or a pattern, such as
-"whole number, at least 26". A value property's *Kind of value* has the same limits. Groups can hold classes, rules
+"whole number, at least 26". A value property's *Range* has the same limits. Groups can hold classes, rules
 and other groups, so the value of a rule can be "Shipper or Consignee". Below each rule, *Means:* says
 in a sentence what it says.
 
@@ -641,8 +644,8 @@ picks one), and a mistake is explained when you pause. **In words** goes back to
 same rule. Rules and definitions you don't change are saved exactly as they were written; parts the
 editor has no rows for are shown in words and kept as they are.
 
-**Identified by** gives a class a key: properties whose values together identify a member, such as
-a shipment's tracking number. **Is divided into** lists kinds that together make up the class
+**Key** says how to recognise a member: properties whose values together identify a member, such as
+a shipment's tracking number. **Disjoint union of** lists kinds that together make up the class
 without overlap: every member is exactly one of them. An individual's form has **Same as**, for the
 same thing under another name, and **Different from**, for individuals that are surely not this one.
 

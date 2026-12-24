@@ -344,8 +344,8 @@ def test_saving_classes_written_by_hand_loses_nothing(config):
     assert 'definition: "Another definition." (English)' in kept
     driver = result["https://example.org/test/ontology/hasDriver"]["kept"]
     assert not any(k.startswith(("follows from", "same as", "nothing has it")) for k in driver)  # now fields
-    assert "other direction: the other direction of to:drives" in driver
-    assert "used for: to:Vehicle or Lorry" in driver  # only named classes are fields
+    assert "inverse of: the other direction of to:drives" in driver
+    assert "domain: to:Vehicle or Lorry" in driver  # only named classes are fields
 
 
 def test_local_editor_says_what_waits(config, monkeypatch):

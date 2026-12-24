@@ -20,7 +20,28 @@ import { $, h, MAC, markActive, MOD } from "./ui.js";
 
 // -- command palette and keyboard shortcuts --------------------------------------------------------------
 
-/** Everything the editor can do from where you are, for the palette (and its shortcuts). */
+/** The fields of a class's or property's form, for the palette: found by the standard name and by everyday words.
+ * [data-field, name, everyday words, the kinds that have it (both kinds of property, when left out)].
+ * @type {[string, string, string, string[]?][]} */
+const ITEM_FIELDS = [
+  ["domain", "domain", "used for class subject source from who has it rdfs:domain"],
+  ["range", "range", "links to value target datatype kind of value limits rdfs:range"],
+  ["howMany", "cardinality: how many each side can have", "functional inverse functional at most one identifies number", ["object"]],
+  ["characteristics", "characteristics", "transitive symmetric asymmetric reflexive irreflexive functional passes along both ways at most one"],
+  ["superproperties", "superproperties", "subproperty of broader property kind of parent"],
+  ["inverse", "inverse", "other direction opposite way round inverse of", ["object"]],
+  ["sameProperties", "equivalent properties", "same as"],
+  ["disjointProperties", "disjoint properties", "never together with"],
+  ["chains", "property chains", "follows from implied by chain", ["object"]],
+  ["superclasses", "superclasses", "subclass of kind of broader class parent hierarchy", ["class"]],
+  ["equivalent", "equivalent classes", "exactly the same as", ["class"]],
+  ["disjoint", "disjoint classes", "never overlaps with", ["class"]],
+  ["divisions", "disjoint union", "divided into kinds partition", ["class"]],
+  ["defined", "full definition", "equivalent class defined necessary sufficient", ["class"]],
+  ["rules", "rules", "restrictions restriction exactly at least cardinality", ["class"]],
+  ["keys", "keys", "identified by identifies unique haskey", ["class"]],
+];
+
 /** Everything the palette can do from here: {title, run, keys, also, rare}. `also`: the words people use for it
  * ("retire" for Deprecate, "synonym" for Other names), so it is found by what they want to do; `rare`: shown
  * only when typed for, so the list without a search holds what is used most. */
@@ -51,6 +72,12 @@ function actions() {
     add("Change the identifier of this term…", inIt(askRename), "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(term.iri)?.status), { also: "rename id iri slug address", rare: true });
     add("Delete this term…", inIt(askDelete), "", canWrite, { also: "remove erase", rare: true });
     add("View this term on the website", () => window.open(termUrl(V.terms.get(term.iri)?.id || ""), "_blank", "noopener"), "", true, { also: "published page open", rare: true });
+  }
+  const thing = item || (reading && O.items.has(reading) ? O.items.get(reading) : null); // a class or property: its form, or read
+  if (thing && canWrite && !(item && editor.readOnly)) {
+    for (const [key, name, also, kinds = ["object", "datatype"]] of ITEM_FIELDS) {
+      if (kinds.includes(thing.kind)) add(`Change the ${name}`, () => toField(thing.iri, key), "", true, { also, rare: true });
+    }
   }
   if (item) add(`Show the file of this ${what(item.kind)}, in Turtle`, () => openTab("file"), "", true, { also: "source rdf ttl code technical", rare: true });
   if (form || item) add("Show the page beside the form", () => openTab("page"), "", true, { also: "preview website look live", rare: true });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
-import { Ontology, classId, propertyId } from "../../src/termloom/editor/ontology.js";
+import { Ontology, classId, propertyId, severalClasses } from "../../src/termloom/editor/ontology.js";
 
 const BASE = "https://example.org/t/";
 const ONS = BASE + "ontology/";
@@ -131,7 +131,7 @@ test("property chains, same and never-together properties, and never to itself: 
   form.chains.push([ONS + "hasDriver", ONS + "hasDriver"]);
   form.sameProperties.push("https://schema.org/grandparent");
   form.characteristics.irreflexive = true;
-  assert.match(O.check(form, "hasGrandparent").find((p) => p.field === "chains").message, /can't use a property that follows from a chain/);
+  assert.match(O.check(form, "hasGrandparent").find((p) => p.field === "chains").message, /can't use a property that has a chain/);
   form.characteristics.irreflexive = false;
   assert.deepEqual(O.check(form, "hasGrandparent").filter((p) => p.level === "error"), []);
   const [change] = O.fileChanges(null, null, { ...form, iri: ONS + "hasGrandparent" }, "hasGrandparent");
@@ -144,7 +144,7 @@ test("property chains, same and never-together properties, and never to itself: 
   back.chains = [];
   assert.match(V.write(O.applyForm(V.files.get(change.path).triples, back), {}), /owl:IrreflexiveProperty/);
   back.disjointProperties.push("https://schema.org/grandparent");
-  assert.match(O.check(back, "hasGrandparent").find((p) => p.field === "disjointProperties").message, /both the same as this property and never together/);
+  assert.match(O.check(back, "hasGrandparent").find((p) => p.field === "disjointProperties").message, /both equivalent to this property and disjoint/);
 });
 
 test("limits on a kind of value: in rules, and on a value property, checked and read back", () => {
@@ -173,12 +173,29 @@ test("limits on a kind of value: in rules, and on a value property, checked and 
   assert.equal(O.describe(V.files.get(change.path).triples.find(([s, pr]) => s.v === ONS + "plate" && pr.v.endsWith("range"))[2], undefined, new (O.g.constructor)(V.files.get(change.path).triples)), "xsd:string (at most 8 characters)");
 });
 
+test("two domains mean both, so the form warns; a broader class of the other says nothing more", () => {
+  const { O } = setup();
+  const form = O.newForm("fleet", "object");
+  form.labels.en = "insured by";
+  const said = (...classes) => { form.domain = classes; return O.check(form, "insuredBy").filter((p) => p.field === "domain").map((p) => [p.level, p.message]); };
+  assert.deepEqual(said(ONS + "Vehicle"), []);
+  assert.deepEqual(said(ONS + "Vehicle", ONS + "Vehicle"), []);
+  assert.deepEqual(said(ONS + "Vehicle", ONS + "Person"), [["warning",
+    "Nothing can have this property: it would be both Vehicle and Person, which never overlap. If you mean either of them, choose or make one class that covers them."]]);
+  const up = { V: ["V", "Asset"], T: ["T", "V", "Asset"], P: ["P", "Asset"], Q: ["Q"] };
+  const k = { up: (c) => up[c], neverOverlap: () => false };
+  assert.equal(severalClasses(k, ["V", "T"], String), null); // every T is a V already
+  assert.deepEqual(severalClasses(k, ["T", "P"], String), { domain: "Everything that has this property then counts as both T and P.",
+    range: "Everything this property links to then counts as both T and P.", fix: "If you mean either of them, choose one class that covers them, such as Asset." });
+  assert.match(severalClasses(k, ["T", "P", "Q"], String).domain, /counts as all of T, P and Q\./);
+});
+
 test("a property's value must fit its kind", () => {
   const { O } = setup();
   const form = O.newForm("fleet", "object");
   form.labels.en = "weight";
   form.range = XSD + "decimal";
-  assert.match(O.check(form, "weight").find((p) => p.field === "range").message, /A relationship links things/);
+  assert.match(O.check(form, "weight").find((p) => p.field === "range").message, /The range of a relationship is a class/);
   form.kind = "datatype";
   assert.equal(O.check(form, "weight").find((p) => p.field === "range"), undefined);
   assert.match(O.check(form, "hasdriver").find((p) => p.field === "id").message, /differ only in upper\/lower case/);

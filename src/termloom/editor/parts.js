@@ -55,6 +55,7 @@ export const HELP = {
   "Links to other vocabularies": "guides/stewards/editor/#link-terms-to-other-vocabularies",
   Status: "concepts/statuses/",
   "Place among the classes": "guides/engineers/ontology/#add-classes-for-your-terms",
+  "How it is used": "guides/engineers/ontology/#domain-and-range",
   Rules: "guides/engineers/ontology/#add-rules",
   "Full definition (equivalent class)": "guides/engineers/ontology/#full-definitions",
   Keys: "guides/engineers/ontology/#keys-and-kinds-without-overlap",

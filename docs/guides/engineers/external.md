@@ -37,7 +37,7 @@ published, and their terms don't appear on the website or in the editor's term l
 
 ## What it gives you
 
-- **In the editor**, the pickers for *Is a kind of*, *Never overlaps with*, a property's classes and
+- **In the editor**, the pickers for *Subclass of*, *Disjoint with*, a property's classes and
   a rule's class also offer the external classes. They come after the project's own, with the
   ontology's name next to them.
 - **On the command line**, `termloom add-class --subclass-of prov:Agent` knows the prefix without

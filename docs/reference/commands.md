@@ -96,7 +96,7 @@ termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--de
 | `--term` `TERM` | The term (id or name) the class models, e.g. pallet. |
 | `--id` `ID` | Identifier (default: made from the name, e.g. PalletJack) |
 | `--definition` `DEFINITION` | What every member of the class is. |
-| `--subclass-of` `SUBCLASS_OF` | A broader class: id, name, prefix:name or IRI. Can be given more than once. |
+| `--subclass-of` `SUBCLASS_OF` | A superclass (a broader class): id, name, prefix:name or IRI. Can be given more than once. |
 | `--rule` `RULE` | What is true of every member, in Manchester syntax, e.g. 'hasDriver exactly 1 Person'. Can be given more than once. |
 | `--key` `KEY` | Properties whose values together identify a member, separated by commas, e.g. 'tracking number'. Can be given more than once. |
 | `--divided-into` `DIVIDED_INTO` | Kinds without overlap that make up the class, separated by commas, e.g. 'Road shipment, Rail shipment'. Can be given more than once. |
@@ -149,11 +149,11 @@ termloom add-property --module MODULE --label LABEL [--id ID] [--kind \
 | `--id` `ID` | Identifier (default: made from the name, e.g. hasDriver) |
 | `--kind` `KIND` | Default: datatype when the range is a datatype, else object. One of: `object`, `datatype`, `annotation`. |
 | `--definition` `DEFINITION` | What the property means. |
-| `--domain` `DOMAIN` | The class whose members have this property. Can be given more than once. |
-| `--range` `RANGE` | A class, or a datatype: text, number, whole number, yes/no, date, date and time, link, or xsd:...; with limits: 'whole number[&gt;= 0]', 'text[maxLength 8]'. |
-| `--subproperty-of` `SUBPROPERTY_OF` | A broader property. Can be given more than once. |
+| `--domain` `DOMAIN` | The class whose members have this property; given more than once, everything that has it is a member of each. Can be given more than once. |
+| `--range` `RANGE` | What it links to: a class; or the kind of value: text, number, whole number, yes/no, date, date and time, link, or xsd:...; with limits: 'whole number[&gt;= 0]', 'text[maxLength 8]'. |
+| `--subproperty-of` `SUBPROPERTY_OF` | A superproperty: whatever has this property also has that one. Can be given more than once. |
 | `--inverse-of` `INVERSE_OF` | The property in the other direction (object properties) |
-| `--characteristic` `CHARACTERISTIC` | Functional: at most one value; identifies: no two things have it to the same thing; transitive: passes along; symmetric: both ways; asymmetric: never both ways; irreflexive: never to itself; reflexive: always to itself. One of: `functional`, `identifies`, `transitive`, `symmetric`, `asymmetric`, `irreflexive`, `reflexive`. Can be given more than once. |
+| `--characteristic` `CHARACTERISTIC` | Functional: at most one value; identifies (inverse functional): no two things have it to the same thing; transitive: passes along; symmetric: both ways; asymmetric: never both ways; irreflexive: never to itself; reflexive: always to itself. One of: `functional`, `identifies`, `transitive`, `symmetric`, `asymmetric`, `irreflexive`, `reflexive`. Can be given more than once. |
 | `--same-as` `SAME_AS` | A property that means exactly the same. Can be given more than once. |
 | `--disjoint-with` `DISJOINT_WITH` | A property that never links the same two things. Can be given more than once. |
 | `--chain` `CHAIN` | Properties one after the other that imply this one, separated by commas, e.g. 'has parent, has parent' for has grandparent. Can be given more than once. |

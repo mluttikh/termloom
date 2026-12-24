@@ -15,6 +15,7 @@ import { NS, compareStrings } from "./turtle.js";
 import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
+import { TITLES } from "./fields.js";
 import { pathsTo } from "./tree.js";
 import { codesOf } from "./codes.js";
 import { iconSvg } from "./icons.js";
@@ -500,7 +501,9 @@ function summary(d) {
     if (d.sameAs.length) say("is", "It is the same as ", and(d.sameAs), ".");
     if (d.differentFrom.length) say("not", "It is not ", and(d.differentFrom).map((p) => (p === " and " ? " or " : p)), ".");
   } else {
-    const list = (xs) => xs.flatMap((x, i) => [i ? " or " : "", x]);
+    // Several domains or ranges mean "and": whatever has the property is a member of each (rdfs:domain).
+    const list = (xs) => (xs.length < 2 ? xs : [`${d.kind === "datatype" && xs === d.range ? "a value" : "anything"} that is ${xs.length === 2 ? "both " : ""}`,
+      ...xs.flatMap((x, i) => [i ? (i === xs.length - 1 ? " and " : ", ") : "", x])]);
     const on = d.domain.length ? list(d.domain) : ["anything"];
     const to = d.range.length ? list(d.range) : ["anything"];
     if (d.kind === "object") say("is", self, " links ", on, " to ", to, ".");
@@ -508,7 +511,12 @@ function summary(d) {
     else say("is", self, " is said of ", on, ".");
     if (d.superproperties.length) say("is", "It is a more specific kind of ", and(d.superproperties), ".");
     if (d.relationship) say("has", d.relationship.text.slice(0, -1), ` (${d.relationship.shape}).`);
-    if (d.characteristics.length) say("has", "It is ", d.characteristics.join(", "), ".");
+    if (d.same.length) say("is", "It means exactly the same as ", and(d.same), ".");
+    for (const c of Object.values(CHARACTERISTICS)) {
+      if (!d.characteristics.includes(c.label.toLowerCase())) continue;
+      if (d.relationship && [CHARACTERISTICS.functional, CHARACTERISTICS.inverseFunctional].includes(c)) continue; // said above, as how many
+      say("has", `It is ${c.label.toLowerCase()}: ${c.means[0].toLowerCase()}${c.means.slice(1)}.`);
+    }
     if (d.inverse.length) say("is", "The other direction is ", and(d.inverse), ".");
     for (const chain of d.chains) say("is", "It follows from ", chain.flatMap((k, i) => [i ? ", then " : "", { key: k }]), ".");
     if (d.disjointProperties.length) say("not", "Two things never have both it and ", and(d.disjointProperties).map((p) => (p === " and " ? " or " : p)), ".");
@@ -931,16 +939,16 @@ function individualHtml(d, out, { link, links, label }) {
 function propertyHtml(d, out, { link, links, parts }) {
   const dd = (title, html) => `<dt>${esc(title)}</dt><dd>${html}</dd>`;
   const rows = [
-    dd("Used on", d.domain.length ? d.domain.map(parts).join(", ") : "anything"),
-    dd("Value", d.range.length ? d.range.map(parts).join(", ") : "anything"),
-    d.superproperties.length ? dd("A kind of", links(d.superproperties)) : "",
-    d.subproperties.length ? dd("More specific", links(d.subproperties)) : "",
-    d.inverse.length ? dd("Other direction", links(d.inverse)) : "",
+    dd(TITLES.domain, d.domain.length ? d.domain.map(parts).join(" and ") : "anything"),
+    dd(TITLES.range, d.range.length ? d.range.map(parts).join(" and ") : "anything"),
+    d.superproperties.length ? dd(TITLES.superproperty, links(d.superproperties)) : "",
+    d.subproperties.length ? dd("Superproperty of", links(d.subproperties)) : "",
+    d.inverse.length ? dd(TITLES.inverse, links(d.inverse)) : "",
     d.relationship ? dd("How many", `${esc(d.relationship.shape[0].toUpperCase() + d.relationship.shape.slice(1))}: ${esc(d.relationship.short)}`) : "",
     d.characteristics.length ? dd("Characteristics", esc(d.characteristics.join(", "))) : "",
-    d.same.length ? dd("Same as", links(d.same)) : "",
-    d.disjointProperties.length ? dd("Never together with", links(d.disjointProperties)) : "",
-    ...d.chains.map((c, i) => `<dt>${i ? "" : "Follows from"}</dt><dd>${c.map(link).join(", then ")}</dd>`),
+    d.same.length ? dd("Equivalent to", links(d.same)) : "",
+    d.disjointProperties.length ? dd("Disjoint with", links(d.disjointProperties)) : "",
+    ...d.chains.map((c, i) => `<dt>${i ? "" : "Property chain"}</dt><dd>${c.map(link).join(", then ")}</dd>`),
   ];
   out.push(`<h2>Use</h2><dl class="facts">${rows.join("")}</dl>`);
 }

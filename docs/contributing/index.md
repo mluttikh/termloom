@@ -556,8 +556,13 @@ stewards and modellers, who know both. Four rules keep the words the same everyw
 | --- | --- | --- |
 | Calm | Say a state once, in its place; raise your voice only when something needs doing. | *Your files* in the top bar, not a banner on every page |
 | Plain for domain experts | Everyday words on the website, the Workspace and the term form; no in-house names. | *Not linked to other terms*, not *orphans* |
-| Precise where it matters | On the class and property forms, the standard word, explained in a sentence under it. | *Full definition (equivalent class)*, *Checks on data (SHACL)* |
+| Precise where it matters | On the class and property forms, the standard word, explained in a sentence under it. | *Domain*, *Range*, *Transitive*, *Full definition (equivalent class)* |
 | Honest about what is published | Say whether a change is saved, a draft, in review or published, and what happens next. | *Your files · 3 not committed* |
+
+The third rule comes from both groups. Someone who knows ontologies looks for *Domain* and doesn't find *Used for*; someone
+who doesn't learns the word from the sentence under it, and finds it again in Protégé, in the file and in every book. So
+the standard word is the label and the explanation stays visible, not behind a question mark. The page of a class and the
+sentence at the top of a property's page say the same in everyday words. ⌘K finds a field by either.
 
 Write labels in sentence case, headings that say what is below them, and messages that say what
 happened and what to do: *Could not save: the file was changed elsewhere. Reload and try again.*
@@ -582,6 +587,10 @@ buttons, headings, messages and the guides; `tests/test_words.py` fails when an 
 | Problems, by kind | Problems by rule |
 | Other facts (what a file says that a form has no field for) | Also in the file |
 | Keys (on a class's form) | Identity |
+| Domain, Range (on a property's form and page) | Used for, Used on, Links to, Kind of value, Value |
+| Subclass of, Subproperty of, Inverse of, Equivalent to, Disjoint with (on the forms of classes and properties) | Is a kind of, Other direction, Exactly the same as, Never overlaps with, Never together with |
+| Property chain, Disjoint union of, Key | Follows from, Is divided into, Identified by |
+| Functional, Inverse functional, Transitive, Symmetric, Asymmetric, Irreflexive, Reflexive | At most one value, Identifies, Passes along, Both ways, Never both ways, Never to itself, Always to itself |
 | Group of terms, group (`skos:Collection` only in technical details and steward docs) | Collection, Array, Term set |
 
 ## Releasing termloom

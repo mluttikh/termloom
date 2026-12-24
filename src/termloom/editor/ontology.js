@@ -59,20 +59,21 @@ export function fits(value, datatype) {
   return !p || new RegExp(`^(?:${p})$`).test(value);
 }
 
-// Property characteristics the property form has a checkbox for (OWL types), with which kinds allow them.
+// Property characteristics the property form has a checkbox for (OWL types), with which kinds allow them: the
+// standard name, what it means (also on the property's page), and an example for the form.
 export const CHARACTERISTICS = {
-  functional: { type: FUNCTIONAL, kinds: ["object", "datatype"], label: "At most one value", hint: "A thing has it once, or not at all." },
-  inverseFunctional: { type: OWL("InverseFunctionalProperty"), kinds: ["object"], label: "Identifies", hint: "No two things have it to the same thing, like a tracking number's parcel." },
-  transitive: { type: OWL("TransitiveProperty"), kinds: ["object"], label: "Passes along", hint: "If A has it to B, and B to C, then A has it to C, like \"part of\"." },
-  symmetric: { type: OWL("SymmetricProperty"), kinds: ["object"], label: "Both ways", hint: "If A has it to B, B has it to A, like \"next to\"." },
-  asymmetric: { type: OWL("AsymmetricProperty"), kinds: ["object"], label: "Never both ways", hint: "If A has it to B, B never has it to A, like \"inside\"." },
-  irreflexive: { type: OWL("IrreflexiveProperty"), kinds: ["object"], label: "Never to itself", hint: "Nothing has it to itself, like \"parent of\"." },
-  reflexive: { type: OWL("ReflexiveProperty"), kinds: ["object"], label: "Always to itself", hint: "Everything has it to itself, like \"knows of\". Rarely right: it holds for every thing there is." },
+  functional: { type: FUNCTIONAL, kinds: ["object", "datatype"], label: "Functional", means: "A thing has it once, or not at all" },
+  inverseFunctional: { type: OWL("InverseFunctionalProperty"), kinds: ["object"], label: "Inverse functional", means: "No two things have it to the same thing", example: ", like a tracking number's parcel" },
+  transitive: { type: OWL("TransitiveProperty"), kinds: ["object"], label: "Transitive", means: "If A has it to B, and B to C, then A has it to C", example: ", like \"part of\"" },
+  symmetric: { type: OWL("SymmetricProperty"), kinds: ["object"], label: "Symmetric", means: "If A has it to B, B has it to A", example: ", like \"next to\"" },
+  asymmetric: { type: OWL("AsymmetricProperty"), kinds: ["object"], label: "Asymmetric", means: "If A has it to B, B never has it to A", example: ", like \"inside\"" },
+  irreflexive: { type: OWL("IrreflexiveProperty"), kinds: ["object"], label: "Irreflexive", means: "Nothing has it to itself", example: ", like \"parent of\"" },
+  reflexive: { type: OWL("ReflexiveProperty"), kinds: ["object"], label: "Reflexive", means: "Everything has it to itself", example: ", like \"knows of\". Rarely right: it holds for every thing there is" },
 };
 
 // How statements the forms have no field for are named, when they are listed as "kept as written".
 const PREDICATE_WORDS = {
-  [RDF_TYPE]: "is a", [OWL("equivalentProperty")]: "same as", [OWL("propertyDisjointWith")]: "never together with", [OWL("propertyChainAxiom")]: "follows from",
+  [RDF_TYPE]: "is a", [OWL("equivalentProperty")]: "equivalent to", [OWL("propertyDisjointWith")]: "disjoint with", [OWL("propertyChainAxiom")]: "property chain",
 };
 const predicateWords = (p) => PREDICATE_WORDS[p] || (fieldOf(p) && labelOf(fieldOf(p)).toLowerCase());
 // Statements of an individual that its form's own fields make: everything else (but blank nodes) is a value.
@@ -771,18 +772,20 @@ export class Ontology {
       for (const [k, d] of (form.defined || []).entries()) if (d === self) err(`defined-${k}`, "A class is always the same as itself; remove this definition.");
     } else {
       for (const v of form.domain) if (unknown(v)) err("domain", `Unknown class: ${v}`);
-      if (form.range && form.kind === "object" && this.isDatatype(form.range)) err("range", "A relationship links things: choose a class as its value, or make it a value property.");
-      if (form.range && form.kind === "datatype" && !this.isDatatype(form.range)) err("range", "A value property holds a value: choose a kind of value, or make it a relationship.");
-      if (form.inverse && form.kind !== "object") err("inverse", "Only relationships have another direction.");
+      const several = severalClasses(classIndex(this.g), form.domain, (v) => this.name(v));
+      if (several) warn("domain", `${several.domain} ${several.fix}`);
+      if (form.range && form.kind === "object" && this.isDatatype(form.range)) err("range", "The range of a relationship is a class: choose one, or make it a value property.");
+      if (form.range && form.kind === "datatype" && !this.isDatatype(form.range)) err("range", "The range of a value property is a datatype, such as text or a date: choose one, or make it a relationship.");
+      if (form.inverse && form.kind !== "object") err("inverse", "Only relationships have an inverse.");
       const limits = form.kind === "datatype" ? form.rangeLimits || [] : [];
-      if (limits.length && !form.range) err("range", "Choose a kind of value for the limits.");
+      if (limits.length && !form.range) err("range", "Choose a range for the limits.");
       else if (limits.some((f) => !f.v || f.v.v === "")) err("range", "Give a value for each limit, or remove it.");
       else if (limits.length) { const bad = this.facetProblem(form.range, limits); if (bad) err("range", bad); }
-      if (form.superproperties.includes(self)) err("superproperties", "A property can't be a kind of itself.");
+      if (form.superproperties.includes(self)) err("superproperties", "A property can't be a subproperty of itself.");
       const same = form.sameProperties || [], apart = form.disjointProperties || [];
-      if (same.includes(self)) err("sameProperties", "A property is always the same as itself.");
-      if (apart.includes(self)) err("disjointProperties", "A property can't be never together with itself.");
-      for (const p of same.filter((x) => apart.includes(x))) err("disjointProperties", `${this.name(p)} can't be both the same as this property and never together with it.`);
+      if (same.includes(self)) err("sameProperties", "A property is always equivalent to itself.");
+      if (apart.includes(self)) err("disjointProperties", "A property can't be disjoint with itself.");
+      for (const p of same.filter((x) => apart.includes(x))) err("disjointProperties", `${this.name(p)} can't be both equivalent to this property and disjoint with it.`);
       for (const p of [...same, ...apart]) {
         const k = this.items.get(p)?.kind;
         if (k && ["object", "datatype"].includes(k) && ["object", "datatype"].includes(form.kind) && k !== form.kind) {
@@ -794,10 +797,10 @@ export class Ontology {
         for (const p of chain) if (this.items.get(p)?.kind === "datatype") err(`chain-${k}`, `${this.name(p)} holds a value, so a chain can't go on from it.`);
       }
       const c = form.characteristics || {};
-      if (c.reflexive && c.irreflexive) err("characteristics", "A property can't be both always and never to itself.");
-      if (c.reflexive && c.asymmetric) err("characteristics", "A property that is always to itself can't be never both ways: everything has it to itself both ways.");
+      if (c.reflexive && c.irreflexive) err("characteristics", "A property can't be both reflexive and irreflexive: everything, and nothing, would have it to itself.");
+      if (c.reflexive && c.asymmetric) err("characteristics", "A property can't be both reflexive and asymmetric: everything has it to itself, so both ways.");
       if ((form.chains || []).some((ch) => ch.length > 1) && (c.functional || c.inverseFunctional || c.asymmetric || c.irreflexive)) {
-        err("chains", "OWL reasoners can't use a property that follows from a chain and has at most one value, identifies, is never both ways or never to itself.");
+        err("chains", "OWL reasoners can't use a property that has a chain and is functional, inverse functional, asymmetric or irreflexive.");
       }
     }
     if (form.status === "deprecated" && !form.replacedBy) warn("replacedBy", `Say which ${what} replaces this one, if any.`);
@@ -1002,6 +1005,29 @@ export function classIndex(g) {
     };
     return { up, neverOverlap, apart, parents, disjoint };
   });
+}
+
+/** "both A and B", "all of A, B and C": what is true of one thing. */
+export const allOf = (names) => (names.length === 2 ? `both ${names[0]} and ${names[1]}` : `all of ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/**
+ * Several domains (or ranges) of one property, in words: {domain, range, fix}, or null when there is one. People fill
+ * in two and mean "either", as schema.org's domainIncludes does; RDF means "both": whatever has the property is a
+ * member of each. A class that another in the list is a kind of says nothing more, so it doesn't count.
+ * `k`: classIndex(g).
+ */
+export function severalClasses(k, classes, name) {
+  const list = [...new Set(classes)].filter(Boolean);
+  const own = list.filter((c) => !list.some((x) => x !== c && k.up(x).includes(c) && (!k.up(c).includes(x) || x < c)));
+  if (own.length < 2) return null;
+  const words = allOf(own.map(name));
+  const never = own.some((a, i) => own.slice(i + 1).some((b) => k.neverOverlap(a, b)));
+  const shared = k.up(own[0]).find((c) => c !== OWL("Thing") && own.slice(1).every((x) => k.up(x).includes(c)));
+  return {
+    domain: never ? `Nothing can have this property: it would be ${words}, which never overlap.` : `Everything that has this property then counts as ${words}.`,
+    range: never ? `This property can link to nothing: it would be ${words}, which never overlap.` : `Everything this property links to then counts as ${words}.`,
+    fix: `If you mean either of them, choose ${shared ? `one class that covers them, such as ${name(shared)}` : "or make one class that covers them"}.`,
+  };
 }
 
 /** Why literal `o` isn't a value of datatype `rng` ("" if it is), as value_problem in ontology.py. */

@@ -359,24 +359,23 @@ the key of a row of `mart.dim_carrier`. Bound to a relationship (`is: acmeo:hasC
 which relationship a join stands for, and it says how many: a shipment's row has one carrier key, so
 each shipment has at most one carrier. The data is many-to-one.
 
-termloom compares that with what the ontology says about the relationship: whether it is *At most one
-value* (`owl:FunctionalProperty`) or *Identifies*, what its other direction says, and the rules of the
+termloom compares that with what the ontology says about the relationship: whether it is functional
+(`owl:FunctionalProperty`) or inverse functional, what its inverse says, and the rules of the
 class on each side and of their broader classes, such as Shipment's "has shipper: exactly 1 Shipper".
 When the ontology lets a shipment have any number of carriers, `data-cardinality` says so:
 
 ```text
 INFO  has carrier (acmeo:hasCarrier): logistics-mart 1.0.0 keeps at most one Carrier for each Shipment,
       in mart.fct_shipment.carrier_key → mart.dim_carrier, but the ontology lets a Shipment have any
-      number. If a Shipment never has more than one, make it "At most one value" and give Shipment the
-      rule "has carrier: exactly 1 Carrier"; if it can, the data keeps only one of them: tell the data team.
+      number. If a Shipment never has more than one, make it functional (under How many: at most one)
+      and give Shipment the rule "has carrier: exactly 1 Carrier"; if it can, the data keeps only one of them: tell the data team.
 ```
 
 Either answer is fine, as long as it is said: a shipment that really has one carrier makes the
 relationship many-to-one, and agents and the website then say so; a shipment that can have several
 is a question for the data team. `data-relationship` is a warning: the rows of the two tables are of
-classes the relationship isn't used for, or doesn't link to (a class and its broader or narrower
-classes fit), or they fit the other way round, and the column should be bound to the property of the
-other direction. A foreign key bound to nothing, or to a value property (a date key), isn't checked.
+other classes than its domain and range (a class and its broader or narrower
+classes fit), or they fit the other way round, and the column should be bound to its inverse. A foreign key bound to nothing, or to a value property (a date key), isn't checked.
 
 The checks run in the editor too, on the Workspace, and the relationship's form shows the foreign
 keys bound to it under *How many*.

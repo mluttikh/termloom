@@ -21,6 +21,7 @@ import { slugify } from "./model.js";
 import { moduleHead } from "./modulehead.js";
 import { go, itemHref, pageCtx, pageHash, readLink, renderTree } from "./nav.js";
 import { CHARACTERISTICS, classId, classIndex, KIND_NAMES, propertyId } from "./ontology.js";
+import { PAGE_KINDS } from "./page.js";
 import { addHelp, breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
 import { remember, slowWay } from "./prefs.js";
 import { changesNow, nothingToSave, refreshChanges, removedOf, saveButtons, savedAt, savedNote, saveFirst, saveStatus,
@@ -214,7 +215,7 @@ export function renderItemForm() {
   const sections = [];
   sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
     isClass || isIndividual ? null : field("Kind", "", h("select", { disabled: ro || !form.isNew, name: "kind", onchange: (e) => { form.kind = e.target.value; form.typeIri = NS.owl + (form.kind === "object" ? "ObjectProperty" : "DatatypeProperty"); form.range = ""; markDirty(); renderItemForm(); } },
-      ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${KIND_NAMES[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
+      ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${PAGE_KINDS[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
     field(TITLES.name, isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
     field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", text("definitions", lang, { long: true }), "definition"),
     isClass && !ro ? assistBox() : null,
@@ -282,18 +283,19 @@ export function renderItemForm() {
       : picker(form, "range", { single: true, ro, source: SOURCES.class });
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "How it is used"),
       moduleField,
-      field(TITLES.domain, "The classes this property describes. Anything that has it is then a member of these.", picker(form, "domain", { ro, source: SOURCES.class }), "domain"),
-      field(form.kind === "datatype" ? "Kind of value" : "Links to", form.kind === "datatype" ? "" : "The class of the things it links to.", rangeControl, "range"),
+      field(TITLES.domain, "The class that has this property, such as Shipment for \"has carrier\". Anything that has it counts as a member.", picker(form, "domain", { ro, source: SOURCES.class }), "domain"),
+      field(TITLES.range, form.kind === "datatype" ? "The kind of value it holds: text, a number, a date."
+        : "The class it links to, such as Carrier for \"has carrier\". Anything it links to counts as a member.", rangeControl, "range"),
       form.kind === "datatype" ? limitsBox : null,
       form.kind === "object" ? howManyField(form, ro) : null,
       h("fieldset", { class: "ed-checks", dataset: { field: "characteristics" } }, h("legend", {}, "Characteristics"),
         Object.entries(CHARACTERISTICS).filter(([k, c]) => c.kinds.includes(form.kind) && !(form.kind === "object" && HOW_MANY.includes(k))).map(([k, c]) => h("label", { class: "ed-check" },
           h("input", { type: "checkbox", checked: !!form.characteristics[k], disabled: ro, onchange: (e) => { form.characteristics[k] = e.target.checked; markDirty(); } }),
-          h("span", {}, h("strong", {}, c.label), " ", h("span", { class: "ed-hint" }, c.hint))))),
+          h("span", {}, h("strong", {}, c.label), " ", h("span", { class: "ed-hint" }, `${c.means}${c.example || ""}.`))))),
       field(TITLES.superproperty, "Broader properties: whatever has this property also has these.", picker(form, "superproperties", { ro, source: SOURCES.property }), "superproperties"),
       form.kind === "object" ? field(TITLES.inverse, "The property that says the same, the other way round: \"carries\" for \"carried by\".", picker(form, "inverse", { single: true, ro, source: SOURCES.property }), "inverse") : null,
-      field("Same as", "Properties that mean exactly the same, for example in another ontology: whatever has one has the other.", picker(form, "sameProperties", { ro, source: SOURCES.property }), "sameProperties"),
-      field("Never together with", "Properties that never link the same two things: \"parent of\" and \"married to\".", picker(form, "disjointProperties", { ro, source: SOURCES.property }), "disjointProperties"),
+      field("Equivalent to", "Properties that mean exactly the same, for example in another ontology: whatever has one has the other.", picker(form, "sameProperties", { ro, source: SOURCES.property }), "sameProperties"),
+      field("Disjoint with", "Properties that never link the same two things: \"parent of\" and \"married to\".", picker(form, "disjointProperties", { ro, source: SOURCES.property }), "disjointProperties"),
       form.kind === "object" ? chainsField(form) : null));
   }
   sections.push(usedBySection(form));
@@ -413,7 +415,7 @@ function disjointGroups(v) {
       if (members.includes(v)) groups.push(members.filter((c) => c !== v));
     }
   }
-  return groups.length ? h("p", { class: "ed-hint" }, "Also never overlaps, in a group of classes written in the module's _ontology.ttl: ",
+  return groups.length ? h("p", { class: "ed-hint" }, "Also disjoint, in a group of classes written in the module's _ontology.ttl: ",
     groups.map((g, i) => [i ? "; " : "", g.map((c, j) => [j ? ", " : "", itemHref(c) ? h("a", { href: itemHref(c) }, O.name(c)) : O.name(c)])])) : null;
 }
 
@@ -438,27 +440,27 @@ function listsField(form, key, { label, hint, source, repeat = false, what, add,
     editor.readOnly ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form[key].push([]); draw(); markDirty(); } }, add));
 }
 
-/** "Follows from": property chains. "has vehicle, then has driver" for "has driver of shipment" says: if a
+/** Property chains (owl:propertyChainAxiom). "has vehicle, then has driver" for "has driver of shipment" says: if a
  * shipment has a vehicle, and that vehicle has a driver, the shipment has that driver too. */
 function chainsField(form) {
   const name = (form.labels[S.defaultLanguage] || "").trim() || "this property";
   const L = (i) => String.fromCharCode(65 + i);
-  return listsField(form, "chains", { label: "Follows from", what: "chain", add: "+ Add a chain", source: SOURCES.property, repeat: true,
+  return listsField(form, "chains", { label: "Property chain", what: "chain", add: "+ Add a chain", source: SOURCES.property, repeat: true,
     hint: "Properties one after the other that imply this one: \"has vehicle\", then \"has driver\" gives a shipment's driver.",
     say: (chain) => (chain.length < 2 ? "Choose two or more properties, in order."
       : `Means: if A ${chain.map((p, i) => `${i ? `, and ${L(i)} ` : ""}${O.name(p)} ${L(i + 1)}`).join("")}, then A ${name} ${L(chain.length)}.`) });
 }
 
-/** "Identified by": keys (owl:hasKey). */
+/** Keys (owl:hasKey). */
 function keysField(form, name) {
-  return listsField(form, "keys", { label: "Identified by", what: "key", add: "+ Add a key", source: SOURCES.property,
+  return listsField(form, "keys", { label: TITLES.key, what: "key", add: "+ Add a key", source: SOURCES.property,
     hint: "Properties whose values together identify a member: two members with the same values are the same thing.",
     say: (key) => (!key.length ? "Choose one or more properties." : `Means: no two different ${name || "members"}s have the same ${key.map((p) => O.name(p)).join(" and ")}.`) });
 }
 
-/** "Is divided into": a disjoint union (owl:disjointUnionOf). */
+/** A disjoint union (owl:disjointUnionOf). */
 function divisionsField(form, name) {
-  return listsField(form, "divisions", { label: "Is divided into", what: "division", add: "+ Divide into kinds", source: SOURCES.class,
+  return listsField(form, "divisions", { label: "Disjoint union of", what: "division", add: "+ Divide into kinds", source: SOURCES.class,
     hint: "Kinds that together make up this class, without overlap: every member is exactly one of them.",
     say: (parts) => (parts.length < 2 ? "Choose two or more classes."
       : `Means: every ${name || "member"} is exactly one of ${parts.map((c) => O.name(c)).join(", ")}; each of them is a kind of ${name || "this class"}.`) });

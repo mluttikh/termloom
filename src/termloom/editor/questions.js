@@ -124,7 +124,7 @@ function fits(g, ix, p, x) {
   const ux = up(x);
   if (domains.some((d) => ux.has(d) || up(d).has(x))) return [];
   const name = (v) => ix.label.get(v) || v.split(/[/#]/).pop();
-  return [`${cap(name(p))} is for ${domains.map(name).join(" or ")}, not ${name(x)}: nothing says ${an(name(x))} has it.`];
+  return [`${cap(name(p))} is for ${domains.map(name).join(" and ")}, not ${name(x)}: nothing says ${an(name(x))} has it.`];
 }
 const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
 

@@ -56,6 +56,29 @@ refused before anything is written, such as a datatype property whose range is a
 termloom add-property --module beans --label "origin" --kind datatype --range "Growing region"
 ```
 
+### Domain and range
+
+The **domain** (`rdfs:domain`) is the class that has the property, and the **range** (`rdfs:range`) is what it links to: a
+class, or for a value the kind of value. *Has carrier* has the domain *Shipment* and the range *Carrier*.
+
+They aren't a filter that refuses data; they are statements to conclude from. If something has a carrier, it counts as a
+shipment, and whatever is its carrier counts as a carrier. So choose the class that is true for everything with the property.
+
+**Two domains mean *and*, not *or*.** With the domains *Shipment* and *Shipping unit*, everything that has the property
+counts as both. For a property that either can have, choose one class that covers them, such as a broader class of the two. The
+form warns about this, and so does `termloom validate` (rule `several-domains`). If you do mean both, leave it: it is only a
+warning.
+
+| On the form | In the file | Means |
+|---|---|---|
+| Domain | `rdfs:domain` | The class that has the property. |
+| Range | `rdfs:range` | What it links to, or the kind of value. |
+| Subproperty of | `rdfs:subPropertyOf` | Whatever has this property also has that one. |
+| Inverse of | `owl:inverseOf` | The same, the other way round: *carries* and *carried by*. |
+| Equivalent to | `owl:equivalentProperty` | Whatever has one has the other. |
+| Disjoint with | `owl:propertyDisjointWith` | The two never link the same two things. |
+| Property chain | `owl:propertyChainAxiom` | Properties one after the other that imply this one. |
+
 ### Limits on a value
 
 A value property can say which values fit, with limits in brackets after the kind of value:
@@ -68,7 +91,7 @@ termloom add-property --module beans --label "altitude" --domain "Coffee bean" \
 
 The limits are `>=` (at least), `>` (more than), `<=` (at most), `<` (less than), and for text
 `length`, `minLength`, `maxLength` (a number of characters) and `pattern` (a regular expression):
-`text[maxLength 8, pattern "^[A-Z]"]`. In the editor, the limits are rows under *Kind of value*.
+`text[maxLength 8, pattern "^[A-Z]"]`. In the editor, the limits are rows under *Range*.
 The reasoner uses them: a rule that needs an altitude of 4000 contradicts this range. Limits on
 dates (`xsd:date[>= "2020-01-01"]`) are kept, but `termloom reason` leaves them out, because OWL
 reasoners don't handle dates.
@@ -81,17 +104,17 @@ handle.
 
 | `--characteristic` | In the editor | Means |
 |---|---|---|
-| `functional` | At most one value | A thing has it once, or not at all (also for values). |
-| `identifies` | Identifies | No two things have it to the same thing. |
-| `transitive` | Passes along | If A has it to B, and B to C, then A has it to C: *part of*. |
-| `symmetric` | Both ways | If A has it to B, B has it to A: *next to*. |
-| `asymmetric` | Never both ways | If A has it to B, B never has it to A: *inside*. |
-| `irreflexive` | Never to itself | Nothing has it to itself: *parent of*. |
-| `reflexive` | Always to itself | Everything has it to itself. Rarely right. |
+| `functional` | Functional | A thing has it once, or not at all (also for values). |
+| `identifies` | Inverse functional | No two things have it to the same thing. |
+| `transitive` | Transitive | If A has it to B, and B to C, then A has it to C: *part of*. |
+| `symmetric` | Symmetric | If A has it to B, B has it to A: *next to*. |
+| `asymmetric` | Asymmetric | If A has it to B, B never has it to A: *inside*. |
+| `irreflexive` | Irreflexive | Nothing has it to itself: *parent of*. |
+| `reflexive` | Reflexive | Everything has it to itself. Rarely right. |
 
 On a relationship's form, the editor asks the first two as **How many**, one question for each side:
-*How many Carriers can one Shipment have through it?* (*At most one* is `functional`) and *How many
-Shipments can have it to one Carrier?* (*At most one* is `identifies`). Under it, and on the
+*How many Carriers can one Shipment have through it?* (*At most one* makes it functional) and *How many
+Shipments can have it to one Carrier?* (*At most one* makes it inverse functional, `identifies` on the command line). Under it, and on the
 relationship's page, the whole is said in words, with what the rules of the classes on each side add
 ("exactly 1") and what the other direction says:
 
@@ -194,7 +217,7 @@ termloom validate
 ```
 
 Separate several properties of one key, or the kinds, with commas; repeat the option for a second
-key. In the editor they are **Identified by** and **Is divided into** on the class's form. Groups
+key. In the editor they are **Key** and **Disjoint union of** on the class's form. Groups
 of classes that never overlap written as `owl:AllDisjointClasses` in a module's `_ontology.ttl` are
 shown on each class's form; change them in the file.
 

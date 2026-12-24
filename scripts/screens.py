@@ -142,7 +142,7 @@ CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{t
               "data/logistics-mart.html", "data/logistics-mart/mart.fct_shipment.html", "progress.html", "reviews.html", "map.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
                 "#term={term}&read", "#term={broad}&read", "#map={module}", "#articles={module}", "#articletodo", "#settings",
-                "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
+                "#newproperty={module}", "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
 
 CALLOUTS_JS = """(items) => {
   document.querySelectorAll('.tl-callout').forEach((e) => e.remove());
@@ -589,6 +589,21 @@ def copy_file(page) -> list[str]:
     return problems + page.evaluate(OVERFLOW_JS)
 
 
+def find_field(page) -> list[str]:
+    """On a property's form, ⌘K finds Domain and Range by the standard name and by everyday words, and goes there."""
+    problems = []
+    for typed, name in [("domain", "domain"), ("used for", "domain"), ("range", "range"), ("links to", "range")]:
+        page.keyboard.press("ControlOrMeta+k")
+        page.fill("dialog[open] input", typed)
+        option = f"dialog[open] :text('Change the {name}')"
+        page.wait_for_selector(option, timeout=3000)
+        page.click(option)
+        page.wait_for_timeout(100)
+        if not page.evaluate(f"() => !!document.activeElement.closest('[data-field={name}]')"):
+            problems.append(f"⌘K, {typed}: the field {name} isn't open for typing")
+    return problems
+
+
 def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str = "light", broad: str = "") -> list[str]:
     """What overflows on the check's pages, and text too faint to read, in a window `width` wide (below 600:
     the website only, as on a phone; the editor is made for bigger screens), in the light or dark theme. `broad`: a
@@ -647,6 +662,8 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
                 problems.append(f"{at}: not in view: {p}")
         if (where, path) in [("editor", f"#term={term}&edit"), ("site", f"c/{term}.html")]:
             problems += [f"{at}: {p}" for p in copy_file(page)]
+        if path.startswith("#newproperty="):
+            problems += [f"{at}: {p}" for p in find_field(page)]
     page.close()
     return problems
 

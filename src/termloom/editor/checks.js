@@ -7,7 +7,7 @@
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
 import { FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
-import { classIndex, unsatisfiable, valueProblem } from "./ontology.js";
+import { classIndex, severalClasses, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
 import { Reasoner } from "./el.js";
 import { reviewCards } from "./reviewcards.js";
@@ -283,7 +283,7 @@ function moduleChecks(P, f, m, questions, cards = []) {
       questions.length ? `${questions.length} in questions/${m.id}.yaml` : `add questions/${m.id}.yaml`),
     check("ontology", "The ontology has classes", classes.length > 0, `${classes.length} classes`),
     every("ontology", "Every class has a definition", classes.filter((c) => !(f.text(c, SKOS("definition")) || f.text(c, RDFS("comment")))), classes, "classes"),
-    none("ontology", "Every property says what it is used for and what its value is", f.propertiesWithoutDomainOrRange(m)),
+    none("ontology", "Every property has a domain and a range", f.propertiesWithoutDomainOrRange(m)),
     none("ontology", "No class that can never have members", never),
     ...(cards.length ? [check("ontology", "Every test card holds", cards.every((r) => r.outcome === "holds"),
       `${cards.filter((r) => r.outcome === "holds").length} of ${cards.length} hold`, cards.filter((r) => r.outcome !== "holds").slice(0, 5).map((r) => r.text))] : []),
@@ -678,20 +678,20 @@ function owlChecks(P, add) {
     }
   }
   // Characteristics and links of a property that contradict each other, or that OWL 2 reasoners can't use.
-  const simple = [[OWL("FunctionalProperty"), "has at most one value"], [OWL("InverseFunctionalProperty"), "identifies"],
-    [OWL("AsymmetricProperty"), "is never both ways"], [OWL("IrreflexiveProperty"), "is never to itself"]];
+  const simple = [[OWL("FunctionalProperty"), "functional"], [OWL("InverseFunctionalProperty"), "inverse functional"],
+    [OWL("AsymmetricProperty"), "asymmetric"], [OWL("IrreflexiveProperty"), "irreflexive"]];
   for (const s of P.properties()) {
     const types = new Set(g.objects(s, RDF_TYPE).map((o) => o.v));
-    if (types.has(OWL("ReflexiveProperty")) && types.has(OWL("IrreflexiveProperty"))) add(ERROR, "property-axioms", s, "is both always and never to itself (reflexive and irreflexive).");
-    if (types.has(OWL("ReflexiveProperty")) && types.has(OWL("AsymmetricProperty"))) add(ERROR, "property-axioms", s, "is always to itself and never both ways: everything has it to itself both ways.");
+    if (types.has(OWL("ReflexiveProperty")) && types.has(OWL("IrreflexiveProperty"))) add(ERROR, "property-axioms", s, "is both reflexive and irreflexive: everything, and nothing, would have it to itself.");
+    if (types.has(OWL("ReflexiveProperty")) && types.has(OWL("AsymmetricProperty"))) add(ERROR, "property-axioms", s, "is both reflexive and asymmetric: everything has it to itself, so both ways.");
     const apart = new Set(g.objects(s, OWL("propertyDisjointWith")).map((o) => o.v));
     for (const o of sortedStrings(new Set(g.objects(s, OWL("equivalentProperty")).map((o) => o.v).filter((v) => apart.has(v))))) {
-      add(ERROR, "property-axioms", s, `is both the same as ${P.curie(iri(o))} and never together with it.`);
+      add(ERROR, "property-axioms", s, `is both equivalent to ${P.curie(iri(o))} and disjoint with it.`);
     }
-    if (apart.has(s.v)) add(ERROR, "property-axioms", s, "is never together with itself.");
+    if (apart.has(s.v)) add(ERROR, "property-axioms", s, "is disjoint with itself.");
     if (g.objects(s, OWL("propertyChainAxiom")).length && simple.some(([t]) => types.has(t))) {
       const said = simple.filter(([t]) => types.has(t)).map(([, w]) => w).join(" and ");
-      add(ERROR, "property-axioms", s, `follows from a chain and ${said}, which OWL reasoners can't handle together. Remove the chain or the characteristic.`);
+      add(ERROR, "property-axioms", s, `has a chain and is ${said}, which OWL reasoners can't handle together. Remove the chain or the characteristic.`);
     }
   }
   // A property's range must fit its kind.
@@ -704,6 +704,15 @@ function owlChecks(P, add) {
       } else if (kind === "datatype" && (ownClasses.has(r.v) || P.isClass(r))) {
         add(ERROR, "range-kind", s, `holds a value (a datatype property), but its range ${P.label(r)} is a class. Make it an object property, or choose a datatype.`);
       }
+    }
+  }
+  // Several domains or ranges mean "and"; people often mean "or".
+  const index = classIndex(g);
+  for (const s of P.properties()) {
+    for (const [p, what] of [["domain", "domains"], ["range", "ranges"]]) {
+      const classes = g.objects(s, RDFS(p)).filter((o) => isIri(o) && !o.v.startsWith(NS.xsd)).map((o) => o.v);
+      const several = classes.length > 1 && severalClasses(index, sortedStrings(new Set(classes)), (v) => P.label(iri(v)));
+      if (several) add(WARNING, "several-domains", s, `has several ${what}. ${several[p]} ${several.fix}`);
     }
   }
   // Loops in the class hierarchy.
@@ -932,7 +941,7 @@ export class Facts {
     const out = [];
     for (const s of this.properties.get(m.id)) {
       if (this.P.isA(s, OWL("AnnotationProperty"))) continue;
-      const missing = [["used for (domain)", RDFS("domain")], ["value (range)", RDFS("range")]].filter(([, p]) => !this.P.data.value(s, p)).map(([w]) => w);
+      const missing = [["domain", RDFS("domain")], ["range", RDFS("range")]].filter(([, p]) => !this.P.data.value(s, p)).map(([w]) => w);
       if (missing.length) out.push([s, missing]);
     }
     return out;
@@ -955,7 +964,7 @@ function stageChecks(P, add) {
       for (const [c, langs] of f.untranslated(m)) add(WARNING, "missing-translation", c, `has no name or definition in ${langs.join(", ")}.`);
     }
     if (P.atLeast(m, "ontology")) {
-      for (const [s, missing] of f.propertiesWithoutDomainOrRange(m)) add(WARNING, "property-domain-range", s, `doesn't say its ${missing.join(" or ")}.`);
+      for (const [s, missing] of f.propertiesWithoutDomainOrRange(m)) add(WARNING, "property-domain-range", s, `has no ${missing.join(" and no ")}.`);
     }
   }
 }

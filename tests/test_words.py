@@ -14,6 +14,7 @@ OLD = [
     r'label\("Also called"', r">Also called<", r"<th>Synonyms</th>",
     r"On their own", r"[Nn]ot ready for AI", r"Problems by rule", r"Also in the file", r'"Identity"',
     r">Collections?<", r">Term sets?<",
+    r'"Used for"', r'"Used on"', r">Used on<", r'"Links to"', r"Never together with", r"Follows from", r"Passes along",
 ]
 
 

@@ -62,7 +62,7 @@ def options_add_class(sub) -> None:
     s.add_argument("--term", help="the term (id or name) the class models, e.g. pallet")
     s.add_argument("--id", help="identifier (default: made from the name, e.g. PalletJack)")
     s.add_argument("--definition", help="what every member of the class is")
-    s.add_argument("--subclass-of", action="append", help="a broader class: id, name, prefix:name or IRI")
+    s.add_argument("--subclass-of", action="append", help="a superclass (a broader class): id, name, prefix:name or IRI")
     s.add_argument("--rule", action="append", help="what is true of every member, in Manchester syntax, "
                    "e.g. 'hasDriver exactly 1 Person'")
     s.add_argument("--key", action="append", help="properties whose values together identify a member, "
@@ -98,15 +98,17 @@ def options_add_property(sub) -> None:
     s.add_argument("--kind", choices=["object", "datatype", "annotation"],
                    help="default: datatype when the range is a datatype, else object")
     s.add_argument("--definition", help="what the property means")
-    s.add_argument("--domain", action="append", help="the class whose members have this property")
-    s.add_argument("--range", help="a class, or a datatype: text, number, whole number, yes/no, date, "
+    s.add_argument("--domain", action="append", help="the class whose members have this property; "
+                   "given more than once, everything that has it is a member of each")
+    s.add_argument("--range", help="what it links to: a class; or the kind of value: text, number, whole number, yes/no, date, "
                                    "date and time, link, or xsd:...; with limits: 'whole number[>= 0]', "
                                    "'text[maxLength 8]'")
-    s.add_argument("--subproperty-of", action="append", help="a broader property")
+    s.add_argument("--subproperty-of", action="append", help="a superproperty: whatever has this property also has that one")
     s.add_argument("--inverse-of", help="the property in the other direction (object properties)")
     s.add_argument("--characteristic", action="append", choices=["functional", "identifies", "transitive", "symmetric",
                                                                   "asymmetric", "irreflexive", "reflexive"],
-                   help="functional: at most one value; identifies: no two things have it to the same thing; "
+                   help="functional: at most one value; identifies (inverse functional): no two things have it to the same "
+                        "thing; "
                         "transitive: passes along; symmetric: both ways; asymmetric: never both ways; "
                         "irreflexive: never to itself; reflexive: always to itself")
     s.add_argument("--same-as", action="append", help="a property that means exactly the same")
