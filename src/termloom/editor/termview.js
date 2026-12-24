@@ -54,7 +54,7 @@ export function openNew(moduleId, broader, start = {}) {
   const form = V.newForm(moduleId, broader);
   if (start.name) form.labels[S.defaultLanguage] = start.name; // from a request from data, say
   if (start.definition) form.definitions[S.defaultLanguage] = start.definition;
-  setState({ editor: { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: start.name ? slugify(start.name) : "", idTouched: false, dirty: !!start.name, readOnly: !canWrite, answers: requestNamed(start.answers, start.definition), ...FORM } });
+  setState({ editor: { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: start.name ? slugify(start.name) : "", idTouched: false, dirty: !!start.name && canWrite, readOnly: !canWrite, answers: requestNamed(start.answers, start.definition), ...FORM } });
   renderForm();
 }
 

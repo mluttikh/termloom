@@ -53,6 +53,16 @@
           "type": "string",
           "description": "Its website for people, ending in /. The page of a table or column starts there."
         },
+        "links": {
+          "type": "object",
+          "description": "How to open something in the editor on its website, by link relation (RFC 6861). Each is a URI template (RFC 6570), relative to site. Only when the website has an editor. Since varda 0.6.",
+          "properties": {
+            "edit-form": {
+              "type": "string",
+              "description": "Opens a table or column. Its variable: place, its name as in this file, such as mart.dim_party.country_code."
+            }
+          }
+        },
         "producer": {
           "type": "string",
           "description": "The tool that wrote the manifest."

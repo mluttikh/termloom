@@ -89,6 +89,11 @@ The editor finds the button by itself (through `feedback.endpoint`). Sign-in onl
 addresses in `ALLOWED_ORIGINS`; the token is handed to the editor in the part of the address after
 `#`, which browsers never send to any server, and is kept only in that browser tab.
 
+**The same service for the editor of your data.** varda's editor on a website can use it too, so nobody
+has to make a token there either. Install the GitHub App on the data's repository as well, add that
+website's address (without a path) to `ALLOWED_ORIGINS` and deploy the bot again. In the data project's
+`varda.yaml`, put the bot's address under `web_editor: sign_in:`.
+
 ## Spam protection
 
 - A hidden field that only bots fill in, and a minimum time to fill in the form. Bots get a normal

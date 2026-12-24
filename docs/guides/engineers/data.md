@@ -303,6 +303,18 @@ data:
   finance-mart: false
 ```
 
+### On the websites
+
+The two editors on the websites know each other as well. A digest and a manifest say in `links` how to open something in the
+editor on their website, when it has one:
+
+- **Open** beside a table or column opens it in varda's editor on the data's website, once you pulled a manifest that says so.
+  varda writes it when `varda.yaml` has `site` and `web_editor`.
+- In varda's editor, **Open the term** and **Start this term** go to the editor on your vocabulary's website, once the data
+  project pinned a release that says so.
+
+An editor that runs on your own computer goes first.
+
 ??? info "For another tool that wants to join in"
 
     `termloom edit` serves the [digest](../../reference/ontology-digest.md) of the files as they are now at
@@ -318,6 +330,9 @@ data:
     An editor of data does the same: it serves its [binding manifest](../../reference/binding-manifest.md) at
     `/bindings.json`, with an `edit-form` that has the variable `place`, the name of a table or column as in the
     manifest (`mart.dim_party.country_code`).
+
+    A website can't send such a header, so the files have the same templates in `ontology.links` and `source.links`,
+    relative to the website's address.
 
 ## What the checks say
 

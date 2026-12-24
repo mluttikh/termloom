@@ -90,7 +90,7 @@ test("the first save creates a personal branch; saves are commits on it; main is
   assert.equal(b.branch, "");
   const a = await b.read("vocab/a.ttl");
   await b.write("vocab/a.ttl", "A2\n", a.sha, 'Change "A"');
-  assert.match(b.branch, /^edit\/ann-\d{12}$/);
+  assert.match(b.branch, /^edit\/ann-\d{14}$/);
   assert.equal(gh.commits[gh.refs[b.branch]]["vocab/a.ttl"], "A2\n");
   assert.equal(gh.commits[gh.refs.main]["vocab/a.ttl"], "A\n");
   await b.write("vocab/b.ttl", "B\n", null, 'Add term "B"');
