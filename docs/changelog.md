@@ -5,6 +5,25 @@ when they do.
 
 ## Unreleased
 
+## 0.16.0 (2026-12-25)
+
+An ontology now gets through a round trip with Protégé unharmed, and the checks say more, in plainer words. This version
+repairs what we found when we built and tested a real ontology, of trains.
+
+**Do you use `termloom split`, and are your individuals under another address than your terms?** Then use this version.
+Until now, `split` lost changes to individuals, and with `--allow-delete` it deleted their files.
+
+Upgrading from 0.15: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Do you use other ontologies read-only? Then run
+`termloom external add` again for each, so that the checks know which of their classes never overlap. `validate` and
+`termloom reason` can then find problems that they missed before.
+
+### Added
+
+- **An individual can be linked to its term**, as a class can: *Models the term* in the form, and `--term` for
+  `termloom add-individual`, which takes the term's names and definitions along. The page no longer shows that link a
+  second time under *Values*.
+
 ### Fixed
 
 - **`termloom split` keeps individuals.** If your terms are under `…/def/`, your individuals are under `…/id/`. `split`
@@ -27,9 +46,6 @@ when they do.
   with the rules and properties of *Shipment*.
 - **The page of an individual names the relation** that others use for it: *The value of "carrier" for*, where the name was
   missing.
-- **An individual can be linked to its term**, as a class can: *Models the term* in the form, and `--term` for
-  `termloom add-individual`, which takes the term's names and definitions along. The page no longer shows that link a
-  second time under *Values*.
 - **Test cards can come first.** The guide says to write them before the model, but `validate` then gave errors about a
   sentence that it didn't understand. It now says what isn't there yet, such as *There is no class called "carrier" yet*,
   as a note and not as an error. So a mistyped name is a note too.
