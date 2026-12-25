@@ -91,7 +91,8 @@ jobs:
       - run: uv sync
       - run: uv run python scripts/bench_publish.py
 
-  # termloom installs with pip alone. A Mac is checked by macos.yml: for each version, and by hand.
+  # termloom installs with pip alone. No Mac: GitHub often has none free,
+  # and termloom is developed on one. docs/contributing says how to try it there before a release.
   install:
     uses: ./.github/workflows/install.yml
     with:

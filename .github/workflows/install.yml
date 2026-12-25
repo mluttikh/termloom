@@ -1,6 +1,6 @@
 name: Install
 
-# Used by ci.yml and macos.yml. termloom installs with pip alone: the checks engine runs in V8 from the mini-racer
+# Used by ci.yml. termloom installs with pip alone: the checks engine runs in V8 from the mini-racer
 # wheel, without Node.js.
 on:
   workflow_call:

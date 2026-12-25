@@ -608,8 +608,9 @@ Then, for each release:
 1. set `version` in `pyproject.toml` and `__version__` in `src/termloom/__init__.py`, move the
    *Unreleased* part of `docs/changelog.md` under a heading with the version and date, and run `scripts/screens.py` (see [Screenshots](#screenshots)),
    in a pull request;
-2. after it is merged, run the *macOS* workflow by hand (*Actions → macOS → Run workflow*): it installs termloom on a
-   Mac, which CI doesn't do on every push because GitHub's free Macs are often all in use;
+2. try it on a Mac, which CI doesn't do because GitHub's free Macs are often all in use. In an empty environment
+   (`uv venv /tmp/try && uv pip install -p /tmp/try .`), run `/tmp/try/bin/termloom validate` and
+   `/tmp/try/bin/termloom build --out /tmp/site` in `examples/acme-logistics`;
 3. tag the merge and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
 The workflow checks that the tag matches the version and that the changelog has it, runs the tests,
