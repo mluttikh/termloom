@@ -77,3 +77,10 @@ test("classes: the same help, from the class hierarchy", () => {
   const wrong = definitionHelp(V, O, { key: OT + "Box", kind: "class", label: "Box", definition: "A crate with a lid.", parents: [OT + "Unit"] });
   assert.deepEqual([levels(wrong), wrong.notes[0].add], [["warning"], OT + "Crate"]);
 });
+
+test("what is below it is never proposed as its broader class or term", () => {
+  const unit = definitionHelp(V, O, { key: OT + "Unit", kind: "class", label: "Unit", definition: "A box or a crate that holds goods.", parents: [] });
+  assert.deepEqual(unit.notes, []);
+  assert.deepEqual(help({ key: T + "unit", label: "Shipping unit", definition: "A euro pallet, or anything else that holds goods.", parents: [] }).notes, []);
+  assert.equal(help({ key: T + "container", label: "Container", definition: "A pallet with walls.", parents: [] }).notes[0].add, T + "pallet");
+});

@@ -368,6 +368,19 @@ def _common(config: Config, g: Graph, s: URIRef, module: Module, name: str, defi
     g.add((s, ADMS.status, STATUSES[status]))
 
 
+def _about_term(config: Config, g: Graph, s: URIRef, data: Graph, concept: URIRef | None, definition: str):
+    """What a class or individual takes from the term it is: the link, the name's translations, and the
+    definitions unless it has its own."""
+    if concept is None:
+        return
+    g.add((s, CONCEPT_LINK, concept))
+    for o in data.objects(concept, SKOS.definition) if not definition else ():
+        g.add((s, SKOS.definition, o))
+    for o in data.objects(concept, SKOS.prefLabel):
+        if isinstance(o, Literal) and o.language != config.default_language:
+            g.add((s, RDFS.label, o))
+
+
 def _write(config: Config, g: Graph, path):
     from ..files.turtle import serialize
 
@@ -399,15 +412,8 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
     path = _check_new(config, data, module, rid, s)
     g = Graph()
     g.add((s, RDF.type, OWL.Class))
-    if concept is not None and not definition:
-        for o in data.objects(concept, SKOS.definition):
-            g.add((s, SKOS.definition, o))
+    _about_term(config, g, s, data, concept, definition)
     _common(config, g, s, module, name, definition, status)
-    if concept is not None:
-        g.add((s, CONCEPT_LINK, concept))
-        for o in data.objects(concept, SKOS.prefLabel):  # translations of the name
-            if isinstance(o, Literal) and o.language != config.default_language:
-                g.add((s, RDFS.label, o))
     for ref in subclass_of or []:
         g.add((s, RDFS.subClassOf, refs.cls(ref)))
     from .expressions import is_datatype_iri
@@ -568,12 +574,13 @@ def literal_for(value: str, datatype) -> Literal:
     return Literal(value, datatype=datatype)
 
 
-def add_individual(config: Config, module_id: str, name: str, *, types: list[str], id: str = "",
+def add_individual(config: Config, module_id: str, name: str = "", *, types: list[str], id: str = "", term: str = "",
                    definition: str = "", values: list[tuple[str, str]] | None = None, status: str = "draft",
                    same_as: list[str] | None = None, different_from: list[str] | None = None):
     """Add an individual (a named member of classes) in its own file. `values`: (property, value) pairs; the
     value of a relationship is another individual (id, name, prefix:id or IRI), else a value of the
-    property's kind."""
+    property's kind. With `term`, the individual is what that term names: it gets the term's names and
+    definitions (in every language) unless given, and links to it with dcterms:subject."""
     from ..files.config import ID_PATTERN, reserved_id
     from ..files.names import slugify
     from ..files.project import load_project
@@ -581,8 +588,11 @@ def add_individual(config: Config, module_id: str, name: str, *, types: list[str
     module = config.module(module_id)
     data = load_project(config).data
     refs = _Refs(config, data)
+    concept = refs.term(term) if term else None
+    if concept is not None and not name.strip():
+        name = label(data, concept, config.default_language)
     if not name.strip():
-        raise OntologyError("Give the individual a name.")
+        raise OntologyError("Give the individual a name (or the term it is).")
     if not types:
         raise OntologyError("Say which class it is a member of: --type <class>.")
     rid = id or slugify(name)
@@ -600,6 +610,7 @@ def add_individual(config: Config, module_id: str, name: str, *, types: list[str
     g.add((s, RDF.type, OWL.NamedIndividual))
     for ref in types:
         g.add((s, RDF.type, refs.cls(ref)))
+    _about_term(config, g, s, data, concept, definition)
     _common(config, g, s, module, name, definition, status)
     for prop_ref, value in values or []:
         prop = refs.prop(prop_ref)

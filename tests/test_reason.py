@@ -56,6 +56,22 @@ def test_a_contradiction_in_sentences():
 
 def test_other_axioms_in_sentences():
     x = lambda n: f"[{n}](https://example.org/{n.replace(' ', '')})"  # noqa: E731
+    assert sentence(f"{x('Transport')} DisjointUnionOf {x('Road')}, {x('Air')}") == "every Transport is either a Road or an Air, never both"
+    assert sentence(f"{x('Transport')} DisjointUnionOf {x('Road')}, {x('Sea')}, {x('Air')}") == "every Transport is exactly one of Road, Sea or Air"
+    assert sentence(f"{x('a')} SameAs {x('b')}") == "a and b are the same thing"
+    assert sentence(f" DifferentIndividuals: {x('a')}, {x('b')}, {x('c')}") == "a, b and c are all different things"
+    assert sentence(f" InverseFunctional: {x('plate')}") == "no two things have the same value for plate"
+    assert sentence(f"{x('p')} o {x('q')} SubPropertyOf: {x('r')}") == "whatever has p, and then q also has r"
+    assert sentence(f"{x('p')} SubPropertyOf: {x('r')}") == "whatever has p also has r"
+    assert sentence(f"{x('Truck')} HasKey {x('plate')}") == "two members of Truck with the same plate are the same thing"
+    assert sentence(f"{x('a')} Type not ({x('Truck')})") == "a isn't a Truck"
+    assert sentence(f"{x('Mode')} EquivalentTo {{{x('road')} , {x('rail')}}}") == "Mode is exactly one of road, rail"
+    assert sentence(f"{x('p')} DisjointWith {x('q')}") == "nothing is both a p and a q"
+    assert sentence(f"{x('p')} DisjointWith {x('q')}", None, {"https://example.org/p"}) == "p and q never link the same two things"
+    nothing = "[Thing](http://www.w3.org/2002/07/owl#Thing)"
+    assert sentence(f"{x('Bus')} SubClassOf {x('has type')} max 0 {nothing}") == "every Bus has a rule, has type: none"
+    assert sentence(f"{x('Bus')} SubClassOf {x('has type')} max 0 {x('Train')}") == "every Bus has a rule, has type: no Train"
+    assert sentence(f"{x('Bus')} SubClassOf {x('has type')} some {nothing}") == "every Bus has a rule, has type: at least 1"
     assert sentence(f"{x('weight')} {x('Item')}") != ""  # never fails on an unknown shape
     assert sentence(f"Functional: {x('max load')}") == "max load has at most one value"
     assert sentence(f"{x('Truck 12')} {x('max load')} \"40\"^^xsd:decimal") == "Truck 12 max load 40"
@@ -143,3 +159,32 @@ def test_a_real_reasoner_finds_and_explains(tmp_path, capsys):
     code, out = run("reason")
     assert code == 1
     assert "The ontology contradicts itself (HermiT), because: Acme Shipping is a Shipper;" in out
+
+
+def test_a_rule_that_robot_breaks_off_is_said_whole():
+    x = lambda n: f"[{n}](https://example.org/{n.replace(' ', '')})"  # noqa: E731
+    found = parse_explanations(f"## {x('Bus')} SubClassOf [Nothing](http://www.w3.org/2002/07/owl#Nothing) ##\n\n"
+                               f"  - {x('Bus')} EquivalentTo {x('Trip')} and ({x('has type')} some \n(({x('uses')} value {x('coach')}) "
+                               f"or ({x('uses')} value {x('taxi')})))\n  - {x('Trip')} SubClassOf {x('Thing')}\n")
+    assert [sentence(a) for a in found[0].axioms] == [
+        "Bus is exactly Trip and (has type: at least one (uses: coach or uses: taxi))", "every Trip is a Thing"]
+
+
+def test_java_is_found_where_homebrew_puts_it(monkeypatch, tmp_path):
+    """On a Mac without Java, /usr/bin/java is a placeholder that only says so."""
+    from termloom.services import reason as module
+
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    monkeypatch.setattr(module.sys, "platform", "darwin")
+    monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/java")
+    monkeypatch.setattr(module, "_mac_has_java", lambda: False)
+    monkeypatch.setattr(module, "HOMEBREW", (str(tmp_path),))
+    with pytest.raises(module.ReasonError, match="brew install openjdk"):
+        module.find_java()
+    for name in ("openjdk", "openjdk@17"):
+        (tmp_path / name / "bin").mkdir(parents=True)
+        (tmp_path / name / "bin" / "java").write_text("")
+    assert module.find_java() == str(tmp_path / "openjdk" / "bin" / "java")
+    monkeypatch.setenv("JAVA_HOME", str(tmp_path / "gone"))
+    with pytest.raises(module.ReasonError, match="no Java in JAVA_HOME"):
+        module.find_java()

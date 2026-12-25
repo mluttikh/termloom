@@ -78,7 +78,7 @@ const PREDICATE_WORDS = {
 const predicateWords = (p) => PREDICATE_WORDS[p] || (fieldOf(p) && labelOf(fieldOf(p)).toLowerCase());
 // Statements of an individual that its form's own fields make: everything else (but blank nodes) is a value.
 const INDIVIDUAL_FIELDS = new Set([RDF_TYPE, RDFS("label"), PREF_LABEL, ALT_LABEL, SKOS("definition"), COMMENT, STATUS, DEPRECATED, REPLACED_BY, MODULE_LINK,
-  OWL("sameAs"), OWL("differentFrom")]);
+  OWL("sameAs"), OWL("differentFrom"), CONCEPT_LINK]);
 
 /** All plain texts of `s` for `p`, per language: {lang: [values]}. */
 function groupTexts(g, s, p) {
@@ -576,7 +576,7 @@ export class Ontology {
       characteristics: Object.fromEntries(Object.keys(CHARACTERISTICS).map((k) => [k, false])), rules: [], kept: [],
     };
     const t = term && this.V.terms.get(term);
-    if (t) { // a class that models a term: its names and definitions, as termloom add-class --term
+    if (t) { // a class or individual that is a term: its names and definitions, as termloom add-class --term
       form.term = t.iri;
       const tt = this.V.files.get(t.path).triples.filter(([s]) => s.v === t.iri);
       for (const [, p, o] of tt) {

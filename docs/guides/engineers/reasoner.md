@@ -60,7 +60,7 @@ export ROBOT_JAR=~/tools/robot.jar     # or: termloom reason --robot ~/tools/rob
 termloom reason
 ```
 
-termloom finds Java through `JAVA_HOME`, or on the `PATH`. If you installed ROBOT's `robot` script
+termloom finds Java through `JAVA_HOME`, on the `PATH`, or where Homebrew puts it on a Mac. If you installed ROBOT's `robot` script
 instead, termloom uses that.
 
 ## Which reasoner?

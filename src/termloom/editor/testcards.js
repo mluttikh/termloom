@@ -19,7 +19,8 @@
 //   holds        what the files say makes it so (with the steps: why)
 //   absent       nothing says so yet: the next thing to model (not a failure)
 //   contradicts  the files say the opposite (adding it would make a class that can never have members)
-//   cannot run   a name in it isn't in the ontology, or the sentence isn't one termloom understands
+//   cannot run   a name in it isn't in the ontology yet (`missing`: what to make next), or the sentence isn't
+//                one termloom understands
 //
 // Pure, on the engine's graph (store.js), without the DOM.
 import { NS, compareStrings } from "./turtle.js";
@@ -129,7 +130,8 @@ function quantity(words, i) {
 /** Read a test sentence: {form: "subclass" | "disjoint" | "rule" | "type", x, y, p, q} or {error}. */
 export function readTest(g, text, ix = nameIndex(g)) {
   const words = norm(text).split(" ").filter(Boolean);
-  const unknown = (from, to = words.length) => ({ error: "unknown", name: words.slice(from, to).filter((w) => !ARTICLES.has(w)).join(" ") });
+  const missing = (list, what = "") => ({ error: "unknown", what, name: list.filter((w) => !ARTICLES.has(w)).join(" ") });
+  const unknown = (from, to = words.length) => missing(words.slice(from, to));
   const skip = (i) => (ARTICLES.has(words[i]) ? i + 1 : i);
   const KINDS = ["class", "term"];
   // Every X …, Each X …, All Xs are …, No X is …, No Xs are …
@@ -155,18 +157,37 @@ export function readTest(g, text, ix = nameIndex(g)) {
       const rule = readRule(ix, words, xEnd);
       if (rule) return { form: "rule", x: cls.iri, ...rule };
     }
-    const first = longest(ix, words, 1, KINDS, { plural: true });
-    return first ? { error: "grammar" } : unknown(1, words.length);
+    return missingInRule(ix, words, missing) || (longest(ix, words, 1, KINDS, { plural: true }) ? { error: "grammar" } : unknown(1));
   }
   // <individual> is a Y
   const verb = words.indexOf("is");
   if (verb > 0) {
     const a = longest(ix, words, 0, ["individual"], { to: verb });
-    const y = a && a.end === verb ? longest(ix, words, skip(verb + 1), ["class"]) : null;
-    if (a && y && y.end === words.length) return { form: "type", x: a.iri, y: y.iri };
-    if (!a && !longest(ix, words, 0, ["class", "term", "property"], { to: verb })) return unknown(0, verb);
+    const y = longest(ix, words, skip(verb + 1), ["class"]);
+    if (a && a.end === verb && y && y.end === words.length) return { form: "type", x: a.iri, y: y.iri };
+    // A term with that name is not enough: "Arriva is a Company" is about the individual Arriva.
+    const other = longest(ix, words, 0, ["class", "property"], { to: verb });
+    if (!(a && a.end === verb) && !(other && other.end === verb)) return missing(words.slice(0, verb), "individual");
+    if (a && a.end === verb && !y) return missing(words.slice(verb + 1), "class");
   }
   return { error: "grammar" };
+}
+
+/** What isn't there yet in "Every X <property> [quantity] [Y]", as a test written before the model has it:
+ * {error, what, name}, or null when it can't be told. */
+function missingInRule(ix, words, missing) {
+  const x = longest(ix, words, 1, ["class"], { plural: words[0] === "all" });
+  let at = -1;
+  for (let i = (x ? x.end : 1) + 1; i < words.length && at < 0; i++) if (quantity(words, i)) at = i;
+  if (!x) {
+    const term = longest(ix, words, 1, ["term"], { plural: words[0] === "all" });
+    return term && (at > term.end || words[term.end] === "has") ? missing(words.slice(1, term.end), "class") : null;
+  }
+  if (at < 0) return words[x.end] === "has" && words.length > x.end + 1 ? missing(words.slice(x.end), "property") : null;
+  const p = longest(ix, words, x.end, ["property"], { to: at });
+  if (words[x.end] === "has" && at === x.end + 1) return missing(["has", ...words.slice(quantity(words, at).end)], "property");
+  if (!p || p.end !== at) return missing(words.slice(x.end, at), "property");
+  return missing(words.slice(quantity(words, at).end), "class");
 }
 
 function readRule(ix, words, i) {
@@ -232,7 +253,10 @@ function chain(x, y, parents, nm, words = "a kind of") {
 }
 
 function check(g, k, read, nm, reasoner) {
-  if (read.error === "unknown") return { outcome: "cannot-run", words: `There is nothing called "${read.name}" in the ontology yet.`, why: [], about: [] };
+  if (read.error === "unknown") {
+    const words = read.what ? `There is no ${read.what} called "${read.name}" yet.` : `There is nothing called "${read.name}" in the ontology yet.`;
+    return { outcome: "cannot-run", missing: read.name, words, why: [], about: [] };
+  }
   if (read.error) return { outcome: "cannot-run", words: `termloom doesn't understand this sentence. It understands: ${SENTENCES.join("; ")}.`, why: [], about: [] };
   const classParents = (c) => k.parents.get(c);
   const termParents = (c) => g.objects(node(c), SKOS("broader")).filter(named).map((o) => o.v);

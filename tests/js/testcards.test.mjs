@@ -95,7 +95,7 @@ test("the engine: issues for contradictions and tests that can't run; readiness;
     .map((text) => ({ text, module: "m", file: "questions/m.yaml" }));
   const out = checkProject({ settings: S, files: { "vocab/m/_ontology/all.ttl": TTL }, tests });
   const cards = out.issues.filter((i) => i.rule === "test-card");
-  assert.deepEqual(cards.map((i) => i.severity).sort(), ["error", "warning"]);
+  assert.deepEqual(cards.map((i) => i.severity).sort(), ["info", "warning"], "a name that isn't there yet is a note");
   assert.ok(cards.every((i) => i.file === "questions/m.yaml"));
   assert.deepEqual(out.tests.map((r) => r.outcome), ["holds", "contradicts", "cannot-run", "absent"]);
   const check = out.readiness.m.checks.find((c) => c.text === "Every test card holds");
@@ -121,4 +121,22 @@ o:hasShipper rdfs:domain o:Shipment .\n`).triples) h.add(t);
   const [a] = runTests(h, [{ text: "Every Parcel is a Shipment" }]);
   assert.equal(a.outcome, "holds");
   assert.deepEqual(a.why.map((w) => w.text), ["Every Parcel: has shipper something.", 'Anything with "has shipper" is a Shipment.']);
+});
+
+test("a test written before the model says what isn't there yet, not that the sentence is wrong", () => {
+  const said = (text) => { const r = run(text); return [r.missing, r.words]; };
+  // Pallet and Euro pallet are terms too, which doesn't make them individuals.
+  assert.deepEqual(said("Slow Freight is a Shipper"), ["slow freight", 'There is no individual called "slow freight" yet.']);
+  assert.deepEqual(said("Speedy Freight is a Carrier"), ["carrier", 'There is no class called "carrier" yet.']);
+  assert.deepEqual(said("Every Shipment has carrier exactly 1 Shipper"), ["has carrier", 'There is no property called "has carrier" yet.']);
+  assert.deepEqual(said("Every Shipment has exactly 1 carrier"), ["has carrier", 'There is no property called "has carrier" yet.']);
+  assert.deepEqual(said("Every Shipment has shipper exactly 1 Carrier"), ["carrier", 'There is no class called "carrier" yet.']);
+  assert.deepEqual(said("No Pallet is a Crate"), ["crate", 'There is nothing called "crate" in the ontology yet.']);
+  for (const text of ["Pallet is a Shipping unit", "Every Shipment quickly", "Pallets are nice"]) {
+    assert.equal(run(text).missing, undefined, text);
+    assert.match(run(text).words, /doesn't understand/, text);
+  }
+  const cards = checkProject({ settings: { ...SETTINGS, modules: [{ id: "m", path: "vocab/m", title: "M" }] }, files: { "vocab/m/_ontology/all.ttl": TTL },
+    tests: ["Slow Freight is a Shipper", "Pallets are nice"].map((text) => ({ text, module: "m", file: "questions/m.yaml" })) }).issues.filter((i) => i.rule === "test-card");
+  assert.deepEqual(cards.map((i) => [i.severity, /"([^"]*)"/.exec(i.message)[1]]), [["error", "Pallets are nice"], ["info", "Slow Freight is a Shipper"]]);
 });

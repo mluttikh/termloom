@@ -138,11 +138,13 @@ def options_add_individual(sub) -> None:
                        description="Writes <module>/_individuals/<id>.ttl, with the IRI individuals.iri + id. For "
                                    "named things the ontology itself needs, such as transport modes or units.")
     s.add_argument("--module", required=True, help="module the individual belongs to")
-    s.add_argument("--label", required=True, help="its name, e.g. Road transport")
+    s.add_argument("--label", help="its name, e.g. Road transport (default: the term's name)")
     s.add_argument("--type", action="append", help="a class it is a member of: id, name, prefix:name or IRI "
                                                    "(repeatable; at least one)")
     s.add_argument("--id", help="identifier (default: made from the name, e.g. road-transport)")
     s.add_argument("--definition", help="what it is")
+    s.add_argument("--term", help="the term in the vocabulary that it is, e.g. speedy-freight: gives its name and "
+                                  "definition too, unless you give them")
     s.add_argument("--value", action="append", help="a value: property=value, such as 'max speed=90' or "
                                                     "'operated by=speedy-freight' (repeatable)")
     s.add_argument("--same-as", action="append", help="the same individual under another name, e.g. in another "
@@ -164,7 +166,7 @@ def cmd_add_individual(args) -> int:
             print(f"Error: write a value as property=value, not '{v}'.", file=sys.stderr)
             return 2
         values.append((prop.strip(), value))
-    path = add_individual(cfg, args.module, args.label, types=args.type or [], id=args.id or "",
+    path = add_individual(cfg, args.module, args.label or "", types=args.type or [], id=args.id or "", term=args.term or "",
                           definition=args.definition or "", values=values, status=args.status,
                           same_as=args.same_as or [], different_from=args.different_from or [])
     print(f"Added {path.relative_to(cfg.root)}")
@@ -420,8 +422,12 @@ def cmd_split(args) -> int:
             print(f"{'Would delete' if dry else 'Deleted'}: {rel(p)}")
         else:
             print(f"Kept (its terms are no longer in the file; use --allow-delete to delete it): {rel(p)}")
-    for what in r.ignored:
-        print(f"Ignored {what} (added by the editing tool; not part of the vocabulary files)")
+    if r.ignored:
+        declared = [x for x in r.ignored if x.startswith("the declaration of ")]
+        parts = [x for x in r.ignored if x not in declared]
+        parts += declared if len(declared) == 1 else [f"{len(declared)} declarations of names of others"] if declared else []
+        said = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+        print(f"Ignored what the editing tool added: {said}.")
     if r.left_out:
         print("Left out, because these names belong to others and no file here describes them:")
         for what in r.left_out:

@@ -51,3 +51,9 @@ test("words for comparing texts", () => {
   assert.deepEqual(contentWords("Use the delivery date for the on-time rate."), ["delivery", "date", "time", "rate"]);
   assert.equal(normalised("  Count  Shipments, not parcels.  "), "count shipments, not parcels");
 });
+
+test("an abbreviation or a code between brackets is no placeholder", () => {
+  const found = (s) => writingProblems(s, { field: "note" }).some((p) => p.rule === "placeholder");
+  assert.deepEqual(["See the register [ERATV].", "The number is [NNN] and two letters."].map(found), [false, false]);
+  assert.deepEqual(["Use [CUSTOMER_ID] here.", "From [DATE] on.", "Ask [NAME]."].map(found), [true, true, true]);
+});
