@@ -1,8 +1,8 @@
 // The help on a form that is ready: the guide of each section, and what a word of it means.
 
-import { DOCS, helpLink } from "./parts.js";
+import { helpLink } from "./parts.js";
 import { h } from "./ui.js";
-import { WORDS } from "./words.js";
+import { WORDS, wordPage } from "./words.js";
 
 /** "How this works", in the same place on every section that has a guide: at the right of its heading. */
 export function addHelp(formEl, kind = "") {
@@ -35,7 +35,7 @@ export function addWords(formEl, kind = "") {
     const words = h("div", { class: "explained", id: `explained-${WORDS.findIndex((x) => x.name === name)}`, hidden: !kept.has(name) },
       h("p", {}, say),
       h("p", {}, formal.includes(", ") ? "Formal names: " : "Formal name: ", formal.split(", ").flatMap((x, i) => [i ? ", " : "", h("code", {}, x)]), " · ",
-        h("a", { href: `${DOCS}concepts/building-blocks/#${name.toLowerCase().replaceAll(",", "").replaceAll(" ", "-")}`, target: "_blank", rel: "noopener" }, "Read more")));
+        h("a", { href: wordPage(name), target: "_blank", rel: "noopener" }, "Read more")));
     const button = h("button", { class: "explain", type: "button", title: "Explain (F1)", "aria-label": `Explain ${name}`, "aria-controls": words.id, "aria-expanded": String(!words.hidden), onclick: (e) => {
       e.preventDefault(); // beside the name of a field, or in the line that folds a section
       const now = explained();

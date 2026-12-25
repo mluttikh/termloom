@@ -23,6 +23,9 @@ their editor. A term's **status** says how settled it is:
 | Approved | Agreed; use it. |
 | Deprecated | Don't use it any more; the page links the term to use instead, if there is one. |
 
+**What does this word mean?** Some words on a page have an exact meaning, such as *Broader* on a term's page, and *Rules* or *Never also* on
+a class's. Click the question mark beside one: it says what the word means and what people often miss. *Read more* explains it in full.
+
 **Light or dark.** The website follows your computer's light or dark mode. To choose one for this
 website, use *System · Light · Dark* at the bottom of any page; your browser remembers it, and the
 editor uses the same choice.

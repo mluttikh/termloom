@@ -52,6 +52,7 @@ then: the server notices changed files and answers from them at the next questio
 | `get_group` | One group's members, with their names and status, in the group's order when it has one: the choices a system offers, the steps of a process |
 | `get_context_pack` | A module's context pack: what the assistant reads before it writes about the domain (see below) |
 | `validate_sparql` | Whether a query parses, whether every IRI of the vocabulary in it exists and is still in use, and whether its properties are used with the classes their domains and ranges allow |
+| `explain` | What a word that vocabularies are made with means, such as *broader term*, *domain* or *disjoint*, or what a rule of `termloom validate` checks: termloom's own short text, the formal names, and the address of the full explanation |
 | `list_tables` | The tables of the data sources, with what a row of each is |
 | `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, what it joins, and the relationship a join stands for, with how many each side has |
 | `search_articles` | With [articles](../stewards/articles.md): those matching some words, or about a term; titles and summaries, not the text |

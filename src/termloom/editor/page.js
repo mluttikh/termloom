@@ -20,6 +20,7 @@ import { pathsTo } from "./tree.js";
 import { codesOf } from "./codes.js";
 import { iconSvg } from "./icons.js";
 import { countWords, relationship, relationshipShort, relationshipText } from "./relationships.js";
+import { wordPage } from "./words.js";
 import { groupIndex, groupsOf as groupsHolding, membersInOrder } from "./groups.js";
 
 const RDF_TYPE = NS.rdf + "type";
@@ -74,6 +75,8 @@ export function aiSentences(records, { name = (k) => k, langName = (l) => l, lan
 /** The page's name for each kind: in words, with the OWL name for those who know it. */
 export const PAGE_KINDS = { term: "Term", group: "Group of terms", ...KIND_NAMES, object: "Relationship (object property)", datatype: "Value (datatype property)",
   annotation: "Annotation property" };
+// The kinds whose word is explained (words.js).
+const KIND_WORDS = { class: "Class", individual: "Individual" };
 // The icon beside what a page is about, and beside a status: for recognising them at a glance (the words say it).
 const KIND_ICONS = { term: "tag", group: "layers", class: "box", individual: "circle-dot", object: "arrow-right-left", datatype: "type", annotation: "sticky-note" };
 export const STATUS_ICONS = { approved: "circle-check", draft: "circle-dashed", deprecated: "archive", withdrawn: "ban" };
@@ -612,8 +615,11 @@ function kit(d, ctx) {
   const fallback = (what, used) => (used !== null && used !== lang && used !== "" ? ` <span class="fallback muted small">(no ${esc(langName(lang))} ${what}; showing ${esc(langName(used))})</span>` : "");
   // Texts say their language; the page's own words (headings, labels) are in the page's language.
   const langAttr = (l) => (l ? ` lang="${esc(l)}"` : "");
-  const label = (k, text) => `<span class="label">${esc(k)}</span> ${text}`;
-  return { V, O, lang, main, langName, name, link, parts, links, list, pick, fallback, langAttr, label };
+  // On the website: a question mark beside a word that needs explaining (words.js). It leads to the documentation, and
+  // with JavaScript it shows the explanation in its place (app.js).
+  const explain = (word) => (ctx.words ? ` <a class="explain" data-word="${esc(word)}" href="${esc(wordPage(word))}" title="What this means" aria-label="${esc(word)}: what this means">?</a>` : "");
+  const label = (k, text, word) => `<span class="label">${esc(k)}${word ? explain(word) : ""}</span> ${text}`;
+  return { V, O, lang, main, langName, name, link, parts, links, list, pick, fallback, langAttr, label, explain };
 }
 
 /** The summary in plain words, by aspect ("" without one). On the page (`all` false) without what its lists
@@ -633,7 +639,7 @@ export function usedByHtml(d, ctx, { heading = true } = {}) {
 }
 
 export function pageHtml(d, ctx) {
-  const { V, O, lang, langName, name, link, parts, links, list, pick, fallback, langAttr, label } = kit(d, ctx);
+  const { V, O, lang, langName, name, link, parts, links, list, pick, fallback, langAttr, label, explain } = kit(d, ctx);
   const status = d.status ? ` ${statusBadge(d.status)}` : "";
   const out = [];
   const w = what(d.kind);
@@ -649,7 +655,7 @@ export function pageHtml(d, ctx) {
   // In short); then how to use it; then reference, lighter and partly folded.
   out.push('<div class="card-top"><div class="card-lead">');
   const [title, titleLang] = pick(d.labels);
-  out.push(`<p class="kind">${KIND_ICONS[d.kind] ? iconSvg(KIND_ICONS[d.kind]) : ""}${esc(PAGE_KINDS[d.kind] || "Property")}</p>`);
+  out.push(`<p class="kind">${KIND_ICONS[d.kind] ? iconSvg(KIND_ICONS[d.kind]) : ""}${esc(PAGE_KINDS[d.kind] || "Property")}${KIND_WORDS[d.kind] ? explain(KIND_WORDS[d.kind]) : ""}</p>`);
   out.push(`<h1${langAttr(titleLang)}>${esc(title || d.id)}${status}</h1>`);
   if (titleLang !== null && titleLang !== lang && titleLang !== "") out.push(`<p class="fallback muted small">No ${esc(langName(lang))} name yet; showing the ${esc(langName(titleLang))} one.</p>`);
   // Under the name: when it last changed and who looks after it, with a jump to whom to ask (the trust signals
@@ -733,11 +739,11 @@ export function pageHtml(d, ctx) {
     if (ctx.slots?.connections) out.push(ctx.slots.connections);
     // Each relation once, as chips; a kind without any isn't listed (but a top term says so).
     const chips = (keys, codes = {}) => keys.map((k) => `<span class="chip${ctx.href(k) ? " chip-link" : ""}">${link(k)}${(codes[k] || []).map((c) => ` <code class="code" title="${esc(c.system ? V.systemName(c.system, lang) : "Code")}">${esc(c.code)}</code>`).join("")}</span>`).join("");
-    const rel = [["Broader", d.broader.length ? chips(d.broader) : `<span class="muted">None: a top term of ${esc(d.module ? d.module.title : "its module")}</span>`],
-      ["Narrower", d.narrower.length ? chips(d.narrower, d.narrowerCodes) : ""], ["Related", chips(d.related)],
-      ["Member of", d.memberOf && d.memberOf.length ? chips(d.memberOf) : ""]].filter(([, v]) => v);
+    const rel = [["Broader", "Broader term", d.broader.length ? chips(d.broader) : `<span class="muted">None: a top term of ${esc(d.module ? d.module.title : "its module")}</span>`],
+      ["Narrower", "", d.narrower.length ? chips(d.narrower, d.narrowerCodes) : ""], ["Related", "Related term", chips(d.related)],
+      ["Member of", "", d.memberOf && d.memberOf.length ? chips(d.memberOf) : ""]].filter(([, , v]) => v);
     if (rel.length === 1 && !d.broader.length) out.push(`<p class="muted relations-none">Not connected to other terms yet: a top term of ${esc(d.module ? d.module.title : "its module")}.</p>`);
-    else out.push(`<dl class="relations">${rel.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`);
+    else out.push(`<dl class="relations">${rel.map(([k, word, v]) => `<dt>${k}${word ? explain(word) : ""}</dt><dd>${v}</dd>`).join("")}</dl>`);
     // The picture is always there (a small term's with its siblings, lens.js context); its class is said in In short.
     const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
@@ -747,9 +753,9 @@ export function pageHtml(d, ctx) {
   } else {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
     if (d.terms.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
-    if (d.kind === "class") classHtml(d, out, { link, links, list, parts, name, label });
+    if (d.kind === "class") classHtml(d, out, { link, links, list, parts, name, label, explain });
     else if (d.kind === "individual") individualHtml(d, out, { link, links, label });
-    else propertyHtml(d, out, { link, links, parts });
+    else propertyHtml(d, out, { link, links, parts, explain });
   }
 
   const ask = [...d.experts.map((x) => `${webLink(x.iri, x.handle)} (expert)`),
@@ -762,9 +768,9 @@ export function pageHtml(d, ctx) {
   if (ctx.articles) out.push(articlesHtml(ctx.articles));
 
   // Reference: looked up now and then. A long section is folded to its heading and a count.
-  const fold = (title, count, body, open) => (open
-    ? `<h2>${title}</h2>${body}`
-    : `<details class="ref-fold"><summary><h2>${title}</h2> <span class="muted small">${esc(count)}</span></summary>${body}</details>`);
+  const fold = (title, count, body, open, word) => (open
+    ? `<h2>${title}${word ? explain(word) : ""}</h2>${body}`
+    : `<details class="ref-fold"><summary><h2>${title}${word ? explain(word) : ""}</h2> <span class="muted small">${esc(count)}</span></summary>${body}</details>`);
   out.push('<div class="part part-ref"><p class="part-head">Reference</p>');
   if (d.usedBy.length) {
     const n = d.usedBy.reduce((s, u) => s + u.keys.length, 0);
@@ -780,7 +786,7 @@ export function pageHtml(d, ctx) {
       + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {
-    out.push(fold("Links to other vocabularies", `${d.mappings.length}`, `<ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> ${webLink(m.url, shortUrl(m.url))}</li>`).join("")}</ul>`, d.mappings.length <= 3));
+    out.push(fold("Links to other vocabularies", `${d.mappings.length}`, `<ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> ${webLink(m.url, shortUrl(m.url))}</li>`).join("")}</ul>`, d.mappings.length <= 3, "Links to other vocabularies"));
   }
   const textsOf = (m) => pick(m)[0] || [];
   const textsIn = (m) => { const [xs, l] = pick(m); return (xs || []).map((x) => `<li${l && l !== lang ? ` lang="${esc(l)}"` : ""}>${esc(x)}</li>`).join(""); };
@@ -809,13 +815,14 @@ export function pageHtml(d, ctx) {
 function factsBox(d, ctx, { changed, stewardLink, w, lang }) {
   const { V } = ctx;
   const rows = [];
-  const row = (k, v) => { if (v) rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`); };
+  const { explain } = kit(d, ctx);
+  const row = (k, v, word) => { if (v) rows.push(`<dt>${esc(k)}${word ? explain(word) : ""}</dt><dd>${v}</dd>`); };
   const moduleHref = d.module && ctx.moduleHref ? ctx.moduleHref(d.module) : "";
   row("Module", d.module ? (moduleHref ? `<a href="${esc(moduleHref)}">${esc(d.module.title)}</a>` : esc(d.module.title)) : "");
   row("Steward", stewardLink);
   row(d.experts.length === 1 ? "Expert" : "Experts", d.experts.map((x) => webLink(x.iri, x.handle)).join(", "));
   row("Changed", changed ? esc(day(changed.date)) : "");
-  if (d.codes && d.codes.length) row(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)));
+  if (d.codes && d.codes.length) row(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)), "Codes");
   const menu = ctx.formats ? pageActions(d, ctx) : ""; // the website: copying, the page as data, GitHub, in one menu
   row("Short form", `<code>${esc(curie(V, d.key))}</code>${menu ? "" : ` <button type="button" class="copy js-only" data-copy="${esc(d.key)}" title="Copy the full identifier">Copy</button>`}`);
   const actions = [d.experts.length || (d.module && d.module.steward) ? '<a href="#ask">Ask a question</a>' : "",
@@ -888,17 +895,24 @@ function codesHtml(codes, systemName) {
   return codes.map((c) => `<code class="code">${esc(c.code)}</code>${c.system ? ` <span class="muted">in ${esc(systemName(c.system))}</span>` : ""}`).join("; ");
 }
 
-function classHtml(d, out, { link, links, list, parts, name, label }) {
-  out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of</h3>${list(d.superclasses, "A top class")}</div>`
-    + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also</h3>${list(d.disjoint)}</div></div>`);
+function classHtml(d, out, { link, links, list, parts, name, label, explain }) {
+  out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of${explain("Subclass of")}</h3>${list(d.superclasses, "A top class")}</div>`
+    + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also${explain("Disjoint with")}</h3>${list(d.disjoint)}</div></div>`);
   for (const div of d.divisions) out.push(`<p>${label("Divided into", links(div))} <span class="muted small">(every ${esc(name(d.key))} is exactly one of these)</span></p>`);
-  for (const k of d.keys) out.push(`<p>${label("Identified by", links(k))} <span class="muted small">(no two have the same)</span></p>`);
+  for (const k of d.keys) out.push(`<p>${label("Identified by", links(k), "Keys")} <span class="muted small">(no two have the same)</span></p>`);
   if (d.rules.length || d.equivalent.length || d.inheritedRules.length) {
-    out.push(`<h2>Rules</h2><p class="muted small">Every ${esc(name(d.key))} …</p><ul class="rules">`
-      + d.rules.map((r) => `<li>${parts(r)}</li>`).join("")
-      + d.equivalent.map((e) => `<li>is the same as: ${parts(e)}</li>`).join("") + "</ul>");
+    // "Only" is easily read as "at least one": explained at the first rule that has it.
+    let said = false;
+    const only = (ps) => {
+      if (said || !ps.some((p) => typeof p === "string" && /: only( |$)/.test(p))) return "";
+      said = true;
+      return explain("At least one and only");
+    };
+    out.push(`<h2>Rules${explain("Rules")}</h2><p class="muted small">Every ${esc(name(d.key))} …</p><ul class="rules">`
+      + d.rules.map((r) => `<li>${parts(r)}${only(r)}</li>`).join("")
+      + d.equivalent.map((e) => `<li>is the same as${explain("Full definition")}: ${parts(e)}</li>`).join("") + "</ul>");
     for (const { from, rules } of d.inheritedRules) {
-      out.push(`<h3 class="from">Rules from ${link(from)}</h3><ul class="rules">${rules.map((r) => `<li>${parts(r)}</li>`).join("")}</ul>`);
+      out.push(`<h3 class="from">Rules from ${link(from)}</h3><ul class="rules">${rules.map((r) => `<li>${parts(r)}${only(r)}</li>`).join("")}</ul>`);
     }
   }
   const rows = (ps) => ps.map((p) => `<tr><td>${link(p.key)}</td><td>${p.range.length ? p.range.map(parts).join(", ") : "anything"}</td></tr>`).join("");
@@ -943,16 +957,16 @@ function individualHtml(d, out, { link, links, label }) {
   }
 }
 
-function propertyHtml(d, out, { link, links, parts }) {
-  const dd = (title, html) => `<dt>${esc(title)}</dt><dd>${html}</dd>`;
+function propertyHtml(d, out, { link, links, parts, explain }) {
+  const dd = (title, html, word) => `<dt>${esc(title)}${word ? explain(word) : ""}</dt><dd>${html}</dd>`;
   const rows = [
-    dd(TITLES.domain, d.domain.length ? d.domain.map(parts).join(" and ") : "anything"),
-    dd(TITLES.range, d.range.length ? d.range.map(parts).join(" and ") : "anything"),
+    dd(TITLES.domain, d.domain.length ? d.domain.map(parts).join(" and ") : "anything", "Domain"),
+    dd(TITLES.range, d.range.length ? d.range.map(parts).join(" and ") : "anything", d.kind === "object" ? "Range" : ""),
     d.superproperties.length ? dd(TITLES.superproperty, links(d.superproperties)) : "",
     d.subproperties.length ? dd("Superproperty of", links(d.subproperties)) : "",
     d.inverse.length ? dd(TITLES.inverse, links(d.inverse)) : "",
     d.relationship ? dd("How many", `${esc(d.relationship.shape[0].toUpperCase() + d.relationship.shape.slice(1))}: ${esc(d.relationship.short)}`) : "",
-    d.characteristics.length ? dd("Characteristics", esc(d.characteristics.join(", "))) : "",
+    d.characteristics.length ? dd("Characteristics", esc(d.characteristics.join(", ")), d.characteristics.includes("functional") ? "Functional" : "") : "",
     d.same.length ? dd("Equivalent to", links(d.same)) : "",
     d.disjointProperties.length ? dd("Disjoint with", links(d.disjointProperties)) : "",
     ...d.chains.map((c, i) => `<dt>${i ? "" : "Property chain"}</dt><dd>${c.map(link).join(", then ")}</dd>`),

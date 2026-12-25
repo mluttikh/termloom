@@ -12,7 +12,7 @@ repo_url = "https://github.com/mluttikh/termloom"
 repo_name = "mluttikh/termloom"
 edit_uri = "edit/main/docs/"
 docs_dir = "docs"
-extra_css = ["stylesheets/pictures.css"]
+extra_css = ["stylesheets/pictures.css", "stylesheets/feedback.css"]
 copyright = "termloom is open source under the Apache 2.0 licence."
 
 nav = [

@@ -194,6 +194,16 @@ def write_suggest_script(site: SiteBuilder) -> None:
                                                    encoding="utf-8")
 
 
+def write_words(site: SiteBuilder) -> None:
+    """assets/words.js: what the words of the pages mean, for the question marks beside them (page.js, app.js). A script,
+    not JSON, so that it loads when the site is opened from disk too."""
+    from ..services.words import words
+
+    data = {w.name: [w.text, list(w.formal)] for w in words().values()}
+    (site.out / "assets" / "words.js").write_text(f"window.TERMLOOM_WORDS = {json.dumps(data, ensure_ascii=False)};\n",
+                                                 encoding="utf-8")
+
+
 def write_picker(site: SiteBuilder, views: dict) -> dict:
     """The term picker, for other web pages (forms in data-entry tools): assets/picker.js (editor/pickerview.js)
     and api/picker/<module>.json, each module's terms with what the picker shows and finds them by. Returns

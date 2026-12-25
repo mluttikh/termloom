@@ -18,6 +18,8 @@ the site see one vocabulary.
     get_table         one table: what a row is, and what each column means, its codes and its unit
     search_articles   the articles (Markdown pages that explain terms) matching some words, or about a term
     get_article       one article's text, its links to terms as "Name (prefix:id)", within a size cap
+    explain           what a word of ontologies (domain, broader) or a rule of termloom validate means, and where the
+                      documentation explains it in full (words.py)
     propose_change    only with --allow-proposals: a change committed on a new local branch (proposals.py)
 
 Approved entities are served by default; drafts are served when asked for, and every answer about one says it
@@ -278,6 +280,15 @@ TOOLS: list[dict] = [
      "inputSchema": {"type": "object", "properties": {
          "query": {"type": "string", "description": "The SPARQL query"},
      }, "required": ["query"]}},
+    {"name": "explain",
+     "description": "What a word that this vocabulary is made with means (broader term, domain, range, subclass, disjoint, "
+                    "functional, only ...), or what a rule of `termloom validate` checks and how to repair it: a short "
+                    "explanation, the formal names, and the address of the full one. When a person asks, use this text "
+                    "and give the address, rather than an explanation of your own. For the terms themselves: get_term.",
+     "inputSchema": {"type": "object", "properties": {
+         "word": {"type": "string", "description": "The word, its formal name (rdfs:domain) or a rule's name (restates-definition); "
+                                                   "all words without it"},
+     }}},
     {"name": "list_tables",
      "description": "The tables of the data sources bound to the vocabulary: what each row is, and how many "
                     "columns it has.",
@@ -523,6 +534,18 @@ class Server:
         return out
 
     # -- the tools -------------------------------------------------------------------------------------------
+    @staticmethod
+    def tool_explain(word: str = "") -> dict:
+        from ..services.words import explain, words
+
+        if not word.strip():
+            return {"words": [{"name": w.name, "formal_names": list(w.formal)} for w in words().values()]}
+        found, near = explain(word)
+        if not found:
+            raise ToolError(f"There is no word or rule {word!r}." + (f" Did you mean: {', '.join(near)}?" if near else "")
+                            + " Without a word, explain lists them.")
+        return {"explanations": [x.to_dict() for x in found]}
+
     def tool_list_modules(self) -> dict:
         from ..model.data import label
 
