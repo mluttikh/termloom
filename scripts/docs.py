@@ -11,7 +11,6 @@ validate.RULES, the templates) and run this script.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 import textwrap
@@ -485,29 +484,7 @@ def manifest() -> str:
     return "\n".join(lines)
 
 
-def databases() -> str:
-    """The page "If you know databases": the words the editor explains behind a question mark (editor/likeness.js)."""
-    text = (ROOT / "src/termloom/editor/likeness.js").read_text(encoding="utf-8")
-    start = text.index("\nexport const LIKENESS = ") + len("\nexport const LIKENESS = ")
-    words = json.loads(text[start:text.index("\n];", start) + 2])
-    out = [header("src/termloom/editor/likeness.js"), "# If you know databases", "",
-           "Much in a vocabulary and an ontology looks like something you know from databases and data models. This page "
-           "says what each looks like, and where the likeness ends. That second part matters most: it is where "
-           "people who know databases go wrong.", "",
-           "The editor says the same behind the question mark beside each word (or press `F1` in the field).", "",
-           "One difference explains many of the others. A database refuses what doesn't fit. An ontology says what is "
-           "true, and a reasoner draws conclusions from it. To refuse data, use "
-           "[checks on data](../guides/engineers/shacl.md)."]
-    for group in dict.fromkeys(w["group"] for w in words):
-        out += ["", f"## {group}", "", "| In termloom | You may know it as | The difference |", "| --- | --- | --- |"]
-        for w in words:
-            if w["group"] == group:
-                page, _, anchor = w["read"].partition("#")
-                out.append(f"| [{w['name']}](../{page.rstrip('/')}.md{'#' + anchor if anchor else ''}) | {cell(w['like'])} | {cell(w['but'])} |")
-    return "\n".join(out)
-
-
-PAGES = {"if-you-know-databases.md": databases, "commands.md": commands, "settings.md": settings, "validation-rules.md": rules,
+PAGES = {"commands.md": commands, "settings.md": settings, "validation-rules.md": rules,
          "workflows.md": workflows, "variables.md": variables, "labels-and-forms.md": labels,
          "ontology-digest.md": digest, "binding-manifest.md": manifest}
 # Files the documentation serves as they are: the JSON Schemas, at the address in their $id, and the JSON-LD contexts, at

@@ -609,10 +609,10 @@ most 1.* It also tells you when your change makes another class impossible, such
 class that inherits a rule. These checks are the same as in `termloom validate` (rule
 `unsatisfiable-class`); a full OWL reasoner finds more.
 
-**What is this like?** Beside ten words of the forms, such as *Domain*, *Rules* and *Broader term*, is a question mark.
-It says what the word is like in a database, and what the difference is. What you open stays open, in this browser, until you close it. `F1` opens or closes
-it for the field you are in. [If you know databases](../../reference/if-you-know-databases.md) has all ten on one
-page.
+**What does this word mean?** Beside ten words of the forms, such as *Domain*, *Rules* and *Broader term*, is a question mark. It
+says what the word means and what people often miss, with its formal name, such as `rdfs:domain`. *Read more* leads to
+[The building blocks of an ontology](../../concepts/building-blocks.md), which explains each in full. What you open stays open, in this browser,
+until you close it. `F1` opens or closes it for the field you are in.
 
 **What this change does.** When you change what a class or an individual is a kind of, its rules, what it never
 overlaps with, or the domain or range of a property, the form lists what saving would do beyond the statements you changed,

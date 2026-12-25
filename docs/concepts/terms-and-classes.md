@@ -66,7 +66,7 @@ classes that can never have members, and what follows from your rules. It is not
 or if you prefer to work in Protégé, [take the ontology there and back](../guides/engineers/ontology.md): termloom
 keeps the statements that its forms have no field for.
 
-Do you know databases rather than ontologies? [If you know databases](../reference/if-you-know-databases.md) says
-what each part looks like there, and what is different.
+[The building blocks of an ontology](building-blocks.md) explains each part, such as subclasses, rules and domains, with its
+formal definition.
 
 Start with [Build an ontology](../guides/engineers/ontology.md).
