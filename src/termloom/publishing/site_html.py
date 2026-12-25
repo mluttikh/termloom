@@ -98,16 +98,19 @@ def day_words(iso: str) -> str:
     return f"{d.day} {d.strftime('%B')} {d.year}"
 
 
-def sends_on(lang: str, href: str, said: str, title: str = "Moved", places: dict[str, str] | None = None) -> str:
+def sends_on(lang: str, href: str, said: str, title: str = "Moved", places: dict[str, str] | None = None,
+             data: dict[str, str] | None = None) -> str:
     """A page at an old address that sends readers on to `href`; `said` (HTML) for who isn't sent. `places`: where an
-    anchor of the old page is now, as a browser doesn't take it along by itself."""
+    anchor of the old page is now, as a browser doesn't take it along by itself. `data`: where the same is for
+    programs, by its media type."""
     to = html.escape(href)
     go = f'<meta http-equiv="refresh" content="0; url={to}">'
     if places:
         known, new = (json.dumps(x, ensure_ascii=True).replace("<", "\\u003c") for x in (places, href))
         go = (f"<script>(function(){{var p={known},h=location.hash.slice(1);try{{h=decodeURIComponent(h)}}catch(e){{}}"
               f"location.replace(Object.prototype.hasOwnProperty.call(p,h)?p[h]:{new})}})()</script><noscript>{go}</noscript>")
-    return (f'<!DOCTYPE html>\n<html lang="{html.escape(lang)}"><head><meta charset="utf-8">{go}'
+    also = "".join(f'<link rel="alternate" type="{kind}" href="{html.escape(at)}">' for kind, at in (data or {}).items())
+    return (f'<!DOCTYPE html>\n<html lang="{html.escape(lang)}"><head><meta charset="utf-8">{go}{also}'
             f'<link rel="canonical" href="{to}"><meta name="robots" content="noindex"><title>{html.escape(title)}</title></head>'
             f"<body><main><p>{said}</p></main></body></html>\n")
 

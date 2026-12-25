@@ -3,6 +3,15 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Added
+
+- **Identifiers open in a browser.** When `base_iri` is under the website's own address, such as
+  `https://acme.github.io/logistics/def/`, each identifier now opens the page about it. It gave *not found* before. You
+  don't have to change anything: the pages are there after the next publish.
+  See [Identifiers that open](guides/stewards/publishing.md#identifiers-that-open).
+
 ## 0.14.1 (2026-12-25)
 
 A new project could fail its first check on GitHub, because `termloom add-module` with a steward didn't write

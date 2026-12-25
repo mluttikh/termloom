@@ -11,7 +11,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `title` | (required) | The vocabulary's name, shown on the website and in issues. |
 | `description` | `""` | One or two sentences about the vocabulary, shown on the website's home page. |
-| `base_iri` | (required) | Start of every term's identifier: a term's IRI is `base_iri` + its id. Must end with `/` or `#`. Choose it once; changing it later changes every identifier. |
+| `base_iri` | (required) | Start of every term's identifier: a term's IRI is `base_iri` + its id. Must end with `/` or `#`. Choose it once; changing it later changes every identifier. Under `site.url`, the identifiers [open in a browser](../guides/stewards/publishing.md#identifiers-that-open). |
 | `prefix` | (required) | Short name for `base_iri` in Turtle files and messages, such as `acme` in `acme:pallet`. |
 | `version` | `""` | The version of the last release, such as `1.2.0`. `termloom release prepare` sets it; it is published as `owl:versionInfo`. See [Releases](../guides/engineers/releases.md). |
 | `languages` | `[en]` | Languages of names and definitions. The first is the default; the others are translations. |

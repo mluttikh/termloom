@@ -1,0 +1,74 @@
+"""Identifiers that open. When an identifier is an address under the website's own (site.url), a small page there sends
+people on to the page about it, and tells programs where its data is. Elsewhere it is for the server there to answer."""
+
+from __future__ import annotations
+
+import html
+from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import unquote
+
+from .site_html import sends_on
+
+if TYPE_CHECKING:
+    from .site import SiteBuilder
+
+DATA = {"text/turtle": ".ttl", "application/ld+json": ".jsonld", "application/json": ".json"}
+# Windows can't have these in the name of a file, and a longer name is refused everywhere.
+REFUSED, LONGEST = set('<>:"|?*\\'), 200
+
+
+def place(site_url: str, iri: str) -> tuple[str, str] | None:
+    """(file, anchor) for an identifier: the page of the website that a browser gets when it opens it, and its part
+    after the #. None when it isn't under `site_url`, or can't be a file."""
+    address, _, anchor = iri.partition("#")
+    # http or https doesn't matter: a website that has both sends readers on by itself.
+    base, address = (x.split("://", 1)[-1] for x in (site_url.rstrip("/") + "/", address))
+    if not site_url or not address.startswith(base):
+        return None
+    parts = [unquote(p) for p in address[len(base):].removesuffix("/").split("/")]
+    if any(p in ("", ".", "..") or "/" in p or REFUSED & set(p) or len(p.encode()) > LONGEST for p in parts):
+        return None
+    return "/".join([*parts, "index.html"]), unquote(anchor)
+
+
+def write_addresses(site: SiteBuilder, items: dict, before: list[str]) -> list[str]:
+    """Write the pages, and give their files. `before`: those of the last build into the same folder; one that is no
+    longer needed is deleted. A page the website has at that address already stays."""
+    cfg = site.cfg
+    to = {cfg.base_iri: ("index.html", cfg.title), cfg.ontology_ns: ("index.html", cfg.title),
+          cfg.ontology_iri: ("index.html", cfg.title),
+          **{cfg.scheme_iri(m.id): (f"m/{m.id}.html", m.title) for m in cfg.modules},
+          **{str(k): (v.url, v.label) for k, v in items.items()}}
+    pages: dict[str, dict[str, tuple[str, str]]] = {}  # file -> anchor ("": the page itself) -> (page, name)
+    for iri, target in to.items():
+        if found := place(cfg.site_url, iri):
+            file, anchor = found
+            pages.setdefault(file, {})[anchor] = target
+    written = []
+    for file, anchors in sorted(pages.items()):
+        path = site.out / file
+        if (path.exists() and file not in before) or any((site.out / p).is_file() for p in Path(file).parents):
+            continue
+        up = "../" * file.count("/")
+        url, name = anchors.pop("", ("index.html", cfg.title))
+        entity = url[:2] in ("c/", "o/", "i/", "g/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(sends_on(
+            cfg.default_language, up + url, f'See <a href="{html.escape(up + url)}">{html.escape(name)}</a>.', title=name,
+            places={a: up + u for a, (u, _) in sorted(anchors.items())},
+            data={kind: up + url.removesuffix(".html") + ext for kind, ext in DATA.items()} if entity else None), encoding="utf-8")
+        written.append(file)
+    for file in set(before) - set(written):
+        remove(site.out, file)
+    return written
+
+
+def remove(out: Path, file: str) -> None:
+    """Delete a page, and the folders that are empty without it."""
+    path = out / file
+    path.unlink(missing_ok=True)
+    for folder in path.relative_to(out).parents:
+        if folder == Path() or not (out / folder).is_dir() or any((out / folder).iterdir()):
+            break
+        (out / folder).rmdir()
