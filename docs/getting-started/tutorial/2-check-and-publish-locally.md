@@ -11,6 +11,9 @@ termloom check
 ERROR    Roasted bean (rst:roasted-bean): has no definition yet.  [vocab/beans/roasted-bean.ttl]
 
 1 error(s), 0 warning(s).
+
+What each rule means, and how to fix it:
+  shape  https://mluttikh.github.io/termloom/reference/validation-rules/#shape
 ```
 
 We left out a definition on purpose. `check` runs the project's [rules](../../reference/validation-rules.md)

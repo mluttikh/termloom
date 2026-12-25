@@ -16,6 +16,9 @@ when they do.
   it from the keyboard.
 - **The building blocks of an ontology**, a new page of the documentation, explains each of these words in full: an example, when to use
   it, the mistake to watch for, the formal definition, and how it compares with a database.
+- **Every problem leads to its explanation.** *Why?* behind a problem in the editor and on a pull request, and an address in the
+  terminal, open the rule in [Validation rules](reference/validation-rules.md). Each rule has a heading there now, and the thirteen that
+  people meet most show the mistake and its repair.
 - ***What this change does* also covers properties**, in the editor and on the pull request. When has carrier gets the
   domain Road shipment, it says: *Every Shipment with "has carrier" now counts as a Road shipment.* It names the classes and
   individuals for which that changes something, and warns when a class can then never have members.

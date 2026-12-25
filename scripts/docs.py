@@ -154,20 +154,65 @@ def settings() -> str:
 
 # -- validation rules -------------------------------------------------------------------------------
 
+RULE_EXAMPLES = ROOT / "scripts/rule_examples.yaml"
+
+# The parts of the page, each with how its rules' names begin, or their whole names. The first that fits counts.
+RULE_GROUPS = [
+    ("Files and settings", ["syntax", "shape", "unknown-module", "missing-scheme", "case-clash", "review-campaign", "view", "view-target", "pattern",
+     "crowded-folder", "file-location", "foreign-iri", "split-definition", "wrong-folder", "ontology-header"]),
+    ("Names", ["one-name-", "one-scope-", "synonym-", "search-name-", "duplicate-name", "shared-synonym", "compound-name", "missing-translation"]),
+    ("Broader, narrower and related terms", ["unknown-broader", "unknown-related", "hierarchy-loop", "orphan", "top-with-broader",
+     "related-", "redundant-broader", "single-narrower", "many-top-terms", "mapping-"]),
+    ("Codes", ["code-"]),
+    ("Groups of terms", ["group-"]),
+    ("Texts, and what AI assistants read", ["empty-text", "instruction-in-text", "long-", "many-usage-rules", "guidance-", "placeholder",
+     "addressed-to-ai", "shouting", "vague-modality", "missing-reason", "link-in-text", "use-in-definition", "wrong-field",
+     "duplicate-usage-rule", "conflicting-usage-rules", "restates-definition", "names-", "circular-definition", "many-contrasts",
+     "one-sided-contrast", "many-experts", "expert-"]),
+    ("Classes and properties", ["class-", "unknown-class", "unknown-property", "unknown-term", "unknown-external", "property-", "range-kind",
+     "several-domains", "unsatisfiable-class", "duplicate-class-name", "concept-as-class", "reasoner"]),
+    ("Individuals", ["individual-"]),
+    ("Questions and tests", ["competency-question", "test-card"]),
+    ("Data that uses the vocabulary", ["data-", "unknown-data-name"]),
+    ("Articles", ["article-"]),
+]
+
+
+def _rule(rid: str, severity: str, what: str, fix: str, example: dict | None) -> list[str]:
+    def text(x: str) -> str:
+        return x.replace("<", "&lt;").replace(">", "&gt;")
+
+    out = [f"### `{rid}` {{ #{rid} }}", "", f"**{severity[0].upper()}{severity[1:]}.** {text(what)}", "", f"**How to fix it:** {text(fix)}", ""]
+    if not example:
+        return out
+    for title, key in (("Before", "before"), ("After", "after")):
+        out += [f"**{title}**", "", "```turtle", example[key].strip(), "```", ""]
+    return [*out, example["say"].strip(), ""]
+
+
 def rules() -> str:
     from rdflib import Graph
     from rdflib.namespace import RDF
 
     from termloom.files.namespaces import SH
 
-    out = [header("src/termloom/editor/rules.json and the project template's shapes"),
+    examples = yaml.safe_load(RULE_EXAMPLES.read_text(encoding="utf-8"))
+    out = [header("src/termloom/editor/rules.json, scripts/rule_examples.yaml and the project template's shapes"),
            "# Validation rules", "",
            "`termloom validate` runs these checks; the pull-request checks run the same command. *Errors* "
            "block a pull request; *warnings* are reported but don't. The editor makes the same checks: "
            "they have one implementation, which `termloom validate` runs too.", "",
-           "| Rule | Severity | What it means | How to fix it |", "| --- | --- | --- | --- |"]
-    out += [f"| `{rid}` | {sev} | {cell(what)} | {cell(fix)} |" for rid, (sev, what, fix) in validate.RULES.items()]
-    out += ["", "## The SHACL rules of a new project", "",
+           "Each problem leads to its rule here: with *Why?* in the editor and on a pull request, and with an address in the "
+           "terminal. The words are explained in [The building blocks](../concepts/building-blocks.md).", ""]
+    left = dict(validate.RULES)
+    for title, starts in RULE_GROUPS:
+        mine = [r for r in left if any(r == s or (s.endswith("-") and r.startswith(s)) for s in starts)]
+        out += [f"## {title}", ""]
+        for rid in mine:
+            out += _rule(rid, *left.pop(rid), examples.pop(rid, None))
+    if left or examples:
+        raise SystemExit(f"validation-rules.md has no place for {', '.join([*left, *examples])}: see RULE_GROUPS and {RULE_EXAMPLES.name}.")
+    out += ["## The SHACL rules of a new project", "",
             "`termloom init` puts these rules in `shapes/vocabulary.ttl`. They are reported with the rule id "
             "`shape` and the message below. Edit the file to change or add rules; the message is what "
             "contributors see.", "", "| Applies to | Property | Message |", "| --- | --- | --- |"]

@@ -28,6 +28,11 @@ RULES: dict[str, tuple[str, str, str]] = {k: (v["severity"], v["what"], v["fix"]
                                           for k, v in json.loads(RULES_FILE.read_text(encoding="utf-8")).items()}
 
 
+def rule_page(rule: str) -> str:
+    """Where the documentation says what a rule means and how to repair it; a project's own shapes are its own."""
+    return f"https://mluttikh.github.io/termloom/reference/validation-rules/#{rule}"
+
+
 @dataclass
 class Issue:
     severity: str
@@ -335,7 +340,7 @@ def format_issues(issues: list[Issue], fmt: str = "text") -> str:
         for i in issues:
             kind = {"error": "error", "warning": "warning"}.get(i.severity, "notice")
             loc = f" file={i.file}" if i.file else ""
-            lines.append(f"::{kind}{loc}::{i.message}")
+            lines.append(f"::{kind}{loc}::{i.message}%0AWhy: {rule_page(i.rule)}")  # %0A: a new line
         lines.append(_summary(errors, warnings))
         return "\n".join(lines)
     if fmt == "markdown":
@@ -345,7 +350,7 @@ def format_issues(issues: list[Issue], fmt: str = "text") -> str:
         icons = {ERROR: "Error", WARNING: "Warning", INFO: "Note"}
         for i in issues:
             where = f" — `{i.file}`" if i.file else ""
-            out.append(f"- **{icons[i.severity]}:** {i.message}{where}")
+            out.append(f"- **{icons[i.severity]}:** {i.message} ([why]({rule_page(i.rule)})){where}")
         return "\n".join(out)
     if not issues:
         return "Validation passed. No problems found."
@@ -353,8 +358,10 @@ def format_issues(issues: list[Issue], fmt: str = "text") -> str:
     for i in issues:
         where = f"  [{i.file}]" if i.file else ""
         out.append(f"{i.severity.upper():8} {i.message}{where}")
-    out.append("")
-    out.append(_summary(errors, warnings))
+    out += ["", _summary(errors, warnings), "", "What each rule means, and how to fix it:"]
+    rules = list(dict.fromkeys(i.rule for i in issues))
+    width = max(map(len, rules))
+    out += [f"  {rule:{width}}  {rule_page(rule)}" for rule in rules]
     return "\n".join(out)
 
 

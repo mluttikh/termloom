@@ -67,6 +67,9 @@ export const HELP = {
   "On your computer": "guides/stewards/editor/#on-your-computer", // the top bar's "How to publish"
 };
 export const helpLink = (key) => (HELP[key] ? h("a", { class: "ed-help", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "How this works") : null);
+/** Where the documentation says what a rule of the checks means, with how to repair it. */
+export const whyLink = (rule) => (rule ? [" ", h("a", { class: "ed-why", href: `${DOCS}reference/validation-rules/#${rule}`, target: "_blank", rel: "noopener",
+  title: rule, "aria-label": `Why? The rule ${rule}` }, "Why?")] : null);
 const FOLD_KEY = "termloom.editor.open";
 function openedSections() {
   try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY)) || []); } catch { return new Set(); }

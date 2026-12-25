@@ -521,6 +521,7 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 @media (max-width: 1000px) { .ed-find { min-width: 0; } .ed-find-more { display: none; } }
 
 /* "How this works" (app.js addHelp): always at the right of a section's heading. */
+.ed-why { font-weight: 400; white-space: nowrap; color: inherit; text-decoration: underline; }
 .ed-help { float: right; margin-left: 12px; font-size: var(--text-sm); font-weight: 400; }
 .ed-fold > summary .ed-help { float: none; margin-left: auto; }
 .ed-content h1 .ed-help { font-size: var(--text-base); position: relative; top: 0.6em; }

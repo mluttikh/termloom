@@ -3,7 +3,7 @@
 import { usedBy, usesOf } from "./datause.js";
 import { facetRows as tableRows } from "./facets.js";
 import { facetHash } from "./nav.js";
-import { plural } from "./parts.js";
+import { plural, whyLink } from "./parts.js";
 import { changed, checksRun, dataUse, externalTexts, feedback, module, moduleTitle, O, provenance, questionResults, S,
   setState, testCards, V } from "./state.js";
 import { $, h, notice } from "./ui.js";
@@ -106,7 +106,7 @@ export function reportChecks(paths) {
   projectChecks().then((r) => {
     if (!r || mine !== reports) return;
     const found = r.issues.filter((i) => paths.includes(i.file) && i.severity !== "info"); // a suggestion is no problem
-    if (found.length) notice([`Saved, but the checks found ${found.length} problem(s): `, h("ul", {}, found.map((i) => h("li", {}, i.message)))], found.some((i) => i.severity === "error"));
+    if (found.length) notice([`Saved, but the checks found ${found.length} problem(s): `, h("ul", {}, found.map((i) => h("li", {}, i.message, whyLink(i.rule))))], found.some((i) => i.severity === "error"));
   });
 }
 

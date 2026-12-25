@@ -1,0 +1,106 @@
+# A mistake and its repair, for the rules people meet most. The page Validation rules shows them, and
+# tests/test_rule_examples.py puts each in the example vocabulary: `before` has to get the rule, `after` not.
+# What a snippet says of a term, class or individual replaces what is there. A `new` one doesn't exist yet: the
+# test gives it what every term needs (a type, a definition, a status and a module).
+
+duplicate-name:
+  before: acme:freight-carrier skos:prefLabel "Carrier"@en .
+  after: acme:carrier skos:altLabel "freight carrier"@en, "transport company"@en .
+  new: [freight-carrier]
+  say: Both mean the company that moves the goods. One term is enough, with the second word as another name.
+
+hierarchy-loop:
+  before: |
+    acme:pallet skos:broader acme:euro-pallet .
+    acme:euro-pallet skos:broader acme:pallet .
+  after: |
+    acme:pallet skos:broader acme:shipping-unit .
+    acme:euro-pallet skos:broader acme:pallet .
+  say: A Euro pallet is a kind of pallet, and not the other way round.
+
+orphan:
+  before: acme:pipeline-transport skos:prefLabel "Pipeline transport"@en .
+  after: |
+    acme:pipeline-transport skos:prefLabel "Pipeline transport"@en ;
+        skos:broader acme:transport-mode .
+  new: [pipeline-transport]
+  say: Without a broader term, nobody finds it in the tree.
+
+related-and-broader:
+  before: |
+    acme:parcel skos:broader acme:shipping-unit ;
+        skos:related acme:shipping-unit .
+  after: |
+    acme:parcel skos:broader acme:shipping-unit ;
+        skos:related acme:packing .
+  say: "*Related* is for terms in another branch of the tree. Above and below say more already."
+
+redundant-broader:
+  before: acme:twenty-foot-container skos:broader acme:container, acme:shipping-unit .
+  after: acme:twenty-foot-container skos:broader acme:container .
+  say: Container is below Shipping unit, so the twenty-foot container is too.
+
+code-unique:
+  before: acme:sea-transport skos:notation "ROAD"^^acme:transport-codes .
+  after: acme:sea-transport skos:notation "SEA"^^acme:transport-codes .
+  say: Road transport has the code ROAD. A row with ROAD could then mean either of the two.
+
+circular-definition:
+  before: acme:consignee skos:definition "The consignee of a shipment."@en .
+  after: acme:consignee skos:definition "The party to whom a shipment is delivered."@en .
+  say: Whoever doesn't know what a consignee is learns nothing from the first.
+
+compound-name:
+  before: acme:loading-and-unloading skos:prefLabel "Loading and unloading"@en .
+  after: |
+    acme:loading skos:prefLabel "Loading"@en .
+    acme:unloading skos:prefLabel "Unloading"@en .
+  new: [loading-and-unloading, loading, unloading]
+  say: These happen at different places and times, so data needs to tell them apart.
+
+missing-reason:
+  before: |
+    acme:return-shipment cmns-av:usageNote "Use Return shipment, not Inbound shipment, for goods a customer sends back."@en .
+  after: |
+    acme:return-shipment cmns-av:usageNote "Use Return shipment, not Inbound shipment, for goods a customer sends back, because an inbound shipment comes from a supplier."@en .
+  say: With the reason, a reader can also decide about a case that the rule doesn't name.
+
+several-domains:
+  before: acmeo:grossWeight rdfs:domain acmeo:Parcel, acmeo:Pallet .
+  after: acmeo:grossWeight rdfs:domain acmeo:ShippingUnit .
+  say: >-
+    The first says that whatever has a gross weight is a parcel *and* a pallet. Parcels and pallets are both
+    shipping units, so that class covers them. See [Domain](../concepts/building-blocks.md#domain).
+
+unsatisfiable-class:
+  before: |
+    acmeo:Parcel owl:disjointWith acmeo:Container .
+    acmeo:SmallContainer rdfs:subClassOf acmeo:Parcel, acmeo:Container .
+  after: |
+    acmeo:Parcel owl:disjointWith acmeo:Container .
+    acmeo:SmallContainer rdfs:subClassOf acmeo:Container .
+  new: [SmallContainer]
+  say: >-
+    Nothing is both a parcel and a container, so a small container can't exist. See
+    [Disjoint with](../concepts/building-blocks.md#disjoint-with).
+
+individual-fit:
+  before: |
+    acmeid:P-77 a acmeo:Parcel ;
+        acmeo:usesTransportMode acmeid:road .
+  after: |
+    acmeid:ACME-1001 a acmeo:Shipment ;
+        acmeo:usesTransportMode acmeid:road .
+  new: [P-77, ACME-1001]
+  say: >-
+    Transport modes belong to shipments. From the first, a program concludes that parcel P-77 is a shipment. Say it of
+    the shipment that the parcel is in.
+
+property-domain-range:
+  before: acmeo:hasDriver a owl:ObjectProperty .
+  after: |
+    acmeo:hasDriver a owl:ObjectProperty ;
+        rdfs:domain acmeo:RoadShipment ;
+        rdfs:range acmeo:Party .
+  new: [hasDriver]
+  say: Now the editor offers *has driver* at road shipments, and offers parties to fill in.

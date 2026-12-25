@@ -8,7 +8,7 @@ import { drawSavedViews } from "./facetsview.js";
 import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
 import { newModuleDialog } from "./moduleview.js";
 import { facetHash, pageHash, renderTree } from "./nav.js";
-import { cantCheck, helpLink } from "./parts.js";
+import { cantCheck, helpLink, whyLink } from "./parts.js";
 import { recentlyOpened, recentName, viewSwitch } from "./prefs.js";
 import { B, canAddModule, checksRun, feedbackAll, lastHash, moduleTitle, O, S, V, what } from "./state.js";
 import { $, day, h, toast } from "./ui.js";
@@ -38,7 +38,7 @@ function drawTodo(todo, byRule, saved, at) {
       ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
     byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems, by kind (${rq.length})`),
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),
-        h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`))))) : "");
+        h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`), whyLink(q.filters.rule?.[0]))))) : "");
     drawSavedViews(saved, rows);
   });
 }
