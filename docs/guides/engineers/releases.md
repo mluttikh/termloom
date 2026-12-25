@@ -83,4 +83,4 @@ termloom doesn't decide, but a common rule is:
 - **1.0.0 → 1.1.0** when there are new terms, classes or translations;
 - **1.0.0 → 1.0.1** for corrections of typos and wording.
 
-Deprecating a term instead of removing it keeps data valid: see [Delete a term](../stewards/editor.md#delete-a-term).
+Deprecating a term instead of removing it keeps data valid: see [Delete a term](../editor/retire-a-term.md#delete-a-term).

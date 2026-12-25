@@ -20,7 +20,7 @@ The website has:
 - with `site.network: true` in `ontology.yaml`, the **Network**: every term and class as a dot, linked as
   they are connected, so that each module forms a cluster, coloured for what needs attention (see
   [below](#the-network));
-- **Pictures**, when the project has saved pictures or maps ([saved views](editor.md#find-and-filter)):
+- **Pictures**, when the project has saved pictures or maps ([saved views](../editor/find.md#find-and-filter)):
   each picture on a page of its own, with an SVG file to download and the same picture as Mermaid;
 - beside the page of a term, its module's terms as a tree, opened at the term (and beside a class,
   property or individual, the module's classes), and *On this page*, which lists the page's parts and
@@ -124,7 +124,7 @@ downloads and in the files of a release, as `dcterms:license` and `dcterms:sourc
 `llms.txt`. A module that says its own in `_scheme.ttl` keeps that.
 
 The `url` may be left out, as in `title: For use inside Acme only`. RDF then has the text instead, as `dcterms:rights`.
-Where one term comes from is a field of that term: [Sources](editor.md#sources).
+Where one term comes from is a field of that term: [Sources](../editor/describe-a-term.md#sources).
 
 A data source can say the same of its data. varda takes it from `varda.yaml`, and the source's page shows it.
 

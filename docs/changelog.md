@@ -26,6 +26,10 @@ when they do.
   domain Road shipment, it says: *Every Shipment with "has carrier" now counts as a Road shipment.* It names the classes and
   individuals for which that changes something, and warns when a class can then never have members.
 
+- **The guide of the editor is thirteen pages instead of one.** Each is about one task, such as
+  [adding a term](guides/editor/add-a-term.md) or [retiring one](guides/editor/retire-a-term.md), and
+  [Use the editor](guides/stewards/editor.md) takes you through your first change. *How this works* in the editor opens
+  the page about that part. Links to the old page still work: they go on to the page that has the part now.
 - **The website explains its words too.** A reader of your vocabulary never sees the editor. Now the pages have the same question
   marks, beside *Broader*, *Never also*, *Rules*, *Domain* and eleven more. A click opens the short text, with the formal name and *Read
   more*. All are closed at first.
@@ -250,7 +254,7 @@ longer lists its own `summary.md` as a change.
 - **See the page while you write.** Beside the form of a term, class, property or individual, *Page* shows its page as the
   website will, and changes as you type; a new one has its page as soon as it has a name. *File* shows the file as it will be
   saved, with an icon to copy it, and which other files saving changes. Checks, feedback, proposals and history are the tabs after them. See
-  [The layout](guides/stewards/editor.md#the-layout).
+  [The layout](guides/editor/screen.md).
 - **Copy the file of a term or class** with the icon in its corner: on the website and in the editor, under *Technical details*,
   and in the *File* tab beside a form. Handy to ask a colleague or an AI chat for feedback, also before you save.
 - **Choose how strict the Steward approval check is**, with `review.steward_approval` in `ontology.yaml`. `required` is the
@@ -270,7 +274,7 @@ longer lists its own `summary.md` as a change.
   *Used for* and *Links to*, and *Subclass of*, *Disjoint with*, *Inverse of*, *Transitive* and so on. Under each, a sentence says
   what it means. The facts on a property's page have the same names, and so do change summaries, commit messages and checks. The
   form of a term and the pages of classes keep their everyday words. See
-  [Classes and properties](guides/stewards/editor.md#classes-and-properties).
+  [Classes and properties](guides/editor/classes-and-properties.md).
 - The Turtle of a term or class is in the *File* tab beside its form. It was at the bottom, under *Technical details*.
 - The example's data mart is described in table files, which varda 0.5 reads, instead of LinkML. It pins release 1.0.0 of the
   demo vocabulary. varda's binding manifest has not changed, so projects that read one have nothing to do.
@@ -896,7 +900,7 @@ keep one value where the ontology allows any number (`data-cardinality`, info on
   …*, *Move to notes* (or *Make it a synonym*, for a name) and *Delete*. Until there is one, the form
   warns; two names in a language are an error, as in SKOS. Before, the others were kept in the file but
   not shown, and an edit changed only the first. See
-  [More than one in a language](guides/stewards/editor.md#more-than-one-in-a-language).
+  [More than one in a language](guides/editor/describe-a-term.md#more-than-one-in-a-language).
 - **Check `one-scope-note-per-language`** (warning): a term with more than one scope note in a language.
 - **Scope notes in every language.** *Other languages* has a *Scope* field for each, spreadsheets a
   `scope_note@nl` column.
@@ -1455,7 +1459,7 @@ from PyPI instead of the `main` branch.
   replaced by the new one and with a history note that it was renamed. It is not in the trees, the
   checks don't ask anything more of it, its page stays, and the digest marks it `renamed: true`, so data
   bound to the old IRI can switch without asking anyone. The third part of binding data.
-  See [Change an identifier](guides/stewards/editor.md#change-an-identifier).
+  See [Change an identifier](guides/editor/retire-a-term.md#change-an-identifier).
 - **Codes.** A term can have codes, such as `ROAD` for *Road transport*: `skos:notation`, each in a
   code system (a datatype declared with a name in the module's `_scheme.ttl`, as SKOS intends). The
   editor's form adds them and can start a new code system. The page shows them, and a term's narrower
@@ -1463,7 +1467,7 @@ from PyPI instead of the `main` branch.
   in the digest (`notations`, and `codeSystems` in its header). Three new checks: a code means one term
   in its system (`code-unique`), a term beside or below coded terms has a code too (`code-missing`),
   and a code's system is declared (`code-system`). The second part of binding data: varda writes its
-  code lists from these. See [Codes](guides/stewards/editor.md#codes).
+  code lists from these. See [Codes](guides/editor/describe-a-term.md#codes).
 - **Ontology digest.** Every build writes `api/digest.json`, and every release adds
   `<prefix>-<version>-digest.json`: every term, class, property and individual with what a tool that
   binds data to the vocabulary needs (names, definitions, status, replacement and why, broader terms,
@@ -1478,18 +1482,18 @@ from PyPI instead of the `main` branch.
 - **Deprecate a term.** *Deprecate…* on a term's form asks whether it is deprecated or withdrawn, why,
   and what replaces it, and shows what will change before it does. Narrower and related terms move to
   the replacement, or (with none) up a level; the reason shows on the term's page. All in one change.
-  See [Deprecate a term](guides/stewards/editor.md#deprecate-a-term).
+  See [Deprecate a term](guides/editor/retire-a-term.md#deprecate-a-term).
 - **Faster pattern forms.** 100 rows of a pattern are checked in about a third of a second at 20,000
   terms, and typing in one row checks only that row again. A new class that only says what it is a kind
   of is checked on its own for contradictions, not with the whole ontology again.
 - **Unlinked mentions.** Other terms named in a definition are linked on its page (the website and
   Read mode; for classes, other classes), the first time each is named, plural or not. A term's form
   lists the terms its definition names that aren't linked yet, to add as related terms with one click.
-  See [Terms a definition mentions](guides/stewards/editor.md#terms-a-definition-mentions).
+  See [Terms a definition mentions](guides/editor/add-a-term.md#terms-a-definition-mentions).
 - **Near-duplicate guard.** A new term's or class's form, and each row of a pattern, lists those that
   may be the same: the same words in another order or form (singular, plural, accents, punctuation), an
   other name, or a spelling a letter or two apart, in any language and any module. See
-  [Is it there already?](guides/stewards/editor.md#is-it-there-already)
+  [Is it there already?](guides/editor/add-a-term.md#is-it-there-already)
 - **Pattern forms.** A pattern in `patterns/` describes a kind of term or class to make many of, such
   as *a shipment by one transport mode*: fields to fill in, and the name, definition, other names,
   parents and (for classes) definition and rules with those fields in them. In the editor, a module's
@@ -1689,12 +1693,12 @@ from PyPI instead of the `main` branch.
   names, and `validate` warns about references to classes it doesn't have (`unknown-external`). See
   [Build on other ontologies](guides/engineers/external.md).
 - **A graph of a module's classes** in the editor: classes, *is a kind of*, relationships and rules,
-  with problems marked. Click a class to open it. See [Use the editor](guides/stewards/editor.md#the-map).
+  with problems marked. Click a class to open it. See [Use the editor](guides/editor/connections.md#the-map).
 - **Mapping and lookups.** *Map to another vocabulary* lists a module's terms next to similar names
   in an external ontology, to mark as the same, a close or a broader match, and save at once. *Look up*
   on a term's form suggests a definition and a link. Wikidata and Skosmos vocabularies can be searched
   too, but only if the project switches them on (new setting `lookups`), because they receive the
-  term's name. See [Link terms to other vocabularies](guides/stewards/editor.md#link-terms-to-other-vocabularies).
+  term's name. See [Link terms to other vocabularies](guides/editor/link-vocabularies.md).
 - **Spreadsheet round trip.** Export a module's terms to Excel or CSV (`termloom export-sheet`, the
   editor, or the website's module page), change them, and import the file again (`termloom
   import-sheet`, or *Import a spreadsheet…* in the editor). Only changed cells change the terms;
@@ -1705,7 +1709,7 @@ from PyPI instead of the `main` branch.
   replaced, and everything that pointed to it is updated), *Move with narrower terms…* to another
   module, and *Find and replace…* in names, other names and definitions, with a preview. Each is one
   change. A **board** per module shows the terms by status; drag a term to change its status. See
-  [Use the editor](guides/stewards/editor.md#many-terms-at-once).
+  [Use the editor](guides/editor/whole-module.md#many-terms-at-once).
 - **⌘K in the editor** finds terms, classes and actions, and keyboard shortcuts (⌘S saves, `/`
   searches, `N` adds a term, `?` lists them).
 
@@ -1758,7 +1762,7 @@ from PyPI instead of the `main` branch.
   definition, the term it models, broader classes, disjoint classes and rules, one line per rule)
   and properties (relationship or value, used for, value, at most one value, other direction).
   *Model as a class* on a term starts a class from it. See
-  [Use the editor](guides/stewards/editor.md#classes-and-properties).
+  [Use the editor](guides/editor/classes-and-properties.md).
 - New validation rule `unsatisfiable-class`: classes that can never have members, with the reason
   (disjoint broader classes, contradicting counts, also inherited ones, *only* against *at least
   one*, ranges). The editor runs the same check while you type.

@@ -68,7 +68,7 @@ branch, such as *Parcel* and *Shipping unit*, there is already the [broader term
 **The mistake to watch for** is to put a fact in it that data needs. *Shipment* is related to *Carrier*, but that doesn't say that a carrier
 transports a shipment, or how many carriers there are. Say that in the ontology, with a property such as *has carrier*.
 
-**How to do it:** [Add a term](../guides/stewards/editor.md#add-a-term). An empty field is under *+ Add field*.
+**How to do it:** [Add a term](../guides/editor/add-a-term.md). An empty field is under *+ Add field*.
 
 !!! abstract "Formal definition: `skos:related`"
 
@@ -102,7 +102,7 @@ list of values that a data field may hold.
 **The mistake to watch for** is to give the code of a retired term to a new one. Old data then changes its
 meaning, and nobody notices. Deprecate the old term, let it keep its code, and choose a new code for the new term.
 
-**How to do it:** [Codes](../guides/stewards/editor.md#codes) in the editor's guide.
+**How to do it:** [Codes](../guides/editor/describe-a-term.md#codes) in the editor's guide.
 
 !!! abstract "Formal definition: `skos:notation`"
 
@@ -139,7 +139,7 @@ two can be read together. The question is how much the link promises:
 *Package* is the same as *Postal item* of the post office, which includes letters. From then on a letter is a parcel for us as well. Nobody
 wrote that down, and no single link looks wrong. A close match stops after one step.
 
-**How to do it:** [Link terms to other vocabularies](../guides/stewards/editor.md#link-terms-to-other-vocabularies).
+**How to do it:** [Link terms to other vocabularies](../guides/editor/link-vocabularies.md).
 
 !!! abstract "Formal definition: `skos:exactMatch`, `skos:closeMatch`"
 
@@ -491,7 +491,7 @@ leave out both kinds, write *not (fragile or urgent)*. In the same way, these tw
 **Missing is not *not*.** ACME-1002 has no carrier in the data. A reasoner doesn't conclude that it is a shipment without a carrier, because
 there may be one that nobody wrote down. To find those shipments, use a [check on data](../guides/engineers/shacl.md#checks-on-data-for-a-class).
 
-**How to do it:** [Rules and full definitions](../guides/stewards/editor.md#rules-and-full-definitions).
+**How to do it:** [Rules and full definitions](../guides/editor/rules-and-definitions.md#rules-and-full-definitions).
 
 !!! abstract "Formal definition: `owl:intersectionOf`, `owl:unionOf`, `owl:complementOf`"
 

@@ -38,6 +38,18 @@ def test_help_links_lead_somewhere():
         leads_somewhere(link)
 
 
+def test_old_links_to_the_editor_guide_go_on_to_the_right_page():
+    script = (ROOT / "docs/javascripts/moved.js").read_text(encoding="utf-8")
+    moved = json.loads(script[script.index("{"):script.index("\n};") + 2])
+    # The headings the guide had when it was one page, which editors up to 0.16 link to.
+    assert {"the-definition-assistant", "notes", "codes", "connections-the-picture", "link-terms-to-other-vocabularies",
+            "the-workspace", "on-your-computer"} <= set(moved)
+    now = {slug(h) for h in re.findall(r"^#{2,4} (.+)$", (ROOT / "docs/guides/stewards/editor.md").read_text(encoding="utf-8"), re.MULTILINE)}
+    assert not now & set(moved), "a heading of the page itself can't lead away from it"
+    for to in moved.values():
+        leads_somewhere(f"guides/editor/{to}")
+
+
 def test_each_word_has_a_way_to_say_that_it_is_not_clear():
     page = (ROOT / "docs/concepts/building-blocks.md").read_text(encoding="utf-8")
     parts = re.findall(r"^### (.+)\n([\s\S]*?)(?=^##|\Z)", page, re.MULTILINE)

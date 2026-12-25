@@ -1,0 +1,67 @@
+# Make classes and properties
+
+This is for a project with an [ontology](../engineers/ontology.md). Is it new to you? First read
+[Terms and classes](../../concepts/terms-and-classes.md). Each word on the forms has a question mark, and is
+explained in full in [The building blocks](../../concepts/building-blocks.md).
+
+Click **Ontology** at the top of the tree. It has the module's classes as a tree, and its properties as a
+list. Saving, moving, deleting and undoing work as for terms.
+
+| What you make | Start from |
+| --- | --- |
+| A class for a term that you have | **Model as a class** on the term's form. The names and definitions come along |
+| A property of a class | **+ Property** on the class's form |
+| A member of a class | **+ Individual** on the class's form |
+
+## A class
+
+Besides its name and definition, a class has the term that it models, its broader classes (*Subclass of*), the
+classes that it never overlaps with (*Disjoint with*), and its
+[rules and full definition](rules-and-definitions.md). The rules of broader classes are listed below its own,
+because they hold here too.
+
+**Checks on data (SHACL)** say what data about its members must contain to be accepted, such as *tracking
+number: at least 1, at most 1, text*. *Start from the rules* drafts them from the class's rules. They are
+saved in `shapes/` ([more](../engineers/shacl.md#checks-on-data-for-a-class)).
+
+## A property
+
+First choose what it is: a *relationship* links to other things, and a *value* is a text, a number, a date or
+the like.
+
+- *Domain* is the class that has it. *Range* is what it links to, or the kind of value. Both give conclusions
+  and refuse nothing: [Domain and range](../engineers/ontology.md#domain-and-range).
+- The characteristics, such as *Transitive* and *Symmetric*, each say what they mean.
+- *Inverse of*, *Equivalent to* and *Disjoint with* name other properties.
+- A *Property chain* gives properties that together imply this one: a shipment *has vehicle*, which *has
+  driver*, so the shipment has that driver. A chain may use the same property twice.
+
+## An individual
+
+One particular thing, such as the transport mode *Road*. It has classes (*Is a*) and values, each a property
+with its value. The form offers the properties that are meant for its classes first. A relationship links to
+another individual, and a value must fit the property: a date looks like `2026-12-06`.
+
+*Same as* names the same thing under another name. *Different from* names individuals that are surely other
+things.
+
+Classes, properties and individuals can also have other names and a comment.
+
+## What the editor checks
+
+While you type, it checks whether the class can still have members, and explains it when not: *This class can
+never have members: has shipper must have at least 2 Shipper, and at most 1.* It also says when your change
+makes another class impossible, such as a narrower class that inherits a rule. `termloom validate` makes the
+same check (`unsatisfiable-class`). A full OWL [reasoner](../engineers/reasoner.md) finds more.
+
+## Files written elsewhere
+
+Files from Protégé or another tool often say more than the form has fields for, such as a second comment. The
+form lists that in words under **Other facts**, where you can remove it. To change it, use the file or the
+other tool.
+
+Saving changes only what you changed. Names may be `rdfs:label` or `skos:prefLabel`, and the editor keeps what
+the file uses. A problem that was already in the file is a warning, and doesn't stop you from saving.
+
+The fields have the names of the OWL and RDF standards, as in Protégé. ⌘K also finds them by an everyday word:
+*links to* leads to *Range*.
