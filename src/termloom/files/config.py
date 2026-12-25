@@ -43,6 +43,14 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("prefix", "(required)", "Short name for `base_iri` in Turtle files and messages, such as `acme` in `acme:pallet`."),
     ("version", '""', "The version of the last release, such as `1.2.0`. `termloom release prepare` sets it; it is "
      "published as `owl:versionInfo`. See [Releases](../guides/engineers/releases.md)."),
+    ("license.title", '""', "The license others may use the vocabulary under, such as `CC BY 4.0`. The website shows it at the "
+     "foot of every page and at the downloads, and it is in the downloads and in `api/digest.json`. See "
+     "[The license and where it comes from](../guides/stewards/publishing.md#the-license-and-where-it-comes-from)."),
+    ("license.url", '""', "The address of the license's text, such as `https://creativecommons.org/licenses/by/4.0/`. In RDF "
+     "it is the `dcterms:license`."),
+    ("sources[].title", "(required)", "What the vocabulary was made from, such as a standard or a data set that asks for "
+     "credit. Shown at the foot of every page. A term's own source goes in the term, under *Sources*."),
+    ("sources[].url", '""', "Its address. In RDF it is a `dcterms:source`."),
     ("languages", "[en]", "Languages of names and definitions. The first is the default; the others are "
      "translations."),
     ("prefixes", "{}", "Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`."),
@@ -341,6 +349,17 @@ class DataSource:
 
 
 @dataclass
+class Credit:
+    """The vocabulary's license, or one of the sources it was made from: a name, and an address if it has one."""
+
+    title: str
+    url: str = ""
+
+    def to_dict(self) -> dict[str, str]:
+        return {"title": self.title, **({"url": self.url} if self.url else {})}
+
+
+@dataclass
 class Lookups:
     """Outside services the editor may ask while creating terms. All off unless switched on."""
 
@@ -382,6 +401,8 @@ class Config:
     prefix: str
     description: str = ""
     version: str = ""  # of the last release
+    license: Credit | None = None  # what others may use it under
+    sources: list[Credit] = field(default_factory=list)  # what it was made from
     reasoner: str = ""  # hermit or elk; "" means the Reasoner workflow skips its check
     languages: list[str] = field(default_factory=lambda: ["en"])
     prefixes: dict[str, str] = field(default_factory=dict)
@@ -636,6 +657,8 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         prefix=str(raw["prefix"]),
         description=str(raw.get("description", "")),
         version=str(raw.get("version") or "").strip(),
+        license=_credit(raw["license"], "license") if raw.get("license") else None,
+        sources=_sources(raw.get("sources")),
         reasoner=reasoner,
         languages=[str(x) for x in raw.get("languages") or ["en"]],
         prefixes={str(k): str(v) for k, v in (raw.get("prefixes") or {}).items()},
@@ -663,6 +686,24 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         ai=ai_config,
         ai_readiness=ai_readiness,
     )
+
+
+def _credit(raw, where: str) -> Credit:
+    """`license`, or an entry of `sources`: {title, url}."""
+    if not isinstance(raw, dict) or not str(raw.get("title") or "").strip():
+        example = ("{title: CC BY 4.0, url: https://creativecommons.org/licenses/by/4.0/}" if where == "license"
+                   else "- {title: UN/LOCODE, url: https://unece.org/trade/uncefact/unlocode}")
+        raise ConfigError(f"{where} needs a 'title', and a 'url' if it has one, as in {example}")
+    url = str(raw.get("url") or "").strip()
+    if url and not re.fullmatch(r"https?://[^\s/<>\"{}|\\^`]+[^\s<>\"{}|\\^`]*", url):
+        raise ConfigError(f"{where}: url is a whole web address, starting with https://, not '{url}'")
+    return Credit(title=" ".join(str(raw["title"]).split()), url=url)
+
+
+def _sources(raw) -> list[Credit]:
+    if raw is not None and not isinstance(raw, list):
+        raise ConfigError("sources is a list, as in - {title: UN/LOCODE, url: https://unece.org/trade/uncefact/unlocode}")
+    return [_credit(x, "every entry of 'sources'") for x in raw or []]
 
 
 # Folders of the project that hold something else, which can't be the articles' folder.

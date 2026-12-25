@@ -37,6 +37,44 @@
           "type": "string",
           "description": "The version of the data package this manifest is of."
         },
+        "license": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "description": "The license others may use the data under. Since varda 0.7.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Its name, such as CC BY 4.0."
+            },
+            "url": {
+              "type": "string",
+              "description": "Its address."
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "description": "Where the data comes from, such as an open data set that asks for credit. Since varda 0.7.",
+          "items": {
+            "type": "object",
+            "required": [
+              "title"
+            ],
+            "description": "One of them.",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Its name."
+              },
+              "url": {
+                "type": "string",
+                "description": "Its address."
+              }
+            }
+          }
+        },
         "engine": {
           "type": "string",
           "description": "The database it is built for: postgres, duckdb, snowflake, sqlserver."

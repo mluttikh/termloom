@@ -34,6 +34,8 @@ The format is described by a JSON Schema: [ontology-digest-1.schema.json](../sch
 | `title` | yes | Its name. |
 | `description` |  | What it covers. |
 | `version` |  | The version this digest is of (ontology.yaml's version), or null for an unreleased build. |
+| `license` |  | The license others may use it under. Since termloom 0.15. |
+| `sources` |  | What it was made from, such as a standard or a data set that asks for credit. Since termloom 0.15. |
 | `site` |  | The address of its website, ending in /; each entity's page is relative to it. Null when the project doesn't set one. |
 | `links` |  | How to open something in the editor on its website, by link relation (RFC 6861). Each is a URI template (RFC 6570), relative to site. Only when the website has an editor. Since termloom 0.14. |
 | `languages` | yes | The languages it is written in, the main one first. |
@@ -120,6 +122,8 @@ The file's `@context` is [ontology-digest-1.context.json](../schemas/ontology-di
 | `title` | `dcterms:title` |
 | `description` | `dcterms:description` |
 | `version` | `owl:versionInfo` |
+| `license` | `dcterms:license` |
+| `sources` | `dcterms:source` |
 | `site` | `foaf:homepage` |
 | `modules` | `dcterms:hasPart` |
 | `codeSystems` | `dcterms:hasPart` |

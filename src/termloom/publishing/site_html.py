@@ -10,10 +10,14 @@ import html
 import json
 import re
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from markupsafe import Markup
 
 from .. import PACKAGE, __version__
+
+if TYPE_CHECKING:
+    from ..files.config import Config, Credit
 
 
 @functools.cache
@@ -36,6 +40,25 @@ def icon(name: str, end: bool = False) -> Markup:
     return Markup(f'<svg class="{cls}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" '
                   f'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
                   f'focusable="false">{icons()[name]}</svg>')
+
+
+def credit(said: Credit | dict, rel: str = "") -> Markup:
+    """A license or a source by its name, as a link when it has an address: ontology.yaml's own, or one another project
+    wrote in its manifest, where only an address on the web counts."""
+    title, url = (said.get("title"), said.get("url")) if isinstance(said, dict) else (said.title, said.url)
+    name = html.escape(str(title or url or ""))
+    if not re.match(r"https?://[^\s/]", str(url or "")):
+        return Markup(name)
+    how = f' rel="{rel}"' if rel else ""
+    return Markup(f'<a href="{html.escape(str(url))}"{how}>{name}</a>')
+
+
+def credits(cfg: Config) -> Markup:
+    """The second line at the foot of a page: the license, and what the vocabulary was made from."""
+    said = [f"License: {credit(cfg.license, 'license')}"] if cfg.license else []
+    if cfg.sources:
+        said.append(f"Made from {', '.join(credit(x) for x in cfg.sources)}")
+    return Markup(f"<br>{' · '.join(said)}" if said else "")
 
 
 def badge(label: str, score: float | None, minimum: float | None = None) -> str:

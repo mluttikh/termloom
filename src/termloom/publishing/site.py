@@ -41,7 +41,7 @@ from .site_files import (
     write_suggest_script,
     write_trees,
 )
-from .site_html import STATUS_ICONS, change_html, code_version, day_words, icon, nav_current
+from .site_html import STATUS_ICONS, change_html, code_version, credit, credits, day_words, icon, nav_current
 from .site_views import WHAT, ConceptView, GroupView, OntoView, SiteViews
 
 
@@ -129,7 +129,7 @@ class SiteBuilder(SiteViews):
         )
         names: dict = self.env.globals
         names.update({"inline_script": Markup(INLINE_SCRIPT), "speculation_rules": Markup(SPECULATION_RULES),
-                      "icon": icon, "status_icons": STATUS_ICONS})
+                      "icon": icon, "status_icons": STATUS_ICONS, "credit": credit, "credits": credits})
         self.env.filters["change_html"] = change_html
         self.env.filters["isoday"] = day_words
         self.env.filters["contributors"] = contributors

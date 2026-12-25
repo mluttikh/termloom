@@ -273,7 +273,8 @@ def write_machine_files(site: SiteBuilder, modules: list[dict], views: dict, ont
     (site.out / "api" / "groups.json").write_text(json.dumps({"groups": records}, ensure_ascii=False, indent=1) + "\n",
                                                  encoding="utf-8")
     index = {"title": site.cfg.title, "description": site.cfg.description or None, "version": site.cfg.version or None,
-             "site": address or None, "modules": [], "groups": "api/groups.json",
+             "license": site.cfg.license.to_dict() if site.cfg.license else None,
+             "sources": [x.to_dict() for x in site.cfg.sources], "site": address or None, "modules": [], "groups": "api/groups.json",
              "downloads": [f"downloads/{d['name']}" for d in downloads],
              "llms": "llms.txt", "digest": "api/digest.json", "readiness": "api/readiness.json",
              "packs": [f"packs/{p.name}.json" for p in packs or []]}
@@ -308,6 +309,11 @@ def write_machine_files(site: SiteBuilder, modules: list[dict], views: dict, ont
     n_onto = sum(1 for o in onto.values() if o.kind != "individual")
     lines += [f"> {site.cfg.description}" if site.cfg.description else
               f"> A shared vocabulary: {len(views)} terms{f', {n_onto} classes and properties' if n_onto else ''}, with their definitions.", ""]
+    credit = lambda c: f"[{c.title}]({c.url})" if c.url else c.title  # noqa: E731
+    if site.cfg.license:
+        lines += [f"License: {credit(site.cfg.license)}", ""]
+    if site.cfg.sources:
+        lines += [f"Made from: {', '.join(map(credit, site.cfg.sources))}", ""]
     lines += [("Every term, group of terms, class, property and individual has a page (HTML) and the same as data next to it: "
                "<page>.md (the page in words, as Markdown), <page>.json (what the page shows, with the summary in words), "
                "<page>.ttl (Turtle) and <page>.jsonld (JSON-LD). For example c/<id>.html, c/<id>.md."), "", "## Modules", ""]
@@ -341,12 +347,13 @@ def published_graph(views: SiteViews) -> Graph:
     from ..model.groups import inferred_members
 
     g.addN((*t, g) for t in inferred_members(views.g))  # an ordered group's members (S36), for tools that don't infer
-    if views.cfg.version:
-        for s in views.g.subjects(RDF.type, SKOS.ConceptScheme):
-            g.add((s, OWL.versionInfo, Literal(views.cfg.version)))
-    if views.onto_slugs:
-        from ..model.ontology import header
+    from ..model.ontology import add_credits, header
 
+    for s in views.g.subjects(RDF.type, SKOS.ConceptScheme):
+        if views.cfg.version:
+            g.add((s, OWL.versionInfo, Literal(views.cfg.version)))
+        add_credits(g, s, views.cfg)
+    if views.onto_slugs:
         g += header(views.cfg)
     from ..files.namespaces import declarations
 

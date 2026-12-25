@@ -26,6 +26,8 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `name` | yes | Its short name, unique among an ontology's sources. |
 | `title` |  | What a person calls it. |
 | `version` |  | The version of the data package this manifest is of. |
+| `license` |  | The license others may use the data under. Since varda 0.7. |
+| `sources` |  | Where the data comes from, such as an open data set that asks for credit. Since varda 0.7. |
 | `engine` |  | The database it is built for: postgres, duckdb, snowflake, sqlserver. |
 | `schema` |  | The database schema its tables are in. |
 | `repository` |  | Where its model is kept. |
@@ -113,6 +115,8 @@ The file's `@context` is [binding-manifest-1.context.json](../schemas/binding-ma
 | `name` | `dcterms:identifier` |
 | `title` | `dcterms:title` |
 | `version` | `dcat:version` |
+| `license` | `dcterms:license` |
+| `sources` | `dcterms:source` |
 | `repository` | `sdo:codeRepository` |
 | `site` | `foaf:homepage` |
 

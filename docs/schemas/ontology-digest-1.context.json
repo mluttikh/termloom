@@ -17,6 +17,8 @@
     "title": "dcterms:title",
     "description": "dcterms:description",
     "version": "owl:versionInfo",
+    "license": {"@id": "dcterms:license", "@context": {"url": "@id"}},
+    "sources": {"@id": "dcterms:source", "@context": {"url": "@id"}},
     "site": {"@id": "foaf:homepage", "@type": "@id"},
     "links": null,
     "modules": "dcterms:hasPart",

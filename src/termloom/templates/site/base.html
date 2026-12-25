@@ -90,9 +90,9 @@
 </main>
 <footer class="wrap foot">
   {% if page_version is defined %}{# an entity page: its own version, so an unchanged page stays the same from build to build #}
-  <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% endif %}{% if page_version %} · this page: {{ page_version }}{% if page_changed %}, changed {{ page_changed }}{% endif %}{% endif %}</span>
+  <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% endif %}{% if page_version %} · this page: {{ page_version }}{% if page_changed %}, changed {{ page_changed }}{% endif %}{% endif %}{{ credits(cfg) }}</span>
   {% else %}
-  <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% if version %} ({{ version }}){% endif %}{% elif version %} · version {{ version }}{% endif %} · built {{ built }}</span>
+  <span>{{ cfg.title }}{% if cfg.version %} · version {{ cfg.version }}{% if version %} ({{ version }}){% endif %}{% elif version %} · version {{ version }}{% endif %} · built {{ built }}{{ credits(cfg) }}</span>
   {% endif %}
   <div class="theme-switch js-only" role="group" aria-label="Theme">
     <button type="button" data-theme-choice="" aria-pressed="true">{{ icon("monitor") }}System</button><button type="button" data-theme-choice="light" aria-pressed="false">{{ icon("sun") }}Light</button><button type="button" data-theme-choice="dark" aria-pressed="false">{{ icon("moon") }}Dark</button>

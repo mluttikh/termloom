@@ -56,6 +56,9 @@
     <ul class="plain">
       {% for f in downloads %}<li><a href="downloads/{{ f.name }}" download>{{ f.label }}</a> <span class="muted">{{ f.name }}</span></li>{% endfor %}
     </ul>
+    {% if cfg.license %}
+    <p class="small">You may use them under {{ credit(cfg.license, "license") }}.</p>
+    {% endif %}
     {% if cfg.version %}
     <p class="small muted">The last release is version {{ cfg.version }}; these files also hold any changes made since.
       {% if cfg.github.enabled %}<a href="{{ cfg.github.web_url }}/{{ cfg.github.repo }}/releases">Every release, with its files and notes</a>.{% endif %}</p>

@@ -116,7 +116,7 @@ def commands() -> str:
 # -- settings ---------------------------------------------------------------------------------------
 
 def settings() -> str:
-    groups = {"": "Project", "github.": "GitHub", "site.": "Website", "articles.": "Articles", "feedback.": "Feedback without a GitHub account",
+    groups = {"": "Project", "license.": "License", "sources[].": "Sources", "github.": "GitHub", "site.": "Website", "articles.": "Articles", "feedback.": "Feedback without a GitHub account",
               "ontology.": "Ontology (OWL classes and properties)", "individuals.": "Individuals", "modules[].": "Modules",
               "review.": "Review", "external[].": "Ontologies and vocabularies used read-only", "lookups.": "Lookups",
               "ai.": "AI suggestions", "readiness.": "Readiness for AI", "data[].": "Data that uses the vocabulary"}
@@ -135,6 +135,8 @@ def settings() -> str:
         out += [f"## {title}", ""]
         if prefix == "modules[].":
             out += ["`modules` is a list; each module has these keys.", ""]
+        if prefix == "sources[].":
+            out += ["`sources` is a list; each entry has these keys.", ""]
         if prefix == "external[].":
             out += ["`external` is a list; each entry has these keys.", ""]
         if prefix == "data[].":

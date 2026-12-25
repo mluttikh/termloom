@@ -16,6 +16,27 @@
         "title": {"type": "string", "description": "Its name."},
         "description": {"type": "string", "description": "What it covers."},
         "version": {"type": ["string", "null"], "description": "The version this digest is of (ontology.yaml's version), or null for an unreleased build."},
+        "license": {
+          "type": "object",
+          "description": "The license others may use it under. Since termloom 0.15.",
+          "required": ["title"],
+          "properties": {
+            "title": {"type": "string", "description": "Its name, such as CC BY 4.0."},
+            "url": {"type": "string", "description": "The address of its text."}
+          }
+        },
+        "sources": {
+          "type": "array",
+          "description": "What it was made from, such as a standard or a data set that asks for credit. Since termloom 0.15.",
+          "items": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+              "title": {"type": "string", "description": "Its name."},
+              "url": {"type": "string", "description": "Its address."}
+            }
+          }
+        },
         "site": {"type": ["string", "null"], "description": "The address of its website, ending in /; each entity's page is relative to it. Null when the project doesn't set one."},
         "links": {
           "type": "object",
