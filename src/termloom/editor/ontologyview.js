@@ -5,11 +5,13 @@ import { ConflictError } from "./backends.js";
 import { askRename } from "./bulkview.js";
 import { dataVerdict, reportChecks } from "./checking.js";
 import { chips } from "./chips.js";
+import { consequences } from "./consequences.js";
 import { facetDatatype } from "./expressions.js";
 import { checksSection, expressionBox, facetRows, inheritedRules, newRule } from "./expressionview.js";
 import { readView } from "./facets.js";
 import { pictureSaving, saveViewDialog } from "./facetsview.js";
 import { TITLES } from "./fields.js";
+import { addHelp } from "./formhelp.js";
 import { assistBox, discard, effectsBox, HOW_MANY, howManyField, liveSummary, markDirty, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
 import { changedFields, renderInspector, statusMark } from "./inspectorview.js";
@@ -22,7 +24,7 @@ import { moduleHead } from "./modulehead.js";
 import { go, itemHref, pageCtx, pageHash, readLink, renderTree } from "./nav.js";
 import { CHARACTERISTICS, classId, classIndex, KIND_NAMES, propertyId } from "./ontology.js";
 import { PAGE_KINDS } from "./page.js";
-import { addHelp, breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
+import { breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
 import { remember, slowWay } from "./prefs.js";
 import { changesNow, nothingToSave, refreshChanges, removedOf, saveButtons, savedAt, savedNote, saveFirst, saveStatus,
   saveThen } from "./saving.js";
@@ -331,7 +333,7 @@ export function renderItemForm() {
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
     liveSummary(),
-    ...sections, detailsBox, effectsBox(), problems,
+    ...sections, detailsBox, effectsBox(consequences), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, saveItem),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
@@ -343,7 +345,7 @@ export function renderItemForm() {
           { label: "Copy link", run: copyLink },
           { label: `Delete ${what(form.kind)}…`, run: askDeleteItem, danger: true }]))));
   foldSections($(".ed-form"), itemSummaries(form, others));
-  addHelp($(".ed-form"));
+  addHelp($(".ed-form"), form.kind);
   trackVisits($(".ed-form"));
   updateFormState();
   renderTree();

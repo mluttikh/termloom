@@ -7,6 +7,7 @@ import { TITLES } from "./fields.js";
 import { slugify } from "./model.js";
 import { go, mayChange, pageCtx, pageHash, renderTree } from "./nav.js";
 import { entity, readyToTry, summaryHtml } from "./page.js";
+import { addLikeness } from "./formhelp.js";
 import { busy } from "./parts.js";
 import { refreshChanges, savedAt } from "./saving.js";
 import { atStage, B, canWrite, moduleTitle, O, S, setState, V } from "./state.js";
@@ -90,11 +91,12 @@ export function quickAdd({ module: moduleId, name = "", broader = [], onAdded = 
     h("h2", { id: "ed-panel-title" }, `Add a term to ${moduleTitle(moduleId)}`),
     field(TITLES.name, "The preferred name, as people in the domain say it.", nameIn),
     field(TITLES.definition, "One or two sentences: what kind of thing it is, and what makes it different.", defIn),
-    atStage(moduleId, "taxonomy") || broader.length ? h("div", { class: "ed-field" }, h("span", {}, "Broader term"),
+    atStage(moduleId, "taxonomy") || broader.length ? h("div", { class: "ed-field", dataset: { field: "broader" } }, h("span", {}, "Broader term"),
       h("span", { class: "ed-hint" }, "The more general term it is a kind or part of. Leave empty for a top term."), broaderBox) : null,
     field(TITLES.otherName, "Synonyms or abbreviations. Press Enter after each.", otherIn),
     readBack, notes,
     h("div", { class: "ed-actions" }, add, addOpen, h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel"))));
+  addLikeness(panel.querySelector("form"));
   update();
   panel.showModal();
   nameIn.focus();

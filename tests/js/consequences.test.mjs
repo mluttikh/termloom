@@ -79,3 +79,40 @@ o:hasShipper a owl:ObjectProperty ; rdfs:label "has shipper" ; rdfs:domain o:Shi
   assert.ok(line, JSON.stringify(found.map((c) => c.text)));
   assert.deepEqual(line.why.map((w) => w.text), ["Every Parcel: has shipper something.", 'Anything with "has shipper" is a Shipment.']);
 });
+
+const DOMAIN = { t: "iri", v: "http://www.w3.org/2000/01/rdf-schema#domain" };
+const RANGE = { t: "iri", v: "http://www.w3.org/2000/01/rdf-schema#range" };
+const of = (before, after, prop) => consequences(before, after, { self: O + prop, kind: "property", name, tests: [] });
+
+test("a property's new domain: everything that has it counts as a member, and which classes that makes something else", () => {
+  const found = of(g, g.with([], [[I("hasOwner"), DOMAIN, I("Unit")]]), "hasOwner");
+  assert.deepEqual(found.map((c) => c.text), ['Anything with "has owner" now counts as a Shipping unit.', "Asset is now also a kind of Shipping unit."]);
+  assert.match(found[0].why[0].text, /^A domain refuses nothing/);
+  assert.deepEqual(found[1].why.map((w) => w.text).at(-1), 'Anything with "has owner" is a Shipping unit.');
+});
+
+test("a narrower domain: every one of the class it was before, not only the ones you meant", () => {
+  const was = [I("hasOwner"), DOMAIN, I("Unit")];
+  const wide = g.with([], [was]);
+  const found = of(wide, wide.with([was], [[I("hasOwner"), DOMAIN, I("Pallet")]]), "hasOwner");
+  assert.deepEqual(found.map((c) => c.text), ['Every Shipping unit with "has owner" now counts as a Pallet.', "Asset is now also a kind of Pallet."]);
+  assert.match(found[0].why[1].text, /leave the domain at Shipping unit/);
+});
+
+test("a wider domain, or none: what no longer follows, with how it was", () => {
+  const was = [I("hasOwner"), DOMAIN, I("Pallet")];
+  const narrow = g.with([], [was]);
+  const found = of(narrow, narrow.with([was], [[I("hasOwner"), DOMAIN, I("Unit")]]), "hasOwner");
+  assert.deepEqual(found.map((c) => c.text), ['Having "has owner" no longer makes something a Pallet.', "Asset is no longer a kind of Pallet."]);
+  assert.match(found[1].why[0].text, /^Before: /);
+});
+
+test("a range: what it links to counts as a member; a domain that can't be, first", () => {
+  assert.deepEqual(of(g, g.with([], [[I("hasOwner"), RANGE, I("Person")]]), "hasOwner").map((c) => c.text),
+    ['Anything that "has owner" links to now counts as a Person.']);
+  const found = of(g, g.with([], [[I("hasOwner"), DOMAIN, I("Person")]]), "hasOwner"); // an Asset is never a Person
+  assert.equal(found[0].sign, "!");
+  assert.equal(found[0].text, "Asset can now never have members.");
+  const value = { t: "iri", v: "http://www.w3.org/2001/XMLSchema#date" };
+  assert.deepEqual(of(g, g.with([], [[I("hasOwner"), RANGE, value]]), "hasOwner"), []); // a kind of value is no class
+});

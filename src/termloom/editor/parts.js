@@ -24,7 +24,7 @@ export function sectionIndex() {
   const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const targets = heads.map((hd) => {
     const sec = hd.closest(".ed-section");
-    const label = [...(hd.querySelector("h2") || hd).childNodes].filter((n) => !n.classList?.contains("ed-help") && !n.classList?.contains("ed-fold-sum")) // not "How this works" or what it holds
+    const label = [...(hd.querySelector("h2") || hd).childNodes].filter((n) => !["ed-help", "ed-fold-sum", "explain"].some((c) => n.classList?.contains(c))) // not "How this works" or what it holds
       .map((n) => n.textContent).join("").replace(/^[▸▾\s]+/, "").trim();
     if (!sec.id) sec.id = slug(label);
     return { sec, label };
@@ -42,7 +42,8 @@ export function sectionIndex() {
  * essentials stay open. A section opens on click and stays open next time (kept in this browser), and opens
  * by itself when it has a problem (updateFormState). summaries: {section title: () => text}; the sections
  * named there are the ones folded. */
-/** termloom's guides, and which part of them explains each section of the forms (addHelp). */
+/** termloom's guides, and which part of them explains each section of the forms (addHelp in
+ * formhelp.js). */
 export const DOCS = "https://mluttikh.github.io/termloom/";
 export const HELP = {
   "Name and definition": "guides/stewards/editor/#the-definition-assistant",
@@ -66,16 +67,6 @@ export const HELP = {
   "On your computer": "guides/stewards/editor/#on-your-computer", // the top bar's "How to publish"
 };
 export const helpLink = (key) => (HELP[key] ? h("a", { class: "ed-help", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "How this works") : null);
-/** "How this works", in the same place on every section that has a guide: at the right of its heading. */
-export function addHelp(formEl) {
-  for (const head of formEl.querySelectorAll(":scope > section.ed-section > h2, :scope > details.ed-fold > summary > h2")) {
-    const link = helpLink(head.textContent);
-    if (!link) continue;
-    if (head.parentElement.tagName === "SUMMARY") head.parentElement.append(link);
-    else head.append(link);
-  }
-}
-
 const FOLD_KEY = "termloom.editor.open";
 function openedSections() {
   try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY)) || []); } catch { return new Set(); }
