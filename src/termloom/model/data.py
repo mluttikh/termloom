@@ -327,10 +327,21 @@ class Pulled:
     answers: list[str] = field(default_factory=list)  # what became of the answers to its requests
     notes: list[str] = field(default_factory=list)  # of a dbt project: what in its meta couldn't be read
 
+    @property
+    def behind(self) -> str:
+        """'2.2.0 is pinned, and 2.3.0 is there now': what is newer than the file that is pinned, or ""."""
+        if self.unchanged:
+            return ""
+        if self.old is None:
+            return f"not pulled yet, and {self.new} is there"
+        return f"{self.old} is pinned, and " + ("it has changed since" if self.old == self.new else f"{self.new} is there now")
 
-def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str, vocabulary=None) -> list[Pulled]:
+
+def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str, vocabulary=None, *,
+         write: bool = True) -> list[Pulled]:
     """Fetch each source's manifest (or the one named) and pin it under data/; say what changed. A dbt
-    project's manifest.json is read as a binding manifest first (dbt.py), with `vocabulary` (dbt.Vocabulary)."""
+    project's manifest.json is read as a binding manifest first (dbt.py), with `vocabulary` (dbt.Vocabulary).
+    Without `write` the files stay as they are, and it only says what a pull would change."""
     sources = [s for s in config.data if not name or s.name == name]
     if not sources:
         known = ", ".join(s.name for s in config.data)
@@ -359,12 +370,12 @@ def pull(config: Config, name: str = "", name_of: Callable[[str], str] = str, vo
                 old = None
         text = json.dumps(manifest, ensure_ascii=False, indent=1) + "\n"
         unchanged = path.is_file() and path.read_text(encoding="utf-8") == text
-        if not unchanged:
+        if write and not unchanged:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         given = _answers(config, source)
         kept, settled = ans.settle(given, wanted(manifest), wanted(old) if old else [], name_of)
-        if settled:
+        if write and settled:
             ans.write(config, source.name, kept)
         out.append(Pulled(source, path, _version(old) if old else None, _version(manifest), unchanged,
                           changes(old, manifest, name_of) if old else [], settled, notes))

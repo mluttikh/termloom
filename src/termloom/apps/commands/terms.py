@@ -478,6 +478,8 @@ def options_data(sub) -> None:
     s.add_argument("name", nargs="?", help="for pull and requests: only this source (default: all); for answer: the "
                    "request, as 'termloom data requests' names it")
     s.add_argument("term", nargs="?", help="for answer: the term, class or property to use: its id, name or IRI")
+    s.add_argument("--check", action="store_true", help="for pull: change nothing, only say whether a source has "
+                   "something newer than what is pinned (exit code 1 when it has)")
     s.add_argument("--no", metavar="WHY", help="for answer: there will be no term, and why")
     s.add_argument("--reopen", action="store_true", help="for answer: take the answer back")
     s.set_defaults(func=cmd_data)
@@ -511,10 +513,12 @@ def cmd_data(args) -> int:
     project = load_project(cfg)
     try:
         pulled = data.pull(cfg, args.name or "", lambda iri: project.describe(URIRef(iri)),
-                           Vocabulary.of(project, cfg))
+                           Vocabulary.of(project, cfg), write=not args.check)
     except data.DataError as exc:
         print(exc, file=sys.stderr)
         return 1
+    if args.check:
+        return _behind(pulled)
     for p in pulled:
         where = cfg.rel(p.path)
         for note in p.notes:
@@ -533,6 +537,20 @@ def cmd_data(args) -> int:
         print("Run 'termloom validate' to see whether a change of the vocabulary affects it, and commit the files.")
     return 0
 
+
+
+def _behind(pulled) -> int:
+    """Say which sources have something newer than what is pinned: until it is pulled, the checks don't know that a
+    table uses a term."""
+    behind = [p for p in pulled if not p.unchanged]
+    for p in pulled:
+        print(f"{p.source.name}: {p.behind or p.new + ', up to date'}.")
+        for line in p.changes:
+            print(f"  {line}")
+    if behind:
+        print("Until it is pulled, the checks don't know what the data uses now. Run 'termloom data pull', and commit "
+              "the files.")
+    return 1 if behind else 0
 
 
 def _requests(args, project) -> int:

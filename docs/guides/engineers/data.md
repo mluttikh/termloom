@@ -123,8 +123,24 @@ logistics-mart: 2.2.0 → 2.3.0, pinned in data/logistics-mart.bindings.json.
 A request for a term is a column the data team marked as needing one that the vocabulary doesn't
 have yet, with its description.
 
-To pull new releases without anyone remembering to, run `termloom data pull` on a schedule in a
-workflow that opens a pull request when a file changed, just as the data side pulls the digest.
+### When the pinned file is old
+
+Until you pull, the checks only know the old tables. If the data team starts using *Pallet*, and somebody retires
+*Pallet* here, nothing warns them. So ask now and then whether there is something newer:
+
+```console
+$ termloom data pull --check
+logistics-mart: 2.2.0 is pinned, and 2.3.0 is there now.
+  1 new table: mart.dim_warehouse
+Until it is pulled, the checks don't know what the data uses now. Run 'termloom data pull', and commit the files.
+```
+
+It changes nothing, and its exit code is 1 when there is. The **Data** workflow (`.github/workflows/data.yml`) does this
+every Monday, and `termloom doctor` does it too. A project made with an older termloom gets the workflow with
+[`termloom upgrade`](../admins/upgrade.md).
+
+To have it pulled as well, run `termloom data pull` on a schedule in a workflow that opens a pull request when a file
+changed, just as the data side pulls the digest.
 
 ## On the website
 

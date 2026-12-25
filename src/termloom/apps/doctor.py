@@ -33,6 +33,7 @@ WORKFLOWS = {
     "release.yml": "Release",
     "steward-approval.yml": "Steward approval",
     "waiting.yml": "Waiting",
+    "data.yml": "Data",
 }
 # Branch rules and what they mean for publishing to gh-pages with signed, forward-only API commits.
 RULES_FINE = {
@@ -110,6 +111,7 @@ class Doctor:
         self.check_version()
         self.check_obsidian()
         self.check_term_rules()
+        self.check_data()
         if self.api is None or not self.cfg.github.enabled:
             return self.checks
         if not self.check_repository():
@@ -221,6 +223,22 @@ class Doctor:
         elif old := [c.name for c in plan.changes if c.kind != "version"]:
             self.add("Settings", INFO, f"{len(old)} file{'s' if len(old) > 1 else ''} that termloom made {'are' if len(old) > 1 else 'is'} "
                      f"from an older version: {', '.join(old)}.", "Run 'termloom upgrade': it shows what is new, and asks first.")
+
+    def check_data(self):
+        """A term is only known to be in use when the manifest that says so is pulled."""
+        from ..model import data
+
+        for source in self.cfg.data:
+            fix = f"Run 'termloom data pull {source.name}', and commit the file."
+            try:
+                (found,) = data.pull(self.cfg, source.name, write=False)
+            except data.DataError as exc:
+                self.add("Data", WARN, f"Can't see whether {source.name} has something newer: {exc}.")
+                continue
+            if found.behind:
+                self.add("Data", WARN, f"{source.name}: {found.behind}. The checks don't know what it uses now.", fix)
+            else:
+                self.add("Data", OK, f"{source.name}: {found.new} is pinned, and there is nothing newer.")
 
     def check_repository(self) -> bool:
         area = "Repository"

@@ -1,0 +1,42 @@
+name: Data
+
+# Every Monday: does a data source (data in ontology.yaml) have something newer than what is pinned here in
+# data/? Until that is pulled, the checks don't know which terms its tables use now. If so, this fails, and
+# says what is new. Then run 'termloom data pull' and commit the files. Without data sources it stops at once.
+on:
+  schedule:
+    - cron: "37 6 * * 1"   # Mondays, early in the morning (UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TERMLOOM_SPEC: ${{ vars.TERMLOOM_SPEC || '__TERMLOOM_SPEC__' }}
+  PIP_INDEX: ${{ vars.PIP_INDEX_URL }}
+
+jobs:
+  newer:
+    runs-on: ${{ fromJSON(vars.TERMLOOM_RUNS_ON || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Are there data sources?
+        id: on
+        run: |
+          if grep -q '^data:' ontology.yaml; then echo "data=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        if: steps.on.outputs.data && vars.TERMLOOM_SETUP_PYTHON != 'false'
+        with:
+          python-version: "3.12"
+      - name: Install termloom
+        if: steps.on.outputs.data
+        run: |
+          python3 -m venv "$RUNNER_TEMP/termloom"
+          if [ -n "$PIP_INDEX" ]; then export PIP_INDEX_URL="$PIP_INDEX"; fi
+          "$RUNNER_TEMP/termloom/bin/python" -m pip install --quiet "$TERMLOOM_SPEC"
+          echo "$RUNNER_TEMP/termloom/bin" >> "$GITHUB_PATH"
+      - name: Is there something newer?
+        if: steps.on.outputs.data
+        run: |
+          set -o pipefail
+          termloom data pull --check | tee -a "$GITHUB_STEP_SUMMARY"
