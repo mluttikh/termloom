@@ -223,3 +223,35 @@ def test_many_misplaced_files_give_one_warning_with_both_fixes(config):
     assert len(issues) == 1
     assert "4 files of module 'fleet'" in issues[0].message
     assert "'termloom layout fleet by-letter' if the module should use that layout" in issues[0].message
+
+
+def test_split_says_what_it_leaves_out_about_names_of_others(config, tmp_path, capsys):
+    from termloom.apps.cli import main
+
+    path = tmp_path / "edited.ttl"
+    path.write_text(merge(config) + """
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+prov:Entity a owl:Class .
+prov:Agent a owl:Class ; rdfs:comment "Somebody."@en ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty prov:knows ; owl:allValuesFrom [ owl:unionOf ( prov:Agent prov:Entity ) ] ] .
+<http://example.org/onto> a owl:Ontology ; rdfs:seeAlso [ rdfs:label "a maker" ] .
+""")
+    r = split(config, parse_turtle(path.read_text()))
+    # The whole rule is left out, not only its class; and a header with a blank node doesn't stop it.
+    assert (r.problems, r.changed, r.added) == ([], [], [])
+    assert r.left_out == ["prov:Agent (rdfs:comment, rdfs:subClassOf)"]
+    assert any("the declaration of http://www.w3.org/ns/prov#Entity" in x for x in r.ignored)
+    assert main(["-C", str(config.root), "split", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "belong to others and no file here describes them:\n  - prov:Agent (rdfs:comment, rdfs:subClassOf)" in out
+
+
+def test_split_keeps_a_blank_node_that_something_of_ours_uses_too(config):
+    from termloom.changes.bundle import _drop
+
+    g = parse_turtle("""@prefix e: <http://example.org/> .
+e:theirs e:says _:shared, [ e:a _:shared ; e:b _:gone ] . _:gone e:c 1 . e:ours e:says _:shared . _:shared e:d [ e:e 2 ] .""")
+    _drop(g, [URIRef("http://example.org/theirs")])
+    assert sorted(p.rsplit("/", 1)[1] for p in g.predicates()) == ["d", "e", "says"]

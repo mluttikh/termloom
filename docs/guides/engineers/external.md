@@ -26,10 +26,12 @@ termloom external add ~/Downloads/partner-terms.ttl \
 Each one becomes a file `external/<prefix>.ttl` and an entry under `external` in `ontology.yaml`.
 Commit both. The file is a compact copy. It keeps the classes, properties and SKOS concepts in the
 namespace, with their names and definitions in the project's languages, and how they link:
-broader class, domain and range, broader concept. Schema.org, with about 2,500 classes and
+broader class, domain and range, which classes never overlap, broader concept. Other rules, such as
+"at least one", aren't in the copy. Schema.org, with about 2,500 classes and
 properties, takes about 800 KB; PROV-O about 30 KB.
 
-To update it to a newer version, run `termloom external add` again. `termloom external remove schema`
+To update it to a newer version, run `termloom external add` again. Do that too for a copy made before
+termloom 0.16: it doesn't say yet which classes never overlap. `termloom external remove schema`
 takes it away.
 
 termloom never changes these files (`termloom fmt` skips them). They aren't part of your vocabulary either: they aren't
@@ -46,7 +48,9 @@ published, and their terms don't appear on the website or in the editor's term l
   tooltip, instead of the bare web address.
 - **In the Connections picture** of a class's page, external classes are drawn with dotted borders.
 - **`validate`** warns about a class or property that refers to something the external ontology
-  doesn't have, such as `schema:Organisation` (rule `unknown-external`).
+  doesn't have, such as `schema:Organisation` (rule `unknown-external`). It also finds a class that can
+  never have members, because it is a kind of two classes that never overlap in the external ontology.
+- **The [reasoner](reasoner.md)** draws conclusions from it, together with your own rules.
 - **Mapping**: the editor's *Match with other vocabularies* shows each term next to similar names in the
   external ontology. See [Link terms to other vocabularies](../stewards/editor.md#link-terms-to-other-vocabularies).
 

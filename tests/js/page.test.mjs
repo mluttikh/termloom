@@ -298,3 +298,17 @@ test("a term's connections: the lists, and a term with none says so in one line"
   assert.doesNotMatch(html, /Using this term/);
   assert.match(html, /<div class="part part-use">\s*<h2>Connections<\/h2>/);
 });
+
+test("a class with a full definition is a kind of what the definition says; the values of an individual are named", () => {
+  const { V, O, ctx } = setup();
+  V.setFile("vocab/m/_ontology/Loaded.ttl", cls("Loaded", 'rdfs:label "Loaded pallet"@en ; owl:equivalentClass [ a owl:Class ; owl:intersectionOf '
+    + '( to:Pallet [ a owl:Restriction ; owl:onProperty to:carries ; owl:someValuesFrom to:Unit ] ) ]'));
+  const d = entity(V, O, OT + "Loaded");
+  assert.equal(words(d.summary[0]), "Every [Loaded] is a [Pallet].");
+  assert.doesNotMatch(pageHtml(d, ctx), /top class/i);
+  assert.deepEqual(d.inheritedProperties.map((g) => g.from), [OT + "Unit"]); // through Pallet
+  assert.ok(entity(V, O, OT + "Pallet").subclasses.includes(OT + "Loaded"));
+  assert.ok(!O.roots("m").includes(OT + "Loaded")); // and so in the tree
+  V.setFile("vocab/m/_individuals/t1.ttl", HEAD + 'i:t1 a owl:NamedIndividual, to:Truck ; rdfs:label "Truck 1"@en ; to:carries i:p1 ; rdfs:isDefinedBy t:m .\n');
+  assert.match(pageHtml(entity(V, O, ID + "p1"), ctx), /The value of “carries” for/);
+});

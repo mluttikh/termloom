@@ -2,7 +2,7 @@
 
 `termloom external add` keeps a compact copy in ``external/<prefix>.ttl``: the classes, properties and
 concepts in the namespace, with their names, definitions, and the links between them (broader class,
-domain and range, broader concept). termloom never changes or publishes these files. They let forms
+domain and range, what never overlaps, broader concept). Rules such as "at least one" aren't kept. termloom never changes or publishes these files. They let forms
 offer the classes to build on, show names instead of identifiers, map terms to the vocabulary, and
 check that what you refer to exists.
 """
@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import re
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from rdflib import Graph, Literal, URIRef
+from rdflib import BNode, Graph, Literal, URIRef
+from rdflib.collection import Collection
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS
 
 from .config import CONFIG_FILE, EXTERNAL_DIR, Config, ConfigError, External
@@ -46,9 +47,15 @@ TEXTS = (SKOS.prefLabel, RDFS.label, SKOS.altLabel, SKOS.definition, RDFS.commen
 # Other ways ontologies write a definition (PROV-O, OBO, Dublin Core); kept as skos:definition.
 DEFINITIONS = (URIRef("http://www.w3.org/ns/prov#definition"), URIRef("http://purl.obolibrary.org/obo/IAO_0000115"),
                DCTERMS.description)
-LINKS = (RDFS.subClassOf, RDFS.subPropertyOf, RDFS.domain, RDFS.range, OWL.inverseOf, SKOS.broader, SKOS.inScheme,
+LINKS = (RDFS.subClassOf, RDFS.subPropertyOf, RDFS.domain, RDFS.range, OWL.inverseOf, OWL.equivalentClass, OWL.disjointWith,
+         OWL.equivalentProperty, OWL.propertyDisjointWith, SKOS.broader, SKOS.inScheme,
          URIRef(SCHEMA + "domainIncludes"), URIRef(SCHEMA + "rangeIncludes"), DCTERMS.isReplacedBy,
          URIRef(SCHEMA + "supersededBy"))
+
+
+# What a property is besides its kind: kept, as a reasoner needs it.
+CHARACTERISTICS = (OWL.FunctionalProperty, OWL.InverseFunctionalProperty, OWL.TransitiveProperty, OWL.SymmetricProperty,
+                   OWL.AsymmetricProperty, OWL.ReflexiveProperty, OWL.IrreflexiveProperty)
 
 
 class ExternalError(Exception):
@@ -109,7 +116,29 @@ def compact(g: Graph, namespace: str, languages: list[str]) -> Graph:
                     out.add((fix(s), p, fix(o)))
         if (s, OWL.deprecated, Literal(True)) in g:
             out.add((fix(s), OWL.deprecated, Literal(True)))
+        for t in CHARACTERISTICS:
+            if (s, RDF.type, t) in g:
+                out.add((fix(s), RDF.type, t))
+    # Classes that never overlap, said as a list.
+    for x in sorted(g.subjects(RDF.type, OWL.AllDisjointClasses), key=str):
+        members = apart_in(g, x)
+        if any(str(m).startswith(alts) for m in members):
+            group, head = BNode(), BNode()
+            out.add((group, RDF.type, OWL.AllDisjointClasses))
+            out.add((group, OWL.members, head))
+            Collection(out, head, sorted((fix(m) for m in members), key=str))
+    for s, head in sorted(g.subject_objects(OWL.disjointUnionOf), key=str):
+        parts = list(Collection(g, head))
+        if (fix(s), RDF.type, None) in out and all(isinstance(m, URIRef) for m in parts):
+            new = BNode()
+            out.add((fix(s), OWL.disjointUnionOf, new))
+            Collection(out, new, [fix(m) for m in parts])
     return out
+
+
+def apart_in(g: Graph, group) -> list[URIRef]:
+    """The named classes of an owl:AllDisjointClasses."""
+    return [m for head in g.objects(group, OWL.members) for m in Collection(g, head) if isinstance(m, URIRef)]
 
 
 def add(config: Config, name: str, source: str = "", prefix: str = "", namespace: str = "", title: str = "") -> tuple[External, int]:
@@ -134,7 +163,7 @@ def add(config: Config, name: str, source: str = "", prefix: str = "", namespace
     except Exception as exc:  # rdflib raises several kinds
         raise ExternalError(f"Could not read {source} as RDF: {exc}") from exc
     small = compact(g, namespace, config.languages)
-    n = len(set(small.subjects(RDF.type, None)))
+    n = len({s for s in small.subjects(RDF.type, None) if isinstance(s, URIRef)})
     if not n:
         raise ExternalError(f"{source} has no classes, properties or terms in {namespace}. Is the namespace right?")
     entry = External(prefix=prefix, namespace=namespace, title=title or prefix,
@@ -218,6 +247,7 @@ class Item:
     domain: list[str]
     range: list[str]
     source: str  # the external's prefix
+    apart: list[str] = field(default_factory=list)  # the classes it never overlaps with
 
 
 def items(config: Config, g: Graph) -> list[Item]:
@@ -236,6 +266,17 @@ def items(config: Config, g: Graph) -> list[Item]:
                 return min(str(o) for o in values)
         return ""
 
+    together: dict[URIRef, set[str]] = {}
+    wholes: dict[URIRef, set[str]] = {}  # a part of a division is a kind of the whole
+    groups = [apart_in(g, x) for x in g.subjects(RDF.type, OWL.AllDisjointClasses)]
+    groups += [[m for m in Collection(g, head) if isinstance(m, URIRef)] for head in g.objects(None, OWL.disjointUnionOf)]
+    for members in groups:
+        for m in members:
+            together.setdefault(m, set()).update(str(x) for x in members if x != m)
+    for whole, head in g.subject_objects(OWL.disjointUnionOf):
+        for m in Collection(g, head):
+            if isinstance(m, URIRef):
+                wholes.setdefault(m, set()).add(str(whole))
     for s in sorted(set(g.subjects(RDF.type, None)), key=str):
         if not isinstance(s, URIRef):
             continue
@@ -251,9 +292,10 @@ def items(config: Config, g: Graph) -> list[Item]:
         out.append(Item(
             iri=str(s), kind=kind, label=text(s, NAMES) or str(s)[len(e.namespace):],
             definition=text(s, (SKOS.definition, RDFS.comment)),
-            parents=iris(RDFS.subClassOf, RDFS.subPropertyOf, SKOS.broader),
+            parents=sorted({*iris(RDFS.subClassOf, RDFS.subPropertyOf, SKOS.broader), *wholes.get(s, ())}),
             domain=iris(RDFS.domain, URIRef(SCHEMA + "domainIncludes")),
-            range=iris(RDFS.range, URIRef(SCHEMA + "rangeIncludes")), source=e.prefix))
+            range=iris(RDFS.range, URIRef(SCHEMA + "rangeIncludes")), source=e.prefix,
+            apart=sorted({*iris(OWL.disjointWith), *together.get(s, ())})))
     return out
 
 
@@ -264,5 +306,5 @@ def editor_data(config: Config, g: Graph) -> dict:
         return text if len(text) <= 240 else text[:237].rsplit(" ", 1)[0] + "…"
 
     return {"items": [{k: v for k, v in {"i": it.iri, "k": it.kind, "l": it.label, "d": short(it.definition),
-                                          "p": it.parents, "dm": it.domain, "r": it.range, "s": it.source}.items() if v}
+                                          "p": it.parents, "dm": it.domain, "r": it.range, "x": it.apart, "s": it.source}.items() if v}
                       for it in items(config, g)]}

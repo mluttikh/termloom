@@ -64,12 +64,12 @@ def _and(xs: list[str]) -> str:
 
 
 def triage(project: LoadedProject, body: str, title: str = "") -> TriageResult:
-    from ..model.ontology import classes, module_of, properties
+    from ..model.ontology import classes, individuals, module_of, properties
 
     cfg = project.config
     concepts = set(project.concepts())
-    ontology = set(classes(cfg, project.data)) | set(properties(cfg, project.data))
-    namespaces = "|".join(re.escape(ns) for ns in sorted({cfg.ontology_ns, cfg.base_iri}, key=len, reverse=True))
+    ontology = {*classes(cfg, project.data), *properties(cfg, project.data), *individuals(cfg, project.data)}
+    namespaces = "|".join(re.escape(ns) for ns in sorted(set(cfg.namespaces), key=len, reverse=True))
     candidates = [URIRef(i.rstrip(".")) for i in re.findall(f"(?:{namespaces})" + r"[A-Za-z0-9_\-.]+", body)]
     found = [n for n in candidates if n in concepts or n in ontology]
     if not found and title:

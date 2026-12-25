@@ -151,8 +151,8 @@ const isText = (base) => TEXT_TYPES.includes(base) || base === NS.rdf + "langStr
 const defaultFacet = (base) => (isText(base) ? "maxLength" : "minInclusive");
 
 /** Rows of limits on a kind of value (`base()`): [at least | more than | ... ] [value] ×, and "+ limit". */
-export function facetRows(base, facets, ro, changed, redraw) {
-  const fit = (f) => (isText(base()) ? ["minLength", "maxLength", "length", "pattern"] : ["minInclusive", "minExclusive", "maxInclusive", "maxExclusive", "pattern"]).includes(f);
+export function facetRows(base, facets, ro, changed, redraw, without = []) {
+  const fit = (f) => !without.includes(f) && (isText(base()) ? ["minLength", "maxLength", "length", "pattern"] : ["minInclusive", "minExclusive", "maxInclusive", "maxExclusive", "pattern"]).includes(f);
   const rows = facets.map((f, k) => h("div", { class: "ed-expr-item ed-facet" },
     h("select", { disabled: ro, "aria-label": "Limit", onchange: (e) => { f.f = e.target.value; f.v = { ...f.v, dt: facetDatatype(base(), f.f) }; changed(); } },
       Object.entries(FACET_CHOICES).filter(([v]) => fit(v) || v === f.f).map(([v, w]) => h("option", { value: v, selected: v === f.f }, w))),
@@ -249,7 +249,7 @@ function exprText(holder, key, { ro, changed }) {
  * member, which a reasoner uses), checks say what data must contain to be accepted. */
 export function checksSection(form, ro, name) {
   const box = h("div", { class: "ed-checklist", dataset: { field: "checks" } });
-  const blank = () => ({ prop: "", min: "", max: "", value: "", values: [], pattern: "", message: "", severity: "", extra: [] });
+  const blank = () => ({ prop: "", min: "", max: "", value: "", limits: [], values: [], pattern: "", message: "", severity: "", extra: [] });
   const draw = () => {
     box.replaceChildren(...form.checks.rows.map((r, k) => checkRow(r, k, ro, () => { form.checks.rows.splice(k, 1); draw(); markDirty(); })));
     fromRules.hidden = ro || form.checks.rows.length > 0;
@@ -272,7 +272,7 @@ export function checksSection(form, ro, name) {
       fromRules));
 }
 
-/** One check: [property] at least [n] at most [n] [class or kind of value], and in More: the values allowed,
+/** One check: [property] at least [n] at most [n] [class or kind of value], the limits on a value, and in More: the values allowed,
  * a pattern, the message shown when data fails, and how serious it is. */
 function checkRow(r, k, ro, remove) {
   const del = ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": "Remove check", onclick: remove }, "Remove");
@@ -299,6 +299,20 @@ function checkRow(r, k, ro, remove) {
     }
   };
   drawAllowed();
+  // Limits on a kind of value: at least 0, at most 8 characters.
+  if (!r.limits) r.limits = [];
+  const limits = h("div", { class: "ed-range-limits" });
+  const drawLimits = () => {
+    const show = r.value ? O.isDatatype(r.value) : r.limits.length > 0;
+    limits.replaceChildren(...(show && (!ro || r.limits.length) ? [h("span", { class: "small muted" }, "Limits"),
+      facetRows(() => r.value, r.limits, ro, markDirty, () => { drawLimits(); markDirty(); }, ["pattern"])] : []));
+  };
+  drawLimits();
+  const newValue = () => {
+    r.limits.forEach((x) => { x.v = { ...x.v, dt: facetDatatype(r.value, x.f) }; });
+    drawAllowed();
+    drawLimits();
+  };
   const more = h("details", { class: "ed-check-more", open: !!(r.values.length || r.pattern || r.message || r.severity) },
     h("summary", { class: "small" }, "More"),
     allowed,
@@ -315,9 +329,9 @@ function checkRow(r, k, ro, remove) {
     h("div", { class: "ed-rule" },
       h("div", { class: "ed-rule-prop" }, picker(r, "prop", { single: true, ro, source: SOURCES.property })),
       num("min", "at least"), num("max", "at most"),
-      h("div", { class: "ed-rule-value" }, picker(r, "value", { single: true, ro, source: SOURCES.value, onchange: drawAllowed })),
+      h("div", { class: "ed-rule-value" }, picker(r, "value", { single: true, ro, source: SOURCES.value, onchange: newValue })),
       del),
-    more);
+    limits, more);
 }
 
 /** Rules of the broader classes, in words: [[owner, words]]. */

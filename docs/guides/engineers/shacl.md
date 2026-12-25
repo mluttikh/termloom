@@ -94,11 +94,13 @@ on the class's form, a line per property:
 
 - the property, and how many values it needs: *at least* and *at most*;
 - the class of its values, or the kind of value (text, a number, a date, ...);
+- *Limits* on such a value: at least 0, at most 8 characters;
 - under *More*: the only values allowed, a pattern the text must match, the message shown when data
   fails, and whether failing refuses the data, warns, or is only noted.
 
 *Start from the rules* drafts the checks from the class's [rules](ontology.md#add-rules) and the
-properties meant for it: *exactly 1 Shipper* becomes *at least 1, at most 1, Shipper*. Rules and
+properties meant for it: *exactly 1 Shipper* becomes *at least 1, at most 1, Shipper*, and a weight of
+*at least 0* keeps that limit. Rules and
 checks look alike but differ. A rule says what is true, and a reasoner draws conclusions from it: a
 shipment without a shipper still has one, nobody wrote it down. A check catches data that is
 incomplete or wrong.

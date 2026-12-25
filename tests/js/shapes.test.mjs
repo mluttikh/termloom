@@ -93,3 +93,34 @@ test("problems with checks", () => {
     "max load: at least 3 and at most 1 can never both be true.",
     "The pattern isn't valid: Invalid regular expression: /(/: Unterminated group"]);
 });
+
+test("checks made from the rules keep the limits on a value, and the form edits them", () => {
+  const { V, O, SH: S } = setup();
+  const range = (r) => V.setFile("vocab/fleet/_ontology/delay.ttl", P + `to:delay a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:label "delay"@en ;
+    rdfs:domain to:Person ; rdfs:isDefinedBy t:fleet ; rdfs:range [ a rdfs:Datatype ; owl:onDatatype ${r} ] .\n`);
+  range('xsd:integer ; owl:withRestrictions ( [ xsd:minInclusive 0 ] [ xsd:maxInclusive 600 ] )');
+  const form = S.toForm(ONS + "Person", "Person");
+  form.rows = S.fromRules(O, ONS + "Person").filter((r) => r.prop === ONS + "delay");
+  assert.deepEqual(form.rows.map((r) => [r.max, r.value, r.limits.map((x) => [x.f, x.v.v])]), [[1, XSD + "integer", [["minInclusive", "0"], ["maxInclusive", "600"]]]]);
+  const [change] = S.fileChanges(form, S.toForm(ONS + "Person", "Person"), ONS + "Person", "Person");
+  assert.match(change.text, /sh:datatype xsd:integer/);
+  assert.match(change.text, /sh:minInclusive 0/);
+  assert.match(change.text, /sh:maxInclusive 600/);
+  // Read back, changed and saved again: a limit is part of the check, not something kept unseen.
+  V.setFile(change.path, change.text);
+  const again = S.toForm(ONS + "Person", "Person"), before = S.toForm(ONS + "Person", "Person");
+  assert.deepEqual(S.fileChanges(again, before, ONS + "Person", "Person"), []);
+  again.rows[0].limits = [{ f: "minInclusive", v: { t: "lit", v: "5", lang: "", dt: XSD + "integer" } }];
+  const [next] = S.fileChanges(again, before, ONS + "Person", "Person");
+  assert.match(next.text, /sh:minInclusive 5/);
+  assert.doesNotMatch(next.text, /maxInclusive/);
+  again.rows[0].limits[0].v.v = "soon";
+  assert.equal(S.check(again, O).length, 1);
+  // Text: "exactly 8 characters" is both lengths, and a pattern goes to its own field.
+  range('xsd:string ; owl:withRestrictions ( [ xsd:length "8"^^xsd:nonNegativeInteger ] [ xsd:pattern "^[A-Z]+$" ] )');
+  const text = { ...S.toForm(ONS + "Person", "Person"), rows: S.fromRules(O, ONS + "Person").filter((r) => r.prop === ONS + "delay") };
+  assert.equal(text.rows[0].pattern, "^[A-Z]+$");
+  const out = S.fileChanges(text, before, ONS + "Person", "Person")[0].text;
+  assert.match(out, /sh:maxLength 8/);
+  assert.match(out, /sh:minLength 8/);
+});

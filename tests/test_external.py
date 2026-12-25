@@ -1,5 +1,6 @@
 from rdflib import URIRef
-from rdflib.namespace import RDF, SKOS
+from rdflib.collection import Collection
+from rdflib.namespace import OWL, RDF, SKOS
 
 from termloom.apps.cli import main
 from termloom.changes.authoring import ConceptSpec, add_concept
@@ -22,6 +23,12 @@ p:hasDriver a owl:ObjectProperty ; rdfs:label "has driver"@en ; rdfs:domain p:Ve
     <http://www.w3.org/ns/prov#definition> "Who drives it."@en .
 p:truck a skos:Concept ; skos:prefLabel "Truck"@en ; skos:definition "A big lorry."@en .
 other:Thing a owl:Class ; rdfs:label "Thing"@en .
+p:Trailer a owl:Class ; rdfs:label "Trailer"@en ; owl:disjointWith p:Vehicle ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty p:hasDriver ; owl:maxCardinality 0 ] .
+p:Ship a owl:Class ; rdfs:label "Ship"@en . p:Plane a owl:Class ; rdfs:label "Plane"@en .
+[] a owl:AllDisjointClasses ; owl:members ( p:Lorry p:Ship p:Plane ) .
+p:Crew a owl:Class ; rdfs:label "Crew"@en ; owl:disjointUnionOf ( p:Pilot p:Sailor ) .
+p:Pilot a owl:Class ; rdfs:label "Pilot"@en . p:Sailor a owl:Class ; rdfs:label "Sailor"@en .
 """
 
 
@@ -79,7 +86,8 @@ def test_the_editor_gets_the_external_items(config, tmp_path):
     assert s["lookups"] == {"wikidata": False, "vocabularies": []}  # outside services: off by default
     items = {x["i"].rsplit("/", 1)[1]: x for x in external_data(config)["items"]}
     assert items["Lorry"] == {"i": "https://partner.example/def/Lorry", "k": "class", "l": "Lorry",
-                              "p": ["https://partner.example/def/Vehicle"], "s": "p"}
+                              "p": ["https://partner.example/def/Vehicle"], "s": "p",
+                              "x": ["https://partner.example/def/Plane", "https://partner.example/def/Ship"]}
     assert items["hasDriver"]["k"] == "object" and items["hasDriver"]["dm"] == ["https://partner.example/def/Vehicle"]
     assert items["hasDriver"]["d"] == "Who drives it."  # prov:definition, as PROV-O writes them
     assert items["truck"]["k"] == "concept" and items["truck"]["d"] == "A big lorry."
@@ -94,3 +102,45 @@ def test_schema_org_http_identifiers_become_https(config, tmp_path):
     items = external_data(load_config(config.root))["items"]
     assert [x["i"] for x in items] == ["https://schema.org/Person", "https://schema.org/Thing"]
     assert items[0]["p"] == ["https://schema.org/Thing"]
+
+
+def test_what_never_overlaps_in_an_external_ontology_counts(config, tmp_path):
+    config = add_partner(config, tmp_path)
+    text = (config.root / "external/p.ttl").read_text()
+    assert "owl:disjointWith p:Vehicle" in text and "owl:AllDisjointClasses" in text and "Restriction" not in text
+    items = {x["i"].rsplit("/", 1)[1]: x for x in external_data(config)["items"]}
+    assert [x.rsplit("/", 1)[1] for x in items["Ship"]["x"]] == ["Lorry", "Plane"]
+    assert items["Pilot"]["p"] == ["https://partner.example/def/Crew"] and "x" not in items["Vehicle"]
+
+    def add(label, *parents):
+        args = [x for p in parents for x in ("--subclass-of", p)]
+        assert main(["-C", str(config.root), "add-class", "--module", "fleet", "--label", label, *args]) == 0
+
+    add("Road train", "p:Lorry", "p:Trailer")  # a Lorry is a Vehicle, which never overlaps with Trailer
+    add("Flying boat", "p:Ship", "p:Plane")
+    add("Sea pilot", "p:Pilot", "p:Sailor")
+    add("Tipper", "p:Lorry")
+    found = {i.message for i in validate(load_project(config)) if i.rule == "unsatisfiable-class"}
+    assert found == {
+        "Flying boat (to:FlyingBoat): can never have members: it is a kind of Plane and of Ship, which never overlap.",
+        "Road train (to:RoadTrain): can never have members: it is a kind of Trailer and of Vehicle, which never overlap.",
+        "Sea pilot (to:SeaPilot): can never have members: it is a kind of Pilot and of Sailor, which never overlap."}
+
+
+def test_the_reasoner_reads_the_external_ontologies(config, tmp_path):
+    from termloom.files.turtle import parse_turtle
+    from termloom.services.reason import Explanation, explain, reasoner_input
+
+    config = add_partner(config, tmp_path)
+    project = load_project(config)
+    g = parse_turtle(reasoner_input(project))
+    p = "https://partner.example/def/"
+    assert (URIRef(p + "Trailer"), OWL.disjointWith, URIRef(p + "Vehicle")) in g
+    groups = [sorted(str(m).rsplit("/", 1)[1] for m in Collection(g, head)) for head in g.objects(None, OWL.members)]
+    assert groups == [["Lorry", "Plane", "Ship"]]
+    assert [len(Collection(g, head)) for head in g.objects(None, OWL.disjointUnionOf)] == [2]
+    assert (URIRef(p + "truck"), None, None) not in g  # its terms say nothing about classes
+    link = f"[Trailer]({p}Trailer)"
+    f = explain(project, "unsatisfiable", Explanation(p + "Trailer", "Trailer", [f"{link} DisjointWith {link}"]), "HermiT")
+    assert f.kind == "outside" and f.file == "external/p.ttl"
+    assert f.message.startswith("Trailer (p:Trailer), in Partner: can never have members (HermiT), because:")

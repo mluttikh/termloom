@@ -201,3 +201,10 @@ def test_data_is_checked_against_the_classes_checks(tmp_path):
     broken = tmp_path / "broken.ttl"
     broken.write_text("<a> <b> .", encoding="utf-8")
     assert [i.rule for i in check_data(project, [broken])] == ["syntax"]
+
+
+def test_feedback_on_an_individual_reaches_the_steward(apart):
+    from termloom.services.triage import triage
+
+    r = triage(load_project(apart), f"### Term\n\n{IND}jan\n")
+    assert (r.found, r.label, r.module, r.assignee) == (True, "Jan", "fleet", "fleet-owner")
