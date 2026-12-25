@@ -6,7 +6,6 @@ API run as tests.
 
 | Page | What's in it |
 | --- | --- |
-| [If you know databases](if-you-know-databases.md) | What each part of a vocabulary and an ontology looks like in a database, and the difference. |
 | [Commands](commands.md) | Every `termloom` command and option. |
 | [`ontology.yaml` settings](settings.md) | Every setting of a project, with its default. |
 | [Validation rules](validation-rules.md) | Every problem `termloom validate` reports, and how to fix it. |

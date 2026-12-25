@@ -6,6 +6,8 @@ colleagues, or decide whether termloom fits.
 - [One term per file](one-term-per-file.md): how a vocabulary is stored, and why.
 - [File structure](file-structure.md): the standard structure, hand-written files, and where classes and properties go.
 - [Terms and classes](terms-and-classes.md): how a vocabulary and an ontology fit together.
+- [The building blocks of an ontology](building-blocks.md): what each word means, when to use it, and its formal
+  definition.
 - [The ontology pipeline](pipeline.md): the stages from vocabulary to knowledge graph, and what each needs.
 - [Statuses](statuses.md): draft, approved, deprecated, withdrawn.
 - [How changes flow](how-changes-flow.md): from a comment on the website to a published change.

@@ -80,6 +80,7 @@ nav = [
     "concepts/one-term-per-file.md",
     "concepts/file-structure.md",
     "concepts/terms-and-classes.md",
+    "concepts/building-blocks.md",
     "concepts/pipeline.md",
     "concepts/statuses.md",
     "concepts/how-changes-flow.md",
@@ -88,7 +89,6 @@ nav = [
   ] },
   { "Reference" = [
     "reference/index.md",
-    "reference/if-you-know-databases.md",
     "reference/commands.md",
     "reference/settings.md",
     "reference/validation-rules.md",

@@ -497,13 +497,15 @@ on both. `tests/js/testcards.test.mjs` and `consequences.test.mjs` test them; th
 A property's domain and range are there too (`propertyLines`): what counts as a member because of them, and the classes
 and individuals for which that changes.
 
-### What a word is like in a database
+### What a word of the forms means
 
-`editor/likeness.js` has the texts behind the question marks: `like` and `but`, never one without the other, each at
-most 110 characters. `formhelp.js` `addLikeness` puts them on a form that is ready, as `addHelp` does with *How this
-works*, so the forms' own code has none of it. `scripts/docs.py` makes the page
-[If you know databases](../reference/if-you-know-databases.md) of the same list. Add one only for a word whose likeness
-misleads. All are closed until somebody opens them, which keeps the form calm.
+`editor/words.js` has the texts behind the question marks: what the word means, in at most 160 characters that need no
+knowledge of anything else, and its formal name. `formhelp.js` `addWords` puts them on a form that is ready, as `addHelp` does
+with *How this works*, so the forms' own code has none of it. All are closed until somebody opens them, which keeps the form calm.
+
+[The building blocks of an ontology](../concepts/building-blocks.md) starts each word with the same sentences (a test keeps them
+equal) and then has the room to explain: an example, when to use it and when not, the mistake to watch for and its repair, the formal
+definition with a link to the standard, and a comparison with databases for who wants it.
 
 ### Saved pictures
 

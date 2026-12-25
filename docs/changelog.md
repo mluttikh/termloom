@@ -11,9 +11,11 @@ when they do.
   of the shipment, whose number is in each unit. The binding manifest says so in the new field `of`, which varda writes
   since 0.8. `data-relationship` no longer warns about such a column, and the website and the MCP server say what it
   is about.
-- **What a word is like in a database, and where that ends.** Ten words of the editor's forms have a question mark: broader
-  term, codes, class, subclass, disjoint, full definition, rules, keys, domain and range. *Domain* is like the
-  table that a column belongs to, but it refuses nothing. `F1` opens it from the keyboard, and *If you know databases* in the documentation has all of them.
+- **What a word of the forms means.** Ten words have a question mark: broader term, codes, class, subclass, disjoint, full
+  definition, rules, keys, domain and range. It says what the word means and what people often miss, with its formal name. `F1` opens
+  it from the keyboard.
+- **The building blocks of an ontology**, a new page of the documentation, explains each of these words in full: an example, when to use
+  it, the mistake to watch for, the formal definition, and how it compares with a database.
 - ***What this change does* also covers properties**, in the editor and on the pull request. When has carrier gets the
   domain Road shipment, it says: *Every Shipment with "has carrier" now counts as a Road shipment.* It names the classes and
   individuals for which that changes something, and warns when a class can then never have members.

@@ -202,14 +202,7 @@ code {
 .explained[hidden] {
   display: none;
 }
-.explained dl {
-  margin: 0;
-}
-.explained dt {
-  color: var(--ink);
-  font-weight: 600;
-}
-.explained dd {
+.explained p {
   margin: 0 0 4px;
 }
 .hovercard {

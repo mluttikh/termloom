@@ -7,7 +7,7 @@ import { TITLES } from "./fields.js";
 import { slugify } from "./model.js";
 import { go, mayChange, pageCtx, pageHash, renderTree } from "./nav.js";
 import { entity, readyToTry, summaryHtml } from "./page.js";
-import { addLikeness } from "./formhelp.js";
+import { addWords } from "./formhelp.js";
 import { busy } from "./parts.js";
 import { refreshChanges, savedAt } from "./saving.js";
 import { atStage, B, canWrite, moduleTitle, O, S, setState, V } from "./state.js";
@@ -96,7 +96,7 @@ export function quickAdd({ module: moduleId, name = "", broader = [], onAdded = 
     field(TITLES.otherName, "Synonyms or abbreviations. Press Enter after each.", otherIn),
     readBack, notes,
     h("div", { class: "ed-actions" }, add, addOpen, h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel"))));
-  addLikeness(panel.querySelector("form"));
+  addWords(panel.querySelector("form"));
   update();
   panel.showModal();
   nameIn.focus();

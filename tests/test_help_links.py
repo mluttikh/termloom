@@ -1,5 +1,5 @@
-"""The editor's "How this works" links (parts.js HELP) lead to a guide page and, where they name one, a heading on it; so
-do those of what a word is like in a database (likeness.js)."""
+"""The editor's "How this works" links (parts.js HELP) lead to a guide page and, where they name one, a heading on it; the
+question marks (words.js) lead to the page that explains their words in full."""
 
 import json
 import re
@@ -33,17 +33,22 @@ def test_help_links_lead_somewhere():
         leads_somewhere(link)
 
 
-def likeness() -> list[dict]:
-    text = (ROOT / "src/termloom/editor/likeness.js").read_text(encoding="utf-8")
-    start = text.index("\nexport const LIKENESS = ") + len("\nexport const LIKENESS = ")
+def words() -> list[dict]:
+    text = (ROOT / "src/termloom/editor/words.js").read_text(encoding="utf-8")
+    start = text.index("\nexport const WORDS = ") + len("\nexport const WORDS = ")
     return json.loads(text[start:text.index("\n];", start) + 2])
 
 
-def test_a_likeness_never_comes_without_its_difference():
-    words = likeness()
-    assert len({w["name"] for w in words}) == len(words) == 10
-    for w in words:
-        for part in ("like", "but"):
-            assert w[part].endswith(".") and len(w[part]) <= 110, f"{w['name']}: {part}"
+def test_the_documentation_explains_each_word_in_full():
+    page = (ROOT / "docs/concepts/building-blocks.md").read_text(encoding="utf-8")
+    parts = dict(re.findall(r"^### (.+)\n([\s\S]*?)(?=^##|\Z)", page, re.MULTILINE))
+    found = words()
+    assert [w["name"] for w in found] == list(parts)
+    for w in found:
+        assert len(w["say"]) <= 160, w["name"]
         assert sum(k in w for k in ("field", "section", "kind")) == 1, f"{w['name']}: where on the form?"
-        leads_somewhere(w["read"])
+        assert parts[w["name"]].startswith(f"\n{w['say']}\n"), f"{w['name']}: not the editor's sentences"
+        for part in ("**The mistake to watch for**", "**How to do it:**", f'!!! abstract "Formal definition: `{w["formal"]}`"', "The standard: ",
+                     '??? note "Compared with a database"'):
+            assert part in parts[w["name"]], f"{w['name']}: {part}"
+        leads_somewhere(f"concepts/building-blocks/#{slug(w['name'])}")
