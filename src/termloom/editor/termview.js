@@ -7,13 +7,14 @@ import { reportChecks } from "./checking.js";
 import { chipList, chips } from "./chips.js";
 import { handle as expertHandle, iriOf as expertIri, MAX_EXPERTS } from "./experts.js";
 import { TITLES } from "./fields.js";
+import { addHelp } from "./formhelp.js";
 import { assistBox, discard, effectsBox, liveSummary, markDirty, oldNameBox, savedForm, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
 import { renderInspector, termHead } from "./inspectorview.js";
 import { LINK_KINDS, slugify, TEXT_FIELDS, Vocabulary } from "./model.js";
 import { addTerm, go, itemHref, pageCtx, pageHash, renderTree, termUrl } from "./nav.js";
 import { entity, moreHtml } from "./page.js";
-import { addHelp, breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./parts.js";
+import { breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./parts.js";
 import { essentials, ESSENTIALS_HIDES, remember, setView, slowWay, whatsHidden } from "./prefs.js";
 import { answerChange, answersNote, requestNamed } from "./requestsview.js";
 import { nothingToSave, refreshChanges, saveButtons, savedAt, savedNote, saveStatus, saveThen } from "./saving.js";

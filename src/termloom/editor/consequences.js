@@ -1,4 +1,4 @@
-// The Consequence panel: what an edit does, beyond the statements it changes. Before saving a class or an
+// The Consequence panel: what an edit does, beyond the statements it changes. Before saving a class, a property or an
 // individual, the editor compares the ontology as it is with the ontology as it would be, and lists in
 // plain sentences, most important first:
 //
@@ -7,6 +7,7 @@
 //   - the rules it now has, or no longer has, from those classes
 //   - the classes it now never overlaps with, or may overlap with again
 //   - how many narrower classes and members change with it
+//   - of a property: what counts as a member because of its domain and range, and for whom that changes
 //
 // Each line has the steps of why (the shortest first), each linked to what it is about. Only what the
 // files say counts, as for the checks (no full OWL reasoner): fast enough to run as you type. Pure.
@@ -46,14 +47,15 @@ function chain(k, x, y, nm) {
 
 /**
  * What saving changes. before, after: the graph now and as it would be (Ontology.afterSave). self: the
- * class or individual being edited; kind: "class" or "individual"; names: its names (they may be new).
+ * class, property or individual being edited; kind: "class", "property" or "individual"; names: its names (they may be new).
  * name(iri): a name for the sentences. tests: the test cards ([{text, module, file}]).
  * Returns [{sign: "+" | "-" | "!", text, why: [{text, focus}], focus}], most important first.
  */
 export function consequences(before, after, { self, kind = "class", names = [], name, tests = [] }) {
   const kb = classIndex(before), ka = classIndex(after);
   const nm = name;
-  const out = [];
+  const out = testLines(before, after, { self, kind, names, name, tests });
+  if (kind === "property") return sorted([...out, ...propertyLines(before, after, { self, kb, ka, nm })]);
   const typesOf = (g, x) => g.objects({ t: "iri", v: x }, RDF_TYPE).filter(named).map((o) => o.v).filter((t) => t !== NS.owl + "NamedIndividual");
   // What self is a kind (or member) of: {class: steps}, nearest first.
   const ups = (g, k) => {
@@ -83,18 +85,6 @@ export function consequences(before, after, { self, kind = "class", names = [], 
   const lost = [...upB.keys()].filter((a) => !upA.has(a));
   const is = kind === "individual" ? "a member of" : "a kind of";
 
-  // Test cards whose outcome changes.
-  if (tests.length) {
-    const ix = nameIndex(before);
-    const was = runTests(before, tests, { name: nm, names: ix });
-    const now = runTests(after, tests, { name: nm, names: withNames(ix, self, kind, names) });
-    now.forEach((r, i) => {
-      if (r.outcome === was[i].outcome) return;
-      const sign = r.outcome === "holds" ? "+" : r.outcome === "contradicts" || r.outcome === "cannot-run" ? "!" : "-";
-      out.push({ sign, rank: sign === "!" ? 0 : 1, text: `The test "${r.text}" now ${r.outcome === "absent" ? "doesn't follow any more" : OUTCOMES[r.outcome]}.`,
-        why: r.outcome === "absent" ? was[i].why.map((w) => ({ ...w, text: `Before: ${w.text}` })) : r.why, focus: r.about[0] || "" });
-    });
-  }
   // What it is now, or no longer, a kind of.
   for (const a of gained) {
     const why = upA.get(a)();
@@ -134,16 +124,86 @@ export function consequences(before, after, { self, kind = "class", names = [], 
     if (below.size) out.push({ sign: "·", rank: 5, text: `${below.size === 1 ? "1 narrower class changes" : `${below.size} narrower classes change`} with it (${what}): ${list(below)}.`, why: [], focus: "" });
     if (members.size) out.push({ sign: "·", rank: 5, text: `${members.size === 1 ? "1 member changes" : `${members.size} members change`} with it: ${list(members)}.`, why: [], focus: "" });
   }
-  return out.sort((a, b) => a.rank - b.rank).map(({ rank, ...x }) => x);
+  return sorted(out);
+}
+
+const sorted = (out) => out.sort((a, b) => a.rank - b.rank).map(({ rank, ...x }) => x);
+const was = (steps) => steps.map((w) => ({ ...w, text: `Before: ${w.text}` }));
+
+/** Test cards whose outcome changes. */
+function testLines(before, after, { self, kind, names, name, tests }) {
+  if (!tests.length) return [];
+  const ix = nameIndex(before);
+  const old = runTests(before, tests, { name, names: ix });
+  return runTests(after, tests, { name, names: withNames(ix, self, kind, names) }).flatMap((r, i) => {
+    if (r.outcome === old[i].outcome) return [];
+    const sign = r.outcome === "holds" ? "+" : r.outcome === "contradicts" || r.outcome === "cannot-run" ? "!" : "-";
+    return [{ sign, rank: sign === "!" ? 0 : 1, text: `The test "${r.text}" now ${r.outcome === "absent" ? "doesn't follow any more" : OUTCOMES[r.outcome]}.`,
+      why: r.outcome === "absent" ? was(old[i].why) : r.why, focus: r.about[0] || "" }];
+  });
+}
+
+/** What a property's domain and range make of whatever has it, or is linked by it. People who know databases take a
+ * domain for a check that refuses the rest; it is a conclusion about everything that has the property. */
+function propertyLines(before, after, { self, kb, ka, nm }) {
+  const out = [];
+  const rb = before.memo("reasoner", () => new Reasoner(before, { name: nm }));
+  const ra = after.memo("reasoner", () => new Reasoner(after, { name: nm }));
+  // The classes said of it, or of a broader property: only named ones, and not a kind of value.
+  const said = (g, r, end) => new Set([...r.closure(self)].flatMap((p) => g.objects({ t: "iri", v: p }, NS.rdfs + end)).filter(named).map((o) => o.v)
+    .filter((c) => c !== THING && c !== NS.rdfs + "Literal" && !c.startsWith(NS.xsd)));
+  const all = (k, classes) => new Set([...classes].flatMap((c) => k.up(c)));
+  const has = `"${nm(self)}"`;
+  const now = [], gone = [];
+  for (const end of ["domain", "range"]) {
+    const old = said(before, rb, end), its = said(after, ra, end);
+    const wasAll = all(kb, old), isAll = all(ka, its);
+    for (const c of [...its].filter((x) => !wasAll.has(x)).sort(compareStrings)) {
+      // Narrowed: about whom it now says more.
+      const wide = [...old].find((x) => ka.up(c).includes(x));
+      const who = wide ? `Every ${nm(wide)}` : "Anything";
+      now.push(c);
+      out.push({ sign: "+", rank: 2, text: end === "domain" ? `${who} with ${has} now counts as ${an(nm(c))}.` : `${who} that ${has} links to now counts as ${an(nm(c))}.`,
+        why: [{ text: `A ${end} refuses nothing: it says what follows for everything ${end === "domain" ? "with" : "linked by"} ${has}.`, focus: self },
+          { text: `To refuse data instead, add a check on data to the class${wide ? `, and leave the ${end} at ${nm(wide)}` : ""}.`, focus: c }], focus: c });
+    }
+    for (const c of [...old].filter((x) => !isAll.has(x)).sort(compareStrings)) {
+      gone.push(c);
+      out.push({ sign: "-", rank: 2, text: end === "domain" ? `Having ${has} no longer makes something ${an(nm(c))}.` : `Being linked by ${has} no longer makes something ${an(nm(c))}.`, why: [], focus: c });
+    }
+  }
+  if (!now.length && !gone.length) return out;
+  // For whom that changes: the classes whose rules have the property, and the individuals that do.
+  const people = new Set([...after.subjects(RDF_TYPE, { t: "iri", v: NS.owl + "NamedIndividual" })].filter(named).map((s) => s.v));
+  const classes = [...after.subjects(RDF_TYPE, { t: "iri", v: NS.owl + "Class" })].filter(named).map((s) => s.v);
+  const every = [...new Set([...classes, ...people])].sort(compareStrings);
+  const is = (r, x, c) => r.superclasses(x).has(c);
+  const never = every.filter((x) => ra.never(x) && !rb.never(x));
+  for (const x of never.slice(0, 3)) out.push({ sign: "!", rank: 0, text: `${nm(x)} ${people.has(x) ? "now contradicts the ontology" : "can now never have members"}.`, why: ra.why(x, NS.owl + "Nothing"), focus: x });
+  if (never.length > 3) out.push({ sign: "!", rank: 0, text: `So ${never.length === 4 ? "is 1 other" : `are ${never.length - 3} others`}: ${never.slice(3, 6).map(nm).join(", ")}${never.length > 6 ? "…" : ""}.`, why: [], focus: "" });
+  const lines = (c, sign, from, to) => {
+    const found = every.filter((x) => x !== c && !ra.never(x) && !rb.never(x) && is(to, x, c) && !is(from, x, c));
+    const word = sign === "+" ? "now also" : "no longer";
+    const tell = (x) => (sign === "+" ? to.why(x, c) : was(to.why(x, c)));
+    for (const person of [false, true]) {
+      const list = found.filter((x) => people.has(x) === person);
+      const one = person ? "a member of" : "a kind of", many = person ? "individuals are" : "classes are";
+      if (list.length > 3) out.push({ sign: "·", rank: 3, text: `${list.length} ${many} ${word} ${one} ${nm(c)}: ${list.slice(0, 3).map(nm).join(", ")} and ${list.length - 3} more.`, why: tell(list[0]), focus: c });
+      else for (const x of list) out.push({ sign, rank: 3, text: `${nm(x)} is ${word} ${one} ${nm(c)}.`, why: tell(x), focus: x });
+    }
+  };
+  for (const c of new Set(now)) lines(c, "+", rb, ra);
+  for (const c of new Set(gone)) lines(c, "-", ra, rb);
+  return out;
 }
 
 /**
  * What a proposal does, for its pull request (termloom diff): files before and after ({path: Turtle}),
- * the test cards before and after ([{text, module, file}]), and the classes and individuals it changes
+ * the test cards before and after ([{text, module, file}]), and the classes, properties and individuals it changes
  * (IRIs). data: where data uses each entity (datause.js); lang: the default language. Returns {tests:
  * [{text, file, outcome, before, why}] (changed or new, most important first), data: [{sign, text}] (what
  * the change does to the data that uses what it changes), effects: [{sign, text, why}] (the consequences of
- * the changed classes and individuals, without the test lines), counts: {outcome: n} (every test card
+ * the changed classes, properties and individuals, without the test lines), counts: {outcome: n} (every test card
  * after)}. Files that can't be read are left out (validate reports them).
  */
 export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [], data = [], lang = "en" }) {
@@ -172,6 +232,7 @@ export function proposalEffects({ before, after, testsBefore = [], testsAfter = 
   const kindOf = (g, v) => {
     const types = g.objects({ t: "iri", v }, RDF_TYPE).filter(named).map((o) => o.v);
     if (types.includes(NS.owl + "Class") || types.includes(NS.rdfs + "Class")) return "class";
+    if (types.includes(NS.owl + "ObjectProperty") || types.includes(NS.owl + "DatatypeProperty")) return "property";
     return types.includes(NS.owl + "NamedIndividual") ? "individual" : "";
   };
   const effects = [], said = new Set();

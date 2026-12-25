@@ -3,7 +3,6 @@
 // open form. What differs between a term and a class it brings itself: save(), draw() again, reopen() as it is saved,
 // and problems(), when they aren't the ones of a term.
 
-import { consequences } from "./consequences.js";
 import { openBeside } from "./beside.js";
 import { dataEffects, usedBy, usesOf } from "./datause.js";
 import { definitionHelp } from "./define.js";
@@ -340,14 +339,15 @@ export function updateFormState() {
   scheduleLive();
 }
 
-/** The Consequence panel: what saving the change does, beyond the statements it changes. On a class or
- * individual form, what follows from it (consequences.js), each line with the steps of why; on every form,
- * what it does to the data that uses it (datause.js). */
-export function effectsBox() {
-  const logical = editor.onto && (editor.form.kind === "class" || editor.form.kind === "individual");
-  if (!logical && (editor.form.isNew || !usesOf(dataUse, editor.form.iri).length)) return null;
+/** The Consequence panel: what saving the change does, beyond the statements it changes. On the form of a
+ * class, a property or an individual, what follows from it (consequences.js), each line with the steps of why; on every form,
+ * what it does to the data that uses it (datause.js). The form of an ontology gives it `consequences`, which a term's
+ * doesn't need, so that it isn't loaded at the start. */
+export function effectsBox(consequences = null) {
+  if (!editor.onto && (editor.form.isNew || !usesOf(dataUse, editor.form.iri).length)) return null;
   editor.effectsEl = h("section", { class: "ed-effects", hidden: true, "aria-live": "polite", "aria-label": "What this change does" });
   editor.effectsKey = null;
+  editor.consequences = consequences;
   return editor.effectsEl;
 }
 
@@ -356,7 +356,7 @@ function drawEffects() {
   if (!box) return;
   const { form } = editor;
   const file = form.isNew ? null : editor.file;
-  const logical = editor.onto && (form.kind === "class" || form.kind === "individual");
+  const logical = editor.onto;
   const used = !form.isNew && usesOf(dataUse, form.iri).length > 0;
   const change = !editor.dirty || (!logical && !used) ? null : editor.onto ? O.afterSave(form, editor.id, file)
     : { self: form.iri, after: O.g.with(file.triples, V.applyForm(file.triples, savedForm())), key: "", same: true };
@@ -370,7 +370,7 @@ function drawEffects() {
   const own = form.labels[S.defaultLanguage] || editor.id;
   const name = (v) => (v === change.self ? own : V.terms.has(v) ? V.label(v) : O.name(v));
   const found = [...(dataKey ? dataEffects(O.g, change.after, change.self, dataUse, { name, lang: S.defaultLanguage }) : []),
-    ...(logicalKey ? consequences(O.g, change.after, { self: change.self, kind: form.kind, names, name, tests: testCards }) : [])];
+    ...(logicalKey ? editor.consequences(O.g, change.after, { self: change.self, kind: ["class", "individual"].includes(form.kind) ? form.kind : "property", names, name, tests: testCards }) : [])];
   const link = (v, text) => { const href = v && v !== change.self && (V.terms.has(v) || O.items.has(v)) ? `#${pageHash(v)}` : null; return href ? h("a", { href }, text) : text; };
   const shown = found.slice(0, 12);
   box.hidden = !found.length;

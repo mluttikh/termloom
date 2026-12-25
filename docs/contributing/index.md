@@ -494,6 +494,17 @@ compares the graph with `Ontology.afterSave`'s view of it after the form is save
 on both. `tests/js/testcards.test.mjs` and `consequences.test.mjs` test them; the panel's budget in
 `tests/js/perf.test.mjs` is 100 ms at 20,000 terms, with 50 test cards (about 40 ms).
 
+A property's domain and range are there too (`propertyLines`): what counts as a member because of them, and the classes
+and individuals for which that changes.
+
+### What a word is like in a database
+
+`editor/likeness.js` has the texts behind the question marks: `like` and `but`, never one without the other, each at
+most 110 characters. `formhelp.js` `addLikeness` puts them on a form that is ready, as `addHelp` does with *How this
+works*, so the forms' own code has none of it. `scripts/docs.py` makes the page
+[If you know databases](../reference/if-you-know-databases.md) of the same list. Add one only for a word whose likeness
+misleads. All are closed until somebody opens them, which keeps the form calm.
+
 ### Saved pictures
 
 A saved view (`views/<name>.json`) is a table filter, a picture (`connections`) or a map (`map`):

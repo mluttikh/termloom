@@ -152,7 +152,7 @@ function showShortcuts() {
     h("table", { class: "ed-keys" }, h("tbody", {}, [
       [`${MOD}K`, "Find a term, class or action"], [`${MOD}S`, "Save the open form"], ["/", "Find a term, class or action"],
       ["N", "New term in this module"], ["E", "Edit the page you're reading"], ["J / K", "The next or previous item of the Inbox"],
-      ["?", "These shortcuts"], ["Esc", "Close a dialog"],
+      ["F1", "Explain the field you are in"], ["?", "These shortcuts"], ["Esc", "Close a dialog"],
     ].map(([k, t]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, t))))),
     h("div", { class: "ed-actions" }, closeButton("Close")));
 }
@@ -164,6 +164,12 @@ export function shortcut(e) {
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); return openPalette(); }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
     if (editor && editor.saveBtn && !editor.readOnly) { e.preventDefault(); saveOpen(); }
+    return;
+  }
+  if (e.key === "F1" && !mod) {
+    const near = document.activeElement?.closest(".ed-field[data-field], .ed-section");
+    const ask = /** @type {HTMLElement | null} */ (near?.querySelector(".explain") || near?.closest(".ed-section")?.querySelector("h2 .explain"));
+    if (ask) { e.preventDefault(); ask.click(); }
     return;
   }
   if (mod || e.altKey || typing(document.activeElement) || document.querySelector("dialog[open]")) return;

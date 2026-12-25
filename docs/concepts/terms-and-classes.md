@@ -56,9 +56,17 @@ on the website, and in the summary of a pull request.
 
 ## What termloom does and doesn't do
 
-termloom helps a team keep an ontology healthy on GitHub: it adds classes and properties
-(`add-class`, `add-property`), checks them in plain language, shows them on the website with feedback
-buttons, summarises changes in pull requests, and goes to and from Protégé. It is not an ontology
-editor: write rules by hand or in Protégé, and use a reasoner there to check consistency.
+termloom helps a team build an ontology and keep it healthy on GitHub. In [the editor](../guides/stewards/editor.md#classes-and-properties) you write
+classes, properties, individuals, rules and full definitions in forms, and it says what a change does before you save
+it. termloom checks all of it in plain language, shows it on the website with feedback buttons, and summarises
+changes in pull requests.
+
+It has a [reasoner](../guides/engineers/reasoner.md) of its own, for the part of OWL called EL. That finds most
+classes that can never have members, and what follows from your rules. It is not a complete OWL reasoner. If your ontology needs one,
+or if you prefer to work in Protégé, [take the ontology there and back](../guides/engineers/ontology.md): termloom
+keeps the statements that its forms have no field for.
+
+Do you know databases rather than ontologies? [If you know databases](../reference/if-you-know-databases.md) says
+what each part looks like there, and what is different.
 
 Start with [Build an ontology](../guides/engineers/ontology.md).

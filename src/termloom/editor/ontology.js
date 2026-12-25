@@ -91,7 +91,7 @@ const TYPE_WORDS = { [OWL("ReflexiveProperty")]: "everything has it to itself", 
   [OWL("NamedIndividual")]: "an individual", [OWL("Thing")]: "a thing" };
 // The statements the check for classes that can never have members reads (consistency below).
 const LOGICAL = new Set([RDF_TYPE, RDFS("subClassOf"), OWL("equivalentClass"), OWL("disjointUnionOf"), OWL("disjointWith"), OWL("members"),
-  RDF_FIRST, RDF_REST, OWL("onProperty"), OWL("onClass"), OWL("someValuesFrom"), OWL("allValuesFrom"), RDFS("range"),
+  RDF_FIRST, RDF_REST, OWL("onProperty"), OWL("onClass"), OWL("someValuesFrom"), OWL("allValuesFrom"), RDFS("domain"), RDFS("range"), RDFS("subPropertyOf"),
   ...["minCardinality", "minQualifiedCardinality", "maxCardinality", "maxQualifiedCardinality", "cardinality", "qualifiedCardinality"].map(OWL)]);
 const tripleKey = (t) => termKey(t[0]) + " " + t[1].v + " " + termKey(t[2]);
 

@@ -609,8 +609,13 @@ most 1.* It also tells you when your change makes another class impossible, such
 class that inherits a rule. These checks are the same as in `termloom validate` (rule
 `unsatisfiable-class`); a full OWL reasoner finds more.
 
-**What this change does.** When you change what a class or an individual is a kind of, its rules, or
-what it never overlaps with, the form lists what saving would do beyond the statements you changed,
+**What is this like?** Beside ten words of the forms, such as *Domain*, *Rules* and *Broader term*, is a question mark.
+It says what the word is like in a database, and what the difference is. What you open stays open, in this browser, until you close it. `F1` opens or closes
+it for the field you are in. [If you know databases](../../reference/if-you-know-databases.md) has all ten on one
+page.
+
+**What this change does.** When you change what a class or an individual is a kind of, its rules, what it never
+overlaps with, or the domain or range of a property, the form lists what saving would do beyond the statements you changed,
 most important first:
 
 - [test cards](../engineers/test-cards.md) whose outcome changes: *The test "No Pallet is a Container"
@@ -619,6 +624,8 @@ most important first:
 - the rules that come with them: *Every Pallet now also has a rule from Asset: has owner some Person.*
 - the classes it now never overlaps with, or may overlap with again
 - how many narrower classes and members change with it
+- for a property, what now counts as a member because of its domain or range: *Every Shipment with "has carrier" now
+  counts as a Road shipment*, so also a shipment by sea
 
 **Why?** under a line gives the steps, numbered, each linked to what it is about: *1. Pallet is a kind
 of Container. 2. Pallet and Container never overlap.* Changing only names, definitions or a status

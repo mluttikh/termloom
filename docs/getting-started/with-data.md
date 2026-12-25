@@ -19,7 +19,7 @@ uv tool install termloom
 uv tool install varda
 ```
 
-This tutorial needs termloom 0.14 and varda 0.6, or newer; `uv tool upgrade termloom varda` gets you there from older ones.
+This tutorial needs termloom 0.16 and varda 0.7, or newer; `uv tool upgrade termloom varda` gets you there from older ones.
 There are [other ways to install termloom](install.md).
 
 Make a folder for the two projects:
@@ -115,7 +115,7 @@ varda -C mart check
 ```
 
 ```text
-2 tables checked against 52 rules (varda 0.5.0): 0 errors, 0 warnings
+2 tables checked against 53 rules (varda 0.7.0): 0 errors, 0 warnings
 ```
 
 ## Say what the tables mean
@@ -136,19 +136,21 @@ Machine.machine_name: means: rdfs:label  "label" (rdfs:label)
     the machine's name
 RoastBatch: means: rst:roast-batch  "Roast batch" (rst:roast-batch)
     its name is the term's: roast batch; it is still a draft in the ontology
+RoastBatch.roast_level: means: rst:roast-level  "Roast level" (rst:roast-level)
+    its name is the term's: roast level; it is still a draft in the ontology
 ```
 
-It found the term for *RoastBatch*, and two properties that every vocabulary shares. These fit, so take them over:
+It found the terms for *RoastBatch* and its *roast_level*, and two properties that every vocabulary shares. These fit, so take them over:
 
 <!-- test -->
 ```bash
 varda -C mart bind suggest --apply
 ```
 
-That added `means:` to both files. A column can also mean something that only you know. Add two more to
-`mart/tables/roast_batch.yaml`, so that it reads:
+That added `means:` to both files. A column can also mean something that only you know. Add the last line
+to `mart/tables/roast_batch.yaml`, so that it reads:
 
-```yaml title="mart/tables/roast_batch.yaml" hl_lines="6 11 18"
+```yaml title="mart/tables/roast_batch.yaml" hl_lines="18"
 fact: RoastBatch
 description: A batch of beans that went through a roasting machine.
 fact_type: transaction
@@ -159,7 +161,7 @@ dimensions:
   machine: Machine
 degenerate_dimensions:
   batch_number: text(20)
-  roast_level: {type: text(10), means: {exact: rst:roast-level}}
+  roast_level: {type: text(10), means: rst:roast-level}
 measures:
   green_weight:
     type: decimal(8,2)
@@ -169,7 +171,7 @@ measures:
     means: {related: rst:green-bean}
 ```
 
-`exact` says that the column holds just what the term describes. `related` says that the two have to do with each
+A term by itself, as at `roast_level`, says that the column holds just what the term describes. `related` says that the two have to do with each
 other: a weight isn't a bean. [All the ways to say it](https://mluttikh.github.io/varda/binding/#what-means-can-say)
 are in varda's guide.
 

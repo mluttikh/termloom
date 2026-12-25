@@ -1,11 +1,11 @@
 {
  "name": "termloom design kit",
- "version": "1e880a0db6fe",
+ "version": "601ed7ad1163",
  "files": {
   "frame.css": "7312ceb91c772d7c6f4b0d4a5a9b0152977a79820da32b470d35ed1df02d2a51",
   "github.js": "2dbda97894b48f5eda8d0370e7d4ed3e78d0554152e7578d26a571c0ac442faa",
   "icons.json": "d3650f31fd17d355cec82dd53248216423ce09e47e596d75d7f48eabe28049e9",
-  "parts.css": "be08d0940369e7041ef4fda6a0f7605c0e23e3be33144bcc4f6131602c781751",
+  "parts.css": "c15cebc63dc0780351e05ed3cba3bc1bf85ffe1c0e8b83e6d664d7b85e0df448",
   "theme.js": "896f7413a56c2a4a09778706ff604e27928a3c4b0085a21c90c6d4242efb1cdc",
   "tokens.css": "9617db11cdaad8938526c35217c717dc7afc248e7889c409c771e76c4262df05"
  }

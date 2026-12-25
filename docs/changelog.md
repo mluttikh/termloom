@@ -11,6 +11,17 @@ when they do.
   of the shipment, whose number is in each unit. The binding manifest says so in the new field `of`, which varda writes
   since 0.8. `data-relationship` no longer warns about such a column, and the website and the MCP server say what it
   is about.
+- **What a word is like in a database, and where that ends.** Ten words of the editor's forms have a question mark: broader
+  term, codes, class, subclass, disjoint, full definition, rules, keys, domain and range. *Domain* is like the
+  table that a column belongs to, but it refuses nothing. `F1` opens it from the keyboard, and *If you know databases* in the documentation has all of them.
+- ***What this change does* also covers properties**, in the editor and on the pull request. When has carrier gets the
+  domain Road shipment, it says: *Every Shipment with "has carrier" now counts as a Road shipment.* It names the classes and
+  individuals for which that changes something, and warns when a class can then never have members.
+
+### Fixed
+
+- The documentation still said that termloom is no ontology editor, and the tutorial with data showed what an older
+  varda printed.
 
 ## 0.16.0 (2026-12-25)
 

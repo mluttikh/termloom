@@ -28,7 +28,7 @@ KIT = ROOT / "docs" / "design-kit"
 # The classes the kit has a look for: docs/contributing (The design kit) says what each is for.
 PARTS = {"muted", "small", "btn", "primary", "ghost", "danger", "input", "badge", "s-approved", "s-draft", "s-deprecated",
          "s-withdrawn", "chip", "card", "icon", "icon-end", "label", "hovercard", "hc-where", "hc-name", "hc-def", "hc-about",
-         "hc-note"}
+         "hc-note", "explain", "explained"}
 FRAME = {"wrap", "top", "top-inner", "brand", "site-switch", "js", "js-only", "search", "search-pop", "results", "r-group",
          "r-name", "r-meta", "r-def", "r-note", "active", "crumbs", "foot", "theme-switch", "theme-toggle", "rail", "rail-head",
          "facts-box"}
