@@ -47,6 +47,42 @@ def cmd_validate(args) -> int:
     return 0
 
 
+def options_explain(sub) -> None:
+    s = sub.add_parser("explain", help="say what a word of the forms (domain, broader term) or a rule of validate means, "
+                                       "and where the documentation explains it in full")
+    s.add_argument("word", nargs="*", help="the word, its formal name (rdfs:domain) or the rule (restates-definition); without it, "
+                                           "the list of words")
+    s.set_defaults(func=cmd_explain)
+
+
+def cmd_explain(args) -> int:
+    from textwrap import fill
+
+    from ...services.validate import RULES
+    from ...services.words import explain, words
+
+    asked = " ".join(args.word)
+    if not asked:
+        print("The words of the forms:\n")
+        for w in words().values():
+            print(f"  {w.name:<28} {', '.join(w.formal)}")
+        print(f"\n`termloom explain domain` says what one means. It also explains the {len(RULES)} rules of `termloom validate`, by "
+              "their name.")
+        return 0
+    found, near = explain(asked)
+    if not found:
+        print(f"There is no word or rule {asked!r}." + (f" Did you mean: {', '.join(near)}?" if near else "")
+              + " `termloom explain` lists the words.", file=sys.stderr)
+        return 1
+    for i, x in enumerate(found):
+        head = f"{x.name} ({', '.join(x.formal) or x.severity})"
+        print(("\n" if i else "") + head + "\n\n" + fill(x.text, 88))
+        if x.fix:
+            print("\n" + fill(f"To repair it: {x.fix}", 88))
+        print(f"\nRead more: {x.page}")
+    return 0
+
+
 def options_fmt(sub) -> None:
     s = sub.add_parser("fmt", help="format Turtle files canonically")
     s.add_argument("paths", nargs="*", help="files to format (default: all of the project's .ttl files)")

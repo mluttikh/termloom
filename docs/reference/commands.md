@@ -279,6 +279,18 @@ termloom validate [--format {text,github,markdown,json}] [--strict] [--data FILE
 | `--strict` | Fail on warnings too. |
 | `--data` `FILE` | Check these data files against the SHACL rules (the classes' checks on data) instead of checking the ontology. |
 
+## explain
+
+Say what a word of the forms (domain, broader term) or a rule of validate means, and where the documentation explains it in full.
+
+```
+termloom explain [word ...]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `word` | The word, its formal name (rdfs:domain) or the rule (restates-definition); without it, the list of words. |
+
 ## readiness
 
 What each module still needs for its next stage (vocabulary, taxonomy, ..., ontology), and its competency questions.

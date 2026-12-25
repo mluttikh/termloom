@@ -3,6 +3,9 @@
 import { PAGE_KINDS } from "./page.js";
 import { pathsTo } from "./tree.js";
 import { $, h, toast } from "./ui.js";
+import { DOCS } from "./words.js";
+
+export { DOCS };
 
 /** A note that something couldn't be worked out in the browser: what to try, and the command that gives the
  * same answer folded away for maintainers. */
@@ -42,9 +45,7 @@ export function sectionIndex() {
  * essentials stay open. A section opens on click and stays open next time (kept in this browser), and opens
  * by itself when it has a problem (updateFormState). summaries: {section title: () => text}; the sections
  * named there are the ones folded. */
-/** termloom's guides, and which part of them explains each section of the forms (addHelp in
- * formhelp.js). */
-export const DOCS = "https://mluttikh.github.io/termloom/";
+/** Which part of termloom's guides (under DOCS) explains each section of the forms (addHelp in formhelp.js). */
 export const HELP = {
   "Name and definition": "guides/stewards/editor/#the-definition-assistant",
   "How to use": "guides/stewards/usage-rules/",

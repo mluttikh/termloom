@@ -312,3 +312,15 @@ test("a class with a full definition is a kind of what the definition says; the 
   V.setFile("vocab/m/_individuals/t1.ttl", HEAD + 'i:t1 a owl:NamedIndividual, to:Truck ; rdfs:label "Truck 1"@en ; to:carries i:p1 ; rdfs:isDefinedBy t:m .\n');
   assert.match(pageHtml(entity(V, O, ID + "p1"), ctx), /The value of “carries” for/);
 });
+
+test("on the website the words of a page are explained, each at one place; the editor's Read mode has no marks", () => {
+  const { V, O, ctx } = setup();
+  const marks = (key, more = { words: true }) => [...pageHtml(entity(V, O, key), { ...ctx, ...more }).matchAll(/<a class="explain" data-word="([^"]+)" href="([^"]+)"/g)].map((m) => [m[1], m[2].split("#")[1]]);
+  assert.deepEqual(marks(T + "pallet"), [["Broader term", "broader-term"], ["Related term", "related-term"]]);
+  assert.deepEqual(marks(OT + "Pallet").map(([w]) => w), ["Class", "Subclass of", "Disjoint with", "Rules"]);
+  assert.deepEqual(marks(OT + "Truck").map(([w]) => w), ["Class", "Subclass of", "Disjoint with", "Rules", "At least one and only"]); // a rule with "only"
+  assert.deepEqual(marks(OT + "weight").map(([w]) => w), ["Domain", "Functional"]); // a value's range is a kind of value, no class
+  assert.deepEqual(marks(OT + "carries").map(([w]) => w), ["Domain", "Range"]);
+  assert.deepEqual(marks(ID + "p1").map(([w]) => w), ["Individual"]);
+  assert.deepEqual(marks(OT + "Truck", {}), []);
+});

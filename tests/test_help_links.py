@@ -4,6 +4,7 @@ question marks (words.js) lead to the page that explains their words in full."""
 import json
 import re
 from pathlib import Path
+from urllib.parse import quote
 
 import rdflib
 
@@ -35,6 +36,14 @@ def test_help_links_lead_somewhere():
     assert len(links) > 10
     for link in links:
         leads_somewhere(link)
+
+
+def test_each_word_has_a_way_to_say_that_it_is_not_clear():
+    page = (ROOT / "docs/concepts/building-blocks.md").read_text(encoding="utf-8")
+    parts = re.findall(r"^### (.+)\n([\s\S]*?)(?=^##|\Z)", page, re.MULTILINE)
+    for name, text in parts:
+        last = text.strip().splitlines()[-1]
+        assert last.startswith(f"[Not clear?](https://github.com/mluttikh/termloom/issues/new?title={quote(f'Not clear: {name}')}&"), name
 
 
 def words() -> list[dict]:

@@ -617,6 +617,59 @@
   window.scrollTo(0, 0);
 })();
 
+// ---- what a word of the page means, in its place -----------------------------------------------------
+// The question mark beside a word (page.js) is a link to the documentation, so it works without this script. Here it opens
+// the short text below the word instead (assets/words.js, loaded at the first click), with that link in it.
+(function () {
+  const marks = document.querySelectorAll("a.explain[data-word]");
+  if (!marks.length) return;
+  const loaded = () => new Promise((yes, no) => {
+    if (window.TERMLOOM_WORDS) { yes(); return; }
+    const script = document.createElement("script");
+    script.src = document.body.dataset.root + "assets/words.js?v=" + (document.body.dataset.v || "");
+    script.onload = yes;
+    script.onerror = no;
+    document.head.append(script);
+  });
+  const part = (tag, text) => Object.assign(document.createElement(tag), { textContent: text || "" });
+  let made = 0;
+  const open = (a) => {
+    const [say, formal] = window.TERMLOOM_WORDS[a.dataset.word];
+    const box = part("div");
+    box.className = "explained";
+    box.id = "explained-" + ++made;
+    const more = part("a", "Read more");
+    Object.assign(more, { href: a.href, target: "_blank", rel: "noopener" });
+    const line = part("p", formal.length > 1 ? "Formal names: " : "Formal name: ");
+    formal.forEach((name, i) => line.append(i ? ", " : "", part("code", name)));
+    line.append(" · ", more);
+    box.append(part("p", say), line);
+    // In a list of names and values with the value; otherwise below the line that the word is in.
+    const name = a.closest("dt");
+    if (name) name.nextElementSibling.append(box);
+    else if (a.closest("li")) a.closest("li").append(box);
+    else (a.closest("summary") || a.closest("h2, h3, p")).after(box);
+    const fold = a.closest("details");
+    if (fold && a.closest("summary")) fold.open = true;
+    a.setAttribute("aria-controls", box.id);
+    return box;
+  };
+  for (const a of marks) {
+    a.setAttribute("role", "button");
+    a.setAttribute("aria-expanded", "false");
+    let box = null;
+    a.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      loaded().then(() => {
+        if (box) box.hidden = !box.hidden; else box = open(a);
+        a.setAttribute("aria-expanded", String(!box.hidden));
+      }, () => { location.href = a.href; });
+    });
+    a.addEventListener("keydown", (e) => { if (e.key === " ") { e.preventDefault(); a.click(); } });
+  }
+})();
+
 // ---- on an entity's page: beside it, the fact box and On this page ---------------------------------
 (function () {
   const page = document.querySelector(".concept");

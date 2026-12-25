@@ -26,6 +26,15 @@ when they do.
   domain Road shipment, it says: *Every Shipment with "has carrier" now counts as a Road shipment.* It names the classes and
   individuals for which that changes something, and warns when a class can then never have members.
 
+- **The website explains its words too.** A reader of your vocabulary never sees the editor. Now the pages have the same question
+  marks, beside *Broader*, *Never also*, *Rules*, *Domain* and eleven more. A click opens the short text, with the formal name and *Read
+  more*. All are closed at first.
+- **`termloom explain`** says in the terminal what a word or a rule means, and where the documentation explains it:
+  `termloom explain domain`, `termloom explain rdfs:domain`, `termloom explain restates-definition`.
+- **AI assistants get the same explanations**, from the new tool `explain` of `termloom mcp`, with the address to refer to. So they don't have to
+  make up their own.
+- ***Not clear?*** under each word on the page of building blocks opens a question on GitHub, with that word in the title.
+
 ### Fixed
 
 - On a phone, a term with a code no longer makes the form too wide, and a link to another vocabulary has room for its address.

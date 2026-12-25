@@ -1,7 +1,8 @@
 // The words of the forms that need explaining: what each means, in a sentence or two that anybody can read, and its
-// formal name for who knows the standards. The forms show it behind a question mark (addWords in formhelp.js), and
-// docs/concepts/building-blocks.md starts each word with the same sentences and then explains it in full. A test reads
-// this list, so between `export const WORDS = ` and `];` it is plain JSON.
+// formal name for who knows the standards. The forms show it behind a question mark (addWords in formhelp.js), and so do
+// the pages of the website (page.js, app.js). `termloom explain` and the MCP server say it too, and
+// docs/concepts/building-blocks.md starts each word with the same sentences and then explains it in full. Python reads
+// this list (services/words.py), so between `export const WORDS = ` and `];` it is plain JSON.
 //
 //   name     the word, as the form has it, and its heading in the documentation
 //   group    the part of the documentation's page it is in
@@ -30,3 +31,9 @@ export const WORDS = [
   {"name": "Functional", "group": "Properties", "field": "howMany, characteristics", "formal": "owl:FunctionalProperty", "say": "At most one. Two things are not refused: a reasoner concludes that they are one and the same. Two different values do contradict each other."},
   {"name": "Individual", "group": "Individuals", "kind": "individual", "formal": "owl:NamedIndividual", "say": "One particular thing, such as the carrier Speedy Freight. If there can be several of it, such as euro pallets, it is a class."}
 ];
+
+/** termloom's own documentation, where the forms' help and the words lead. */
+export const DOCS = "https://mluttikh.github.io/termloom/";
+
+/** Where the documentation explains a word in full. */
+export const wordPage = (name) => `${DOCS}concepts/building-blocks/#${name.toLowerCase().replaceAll(",", "").replaceAll(" ", "-")}`;

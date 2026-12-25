@@ -40,6 +40,7 @@ from .site_files import (
     write_search_index,
     write_suggest_script,
     write_trees,
+    write_words,
 )
 from .site_html import STATUS_ICONS, change_html, code_version, credit, credits, day_words, icon, nav_current
 from .site_views import WHAT, ConceptView, GroupView, OntoView, SiteViews
@@ -431,6 +432,7 @@ class SiteBuilder(SiteViews):
         write_map_page(self)
         write_trees(self, c.views, c.onto)
         write_suggest_script(self)
+        write_words(self)
         c.picker = write_picker(self, c.views)
         self.render("picker.html", "picker.html", modules=self.cfg.modules, groups=sorted(c.groups.values(), key=lambda v: v.label.casefold()),
                     site_url=(self.cfg.site_url.rstrip("/") + "/") if self.cfg.site_url else "https://<this website>/")

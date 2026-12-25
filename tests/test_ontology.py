@@ -364,7 +364,7 @@ def test_property_characteristics_chains_and_same_properties(model, tmp_path):
     SiteBuilder(load_project(model), out).build()
     chain = page(out / "o/hasDriverOfDriver.html")
     assert 'Property chain</dt><dd><a href="../o/hasDriver.html">has driver</a>, then <a href="../o/hasDriver.html">' in chain
-    assert "Equivalent to</dt>" in chain and "<dt>Domain</dt>" in chain and "<dt>Range</dt>" in chain
+    assert "Equivalent to</dt>" in chain and "<dt>Domain <a" in chain and "<dt>Range <a" in chain
     assert "<dd>irreflexive</dd>" in page(out / "o/hasCoDriver.html")
     # A chain on a property with at most one value is something reasoners can't handle.
     path = root / ONTO / "hasDriverOfDriver.ttl"
@@ -408,7 +408,7 @@ def test_keys_divisions_and_same_or_different_individuals(model, tmp_path):
     out = tmp_path / "site"
     SiteBuilder(load_project(model), out).build()
     page = (out / "o/RoadVehicle.html").read_text()
-    assert 'Divided into</span> <a href="../o/Truck.html"' in page and 'Identified by</span> <a href="../o/hasWeight.html"' in page
+    assert 'Divided into</span> <a href="../o/Truck.html"' in page and '?</a></span> <a href="../o/hasWeight.html"' in page and "Identified by <a class" in page
     piet = next((out / "i").glob("piet*.html")).read_text()
     assert "Different from</span> <a href=" in piet and "Same as</span>" in piet and "<h2>Values</h2>" not in piet
     ind = root / "vocab/fleet/_individuals/piet.ttl"

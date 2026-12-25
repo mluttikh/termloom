@@ -2,6 +2,7 @@
 the digest and the website. The example project's transport modes have codes in "Transport codes"."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -211,7 +212,7 @@ def test_the_website_shows_codes(demo, tmp_path):
     out = tmp_path / "site"
     SiteBuilder(load_project(load_config(demo)), out).build()
     road = (out / "c" / "road-transport.html").read_text()
-    assert '<dt>Code</dt><dd><code class="code">ROAD</code> <span class="muted">in Transport codes</span></dd>' in road  # the fact box
+    assert re.search(r'<dt>Code <a class="explain"[^>]*>\?</a></dt><dd><code class="code">ROAD</code> <span class="muted">in Transport codes</span></dd>', road)  # the fact box
     mode = (out / "c" / "transport-mode.html").read_text()
     assert 'Road transport</a> <code class="code" title="Transport codes">ROAD</code></span>' in mode  # a narrower one's chip
     assert json.loads((out / "c" / "road-transport.json").read_text())["codes"] == [{"code": "ROAD", "system": SYSTEM}]

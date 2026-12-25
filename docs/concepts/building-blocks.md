@@ -53,6 +53,8 @@ and data needs to know, make classes for both and use [Subclass of](#subclass-of
 
     A parent category in a table of categories. Such a parent often means *is a*; a broader term doesn't promise that.
 
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Broader%20term&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
+
 ### Related term
 
 Another term that a reader may want to see too, in another branch of the tree. The link works both ways, and doesn't say how the two are connected.
@@ -85,6 +87,8 @@ transports a shipment, or how many carriers there are. Say that in the ontology,
 
     A *see also* between two articles, and not a foreign key: it has no name, no direction and no number.
 
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Related%20term&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
+
 ### Codes
 
 What systems and data store for this term. Each code belongs to a code system, so two systems can use the same code for different things.
@@ -114,6 +118,8 @@ meaning, and nobody notices. Deprecate the old term, let it keep its code, and c
 ??? note "Compared with a database"
 
     The values of an enum or a code table, together with the name and the definition that such a table often lacks.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Codes&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ### Links to other vocabularies
 
@@ -153,6 +159,8 @@ wrote that down, and no single link looks wrong. A close match stops after one s
 
     A translation table between the codes of two systems. Such a table seldom says whether a pair is exact or only near enough; here you do.
 
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Links%20to%20other%20vocabularies&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
+
 ## Classes
 
 ### Class
@@ -189,6 +197,8 @@ do: see [Disjoint with](#disjoint-with).
 ??? note "Compared with a database"
 
     An entity in a data model. A row is usually in one table only; a thing can be in many classes at once, and it can exist without anybody storing it.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Class&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ### Subclass of
 
@@ -246,6 +256,8 @@ shipment*, beside *Empty return*, gets the rule about the consignee.
 
     A subtype, often a table of its own, with a row in both tables. Here nothing is stored twice; the second fact follows from the first.
 
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Subclass%20of&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
+
 ### Disjoint with
 
 Nothing can be a member of both classes. As long as you don't say this, they may overlap.
@@ -283,6 +295,8 @@ Ask: could one single thing ever be both, even for a day? Then they aren't disjo
 ??? note "Compared with a database"
 
     A constraint that a row is one type or the other. There, a separate table for each type often keeps them apart by itself; here nothing does.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Disjoint%20with&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ### Full definition
 
@@ -325,6 +339,8 @@ shipment with a carrier is an express one. Try the sentence the other way round:
 ??? note "Compared with a database"
 
     A saved query, or a view, that selects members. The result isn't a list on the side: each thing that fits really is a member, and all other rules of the class then hold for it.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Full%20definition&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ### Rules
 
@@ -391,6 +407,8 @@ termloom validate --data examples/shipments.ttl
 
     A column that can't be empty, or a foreign key that must be filled. Those refuse the row. A rule refuses nothing; a check on data comes closest to them.
 
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Rules&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
+
 ### At least one and only
 
 At least one says that there is one. Only says what kind they are, if there are any: it is also true of something that has none.
@@ -441,6 +459,8 @@ pallet that nobody wrote down. An *at least one* does follow, from the first par
 
     *At least one* is `EXISTS`. *Only* is `NOT EXISTS` with something else, and that too is true of an order without lines. A foreign key is an *only*: it says where a value must come from, and an
     empty one passes.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20At%20least%20one%20and%20only&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ### All of, any of, not
 
@@ -497,6 +517,8 @@ there may be one that nobody wrote down. To find those shipments, use a [check o
 
     `AND`, `OR` and `NOT` in a `WHERE`. There, what isn't stored is taken to be false, so `NOT EXISTS` finds the shipments without a carrier. Here it stays open.
 
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20All%20of%2C%20any%20of%2C%20not&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
+
 ### Keys
 
 Properties that together identify a member. Two things with the same key are not refused: a reasoner concludes that they are one and the same.
@@ -527,6 +549,8 @@ with the facts of both mixed together. To find double numbers in your data, look
 ??? note "Compared with a database"
 
     A unique key. That refuses the second row; here the second becomes the same thing as the first.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Keys&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ## Properties
 
@@ -581,6 +605,8 @@ one of the two.
 
     The table that a column belongs to. Another table simply doesn't have the column; here anything can have the property.
 
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Domain&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
+
 ### Range
 
 A conclusion, not a filter. Whatever this property links to counts as a member of the class; nothing is refused.
@@ -616,6 +642,8 @@ contradiction, because a text can't turn out to be a number.
 ??? note "Compared with a database"
 
     The table that a foreign key points to. A foreign key refuses what isn't in that table; a range concludes that it belongs there.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Range&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ### Functional
 
@@ -659,6 +687,8 @@ shipment. For a value, such as a tracking number, use a [key](#keys).
 ??? note "Compared with a database"
 
     A column, which holds one value for each row. There is simply no room for a second one. Here there is, and the two are taken to be the same.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Functional&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
 
 ## Individuals
 
@@ -704,3 +734,5 @@ as* says that they are one, and *Different from* that they surely aren't.
 ??? note "Compared with a database"
 
     A row. A row is in one table, and its key tells it apart from the others; an individual can be in several classes, and another name doesn't make it another thing.
+
+[Not clear?](https://github.com/mluttikh/termloom/issues/new?title=Not%20clear%3A%20Individual&body=What%20did%20you%20want%20to%20know%2C%20and%20what%20was%20unclear%3F%0A%0A){ .not-clear target="_blank" rel="noopener" }
