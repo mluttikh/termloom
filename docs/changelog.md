@@ -3,6 +3,16 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Added
+
+- **The license and the sources of a vocabulary.** `ontology.yaml` has two new settings: `license`, what others may do
+  with the vocabulary, and `sources`, what it was made from. The website shows them at the foot of every page, and
+  they are in the downloads, the digest and `llms.txt`. The page of a data source shows those of the data, when its
+  manifest has them (varda 0.7).
+  See [The license and where it comes from](guides/stewards/publishing.md#the-license-and-where-it-comes-from).
+
 ## 0.14.4 (2026-12-25)
 
 `termloom upgrade` now adds the weekly data check that 0.14.3 brought, and the editor is faster in a big vocabulary.

@@ -6,7 +6,8 @@
 <h1>{{ src.title }}</h1>
 {% set m = src.manifest.source %}
 <p class="muted">{{ label }}{% if m.engine %} · {{ m.engine }}{% endif %}{% if m.schema %} · schema <code>{{ m.schema }}</code>{% endif %} · {{ tables|length }} tables, {{ src.columns }} columns{% if src.site %} · <a href="{{ src.site }}">its website</a>{% endif %}{% if m.repository %} · <a href="{{ m.repository }}">its repository</a>{% endif %}</p>
-{% if src.named %}
+{% if src.full and (m.license or m.sources) %}<p class="small">{% if m.license %}License: {{ credit(m.license, "license") }}{% endif %}{% if m.license and m.sources %} · {% endif %}{% if m.sources %}Made from {% for x in m.sources %}{{ credit(x) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+{% endif %}{% if src.named %}
 <table class="plain">
   <thead><tr><th>Table</th>{% if owned %}<th>Owner</th>{% endif %}<th>Kind</th><th>Each row</th>{% if src.full %}<th>What it holds</th>{% endif %}</tr></thead>
   <tbody>

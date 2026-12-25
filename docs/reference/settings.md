@@ -19,6 +19,22 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `shapes` | `[shapes]` | Folders with SHACL rules that every term must satisfy. The editor's form follows those about how many of a field a term has: see Rules for terms. |
 | `reasoner` | `""` | `hermit` or `elk`: the OWL reasoner `termloom reason` uses, and with it the *Reasoner* workflow checks every pull request. Off by default. See [Run a reasoner](../guides/engineers/reasoner.md). |
 
+## License
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `license.title` | `""` | The license others may use the vocabulary under, such as `CC BY 4.0`. The website shows it at the foot of every page and at the downloads, and it is in the downloads and in `api/digest.json`. See [The license and where it comes from](../guides/stewards/publishing.md#the-license-and-where-it-comes-from). |
+| `license.url` | `""` | The address of the license's text, such as `https://creativecommons.org/licenses/by/4.0/`. In RDF it is the `dcterms:license`. |
+
+## Sources
+
+`sources` is a list; each entry has these keys.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `sources[].title` | (required) | What the vocabulary was made from, such as a standard or a data set that asks for credit. Shown at the foot of every page. A term's own source goes in the term, under *Sources*. |
+| `sources[].url` | `""` | Its address. In RDF it is a `dcterms:source`. |
+
 ## GitHub
 
 | Key | Default | Meaning |

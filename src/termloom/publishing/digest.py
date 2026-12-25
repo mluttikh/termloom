@@ -263,6 +263,10 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
         ontology["links"] = LINKS
     if cfg.description:
         ontology["description"] = cfg.description
+    if cfg.license:  # since 0.15, as are the sources
+        ontology["license"] = cfg.license.to_dict()
+    if cfg.sources:
+        ontology["sources"] = [x.to_dict() for x in cfg.sources]
     systems = code_systems(g, cfg)
     if systems:
         ontology["codeSystems"] = [{"iri": x.iri, "name": x.labels, **({"definition": x.definition} if x.definition else {}),

@@ -106,6 +106,28 @@ Classes and properties are under `o/`, individuals under `i/`. Each page links t
   ignore it; the files themselves are always there.
 
 
+### The license and where it comes from
+
+Say what others may do with the vocabulary, and give credit to what it was made from:
+
+```yaml
+license:
+  title: CC BY 4.0
+  url: https://creativecommons.org/licenses/by/4.0/
+sources:
+  - title: UN/LOCODE
+    url: https://unece.org/trade/uncefact/unlocode
+```
+
+Both are at the foot of every page, and the license is beside the downloads too. They are in the Turtle and JSON-LD
+downloads and in the files of a release, as `dcterms:license` and `dcterms:source`, and in `api/digest.json` and
+`llms.txt`. A module that says its own in `_scheme.ttl` keeps that.
+
+The `url` may be left out, as in `title: For use inside Acme only`. RDF then has the text instead, as `dcterms:rights`.
+Where one term comes from is a field of that term: [Sources](editor.md#sources).
+
+A data source can say the same of its data. varda takes it from `varda.yaml`, and the source's page shows it.
+
 ### The Network
 
 The Network shows the health of the whole vocabulary at a glance, which the tree and the pages can't:
