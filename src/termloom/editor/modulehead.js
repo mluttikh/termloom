@@ -1,9 +1,8 @@
 // The head of a module's page and its views: its name, the row of views, and More actions.
 
 import { askReplace } from "./bulkview.js";
-import { go } from "./nav.js";
+import { addTerm, go } from "./nav.js";
 import { moreMenu } from "./parts.js";
-import { quickAdd } from "./quickaddview.js";
 import { downloadSheet } from "./sheetview.js";
 import { canWrite, hasOntology, lastHash, moduleOf, patterns, side } from "./state.js";
 import { $, h } from "./ui.js";
@@ -23,7 +22,7 @@ export function moduleHead(id, view, sub = null) {
       h("nav", { class: "ed-viewswitch", "aria-label": `Views of ${m.title || id}` }, MODULE_VIEWS.map(([k, label]) =>
         h("a", { href: href(k), class: k === view ? "on" : null, "aria-current": k === view ? "page" : null }, label))),
       h("span", { class: "ed-spacer" }),
-      canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => quickAdd({ module: id }) }, "+ New term") : null,
+      canWrite ? h("button", { class: "ed-btn primary", type: "button", onclick: () => addTerm({ module: id }) }, "+ New term") : null,
       moreMenu(moduleActions(id))));
 }
 

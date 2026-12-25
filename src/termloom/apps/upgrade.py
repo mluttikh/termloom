@@ -126,6 +126,15 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
 
 
+def _new_in_a_fix(since: str, pin: str, repo: Path, path: Path) -> bool:
+    """Whether a file that came in a fix release (0.14.3) is new to a project of that minor release. The pin (~=0.14.0) doesn't
+    say which fix release made the project, but Git says whether the file was ever there: then somebody deleted it."""
+    if _minor(since) != _minor(pin) or since.endswith(".0"):
+        return False
+    seen = _git(repo, "log", "-1", "--format=%h", "--", str(path))
+    return seen.returncode == 0 and not seen.stdout.strip()
+
+
 def plan(cfg: Config) -> Plan:
     """What `termloom upgrade` would do."""
     top = _git(cfg.root, "rev-parse", "--show-toplevel")
@@ -162,7 +171,8 @@ def plan(cfg: Config) -> Plan:
         if text is None:
             if path.exists():
                 out.kept[name] = []
-            elif pins and _minor(past["since"]) > _minor(pins[0]):  # it came after the version the project is from
+            elif pins and (_minor(past["since"]) > _minor(pins[0]) or _new_in_a_fix(past["since"], pins[0], repo, path)):
+                # it came after the version the project is from
                 out.changes.append(Change(name, path, "", _fill(template, values), "added"))
             else:
                 out.missing.append(name)

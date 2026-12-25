@@ -251,6 +251,13 @@ export function termTexts(V, O) {
   });
 }
 
+/** Make what a page needs of every term, before a form tries its changes (Vocabulary.asIf): it then stays for each
+ * pause in the typing, until something is saved. */
+export function readyToTry(V, O) {
+  for (const kind of ["term", "class"]) mentionsIn(V, O, "-", { kind });
+  termTexts(V, O);
+}
+
 function classFacts(V, O, key, order) {
   const g = O.g, s = node(key);
   const k = classIndex(g);

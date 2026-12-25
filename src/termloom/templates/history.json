@@ -42,6 +42,10 @@
   "since": "0.1.0",
   "older": []
  },
+ ".github/workflows/data.yml": {
+  "since": "0.14.3",
+  "older": []
+ },
  ".github/workflows/feedback-triage.yml": {
   "since": "0.1.0",
   "older": []

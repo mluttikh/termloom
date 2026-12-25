@@ -17,7 +17,7 @@ import { changedFields, renderInspector } from "./inspectorview.js";
 import { load, loaded, loadRest } from "./loading.js";
 import { Vocabulary } from "./model.js";
 import { renderModule } from "./moduleview.js";
-import { go, mayChange, pageHash, renderTree, route, setDrawing } from "./nav.js";
+import { addTerm, go, mayChange, pageHash, renderTree, route, setDrawing } from "./nav.js";
 import { Ontology } from "./ontology.js";
 import { renderPage } from "./pageview.js";
 import { openPalette, shortcut } from "./paletteview.js";
@@ -25,7 +25,6 @@ import { closeButton, dialog, renderMessage, sectionIndex } from "./parts.js";
 import { readPattern } from "./patterns.js";
 import { renderPattern } from "./patternsview.js";
 import { applyDensity, slowWay } from "./prefs.js";
-import { quickAdd } from "./quickaddview.js";
 import { editorSubject, refreshChanges, renderState, saveOpen, saveStatus } from "./saving.js";
 import { Shapes } from "./shapes.js";
 import { setupSidebar } from "./sidebar.js";
@@ -54,6 +53,15 @@ function outOfDate() {
   renderMessage("The editor has been updated", "Reload this page to use the new version. If you still see this, try again in ten minutes.");
 }
 
+/** The panel that adds a term: loaded after the start, so usually it is there already. */
+async function openAddTerm(options) {
+  try {
+    (loaded("quickadd") || await load("quickadd")).quickAdd(options);
+  } catch (e) {
+    failed("Could not open the panel", e);
+  }
+}
+
 async function main() {
   setState({ S: await (await fetch("settings.json", { cache: "no-store" })).json() });
   if (S.format !== FORMATS.settings) return outOfDate();
@@ -75,7 +83,7 @@ async function main() {
   });
   setState({ O: new Ontology(V), SHP: new Shapes(V) });
   O.setExternal(external);
-  setDrawing({ page: drawPage, tree: drawTree, changes: showChanges, addTerm: quickAdd });
+  setDrawing({ page: drawPage, tree: drawTree, changes: showChanges, addTerm: openAddTerm });
   await setupArticles(snapshot);
   $("#ed-tab-articles").hidden = !articlesOn();
   placeIcons();
@@ -96,7 +104,7 @@ async function main() {
   setSwitcher(switcher);
   $(".ed-module").after(switcher.el); // shown instead of the select, which keeps the value
   $("#ed-search").addEventListener("input", renderTree);
-  $("#ed-new").addEventListener("click", (e) => { slowWay(e, "new"); quickAdd({ module }); }); // quickAdd asks mayChange
+  $("#ed-new").addEventListener("click", (e) => { slowWay(e, "new"); addTerm({ module }); }); // the panel asks mayChange
 
   $("#ed-palette-btn").addEventListener("click", openPalette);
   $("#ed-palette-btn kbd").textContent = `${MOD}K`;
@@ -115,7 +123,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["term", "ontology", "table", "review", "board", "settings", "mapping", "rules", "sheet", "workbook",
+  loadRest(["term", "quickadd", "ontology", "table", "review", "board", "settings", "mapping", "rules", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 

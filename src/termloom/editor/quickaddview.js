@@ -6,7 +6,7 @@ import { similarNames } from "./duplicates.js";
 import { TITLES } from "./fields.js";
 import { slugify } from "./model.js";
 import { go, mayChange, pageCtx, pageHash, renderTree } from "./nav.js";
-import { entity, summaryHtml } from "./page.js";
+import { entity, readyToTry, summaryHtml } from "./page.js";
 import { busy } from "./parts.js";
 import { refreshChanges, savedAt } from "./saving.js";
 import { atStage, B, canWrite, moduleTitle, O, S, setState, V } from "./state.js";
@@ -44,6 +44,7 @@ export function quickAdd({ module: moduleId, name = "", broader = [], onAdded = 
       try {
         const text = V.write(V.applyForm([], { ...form, iri: iriValue }), {});
         const d = () => entity(V, O, iriValue);
+        readyToTry(V, O);
         html = V.asIf([{ path, text }], () => (d() ? summaryHtml(d(), pageCtx(), { all: true }) : ""));
       } catch { html = ""; }
     }

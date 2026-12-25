@@ -236,9 +236,12 @@ def test_doctor_warns_when_the_workflows_install_a_termloom_too_old_for_the_file
 
 def test_doctor_says_when_the_website_is_built_with_an_older_termloom(config, monkeypatch):
     """People upgraded on their own computers, and the website kept its old pictures."""
+    from termloom.apps import upgrade
     from termloom.apps.doctor import WARN, Doctor
 
     monkeypatch.setattr("termloom.apps.upgrade.__version__", "0.12.1")
+    then = {n: t for n, t in upgrade.templates().items() if n != ".github/workflows/data.yml"}  # 0.14.3 brought that one
+    monkeypatch.setattr("termloom.apps.upgrade.templates", lambda: then)
     folder = config.root / ".github" / "workflows"
     folder.mkdir(parents=True, exist_ok=True)
     for f in folder.glob("*.yml"):
@@ -257,6 +260,22 @@ def test_doctor_says_when_the_website_is_built_with_an_older_termloom(config, mo
     for spec in ("termloom~=0.12.0", "termloom~=0.10", "termloom @ git+https://github.com/mluttikh/termloom"):
         assert not said(spec), spec
     assert "newer than yours (0.12.1)" in said("termloom~=0.13.0")[0][1]
+
+
+def test_doctor_says_when_termloom_has_a_new_file(config):
+    from termloom.apps.doctor import INFO, Doctor
+    from termloom.apps.scaffold import DEFAULT_SPEC
+
+    folder = config.root / ".github" / "workflows"
+    folder.mkdir(parents=True, exist_ok=True)
+    for f in folder.glob("*.yml"):
+        f.unlink()
+    (folder / "publish-site.yml").write_text(f"env:\n  TERMLOOM_SPEC: ${{{{ vars.TERMLOOM_SPEC || '{DEFAULT_SPEC}' }}}}\n")
+    subprocess.run(["git", "init", "-q"], cwd=config.root, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "x", "--allow-empty"], cwd=config.root, check=True)
+    d = Doctor(config, None)
+    d.check_version()
+    assert [(c.status, "doesn't have yet: .github/workflows/data.yml" in c.message) for c in d.checks] == [(INFO, True)]
 
 
 # -- "Not to be confused with", derived from the texts (contrasts.js) --------------------------------------------

@@ -11,11 +11,10 @@ import { assistBox, discard, effectsBox, liveSummary, markDirty, oldNameBox, sav
   usedBySection } from "./formview.js";
 import { renderInspector, termHead } from "./inspectorview.js";
 import { LINK_KINDS, slugify, TEXT_FIELDS, Vocabulary } from "./model.js";
-import { go, itemHref, pageCtx, pageHash, renderTree, termUrl } from "./nav.js";
+import { addTerm, go, itemHref, pageCtx, pageHash, renderTree, termUrl } from "./nav.js";
 import { entity, moreHtml } from "./page.js";
 import { addHelp, breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./parts.js";
 import { essentials, ESSENTIALS_HIDES, remember, setView, slowWay, whatsHidden } from "./prefs.js";
-import { quickAdd } from "./quickaddview.js";
 import { answerChange, answersNote, requestNamed } from "./requestsview.js";
 import { nothingToSave, refreshChanges, saveButtons, savedAt, savedNote, saveStatus, saveThen } from "./saving.js";
 import { atStage, B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, moduleTitle, O, pendingAction, S,
@@ -258,7 +257,7 @@ export function renderForm() {
     ro ? h("p", { class: "muted" }, B ? "You can't change this term here." : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, save),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
-        form.isNew || !atStage(form.module, "taxonomy") ? null : h("button", { class: "ed-btn", type: "button", onclick: () => quickAdd({ module: form.module, broader: [form.iri] }) }, "+ Narrower term"),
+        form.isNew || !atStage(form.module, "taxonomy") ? null : h("button", { class: "ed-btn", type: "button", onclick: () => addTerm({ module: form.module, broader: [form.iri] }) }, "+ Narrower term"),
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
