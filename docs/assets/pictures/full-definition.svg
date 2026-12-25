@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 322" role="img" aria-label="With a rule, the road shipments lie inside the shipments that go by road. ACME-1002 goes by road, and nothing follows. With a full definition the two are the same, so ACME-1002 is a road shipment.">
+  <text class="name" x="2" y="16">A rule: every road shipment goes by road</text>
+  <rect class="area" x="1" y="28" width="358" height="100" rx="14"/>
+  <text x="16" y="50">Goes by road</text>
+  <rect class="area in" x="16" y="62" width="172" height="52" rx="10"/>
+  <text class="name" x="30" y="82">Road shipment</text>
+  <circle class="dot" cx="38" cy="98" r="6"/>
+  <text x="52" y="103">ACME-1001</text>
+  <circle class="dot" cx="224" cy="88" r="6"/>
+  <text x="240" y="93">ACME-1002</text>
+  <text class="note" x="2" y="148">ACME-1002 goes by road. Nothing follows from that.</text>
+  <text class="name" x="2" y="190">A full definition: the two are the same</text>
+  <rect class="area in" x="1" y="202" width="358" height="84" rx="14"/>
+  <text x="16" y="226"><tspan class="name">Road shipment</tspan> = goes by road</text>
+  <circle class="dot" cx="38" cy="256" r="6"/>
+  <text x="52" y="261">ACME-1001</text>
+  <circle class="dot good" cx="224" cy="256" r="6"/>
+  <text x="240" y="261">ACME-1002</text>
+  <text class="note" x="2" y="308">ACME-1002 goes by road, so it is a road shipment.</text>
+</svg>

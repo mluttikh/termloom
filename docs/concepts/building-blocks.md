@@ -194,15 +194,12 @@ do: see [Disjoint with](#disjoint-with).
 
 Every member of this class is also a member of the broader one, and all its rules hold here too. You can add rules, but not switch one off.
 
+<div class="picture">
+--8<-- "docs/assets/pictures/subclass-of.svg"
+</div>
+
 *Road shipment* is a subclass of *Shipment*. Read it as a sentence: **every** road shipment **is a** shipment. If that
 sentence isn't always true, it isn't a subclass.
-
-```mermaid
-flowchart LR
-  X["ACME-1001"] -- is a --> R["Road shipment"]
-  R -- every one is a --> S["Shipment"]
-  X -. so it is also a .-> S
-```
 
 You say only that ACME-1001 is a road shipment. It follows that it is a shipment, with everything that is true of shipments:
 it has exactly one shipper and exactly one consignee.
@@ -253,6 +250,10 @@ shipment*, beside *Empty return*, gets the rule about the consignee.
 
 Nothing can be a member of both classes. As long as you don't say this, they may overlap.
 
+<div class="picture">
+--8<-- "docs/assets/pictures/disjoint-with.svg"
+</div>
+
 *Pallet*, *Container* and *Parcel* never overlap: one shipping unit is never two of these. That seems too obvious to say,
 but a reasoner knows only what you wrote down. Without it, a unit that is entered as a pallet and as a parcel is
 simply both.
@@ -287,14 +288,13 @@ Ask: could one single thing ever be both, even for a day? Then they aren't disjo
 
 What makes something a member. Whatever fits the definition is one, even if nobody said so.
 
-*Road shipment* is defined as: a shipment that uses the transport mode *Road*. It works in both directions. Every road shipment
-is a shipment that goes by road, and every shipment that goes by road is a road shipment. So when the data says only that ACME-1001 is a
-shipment and goes by road, a reasoner adds that it is a road shipment.
+<div class="picture">
+--8<-- "docs/assets/pictures/full-definition.svg"
+</div>
 
-| | From member to what is true | From what is true to member |
-| --- | --- | --- |
-| A [rule](#rules) | Yes | No |
-| A full definition | Yes | Yes |
+*Road shipment* is defined as: a shipment that uses the transport mode *Road*. It works in both directions. Every road shipment
+is a shipment that goes by road, and every shipment that goes by road is a road shipment. So when the data says only that ACME-1002 is a
+shipment and goes by road, a reasoner adds that it is a road shipment. A [rule](#rules) works in one direction only.
 
 **Use it** when you can say completely what makes something a member. For most classes you can't, and then rules are enough.
 
@@ -399,10 +399,10 @@ Take pallets, and the property *carries*. Whether each rule is true of a pallet 
 
 | On the pallet | carries: at least one Parcel | carries: only Parcel |
 | --- | --- | --- |
-| Three parcels | True | True |
-| Two parcels and a drum | True | **Not true** |
-| A drum | Not true | Not true |
-| Nothing | Not true | **True** |
+| ![](../assets/pictures/pallet-parcels.svg) Three parcels | True | True |
+| ![](../assets/pictures/pallet-parcels-and-drum.svg) Two parcels and a drum | True | **Not true** |
+| ![](../assets/pictures/pallet-drum.svg) A drum | Not true | Not true |
+| ![](../assets/pictures/pallet-empty.svg) Nothing | Not true | **True** |
 
 The last line surprises nearly everybody. *Only Parcel* forbids everything that isn't a parcel, and an empty pallet has nothing that
 is forbidden.

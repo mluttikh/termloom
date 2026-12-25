@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 290" role="img" aria-label="Without Disjoint with, Pallet and Parcel may overlap, and unit 12 is simply both. With it they lie apart, and unit 12 can't be in both: that is a contradiction.">
+  <text class="name" x="2" y="16">If you say nothing</text>
+  <ellipse class="area in" cx="122" cy="74" rx="112" ry="44"/>
+  <ellipse class="area in" cx="238" cy="74" rx="112" ry="44"/>
+  <text class="mid" x="66" y="79">Pallet</text>
+  <text class="mid" x="294" y="79">Parcel</text>
+  <circle class="dot" cx="180" cy="64" r="6"/>
+  <text class="mid" x="180" y="88">Unit 12</text>
+  <text class="note mid" x="180" y="136">Unit 12 is simply both.</text>
+  <text class="name" x="2" y="172">With Disjoint with</text>
+  <ellipse class="area in" cx="73" cy="226" rx="70" ry="36"/>
+  <ellipse class="area in" cx="287" cy="226" rx="70" ry="36"/>
+  <text class="mid" x="60" y="231">Pallet</text>
+  <text class="mid" x="300" y="231">Parcel</text>
+  <circle class="dot bad" cx="180" cy="216" r="6"/>
+  <text class="mid bad" x="180" y="240">Unit 12</text>
+  <path class="line bad" d="M170 216H120M190 216H240"/>
+  <text class="note mid" x="180" y="284">It can't be in both: a contradiction.</text>
+</svg>

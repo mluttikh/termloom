@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 214" role="img" aria-label="The road shipments lie inside the shipments. ACME-1001 is a road shipment, so it is inside both. ACME-1007 is a shipment, but not a road shipment.">
+  <rect class="area" x="1" y="1" width="358" height="212" rx="16"/>
+  <text class="name" x="18" y="28">Shipment</text>
+  <text class="note" x="18" y="46">each has exactly one shipper</text>
+  <rect class="area in" x="18" y="62" width="200" height="134" rx="12"/>
+  <text class="name" x="34" y="88">Road shipment</text>
+  <text class="note" x="34" y="106">so each of these has too</text>
+  <circle class="dot" cx="52" cy="150" r="6"/>
+  <text x="68" y="155">ACME-1001</text>
+  <circle class="dot" cx="246" cy="132" r="6"/>
+  <text x="262" y="137">ACME-1007</text>
+  <text class="note" x="262" y="155">goes by sea</text>
+</svg>
