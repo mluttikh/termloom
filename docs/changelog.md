@@ -15,7 +15,8 @@ when they do.
   and *at least one* or *only*. It says what the word means and what people often miss, with its formal name. `F1` opens
   it from the keyboard.
 - **The building blocks of an ontology**, a new page of the documentation, explains each of these words in full: an example, when to use
-  it, the mistake to watch for, the formal definition, and how it compares with a database.
+  it, the mistake to watch for, the formal definition, and how it compares with a database. Four of them have a
+  picture: subclass, disjoint, full definition, and *at least one* or *only*.
 - **A rule with *only* says what people often miss**: *That is also true of one that has none.* It disappears when the class also asks for
   at least one.
 - **Every problem leads to its explanation.** *Why?* behind a problem in the editor and on a pull request, and an address in the
