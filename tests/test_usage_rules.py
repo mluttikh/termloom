@@ -262,15 +262,17 @@ def test_doctor_says_when_the_website_is_built_with_an_older_termloom(config, mo
     assert "newer than yours (0.12.1)" in said("termloom~=0.13.0")[0][1]
 
 
-def test_doctor_says_when_termloom_has_a_new_file(config):
+def test_doctor_says_when_termloom_has_a_new_file(config, monkeypatch):
+    """0.14.3 brought the Data workflow, to a project from 0.14.0."""
+    from termloom.apps import upgrade
     from termloom.apps.doctor import INFO, Doctor
-    from termloom.apps.scaffold import DEFAULT_SPEC
 
+    monkeypatch.setattr(upgrade, "__version__", "0.14.4")
     folder = config.root / ".github" / "workflows"
     folder.mkdir(parents=True, exist_ok=True)
     for f in folder.glob("*.yml"):
         f.unlink()
-    (folder / "publish-site.yml").write_text(f"env:\n  TERMLOOM_SPEC: ${{{{ vars.TERMLOOM_SPEC || '{DEFAULT_SPEC}' }}}}\n")
+    (folder / "publish-site.yml").write_text("env:\n  TERMLOOM_SPEC: ${{ vars.TERMLOOM_SPEC || 'termloom~=0.14.0' }}\n")
     subprocess.run(["git", "init", "-q"], cwd=config.root, check=True)
     subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "x", "--allow-empty"], cwd=config.root, check=True)
     d = Doctor(config, None)

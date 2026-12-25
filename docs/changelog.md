@@ -3,7 +3,15 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.15.0 (2026-12-25)
+
+A vocabulary can now say what others may do with it, and give credit to what it was made from. You write both once, in
+`ontology.yaml`, and they are on every page of the website and in the files that others download. varda 0.7 has the same
+two settings for data.
+
+Upgrading from 0.14: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your files stay as they are, and without the new
+settings your website and downloads do too.
 
 ### Added
 

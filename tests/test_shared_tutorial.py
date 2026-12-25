@@ -62,7 +62,7 @@ def test_the_shared_tutorial_works(tmp_path):
 
 
 def test_no_page_installs_from_github_after_the_release():
-    """`<!-- until 0.15.0 -->` marks what a page says until that version is on PyPI."""
+    """`<!-- until 0.16.0 -->` marks what a page says until that version is on PyPI."""
     def number(v: str) -> tuple[int, ...]:
         return tuple(int(x) for x in v.split(".")[:3])
 
