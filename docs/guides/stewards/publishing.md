@@ -58,6 +58,24 @@ buttons) isn't shown then, and the feedback buttons open GitHub's form instead. 
 for accessibility (names for links, buttons and fields, headings in order, contrast in light and dark
 mode) with every change to termloom.
 
+### Identifiers that open
+
+A term's identifier looks like an address, so people paste it in a browser. It opens the term's page when `base_iri` is
+under the website's own address (`site.url`):
+
+```yaml
+base_iri: https://acme.github.io/logistics/def/
+site:
+  url: https://acme.github.io/logistics/
+```
+
+`termloom build` then makes a small page at each identifier, such as `def/pallet/`, that sends readers on to
+`c/pallet.html`. For programs it names the data, with `<link rel="alternate">`. Classes, properties, individuals, groups
+and modules get one too.
+
+With another `base_iri`, such as `https://data.example.com/def/`, only the server at that address can do this: let it send
+readers on to the website. Never change `base_iri` for this once others use the identifiers.
+
 ### For programs and language models
 
 Next to every page is the same as data, at the same address with another extension:

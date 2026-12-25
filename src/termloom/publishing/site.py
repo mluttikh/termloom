@@ -21,6 +21,7 @@ from ..files.history import contributors
 from ..files.project import SITE_MARKER, LoadedProject
 from ..model.guidance import to_html as guidance_html
 from ..services.packs import SERVED, essentials
+from .addresses import write_addresses
 from .article_site import INLINE_SCRIPT, SPECULATION_RULES
 from .preview import Preview
 from .site_cache import RECORD, affected, build_state, load_record, remove_pages, save_record
@@ -279,8 +280,10 @@ class SiteBuilder(SiteViews):
             from .editor_site import write_editor
 
             write_editor(self.cfg, self.out / "edit", c.ready, version=code_version(), articles=self.articles)
+        # An identifier leads to the website, never to a preview of it.
+        addresses = [] if self.preview else write_addresses(self, c.items, (record or {}).get("addresses", []))
         if self.cache and not self.preview:
-            save_record(self, {**made.state, "texts": made.texts, "deps": made.deps, "packdata": made.packdata})
+            save_record(self, {**made.state, "addresses": addresses, "texts": made.texts, "deps": made.deps, "packdata": made.packdata})
         return len(c.views)
 
     def _start(self, record: dict | None) -> None:
