@@ -3,7 +3,13 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.14.4 (2026-12-25)
+
+`termloom upgrade` now adds the weekly data check that 0.14.3 brought, and the editor is faster in a big vocabulary.
+
+Upgrading from 0.14: a project whose workflows say `termloom~=0.14.0` gets this version by itself. If you ran
+`termloom upgrade` with 0.14.3, run it once more to get the weekly check. From 0.13 or earlier, see
+[0.14.0](https://mluttikh.github.io/termloom/changelog/#0140-2026-12-24).
 
 ### Fixed
 
