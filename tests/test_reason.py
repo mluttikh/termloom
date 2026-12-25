@@ -1,6 +1,7 @@
 """termloom reason: ROBOT's explanations in sentences. tests/reasoner/*.md are real ROBOT 1.9 output."""
 
 import os
+import re
 import shutil
 import stat
 import sys
@@ -66,7 +67,7 @@ def test_other_axioms_in_sentences():
 def test_dates_are_plain_text_for_the_reasoner(tmp_path):
     shutil.copytree(DEMO, tmp_path / "demo", ignore=shutil.ignore_patterns("_site", "dist"))
     text = reasoner_input(load_project(load_config(tmp_path / "demo")))
-    assert "xsd:date" not in text  # HermiT refuses datatypes outside OWL 2's
+    assert not re.search(r"xsd:date\b", text)  # HermiT refuses datatypes outside OWL 2's
     assert "acmeo:shippedOn" in text and "rdfs:range rdfs:Literal" in text
     assert "owl:Ontology" in text
 
@@ -77,7 +78,7 @@ def test_limits_on_dates_become_any_value_for_the_reasoner(tmp_path):
     path.write_text(path.read_text().replace("rdfs:range xsd:date", 'rdfs:range [ a rdfs:Datatype ; owl:onDatatype xsd:date ; '
                                              'owl:withRestrictions ( [ xsd:minInclusive "2020-01-01"^^xsd:date ] ) ]'))
     text = reasoner_input(load_project(load_config(tmp_path / "demo")))
-    assert "xsd:date" not in text and "withRestrictions" not in text and "minInclusive" not in text
+    assert not re.search(r"xsd:date\b", text) and "withRestrictions" not in text and "minInclusive" not in text
     assert "rdfs:range rdfs:Literal" in text
 
 

@@ -11,6 +11,22 @@ when they do.
   took those for something that Protégé had added. So a change to an individual was lost, and with `--allow-delete` the
   files of all individuals were deleted. It now treats them like terms and classes, and never ignores anything that has a
   file in the project.
+- **`termloom split` says what it leaves out.** A file from Protégé can say something about a name of another ontology, such
+  as `prov:Agent`. No file in your project describes that name, so `split` leaves it out. It used to say that Protégé had
+  added it, and could leave half a rule behind. Now it lists each name with what was said about it, and leaves out the
+  whole rule. An ontology header with a list of makers no longer stops it.
+- **What never overlaps in another ontology counts for yours.** `termloom external add` now keeps which classes never
+  overlap. `validate`, the editor and `termloom reason` use it: a class that is a kind of two such classes can never have
+  members. The full reasoner now reads these copies, and says so. For the copies you have, run `termloom external add` again.
+- ***Start from the rules* keeps the limits on a value.** A weight of at least 0 became a check without a kind of value and
+  without the limit, so a weight of -5 passed. Checks on data now have *Limits* in the form, and limits that you had
+  written by hand are shown there. Checks that you made from the rules before stay as they are: look at those with limits.
+- **Feedback on an individual reaches the steward.** The message on GitHub said "No known term found".
+- **A class with a full definition is a kind of what the definition says.** If a *Road shipment* is exactly a shipment that
+  goes by road, its page said that it was a top class. Its page, the tree and the breadcrumbs now put it under *Shipment*,
+  with the rules and properties of *Shipment*.
+- **The page of an individual names the relation** that others use for it: *The value of "carrier" for*, where the name was
+  missing.
 
 ## 0.15.0 (2026-12-25)
 

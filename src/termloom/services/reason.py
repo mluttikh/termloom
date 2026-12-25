@@ -25,7 +25,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rdflib import URIRef
+from rdflib import BNode, Graph, URIRef
 
 from ..files.project import LoadedProject
 
@@ -46,8 +46,64 @@ NOT_OWL2 = {f"http://www.w3.org/2001/XMLSchema#{n}" for n in (
     "yearMonthDuration")}
 
 
+def outside_rules(project: LoadedProject, own: Graph) -> Graph:
+    """What the ontologies used read-only (external/) say about their classes and properties, for a reasoner: their
+    kinds, names, and how they relate. Not their terms, and nothing that would make a property two kinds at once."""
+    from rdflib.collection import Collection
+    from rdflib.namespace import OWL, RDF, RDFS, SKOS
+
+    from ..files.external import CHARACTERISTICS
+
+    source, out = project.external, Graph()
+    kinds = (OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty)
+    seen: dict = {}
+    for g in (own, source):
+        for kind in kinds:
+            for s in g.subjects(RDF.type, kind):
+                seen.setdefault(s, set()).add(kind)
+    classes = {s for t in (OWL.Class, RDFS.Class) for s in source.subjects(RDF.type, t) if isinstance(s, URIRef)}
+    properties = {s: next(iter(ks)) for s, ks in seen.items() if len(ks) == 1 and (s, RDF.type, next(iter(ks))) in source}
+    logical = {OWL.ObjectProperty: (RDFS.subPropertyOf, OWL.inverseOf, OWL.equivalentProperty, OWL.propertyDisjointWith),
+               OWL.DatatypeProperty: (RDFS.subPropertyOf, OWL.equivalentProperty, OWL.propertyDisjointWith)}
+    for s in classes:
+        out.add((s, RDF.type, OWL.Class))
+        for p in (RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith):
+            for o in source.objects(s, p):
+                out.add((s, p, o))
+    for s, kind in properties.items():
+        out.add((s, RDF.type, kind))
+        for p in logical.get(kind, ()):
+            for o in source.objects(s, p):
+                if seen.get(o) == {kind}:
+                    out.add((s, p, o))
+        if kind == OWL.AnnotationProperty:
+            continue
+        for o in source.objects(s, RDFS.domain):
+            out.add((s, RDFS.domain, o))
+        for o in source.objects(s, RDFS.range):
+            value = str(o).startswith("http://www.w3.org/2001/XMLSchema#") or o in (RDFS.Literal, RDF.langString)
+            if value == (kind == OWL.DatatypeProperty):
+                out.add((s, RDFS.range, o))
+        for t in CHARACTERISTICS:
+            if (s, RDF.type, t) in source and (kind == OWL.ObjectProperty or t == OWL.FunctionalProperty):
+                out.add((s, RDF.type, t))
+    for s in (*classes, *properties):
+        for p in (RDFS.label, SKOS.prefLabel):
+            for o in source.objects(s, p):
+                out.add((s, RDFS.label, o))
+    groups = [(x, p) for x in source.subjects(RDF.type, OWL.AllDisjointClasses) for p in (RDF.type, OWL.members)]
+    groups += [(s, OWL.disjointUnionOf) for s in source.subjects(OWL.disjointUnionOf, None)]
+    for s, p in groups:
+        for o in source.objects(s, p):
+            out.add((s, p, o))
+            if isinstance(o, BNode):  # the list
+                Collection(out, o, list(Collection(source, o)))
+    return out
+
+
 def reasoner_input(project: LoadedProject) -> str:
-    """The whole project as one Turtle file (as `termloom merge` makes it), ready for any OWL reasoner."""
+    """The whole project as one Turtle file (as `termloom merge` makes it), with what the ontologies it uses
+    read-only say about their classes and properties, ready for any OWL reasoner."""
     from rdflib import Literal
     from rdflib.namespace import RDFS
 
@@ -57,9 +113,10 @@ def reasoner_input(project: LoadedProject) -> str:
 
     text = merge(project.config)
     g = parse_turtle(text)
+    outside = outside_rules(project, g)
+    g += outside
     changes = []
     # Limits on such a kind of value (xsd:date[>= "2020-01-01"]): the whole kind of value becomes any value.
-    from rdflib import BNode
     from rdflib.namespace import OWL
 
     limited = [n for n, d in g.subject_objects(OWL.onDatatype) if isinstance(n, BNode) and str(d) in NOT_OWL2]
@@ -81,7 +138,7 @@ def reasoner_input(project: LoadedProject) -> str:
             changes.append(((s_, p, o), (s_, p, RDFS.Literal)))
         elif isinstance(o, Literal) and o.datatype is not None and str(o.datatype) in NOT_OWL2:
             changes.append(((s_, p, o), (s_, p, Literal(str(o)))))
-    if not changes:
+    if not changes and not len(outside):
         return text
     for old, new in changes:
         g.remove(old)
@@ -244,7 +301,7 @@ def parse_explanations(markdown: str) -> list[Explanation]:
 
 @dataclass
 class Finding:
-    kind: str  # "unsatisfiable" or "inconsistent"
+    kind: str  # "unsatisfiable" or "inconsistent"; "outside": in an ontology used read-only, which its makers must repair
     focus: str  # the class's IRI, or "" for a contradiction
     message: str
     file: str = ""
@@ -254,6 +311,8 @@ def _project_names(project: LoadedProject) -> dict[str, str]:
     from ..model.ontology import DATATYPE_NAMES
 
     names = {str(k): v for k, v in DATATYPE_NAMES.items()}  # kinds of value in words: "whole number"
+    for iri in {str(s) for s in project.external.subjects() if isinstance(s, URIRef)}:
+        names[iri] = project.label(URIRef(iri))
     for iri in {str(s) for s in project.data.subjects() if isinstance(s, URIRef)}:
         names[iri] = project.describe(URIRef(iri)).split(" (", 1)[0]
     return names
@@ -270,6 +329,10 @@ def explain(project: LoadedProject, kind: str, explanation: Explanation, reasone
         return Finding(kind, focus, message, _file(project, focus))
     focus = explanation.subject
     who = project.describe(URIRef(focus)) if focus in names else explanation.label or focus
+    e = project.config.external_for(focus)
+    if e is not None and project.file_of(URIRef(focus)) is None:
+        who = f"{project.label(URIRef(focus))} ({e.prefix}:{focus[len(e.namespace):]}), in {e.title}"
+        return Finding("outside", focus, f"{who}: can never have members ({reasoner}){reasons} Its makers can repair that.", e.file)
     message = f"{who}: can never have members ({reasoner}){reasons}"
     return Finding(kind, focus, message, _file(project, focus))
 

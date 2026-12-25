@@ -14,7 +14,7 @@ import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
 import { NS, compareStrings } from "./turtle.js";
 import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
-import { CHARACTERISTICS, KIND_NAMES, classIndex } from "./ontology.js";
+import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
 import { TITLES } from "./fields.js";
 import { pathsTo } from "./tree.js";
 import { codesOf } from "./codes.js";
@@ -278,7 +278,7 @@ function classFacts(V, O, key, order) {
   const siblings = new Set(parents(key).flatMap((p) => O.subclassesOf(p)));
   return {
     paths: paths(V, O, key, parents),
-    superclasses: order(supers.filter(named).map((o) => o.v)),
+    superclasses: order(uniq([...supers.filter(named), ...definedKinds(g, key).map(node)], (o) => o.v).map((o) => o.v)),
     subclasses: order(O.subclassesOf(key)),
     disjoint: order([...disjoint]),
     disjointSiblings: order([...disjoint].filter((x) => siblings.has(x))),
@@ -447,7 +447,7 @@ function usedBy(V, O, key, kind, order) {
     else if (p.v === REPLACED_BY) add("Replaces", owner);
     else if (x.t === "bnode" && O.items.get(owner)?.kind === "class") add("In the rules of", owner);
     else if (x.t === "bnode") add(SHOWN.has(p.v) ? null : "Mentioned by", owner);
-    else if (O.items.get(owner)?.kind === "individual") add("The value of, for", owner);
+    else if (O.items.get(owner)?.kind === "individual") add(`The value of “${O.name(p.v)}” for`, owner);
     else add("Mentioned by", owner);
   }
   if (kind !== "term" && kind !== "class" && kind !== "individual") {

@@ -2,11 +2,13 @@
 // its node shape: the shape with sh:targetClass <class>, in one of the shapes folders (shapes/ by default).
 // A new one goes in <first shapes folder>/<ClassId>.ttl with the IRI <base_iri>shapes/<ClassId>.
 //
-// A row is one property shape: { prop, min, max, value, values, pattern, message, severity }. What the row
+// A row is one property shape: { prop, min, max, value, limits, values, pattern, message, severity }; limits: [{ f, v }],
+// as those of a property's kind of value ("minInclusive", 0). What the row
 // has no field for (sh:uniqueLang, sh:name, ...) is kept with it, and a property shape the form can't edit
 // (a path that isn't one property, a nested shape, ...) is kept as it is, shown in words.
 
 import { NS, iri, lit, bnode, termKey, compareStrings } from "./turtle.js";
+import { readExpression } from "./expressions.js";
 import { closureOf } from "./model.js";
 
 const SH = (n) => NS.sh + n;
@@ -18,7 +20,10 @@ const INT = NS.xsd + "integer";
 export const SEVERITIES = { "": "Error", [SH("Warning")]: "Warning", [SH("Info")]: "Note" };
 // The fields of a row; other statements about a property shape are kept as they are.
 const ROW_FIELDS = [SH("path"), SH("minCount"), SH("maxCount"), SH("datatype"), SH("class"), SH("in"), SH("pattern"), SH("message"), SH("severity")];
-const rowKey = (r) => JSON.stringify([r.prop, r.min, r.max, r.value, r.values, r.pattern, r.message, r.severity]);
+// Limits on the value; "exactly n characters" is written as both lengths.
+const LIMITS = ["minInclusive", "minExclusive", "maxInclusive", "maxExclusive", "minLength", "maxLength"];
+ROW_FIELDS.push(...LIMITS.map(SH));
+const rowKey = (r) => JSON.stringify([r.prop, r.min, r.max, r.value, (r.limits || []).map((x) => [x.f, x.v?.v]), r.values, r.pattern, r.message, r.severity]);
 
 function objects(triples, s, p) {
   return triples.filter(([x, q]) => termKey(x) === termKey(s) && q.v === p).map((t) => t[2]);
@@ -87,6 +92,7 @@ export class Shapes {
     if (objects(triples, ps, SH("datatype")).length + objects(triples, ps, SH("class")).length > 1) return keep;
     const r = {
       prop: path.v, min: int(SH("minCount")), max: int(SH("maxCount")), value,
+      limits: LIMITS.flatMap((f) => objects(triples, ps, SH(f)).filter((v) => v.t === "lit").map((v) => ({ f, v }))),
       values: values.map((x) => (x.t === "iri" ? { t: "iri", v: x.v } : { t: "lit", v: x.v, lang: x.lang || "", dt: x.dt || "" })),
       pattern: (one(SH("pattern")) || { v: "" }).v, message: (one(SH("message")) || { v: "" }).v, severity: (one(SH("severity")) || { v: "" }).v,
       named: ps.t === "iri" ? ps.v : "",
@@ -113,7 +119,12 @@ export class Shapes {
       put(SH("path"), iri(r.prop));
       if (r.min !== "" && r.min !== null && Number(r.min) > 0) put(SH("minCount"), lit(String(Math.floor(Number(r.min))), "", INT));
       if (r.max !== "" && r.max !== null && Number(r.max) >= 0) put(SH("maxCount"), lit(String(Math.floor(Number(r.max))), "", INT));
-      if (r.value) put(this.V.ontology && this.V.ontology.isDatatype(r.value) ? SH("datatype") : SH("class"), iri(r.value));
+      const isClass = r.value && !this.V.ontology?.isDatatype(r.value);
+      if (r.value) put(isClass ? SH("class") : SH("datatype"), iri(r.value));
+      for (const { f, v } of isClass ? [] : r.limits || []) {
+        if (!v || v.v === "") continue;
+        for (const p of f === "length" ? ["minLength", "maxLength"] : [f]) put(SH(p), p.endsWith("Length") ? lit(v.v, "", INT) : v);
+      }
       if (r.values && r.values.length) {
         let head = bnode();
         put(SH("in"), head);
@@ -161,15 +172,20 @@ export class Shapes {
     const rows = [];
     const add = (prop, fields) => {
       let r = rows.find((x) => x.prop === prop);
-      if (!r) rows.push((r = { prop, min: "", max: "", value: "", values: [], pattern: "", message: "", severity: "", extra: [] }));
+      if (!r) rows.push((r = { prop, min: "", max: "", value: "", limits: [], values: [], pattern: "", message: "", severity: "", extra: [] }));
       Object.assign(r, Object.fromEntries(Object.entries(fields).filter(([, x]) => x !== "" && x !== undefined)));
     };
     for (const p of O.properties()) {
       const domains = O.g.objects(iri(p.iri), NS.rdfs + "domain").filter((o) => o.t === "iri").map((o) => o.v);
       if (!domains.includes(v)) continue;
-      const range = (O.g.objects(iri(p.iri), NS.rdfs + "range").find((o) => o.t === "iri") || {}).v || "";
+      const ranges = O.g.objects(iri(p.iri), NS.rdfs + "range");
+      const range = (ranges.find((o) => o.t === "iri") || {}).v || "";
+      // A kind of value with limits: whole number, at least 0.
+      const limited = range ? null : ranges.filter((o) => o.t === "bnode").map((o) => readExpression(O.g, o)).find((x) => x && x.t === "facets");
       const functional = O.g.has(iri(p.iri), RDF_TYPE, iri(NS.owl + "FunctionalProperty"));
-      add(p.iri, { value: range, max: functional ? 1 : "" });
+      add(p.iri, limited ? { value: limited.base, max: functional ? 1 : "", pattern: limited.facets.find((x) => x.f === "pattern")?.v.v || "",
+        limits: limited.facets.filter((x) => x.f === "length" || LIMITS.includes(x.f)).map((x) => ({ ...x })) }
+        : { value: range, max: functional ? 1 : "" });
     }
     for (const b of O.g.objects(iri(v), NS.rdfs + "subClassOf").filter((o) => o.t === "bnode")) {
       const r = O.readRule(O.g, b);
@@ -195,6 +211,9 @@ export class Shapes {
       if (n(r.min) !== null && n(r.max) !== null && n(r.min) > n(r.max)) {
         problems.push({ level: "error", field, message: `${O.name(r.prop)}: at least ${r.min} and at most ${r.max} can never both be true.` });
       }
+      const limits = (r.limits || []).filter((x) => x.v && x.v.v !== "");
+      const bad = limits.length && O.isDatatype(r.value) ? O.facetProblem(r.value, limits) : "";
+      if (bad) problems.push({ level: "error", field, message: bad });
       if (r.pattern) {
         try { new RegExp(r.pattern); } catch (e) { problems.push({ level: "error", field, message: `The pattern isn't valid: ${e.message}` }); }
       }

@@ -422,6 +422,11 @@ def cmd_split(args) -> int:
             print(f"Kept (its terms are no longer in the file; use --allow-delete to delete it): {rel(p)}")
     for what in r.ignored:
         print(f"Ignored {what} (added by the editing tool; not part of the vocabulary files)")
+    if r.left_out:
+        print("Left out, because these names belong to others and no file here describes them:")
+        for what in r.left_out:
+            print(f"  - {what}")
+        print("  To say how your own classes and properties relate to them, say it about your own.")
     if not (r.changed or r.added or (r.removed and args.allow_delete)):
         print("No changes.")
     elif not args.dry_run:

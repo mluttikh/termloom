@@ -110,6 +110,7 @@ export class Project {
       try { for (const t of parse(external[path]).triples) if (!this.external.has(t[0], t[1].v, t[2])) this.external.add(t); }
       catch (e) { this.errors.push({ path, message: e.message }); }
     }
+    if (this.external.size) this.data.outside = this.external;
     this.prefixUses = Object.fromEntries([...uses].filter(([, ps]) => ps.size > 1).map(([v, ps]) => [v, sortedStrings(ps)]));
     this.lang = settings.defaultLanguage;
     this.schemes = new Map(settings.modules.map((m) => [settings.baseIri + m.id, m]));

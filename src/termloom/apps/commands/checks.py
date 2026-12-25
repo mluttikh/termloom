@@ -238,7 +238,7 @@ def options_reason(sub) -> None:
 def cmd_reason(args) -> int:
     from ...files.project import load_project
     from ...services.reason import REASONERS, ReasonError, reason
-    from ...services.validate import ERROR, Issue, format_issues
+    from ...services.validate import ERROR, WARNING, Issue, format_issues
 
     cfg = config_of(args)
     which = args.reasoner or cfg.reasoner or "hermit"
@@ -247,12 +247,19 @@ def cmd_reason(args) -> int:
     except ReasonError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2
-    if not findings:
-        print(f"{REASONERS[which]} found no problems: every class can have members, and nothing contradicts.")
-        return 0
-    issues = [Issue(ERROR, "reasoner", f.message, f.focus, f.file) for f in findings]
-    print(format_issues(issues, args.format))
-    return 1
+    own = [f for f in findings if f.kind != "outside"]
+    if findings:
+        issues = [Issue(WARNING if f.kind == "outside" else ERROR, "reasoner", f.message, f.focus, f.file) for f in findings]
+        print(format_issues(issues, args.format))
+    if own:
+        return 1
+    print(f"{REASONERS[which]} found no problems{' in this project' if findings else ''}: every class can have members, "
+          "and nothing contradicts.")
+    if cfg.external:
+        titles = ", ".join(e.title for e in cfg.external)
+        print(f"Also read, from the ontologies used read-only ({titles}): broader classes, domains, ranges and what never "
+              "overlaps. Not their other rules.")
+    return 0
 
 
 def options_diff(sub) -> None:

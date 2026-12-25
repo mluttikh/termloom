@@ -233,6 +233,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-checklist { display: grid; gap: 8px; margin: 8px 0 10px; }
 .ed-check-row { border: 1px solid var(--line); border-radius: var(--radius-md); }
 .ed-check-row > .ed-rule { border: 0; }
+.ed-check-row > .ed-range-limits { margin: 0; padding: 0 8px 8px; }
 .ed-check-row:has([aria-invalid]) { border-color: var(--bad); }
 .ed-inline { display: inline-flex; align-items: center; gap: 6px; }
 .ed-check-more { padding: 0 8px 8px; }

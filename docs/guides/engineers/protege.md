@@ -24,6 +24,8 @@ Leave out `--module` to merge every module. Commit the result and open a pull re
 - What the tool adds by itself is left out: the ontology header (`merge` adds one made from
   `ontology.yaml`, so the tool shows the right IRI and imports), `owl:NamedIndividual` on terms,
   declarations of SKOS's own properties.
+- What the file says about names of others, such as `prov:Agent`, has no file here to go to. `split` lists
+  those names and what was said. Say it about your own classes instead: *Carrier* is a kind of `prov:Agent`.
 - Terms you removed in the tool keep their file, unless you pass `--allow-delete`. Approved terms are
   better deprecated than deleted: see [Statuses](../../concepts/statuses.md).
 - If anything can't be placed (a term or class without a module, a term outside the base IRI), it

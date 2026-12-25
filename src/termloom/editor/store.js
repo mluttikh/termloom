@@ -86,6 +86,7 @@ export class Graph extends Reader {
     super();
     this.bySubject = new Map(); // subject key -> Map(predicate -> triples)
     this.byPredicate = new Map(); // predicate -> Map(object key -> triples)
+    this.outside = null; // the ontologies used read-only, which classIndex reads too
     this.size = 0;
     for (const t of triples) this.add(t);
   }
@@ -143,6 +144,7 @@ class Overlay extends Reader {
   constructor(base, removed, added) {
     super();
     this.base = base;
+    this.outside = base.outside;
     this.gone = new Set(removed);
     this.plus = new Graph(added);
     this.size = base.size - this.gone.size + this.plus.size;

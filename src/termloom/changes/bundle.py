@@ -69,6 +69,7 @@ class SplitResult:
     added: list[Path] = field(default_factory=list)
     removed: list[Path] = field(default_factory=list)  # deleted (with allow_delete) or kept (without)
     ignored: list[str] = field(default_factory=list)  # what the editing tool added that is not vocabulary
+    left_out: list[str] = field(default_factory=list)  # what the file says about names of others: no file here describes them
     problems: list[str] = field(default_factory=list)
 
 
@@ -93,6 +94,22 @@ def _closure(g: Graph, subject) -> Graph:
     return out
 
 
+def _drop(g: Graph, subjects) -> None:
+    """Remove all that `g` says about `subjects`, with the blank nodes only they lead to: half a rule says nothing."""
+    inside = {x for s in subjects for x in _closure(g, s).subjects() if isinstance(x, BNode)}
+    for s in subjects:
+        g.remove((s, None, None))
+    # What is still said by something else stays (a blank node two subjects share).
+    kept, todo = set(), [x for x in inside if any(s not in inside for s in g.subjects(None, x))]
+    while todo:
+        x = todo.pop()
+        if x not in kept:
+            kept.add(x)
+            todo += [o for o in g.objects(x) if isinstance(o, BNode)]
+    for x in inside - kept:
+        g.remove((x, None, None))
+
+
 def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
     """Undo what ontology tools add: declarations of SKOS's own terms, owl:NamedIndividual types,
     and narrower links (stored as broader); ontology headers are not part of a term file. `known`: what has
@@ -115,11 +132,16 @@ def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
         g.remove((s, p, o))
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
-        g.remove((s, None, None))
-    for s in sorted({s for s in g.subjects() if isinstance(s, URIRef) and s not in known
-                     and not str(s).startswith(config.namespaces)}, key=str):
-        result.ignored.append(f"statements about {s}")
-        g.remove((s, None, None))
+        _drop(g, [s])
+    others = sorted({s for s in g.subjects() if isinstance(s, URIRef) and s not in known
+                     and not str(s).startswith(config.namespaces)}, key=str)
+    for s in others:
+        said = sorted({_curie(config, p) for p in g.predicates(s) if p != RDF.type})
+        if said:
+            result.left_out.append(f"{_curie(config, s)} ({', '.join(said)})")
+        else:  # Protégé declares every name it meets
+            result.ignored.append(f"the declaration of {s}")
+    _drop(g, others)
     return g
 
 
