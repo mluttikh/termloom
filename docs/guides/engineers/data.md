@@ -396,4 +396,8 @@ classes fit), or they fit the other way round, and the column should be bound to
 The checks run in the editor too, on the Workspace, and the relationship's form shows the foreign
 keys bound to it under *How many*.
 
+A foreign key isn't always about the row. In a table of shipping units, the shipper is the shipper of the
+shipment, whose number is in each unit. A manifest says that with `of`, and the checks then look at the shipment
+and not at the unit. In varda you write it as `determines:` at the number (since varda 0.8).
+
 The format of the manifest is in the [reference](../../reference/binding-manifest.md).

@@ -282,6 +282,21 @@ def test_sparql_is_checked_against_the_vocabulary(server):
     assert not broken["valid"] and broken["errors"][0].startswith("The query doesn't parse")
 
 
+def test_a_column_about_another_thing_says_so(project, tmp_path):
+    root = shutil.copytree(project, tmp_path / "acme")
+    [file] = (root / "data").glob("*.bindings.json")
+    pinned = json.loads(file.read_text(encoding="utf-8"))
+    fact = next(t for t in pinned["tables"] if t["name"] == "mart.fct_shipment")
+    shipper = next(c for c in fact["columns"] if c["name"] == "shipper_key")
+    shipper["of"] = {"column": "trip_number", "is": ACMEO + "Carrier"}
+    file.write_text(json.dumps(pinned), encoding="utf-8")
+    changed = mcp.Server(load_config(root))
+    got = tool(changed, "get_table", table="fct_shipment")
+    changed.close()
+    of = {c["name"]: c["of"] for c in got["columns"] if "of" in c}
+    assert of == {"shipper_key": {"column": "trip_number", "is": {"iri": ACMEO + "Carrier", "name": "Carrier"}}}
+
+
 def test_tables_are_served_with_what_their_columns_mean(server):
     tables = tool(server, "list_tables")["tables"]
     fact = next(t for t in tables if t["table"] == "mart.fct_shipment")

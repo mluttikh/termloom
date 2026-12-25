@@ -228,6 +228,7 @@ class DataSite:
                         "c": c, "is": self.link(c.get("is"), root),
                         "about": [(MATCH.get(a.get("match"), "about"), self.link(a.get("iri"), root))
                                   for a in c.get("about") or []],
+                        "of": self.link(c["of"].get("is"), root) if c.get("of") else None,
                         "joins": src.href(c["joins"], root=root) if (c.get("joins"), "") in src.elements else "",
                         "card": src.card(c["joins"], root) if c.get("joins") else "",
                         "relationship": self.relationships.get(str(c.get("is"))) if c.get("joins") else None,

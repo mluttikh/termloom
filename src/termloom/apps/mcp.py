@@ -929,6 +929,8 @@ class Server:
         meant(t)
         for c in t.get("columns") or []:
             meant(c)
+            if c.get("of"):
+                iris.add(c["of"].get("is", ""))
             codes = lists.get(str(c.get("codes", "")))
             if codes:
                 iris.update(x["means"] for x in codes.get("codes") or [] if x.get("means"))
@@ -960,6 +962,8 @@ class Server:
             col = {k: c[k] for k in ("name", "type", "required", "role", "description", "unit", "additivity",
                                      "not_summed_over", "joins", "on", "unbound") if c.get(k) not in (None, "", [])}
             col.update(meaning(c))
+            if c.get("of"):  # about a thing with a number, not about the row: a stop's operator is its train service's
+                col["of"] = {"column": c["of"].get("column"), "is": ref(c["of"].get("is", ""))}
             rel = relationships.get(str(c.get("is"))) if c.get("joins") else None
             if rel:
                 col["relationship"] = {"shape": rel["shape"], "words": rel["text"]}

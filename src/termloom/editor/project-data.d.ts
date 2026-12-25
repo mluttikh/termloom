@@ -238,8 +238,10 @@ export interface Snapshot {
       on: string;
       /** Whether every row has one. */
       required: boolean;
-      /** The class of the table's rows. */
+      /** The class of what has the foreign key: the table's rows, or the thing that by stands for. */
       from: string;
+      /** The column with the number of that thing, when it isn't the row. */
+      by?: string;
       /** The class of the other table's rows. */
       to: string;
     }[];

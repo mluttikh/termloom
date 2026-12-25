@@ -118,6 +118,14 @@ test("a foreign key bound to the other direction, or to a relationship between o
   assert.match(found[2].text, /whose rows are Shipments, joined to Warehouses, but it links Shipment to Shipper/);
 });
 
+test("a foreign key about a thing with a number in the row, not about the row", () => {
+  const by = (thing) => [{ name: "m", label: "mart", joins: [
+    fk("shipper_key", O + "hasShipper", "mart.dim_party", O + thing, O + "Party", { by: "shipment_number" })] }];
+  assert.deepEqual(joinChecks(g, by("Shipment"), { name }).map((x) => x.rule), []);
+  const [found] = joinChecks(g, by("Warehouse"), { name });
+  assert.match(found.text, /to it, where each shipment_number is a Warehouse, joined to Parties, but it links Shipment to Shipper/);
+});
+
 test("only the project's own relationships, and only classes the ontology has", () => {
   assert.deepEqual(joinChecks(g, DATA, { name, own: (v) => !v.endsWith("hasCarrier") }), []);
   const unknown = [{ name: "m", label: "m", joins: [fk("carrier_key", O + "hasCarrier", "mart.dim_x", O + "Shipment", O + "Nothing")] }];
