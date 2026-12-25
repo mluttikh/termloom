@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import OWL, RDF
+from rdflib.namespace import OWL, RDF, RDFS
 
 from termloom.apps.cli import main
 from termloom.apps.editing import EditError, LocalEditor
@@ -134,6 +134,49 @@ def test_split_puts_a_new_individual_in_its_folder(onto):
     result = split(onto, text)
     assert not result.problems
     assert [p.relative_to(onto.root).as_posix() for p in result.added] == ["vocab/fleet/_individuals/van-3.ttl"]
+
+
+@pytest.fixture
+def apart(project_dir):
+    """Terms under .../def/, so the individuals are under .../id/: not below the terms' own address."""
+    path = project_dir / "ontology.yaml"
+    for file in [path, *(project_dir / "vocab").rglob("*.ttl"), *(project_dir / "shapes").rglob("*.ttl")]:
+        file.write_text(file.read_text().replace("https://example.org/test/", "https://example.org/test/def/"))
+    config = load_config(project_dir)
+    add_class(config, "fleet", "Driver class")
+    add_individual(config, "fleet", "Jan", types=["Driver class"], definition="Drives a truck.")
+    add_individual(config, "fleet", "Piet", types=["Driver class"], definition="Drives a van.")
+    return load_config(project_dir)
+
+
+def test_split_takes_back_what_a_tool_changed_about_an_individual(apart):
+    from termloom.changes.bundle import merge, split
+
+    folder = apart.root / "vocab/fleet/_individuals"
+    text = merge(apart)
+    assert f"<{IND}>" in text and not IND.startswith(apart.base_iri)
+    r = split(apart, text, allow_delete=True)  # nothing changed
+    assert (r.changed, r.added, r.removed, r.problems, r.ignored[1:]) == ([], [], [], [], [])  # [0]: the header
+    r = split(apart, text.replace("Drives a truck.", "Drives a tram."), allow_delete=True)
+    assert [p.name for p in r.changed] == ["jan.ttl"] and r.removed == []
+    assert "Drives a tram." in (folder / "jan.ttl").read_text() and (folder / "piet.ttl").exists()
+    g = Graph().parse(data=merge(apart), format="turtle")
+    g.remove((URIRef(IND + "piet"), None, None))
+    g.add((URIRef(IND + "JAN"), RDF.type, URIRef(apart.ontology_ns + "DriverClass")))
+    g.add((URIRef(IND + "JAN"), RDFS.isDefinedBy, URIRef(apart.scheme_iri("fleet"))))
+    assert any("'JAN' differs from 'jan'" in p for p in split(apart, g.serialize(format="turtle")).problems)
+    g.remove((URIRef(IND + "JAN"), None, None))
+    r = split(apart, g.serialize(format="turtle"), allow_delete=True)  # one that somebody did remove
+    assert [p.name for p in r.removed] == ["piet.ttl"] and [p.name for p in folder.iterdir()] == ["jan.ttl"]
+
+
+def test_split_never_ignores_what_has_a_file(apart):
+    from termloom.changes.bundle import merge, split
+
+    path = apart.root / "vocab/fleet/_ontology.ttl"
+    path.write_text('<https://elsewhere.example/x> <http://www.w3.org/2000/01/rdf-schema#label> "X"@en .\n')
+    r = split(apart, merge(apart).replace('"X"@en', '"Y"@en'), allow_delete=True)
+    assert r.removed == [] and '"Y"@en' in path.read_text()
 
 
 def test_data_is_checked_against_the_classes_checks(tmp_path):

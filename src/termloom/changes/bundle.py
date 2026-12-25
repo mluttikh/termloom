@@ -93,11 +93,11 @@ def _closure(g: Graph, subject) -> Graph:
     return out
 
 
-def _normalise(config: Config, g: Graph, result: SplitResult) -> Graph:
+def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
     """Undo what ontology tools add: declarations of SKOS's own terms, owl:NamedIndividual types,
-    and narrower links (stored as broader); ontology headers are not part of a term file."""
+    and narrower links (stored as broader); ontology headers are not part of a term file. `known`: what has
+    a file in the project, which a tool can't have added."""
     g = Graph() + g
-    base = config.base_iri
     for x, y in list(g.subject_objects(SKOS.narrower)):
         g.remove((x, SKOS.narrower, y))
         g.add((y, SKOS.broader, x))
@@ -116,9 +116,8 @@ def _normalise(config: Config, g: Graph, result: SplitResult) -> Graph:
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
         g.remove((s, None, None))
-    ns = config.ontology_ns
-    for s in sorted({s for s in g.subjects() if isinstance(s, URIRef) and not str(s).startswith((base, ns))},
-                    key=str):
+    for s in sorted({s for s in g.subjects() if isinstance(s, URIRef) and s not in known
+                     and not str(s).startswith(config.namespaces)}, key=str):
         result.ignored.append(f"statements about {s}")
         g.remove((s, None, None))
     return g
@@ -156,7 +155,6 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
             edited = parse_turtle(edited, "merged file")
         except Exception as e:
             raise BundleError(f"The file can't be read as Turtle: {str(e).strip().splitlines()[0]}") from e
-    edited = _normalise(config, edited, result)
     mods = _modules(config, modules)
 
     # Which subjects live in which file today.
@@ -172,6 +170,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
                 result.problems.append(f"{s} is described in two files ({owner[s].relative_to(config.root)} and "
                                        f"{path.relative_to(config.root)}); merge them by hand first.")
             owner[s] = path
+    edited = _normalise(config, edited, result, owner)
 
     # New subjects: terms go into their module (by skos:inScheme), a module's scheme into its scheme file,
     # classes and properties into the module's _ontology/ (by rdfs:isDefinedBy).
@@ -238,14 +237,16 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
     # Case clashes among new and existing ids (the same file on Windows and macOS).
     from .authoring import _case_clash
 
-    known = [str(s)[len(config.base_iri):] for s in owner if str(s).startswith(config.base_iri)]
+    def short(iri: str) -> str:
+        return iri[len(ns):] if (ns := max((n for n in config.namespaces if iri.startswith(n)), key=len, default="")) else iri
+
+    known = [str(s) for s in owner]
     for subjects in new_files.values():
         for s in subjects:
-            cid = str(s)[len(config.base_iri):]
-            other = _case_clash(cid, known)
+            other = _case_clash(str(s), known)
             if other:
-                result.problems.append(f"New term '{cid}' differs from '{other}' only in upper/lower case.")
-            known.append(cid)
+                result.problems.append(f"New term '{short(str(s))}' differs from '{short(other)}' only in upper/lower case.")
+            known.append(str(s))
     if result.problems:
         return result
 
