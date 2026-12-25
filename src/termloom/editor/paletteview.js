@@ -167,7 +167,7 @@ export function shortcut(e) {
     return;
   }
   if (e.key === "F1" && !mod) {
-    const near = document.activeElement?.closest(".ed-field[data-field], .ed-section");
+    const near = document.activeElement?.closest(".ed-field[data-field], fieldset[data-field], .ed-section");
     const ask = /** @type {HTMLElement | null} */ (near?.querySelector(".explain") || near?.closest(".ed-section")?.querySelector("h2 .explain"));
     if (ask) { e.preventDefault(); ask.click(); }
     return;

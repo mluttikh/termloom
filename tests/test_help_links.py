@@ -5,7 +5,11 @@ import json
 import re
 from pathlib import Path
 
+import rdflib
+
 ROOT = Path(__file__).resolve().parents[1]
+# Names that the example has in another form, or only in the text.
+SEEN_IN_WORDS = {"owl:disjointWith", "skos:closeMatch", "owl:unionOf"}
 
 
 def slug(heading: str) -> str:
@@ -46,9 +50,35 @@ def test_the_documentation_explains_each_word_in_full():
     assert [w["name"] for w in found] == list(parts)
     for w in found:
         assert len(w["say"]) <= 160, w["name"]
-        assert sum(k in w for k in ("field", "section", "kind")) == 1, f"{w['name']}: where on the form?"
+        assert sum(k in w for k in ("field", "section", "kind", "mark")) == 1, f"{w['name']}: where on the form?"
         assert parts[w["name"]].startswith(f"\n{w['say']}\n"), f"{w['name']}: not the editor's sentences"
-        for part in ("**The mistake to watch for**", "**How to do it:**", f'!!! abstract "Formal definition: `{w["formal"]}`"', "The standard: ",
+        for part in ("**The mistake to watch for**", "**How to do it:**", f'!!! abstract "Formal definition: `{w["formal"].replace(", ", "`, `")}`"', "The standard: ",
                      '??? note "Compared with a database"'):
             assert part in parts[w["name"]], f"{w['name']}: {part}"
         leads_somewhere(f"concepts/building-blocks/#{slug(w['name'])}")
+
+
+def test_a_question_mark_has_its_place_on_the_form():
+    code = "".join((ROOT / f"src/termloom/editor/{f}.js").read_text(encoding="utf-8") for f in ("ontologyview", "termview", "formview"))
+    for w in words():
+        if "mark" in w:
+            assert f'mark: "{w["mark"]}"' in code, w["name"]
+        if w["name"] == "Functional":  # a relationship's form asks "how many", a value's has the characteristics
+            assert all(f'field: "{f}"' in code for f in w["field"].split(", "))
+
+
+def test_the_formal_definitions_are_turtle_that_can_be_read():
+    page = (ROOT / "docs/concepts/building-blocks.md").read_text(encoding="utf-8")
+    known = {"acme": "https://example.com/acme/", "acmeo": "https://example.com/acme/def/", "acmeid": "https://example.com/acme/id/",
+             "skos": str(rdflib.SKOS), "owl": str(rdflib.OWL), "rdfs": str(rdflib.RDFS), "xsd": str(rdflib.XSD)}
+    prefixes = "".join(f"@prefix {k}: <{v}> .\n" for k, v in known.items())
+    blocks = re.findall(r"^    ```turtle\n([\s\S]*?)^    ```", page, re.MULTILINE)
+    assert len(blocks) == len(words())
+    for w, block in zip(words(), blocks, strict=True):
+        g = rdflib.Graph().parse(data=prefixes + block, format="turtle")
+        assert len(g), block
+        named = {str(x) for t in g for x in t}
+        for name in w["formal"].split(", "):
+            prefix, _, local = name.partition(":")
+            if name not in SEEN_IN_WORDS:
+                assert known[prefix] + local in named, f"{w['name']}: {name} is not in its example"

@@ -11,11 +11,13 @@ when they do.
   of the shipment, whose number is in each unit. The binding manifest says so in the new field `of`, which varda writes
   since 0.8. `data-relationship` no longer warns about such a column, and the website and the MCP server say what it
   is about.
-- **What a word of the forms means.** Ten words have a question mark: broader term, codes, class, subclass, disjoint, full
-  definition, rules, keys, domain and range. It says what the word means and what people often miss, with its formal name. `F1` opens
+- **What a word of the forms means.** Sixteen words have a question mark, from broader term and codes to domain, functional
+  and *at least one* or *only*. It says what the word means and what people often miss, with its formal name. `F1` opens
   it from the keyboard.
 - **The building blocks of an ontology**, a new page of the documentation, explains each of these words in full: an example, when to use
   it, the mistake to watch for, the formal definition, and how it compares with a database.
+- **A rule with *only* says what people often miss**: *That is also true of one that has none.* It disappears when the class also asks for
+  at least one.
 - **Every problem leads to its explanation.** *Why?* behind a problem in the editor and on a pull request, and an address in the
   terminal, open the rule in [Validation rules](reference/validation-rules.md). Each rule has a heading there now, and the thirteen that
   people meet most show the mistake and its repair.
@@ -25,6 +27,7 @@ when they do.
 
 ### Fixed
 
+- On a phone, a term with a code no longer makes the form too wide, and a link to another vocabulary has room for its address.
 - The documentation still said that termloom is no ontology editor, and the tutorial with data showed what an older
   varda printed.
 
