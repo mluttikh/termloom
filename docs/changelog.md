@@ -3,7 +3,14 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.14.2 (2026-12-25)
+
+A term's identifier looks like an address, and now it can work as one. When the identifiers are under the website's own
+address, such as `https://acme.github.io/logistics/def/pallet`, a browser that opens one gets the term's page.
+
+Upgrading from 0.14: a project whose workflows say `termloom~=0.14.0` gets this version by itself, the next time its
+website is published. From 0.13 or earlier, see
+[0.14.0](https://mluttikh.github.io/termloom/changelog/#0140-2026-12-24).
 
 ### Added
 
