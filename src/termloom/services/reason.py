@@ -21,11 +21,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from rdflib import BNode, Graph, URIRef
+from rdflib.namespace import OWL, RDF
 
 from ..files.project import LoadedProject
 
@@ -149,6 +152,31 @@ def reasoner_input(project: LoadedProject) -> str:
 
 # -- running ROBOT -----------------------------------------------------------------------------------
 
+HOMEBREW = ("/opt/homebrew/opt", "/usr/local/opt")  # where Homebrew keeps Java on a Mac: not on the PATH
+
+
+def _mac_has_java() -> bool:
+    try:
+        return subprocess.run(["/usr/libexec/java_home"], capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def find_java() -> str:
+    """The java of JAVA_HOME, the PATH, or Homebrew. On a Mac without Java, /usr/bin/java is a placeholder of Apple's
+    that only says that there is none."""
+    home = os.environ.get("JAVA_HOME", "")
+    java = str(Path(home) / "bin" / "java") if home else shutil.which("java")
+    if java and Path(java).exists() and (java != "/usr/bin/java" or sys.platform != "darwin" or _mac_has_java()):
+        return java
+    if not home and sys.platform == "darwin":
+        for folder in HOMEBREW:
+            for found in sorted(Path(folder).glob("openjdk*/bin/java")):  # openjdk itself, the newest, comes first
+                return str(found)
+    raise ReasonError(f"There is no Java in JAVA_HOME ({home})." if home else
+                      "ROBOT needs Java 11 or newer: install it (on a Mac: brew install openjdk), or set JAVA_HOME.")
+
+
 def robot_command(robot: str = "") -> list[str]:
     """How to run ROBOT: a robot.jar (from --robot or ROBOT_JAR, run with the java of JAVA_HOME or the
     PATH), or the `robot` script on the PATH."""
@@ -158,11 +186,7 @@ def robot_command(robot: str = "") -> list[str]:
     if jar:
         if not Path(jar).is_file():
             raise ReasonError(f"There is no file {jar}.")
-        home = os.environ.get("JAVA_HOME", "")
-        java = str(Path(home) / "bin" / "java") if home else shutil.which("java")
-        if not java or not Path(java).exists():
-            raise ReasonError("ROBOT needs Java 11 or newer: install it, or set JAVA_HOME.")
-        return [java, "-jar", jar]
+        return [find_java(), "-jar", jar]
     if shutil.which("robot"):
         return ["robot"]
     raise ReasonError("termloom reason needs ROBOT (https://robot.obolibrary.org) and Java. Download "
@@ -205,16 +229,26 @@ def _limits(m: re.Match) -> str:
     return " (" + ", ".join(parts) + ")"
 
 
+def _one_of(m: re.Match) -> str:
+    return "one of " + ", ".join(re.split(r"\s*,\s*", m.group(1).strip()))
+
+
+# "at least one Thing" says no more than "at least one".
+_ANYTHING = re.compile(rf" (some|min \d+|max \d+|exactly \d+) \[[^\]]*\]\({re.escape(THING)}\)")
 _WORDS = [  # Manchester syntax in class expressions -> termloom's words for rules
     (re.compile(r"\[([^\[\]]*)\]"), _limits),
+    (re.compile(r"\{([^{}]*)\}"), _one_of),
     (re.compile(r" some "), ": at least one "),
     (re.compile(r" only "), ": only "),
+    (re.compile(r" (?:max|exactly) 0(?= [\w(])(?! (?:and|or)\b)"), ": no"),
+    (re.compile(r" (?:max|exactly) 0\b"), ": none"),
     (re.compile(r" min (\d+)"), r": at least \1"),
     (re.compile(r" max (\d+)"), r": at most \1"),
     (re.compile(r" exactly (\d+)"), r": exactly \1"),
     (re.compile(r" value "), ": "),
     (re.compile(r"\bnot \(([^()]*)\)"), r"not \1"),
     (re.compile(r"\b(and|or) \(([^()]*)\)"), r"\1 \2"),
+    (re.compile(r"\(((?:(?! and | or )[^()])*)\)(?= (?:and|or) )"), r"\1"),  # (p: a) or p: b
 ]
 
 
@@ -224,14 +258,31 @@ def _expression(text: str) -> str:
     return text.strip()
 
 
+_CHARACTERISTICS = {
+    "Functional": "{} has at most one value",
+    "InverseFunctional": "no two things have the same value for {}",
+    "Transitive": "{} goes on: from one thing to a second and from that to a third is also from the first to the third",
+    "Symmetric": "{} always holds in both directions",
+    "Asymmetric": "{} never holds in both directions",
+    "Reflexive": "everything has {} to itself",
+    "Irreflexive": "nothing has {} to itself",
+}
+
+
 def _a(text: str) -> str:
     return ("an " if text[:1].lower() in "aeiou" else "a ") + text
 
 
-def sentence(axiom: str, names: dict[str, str] | None = None) -> str:
-    """One axiom from a ROBOT explanation, in words."""
+def _list(items: list[str], last: str = "and") -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} {last} {items[-1]}"
+
+
+def sentence(axiom: str, names: dict[str, str] | None = None, properties: Collection[str] = ()) -> str:
+    """One axiom from a ROBOT explanation, in words. `properties`: the IRIs that are properties, as ROBOT writes
+    "p DisjointWith q" for properties and for classes."""
     names = names or {}
-    axiom = re.sub(r"\) (Range|Domain): ", r") \1 ", axiom)  # value properties: "Range:"
+    axiom = _ANYTHING.sub(lambda m: " min 1" if m.group(1) == "some" else f" {m.group(1)}", axiom.strip())
+    axiom = re.sub(r"\) (Range|Domain): ", r") \1 ", axiom).replace(" SubPropertyOf: ", " SubPropertyOf ")  # value properties: "Range:"
     links = LINK.findall(axiom)
     plain = _names(axiom, names).strip()
     n = lambda i: _names(f"[{links[i][0]}]({links[i][1]})", names)  # noqa: E731
@@ -245,11 +296,17 @@ def sentence(axiom: str, names: dict[str, str] | None = None) -> str:
     if shape.startswith("@ EquivalentTo "):
         rest = plain.split(" EquivalentTo ", 1)[1]
         return f"{n(0)} is exactly {_expression(rest)}" if shape != "@ EquivalentTo @" else f"{n(0)} is the same as {n(1)}"
+    if shape == "@ DisjointWith @" and links[0][1] in properties:
+        return f"{n(0)} and {n(1)} never link the same two things"
+    if shape.startswith("@ DisjointUnionOf "):
+        parts = [n(i) for i in range(1, len(links))]
+        if len(parts) == 2:
+            return f"every {n(0)} is either {_a(parts[0])} or {_a(parts[1])}, never both"
+        return f"every {n(0)} is exactly one of {_list(parts, 'or')}"
     if shape == "@ DisjointWith @":
         return f"nothing is both {_a(n(0))} and {_a(n(1))}"
     if shape.startswith("DisjointClasses: "):
-        items = [_names(f"[{a}]({b})", names) for a, b in links]
-        return f"no two of {', '.join(items[:-1])} and {items[-1]} have a member in common"
+        return f"no two of {_list([n(i) for i in range(len(links))])} have a member in common"
     if shape == "@ Range @":
         return f"the values of {n(0)} are always {_a(n(1))}"
     if re.fullmatch(r"@ Range @\[[^\]]*\]", shape):  # a kind of value with limits
@@ -260,14 +317,25 @@ def sentence(axiom: str, names: dict[str, str] | None = None) -> str:
         return f"whatever has {n(0)} is {_a(n(1))}"
     if shape == "@ Type @":
         return f"{n(0)} is {_a(n(1))}"
+    if shape in ("@ Type not (@)", "@ Type not @"):
+        return f"{n(0)} isn't {_a(n(1))}"
     if shape.startswith("@ Type "):
         return f"{n(0)} is {_expression(plain.split(' Type ', 1)[1])}"
     if shape == "@ SubPropertyOf @":
         return f"whatever has {n(0)} also has {n(1)}"
+    if re.fullmatch(r"@( o @)+ SubPropertyOf @", shape):
+        steps = [n(i) for i in range(len(links))]
+        return f"whatever has {', and then '.join(steps[:-1])} also has {steps[-1]}"
+    if shape == "@ SameAs @":
+        return f"{n(0)} and {n(1)} are the same thing"
+    if shape == "@ DifferentFrom @" or shape.startswith("DifferentIndividuals: "):
+        return f"{_list([n(i) for i in range(len(links))])} are {'two' if len(links) == 2 else 'all'} different things"
+    if shape.startswith("@ HasKey "):
+        return f"two members of {n(0)} with the same {_list([n(i) for i in range(1, len(links))])} are the same thing"
+    if (kind := shape.partition(": ")[0]) in _CHARACTERISTICS and shape.endswith(": @"):
+        return _CHARACTERISTICS[kind].format(n(0))
     if shape == "@ InverseOf @":
         return f"{n(0)} is the other direction of {n(1)}"
-    if re.fullmatch(r"Functional: @", shape):
-        return f"{n(0)} has at most one value"
     if shape == "@ @ @":  # an individual's relationship
         return f"{n(0)} {n(1)} {n(2)}"
     if re.fullmatch(r"@ @ .+", shape) and len(links) == 2:  # an individual's value
@@ -294,6 +362,8 @@ def parse_explanations(markdown: str) -> list[Explanation]:
             out.append(Explanation(links[0][1], links[0][0]) if links else Explanation(""))
         elif out and line.lstrip().startswith("- "):
             out[-1].axioms.append(line.lstrip()[2:].strip())
+        elif out and out[-1].axioms and line.strip():  # ROBOT breaks a long rule off halfway
+            out[-1].axioms[-1] += " " + line.strip()
     return out
 
 
@@ -320,7 +390,9 @@ def _project_names(project: LoadedProject) -> dict[str, str]:
 
 def explain(project: LoadedProject, kind: str, explanation: Explanation, reasoner: str) -> Finding:
     names = _project_names(project)
-    because = [sentence(a, names) for a in explanation.axioms]
+    properties = {str(s) for g in (project.data, project.external) for t in (OWL.ObjectProperty, OWL.DatatypeProperty)
+                  for s in g.subjects(RDF.type, t)}
+    because = [sentence(a, names, properties) for a in explanation.axioms]
     reasons = f", because: {'; '.join(because)}." if because else "."
     if kind == "inconsistent":
         individuals = [iri for a in explanation.axioms for _, iri in LINK.findall(a) if _is_individual(project, iri)]

@@ -219,12 +219,12 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   // binding manifests as data.py for_editor gives them.
   for (const r of joinChecks(P.data, data, { name: (v) => P.label(iri(v)), own: (v) => P.inNs(iri(v)) })) add(r.severity, r.rule, iri(r.prop), r.text);
   // Test cards (testcards.js): one that contradicts the ontology is a warning, as a competency question it
-  // doesn't answer; one that can't be checked (a name that doesn't exist, a sentence termloom doesn't
-  // understand) an error, as a query that fails. "Doesn't follow yet" is what to model next: not a problem.
+  // doesn't answer; a sentence termloom doesn't understand an error, as a query that fails. A name that isn't
+  // there yet is a note: tests are written first. "Doesn't follow yet" is what to model next: not a problem.
   const cards = runTests(P.data, tests, { name: (v) => P.label(iri(v)) });
   for (const r of cards) {
     if (r.outcome === "contradicts") issues.push({ severity: WARNING, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES.contradicts}: ${r.words}`, focus: r.about[0] || "", file: r.file });
-    if (r.outcome === "cannot-run") issues.push({ severity: ERROR, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES["cannot-run"]}: ${r.words}`, focus: "", file: r.file });
+    if (r.outcome === "cannot-run") issues.push({ severity: r.missing ? INFO : ERROR, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES["cannot-run"]}: ${r.words}`, focus: "", file: r.file });
   }
   issues.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || compareStrings(a.file, b.file) || compareStrings(a.message, b.message));
   // Review cards (reviewcards.js) for the terms of review campaigns that ask with cards.
@@ -679,8 +679,8 @@ function owlChecks(P, add) {
     else if (propPreds.has(p) && P.inNs(o) && !ownProps.has(o.v)) missing(owner, o, "property");
     else if (listPreds.has(p) && o.t === "bnode") {
       for (const m of g.list(o)) if (P.inNs(m) && !ownClasses.has(m.v)) missing(owner, m, "class");
-    } else if (p === CONCEPT_LINK && P.isClass(s) && isIri(o) && !P.inNs(o) && o.v.startsWith(P.s.baseIri) && !P.isA(o, SKOS("Concept"))) {
-      add(ERROR, "unknown-term", owner, `models a term that does not exist: ${P.curie(o)}.`);
+    } else if (p === CONCEPT_LINK && (P.isClass(s) || P.isIndividual(s)) && isIri(o) && !P.inNs(o) && o.v.startsWith(P.s.baseIri) && !P.isA(o, SKOS("Concept"))) {
+      add(ERROR, "unknown-term", owner, `${P.isClass(s) ? "models" : "is linked to"} a term that does not exist: ${P.curie(o)}.`);
     }
   }
   // Characteristics and links of a property that contradict each other, or that OWL 2 reasoners can't use.

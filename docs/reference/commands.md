@@ -110,18 +110,19 @@ Add an individual (a named member of a class) to a module's ontology.
 Writes &lt;module&gt;/_individuals/&lt;id&gt;.ttl, with the IRI individuals.iri + id. For named things the ontology itself needs, such as transport modes or units.
 
 ```
-termloom add-individual --module MODULE --label LABEL [--type TYPE] [--id ID] \
-    [--definition DEFINITION] [--value VALUE] [--same-as SAME_AS] [--different-from \
-    DIFFERENT_FROM] [--status {draft,approved,deprecated,withdrawn}]
+termloom add-individual --module MODULE [--label LABEL] [--type TYPE] [--id ID] \
+    [--definition DEFINITION] [--term TERM] [--value VALUE] [--same-as SAME_AS] \
+    [--different-from DIFFERENT_FROM] [--status {draft,approved,deprecated,withdrawn}]
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `--module` `MODULE` | Module the individual belongs to. |
-| `--label` `LABEL` | Its name, e.g. Road transport. |
+| `--label` `LABEL` | Its name, e.g. Road transport (default: the term's name) |
 | `--type` `TYPE` | A class it is a member of: id, name, prefix:name or IRI (repeatable; at least one) Can be given more than once. |
 | `--id` `ID` | Identifier (default: made from the name, e.g. road-transport) |
 | `--definition` `DEFINITION` | What it is. |
+| `--term` `TERM` | The term in the vocabulary that it is, e.g. speedy-freight: gives its name and definition too, unless you give them. |
 | `--value` `VALUE` | A value: property=value, such as 'max speed=90' or 'operated by=speedy-freight' (repeatable) Can be given more than once. |
 | `--same-as` `SAME_AS` | The same individual under another name, e.g. in another dataset: id, name, prefix:name or IRI. Can be given more than once. |
 | `--different-from` `DIFFERENT_FROM` | An individual that is surely not this one. Can be given more than once. |

@@ -328,7 +328,7 @@ function individualFacts(V, O, key, order) {
     DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("historyNote"), SKOS("scopeNote"), USAGE_NOTE, SKOS("example"), OWL("sameAs"), OWL("differentFrom"),
     // shown elsewhere on the page (sources), or not at all (search-only names; notes for editors, but in the editor)
     NS.dcterms + "source", SKOS("hiddenLabel"), SKOS("editorialNote")]);
-  const values = g.about(s).filter(([, p, o]) => !own.has(p.v) && o.t !== "bnode")
+  const values = g.about(s).filter(([, p, o]) => !own.has(p.v) && o.t !== "bnode" && !(p.v === CONCEPT_LINK && named(o))) // the term it is
     .map(([, p, o]) => ({ prop: p.v, value: o.t === "iri" ? { key: o.v } : { text: o.v + (o.dt && V.s.datatypeNames?.[o.dt] && o.dt !== NS.xsd + "string" ? ` (${V.s.datatypeNames[o.dt]})` : "") } }));
   values.sort((a, b) => byName(O, a.prop, b.prop) || (a.value.key || a.value.text).localeCompare(b.value.key || b.value.text));
   return {

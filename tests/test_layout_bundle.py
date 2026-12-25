@@ -3,8 +3,8 @@
 import subprocess
 
 import pytest
-from rdflib import URIRef
-from rdflib.namespace import OWL, RDF, SKOS
+from rdflib import Graph, Literal, URIRef
+from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from termloom.apps.cli import main
 from termloom.changes.authoring import ConceptSpec, add_concept
@@ -13,9 +13,11 @@ from termloom.files.config import load_config
 from termloom.files.layout import relayout
 from termloom.files.project import load_project
 from termloom.files.turtle import parse_turtle
+from termloom.model.ontology import add_class
 from termloom.services.validate import validate
 
 T = "https://example.org/test/"
+TO = T + "ontology/"
 
 
 def files(root, module="fleet"):
@@ -255,3 +257,68 @@ def test_split_keeps_a_blank_node_that_something_of_ours_uses_too(config):
 e:theirs e:says _:shared, [ e:a _:shared ; e:b _:gone ] . _:gone e:c 1 . e:ours e:says _:shared . _:shared e:d [ e:e 2 ] .""")
     _drop(g, [URIRef("http://example.org/theirs")])
     assert sorted(p.rsplit("/", 1)[1] for p in g.predicates()) == ["d", "e", "says"]
+
+
+def test_no_advice_to_sort_classes_by_letter(config, monkeypatch):
+    import termloom.files.layout as layout
+
+    add_class(config, "fleet", "Vehicle")
+    add_class(config, "fleet", "Truck")
+    monkeypatch.setattr(layout, "WARN_AT", 2)
+    said = {i.file: i.message for i in validate(load_project(config)) if i.rule == "crowded-folder"}
+    assert "by-letter" in said["vocab/fleet"]
+    assert "by-letter" not in said["vocab/fleet/_ontology"] and "Split the module" in said["vocab/fleet/_ontology"]
+
+
+def test_a_file_that_says_the_same_is_left_alone(config):
+    """Protégé writes the parts of a division in another order, and says on the other class that two never overlap."""
+    from rdflib.collection import Collection
+
+    for name in ("Road", "Rail", "Sea"):
+        add_class(config, "fleet", name)
+    add_class(config, "fleet", "Transport", divided_into=["Road, Rail, Sea"])
+    add_class(config, "fleet", "Crew", defined_as=["Road or Rail"])
+    folder = config.root / "vocab/fleet/_ontology"
+    crew = folder / "Crew.ttl"
+    crew.write_text(crew.read_text().replace("    rdfs:isDefinedBy", "    owl:disjointWith to:Sea ;\n    rdfs:isDefinedBy"))
+    files = {p: p.read_text() for p in folder.iterdir()}
+
+    def turned() -> Graph:
+        g = parse_turtle(merge(config))
+        for p in (OWL.disjointUnionOf, OWL.unionOf):
+            for _, head in list(g.subject_objects(p)):
+                items = list(Collection(g, head))
+                c = Collection(g, head)
+                for i, x in enumerate(reversed(items)):
+                    c[i] = x
+        g.remove((URIRef(TO + "Crew"), OWL.disjointWith, URIRef(TO + "Sea")))
+        g.add((URIRef(TO + "Sea"), OWL.disjointWith, URIRef(TO + "Crew")))
+        return g
+
+    r = split(config, turned())
+    assert (r.problems, r.changed, r.added) == ([], [], [])
+    # A real change: only what changed is another line.
+    g = turned()
+    g.add((URIRef(TO + "Transport"), RDFS.comment, Literal("Every way to move goods.", lang="en")))
+    r = split(config, g)
+    assert [p.name for p in r.changed] == ["Transport.ttl"]
+    new = (folder / "Transport.ttl").read_text().splitlines()
+    assert [x for x in new if x not in files[folder / "Transport.ttl"].splitlines()] == ['    rdfs:comment "Every way to move goods."@en ;']
+    # Another part in the division is a change, not another order.
+    g = turned()
+    head = next(g.objects(URIRef(TO + "Transport"), OWL.disjointUnionOf))
+    Collection(g, head).append(URIRef(TO + "Crew"))
+    assert [p.name for p in split(config, g).changed] == ["Transport.ttl"]
+
+
+def test_what_the_tool_added_is_one_line(config, tmp_path, capsys):
+    add_class(config, "fleet", "Vehicle")
+    g = parse_turtle(merge(config))
+    for x in ("Entity", "Agent"):
+        g.add((URIRef("http://www.w3.org/ns/prov#" + x), RDF.type, OWL.Class))
+    out = tmp_path / "edited.ttl"
+    out.write_text(g.serialize(format="turtle"))
+    assert main(["--project", str(config.root), "split", str(out)]) == 0
+    said = capsys.readouterr().out.splitlines()
+    assert said == ["Ignored what the editing tool added: the ontology header https://example.org/test/ontology "
+                    "and 2 declarations of names of others.", "No changes."]

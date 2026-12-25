@@ -188,7 +188,7 @@ def test_test_cards(project_dir, tmp_path_factory):
     assert [q.question for q in questions] == ["Which kinds of vehicle are there?"]
     assert any("item 5: a test card is one sentence" in p for p in problems)
     issues = [i for i in validate(load_project(cfg)) if i.rule == "test-card"]
-    assert [(i.severity, i.file) for i in issues] == [("error", "questions/fleet.yaml")]
+    assert [(i.severity, i.file) for i in issues] == [("info", "questions/fleet.yaml")]  # not there yet: a note
     assert 'nothing called "wagon"' in issues[0].message
     check = next(c for c in readiness(load_project(cfg))["fleet"].checks if c.text == "Every test card holds")
     assert not check.ok and check.detail == "1 of 3 hold"

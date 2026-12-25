@@ -15,7 +15,9 @@ Leave out `--module` to merge every module. Commit the result and open a pull re
 
 ## What `split` does
 
-- It rewrites only the terms that changed; files of unchanged terms are left alone, byte for byte.
+- It rewrites only the terms that changed; files of unchanged terms are left alone, byte for byte. Ontology
+  tools write some things in another order, such as the classes of a division, or say on the other class that
+  two classes never overlap. That says the same, so the file stays as it is.
 - A new term gets its own file, in the module of its `skos:inScheme`. A new class or property goes
   to `_ontology/<Id>.ttl` of the module of its `rdfs:isDefinedBy`, and a new axiom about several
   classes to the module's `_ontology.ttl`. See [Build an ontology](ontology.md).

@@ -110,7 +110,7 @@
   "crowded-folder": {
     "severity": "warning, error above 1,000",
     "what": "A folder holds 800 or more files; GitHub shows at most 1,000 per folder.",
-    "fix": "Run `termloom layout <module> by-letter`, or split the module.",
+    "fix": "For terms: run `termloom layout <module> by-letter`. For classes and individuals: split the module.",
     "where": "python"
   },
   "file-location": {
@@ -624,9 +624,9 @@
     "where": "python"
   },
   "test-card": {
-    "severity": "error or warning",
-    "what": "A test card in `questions/<module>.yaml` contradicts the ontology (warning), or can't be checked (error): a name in it isn't in the ontology, or termloom doesn't understand the sentence.",
-    "fix": "Change the ontology, or the test if the test is wrong; correct the name, or use a sentence termloom understands (see the guide *Test cards*). A test that doesn't follow yet is not a problem: it is what to model next.",
+    "severity": "error, warning or note",
+    "what": "A test card in `questions/<module>.yaml` contradicts the ontology (warning), is about a name that isn't in the ontology yet (note), or is a sentence termloom doesn't understand (error).",
+    "fix": "Change the ontology, or the test if the test is wrong; make what isn't there yet, or correct the name; use a sentence termloom understands (see the guide *Test cards*). A test that doesn't follow yet is not a problem: it is what to model next.",
     "where": "engine"
   },
   "data-manifest": {

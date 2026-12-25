@@ -221,7 +221,8 @@ export function renderItemForm() {
     isClass && !ro ? assistBox() : null,
     field(TITLES.otherName, "Other names people use for it. Press Enter after each.", chips(form, lang, ro, "otherNames"), "otherNames"),
     field(TITLES.comment, "Notes for people who use it in data: how, and when not.", text("comments", lang, { long: true, rows: 2 }), "comments"),
-    isClass ? field(TITLES.modelledTerm, "The term in the vocabulary that this class puts into data. Its name and definition are a good start.", picker(form, "term", { single: true, ro, source: SOURCES.term }), "term") : null));
+    isClass || isIndividual ? field(TITLES.modelledTerm, isClass ? "The term in the vocabulary that this class puts into data. Its name and definition are a good start."
+      : "The term in the vocabulary that names this one thing: the term Speedy Freight for the carrier Speedy Freight.", picker(form, "term", { single: true, ro, source: SOURCES.term }), "term") : null));
 
   if (isIndividual) {
     sections.push(...individualSections(form, ro, moduleField, field));

@@ -134,7 +134,8 @@ termloom validate --data examples/shipments.ttl   # data against the classes' ch
 
 `--data` takes Turtle, JSON-LD, N-Triples or RDF/XML files. The ontology and its individuals are
 mixed in, so a check for *Transport mode* accepts `acmeid:road`, and a check for *Party* accepts a
-*Carrier*. Only problems with the things the files describe are reported.
+*Carrier*. Only problems with the things the files describe are reported, in words: *Shipment 12: gross weight
+is missing*. A check with its own message (`sh:message`) says that message.
 
 The rules are also published with the website (`downloads/<prefix>-shapes.ttl`) and with every
 [release](releases.md), so others can check their data against them. `shapes` in `ontology.yaml` lists

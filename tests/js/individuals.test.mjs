@@ -122,3 +122,16 @@ test("same as and different from: fields, not values; checked; saved and read ba
   back.differentFrom.push("https://example.org/people/jan-de-vries");
   assert.match(O.check(back, "jan").find((p) => p.field === "differentFrom").message, /both the same as this individual and different from it/);
 });
+
+test("the term an individual is has its own field, and isn't one of its values", () => {
+  const V = new Vocabulary(settings, { ...files,
+    "vocab/fleet/_individuals/speedy.ttl": P + 'tid:speedy a owl:NamedIndividual, to:Person ; rdfs:label "Speedy"@en ; rdfs:isDefinedBy t:fleet ;\n  <http://purl.org/dc/terms/subject> t:speedy .\n' });
+  const O = new Ontology(V);
+  const file = V.files.get("vocab/fleet/_individuals/speedy.ttl");
+  const form = O.toForm(INS + "speedy", file.triples, "fleet");
+  assert.equal(form.term, BASE + "speedy");
+  assert.deepEqual([form.values, form.kept], [[], []]);
+  form.term = BASE + "fast";
+  const links = O.applyForm(file.triples, form).filter(([, p]) => p.v === "http://purl.org/dc/terms/subject");
+  assert.deepEqual(links.map(([, , o]) => o.v), [BASE + "fast"]);
+});

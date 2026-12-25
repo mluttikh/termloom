@@ -20,6 +20,7 @@ from ..files.namespaces import declarations
 from ..files.project import IGNORED_DIRS
 from ..files.turtle import parse_turtle, serialize
 from ..model.ontology import is_class, is_individual, module_of, property_kind
+from .unchanged import keep_order, keep_sides, says
 
 
 class BundleError(Exception):
@@ -181,18 +182,22 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
 
     # Which subjects live in which file today.
     owner: dict = {}
-    current: dict[Path, tuple[str, list]] = {}
+    current: dict[Path, tuple[str, list, Graph]] = {}
     for path in _files(config, mods):
         file_text = path.read_text(encoding="utf-8")
         g = parse_turtle(file_text, str(path))
         named = sorted({s for s in g.subjects() if isinstance(s, URIRef)}, key=str)
-        current[path] = (file_text, named)
+        current[path] = (file_text, named, g)
         for s in named:
             if s in owner:
                 result.problems.append(f"{s} is described in two files ({owner[s].relative_to(config.root)} and "
                                        f"{path.relative_to(config.root)}); merge them by hand first.")
             owner[s] = path
     edited = _normalise(config, edited, result, owner)
+    before = Graph()
+    for _, _, g in current.values():
+        before += g
+    keep_sides(edited, before)
 
     # New subjects: terms go into their module (by skos:inScheme), a module's scheme into its scheme file,
     # classes and properties into the module's _ontology/ (by rdfs:isDefinedBy).
@@ -274,13 +279,16 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
 
     # The new content of every file.
     writes: dict[Path, str] = {}
-    for path, (old_text, named) in current.items():
+    for path, (old_text, named, old) in current.items():
         g = Graph() + axioms.pop(path, Graph())
         for s in named + new_files.get(path, []):
             g += _closure(edited, s)
         if len(g) == 0:
             result.removed.append(path)
             continue
+        if says(g) == says(old):
+            continue
+        keep_order(g, old, _closure)
         new_text = serialize(g, prefixes_for(config, g), config.languages)
         if new_text != old_text:
             writes[path] = new_text

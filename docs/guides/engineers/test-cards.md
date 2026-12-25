@@ -45,8 +45,10 @@ Each test gets one of four outcomes, as in test-driven ontology development, rat
 - **Doesn't follow yet** (–): nothing says so yet. That is what to model next, not a failure.
 - **Contradicts the ontology** (✗): the files say the opposite; adding it would give a class that can
   never have members. *Why* shows the statements that say so. A warning in `termloom validate`.
-- **Can't be checked** (!): a name in it isn't in the ontology, or termloom doesn't understand the
-  sentence. An error in `termloom validate` (rule `test-card`).
+- **Can't be checked** (!): a name in it isn't in the ontology yet, or termloom doesn't understand the
+  sentence. For a name that isn't there yet, it says what to make: *There is no class called "carrier" yet*.
+  That is a note in `termloom validate`, so you can write the tests first; look there too when you
+  mistyped a name. A sentence that termloom doesn't understand is an error (rule `test-card`).
 
 On a pull request, the checks' comment lists the tests whose outcome the change changes, and new
 tests with their outcome (`termloom diff`). While you edit a class in the editor, *What this change does* says when your change makes a test hold,

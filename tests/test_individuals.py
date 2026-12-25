@@ -208,3 +208,49 @@ def test_feedback_on_an_individual_reaches_the_steward(apart):
 
     r = triage(load_project(apart), f"### Term\n\n{IND}jan\n")
     assert (r.found, r.label, r.module, r.assignee) == (True, "Jan", "fleet", "fleet-owner")
+
+
+def test_an_individual_can_be_a_term(onto):
+    add_class(onto, "fleet", "Vehicle kind")
+    path = add_individual(onto, "fleet", types=["Vehicle kind"], term="truck")
+    text = path.read_text()
+    assert path.name == "truck.ttl" and "dcterms:subject t:truck" in text and "skos:definition" in text
+    own = add_individual(onto, "fleet", "Truck 7", types=["Truck"], term="truck", definition="The seventh truck.").read_text()
+    assert 'rdfs:label "Truck 7"@en' in own and own.count("skos:definition") == 1 and "The seventh truck." in own
+    project = load_project(onto)
+    assert [i for i in validate(project) if i.severity == "error"] == []
+    path.write_text(text.replace("dcterms:subject t:truck", "dcterms:subject t:tractor"))
+    assert [i.message for i in validate(load_project(onto)) if i.rule == "unknown-term"] == [
+        "Truck (tid:truck): is linked to a term that does not exist: t:tractor."]
+
+
+def test_problems_in_data_are_said_in_words(tmp_path):
+    from termloom.services.validate import check_data
+
+    project = load_project(load_config(Path(__file__).parent.parent / "examples" / "acme-logistics"))
+    shapes = Graph().parse(data="""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix o: <https://example.org/acme/def/ontology/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> . @prefix x: <https://example.org/x/> .
+x:S a sh:NodeShape ; sh:targetClass o:Shipment ;
+  sh:property [ sh:path x:weight ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ],
+    [ sh:path x:mode ; sh:minCount 2 ; sh:class o:TransportMode ], [ sh:path x:code ; sh:pattern "^A" ; sh:maxLength 3 ],
+    [ sh:path x:size ; sh:in ("S" "L") ], [ sh:path [ sh:inversePath x:holds ] ; sh:minCount 1 ],
+    [ sh:path x:note ; sh:or ([ sh:minLength 9 ] [ sh:datatype xsd:integer ]) ] .""", format="turtle")
+    project.shapes = shapes
+    for local, name in (("weight", "gross weight"), ("mode", "transport mode"), ("holds", "holds")):
+        project.data.add((URIRef("https://example.org/x/" + local), RDFS.label, Literal(name, lang="en")))
+    data = tmp_path / "data.ttl"
+    data.write_text("""@prefix o: <https://example.org/acme/def/ontology/> . @prefix x: <https://example.org/x/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+x:one a o:Shipment .
+x:two a o:Shipment ; rdfs:label "Second" ; x:weight -5, "heavy" ; x:mode <https://example.org/acme/id/road>, x:one ; x:code "BCDE" ;
+  x:size "M" ; x:note "no" . x:box x:holds x:two .""")
+    said = [i.message for i in check_data(project, [data])]
+    assert not [m for m in said if "<" in m or "-1" in m]
+    assert [m for m in said if m.startswith("Shipment one: ")] == [
+        "Shipment one: gross weight is missing", "Shipment one: holds (the other way round) is missing",
+        "Shipment one: transport mode is missing: it needs at least 2"]
+    second = [m.removeprefix("Second (https://example.org/x/two): ") for m in said if m.startswith("Second")]
+    assert second == ['code: "BCDE" doesn\'t match the pattern ^A', 'code: "BCDE" is longer than 3 characters',
+                      'gross weight: "-5" is less than 0', 'gross weight: "heavy" isn\'t a whole number',
+                      "gross weight: at most 1 value, but it has 2", 'note: "no" doesn\'t meet a check (sh:or)',
+                      'size: "M" isn\'t one of the values it can have', "transport mode: one isn't a Transport mode"]

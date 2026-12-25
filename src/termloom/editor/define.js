@@ -108,13 +108,22 @@ export function definitionHelp(V, O, { key = "", kind, lang = V.s.defaultLanguag
     notes.push({ level: "warning", text: `It uses the name it defines ("${used.join(" ")}"). If it explains the name with itself, say it in other words.` });
   }
 
+  // What is below this one can't be what it is a kind of: "The company or the brand that ..." of Train operator.
+  const below = new Set();
+  for (const stack = key ? [...f.children(key)] : []; stack.length;) {
+    const v = stack.pop();
+    if (below.has(v)) continue;
+    below.add(v);
+    stack.push(...f.children(v));
+  }
+
   // The genus: the longest name of a term (or class) the definition starts with.
   let genus = null;
   if (text.length) {
     const start = opening(definition, lang);
     for (let n = Math.min(MAX_GENUS_WORDS, start.length); n > 0 && !genus; n--) {
       const p = start.slice(0, n).join(" ");
-      const hits = [...f.named(p, lang)].filter((v) => v !== key);
+      const hits = [...f.named(p, lang)].filter((v) => v !== key && !below.has(v));
       if (hits.length) genus = hits;
     }
   }

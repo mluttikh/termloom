@@ -237,7 +237,8 @@ termloom add-individual --module beans --label "Finca La Esperanza" --type Farm 
 Each individual has a file in the module's `_individuals/` folder, named after its identifier
 (`dark-roast.ttl`), and is an `owl:NamedIndividual` and a member of its classes. `--value property=value`
 gives it a value: an individual's identifier for a relationship, otherwise a text, number or date
-that fits the property's kind of value. `--same-as` names the same thing elsewhere, such as in another
+that fits the property's kind of value. `--term` links it to the term that names it, and takes that term's
+names and definitions along. `--same-as` names the same thing elsewhere, such as in another
 dataset (`owl:sameAs`), and `--different-from` an individual that is surely another one
 (`owl:differentFrom`): reasoners don't assume that two names mean two things. In the [editor](../stewards/editor.md#classes-and-properties),
 **+ Individual** on a class starts one, and the form offers the properties meant for its classes.

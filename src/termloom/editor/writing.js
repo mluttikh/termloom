@@ -14,7 +14,8 @@ const ERROR = "error", WARNING = "warning", INFO = "info";
 
 const PLACEHOLDER = [
   /\[(?:(?:this|that|the|other|another|some)\s+)?(?:term|name|purpose|reason|thing|value|unit|x|y)\]/i, // [this term]
-  /\[[A-Z][A-Z0-9_]{2,}\]/, // [CUSTOMER_ID]
+  // [CUSTOMER_ID], [DATE]; not an abbreviation or a code between brackets, such as [ERATV]
+  /\[(?:[A-Z][A-Z0-9]*_[A-Z0-9_]+|CODE|COMPANY|CUSTOMER|DATE|ID|NAME|NUMBER|PRODUCT|TERM)\]/,
   /\{\{?\s*[A-Za-z_][\w ]{0,30}\}\}?/, // {x}, {{name}}
   /\b(?:TODO|TBD|FIXME|XXX)\b/,
   /(?:^|[\s(,:;])(?:…|\.\.\.)(?=[\s,.;:)]|$)/, // a "…" left from a pattern ("Use X, not …, for …")

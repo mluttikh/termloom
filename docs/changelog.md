@@ -27,6 +27,24 @@ when they do.
   with the rules and properties of *Shipment*.
 - **The page of an individual names the relation** that others use for it: *The value of "carrier" for*, where the name was
   missing.
+- **An individual can be linked to its term**, as a class can: *Models the term* in the form, and `--term` for
+  `termloom add-individual`, which takes the term's names and definitions along. The page no longer shows that link a
+  second time under *Values*.
+- **Test cards can come first.** The guide says to write them before the model, but `validate` then gave errors about a
+  sentence that it didn't understand. It now says what isn't there yet, such as *There is no class called "carrier" yet*,
+  as a note and not as an error. So a mistyped name is a note too.
+- **Problems in data are said in words.** `termloom validate --data` said "Less than 1 values on", with two web addresses.
+  It now says *Shipment 12: gross weight is missing*.
+- **The reasons of `termloom reason` are whole, plain sentences.** Long rules were cut off halfway, and some rules were
+  shown in code words, such as `DisjointUnionOf`.
+- **`termloom reason` finds the Java of Homebrew** on a Mac.
+- **A trip through Protégé without a change changes no files.** Protégé writes some things in another order, and `split`
+  copied that. What Protégé added is now one line instead of one for each name.
+- **The editor never proposes a narrower class or term as the broader one.** If the definition of *Transport* began with
+  "The road transport or …", it proposed *Road transport* as its broader class.
+- **An abbreviation between square brackets is no placeholder.** "[ADR]" in a note was an error. `[CUSTOMER_ID]`,
+  `[DATE]` and `[this term]` still are.
+- **Advice for a folder with many classes** no longer names a command that only moves terms.
 
 ## 0.15.0 (2026-12-25)
 

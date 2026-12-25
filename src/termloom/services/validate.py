@@ -8,8 +8,8 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from rdflib import Graph, URIRef
-from rdflib.namespace import RDF, RDFS, SKOS
+from rdflib import Graph, Literal, URIRef
+from rdflib.namespace import RDF, SKOS
 
 from .. import PACKAGE
 from ..files.namespaces import SH
@@ -182,7 +182,6 @@ def _data_name_checks(project: LoadedProject, issues: list, known: set[str]) -> 
     """Names of tables and columns (snake_case, or table.column) in usage rules, scope notes and guidance that
     the pinned data sources don't have: rules about data go stale when the data changes."""
     from rdflib import Literal
-    from rdflib.namespace import SKOS
 
     from ..files.namespaces import CMNS_AV
 
@@ -241,8 +240,10 @@ def _layout_checks(project: LoadedProject, issues: list, rel) -> None:
     cfg = project.config
     for folder, n in crowded_folders(cfg):
         module = next((m for m in cfg.modules if (cfg.root / m.path) in (folder, *folder.parents)), None)
+        # Classes, properties and individuals (_ontology/, _individuals/) have no layout of their own.
+        terms = not any(p.startswith("_") for p in folder.relative_to(cfg.root).parts)
         hint = (f"Run 'termloom layout {module.id} by-letter' to put the terms in sub-folders by first letter."
-                if module and module.layout == "flat" else "Split the module into smaller modules.")
+                if module and module.layout == "flat" and terms else "Split the module into smaller modules.")
         issues.append(Issue(ERROR if n > GITHUB_FOLDER_LIMIT else WARNING, "crowded-folder",
                             f"This folder holds {n} files; GitHub shows at most {GITHUB_FOLDER_LIMIT} files per folder, "
                             f"and the website's editor can't list more. {hint}", "", rel(folder)))
@@ -264,12 +265,14 @@ def _layout_checks(project: LoadedProject, issues: list, rel) -> None:
 
 
 # -- SHACL ------------------------------------------------------------------
-def _shacl_results(data: Graph, shapes: Graph, ont: Graph | None = None):
-    """(focus, severity, message, path) for every SHACL result, each once."""
+def _shacl_results(project: LoadedProject, data: Graph, ont: Graph | None = None):
+    """(focus, severity, message) for every SHACL result, each once: the check's own message, or else words for it."""
     from pyshacl import validate as shacl_validate
 
     from ..files.turtle import keep_literals
+    from .shape_words import ShapeWords
 
+    shapes, words = project.shapes, ShapeWords(project, data)
     _, report, _ = shacl_validate(data, shacl_graph=shapes, ont_graph=ont, inference="none", allow_warnings=True,
                                   advanced=True)
     keep_literals()  # pyshacl switches rdflib back to rewriting literals
@@ -277,23 +280,22 @@ def _shacl_results(data: Graph, shapes: Graph, ont: Graph | None = None):
     for result in report.subjects(RDF.type, SH.ValidationResult):
         focus = report.value(result, SH.focusNode)
         severity = _SEVERITY.get(report.value(result, SH.resultSeverity), ERROR)
-        msgs = [str(m) for m in report.objects(result, SH.resultMessage)]
-        path = report.value(result, SH.resultPath)
-        if (str(focus), tuple(msgs), str(path)) in seen:
-            continue
-        seen.add((str(focus), tuple(msgs), str(path)))
-        yield focus, severity, msgs[0] if msgs else "", path
+        source = report.value(result, SH.sourceShape)
+        own = (source, SH.message, None) in shapes or (source, SH.sparql, None) in shapes or (source, SH.js, None) in shapes
+        lang = project.config.default_language
+        msgs = sorted((m for m in report.objects(result, SH.resultMessage) if isinstance(m, Literal)),
+                      key=lambda m: (m.language != lang, bool(m.language), str(m)))
+        text = str(msgs[0]) if own and msgs else words.words(report, result, shapes)
+        if text and (str(focus), text) not in seen:
+            seen.add((str(focus), text))
+            yield focus, severity, text
 
 
 def _shacl(project: LoadedProject, add) -> None:
     if len(project.shapes) == 0:
         return
-    seen = set()
-    for focus, severity, text, path in _shacl_results(project.data, project.shapes):
-        text = text or f"does not meet the rule for {project.curie(path) if path else 'this term'}"
-        if (str(focus), text) not in seen:
-            seen.add((str(focus), text))
-            add(severity, "shape", focus, text)
+    for focus, severity, text in _shacl_results(project, project.data):
+        add(severity, "shape", focus, text)
 
 
 def check_data(project: LoadedProject, paths: list[Path]) -> list[Issue]:
@@ -301,6 +303,8 @@ def check_data(project: LoadedProject, paths: list[Path]) -> list[Issue]:
     ontology and the vocabulary are mixed in, so sh:class knows the class hierarchy and what the individuals
     are. Only problems with things a data file describes are reported, not those of the vocabulary itself."""
     from rdflib.util import guess_format
+
+    from .shape_words import ShapeWords
 
     issues: list[Issue] = []
     for path in paths:
@@ -313,18 +317,10 @@ def check_data(project: LoadedProject, paths: list[Path]) -> list[Issue]:
             continue
         if len(project.shapes) == 0:
             continue
-        described = set(g.subjects())
-
-        def name(node, g=g) -> str:
-            label = g.value(node, RDFS.label) or g.value(node, SKOS.prefLabel)
-            short = project.curie(node) if isinstance(node, URIRef) else "a thing without a name"
-            return f"{label} ({short})" if label else short
-
-        for focus, severity, text, rpath in _shacl_results(g, project.shapes, project.data):
-            if focus not in described:
-                continue
-            text = text or f"does not meet the rule for {project.curie(rpath) if rpath else 'it'}"
-            issues.append(Issue(severity, "shape", f"{name(focus)}: {text}", str(focus), where))
+        described, words = set(g.subjects()), ShapeWords(project, g)
+        found = [Issue(severity, "shape", f"{words.thing(focus)}: {text}", str(focus), where)
+                 for focus, severity, text in _shacl_results(project, g, project.data) if focus in described]
+        issues += sorted(found, key=lambda i: (i.message, i.focus))
     return issues
 
 
