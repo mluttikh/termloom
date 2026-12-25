@@ -56,7 +56,7 @@ on the website, and in the summary of a pull request.
 
 ## What termloom does and doesn't do
 
-termloom helps a team build an ontology and keep it healthy on GitHub. In [the editor](../guides/stewards/editor.md#classes-and-properties) you write
+termloom helps a team build an ontology and keep it healthy on GitHub. In [the editor](../guides/editor/classes-and-properties.md) you write
 classes, properties, individuals, rules and full definitions in forms, and it says what a change does before you save
 it. termloom checks all of it in plain language, shows it on the website with feedback buttons, and summarises
 changes in pull requests.

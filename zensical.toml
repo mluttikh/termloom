@@ -13,6 +13,7 @@ repo_name = "mluttikh/termloom"
 edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 extra_css = ["stylesheets/pictures.css", "stylesheets/feedback.css"]
+extra_javascript = ["javascripts/moved.js"]
 copyright = "termloom is open source under the Apache 2.0 licence."
 
 nav = [
@@ -31,6 +32,21 @@ nav = [
   ] },
   { "Guides" = [
     "guides/index.md",
+    { "The editor" = [
+      "guides/stewards/editor.md",
+      "guides/editor/add-a-term.md",
+      "guides/editor/describe-a-term.md",
+      "guides/editor/link-vocabularies.md",
+      "guides/editor/retire-a-term.md",
+      "guides/editor/whole-module.md",
+      "guides/editor/classes-and-properties.md",
+      "guides/editor/rules-and-definitions.md",
+      "guides/editor/save-and-submit.md",
+      "guides/editor/workspace.md",
+      "guides/editor/find.md",
+      "guides/editor/connections.md",
+      "guides/editor/screen.md",
+    ] },
     { "Stewards" = [
       "guides/stewards/feedback.md",
       "guides/stewards/suggestions.md",
@@ -43,7 +59,6 @@ nav = [
       "guides/stewards/articles.md",
       "guides/stewards/obsidian.md",
       "guides/stewards/review-room.md",
-      "guides/stewards/editor.md",
       "guides/stewards/spreadsheets.md",
       "guides/stewards/publishing.md",
     ] },

@@ -16,7 +16,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `broader` | Broader terms, by id or by label. |
 | `related` | Related terms, by id or by label. |
 | `synonyms` | Other names. Also accepted: `altLabel`. |
-| `search_names` | [Search-only names](../stewards/editor.md#search-only-names): misspellings and other words people search with. Also accepted: `hiddenLabel`. |
+| `search_names` | [Search-only names](../editor/describe-a-term.md#search-only-names): misspellings and other words people search with. Also accepted: `hiddenLabel`. |
 | `status` | `draft` (default), `approved`, `deprecated` or `withdrawn`. |
 | `examples` | Examples of the term in use, one per line in the cell (not separated by `;`). Also accepted: `example`. |
 | `scope_note` | When to use the term, and when not. |

@@ -58,7 +58,7 @@ published, and their terms don't appear on the website or in the editor's term l
   never have members, because it is a kind of two classes that never overlap in the external ontology.
 - **The [reasoner](reasoner.md)** draws conclusions from it, together with your own rules.
 - **Mapping**: the editor's *Match with other vocabularies* shows each term next to similar names in the
-  external ontology. See [Link terms to other vocabularies](../stewards/editor.md#link-terms-to-other-vocabularies).
+  external ontology. See [Link terms to other vocabularies](../editor/link-vocabularies.md).
 
 ## Looking terms up outside the project
 

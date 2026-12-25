@@ -146,7 +146,7 @@ See [`add-class`](../../reference/commands.md#add-class) and
 ## Add rules
 
 Rules (OWL restrictions) say what every member of a class has, for example that every roasted bean has
-exactly one roast date. The easiest way to add them is the [editor](../stewards/editor.md#rules-and-full-definitions)
+exactly one roast date. The easiest way to add them is the [editor](../editor/rules-and-definitions.md#rules-and-full-definitions)
 (`termloom edit`). Each rule is a line: a property, how many, and what. You can also give them to
 `add-class` in the Manchester syntax that Protégé uses:
 
@@ -240,7 +240,7 @@ gives it a value: an individual's identifier for a relationship, otherwise a tex
 that fits the property's kind of value. `--term` links it to the term that names it, and takes that term's
 names and definitions along. `--same-as` names the same thing elsewhere, such as in another
 dataset (`owl:sameAs`), and `--different-from` an individual that is surely another one
-(`owl:differentFrom`): reasoners don't assume that two names mean two things. In the [editor](../stewards/editor.md#classes-and-properties),
+(`owl:differentFrom`): reasoners don't assume that two names mean two things. In the [editor](../editor/classes-and-properties.md),
 **+ Individual** on a class starts one, and the form offers the properties meant for its classes.
 
 Individuals get their own namespace, so their web addresses never clash with those of terms or

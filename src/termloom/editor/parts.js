@@ -47,14 +47,14 @@ export function sectionIndex() {
  * named there are the ones folded. */
 /** Which part of termloom's guides (under DOCS) explains each section of the forms (addHelp in formhelp.js). */
 export const HELP = {
-  "Name and definition": "guides/stewards/editor/#the-definition-assistant",
+  "Name and definition": "guides/editor/add-a-term/#the-definition-assistant",
   "How to use": "guides/stewards/usage-rules/",
-  Notes: "guides/stewards/editor/#notes",
-  Codes: "guides/stewards/editor/#codes",
-  Connections: "guides/stewards/editor/#connections-the-picture",
+  Notes: "guides/editor/describe-a-term/#notes",
+  Codes: "guides/editor/describe-a-term/#codes",
+  Connections: "guides/editor/connections/#connections-the-picture",
   "In the ontology": "concepts/terms-and-classes/",
   "Used by": "guides/engineers/data/",
-  "Links to other vocabularies": "guides/stewards/editor/#link-terms-to-other-vocabularies",
+  "Links to other vocabularies": "guides/editor/link-vocabularies/",
   Status: "concepts/statuses/",
   "Place among the classes": "guides/engineers/ontology/#add-classes-for-your-terms",
   "How it is used": "guides/engineers/ontology/#domain-and-range",
@@ -63,9 +63,9 @@ export const HELP = {
   Keys: "guides/engineers/ontology/#keys-and-kinds-without-overlap",
   Individuals: "guides/engineers/ontology/#add-individuals",
   "Checks on data (SHACL)": "guides/engineers/shacl/",
-  Workspace: "guides/stewards/editor/#the-workspace",
+  Workspace: "guides/editor/workspace/",
   "Rules for terms": "guides/stewards/rules-for-terms/",
-  "On your computer": "guides/stewards/editor/#on-your-computer", // the top bar's "How to publish"
+  "On your computer": "guides/editor/save-and-submit/#on-your-computer", // the top bar's "How to publish"
 };
 export const helpLink = (key) => (HELP[key] ? h("a", { class: "ed-help", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "How this works") : null);
 /** Where the documentation says what a rule of the checks means, with how to repair it. */

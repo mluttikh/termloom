@@ -24,24 +24,24 @@ is always included.
 | --- | --- |
 | `id` | The identifier. Leave it as it is. To add a new term, leave it empty. |
 | `label`, `synonyms`, `definition`, `scope_note` | The texts in the default language. |
-| `search_names` | The term's [search-only names](editor.md#search-only-names): misspellings and other words people search with, separated by semicolons. From the thesaurus stage, or when a term has some. |
+| `search_names` | The term's [search-only names](../editor/describe-a-term.md#search-only-names): misspellings and other words people search with, separated by semicolons. From the thesaurus stage, or when a term has some. |
 | `examples` | Examples of the term in use, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). Sheets with the older `example` column still import. |
 | `usage_rules` | The term's [usage rules](usage-rules.md) in the default language, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). |
-| `codes` | The term's [codes](editor.md#codes), each with its code system in brackets: `ROAD (Transport codes)`. A code in no system has no brackets. Shown when the project has code systems, or a term has a code. |
+| `codes` | The term's [codes](../editor/describe-a-term.md#codes), each with its code system in brackets: `ROAD (Transport codes)`. A code in no system has no brackets. Shown when the project has code systems, or a term has a code. |
 | `broader`, `related`, `replaced_by` | Other terms, by name or identifier. A deprecated term split in two has both in `replaced_by`. |
 | `status` | `draft`, `approved`, `deprecated` or `withdrawn`. |
 | `see_also` | Web addresses. |
 | `experts` | Who to ask about the term ([experts](usage-rules.md#experts)): `@name` or `@organisation/team`. |
 | `groups` | The [groups of terms](groups.md) it is in, by name or identifier, separated by semicolons. Importing changes the groups' own files; an ordered group gets a new member at the end. Only in a sheet whose terms are in a group; to add the first, add the column. |
-| `sources` | Where the definition comes from ([sources](editor.md#sources)), one per line in the cell: a text such as `EN 13698-1:2003`, or a web address, which becomes a link. Only in a sheet whose terms have sources; to add the first, add the column. |
-| `note`, `history_note`, `editorial_note` | The term's [notes](editor.md#notes), history notes and notes for editors in the default language, one per line in the cell. Only in a sheet whose terms have them; to add the first, add the column (`historyNote` and `editorialNote` are understood too). |
+| `sources` | Where the definition comes from ([sources](../editor/describe-a-term.md#sources)), one per line in the cell: a text such as `EN 13698-1:2003`, or a web address, which becomes a link. Only in a sheet whose terms have sources; to add the first, add the column. |
+| `note`, `history_note`, `editorial_note` | The term's [notes](../editor/describe-a-term.md#notes), history notes and notes for editors in the default language, one per line in the cell. Only in a sheet whose terms have them; to add the first, add the column (`historyNote` and `editorialNote` are understood too). |
 | `label@nl`, `synonyms@nl`, `search_names@nl`, `definition@nl`, `scope_note@nl` | The same in another language. |
 | `_version` | Leave it as it is (see below). |
 
 Separate several values in one cell with semicolons. A name that more than one term has is written as
 an identifier, so it always points to the right term.
 
-A term with [more than one](editor.md#more-than-one-in-a-language) definition or scope note in a
+A term with [more than one](../editor/describe-a-term.md#more-than-one-in-a-language) definition or scope note in a
 language has them one per line in the cell; change a line to change that one. Sheets exported before
 termloom 0.6.0 still import, but for such a term they held only the first: export again before
 changing it.
@@ -53,7 +53,7 @@ another new row.
 
 The sheet changes nothing that it doesn't show. Links of other kinds, notes, and anything written by
 Protégé or by hand stay as they are. Removing a row doesn't delete the term. To withdraw a term, set
-its `status`. Moving a term to another module is done in the [editor](editor.md#move-a-term-to-another-module).
+its `status`. Moving a term to another module is done in the [editor](../editor/retire-a-term.md#move-a-term-to-another-module).
 
 **Renaming a term** in the sheet doesn't keep its old name, because the sheet has a column for the other names:
 add the old name to `synonyms` if people still search for it. The list of what will change says when a name

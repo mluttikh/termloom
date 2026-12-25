@@ -84,7 +84,7 @@ shapes:ConceptShape
 
 A second definition is a warning, not an error. A vocabulary brought in from elsewhere often has two, and
 a warning lets the import pass its checks, so it can be tidied up in the editor with
-[*Join into one*](editor.md#more-than-one-in-a-language).
+[*Join into one*](../editor/describe-a-term.md#more-than-one-in-a-language).
 
 ## What each part of a rule does
 
