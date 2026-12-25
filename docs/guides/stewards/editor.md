@@ -88,7 +88,8 @@ shows under its field once you leave the field, and the line above *Save* links 
 obvious fix exists, it is one click: a broader term that was deprecated offers the term that replaced
 it. The line beside *Save* says what is left to do: *Unsaved changes*, *Saved 14:02*, or, when you
 click *Save* with nothing changed, *No changes to save*. If you save with problems, a box at the top
-lists them, each linked to its field. After you
+lists them, each linked to its field. *Why?* behind a problem opens its rule in the documentation: what is
+wrong with it, how to repair it, and often an example. After you
 save, it checks the whole project with the same [rules](../../reference/validation-rules.md) as
 `termloom validate` and the pull request's checks, and says when what you saved has a problem. (The
 SHACL rules and competency questions run in the pull request's checks.)

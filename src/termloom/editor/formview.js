@@ -12,7 +12,7 @@ import { mentionsIn } from "./mentions.js";
 import { go, pageCtx, pageHash } from "./nav.js";
 import { CHARACTERISTICS } from "./ontology.js";
 import { entity, pageHtml, readyToTry, summaryHtml, usedByHtml } from "./page.js";
-import { plural } from "./parts.js";
+import { plural, whyLink } from "./parts.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
 import { savedNote, saveStatus } from "./saving.js";
 import { dataUse, editor, moduleTitle, O, provenance, S, SHP, testCards, V } from "./state.js";
@@ -296,7 +296,7 @@ export function updateFormState() {
     const el = p.field && document.querySelector(`.ed-form [data-field="${p.field}"]`);
     if (!el || el.closest("[hidden]")) return elsewhere.push(p);
     if (!visible(p)) return;
-    const msg = h("p", { class: `ed-field-msg ${p.level}`, id: `ed-msg-${n}` }, p.message,
+    const msg = h("p", { class: `ed-field-msg ${p.level}`, id: `ed-msg-${n}` }, p.message, whyLink(p.rule),
       p.fix && !editor.readOnly ? [" ", h("button", { type: "button", class: "ed-btn small", onclick: () => applyFix(p.fix) }, p.fix.label)] : null);
     if (el.tagName === "LABEL") el.after(msg); else el.append(msg);
     const control = el.querySelector("input, textarea, select");
@@ -312,7 +312,7 @@ export function updateFormState() {
     el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
   } }, fieldName(el));
   const worst = (list) => (list.some((p) => p.level === "error") ? "error" : list.some((p) => p.level === "warning") ? "warning" : "info");
-  editor.problemsEl.replaceChildren(...elsewhere.map((p) => h("li", { class: p.level }, p.message)),
+  editor.problemsEl.replaceChildren(...elsewhere.map((p) => h("li", { class: p.level }, p.message, whyLink(p.rule))),
     atField.length ? h("li", { class: worst(atField.map((x) => x.p)) },
       `${plural(atField.length, "note")} at ${atField.length === 1 ? "its field" : "their fields"}: `, ...atField.map(({ el }, i) => [i ? " · " : "", jump(el)])) : "");
   // After Save was tried with errors: a summary at the top, with a link to each, which takes focus.

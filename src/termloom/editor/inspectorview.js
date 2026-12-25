@@ -5,7 +5,7 @@ import { projectChecks } from "./checking.js";
 import { changed as changedWords, FIELDS } from "./fields.js";
 import { pageCtx, pageHash, readLink } from "./nav.js";
 import { entity, historyHtml, pageHtml, sourceHtml, statusBadge } from "./page.js";
-import { kindLine } from "./parts.js";
+import { kindLine, whyLink } from "./parts.js";
 import { essentials } from "./prefs.js";
 import { changesNow, officially, versionState } from "./saving.js";
 import { B, changed, editor, feedback, moduleOf, moduleTitle, O, S, V } from "./state.js";
@@ -144,7 +144,7 @@ function inspectChecks(panel, v) {
     const rank = { error: 0, warning: 1, info: 2 };
     const found = r.issues.filter((i) => i.focus === v).sort((a, b) => (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9));
     panel.replaceChildren(found.length
-      ? h("ul", { class: "ed-insp-list" }, found.map((i) => h("li", {}, h("span", { class: `ed-sev ${i.severity}` }, SEVERITY_WORD[i.severity] || i.severity), " ", i.message)))
+      ? h("ul", { class: "ed-insp-list" }, found.map((i) => h("li", {}, h("span", { class: `ed-sev ${i.severity}` }, SEVERITY_WORD[i.severity] || i.severity), " ", i.message, whyLink(i.rule))))
       : h("p", {}, "No problems found."),
     h("p", { class: "muted small" }, "What termloom validate finds in the files as they are now, with your saved changes. A problem with a field you are filling in is said beside the field."));
   });

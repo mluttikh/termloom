@@ -13,7 +13,7 @@ import { draftArticle, renderArticle, svgProblem, updateArticle } from "./articl
 import { blobSha, ConflictError } from "./backends.js";
 import { caretPoint } from "./caret.js";
 import { go, renderTree } from "./nav.js";
-import { closeButton, dialog, moreMenu } from "./parts.js";
+import { closeButton, dialog, moreMenu, whyLink } from "./parts.js";
 import { refreshChanges } from "./saving.js";
 import { B, canWrite, changed, langName, moduleTitle, O, S, setState, V } from "./state.js";
 import { $, failed, h, MOD, notice, toast } from "./ui.js";
@@ -384,7 +384,7 @@ function articleScreen({ path, text, isNew, module }) {
     }
     const list = d.issues;
     problems.replaceChildren(...(list.length ? [h("p", { class: "small" }, list.length === 1 ? "1 problem:" : `${list.length} problems:`),
-      h("ul", {}, list.map((i) => h("li", { class: `ed-field-msg ${i.severity}` }, i.message.replace(/^Article "[^"]*": /, ""),
+      h("ul", {}, list.map((i) => h("li", { class: `ed-field-msg ${i.severity}` }, i.message.replace(/^Article "[^"]*": /, ""), whyLink(i.rule),
         i.fix && !ro ? [" ", h("button", { type: "button", class: "ed-btn small", onclick: () => relink(i.fix) }, `Link [[${i.fix.to}]]`)] : null)))] : []));
   }
 

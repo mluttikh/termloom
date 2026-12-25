@@ -893,8 +893,8 @@ export class Vocabulary {
     const problems = [];
     const lang = this.s.defaultLanguage;
     const name = (form.labels[lang] || "").trim();
-    const err = (field, message) => problems.push({ level: "error", field, message });
-    const warn = (field, message) => problems.push({ level: "warning", field, message });
+    const err = (field, message, rule = "") => problems.push({ level: "error", field, message, ...(rule && { rule }) });
+    const warn = (field, message, rule = "") => problems.push({ level: "warning", field, message, ...(rule && { rule }) });
     if (!name) err("label", "Give the term a name.");
     if (!form.isNew && form.home && form.module !== form.home) {
       const taken = [...this.lowerPaths.get(this.pathFor(form.module, id).toLowerCase())][0];
@@ -915,22 +915,22 @@ export class Vocabulary {
     for (const [l, label] of Object.entries(form.labels)) {
       const clash = label.trim() && [...this.termNames.get(this.nameKey(form.module, l, label))]
         .some((v) => v !== form.iri && !(this.isTombstone(this.terms.get(v)) && this.terms.get(v).replacedBy.includes(form.iri)));
-      if (clash) err("label", `"${label}" is already the name of another term in this module.`);
+      if (clash) err("label", `"${label}" is already the name of another term in this module.`, "duplicate-name");
     }
     for (const [l, list] of Object.entries(form.searchNames || {})) {
       const own = new Map([[(form.labels[l] || "").trim().toLowerCase(), "its name"], ...(form.synonyms[l] || []).map((x) => [x.trim().toLowerCase(), "another name"])]);
       for (const v of list) {
         const k = v.trim().toLowerCase();
         if (!k) continue;
-        if (own.has(k)) { err("searchNames", `"${v.trim()}" is ${own.get(k)} already, so it is found anyway: remove it here.`); continue; }
+        if (own.has(k)) { err("searchNames", `"${v.trim()}" is ${own.get(k)} already, so it is found anyway: remove it here.`, "search-name-equals-name"); continue; }
         const other = [...this.termNames.get(this.nameKey(form.module, l, v))].find((x) => x !== form.iri);
-        if (other) warn("searchNames", `"${v.trim()}" is the name of ${this.label(other)}: a search would offer both terms.`);
+        if (other) warn("searchNames", `"${v.trim()}" is the name of ${this.label(other)}: a search would offer both terms.`, "search-name-is-other-term");
       }
     }
     if (!(form.definitions[lang] || "").trim()) warn("definition", "Add a definition: one or two sentences saying what it is.");
     const self = form.iri || this.s.baseIri + id;
-    if (form.broader.includes(self)) err("broader", "A term can't be its own broader term.");
-    else if (this.ancestors(self, form.broader).has(self)) err("broader", "This would make a loop in the hierarchy.");
+    if (form.broader.includes(self)) err("broader", "A term can't be its own broader term.", "hierarchy-loop");
+    else if (this.ancestors(self, form.broader).has(self)) err("broader", "This would make a loop in the hierarchy.", "hierarchy-loop");
     for (const b of form.broader) if (!this.terms.has(b)) err("broader", `Unknown broader term: ${b}`);
     for (const b of form.broader) { // a retired broader term: say what replaced it, as a one-click fix
       const old = this.terms.get(b);
@@ -941,15 +941,15 @@ export class Vocabulary {
     }
     const ancestors = this.ancestors(self, form.broader);
     for (const r of form.related) {
-      if (ancestors.has(r) || this.ancestors(r).has(self)) warn("related", `${this.label(r)} is in the same branch; use "related" only for terms in other branches.`);
+      if (ancestors.has(r) || this.ancestors(r).has(self)) warn("related", `${this.label(r)} is in the same branch; use "related" only for terms in other branches.`, "related-and-broader");
     }
     this.checkCodes(form, self, err, warn);
     this.checkUsage(form, err, warn);
-    this.checkWriting(form, err, warn, (field, message) => problems.push({ level: "info", field, message }));
+    this.checkWriting(form, err, warn, (field, message, rule = "") => problems.push({ level: "info", field, message, ...(rule && { rule }) }));
     const experts = (form.experts || []).map((x) => x.trim()).filter(Boolean);
     for (const x of experts) if (!expertIri(x, this.s.githubWeb)) err("experts", `Not a GitHub user or team, e-mail address or web address: ${x}. Write @name or @organisation/team.`);
     const known = new Set(experts.map((x) => expertIri(x, this.s.githubWeb)).filter(Boolean));
-    if (known.size > MAX_EXPERTS) warn("experts", `${known.size} experts: name at most ${MAX_EXPERTS}, the people who know the term best.`);
+    if (known.size > MAX_EXPERTS) warn("experts", `${known.size} experts: name at most ${MAX_EXPERTS}, the people who know the term best.`, "many-experts");
     if (form.status === "deprecated" && !replacements(form).length) warn("replacedBy", "Say which term replaces this one, if any.");
     this.checkExtra(form, problems);
     this.checkRules(form, problems);
@@ -1029,7 +1029,7 @@ export class Vocabulary {
           const where = `${list.length > 1 || Array.isArray(value) ? ` ${i + 1}` : ""}${lang === this.s.defaultLanguage ? "" : ` (${lang})`}`;
           for (const p of writingProblems(raw, { field, lang, known: (w) => known.has(w) || mine.has(w) })) {
             const say = p.level === "error" ? err : p.level === "warning" ? warn : hint;
-            say(key === "definitions" ? "definition" : key === "scopeNotes" ? "scope" : key, `${word[0].toUpperCase()}${word.slice(1)}${where}: ${p.why}.`);
+            say(key === "definitions" ? "definition" : key === "scopeNotes" ? "scope" : key, `${word[0].toUpperCase()}${word.slice(1)}${where}: ${p.why}.`, p.rule);
           }
         });
       }
@@ -1047,14 +1047,14 @@ export class Vocabulary {
       for (const [field, what, texts] of [["usage", "usage rule", rules], ["scope", "scope note", scopes], ["examples", "example", examples]]) {
         for (const x of texts) {
           const why = x && injection(x);
-          if (why) err(field, `This ${what}${where} reads like an instruction to an AI assistant (${why}). Write about the business: what to use, and why.`);
+          if (why) err(field, `This ${what}${where} reads like an instruction to an AI assistant (${why}). Write about the business: what to use, and why.`, "instruction-in-text");
         }
       }
       (form.usage?.[l] || []).forEach((raw, i) => { // numbered as the form shows them
         const x = raw.trim();
-        if (length(x) > LIMITS.usageRule) warn("usage", `Usage rule ${i + 1}${where} has ${length(x)} characters: aim for about 150, at most ${LIMITS.usageRule}. Split it, or move the background to a note.`);
+        if (length(x) > LIMITS.usageRule) warn("usage", `Usage rule ${i + 1}${where} has ${length(x)} characters: aim for about 150, at most ${LIMITS.usageRule}. Split it, or move the background to a note.`, "long-usage-rule");
       });
-      if (rules.length > LIMITS.usageRules) warn("usage", `${rules.length} usage rules${where}: keep to the ${LIMITS.usageRules} that matter most.`);
+      if (rules.length > LIMITS.usageRules) warn("usage", `${rules.length} usage rules${where}: keep to the ${LIMITS.usageRules} that matter most.`, "many-usage-rules");
       if (new Set(rules).size < rules.length) warn("usage", `A usage rule${where} is there twice.`);
       (form.examples?.[l] || []).forEach((raw, i) => {
         const x = raw.trim();
@@ -1064,7 +1064,7 @@ export class Vocabulary {
       if (examples.length > LIMITS.examples) warn("examples", `${examples.length} examples${where}: keep the ${LIMITS.examples} clearest.`);
       if (new Set(examples).size < examples.length) warn("examples", `An example${where} is there twice.`);
       const total = rules.reduce((n, x) => n + length(x), length(scope));
-      if (total > LIMITS.aiText) warn("usage", `Scope note and usage rules${where} have ${total} characters together: keep them under ${LIMITS.aiText}, so an assistant takes them all in.`);
+      if (total > LIMITS.aiText) warn("usage", `Scope note and usage rules${where} have ${total} characters together: keep them under ${LIMITS.aiText}, so an assistant takes them all in.`, "long-ai-text");
     }
   }
 
@@ -1090,12 +1090,12 @@ export class Vocabulary {
       if (seen.has(k)) { err("codes", `The code "${code}" is there twice.`); continue; }
       seen.add(k);
       const others = this.termsWithCode(code, system, form.module).filter((v) => v !== self);
-      if (others.length) err("codes", `"${code}"${system ? ` in ${this.systemName(system)}` : ""} is already the code of ${others.map((v) => this.label(v)).join(", ")}. A code must mean one term.`);
+      if (others.length) err("codes", `"${code}"${system ? ` in ${this.systemName(system)}` : ""} is already the code of ${others.map((v) => this.label(v)).join(", ")}. A code must mean one term.`, "code-unique");
     }
     if (["deprecated", "withdrawn"].includes(form.status)) return;
     const have = new Set((form.codes || []).filter((c) => c.code.trim()).map((c) => (c.newName !== undefined ? this.systemIri(c.newName.trim()) : c.system || "")));
     for (const { system, why } of this.expectedSystems(form.broader, self)) {
-      if (!have.has(system)) warn("codes", `Add its code${system ? ` in ${this.systemName(system)}` : ""}: ${why}.`);
+      if (!have.has(system)) warn("codes", `Add its code${system ? ` in ${this.systemName(system)}` : ""}: ${why}.`, "code-missing");
     }
   }
 

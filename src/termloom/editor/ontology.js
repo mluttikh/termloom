@@ -710,8 +710,8 @@ export class Ontology {
   check(form, id, file = null) {
     const problems = [];
     const lang = this.s.defaultLanguage;
-    const err = (field, message) => problems.push({ level: "error", field, message });
-    const warn = (field, message) => problems.push({ level: "warning", field, message });
+    const err = (field, message, rule = "") => problems.push({ level: "error", field, message, ...(rule && { rule }) });
+    const warn = (field, message, rule = "") => problems.push({ level: "warning", field, message, ...(rule && { rule }) });
     const what = form.kind === "class" ? "class" : form.kind === "individual" ? "individual" : "property";
     const self = form.iri || this.iriFor(form.kind, id);
     const group = (i) => (i.kind === "individual") === (form.kind === "individual"); // ids are per namespace
@@ -734,14 +734,14 @@ export class Ontology {
     const name = (form.labels[lang] || "").trim().toLowerCase();
     const same = name && [...this.itemNames.get(this.nameKey(form.module, name))].map((v) => this.items.get(v))
       .find((i) => i.iri !== self && (i.kind === "class") === (form.kind === "class") && group(i));
-    if (same) warn("label", `"${form.labels[lang]}" is already the name of another ${what} in this module.`);
+    if (same) warn("label", `"${form.labels[lang]}" is already the name of another ${what} in this module.`, "duplicate-class-name");
     if (!(form.definitions[lang] || "").trim() && form.kind !== "individual") warn("definition", form.kind === "class" ? "Add a definition: what every member of this class is." : "Add a definition: what the property means.");
     const unknown = (v) => v.startsWith(this.ns) && !this.items.has(v) && v !== self;
     if (form.kind === "individual") {
       problems.push(...this.checkIndividual(form, self));
     } else if (form.kind === "class") {
-      if (form.superclasses.includes(self)) err("superclasses", "A class can't be a kind of itself.");
-      else if (this.ancestors(self, form.superclasses).has(self)) err("superclasses", "This would make a loop: the class would be a kind of itself.");
+      if (form.superclasses.includes(self)) err("superclasses", "A class can't be a kind of itself.", "class-loop");
+      else if (this.ancestors(self, form.superclasses).has(self)) err("superclasses", "This would make a loop: the class would be a kind of itself.", "class-loop");
       for (const v of [...form.superclasses, ...form.disjoint]) if (unknown(v)) err("superclasses", `Unknown class: ${v}`);
       if (form.disjoint.includes(self)) err("disjoint", "A class can't be declared never to overlap with itself.");
       const parts = [...form.rules.map((r, k) => [`rule-${k}`, r]), ...(form.defined || []).map((d, k) => [`defined-${k}`, d])];
@@ -779,9 +779,9 @@ export class Ontology {
     } else {
       for (const v of form.domain) if (unknown(v)) err("domain", `Unknown class: ${v}`);
       const several = severalClasses(classIndex(this.g), form.domain, (v) => this.name(v));
-      if (several) warn("domain", `${several.domain} ${several.fix}`);
-      if (form.range && form.kind === "object" && this.isDatatype(form.range)) err("range", "The range of a relationship is a class: choose one, or make it a value property.");
-      if (form.range && form.kind === "datatype" && !this.isDatatype(form.range)) err("range", "The range of a value property is a datatype, such as text or a date: choose one, or make it a relationship.");
+      if (several) warn("domain", `${several.domain} ${several.fix}`, "several-domains");
+      if (form.range && form.kind === "object" && this.isDatatype(form.range)) err("range", "The range of a relationship is a class: choose one, or make it a value property.", "range-kind");
+      if (form.range && form.kind === "datatype" && !this.isDatatype(form.range)) err("range", "The range of a value property is a datatype, such as text or a date: choose one, or make it a relationship.", "range-kind");
       if (form.inverse && form.kind !== "object") err("inverse", "Only relationships have an inverse.");
       const limits = form.kind === "datatype" ? form.rangeLimits || [] : [];
       if (limits.length && !form.range) err("range", "Choose a range for the limits.");
@@ -803,10 +803,10 @@ export class Ontology {
         for (const p of chain) if (this.items.get(p)?.kind === "datatype") err(`chain-${k}`, `${this.name(p)} holds a value, so a chain can't go on from it.`);
       }
       const c = form.characteristics || {};
-      if (c.reflexive && c.irreflexive) err("characteristics", "A property can't be both reflexive and irreflexive: everything, and nothing, would have it to itself.");
-      if (c.reflexive && c.asymmetric) err("characteristics", "A property can't be both reflexive and asymmetric: everything has it to itself, so both ways.");
+      if (c.reflexive && c.irreflexive) err("characteristics", "A property can't be both reflexive and irreflexive: everything, and nothing, would have it to itself.", "property-axioms");
+      if (c.reflexive && c.asymmetric) err("characteristics", "A property can't be both reflexive and asymmetric: everything has it to itself, so both ways.", "property-axioms");
       if ((form.chains || []).some((ch) => ch.length > 1) && (c.functional || c.inverseFunctional || c.asymmetric || c.irreflexive)) {
-        err("chains", "OWL reasoners can't use a property that has a chain and is functional, inverse functional, asymmetric or irreflexive.");
+        err("chains", "OWL reasoners can't use a property that has a chain and is functional, inverse functional, asymmetric or irreflexive.", "property-axioms");
       }
     }
     if (form.status === "deprecated" && !form.replacedBy) warn("replacedBy", `Say which ${what} replaces this one, if any.`);
@@ -817,18 +817,18 @@ export class Ontology {
   /** The checks of an individual: its classes and values (as validate.py's _individual_checks). */
   checkIndividual(form, self) {
     const problems = [];
-    const err = (field, message) => problems.push({ level: "error", field, message });
-    const warn = (field, message) => problems.push({ level: "warning", field, message });
+    const err = (field, message, rule = "") => problems.push({ level: "error", field, message, ...(rule && { rule }) });
+    const warn = (field, message, rule = "") => problems.push({ level: "warning", field, message, ...(rule && { rule }) });
     const k = classIndex(this.g);
     const types = form.types || [];
     if (!types.length) err("types", "Say which class it is a member of.");
     const same = form.sameAs || [], other = form.differentFrom || [];
     if (same.includes(self)) err("sameAs", "An individual is always the same as itself.");
     if (other.includes(self)) err("differentFrom", "An individual can't be different from itself.");
-    for (const x of same.filter((y) => other.includes(y))) err("differentFrom", `${this.name(x)} can't be both the same as this individual and different from it.`);
+    for (const x of same.filter((y) => other.includes(y))) err("differentFrom", `${this.name(x)} can't be both the same as this individual and different from it.`, "individual-same");
     for (const t of types) if (t.startsWith(this.ns) && this.items.get(t)?.kind !== "class") err("types", `Unknown class: ${this.name(t)}`);
     types.forEach((a, i) => types.slice(i + 1).forEach((b) => {
-      if (k.neverOverlap(a, b)) err("types", `It can't be a ${this.name(a)} and a ${this.name(b)}: those never overlap.`);
+      if (k.neverOverlap(a, b)) err("types", `It can't be a ${this.name(a)} and a ${this.name(b)}: those never overlap.`, "individual-classes");
     }));
     const never = new Set(this.neverMembers().map((p) => p.cls));
     for (const t of types) if (k.up(t).some((c) => never.has(c))) err("types", `${this.name(t)} can never have members; see that class's problem.`);
@@ -851,11 +851,11 @@ export class Ontology {
       }
       const domains = this.g.objects(iri(x.prop), RDFS("domain")).filter(isNamed).map((o) => o.v);
       const need = domains.filter((d) => !mine.has(d));
-      if (types.length && need.length) warn(field, `${pname} is meant for a ${need.map((d) => this.name(d)).join(", ")}, and this isn't one.`);
+      if (types.length && need.length) warn(field, `${pname} is meant for a ${need.map((d) => this.name(d)).join(", ")}, and this isn't one.`, "individual-fit");
       const target = x.o.t === "iri" ? this.items.get(x.o.v) : null;
       if (kind === "object" && rng && this.items.get(rng)?.kind === "class" && target?.kind === "individual" && target.types.length
         && !target.types.some((t) => k.up(t).includes(rng))) {
-        warn(field, `${pname} links to a ${this.name(rng)}; ${this.name(x.o.v)} isn't one.`);
+        warn(field, `${pname} links to a ${this.name(rng)}; ${this.name(x.o.v)} isn't one.`, "individual-fit");
       }
     });
     return problems;
@@ -897,7 +897,7 @@ export class Ontology {
     const mine = this.applyForm(file ? file.triples : [], { ...form, iri: self });
     const before = new Map(this.neverMembers().map((p) => [p.cls, p.text]));
     const name = (v) => (v === self ? (form.labels[this.s.defaultLanguage] || id) : this.name(v));
-    const say = (p) => ({ level: "error", field: "consistency", message: p.cls === self ? `This class ${p.text}` : `With this change, ${name(p.cls)} ${p.text}` });
+    const say = (p) => ({ level: "error", field: "consistency", rule: "unsatisfiable-class", message: p.cls === self ? `This class ${p.text}` : `With this change, ${name(p.cls)} ${p.text}` });
     const shape = (triples) => triples.filter((t) => LOGICAL.has(t[1].v)).map(tripleKey).sort().join("\n");
     if (shape(mine) === shape(stored)) return before.has(self) ? [say({ cls: self, text: before.get(self) })] : [];
     const after = this.g.with(stored, mine);
