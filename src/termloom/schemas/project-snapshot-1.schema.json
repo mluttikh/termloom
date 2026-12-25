@@ -81,7 +81,8 @@
                 "joins": {"type": "string", "description": "The other table."},
                 "on": {"type": "string", "description": "The other table's column."},
                 "required": {"type": "boolean", "description": "Whether every row has one."},
-                "from": {"type": "string", "description": "The class of the table's rows."},
+                "from": {"type": "string", "description": "The class of what has the foreign key: the table's rows, or the thing that by stands for."},
+                "by": {"type": "string", "description": "The column with the number of that thing, when it isn't the row."},
                 "to": {"type": "string", "description": "The class of the other table's rows."}
               }
             },

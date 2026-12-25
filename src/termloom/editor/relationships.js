@@ -151,7 +151,8 @@ export function relationshipShort(rel, name) {
 }
 
 /** The foreign keys of the binding manifests: [{source, label, table, column, is, joins, on, from, to, required}],
- * `from` and `to` the classes of the rows of the two tables ("" when a table isn't bound to one). */
+ * `from` and `to` the classes of the rows of the two tables ("" when a table isn't bound to one). With `by`, `from` is
+ * the class of the thing whose number is in that column: a stop's operator is the operator of its train service. */
 export function joinsOf(data) {
   const out = [];
   for (const s of data || []) for (const j of s.joins || []) out.push({ source: s.name, label: s.label, ...j });
@@ -180,7 +181,7 @@ export function joinChecks(g, data, { name = (v) => v, own = () => true } = {}) 
     const from = isClass(g, j.from) ? j.from : "", to = isClass(g, j.to) ? j.to : "";
     const forward = related(from, domains) && related(to, ranges);
     const backward = (from || to) && related(from, ranges) && related(to, domains);
-    const rows = from ? `whose rows are ${plural(name(from))}` : "";
+    const rows = !from ? "" : j.by ? `where each ${j.by} is a ${name(from)}` : `whose rows are ${plural(name(from))}`;
     const target = to ? `${rows ? ", " : ""}joined to ${plural(name(to))}` : "";
     if (!forward && backward) {
       const invs = inversesOf(g, p);

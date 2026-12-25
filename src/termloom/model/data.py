@@ -192,7 +192,8 @@ def by_entity(manifest: dict) -> dict[str, list[Use]]:
 def joins(manifest: dict) -> list[dict]:
     """The foreign keys of a manifest: each column that holds a key of another table, with what it is bound to and
     the classes of the rows of both tables (relationships.js checks them against the relationship):
-    [{table, column, is, joins, on, required, from, to}]."""
+    [{table, column, is, joins, on, required, from, to}]. A foreign key can be about another thing than the row, one
+    whose number is in another column: then `from` is the class of that, and `by` the column."""
     classes = {str(t.get("name", "")): str(t.get("is") or "") for t in manifest.get("tables") or []}
     out = []
     for table in manifest.get("tables") or []:
@@ -201,9 +202,11 @@ def joins(manifest: dict) -> list[dict]:
             if not column.get("joins"):
                 continue
             target = str(column["joins"])
+            thing = column.get("of") or {}
             out.append({"table": name, "column": str(column.get("name", "")), "is": str(column.get("is") or ""),
                         "joins": target, "on": str(column.get("on") or ""), "required": bool(column.get("required")),
-                        "from": classes.get(name, ""), "to": classes.get(target, "")})
+                        "from": str(thing.get("is") or classes.get(name, "")), "to": classes.get(target, ""),
+                        **({"by": str(thing["column"])} if thing.get("column") else {})})
     return out
 
 

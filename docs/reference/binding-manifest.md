@@ -68,7 +68,8 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `page` |  | Where that site describes it, relative to its address: tables/shipment.html#shipper_key. Absent when it has no place of its own there. |
 | `joins` |  | For a foreign key, the table it joins, schema-qualified. |
 | `on` |  | For a foreign key, the column of that table it joins on. |
-| `is` |  | The property it is (slot_uri): its values are that property's values for the row's thing, or for a foreign key the things it links to. |
+| `is` |  | The property it is (slot_uri): its values are that property's values for the row's thing, or for a foreign key the things it links to. With of, for that thing instead of the row's. |
+| `of` |  | What the column is about, when that isn't the row: the thing that a number in another column of the row stands for, and that has no table of its own or another one. The train service in a table of stops, whose operator is the same in each of its stops. Since varda 0.8. |
 | `about` |  | What it is about, short of being it: each an IRI and how closely it matches. |
 | `codes` |  | The code list its values come from: the name of one of code_lists. |
 | `unit` |  | The unit its numbers are in. |
@@ -151,7 +152,7 @@ Not in the RDF: `model`, `role`, `page`, `unbound`.
 | `about` | `dcterms:subject` |
 | `unit` | `sdo:unitText` |
 
-Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `codes`, `additivity`, `not_summed_over`, `aggregate`, `unbound`.
+Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `of`, `codes`, `additivity`, `not_summed_over`, `aggregate`, `unbound`.
 
 **Each code list**
 

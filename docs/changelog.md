@@ -5,6 +5,13 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **A column of your data can be about another thing than its row.** In a table of shipping units, the shipper is that
+  of the shipment, whose number is in each unit. The binding manifest says so in the new field `of`, which varda writes
+  since 0.8. `data-relationship` no longer warns about such a column, and the website and the MCP server say what it
+  is about.
+
 ## 0.16.0 (2026-12-25)
 
 An ontology now gets through a round trip with Protégé unharmed, and the checks say more, in plainer words. This version

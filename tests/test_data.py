@@ -438,6 +438,38 @@ def test_a_source_shows_only_what_it_publishes(project, tmp_path):
     assert "mart.fct_shipment" not in index
 
 
+def test_a_column_can_be_about_a_thing_whose_number_is_in_the_row(project, tmp_path):
+    """A unit's shipper is the shipper of its shipment, whose number is in each unit. The relationship is right, then."""
+    from termloom.services.validate import validate
+
+    def scans(of: dict | None) -> dict:
+        shipper = {"name": "shipper_key", "type": "integer", "required": True, "role": "foreign_key",
+                   "joins": "mart.dim_party", "on": "party_key", "is": f"{ACMEO}hasShipper", **({"of": of} if of else {})}
+        return manifest(tables=({"name": "mart.fct_scan", "role": "fact", "is": f"{ACMEO}ShippingUnit", "columns": [
+            {"name": "shipment_number", "type": "string", "role": "degenerate_dimension"}, shipper]},))
+
+    def said() -> list[str]:
+        config = load_config(project)
+        data.pull(config)
+        return [i.message for i in validate(load_project(config)) if "fct_scan" in i.message and i.rule == "data-relationship"]
+
+    publish(tmp_path, scans(None))
+    [found] = said()
+    assert "whose rows are Shipping units" in found
+    thing = {"column": "shipment_number", "is": f"{ACMEO}Shipment"}
+    schema = json.loads(data.SCHEMA.read_text(encoding="utf-8"))
+    assert conforms(scans(thing), schema, schema) == []
+    publish(tmp_path, scans(thing))
+    assert said() == []
+    [_, join] = data.joins(scans(thing))
+    assert join["from"] == f"{ACMEO}Shipment" and join["by"] == "shipment_number"
+    publish(tmp_path, scans({"column": "carrier_number", "is": f"{ACMEO}Carrier"}))
+    [found] = said()
+    assert "where each carrier_number is a Carrier, joined to" in found
+    table = text(built(project, tmp_path, change=lambda _: scans(thing)) / "data/logistics-mart/mart.fct_scan.html")
+    assert "of the Shipment with this shipment_number joins mart.dim_party" in table
+
+
 def test_names_leave_out_the_descriptions_and_impact_only_shows_nothing(project, tmp_path):
     from termloom.publishing.data_site import sources
 
