@@ -8,7 +8,7 @@
 import { Vocabulary } from "../src/termloom/editor/model.js";
 import { Ontology } from "../src/termloom/editor/ontology.js";
 import { facetRows, facetCounts, filterRows } from "../src/termloom/editor/facets.js";
-import { entity, entityJson, pageHtml, summaryHtml } from "../src/termloom/editor/page.js";
+import { entity, entityJson, pageHtml, readyToTry, summaryHtml } from "../src/termloom/editor/page.js";
 import { definitionHelp } from "../src/termloom/editor/define.js";
 import { similarNames } from "../src/termloom/editor/duplicates.js";
 import { readPattern, fillPattern } from "../src/termloom/editor/patterns.js";
@@ -107,11 +107,12 @@ export function measure([terms, classes, properties]) {
     try { summaryHtml(entity(V, O, ONS + "C42"), ctx); } finally { V.setFile(path, saved); }
   });
   // The page and the file beside a term's form, while typing (formview.js refreshLive): what saving would write, put in
-  // the model, the whole page drawn, everything as it was. As in the editor, the assistant ran before.
+  // the model, the whole page drawn, everything as it was.
   const saved42 = { path: tpath, triples: V.files.get(tpath).triples, prefixes: V.files.get(tpath).prefixes };
   const live = V.toForm(SETTINGS.baseIri + "t42", saved42.triples, "m");
   out.livePage = ms((i) => {
     live.labels.en = `term forty-two ${i}`;
+    readyToTry(V, O);
     V.asIf(V.saveChanges(live, { id: "t42", file: saved42 }), () => pageHtml(entity(V, O, SETTINGS.baseIri + "t42"), ctx));
   });
   out.assist = ms((i) => definitionHelp(V, O, { key: SETTINGS.baseIri + "t42", kind: "term", label: "term 42",

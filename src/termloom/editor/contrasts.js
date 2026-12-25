@@ -54,25 +54,47 @@ export function textMentions(V, O, text, { lang = V.s.defaultLanguage, self = ""
 }
 
 /** What every term's scope note and usage rules name: `out` (by the term whose text it is) and `into` (by the
- * term named), each [{iri, field, lang, contrast}]: the other term, and where the text is. Kept with `V`. */
+ * term named), each [{iri, field, lang, contrast}]: the other term, and where the text is. Kept with `V`. While a form
+ * tries its changes (Vocabulary.asIf), only the texts of the terms it is about are read again. */
 export function contrastIndex(V, O, textsOf) {
   const memo = (V._contrasts ||= { version: -1 });
-  if (memo.version === V.version && memo.index) return memo.index;
-  const out = new Map(), into = new Map();
-  for (const t of V.terms.values()) {
-    const seen = new Set();
-    for (const { field, lang, text } of textsOf(t.iri)) {
-      for (const m of textMentions(V, O, text, { lang: lang || V.s.defaultLanguage, self: t.iri })) {
-        const k = `${m.iri} ${field} ${lang} ${m.contrast}`;
-        if (seen.has(k)) continue;
-        seen.add(k);
-        (out.get(t.iri) || out.set(t.iri, []).get(t.iri)).push({ iri: m.iri, field, lang, contrast: m.contrast });
-        (into.get(m.iri) || into.set(m.iri, []).get(m.iri)).push({ iri: t.iri, field, lang, contrast: m.contrast });
-      }
+  if (memo.version === V.version) return memo.index;
+  if (memo.tried?.version === V.version) return memo.tried.index;
+  if (V.tried && memo.version === V.trying) {
+    memo.tried = { version: V.version, index: withTried(V, O, textsOf, memo.index) };
+    return memo.tried.index;
+  }
+  const index = { out: new Map(), into: new Map() };
+  for (const iri of V.terms.keys()) read(V, O, textsOf, index, iri);
+  Object.assign(memo, { version: V.version, index, tried: null });
+  return index;
+}
+
+/** Put what the texts of term `iri` name in `index`. */
+function read(V, O, textsOf, { out, into }, iri) {
+  const seen = new Set();
+  for (const { field, lang, text } of textsOf(iri)) {
+    for (const m of textMentions(V, O, text, { lang: lang || V.s.defaultLanguage, self: iri })) {
+      const k = `${m.iri} ${field} ${lang} ${m.contrast}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      (out.get(iri) || out.set(iri, []).get(iri)).push({ iri: m.iri, field, lang, contrast: m.contrast });
+      (into.get(m.iri) || into.set(m.iri, []).get(m.iri)).push({ iri, field, lang, contrast: m.contrast });
     }
   }
-  memo.version = V.version;
-  return (memo.index = { out, into });
+}
+
+/** `index` with the texts of the terms in `V.tried` as they are now. The lists of `index` itself stay as they are. */
+function withTried(V, O, textsOf, index) {
+  const out = new Map(index.out), into = new Map(index.into);
+  for (const iri of V.tried) {
+    for (const m of index.out.get(iri) || []) into.set(m.iri, into.get(m.iri).filter((x) => x.iri !== iri));
+    out.delete(iri);
+  }
+  const mine = { out, into: new Map() };
+  for (const iri of V.tried) if (V.terms.has(iri)) read(V, O, textsOf, mine, iri);
+  for (const [iri, list] of mine.into) into.set(iri, [...(into.get(iri) || []), ...list]);
+  return { out, into };
 }
 
 /** The terms `key` is not to be confused with, from both sides: [{key, from: [{iri, field}]}], where `from`

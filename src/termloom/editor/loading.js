@@ -12,6 +12,7 @@ const PARTS = {
   board: () => import("./boardview.js"),
   mapping: () => import("./mappingview.js"),
   ontology: () => import("./ontologyview.js"),
+  quickadd: () => import("./quickaddview.js"), // opened by nav.js addTerm
   review: () => import("./reviewroomview.js"),
   rules: () => import("./termrulesview.js"),
   settings: () => import("./settingsview.js"),

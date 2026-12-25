@@ -158,7 +158,8 @@ export class Vocabulary {
 
   /** What `draw()` returns with the files as `changes` ([{ path, text }], a text of null: no file) would make them.
    * Then everything is as it was, and what was computed from all files still counts: a form does this at every pause
-   * in the typing. While it runs, `trying` is the version it started from (mentions.js: the others' names are the same). */
+   * in the typing. While it runs, `trying` is the version it started from (mentions.js: the others' names are the same),
+   * and `tried` what these files are about (contrasts.js: the others' texts are the same). */
   asIf(changes, draw) {
     const { version } = this;
     const before = changes.map(({ path }) => ({ path, text: this.files.get(path)?.text ?? null, at: this.order.get(path) }));
@@ -167,8 +168,12 @@ export class Vocabulary {
     const { systemsAt, systems: hadSystems, rulesAt, rulesMemo } = this;
     let same = systemsAt === version && !systems();
     this.trying = version;
+    this.tried = new Set();
+    const about = () => { for (const { path } of changes) for (const [s] of this.files.get(path)?.triples || []) if (s.t === "iri") this.tried.add(s.v); };
+    about();
     try {
       for (const { path, text } of changes) this.setFile(path, text);
+      about();
       same &&= !systems();
       if (same) this.systemsAt = this.version;
       if (rulesAt === version && !changes.some(({ path }) => this.isShapeFile(path))) this.rulesAt = this.version;
@@ -178,7 +183,7 @@ export class Vocabulary {
         if (at !== undefined) this.order.set(path, at); // a file that went and came back is where it was
         this.setFile(path, text);
       }
-      Object.assign(this, { version, trying: null, systemsAt, systems: hadSystems, rulesAt, rulesMemo });
+      Object.assign(this, { version, trying: null, tried: null, systemsAt, systems: hadSystems, rulesAt, rulesMemo });
     }
   }
 

@@ -99,6 +99,31 @@ def test_what_was_deleted_stays_deleted_and_what_is_new_is_added(tmp_path, capsy
     assert (root / SUGGEST).read_text() == templates()[SUGGEST] and "Added, new in termloom:" in out
 
 
+def test_a_file_that_came_in_a_fix_release_is_added_unless_it_was_deleted(tmp_path, capsys, monkeypatch):
+    """0.14.3 brought the Data workflow: a project that installs ~=0.14.0 may be from before it."""
+    history = tmp_path / "history.json"
+    history.write_text(json.dumps({**HISTORY, SUGGEST: {"since": "0.12.1", "older": []}}))
+    monkeypatch.setattr(upgrade, "HISTORY", history)
+    text = templates()[SUGGEST]
+    for name, had in (("never", False), ("deleted", True)):
+        root = tmp_path / name
+        init_project(root, **ABOUT, tool_spec="termloom~=0.12.0")
+        if not had:
+            (root / SUGGEST).unlink()
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        commit(root)
+        if had:
+            (root / SUGGEST).unlink()
+            commit(root)
+        assert run(root, "--yes") == 0
+        out = capsys.readouterr().out
+        assert (root / SUGGEST).exists() is not had
+        if had:
+            assert "Not in your project, so left out:\n  " + SUGGEST in out
+        else:
+            assert (root / SUGGEST).read_text() == text and "Added, new in termloom:" in out
+
+
 @pytest.mark.parametrize("before, after", [
     ("termloom==0.9.1", "termloom==0.12.1"), ("termloom==0.9.*", "termloom==0.12.*"), ("termloom~=0.12.0", "termloom~=0.12.0"),
     ("termloom~=0.9", "termloom~=0.9"), ("termloom @ git+https://example.org/x", "termloom @ git+https://example.org/x"), ("my-termloom-x==0.1.0", "my-termloom-x==0.1.0")])

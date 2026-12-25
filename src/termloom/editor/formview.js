@@ -12,7 +12,7 @@ import { drawStatusMark, markChanges, panelBelow, previewTab, showFile, showingC
 import { mentionsIn } from "./mentions.js";
 import { go, pageCtx, pageHash } from "./nav.js";
 import { CHARACTERISTICS } from "./ontology.js";
-import { entity, pageHtml, summaryHtml, usedByHtml } from "./page.js";
+import { entity, pageHtml, readyToTry, summaryHtml, usedByHtml } from "./page.js";
 import { plural } from "./parts.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
 import { savedNote, saveStatus } from "./saving.js";
@@ -131,6 +131,7 @@ function refreshLive() {
   let changes = null, wrong = file.error;
   try { if (!wrong) changes = formChanges(); } catch (e) { wrong = e.message; }
   const empty = form.isNew && ![...Object.values(form.labels), ...Object.values(form.definitions)].some((x) => x.trim());
+  if (changes && !empty) readyToTry(V, O);
   const drawn = changes && !empty ? V.asIf([changes.own, ...changes.others], () => {
     const d = entity(V, O, formKey(), { provenance });
     return d && { summary: summaryHtml(d, pageCtx(), { all: true }), page: tab === "page" ? pageHtml(d, { ...pageCtx(), history: null, file: changes.own.path, source: "" }) : "" };

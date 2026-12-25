@@ -3,13 +3,24 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Fixed
+
+- **`termloom upgrade` adds what a fix release brought.** The weekly **Data** workflow came in 0.14.3, but `upgrade` left
+  it out of a project that installs `termloom~=0.14.0`, and said "Not in your project". It now asks Git: a file that was
+  never there is added, and one that somebody deleted stays away.
+- **Typing in a term's form is faster in a big vocabulary.** The page beside the form is drawn again at each pause in the
+  typing. Each time, termloom read the scope notes and usage rules of every term. Now it reads only those of the term in
+  the form. With 20,000 terms that takes about 1 ms instead of 35.
+
 ## 0.14.3 (2026-12-25)
 
 termloom keeps a copy of the file in which a data mart says which terms it uses. That copy can get old, and then nothing
 warns you when you retire a term that a newer table uses. Now termloom tells you when to pull a new one.
 
-Upgrading from 0.14: a project whose workflows say `termloom~=0.14.0` gets this version by itself. Run `termloom upgrade`
-once to add the weekly check. From 0.13 or earlier, see
+Upgrading from 0.14: a project whose workflows say `termloom~=0.14.0` gets this version by itself. To add the weekly
+check, run `termloom upgrade` of 0.14.4: in this version it leaves the check out. From 0.13 or earlier, see
 [0.14.0](https://mluttikh.github.io/termloom/changelog/#0140-2026-12-24).
 
 ### Added
@@ -17,7 +28,7 @@ once to add the weekly check. From 0.13 or earlier, see
 - **termloom says when it is behind on the data.** `termloom data pull --check` compares each pinned manifest with the
   one that is public now, and says what is new. It changes nothing. The new **Data** workflow does this every Monday,
   and `termloom doctor` does it too. Before, somebody could retire a term that a newer table uses, without a warning.
-  `termloom upgrade` adds the workflow to a project you already have.
+  `termloom upgrade` adds the workflow to a project you already have, since 0.14.4.
   See [When the pinned file is old](guides/engineers/data.md#when-the-pinned-file-is-old).
 
 ## 0.14.2 (2026-12-25)

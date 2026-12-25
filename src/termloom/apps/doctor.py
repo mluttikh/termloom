@@ -220,9 +220,12 @@ class Doctor:
         elif behind:
             self.add("Settings", WARN, f"You use termloom {upgrade.__version__} here, but the workflows on GitHub install "
                      f"termloom {', '.join(behind)}: the website and its editor stay as they were in that version.", fix)
-        elif old := [c.name for c in plan.changes if c.kind != "version"]:
+        elif old := [c.name for c in plan.changes if c.kind not in ("version", "added")]:
             self.add("Settings", INFO, f"{len(old)} file{'s' if len(old) > 1 else ''} that termloom made {'are' if len(old) > 1 else 'is'} "
                      f"from an older version: {', '.join(old)}.", "Run 'termloom upgrade': it shows what is new, and asks first.")
+        elif new := [c.name for c in plan.changes if c.kind == "added"]:
+            self.add("Settings", INFO, f"termloom {upgrade.__version__} has {len(new)} file{'s' if len(new) > 1 else ''} that this project "
+                     f"doesn't have yet: {', '.join(new)}.", "Run 'termloom upgrade': it shows what is new, and asks first.")
 
     def check_data(self):
         """A term is only known to be in use when the manifest that says so is pulled."""

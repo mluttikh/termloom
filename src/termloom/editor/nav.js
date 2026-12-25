@@ -13,7 +13,7 @@ export const route = () => draw.page();
 export const renderTree = () => draw.tree();
 /** Open Your changes. */
 export const showChanges = () => draw.changes();
-/** Open the panel that adds a term (quickaddview.js), from a picker, which that panel uses itself. */
+/** Open the panel that adds a term (quickaddview.js). */
 export const addTerm = (options) => draw.addTerm(options);
 
 /** Whether this person may change the vocabulary. If not, it shows how they could: without a sign-in, the sign-in

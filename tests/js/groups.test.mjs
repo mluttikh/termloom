@@ -8,7 +8,7 @@ import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { Graph } from "../../src/termloom/editor/store.js";
 import { parse } from "../../src/termloom/editor/turtle.js";
 import { groupIndex, groupsOf, groupLoops, describeGroup, membersInOrder, isGroup } from "../../src/termloom/editor/groups.js";
-import { entity, pageHtml, entityJson, entityText } from "../../src/termloom/editor/page.js";
+import { entity, pageHtml, entityJson, entityText, readyToTry, termTexts } from "../../src/termloom/editor/page.js";
 import { checkProject } from "../../src/termloom/editor/checks.js";
 import { SETTINGS as BASE_SETTINGS } from "./fixtures/synthetic.mjs";
 
@@ -288,4 +288,39 @@ test("the page beside a form: a new code system, a new term, a term that moves",
   assert.equal(V.asIf([{ path: "vocab/m/pallet.ttl", text: null }], () => V.terms.has(T + "pallet")), false);
   assert.equal(V.order.get("vocab/m/pallet.ttl"), at);
   assert.equal(V.terms.get(T + "pallet").path, "vocab/m/pallet.ttl");
+});
+
+test("the page beside a form: only the texts of the terms it is about are read again, with the same result", () => {
+  const note = (text) => ` ; skos:scopeNote "${text}"@en`;
+  const files = { ...FILES,
+    "vocab/m/pallet.ttl": term("pallet", "Pallet", note("Not a container.")),
+    "vocab/m/container.ttl": term("container", "Container", note("Not a pallet.")),
+    "vocab/m/picking.ttl": term("picking", "Picking", note("Not receiving. Uses a pallet.")) };
+  const plain = ({ out, into }) => [out, into].map((m) => [...m].filter(([, xs]) => xs.length)
+    .map(([k, xs]) => [k, xs.map((x) => JSON.stringify(x)).sort()]).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  const { V, O } = setup(files);
+  readyToTry(V, O);
+  const kept = termTexts(V, O), was = JSON.stringify(plain(kept));
+  const tries = [
+    [{ path: "vocab/m/pallet.ttl", text: term("pallet", "Pallet", note("Not a euro pallet, unlike picking.")) }], // another text
+    [{ path: "vocab/m/pallet.ttl", text: term("pallet", "Pallet") }], // no text any more
+    [{ path: "vocab/m/pallet.ttl", text: null }, { path: "vocab/m/receiving.ttl", text: term("receiving", "Receiving", note("Not picking.")) }],
+    [{ path: "vocab/m/crate.ttl", text: term("crate", "Crate", note("Not a pallet.")) }], // a new term
+  ];
+  for (const changes of tries) {
+    const quick = V.asIf(changes, () => plain(termTexts(V, O)));
+    const all = V.asIf(changes, () => { // from the start, with the names as they were, as the quick way has them
+      const mine = V._contrasts;
+      V._contrasts = null;
+      try { return plain(termTexts(V, O)); } finally { V._contrasts = mine; }
+    });
+    // `tried` is what makes it quick; without a kept index every text is read.
+    assert.deepEqual(quick, all);
+    assert.notEqual(JSON.stringify(quick), was);
+    assert.equal(termTexts(V, O), kept, "kept after the try");
+    assert.equal(JSON.stringify(plain(kept)), was, "and not changed by it");
+  }
+  // Saved: read again.
+  V.setFile("vocab/m/pallet.ttl", term("pallet", "Pallet"));
+  assert.notEqual(termTexts(V, O), kept);
 });

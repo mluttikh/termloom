@@ -7,10 +7,9 @@ import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
 import { openTab } from "./inspectorview.js";
 import { newModuleDialog } from "./moduleview.js";
-import { facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl } from "./nav.js";
+import { addTerm, facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl } from "./nav.js";
 import { closeButton, dialog } from "./parts.js";
 import { compact, essentials, recentlyOpened, recentName, setDensity, setView, whatsHidden } from "./prefs.js";
-import { quickAdd } from "./quickaddview.js";
 import { saveOpen } from "./saving.js";
 import { downloadSheet } from "./sheetview.js";
 import { openSidebar } from "./sidebar.js";
@@ -65,7 +64,7 @@ function actions() {
   if (term) { // in its form, or read: then the form opens first (as More actions does)
     const inIt = form ? (run) => run : (run) => inForm(term.iri, run);
     if (form) add("Show the file of this term, in Turtle", () => openTab("file"), "", true, { also: "source rdf ttl code technical", rare: true });
-    add("Add a narrower term", () => quickAdd({ module: term.module, broader: [term.iri] }), "", canWrite, { also: "child sub-term below under" });
+    add("Add a narrower term", () => addTerm({ module: term.module, broader: [term.iri] }), "", canWrite, { also: "child sub-term below under" });
     add("Merge this term into another…", inIt(askMerge), "", canWrite, { also: "duplicate combine same", rare: true });
     add("Deprecate this term…", inIt(askDeprecate), "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(term.iri)?.status), { also: "retire obsolete outdated replace replaced", rare: true });
     add("Move this term with its narrower terms…", inIt(askMoveBranch), "", canWrite && S.modules.length > 1, { also: "branch relocate another module", rare: true });
@@ -82,7 +81,7 @@ function actions() {
   if (item) add(`Show the file of this ${what(item.kind)}, in Turtle`, () => openTab("file"), "", true, { also: "source rdf ttl code technical", rare: true });
   if (form || item) add("Show the page beside the form", () => openTab("page"), "", true, { also: "preview website look live", rare: true });
   const title = moduleTitle(module);
-  add(`New term in ${title}`, () => quickAdd({ module }), "N", canWrite, { also: "add create concept" });
+  add(`New term in ${title}`, () => addTerm({ module }), "N", canWrite, { also: "add create concept" });
   add(`New term in ${title}, with every field`, () => go(`new=${module}`), "", canWrite, { also: "add create concept full form", rare: true });
   add(`New group of terms in ${title}`, () => go(`newgroup=${module}`), "", canWrite, { also: "add create collection skos:Collection list", rare: true });
   for (const [, { pattern: pt }] of patterns) if (pt) add(`New from a pattern: ${pt.title}`, () => go(`pattern=${encodeURIComponent(pt.id)}&in=${module}`), "", canWrite, { also: "add create template", rare: true });
@@ -170,7 +169,7 @@ export function shortcut(e) {
   if (mod || e.altKey || typing(document.activeElement) || document.querySelector("dialog[open]")) return;
   if (e.key === "/") { e.preventDefault(); openPalette(); } // as on the website: / finds
   else if (e.key === "?") { e.preventDefault(); showShortcuts(); }
-  else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); quickAdd({ module }); }
+  else if (e.key === "n" && canWrite && side === "terms") { e.preventDefault(); addTerm({ module }); }
   else if (e.key === "e" && !editor && $(".ed-page-bar .ed-btn.primary")) { e.preventDefault(); $(".ed-page-bar .ed-btn.primary").click(); }
   else if ((e.key === "j" || e.key === "k") && $(".ed-inbox")) {
     const links = [...document.querySelectorAll(".ed-inbox details[open] .ed-inbox-open")];
