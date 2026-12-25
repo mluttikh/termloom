@@ -25,16 +25,17 @@ function explained() {
  * its formal name (words.js), and where the documentation explains it in full. */
 export function addWords(formEl, kind = "") {
   const heads = new Map([...formEl.querySelectorAll(":scope > .ed-section > h2, :scope > .ed-section > summary > h2")].map((x) => [x.firstChild?.textContent, x]));
-  for (const { name, field, section, kind: own, only, formal, say } of WORDS) {
+  for (const { name, field, section, kind: own, only, mark, formal, say } of WORDS) {
     if (only && only !== kind) continue;
-    const box = field && formEl.querySelector(`[data-field="${field}"]`);
-    const head = box ? box.querySelector(":scope > span") : section ? heads.get(section) : own && own === kind ? formEl.querySelector(":scope > .ed-kind") : null;
+    const box = field?.split(", ").map((x) => formEl.querySelector(`[data-field="${x}"]`)).find(Boolean);
+    const head = box ? box.querySelector(":scope > span, :scope > legend") : section ? heads.get(section) : mark ? formEl.querySelector(`[data-mark="${mark}"]`)
+      : own && own === kind ? formEl.querySelector(":scope > .ed-kind") : null;
     if (!head) continue;
     const kept = explained();
     const words = h("div", { class: "explained", id: `explained-${WORDS.findIndex((x) => x.name === name)}`, hidden: !kept.has(name) },
       h("p", {}, say),
-      h("p", {}, "Formal name: ", h("code", {}, formal), " · ",
-        h("a", { href: `${DOCS}concepts/building-blocks/#${name.toLowerCase().replaceAll(" ", "-")}`, target: "_blank", rel: "noopener" }, "Read more")));
+      h("p", {}, formal.includes(", ") ? "Formal names: " : "Formal name: ", formal.split(", ").flatMap((x, i) => [i ? ", " : "", h("code", {}, x)]), " · ",
+        h("a", { href: `${DOCS}concepts/building-blocks/#${name.toLowerCase().replaceAll(",", "").replaceAll(" ", "-")}`, target: "_blank", rel: "noopener" }, "Read more")));
     const button = h("button", { class: "explain", type: "button", title: "Explain (F1)", "aria-label": `Explain ${name}`, "aria-controls": words.id, "aria-expanded": String(!words.hidden), onclick: (e) => {
       e.preventDefault(); // beside the name of a field, or in the line that folds a section
       const now = explained();

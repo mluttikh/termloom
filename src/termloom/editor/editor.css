@@ -104,8 +104,14 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-lang { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .ed-lang:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
 .ed-lang h3 { font-size: var(--text-base); margin: 0 0 8px; color: var(--muted); }
-.ed-link-row { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; margin-bottom: 8px; }
+.ed-link-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; margin-bottom: 8px; }
 .ed-code-row { display: grid; grid-template-columns: 140px minmax(160px, 220px) 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+@media (max-width: 600px) { /* each field its own line, and Remove beside the first */
+  .ed-link-row, .ed-code-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ed-link-row > *, .ed-code-row > * { grid-column: 1 / -1; }
+  .ed-link-row > :first-child, .ed-code-row > :first-child { grid-row: 1; grid-column: 1; }
+  .ed-link-row > button, .ed-code-row > button { grid-row: 1; grid-column: 2; }
+}
 .ed-problems { list-style: none; padding: 0; margin: 0 0 14px; }
 .ed-effects { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 14px; }
 .ed-effects h2 { font-size: var(--text-md); margin: 0 0 6px; }

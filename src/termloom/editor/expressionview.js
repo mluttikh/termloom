@@ -1,7 +1,7 @@
 // The class-expression builder: a rule or full definition in words or as text (expressions.js), and the checks on
 // data (shapes.js) and inherited rules beside it.
 
-import { ExpressionError, expressionWords, facetDatatype } from "./expressions.js";
+import { ExpressionError, expressionWords, facetDatatype, onlyAlone } from "./expressions.js";
 import { markDirty } from "./formview.js";
 import { SEVERITIES } from "./shapes.js";
 import { editor, O, S, SHP } from "./state.js";
@@ -31,7 +31,8 @@ export function expressionBox(holder, key, { ro = false, remove = null, field = 
   const body = h("div", { class: "ed-expr-body" });
   const words = h("p", { class: "ed-expr-words muted small", "aria-live": "polite" });
   const toggle = h("button", { class: "ed-btn link", type: "button", "aria-pressed": "false", title: "Write it in Manchester syntax, as in Protégé" });
-  const say = () => { words.textContent = `Means: ${expressionWords(holder[key], (v) => (v === NS.owl + "Thing" ? "thing" : O.name(v)))}.`; };
+  const say = () => { words.textContent = `Means: ${expressionWords(holder[key], (v) => (v === NS.owl + "Thing" ? "thing" : O.name(v)))}.${
+    onlyAlone(holder[key], Array.isArray(holder) ? holder : [holder[key]]) ? " That is also true of one that has none." : ""}`; };
   const changed = () => { say(); markDirty(); };
   const redraw = () => { draw(); changed(); };
   function draw() {

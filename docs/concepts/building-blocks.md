@@ -53,6 +53,38 @@ and data needs to know, make classes for both and use [Subclass of](#subclass-of
 
     A parent category in a table of categories. Such a parent often means *is a*; a broader term doesn't promise that.
 
+### Related term
+
+Another term that a reader may want to see too, in another branch of the tree. The link works both ways, and doesn't say how the two are connected.
+
+*Container* is related to *Sea transport*. Somebody who looks up the one often needs the other, but neither is a kind of the other. You
+write the link at one of the two, and it shows at both.
+
+**Use it** to lead a reader further, and sparingly: three good ones help, and twenty are a list that nobody reads. For two terms in one
+branch, such as *Parcel* and *Shipping unit*, there is already the [broader term](#broader-term).
+
+**The mistake to watch for** is to put a fact in it that data needs. *Shipment* is related to *Carrier*, but that doesn't say that a carrier
+transports a shipment, or how many carriers there are. Say that in the ontology, with a property such as *has carrier*.
+
+**How to do it:** [Add a term](../guides/stewards/editor.md#add-a-term). An empty field is under *+ Add field*.
+
+!!! abstract "Formal definition: `skos:related`"
+
+    ```turtle
+    acme:container skos:related acme:sea-transport .
+    ```
+
+    - It is *symmetric*: from A related to B follows B related to A.
+    - It is not *transitive*: from A related to B, and B related to C, nothing follows about A and C.
+    - Two terms can't be related when one is above the other in the tree, directly or through others (`skos:broaderTransitive`). termloom
+      [warns about it](../reference/validation-rules.md#related-and-broader).
+
+    The standard: [SKOS, semantic relations](https://www.w3.org/TR/skos-reference/#semantic-relations).
+
+??? note "Compared with a database"
+
+    A *see also* between two articles, and not a foreign key: it has no name, no direction and no number.
+
 ### Codes
 
 What systems and data store for this term. Each code belongs to a code system, so two systems can use the same code for different things.
@@ -82,6 +114,44 @@ meaning, and nobody notices. Deprecate the old term, let it keep its code, and c
 ??? note "Compared with a database"
 
     The values of an enum or a code table, together with the name and the definition that such a table often lacks.
+
+### Links to other vocabularies
+
+The same meaning elsewhere, or nearly the same. Same as carries over from one vocabulary to the next. When in doubt, choose Close match.
+
+A customs office has a vocabulary too, with a concept *Road*. Link our *Road transport* to it, and data that was described with either of the
+two can be read together. The question is how much the link promises:
+
+| On the form | It says | Choose it when |
+| --- | --- | --- |
+| Same as | They mean the same. You can use one for the other everywhere. | You compared both definitions, and also what each leaves out |
+| Close match | They are near enough for some uses. | They mostly cover the same things |
+| Broader match, Narrower match | The other one is more general, or more specific. | One clearly contains the other |
+| Related match | It is worth a look, like a [related term](#related-term). | Nothing stronger is true |
+
+**The mistake to watch for** is *Same as* because the names are the same. It carries over: our *Parcel* is the same as *Package* of a carrier, and their
+*Package* is the same as *Postal item* of the post office, which includes letters. From then on a letter is a parcel for us as well. Nobody
+wrote that down, and no single link looks wrong. A close match stops after one step.
+
+**How to do it:** [Link terms to other vocabularies](../guides/stewards/editor.md#link-terms-to-other-vocabularies).
+
+!!! abstract "Formal definition: `skos:exactMatch`, `skos:closeMatch`"
+
+    ```turtle
+    acme:road-transport skos:exactMatch <https://customs.example.org/modes/road> .
+    ```
+
+    - `skos:exactMatch` is *symmetric* and *transitive*, and every exact match is also a close match.
+    - `skos:closeMatch` is symmetric, and on purpose not transitive.
+    - An exact match can't also be a broader, narrower or related match. termloom reports that as
+      [an error](../reference/validation-rules.md#mapping-clash).
+    - None of them says that the two are one thing, as `owl:sameAs` does. They stay two concepts, each with its own names and definition.
+
+    The standard: [SKOS, mapping properties](https://www.w3.org/TR/skos-reference/#mapping).
+
+??? note "Compared with a database"
+
+    A translation table between the codes of two systems. Such a table seldom says whether a pair is exact or only near enough; here you do.
 
 ## Classes
 
@@ -284,8 +354,7 @@ come. Add the check too, and try it on a file:
 termloom validate --data examples/shipments.ttl
 ```
 
-**Watch out for *only*.** *Has shipper: only Shipper* says that whatever is the shipper is a *Shipper*. It is also true of a
-shipment that has none. If there must be one, choose *at least one* or *exactly*.
+**Watch out for *only*.** It is also true of a member that has none: see [At least one and only](#at-least-one-and-only).
 
 **How to do it:** [Add rules](../guides/engineers/ontology.md#add-rules), and [checks on data](../guides/engineers/shacl.md#checks-on-data-for-a-class).
 
@@ -321,6 +390,112 @@ shipment that has none. If there must be one, choose *at least one* or *exactly*
 ??? note "Compared with a database"
 
     A column that can't be empty, or a foreign key that must be filled. Those refuse the row. A rule refuses nothing; a check on data comes closest to them.
+
+### At least one and only
+
+At least one says that there is one. Only says what kind they are, if there are any: it is also true of something that has none.
+
+Take pallets, and the property *carries*. Whether each rule is true of a pallet depends on what is on it:
+
+| On the pallet | carries: at least one Parcel | carries: only Parcel |
+| --- | --- | --- |
+| Three parcels | True | True |
+| Two parcels and a drum | True | **Not true** |
+| A drum | Not true | Not true |
+| Nothing | Not true | **True** |
+
+The last line surprises nearly everybody. *Only Parcel* forbids everything that isn't a parcel, and an empty pallet has nothing that
+is forbidden.
+
+**Use *at least one*** to say that something is there, and ***only*** to say that nothing else may be there. If you mean both, make two rules. That
+is common: *carries: at least one Parcel* and *carries: only Parcel*.
+
+**The mistake to watch for** is *only* by itself. Define *Parcel pallet* as "a pallet that carries only parcels", and every empty pallet is one. The
+editor says it below the rule: *That is also true of one that has none.*
+
+**From your data, a reasoner seldom concludes an *only*.** You wrote down three parcels, but perhaps there is something else on the
+pallet that nobody wrote down. An *at least one* does follow, from the first parcel.
+
+**How to do it:** [Add rules](../guides/engineers/ontology.md#add-rules).
+
+!!! abstract "Formal definition: `owl:someValuesFrom`, `owl:allValuesFrom`"
+
+    ```turtle
+    acmeo:ParcelPallet rdfs:subClassOf
+        [ a owl:Restriction ; owl:onProperty acmeo:carries ; owl:someValuesFrom acmeo:Parcel ] ,
+        [ a owl:Restriction ; owl:onProperty acmeo:carries ; owl:allValuesFrom acmeo:Parcel ] .
+    ```
+
+    | | In logic | Of a thing *x* |
+    | --- | --- | --- |
+    | at least one | ∃carries.Parcel | There is a *y* with carries(*x*, *y*) and Parcel(*y*). |
+    | only | ∀carries.Parcel | For every *y*: if carries(*x*, *y*) then Parcel(*y*). |
+
+    - They are called the *existential* and the *universal* restriction. Without any *y*, the second is *vacuously true*.
+    - The two rules together are known as a *closure*.
+    - In Manchester syntax, as in Protégé: `carries some Parcel` and `carries only Parcel`.
+
+    The standard: [OWL 2, existential](https://www.w3.org/TR/owl2-syntax/#Existential_Quantification) and [universal quantification](https://www.w3.org/TR/owl2-syntax/#Universal_Quantification).
+
+??? note "Compared with a database"
+
+    *At least one* is `EXISTS`. *Only* is `NOT EXISTS` with something else, and that too is true of an order without lines. A foreign key is an *only*: it says where a value must come from, and an
+    empty one passes.
+
+### All of, any of, not
+
+All of: each part is true. Any of: one is enough, and more is fine. Not: it surely isn't so; that nobody wrote it down is not enough.
+
+With these you combine classes and rules into a new one, under *Combine…* in a rule or a [full definition](#full-definition):
+
+| In words | Which things |
+| --- | --- |
+| Pallet **and** carries: at least one Parcel | It is a pallet, and there is a parcel on it |
+| Pallet **or** Container | A pallet, or a container, or both if something can be both |
+| **not** Pallet | Everything that surely isn't a pallet, so also trucks and companies |
+
+**Use *not* with a class beside it**: "a shipping unit and not a pallet". By itself it holds for nearly everything there is.
+
+**The mistake to watch for** is the *and* of everyday speech. "This truck takes pallets and containers" means that it takes any of the
+two. *All of: Pallet, Container* means something that is a pallet and a container at once, and there is no such thing. Ask of one single thing: must it be
+both? If not, choose *any of*.
+
+**Watch out for *not* before a group.** *Not (fragile and urgent)* leaves out only what is both. A shipment that is just fragile still fits. To
+leave out both kinds, write *not (fragile or urgent)*. In the same way, these two differ:
+
+| Rule | A pallet with a parcel and a drum | An empty pallet |
+| --- | --- | --- |
+| **not** (carries: at least one Parcel) | Not true: there is a parcel | True |
+| carries: at least one (**not** Parcel) | True: the drum | Not true |
+
+**Missing is not *not*.** ACME-1002 has no carrier in the data. A reasoner doesn't conclude that it is a shipment without a carrier, because
+there may be one that nobody wrote down. To find those shipments, use a [check on data](../guides/engineers/shacl.md#checks-on-data-for-a-class).
+
+**How to do it:** [Rules and full definitions](../guides/stewards/editor.md#rules-and-full-definitions).
+
+!!! abstract "Formal definition: `owl:intersectionOf`, `owl:unionOf`, `owl:complementOf`"
+
+    ```turtle
+    [] a owl:Class ;
+        owl:intersectionOf ( acmeo:ShippingUnit [ a owl:Class ; owl:complementOf acmeo:Pallet ] ) .
+    ```
+
+    | On the form | In logic | As sets |
+    | --- | --- | --- |
+    | all of | C ⊓ D | The members of both |
+    | any of | C ⊔ D | The members of one or the other, or of both |
+    | not | ¬C | Everything that isn't a member |
+
+    - ¬(C ⊓ D) ≡ ¬C ⊔ ¬D, and ¬(C ⊔ D) ≡ ¬C ⊓ ¬D (*De Morgan's laws*).
+    - ¬∃P.C ≡ ∀P.¬C: *not (at least one Parcel)* says the same as *only (not Parcel)*.
+    - A reasoner puts something in ¬C only when it would be a contradiction that it is in C, for example because it is in a class that is
+      [disjoint](#disjoint-with) with C.
+
+    The standard: [OWL 2, propositional connectives](https://www.w3.org/TR/owl2-syntax/#Propositional_Connectives_and_Enumeration_of_Individuals).
+
+??? note "Compared with a database"
+
+    `AND`, `OR` and `NOT` in a `WHERE`. There, what isn't stored is taken to be false, so `NOT EXISTS` finds the shipments without a carrier. Here it stays open.
 
 ### Keys
 
@@ -441,3 +616,91 @@ contradiction, because a text can't turn out to be a number.
 ??? note "Compared with a database"
 
     The table that a foreign key points to. A foreign key refuses what isn't in that table; a range concludes that it belongs there.
+
+### Functional
+
+At most one. Two things are not refused: a reasoner concludes that they are one and the same. Two different values do contradict each other.
+
+*Has carrier* is functional: a shipment has at most one carrier. On the form of a relationship you say it under *How many*, and on that of a
+value under *Characteristics*. What happens when the data does have two?
+
+| Somebody writes down | What follows |
+| --- | --- |
+| ACME-1001 has carrier Speedy Freight, and has carrier Oceanic Lines. | Speedy Freight and Oceanic Lines are one company, under two names. No error. |
+| The same, and that the two are [different](#individual). | A contradiction. |
+| ACME-1001 was shipped on 5 January, and on 6 January. | A contradiction: two dates can't be one date. |
+
+**Use it** when a second one can never be right, for anything that has the property. If it holds for one class only, give that class a rule
+instead: *has carrier: at most 1*.
+
+**The mistake to watch for** is to use it to find double entries. The first line of the table gives no error, and from then on everything that is known of
+the one carrier also holds for the other. Add a check on data with *at most one*; that does report ACME-1001.
+
+**The other side** is *inverse functional*: no two things have it to the same thing. Two shipments with the same one are then one
+shipment. For a value, such as a tracking number, use a [key](#keys).
+
+**How to do it:** [Characteristics](../guides/engineers/ontology.md#characteristics-and-properties-that-follow-from-others), and
+[checks on data](../guides/engineers/shacl.md#checks-on-data-for-a-class).
+
+!!! abstract "Formal definition: `owl:FunctionalProperty`"
+
+    ```turtle
+    acmeo:hasCarrier a owl:ObjectProperty , owl:FunctionalProperty .
+    ```
+
+    - **In logic:** ⊤ ⊑ ≤1 hasCarrier.⊤, or: for every *x*, *y* and *z*, if hasCarrier(*x*, *y*) and hasCarrier(*x*, *z*), then *y* = *z*.
+    - It is a function in the mathematical sense, and a partial one: something can have no carrier at all.
+    - Inverse functional (`owl:InverseFunctionalProperty`): if hasCarrier(*x*, *z*) and hasCarrier(*y*, *z*), then *x* = *y*.
+    - Only a relationship can be inverse functional in OWL 2 DL, the part of OWL that reasoners such as HermiT handle.
+    - A property that is transitive or follows from a chain can't be functional there either.
+
+    The standard: [OWL 2, functional object properties](https://www.w3.org/TR/owl2-syntax/#Functional_Object_Properties).
+
+??? note "Compared with a database"
+
+    A column, which holds one value for each row. There is simply no room for a second one. Here there is, and the two are taken to be the same.
+
+## Individuals
+
+### Individual
+
+One particular thing, such as the carrier Speedy Freight. If there can be several of it, such as euro pallets, it is a class.
+
+Three things that look alike when you talk about transport by road:
+
+| What | Is | It says |
+| --- | --- | --- |
+| *Road transport* | A term | What people mean by the words |
+| *Transport mode* | A class | What every transport mode has in common |
+| *Road* | An individual | That there is this one transport mode |
+
+**Use it** for things that the ontology itself has to name: the values that a list allows, or things that a rule refers to. A road shipment
+is defined with the individual *Road*. The shipments of every day are individuals too, but they belong in your data and not in the ontology.
+
+**The mistake to watch for** is an individual for what is really a kind. Make *Euro pallet* an individual of *Pallet*, and there is one euro
+pallet in the world. You can't say any more that pallet 77 is one. Ask: can I point at two of them? Then it is a class, and here a
+[subclass](#subclass-of) of *Pallet*.
+
+**Two names can be one thing.** *Speedy Freight* and *Speedy Freight Ltd* count as perhaps the same company, until you say more. *Same
+as* says that they are one, and *Different from* that they surely aren't.
+
+**How to do it:** [Add individuals](../guides/engineers/ontology.md#add-individuals).
+
+!!! abstract "Formal definition: `owl:NamedIndividual`"
+
+    ```turtle
+    acmeid:road a owl:NamedIndividual , acmeo:TransportMode .
+    ```
+
+    - **In logic:** TransportMode(road). A class stands for a set, and an individual for one element of the domain.
+    - Without a name it is an *anonymous individual*, a blank node in RDF.
+    - OWL makes no *unique name assumption*: two names can stand for one element. `owl:sameAs` says that they do, and `owl:differentFrom` that
+      they don't.
+    - OWL 2 lets one name be used for a class and an individual (*punning*), but takes them as two separate things. Nothing carries over from the
+      one to the other.
+
+    The standard: [OWL 2, named individuals](https://www.w3.org/TR/owl2-syntax/#Named_Individuals) and [class assertions](https://www.w3.org/TR/owl2-syntax/#Class_Assertions).
+
+??? note "Compared with a database"
+
+    A row. A row is in one table, and its key tells it apart from the others; an individual can be in several classes, and another name doesn't make it another thing.
