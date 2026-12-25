@@ -172,6 +172,49 @@ def test_the_command_pulls_and_lists(project, capsys):
     assert main(["-C", str(project), "data", "pull", "warehouse"]) == 1
 
 
+def test_a_check_says_what_is_newer_and_changes_nothing(project, tmp_path, capsys):
+    check = ["-C", str(project), "data", "pull", "--check"]
+    pinned = project / "data" / "logistics-mart.bindings.json"
+    assert main(check) == 1
+    assert "logistics-mart: not pulled yet, and 2.3.0 is there." in capsys.readouterr().out
+    assert not pinned.exists()
+    assert main(check[:-1]) == 0
+    capsys.readouterr()
+    assert main(check) == 0
+    assert capsys.readouterr().out == "logistics-mart: 2.3.0, up to date.\n"
+    before = pinned.read_bytes()
+
+    more = ({"name": "packaging", "type": "string", "is": f"{ACME}package-unit"},)
+    publish(tmp_path, manifest("2.4.0", extra_columns=more))
+    assert main(check) == 1
+    said = capsys.readouterr().out
+    assert "logistics-mart: 2.3.0 is pinned, and 2.4.0 is there now." in said
+    assert "  1 new column: mart.fct_shipment.packaging" in said
+    assert "Run 'termloom data pull'" in said
+    # The same version can change too, when a team forgets to give it another.
+    publish(tmp_path, manifest("2.3.0", extra_columns=more))
+    assert main(check) == 1
+    assert "2.3.0 is pinned, and it has changed since." in capsys.readouterr().out
+    assert pinned.read_bytes() == before
+
+
+def test_doctor_says_that_the_pinned_file_is_old(project, tmp_path):
+    from termloom.apps.doctor import Doctor
+
+    def said() -> list[tuple[str, str]]:
+        return [(c.status, c.message) for c in Doctor(load_config(project), None).run() if c.area == "Data"]
+
+    data.pull(load_config(project))
+    assert said() == [("ok", "logistics-mart: 2.3.0 is pinned, and there is nothing newer.")]
+    publish(tmp_path, manifest("2.4.0"))
+    assert said() == [("warn", "logistics-mart: 2.3.0 is pinned, and 2.4.0 is there now. "
+                       "The checks don't know what it uses now.")]
+    (tmp_path / "bindings.json").unlink()
+    ((status, message),) = said()
+    assert status == "warn"
+    assert "Can't see whether logistics-mart has something newer: No such file" in message
+
+
 # -- on the website -----------------------------------------------------------------------------------------
 
 

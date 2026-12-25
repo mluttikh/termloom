@@ -26,6 +26,16 @@ Asks AI for drafts and opens each as a feedback issue labelled "ai-suggestion", 
 - **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
 - **Secrets:** `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`
 
+## Data
+
+File: `data.yml`
+
+Every Monday: does a data source (data in ontology.yaml) have something newer than what is pinned here in data/? Until that is pulled, the checks don't know which terms its tables use now. If so, this fails, and says what is new. Then run 'termloom data pull' and commit the files. Without data sources it stops at once.
+
+- **Runs on:** `schedule` (37 6 * * 1), `workflow_dispatch`
+- **Permissions:** `contents: read`
+- **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
+
 ## Feedback triage
 
 File: `feedback-triage.yml`

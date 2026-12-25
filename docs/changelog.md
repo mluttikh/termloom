@@ -3,6 +3,16 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Added
+
+- **termloom says when it is behind on the data.** `termloom data pull --check` compares each pinned manifest with the
+  one that is public now, and says what is new. It changes nothing. The new **Data** workflow does this every Monday,
+  and `termloom doctor` does it too. Before, somebody could retire a term that a newer table uses, without a warning.
+  `termloom upgrade` adds the workflow to a project you already have.
+  See [When the pinned file is old](guides/engineers/data.md#when-the-pinned-file-is-old).
+
 ## 0.14.2 (2026-12-25)
 
 A term's identifier looks like an address, and now it can work as one. When the identifiers are under the website's own

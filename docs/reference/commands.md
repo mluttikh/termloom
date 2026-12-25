@@ -238,7 +238,7 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml; a dbt project's manifest.json is read as one), say what changed, and answer the terms they ask for.
 
 ```
-termloom data [--no WHY] [--reopen] {pull,list,requests,answer} [name] [term]
+termloom data [--check] [--no WHY] [--reopen] {pull,list,requests,answer} [name] [term]
 ```
 
 | Argument | Meaning |
@@ -246,6 +246,7 @@ termloom data [--no WHY] [--reopen] {pull,list,requests,answer} [name] [term]
 | `action` | One of: `pull`, `list`, `requests`, `answer`. |
 | `name` | For pull and requests: only this source (default: all); for answer: the request, as 'termloom data requests' names it. |
 | `term` | For answer: the term, class or property to use: its id, name or IRI. |
+| `--check` | For pull: change nothing, only say whether a source has something newer than what is pinned (exit code 1 when it has) |
 | `--no` `WHY` | For answer: there will be no term, and why. |
 | `--reopen` | For answer: take the answer back. |
 
