@@ -443,6 +443,11 @@ class Config:
         return self.base_iri[:-4] + "id/" if self.base_iri.endswith("/def/") else self.base_iri + "id/"
 
     @property
+    def namespaces(self) -> tuple[str, str, str]:
+        """Where the project's own identifiers start: terms, classes and properties, individuals."""
+        return (self.base_iri, self.ontology_ns, self.individuals_ns)
+
+    @property
     def individuals_prefix(self) -> str:
         return self.individuals.prefix or self.prefix + "id"
 

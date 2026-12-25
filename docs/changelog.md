@@ -3,6 +3,15 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Fixed
+
+- **`termloom split` keeps individuals.** If your terms are under `…/def/`, your individuals are under `…/id/`. `split`
+  took those for something that Protégé had added. So a change to an individual was lost, and with `--allow-delete` the
+  files of all individuals were deleted. It now treats them like terms and classes, and never ignores anything that has a
+  file in the project.
+
 ## 0.15.0 (2026-12-25)
 
 A vocabulary can now say what others may do with it, and give credit to what it was made from. You write both once, in
