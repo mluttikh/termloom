@@ -569,6 +569,15 @@ def browse(page) -> list[str]:
     return problems
 
 
+def leave_form(page) -> list[str]:
+    """From a form with its page beside it to the module: that has no page beside it, so it is as wide as the window lets it."""
+    page.click("#ed-tab-terms")
+    page.wait_for_selector(".ed-guide")
+    free = page.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+      return Math.round(r('.ed-main').right - r('#ed-content').right); }""")
+    return [f"after a form, the module's page leaves {free}px empty beside it"] if free > 40 else []
+
+
 def copy_file(page) -> list[str]:
     """The icon in the corner of a file, beside a form or on a page of the website: it copies the whole file; when the
     browser refuses, the file is selected."""
@@ -664,6 +673,8 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
                 problems.append(f"{at}: not in view: {p}")
         if (where, path) in [("editor", f"#term={term}&edit"), ("site", f"c/{term}.html")]:
             problems += [f"{at}: {p}" for p in copy_file(page)]
+        if where == "editor" and width > 760 and path == f"#term={term}&edit":
+            problems += [f"{at}: {p}" for p in leave_form(page)]
         if path.startswith("#newproperty="):
             problems += [f"{at}: {p}" for p in find_field(page)]
     page.close()

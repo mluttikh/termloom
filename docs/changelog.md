@@ -47,6 +47,8 @@ when they do.
 
 - **The form of a class showed web addresses instead of names** under *Disjoint with*, for a class in a group of classes that never
   overlap. They are links with the classes' names now.
+- **A module's page stayed narrow after a form.** When you went from a term's or class's form, with its page beside it, to the
+  module, the right half of the window stayed empty.
 - Texts with a name in them say *an Award notice* where they said *a Award notice*.
 - **`termloom import-csv` left columns out without a word**: `scope_note@nl` and `experts`, which the documentation promised. It
   reads them now, and also usage rules and examples in another language. It names every column that it doesn't know.
