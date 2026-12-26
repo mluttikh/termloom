@@ -15,6 +15,9 @@ when they do.
   editor show the name and code of what a term is linked to, where they showed a bare web address, and `validate` warns about a
   link to a term or code that the other vocabulary doesn't have (`unknown-external`). For a list that you added before, run
   `termloom external add` again to get its codes. [How](guides/engineers/external.md#a-code-list-of-others)
+- **An amount of your data can have another currency in each row.** The binding manifest has a new field for the column that holds
+  the currency, or another unit: `unit_from`, which varda writes from 0.9 on. The website and the MCP server then say to add
+  up or compare only rows with the same one.
 - `termloom import-csv` says so when most of a long list has no definitions, and points to that other way.
 
 ### Changed

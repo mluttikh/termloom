@@ -438,6 +438,22 @@ def test_a_source_shows_only_what_it_publishes(project, tmp_path):
     assert "mart.fct_shipment" not in index
 
 
+def test_an_amount_with_a_currency_per_row_says_what_adds_up(project, tmp_path):
+    def value(additivity: str, *over: str, **more) -> dict:
+        return {"name": f"{additivity}_value", "type": "decimal", "role": "measure", "additivity": additivity,
+                "unit_from": "currency_key", "not_summed_over": [*over, "currency_key"], **more}
+
+    said = manifest(extra_columns=(value("additive"), value("semi_additive", "date_key", aggregate="last"), value("non_additive")))
+    schema = json.loads(data.SCHEMA.read_text(encoding="utf-8"))
+    assert conforms(said, schema, schema) == []
+    page = text(built(project, tmp_path, change=lambda _: said) / "data/logistics-mart/mart.fct_shipment.html")
+    assert "decimal, in the unit that currency_key gives" in page
+    # The last value goes with the date, never with the currency.
+    assert "Don't sum across date_key ; take the last value. Add up or compare only rows with the same currency_key ." in page
+    assert "Don't sum. Compare only rows with the same currency_key ." in page
+    assert page.count("only rows with the same") == 3
+
+
 def test_a_column_can_be_about_a_thing_whose_number_is_in_the_row(project, tmp_path):
     """A unit's shipper is the shipper of its shipment, whose number is in each unit. The relationship is right, then."""
     from termloom.services.validate import validate

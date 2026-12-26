@@ -282,6 +282,20 @@ def test_sparql_is_checked_against_the_vocabulary(server):
     assert not broken["valid"] and broken["errors"][0].startswith("The query doesn't parse")
 
 
+def test_an_amount_names_the_column_with_its_currency(project, tmp_path):
+    root = shutil.copytree(project, tmp_path / "acme")
+    [file] = (root / "data").glob("*.bindings.json")
+    pinned = json.loads(file.read_text(encoding="utf-8"))
+    fact = next(t for t in pinned["tables"] if t["name"] == "mart.fct_shipment")
+    fact["columns"].append({"name": "declared_value", "type": "decimal", "role": "measure", "additivity": "additive",
+                            "unit_from": "currency_key", "not_summed_over": ["currency_key"]})
+    file.write_text(json.dumps(pinned), encoding="utf-8")
+    changed = mcp.Server(load_config(root))
+    got = next(c for c in tool(changed, "get_table", table="fct_shipment")["columns"] if c["name"] == "declared_value")
+    changed.close()
+    assert got["unit_from"] == "currency_key" and got["not_summed_over"] == ["currency_key"]
+
+
 def test_a_column_about_another_thing_says_so(project, tmp_path):
     root = shutil.copytree(project, tmp_path / "acme")
     [file] = (root / "data").glob("*.bindings.json")
