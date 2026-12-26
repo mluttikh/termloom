@@ -47,17 +47,17 @@ export function renderInspector(v, path, { form = false } = {}) {
   const was = !box.hidden;
   box.hidden = !show;
   document.body.classList.toggle("ed-has-inspector", show);
-  if (show !== was) window.dispatchEvent(new Event("resize"));
-  if (!show) return;
   let closed = false;
   try { closed = localStorage.getItem(INSPECTOR_KEY) === "closed"; } catch { /* private mode */ }
+  document.body.classList.toggle("ed-previewing", form && !closed); // also when it goes: the page gets its width back
+  if (show !== was) window.dispatchEvent(new Event("resize"));
+  if (!show) return;
   document.body.classList.toggle("ed-inspector-closed", closed);
   const toggle = (open) => {
     try { if (open) localStorage.removeItem(INSPECTOR_KEY); else localStorage.setItem(INSPECTOR_KEY, "closed"); } catch { /* private mode */ }
     renderInspector(v, path, { form });
     box.querySelector("button")?.focus();
   };
-  document.body.classList.toggle("ed-previewing", form && !closed);
   if (closed) {
     box.replaceChildren(h("button", { type: "button", class: "ed-insp-open", "aria-expanded": "false", onclick: () => toggle(true) }, !form ? "Checks, feedback and history" : v ? "Page, checks, feedback and history" : "Page"));
     if (form) editor.drawLive?.(); // "In short" is on the form again
