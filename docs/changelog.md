@@ -34,6 +34,7 @@ class.
 
 ### Fixed
 
+- Python could crash on Linux, on some processors, when a program with threads used termloom from more than one of them.
 - `[[pallet|pallets]]` in a table no longer ends the cell in the middle of the link. `termloom rename` changes such links too.
 - The second mention of a footnote says [1] again, not [1:1].
 - An assistant that searches for an article about a draft is told that there is one.
