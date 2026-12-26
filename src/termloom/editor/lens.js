@@ -9,6 +9,7 @@
 //   lensLayout(model)                where: layers, broader ones above (a layered, Sugiyama-style layout)
 //   lensSvg(model, layout, options)  the picture, with every node a link to its page
 //   lensList(model, options)         the same as a list, for screen readers and keyboards
+// The figure on the website, also in one column for a phone: lenspage.js, which the editor doesn't load.
 import { NS } from "./turtle.js";
 import { nameOf } from "./page.js";
 
@@ -193,6 +194,7 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
     if (st && st !== "approved") n.status = st; // said in the box: a word and its border, never colour alone
     const d = changes && changes.get(k);
     if (d) n.diff = d;
+    if (opened.has(k)) n.open = true; // its own broader and narrower ones belong in the middle too (layOut)
     nodes.set(k, n);
     return true;
   };
@@ -293,7 +295,7 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
 
 const ROW = 92, GAP = 22, H = 34, PAD = 24, MAX_TEXT = 214;
 /** Names are drawn at this many pixels (--text-graph), and a page never shows them below FLOOR of that (11px):
- * a picture too wide for its place scrolls sideways instead. */
+ * where the picture doesn't fit then, the page shows it in one column instead (lensColumn). */
 const TEXT = 12.5;
 export const FLOOR = 11 / TEXT;
 /** How wide a letter is at that size. The website's build has no browser to measure with, so by kind of letter: the
@@ -314,18 +316,75 @@ const shortName = (s) => {
 const isDraft = (n) => n.status === "draft";
 const MARK = 13; // the circle and the space after it
 const underName = (n) => [isDraft(n) ? "" : n.status, n.below ? `${n.below} narrower` : ""].filter(Boolean).join(" · ");
-// The centre's name is bold, which some fonts (DejaVu, on Linux) draw wider still.
-const nameWidth = (n) => textWidth(shortName(n.name)) * (n.centre ? 1.1 : 1) + (isDraft(n) ? MARK : 0);
-const widthOf = (n) => Math.max(64, Math.round(Math.max(nameWidth(n), textWidth(underName(n))) + PAD));
-const TALL = 46; // a box with a second line: how many narrower terms it has
-const heightOf = (n) => (underName(n) ? TALL : H);
+const LINE = 13.5; // from one line of a name to the next
+/** A name goes on more lines when it is wider than this; in a picture that is too wide then, sooner (lensLayout). */
+const NAME = 130, NAME_TIGHT = 110;
 
-const LABEL_CHAR = 6.1, MAX_LABEL = 34;
-const shortLabel = (s) => (s.length > MAX_LABEL ? s.slice(0, MAX_LABEL - 1).trimEnd() + "…" : s);
-const edgeText = (e) => (e.labels.length ? e.labels.join(", ") : e.rel === "disjoint" ? "never also" : e.rel === "term" ? "models" : "");
+/** A name on one, two or three lines, broken between words where the longest line is shortest. */
+function nameLines(name, room) {
+  const words = name.split(" ");
+  if (textWidth(name) <= Math.min(room, MAX_TEXT) || words.length < 2) return [shortName(name)];
+  const widest = (ls) => Math.max(...ls.map(textWidth)), part = (i, j) => words.slice(i, j).join(" ");
+  let best = [name];
+  const better = (ls, by = 1) => { if (widest(ls) < widest(best) * by) best = ls; };
+  for (let i = 1; i < words.length; i++) better([part(0, i), part(i)]);
+  if (widest(best) > room * 1.25) { // a third line only when it helps
+    for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++) better([part(0, i), part(i, j), part(j)], 0.85);
+  }
+  return best.map(shortName);
+}
+/** A node's box: {w, h, lines}. The centre's name is bold, which some fonts (DejaVu, on Linux) draw wider still. */
+function boxOf(n, room) {
+  const lines = nameLines(n.name, room), under = underName(n);
+  const name = Math.max(...lines.map(textWidth)) * (n.centre ? 1.1 : 1) + (isDraft(n) ? MARK : 0);
+  return { w: Math.max(64, Math.round(Math.max(name, textWidth(under)) + PAD)), h: Math.round(H + (lines.length - 1) * LINE + (under ? 12 : 0)), lines };
+}
+
+// The words along a line: on lines of about LABEL characters, one relation under the other, with a rule's own
+// words ("exactly 1") on a line of their own when both don't fit on one.
+const LABEL_CHAR = 6.1, LABEL = 18, LABEL_LINE = 13, MAX_LINES = 4;
+const relationWords = (e) => (e.labels.length ? e.labels : e.rel === "disjoint" ? ["never also"] : e.rel === "term" ? ["models"] : []);
+function wrap(text, room) {
+  const out = [];
+  for (const w of text.split(" ")) {
+    if (out.length && (out.at(-1) + " " + w).length <= room) out[out.length - 1] += ` ${w}`;
+    else out.push(w.length > room * 1.6 ? `${w.slice(0, Math.floor(room * 1.6) - 1)}…` : w);
+  }
+  return out;
+}
+function labelLines(e, room = LABEL) {
+  const lines = relationWords(e).flatMap((t) => {
+    const at = t.lastIndexOf(": ");
+    return (at > 0 && t.length > room ? [t.slice(0, at), t.slice(at + 2)] : [t]).flatMap((x) => wrap(x, room));
+  });
+  return lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES - 1), `${lines[MAX_LINES - 1].slice(0, room - 1)}…`] : lines;
+}
+const labelWidth = (lines) => Math.max(0, ...lines.map((t) => t.length)) * LABEL_CHAR;
+/** Of `count` lines at one side of a box, how many lines of the `i`th's words go above it: half of them when it is
+ * the only one, else the first's all above and the last's all below, so that they keep clear of each other. */
+const above = (i, count, lines) => (count === 1 ? Math.ceil(lines / 2) : i === 0 ? lines : i === count - 1 ? 0 : Math.ceil(lines / 2));
+/** Where the lines meet a side box, from its top, and the room their words take above and below it. */
+function portsOf(edges, h) {
+  if (!edges.length) return { h, at: [], up: [], over: 0, under: 0 }; // all its lines go further out
+  const n = edges.length, words = edges.map((e) => (HIERARCHY.has(e.rel) ? 0 : labelLines(e).length)), up = words.map((w, i) => above(i, n, w));
+  const need = words.slice(1).map((w, i) => (words[i] - up[i] + up[i + 1]) * LABEL_LINE + (words[i] - up[i] && up[i + 1] ? 8 : 0));
+  const total = need.reduce((t, x) => t + x, 0), tall = Math.max(h, total + 12), spare = n > 1 ? (tall - 12 - total) / (n - 1) : 0;
+  const at = [n > 1 ? 6 : tall / 2];
+  for (const x of need) at.push(at.at(-1) + x + spare);
+  const over = Math.max(0, ...at.map((y, i) => up[i] * LABEL_LINE + 5 - y)), under = Math.max(0, ...at.map((y, i) => y + (words[i] - up[i]) * LABEL_LINE + 4 - tall));
+  return { h: tall, at, up, over, under };
+}
 
 const ROOM = 650; // as wide as a picture gets before its long rows are stacked: what a page has room for at 11px
 const STACK = 3; // boxes in a row, at least, to stack them
+
+/** Where each node goes: as arrange says, and with the names on narrower lines when that is wider than ROOM. */
+export function lensLayout(model) {
+  const usual = arrange(model, NAME);
+  if (usual.width <= ROOM) return usual;
+  const tight = arrange(model, NAME_TIGHT);
+  return tight.width < usual.width ? tight : usual;
+}
 
 /**
  * Where each node goes (layOut), with long rows stacked when the picture is wider than ROOM: a broader one's
@@ -333,14 +392,14 @@ const STACK = 3; // boxes in a row, at least, to stack them
  * it, in two columns; another's (a small term's siblings) in one column on the right, or else the left. The widest
  * row first, only until the picture fits, and never where a line would run through a box.
  */
-export function lensLayout(model) {
-  let best = layOut(model);
+function arrange(model, room) {
+  let best = layOut(model, room);
   if (best.width <= ROOM) return best;
   const stacks = [];
-  for (const row of stackable(model)) {
+  for (const row of stackable(model, room)) {
     for (const side of row.of === model.focus ? ["below", "right", "left"] : ["right", "left"]) {
       if (stacks.some((s) => s.side === side)) continue;
-      const tried = layOut(model, [...stacks, { ...row, side }]);
+      const tried = layOut(model, room, [...stacks, { ...row, side }]);
       if (!tried.clear || tried.width >= best.width) continue;
       best = tried;
       stacks.push({ ...row, side });
@@ -351,15 +410,15 @@ export function lensLayout(model) {
   return best;
 }
 
-/** The rows that can be stacked, the widest first: [{of, keys}], the narrower ones of `of` that connect to nothing
+/** The rows in the middle that can be stacked, the widest first: [{of, keys}], the narrower ones of `of` that connect to nothing
  * else in the picture; a "5 more" box last. */
-function stackable(model) {
-  const byKey = new Map(model.nodes.map((n) => [n.key, n])), edges = new Map(), rows = new Map();
+function stackable(model, room) {
+  const byKey = new Map(model.nodes.map((n) => [n.key, n])), edges = new Map(), rows = new Map(), inTree = ownTree(model);
   for (const e of model.edges) for (const k of [e.from, e.to]) edges.set(k, (edges.get(k) || 0) + 1);
   for (const e of model.edges) {
-    if (HIERARCHY.has(e.rel) && e.from !== model.focus && edges.get(e.from) === 1) (rows.get(e.to) || rows.set(e.to, []).get(e.to)).push(e.from);
+    if (HIERARCHY.has(e.rel) && e.from !== model.focus && edges.get(e.from) === 1 && inTree.has(e.from) && inTree.has(e.to)) (rows.get(e.to) || rows.set(e.to, []).get(e.to)).push(e.from);
   }
-  const wide = (r) => r.keys.reduce((t, k) => t + widthOf(byKey.get(k)) + GAP, 0);
+  const wide = (r) => r.keys.reduce((t, k) => t + boxOf(byKey.get(k), room).w + GAP, 0);
   return [...rows].map(([of, keys]) => ({ of, keys: keys.sort((a, b) => inOrder(byKey.get(a), byKey.get(b))) }))
     .filter((r) => r.keys.length >= STACK).sort((a, b) => wide(b) - wide(a));
 }
@@ -367,22 +426,23 @@ function stackable(model) {
 const inOrder = (a, b) => (a.kind === "group") - (b.kind === "group") || a.name.localeCompare(b.name);
 
 /**
- * Where each node goes: {pos: Map key -> {x, y, w, h, side, stack?}, width, height, clear}. The hierarchy in layers
- * (broader ones above, longest path; the order in each layer by the barycentre of the neighbours, a few
- * sweeps; then each node pulled towards its neighbours without overlapping). The other neighbours in
- * columns beside it, one per row, next to what they connect to: those it points to on the right, those
- * pointing at it on the left, so it reads from left to right. Deterministic: the same model always gives
- * the same picture. `stacks`: [{of, keys, side}], the rows that are stacked instead (lensLayout); `clear`: no
- * stack is in the way of anything.
+ * Where each node goes: {pos: Map key -> {x, y, w, h, lines, side, stack?, ports?}, detours, width, height, clear}. In the
+ * middle, the focus's own hierarchy (ownTree) in layers (broader ones above, longest path; the order in each layer
+ * by the barycentre of the neighbours, a few sweeps; then each node pulled towards its neighbours without
+ * overlapping). The other neighbours in columns beside it, one per row, next to what they connect to: those it
+ * points to on the right, those pointing at it on the left, so it reads from left to right. A column stands as near
+ * as the boxes at its own height allow. Deterministic: the same model always gives the same picture. `room`: how
+ * wide a line of a name gets. `stacks`: [{of, keys, side}], the rows that are stacked instead (arrange); `clear`:
+ * no stack is in the way of anything.
  */
-function layOut(model, stacks = []) {
+function layOut(model, room, stacks = []) {
   const stacked = new Set(stacks.flatMap((s) => s.keys));
-  const byKey = new Map(model.nodes.map((n) => [n.key, n]));
-  const up = model.edges.filter((e) => HIERARCHY.has(e.rel));
+  const byKey = new Map(model.nodes.map((n) => [n.key, n])), box = new Map(model.nodes.map((n) => [n.key, boxOf(n, room)]));
+  const inTree = ownTree(model);
+  const up = model.edges.filter((e) => HIERARCHY.has(e.rel)), treeUp = up.filter((e) => inTree.has(e.from) && inTree.has(e.to));
   // A small term's siblings (context) go on its right, and its other connections all on its left, so that
   // no line has to cross them.
   const beside = model.nodes.some((n) => n.context);
-  const inTree = new Set([model.focus, ...up.flatMap((e) => [e.from, e.to])]);
   const tree = model.nodes.map((n) => n.key).filter((k) => inTree.has(k));
   const nbrs = new Map(model.nodes.map((n) => [n.key, []]));
   for (const e of model.edges) { nbrs.get(e.from).push(e.to); nbrs.get(e.to).push(e.from); }
@@ -390,7 +450,7 @@ function layOut(model, stacks = []) {
   const rank = new Map(tree.map((k) => [k, 0]));
   for (let i = 0; i < tree.length; i++) {
     let changed = false;
-    for (const e of up) if (rank.get(e.from) < rank.get(e.to) + 1) { rank.set(e.from, rank.get(e.to) + 1); changed = true; }
+    for (const e of treeUp) if (rank.get(e.from) < rank.get(e.to) + 1) { rank.set(e.from, rank.get(e.to) + 1); changed = true; }
     if (!changed) break;
   }
   const layers = [];
@@ -408,12 +468,15 @@ function layOut(model, stacks = []) {
     }
   }
   const pos = new Map();
+  const tall = layers.map((l) => Math.max(H, ...l.map((k) => box.get(k).h)));
+  let mid = 0; // the middle of the layer
   layers.forEach((l, li) => {
+    if (li) mid += Math.max(ROW, tall[li - 1] / 2 + tall[li] / 2 + 46);
     let x = 0;
-    for (const k of l) { const n = byKey.get(k), w = widthOf(n), h = heightOf(n); pos.set(k, { x, y: li * ROW - (h - H) / 2, w, h, side: null }); x += w + GAP; }
+    for (const k of l) { const b = box.get(k); pos.set(k, { ...b, x, y: mid - b.h / 2, side: null }); x += b.w + GAP; }
     for (const k of l) pos.get(k).x -= x / 2;
   });
-  const centre = (k) => pos.get(k).x + pos.get(k).w / 2;
+  const centre = (k) => pos.get(k).x + pos.get(k).w / 2, middle = (k) => pos.get(k).y + pos.get(k).h / 2;
   for (let it = 0; it < 8; it++) {
     for (const l of layers) {
       const want = new Map();
@@ -433,22 +496,32 @@ function layOut(model, stacks = []) {
   }
   // The stacks: each box on its line, which it reaches from the one before it (the first from the broader one).
   for (const { of, keys, side } of [...stacks].sort((a, b) => (b.side === "below") - (a.side === "below"))) {
-    const p = pos.get(of), step = TALL + 8;
-    const boxes = [...pos.values()];
+    const p = pos.get(of), boxes = [...pos.values()];
     const x = side === "below" ? p.x + p.w / 2 : side === "right" ? Math.max(...boxes.map((q) => q.x + q.w)) + 24 : Math.min(...boxes.map((q) => q.x)) - 24;
     const half = side === "below" ? Math.ceil(keys.length / 2) : keys.length; // the first half left of the line
-    const y0 = p.y + p.h + 20 + TALL / 2;
-    keys.forEach((k, i) => {
-      const w = widthOf(byKey.get(k)), h = heightOf(byKey.get(k)), row = i % half, y = y0 + row * step;
-      const left = side === "left" || (side === "below" && i < half);
-      const from = i >= half ? null : row ? y - step : side === "below" ? p.y + p.h : p.y + p.h / 2;
-      pos.set(k, { x: left ? x - 16 - w : x + 16, y: y - h / 2, w, h, side: null,
-        stack: { i, x, from, start: side === "below" || i ? null : side === "right" ? p.x + p.w : p.x, side } });
-    });
+    let y = p.y + p.h + 20, before = null;
+    for (let row = 0; row < half; row++) {
+      const pair = [row, row + half].filter((i) => i < keys.length), high = Math.max(...pair.map((i) => box.get(keys[i]).h));
+      const at = y + high / 2;
+      for (const i of pair) {
+        const b = box.get(keys[i]), left = side === "left" || (side === "below" && i < half);
+        const from = i >= half ? null : before ?? (side === "below" ? p.y + p.h : middle(of));
+        pos.set(keys[i], { ...b, x: left ? x - 16 - b.w : x + 16, y: at - b.h / 2, side: null,
+          stack: { i, x, from, start: side === "below" || i ? null : side === "right" ? p.x + p.w : p.x, side } });
+      }
+      before = at;
+      y += high + 14;
+    }
   }
+  // The words of a line between two layers stand beside it, and take room there too.
+  const saidBetween = model.edges.filter((e) => !HIERARCHY.has(e.rel) && relationWords(e).length && pos.has(e.from) && pos.has(e.to) && rank.get(e.from) !== rank.get(e.to)).map((e) => {
+    const [hi, lo] = [pos.get(e.from), pos.get(e.to)].sort((a, b) => a.y - b.y), [x0, x1] = [hi, lo].map((p) => p.x + p.w / 2).sort((a, b) => a - b);
+    return { x: x0, y: hi.y + hi.h, w: x1 - x0 + 22 + labelWidth(labelLines(e)), h: lo.y - hi.y - hi.h };
+  });
   const under = stacks.some((s) => s.side === "below"); // then nothing beside the focus is lower than it
   // The other nodes: in columns, next to the node they connect to (the focus first, then the nodes
-  // opened). A neighbour of a node in a column goes one column further out, on the same side.
+  // opened). A neighbour of a node in a column goes one column further out, on the same side; its own
+  // broader or narrower one in the same column.
   const column = new Map(); // key -> {side: "left"|"right", level, anchor}
   const placed = (k) => pos.has(k) || column.has(k);
   const queue = [model.focus, ...tree.filter((k) => k !== model.focus)];
@@ -458,49 +531,92 @@ function layOut(model, stacks = []) {
       if (e.from !== a && e.to !== a) continue;
       const k = e.from === a ? e.to : e.from;
       if (placed(k)) continue;
-      const mine = column.get(a);
+      const mine = column.get(a), same = mine && HIERARCHY.has(e.rel);
       // Around the focus: what it points to on the right. Around another node: on its own side of the focus.
       const side = mine ? mine.side : a === model.focus ? (beside || e.from !== a ? "left" : "right") : centre(a) < centre(model.focus) ? "left" : "right";
-      column.set(k, { side, level: mine ? mine.level + 1 : 1, anchor: a });
+      column.set(k, { side, level: mine ? mine.level + (same ? 0 : 1) : 1, anchor: same ? mine.anchor : a });
       queue.push(k);
     }
   }
   for (const n of model.nodes) if (!placed(n.key)) column.set(n.key, { side: "right", level: 1, anchor: model.focus });
-  let minX = Infinity, maxX = -Infinity;
-  for (const p of pos.values()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x + p.w); }
+  // Of two neighbours one of which is a kind of the other, both on the broader one's side.
+  for (const e of up) { const c = column.get(e.from), d = column.get(e.to); if (c && d && c.side !== d.side && c.level === d.level) c.side = d.side; }
+  // What stands further out goes along with the one it connects to (a Map keeps the order in which they were found).
+  for (const c of column.values()) if (column.has(c.anchor)) c.side = column.get(c.anchor).side;
+  const levels = Math.max(0, ...[...column.values()].map((c) => c.level));
   for (const side of ["right", "left"]) {
-    let edge = side === "right" ? maxX : minX;
-    for (let level = 1; ; level++) {
+    const out = side === "right" ? 1 : -1;
+    for (let level = 1; level <= levels; level++) {
       const keys = [...column].filter(([, c]) => c.side === side && c.level === level).map(([k]) => k);
-      if (!keys.length) break;
-      // Room for the labels of the edges into this column.
-      const longest = Math.max(0, ...model.edges.filter((e) => keys.includes(e.from) || keys.includes(e.to)).map((e) => shortLabel(edgeText(e)).length));
-      const gap = Math.max(70, Math.round(longest * LABEL_CHAR + 46));
-      const wide = Math.max(...keys.map((k) => widthOf(byKey.get(k))));
-      const anchorY = (k) => pos.get(column.get(k).anchor)?.y ?? 0;
-      keys.sort((x, y) => anchorY(x) - anchorY(y) || byKey.get(x).name.localeCompare(byKey.get(y).name));
+      if (!keys.length) continue;
+      const anchor = (k) => column.get(k).anchor, anchorAt = (k) => (pos.has(anchor(k)) ? middle(anchor(k)) : 0);
+      // One that is also a kind of a box higher up in the middle comes first, of one lower down last.
+      const pulled = (k) => up.reduce((t, e) => { const o = e.from === k ? e.to : e.to === k ? e.from : null; return o && inTree.has(o) ? t + Math.sign(middle(o) - anchorAt(k)) : t; }, 0);
+      keys.sort((x, y) => anchorAt(x) - anchorAt(y) || pulled(x) - pulled(y) || byKey.get(x).name.localeCompare(byKey.get(y).name));
+      for (const k of [...keys]) { // a narrower one right under its broader one
+        const e = up.find((x) => x.from === k && keys.includes(x.to));
+        if (!e) continue;
+        keys.splice(keys.indexOf(k), 1);
+        let i = keys.indexOf(e.to) + 1;
+        while (i < keys.length && up.some((x) => x.from === keys[i] && x.to === e.to)) i++;
+        keys.splice(i, 0, k);
+      }
+      const inColumn = new Set(keys);
+      // The lines into each box, with room for their words above and below them.
+      const lines = new Map(keys.map((k) => [k, model.edges.filter((e) => (e.from === k) !== (e.to === k) && !(inColumn.has(e.from) && inColumn.has(e.to)) && !isFurther(column, e, k))]));
+      const ports = new Map(keys.map((k) => [k, portsOf(lines.get(k), box.get(k).h)]));
+      const words = Math.max(0, ...[...lines.values()].flat().map((e) => labelWidth(labelLines(e))));
+      const flat = words ? words + 14 : 0, gap = Math.round(Math.max(56, flat + TURN));
       // One per row, centred on what they connect to, without overlapping.
       const groups = new Map();
-      for (const k of keys) (groups.get(column.get(k).anchor) || groups.set(column.get(k).anchor, []).get(column.get(k).anchor)).push(k);
+      for (const k of keys) (groups.get(anchor(k)) || groups.set(anchor(k), []).get(anchor(k))).push(k);
+      const size = (k) => { const p = ports.get(k); return p.over + p.h + p.under; };
       let next = -Infinity;
-      for (const [anchor, ks] of groups) {
-        const ay = pos.get(anchor)?.y ?? 0;
-        let y = Math.max(next, ay - ((ks.length - 1) * (H + 12)) / (under && anchor === model.focus ? 1 : 2));
+      for (const [a, ks] of groups) {
+        const total = ks.reduce((t, k) => t + size(k) + ROWS, -ROWS), at = pos.has(a) ? middle(a) : 0;
+        let y = Math.max(next, under && a === model.focus ? at + ports.get(ks.at(-1)).h / 2 + ports.get(ks.at(-1)).under - total : at - total / 2);
         for (const k of ks) {
-          const w = widthOf(byKey.get(k)), h = heightOf(byKey.get(k));
-          const x = side === "right" ? edge + gap : edge - gap - w;
-          pos.set(k, { x, y, w, h, side });
-          y += h + 12;
+          const p = ports.get(k);
+          pos.set(k, { ...box.get(k), h: p.h, x: 0, y: y + p.over, side, flat, ports: new Map(lines.get(k).map((e, i) => [e, { y: p.at[i], up: p.up[i] }])) });
+          y += size(k) + ROWS;
         }
         next = y;
       }
-      edge = side === "right" ? edge + gap + wide : edge - gap - wide;
+      // As near as the boxes at its height allow, those its lines pass included. Higher or lower when that brings it
+      // nearer: a column that just touches the row under the focus would stand beside the whole of that row.
+      const mine = keys.map((k) => pos.get(k)), lows = keys.map((k, i) => mine[i].y - ports.get(k).over), highs = keys.map((k, i) => mine[i].y + mine[i].h + ports.get(k).under);
+      const ends = [...lines.values()].flat().flatMap((e) => [e.from, e.to]).filter((k) => pos.has(k) && !inColumn.has(k)).map(middle);
+      const anchors = keys.map(anchorAt), others = [...pos].filter(([k]) => !inColumn.has(k)).map(([, q]) => q);
+      const [first, last] = [Math.min(...lows) - 6, Math.max(...highs) + 6];
+      const beyond = (shift) => {
+        const from = Math.min(first + shift, ...anchors), to = Math.max(last + shift, ...anchors);
+        const words = saidBetween.filter((q) => q.y < Math.max(to, ...ends) && q.y + q.h > Math.min(from, ...ends)); // its lines pass them
+        const near = [...others.filter((q) => q.y < to && q.y + q.h > from), ...words].map((q) => (side === "right" ? q.x + q.w : -q.x));
+        return near.length ? Math.max(...near) : 0;
+      };
+      const lowest = Math.max(...anchors), highest = Math.min(...anchors);
+      const shifts = [0, ...others.filter((q) => q.y > lowest && q.y < last).map((q) => q.y - last), ...others.filter((q) => q.y + q.h < highest && q.y + q.h > first).map((q) => q.y + q.h - first)];
+      const best = shifts.reduce((a, b) => (beyond(b) + Math.abs(b) / 2 < beyond(a) + Math.abs(a) / 2 ? b : a));
+      const x = out * (beyond(best) + gap);
+      for (const q of mine) { q.x = side === "right" ? x : x - q.w; q.y += best; }
     }
   }
+  // A line between two layers with a box of the layers between them in its way goes around that, on the free side.
+  const detours = new Map();
+  for (const e of model.edges) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (a.side || b.side || a.stack || b.stack || a.y === b.y) continue;
+    const [hi, lo] = a.y < b.y ? [a, b] : [b, a], [x0, x1] = [hi, lo].map((p) => p.x + p.w / 2).sort((p, q) => p - q);
+    const rows = [...pos.values()].filter((q) => !q.side && !q.stack && q.y > hi.y + hi.h && q.y + q.h < lo.y);
+    if (!rows.some((q) => q.x < x1 + 4 && q.x + q.w > x0 - 4)) continue;
+    const left = ![...pos.values()].some((q) => q.side === "left"), ends = [...rows, hi, lo], away = 18 + 10 * detours.size;
+    detours.set(e, { left, x: left ? Math.min(...ends.map((q) => q.x)) - away : Math.max(...ends.map((q) => q.x + q.w)) + away });
+  }
   const clear = !stacks.length || isClear(pos, stacks);
-  let minY = Infinity, maxY = -Infinity;
-  minX = Infinity; maxX = -Infinity;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of pos.values()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x + p.w); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y + p.h); }
+  for (const q of saidBetween) maxX = Math.max(maxX, q.x + q.w);
+  for (const [e, { left, x }] of detours) { const w = labelWidth(labelLines(e)) + 8; if (left) minX = Math.min(minX, x - w); else maxX = Math.max(maxX, x + w); }
   const margin = 12, top = 30; // room above the top layer for arcs and their labels
   for (const p of pos.values()) { p.x = Math.round(p.x - minX + margin); p.y = Math.round(p.y - minY + top); }
   for (const { stack: s } of pos.values()) {
@@ -509,7 +625,27 @@ function layOut(model, stacks = []) {
     if (s.start !== null) s.start = Math.round(s.start - minX + margin);
     if (s.from !== null) s.from = Math.round(s.from - minY + top);
   }
-  return { pos, clear, width: Math.round(maxX - minX + 2 * margin), height: Math.round(maxY - minY + top + margin + 20) };
+  for (const d of detours.values()) d.x = Math.round(d.x - minX + margin);
+  return { pos, detours, clear, width: Math.round(maxX - minX + 2 * margin), height: Math.round(maxY - minY + top + margin + 20) };
+}
+const TURN = 40; // the room beside a column's words in which its lines go up or down
+const ROWS = 12; // between two boxes of a column
+/** Whether edge `e` of `k` goes to a box in a column further out: that one has its words. */
+const isFurther = (column, e, k) => (column.get(e.from === k ? e.to : e.from)?.level ?? 0) > column.get(k).level;
+
+/** What belongs in the middle: the focus, its broader ones up to the top, its narrower ones and those beside it, and
+ * the same around the ones there that are opened. The hierarchy of another neighbour stays beside it, with it. */
+function ownTree(model) {
+  const up = model.edges.filter((e) => HIERARCHY.has(e.rel)), nodes = new Map(model.nodes.map((n) => [n.key, n]));
+  const tree = new Set([model.focus]);
+  for (const k of tree) { // a Set grows while it is walked
+    const whole = k === model.focus || nodes.get(k).open;
+    for (const e of up) {
+      if (e.from === k) tree.add(e.to);
+      if (e.to === k && (whole || nodes.get(e.from).context)) tree.add(e.from);
+    }
+  }
+  return tree;
 }
 
 /** Whether the stacks are in nobody's way: no box over another, no line of theirs through a box, and no column of
@@ -540,29 +676,34 @@ const KIND_WORDS = { term: "term", class: "class", object: "relationship", datat
  * keyboard. `id` makes its ids unique on the page.
  */
 export function lensSvg(model, layout, { href = () => null, id = "lens", title = "" } = {}) {
-  const { pos, width, height } = layout;
+  const { pos, width, height, detours = new Map() } = layout;
   const out = [];
   out.push(`<svg class="lens" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" data-focus="${esc(model.focus)}">`);
   if (title) out.push(`<title>${esc(title)}</title>`);
-  out.push(`<defs><marker id="${id}-to" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="lens-head"/></marker></defs>`);
+  out.push(arrow(id));
   // Edges first, under the nodes.
   const labels = [];
   const pairs = new Map();
   let top = 0; // the highest point drawn: arcs can go above the top layer
   const taken = [...pos.values()].map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h })); // nodes, then labels placed
-  // Edges to and from the columns: where each meets a node, spread along its side, in the order of the
-  // other ends, so that arrows into one node don't overlap.
+  // Edges to and from the columns: where each meets a node. At the box in the column its layout says (its words are
+  // there); at the other end spread along the side, in the order of the other ends, so that arrows into one node
+  // don't overlap.
   const ports = new Map();
-  const sideOf = (e) => { const a = pos.get(e.from), b = pos.get(e.to); return a && b && (a.side || b.side) ? (a.x < b.x ? [e.from, e.to] : [e.to, e.from]) : null; };
+  const across = (a, b) => (a.side || b.side) && !(a.side === b.side && a.x < b.x + b.w && b.x < a.x + a.w);
+  const atY = (k, e) => { const p = pos.get(k), at = p.ports?.get(e); return at ? p.y + at.y : null; };
   for (const e of model.edges) {
-    const lr = sideOf(e);
-    if (!lr) continue;
-    for (const [k, other, face] of [[lr[0], lr[1], "r"], [lr[1], lr[0], "l"]]) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b || !across(a, b)) continue;
+    const [l, r] = a.x < b.x ? [e.from, e.to] : [e.to, e.from];
+    for (const [k, other, face] of [[l, r, "r"], [r, l, "l"]]) {
       const id = `${k}|${face}`;
-      (ports.get(id) || ports.set(id, []).get(id)).push({ e, y: pos.get(other).y });
+      (ports.get(id) || ports.set(id, []).get(id)).push({ e, y: atY(other, e) ?? pos.get(other).y });
     }
   }
   const portY = (k, face, e) => {
+    const own = atY(k, e);
+    if (own !== null) return own;
     const list = ports.get(`${k}|${face}`) || [];
     const p = pos.get(k);
     if (list.length < 2) return p.y + p.h / 2;
@@ -577,88 +718,95 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
     const nth = pairs.get(pair) || 0;
     pairs.set(pair, nth + 1);
     const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
-    let d, lx, ly, anchor = "middle";
+    const words = labelLines(e);
+    let d, lx, ly, anchor = "middle", up = words.length; // up: how many lines of its words go above ly
     if (a.stack) {
       // In a stack: along its line from the one before, then across to the box.
       const { x, from, start } = a.stack, y = a.y + a.h / 2;
       d = `${from === null ? `M${x},${y}` : start === null ? `M${x},${from} V${y}` : `M${start},${from} H${x} V${y}`} H${a.x < x ? a.x + a.w : a.x}`;
       lx = x; ly = y;
+    } else if ((a.side || b.side) && !across(a, b)) {
+      // Two in one column: straight up to the box right above it, or else around the boxes between them.
+      const [hi, lo] = a.y < b.y ? [a, b] : [b, a], x = Math.round((Math.max(a.x, b.x) + Math.min(a.x + a.w, b.x + b.w)) / 2);
+      const between = [...pos.values()].some((q) => q !== a && q !== b && q.side === a.side && q.y > hi.y && q.y < lo.y && q.x < x && q.x + q.w > x);
+      if (HIERARCHY.has(e.rel) && !between) d = `M${x},${lo.y} V${hi.y + hi.h}`;
+      else {
+        const right = a.side === "right", edge = (p) => (right ? p.x + p.w : p.x), past = [...pos.values()].filter((q) => q.side === a.side && q.y >= hi.y && q.y <= lo.y && !across(q, a)).map(edge);
+        const out = right ? Math.max(...past) + 8 : Math.min(...past) - 8;
+        d = `M${edge(a)},${a.y + a.h / 2} H${out} V${b.y + b.h / 2} H${edge(b)}`;
+      }
+      lx = x; ly = (hi.y + hi.h + lo.y) / 2;
     } else if (a.side || b.side) {
-      // To or from a column: across, from the facing sides; the label next to the node in the column.
+      // To or from a column: a turn, then straight along its words to the box in the column (the outer one of two).
       const [l, r] = ax < bx ? [a, b] : [b, a];
       const [lk, rk] = ax < bx ? [e.from, e.to] : [e.to, e.from];
-      const x1 = l.x + l.w, y1 = portY(lk, "r", e), x2 = r.x, y2 = portY(rk, "l", e), dx = (x2 - x1) / 2;
-      const [s0, s1] = l === a ? [[x1, y1], [x2, y2]] : [[x2, y2], [x1, y1]];
-      d = `M${s0[0]},${s0[1]} C${s0[0] + (l === a ? dx : -dx)},${s0[1]} ${s1[0] + (l === a ? -dx : dx)},${s1[1]} ${s1[0]},${s1[1]}`;
-      if (r.side) { lx = x2 - 8; ly = y2 - 7; anchor = "end"; } else { lx = x1 + 8; ly = y1 - 7; anchor = "start"; }
+      const x1 = l.x + l.w, y1 = portY(lk, "r", e), x2 = r.x, y2 = portY(rk, "l", e);
+      const atRight = r.ports?.has(e) ?? false, own = (atRight ? r : l).ports?.get(e);
+      // From x1 straight to t0, a turn, and from t1 straight to x2: the turn is where the words begin.
+      const end = atRight ? Math.max(x2 - r.flat, x1 + TURN / 2) : Math.min(x1 + (l.flat || 0), x2 - TURN / 2);
+      const [t0, t1] = (atRight ? [Math.max(x1, end - TURN), end] : [end, Math.min(x2, end + TURN)]).map(Math.round), m = (t0 + t1) / 2;
+      d = l === a
+        ? `M${x1},${y1}${t0 !== x1 ? ` H${t0}` : ""} C${m},${y1} ${m},${y2} ${t1},${y2}${t1 !== x2 ? ` H${x2}` : ""}`
+        : `M${x2},${y2}${t1 !== x2 ? ` H${t1}` : ""} C${m},${y2} ${m},${y1} ${t0},${y1}${t0 !== x1 ? ` H${x1}` : ""}`;
+      if (atRight) { lx = x2 - 9; ly = y2; anchor = "end"; } else { lx = x1 + 9; ly = y1; anchor = "start"; }
+      up = own ? own.up : words.length;
       // A node in the way: over the top instead, from the top of one to the top of the other.
-      const lo = Math.min(y1, y2) - 6, hi = Math.max(y1, y2) + 6;
-      const inWay = [...pos.values()].filter((q) => q !== l && q !== r && q.x < x2 && q.x + q.w > x1 && q.y < hi && q.y + q.h > lo);
+      const parts = [[x1, y1, t0, y1], [t0, Math.min(y1, y2), t1, Math.max(y1, y2)], [t1, y2, x2, y2]];
+      const inWay = [...pos.values()].filter((q) => q !== l && q !== r && parts.some(([xa, ya, xb, yb]) => q.x < xb - 2 && q.x + q.w > xa + 2 && q.y < yb && q.y + q.h > ya)); // 2: rounding
       if (inWay.length) {
         const peak = Math.min(l.y, r.y, ...inWay.map((q) => q.y)) - 26 - 12 * nth;
         const [p0, p1] = [[l.x + l.w / 2, l.y], [r.x + r.w / 2, r.y]];
         const [s0, s1] = l === a ? [p0, p1] : [p1, p0];
         d = `M${s0[0]},${s0[1]} C${s0[0]},${peak} ${s1[0]},${peak} ${s1[0]},${s1[1]}`;
-        lx = (p0[0] + p1[0]) / 2; ly = peak + (Math.min(l.y, r.y) - peak) * 0.25 - 3; anchor = "middle";
-        top = Math.min(top, peak - 4);
+        lx = (p0[0] + p1[0]) / 2; ly = peak + (Math.min(l.y, r.y) - peak) * 0.25; anchor = "middle"; up = words.length;
+        top = Math.min(top, peak - 4 - (words.length - 1) * LABEL_LINE);
       }
+    } else if (detours.has(e)) {
+      const { x, left } = detours.get(e), end = (p) => (left ? p.x : p.x + p.w), [ya, yb] = [a.y + a.h / 2, b.y + b.h / 2];
+      const turn = Math.sign(yb - ya) * 10, before = left ? x + 10 : x - 10;
+      d = `M${end(a)},${ya} H${before} Q${x},${ya} ${x},${ya + turn} V${yb - turn} Q${x},${yb} ${before},${yb} H${end(b)}`;
+      lx = left ? x - 6 : x + 6; anchor = left ? "end" : "start"; up = 0; ly = (ya + yb) / 2 - (words.length * LABEL_LINE) / 2;
     } else if (a.y !== b.y) {
       // Between layers: from the bottom of the upper one to the top of the lower one, a gentle S.
       const [hi, lo, hix, lox] = a.y < b.y ? [a, b, ax, bx] : [b, a, bx, ax];
       const y1 = hi.y + hi.h, y2 = lo.y, my = (y1 + y2) / 2, bend = nth * 14;
       const s0 = a.y < b.y ? [hix, y1, lox, y2] : [lox, y2, hix, y1];
       d = `M${s0[0]},${s0[1]} C${s0[0] + bend},${my} ${s0[2] + bend},${my} ${s0[2]},${s0[3]}`;
-      // The label nearer the end it points to: edges from one node don't stack their labels in the middle.
-      const t = 0.68, [fx, fy, tx, ty] = s0;
-      lx = fx + (tx - fx) * t + bend; ly = fy + (ty - fy) * t;
+      // Its words beside it, nearer the end it points to: edges from one node don't stack them in the middle.
+      const t = 0.68, u = 1 - t, [fx, fy, tx, ty] = s0;
+      lx = u * u * u * fx + 3 * u * u * t * (fx + bend) + 3 * u * t * t * (tx + bend) + t * t * t * tx + 8;
+      ly = u * u * u * fy + 3 * u * t * my + t * t * t * ty - (words.length * LABEL_LINE) / 2; up = 0; anchor = "start";
     } else {
       // In one layer: an arc above them, higher for each further edge between the same two.
       const [l, r] = ax < bx ? [a, b] : [b, a];
       const x1 = l.x + l.w / 2, x2 = r.x + r.w / 2, lift = 22 + 12 * nth + Math.min(30, (x2 - x1) / 10);
       const [sx, ex] = l === a ? [x1, x2] : [x2, x1];
       d = `M${sx},${a.y} Q${(x1 + x2) / 2},${a.y - lift * 2} ${ex},${a.y}`;
-      lx = (x1 + x2) / 2; ly = a.y - lift - 3;
-      top = Math.min(top, a.y - lift - 16);
+      lx = (x1 + x2) / 2; ly = a.y - lift;
+      top = Math.min(top, a.y - lift - 3 - words.length * LABEL_LINE);
     }
-    const up = HIERARCHY.has(e.rel);
     // The hierarchy has no arrowhead: broader is always above, so position says it (and the line stays quiet).
-    const marker = up || e.rel === "related" || e.rel === "disjoint" ? "" : `url(#${id}-to)`;
+    const marker = HIERARCHY.has(e.rel) || e.rel === "related" || e.rel === "disjoint" ? "" : `url(#${id}-to)`;
     out.push(`<path d="${d}" class="lens-e lens-${e.rel}${e.group ? " lens-to-group" : ""}${e.diff ? ` lens-${e.diff}` : ""}${e.context ? " lens-context" : ""}"${marker ? ` marker-end="${marker}"` : ""}/>`);
-    const text = shortLabel(edgeText(e));
-    if (text) {
+    if (words.length) {
       // Labels never overlap one another or a node: moved up or down a little, or left out (the list
       // under the picture has every relation).
-      const w = text.length * LABEL_CHAR, x0 = anchor === "end" ? lx - w : anchor === "start" ? lx : lx - w / 2;
+      const w = labelWidth(words), x0 = anchor === "end" ? lx - w : anchor === "start" ? lx : lx - w / 2;
+      const from = ly - (up ? up * LABEL_LINE + 4 : 0), to = ly + (words.length - up) * LABEL_LINE + (up < words.length ? 3 : -3);
       for (const dy of [0, -13, 13, -26, 26]) {
-        const box = { x: x0 - 2, y: ly + dy - 10, w: w + 4, h: 13 };
+        const box = { x: x0 - 2, y: from + dy, w: w + 4, h: to - from };
         if (taken.some((b) => b.x < box.x + box.w && box.x < b.x + b.w && b.y < box.y + box.h && box.y < b.y + b.h)) continue;
         taken.push(box);
-        labels.push(`<text x="${Math.round(lx)}" y="${Math.round(ly + dy)}" class="lens-el" text-anchor="${anchor}">${esc(text)}</text>`);
+        // Those above the line end 5 pixels over it, those below it start under it.
+        const y = (i) => ly + dy + (i < up ? -5 - (up - 1 - i) * LABEL_LINE : 12 + (i - up) * LABEL_LINE);
+        labels.push(...words.map((t, i) => `<text x="${Math.round(lx)}" y="${Math.round(y(i))}" class="lens-el" text-anchor="${anchor}">${esc(t)}</text>`));
+        top = Math.min(top, box.y - 2);
         break;
       }
     }
   }
   out.push(...labels);
-  for (const n of model.nodes) {
-    const p = pos.get(n.key);
-    const link = n.kind === "group" || n.diff === "removed" ? null : href(n.key);
-    const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}${n.diff ? ` lens-d-${n.diff}` : ""}${n.context ? " lens-context" : ""}${n.status ? ` lens-s-${n.status}` : ""}`;
-    const shape = n.kind === "class" || n.kind === "external" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="${p.h / 2}"/>`
-      : n.kind === "individual" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="3" class="lens-ind"/>`
-      : `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7"/>`;
-    const said = [n.status, n.below ? `${n.below} narrower` : ""].filter(Boolean).join(" · "), under = underName(n);
-    const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]}${n.context && n.kind !== "group" ? ", beside it" : ""})` : ""}${said ? `, ${said}` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
-    const middle = p.w / 2, y = under ? p.h / 2 - 8 : p.h / 2;
-    // A draft's circle and its name, together in the middle: the name starts after the circle, however wide it is drawn.
-    const drawn = MARK + textWidth(shortName(n.name)) * (n.centre ? 1 : 0.93); // letterWidth is of bold ones
-    const left = Math.round(Math.max(8, middle - drawn / 2));
-    const text = (isDraft(n)
-      ? `<circle class="lens-mark" cx="${left + 4}" cy="${y}" r="4"/><text x="${left + MARK}" y="${y}" dominant-baseline="central" class="lens-name">${esc(shortName(n.name))}</text>`
-      : `<text x="${middle}" y="${y}" text-anchor="middle" dominant-baseline="central" class="lens-name">${esc(shortName(n.name))}</text>`)
-      + (under ? `<text x="${middle}" y="${p.h / 2 + 10}" text-anchor="middle" dominant-baseline="central" class="lens-count">${esc(under)}</text>` : "");
-    const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}${text}</g>`;
-    out.push(link ? `<a href="${esc(link)}" tabindex="-1">${body}</a>` : body);
-  }
+  for (const n of model.nodes) out.push(drawBox(model, n, pos.get(n.key), href));
   out.push("</svg>");
   if (top < 0) { // make room above
     const h = Math.round(height - top);
@@ -666,6 +814,30 @@ export function lensSvg(model, layout, { href = () => null, id = "lens", title =
   }
   return out.join("");
 }
+
+/** One box, a link to its page: its name, a draft's circle before it, and under it what underName says. */
+function drawBox(model, n, p, href) {
+  const link = n.kind === "group" || n.diff === "removed" ? null : href(n.key);
+  const cls = `lens-n lens-${n.kind}${n.key === model.focus ? " lens-focus" : ""}${n.diff ? ` lens-d-${n.diff}` : ""}${n.context ? " lens-context" : ""}${n.status ? ` lens-s-${n.status}` : ""}`;
+  const shape = n.kind === "class" || n.kind === "external" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="${H / 2}"/>`
+    : n.kind === "individual" ? `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="3" class="lens-ind"/>`
+    : `<rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7"/>`;
+  const said = [n.status, n.below ? `${n.below} narrower` : ""].filter(Boolean).join(" · "), under = underName(n);
+  const tip = `${n.name}${KIND_WORDS[n.kind] ? ` (${KIND_WORDS[n.kind]}${n.context && n.kind !== "group" ? ", beside it" : ""})` : ""}${said ? `, ${said}` : ""}${n.diff ? `: ${DIFF_WORDS[n.diff]}` : ""}`;
+  const middle = p.w / 2, first = Math.round((p.h - (p.lines.length - 1) * LINE - (under ? 16 : 0)) / 2 * 10) / 10;
+  // A draft's circle and the first line of its name, together in the middle: the name starts after the circle,
+  // however wide it is drawn.
+  const drawn = MARK + textWidth(p.lines[0]) * (n.centre ? 1 : 0.93); // letterWidth is of bold ones
+  const left = Math.round(Math.max(8, middle - drawn / 2));
+  const line = (t, i) => (isDraft(n) && !i
+    ? `<circle class="lens-mark" cx="${left + 4}" cy="${first}" r="4"/><text x="${left + MARK}" y="${first}" dominant-baseline="central" class="lens-name">${esc(t)}</text>`
+    : `<text x="${middle}" y="${first + i * LINE}" text-anchor="middle" dominant-baseline="central" class="lens-name">${esc(t)}</text>`);
+  const text = p.lines.map(line).join("") + (under ? `<text x="${middle}" y="${first + (p.lines.length - 1) * LINE + 18}" text-anchor="middle" dominant-baseline="central" class="lens-count">${esc(under)}</text>` : "");
+  const body = `<g class="${cls}" transform="translate(${p.x},${p.y})" data-key="${esc(n.key)}"><title>${esc(tip)}</title>${shape}${text}</g>`;
+  return link ? `<a href="${esc(link)}" tabindex="-1">${body}</a>` : body;
+}
+
+const arrow = (id) => `<defs><marker id="${id}-to" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="lens-head"/></marker></defs>`;
 
 /**
  * The same as a list, for screen readers and keyboards: each relation of the focus (and of the nodes
@@ -707,22 +879,6 @@ export function lensList(model, { href = () => null } = {}) {
   }
   for (const n of model.nodes) if (n.below && n.key !== model.focus) items.push(`${link(n.key)} has ${n.below} narrower ${n.below === 1 ? "term" : "terms"}`);
   return `<ul class="lens-list">${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
-}
-
-/**
- * The Connections figure of an entity page: the picture (for those who see it; links that the keyboard
- * skips) and the same in words, folded away (screen readers and keyboards use that; the page's own lists
- * say most of it too). "" when the entity has nothing to show.
- */
-export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold, before = null, changes = null, context = false, band = null, seen = null } = {}) {
-  const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes, context, band });
-  if (model && seen) for (const n of model.nodes) if (n.kind !== "group") seen.add(n.key); // what the page shows (the site's deps)
-  if (!model || model.nodes.length < 2) return "";
-  const layout = lensLayout(model);
-  // Never smaller than FLOOR: then it scrolls sideways (site app.js starts it at the focus).
-  const svg = lensSvg(model, layout, { href, id }).replace('<svg class="lens"', `<svg class="lens" style="min-width:${Math.floor(layout.width * FLOOR)}px"`);
-  const more = model.more ? ` <span class="muted small">(${model.more} more not shown)</span>` : "";
-  return `<figure class="graph-wrap lens-wrap"><div class="lens-scroll">${svg}</div><figcaption>${diffKey(model)}${draftKey(model)}<details class="lens-words"><summary>The picture in words</summary>${lensList(model, { href })}</details>${more}</figcaption></figure>`;
 }
 
 /** The key to diff mode's colours, when the picture shows a change: "" otherwise. */
@@ -778,6 +934,8 @@ svg.lens { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 
 .lens-d-removed rect { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 2; stroke-dasharray: 6 4; }
 .lens-d-removed text { text-decoration: line-through; }`;
 export { LENS_STYLE };
+// For lenspage.js: how boxes, names and words are measured and drawn.
+export { GROUP_NAMES, H, HIERARCHY, LABEL_CHAR, MARK, PAD, arrow, boxOf, drawBox, esc, inOrder, isDraft, labelLines, wrap };
 
 /** The picture as an SVG file of its own: with its styles and a title, readable (not aria-hidden), and
  * with links when `href` gives absolute addresses. */

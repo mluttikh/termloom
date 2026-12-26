@@ -439,14 +439,17 @@ When you solve some, run `python scripts/js_types.py --update`, so that they don
 `editor/lens.js` draws an entity's neighbourhood, for the website and the editor alike, without the DOM:
 `lensModel` chooses what to show (the entity's broader ones up to the top, its narrower ones, its direct
 connections; a group of more than 12 of one kind folds into one node; at most 120 nodes), `lensLayout`
-places it (the hierarchy in layers, Sugiyama-style: longest-path ranks, barycentre ordering; the other
-neighbours in columns beside it, what it points to on the right; a picture wider than 650 pixels gets its
-long rows stacked, never where a line would run through a box) and `lensSvg` and `lensList` draw it
+places it (its own hierarchy in layers in the middle, Sugiyama-style: longest-path ranks, barycentre ordering; the
+other neighbours, with their own hierarchy, in columns as near beside it as they can be, what it points to on the
+right; a picture wider than 650 pixels gets its long rows stacked, never where a line would run through a box, and
+its names on narrower lines) and `lensSvg` and `lensList` draw it
 and say it in words. Only the edges at the entity and at the nodes opened are drawn, not every edge
 between neighbours: that is what makes pictures of whole graphs unreadable. Its layout is
 deterministic, so a page doesn't change when nothing it shows changed. The build has no browser to measure
 text with, so `textWidth` reckons it by kind of letter; `scripts/screens.py --check` compares each box with
-its text in a browser. `editor/lensview.js` makes it
+its text in a browser. On the website, `editor/lenspage.js` adds the same picture in one column, and a container
+query shows that one where the wide picture would get text under 11 pixels: no page scrolls sideways, which
+`tests/test_views.py` measures for every page of the demo. The editor doesn't load it. `editor/lensview.js` makes it
 something to explore in the editor (selecting, opening, filters, zoom, the keyboard and an aria-live
 region). The picture is `aria-hidden` and its links are out of the Tab order; the list in words is what
 screen readers and keyboards use on the website. `tests/js/lens.test.mjs` tests it; its budget in

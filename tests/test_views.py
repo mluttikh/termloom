@@ -1,6 +1,7 @@
 """Saved views: files in views/ that the editor writes and the local editor checks (views.py)."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -8,8 +9,11 @@ from pathlib import Path
 import pytest
 
 from termloom.apps.editing import EditError, LocalEditor
+from termloom.files.config import load_config
+from termloom.files.project import load_project
 from termloom.files.views import ViewError, canonical, check, is_view_path
 from termloom.model.project_data import snapshot
+from termloom.publishing.site import SiteBuilder
 
 ROOT = Path(__file__).parents[1]
 
@@ -134,3 +138,17 @@ def test_the_website_shows_the_saved_pictures(config, tmp_path):
     svg = (out / "views/trucks.svg").read_text()
     assert svg.startswith("<?xml") and "<style>" in svg and 'role="img"' in svg and "aria-hidden" not in svg
     assert 'href="../views.html">Pictures</a>' in (out / "c/truck.html").read_text()  # in the menu
+
+
+def test_every_connections_picture_of_the_demo_fits_a_page(tmp_path):
+    """On a laptop (a place of 604px in a window of 1280px) it fits with text of 11px, and else, as on a phone, the page
+    has it in one column of at most 290px. The browser chooses (lenspage.js)."""
+    out = tmp_path / "site"
+    SiteBuilder(load_project(load_config(ROOT / "examples" / "acme-logistics")), out).build()
+    pictures = 0
+    for page in [*out.glob("c/*.html"), *out.glob("o/*.html")]:
+        html = page.read_text(encoding="utf-8")
+        for place, width in re.findall(r'<div class="lens-scroll( lens-across| lens-down|)"><svg class="lens" style="min-width:(\d+)px"', html):
+            pictures += 1
+            assert int(width) <= (604 if place == " lens-across" else 290), f"{page.name}: {width}px{place}"
+    assert pictures > 100

@@ -94,7 +94,7 @@ test("the SVG file's styles are the website's", () => {
     .map((l) => [l.slice(0, l.indexOf("{")).trim(), l]));
   const site = rules(css), file = rules(LENS_STYLE);
   // Every rule of the picture on the website, except what only a page has (hover, selection, the list, the key).
-  const drawn = [...site.keys()].filter((s) => !/hover|selected|lens-list|lens-key|lens-(diff|draft)-key|lens-scroll/.test(s));
+  const drawn = [...site.keys()].filter((s) => !/hover|selected|lens-list|lens-key|lens-(diff|draft)-key|lens-(scroll|fit|down)/.test(s));
   assert.ok(drawn.length > 20);
   for (const s of drawn) assert.equal(file.get(s), site.get(s), s);
 });
