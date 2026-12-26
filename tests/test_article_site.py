@@ -384,3 +384,42 @@ def test_rename_changes_a_link_in_a_table(config):
     from termloom.model.articles import rename_in
 
     assert rename_in("| [[driver\\|who]] | [[driver|who]] |", {"driver": "operator"}) == "| [[operator\\|who]] | [[operator|who]] |"
+
+
+def test_an_article_about_the_whole_module_is_read_first(config, tmp_path):
+    root = config.root
+    module = config.modules[0]
+    write(root, "articles/fleet/a.md", "---\nabout: [truck, driver]\n---\n# About trucks\n\nText.\n")
+    write(root, "articles/fleet/z.md", f"---\nabout: {module.id}\nsummary: Where to begin.\n---\n# Zero to all\n\nText.\n")
+    out, _ = build(root, tmp_path)
+    page = (out / f"m/{module.id}.html").read_text()
+    assert page.index("Read first:") < page.index('id="terms"') < page.index('id="articles"')
+    assert page.count("Zero to all") == 2 and page.index("Zero to all", page.index('id="articles"')) < page.index("About trucks")
+    index = (out / "a/index.html").read_text()
+    assert index.index("Zero to all") < index.index("About trucks")
+    assert "about Truck, Driver" in index  # every subject, not only the first
+    assert "About Truck, Driver." in (out / "llms.txt").read_text()
+
+
+MANIFEST = {"format": "binding-manifest/1", "source": {"name": "mart", "title": "Mart"},
+            "tables": [{"name": "mart.fct_trip", "title": "Trip", "is": T + "truck", "columns": [{"name": "load", "type": "integer"}]}]}
+
+
+@pytest.mark.parametrize("publish", ["full", "counts"])
+def test_a_link_to_a_table_of_the_data(config, tmp_path, publish):
+    from termloom.model import articles
+
+    root = config.root
+    write(root, "data/mart.bindings.json", json.dumps(MANIFEST))
+    settings(root, data=[{"name": "mart", "manifest": "x.json", "publish": publish}])
+    write(root, "articles/fleet/trip.md", "---\nabout: truck\n---\n# Trips\n\nEach [[data:trip]] has a [[data:fct_trip.load]].\n")
+    issues = [i["message"] for i in articles.check(load_project(load_config(root)))["issues"]]
+    out, _ = build(root, tmp_path)
+    page = (out / "a/fleet/trip.html").read_text()
+    if publish == "full":
+        assert not issues
+        assert '<a class="data-link" href="../../data/mart/mart.fct_trip.html" data-card="../../data/mart/mart.fct_trip.json">Trip</a>' in page
+        assert 'href="../../data/mart/mart.fct_trip.html#load"' in page and (out / "data/mart/mart.fct_trip.json").is_file()
+    else:  # the website doesn't show this source's tables: nor may a link
+        assert len(issues) == 2 and "doesn't show the tables of mart" in issues[0]
+        assert "data-link" not in page and "fct_trip.html" not in page

@@ -618,7 +618,18 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .about-chips .label { margin-right: 2px; }
 .article-body { line-height: 1.6; overflow-wrap: break-word; }
 .article-body img { max-width: 100%; height: auto; }
-.article-body table { border-collapse: collapse; margin: 1em 0; display: block; overflow-x: auto; }
+.article-body figure { margin: 1em 0; }
+.article-body figure img { display: block; }
+.article-body figcaption { margin-top: 6px; font-size: var(--text-sm); color: var(--muted); }
+/* Wider than the screen, as on a phone: a table scrolls, and a shadow at an edge says that there is more
+   that way. The first two layers, in the page's colour, move with the text and cover the shadow at the end. */
+.article-body { --under: var(--bg); --edge-shadow: color-mix(in srgb, var(--muted) 40%, transparent); }
+.ed-article-preview.article-body { --under: var(--card); }
+.article-body table { border-collapse: collapse; margin: 1em 0; display: block; overflow-x: auto; background:
+  linear-gradient(to right, var(--under) 40%, transparent) left / 36px 100% no-repeat local,
+  linear-gradient(to left, var(--under) 40%, transparent) right / 36px 100% no-repeat local,
+  linear-gradient(to right, var(--edge-shadow), transparent) left / 14px 100% no-repeat scroll,
+  linear-gradient(to left, var(--edge-shadow), transparent) right / 14px 100% no-repeat scroll; }
 .article-body th, .article-body td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
 .article-body blockquote { margin: 1em 0; padding: 4px 14px; border-left: 3px solid var(--line); color: var(--muted); }
 .article-body .callout { color: var(--ink); background: var(--accent-soft); border-left-color: var(--accent); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
@@ -638,6 +649,7 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .toc-head { margin: 0 0 4px; font-weight: 600; }
 .toc ol { margin: 0; padding-left: 1.2em; }
 .toc .toc-3 { margin-left: 1em; list-style: circle; }
+.read-first { max-width: 760px; padding-left: 14px; border-left: 3px solid var(--accent); }
 ul.article-list { padding-left: 1.2em; }
 ul.article-list li { margin-bottom: 0.5em; }
 .entity .part-articles { border-top: 1px solid var(--line); padding-top: 14px; }

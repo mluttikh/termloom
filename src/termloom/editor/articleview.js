@@ -5,8 +5,8 @@
 // What other screens show of articles is in articleparts.js.
 
 import { applyTool, articlePathFor, completeLink, composeArticle, fieldsOf, linkChoices, linkQuery, newArticleText,
-  pictureExtension, pictureTarget, relinkText, textDiff, TOOLS } from "./articleedit.js";
-import { curieOf, indexFrom, namesToDefine, pageOf, PICTURE_LIMIT, PICTURE_WARN, resolveLink } from "./articleindex.js";
+  pictureExtension, pictureMarkdown, pictureTarget, relinkText, showsPicture, textDiff, TOOLS } from "./articleedit.js";
+import { curieOf, indexFrom, moduleArticlesFirst, namesToDefine, pageOf, PICTURE_LIMIT, PICTURE_WARN, resolveLink } from "./articleindex.js";
 import { articleHash, byId, drawDiagrams, hashOf, linkCtx, moduleOf, needKatex, sorted, staleKnown, textOf,
   X } from "./articleparts.js";
 import { draftArticle, renderArticle, svgProblem, updateArticle } from "./articles.js";
@@ -45,7 +45,7 @@ function replaceText(area, text, start, end) {
 export function renderArticles(moduleId) {
   renderTree();
   const onlyStale = /(?:^#|&)stale(?:&|$)/.test(location.hash);
-  const mine = sorted(X.index.articles.filter((a) => moduleOf(a) === moduleId));
+  const mine = moduleArticlesFirst(V, sorted(X.index.articles.filter((a) => moduleOf(a) === moduleId)));
   const general = sorted(X.index.articles.filter((a) => !moduleOf(a)));
   const stale = [...mine, ...general].filter((a) => X.stale[a.id]);
   const item = (a) => h("li", {},
@@ -350,11 +350,11 @@ function articleScreen({ path, text, isNew, module }) {
     const at = area.selectionStart;
     const url = URL.createObjectURL(file);
     const alt = h("input", { class: "ed-input", "aria-label": "What the picture shows", placeholder: "A Euro pallet seen from above, with its sizes" });
+    const caption = h("input", { class: "ed-input", "aria-label": "Caption", placeholder: "Pallets at a dock. Photo: Ann Smit, CC BY 4.0" });
     const err = h("p", { class: "ed-error", role: "alert" });
     dialog(h("form", { onsubmit: async (e) => {
       e.preventDefault();
-      const text = alt.value.trim().replace(/[[\]]/g, "");
-      if (!text) { err.textContent = "Say what the picture shows, for people who can't see it."; return; }
+      if (!alt.value.trim()) { err.textContent = "Say what the picture shows, for people who can't see it."; return; }
       const target = pictureTarget(path, ext, new Set([...Object.keys(X.index.assets), ...pending.keys(), ...changed.keys()]));
       const base64 = await new Promise((resolve, reject) => {
         const r = new FileReader();
@@ -364,7 +364,7 @@ function articleScreen({ path, text, isNew, module }) {
       });
       pending.set(target.path, { base64, size: file.size, url, text: svg, ref: target.ref });
       $("#ed-dialog").close();
-      const md = `![${text}](${target.ref})`;
+      const md = pictureMarkdown(alt.value, target.ref, caption.value);
       const before = area.value.slice(0, at), after = area.value.slice(at);
       const lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
       const caret = at + lead.length + md.length + 2;
@@ -375,6 +375,7 @@ function articleScreen({ path, text, isNew, module }) {
     h("img", { src: url, alt: "", class: "ed-art-picture" }),
     file.size > PICTURE_WARN ? h("p", { class: "ed-field-msg warning" }, `This picture is ${(file.size / 1048576).toFixed(1)} MB: pages load faster with pictures under 1 MB.`) : null,
     h("label", { class: "ed-field" }, h("span", {}, "What it shows"), h("span", { class: "ed-hint" }, "For people who can't see it, and for search and AI assistants."), alt),
+    h("label", { class: "ed-field" }, h("span", {}, "Caption"), h("span", { class: "ed-hint" }, "Shown below the picture. Is it somebody else's photo? Then name its maker and the licence. May be empty."), caption),
     err, h("div", { class: "ed-actions" }, h("button", { class: "ed-btn primary", type: "submit" }, "Add the picture"), closeButton())));
     alt.focus();
   }
@@ -415,7 +416,7 @@ function articleScreen({ path, text, isNew, module }) {
     const now = textNow();
     if (!now.trim()) return notice("Write something first.", true);
     if (!B) return go("signin");
-    const pictures = [...pending].filter(([, x]) => now.includes(`(${x.ref})`)); // those it still shows
+    const pictures = [...pending].filter(([, x]) => showsPicture(now, x.ref)); // those it still shows
     saveBtn.disabled = true;
     saveBtn.textContent = "Saving…";
     try {

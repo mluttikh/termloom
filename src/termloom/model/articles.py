@@ -156,7 +156,10 @@ def _plain(value):
 
 
 def payload(config: Config, found: ArticleFiles) -> dict:
-    """What articles.js needs: {folder, articles: {path: {text, data | yamlError}}, assets: {path: {size, text?}}}."""
+    """What articles.js needs: {folder, articles: {path: {text, data | yamlError}}, assets: {path: {size, text?}}, tables:
+    the data's tables they can link to}."""
+    from .data import for_articles
+
     articles = {path: {"text": text, **front_matter_yaml(text)} for path, text in found.texts.items()}
     assets = {}
     for path, size in found.assets.items():
@@ -165,7 +168,7 @@ def payload(config: Config, found: ArticleFiles) -> dict:
             with open(config.root / path, encoding="utf-8", errors="replace") as f:
                 entry["text"] = f.read(SVG_READ_LIMIT)
         assets[path] = entry
-    return {"folder": found.folder, "articles": articles, "assets": assets}
+    return {"folder": found.folder, "articles": articles, "assets": assets, "tables": for_articles(config)}
 
 
 def check(project, history: dict | None = None) -> dict:

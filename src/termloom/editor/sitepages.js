@@ -233,8 +233,8 @@ const SCHEMA = () => (V.s.prefixes && V.s.prefixes.schema) || "https://schema.or
 
 /** The articles from articles.py: {folder, articles: {path: {text, data|yamlError}}, assets: {path: {size}},
  * urls: {id: "a/x.html"}, assetUrls: {path: "a/x.png"}, info: {id: {updated, stale}}}. */
-function loadArticles({ folder, articles, assets = {}, urls: pages = {}, assetUrls = {}, info = {} }) {
-  const index = indexArticles(V, O, articles, { folder, assets });
+function loadArticles({ folder, articles, assets = {}, tables = [], urls: pages = {}, assetUrls = {}, info = {} }) {
+  const index = indexArticles(V, O, articles, { folder, assets, tables });
   const texts = Object.fromEntries(Object.entries(articles).map(([path, f]) => [path, f.text]));
   return { index, texts, url: pages, assets: assetUrls, info, byId: new Map(index.articles.map((a) => [a.id, a])) };
 }
@@ -245,6 +245,8 @@ function articleLinks(root) {
     href: (k) => (urls[k] ? root + urls[k] : null),
     articleHref: (id) => (A.url[id] ? root + A.url[id] : null),
     assetHref: (path) => (A.assets[path] ? root + A.assets[path].split("/").map(encodeURIComponent).join("/") : null),
+    dataHref: (href) => (/^https?:/.test(href) ? href : root + href),
+    cardHref: (card) => root + card,
   };
 }
 

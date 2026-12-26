@@ -17,14 +17,7 @@
   "TS2353": 1
  },
  "articles.js": {
-  "TS2339 heading": 5,
-  "TS2339 id": 5,
-  "TS2339 key": 11,
-  "TS2339 problem": 6,
   "TS2349": 1
- },
- "articleview.js": {
-  "TS2339 key": 1
  },
  "checks.js": {
   "TS2322": 1,

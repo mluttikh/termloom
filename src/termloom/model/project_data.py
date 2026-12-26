@@ -187,14 +187,16 @@ def snapshot(config: Config, published: bool = False, articles=None) -> dict:
 
 def _articles(config: Config, published: bool, site) -> dict:
     from .articles import find, payload
+    from .data import for_articles
 
     found = find(config)
     if not published:
         p = payload(config, found)
         return {"folder": found.folder, "texts": {path: a["text"] for path, a in p["articles"].items()},
-                "assets": p["assets"]}
+                "assets": p["assets"], "tables": p["tables"]}
     index = site.articles if site else []
     return {"folder": found.folder, "index": index, "assets": {path: {"size": n} for path, n in found.assets.items()},
+            "tables": for_articles(config),
             "stale": {a["id"]: site.info.get(a["id"], {}).get("stale", "") for a in index if site.info.get(a["id"], {}).get("stale")}
             if site else {}, "former": site.former if site else {}}
 

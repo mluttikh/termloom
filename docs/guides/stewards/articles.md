@@ -43,7 +43,7 @@ A [[euro-pallet]] measures 1200 × 800 mm …
 
 | Key | What it is |
 | --- | --- |
-| `about` | The terms, classes or modules the article explains: by id (`euro-pallet`), `prefix:id`, or exact name. The first is its **main subject**: the article will be shown on that term's page. |
+| `about` | The terms, classes or modules the article explains: by id (`euro-pallet`), `prefix:id`, or exact name. The first is its **main subject**: the article will be shown on that term's page. An article about a whole module (`shipping`) is the one to *read first* there. |
 | `title` | Its title. Without one, the first `#` heading, else the file's name. |
 | `summary` | A sentence for lists and search. Without one, the start of the first paragraph. |
 | `lang` | Its language, when it isn't the project's first. |
@@ -63,6 +63,9 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
   have one name, `[[Pallet]]` is the term; write `[[acmeo:Pallet]]` for the class.
 - `[[Loading docks]]` links another article by its title, file name or alias; `[[euro-pallet#Sizes]]`
   a heading in it.
+- `[[data:shipment]]` links a table of [the data that uses the vocabulary](../engineers/data.md), and `[[data:shipment.weight]]`
+  one of its columns. Write the table's name (`fct_shipment`) or its title. When two data sources have that table, put the
+  source before it: `[[data:logistics-mart/shipment]]`. `validate` says so when the table isn't there any more.
 - `[text](https://example.org)` links a web page; `[text](other.md)` an article and `[text](sheet.pdf)`
   a file in the articles folder. Other kinds of address are not followed.
 - Names of terms in the text that you didn't link are linked on the page, the first time each appears,
@@ -73,6 +76,9 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
 
 - **Pictures**: `![What it shows](euro-pallet.png)` or `![[euro-pallet.png]]`, from the articles folder.
   Always say what a picture shows, for people who can't see it; keep it under 1 MB.
+  A text in quotes after the address is the **caption** below the picture, and may have links:
+  `![Pallets at a dock](dock.jpg "The dock in Venlo. Photo: [Ann Smit](https://example.org), CC BY 4.0")`. Is a photo somebody else's?
+  Then its maker and licence belong there. `validate` gives a hint for a photo without a caption in an article without `credit`.
 - **Formulas**: `$a \times b$` in a line, `$$ … $$` on lines of their own, in LaTeX.
 - **Diagrams**: a ` ```mermaid ` code block, drawn with [Mermaid](https://mermaid.js.org).
 - **Callouts**: a quote that starts with `[!note]`, `[!tip]`, `[!warning]` and so on, as in Obsidian. Text after it
@@ -109,7 +115,8 @@ text of the original changes later, the translation says *May be out of date*.
   page of every other term in `about` lists it under *More about this*. So does the page of a class, property or
   individual that models one of these terms. And the pages of terms it only
   links to or mentions under *Mentioned in*.
-- *Articles* in the menu lists them by module; a module's page lists its own. The search box finds
+- *Articles* in the menu lists them by module; a module's page lists its own. An article about the whole module comes
+  first in both, and stands at the top of the module's page under *Read first*. The search box finds
   them by title, alias and heading.
 - `downloads/articles.ttl` describes each article as a `schema:Article` about its terms, and each
   term's own `.ttl` and `.jsonld` say `schema:subjectOf` the article. The vocabulary's downloads don't
@@ -140,11 +147,11 @@ article shows it, as on the website, with *Edit the article*.
 3. **Write, Preview or Both**: the preview is drawn as the website draws it, formulas and diagrams
    included. The problems `termloom validate` would find are listed under it as you type.
 4. **Link to a term**: type `[[` (or **⌘K**, or the toolbar's *[[ Link to term*) and part of a name.
-   The list offers terms first, then classes and properties, then articles; Enter writes the link as
+   The list offers terms first, then classes and properties, articles, and tables of the data (only those after `[[data:`); Enter writes the link as
    `[[euro-pallet|Euro pallet]]`, by identifier, so it keeps working when the name changes.
 
 **Pictures**: paste one, drop it on the text, or use *Picture*. The editor asks what it shows (for
-people who can't see it, and for search), saves it as `assets/<article>-1.png` next to the article,
+people who can't see it, and for search) and what caption goes below it, saves it as `assets/<article>-1.png` next to the article,
 and puts `![what it shows](assets/<article>-1.png)` in the text. PNG, JPEG, GIF, WebP and SVG are
 accepted, up to 5 MB; under 1 MB keeps pages quick. An SVG with a script, an event handler or a link
 to something outside it is refused.
@@ -186,7 +193,7 @@ name you changed in the editor a moment ago.
 
 [`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that
 names nothing in the vocabulary (`article-about`), links that lead nowhere (`article-link`),
-pictures that are missing or lack a description (`article-picture`), articles about deprecated
+pictures that are missing or lack a description (`article-picture`), photos without a maker (`article-picture-credit`), articles about deprecated
 terms (`article-deprecated`), a translation of an article that isn't there (`article-translation`), a main subject without a definition (`article-no-definition`), and text
 addressed to an AI assistant (`article-instructions`). An SVG picture with a script in it is an error
 (`article-unsafe-svg`): save it again without the script, or as a PNG.

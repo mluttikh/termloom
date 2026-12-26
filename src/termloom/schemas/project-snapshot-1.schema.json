@@ -130,6 +130,7 @@
           },
           "description": "The pictures and other files, by path."
         },
+        "tables": {"type": "array", "items": {"type": "object"}, "description": "The data's tables that an article can link to, as [[data:shipment]] (model/data.py for_articles)."},
         "texts": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Their Markdown, by path. Only on this computer."},
         "index": {"type": "array", "items": {"type": "object"}, "description": "On the website instead of the texts: what each article is called, is about and links to (editor/articles.js)."},
         "stale": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Which articles may be out of date, and why, by id."},
