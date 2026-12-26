@@ -116,7 +116,7 @@ varda -C mart check
 ```
 
 ```text
-2 tables checked against 55 rules (varda 0.8.0): 0 errors, 0 warnings
+2 tables checked against 57 rules (varda 0.9.0): 0 errors, 0 warnings
 ```
 
 ## Say what the tables mean
