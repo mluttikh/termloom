@@ -434,7 +434,7 @@ class LocalEditor:
         questions = load_questions(self.cfg)[0]
         if any(q.query for q in questions):
             results = run_questions(load_project(self.cfg))
-            return {m: [{"status": r.status, "data": bool(r.data)} for r in rs] for m, rs in results.items()}
+            return {m: [{"question": r.question, "status": r.status, "data": bool(r.data)} for r in rs] for m, rs in results.items()}
         out: dict[str, list] = {}
         for q in questions:
             out.setdefault(q.module, []).append({"status": "open", "data": bool(q.data)})
