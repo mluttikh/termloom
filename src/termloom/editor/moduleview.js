@@ -1,9 +1,10 @@
-// A module's page: how far it is, its guidance and groups, the row of views above it; and making a new module.
+// A module's page: what to do next, its guidance and groups, its stage, the row of views above it; and making a new module.
 
 import { blobSha, moduleRequest } from "./backends.js";
 import { projectChecks, reportChecks } from "./checking.js";
 import { slugify } from "./model.js";
 import { moduleHead } from "./modulehead.js";
+import { guideSection } from "./guideview.js";
 import { facetHash, mayChange, renderTree } from "./nav.js";
 import { busy, cantCheck } from "./parts.js";
 import { patternSection } from "./patternsview.js";
@@ -30,7 +31,7 @@ function readinessSection(m, r, live) {
         !c.ok && c.items.length ? h("span", { class: "muted small" }, ` · ${c.items.join(", ")}`) : null))));
   }
   const todo = r.checks.filter((c) => !c.ok && !c.advice).length;
-  return h("section", { class: "ed-section" },
+  return h("section", {},
     h("h2", {}, r.ready ? `Ready to become a ${r.nextLabel.toLowerCase()}` : `Before it can become a ${r.nextLabel.toLowerCase()}: ${todo} to do`),
     r.ahead ? h("p", {}, `It looks like a module at the stage ${stages[r.ahead.stage]} already: ${r.ahead.why}. A maintainer changes its stage in ontology.yaml.`) : null,
     ...groups,
@@ -58,7 +59,7 @@ function aiReadinessSection(id, ai) {
     h("p", { class: "small muted" }, "The checks and the minimum score are set in ontology.yaml (readiness.ai). termloom readiness --ai shows the same."));
 }
 
-/** A module's page: its stage, what the editor offers at that stage, and what it needs for the next one. */
+/** A module's page: what to do next (the guide), its guidance and groups, and its stage. */
 export function renderModule(id) {
   const m = moduleOf(id);
   renderTree();
@@ -74,31 +75,37 @@ export function renderModule(id) {
     "knowledge-graph": "everything of an ontology",
   };
   const n = [...V.terms.values()].filter((t) => t.module === id).length;
+  // The guide and what the next stage needs: worked out here, with the checks engine, for the files as they are now.
+  const guideBox = h("section", { class: "ed-section", "aria-busy": "true" }, h("p", { class: "muted" }, "Looking at what is there and what comes next…"));
+  const stageBox = h("div");
   const parts = [
     moduleHead(id, "module", [`${n} terms${O.classes(id).length ? `, ${O.classes(id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""} · `,
       h("a", { href: `${S.siteUrl || "../"}m/${encodeURIComponent(id)}/progress.html`, target: "_blank", rel: "noopener" }, "How far it is, on the website")]),
-    h("ol", { class: "ladder", "aria-label": `Stage: ${m.stageLabel || m.stage}` }, keys.map((k, i) =>
-      h("li", { class: i < at ? "done" : i === at ? "current" : null }, stages[k]))),
-    h("p", {}, `This module is a `, h("strong", {}, (m.stageLabel || m.stage || "").toLowerCase()), `. The forms offer ${offers[m.stage] || offers.ontology}; fields of later stages appear when a term already uses them.`),
+    guideBox,
+    h("details", { class: "ed-section ed-stage" }, h("summary", {}, "Its stage: ", h("strong", {}, m.stageLabel || m.stage || "")),
+      h("ol", { class: "ladder", "aria-label": `Stage: ${m.stageLabel || m.stage}` }, keys.map((k, i) =>
+        h("li", { class: i < at ? "done" : i === at ? "current" : null }, stages[k]))),
+      h("p", {}, `The stage is set in ontology.yaml, and decides which fields and checks there are. The forms offer ${offers[m.stage] || offers.ontology}; fields of later stages appear when a term already uses them.`),
+      stageBox),
   ];
-  if (m.readiness) parts.push(readinessSection(m, m.readiness, false) || "");
-  else if (at < keys.length - 1) {
-    // Worked out here, with the checks engine, for the files as they are now.
-    const box = h("section", { class: "ed-section", "aria-busy": "true" }, h("p", { class: "muted" }, "Checking what it needs for the next stage…"));
-    parts.push(box);
-    const here = lastHash;
-    (async () => {
-      if (!questionsLoaded && B && B.questions) {
-        try { setState({ questionResults: await B.questions() }); setState({ checksRun: null }); } catch { /* without the questions' results */ }
-        questionsLoaded = true;
-      }
-      const result = await projectChecks();
-      if (lastHash !== here || !box.isConnected) return;
-      const raw = result && result.readiness[id];
-      const r = raw && raw.next ? { ...raw, nextLabel: stages[raw.next] || raw.next, ready: raw.checks.every((c) => c.ok || c.advice) } : null;
-      box.replaceWith(r ? readinessSection(m, r, true) : cantCheck("What it needs for the next stage", "termloom status"));
-    })();
-  }
+  const here = lastHash;
+  (async () => {
+    if (!questionsLoaded && (S.mode !== "local" || B)) {
+      questionsLoaded = true;
+      try {
+        // On the website the build ran the questions; on this computer the server does.
+        const found = S.mode === "local" ? await B.questions() : Object.fromEntries(S.modules.map((x) => [x.id, x.questions || []]));
+        setState({ questionResults: found });
+        setState({ checksRun: null });
+      } catch { questionsLoaded = false; /* without the questions' results */ }
+    }
+    const result = await projectChecks();
+    if (lastHash !== here || !guideBox.isConnected) return;
+    guideBox.replaceWith(result && result.guide ? guideSection(id, result.guide[id]) : cantCheck("What to do next", "termloom guide"));
+    const raw = result && result.readiness[id];
+    const r = m.readiness || (raw && raw.next ? { ...raw, nextLabel: stages[raw.next] || raw.next, ready: raw.checks.every((c) => c.ok || c.advice) } : null);
+    stageBox.replaceChildren(readinessSection(m, r, !m.readiness) || "");
+  })();
   // Ready for data and AI (aiready.js): worked out with the checks engine, for the files as they are now.
   const aiBox = h("section", { class: "ed-section", "aria-busy": "true" }, h("p", { class: "muted small" }, "Checking whether it is ready for data and AI…"));
   parts.push(aiBox);
@@ -108,9 +115,9 @@ export function renderModule(id) {
     aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : cantCheck("Readiness for data and AI", "termloom readiness --ai"));
   });
   parts.push(sheetSection(id), patternSection(id));
-  parts.splice(3, 0, guidanceSection(id));
+  parts.splice(2, 0, guidanceSection(id));
   const groups = groupsSection(id);
-  if (groups) parts.splice(4, 0, groups);
+  if (groups) parts.splice(3, 0, groups);
   $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" }, ...parts));
 }
 

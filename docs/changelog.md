@@ -7,6 +7,11 @@ when they do.
 
 ### Added
 
+- **What to do next.** A module's page in the editor starts with at most three tasks, chosen from what is in the module, and
+  `termloom guide` shows the same: write the questions it must answer, define these terms, choose the first classes from the
+  terms that your questions name, "Is every return shipment a shipment?" Under it are five steps, from purpose to data,
+  with how far each one is. Nothing is locked. The stage stays as it is, further down on the page.
+  [More](concepts/pipeline.md#what-to-do-next)
 - **`termloom layout <module> by-letter` takes as many letters as it needs.** Codes, and other identifiers that begin
   alike, all went into one folder, far above GitHub's limit of 1,000 files. Now `30213100` goes to `3/0/30213100.ttl`
   when one letter isn't enough. The setting is `letters` on the module, and `--letters` chooses the number yourself. A module

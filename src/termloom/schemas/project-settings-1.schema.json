@@ -133,7 +133,7 @@
     "module": {
       "type": "object",
       "description": "A module of the vocabulary.",
-      "required": ["id", "title", "path", "steward", "layout", "stage", "stageLabel"],
+      "required": ["id", "title", "path", "steward", "layout", "stage", "stageLabel", "description"],
       "properties": {
         "id": {"type": "string", "description": "Its identifier, also of its concept scheme."},
         "title": {"type": "string", "description": "Its name."},
@@ -143,6 +143,20 @@
         "letters": {"type": "integer", "description": "By letter: how many characters of the id get a folder, each inside the one before."},
         "stage": {"type": "string", "description": "Its stage, a key of `stages`."},
         "stageLabel": {"type": "string", "description": "The stage's name."},
+        "description": {"type": "string", "description": "What it covers, or empty."},
+        "questions": {
+          "type": "array",
+          "description": "Its competency questions, for the guide. Only on the website, where the build runs them.",
+          "items": {
+            "type": "object",
+            "required": ["question", "status", "data"],
+            "properties": {
+              "question": {"type": "string", "description": "The question."},
+              "status": {"type": "string", "description": "pass: it has an answer. fail, error or open: not yet."},
+              "data": {"type": "boolean", "description": "Whether it has example data."}
+            }
+          }
+        },
         "readiness": {"$ref": "#/$defs/readiness"}
       }
     },

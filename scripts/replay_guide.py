@@ -21,8 +21,8 @@ from typing import Any
 from rdflib import OWL, RDF, RDFS, Graph, URIRef
 from rdflib.namespace import DCTERMS, SKOS
 
-MAX_TASKS = 3  # as in guide.js
 STATUS, APPROVED = URIRef("http://www.w3.org/ns/adms#status"), URIRef("http://purl.org/adms/status/Completed")
+USAGE = URIRef("https://www.omg.org/spec/Commons/AnnotationVocabulary/usageNote")  # a module's guidance says what it covers
 # What the ladder's points ask for, as kinds of work.
 LADDER = {"Every term has a definition": ["define-terms"], "Every term has a status": ["status"], "The module has a steward": ["steward"],
           "Every term has a broader": ["place-terms"], "Other names": ["synonyms"], "Related terms": ["related"],
@@ -99,8 +99,8 @@ def read(job: tuple[Path, str, Path, dict[str, str], bool]) -> dict:
             "definedClasses": sorted(c for c in classes if (c, SKOS.definition, None) in g or (c, RDFS.comment, None) in g),
             "ended": sorted(p for p in props if (p, RDFS.domain, None) in g and (p, RDFS.range, None) in g),
             "questions": sorted(q.question for q in qs), "answered": sorted(q.question for q in qs if q.status == "pass"),
-            "described": ["yes"] if m.description else [], "steward": [m.steward] if m.steward else [],
-            "guide": found["guide"][m.id] if covered else {**found["guide"][m.id], "tasks": found["guide"][m.id]["tasks"][:MAX_TASKS]}, "ladder": found["readiness"][m.id],
+            "described": ["yes"] if m.description or (scheme, USAGE, None) in g else [], "steward": [m.steward] if m.steward else [],
+            "guide": found["guide"][m.id] if covered else {**found["guide"][m.id], "tasks": [t for t in found["guide"][m.id]["tasks"] if t["now"]]}, "ladder": found["readiness"][m.id],
         }
         out[m.id] = {k: [str(x) for x in v] if isinstance(v, list) else v for k, v in out[m.id].items()}  # no URIRef: it never equals a str
     for c, eq in list(g.subject_objects(OWL.equivalentClass)):  # "an Organization that won an Award" is an Organization

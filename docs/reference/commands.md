@@ -298,6 +298,20 @@ termloom explain [word ...]
 | --- | --- |
 | `word` | The word, its formal name (rdfs:domain) or the rule (restates-definition); without it, the list of words. |
 
+## guide
+
+What is in each module, in five steps from purpose to data, and what to do next.
+
+```
+termloom guide [--all] [--format {text,json}] [module]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `module` | Only this module (its id) |
+| `--all` | Every task, not only the first three. |
+| `--format` `FORMAT` | Text for people, json for tools. One of: `text`, `json`. Default: `text`. |
+
 ## readiness
 
 What each module still needs for its next stage (vocabulary, taxonomy, ..., ontology), and its competency questions.

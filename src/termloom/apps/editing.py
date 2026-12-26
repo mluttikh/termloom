@@ -425,20 +425,15 @@ class LocalEditor:
         return self._waiting
 
     def questions(self) -> dict:
-        """The competency questions' results per module, as the checks engine takes them for readiness. Their
-        SPARQL queries need the whole project loaded, so that happens only when a question has a query."""
+        """The competency questions' results per module, as the checks engine takes them for readiness and the guide. That
+        needs the whole project loaded: also a question without a query of its own can have an answer, from its form."""
         from ..files.project import load_project
         from ..files.questions import load_questions
-        from ..model.pipeline import run_questions
+        from ..model.pipeline import for_checks, run_questions
 
-        questions = load_questions(self.cfg)[0]
-        if any(q.query for q in questions):
-            results = run_questions(load_project(self.cfg))
-            return {m: [{"question": r.question, "status": r.status, "data": bool(r.data)} for r in rs] for m, rs in results.items()}
-        out: dict[str, list] = {}
-        for q in questions:
-            out.setdefault(q.module, []).append({"status": "open", "data": bool(q.data)})
-        return out
+        if not load_questions(self.cfg)[0]:
+            return {}
+        return for_checks(run_questions(load_project(self.cfg)))
 
     def changes(self) -> list[dict]:
         from ..files.views import VIEWS_DIR, is_view_path
