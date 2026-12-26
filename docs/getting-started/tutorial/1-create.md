@@ -1,11 +1,11 @@
 # 1. Create a vocabulary
 
 In this tutorial you build a small vocabulary for a coffee roastery, put it on GitHub, and handle the
-first feedback. It takes about half an hour.
+first feedback. It takes about half an hour. A last part, for who wants it, turns the vocabulary into an ontology.
 
 !!! note "Tested"
 
-    The commands of parts 1 and 2 run in termloom's own tests on every change, so they work as
+    The commands of parts 1, 2 and 5 run in termloom's own tests on every change, so they work as
     written.
 
 ## Install termloom
@@ -14,8 +14,14 @@ first feedback. It takes about half an hour.
 uv tool install termloom
 ```
 
-This tutorial needs termloom 0.14 or newer; `uv tool upgrade termloom` gets you there from an older one. There are
+This tutorial needs termloom 0.18 or newer; `uv tool upgrade termloom` gets you there from an older one. There are
 [other ways to install termloom](../install.md).
+
+<!-- until 0.18.0 -->
+!!! note "0.18 isn't released yet"
+
+    Until it is, install the newest version from GitHub:
+    `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
 
 ## Create the project
 
@@ -67,8 +73,13 @@ looks after them). A small vocabulary may need only one.
 
 <!-- test -->
 ```bash
-termloom add-module beans --title "Coffee beans" --steward @your-github-name
+termloom add-module beans --title "Coffee beans" --steward @your-github-name \
+    --description "The coffee beans that we buy, roast and sell. Drinks made of them belong elsewhere."
 ```
+
+The description says which words belong here, and which don't. Think of it before the first term: it saves you
+discussions later. This module is for *shared words*. If you know that you want an ontology, with classes and rules, you can
+say so with `--aim ontology`; [part 5](5-ontology.md) goes there from here.
 
 ## Add terms
 

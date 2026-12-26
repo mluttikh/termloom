@@ -70,10 +70,19 @@ def _tested_blocks(page: Path):
 
 
 def test_tutorial_commands_work(tmp_path):
+    """Parts 1 and 2, then part 5 with its files and what it says the commands print, then the guide that goes on with it."""
+    from test_shared_tutorial import follow
+
+    tutorial = ROOT / "docs/getting-started/tutorial"
+    _run_pages(tmp_path, sorted(tutorial.glob("[12]-*.md")))
+    assert (tmp_path / "roastery/dist/site/index.html").exists()
+    follow((tutorial / "5-ontology.md").read_text(encoding="utf-8"), tmp_path / "roastery")
+    _run_pages(tmp_path / "roastery", [ROOT / "docs/guides/engineers/ontology.md"])
+
+
+def _run_pages(folder: Path, pages: list[Path]) -> None:
     import os
 
-    pages = [*sorted((ROOT / "docs/getting-started/tutorial").glob("[12]-*.md")),
-             ROOT / "docs/guides/engineers/ontology.md"]  # continues the tutorial's project
     script = ["set -e"]
     for page in pages:
         blocks = _tested_blocks(page)
@@ -84,9 +93,8 @@ def test_tutorial_commands_work(tmp_path):
             else:
                 script.append(body)
     env = {**os.environ, "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
-    r = subprocess.run(["bash", "-c", "\n".join(script)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    r = subprocess.run(["bash", "-c", "\n".join(script)], cwd=folder, env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert (tmp_path / "roastery/dist/site/index.html").exists()
 
 
 def test_the_tutorial_starts_with_vardas_commands():
@@ -122,3 +130,12 @@ def test_the_words_of_varda_work_too(tmp_path, capsys, monkeypatch):
         monkeypatch.setattr("termloom.apps.editing.Server.allow_reuse_address", False)
         assert main(["-C", str(tmp_path / "p"), "serve", "--no-open", "--port", port]) == 1
     assert "Try --port" in capsys.readouterr().err
+
+
+def test_every_guide_is_in_the_menu_and_the_overview():
+    menu = (ROOT / "zensical.toml").read_text(encoding="utf-8")
+    overview = (ROOT / "docs/guides/index.md").read_text(encoding="utf-8")
+    for page in (ROOT / "docs/guides").rglob("*.md"):
+        name = page.relative_to(ROOT / "docs/guides").as_posix()
+        assert f'"guides/{name}"' in menu, f"{name} isn't in the menu of zensical.toml"
+        assert name == "index.md" or f"({name}" in overview, f"{name} isn't in docs/guides/index.md"

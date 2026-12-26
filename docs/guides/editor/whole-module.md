@@ -3,6 +3,9 @@
 A module is a part of the vocabulary with its own folder, aim and steward. Pick it at the top of the tree at
 the left: click its name, type a part of another name and press Enter.
 
+Don't know where to begin? *What to do next* on the module's page names the most useful tasks, from
+[a list of words to an ontology](../../concepts/pipeline.md).
+
 ## A module's views
 
 - **Overview**: [what to do next](../../concepts/pipeline.md#what-to-do-next), its aim, its guidance, and whether it is ready for data and AI

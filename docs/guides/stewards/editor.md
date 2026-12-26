@@ -30,6 +30,8 @@ right of a section's heading, opens the guide about that section.
 
 ## What do you want to do?
 
+Not sure? Open a module: [*What to do next*](../../concepts/pipeline.md#what-to-do-next) on its page names the most useful tasks.
+
 **Terms**
 
 - [Add a term](../editor/add-a-term.md): and write a good definition

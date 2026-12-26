@@ -33,8 +33,10 @@ when they do.
   `termloom external add … --names-only`. [How](guides/engineers/external.md#when-the-license-doesnt-allow-a-copy)
 - The website shows the scope note, usage rules and examples in the other languages too, under *Other languages*. Until now it
   showed only the name and the definition.
-- **A hint when a module is further than its stage says** (`stage-behind`): it has classes, or most of its terms have a broader or
-  related term. `validate`, `readiness`, the editor and the website's *How far it is* say so.
+- **The route from words to an ontology, in the documentation.** A new [last part of the tutorial](getting-started/tutorial/5-ontology.md)
+  goes from two questions to classes, a relation and an answer. [From words to an ontology](concepts/pipeline.md) says for each of the
+  five steps what you do, what you can use afterwards and when you may stop.
+- **A hint when a module of shared words has classes** (`aim-behind`).
 - **The page of a class shows what follows from the rules.** When a rule somewhere makes every *Load* a *Shipment*, the page of
   *Load* says so, with the steps under *Why*. Under *Never also* it has what the broader classes never are.
 - **Names and definitions in other languages on the command line**: `--label-in nl "..."` and `--definition-in nl "..."` for
@@ -45,6 +47,8 @@ when they do.
 
 ### Fixed
 
+- **A question with *are* in it** can be read: *Which pallets are stored in a warehouse?* finds the relation *stored in*. It had to be
+  called *is stored in*.
 - **The form of a class showed web addresses instead of names** under *Disjoint with*, for a class in a group of classes that never
   overlap. They are links with the classes' names now.
 - **A module's page stayed narrow after a form.** When you went from a term's or class's form, with its page beside it, to the
@@ -69,8 +73,7 @@ when they do.
     - `stage:` in `ontology.yaml` does nothing any more. Delete the line, and add `aim: ontology` if you like.
     - Every field of a term is there from the start: broader and related terms, search-only names, history notes and links. In
       spreadsheets too.
-    - The checks no longer wait for a stage. A missing translation is a warning for an approved term, and a note for a draft. The rule
-      `stage-behind` is now `aim-behind`.
+    - The checks no longer wait for a stage. A missing translation is a warning for an approved term, and a note for a draft.
     - `termloom add-module` has `--aim` instead of `--stage`, and `--question` for the first questions. A new module in the editor asks
       for the same, or *Later*.
     - `termloom readiness` needs `--ai`. What it said without it is in `termloom guide`.

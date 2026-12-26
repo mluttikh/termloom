@@ -1,12 +1,25 @@
 # Build an ontology on top of the vocabulary
 
-When a module's terms are agreed, you can describe the things they stand for: which kinds of things
-exist, what they have, and how they relate. That is an ontology of OWL classes and properties.
-termloom keeps it next to the terms, in the same repository, checks it in plain language and shows it
-on the website. Read [Terms and classes](../../concepts/terms-and-classes.md) first for how the two fit
-together.
+An ontology describes the things that your terms stand for: which kinds of things exist, what they have, and how they
+relate. It has OWL classes and properties. termloom keeps it next to the terms, in the same repository, checks it in plain
+language and shows it on the website.
 
-This guide continues the roastery project from the [tutorial](../../getting-started/tutorial/1-create.md).
+This guide shows each part in detail, with commands. Is it your first ontology? Then do
+[part 5 of the tutorial](../../getting-started/tutorial/5-ontology.md) first; this guide continues with its roastery project. The
+[editor](../editor/classes-and-properties.md) has a form for everything here.
+
+## Start with the questions
+
+You don't need to wait until all terms are approved. What you do need is two or three questions that the ontology must answer, in
+`questions/<module>.yaml`. They tell you where to begin:
+
+1. **The things a question names** are the first classes, if you record facts about each of them. A value that you pick from a
+   list can stay a term ([how to tell](../../concepts/terms-and-classes.md#which-terms-become-a-class)).
+2. **The verb between them** is often the property: beans *grown in* a region.
+3. **What must always be true** is a rule, and a [test card](test-cards.md) that checks it.
+
+`termloom guide beans` says which of these is next, and which questions have an answer. See
+[Competency questions](competency-questions.md) for how to write them.
 
 ## Add classes for your terms
 
@@ -15,33 +28,33 @@ definition, and a link to the term:
 
 <!-- test -->
 ```bash
-termloom add-class --module beans --term coffee-bean --status approved
-termloom add-class --module beans --term green-bean --subclass-of "Coffee bean"
-termloom add-class --module beans --term roasted-bean --subclass-of "Coffee bean"
+termloom add --module beans --label "Arabica bean" --broader "Coffee bean" \
+    --definition "A bean of the Coffea arabica plant, with a mild, sweet taste."
+termloom add-class --module beans --term arabica-bean --subclass-of "Coffee bean"
 ```
 
-Each class gets its own file, `vocab/beans/_ontology/CoffeeBean.ttl` and so on, and an identifier in
-the ontology's namespace: `https://data.example.com/def/ontology/CoffeeBean`. Class ids are made from
-the name in the usual OWL style (`CoffeeBean`); give `--id` to choose another.
+Each class gets its own file, here `vocab/beans/_ontology/ArabicaBean.ttl`, and an identifier in
+the ontology's namespace: `https://data.example.com/def/ontology/ArabicaBean`. Class ids are made from
+the name in the usual OWL style (`ArabicaBean`); give `--id` to choose another.
 
 A class doesn't need a term. `--subclass-of` takes a class of this ontology (by name or id) or of
 another one (`schema:Place`, or a full IRI):
 
 <!-- test -->
 ```bash
-termloom add-class --module beans --label "Growing region" \
-    --definition "An area where coffee is grown, such as a country or a valley." --subclass-of schema:Place
+termloom add-class --module beans --label "Farm" \
+    --definition "A place where one owner grows coffee." --subclass-of schema:Place
 ```
 
 ## Add properties
 
-A property links things (an *object property*: a bean is grown in a region) or holds a value (a
+A property links things (an *object property*: a bean comes from a farm) or holds a value (a
 *datatype property*: a roasted bean has a roast date). termloom picks the kind from the range:
 
 <!-- test -->
 ```bash
-termloom add-property --module beans --label "grown in" --domain "Coffee bean" --range "Growing region" \
-    --definition "The region where the beans were grown."
+termloom add-property --module beans --label "from farm" --domain "Coffee bean" --range Farm \
+    --definition "The farm where the beans were grown."
 termloom add-property --module beans --label "roast date" --domain "Roasted bean" --range date \
     --definition "The day the beans were roasted."
 termloom validate

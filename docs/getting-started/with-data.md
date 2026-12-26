@@ -38,7 +38,8 @@ Type every command below in that folder. `-C` says which of the two projects a c
 ```bash
 termloom init vocabulary --title "Roastery Vocabulary" \
     --base-iri https://data.example.com/def/ --prefix rst
-termloom -C vocabulary add-module roasting --title "Roasting"
+termloom -C vocabulary add-module roasting --title "Roasting" \
+    --description "What happens to coffee beans in the roastery."
 termloom -C vocabulary add --module roasting --label "Roast batch" \
     --definition "Coffee beans that are roasted together, in one machine and at one time."
 termloom -C vocabulary add --module roasting --label "Roast level" \
@@ -308,6 +309,9 @@ What you did by hand on one computer goes by itself on GitHub:
 The two Acme Logistics examples work this way: the
 [vocabulary](https://mluttikh.github.io/acme-logistics-demo/) and the
 [data mart](https://mluttikh.github.io/acme-logistics-mart-demo/).
+
+The vocabulary here has only words. [From words to an ontology](tutorial/5-ontology.md) adds classes and relations, which tables can
+link to as well.
 
 Go on with [termloom's tutorial](tutorial/1-create.md), which puts a vocabulary on GitHub, or
 [varda's](https://mluttikh.github.io/varda/getting-started/), which makes SQL from a data model.

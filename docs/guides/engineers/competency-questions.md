@@ -3,7 +3,10 @@
 Competency questions are the questions an ontology must be able to answer, written in plain
 language by the people who will use it: *Which carrier handles this shipment?*, *Which shipments
 contain dangerous goods?* They are the ontology's requirements. termloom keeps them next to the
-module and, when they have a query, checks on every change that the ontology still answers them.
+module and checks on every change that the ontology still answers them.
+
+You use them twice: you write them in the first of the [five steps](../../concepts/pipeline.md), before the classes, and in the last
+step you see whether they have an answer.
 
 ## Write them down
 
@@ -33,7 +36,7 @@ ontology yet*, or *There is nothing called "wibble" in the ontology yet.*
 | What is the *property* of a *X*? | The values of the property of the members of *X* |
 
 Names are the names on the website. Write the property as a plural subject has it (*shipments use*,
-*have carrier*) or as it is named; *Which shipments have a carrier?* finds *has carrier*. When the
+*have carrier*, *are stored in*) or as it is named; *Which shipments have a carrier?* finds *has carrier*. When the
 property is for another class (its domain), termloom says so: *Gross weight is for Shipping unit, not
 Shipment.* Questions about members need data: with [example data](#make-them-checkable) termloom
 answers them; without, the question stays open until there is some. A question in another form stays
@@ -100,8 +103,7 @@ is a warning: someone asking it couldn't be told which question is meant.
 
 ## Tips
 
-- Start with the questions, before the classes. Ask the domain experts what they need to find out,
-  in their words.
+- Ask the domain experts what they need to find out, in their words. Two or three questions are enough to start.
 - Keep each question small. *Which carrier handles a shipment, and what does it cost?* is two
   questions.
 - A question that needs data you don't have yet can stay without a query: it still documents what the

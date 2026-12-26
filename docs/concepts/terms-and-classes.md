@@ -1,7 +1,7 @@
 # Terms and classes
 
-termloom starts with a vocabulary: terms (SKOS concepts) that people agree on. A module can grow into
-an ontology: OWL classes and properties that systems use to describe data. termloom keeps both, apart
+A module starts with terms (SKOS concepts): words and what they mean. If its [aim](pipeline.md#the-aim-of-a-module) is an
+ontology, it also has OWL classes and properties, which systems use to describe data. termloom keeps both, apart
 and linked.
 
 ## A term and a class are different things
@@ -11,7 +11,7 @@ definition, synonyms, broader and narrower terms. The class `Pallet` is the set 
 data, for systems: what a pallet is a kind of, and what every pallet has (a weight, exactly one
 owner).
 
-You usually want both, so termloom gives each its own identifier, file and page, and links them:
+A thing that you record facts about needs both, so termloom gives each its own identifier, file and page, and links them:
 
 | | Term | Class |
 | --- | --- | --- |
@@ -29,6 +29,24 @@ about it.
 The two hierarchies often look alike, but they don't have to: *broader* means "a more general term"
 (*Delivery* is broader than *Proof of delivery*), while *subclass* means "every member is also a
 member of" (every pallet is a shipping unit). termloom doesn't copy one into the other.
+
+## Which terms become a class
+
+Not every term. Ask of each one: do you record facts about each member of it, or is it a value that you pick from a list?
+
+| Term | Ask yourself | So |
+| --- | --- | --- |
+| *Shipment* | You record the weight, the date and the carrier of each one | A class |
+| *Carrier* | You record the name and the contract of each one | A class |
+| *Rail transport* | You only pick it, as the mode of a shipment | It can stay a term |
+| *Proof of delivery* | Do you record who signed each one, and when? | Then a class; otherwise a term |
+
+The last row shows that it depends on your questions, not on the word. Start with the terms that your
+[questions](../guides/engineers/competency-questions.md) name, and add a class when a question needs it. The
+[guide](pipeline.md#what-to-do-next) asks this of each term that your questions name, and remembers a *Keep it a term*.
+
+Sometimes a value needs to be there for rules or data too, such as *Rail* as a mode of transport. Then make it an
+[individual](building-blocks.md#individual) of a class, here *Transport mode*.
 
 ## Where it is kept
 
@@ -69,4 +87,5 @@ keeps the statements that its forms have no field for.
 [The building blocks of an ontology](building-blocks.md) explains each part, such as subclasses, rules and domains, with its
 formal definition.
 
-Start with [Build an ontology](../guides/engineers/ontology.md).
+Start with [part 5 of the tutorial](../getting-started/tutorial/5-ontology.md), or with
+[Build an ontology](../guides/engineers/ontology.md) for every option.

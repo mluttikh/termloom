@@ -56,6 +56,9 @@ Translations need the language in `languages` in `ontology.yaml`, for example `l
 Run `termloom validate` and fix what it reports: usually duplicate names, missing definitions, and
 broader terms that don't exist because of a typo. Then commit, push and open a pull request.
 
+Then run `termloom guide`: it says what the imported terms still need, such as a definition or a broader term, and what to do
+after that. See [From words to an ontology](../../concepts/pipeline.md).
+
 From then on, treat the files as the source, not the spreadsheet: people edit through the website,
 the [editor](../stewards/editor.md) or pull requests. To keep working in a spreadsheet, use the
 [round trip](../stewards/spreadsheets.md): `termloom export-sheet` and `termloom import-sheet` change

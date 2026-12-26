@@ -10,6 +10,9 @@ states what the model itself must say. Write the test first, then model until it
 with 25 novices, testing first raised the correctness of their ontologies from 62% to 88%
 ([Keet, Davies and Ławrynowicz, 2018](https://arxiv.org/abs/1812.06015)).
 
+They belong to *Try it*, the last of the [five steps](../../concepts/pipeline.md), but you can write them as soon as you know what must be
+true.
+
 ## Write them down
 
 In the module's questions file, `questions/<module id>.yaml`, next to the questions:

@@ -2,7 +2,7 @@
 
 **Build a shared vocabulary with people who aren't ontology experts, on GitHub.**
 
-termloom keeps a vocabulary (a glossary, taxonomy or SKOS thesaurus) in a Git repository, one small
+termloom keeps a vocabulary (a glossary, taxonomy, SKOS thesaurus or OWL ontology) in a Git repository, one small
 Turtle file per term. It checks every change in plain language, publishes the vocabulary as a website,
 and lets the people who know the domain comment, suggest changes and review terms with one click,
 without learning RDF or Git.
@@ -37,6 +37,14 @@ without learning RDF or Git.
     Create a project, import a spreadsheet, write SHACL rules, work in Protégé.
 
     [Getting started](getting-started/index.md) · [Guides for engineers](guides/index.md#ontology-engineers)
+
+-   **I want to make an ontology**
+
+    ---
+
+    Go from words to classes, relations and rules in five steps. termloom says what to do next.
+
+    [From words to an ontology](concepts/pipeline.md) · [Tutorial](getting-started/tutorial/5-ontology.md)
 
 -   **I run our company's GitHub**
 
