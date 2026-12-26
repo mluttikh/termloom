@@ -132,8 +132,7 @@ article shows it, as on the website, with *Edit the article*.
 ![Writing an article in the editor: what it is about, the text with a toolbar, and the preview as on the website](../../assets/screens/article-editor.png)
 
 1. **About**: the terms it explains. Type to add one; the first is its main subject, whose page shows
-   the article. *Title, summary, other names and credit* holds the rest of the front matter (and, in a project
-   with more languages, which article it is a translation of); keys the
+   the article. *Title, summary, translation and more* holds the rest of the front matter; keys the
    form doesn't show, such as Obsidian's `tags`, are kept as they are.
 2. **The toolbar** puts Markdown around what you selected: bold (**⌘B**), italic (**⌘I**), a heading,
    lists, links, a formula, a diagram, a callout or a table. The text stays plain Markdown, so the
