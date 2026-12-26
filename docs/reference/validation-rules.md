@@ -979,11 +979,17 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 **How to fix it:** Write each setting as `key: value` or as a list (`- item` lines), and put a text with a colon in quotes.
 
+### `article-translation` { #article-translation }
+
+**Warning.** An article says that it is a translation (`translates`), but of an article that isn't there, of itself, or of one in the same language.
+
+**How to fix it:** Give the path of the original in the articles folder, such as `translates: shipping/euro-pallet`, and the language of each article (`lang`).
+
 ### `article-same-subject` { #article-same-subject }
 
-**Info.** Two articles have the same main subject (the first in their `about`). A term's page shows only one of them as its article.
+**Info.** Two articles have the same main subject (the first in their `about`). A term's page shows only one of them as its article. An article and its translation count as one.
 
-**How to fix it:** Merge them, or put another subject first in one of them.
+**How to fix it:** Merge them, or put another subject first in one of them. Is one a translation of the other? Then say so with `translates`.
 
 ### `article-raw-html` { #article-raw-html }
 

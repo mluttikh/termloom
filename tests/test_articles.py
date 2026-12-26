@@ -65,8 +65,8 @@ def test_an_article_about_a_term_is_clean(config):
 def test_articles_are_a_minor_change_and_their_module_is_the_folder(config):
     reasons = classify_files(config, ["articles/fleet/trucks.md", "articles/fleet/truck.png", "articles/overview.md"])
     assert [(r.level, r.module, r.text) for r in reasons] == [
-        (MINOR, "fleet", "changes articles/fleet/truck.png"), (MINOR, "fleet", "changes the article articles/fleet/trucks.md"),
-        (MINOR, "", "changes the article articles/overview.md")]
+        (MINOR, "fleet", "changes articles/fleet/truck.png"), (MINOR, "fleet", "adds or changes the article articles/fleet/trucks.md"),
+        (MINOR, "", "adds or changes the article articles/overview.md")]
 
 
 def test_the_steward_owns_the_modules_articles_once_there_are_any(config):

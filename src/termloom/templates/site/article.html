@@ -14,6 +14,7 @@
 <nav class="crumbs" aria-label="Where it sits"><a href="{{ root }}a/index.html">Articles</a>{% if module %} › <a href="{{ root }}m/{{ module.id }}.html">{{ module.title }}</a>{% endif %}</nav>
 <p class="kind">Article{% if lang_name %} · {{ lang_name }}{% endif %}</p>
 <h1>{{ a.title }}</h1>
+{% if page.translations %}<p class="small" lang="en">Also in {% for x in page.translations %}{{ x.language }}: <a href="{{ x.href }}" lang="{{ x.lang }}">{{ x.title }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 {% if page.about %}<p class="about-chips"><span class="label">About</span> {% for x in page.about %}{% if x.href %}<a class="chip{% if x.deprecated %} retired{% endif %}" href="{{ x.href }}">{{ x.name }}</a>{% else %}<span class="chip">{{ x.name }}</span>{% endif %}{% endfor %}</p>{% endif %}
 <p class="meta muted small">{% if updated %}Changed {{ updated }}{% if info.author %} by {{ info.author }}{% endif %}{% else %}Not published in Git yet{% endif %}{% if a.checked %} · checked {{ a.checked|isoday }}{% endif %} · explains the terms; their definitions decide</p>
 {% if info.stale %}<p class="notice warn">May be out of date: {{ info.stale }}. Check it against {% if page.about|length == 1 %}the term{% else %}the terms{% endif %}, and set <code>checked</code> to today's date when it still holds.</p>{% endif %}

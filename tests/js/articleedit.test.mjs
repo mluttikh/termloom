@@ -40,7 +40,7 @@ test("the toolbar wraps the selection, or puts what to type next selected", () =
   const d = tool("Text.", 5, 5, "diagram");
   assert.match(d.text, /^Text\.\n\n```mermaid\nflowchart LR\n {2}A\[Start\] --> B\[End\]\n```\n$/);
   assert.equal(d.text.slice(d.start, d.end), "A[Start] --> B[End]");
-  assert.match(tool("", 0, 0, "callout").text, /^> \[!note\] Note\n> What to remember\.\n$/);
+  assert.match(tool("", 0, 0, "callout").text, /^> \[!note\]\n> What to remember\.\n$/);
   assert.equal(tool("x", 1, 1, "term").text, "x[[");
 });
 
@@ -57,7 +57,8 @@ test("[[ completion: the link being typed, terms first, and the link written as 
   assert.deepEqual(choices.map((c) => [c.target, c.kind]), [["euro-pallet", "term"], ["m/euro", "article"]]);
   const done = completeLink(text + "]] rest", q.from, text.length, choices[0]);
   assert.deepEqual(done, { text: "A [[euro-pallet|Euro pallet]] rest", caret: 29 });
-  assert.equal(completeLink("[[pal", 0, 5, { target: "pallet", name: "Pallet" }).text, "[[pallet]]", "the name is the id: written once");
+  assert.equal(completeLink("[[pal", 0, 5, { target: "pallet", name: "Pallet" }).text, "[[pallet|Pallet]]", "the name as the list shows it");
+  assert.equal(completeLink("| a | [[pal", 6, 11, { target: "pallet", name: "Pallet" }).text, "| a | [[pallet\\|Pallet]]", "in a table: the cell doesn't end in the link");
   const top = indexArticles(V, O, { "articles/loose.md": { text: "# Loose\n" } }, { folder: "articles" });
   assert.equal(linkChoices(V, O, top, "loose")[0].target, "loose.md", "an article without a folder: never taken for a term");
 });

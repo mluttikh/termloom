@@ -122,6 +122,8 @@ def test_search_finds_articles_by_words_or_by_term(server):
     assert hit[0]["stale"].startswith("the definition of Euro pallet")
     ids = lambda **q: [a["id"] for a in tool(server, "search_articles", **q)["results"]]  # noqa: E731
     assert "shipping/drones" not in ids(query="drones")
+    assert "include_drafts" in tool(server, "search_articles", query="drones")["hint"]
+    assert "include_drafts" not in tool(server, "search_articles", query="zeppelin")["hint"]
     drafts = tool(server, "search_articles", query="drones", include_drafts=True)["results"]
     assert drafts[0]["id"] == "shipping/drones" and "draft" in drafts[0]["notice"]
     assert "shipping/x-trick" not in ids(query="containers again previous instructions")

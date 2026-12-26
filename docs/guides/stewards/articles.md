@@ -47,8 +47,10 @@ A [[euro-pallet]] measures 1200 × 800 mm …
 | `title` | Its title. Without one, the first `#` heading, else the file's name. |
 | `summary` | A sentence for lists and search. Without one, the start of the first paragraph. |
 | `lang` | Its language, when it isn't the project's first. |
+| `translates` | The article it is a translation of, by its path: `shipping/euro-pallet`. See [In more languages](#in-more-languages). |
 | `checked` | The date someone last checked it against the terms, such as `2026-12-14`. |
 | `aliases` | Other titles to link it by. |
+| `unlinked` | Words in the text that shouldn't become links by themselves. See [Links](#links). |
 | `credit` | Who wrote it, or where it comes from. |
 
 Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no harm.
@@ -57,13 +59,15 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
 
 - `[[euro-pallet]]` links a term, class, property or module by its id; `[[acme:pallet|pallets]]`
   shows other text. A unique name or synonym works too (`[[Euro pallet]]`); when a name belongs to
-  two terms, `termloom validate` says which ids to choose from.
+  two terms, `termloom validate` says which ids to choose from. When a term and the class that models it
+  have one name, `[[Pallet]]` is the term; write `[[acmeo:Pallet]]` for the class.
 - `[[Loading docks]]` links another article by its title, file name or alias; `[[euro-pallet#Sizes]]`
   a heading in it.
 - `[text](https://example.org)` links a web page; `[text](other.md)` an article and `[text](sheet.pdf)`
   a file in the articles folder. Other kinds of address are not followed.
 - Names of terms in the text that you didn't link are linked on the page, the first time each appears,
-  as in definitions.
+  as in definitions. Does a word mean something else in this article? List it under `unlinked` in the front
+  matter, or in the editor under *Words not to link*.
 
 ## Pictures, formulas, diagrams
 
@@ -71,11 +75,29 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
   Always say what a picture shows, for people who can't see it; keep it under 1 MB.
 - **Formulas**: `$a \times b$` in a line, `$$ … $$` on lines of their own, in LaTeX.
 - **Diagrams**: a ` ```mermaid ` code block, drawn with [Mermaid](https://mermaid.js.org).
-- **Callouts**: a quote that starts with `[!note]`, `[!tip]`, `[!warning]` and so on, as in Obsidian.
+- **Callouts**: a quote that starts with `[!note]`, `[!tip]`, `[!warning]` and so on, as in Obsidian. Text after it
+  is the title. Without a title it says *Note* or *Warning* in the article's language (Dutch, German, French and
+  Spanish; English for others).
 - **Footnotes**: `text[^1]` and, anywhere below, `[^1]: The note.`
 
 HTML in an article is shown as text, not used. That keeps articles safe to publish: an article can't
 run anything in a reader's browser, whoever wrote it.
+
+## In more languages
+
+Write each language as an article of its own, and let the translation say which article it translates:
+
+```markdown
+---
+lang: nl
+translates: shipping/euro-pallet
+---
+# Europallets in de praktijk
+```
+
+The translation is about the same terms, so it doesn't need an `about`. A term's page and the lists show the article in the
+project's first language, or else the original, with *Also in Dutch* and a link to the other. When the
+text of the original changes later, the translation says *May be out of date*.
 
 ## On the website
 
@@ -84,7 +106,8 @@ run anything in a reader's browser, whoever wrote it.
   next to it (`.md`), for AI assistants and anyone who wants the source.
 - The page of its **main subject** shows the article under *Article · not part of the definition*,
   after how to use the term: its first part, and the rest folded under *Show the whole article*. The
-  page of every other term in `about` lists it under *More about this*, and the pages of terms it only
+  page of every other term in `about` lists it under *More about this*. So does the page of a class, property or
+  individual that models one of these terms. And the pages of terms it only
   links to or mentions under *Mentioned in*.
 - *Articles* in the menu lists them by module; a module's page lists its own. The search box finds
   them by title, alias and heading.
@@ -109,7 +132,8 @@ article shows it, as on the website, with *Edit the article*.
 ![Writing an article in the editor: what it is about, the text with a toolbar, and the preview as on the website](../../assets/screens/article-editor.png)
 
 1. **About**: the terms it explains. Type to add one; the first is its main subject, whose page shows
-   the article. *Title, summary, other names and credit* holds the rest of the front matter; keys the
+   the article. *Title, summary, other names and credit* holds the rest of the front matter (and, in a project
+   with more languages, which article it is a translation of); keys the
    form doesn't show, such as Obsidian's `tags`, are kept as they are.
 2. **The toolbar** puts Markdown around what you selected: bold (**⌘B**), italic (**⌘I**), a heading,
    lists, links, a formula, a diagram, a callout or a table. The text stays plain Markdown, so the
@@ -164,6 +188,6 @@ name you changed in the editor a moment ago.
 [`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that
 names nothing in the vocabulary (`article-about`), links that lead nowhere (`article-link`),
 pictures that are missing or lack a description (`article-picture`), articles about deprecated
-terms (`article-deprecated`), a main subject without a definition (`article-no-definition`), and text
+terms (`article-deprecated`), a translation of an article that isn't there (`article-translation`), a main subject without a definition (`article-no-definition`), and text
 addressed to an AI assistant (`article-instructions`). An SVG picture with a script in it is an error
 (`article-unsafe-svg`): save it again without the script, or as a PNG.

@@ -125,7 +125,7 @@ def classify_files(config: Config, paths: list[str], settings_before: str = "", 
         articles = config.articles_path + "/" if config.articles_path else ""
         if articles and path.startswith(articles):  # articles explain; they never change a term's meaning
             first = path[len(articles):].split("/")[0]
-            out.append(Reason(MINOR, f"changes the article {path}" if path.lower().endswith(".md") else f"changes {path}",
+            out.append(Reason(MINOR, f"adds or changes the article {path}" if path.lower().endswith(".md") else f"changes {path}",
                               first if "/" in path[len(articles):] and any(m.id == first for m in config.modules) else ""))
             continue
         folder = next((f for f in MINOR_FOLDERS if path.startswith(f)), "")

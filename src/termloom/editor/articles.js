@@ -22,9 +22,9 @@
 // to http(s), mailto, the same page and files in the folder, pictures only from the folder, formulas with KaTeX's
 // trust: false, diagrams left as text for Mermaid's strict mode in the browser, and every text escaped.
 
-import { articleId, articleKey, cmp, curieOf, decode, dirOf, entityKey, folderOf, isArticlePath, joinPath, KEYS,
-  kindOf, lookups, LOOKUPS, nameOf, names, NO_MATCH, PICTURE_WARN, PICTURES, readFrontMatter, resolveLink, shownName,
-  slugOf, slugPart, stem } from "./articleindex.js";
+import { articleId, articleKey, cmp, curieOf, decode, dirOf, folderOf, isArticlePath, joinPath, KEYS,
+  kindOf, lookups, LOOKUPS, namedEntity, nameKey, nameOf, names, NO_MATCH, PICTURE_WARN, PICTURES, readFrontMatter,
+  resolveLink, shownName, slugOf, slugPart, splitLink, stem } from "./articleindex.js";
 import { katex } from "./katex.js";
 import { markdownit } from "./markdownit.js";
 import { mdfootnote } from "./mdfootnote.js";
@@ -41,6 +41,25 @@ const CALLOUTS = { note: "Note", info: "Info", tip: "Tip", hint: "Tip", importan
   cite: "Quote", question: "Question", faq: "Question", abstract: "Summary", summary: "Summary", tldr: "Summary",
   todo: "To do", success: "Success", check: "Success", done: "Success", failure: "Failure", fail: "Failure",
   missing: "Failure", bug: "Bug" };
+// The titles in other languages, for a callout without one; a language that isn't here gets the English ones.
+const CALLOUTS_IN = {
+  nl: { Note: "Opmerking", Info: "Informatie", Tip: "Tip", Important: "Belangrijk", Warning: "Waarschuwing", Caution: "Let op",
+    Danger: "Gevaar", Example: "Voorbeeld", Quote: "Citaat", Question: "Vraag", Summary: "Samenvatting", "To do": "Nog te doen",
+    Success: "Gelukt", Failure: "Mislukt", Bug: "Fout" },
+  de: { Note: "Hinweis", Info: "Info", Tip: "Tipp", Important: "Wichtig", Warning: "Warnung", Caution: "Vorsicht", Danger: "Gefahr",
+    Example: "Beispiel", Quote: "Zitat", Question: "Frage", Summary: "Zusammenfassung", "To do": "Zu erledigen", Success: "Erfolg",
+    Failure: "Fehlgeschlagen", Bug: "Fehler" },
+  fr: { Note: "Note", Info: "Info", Tip: "Astuce", Important: "Important", Warning: "Avertissement", Caution: "Attention",
+    Danger: "Danger", Example: "Exemple", Quote: "Citation", Question: "Question", Summary: "Résumé", "To do": "À faire",
+    Success: "Réussi", Failure: "Échec", Bug: "Bogue" },
+  es: { Note: "Nota", Info: "Información", Tip: "Consejo", Important: "Importante", Warning: "Advertencia", Caution: "Precaución",
+    Danger: "Peligro", Example: "Ejemplo", Quote: "Cita", Question: "Pregunta", Summary: "Resumen", "To do": "Por hacer",
+    Success: "Logrado", Failure: "Fallo", Bug: "Error" },
+};
+const calloutTitle = (type, lang) => {
+  const title = CALLOUTS[type] || "Note";
+  return (CALLOUTS_IN[String(lang || "").toLowerCase().split("-")[0]] || {})[title] || title;
+};
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
@@ -53,10 +72,9 @@ function formerOf(V, O, index, target) {
   const x = (index.former || {})[t.toLowerCase()];
   if (!x || !kindOf(V, O, x.key) || kindOf(V, O, x.key) === "external") return null;
   const name = nameOf(V, O, x.key);
-  const one = names(V, O).byName.get(name.toLowerCase());
   // In a sentence, "pallet ring" becomes "pallet collar", not "Pallet collar"; names like "EUR-pallet" stay as they are.
   const cased = /^\p{Ll}/u.test(t) && /^\p{Lu}[^\p{Lu}]*$/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
-  const to = (one && one.size === 1 ? cased : curieOf(V, x.key)) + (hash < 0 ? "" : target.slice(hash));
+  const to = (nameKey(V, O, name) === x.key ? cased : curieOf(V, x.key)) + (hash < 0 ? "" : target.slice(hash));
   return { key: x.key, name, until: x.until || "", to };
 }
 
@@ -117,9 +135,8 @@ function wikilinkRule(state, silent) {
   const inner = src.slice(start + 2, end);
   if (!inner.trim() || /[[\]\n]/.test(inner)) return false;
   if (!silent) {
-    const bar = inner.indexOf("|");
     const tok = state.push("wikilink", "", 0);
-    tok.meta = { target: (bar < 0 ? inner : inner.slice(0, bar)).trim(), text: bar < 0 ? "" : inner.slice(bar + 1).trim(), embed };
+    tok.meta = { ...splitLink(inner), embed };
     tok.content = inner;
   }
   state.pos = end + 2;
@@ -179,6 +196,19 @@ function mathBlockRule(state, startLine, endLine, silent) {
   return true;
 }
 
+const BAR = "\uE000"; // stands for the | of a link while tables are read (a character for private use)
+
+/** A table cell ends at |, also inside [[target|text]]: before the blocks are read that | becomes BAR... */
+function hideBars(state) {
+  state.src = state.src.replace(/\[\[[^[\]\n|\\]+\|[^[\]\n|]*\]\]/g, (link) => link.replace("|", BAR));
+}
+
+/** ...and then a | again, before the text in them is read. */
+function showBars(state) {
+  const back = (s) => (s && s.includes(BAR) ? s.replaceAll(BAR, "|") : s);
+  for (const t of state.tokens) { t.content = back(t.content); t.info = back(t.info); }
+}
+
 /** Obsidian's callouts: a quote whose first line is "[!type] Title". */
 function calloutRule(state) {
   const t = state.tokens;
@@ -188,7 +218,7 @@ function calloutRule(state) {
     const m = /^\[!([A-Za-z][\w-]*)\]([+-]?)[ \t]*([^\n]*)/.exec(inl.content);
     if (!m) continue;
     const type = m[1].toLowerCase();
-    t[i].meta = { callout: CALLOUTS[type] ? type : "note", title: m[3].trim() || CALLOUTS[type] || "Note" };
+    t[i].meta = { callout: CALLOUTS[type] ? type : "note", title: m[3].trim() || calloutTitle(type, state.env && state.env.lang) };
     const kids = inl.children || [];
     const cut = kids.findIndex((k) => k.type === "softbreak" || k.type === "hardbreak");
     if (cut < 0) t.splice(i + 1, 3); // the title alone: no paragraph left
@@ -218,7 +248,7 @@ function mentionRule(state) {
       const found = mentionsIn(env.V, env.O, c.content, { lang: env.lang, kind: "term", self: env.main || "" });
       let at = 0;
       for (const m of found) {
-        if (m.start < at || env.linked.has(m.iri)) continue;
+        if (m.start < at || env.linked.has(m.iri) || (env.unlinked && env.unlinked.has(c.content.slice(m.start, m.end).toLowerCase()))) continue;
         env.linked.add(m.iri);
         env.mentions.add(m.iri);
         if (m.start > at) { const t = new state.Token("text", "", 0); t.content = c.content.slice(at, m.start); out.push(t); }
@@ -252,6 +282,8 @@ function md() {
   m.inline.ruler.before("link", "wikilink", wikilinkRule);
   m.inline.ruler.after("escape", "math_inline", mathInlineRule);
   m.block.ruler.before("fence", "math_block", mathBlockRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
+  m.core.ruler.before("block", "hide_bars", hideBars);
+  m.core.ruler.after("block", "show_bars", showBars);
   m.core.ruler.after("inline", "callouts", calloutRule);
   m.core.ruler.after("callouts", "mentions", mentionRule);
   const r = m.renderer.rules;
@@ -264,6 +296,7 @@ function md() {
     }
     return fence(tokens, i, options, env, self);
   };
+  r.footnote_caption = (tokens, i) => `[${Number(tokens[i].meta.id) + 1}]`; // the same number each time it is referred to
   r.math_inline = (tokens, i, options, env) => formula(tokens[i].content, tokens[i].meta.display, env);
   r.math_block = (tokens, i, options, env) => `<div class="math">${formula(tokens[i].content, true, env)}</div>\n`;
   r.wikilink = (tokens, i, options, env) => wikilinkHtml(tokens[i].meta, env);
@@ -386,6 +419,9 @@ function cut(text, n) {
 
 const list = (v) => (v === null || v === undefined ? [] : [].concat(v)).map((x) => String(x).trim()).filter(Boolean);
 
+/** The words that `unlinked` in the front matter keeps from becoming links by themselves, also with -s or -es. */
+const unlinkedWords = (v) => new Set(list(v).map((w) => w.toLowerCase()).flatMap((w) => [w, w + "s", w + "es"]));
+
 /** Comparable form of a front-matter value: text, or a list of texts. */
 function norm(v) {
   if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return null;
@@ -409,7 +445,7 @@ function readArticle(V, O, index, path, file) {
   }
   const id = articleId(path, index.folder);
   const lang = String(data.lang || V.s.defaultLanguage);
-  const env = { V, O, index, article: { path }, ctx: {}, lang, main: "", linked: new Set(), mentions: new Set() };
+  const env = { V, O, index, article: { path }, ctx: {}, lang, main: "", linked: new Set(), mentions: new Set(), unlinked: unlinkedWords(data.unlinked) };
   const tokens = md().parse(fm.body, env);
   let h1 = "", first = "";
   const wikilinks = [], links = [], images = [], headings = [], prose = [], code = [], math = [], bold = [];
@@ -439,7 +475,7 @@ function readArticle(V, O, index, path, file) {
   const title = String(data.title || "").trim() || h1.trim() || stem(path);
   return {
     id, path, slug: slugOf(id), title, lang,
-    aboutText: list(data.about), about: [], main: "",
+    aboutText: list(data.about), about: [], main: "", translates: String(list(data.translates)[0] || "").replace(/^\[\[|\]\]$/g, "").trim(), translationOf: "",
     summary: cut(String(data.summary || "").trim() || first, SUMMARY),
     aliases: list(data.aliases), checked: data.checked ? String(data.checked) : "", credit: data.credit ? String(data.credit) : "",
     headings, links: [], articleLinks: [], mentions: [...env.mentions].sort(), assets: [],
@@ -453,7 +489,7 @@ function readArticle(V, O, index, path, file) {
  * {folder, assets, articles: [...]}, each article with its links resolved and its own problems (checkArticles adds
  * those across articles). Paths that aren't articles are left out. */
 export function indexArticles(V, O, files, { folder = "articles", assets = {}, former = {} } = {}) {
-  const index = { folder: folderOf(folder), assets, former, articles: [] };
+  const index = { folder: folderOf(folder), assets, former, lang: V.s.defaultLanguage, articles: [] };
   for (const path of Object.keys(files).sort(cmp)) {
     if (isArticlePath(path, index.folder)) index.articles.push(readArticle(V, O, index, path, files[path]));
   }
@@ -463,12 +499,32 @@ export function indexArticles(V, O, files, { folder = "articles", assets = {}, f
   return index;
 }
 
+/** The article that `a` translates, itself the original: {id} ("" when `a` is an original), or {problem}. */
+function originalOf(index, a) {
+  const seen = new Set([a.id]);
+  let at = a;
+  while (at.translates) {
+    const next = articleKey(index, at.translates);
+    if (!next || next.problem) return at === a ? { problem: next ? next.problem : "is no article: give its path in the articles folder, such as shipping/euro-pallet" } : { id: at.id };
+    if (seen.has(next.id)) return { problem: next.id === a.id ? "leads back to this article" : "is part of a circle of translations" };
+    seen.add(next.id);
+    at = index.articles.find((x) => x.id === next.id);
+  }
+  return { id: at === a ? "" : at.id };
+}
+
 function resolveArticle(V, O, index, a) {
   const p = a._parts;
   const say = (severity, rule, message, focus = "", fix = null) => a.problems.push({ severity, rule, message, focus, ...(fix ? { fix } : {}) });
   const linked = new Set();
-  for (const text of a.aboutText) {
-    const e = entityKey(V, O, text) || (() => { const n = names(V, O).byName.get(text.toLowerCase()); return n && n.size === 1 ? { key: [...n][0], kind: kindOf(V, O, [...n][0]) } : null; })();
+  const from = originalOf(index, a);
+  if (from.problem) say(WARNING, "article-translation", `"translates" names ${a.translates}, which ${from.problem}.`);
+  a.translationOf = from.id || "";
+  const original = a.translationOf && index.articles.find((x) => x.id === a.translationOf);
+  if (original && original.lang === a.lang) say(WARNING, "article-translation", `It translates "${original.title}", but both are in one language (${a.lang}): set "lang" to the language of each.`);
+  // A translation is about the same as its original, unless it says otherwise.
+  for (const text of a.aboutText.length || !original ? a.aboutText : original.aboutText) {
+    const e = namedEntity(V, O, text);
     if (!e) { say(ERROR, "article-about", `"about" names ${text}, which isn't in the vocabulary.`); continue; }
     if (!a.about.includes(e.key)) a.about.push(e.key);
   }
@@ -559,7 +615,7 @@ export function updateArticle(V, O, index, path, text) {
  * draft, for renderArticle)}. `assets`: pictures added but not saved yet ({path: {size, text?}}). The index isn't
  * changed. */
 export function draftArticle(V, O, index, path, text, assets = {}) {
-  const copy = { folder: index.folder, assets: { ...index.assets, ...assets }, former: index.former, articles: index.articles.filter((a) => a.path !== path) };
+  const copy = { folder: index.folder, assets: { ...index.assets, ...assets }, former: index.former, lang: index.lang, articles: index.articles.filter((a) => a.path !== path) };
   const article = updateArticle(V, O, copy, path, text);
   const mine = (i) => i.file === path || i.message.includes(path); // also "… is also that of <path>"
   return { article, issues: checkArticles(V, O, copy).filter(mine), index: copy };
@@ -599,8 +655,8 @@ export function checkArticles(V, O, index) {
   const byMain = new Map();
   for (const a of index.articles) if (a.main) (byMain.get(a.main) || byMain.set(a.main, []).get(a.main)).push(a);
   for (const [key, same] of byMain) {
-    if (same.length < 2) continue;
-    for (const a of same.slice(1)) issues.push({ severity: INFO, rule: "article-same-subject", message: `Article "${a.title}": ${nameOf(V, O, key)} is also the main subject of "${same[0].title}" (${same[0].path}). Merge them, or put another subject first in "about".`, focus: key, file: a.path });
+    const family = (a) => a.translationOf || a.id; // an article and its translations are one
+    for (const a of same.slice(1)) if (!same.slice(0, same.indexOf(a)).some((b) => family(b) === family(a))) issues.push({ severity: INFO, rule: "article-same-subject", message: `Article "${a.title}": ${nameOf(V, O, key)} is also the main subject of "${same[0].title}" (${same[0].path}). Merge them, or put another subject first in "about"; is one a translation, say so with "translates".`, focus: key, file: a.path });
   }
   for (const [path, f] of Object.entries(index.assets || {})) {
     if (!path.toLowerCase().endsWith(".svg")) continue;
@@ -624,7 +680,7 @@ export function renderArticle(V, O, index, id, text, ctx = {}) {
   if (!article) return null;
   const fm = readFrontMatter(text);
   const out = { toc: [], math: 0, mermaid: 0 };
-  const env = { V, O, index, article, ctx, lang: article.lang, main: article.main, linked: new Set(), mentions: new Set(), ids: new Set(),
+  const env = { V, O, index, article, ctx, lang: article.lang, main: article.main, linked: new Set(), mentions: new Set(), ids: new Set(), unlinked: unlinkedWords(fm.data.unlinked),
     out, docId: (ctx.idPrefix || "") + slugPart(id), idPrefix: ctx.idPrefix || "" };
   const m = md();
   const tokens = m.parse(fm.body, env);
@@ -658,8 +714,7 @@ export function articleText(V, O, index, id, text) {
       .replace(/!\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/g, (m, ref, alt) => (alt && !/^\d+(x\d+)?$/.test(alt) ? `[Picture: ${alt}]` : "[Picture]"))
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, (m, alt) => (alt ? `[Picture: ${alt}]` : "[Picture]"))
       .replace(/\[\[([^[\]\n]+)\]\]/g, (m, inner) => {
-        const bar = inner.indexOf("|");
-        const target = bar < 0 ? inner : inner.slice(0, bar), shown = bar < 0 ? "" : inner.slice(bar + 1);
+        const { target, text: shown } = splitLink(inner);
         const r = resolveLink(V, O, index, target);
         if (r.key) return `${shown || shownName(V, O, r.key, target)} (${curieOf(V, r.key)})`;
         if (r.kind === "article") return shown || index.articles.find((a) => a.id === r.id).title;

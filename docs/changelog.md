@@ -5,6 +5,31 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **An article in more languages.** A translation says which article it translates: `translates: shipping/euro-pallet`, or
+  *Translation of* in the editor. A term's page shows the article in the project's first language, with a link to the other,
+  and `validate` no longer says to merge the two. When the original's text changes, the translation says *May be out of
+  date*. [More](guides/stewards/articles.md#in-more-languages)
+- **Words not to link.** Names of terms in an article become links by themselves. `unlinked` in the front matter lists the words
+  that shouldn't, because they mean something else there.
+
+### Changed
+
+- **A name that a term shares with the class or individual that models it is the term.** `[[Pallet]]` led to the class and `[[pallet]]`
+  to the term; and when the class or individual had another identifier, the link led nowhere. Write `[[acmeo:Pallet]]` for the class.
+- **A class, property or individual lists the articles about the term it models** on its page.
+- A name chosen from the editor's list after `[[` shows as the term has it, with its capital.
+- A callout without a title says *Note* or *Warning* in the article's language: Dutch, German, French or Spanish.
+
+### Fixed
+
+- `[[pallet|pallets]]` in a table no longer ends the cell in the middle of the link. `termloom rename` changes such links too.
+- The second mention of a footnote says [1] again, not [1:1].
+- An assistant that searches for an article about a draft is told that there is one.
+- The comment on a pull request says *Adds* for a new article and *Moves* for one that moved, and speaks of formatting only when a
+  vocabulary file changed.
+
 ## 0.18.0 (2026-12-26)
 
 termloom now says what to do next. It looks at what is in a module, and names at most three tasks that help most: define these terms,

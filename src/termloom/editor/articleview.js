@@ -228,10 +228,21 @@ function articleScreen({ path, text, isNew, module }) {
     h("select", { class: "ed-input", disabled: ro, onchange: (e) => { fields.lang = e.target.value; dirty(); } },
       h("option", { value: "" }, `${langName(S.defaultLanguage)} (the vocabulary's)`),
       ...languages.filter((l) => l !== S.defaultLanguage).map((l) => h("option", { value: l, selected: fields.lang === l }, langName(l))))) : null;
-  const more = h("details", { class: "ed-art-more" }, h("summary", {}, "Title, summary, other names and credit"),
+  // The article it translates: one in another language that isn't a translation itself.
+  const originals = sorted(X.index.articles.filter((x) => x.id !== id && !x.translationOf));
+  const translated = fields.translates ? byId(id)?.translationOf || fields.translates : "";
+  const translates = languages.length > 1 && (originals.length || translated) ? h("label", { class: "ed-field" }, h("span", {}, "Translation of"),
+    h("span", { class: "ed-hint" }, "The same article in another language. A term's page shows one of them, with a link to the other."),
+    h("select", { class: "ed-input", disabled: ro, onchange: (e) => { fields.translates = e.target.value; dirty(); } },
+      h("option", { value: "" }, "None: it is an article of its own"),
+      translated && !originals.some((x) => x.id === translated) ? h("option", { value: translated, selected: true }, translated) : null,
+      ...originals.map((x) => h("option", { value: x.id, selected: x.id === translated }, `${x.title} (${langName(x.lang)})`)))) : null;
+  const more = h("details", { class: "ed-art-more" }, h("summary", {}, translates ? "Title, summary, translation and more" : "Title, summary, other names and credit"),
     field("title", "Title", "Only when it isn't the first # heading of the text."),
     field("summary", "Summary", "One or two sentences for lists, search and AI assistants. Without one, the first paragraph is used.", { rows: 2 }),
+    translates,
     field("aliases", "Other names", "Separated by commas. [[Links]] by these names lead to this article."),
+    field("unlinked", "Words not to link", "Separated by commas. Names of terms in the text become links by themselves; these words don't, such as one that means something else here."),
     field("credit", "Credit", "Where the pictures come from, and their licence."));
 
   // The toolbar, the text and the preview.

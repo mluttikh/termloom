@@ -154,12 +154,21 @@ class ArticleSite:
         return first if any(m.id == first for m in views.cfg.modules) else ""
 
     def listed(self, root: str) -> list[dict]:
-        """Every article for lists (a/index.html, module pages): by title, with its address from `root`."""
+        """Every article for lists (a/index.html, module pages): by title, with its address from `root`. An article
+        and its translations are one entry: the one in the vocabulary's language, else the original, with the others in
+        `translations`."""
         out = []
+        versions: dict[str, list[dict]] = {}
         for a in self.articles:
+            versions.setdefault(a.get("translationOf") or a["id"], []).append(a)
+        for of, same in versions.items():
+            main_lang = self.views.cfg.default_language
+            a, *others = sorted(same, key=lambda x: (x["lang"] != main_lang, x["id"] != of, x["lang"]))
             info = self.info.get(a["id"], {})
             out.append({"id": a["id"], "title": a["title"], "summary": a["summary"], "href": root + self.urls[a["id"]],
                         "module": self.module_of(a), "updated": _iso_day(info.get("updated", "")),
+                        "translations": [{"id": x["id"], "title": x["title"], "href": root + self.urls[x["id"]], "lang": x["lang"],
+                                          "language": self.language(x["lang"])} for x in others],
                         "date": info.get("updated", ""), "stale": info.get("stale", ""),
                         "main": self.views.p.label(URIRef(a["main"])) if a.get("main") else ""})
         return sorted(out, key=lambda x: (x["title"].lower(), x["id"]))
@@ -291,10 +300,14 @@ class ArticleSite:
         if (mermaid or any(a["stats"]["mermaid"] for a in self.articles)) and self.mermaid and not self.mermaid["sri"]:
             shutil.copyfile(site.cfg.root / site.cfg.articles_mermaid, site.out / "assets" / "mermaid.js")
 
-    def lang_name(self, lang: str) -> str:
+    @staticmethod
+    def language(lang: str) -> str:
         from ..files.config import LANGUAGE_NAMES
 
-        return LANGUAGE_NAMES.get(lang, lang) if lang and lang != self.views.cfg.default_language else ""
+        return LANGUAGE_NAMES.get(lang, lang)
+
+    def lang_name(self, lang: str) -> str:
+        return self.language(lang) if lang and lang != self.views.cfg.default_language else ""
 
     def write_redirects(self, site: SiteBuilder) -> None:
         """A page at the address of each article Git saw moved, which sends readers on to where it is now."""
@@ -359,6 +372,8 @@ class ArticleSite:
             md = self.urls[a["id"]][:-len(".html")] + ".md"
             about = f" About {a['main']}." if a["main"] else ""
             lines.append(f"- [{a['title']}]({site}{md}): {a['summary']}{about}".rstrip())
+            for x in a["translations"]:
+                lines.append(f"  - In {x['language']}: [{x['title']}]({site}{self.urls[x['id']][:-len('.html')]}.md)")
         return [*lines, ""]
 
     def download(self, d) -> dict | None:
@@ -383,6 +398,8 @@ class ArticleSite:
             g.add((iri, RDF.type, S("Article")))
             g.add((iri, S("name"), Literal(a["title"], lang=a["lang"])))
             g.add((iri, S("inLanguage"), Literal(a["lang"])))
+            if a.get("translationOf") in self.urls:
+                g.add((iri, S("translationOfWork"), URIRef(site + self.urls[a["translationOf"]][:-len(".html")])))
             if a["summary"]:
                 g.add((iri, S("abstract"), Literal(a["summary"], lang=a["lang"])))
             for k in a["about"]:

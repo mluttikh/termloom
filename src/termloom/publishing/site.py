@@ -332,7 +332,7 @@ class SiteBuilder(SiteViews):
         write_ai_readiness(self, c.ai)
         self.render("index.html", "index.html", modules=c.modules, guides=c.guides, total=len(c.views), groups=c.groups_by_name,
                     n_classes=len(self.classes), n_properties=len(self.properties), downloads=c.downloads,
-                    ai_score=c.ai["score"], n_articles=len(self.articles.articles))
+                    ai_score=c.ai["score"], n_articles=len(self.articles.listed("")))
         self.render("terms.html", "terms.html", **self.az(c.views))
         if not self.preview:  # a preview has its own Changes page: what the proposal changes
             self.render("recent.html", "recent.html", days=self.recent(c.views, c.onto))

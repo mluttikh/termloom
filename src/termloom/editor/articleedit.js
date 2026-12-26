@@ -95,7 +95,7 @@ export function applyTool(text, start, end, tool) {
     case "list": return prefixLines(text, start, end, () => "- ", /^[-*+]\s+/);
     case "numbered": return prefixLines(text, start, end, (n) => `${n + 1}. `, /^\d+[.)]\s+/);
     case "diagram": return block(text, start, end, "```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```", "A[Start] --> B[End]");
-    case "callout": return block(text, start, end, `> [!note] Note\n> ${text.slice(start, end) || "What to remember."}`, text.slice(start, end) || "What to remember.");
+    case "callout": return block(text, start, end, `> [!note]\n> ${text.slice(start, end) || "What to remember."}`, text.slice(start, end) || "What to remember.");
     case "table": return block(text, start, end, "| Column | Column |\n| --- | --- |\n| Text | Text |", "Column");
     default: return { text, start, end };
   }
@@ -134,11 +134,12 @@ export function linkChoices(V, O, index, query, limit = 8) {
   return out.slice(0, limit + 3);
 }
 
-/** The typed "[[query" (and a "]]" right after the caret) replaced with the chosen link. */
+/** The typed "[[query" (and a "]]" right after the caret) replaced with the chosen link, which shows the name as the
+ * list did. In a table the line in it is written \|, so that Obsidian and GitHub don't end the cell there. */
 export function completeLink(text, from, caret, choice) {
   const close = text.slice(caret, caret + 2) === "]]" ? 2 : 0;
-  const same = choice.name.toLowerCase() === choice.target.toLowerCase();
-  const link = same ? `[[${choice.target}]]` : `[[${choice.target}|${choice.name}]]`;
+  const bar = /^\s*\|/.test(text.slice(lineStart(text, from), from)) ? "\\|" : "|";
+  const link = choice.name === choice.target ? `[[${choice.target}]]` : `[[${choice.target}${bar}${choice.name}]]`;
   return { text: text.slice(0, from) + link + text.slice(caret + close), caret: from + link.length };
 }
 
@@ -162,7 +163,7 @@ export function pictureTarget(articlePath, ext, taken) {
 }
 
 /** The file's text: the front matter `fm` (readFrontMatter's result) with the form's `fields` ({title, about, lang,
- * summary, aliases, credit, checked}; "" or [] takes a key away), then the body; \n line endings and a final newline. */
+ * translates, summary, aliases, unlinked, credit, checked}; "" or [] takes a key away), then the body; \n line endings and a final newline. */
 export function composeArticle(fm, fields, body) {
   const data = { ...(fm.data || {}) };
   for (const [k, v] of Object.entries(fields)) data[k] = Array.isArray(v) ? v.filter(Boolean) : v;
@@ -178,8 +179,8 @@ export function fieldsOf(text) {
   const fm = readFrontMatter(text);
   const str = (v) => (v === null || v === undefined || Array.isArray(v) ? "" : String(v));
   const arr = (v) => (v === null || v === undefined ? [] : [].concat(v).map(String));
-  return { fm, body: fm.body, fields: { title: str(fm.data.title), about: arr(fm.data.about), lang: str(fm.data.lang), summary: str(fm.data.summary),
-    aliases: arr(fm.data.aliases), credit: str(fm.data.credit), checked: str(fm.data.checked) } };
+  return { fm, body: fm.body, fields: { title: str(fm.data.title), about: arr(fm.data.about), lang: str(fm.data.lang), translates: str(fm.data.translates), summary: str(fm.data.summary),
+    aliases: arr(fm.data.aliases), unlinked: arr(fm.data.unlinked), credit: str(fm.data.credit), checked: str(fm.data.checked) } };
 }
 
 /** The path of a new article: <folder>/<module>/<slug of the title>.md, with -2, -3… when taken. */
@@ -234,7 +235,7 @@ function diffLists(a, b, max = 4e6) {
  * fix of a link by a name a term no longer has (articles.js formerOf). */
 export function relinkText(text, from, to) {
   const want = from.trim().toLowerCase();
-  return String(text).replace(/(?<!!)\[\[([^\[\]\n|]+)(\|[^\[\]\n]*)?\]\]/g,
+  return String(text).replace(/(?<!!)\[\[([^\[\]\n|]+?)(\\?\|[^\[\]\n]*)?\]\]/g,
     (all, target, shown) => (target.trim().toLowerCase() === want ? `[[${to}${shown || ""}]]` : all));
 }
 

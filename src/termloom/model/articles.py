@@ -313,11 +313,21 @@ def _meaning(g, node, lang: str) -> dict:
             "status": status_of(g, node) in ("deprecated", "withdrawn") or (node, OWL.deprecated, Literal(True)) in g}
 
 
+def _body(text: str) -> str:
+    """An article's text without its front matter."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines[0].strip() != "---":
+        return text.strip()
+    end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() in ("---", "...")), 0)
+    return "\n".join(lines[end + 1:]).strip()
+
+
 def out_of_date(project, articles: list[dict], history: dict) -> dict[str, str]:
     """For each article that may be out of date, why: a term (or class) it is about had its name, definition, usage
     rule, scope note or broader one changed, or was deprecated, after the article last changed or was checked (its
     `checked` date). {id: "the definition of Pallet changed on 20 Dec 2026"}. From Git: without history (a shallow
-    clone), or for an article that isn't committed yet, nothing is out of date."""
+    clone), or for an article that isn't committed yet, nothing is out of date. A translation may also be out of date
+    because the text of the article it translates changed since."""
     from rdflib import Graph, URIRef
 
     from ..files.history import _git
@@ -326,12 +336,21 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, str]:
     prefix = (_git(cfg.root, "rev-parse", "--show-prefix") or "").strip()
     out: dict[str, str] = {}
     old_graphs: dict[tuple[str, str], Graph | None] = {}
+    by_id = {a["id"]: a for a in articles}
     for a in articles:
         own = history.get(a["path"])
         if not own:
             continue
         ref = max(filter(None, [_when(own[0].date), _checked(a.get("checked", ""))]))
         reasons = []
+        if original := by_id.get(a.get("translationOf") or ""):
+            rel = original["path"]
+            changes = history.get(rel, [])
+            base = next((c for c in changes if (_when(c.date) or ref) <= ref), None)
+            if base is not None and base is not changes[0]:
+                was, now = (_git(cfg.root, "show", f"{c.sha}:{prefix}{rel}") for c in (base, changes[0]))
+                if was is not None and now is not None and _body(was) != _body(now):
+                    reasons.append(f"the article it translates, {original['title']}, changed on {_day(_when(changes[0].date))}")
         for key in a["about"]:
             node = URIRef(key)
             file = project.file_of(node)
@@ -374,22 +393,40 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, str]:
 
 # -- in a pull request's comment (termloom diff) ---------------------------------------------------------------------
 
-def pr_section(project, changes: list, paths: list[str]) -> str:
+def _new_or_moved(config: Config, base: str) -> tuple[set[str], dict[str, str]]:
+    """The articles that aren't in the Git revision `base`, and of those the ones that were elsewhere: {new: old}."""
+    from ..files.history import _git
+
+    there = set((_git(config.root, "-c", "core.quotepath=off", "ls-tree", "-r", "--name-only", base, "--", config.articles_path) or "").splitlines())
+    new = {p for p in find(config).texts if p not in there}
+    moved = {}
+    for line in (_git(config.root, "-c", "core.quotepath=off", "diff", "--name-status", "-M", "--diff-filter=R", "--relative", base, "--", config.articles_path) or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3:
+            moved[parts[2]] = parts[1]
+    return new, moved
+
+
+def pr_section(project, changes: list, paths: list[str], base: str = "") -> str:
     """The section 'Articles' of a pull request's comment (markdown), or "": the articles it adds, changes or
     deletes, and the articles about what it changes the meaning of (name, definition, usage rule, scope note,
-    broader one, status), to check before it is merged: the earliest moment they can go out of date."""
+    broader one, status), to check before it is merged: the earliest moment they can go out of date. `base`: the
+    revision it is compared with, which says which articles are new."""
     cfg = project.config
     if not cfg.articles_path:
         return ""
     folder = cfg.articles_path + "/"
     index = check(project)["articles"] if find(cfg).texts else []
     by_path = {a["path"]: a for a in index}
+    new, moved = _new_or_moved(cfg, base) if base else (set(), {})
     lines = []
     for path in paths:
         if not path.startswith(folder) or not path.lower().endswith(".md") or _reserved(Path(path[len(folder):])):
             continue
         a = by_path.get(path)
-        lines.append(f"- {'Changes' if a else 'Deletes'} the article {'*' + a['title'] + '* ' if a else ''}(`{path}`)")
+        done = "Deletes" if not a else "Moves" if path in moved else "Adds" if path in new else "Changes"
+        was = f", which was `{moved[path]}`" if a and path in moved else ""
+        lines.append(f"- {done} the article {'*' + a['title'] + '* ' if a else ''}(`{path}`{was})")
     meaning = {"name", "definition", "usageRule", "scopeNote", "broader", "superclass", "rule", "status", "deprecated"}
     touched = set(paths)
     check_lines = []
@@ -447,7 +484,7 @@ def rename_in(text: str, forms: dict[str, str]) -> str:
                     line = re.sub(r"(?<=[\s\[,'\"])" + re.escape(old) + r"(?=['\"]?\s*(?:[,\]#]|$))", new, line)
             out.append(line)
             continue
-        out.append(re.sub(r"(!?\[\[)([^\[\]\n|]+)(\|[^\[\]\n]*)?\]\]", wikilink, line))
+        out.append(re.sub(r"(!?\[\[)([^\[\]\n|]+?)(\\?\|[^\[\]\n]*)?\]\]", wikilink, line))
     return "\n".join(out)
 
 
