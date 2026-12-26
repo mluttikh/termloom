@@ -5,6 +5,15 @@ when they do.
 
 ## Unreleased
 
+## 0.20.0 (2026-12-27)
+
+Articles again: pictures have captions, a link can lead to a table of your data, and the article to read first stands at the top of its
+module's page. We found this too by writing articles for the vocabulary of the Dutch railways.
+
+Upgrading from 0.19: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your files stay as they are. Does a picture on its own in an article
+have a text in quotes after its address? You saw that text when you pointed at the picture; now it stands below it.
+
 ### Added
 
 - **Captions.** A text in quotes after a picture's address stands below the picture, and may have links:
