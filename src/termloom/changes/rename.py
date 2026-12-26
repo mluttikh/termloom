@@ -63,6 +63,7 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
     from ..files.turtle import parse_turtle, serialize
     from ..files.views import read_views
     from ..model import engine
+    from ..model.guidefile import GuideFileError, check, dumps, read_guide_files
     from ..model.project_data import module_files, project_settings, snapshot
 
     plan = engine.module("rename").call("renameFiles", {
@@ -95,6 +96,13 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
     for path, text in read_views(cfg).items():
         if quoted_old in text:
             out.changes[path] = text.replace(quoted_old, quoted_new)
+
+    for path, text in read_guide_files(cfg).items():
+        if quoted_old in text:
+            try:  # in the order of the identifiers, as termloom writes it
+                out.changes[path] = dumps(check(text.replace(quoted_old, quoted_new)))
+            except GuideFileError:  # termloom validate reports it
+                out.changes[path] = text.replace(quoted_old, quoted_new)
 
     prefixes = cfg.all_prefixes()
     for folder in ("questions", "patterns"):

@@ -207,6 +207,10 @@ def cmd_guide(args) -> int:
                 print(f"       {name}")
             if len(t["items"]) > len(t["names"]):
                 print(f"       and {len(t['items']) - len(t['names'])} more")
+        if g["answered"]:
+            print(f"  Answered with no, in guide/{mid}.json:")
+            for x in g["answered"]:
+                print(f"       {x['words']}" + (f" ({x['why']})" if x["why"] else ""))
         if len(g["tasks"]) > len(tasks):
             print(f"  {len(g['tasks']) - len(tasks)} more with --all.")
         if g["note"]:

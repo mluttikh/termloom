@@ -38,6 +38,7 @@ export let changed = new Map(); // path -> status, files changed in this session
 export let snapshotFiles = new Map(); // path -> text, the files as the editor started from them
 /** @type {Map<string, string>} */
 export let views = new Map(); // path -> text: the saved views (views/*.json)
+export let guideFiles = new Map(); // path -> text: the guide's questions answered with a no (guideanswers.js)
 /** @type {Map<string, any>} */
 export let patterns = new Map(); // patterns/<id>.yaml -> {pattern, problems} (patterns.js)
 /** @type {any[]} */
@@ -83,6 +84,11 @@ export function standing(iri) {
   }
   return "";
 }
+/** Keep the text of a file of the guide's answers, or null when it is gone: the guide is worked out again. */
+export function setGuideFile(path, text) {
+  if (text === null) guideFiles.delete(path); else guideFiles.set(path, text);
+  checksRun = null;
+}
 export const isViewPath = (p) => /^views\/[a-z0-9][a-z0-9-]*\.json$/.test(p);
 
 // A module's stage (ontology.yaml) decides what the forms offer: a vocabulary has names and definitions,
@@ -122,6 +128,7 @@ const SET = {
   changed: (x) => { changed = x; },
   snapshotFiles: (x) => { snapshotFiles = x; },
   views: (x) => { views = x; },
+  guideFiles: (x) => { guideFiles = x; },
   patterns: (x) => { patterns = x; },
   testCards: (x) => { testCards = x; },
   dataUse: (x) => { dataUse = x; },

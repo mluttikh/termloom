@@ -11,6 +11,7 @@ const PARTS = {
   articles: () => import("./articles.js"), // Markdown and formulas
   board: () => import("./boardview.js"),
   mapping: () => import("./mappingview.js"),
+  module: () => import("./moduleview.js"), // a module's page, and making a new one
   ontology: () => import("./ontologyview.js"),
   quickadd: () => import("./quickaddview.js"), // opened by nav.js addTerm
   review: () => import("./reviewroomview.js"),

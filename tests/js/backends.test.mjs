@@ -1,4 +1,5 @@
 // The editor's GitHub backend against an in-memory GitHub (REST + the GraphQL commit mutation).
+import { withNo } from "../../src/termloom/editor/guideanswers.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GitHubBackend, LocalBackend, ConflictError, blobSha } from "../../src/termloom/editor/backends.js";
@@ -301,6 +302,22 @@ test("an answer to what data asks for is a change, and a proposal's answers are 
   const p = await b.proposal(5);
   assert.deepEqual(p.answers, [{ source: "mart", before: {}, after: { "Party.fax": { asked: "A fax", no: "Nobody uses it." } } }]);
   assert.deepEqual(p.others, ["data/mart.bindings.json"]);
+});
+
+test("a no to a question of the guide is a change, and a proposal's are read before and after", async () => {
+  const gh = fakeGitHub();
+  const b = new GitHubBackend(settings(), "t");
+  await b.start();
+  const about = ["https://example.org/def/pallet"], path = "guide/shipping.json", text = withNo(null, "choose-classes", about, "A list.");
+  await b.commit([{ path, text, sha: null }], "Answer the guide");
+  assert.deepEqual(await b.changes(), [{ path, status: "added" }]);
+  assert.deepEqual(await b.overlay(), { [path]: text });
+  gh.pulls.push({ number: 5, title: "Guide", state: "open", html_url: "u", user: { login: "bo" }, created_at: "2026-12-01T09:00:00Z",
+    head: { ref: b.branch, repo: { full_name: "acme/vocab" } }, baseSha: "c0" });
+  assert.deepEqual((await b.proposals())[0].files, [path]);
+  const p = await b.proposal(5);
+  assert.deepEqual(p.guides, [{ module: "shipping", before: {}, after: { "choose-classes": [{ about, why: "A list." }] } }]);
+  assert.deepEqual(p.others, []);
 });
 
 test("on your computer there is no notice: where changes go is said once, in the top bar", async () => {

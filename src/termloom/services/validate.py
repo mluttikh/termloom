@@ -81,6 +81,7 @@ def validate(project: LoadedProject) -> list[Issue]:
     for problem in load_campaigns(project)[1]:
         issues.append(Issue(ERROR, "review-campaign", f"Review campaign {problem.file}: {problem.message}", "", problem.file))
     _view_checks(project, issues)
+    _guide_checks(project, issues)
     _pattern_checks(project, issues)
     _data_checks(project, issues)
     _article_checks(project, issues)
@@ -235,6 +236,17 @@ def _view_checks(project: LoadedProject, issues: list) -> None:
         for problem in view_target_problems(view, lambda iri: project.file_of(URIRef(iri)) is not None, modules):
             issues.append(Issue(WARNING, "view-target", f'The saved view "{view["title"]}": {problem}. Save it again, '
                                 "or delete it.", "", path))
+
+
+# -- the answers to the guide -----------------------------------------------------
+def _guide_checks(project: LoadedProject, issues: list) -> None:
+    from ..model.guidefile import GuideFileError, check, read_guide_files
+
+    for path, text in read_guide_files(project.config).items():
+        try:
+            check(text)
+        except GuideFileError as e:
+            issues.append(Issue(ERROR, "guide-answers", f"The answers to the guide can't be read: {e}.", "", path))
 
 
 # -- the files' layout ------------------------------------------------------------

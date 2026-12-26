@@ -3,11 +3,12 @@
   "title": "The files of a termloom project, version 1",
   "description": "What the browser editor opens with, as snapshot.json (project_data.py): every file as text, by its path in the project. The external ontologies' names are in external.json.",
   "type": "object",
-  "required": ["format", "files", "views", "tests", "external", "patterns", "data", "provenance"],
+  "required": ["format", "files", "views", "guide", "tests", "external", "patterns", "data", "provenance"],
   "properties": {
     "format": {"const": "project-snapshot/1", "description": "The format and its version."},
     "files": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The Turtle of the modules and the SHACL rules."},
     "views": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The saved views (views/*.json)."},
+    "guide": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The guide's questions that were answered with a no (guide/<module>.json)."},
     "tests": {
       "type": "array",
       "items": {

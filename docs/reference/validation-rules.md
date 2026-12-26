@@ -57,6 +57,12 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **How to fix it:** Correct the file the message names; see Create many terms from a pattern.
 
+### `guide-answers` { #guide-answers }
+
+**Error.** A file in `guide/` doesn't hold answers to the guide's questions that termloom can read. The guide would ask them again.
+
+**How to fix it:** Correct what the message names, or delete the answer and give it again on the module's page in the editor.
+
 ### `view-target` { #view-target }
 
 **Warning.** A saved picture or map shows an entity or module that is no longer in the project (renamed or deleted).

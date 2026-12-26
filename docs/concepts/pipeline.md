@@ -66,6 +66,18 @@ starts with the same list. Nobody sets anything for it: it reads the files, and 
 | **4. Classes and rules** | Which of these words do you want to record facts about? |
 | **5. Try it** | Can it answer the questions, with real or example data? |
 
+You can answer some of its questions where they stand, on the module's page:
+
+- **Is every return shipment a shipment?** *Yes, always* makes the one class a subclass of the other. If that would contradict the
+  ontology, it says why and changes nothing.
+- **What does a carrier have to do with a transport mode?** *Make a relation* opens the form of a new property with the domain
+  and range filled in; *The other way round* swaps them.
+- **Which of these terms become a class?** *Make a class* opens the form with the term's name and definition.
+
+Each of them can also have a no: *No*, *No relation needed* or *Keep it a term*, with a reason if you like. The guide then
+doesn't ask it again, of you or of anyone else: the answers are in `guide/<module>.json`, and are reviewed with your other
+changes, as a minor change. The page lists them under *answered with no*, where *Ask again* takes one back.
+
 A module with only shared words needs the first three. The other two appear when it has a question or a class. The steps are a good
 order of work and not a rule: nothing is locked, and new words often come up while you make classes.
 

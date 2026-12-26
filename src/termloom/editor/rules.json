@@ -101,6 +101,12 @@
     "fix": "Correct the file the message names; see Create many terms from a pattern.",
     "where": "python"
   },
+  "guide-answers": {
+    "severity": "error",
+    "what": "A file in `guide/` doesn't hold answers to the guide's questions that termloom can read. The guide would ask them again.",
+    "fix": "Correct what the message names, or delete the answer and give it again on the module's page in the editor.",
+    "where": "python"
+  },
   "view-target": {
     "severity": "warning",
     "what": "A saved picture or map shows an entity or module that is no longer in the project (renamed or deleted).",

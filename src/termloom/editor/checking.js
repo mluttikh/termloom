@@ -4,7 +4,7 @@ import { usedBy, usesOf } from "./datause.js";
 import { facetRows as tableRows } from "./facets.js";
 import { facetHash } from "./nav.js";
 import { plural, whyLink } from "./parts.js";
-import { changed, checksRun, dataUse, externalTexts, feedback, module, moduleTitle, O, provenance, questionResults, S,
+import { changed, checksRun, dataUse, externalTexts, feedback, guideFiles, module, moduleTitle, O, provenance, questionResults, S,
   setState, testCards, V } from "./state.js";
 import { $, h, notice } from "./ui.js";
 
@@ -46,7 +46,7 @@ export function projectChecks() {
   const shapeDirs = ((S.shapes && S.shapes.dirs) || []).map((d) => d + "/");
   const files = {}, shapes = {};
   for (const [p, f] of V.files) (shapeDirs.some((d) => p.startsWith(d)) ? shapes : files)[p] = f.text;
-  const payload = { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance, shapes, data: dataUse };
+  const payload = { settings: S, files, external: externalTexts, questions: questionResults, tests: testCards, provenance, shapes, data: dataUse, guideFiles: Object.fromEntries(guideFiles) };
   // One try in the worker; null when it fails (said in the console, so it can be looked into). A worker
   // that crashed is replaced, and a failure is tried once more before the page says so.
   const once = () => new Promise((resolve) => {

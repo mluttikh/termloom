@@ -23,6 +23,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 - `reviews/<name>.yaml`: review campaigns (title, deadline, reviewers, which terms).
 - `views/<name>.json`: saved views, written by the editor: a filter of *Find and filter* (title, filters, query),
   a Connections picture (`connections`: the IRI it is about, those opened, kinds hidden) or the Map (`map`).
+- `guide/<module>.json`: questions of `termloom guide` that people answered with a no, written by the editor. Don't
+  propose a subclass, relation or class that is in it.
 - `patterns/<name>.yaml`: pattern forms, to make many similar terms or classes (fields, and the name,
   definition, parents and rules with `{field}` in them); used by the editor and `termloom new-from-pattern`.
 - `articles/<module>/<name>.md`: articles, longer explanations in Markdown with pictures next to them. The

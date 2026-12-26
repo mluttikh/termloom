@@ -160,7 +160,7 @@ def module_files(config: Config) -> list[Path]:
 
 
 def snapshot(config: Config, published: bool = False, articles=None) -> dict:
-    """The Turtle of every module file, the saved views, the test cards, the Turtle of the external
+    """The Turtle of every module file, the saved views, the answers to the guide, the test cards, the Turtle of the external
     ontologies, which the checks engine needs to run in the browser, and where data uses each entity
     (snapshot.json). `published`: for the editor on the website, which shows of each data source only what
     the website may. And the articles: on this computer their texts; on the website (`articles`: the build's
@@ -169,6 +169,7 @@ def snapshot(config: Config, published: bool = False, articles=None) -> dict:
     from ..files.questions import load_tests
     from ..files.views import read_views
     from .data import for_editor
+    from .guidefile import read_guide_files
     from .patterns import read_patterns
     from .provenance import load as load_provenance
 
@@ -179,7 +180,7 @@ def snapshot(config: Config, published: bool = False, articles=None) -> dict:
             external[Path(e.file).as_posix()] = path.read_text(encoding="utf-8")
     return {"format": SNAPSHOT_FORMAT,
             "files": {p.relative_to(config.root).as_posix(): p.read_text(encoding="utf-8") for p in module_files(config)},
-            "views": read_views(config), "tests": load_tests(config), "external": external,
+            "views": read_views(config), "guide": read_guide_files(config), "tests": load_tests(config), "external": external,
             "patterns": read_patterns(config), "data": for_editor(config, published),
             "provenance": [r.to_dict() for r in load_provenance(config) if not r.edited],
             **({"articles": _articles(config, published, articles)} if config.articles_path else {})}

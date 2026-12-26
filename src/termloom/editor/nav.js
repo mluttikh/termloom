@@ -1,7 +1,8 @@
 // Where things are in the editor: the address of each page, and going there. app.js draws the page for an address.
 
+import { load } from "./loading.js";
 import { B, canWrite, editor, O, S, setState, V } from "./state.js";
-import { h, toast } from "./ui.js";
+import { failed, h, toast } from "./ui.js";
 
 // What app.js draws with, so that a screen can ask for it without importing app.js or the other screens.
 /** @type {{page: () => void, tree: () => void, changes: () => void, addTerm: (options: object) => void}} */
@@ -64,3 +65,6 @@ export function readingKey() {
   const at = `#${pageHash(pageKey)}`;
   return location.hash === at || location.hash.startsWith(`${at}&`) ? pageKey : null;
 }
+
+/** New module…: its dialog comes with the module's page, which loads when it is first needed. */
+export const newModule = () => load("module").then((x) => x.newModuleDialog(), (e) => failed("Could not open the panel", e));

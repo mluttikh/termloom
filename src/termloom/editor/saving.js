@@ -6,7 +6,8 @@ import { reportChecks, statusChecks } from "./checking.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { renderTree, route, showChanges } from "./nav.js";
 import { DOCS, HELP } from "./parts.js";
-import { B, changed, editor, isDirty, O, S, setState, splitSave, V, views, what } from "./state.js";
+import { B, changed, editor, guideFiles, isDirty, O, S, setGuideFile, setState, splitSave, V, views, what } from "./state.js";
+import { isGuidePath } from "./guideanswers.js";
 import { $, failed, h, notice, toast } from "./ui.js";
 
 /** Diff mode: the project as it officially is (your changed files as the backend has them officially) and
@@ -190,10 +191,10 @@ export function saveFirst() {
 export async function commitAll(changes, message, done) {
   const dlg = $("#ed-dialog");
   try {
-    const before = (p) => (V.files.has(p) ? V.files.get(p).text : views.has(p) ? views.get(p) : null);
+    const before = (p) => (V.files.has(p) ? V.files.get(p).text : views.has(p) ? views.get(p) : guideFiles.has(p) ? guideFiles.get(p) : null);
     const withSha = await Promise.all(changes.map(async (c) => ({ ...c, sha: before(c.path) !== null ? await blobSha(before(c.path)) : null })));
     await B.commit(withSha, message);
-    for (const c of withSha) if (views.has(c.path)) views.set(c.path, c.text); else V.setFile(c.path, c.text);
+    for (const c of withSha) if (views.has(c.path)) views.set(c.path, c.text); else if (isGuidePath(c.path)) setGuideFile(c.path, c.text); else V.setFile(c.path, c.text);
     dlg.close();
     await refreshChanges();
     toast(done);

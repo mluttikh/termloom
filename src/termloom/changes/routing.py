@@ -2,7 +2,7 @@
 
 Every change is classified automatically. What happens to a term, class, property, individual, group or rule is judged by
 editor/changes.js (diff.py asks it), which says what is **minor** and what is **major**. Here are the other files: competency
-questions and test cards, saved views, review campaigns and articles are minor; a module's stage (promotion), SHACL rules,
+questions and test cards, answers to the guide, saved views, review campaigns and articles are minor; a module's stage (promotion), SHACL rules,
 settings, and files termloom doesn't know are major. A major change needs the approval of the steward of each module it
 touches (`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
 
@@ -31,7 +31,7 @@ from ..model.experts import experts_of, mentions
 from .diff import Reason, SubjectChange
 
 MINOR, MAJOR = "minor", "major"
-MINOR_FOLDERS = ("questions/", "views/", "reviews/")
+MINOR_FOLDERS = ("questions/", "views/", "reviews/", "guide/")
 CODEOWNERS = ".github/CODEOWNERS"
 LABELS = {MINOR: ("minor change", "C2E0C6", "Adds without changing meaning: one approval"),
           MAJOR: ("major change", "F9D0C4",
@@ -131,7 +131,7 @@ def classify_files(config: Config, paths: list[str], settings_before: str = "", 
         folder = next((f for f in MINOR_FOLDERS if path.startswith(f)), "")
         if folder:
             stem = Path(path).stem
-            module = stem if folder == "questions/" and any(m.id == stem for m in config.modules) else ""
+            module = stem if folder in ("questions/", "guide/") and any(m.id == stem for m in config.modules) else ""
             out.append(Reason(MINOR, f"changes {path}", module))
         elif ANSWERS.fullmatch(path):
             out.append(Reason(MINOR, f"answers what data asks for ({path})"))
