@@ -213,9 +213,10 @@ Five entities and a group of the example project's digest (prefixes and modules 
   },
   {
    "definition": {
-    "en": "The weight of the unit including packaging, in kilograms."
+    "en": "The weight of a shipping unit or a shipment, including packaging, in kilograms."
    },
    "domain": [
+    "https://example.org/acme/def/ontology/Shipment",
     "https://example.org/acme/def/ontology/ShippingUnit"
    ],
    "iri": "https://example.org/acme/def/ontology/grossWeight",

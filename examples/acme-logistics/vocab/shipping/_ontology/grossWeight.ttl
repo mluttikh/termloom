@@ -10,8 +10,11 @@
 acmeo:grossWeight
     a owl:DatatypeProperty ;
     rdfs:label "gross weight"@en ;
-    skos:definition "The weight of the unit including packaging, in kilograms."@en ;
+    skos:definition "The weight of a shipping unit or a shipment, including packaging, in kilograms."@en ;
     adms:status admsstatus:Completed ;
-    rdfs:domain acmeo:ShippingUnit ;
+    rdfs:domain [
+        a owl:Class ;
+        owl:unionOf ( acmeo:ShippingUnit acmeo:Shipment )
+    ] ;
     rdfs:isDefinedBy acme:shipping ;
     rdfs:range xsd:decimal .
