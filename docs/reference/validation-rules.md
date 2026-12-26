@@ -743,9 +743,9 @@ Nothing is both a parcel and a container, so a small container can't exist. See 
 
 ### `unknown-external` { #unknown-external }
 
-**Warning.** A class or property refers to a class or property of an external ontology (`external` in `ontology.yaml`) that it doesn't have, often a typo.
+**Warning.** A class or property refers to a class or property of an external ontology (`external` in `ontology.yaml`) that it doesn't have, or a term is linked to a term or code of it that it doesn't have. Often it is a typo.
 
-**How to fix it:** Check the name, for example in the editor, which offers the external ontology's classes.
+**How to fix it:** Check the name or code, for example in the editor, which offers what the external ontology has. Is it new there? Then run `termloom external add` again.
 
 ### `class-namespace` { #class-namespace }
 

@@ -33,6 +33,13 @@ const setup = (s = settings) => {
   return { V, O };
 };
 
+test("an entry of a code list is found by its code, and its name says which code it has", () => {
+  const { O } = setup();
+  O.setExternal({ items: [{ i: SCHEMA + "x1", k: "concept", l: "Portable computers", c: "30213100", s: "schema" }] });
+  assert.deepEqual(suggestLocal(O, "schema", ["Portable computers"]).map((x) => [x.label, x.id]), [["Portable computers", "30213100"]]);
+  assert.deepEqual(O.search("30213100", { kinds: ["concept"] }), [SCHEMA + "x1"]);
+});
+
 test("outside services are offered only when the project switched them on", () => {
   const { O } = setup();
   assert.deepEqual(lookupSources(settings, O).map((x) => [x.id, x.outside]), [["schema", false]]); // "empty" has nothing to map to

@@ -170,6 +170,17 @@ export class Project {
     const found = this.data.objects(node, MODULE_LINK).filter((o) => isIri(o) && this.schemes.has(o.v)).map((o) => this.schemes.get(o.v));
     return found.length === 1 ? found[0] : null;
   }
+  /** Whether `v` seems a mistake in a link to an external vocabulary: that has others beside it, but not `v`. Without any
+   * beside it, it may be of another list in the same namespace, one that the copy doesn't have. */
+  missingOutside(v) {
+    if (!this.externalFor(v)) return false;
+    const folder = (x) => x.slice(0, Math.max(x.lastIndexOf("/"), x.lastIndexOf("#")) + 1);
+    if (!this.outsideKnown) {
+      this.outsideKnown = new Set(this.external.triples.map(([x]) => x).filter(isIri).map((x) => x.v));
+      this.outsideFolders = new Set([...this.outsideKnown].map(folder));
+    }
+    return !this.outsideKnown.has(v) && this.outsideFolders.has(folder(v));
+  }
   externalFor(v) {
     const fits = (this.s.external || []).filter((e) => v.startsWith(e.namespace));
     return fits.reduce((a, e) => (!a || e.namespace.length > a.namespace.length ? e : a), null);
@@ -418,6 +429,7 @@ function qualityChecks(P, add, concepts, isConcept, ancestors) {
     for (const kind of Object.keys(MATCHES)) for (const o of g.objects(c, SKOS(kind))) if (isIri(o)) (mapped.get(o.v) || mapped.set(o.v, []).get(o.v)).push(kind);
     const mine = schemesOf(c);
     for (const [target, kinds] of mapped) {
+      if (P.missingOutside(target)) add(WARNING, "unknown-external", iri(c.v), `is linked to ${P.curie(iri(target))}, which ${P.externalFor(target).title} doesn't have.`);
       const clash = kinds.includes("exactMatch") ? kinds.filter((k) => ["broadMatch", "narrowMatch", "relatedMatch"].includes(k)) : [];
       if (clash.length) add(ERROR, "mapping-clash", iri(c.v), `has ${target} both as an exact match and as ${clash.map((k) => MATCHES[k]).join(" and as ")}. It can't be the same and different; keep one.`);
       if (isConcept.has(target) && [...schemesOf(iri(target))].some((s) => mine.has(s))) {

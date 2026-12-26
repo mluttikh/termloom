@@ -181,12 +181,20 @@ def options_import_csv(sub) -> None:
     s.set_defaults(func=cmd_import_csv)
 
 
+CODE_LIST = 100  # so many terms, most without a definition, are more likely a list of codes than a vocabulary
+
+
 def cmd_import_csv(args) -> int:
     from ...changes.authoring import import_csv
 
     cfg = config_of(args)
     written = import_csv(cfg, Path(args.file), args.module, overwrite=args.overwrite)
     print(f"Imported {len(written)} terms from {args.file}")
+    bare = sum("skos:definition" not in p.read_text(encoding="utf-8") for p in written)
+    if len(written) >= CODE_LIST and bare > len(written) / 2:
+        print(f"{bare} of them have no definition, and termloom asks for one. Is this a code list that others maintain? Then don't "
+              "copy it: keep it beside your terms, read-only, with 'termloom external add'.\n"
+              "How: https://mluttikh.github.io/termloom/guides/engineers/external/#a-code-list-of-others")
     return 0
 
 

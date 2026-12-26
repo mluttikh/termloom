@@ -31,7 +31,7 @@ termloom external add ~/Downloads/partner-terms.ttl \
 
 Each one becomes a file `external/<prefix>.ttl` and an entry under `external` in `ontology.yaml`.
 Commit both. The file is a compact copy. It keeps the classes, properties and SKOS concepts in the
-namespace, with their names and definitions in the project's languages, and how they link:
+namespace, with their codes, and their names and definitions in the project's languages, and how they link:
 broader class, domain and range, which classes never overlap, broader concept. Other rules, such as
 "at least one", aren't in the copy. Schema.org, with about 2,500 classes and
 properties, takes about 800 KB; PROV-O about 30 KB.
@@ -43,6 +43,25 @@ takes it away.
 termloom never changes these files (`termloom fmt` skips them). They aren't part of your vocabulary either: they aren't
 published, and their terms don't appear on the website or in the editor's term lists.
 
+## A code list of others
+
+Your data may use a list that somebody else maintains, such as country codes, or CPV, the 9,454 product codes for
+public tenders in the European Union. Don't import such a list as terms: you would have to write its definitions and
+follow every change. Read it instead:
+
+```bash
+termloom external add ~/Downloads/cpv.ttl \
+  --prefix cpv --namespace http://data.europa.eu/cpv/cpv/ --title "CPV 2008"
+```
+
+The copy keeps each code (`skos:notation`), its name and the code above it. Then link your own terms to it, under
+[Links to other vocabularies](../editor/link-vocabularies.md): your *Office furniture* is the same as
+`http://data.europa.eu/cpv/cpv/39130000`. The website shows the name, the code and the list. `termloom validate` warns
+when the list doesn't have the code, which is also how you notice that a new version dropped one.
+
+A short list that you decide about yourself is different: make those codes
+[terms of your own](../editor/describe-a-term.md).
+
 ## What it gives you
 
 - **In the editor**, the pickers for *Subclass of*, *Disjoint with*, a property's classes and
@@ -51,10 +70,10 @@ published, and their terms don't appear on the website or in the editor's term l
 - **On the command line**, `termloom add-class --subclass-of prov:Agent` knows the prefix without
   an entry under `prefixes`.
 - **On the website**, a link to `schema:Organization` says *Organization*, with its definition as a
-  tooltip, instead of the bare web address.
+  tooltip, instead of the bare web address. A term's links to other vocabularies do so too.
 - **In the Connections picture** of a class's page, external classes are drawn with dotted borders.
 - **`validate`** warns about a class or property that refers to something the external ontology
-  doesn't have, such as `schema:Organisation` (rule `unknown-external`). It also finds a class that can
+  doesn't have, such as `schema:Organisation`, and about a term that is linked to it (rule `unknown-external`). It also finds a class that can
   never have members, because it is a kind of two classes that never overlap in the external ontology.
 - **The [reasoner](reasoner.md)** draws conclusions from it, together with your own rules.
 - **Mapping**: the editor's *Match with other vocabularies* shows each term next to similar names in the

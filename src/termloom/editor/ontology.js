@@ -149,7 +149,7 @@ export class Ontology {
   setExternal(data) {
     const items = data && data.items || [];
     this.external = new Map(items.map((x) => [x.i, {
-      iri: x.i, kind: x.k, label: x.l, definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
+      iri: x.i, kind: x.k, label: x.l, code: x.c || "", definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
     }]));
     // What they say about their classes, for the checks while typing (classIndex).
     const classes = items.filter((x) => x.k === "class");
@@ -341,7 +341,7 @@ export class Ontology {
     function* outside() {
       for (const e of self.external.values()) {
         if (kinds ? !kinds.includes(e.kind) : e.kind === "concept") continue;
-        yield [e.iri, [e.label], e.iri.split(/[/#]/).pop(), ""];
+        yield [e.iri, [e.label], e.iri.split(/[/#]/).pop(), e.code];
       }
     }
     const hits = rank(query, own(), (v) => this.name(v), limit);

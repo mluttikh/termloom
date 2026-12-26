@@ -1,7 +1,7 @@
 """Ontologies and vocabularies used read-only: schema.org, PROV, a partner's thesaurus, ...
 
 `termloom external add` keeps a compact copy in ``external/<prefix>.ttl``: the classes, properties and
-concepts in the namespace, with their names, definitions, and the links between them (broader class,
+concepts in the namespace, with their names, codes, definitions, and the links between them (broader class,
 domain and range, what never overlaps, broader concept). Rules such as "at least one" aren't kept. termloom never changes or publishes these files. They let forms
 offer the classes to build on, show names instead of identifiers, map terms to the vocabulary, and
 check that what you refer to exists.
@@ -110,6 +110,9 @@ def compact(g: Graph, namespace: str, languages: list[str]) -> Graph:
                 if isinstance(o, Literal) and (o.language in languages or not o.language):
                     out.add((fix(s), SKOS.definition if p in DEFINITIONS else p,
                              Literal(re.sub(r"\s+", " ", str(o)).strip(), lang=o.language)))
+        for o in g.objects(s, SKOS.notation):  # its code: what people know an entry of a code list by
+            if isinstance(o, Literal):
+                out.add((fix(s), SKOS.notation, Literal(str(o).strip())))
         for p in LINKS:
             for o in g.objects(s, p):
                 if isinstance(o, URIRef):
@@ -248,6 +251,7 @@ class Item:
     range: list[str]
     source: str  # the external's prefix
     apart: list[str] = field(default_factory=list)  # the classes it never overlaps with
+    code: str = ""  # its first skos:notation
 
 
 def items(config: Config, g: Graph) -> list[Item]:
@@ -295,7 +299,8 @@ def items(config: Config, g: Graph) -> list[Item]:
             parents=sorted({*iris(RDFS.subClassOf, RDFS.subPropertyOf, SKOS.broader), *wholes.get(s, ())}),
             domain=iris(RDFS.domain, URIRef(SCHEMA + "domainIncludes")),
             range=iris(RDFS.range, URIRef(SCHEMA + "rangeIncludes")), source=e.prefix,
-            apart=sorted({*iris(OWL.disjointWith), *together.get(s, ())})))
+            apart=sorted({*iris(OWL.disjointWith), *together.get(s, ())}),
+            code=min((str(o) for o in g.objects(s, SKOS.notation)), default="")))
     return out
 
 
@@ -305,6 +310,6 @@ def editor_data(config: Config, g: Graph) -> dict:
         text = re.sub(r"<[^>]+>|\[\[([^\]]+)\]\]|\\n", lambda m: m.group(1) or " ", text)
         return text if len(text) <= 240 else text[:237].rsplit(" ", 1)[0] + "…"
 
-    return {"items": [{k: v for k, v in {"i": it.iri, "k": it.kind, "l": it.label, "d": short(it.definition),
+    return {"items": [{k: v for k, v in {"i": it.iri, "k": it.kind, "l": it.label, "c": it.code, "d": short(it.definition),
                                           "p": it.parents, "dm": it.domain, "r": it.range, "x": it.apart, "s": it.source}.items() if v}
                       for it in items(config, g)]}
