@@ -720,11 +720,14 @@ class Server:
             raise ToolError(f"There is no module '{module}'. Modules: {', '.join(m['id'] for m in v.modules)}.")
         key = self.key(v, about) if about else ""
         statuses = [*SERVED, *(["draft"] if include_drafts else [])]
-        found = v.call("searchArticles", {"text": str(query), "about": key, "module": module, "statuses": statuses,
-                                          "limit": max(1, min(int(limit), MAX_LIMIT))})
+        asked = {"text": str(query), "about": key, "module": module, "limit": max(1, min(int(limit), MAX_LIMIT))}
+        found = v.call("searchArticles", {**asked, "statuses": statuses})
+        drafts = [] if found or include_drafts else v.call("searchArticles", {**asked, "statuses": [*statuses, "draft"]})
+        hint = ("No article about an approved term matches, but there is one about a draft: ask again with include_drafts."
+                if drafts else "No article matches. Try other words, or search_terms: most terms are explained by their "
+                               "definition only.")
         return {"query": query, **({"about": key} if key else {}), "results": found,
-                **({} if found else {"hint": "No article matches. Try other words, or search_terms: most terms are "
-                                             "explained by their definition only."})}
+                **({} if found else {"hint": hint})}
 
     def tool_get_article(self, article: str, include_drafts: bool = False, max_chars: int | None = None) -> dict:
         v = self.current()

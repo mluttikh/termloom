@@ -3,13 +3,13 @@
 // the articles' texts; on the website only their index, and a text is read when its article is opened (design D13).
 // articles.js, with Markdown and formulas, loads when a text is read or shown.
 
-import { articlesFor, indexFrom, moduleOfArticle, nameKeys, namesToDefine, pageOf } from "./articleindex.js";
+import { articlesFor, indexFrom, moduleOfArticle, nameKeys, namesToDefine, pageOf, versionsOf } from "./articleindex.js";
 import { articleFile, isPicture } from "./backends.js";
 import { rank } from "./find.js";
 import { load, loaded } from "./loading.js";
 import { go, pageHash, renderTree } from "./nav.js";
 import { articlesHtml } from "./page.js";
-import { B, canWrite, changed, moduleTitle, O, S, V } from "./state.js";
+import { B, canWrite, changed, langName, moduleTitle, O, S, V } from "./state.js";
 import { darkTheme, h } from "./ui.js";
 
 
@@ -27,7 +27,7 @@ export async function setupArticles(snapshot) {
   if (a.texts) {
     for (const [p, t] of Object.entries(a.texts)) X.texts.set(p, t);
     await reindex(a.folder, a.assets || {});
-  } else X.index = indexFrom(a.index, { folder: a.folder, assets: a.assets || {}, former: X.former });
+  } else X.index = indexFrom(a.index, { folder: a.folder, assets: a.assets || {}, former: X.former, lang: S.defaultLanguage });
   X.stale = a.stale || {};
 }
 
@@ -216,13 +216,14 @@ export function articleTodo() {
  * in place of its text), or null. `fill(articleEl)` then reads the main article's text and draws it fully, with Edit. */
 export function articleSection(key) {
   if (!X.on) return null;
-  const f = articlesFor(X.index, key);
+  const f = articlesFor(X.index, key, (O.items.get(key) || {}).term);
   if (!f.main && !f.about.length && !f.mentions.length) return null;
   const entry = (id) => { const a = byId(id); return { title: a.title, href: articleHash(id), summary: a.summary, stale: X.stale[id] || "" }; };
   const out = { main: null, about: f.about.map(entry), mentions: f.mentions.slice(0, 5).map((id) => ({ title: byId(id).title, href: articleHash(id) })), more: Math.max(0, f.mentions.length - 5) };
   if (f.main) {
     const a = byId(f.main);
-    out.main = { title: a.title, href: articleHash(a.id), lead: canDraw(a) ? "" : `<p>${escapeHtml(a.summary)}</p>`, rest: "", stale: X.stale[a.id] || "", lang: a.lang !== S.defaultLanguage ? a.lang : "" };
+    out.main = { title: a.title, href: articleHash(a.id), lead: canDraw(a) ? "" : `<p>${escapeHtml(a.summary)}</p>`, rest: "", stale: X.stale[a.id] || "", lang: a.lang !== S.defaultLanguage ? a.lang : "",
+      translations: versionsOf(X.index, a.id).filter((x) => x !== a).map((x) => ({ title: x.title, href: articleHash(x.id), lang: x.lang, language: langName(x.lang) })) };
     if (canDraw(a)) Object.assign(out.main, mainParts(a, key, X.texts.get(a.path)));
   }
   return out;

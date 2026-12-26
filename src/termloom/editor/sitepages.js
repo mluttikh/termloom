@@ -2,7 +2,7 @@
 // build calls load() once with the project, then render() for the pages, a few hundred at a time (engine.py).
 
 import { neighbours as agentNeighbours, search as agentSearch } from "./agent.js";
-import { articlesFor, curieOf, moduleOfArticle } from "./articleindex.js";
+import { articlesFor, curieOf, moduleOfArticle, versionsOf } from "./articleindex.js";
 import { articleText, indexArticles, renderArticle } from "./articles.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { similarNames } from "./duplicates.js";
@@ -251,10 +251,17 @@ function articleLinks(root) {
 const updated = (id) => (A.info[id] && A.info[id].updated) || "";
 const staleOf = (id) => (A.info[id] && A.info[id].stale) || "";
 
+/** The article's other languages, as links: [{title, href, lang, language}]. */
+const translationsOf = (id, links) => versionsOf(A.index, id).filter((x) => x.id !== id && A.url[x.id])
+  .map((x) => ({ title: x.title, href: links.articleHref(x.id), lang: x.lang, language: (V.s.languageNames || {})[x.lang] || x.lang }));
+
+/** The term that a class, property or individual models, or "": the articles about it are listed on its page too. */
+const termOf = (key) => (O.items.get(key) || {}).term || "";
+
 /** The article section of an entity's page (page.js articlesHtml), or null when no article is about it or mentions it. */
 function articleSection(key) {
   if (!A) return null;
-  const f = articlesFor(A.index, key);
+  const f = articlesFor(A.index, key, termOf(key));
   if (!f.main && !f.about.length && !f.mentions.length) return null;
   const links = articleLinks("../");
   const entry = (id) => { const a = A.byId.get(id); return { title: a.title, href: links.articleHref(id), summary: a.summary, stale: staleOf(id) }; };
@@ -262,7 +269,7 @@ function articleSection(key) {
   if (f.main) {
     const a = A.byId.get(f.main);
     const r = renderArticle(V, O, A.index, a.id, A.texts[a.path], { ...links, self: key, dropTitle: true, shift: 1, idPrefix: "article-" });
-    out.main = { title: a.title, href: links.articleHref(a.id), lead: r.lead, rest: r.rest, stale: staleOf(a.id), lang: a.lang !== V.s.defaultLanguage ? a.lang : "" };
+    out.main = { title: a.title, href: links.articleHref(a.id), lead: r.lead, rest: r.rest, stale: staleOf(a.id), lang: a.lang !== V.s.defaultLanguage ? a.lang : "", translations: translationsOf(a.id, links) };
     out.math = r.math;
     out.mermaid = r.mermaid;
   }
@@ -286,7 +293,7 @@ function nameOfAny(k) {
 }
 
 /** The article pages, for ids: [{id, html, toc, math, mermaid, about: [{key, name, href, kind}], backlinks: [{title,
- * href}], json, text}] (null for an id that isn't one). Links are relative to the page (a/<slug>.html). */
+ * href}], translations: [{title, href, lang, language}], json, text}] (null for an id that isn't one). Links are relative to the page (a/<slug>.html). */
 export function articlePages({ ids }) {
   return ids.map((id) => {
     const a = A && A.byId.get(id);
@@ -296,12 +303,12 @@ export function articlePages({ ids }) {
     const r = renderArticle(V, O, A.index, id, A.texts[a.path], { ...links, dropTitle: true });
     const about = a.about.map((k) => ({ key: k, name: nameOfAny(k), href: links.href(k) || ((V.s.modules || []).some((m) => V.s.baseIri + m.id === k) ? `${root}m/${k.slice(V.s.baseIri.length)}.html` : null),
       deprecated: ["deprecated", "withdrawn"].includes((V.terms.get(k) || O.items.get(k) || {}).status) }));
-    const backlinks = A.index.articles.filter((b) => b.articleLinks.includes(id)).map((b) => ({ title: b.title, href: links.articleHref(b.id) }));
+    const backlinks = A.index.articles.filter((b) => b.articleLinks.includes(id) && (b.translationOf || b.id) !== (a.translationOf || a.id)).map((b) => ({ title: b.title, href: links.articleHref(b.id) }));
     const absolute = site ? site + A.url[id].replace(/\.html$/, "") : "";
-    const json = { title: a.title, url: A.url[id], lang: a.lang, summary: a.summary, about: a.about, main: a.main, links: a.links,
+    const json = { title: a.title, url: A.url[id], lang: a.lang, ...(a.translationOf ? { translationOf: a.translationOf } : {}), summary: a.summary, about: a.about, main: a.main, links: a.links,
       mentions: a.mentions, articles: a.articleLinks, updated: updated(id), stale: staleOf(id), markdown: A.url[id].replace(/\.html$/, ".md") };
     const t = articleText(V, O, A.index, id, A.texts[a.path]);
-    return { id, html: r.html, toc: r.toc, math: r.math, mermaid: r.mermaid, about, backlinks, json: JSON.stringify(json, null, 1) + "\n",
+    return { id, html: r.html, toc: r.toc, math: r.math, mermaid: r.mermaid, about, backlinks, translations: translationsOf(id, links), json: JSON.stringify(json, null, 1) + "\n",
       text: t.text, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
   });
 }
@@ -347,6 +354,7 @@ function articleNotice(a) {
 function articleBrief(a) {
   const out = { id: a.id, title: a.title, summary: a.summary, about: a.about.map((k) => ({ iri: k, name: nameOfAny(k) })),
     lang: a.lang, module: moduleOfArticle(V, O, a) };
+  if (a.translationOf) out.translation_of = a.translationOf;
   if (staleOf(a.id)) out.stale = staleOf(a.id);
   const note = articleNotice(a);
   if (note) out.notice = note;
@@ -357,7 +365,7 @@ function articleBrief(a) {
  * how many others link to it or mention it}, or null when none does. */
 export function articlesAbout({ key, statuses }) {
   if (!A) return null;
-  const f = articlesFor(A.index, key);
+  const f = articlesFor(A.index, key, termOf(key));
   const served = (id) => servedArticle(A.byId.get(id), statuses);
   const main = f.main && served(f.main) ? A.byId.get(f.main) : null;
   const more = f.about.filter(served).map((id) => ({ id, title: A.byId.get(id).title }));
@@ -403,11 +411,10 @@ export function articleForAgent({ id, statuses }) {
 /** For the context packs: {key: {id, title}} of the served main articles. */
 export function mainArticles({ statuses }) {
   const out = {};
-  const seen = new Set(); // a term's main article is the first about it (articlesFor), served or not
-  if (A) for (const a of A.index.articles) {
-    if (!a.main || seen.has(a.main)) continue;
-    seen.add(a.main);
-    if (servedArticle(a, statuses)) out[a.main] = { id: a.id, title: a.title };
+  // a term's main article is the one its page shows (articlesFor), served or not
+  if (A) for (const key of new Set(A.index.articles.map((x) => x.main).filter(Boolean))) {
+    const a = A.byId.get(articlesFor(A.index, key).main);
+    if (a && servedArticle(a, statuses)) out[a.main] = { id: a.id, title: a.title };
   }
   return out;
 }

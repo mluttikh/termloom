@@ -155,7 +155,9 @@ def render_effects(effects: dict) -> str:
     return "\n".join(["### What this change does", "", *(lines or ["Nothing beyond the changes above."]), "", summary]).rstrip() + "\n"
 
 
-def render_markdown(changes: list[SubjectChange]) -> str:
+def render_markdown(changes: list[SubjectChange], files: list[str] | None = None) -> str:
+    """The changes for a pull request's comment. `files`: the paths that changed, so that it only speaks of
+    formatting when a vocabulary file did."""
     sections = {"added": [], "changed": [], "removed": []}
     for item in changes:
         name = item.title
@@ -180,6 +182,8 @@ def render_markdown(changes: list[SubjectChange]) -> str:
             sections["changed"].append("\n".join(lines))
 
     if not any(sections.values()):
+        if files is not None and not any(f.endswith(".ttl") for f in files):
+            return "### Ontology changes\n\nNone: the terms and the ontology stay as they are."
         return "### Ontology changes\n\nNo changes to the content (formatting only)."
     out = ["### Ontology changes", ""]
     titles = {"added": "Added", "changed": "Changed", "removed": "Removed"}

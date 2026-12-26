@@ -303,3 +303,84 @@ def test_a_proposal_cannot_bring_a_script_to_the_websites_address(config, tmp_pa
     out = preview("changed")
     page = (out / "a/fleet/trucks.html").read_text()
     assert not (out / "assets/mermaid.js").exists() and "data-mermaid" not in page and '<pre class="mermaid">' in page
+
+
+DUTCH = """---
+lang: nl
+translates: fleet/trucks
+---
+# Vrachtwagens
+
+> [!warning]
+> Pas op.
+"""
+
+
+def test_a_translation_is_listed_with_its_original(config, tmp_path):
+    write(config.root, "articles/fleet/trucks.md", ARTICLE)
+    write(config.root, "articles/fleet/truck.png", PNG)
+    write(config.root, "articles/fleet/a-nl.md", DUTCH)
+    out, builder = build(config.root, tmp_path)
+    term = (out / "c/truck.html").read_text()
+    assert "Trucks in practice" in term and "More about this" not in term
+    assert 'Also in Dutch: <a href="../a/fleet/a-nl.html" lang="nl">Vrachtwagens</a>' in term
+    page = (out / "a/fleet/a-nl.html").read_text()
+    assert 'Also in English: <a href="../../a/fleet/trucks.html" lang="en">Trucks in practice</a>' in page
+    assert "Waarschuwing" in page and "../../c/truck.html" in page  # about the same, without saying so
+    index = (out / "a/index.html").read_text()
+    assert index.count("<li>") - index.count('<li class') >= 1 and "in Dutch: <a" in index
+    assert [a["id"] for a in builder.articles.listed("")] == ["fleet/trucks"]
+    assert "  - In Dutch: [Vrachtwagens]" in (out / "llms.txt").read_text()
+    g = Graph().parse(out / "downloads/articles.ttl")
+    assert (URIRef("https://example.org/site/a/fleet/a-nl"), URIRef("https://schema.org/translationOfWork"),
+            URIRef("https://example.org/site/a/fleet/trucks")) in g
+
+
+def test_a_translation_may_be_out_of_date_when_the_text_of_its_original_changes(config):
+    from termloom.files.history import project_history
+    from termloom.model.articles import check
+
+    root = config.root
+    write(root, "articles/fleet/trucks.md", ARTICLE)
+    write(root, "articles/fleet/a-nl.md", DUTCH)
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "one", "--no-gpg-sign")
+
+    def stale():
+        project = load_project(load_config(root))
+        history = project_history(root, ["vocab", "articles"])
+        return out_of_date(project, check(project, history)["articles"], history)
+
+    write(root, "articles/fleet/trucks.md", ARTICLE.replace("How trucks", "Why trucks"))  # its front matter only
+    git(root, "commit", "-qam", "two", "--no-gpg-sign", date="2026-12-10T12:00:00+00:00")
+    assert stale() == {}
+    write(root, "articles/fleet/trucks.md", ARTICLE.replace("carries goods", "carries heavy goods"))
+    git(root, "commit", "-qam", "three", "--no-gpg-sign", date="2026-12-20T12:00:00+00:00")
+    assert stale() == {"fleet/a-nl": "the article it translates, Trucks in practice, changed on 20 Dec 2026"}
+
+
+def test_the_pull_requests_comment_says_which_articles_are_new_or_moved(config, capsys):
+    from termloom.apps.cli import main
+
+    root = config.root
+    write(root, "articles/fleet/trucks.md", ARTICLE)
+    write(root, "articles/fleet/moving.md", "# Moving\n\n" + "A text that is long enough to follow.\n" * 5)
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "one", "--no-gpg-sign")
+    write(root, "articles/fleet/trucks.md", ARTICLE + "\nMore.\n")
+    write(root, "articles/fleet/drivers.md", "# Drivers\n")
+    git(root, "mv", "articles/fleet/moving.md", "articles/fleet/moved.md")
+    assert main(["-C", str(root), "diff", "--base", "HEAD"]) == 0
+    text = capsys.readouterr().out
+    assert "- Adds the article *Drivers* (`articles/fleet/drivers.md`)" in text
+    assert "- Changes the article *Trucks in practice*" in text
+    assert "- Moves the article *Moving* (`articles/fleet/moved.md`, which was `articles/fleet/moving.md`)" in text
+    assert "formatting only" not in text and "the terms and the ontology stay as they are" in text
+
+
+def test_rename_changes_a_link_in_a_table(config):
+    from termloom.model.articles import rename_in
+
+    assert rename_in("| [[driver\\|who]] | [[driver|who]] |", {"driver": "operator"}) == "| [[operator\\|who]] | [[operator|who]] |"

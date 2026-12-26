@@ -6,7 +6,7 @@ import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import {
   readFrontMatter, writeFrontMatter, isArticlePath, articleId, slugOf, resolveLink, articlesFor, namesToDefine,
-  nameKeys,
+  nameKeys, versionsOf,
 } from "../../src/termloom/editor/articleindex.js";
 import {
   indexArticles, renderArticle, articleText, checkArticles, svgProblem, checkProjectArticles, draftArticle,
@@ -323,4 +323,84 @@ test("a link by a name a term had: did you mean, with a fix; not a name to defin
   const known = nameKeys(V, O);
   assert.equal(known.skid, T + "pallet");
   assert.equal(known.box, undefined, "two things are called Box");
+});
+
+// A term, and what models it, with the same name: Stop (term, class), Blue Line (term, individual), Dock (a class that
+// says nothing of the term with that name).
+function modelled(articles, settings = {}) {
+  const O_NS = T + "ontology/", owl = "@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n";
+  const V = new Vocabulary({ ...SET, languages: ["en", "nl"], languageNames: { en: "English", nl: "Dutch" }, ...settings }, {
+    ...FILES,
+    "vocab/m/stop.ttl": term("stop", "Stop", '; skos:definition "A place."@en ; skos:prefLabel "Spoor"@nl '),
+    "vocab/m/blue-line.ttl": term("blue-line", "Blue Line", '; skos:definition "A brand."@en '),
+    "vocab/m/dock.ttl": term("dock", "Dock", '; skos:definition "A place."@en '),
+    "vocab/m/_ontology/a.ttl": HEAD + owl + `<${O_NS}Stop> a owl:Class ; rdfs:label "Stop"@en ; rdfs:isDefinedBy t:m ; dcterms:subject t:stop .
+<${O_NS}Dock> a owl:Class ; rdfs:label "Dock"@en ; rdfs:isDefinedBy t:m .
+<${T}id/blue-line> a owl:NamedIndividual, <${O_NS}Stop> ; rdfs:label "Blue Line"@en ; dcterms:subject t:blue-line .\n`,
+  });
+  const O = new Ontology(V);
+  O.setExternal({});
+  const files = Object.fromEntries(Object.entries(articles).map(([p, t]) => [p, { text: t }]));
+  const index = indexArticles(V, O, files, { folder: "articles" });
+  const html = (id) => renderArticle(V, O, index, id, files[`articles/${id}.md`].text, CTX).html;
+  return { V, O, index, html, issues: checkArticles(V, O, index) };
+}
+
+test("a name that a term and what models it share is the term, whatever its capitals", () => {
+  const { V, O, index, issues } = modelled({ "articles/m/a.md": "---\nabout: Blue Line\n---\n[[Blue Line]] [[Stop]] [[stop]]\n" });
+  for (const t of ["Blue Line", "blue line"]) assert.equal(resolveLink(V, O, index, t).key, T + "blue-line", t);
+  for (const t of ["Stop", "stop"]) assert.equal(resolveLink(V, O, index, t).key, T + "stop", t);
+  assert.equal(resolveLink(V, O, index, T + "ontology/Stop").kind, "class", "the class by its IRI");
+  assert.equal(resolveLink(V, O, index, "Dock").kind, "class", "an exact id, of a class that doesn't model the term");
+  assert.deepEqual(index.articles[0].about, [T + "blue-line"]);
+  assert.equal(nameKeys(V, O)["blue line"], T + "blue-line");
+  assert.deepEqual(issues, []);
+});
+
+test("the page of what models a term lists the articles about the term", () => {
+  const { index } = modelled({ "articles/m/a.md": "---\nabout: blue-line\n---\nx\n", "articles/m/b.md": "[[blue-line]]\n" });
+  assert.deepEqual(articlesFor(index, T + "id/blue-line"), { main: "", about: [], mentions: [] });
+  assert.deepEqual(articlesFor(index, T + "id/blue-line", T + "blue-line"), { main: "", about: ["m/a"], mentions: [] });
+});
+
+test("a translation: about the same, one article on the term's page, in the vocabulary's language", () => {
+  const files = { "articles/m/a-nl.md": "---\nlang: nl\ntranslates: m/b-en\n---\n# Halte\n", "articles/m/b-en.md": "---\nabout: stop\n---\n# Stops\n" };
+  const { index, issues } = modelled(files);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(index.articles.map((a) => [a.id, a.main, a.translationOf]), [["m/a-nl", T + "stop", "m/b-en"], ["m/b-en", T + "stop", ""]]);
+  assert.deepEqual(articlesFor(index, T + "stop"), { main: "m/b-en", about: [], mentions: [] });
+  assert.deepEqual(versionsOf(index, "m/a-nl").map((a) => a.id), ["m/b-en", "m/a-nl"]);
+  // The original in another language: the reader still gets the translation in the vocabulary's.
+  const back = modelled({ "articles/m/a-nl.md": "---\nabout: stop\nlang: nl\n---\n# Halte\n", "articles/m/b-en.md": '---\ntranslates: "[[m/a-nl]]"\n---\n# Stops\n' });
+  assert.deepEqual(back.issues, []);
+  assert.equal(articlesFor(back.index, T + "stop").main, "m/b-en");
+});
+
+test("a translation of nothing, of itself, or in the same language", () => {
+  const about = (text, more = {}) => modelled({ "articles/m/a.md": `---\nlang: nl\n${text}\n---\nx\n`, ...more }).issues.map((i) => `${i.rule}: ${i.message}`).join("\n");
+  assert.match(about("translates: m/gone"), /article-translation: .*names m\/gone, which is no article/);
+  assert.match(about("translates: m/a"), /leads back to this article/);
+  assert.match(about("translates: m/b", { "articles/m/b.md": "---\nlang: nl\n---\ny\n" }), /both are in one language \(nl\)/);
+  assert.match(about("translates: m/b", { "articles/m/b.md": "---\ntranslates: m/a\n---\ny\n" }), /leads back to this article/);
+});
+
+test("words that don't become links; a link in a table; footnotes; a callout's title in the article's language", () => {
+  const nl = "---\nlang: nl\nunlinked:\n  - spoor\n---\n";
+  assert.match(modelled({ "articles/m/a.md": "---\nlang: nl\n---\nHet spoor.\n" }).html("m/a"), /class="mention"/);
+  const quiet = modelled({ "articles/m/a.md": nl + "Het Spoor.\n\n> [!note]\n> Let op.\n\n> [!tip] Mijn titel\n> x\n" });
+  assert.doesNotMatch(quiet.html("m/a"), /class="mention"/);
+  assert.deepEqual(quiet.index.articles[0].mentions, []);
+  assert.match(quiet.html("m/a"), /callout-title">Opmerking</);
+  assert.match(quiet.html("m/a"), /callout-title">Mijn titel</);
+  const text = "| A | B |\n|---|---|\n| [[stop|halts]] | one |\n| [[stop\\|halts]] | two |\n\n[[stop|halts]] and `[[a|b]]`[^1], again[^1].\n\n```\n[[c|d]]\n```\n\n[^1]: Note.\n";
+  const t = modelled({ "articles/m/a.md": text });
+  const html = t.html("m/a");
+  assert.equal((html.match(/>halts<\/a>/g) || []).length, 3);
+  assert.match(html, /<td>one<\/td>/);
+  assert.match(html, /<td>two<\/td>/);
+  assert.match(html, /<code>\[\[a\|b\]\]<\/code>/);
+  assert.match(html, /\[\[c\|d\]\]/);
+  assert.equal((html.match(/>\[1\]<\/a>/g) || []).length, 2);
+  assert.doesNotMatch(html, /1:1\]|\uE000/);
+  assert.match(articleText(t.V, t.O, t.index, "m/a", text).text, /\| halts \(t:stop\) \| two \|/);
 });

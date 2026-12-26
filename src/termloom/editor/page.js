@@ -891,15 +891,16 @@ export function moreHtml(d, ctx, { bare = false } = {}) {
 /** The articles about an entity (articles.js articlesFor, made into links by the caller), between how to use it and
  * reference: its main article, its lead shown and the rest folded (so the page works without JavaScript), under a
  * line that says it isn't part of the definition; then the other articles about it and those that mention it.
- * a: {main: {title, href, lead, rest, stale, lang}, about: [{title, href, summary}], mentions: [{title, href}], more}.
+ * a: {main: {title, href, lead, rest, stale, lang, translations: [{title, href, lang, language}]}, about: [{title, href, summary}], mentions: [{title, href}], more}.
  * The article HTML is articles.js renderArticle's, safe by construction. */
 export function articlesHtml(a) {
   const out = ['<section class="part part-articles" aria-labelledby="articles-head">'];
-  const item = (x) => `<li>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}${x.summary ? ` <span class="muted small">${esc(x.summary)}</span>` : ""}${x.stale ? ' <span class="chip stale" title="${esc(x.stale)}">may be out of date</span>' : ""}</li>`;
+  const item = (x) => `<li>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}${x.summary ? ` <span class="muted small">${esc(x.summary)}</span>` : ""}${x.stale ? ` <span class="chip stale" title="${esc(x.stale)}">may be out of date</span>` : ""}</li>`;
   if (a.main) {
     const m = a.main;
     out.push('<p class="part-head" id="articles-head">Article · not part of the definition</p>');
     out.push(`<div class="article-main"${m.lang ? ` lang="${esc(m.lang)}"` : ""}><h2>${esc(m.title)}</h2>`);
+    if ((m.translations || []).length) out.push(`<p class="small" lang="en">Also in ${m.translations.map((x) => `${esc(x.language)}: ${x.href ? `<a href="${esc(x.href)}" lang="${esc(x.lang)}">${esc(x.title)}</a>` : esc(x.title)}`).join(" · ")}</p>`);
     if (m.stale) out.push(`<p class="notice warn small">May be out of date: ${esc(m.stale)}.</p>`);
     out.push(`<div class="article-body">${m.lead}</div>`);
     if (m.rest) out.push(`<details class="article-more"><summary>Show the whole article</summary><div class="article-body">${m.rest}</div></details>`);

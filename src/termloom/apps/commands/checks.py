@@ -338,7 +338,7 @@ def options_diff(sub) -> None:
 def cmd_diff(args) -> int:
     from ...changes.diff import compute_changes, proposal_effects, render_effects, render_markdown
     from ...changes.routing import render_route
-    from ...files.project import config_at_revision, files_at_revision, load_project, load_project_at_revision
+    from ...files.project import changed_paths, config_at_revision, files_at_revision, load_project, load_project_at_revision
     from ...files.questions import QUESTIONS_DIR, load_tests
 
     cfg = config_of(args)
@@ -352,7 +352,8 @@ def cmd_diff(args) -> int:
             print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
         return 2
     changes = compute_changes(base, head)
-    print(render_markdown(changes))
+    paths = changed_paths(cfg, args.base, args.head)
+    print(render_markdown(changes, paths))
     # What the change does beyond its statements: test cards whose outcome changes, and the consequences.
     tests_before = load_tests(cfg, files_at_revision(cfg, args.base, QUESTIONS_DIR))
     tests_after = load_tests(cfg, files_at_revision(cfg, args.head, QUESTIONS_DIR)) if args.head else load_tests(cfg)
@@ -360,10 +361,9 @@ def cmd_diff(args) -> int:
     if effects:
         print(effects)
     if not args.head:  # the articles as they are in the working tree, as head is
-        from ...files.project import changed_paths
         from ...model.articles import pr_section
 
-        if articles := pr_section(head, changes, changed_paths(cfg, args.base)):
+        if articles := pr_section(head, changes, paths, args.base):
             print(articles)
     print(render_route(base.config, route_of(cfg, base, head, changes, args.base, args.head), event_author()))
     return 0
