@@ -24,10 +24,10 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `see_also` | Links to other pages. |
 | `experts` | [Experts](../stewards/usage-rules.md#experts) to ask about the term: `@name` or `@organisation/team`. |
 | `replaced_by` | For deprecated terms: the term to use instead; for a term split in parts, each of them. |
-| `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl`, `scope_note@nl` | The same in another language (any language code). |
+| `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl`, `examples@nl`, `scope_note@nl`, `usage_rules@nl` | The same in another language (any language code). |
 
 Separate several values in one cell with `;` or `|`. A broader term may be a term in the same file,
-in any order.
+in any order. The command names each column that it doesn't know, and leaves that one out.
 
 ```csv
 id,module,label,definition,broader,synonyms,status,label@nl

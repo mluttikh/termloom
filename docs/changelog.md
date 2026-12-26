@@ -20,6 +20,13 @@ when they do.
   up or compare only rows with the same one.
 - `termloom import-csv` says so when most of a long list has no definitions, and points to that other way.
 
+### Fixed
+
+- **`termloom import-csv` left columns out without a word**: `scope_note@nl` and `experts`, which the documentation promised. It
+  reads them now, and also usage rules and examples in another language. It names every column that it doesn't know.
+- *Name the term itself* no longer appears for a word that is part of another term's name, such as *agreement* in
+  *framework agreement*.
+
 ### Changed
 
 - **`termloom layout` is much faster in a Git repository**: seconds for 10,000 terms, where it took minutes.

@@ -84,6 +84,18 @@ def test_a_rule_that_repeats_the_definition_and_names_of_retired_terms_or_synony
     assert 'its scope note says "lorry", another name of Truck.' in synonym.message
 
 
+def test_a_synonym_inside_a_longer_name_is_no_other_name(config, tmp_path):
+    """"Agreement" is another name of Contract, but a framework agreement is a term itself."""
+    csv = tmp_path / "more.csv"
+    csv.write_text("id,module,label,synonyms,scope_note\ncontract,fleet,Contract,agreement,\n"
+                   "framework,fleet,Framework agreement,,\n"
+                   "pool,fleet,Pool,,It stays open to suppliers where a framework agreement is closed.\n"
+                   "deal,fleet,Deal,,Under a framework agreement or another agreement.\n", encoding="utf-8")
+    import_csv(load_config(config.root), csv)
+    [one] = found(config.root, "names-synonym")["names-synonym"]
+    assert one.message.startswith("Deal (t:deal)")
+
+
 def test_too_many_contrasts_guidance_too_big_and_the_steward_as_expert(config, tmp_path):
     root = config.root
     csv = tmp_path / "more.csv"

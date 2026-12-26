@@ -15,12 +15,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
+from rdflib.namespace import DCAT, DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
 from ..files.config import ID_PATTERN, RESERVED_PREFIX, Config, ConfigError, Module, reserved_id, reserved_name
 from ..files.names import AuthoringError, Resolver, slugify
 from ..files.namespaces import ADMS, CMNS_AV, STATUSES
 from ..files.turtle import serialize
+from ..model.experts import iri_of as expert_iri
 
 SCHEME_FILE = "_scheme.ttl"
 _SPLIT = re.compile(r"\s*[;|]\s*")
@@ -66,9 +67,10 @@ class ConceptSpec:
     scope_note: str = ""
     usage_rules: list[str] = field(default_factory=list)  # one text each (cmns-av:usageNote)
     see_also: list[str] = field(default_factory=list)
+    experts: list[str] = field(default_factory=list)  # @name, @organisation/team, an e-mail address or a page
     sources: list[str] = field(default_factory=list)  # dcterms:source: a web address is a link, else a text
     replaced_by: str | list[str] = ""  # one term, or several (a term split in parts)
-    translations: dict[str, dict] = field(default_factory=dict)  # lang -> {label, definition, synonyms, search_names}
+    translations: dict[str, dict] = field(default_factory=dict)  # lang -> {label, definition, synonyms, ...}: _TRANSLATED
 
 
 def build_concept(config: Config, spec: ConceptSpec, resolver: Resolver) -> tuple[URIRef, Graph]:
@@ -99,6 +101,9 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: Resolver) -> tupl
             g.add((c, SKOS.definition, Literal(str(values["definition"]).strip(), lang=other_lang)))
         if values.get("scope_note"):
             g.add((c, SKOS.scopeNote, Literal(str(values["scope_note"]).strip(), lang=other_lang)))
+        for p, key in ((SKOS.example, "examples"), (CMNS_AV.usageNote, "usage_rules")):
+            for text in values.get(key) or []:
+                g.add((c, p, Literal(text, lang=other_lang)))
         for syn in values.get("synonyms") or []:
             g.add((c, SKOS.altLabel, Literal(syn, lang=other_lang)))
         for name in values.get("search_names") or []:
@@ -111,6 +116,11 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: Resolver) -> tupl
         g.add((c, SKOS.topConceptOf, scheme))
     for ref in spec.related:
         g.add((c, SKOS.related, resolver.resolve(ref)))
+    for who in spec.experts:
+        person = expert_iri(who, config.github.web_url)
+        if not person:
+            raise AuthoringError(f"{cid}: '{who}' is no expert. Write @name, @organisation/team, or an e-mail address.")
+        g.add((c, DCAT.contactPoint, URIRef(person)))
     for url in spec.see_also:
         g.add((c, RDFS.seeAlso, URIRef(url)))
     for x in spec.sources:
@@ -187,6 +197,34 @@ def _split(value: str | None) -> list[str]:
     return [v for v in _SPLIT.split(value or "") if v]
 
 
+def _lines(value: str | None) -> list[str]:
+    return [v.strip() for v in (value or "").splitlines() if v.strip()]
+
+
+# The columns that say something in a language (name@nl), by each name they may have: the field, and how it is read.
+_TRANSLATED = {
+    **dict.fromkeys(("label", "preflabel", "name"), ("label", str)), "definition": ("definition", str),
+    **dict.fromkeys(("synonyms", "altlabel"), ("synonyms", _split)),
+    **dict.fromkeys(("search_names", "hiddenlabel"), ("search_names", _split)),
+    **dict.fromkeys(("examples", "example"), ("examples", _lines)),
+    **dict.fromkeys(("scope_note", "scopenote"), ("scope_note", str)),
+    **dict.fromkeys(("usage_rules", "usage"), ("usage_rules", _lines)),
+}
+_COLUMNS = {*_TRANSLATED, "id", "module", "broader", "related", "status", "see_also", "seealso", "experts", "replaced_by"}
+
+
+def unread_columns(csv_path: Path) -> list[str]:
+    """The columns that import_csv does nothing with, as the file has them: a typing mistake, or a field it doesn't know."""
+    with csv_path.open(newline="", encoding="utf-8-sig") as fh:
+        header = next(csv.reader(fh), [])
+
+    def known(name: str) -> bool:
+        column, at, lang = name.strip().lower().partition("@")
+        return column in (_TRANSLATED if at else _COLUMNS) and bool(lang) == bool(at)
+
+    return [name.strip() for name in header if name.strip() and not known(name)]
+
+
 def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -> list[ConceptSpec]:
     from .spreadsheet import plain_cell
 
@@ -212,15 +250,9 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
         for key, value in row.items():
             if "@" in key and value:
                 field_name, lang = key.split("@", 1)
-                entry = translations.setdefault(lang, {})
-                if field_name in ("label", "preflabel", "name"):
-                    entry["label"] = value
-                elif field_name == "definition":
-                    entry["definition"] = value
-                elif field_name in ("synonyms", "altlabel"):
-                    entry["synonyms"] = _split(value)
-                elif field_name in ("search_names", "hiddenlabel"):
-                    entry["search_names"] = _split(value)
+                if field_name in _TRANSLATED:
+                    known, read = _TRANSLATED[field_name]
+                    translations.setdefault(lang, {})[known] = read(value)
         specs.append(
             ConceptSpec(
                 label=label,
@@ -232,10 +264,11 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                 synonyms=_split(row.get("synonyms") or row.get("altlabel")),
                 search_names=_split(row.get("search_names") or row.get("hiddenlabel")),
                 status=row.get("status") or "draft",
-                examples=[x.strip() for x in (row.get("examples") or row.get("example") or "").splitlines() if x.strip()],
+                examples=_lines(row.get("examples") or row.get("example")),
                 scope_note=row.get("scope_note") or row.get("scopenote", ""),
-                usage_rules=[x.strip() for x in (row.get("usage_rules") or row.get("usage") or "").splitlines() if x.strip()],
+                usage_rules=_lines(row.get("usage_rules") or row.get("usage")),
                 see_also=_split(row.get("see_also") or row.get("seealso")),
+                experts=_split(row.get("experts")),
                 replaced_by=row.get("replaced_by", ""),
                 translations={k: v for k, v in translations.items() if k != config.default_language},
             )

@@ -185,11 +185,14 @@ CODE_LIST = 100  # so many terms, most without a definition, are more likely a l
 
 
 def cmd_import_csv(args) -> int:
-    from ...changes.authoring import import_csv
+    from ...changes.authoring import import_csv, unread_columns
 
     cfg = config_of(args)
     written = import_csv(cfg, Path(args.file), args.module, overwrite=args.overwrite)
     print(f"Imported {len(written)} terms from {args.file}")
+    if unread := unread_columns(Path(args.file)):
+        print(f"Not imported, as import-csv doesn't know {'these columns' if len(unread) > 1 else 'this column'}: {', '.join(unread)}.\n"
+              "The columns: https://mluttikh.github.io/termloom/guides/engineers/spreadsheet/")
     bare = sum("skos:definition" not in p.read_text(encoding="utf-8") for p in written)
     if len(written) >= CODE_LIST and bare > len(written) / 2:
         print(f"{bare} of them have no definition, and termloom asks for one. Is this a code list that others maintain? Then don't "

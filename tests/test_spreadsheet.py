@@ -191,6 +191,27 @@ def test_import_csv_says_when_it_cannot_read_the_file(project_dir, capsys):
         assert err.startswith(f"Error: Can't read {file}: ") and why in err and err.count("\n") == 1
 
 
+def test_import_csv_reads_every_column_it_promises_and_names_the_others(project_dir, capsys):
+    """scope_note@nl and experts were in the documentation, and left out without a word."""
+    file = project_dir / "terms.csv"
+    file.write_text('id,module,label,label@nl,scope_note,scope_note@nl,usage_rules@nl,examples@nl,experts,colour,definition@\n'
+                    'ferry,fleet,Ferry,Veerboot,Not a tug.,Geen sleepboot.,"Tel elke afvaart.\nTel geen proefvaart.",De pont,@ana; @acme/fleet,x,\n',
+                    encoding="utf-8")
+    assert main(["-C", str(project_dir), "import-csv", str(file)]) == 0
+    out = capsys.readouterr().out
+    assert "import-csv doesn't know these columns: colour, definition@." in out
+    text = (project_dir / "vocab/fleet/ferry.ttl").read_text(encoding="utf-8")
+    for part in ('"Geen sleepboot."@nl', '"Tel elke afvaart."@nl', '"Tel geen proefvaart."@nl', '"De pont"@nl',
+                 "<https://github.com/ana>", "<https://github.com/orgs/acme/teams/fleet>"):
+        assert part in text, part
+    file.write_text("id,module,label,experts\ntug,fleet,Tug,Ana Ops\n", encoding="utf-8")
+    assert main(["-C", str(project_dir), "import-csv", str(file)]) == 2
+    assert "tug: 'Ana Ops' is no expert." in capsys.readouterr().err
+    file.write_text("id,module,label\ntug,fleet,Tug\n", encoding="utf-8")
+    assert main(["-C", str(project_dir), "import-csv", str(file)]) == 0
+    assert "doesn't know" not in capsys.readouterr().out
+
+
 def test_excel_files_saved_by_excel_are_read():
     """Excel writes shared strings, numbers and skips empty cells; the reader copes."""
     sheet = ('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
