@@ -102,7 +102,10 @@ export function renderModule(id) {
     }
     const result = await projectChecks();
     if (lastHash !== here || !guideBox.isConnected) return;
-    guideBox.replaceWith(result && result.guide ? guideSection(id, result.guide[id]) : cantCheck("What to do next", "termloom guide"));
+    guideBox.replaceWith(result && result.guide ? guideSection(id, result.guide[id], async () => {
+      const again = await projectChecks(); // after an answer
+      return again && again.guide ? again.guide[id] : null;
+    }) : cantCheck("What to do next", "termloom guide"));
     const raw = result && result.readiness[id];
     const r = m.readiness || (raw && raw.next ? { ...raw, nextLabel: stages[raw.next] || raw.next, ready: raw.checks.every((c) => c.ok || c.advice) } : null);
     stageBox.replaceChildren(readinessSection(m, r, !m.readiness) || "");

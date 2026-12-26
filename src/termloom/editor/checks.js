@@ -198,8 +198,9 @@ export class Project {
  * ({path: text}), `external` those of the external ontologies, `paths` the project's other files (for
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
- * readiness: per module, what it still needs for its next stage; `provenance` the records of AI-drafted text. */
-export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [], shapes = {}, data = [] }) {
+ * readiness: per module, what it still needs for its next stage; `provenance` the records of AI-drafted text;
+ * `guideFiles` the guide's questions that were answered with a no (guideanswers.js). */
+export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [], shapes = {}, data = [], guideFiles = {} }) {
   const P = new Project(settings, files, external);
   // The shape files ({path: text}): the rules for terms (termrules.js). Unreadable ones are left to validate.
   const shapeTriples = {};
@@ -243,7 +244,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
   const f = new Facts(P);
   return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, f, questions, cards), tests: cards, reviewCards: review,
-    ai: aiReadiness(P, f, { provenance, issues }), follows: followsFrom(P), guide: guide(P, f, questions) };
+    ai: aiReadiness(P, f, { provenance, issues }), follows: followsFrom(P), guide: guide(P, f, questions, guideFiles) };
 }
 
 // -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------

@@ -12,6 +12,9 @@ when they do.
   terms that your questions name, "Is every return shipment a shipment?" Under it are five steps, from purpose to data,
   with how far each one is. Nothing is locked. The stage stays as it is, further down on the page.
   [More](concepts/pipeline.md#what-to-do-next)
+- **Answer the guide's questions where they stand.** "Is every return shipment a shipment?" has the buttons *Yes, always*, which
+  makes the subclass, and *No*. A relation between two classes opens with both ends filled in. A no, with a reason if you like, is
+  kept in `guide/<module>.json`, so nobody is asked again. `validate` reports a file it can't read (`guide-answers`).
 - **`termloom layout <module> by-letter` takes as many letters as it needs.** Codes, and other identifiers that begin
   alike, all went into one folder, far above GitHub's limit of 1,000 files. Now `30213100` goes to `3/0/30213100.ttl`
   when one letter isn't enough. The setting is `letters` on the module, and `--letters` chooses the number yourself. A module

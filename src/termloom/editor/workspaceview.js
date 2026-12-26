@@ -6,8 +6,7 @@ import { currentRows, loadRules, projectChecks } from "./checking.js";
 import { queues } from "./facets.js";
 import { drawSavedViews } from "./facetsview.js";
 import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
-import { newModuleDialog } from "./moduleview.js";
-import { facetHash, pageHash, renderTree } from "./nav.js";
+import { facetHash, pageHash, renderTree, newModule } from "./nav.js";
 import { cantCheck, helpLink, whyLink } from "./parts.js";
 import { recentlyOpened, recentName, viewSwitch } from "./prefs.js";
 import { B, canAddModule, checksRun, feedbackAll, lastHash, moduleTitle, O, S, V, what } from "./state.js";
@@ -124,7 +123,7 @@ export function renderInbox() {
           oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
         h("ul", { class: "ed-ws-modules" }, S.modules.map((m) => h("li", {}, h("a", { href: `#module=${m.id}` }, m.title),
           h("small", { class: "muted" }, ` · ${m.stageLabel ? m.stageLabel.toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · ${m.steward}` : ""}`)))),
-        canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModuleDialog }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
+        canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModule }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
         h("h3", {}, "View"), viewSwitch(),
         h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have.")))));
   drawSavedViews(saved, currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null));

@@ -8,6 +8,7 @@ import { proposalEffects } from "./consequences.js";
 import { Vocabulary } from "./model.js";
 import { pageCtx, pageHash, renderTree } from "./nav.js";
 import { Ontology } from "./ontology.js";
+import { noTo, QUESTIONS, sayNo } from "./guideanswers.js";
 import { entity, pageHtml } from "./page.js";
 import { busy, plural, renderMessage } from "./parts.js";
 import { answeredIn, dataRequests } from "./requestsview.js";
@@ -17,6 +18,16 @@ import { B, canWrite, lastHash, O, S, snapshotFiles, testCards, V } from "./stat
 import { parse } from "./turtle.js";
 import { $, day, failed, h, plainError, toast } from "./ui.js";
 import { inboxChanged } from "./workspaceview.js";
+
+/** What a proposal says no to, or no longer says no to, in words. */
+function guideAnswered({ before, after }) {
+  const words = (key, x) => sayNo(key, x.about.map((v) => (V.terms.has(v) ? V.label(v) : O.name(v)))) + (x.why ? ` (${x.why})` : "");
+  return Object.keys(QUESTIONS).flatMap((key) => {
+    const now = after[key] || [], was = before[key] || [];
+    return [...now.filter((x) => noTo(before, key, x.about)?.why !== x.why || !noTo(before, key, x.about)).map((x) => words(key, x)),
+      ...was.filter((x) => !noTo(after, key, x.about)).map((x) => `asked again, was "${words(key, x)}"`)];
+  });
+}
 
 // -- the Review room: a proposal's changes, accepted or left out one by one --------------------------
 
@@ -243,6 +254,7 @@ export async function renderReviewRoom(n) {
     unread.length ? h("p", { class: "ed-review-state bad", role: "alert" }, h("strong", {}, "Not all of it is shown. "),
       `${unread.join(", ")} can't be read: the checks on the pull request say why.`) : null,
     p.answers.length ? h("div", { class: "ed-review-state" }, h("strong", {}, "It answers what data asks for: "), h("ul", {}, answeredIn(p.answers).map((x) => h("li", {}, x)))) : null,
+    p.guides.length ? h("div", { class: "ed-review-state" }, h("strong", {}, "It answers questions of the guide: "), h("ul", {}, p.guides.flatMap(guideAnswered).map((x) => h("li", {}, x)))) : null,
     p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
       `${p.others.slice(0, 8).join(", ")}${p.others.length > 8 ? ` and ${p.others.length - 8} more` : ""}. `,
       h("a", { href: `${p.url}/files`, target: "_blank", rel: "noopener" }, "See them on GitHub")) : null].filter(Boolean);

@@ -89,7 +89,7 @@ class LocalEditor:
         module's other own files. Ontology files: _ontology/<Id>.ttl, _ontology.ttl and _individuals/<id>.ttl;
         groups of terms: _groups/<id>.ttl (groups.py). A module's _scheme.ttl, where its code systems are declared (codes.py), may be changed, never deleted.
         And saved views: views/<name>.json; the answers to what a data source asks for: data/<source>.answers.json
-        (answers.py); and articles: .md files and pictures in the articles folder, not in a
+        (answers.py); the answers to a module's guide: guide/<module>.json (guidefile.py); and articles: .md files and pictures in the articles folder, not in a
         folder or with a name that starts with _ or . (articles.py)."""
         from ..changes.authoring import SCHEME_FILE
         from ..changes.tidy import ONTOLOGY_DIR, ONTOLOGY_FILE
@@ -103,6 +103,8 @@ class LocalEditor:
         if is_view_path(rel) and path.parent == (root / "views").resolve():
             return path
         if self.answers_path(rel) and path.parent == (root / "data").resolve():
+            return path
+        if self.guide_path(rel) and path.parent == (root / "guide").resolve():
             return path
         if self.article_path(rel):
             return path
@@ -124,6 +126,13 @@ class LocalEditor:
 
         found = FILE.fullmatch(rel)
         return bool(found) and any(s.name == found[1] for s in self.cfg.data)
+
+    def guide_path(self, rel: str) -> bool:
+        """Whether `rel` holds the answers to the guide of one of the project's modules."""
+        from ..model.guidefile import FILE
+
+        found = FILE.fullmatch(rel)
+        return bool(found) and any(m.id == found[1] for m in self.cfg.modules)
 
     def article_path(self, rel: str) -> bool:
         """Whether `rel` is an article (.md) or a picture of one, below the articles folder and not reserved."""
@@ -231,6 +240,16 @@ class LocalEditor:
                 except AnswersError as e:
                     raise EditError(400, f"This answer can't be saved: {e}.") from e
                 if dumps(given) != text:
+                    raise EditError(500, "The editor wrote the answers differently from termloom. Please report this; "
+                                         "nothing was saved.")
+            elif text is not None and self.guide_path(c["path"]):
+                from ..model import guidefile
+
+                try:
+                    said = guidefile.check(text)
+                except guidefile.GuideFileError as e:
+                    raise EditError(400, f"This answer can't be saved: {e}.") from e
+                if guidefile.dumps(said) != text:
                     raise EditError(500, "The editor wrote the answers differently from termloom. Please report this; "
                                          "nothing was saved.")
             elif text is not None and path.suffix == ".json":  # a saved view
@@ -439,6 +458,7 @@ class LocalEditor:
         from ..files.views import VIEWS_DIR, is_view_path
 
         folders = [m.path for m in self.cfg.modules] + list(self.cfg.shapes) + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else []) \
+            + (["guide"] if (self.cfg.root / "guide").is_dir() else []) \
             + (["data"] if self.cfg.data and (self.cfg.root / "data").is_dir() else []) \
             + ([self.cfg.articles_path] if self.cfg.articles_path and (self.cfg.root / self.cfg.articles_path).is_dir() else [])
         # -z: names as they are (without it, Git escapes Überblick.md). A renamed file is one removed and one added.
@@ -456,7 +476,8 @@ class LocalEditor:
                 rel = path.relative_to(self.cfg.root.resolve()).as_posix()
             except ValueError:
                 continue
-            if not rel.endswith(".ttl") and not is_view_path(rel) and not self.answers_path(rel) and not self.article_path(rel):
+            if not rel.endswith(".ttl") and not is_view_path(rel) and not self.answers_path(rel) and not self.guide_path(rel) \
+                    and not self.article_path(rel):
                 continue
             status = "added" if "?" in code or "A" in code else "removed" if "D" in code else "modified"
             out.append({"path": rel, "status": status})

@@ -567,12 +567,12 @@ export class Ontology {
     return parseExpression(text, (t, kind) => this.manchesterIri(t, kind));
   }
 
-  newForm(moduleId, kind, { parent = "", term = "", domain = "", type = "" } = {}) {
+  newForm(moduleId, kind, { parent = "", term = "", domain = "", range = "", type = "" } = {}) {
     const form = {
       iri: "", isNew: true, kind, typeIri: kind === "class" ? OWL("Class") : kind === "individual" ? NAMED_INDIVIDUAL : KIND_TYPE[kind], module: moduleId, labelPredicate: RDFS("label"),
       types: type ? [type] : [], declared: true, values: [],
       labels: {}, otherNames: {}, definitions: {}, comments: {}, status: "draft", deprecated: false, replacedBy: "", term: "",
-      superclasses: parent ? [parent] : [], equivalent: [], defined: [], disjoint: [], domain: domain ? [domain] : [], range: "", superproperties: [], inverse: "", sameProperties: [], disjointProperties: [], chains: [], keys: [], divisions: [], sameAs: [], differentFrom: [], rangeLimits: [],
+      superclasses: parent ? [parent] : [], equivalent: [], defined: [], disjoint: [], domain: domain ? [domain] : [], range, superproperties: [], inverse: "", sameProperties: [], disjointProperties: [], chains: [], keys: [], divisions: [], sameAs: [], differentFrom: [], rangeLimits: [],
       characteristics: Object.fromEntries(Object.keys(CHARACTERISTICS).map((k) => [k, false])), rules: [], kept: [],
     };
     const t = term && this.V.terms.get(term);

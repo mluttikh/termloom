@@ -6,8 +6,7 @@ import { currentRows } from "./checking.js";
 import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
 import { openTab } from "./inspectorview.js";
-import { newModuleDialog } from "./moduleview.js";
-import { addTerm, facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl } from "./nav.js";
+import { addTerm, facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl, newModule } from "./nav.js";
 import { closeButton, dialog } from "./parts.js";
 import { compact, essentials, recentlyOpened, recentName, setDensity, setView, whatsHidden } from "./prefs.js";
 import { saveOpen } from "./saving.js";
@@ -97,7 +96,7 @@ function actions() {
   add("New class", () => go(`newclass=${module}`), "", canWrite && hasOntology(module), { also: "add create owl", rare: true });
   add("New property", () => go(`newproperty=${module}`), "", canWrite && hasOntology(module), { also: "add create relation attribute owl", rare: true });
   add("New individual", () => go(`newindividual=${module}`), "", canWrite && O.classes().length > 0, { also: "add create instance example", rare: true });
-  add(S.mode === "local" ? "New module…" : "Ask for a new module…", newModuleDialog, "", canAddModule(), { also: "add create", rare: true });
+  add(S.mode === "local" ? "New module…" : "Ask for a new module…", newModule, "", canAddModule(), { also: "add create", rare: true });
   add("Workspace: what needs doing", () => go(""), "", true, { also: "home start dashboard to do todo" });
   add("Find and filter every term, class and property", () => go("facets="), "", true, { also: "search facets list all query" });
   add("Rules for terms: how many of each field a term may have", () => go("rules"), "", true, { also: "required fields limits cardinality shapes", rare: true });

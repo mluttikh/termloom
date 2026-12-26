@@ -194,6 +194,8 @@ export interface Snapshot {
   files: Record<string, string>;
   /** The saved views (views/*.json). */
   views: Record<string, string>;
+  /** The guide's questions that were answered with a no (guide/<module>.json). */
+  guide: Record<string, string>;
   /** The test cards of the questions files. */
   tests: {
     /** What should hold: Every Pallet is a Shipping unit. */

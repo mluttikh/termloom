@@ -1,4 +1,5 @@
 import { isAnswersPath, readAnswers, sourceOf } from "./answers.js";
+import { isGuidePath, moduleOfGuide, readNos } from "./guideanswers.js";
 import { blobSha, check, ConflictError, Repository } from "./github.js";
 import { waitingItems } from "./waiting.js";
 
@@ -202,9 +203,9 @@ export class GitHubBackend extends Repository {
     return null; // the website's snapshot has it, from the build
   }
 
-  /** The vocabulary's files, views, answers and articles changed on the branch (not other files a person changed by hand). */
+  /** The vocabulary's files, views, answers (also the guide's) and articles changed on the branch (not other files a person changed by hand). */
   async changes() {
-    return (await this.compare()).filter((f) => f.path.endsWith(".ttl") || VIEW.test(f.path) || isAnswersPath(f.path) || articleFile(this.s, f.path));
+    return (await this.compare()).filter((f) => f.path.endsWith(".ttl") || VIEW.test(f.path) || isAnswersPath(f.path) || isGuidePath(f.path) || articleFile(this.s, f.path));
   }
 
   /** The changed files' texts; a picture is "" (it is there; its bytes are read when it is shown). */
@@ -319,7 +320,7 @@ export class GitHubBackend extends Repository {
     return Promise.all(pulls.slice(0, 60).map(async (p) => ({
       number: p.number, title: p.title, url: p.html_url, author: (p.user && p.user.login) || "", created: p.created_at, draft: !!p.draft,
       files: (await this.every(`pulls/${p.number}/files`)).map((f) => this.fromRepoPath(f.filename))
-        .filter((f) => f && (f.endsWith(".ttl") || isAnswersPath(f) || (articleFile(this.s, f) && !isPicture(f)))),
+        .filter((f) => f && (f.endsWith(".ttl") || isAnswersPath(f) || isGuidePath(f) || (articleFile(this.s, f) && !isPicture(f)))),
     })));
   }
 
@@ -329,7 +330,7 @@ export class GitHubBackend extends Repository {
     const p = await this.api("GET", `pulls/${number}`);
     const cmp = await this.api("GET", `compare/${encodeURIComponent(p.base.sha)}...${encodeURIComponent(p.head.sha)}`);
     const start = (cmp.merge_base_commit && cmp.merge_base_commit.sha) || p.base.sha;
-    const before = {}, after = {}, articles = [], pictures = [], answers = [], others = [];
+    const before = {}, after = {}, articles = [], pictures = [], answers = [], guides = [], others = [];
     const files = await this.every(`pulls/${number}/files`);
     for (const f of files) {
       const path = this.fromRepoPath(f.filename);
@@ -338,6 +339,11 @@ export class GitHubBackend extends Repository {
       if (path && isAnswersPath(path)) { // the answers to what data asks for, before and after
         const text = async (ref) => readAnswers(((await this.readAt(path, ref)) || {}).text);
         answers.push({ source: sourceOf(path), before: f.status === "added" ? {} : await text(start), after: f.status === "removed" ? {} : await text(p.head.sha) });
+        continue;
+      }
+      if (path && isGuidePath(path)) { // the guide's questions answered with a no, before and after
+        const text = async (ref) => readNos(((await this.readAt(path, ref)) || {}).text);
+        guides.push({ module: moduleOfGuide(path), before: f.status === "added" ? {} : await text(start), after: f.status === "removed" ? {} : await text(p.head.sha) });
         continue;
       }
       if (![path, was].some((x) => x && (x.endsWith(".ttl") || articleFile(this.s, x)))) others.push(f.filename);
@@ -362,7 +368,7 @@ export class GitHubBackend extends Repository {
       open: p.state === "open", merged: !!p.merged, draft: !!p.draft, mine: login(p.user) === this.login,
       conflicted: p.mergeable === false || p.mergeable_state === "dirty", // GitHub works it out a moment after a change: null until then
       head: { ref: p.head.ref, sha: p.head.sha }, sameRepo: !!(p.head.repo && p.head.repo.full_name === this.gh.repo),
-      before, after, articles, pictures, answers, others, missing: Math.max(0, (p.changed_files || 0) - files.length),
+      before, after, articles, pictures, answers, guides, others, missing: Math.max(0, (p.changed_files || 0) - files.length),
       comments: comments.map((c) => ({ id: c.id, author: login(c.user), body: c.body || "", created: c.created_at, url: c.html_url })),
       reviews: reviews.map((r) => ({ author: login(r.user), state: r.state, body: r.body || "", created: r.submitted_at })),
     };

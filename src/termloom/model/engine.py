@@ -291,6 +291,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         return project.engine_results
     from ..files.questions import load_tests
     from .data import for_editor
+    from .guidefile import read_guide_files
     from .pipeline import for_checks, run_questions
 
     cfg = project.config
@@ -318,6 +319,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         "provenance": provenance_records(project),
         "shapes": shapes,
         "data": for_editor(cfg),  # the data's foreign keys, for the relationship checks
+        "guideFiles": read_guide_files(cfg),  # the guide's questions answered with a no
     }
     out = run(payload)
     if out["unreadable"]:

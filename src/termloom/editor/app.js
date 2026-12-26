@@ -6,6 +6,7 @@
 // page's script, and importing it would start a second editor.
 
 import { isAnswersPath } from "./answers.js";
+import { isGuidePath } from "./guideanswers.js";
 import { articlesOn, isArticleFile, loadStale, overlayArticle, setupArticles } from "./articleparts.js";
 import { checkToken, GitHubBackend, LocalBackend, refusal, tokenUrl } from "./backends.js";
 import { showChanges } from "./changesview.js";
@@ -16,7 +17,6 @@ import { renderGroupForm } from "./groupview.js";
 import { changedFields, renderInspector } from "./inspectorview.js";
 import { load, loaded, loadRest } from "./loading.js";
 import { Vocabulary } from "./model.js";
-import { renderModule } from "./moduleview.js";
 import { addTerm, go, mayChange, pageHash, renderTree, route, setDrawing } from "./nav.js";
 import { Ontology } from "./ontology.js";
 import { renderPage } from "./pageview.js";
@@ -29,7 +29,7 @@ import { editorSubject, refreshChanges, renderState, saveOpen, saveStatus } from
 import { Shapes } from "./shapes.js";
 import { setupSidebar } from "./sidebar.js";
 import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, S,
-  setAnswers, setState, side, V, views } from "./state.js";
+  setAnswers, setGuideFile, setState, side, V, views } from "./state.js";
 import { moduleSwitcher } from "./switcher.js";
 import { drawTree, fitSidebar, setModule, setSide, setSwitcher, showCurrent } from "./treeview.js";
 import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
@@ -74,6 +74,7 @@ async function main() {
     V: new Vocabulary(S, snapshot.files),
     snapshotFiles: new Map(Object.entries(snapshot.files)),
     views: new Map(Object.entries(snapshot.views || {})),
+    guideFiles: new Map(Object.entries(snapshot.guide || {})),
     externalTexts: snapshot.external || {},
     testCards: snapshot.tests || [],
     dataUse: snapshot.data || [],
@@ -123,7 +124,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["term", "quickadd", "ontology", "table", "review", "board", "settings", "mapping", "rules", "sheet", "workbook",
+  loadRest(["module", "term", "quickadd", "ontology", "table", "review", "board", "settings", "mapping", "rules", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
@@ -159,6 +160,7 @@ async function connect() {
     for (const [path, text] of Object.entries(overlay)) {
       if (isViewPath(path)) text === null ? views.delete(path) : views.set(path, text);
       else if (isAnswersPath(path)) setAnswers(path, text);
+      else if (isGuidePath(path)) setGuideFile(path, text);
       else if (isArticleFile(path)) await overlayArticle(path, text);
       else V.setFile(path, text);
     }
@@ -337,7 +339,7 @@ function drawPage() {
     setModule(params.newclass);
     return show("ontology", (x) => x.openNewItem(params.newclass, "class", { parent: params.under ? S.ontologyNs + params.under : "", term: params.term ? S.baseIri + params.term : "" }));
   }
-  if (params.newproperty) { setModule(params.newproperty); return show("ontology", (x) => x.openNewItem(params.newproperty, "object", { domain: params.domain ? S.ontologyNs + params.domain : "" })); }
+  if (params.newproperty) { setModule(params.newproperty); return show("ontology", (x) => x.openNewItem(params.newproperty, "object", { domain: params.domain ? S.ontologyNs + params.domain : "", range: params.range ? S.ontologyNs + params.range : "" })); }
   if (params.individual) {
     const item = O.items.get(S.individualsNs + params.individual) || O.items.get(params.individual);
     if (item && item.module) setModule(item.module);
@@ -388,7 +390,7 @@ function drawPage() {
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
   if (params.rules !== undefined) return show("rules", (x) => x.renderTermRules());
   if (params.settings !== undefined) return show("settings", (x) => x.renderSettings(params.settings));
-  if (moduleOf(params.module).id) return renderModule(params.module);
+  if (moduleOf(params.module).id) return show("module", (x) => x.renderModule(params.module));
   renderInbox();
 }
 

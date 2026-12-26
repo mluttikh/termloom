@@ -342,6 +342,13 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-guide .names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .ed-guide .names.long { display: block; }
 .ed-guide .names .make { margin-left: 8px; font-size: var(--text-sm); }
+.ed-guide .asks { list-style: none; margin: 0; padding: 0; }
+.ed-guide .asks > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
+.ed-guide .asks .what { flex: 1 1 16em; }
+.ed-guide .asks .ed-input { flex: 1 1 14em; width: auto; }
+.ed-guide .asks .ed-error { flex-basis: 100%; margin: 0; color: var(--bad); }
+.ed-guide .asks .ed-error:empty { display: none; }
+.ed-guide h2:focus { outline: none; }
 .ed-guide details { margin: 6px 0 14px; }
 .ed-guide summary, .ed-stage summary { cursor: pointer; }
 .ed-guide details > :not(summary) { margin-top: 10px; }

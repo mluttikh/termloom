@@ -11,7 +11,8 @@ import { go } from "./nav.js";
 import { busy, closeButton, copyLink, dialog, listOf, plural } from "./parts.js";
 import { essentials, fullOnly } from "./prefs.js";
 import { commitAll, refreshChanges, saveFirst } from "./saving.js";
-import { B, canWrite, dataUse, editor, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
+import { nosText, readNos } from "./guideanswers.js";
+import { B, canWrite, dataUse, editor, guideFiles, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
 import { $, failed, h, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
 
@@ -163,7 +164,7 @@ export function askRename() {
   const input = h("input", { class: "ed-input", value: entity.id, spellcheck: false, "aria-label": "New identifier" });
   const summary = h("div", {});
   const go_ = h("button", { class: "ed-btn primary", type: "button", disabled: true }, "Change identifier");
-  let plan = null, viewChanges = [];
+  let plan = null, viewChanges = [], guideChanges = [];
   const update = () => {
     plan = renamePlan(V, O, from, input.value, { today: new Date().toISOString().slice(0, 10) });
     go_.disabled = !plan.changes.length || plan.problems.length > 0;
@@ -172,6 +173,8 @@ export function askRename() {
     // Saved views name entities by IRI: they follow too.
     const [a, b] = [JSON.stringify(from), JSON.stringify(plan.to)];
     viewChanges = [...views].filter(([, text]) => text.includes(a)).map(([path, text]) => ({ path, text: text.split(a).join(b) }));
+    // So do the guide's answers, which are kept in the order of the identifiers.
+    guideChanges = [...guideFiles].filter(([, text]) => text.includes(a)).map(([path, text]) => ({ path, text: nosText(readNos(text.split(a).join(b))) }));
     const others = plan.moved.filter((x) => x !== from && x !== plan.to).map(nameOf);
     const files = plan.changes.length - 2; // besides its old and its new file
     const few = (xs) => `${xs.slice(0, 6).join(", ")}${xs.length > 6 ? ", …" : ""}`;
@@ -189,7 +192,7 @@ export function askRename() {
   go_.addEventListener("click", async () => {
     busy(go_, "Changing…");
     const id = input.value.trim();
-    if (await commitAll([...plan.changes, ...viewChanges], `Change the identifier of "${name}" to ${id}`, `"${name}" is now ${curie(plan.to)}.`)) {
+    if (await commitAll([...plan.changes, ...viewChanges, ...guideChanges], `Change the identifier of "${name}" to ${id}`, `"${name}" is now ${curie(plan.to)}.`)) {
       go(isTerm ? `term=${encodeURIComponent(id)}` : `${entity.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(id)}`);
     }
   });

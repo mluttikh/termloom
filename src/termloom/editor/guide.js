@@ -10,6 +10,8 @@
 // A module whose aim is "vocabulary" (shared words) stops after step 3. Agreement (approved terms) is no step: people can
 // ask for a review at any moment, so it is a count and never a task.
 //
+// A question that somebody answered with a no (guideanswers.js) isn't asked again: it is in `answered`.
+//
 // checks.js works it out with the checks. The module's page in the editor (guideview.js) and `termloom guide` show it, with the
 // words that are here. scripts/replay_guide.py replays it on old versions of a vocabulary: run it after changing what the
 // guide suggests.
@@ -18,6 +20,7 @@ import { NS, iri } from "./turtle.js";
 import { nameIndex, longest, norm } from "./testcards.js";
 import { Reasoner } from "./el.js";
 import { an } from "./fields.js";
+import { guidePath, noTo, readNos, sayNo } from "./guideanswers.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDFS = (n) => NS.rdfs + n;
@@ -97,17 +100,18 @@ function openRelations(P, terms, classOf) {
 
 /**
  * The guide for every module: {moduleId: {aim, steps: [{key, title, state, words, detail}], note, approved, terms,
- * tasks: [{key, step, now, title, why, items, names}]}}.
- * `P` and `f` are checks.js's Project and Facts, `questions` {moduleId: [{question, status, data}]}. A step's state is
+ * tasks: [{key, step, now, title, why, items, names}], answered: [{key, about, words, why}]}}.
+ * `P` and `f` are checks.js's Project and Facts, `questions` {moduleId: [{question, status, data}]}, `answers` the files of
+ * guideanswers.js ({path: text}). A step's state is
  * "none", "begun" or "ready" (enough to go on). A task's items are IRIs, or pairs of them.
  */
-export function guide(P, f, questions = {}) {
+export function guide(P, f, questions = {}, answers = {}) {
   const classOf = classOfTerm(P), out = {};
-  for (const m of P.s.modules) out[m.id] = moduleGuide(P, f, m, questions[m.id] || [], classOf);
+  for (const m of P.s.modules) out[m.id] = moduleGuide(P, f, m, questions[m.id] || [], classOf, readNos(answers[guidePath(m.id)]));
   return out;
 }
 
-function moduleGuide(P, f, m, questions, classOf) {
+function moduleGuide(P, f, m, questions, classOf, nos) {
   const g = P.data, terms = f.terms.get(m.id), n = terms.length;
   const classes = f.classes.get(m.id), properties = f.properties.get(m.id);
   // Until a module has an aim of its own: questions or classes say that it must become more than shared words.
@@ -127,7 +131,7 @@ function moduleGuide(P, f, m, questions, classOf) {
   const inTree = terms.filter(placed);
   const classUndefined = classes.filter((c) => !f.text(c, SKOS("definition")) && !f.text(c, RDFS("comment")));
   const openEnds = f.propertiesWithoutDomainOrRange(m);
-  const answered = questions.filter((q) => q.status === "pass"), open = questions.filter((q) => q.status !== "pass");
+  const passed = questions.filter((q) => q.status === "pass"), open = questions.filter((q) => q.status !== "pass");
   const approved = terms.filter((t) => g.objects(t, STATUS).some((o) => o.v === APPROVED));
 
   /** @type {{key: string, title: string, state: string, words: string, detail: string}[]} */
@@ -144,25 +148,32 @@ function moduleGuide(P, f, m, questions, classOf) {
   if (aim === "ontology") {
     step("classes", classes.length, classes.length && properties.length && !classUndefined.length,
       classes.length ? `${many(classes.length, "class", "classes")}, ${many(properties.length, "property", "properties")}` : "no classes yet");
-    step("try", answered.length, questions.length && !open.length, questions.length ? `${answered.length} of ${many(questions.length, "question")} answered` : asked);
+    step("try", passed.length, questions.length && !open.length, questions.length ? `${passed.length} of ${many(questions.length, "question")} answered` : asked);
   }
   const ready = (key) => steps.find((s) => s.key === key).state === "ready";
 
   // Every task that has something to do, in the order of the steps. `first`: its step isn't in place without it.
   const tasks = [];
   const task = (key, step, items = [], first = !ready(step)) => tasks.push({ key, step, items, first });
+  // The questions of a task that are still open; those answered with a no are only mentioned.
+  const answered = [];
+  const unanswered = (key, items) => items.filter((x) => {
+    const about = Array.isArray(x) ? x : [x], no = noTo(nos, key, about);
+    if (no) answered.push({ key, about, words: sayNo(key, about.map((v) => P.label(iri(v)))), why: no.why || "" });
+    return !no;
+  });
   if (!described) task("describe", "purpose");
   if (aim === "ontology" && !questions.length) task("write-questions", "purpose");
   if (n < FEW_TERMS) task("add-terms", "words");
   if (undefinedTerms.length) task("define-terms", "words", iris(undefinedTerms));
   if (n >= FEW_TERMS && loose.length) task("place-terms", "order", iris(loose));
   if (aim === "ontology" && n >= FEW_TERMS) {
-    const named = termsNamed(g, questions.map((q) => q.question || "")).filter((v) => !classOf.has(v) && terms.some((t) => t.v === v));
+    const named = unanswered("choose-classes", termsNamed(g, questions.map((q) => q.question || "")).filter((v) => !classOf.has(v) && terms.some((t) => t.v === v)));
     // Only the questions tell which terms people record facts about: guesses from the tree were mostly wrong.
     if (named.length || (questions.length && !classes.length)) task("choose-classes", "classes", named);
-    const kinds = openSubclasses(P, terms, classOf);
+    const kinds = unanswered("is-a", openSubclasses(P, terms, classOf));
     if (kinds.length) task("is-a", "classes", kinds);
-    const pairs = openRelations(P, terms, classOf);
+    const pairs = unanswered("relate-classes", openRelations(P, terms, classOf));
     if (pairs.length) task("relate-classes", "classes", pairs, !properties.length);
     if (classUndefined.length) task("define-classes", "classes", iris(classUndefined));
     if (openEnds.length) task("property-ends", "classes", iris(openEnds));
@@ -170,9 +181,9 @@ function moduleGuide(P, f, m, questions, classOf) {
   }
   if (untranslated.length) task("translate", "words", iris(untranslated), false);
   const order = [...tasks.filter((t) => t.first), ...tasks.filter((t) => !t.first)];
-  const about = { module: m.id, classes: classes.length };
+  const about = { module: m.id, classes: classes.length, kept: answered.some((x) => x.key === "choose-classes") };
   const note = aim === "vocabulary" && n ? `Shared words need only these three steps. Do you also want to record facts in data? Then write a question in questions/${m.id}.yaml, and the guide goes on with classes.` : "";
-  return { aim, steps, note, terms: n, approved: approved.length, tasks: order.map((t, i) => ({ key: t.key, step: t.step, now: i < MAX_TASKS, items: t.items,
+  return { aim, steps, note, terms: n, approved: approved.length, answered, tasks: order.map((t, i) => ({ key: t.key, step: t.step, now: i < MAX_TASKS, items: t.items,
     names: t.items.slice(0, NAMED).map((x) => nameOf(P, t.key, x)), ...say(P, t, about) })) };
 }
 
@@ -182,10 +193,10 @@ const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
 const nameOf = (P, key, x) => (key === "answer-questions" ? x : Array.isArray(x) ? x.map((v) => P.label(iri(v))).join(" – ") : P.label(iri(x)));
 
 /** A task in words: {title, why}. */
-function say(P, { key, items }, { module, classes }) {
+function say(P, { key, items }, { module, classes, kept }) {
   const n = items.length, terms = many(n, "term"), file = `questions/${module}.yaml`;
   const [a, b] = Array.isArray(items[0]) ? items[0].map((v) => P.label(iri(v))) : [];
-  const more = n > 1 ? ` Ask the same of the other ${many(n - 1, "pair")}.` : "";
+  const more = n > 1 ? ` Ask the same of the other ${n === 2 ? "pair" : `${n - 1} pairs`}.` : "";
   const said = {
     describe: ["Say what this module covers", "One or two sentences that tell which words belong here and which don't. Write them under Covers in the module's guidance, or as its description in ontology.yaml."],
     "write-questions": ["Write two or three questions that it must answer",
@@ -194,11 +205,11 @@ function say(P, { key, items }, { module, classes }) {
     "define-terms": [`Define ${terms}`, "A definition says what kind of thing it is, and what sets it apart from the others of that kind."],
     translate: [`Finish ${terms} in every language`, "A name or a definition is missing in one of the vocabulary's languages."],
     "place-terms": [`Look at ${terms} without a link to another term`, "Is it a kind of another term? Then give it a broader term. Does it have to do with one? Then link the two as related terms. If neither is true, leave it as it is."],
-    "choose-classes": !n ? ["Choose the first classes", "Your questions don't name a term by its name here. Which terms do they mean? Those are the first candidates."]
+    "choose-classes": !n ? ["Choose the first classes", `${kept ? "The terms that your questions name stay terms" : "Your questions don't name a term by its name here"}. Which terms do they mean? Those are the first candidates.`]
       : [classes ? `Look at ${many(n, "more term")} that your questions name` : `Choose the first classes, from ${terms} that your questions name`,
         `Is it a kind of thing that you record facts about, one by one, such as each shipment with its weight and date? Then make it a class. Is it a value in a list, such as a mode of transport? Then it can stay a term.${classes ? "" : " This is a start: you will need more classes than the questions name."}`],
     "is-a": [`Is every ${a} ${an(b)}?`, `The one is the broader term of the other, and both have a class. If the answer is always yes, make ${a} a subclass of ${b}. If it is a part, or a role that someone has for a while, don't.${more}`],
-    "relate-classes": [`What does ${a} have to do with ${b}?`, `They are related terms and both have a class, but nothing says how they belong together. Finish the sentence "${a} … ${b}", and make a relation of the verb.${more}`],
+    "relate-classes": [`What does ${a} have to do with ${b}?`, `They are related terms and both have a class, but nothing says how they belong together. Finish the sentence "${a} … ${b}", and make a relation of the verb. If it reads better from ${b} to ${a}, make it the other way round.${more}`],
     "define-classes": [`Define ${many(n, "class", "classes")}`, "Say what one member of the class is, so that two people count the same things."],
     "property-ends": [`Complete ${many(n, "property", "properties")}`, "Say which things have the property (its domain), and what its value is (its range)."],
     "answer-questions": [`Get an answer to ${many(n, "question")}`, "What is missing: a class, a relation, or data to try it with? termloom readiness says it for each question."],
