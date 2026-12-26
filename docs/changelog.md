@@ -5,6 +5,17 @@ when they do.
 
 ## Unreleased
 
+## 0.17.0 (2026-12-26)
+
+The words of an ontology are now explained where you meet them: in the editor, on your website, in the terminal, and to
+AI assistants. Each short text leads to a page that explains the word in full, from a plain sentence to the formal definition.
+
+Everybody who reads your website sees the question marks too. They are closed until somebody clicks one.
+
+Upgrading from 0.16: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your vocabulary files stay as they are. Do you use varda too?
+Then get [varda 0.8](https://github.com/mluttikh/varda/releases) along with it.
+
 ### Added
 
 - **A column of your data can be about another thing than its row.** In a table of shipping units, the shipper is that
@@ -25,7 +36,6 @@ when they do.
 - ***What this change does* also covers properties**, in the editor and on the pull request. When has carrier gets the
   domain Road shipment, it says: *Every Shipment with "has carrier" now counts as a Road shipment.* It names the classes and
   individuals for which that changes something, and warns when a class can then never have members.
-
 - **The guide of the editor is thirteen pages instead of one.** Each is about one task, such as
   [adding a term](guides/editor/add-a-term.md) or [retiring one](guides/editor/retire-a-term.md), and
   [Use the editor](guides/stewards/editor.md) takes you through your first change. *How this works* in the editor opens
@@ -37,7 +47,7 @@ when they do.
   `termloom explain domain`, `termloom explain rdfs:domain`, `termloom explain restates-definition`.
 - **AI assistants get the same explanations**, from the new tool `explain` of `termloom mcp`, with the address to refer to. So they don't have to
   make up their own.
-- ***Not clear?*** under each word on the page of building blocks opens a question on GitHub, with that word in the title.
+- **A link *Not clear?* under each word** on the page of building blocks. It opens a question on GitHub, with that word in the title.
 
 ### Fixed
 

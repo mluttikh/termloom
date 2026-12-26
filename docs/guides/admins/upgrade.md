@@ -4,7 +4,7 @@ termloom is in two places: on your own computer, and in the project's workflows 
 editor and check every pull request. A new version on your computer changes nothing on GitHub. `termloom upgrade` brings the
 project along.
 
-You can see which version built a website at the bottom of each page: *made with termloom 0.16.0*.
+You can see which version built a website at the bottom of each page: *made with termloom 0.17.0*.
 
 ## Steps
 
