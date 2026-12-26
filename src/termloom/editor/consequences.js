@@ -18,11 +18,11 @@ import { Reasoner } from "./el.js";
 import { runTests, nameIndex, withNames, OUTCOMES } from "./testcards.js";
 import { dataEffects } from "./datause.js";
 import { lostLinks, whereWords } from "./contrasts.js";
+import { an } from "./fields.js";
 
 const THING = NS.owl + "Thing";
 const RDF_TYPE = NS.rdf + "type";
 const named = (t) => t && t.t === "iri";
-const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
 
 /** The steps from x up to y, the shortest way: [{text, focus}], or null. */
 function chain(k, x, y, nm) {

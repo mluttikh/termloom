@@ -8,6 +8,7 @@ import { editor, O, S, SHP } from "./state.js";
 import { NS } from "./turtle.js";
 import { h, markActive, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
+import { an } from "./fields.js";
 
 const HOW = { some: "at least one", only: "only", exactly: "exactly", min: "at least", max: "at most" };
 
@@ -265,7 +266,7 @@ export function checksSection(form, ro, name) {
   draw();
   const where = form.checks.path || `${SHP.dirs[0]}/${editor.id || "…"}.ttl`;
   return h("section", { class: "ed-section" }, h("h2", {}, "Checks on data (SHACL)"),
-    h("p", { class: "ed-hint" }, `What data about a ${name || "member"} must contain to be accepted, for example "tracking number: exactly 1, text". `
+    h("p", { class: "ed-hint" }, `What data about ${an(name || "member")} must contain to be accepted, for example "tracking number: exactly 1, text". `
       + `Rules say what is true; checks catch mistakes in data. They are SHACL rules, saved in ${where}.`),
     box,
     ro ? null : h("div", { class: "ed-actions-inline" },

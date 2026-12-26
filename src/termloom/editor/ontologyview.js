@@ -10,7 +10,7 @@ import { facetDatatype } from "./expressions.js";
 import { checksSection, expressionBox, facetRows, inheritedRules, newRule } from "./expressionview.js";
 import { readView } from "./facets.js";
 import { pictureSaving, saveViewDialog } from "./facetsview.js";
-import { TITLES } from "./fields.js";
+import { an, TITLES } from "./fields.js";
 import { addHelp } from "./formhelp.js";
 import { assistBox, discard, effectsBox, HOW_MANY, howManyField, liveSummary, markDirty, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
@@ -246,7 +246,7 @@ export function renderItemForm() {
       disjointGroups(form.iri),
       divisionsField(form, name)));
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Full definition (equivalent class)"),
-      h("p", { class: "ed-hint" }, `What makes something ${name ? `a ${name}` : "a member"}, and nothing else: for example, "Vehicle and has driver: at least one Person". `
+      h("p", { class: "ed-hint" }, `What makes something ${an(name || "member")}, and nothing else: for example, "Vehicle and has driver: at least one Person". `
         + "A reasoner then counts everything that fits as a member, even if nobody said so."),
       definedBox,
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.defined.push({ t: "and", items: [form.superclasses[0] || "", newRule()] }); drawDefined(); markDirty(); } }, "+ Add a full definition"),

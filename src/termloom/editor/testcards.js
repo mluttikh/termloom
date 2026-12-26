@@ -26,13 +26,13 @@
 import { NS, compareStrings } from "./turtle.js";
 import { classIndex, ownRules } from "./ontology.js";
 import { Reasoner } from "./el.js";
+import { an } from "./fields.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const OWL = (n) => NS.owl + n;
 const RDFS = (n) => NS.rdfs + n;
 const SKOS = (n) => NS.skos + n;
 const named = (t) => t && t.t === "iri";
-const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
 const node = (v) => ({ t: "iri", v });
 
 export const OUTCOMES = {

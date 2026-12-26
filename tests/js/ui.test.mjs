@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { plainError, h } from "../../src/termloom/editor/ui.js";
+import { an } from "../../src/termloom/editor/fields.js";
 
 const err = (message, status) => Object.assign(new Error(message), status ? { status } : {});
 
@@ -37,4 +38,18 @@ test("password managers leave the editor's boxes alone, but not the token box", 
   } finally {
     delete globalThis.document;
   }
+});
+
+test("children in lists of lists stay elements, not their web address as text", () => {
+  const element = (tag) => ({ tag, nodeType: 1, kids: [], append(x) { this.kids.push(x); }, setAttribute() {} });
+  globalThis.document = /** @type {any} */ ({ createElement: element });
+  try {
+    const link = h("a", { href: "#class=Parcel" }, "Parcel");
+    assert.deepEqual(h("p", {}, "Also: ", [["", [["", link], [", ", null, "Pallet"]]]]).kids, ["Also: ", "", "", link, ", ", "Pallet"]);
+  } finally { delete globalThis.document; }
+});
+
+test("a or an, as a name sounds", () => {
+  assert.deepEqual(["Shipment", "Award notice", "Unit", "Hour", "Euro pallet", "Undelivered parcel", "ontology"].map(an),
+    ["a Shipment", "an Award notice", "a Unit", "an Hour", "a Euro pallet", "an Undelivered parcel", "an ontology"]);
 });

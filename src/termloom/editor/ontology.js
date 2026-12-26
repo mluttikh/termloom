@@ -4,7 +4,7 @@
 // (classes that can never have members) and validate.py (_individual_checks).
 
 import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js";
-import { fieldOf, labelOf } from "./fields.js";
+import { an, fieldOf, labelOf } from "./fields.js";
 import { closureOf } from "./model.js";
 import { Graph, Lookup } from "./store.js";
 import { rank } from "./find.js";
@@ -828,7 +828,7 @@ export class Ontology {
     for (const x of same.filter((y) => other.includes(y))) err("differentFrom", `${this.name(x)} can't be both the same as this individual and different from it.`, "individual-same");
     for (const t of types) if (t.startsWith(this.ns) && this.items.get(t)?.kind !== "class") err("types", `Unknown class: ${this.name(t)}`);
     types.forEach((a, i) => types.slice(i + 1).forEach((b) => {
-      if (k.neverOverlap(a, b)) err("types", `It can't be a ${this.name(a)} and a ${this.name(b)}: those never overlap.`, "individual-classes");
+      if (k.neverOverlap(a, b)) err("types", `It can't be ${an(this.name(a))} and ${an(this.name(b))}: those never overlap.`, "individual-classes");
     }));
     const never = new Set(this.neverMembers().map((p) => p.cls));
     for (const t of types) if (k.up(t).some((c) => never.has(c))) err("types", `${this.name(t)} can never have members; see that class's problem.`);
@@ -851,11 +851,11 @@ export class Ontology {
       }
       const domains = this.g.objects(iri(x.prop), RDFS("domain")).filter(isNamed).map((o) => o.v);
       const need = domains.filter((d) => !mine.has(d));
-      if (types.length && need.length) warn(field, `${pname} is meant for a ${need.map((d) => this.name(d)).join(", ")}, and this isn't one.`, "individual-fit");
+      if (types.length && need.length) warn(field, `${pname} is meant for ${an(need.map((d) => this.name(d)).join(", "))}, and this isn't one.`, "individual-fit");
       const target = x.o.t === "iri" ? this.items.get(x.o.v) : null;
       if (kind === "object" && rng && this.items.get(rng)?.kind === "class" && target?.kind === "individual" && target.types.length
         && !target.types.some((t) => k.up(t).includes(rng))) {
-        warn(field, `${pname} links to a ${this.name(rng)}; ${this.name(x.o.v)} isn't one.`, "individual-fit");
+        warn(field, `${pname} links to ${an(this.name(rng))}; ${this.name(x.o.v)} isn't one.`, "individual-fit");
       }
     });
     return problems;
@@ -1131,7 +1131,7 @@ function whyNever(g, k, c, name) {
     for (const only of mine.filter((r) => r.kind === "only")) {
       for (const lo of lowers) {
         if (lo.filler && lo.n > 0 && neverOverlap(only.filler, lo.filler)) {
-          return `every ${p} must be a ${name(only.filler)}${from(only)}, but it must have at least one ${name(lo.filler)}${from(lo)}, and those never overlap.`;
+          return `every ${p} must be ${an(name(only.filler))}${from(only)}, but it must have at least one ${name(lo.filler)}${from(lo)}, and those never overlap.`;
         }
       }
     }
@@ -1139,7 +1139,7 @@ function whyNever(g, k, c, name) {
     if (rng) {
       for (const lo of lowers) {
         if (lo.filler && lo.n > 0 && neverOverlap(rng, lo.filler)) {
-          return `it must have at least one ${name(lo.filler)} as ${p}${from(lo)}, but the values of ${p} are always a ${name(rng)}, and those never overlap.`;
+          return `it must have at least one ${name(lo.filler)} as ${p}${from(lo)}, but the values of ${p} are always ${an(name(rng))}, and those never overlap.`;
         }
       }
     }

@@ -14,10 +14,10 @@
 import { NS, compareStrings } from "./turtle.js";
 import { classIndex } from "./ontology.js";
 import { Reasoner } from "./el.js";
+import { an } from "./fields.js";
 
 const MAX = 3; // cards of one kind, per class
 // "an" before a vowel sound: "an Asset", "a Euro pallet", "a Unit", "an Hour"
-const an = (n) => ((/^[aeiou]/i.test(n) && !/^(eu|uni|use|usu|uti|one|once)/i.test(n)) || /^(hour|honest|heir)/i.test(n) ? "an " : "a ") + n;
 const isIri = (x) => x && x.t === "iri";
 const CLASS_TYPES = [NS.owl + "Class", NS.rdfs + "Class"];
 

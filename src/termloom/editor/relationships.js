@@ -27,6 +27,7 @@
 import { NS, compareStrings } from "./turtle.js";
 import { classIndex } from "./ontology.js";
 import { readExpression } from "./expressions.js";
+import { an } from "./fields.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const OWL = (x) => NS.owl + x;
@@ -181,7 +182,7 @@ export function joinChecks(g, data, { name = (v) => v, own = () => true } = {}) 
     const from = isClass(g, j.from) ? j.from : "", to = isClass(g, j.to) ? j.to : "";
     const forward = related(from, domains) && related(to, ranges);
     const backward = (from || to) && related(from, ranges) && related(to, domains);
-    const rows = !from ? "" : j.by ? `where each ${j.by} is a ${name(from)}` : `whose rows are ${plural(name(from))}`;
+    const rows = !from ? "" : j.by ? `where each ${j.by} is ${an(name(from))}` : `whose rows are ${plural(name(from))}`;
     const target = to ? `${rows ? ", " : ""}joined to ${plural(name(to))}` : "";
     if (!forward && backward) {
       const invs = inversesOf(g, p);
@@ -202,8 +203,8 @@ export function joinChecks(g, data, { name = (v) => v, own = () => true } = {}) 
     const fix = reverse ? `make it inverse functional (no two ${plural(v)} have it to the same ${a})` : `make it functional (under How many: at most one)`;
     const rule = j.required ? ` and give ${a} the rule "${name(p)}: exactly 1 ${v}"` : "";
     out.push({ severity: "info", rule: "data-cardinality", prop: p,
-      text: `${j.label} keeps at most one ${v} for each ${a}, in ${place}, but the ontology lets a ${a} have any number. `
-        + `If a ${a} never has more than one, ${fix}${rule}; if it can, the data keeps only one of them: tell the data team.` });
+      text: `${j.label} keeps at most one ${v} for each ${a}, in ${place}, but the ontology lets ${an(a)} have any number. `
+        + `If ${an(a)} never has more than one, ${fix}${rule}; if it can, the data keeps only one of them: tell the data team.` });
   }
   return out;
 }

@@ -14,6 +14,7 @@
 import { NS, parse } from "./turtle.js";
 import { Graph } from "./store.js";
 import { nameIndex, longest, norm, ARTICLES } from "./testcards.js";
+import { an } from "./fields.js";
 
 const SUB = `<${NS.rdfs}subClassOf>`, BROADER = `<${NS.skos}broader>`, TYPE = `<${NS.rdf}type>`;
 const CONCEPT_LINK = NS.dcterms + "subject"; // from a class to the term it models
@@ -137,7 +138,6 @@ function fits(g, ix, p, x) {
   const name = (v) => ix.label.get(v) || v.split(/[/#]/).pop();
   return [`${cap(name(p))} is for ${domains.map(name).join(" and ")}, not ${name(x)}: nothing says ${an(name(x))} has it.`];
 }
-const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
 
 /** Read questions against the project's files ({path: Turtle}): [readQuestion(text)] in order. */
 export function readQuestions({ files, questions }) {
