@@ -31,6 +31,8 @@ export interface Readiness {
   nextLabel: string;
   /** Whether nothing is missing. */
   ready: boolean;
+  /** The later stage whose content the module has already, and why: a hint to change its stage. */
+  ahead?: Record<string, any> | null;
   /** The checks, as the engine gives them (editor/checks.js). */
   checks: Record<string, any>[];
 }

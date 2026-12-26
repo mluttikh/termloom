@@ -32,6 +32,7 @@ function readinessSection(m, r, live) {
   const todo = r.checks.filter((c) => !c.ok && !c.advice).length;
   return h("section", { class: "ed-section" },
     h("h2", {}, r.ready ? `Ready to become a ${r.nextLabel.toLowerCase()}` : `Before it can become a ${r.nextLabel.toLowerCase()}: ${todo} to do`),
+    r.ahead ? h("p", {}, `It looks like a module at the stage ${stages[r.ahead.stage]} already: ${r.ahead.why}. A maintainer changes its stage in ontology.yaml.`) : null,
     ...groups,
     h("p", { class: "small muted" }, r.ready ? "A maintainer moves the module up by changing its stage in ontology.yaml."
       : live ? "These checks are of the files as they are now, with your changes." : "These checks are as of the published version."));

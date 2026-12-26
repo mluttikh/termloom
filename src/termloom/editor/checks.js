@@ -193,7 +193,7 @@ export class Project {
 }
 
 /** The problems of a project: { issues: [{severity, rule, message, focus, file}], unreadable: [paths],
- * readiness: {moduleId: {stage, next, checks}}, ai: readiness for data and AI (aiready.js) }. `files` are the vocabulary's Turtle files
+ * readiness: {moduleId: {stage, next, ahead, checks}}, ai: readiness for data and AI (aiready.js) }. `files` are the vocabulary's Turtle files
  * ({path: text}), `external` those of the external ontologies, `paths` the project's other files (for
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
@@ -254,7 +254,7 @@ function readiness(P, f, questions, cards = []) {
     const i = Math.max(0, keys.indexOf(m.stage));
     const next = i + 1 < keys.length ? keys[i + 1] : null;
     const wanted = new Set(keys.slice(1, Math.min(i + 2, keys.length)));
-    out[m.id] = { stage: m.stage, next, checks: moduleChecks(P, f, m, questions[m.id] || [], cards.filter((r) => r.module === m.id)).filter((c) => wanted.has(c.stage)) };
+    out[m.id] = { stage: m.stage, next, ahead: f.ahead(m), checks: moduleChecks(P, f, m, questions[m.id] || [], cards.filter((r) => r.module === m.id)).filter((c) => wanted.has(c.stage)) };
   }
   return out;
 }
@@ -955,6 +955,18 @@ export class Facts {
     }
     return out;
   }
+  /** The later stage whose content the module has already: { stage, why }, or null. A stage is a decision, so this is a
+   * hint: classes make an ontology; broader or related terms count once half of the terms, and at least three, have them. */
+  ahead(m) {
+    const { P } = this, terms = this.terms.get(m.id), classes = this.classes.get(m.id).length;
+    const having = (p) => terms.filter((c) => P.data.value(c, SKOS(p))).length;
+    const most = (n) => n >= 3 && n * 2 >= terms.length;
+    const broader = having("broader"), related = having("related");
+    const stage = classes ? "ontology" : most(related) ? "thesaurus" : most(broader) ? "taxonomy" : "";
+    if (!stage || P.atLeast(m, stage)) return null;
+    const of = `of its ${terms.length} terms have a`;
+    return { stage, why: classes ? `it has ${classes} class${classes === 1 ? "" : "es"}` : stage === "thesaurus" ? `${related} ${of} related term` : `${broader} ${of} broader term` };
+  }
   propertiesWithoutDomainOrRange(m) {
     const out = [];
     for (const s of this.properties.get(m.id)) {
@@ -969,6 +981,8 @@ export class Facts {
 function stageChecks(P, add) {
   const f = new Facts(P);
   for (const m of P.s.modules) {
+    const ahead = f.ahead(m);
+    if (ahead) add(INFO, "stage-behind", iri(P.s.baseIri + m.id), `has the stage '${m.stage}', but ${ahead.why}. Is it a module at the stage '${ahead.stage}' already? Then set that in ontology.yaml.`);
     for (const c of f.circular(m)) add(WARNING, "circular-definition", c, `has a definition that uses its own name, '${f.text(c, SKOS("prefLabel"))}'. Say what kind of thing it is and what sets it apart, in other words.`);
     for (const c of f.compound(m)) add(INFO, "compound-name", c, `has a name with 'and', 'or' or '/': '${f.text(c, SKOS("prefLabel"))}'. If it covers two things, make two terms.`);
     for (const [c, alt, other] of f.synonymClashes(m)) add(WARNING, "synonym-is-other-term", c, `has the other name '${alt}', which is the name of another term, ${P.describe(other)}. Remove the other name, or merge the terms.`);

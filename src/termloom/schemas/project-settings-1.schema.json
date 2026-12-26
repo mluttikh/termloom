@@ -155,6 +155,7 @@
         "next": {"type": ["string", "null"], "description": "The next stage, or null at the last."},
         "nextLabel": {"type": "string", "description": "The next stage's name."},
         "ready": {"type": "boolean", "description": "Whether nothing is missing."},
+        "ahead": {"type": ["object", "null"], "description": "The later stage whose content the module has already, and why: a hint to change its stage."},
         "checks": {"type": "array", "items": {"type": "object"}, "description": "The checks, as the engine gives them (editor/checks.js)."}
       }
     }
