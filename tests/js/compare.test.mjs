@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { beforeModel, changesBetween } from "../../src/termloom/editor/compare.js";
-import { lensModel, lensFigure } from "../../src/termloom/editor/lens.js";
+import { lensModel } from "../../src/termloom/editor/lens.js";
+import { lensFigure } from "../../src/termloom/editor/lenspage.js";
 import { mapTree, mapColours } from "../../src/termloom/editor/map.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 

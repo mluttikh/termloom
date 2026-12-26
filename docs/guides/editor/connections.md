@@ -25,7 +25,7 @@ what isn't in the picture. A draft has a small dashed circle, and a deprecated t
 is green, changed is amber, and removed is red with a dashed line.
 
 **Zoom** with **−** and **+**, with Ctrl or ⌘ and the wheel, or with a pinch. **Fit** shows all of it. Drag to
-move around. A picture that is too wide to read scrolls sideways at first.
+move around. A picture that is wider than its place scrolls sideways at first.
 
 **The picture in words**, under it, says every connection as a sentence.
 
@@ -37,7 +37,9 @@ move around. A picture that is too wide to read scrolls sideways at first.
     zoom, and Escape goes back to the centre. A screen reader says each box, how it relates to the centre
     (*Container, term, broader term*) and how it is connected.
 
-The website has the same picture, with a link to a page behind each box. On a
+The website has the same picture, with a link to a page behind each box. Where it doesn't fit, as on a phone, the website
+shows it in one column: broader ones at the top, then everything it connects to, one under the other. An arrow to a box
+means that this one points to it, and an arrow from a box that it points to this one. On a
 [preview](../../concepts/previews.md) it shows what the proposal does.
 
 ## The map

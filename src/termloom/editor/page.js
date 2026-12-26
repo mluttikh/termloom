@@ -603,7 +603,7 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
  *   home         {href, label}: the first crumb (the website's home page), or null
  *   moduleHref(m) the address of a module's page, or null
  *   history      [{date, message, author, url?}] newest first, or null to leave the section out; historyMore: a link to all
- *   slots        HTML to add: top (under the name), afterDefinition, connections (the Lens figure: lens.js lensFigure), aside
+ *   slots        HTML to add: top (under the name), afterDefinition, connections (the Lens figure: lenspage.js), aside
  *   source       the item's file, as text; file: its path; repo: {view, history, edit} links
  *   languageNames {lang: name}; languages: the project's languages, in order
  */

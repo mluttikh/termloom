@@ -16,7 +16,7 @@ page under each picture; the run prints them.
 The check: the same pages, and the same pages for a copy with a module of 5,000 terms, are looked
 over for text wider than its box (a count that runs into the words beside it), for pages wider than
 the window, and for text too faint on what is behind it (WCAG 2 contrast, as the browser draws it). In the
-Connections pictures: text outside its box, or smaller than 11px; and in the editor, that the picture's zoom
+Connections pictures: text outside its box or smaller than 11px, and on the website a picture that doesn't fit; and in the editor, that the picture's zoom
 buttons go the right way and keep the selected box in view, and that the icon beside a form copies its file (as on a page of the website). In a narrow window: that the editor starts with the
 page and the button with the module's name opens the sidebar at the open term. It opens them in a laptop window and a 360px phone (the website only), in the light and the dark theme,
 and fails when it finds anything. CI runs it on every push.
@@ -198,13 +198,15 @@ OVERFLOW_JS = """() => {
 
 
 # In a Connections picture (lens.js): a box's text outside the box, which is sized without a browser, and text
-# smaller than its floor. Zoomed by nobody yet, so what a reader sees first.
+# smaller than its floor; on the website, a picture that doesn't fit and scrolls sideways. Zoomed by nobody yet, so what a reader sees first.
 PICTURE_JS = """() => {
   const found = [];
   for (const svg of document.querySelectorAll('svg.lens')) {
     if (!svg.getClientRects().length) continue;
     const size = 12.5 * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
     if (size < 10.9) found.push(`the picture's text is ${size.toFixed(1)}px`);
+    const place = svg.closest('.lens-scroll');
+    if (place && place.scrollWidth > place.clientWidth + 1) found.push(`the picture is ${place.scrollWidth}px wide in a place of ${place.clientWidth}px`);
     for (const g of svg.querySelectorAll('.lens-n')) {
       const box = g.querySelector('rect').getBBox();
       for (const el of g.querySelectorAll('text, circle')) {

@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { edgesOf, kindOf, lensModel, lensLayout, lensSvg, lensList, lensFigure, textWidth, FLOOR } from "../../src/termloom/editor/lens.js";
+import { edgesOf, kindOf, lensModel, lensLayout, lensSvg, lensList, textWidth, FLOOR } from "../../src/termloom/editor/lens.js";
+import { lensColumn, lensFigure } from "../../src/termloom/editor/lenspage.js";
 import { wheelFactor, zoomGestures } from "../../src/termloom/editor/gestures.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
@@ -138,16 +139,18 @@ test("a draft has a small circle, said in the tooltip, the key and the list; dep
   assert.doesNotMatch(lensFigure(none.V, none.O, T + "unit", { href }), /lens-draft-key/, "the key only when there is one");
 });
 
-test("a box is as wide as its widest line, in any script; a long name is cut by its width", () => {
+test("a box is as wide as its widest line, in any script; a long name goes on more lines, a long word is cut", () => {
   const names = { a: "Bag", b: "WAREHOUSE MANAGEMENT", c: "集装箱运输单位的种类", d: "Intermediate bulk container", e: "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMM" };
   const extra = {};
   for (const [k, n] of Object.entries(names)) extra[`vocab/m/${k}.ttl`] = term(k, `skos:prefLabel "${n}"@en ; skos:broader t:unit ; ${status("draft")}`);
   for (const i of [1, 2]) extra[`vocab/m/a${i}.ttl`] = term(`a${i}`, `skos:prefLabel "Bag ${i}"@en ; skos:broader t:a`);
   const { V, O } = setup(extra);
   const m = lensModel(V, O, T + "unit", { context: true }), { pos } = lensLayout(m), svg = lensSvg(m, { pos, width: 1, height: 1 });
+  assert.deepEqual(["b", "c", "d"].map((k) => pos.get(T + k).lines), [["WAREHOUSE", "MANAGEMENT"], [names.c], ["Intermediate", "bulk container"]]);
   assert.equal(m.nodes.find((n) => n.name === "Bag").below, 2);
   assert.ok(pos.get(T + "a").w >= textWidth("2 narrower") + 16, "the line under a short name");
-  for (const k of ["b", "c", "d"]) assert.ok(pos.get(T + k).w >= textWidth(names[k]) + 13 + 16, names[k]);
+  for (const k of ["b", "c", "d"]) for (const line of pos.get(T + k).lines) assert.ok(pos.get(T + k).w >= textWidth(line) + 13 + 16, line);
+  assert.ok(pos.get(T + "b").h > pos.get(T + "c").h, "two lines: a taller box");
   // What a browser measured, bold at 12.5px (Chrome, macOS): never more than we reckon.
   for (const [s, px] of [["WAREHOUSE MANAGEMENT", 177], ["集装箱运输单位的种类", 124], ["Intermediate bulk container", 171], ["MMMMMMMMMMMMMMMM", 179], ["Контейнерная перевозка грузов", 209]]) {
     assert.ok(textWidth(s) >= px && textWidth(s) < px * 1.25, `${s}: ${textWidth(s)} for ${px}`);
@@ -198,11 +201,116 @@ test("a small term's many siblings: one column beside it; two broader ones and o
   }
 });
 
-test("a page never shows it with text under 11px: it scrolls instead", () => {
+test("a page never shows it with text under 11px: where it doesn't fit, it is there in one column", () => {
   const { V, O } = setup();
-  const m = lensModel(V, O, OT + "Pallet"), { width } = lensLayout(m);
+  const m = lensModel(V, O, OT + "Pallet"), least = Math.floor(lensLayout(m).width * FLOOR), html = lensFigure(V, O, OT + "Pallet", { id: "view-a" });
   assert.equal(12.5 * FLOOR, 11);
-  assert.match(lensFigure(V, O, OT + "Pallet"), new RegExp(`<div class="lens-scroll"><svg class="lens" style="min-width:${Math.floor(width * FLOOR)}px"`));
+  assert.ok(html.includes(`@container lens (width < ${least}px) { #view-a-fit > .lens-across { display: none; } #view-a-fit > .lens-down { display: block; } }`), "the browser chooses by the width of the place");
+  assert.ok(html.includes(`<div class="lens-scroll lens-across"><svg class="lens" style="min-width:${least}px"`));
+  assert.match(html, /<div class="lens-scroll lens-down"><svg class="lens" style="min-width:\d+px"/);
+  assert.equal(new Set(html.match(/id="[^"]+"/g)).size, html.match(/id="[^"]+"/g).length, "no id twice");
+  // Neighbours opened (a saved view): no column, so it scrolls.
+  const open = lensFigure(V, O, T + "pallet", { open: [T + "unit"] });
+  assert.match(open, /<div class="lens-scroll"><svg/);
+  assert.doesNotMatch(open, /lens-down|<style>/);
+});
+
+/** Points along an SVG path (M, H, V, C and Q). */
+function points(d) {
+  const out = [];
+  let x = 0, y = 0;
+  for (const [, c, args] of d.matchAll(/([MHVCQ])([^MHVCQ]*)/g)) {
+    const n = args.match(/-?[\d.]+/g).map(Number), [x0, y0] = [x, y];
+    const p = c === "H" ? [n[0], y0] : c === "V" ? [x0, n[0]] : n;
+    [x, y] = p.slice(-2);
+    if (c === "M") { out.push([x, y]); continue; }
+    const via = p.length === 6 ? [[p[0], p[1]], [p[2], p[3]]] : p.length === 4 ? [[p[0], p[1]], [p[0], p[1]]] : [[x0, y0], [x, y]];
+    for (let i = 1; i <= 24; i++) {
+      const t = i / 24, u = 1 - t;
+      out.push([0, 1].map((j) => u * u * u * [x0, y0][j] + 3 * u * u * t * via[0][j] + 3 * u * t * t * via[1][j] + t * t * t * [x, y][j]));
+    }
+  }
+  return out;
+}
+/** What is wrong with a picture: lines behind a box or through another line's words, words left out. */
+function faults(model) {
+  const { pos } = lensLayout(model), svg = lensSvg(model, { ...lensLayout(model) }), out = [];
+  const paths = [...svg.matchAll(/<path d="([^"]+)" class="lens-e /g)].map((x) => points(x[1]));
+  const words = [...svg.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)" class="lens-el" text-anchor="(\w+)">([^<]*)</g)].map(([, x, y, at, t]) => {
+    const w = t.length * 6.1;
+    return { t, x: at === "end" ? x - w : at === "start" ? Number(x) : x - w / 2, y: y - 9, w, h: 11 };
+  });
+  const through = (path, b, d) => path.some(([x, y]) => x > b.x + d && x < b.x + b.w - d && y > b.y + d && y < b.y + b.h - d);
+  assert.equal(paths.length, model.edges.length);
+  model.edges.forEach((e, i) => {
+    if (!pos.get(e.from).stack) for (const [k, b] of pos) if (k !== e.from && k !== e.to && through(paths[i], b, 1)) out.push(`${short(e.from)} to ${short(e.to)} runs behind ${short(k)}`);
+    for (const w of words) if (through(paths[i], w, 2)) out.push(`${short(e.from)} to ${short(e.to)} runs through "${w.t}"`);
+    for (const l of e.labels) if (!words.some((w) => l.startsWith(w.t.replace("…", "")) || w.t.startsWith(l))) out.push(`"${l}" is left out`);
+  });
+  noOverlap(pos, short(model.focus));
+  return out;
+}
+
+test("the middle is for the focus's own hierarchy: a neighbour and its broader one stand together beside it", () => {
+  const { V, O } = setup({
+    "vocab/m/_ontology/Organization.ttl": cls("Organization", 'rdfs:label "Organization"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty to:carries ; owl:someValuesFrom to:Order ]'),
+    "vocab/m/_ontology/Shipper.ttl": cls("Shipper", 'rdfs:label "Shipper"@en ; rdfs:subClassOf to:Organization, to:Unit'),
+    "vocab/m/_ontology/Order.ttl": cls("Order", 'rdfs:label "Transport order"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty to:carries ; owl:someValuesFrom to:Shipper ]'),
+  });
+  const m = lensModel(V, O, OT + "Order"), { pos } = lensLayout(m), [org, shipper] = ["Organization", "Shipper"].map((k) => pos.get(OT + k));
+  assert.equal(org.side, shipper.side, "on one side");
+  assert.ok(org.side && org.y + org.h < shipper.y, "the broader one above the other");
+  assert.deepEqual(faults(m), []);
+});
+
+test("a rule's words: how many under the relation when both don't fit on a line; two lines to one box keep their words apart", () => {
+  const { V, O } = setup({ "vocab/m/_ontology/Rack.ttl": cls("Rack", 'rdfs:label "Rack"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty to:storesTheGoods ; owl:someValuesFrom to:Pallet ]'),
+    "vocab/m/_ontology/storesTheGoods.ttl": HEAD + 'to:storesTheGoods a owl:ObjectProperty ; rdfs:label "stores the goods"@en ; rdfs:isDefinedBy t:m .\n',
+    "vocab/m/_ontology/storedIn.ttl": HEAD + 'to:storedIn a owl:ObjectProperty ; rdfs:label "is stored in"@en ; rdfs:domain to:Pallet ; rdfs:range to:Rack ; rdfs:isDefinedBy t:m .\n' });
+  const m = lensModel(V, O, OT + "Pallet"), svg = lensSvg(m, lensLayout(m)), at = (t) => Number(svg.match(new RegExp(`y="(\\d+)" class="lens-el"[^>]*>${t}<`))[1]);
+  assert.equal(at("at least one") > 0 && at("stores the goods") > 0, true);
+  assert.doesNotMatch(svg, /stores the goods: at least one<\/text>/);
+  assert.deepEqual(faults(m), []);
+});
+
+test("neighbours opened, theirs too: every box has its place, also when one goes to the other side", () => {
+  const { V, O } = setup({ ...many(5, "rack"), "vocab/m/_ontology/Shipment.ttl": cls("Shipment", 'rdfs:label "Shipment"@en ; dcterms:subject t:unit ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty to:carries ; owl:someValuesFrom to:Truck ]'),
+    "vocab/m/_ontology/Van.ttl": cls("Van", 'rdfs:label "Van"@en ; dcterms:subject t:kind1 ; rdfs:subClassOf to:Truck, [ a owl:Restriction ; owl:onProperty to:carries ; owl:someValuesFrom to:Crate ]') });
+  let seen = 0;
+  for (const k of [...V.terms.keys(), ...O.items.keys()]) {
+    const near = lensModel(V, O, k).nodes.map((n) => n.key).filter((x) => x !== k);
+    for (const open of [near.slice(0, 1), near.slice(-1), near.slice(0, 3), near]) {
+      const m = lensModel(V, O, k, { open }), l = lensLayout(m), what = `${short(k)} + ${open.map(short)}`;
+      assert.equal(l.pos.size, m.nodes.length, what);
+      for (const p of l.pos.values()) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= l.width && p.y + p.h <= l.height, what);
+      noOverlap(l.pos, what);
+      assert.doesNotMatch(lensSvg(m, l), /NaN|Infinity|undefined/, what);
+      seen++;
+    }
+  }
+  assert.ok(seen > 40);
+});
+
+test("a line past a layer goes around the box in its way", () => {
+  const { V, O } = setup({ "vocab/m/_ontology/Euro.ttl": cls("Euro", 'rdfs:label "Euro pallet"@en ; rdfs:subClassOf to:Pallet, [ a owl:Restriction ; owl:onProperty to:carries ; owl:allValuesFrom to:Unit ]') });
+  const m = lensModel(V, O, OT + "Euro");
+  assert.equal(lensLayout(m).detours.size, 1);
+  assert.deepEqual(faults(m), []);
+});
+
+test("in one column: every box, both directions said, siblings too; null when it can't say it all", () => {
+  const { V, O, href } = setup({ ...many(9, "rack"), "vocab/m/_ontology/carriedBy.ttl": HEAD + 'to:carriedBy a owl:ObjectProperty ; rdfs:label "carried by"@en ; rdfs:domain to:Unit ; rdfs:range to:Truck ; rdfs:isDefinedBy t:m .\n' });
+  for (const [k, options] of [[OT + "Pallet", {}], [OT + "carries", {}], [T + "kind1", { context: true }], [T + "rack", { band: 5 }]]) {
+    const m = lensModel(V, O, k, options), c = lensColumn(m, { href });
+    assert.ok(c.width <= 330, `${k}: ${c.width}`);
+    assert.deepEqual([...new Set([...c.svg.matchAll(/data-key="([^"]+)"/g)].map((x) => x[1]))].sort(), m.nodes.map((n) => n.key).sort());
+    noOverlap(new Map([...c.svg.matchAll(/translate\(([\d.]+),([\d.]+)\)"[^>]*><title>[^<]*<\/title><rect x="0" y="0" width="(\d+)" height="(\d+)"/g)].map(([, x, y, w, h], i) => [i, { x: +x, y: +y, w: +w, h: +h }])), k);
+  }
+  const { svg } = lensColumn(lensModel(V, O, OT + "Unit"));
+  assert.match(svg, />→ carried by<[\s\S]*>← carries</);
+  assert.match(svg, />carries: at least one</, "one direction: the arrow says it");
+  assert.match(svg, />narrower classes</);
+  assert.equal(lensColumn(lensModel(V, O, T + "pallet", { open: [T + "unit"] })), null, "neighbours opened");
 });
 
 test("zoom gestures: Ctrl and the wheel, two fingers; the wheel alone and one finger are the page's", () => {
@@ -259,7 +367,8 @@ test("the picture: links that the keyboard skips, hidden from screen readers; th
   assert.match(html, /<summary>The picture in words<\/summary>/);
   assert.match(html, /<a href="..\/o\/Pallet.html">Pallet<\/a> is a kind of <a href="..\/o\/Unit.html">Unit<\/a>/);
   assert.match(html, /lens-focus/);
-  assert.equal((html.match(/<g class="lens-n/g) || []).length, lensModel(V, O, OT + "Pallet").nodes.length);
+  const across = html.slice(0, html.indexOf("lens-scroll lens-down"));
+  assert.equal((across.match(/<g class="lens-n/g) || []).length, lensModel(V, O, OT + "Pallet").nodes.length);
   // Names are escaped.
   const odd = setup({ "vocab/m/odd.ttl": term("odd", 'skos:prefLabel "A <b> & c"@en ; skos:broader t:unit') });
   assert.match(lensFigure(odd.V, odd.O, T + "odd", { href: odd.href }), /A &lt;b&gt; &amp; c/);

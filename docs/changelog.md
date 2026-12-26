@@ -49,6 +49,12 @@ when they do.
 
 ### Changed
 
+- **The Connections picture fits the page.** On a laptop, wide pictures were cut off: you had to scroll sideways to see the rest.
+  Now long names go on two or three lines, and so do the words along a line: *has consignee* above it, *exactly 1* below it. The boxes at the
+  sides stand closer, and the middle is for the hierarchy of the term or class itself. On a page, lines no longer run behind
+  other boxes or through words.
+- **On a phone the website shows the picture in one column** instead of letting you scroll sideways. A saved view with
+  opened boxes still scrolls.
 - **`termloom layout` is much faster in a Git repository**: seconds for 10,000 terms, where it took minutes.
 
 ## 0.17.0 (2026-12-26)

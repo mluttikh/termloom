@@ -57,13 +57,15 @@
   "TS2554": 3
  },
  "lens.js": {
+  "TS2362": 3,
+  "TS2363": 3,
+  "TS2554": 1
+ },
+ "lenspage.js": {
   "TS2339 fold": 1,
   "TS2339 hidden": 1,
   "TS2339 lang": 1,
-  "TS2339 open": 1,
-  "TS2362": 3,
-  "TS2363": 3,
-  "TS2554": 2
+  "TS2339 open": 1
  },
  "lensview.js": {
   "TS2339 lang": 1,
