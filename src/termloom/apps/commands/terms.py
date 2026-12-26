@@ -460,6 +460,8 @@ def options_external(sub) -> None:
     s.add_argument("--namespace", help="the start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/")
     s.add_argument("--title", help="its name, shown in the editor")
     s.add_argument("--source", help="download from here instead (for a known ontology)")
+    s.add_argument("--names-only", action="store_true",
+                   help="keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts")
     s.set_defaults(func=cmd_external)
 
 
@@ -483,7 +485,8 @@ def cmd_external(args) -> int:
         return 0
     try:
         entry, n = external.add(cfg, args.name, source=args.source or "", prefix=args.prefix or "",
-                                namespace=args.namespace or "", title=args.title or "")
+                                namespace=args.namespace or "", title=args.title or "",
+                                names_only=args.names_only)
     except external.ExternalError as exc:
         print(exc, file=sys.stderr)
         return 1

@@ -23,5 +23,10 @@ and beside it similar names in the vocabulary that you compare with.
 2. For outside services, *Find* looks up one term, and *Find all terms without links* the rest.
 3. Save once for all of them.
 
+## For many terms: a spreadsheet
+
+Do you have a list of links already? Put them in a column `exact_match`, `close_match` or `broad_match` of
+[the module's spreadsheet](../stewards/spreadsheets.md), and import that.
+
 **What can go wrong:** the same name doesn't mean the same thing. Read the definition in the other vocabulary
 before you choose *Same*.

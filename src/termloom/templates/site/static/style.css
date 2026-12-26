@@ -268,6 +268,7 @@ ul.plain li { margin: 4px 0; }
 .langs, .props { border-collapse: collapse; width: 100%; font-size: var(--text-base); }
 .props th, .props td,
 .langs th, .langs td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.entity .langs td p { margin: 6px 0 0; font-size: inherit; line-height: inherit; }
 .expert { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 12px; }
 .expert summary { cursor: pointer; color: var(--muted); }
 .source { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; overflow: auto; font-size: var(--text-sm); }

@@ -91,8 +91,9 @@ def _format(source: str, content_type: str, data: bytes) -> str:
     return "xml" if data.lstrip()[:1] == b"<" else "turtle"
 
 
-def compact(g: Graph, namespace: str, languages: list[str]) -> Graph:
+def compact(g: Graph, namespace: str, languages: list[str], names_only: bool = False) -> Graph:
     """The part of `g` termloom uses: typed resources in `namespace`, their names, definitions and links.
+    With `names_only`, no more than what each is, its name and its codes.
     Schema.org's older http:// identifiers are read as https://, as schema.org itself now writes them."""
     out = Graph()
     alts = (namespace, SCHEMA_HTTP) if namespace == SCHEMA else (namespace,)
@@ -105,7 +106,7 @@ def compact(g: Graph, namespace: str, languages: list[str]) -> Graph:
         if not isinstance(s, URIRef) or not str(s).startswith(alts) or t not in KINDS:
             continue
         out.add((fix(s), RDF.type, t))
-        for p in TEXTS + DEFINITIONS:
+        for p in NAMES if names_only else TEXTS + DEFINITIONS:
             for o in g.objects(s, p):
                 if isinstance(o, Literal) and (o.language in languages or not o.language):
                     out.add((fix(s), SKOS.definition if p in DEFINITIONS else p,
@@ -113,15 +114,19 @@ def compact(g: Graph, namespace: str, languages: list[str]) -> Graph:
         for o in g.objects(s, SKOS.notation):  # its code: what people know an entry of a code list by
             if isinstance(o, Literal):
                 out.add((fix(s), SKOS.notation, Literal(str(o).strip())))
+        if (s, OWL.deprecated, Literal(True)) in g:
+            out.add((fix(s), OWL.deprecated, Literal(True)))
+        if names_only:
+            continue
         for p in LINKS:
             for o in g.objects(s, p):
                 if isinstance(o, URIRef):
                     out.add((fix(s), p, fix(o)))
-        if (s, OWL.deprecated, Literal(True)) in g:
-            out.add((fix(s), OWL.deprecated, Literal(True)))
         for t in CHARACTERISTICS:
             if (s, RDF.type, t) in g:
                 out.add((fix(s), RDF.type, t))
+    if names_only:
+        return out
     # Classes that never overlap, said as a list.
     for x in sorted(g.subjects(RDF.type, OWL.AllDisjointClasses), key=str):
         members = apart_in(g, x)
@@ -144,9 +149,10 @@ def apart_in(g: Graph, group) -> list[URIRef]:
     return [m for head in g.objects(group, OWL.members) for m in Collection(g, head) if isinstance(m, URIRef)]
 
 
-def add(config: Config, name: str, source: str = "", prefix: str = "", namespace: str = "", title: str = "") -> tuple[External, int]:
+def add(config: Config, name: str, source: str = "", prefix: str = "", namespace: str = "", title: str = "",
+        names_only: bool = False) -> tuple[External, int]:
     """Download (or read) an ontology, keep its compact copy, and list it in ontology.yaml. Returns the entry
-    and the number of classes, properties and concepts kept."""
+    and the number of classes, properties and concepts kept. A copy with only names stays one when it is updated."""
     if name in PRESETS:
         p_title, p_ns, p_source = PRESETS[name]
         prefix, namespace, title, source = prefix or name, namespace or p_ns, title or p_title, source or p_source
@@ -165,12 +171,13 @@ def add(config: Config, name: str, source: str = "", prefix: str = "", namespace
         g.parse(data=data, format=_format(source, content_type, data))
     except Exception as exc:  # rdflib raises several kinds
         raise ExternalError(f"Could not read {source} as RDF: {exc}") from exc
-    small = compact(g, namespace, config.languages)
+    names_only = names_only or any(e.prefix == prefix and e.names_only for e in config.external)
+    small = compact(g, namespace, config.languages, names_only)
     n = len({s for s in small.subjects(RDF.type, None) if isinstance(s, URIRef)})
     if not n:
         raise ExternalError(f"{source} has no classes, properties or terms in {namespace}. Is the namespace right?")
     entry = External(prefix=prefix, namespace=namespace, title=title or prefix,
-                     source=source if re.match(r"https?://", source) else "")
+                     source=source if re.match(r"https?://", source) else "", names_only=names_only)
     from .fmt import prefixes_for
     from .turtle import serialize
 
@@ -188,7 +195,8 @@ def _write_config(config: Config, entry: External) -> None:
     path = config.root / CONFIG_FILE
     text = path.read_text(encoding="utf-8").rstrip("\n")
     block = (f"  - prefix: {entry.prefix}\n    namespace: \"{entry.namespace}\"\n    title: \"{entry.title}\"\n"
-             + (f"    source: \"{entry.source}\"\n" if entry.source else ""))
+             + (f"    source: \"{entry.source}\"\n" if entry.source else "")
+             + ("    names_only: true\n" if entry.names_only else ""))
     lines = text.split("\n")
     if not any(re.match(r"external:\s*(\[\])?\s*$", line) for line in lines):
         path.write_text(text + "\n\n# Ontologies and vocabularies used read-only (termloom external add).\nexternal:\n"

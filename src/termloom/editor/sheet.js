@@ -6,7 +6,7 @@
 // of the exported row, so a term changed after the export isn't overwritten by an old row.
 
 import { NS, compareStrings } from "./turtle.js";
-import { slugify } from "./model.js";
+import { LINK_KINDS, slugify } from "./model.js";
 import { FIELDS as ALL_FIELDS, changed, propertyOf } from "./fields.js";
 import { Edits } from "./edits.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
@@ -29,6 +29,8 @@ export const FIELDS = byColumn(COLUMNS, (f) => [f.sheet.help, f.sheet.stage]);
 const TRANSLATED = COLUMNS.filter((f) => f.sheet.translated).map((f) => f.sheet.column);
 const ALIASES = Object.fromEntries(COLUMNS.flatMap((f) => (f.sheet.aliases || []).map((a) => [a, f.sheet.column])));
 const LIST_FIELDS = new Set(["synonyms", "search_names", "codes", "broader", "related", "see_also"]);
+// Columns of links to other vocabularies.
+const MATCH_PROPS = byColumn(COLUMNS.filter((f) => f.properties && propertyOf(f) in LINK_KINDS && propertyOf(f) !== SEE_ALSO), propertyOf);
 const NAME_PROPS = withCell("names");
 // Columns of texts, one per line in the cell.
 const LINE_PROPS = withCell("lines");
@@ -58,7 +60,7 @@ export function fnv1a(text) {
 
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
-const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups"]; // columns left out of the checksum while empty (added after the first sheets)
+const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups", ...Object.keys(MATCH_PROPS)]; // columns left out of the checksum while empty (added after the first sheets)
 const OPTIONAL_TRANSLATED = ["scope_note"]; // the same, for the column in another language (scope_note@nl, since 0.6.0)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once. */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
@@ -144,6 +146,20 @@ export class SheetTerms {
     return others.length ? others[0] : this.id(c);
   }
 
+  /** The address of something in another vocabulary, as a cell names it: schema:Organization, when a prefix fits. */
+  outside(address) {
+    const [prefix, namespace] = Object.entries(this.S.prefixes).filter(([, ns]) => address.startsWith(ns)).sort((a, b) => b[1].length - a[1].length || compareStrings(a[0], b[0]))[0] || [];
+    const name = namespace ? address.slice(namespace.length) : "";
+    return /^[\w.-]+$/.test(name) ? `${prefix}:${name}` : address;
+  }
+
+  /** That address, from what a cell says, or "" when it is none. */
+  outsideAddress(text) {
+    if (isUrl(text)) return text;
+    const at = text.indexOf(":"), namespace = at > 0 && Object.hasOwn(this.S.prefixes, text.slice(0, at)) ? this.S.prefixes[text.slice(0, at)] : "";
+    return namespace && /^[\w.-]+$/.test(text.slice(at + 1)) ? namespace + text.slice(at + 1) : "";
+  }
+
   ref(node) {
     if (this.V.terms.has(node) && this.uniqueNames.get(this.name(node).toLowerCase()) === node) return this.name(node);
     return this.id(node);
@@ -188,6 +204,7 @@ export class SheetTerms {
       experts: sorted(this.iris(c, CONTACT).map((v) => expertHandle(v, this.S.githubWeb))).join(SEP),
       ...Object.fromEntries(["note", "history_note", "editorial_note"].map((k) => [k, this.texts(c, LINE_PROPS[k], this.lang).map(oneLine).join("\n")])),
       sources: sorted([...this.sources(c).keys()]).join("\n"),
+      ...Object.fromEntries(Object.entries(MATCH_PROPS).map(([k, p]) => [k, sorted(this.iris(c, p).map((v) => this.outside(v))).join(SEP)])),
       groups: sorted(this.V.groupsHolding(c).filter((x) => !this.V.terms.has(x)).map((x) => this.groupRef(x))).join(SEP),
     };
     for (const l of this.S.languages) {
@@ -380,6 +397,7 @@ export function planImport(V, table, moduleId = "") {
     if (base === "experts") return asSet(items(value).map((x) => expertIri(x, S.githubWeb) || x));
     if (base === "codes") { const r = codesOfCell(value); return r.error === undefined ? JSON.stringify(r.codes.map((c) => [c.system, c.code])) : `\u0000${value}`; }
     if (base === "groups") { const r = terms.groupSet(value); return r.bad ? `\u0000${value}` : asSet(r.want); }
+    if (base in MATCH_PROPS) return asSet(items(value).map((x) => terms.outsideAddress(x) || x));
     if (LIST_FIELDS.has(base)) return asSet(items(value));
     return base === "status" ? value.toLowerCase() : value;
   };
@@ -421,6 +439,10 @@ export function planImport(V, table, moduleId = "") {
       const { want, bad } = terms.groupSet(value);
       return bad ? { problem: `there is no group '${bad}' in 'groups'. Use a group's name or identifier; a new group is made in the editor or as a file in the module's _groups/ folder.` }
         : { edit: { edit: "setGroups", to: want } };
+    }
+    if (base in MATCH_PROPS) {
+      const bad = items(value).find((x) => !terms.outsideAddress(x));
+      return bad === undefined ? all(items(value).map((x) => terms.outsideAddress(x))) : { problem: `not a web address, or a name with a prefix the project knows, in '${k}': ${bad}` };
     }
     const bad = items(value).find((u) => !isUrl(u)); // see_also
     return bad === undefined ? all(items(value)) : { problem: `not a web address: ${bad}` };

@@ -212,6 +212,46 @@ def test_import_csv_reads_every_column_it_promises_and_names_the_others(project_
     assert "doesn't know" not in capsys.readouterr().out
 
 
+def test_links_to_other_vocabularies_and_codes_in_a_spreadsheet(config, capsys):
+    root, more = config.root, URIRef("https://elsewhere.example/fleet?id=7")
+    before = table(export(load_project(config), ["fleet"]))
+    assert not {"exact_match", "close_match"} & set(before[0])  # only where a term has one
+    scheme = root / "vocab/fleet/_scheme.ttl"
+    scheme.write_text(scheme.read_text() + '\nt:fleet-codes a <http://www.w3.org/2000/01/rdf-schema#Datatype> ;\n'
+                      '    <http://www.w3.org/2000/01/rdf-schema#label> "Fleet codes"@en .\n')
+    file = root / "more.csv"
+    file.write_text("id,module,label,exactMatch,close_match,codes\n"
+                    f"ferry,fleet,Ferry,schema:BoatTrip,{more}; dcterms:Agent,FER (Fleet codes); F\n", encoding="utf-8")
+    assert main(["-C", str(root), "import-csv", str(file)]) == 0
+    assert "doesn't know" not in capsys.readouterr().out
+    ferry, agent = URIRef(T + "ferry"), URIRef("http://purl.org/dc/terms/Agent")
+    project = load_project(load_config(root))
+    assert list(project.data.objects(ferry, SKOS.exactMatch)) == [URIRef("https://schema.org/BoatTrip")]
+    assert set(project.data.objects(ferry, SKOS.closeMatch)) == {more, agent}
+    assert set(project.data.objects(ferry, SKOS.notation)) == {Literal("FER", datatype=URIRef(T + "fleet-codes")), Literal("F")}
+    # In the round trip: the same cells back, and only what changes is written.
+    tbl = table(export(project, ["fleet"]))
+    assert cell(tbl, "ferry", "exact_match") == "schema:BoatTrip"
+    assert cell(tbl, "ferry", "close_match") == f"dcterms:Agent; {more}"
+    assert "broad_match" not in tbl[0]
+    cell(tbl, "ferry", "exact_match", "https://schema.org/BoatTrip")  # another way to write the same
+    assert not plan_import(project, tbl, "fleet").changes
+    cell(tbl, "ferry", "close_match", "dcterms:Agent")
+    cell(tbl, "truck", "exact_match", "schema:Vehicle")
+    plan = plan_import(project, tbl, "fleet")
+    assert not plan.problems and sorted(c.sentence for c in plan.changes) == ["Ferry: close match changed", "Truck: exact match changed"]
+    apply_import(plan)
+    g = load_project(load_config(root)).data
+    assert list(g.objects(ferry, SKOS.closeMatch)) == [agent] and list(g.objects(ferry, SKOS.exactMatch))
+    assert list(g.objects(URIRef(T + "truck"), SKOS.exactMatch)) == [URIRef("https://schema.org/Vehicle")]
+    cell(tbl, "van", "exact_match", "nope:Van")
+    assert "in 'exact_match': nope:Van" in plan_import(load_project(load_config(root)), tbl, "fleet").problems[-1]
+    for row, why in (("tug,fleet,Tug,nope:Tug,", "'nope:Tug' is not a web address"), ("tug,fleet,Tug,,T (Tug codes)", "no code system 'Tug codes'")):
+        file.write_text(f"id,module,label,exact_match,codes\n{row}\n", encoding="utf-8")
+        assert main(["-C", str(root), "import-csv", str(file)]) == 2
+        assert why in capsys.readouterr().err and not (root / "vocab/fleet/tug.ttl").exists()
+
+
 def test_excel_files_saved_by_excel_are_read():
     """Excel writes shared strings, numbers and skips empty cells; the reader copes."""
     sheet = ('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'

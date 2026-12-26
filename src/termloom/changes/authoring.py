@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,7 +21,8 @@ from rdflib.namespace import DCAT, DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 from ..files.config import ID_PATTERN, RESERVED_PREFIX, Config, ConfigError, Module, reserved_id, reserved_name
 from ..files.names import AuthoringError, Resolver, slugify
 from ..files.namespaces import ADMS, CMNS_AV, STATUSES
-from ..files.turtle import serialize
+from ..files.turtle import parse_turtle, serialize
+from ..model.codes import code_systems
 from ..model.experts import iri_of as expert_iri
 
 SCHEME_FILE = "_scheme.ttl"
@@ -69,8 +71,34 @@ class ConceptSpec:
     see_also: list[str] = field(default_factory=list)
     experts: list[str] = field(default_factory=list)  # @name, @organisation/team, an e-mail address or a page
     sources: list[str] = field(default_factory=list)  # dcterms:source: a web address is a link, else a text
+    codes: list[str] = field(default_factory=list)  # as a sheet has them: "ROAD (Transport codes)", or "ROAD"
+    matches: dict[str, list[str]] = field(default_factory=dict)  # a column of _MATCHES -> addresses, or schema:Organization
     replaced_by: str | list[str] = ""  # one term, or several (a term split in parts)
     translations: dict[str, dict] = field(default_factory=dict)  # lang -> {label, definition, synonyms, ...}: _TRANSLATED
+
+
+def _systems(config: Config) -> dict[str, str]:
+    """The project's code systems, by what a cell may call them: a name that only one has, its identifier or its IRI."""
+    g = Graph()
+    for m in config.modules:
+        path = scheme_path(config, m)
+        if path.is_file():
+            g += parse_turtle(path.read_text(encoding="utf-8"), str(path))
+    found = code_systems(g, config)
+    names = Counter(n for s in found for n in {x.lower() for x in s.labels.values()})
+    return {**{n.lower(): s.iri for s in found for n in s.labels.values() if names[n.lower()] == 1},
+            **{k.lower(): s.iri for s in found for k in (s.id, f"{config.prefix}:{s.id}", s.iri)}}
+
+
+def _outside(config: Config, cid: str, text: str) -> URIRef:
+    """Something in another vocabulary: its web address, or a prefix of the project and its name there."""
+    if re.fullmatch(r"https?://\S+", text):
+        return URIRef(text)
+    prefix, _, name = text.partition(":")
+    namespace = config.all_prefixes().get(prefix, "")
+    if not namespace or not re.fullmatch(r"[\w.-]+", name):
+        raise AuthoringError(f"{cid}: '{text}' is not a web address, or a name with a prefix the project knows (schema:Organization).")
+    return URIRef(namespace + name)
 
 
 def build_concept(config: Config, spec: ConceptSpec, resolver: Resolver) -> tuple[URIRef, Graph]:
@@ -121,6 +149,16 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: Resolver) -> tupl
         if not person:
             raise AuthoringError(f"{cid}: '{who}' is no expert. Write @name, @organisation/team, or an e-mail address.")
         g.add((c, DCAT.contactPoint, URIRef(person)))
+    systems = _systems(config) if any(x.endswith(")") for x in spec.codes) else {}
+    for text in spec.codes:
+        in_system = re.fullmatch(r"(.+?)\s*\(([^()]*)\)", text)
+        system = systems.get(in_system[2].strip().lower()) if in_system else None
+        if in_system and not system:
+            raise AuthoringError(f"{cid}: there is no code system '{in_system[2]}'. Declare it in the module's {SCHEME_FILE} first.")
+        g.add((c, SKOS.notation, Literal(in_system[1], datatype=URIRef(system)) if in_system and system else Literal(text)))
+    for column, addresses in spec.matches.items():
+        for text in addresses:
+            g.add((c, _MATCHES[column], _outside(config, cid, text)))
     for url in spec.see_also:
         g.add((c, RDFS.seeAlso, URIRef(url)))
     for x in spec.sources:
@@ -210,7 +248,12 @@ _TRANSLATED = {
     **dict.fromkeys(("scope_note", "scopenote"), ("scope_note", str)),
     **dict.fromkeys(("usage_rules", "usage"), ("usage_rules", _lines)),
 }
-_COLUMNS = {*_TRANSLATED, "id", "module", "broader", "related", "status", "see_also", "seealso", "experts", "replaced_by"}
+_COLUMNS = {*_TRANSLATED, "id", "module", "broader", "related", "status", "see_also", "seealso", "experts", "replaced_by",
+            "codes"}
+# Links to other vocabularies: the same columns as import-sheet's (editor/fields.js).
+_MATCHES = {"exact_match": SKOS.exactMatch, "close_match": SKOS.closeMatch, "broad_match": SKOS.broadMatch,
+            "narrow_match": SKOS.narrowMatch, "related_match": SKOS.relatedMatch}
+_COLUMNS |= {*_MATCHES, *(k.replace("_", "") for k in _MATCHES)}
 
 
 def unread_columns(csv_path: Path) -> list[str]:
@@ -269,6 +312,8 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                 usage_rules=_lines(row.get("usage_rules") or row.get("usage")),
                 see_also=_split(row.get("see_also") or row.get("seealso")),
                 experts=_split(row.get("experts")),
+                codes=_split(row.get("codes")),
+                matches={k: _split(row.get(k) or row.get(k.replace("_", ""))) for k in _MATCHES},
                 replaced_by=row.get("replaced_by", ""),
                 translations={k: v for k, v in translations.items() if k != config.default_language},
             )

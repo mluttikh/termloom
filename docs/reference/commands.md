@@ -222,7 +222,7 @@ Use another ontology or vocabulary read-only (schema.org, PROV, ...)
 
 ```
 termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--source \
-    SOURCE] {add,remove,list} [name]
+    SOURCE] [--names-only] {add,remove,list} [name]
 ```
 
 | Argument | Meaning |
@@ -233,6 +233,7 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 | `--namespace` `NAMESPACE` | The start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/. |
 | `--title` `TITLE` | Its name, shown in the editor. |
 | `--source` `SOURCE` | Download from here instead (for a known ontology) |
+| `--names-only` | Keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts. |
 
 ## data
 

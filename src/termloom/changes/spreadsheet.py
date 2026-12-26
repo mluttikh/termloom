@@ -133,7 +133,8 @@ def _sheet_xml(rows: list[list[str]], widths: list[int], freeze: bool) -> str:
 
 WIDTHS = {"id": 18, "label": 24, "synonyms": 24, "search_names": 20, "definition": 60, "examples": 40, "scope_note": 40, "usage_rules": 60, "codes": 22, "broader": 22,
           "related": 22, "status": 12, "replaced_by": 18, "see_also": 30, "experts": 22, "note": 40, "history_note": 40,
-          "editorial_note": 40, "sources": 40, "groups": 24, "module": 14, VERSION: 10}
+          "editorial_note": 40, "sources": 40, "groups": 24, "exact_match": 30, "close_match": 30, "broad_match": 30,
+          "narrow_match": 30, "related_match": 30, "module": 14, VERSION: 10}
 
 STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
           '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'

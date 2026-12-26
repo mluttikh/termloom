@@ -785,9 +785,12 @@ export function pageHtml(d, ctx) {
   const languages = (ctx.languages || V.s.languages || []).filter((l) => d.labels[l] || d.definitions[l]);
   if (languages.length > 1) {
     const syn = (l) => (d.synonyms[l] || []).join(", ");
+    // How to use it, in the languages that the page doesn't show above.
+    const use = (l) => [["Scope", scopeLang, d.allScopes?.[l] || (d.scope[l] ? [d.scope[l]] : [])], ["Usage rules", rulesLang, d.usage[l] || []], ["Examples", exLang, d.examples.texts[l] || []]]
+      .filter(([, shown, xs]) => l !== shown && xs.length).map(([what, , xs]) => `<p><span class="label" lang="${esc(lang)}">${what}</span> ${xs.map(esc).join("<br>")}</p>`).join("");
     out.push(fold("Other languages", languages.filter((l) => l !== lang).map(langName).join(", "),
       `<table class="langs"><thead><tr><th>Language</th><th>Name</th>${d.kind === "term" ? "<th>Other names</th>" : ""}<th>Definition</th></tr></thead><tbody>`
-      + languages.map((l) => `<tr><td>${esc(langName(l))}</td><td lang="${esc(l)}">${esc(d.labels[l] || "")}</td>${d.kind === "term" ? `<td lang="${esc(l)}">${esc(syn(l))}</td>` : ""}<td lang="${esc(l)}">${(d.allDefinitions?.[l] || [d.definitions[l] || ""]).map(esc).join("<br>")}</td></tr>`).join("")
+      + languages.map((l) => `<tr><td>${esc(langName(l))}</td><td lang="${esc(l)}">${esc(d.labels[l] || "")}</td>${d.kind === "term" ? `<td lang="${esc(l)}">${esc(syn(l))}</td>` : ""}<td lang="${esc(l)}">${(d.allDefinitions?.[l] || [d.definitions[l] || ""]).map(esc).join("<br>")}${use(l)}</td></tr>`).join("")
       + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {

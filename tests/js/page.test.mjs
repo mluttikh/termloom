@@ -63,6 +63,19 @@ test("a term: where it sits, a summary, examples and its connections", () => {
   assert.equal((html.match(/<div><a href="..\/index.html">Home<\/a>/g) || []).length, 2); // a crumb line per path
 });
 
+test("Other languages: how to use the term too, in the languages that the page doesn't show above", () => {
+  const V = new Vocabulary(SETTINGS, { ...files, "vocab/m/rack.ttl": term("rack", 'skos:prefLabel "Rack"@en, "Stelling"@nl ; skos:topConceptOf t:m ; skos:scopeNote "Not a shelf."@en, "Geen <plank>."@nl ; '
+    + 'cmns-av:usageNote "Tel elke stelling."@nl, "Tel geen planken."@nl ; skos:example "A pallet rack."@en, "Een palletstelling."@nl')
+    .replace("@prefix t:", "@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> . @prefix t:") });
+  const O = new Ontology(V), ctx = { V, O, href: () => null };
+  const table = (lang) => { const html = pageHtml(entity(V, O, T + "rack", { lang }), ctx); return html.slice(html.indexOf('<table class="langs">'), html.indexOf("</table>")); };
+  const en = table("en");
+  assert.match(en, /<p><span class="label" lang="en">Scope<\/span> Geen &lt;plank&gt;\.<\/p>/);
+  assert.doesNotMatch(en, /Not a shelf|A pallet rack|Usage rules/); // shown above; the only usage rules are Dutch, so those are too
+  assert.match(en, /Examples<\/span> Een palletstelling\./);
+  assert.match(table("nl"), /Scope<\/span> Not a shelf\..*Examples<\/span> A pallet rack\./);
+});
+
 test("a class: what it is, has and can't be; properties from its broader class; what uses it", () => {
   const { V, O, ctx } = setup();
   const d = entity(V, O, OT + "Pallet");
