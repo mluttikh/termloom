@@ -20,6 +20,7 @@ import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
 import { conceptShapes, termRules } from "./termrules.js";
 import { joinChecks } from "./relationships.js";
 import { groupIndex, groupLoops } from "./groups.js";
+import { guide } from "./guide.js";
 
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (n) => NS.skos + n;
@@ -242,7 +243,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
   const f = new Facts(P);
   return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, f, questions, cards), tests: cards, reviewCards: review,
-    ai: aiReadiness(P, f, { provenance, issues }), follows: followsFrom(P) };
+    ai: aiReadiness(P, f, { provenance, issues }), follows: followsFrom(P), guide: guide(P, f, questions) };
 }
 
 // -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------

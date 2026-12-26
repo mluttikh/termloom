@@ -312,7 +312,7 @@ def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
         "external": external,
         "paths": others + [rel(e.path) for e in project.errors],
         "prefixes": project.prefixes,
-        "questions": {m: [{"status": r.status, "data": bool(r.data)} for r in rs] for m, rs in questions.items()},
+        "questions": {m: [{"question": r.question, "status": r.status, "data": bool(r.data)} for r in rs] for m, rs in questions.items()},
         "tests": load_tests(cfg),
         "reviewTerms": review_terms(project),
         "provenance": provenance_records(project),
