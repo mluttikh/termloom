@@ -112,6 +112,20 @@ acme:block-pallet
     # A property moves to another class: both classes list it, and their subclasses show it.
     edit(project / "vocab/shipping/_ontology/hasShipper.ttl", "rdfs:domain acmeo:Shipment", "rdfs:domain acmeo:Party")
     check(total // 2)
+    # What a class is because of the rules, by a rule in the file of a property that the class's page doesn't show.
+    ontology = project / "vocab/shipping/_ontology"
+    head = (ontology / "Party.ttl").read_text(encoding="utf-8").split("\nacmeo:Party")[0]
+    (ontology / "handledBy.ttl").write_text(head + "\nacmeo:handledBy a owl:ObjectProperty ;\n    rdfs:label \"handled by\"@en ;\n"
+                                            "    skos:definition \"Who handles it.\"@en ;\n    rdfs:isDefinedBy acme:shipping .\n", encoding="utf-8")
+    (ontology / "Load.ttl").write_text(
+        head + "\nacmeo:Load a owl:Class ;\n    rdfs:label \"Load\"@en ;\n    skos:definition \"What is handled.\"@en ;\n"
+        "    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty acmeo:handledBy ; owl:someValuesFrom owl:Thing ] ;\n"
+        "    rdfs:isDefinedBy acme:shipping .\n", encoding="utf-8")
+    check(total)
+    assert "It follows from the rules" not in (out / "o/Load.html").read_text(encoding="utf-8")
+    edit(ontology / "handledBy.ttl", "rdfs:isDefinedBy", "rdfs:domain acmeo:Shipment ;\n    rdfs:isDefinedBy")
+    check(total // 2)
+    assert "It follows from the rules" in (out / "o/Load.html").read_text(encoding="utf-8")
 
 
 def test_what_every_page_shows_builds_everything(project, tmp_path):

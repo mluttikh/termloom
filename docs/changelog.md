@@ -27,12 +27,23 @@ when they do.
   showed only the name and the definition.
 - **A hint when a module is further than its stage says** (`stage-behind`): it has classes, or most of its terms have a broader or
   related term. `validate`, `readiness`, the editor and the website's *How far it is* say so.
+- **The page of a class shows what follows from the rules.** When a rule somewhere makes every *Load* a *Shipment*, the page of
+  *Load* says so, with the steps under *Why*. Under *Never also* it has what the broader classes never are.
+- **Names and definitions in other languages on the command line**: `--label-in nl "..."` and `--definition-in nl "..."` for
+  `add-class` and `add-property`.
+- **A warning about a rule that stops OWL reasoners** (`property-steps`): it counts the values of a property that has a chain or is
+  transitive, or of its inverse.
 - `termloom import-csv` says so when most of a long list has no definitions, and points to that other way.
 
 ### Fixed
 
 - **`termloom import-csv` left columns out without a word**: `scope_note@nl` and `experts`, which the documentation promised. It
   reads them now, and also usage rules and examples in another language. It names every column that it doesn't know.
+- **A test about a property whose name starts with *is***, such as *Every lot is part of exactly 1 shipment*, couldn't be checked.
+- ***Which kinds of … are there?* lost its answer** when a class with that name was made. A class without narrower classes now
+  gives its members, or the narrower terms of its term.
+- `termloom reason` says why the reasoner stopped, where it showed only warnings of Java.
+- "Every Supplier is a Organization" on the page of a class is now "an Organization".
 - *Name the term itself* no longer appears for a word that is part of another term's name, such as *agreement* in
   *framework agreement*.
 

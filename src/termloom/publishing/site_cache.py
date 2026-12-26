@@ -56,7 +56,9 @@ def build_state(site: SiteBuilder, items: dict) -> dict:
             continue
         subjects[rel] = sorted({str(x) for x in g.subjects() if isinstance(x, URIRef)})
         mentions[rel] = sorted({str(x) for t in g for x in t if isinstance(x, URIRef)})
-    return {"fingerprint": fingerprint(site), "out": str(site.out), "files": files, "subjects": subjects,
+    from ..model.engine import analyze
+
+    return {"follows": analyze(site.p)["follows"], "fingerprint": fingerprint(site), "out": str(site.out), "files": files, "subjects": subjects,
             "mentions": mentions, "urls": {str(k): v.url for k, v in items.items()}}
 
 
@@ -100,6 +102,13 @@ def affected(site: SiteBuilder, record: dict, state: dict, items: dict) -> set:
     classes = {str(c) for c in site.classes}
     for k in [k for k in own | mentioned if k in classes]:
         mentioned |= {str(a) for a in site.g.transitive_objects(URIRef(k), RDFS.subClassOf) if str(a) in classes}
+    # What a class is because of the rules can change by a rule far away. Of a proposal only the new version is
+    # known: then, if it changes the ontology, every class with such a line may differ.
+    now, was = new["follows"], old.get("follows")
+    if was is not None:
+        own |= {k for k in now.keys() | was.keys() if now.get(k) != was.get(k)} & pages
+    elif any("/_ontology" in f for f in changed):
+        own |= now.keys() & pages
     showed: dict[str, set] = {}
     for page, keys in old.get("deps", {}).items():
         for k in keys:

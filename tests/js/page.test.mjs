@@ -80,7 +80,8 @@ test("a class: what it is, has and can't be; properties from its broader class; 
   const { V, O, ctx } = setup();
   const d = entity(V, O, OT + "Pallet");
   assert.deepEqual(d.summary.map((s) => [s.aspect, words(s)]), [
-    ["is", "Every [Pallet] is a [Unit]."],
+    ["is", "Every [Pallet] is an [Unit]."],
+    ["is", "It follows from the rules that every [Pallet] is a [Truck]."], // it carries something, as only trucks do
     ["has", "Every [Pallet] [carries]: at least one [Unit]."],
     ["not", "A [Pallet] is never also a [Crate]."],
   ]);
@@ -336,4 +337,21 @@ test("on the website the words of a page are explained, each at one place; the e
   assert.deepEqual(marks(OT + "carries").map(([w]) => w), ["Domain", "Range"]);
   assert.deepEqual(marks(ID + "p1").map(([w]) => w), ["Individual"]);
   assert.deepEqual(marks(OT + "Truck", {}), []);
+});
+
+test("a class: what follows from the rules, and what its broader classes never are", () => {
+  const more = { ...files,
+    "vocab/m/_ontology/Load.ttl": cls("Load", 'rdfs:label "Load"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty to:weight ; owl:someValuesFrom xsd:decimal ]'),
+    "vocab/m/_ontology/Euro.ttl": cls("Euro", 'rdfs:label "Euro pallet"@en ; rdfs:subClassOf to:Pallet') };
+  const V = new Vocabulary(SETTINGS, more), O2 = new Ontology(V);
+  const ctx = { V, O: O2, href: (k) => `../o/${k.split(/[/#]/).pop()}.html` };
+  const load = entity(V, O2, OT + "Load");
+  assert.deepEqual(load.superclasses, []);
+  assert.deepEqual(load.follows.map((f) => f.key), [OT + "Unit"]);
+  assert.ok(load.summary.map(words).some((s) => /^It follows from the rules that every \[Load\] is an? \[Unit\]\.$/.test(s)));
+  assert.match(pageHtml(load, ctx), /It follows from the rules that it is also:<\/p><ul class="refs"><li><a [^>]*>[^<]*<\/a><details class="small"><summary>Why/);
+  const euro = entity(V, O2, OT + "Euro");
+  assert.deepEqual(euro.inheritedDisjoint, [{ from: OT + "Pallet", disjoint: [OT + "Crate"] }]);
+  assert.match(pageHtml(euro, ctx), /As every <a [^>]*>Pallet<\/a>:<\/p><ul class="refs"><li><a [^>]*>Crate/);
+  assert.deepEqual(entity(V, O2, OT + "Pallet").inheritedDisjoint, []);
 });

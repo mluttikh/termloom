@@ -305,6 +305,12 @@
     "fix": "Remove the characteristic or link that is wrong.",
     "where": "engine"
   },
+  "property-steps": {
+    "severity": "warning",
+    "what": "A rule counts the values of a property that follows from several steps, or the property is functional, inverse functional, asymmetric or irreflexive. A property follows from several steps if it has a chain or is transitive, and so do its inverse and its broader properties. OWL doesn't allow the two together, and a reasoner such as HermiT then stops.",
+    "fix": "Use *at least one* instead of a number, or remove the characteristic or the chain.",
+    "where": "engine"
+  },
   "range-kind": {
     "severity": "error",
     "what": "An object property has a datatype as its range, or a datatype property a class.",

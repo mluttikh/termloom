@@ -415,3 +415,32 @@ def test_keys_divisions_and_same_or_different_individuals(model, tmp_path):
     ind = root / "vocab/fleet/_individuals/piet.ttl"
     ind.write_text(ind.read_text().replace("owl:differentFrom", "owl:sameAs <https://example.org/test/id/jan> ;\n    owl:differentFrom"))
     assert ("individual-same", "error") in issues(model)
+
+
+def test_a_number_and_a_property_of_several_steps(model):
+    """OWL reasoners stop at a rule that counts what a chain gives, and at its inverse."""
+    root = str(model.root)
+    add = lambda *a: main(["-C", root, "add-property", "--module", "fleet", *a])  # noqa: E731
+    assert add("--label", "has backup driver", "--definition", "The driver of its driver.", "--domain", "Vehicle", "--range", "Person",
+               "--chain", "has driver, has driver") == 0
+    assert add("--label", "is backup driver of", "--definition", "The other way round.", "--domain", "Person", "--range", "Vehicle",
+               "--inverse-of", "has backup driver") == 0
+    assert not issues(model)
+    rule = "isBackupDriverOf {} Vehicle"
+    assert main(["-C", root, "add-class", "--module", "fleet", "--label", "Backup driver", "--definition", "A driver who steps in.",
+                 "--subclass-of", "Person", "--rule", rule.format("some")]) == 0
+    assert not issues(model)
+    assert main(["-C", root, "add-class", "--module", "fleet", "--label", "Single backup driver", "--definition", "One who steps in once.",
+                 "--subclass-of", "Person", "--rule", rule.format("exactly 1")]) == 0
+    assert issues(model) == {("property-steps", "warning")}
+
+
+def test_names_in_other_languages_on_the_command_line(model, capsys):
+    import dataclasses
+
+    add = lambda cfg, langs: add_class(cfg, "fleet", "Trailer", definition="Pulled by a truck.",  # noqa: E731
+                                       translations={"name": langs, "definition": {}})
+    with pytest.raises(OntologyError, match="has no language 'xx'"):
+        add(model, {"xx": "?"})
+    path = add(dataclasses.replace(model, languages=["en", "nl"]), {"nl": "Aanhanger"})
+    assert '"Aanhanger"@nl' in path.read_text(encoding="utf-8")

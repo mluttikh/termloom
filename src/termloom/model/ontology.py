@@ -368,6 +368,19 @@ def _common(config: Config, g: Graph, s: URIRef, module: Module, name: str, defi
     g.add((s, ADMS.status, STATUSES[status]))
 
 
+def _translate(config: Config, g: Graph, s: URIRef, translations: dict[str, dict[str, str]] | None):
+    """Names and definitions in the project's other languages, instead of those of the term."""
+    for field, prop in (("name", RDFS.label), ("definition", SKOS.definition)):
+        for lang, text in (translations or {}).get(field, {}).items():
+            if lang not in config.languages:
+                raise OntologyError(f"The project has no language '{lang}': it has {', '.join(config.languages)}.")
+            if lang == config.default_language:
+                raise OntologyError(f"'{lang}' is the main language: give that {field} without a language.")
+            for o in [o for o in g.objects(s, prop) if isinstance(o, Literal) and o.language == lang]:
+                g.remove((s, prop, o))
+            g.add((s, prop, Literal(text.strip(), lang=lang)))
+
+
 def _about_term(config: Config, g: Graph, s: URIRef, data: Graph, concept: URIRef | None, definition: str):
     """What a class or individual takes from the term it is: the link, the name's translations, and the
     definitions unless it has its own."""
@@ -392,11 +405,13 @@ def _write(config: Config, g: Graph, path):
 def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", definition: str = "",
               subclass_of: list[str] | None = None, term: str = "", status: str = "draft",
               rules: list[str] | None = None, defined_as: list[str] | None = None,
-              keys: list[str] | None = None, divided_into: list[str] | None = None):
+              keys: list[str] | None = None, divided_into: list[str] | None = None,
+              translations: dict[str, dict[str, str]] | None = None):
     """Add a class in its own file. With `term`, the class models that term: it gets the term's names
     and definitions (in every language) unless given, and links to it with dcterms:subject. `rules` (what
     is true of every member) and `defined_as` (a full definition) are class expressions in Manchester
-    syntax, such as 'hasDriver exactly 1 Person'."""
+    syntax, such as 'hasDriver exactly 1 Person'. `translations`: names and definitions in other languages,
+    {"name": {"nl": "Pallet"}, "definition": {}}."""
     from ..files.project import load_project
 
     module = config.module(module_id)
@@ -414,6 +429,7 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
     g.add((s, RDF.type, OWL.Class))
     _about_term(config, g, s, data, concept, definition)
     _common(config, g, s, module, name, definition, status)
+    _translate(config, g, s, translations)
     for ref in subclass_of or []:
         g.add((s, RDFS.subClassOf, refs.cls(ref)))
     from .expressions import is_datatype_iri
@@ -444,11 +460,12 @@ def add_property(config: Config, module_id: str, name: str, *, id: str = "", kin
                  definition: str = "", domain: list[str] | None = None, range: str = "",
                  subproperty_of: list[str] | None = None, inverse_of: str = "", status: str = "draft",
                  characteristics: list[str] | None = None, same_as: list[str] | None = None,
-                 disjoint_with: list[str] | None = None, chains: list[str] | None = None):
+                 disjoint_with: list[str] | None = None, chains: list[str] | None = None,
+                 translations: dict[str, dict[str, str]] | None = None):
     """Add a property in its own file. `kind`: object (links to things) or datatype (holds a value);
     by default datatype when the range is a datatype, else object. `characteristics`: keys of
     CHARACTERISTICS. `chains`: properties one after the other that imply this one, such as
-    'has vehicle, has driver'."""
+    'has vehicle, has driver'. `translations`: as for add_class."""
     from ..files.project import load_project
 
     module = config.module(module_id)
@@ -488,6 +505,7 @@ def add_property(config: Config, module_id: str, name: str, *, id: str = "", kin
     g = Graph()
     g.add((s, RDF.type, KIND_TYPES[kind]))
     _common(config, g, s, module, name, definition, status)
+    _translate(config, g, s, translations)
     for ref in domain or []:
         g.add((s, RDFS.domain, refs.cls(ref)))
     if limited is not None:

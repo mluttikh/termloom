@@ -54,3 +54,17 @@ test("other questions are left alone", () => {
   assert.equal(read("Who is the carrier of a shipment?").form, null);
   assert.equal(read("Is every pallet a shipping unit?").form, null);
 });
+
+test("kinds of a class without narrower classes: its members, or the narrower terms of its term", () => {
+  const ask = (more) => {
+    const h = new Graph();
+    for (const t of parse(`@prefix o: <${O}> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> . @prefix dcterms: <http://purl.org/dc/terms/> .
+o:Seal a owl:Class ; rdfs:label "Seal"@en ; dcterms:subject o:seal . o:seal a skos:Concept ; skos:prefLabel "seal"@en . ${more}`).triples) h.add(t);
+    return readQuestion(h, "Which kinds of seal are there?").query;
+  };
+  assert.match(ask(""), /subClassOf>\+/);
+  assert.match(ask("o:bolt a skos:Concept ; skos:broader o:seal ."), new RegExp(`broader>\\+ <${O}seal>`));
+  assert.match(ask("o:bolt a skos:Concept ; skos:broader o:seal . o:b a o:Seal ."), new RegExp(`type> <${O}Seal>`));
+  assert.match(ask("o:b a o:Seal . o:Bolt a owl:Class ; rdfs:subClassOf o:Seal ."), /subClassOf>\+/);
+});

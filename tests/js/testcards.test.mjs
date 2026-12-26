@@ -140,3 +140,15 @@ test("a test written before the model says what isn't there yet, not that the se
     tests: ["Slow Freight is a Shipper", "Pallets are nice"].map((text) => ({ text, module: "m", file: "questions/m.yaml" })) }).issues.filter((i) => i.rule === "test-card");
   assert.deepEqual(cards.map((i) => [i.severity, /"([^"]*)"/.exec(i.message)[1]]), [["error", "Pallets are nice"], ["info", "Slow Freight is a Shipper"]]);
 });
+
+test("a property whose name starts with is", () => {
+  const h = new Graph();
+  for (const t of parse(TTL + `o:partOf a owl:ObjectProperty ; rdfs:label "is part of"@en .
+o:Load a owl:Class ; rdfs:label "Load"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty o:partOf ; owl:onClass o:Shipment ; owl:qualifiedCardinality 1 ] .\n`).triples) h.add(t);
+  const said = (text) => runTests(h, [{ text }])[0];
+  assert.equal(said("Every Load is part of exactly 1 Shipment").outcome, "holds");
+  assert.equal(said("All loads are part of a Shipment").outcome, "holds");
+  assert.equal(said("Every Load is part of at least 2 Shipments").outcome, "contradicts");
+  assert.equal(said("Every Load is part of exactly 1 Train").missing, "train");
+  assert.equal(said("Every Load is a Shipment").outcome, "absent");
+});
