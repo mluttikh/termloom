@@ -1171,9 +1171,14 @@ function acrossTermChecks(P, add) {
       for (const o of texts(c, p)) {
         const ws = words(o.v);
         const said = new Set();
+        // A word can be part of a longer name: "agreement" in "a framework agreement", which is a term itself.
+        const inName = ws.map(() => 0); // how many words the longest name has that each word is in
+        for (let i = 0; i < ws.length; i++) for (let n = 2; n <= 8 && i + n <= ws.length; n++) {
+          if (prefNames.has(`${o.lang || ""}\u0000${ws.slice(i, i + n).join(" ")}`)) for (let j = i; j < i + n; j++) inName[j] = Math.max(inName[j], n);
+        }
         for (let i = 0; i < ws.length; i++) {
           for (let n = 4; n >= 1; n--) {
-            if (i + n > ws.length) continue;
+            if (i + n > ws.length || inName.slice(i, i + n).every((x) => x > n)) continue;
             const phrase = ws.slice(i, i + n).join(" ");
             const to = synonyms.get(`${o.lang || ""}\u0000${phrase}`);
             if (!to || to === c.v || said.has(to)) continue;
