@@ -158,7 +158,8 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
     # before the column existed: the checksum of a sheet made by termloom 0.1.
     project = load_project(config)
     values = dict(zip(cols, row(sheet, "transport-mode")))  # a column the sheet leaves out is empty in every row
-    later = {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups"}
+    later = {"codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups",
+             "exact_match", "close_match", "broad_match", "narrow_match", "related_match"}
     columns = {f.sheet["column"]: f for f in FIELDS if f.sheet}
     first = [k for k in columns if k not in later] + [f"{k}@nl" for k, f in columns.items() if f.sheet.get("translated") and k not in later]
     # Nor the scope note in another language (scope_note@nl, since 0.6.0) while it is empty.

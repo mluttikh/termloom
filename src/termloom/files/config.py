@@ -115,6 +115,8 @@ SETTINGS: list[tuple[str, str, str]] = [
      "Its classes, properties and terms are in `external/<prefix>.ttl`; add one with `termloom external add`."),
     ("external[].namespace", "(required)", "The start of its identifiers, such as `https://schema.org/`."),
     ("external[].title", "the prefix", "Its name, shown in the editor."),
+    ("external[].names_only", "false", "Whether its copy has only names and codes, without definitions and links: for one whose license "
+     "doesn't allow more (`termloom external add … --names-only`)."),
     ("external[].source", '""', "Where `termloom external add` downloaded it from, to update it later."),
     ("data[].name", "(required)", "Short name of a data source that uses the vocabulary, such as `logistics-mart`: "
      "letters, digits, dots, dashes and underscores. Its manifest is pinned as `data/<name>.bindings.json`. See "
@@ -327,6 +329,7 @@ class External:
     namespace: str
     title: str = ""
     source: str = ""
+    names_only: bool = False  # the copy has no definitions and links: their license may not allow it
 
     @property
     def file(self) -> str:
@@ -606,7 +609,8 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         if not isinstance(e, dict) or not e.get("prefix") or not e.get("namespace"):
             raise ConfigError("every entry of 'external' needs a 'prefix' and a 'namespace'")
         external.append(External(prefix=str(e["prefix"]), namespace=str(e["namespace"]),
-                                 title=str(e.get("title") or e["prefix"]), source=str(e.get("source") or "")))
+                                 title=str(e.get("title") or e["prefix"]), source=str(e.get("source") or ""),
+                                 names_only=bool(e.get("names_only"))))
     data = []
     for d in raw.get("data") or []:
         if not isinstance(d, dict) or not d.get("name") or bool(d.get("manifest")) == bool(d.get("dbt")):

@@ -118,6 +118,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `external[].prefix` | (required) | Short name of an ontology or vocabulary used read-only, such as `schema`. Its classes, properties and terms are in `external/&lt;prefix&gt;.ttl`; add one with `termloom external add`. |
 | `external[].namespace` | (required) | The start of its identifiers, such as `https://schema.org/`. |
 | `external[].title` | `the prefix` | Its name, shown in the editor. |
+| `external[].names_only` | `false` | Whether its copy has only names and codes, without definitions and links: for one whose license doesn't allow more (`termloom external add … --names-only`). |
 | `external[].source` | `""` | Where `termloom external add` downloaded it from, to update it later. |
 
 ## Lookups

@@ -21,13 +21,12 @@
 // `term`, and the `to` of links and moves, are IRIs; `field` is an id of fields.js. The files stay the record: a list of
 // edits says how to change them, and is never kept instead. Pure, without the DOM; Python runs it in V8 (forpython.js).
 import { NS, compareStrings } from "./turtle.js";
-import { slugify, textsOf } from "./model.js";
+import { LINK_KINDS, slugify, textsOf } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { setMember } from "./groups.js";
-import { TITLES, fieldNamed, labelOf, withArticle } from "./fields.js";
+import { TITLES, fieldNamed, labelOf, propertyOf, withArticle } from "./fields.js";
 
 const RELATED = NS.skos + "related";
-const SEE_ALSO = NS.rdfs + "seeAlso";
 const STATUS = NS.adms + "status";
 const isWebAddress = (s) => /^https?:\/\/\S+$/.test(s);
 const onOneLine = (s) => s.split(/\s+/).filter(Boolean).join(" ");
@@ -238,10 +237,10 @@ export class Edits {
       from = form.sources.filter(shown).map((x) => x.value);
       form.sources = [...form.sources.filter((x) => !shown(x) || to.includes(onOneLine(x.value))),
         ...to.filter((x) => !from.some((y) => onOneLine(y) === x)).map((x) => ({ value: x, iri: isWebAddress(x), lang: "" }))];
-    } else if (field === "link") {
-      const links = form.links.filter((x) => x.kind === SEE_ALSO);
+    } else if (propertyOf(f) in LINK_KINDS) { // a page about it, or the same thing in another vocabulary
+      const kind = propertyOf(f), links = form.links.filter((x) => x.kind === kind);
       from = links.map((x) => x.url);
-      form.links = [...form.links.filter((x) => x.kind !== SEE_ALSO), ...to.map((url) => ({ kind: SEE_ALSO, url }))];
+      form.links = [...form.links.filter((x) => x.kind !== kind), ...to.map((url) => ({ kind, url }))];
     } else if (field === "code") { // { code, system }
       from = form.codes;
       form.codes = edit.to;

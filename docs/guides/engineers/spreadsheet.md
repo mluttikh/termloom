@@ -23,6 +23,8 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `usage_rules` | [Usage rules](../stewards/usage-rules.md), one per line in the cell (not separated by `;`). |
 | `see_also` | Links to other pages. |
 | `experts` | [Experts](../stewards/usage-rules.md#experts) to ask about the term: `@name` or `@organisation/team`. |
+| `codes` | [Codes](../editor/describe-a-term.md#codes) that your data stores for the term, each with its code system in brackets: `ROAD (Transport codes)`. The code system must exist already. |
+| `exact_match`, `close_match`, `broad_match`, `narrow_match`, `related_match` | [Links to other vocabularies](../editor/link-vocabularies.md): a web address, or a prefix that the project knows and the name there, such as `schema:Organization`. |
 | `replaced_by` | For deprecated terms: the term to use instead; for a term split in parts, each of them. |
 | `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl`, `examples@nl`, `scope_note@nl`, `usage_rules@nl` | The same in another language (any language code). |
 

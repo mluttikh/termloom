@@ -43,6 +43,21 @@ takes it away.
 termloom never changes these files (`termloom fmt` skips them). They aren't part of your vocabulary either: they aren't
 published, and their terms don't appear on the website or in the editor's term lists.
 
+## When the license doesn't allow a copy
+
+A copy holds the definitions of the other ontology, so its license must allow you to share them under yours. When it
+doesn't, or when you aren't sure, keep only the names and codes:
+
+```bash
+termloom external add ~/Downloads/partner-terms.ttl --names-only \
+  --prefix partner --namespace https://partner.example.com/def/ --title "Partner terms"
+```
+
+Your links still show a name instead of a web address, the forms still offer its classes, and `validate` still finds typos. What
+you miss are its definitions, and what follows from how its classes link. The setting `names_only` in `ontology.yaml`
+remembers the choice for the next update. To get the full copy after all, remove the ontology and add it again. The
+names are theirs too: name the source where your license asks for it.
+
 ## A code list of others
 
 Your data may use a list that somebody else maintains, such as country codes, or CPV, the 9,454 product codes for

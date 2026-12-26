@@ -54,6 +54,25 @@ def test_an_external_ontology_is_kept_compact_and_listed(config, tmp_path):
     assert load_config(config.root).external == [] and not (config.root / "external/p.ttl").exists()
 
 
+def test_only_the_names_of_an_external_ontology(config, tmp_path):
+    """Its license may not allow a copy of its definitions."""
+    src = tmp_path.parent / "names.ttl"
+    src.write_text(PARTNER + 'p:truck skos:notation "TRK" ; skos:altLabel "Lorry"@en .\n')
+    args = ["-C", str(config.root), "external", "add", str(src), "--prefix", "p", "--namespace", "https://partner.example/def/"]
+    assert main([*args, "--names-only"]) == 0
+    for _ in range(2):  # an update keeps the choice
+        text = (config.root / "external/p.ttl").read_text()
+        assert '"Voertuig"@nl' in text and "a owl:ObjectProperty" in text and '"TRK"' in text
+        assert not [x for x in ("moves goods", "Who drives", "big lorry", "subClassOf", "domain", "disjoint", "Disjoint", "altLabel") if x in text]
+        [e] = load_config(config.root).external
+        assert e.names_only and (config.root / "ontology.yaml").read_text().count("names_only: true") == 1
+        assert main(args) == 0
+    assert main(["-C", str(config.root), "external", "remove", "p"]) == 0
+    assert "names_only" not in (config.root / "ontology.yaml").read_text()
+    assert main(args) == 0
+    assert "moves goods" in (config.root / "external/p.ttl").read_text()
+
+
 def test_external_terms_are_not_part_of_the_vocabulary(config, tmp_path):
     config = add_partner(config, tmp_path)
     project = load_project(config)

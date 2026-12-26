@@ -18,6 +18,13 @@ when they do.
 - **An amount of your data can have another currency in each row.** The binding manifest has a new field for the column that holds
   the currency, or another unit: `unit_from`, which varda writes from 0.9 on. The website and the MCP server then say to add
   up or compare only rows with the same one.
+- **Links to other vocabularies in a spreadsheet**: the columns `exact_match`, `close_match`, `broad_match`, `narrow_match` and
+  `related_match`, in `export-sheet`, `import-sheet`, the editor and `import-csv`. A cell has a web address or a short name such as
+  `schema:Organization`. `import-csv` also reads `codes` now.
+- **Keep only the names of another ontology**, when its license doesn't allow a copy of its definitions:
+  `termloom external add … --names-only`. [How](guides/engineers/external.md#when-the-license-doesnt-allow-a-copy)
+- The website shows the scope note, usage rules and examples in the other languages too, under *Other languages*. Until now it
+  showed only the name and the definition.
 - `termloom import-csv` says so when most of a long list has no definitions, and points to that other way.
 
 ### Fixed
