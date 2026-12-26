@@ -45,7 +45,7 @@ def project_settings(config: Config) -> dict:
                                                              "duration", "link")],
         "statuses": {name: str(iri) for name, iri in STATUSES.items()},
         "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "steward": m.steward,
-                     "layout": m.layout, "stage": m.stage, "stageLabel": m.stage_label} for m in config.modules],
+                     "layout": m.layout, "letters": m.letters, "stage": m.stage, "stageLabel": m.stage_label} for m in config.modules],
         "stages": STAGES,
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         "readinessAI": config.ai_readiness.to_dict(),

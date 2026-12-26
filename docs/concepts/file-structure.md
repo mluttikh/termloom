@@ -12,7 +12,7 @@ Every named resource of the vocabulary has exactly one home file.
 | --- | --- |
 | A module (its `skos:ConceptScheme`) | `<module>/_scheme.ttl` |
 | A code system (an `rdfs:Datatype` with a name) | `<module>/_scheme.ttl`, with its module |
-| A term (`skos:Concept`) | `<module>/<id>.ttl`, or `<module>/<first letter>/<id>.ttl` with [`layout: by-letter`](../guides/engineers/large-modules.md) |
+| A term (`skos:Concept`) | `<module>/<id>.ttl`, or `<module>/<first letter>/<id>.ttl` with [`layout: by-letter`](../guides/engineers/large-modules.md) (a folder in a folder when one letter isn't enough) |
 | A group of terms (`skos:Collection`, `skos:OrderedCollection`) | `<module>/_groups/<id>.ttl` ([Groups of terms](../guides/stewards/groups.md)) |
 | An OWL class or property | `<module>/_ontology/<Id>.ttl` ([below](#classes-and-properties)) |
 | Axioms about several classes (`owl:AllDisjointClasses`, …) | `<module>/_ontology.ttl` |

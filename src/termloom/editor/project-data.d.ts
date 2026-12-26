@@ -12,6 +12,8 @@ export interface Module {
   steward: string;
   /** How its files are ordered: flat, or by the first letter. */
   layout: string;
+  /** By letter: how many characters of the id get a folder, each inside the one before. */
+  letters?: number;
   /** Its stage, a key of `stages`. */
   stage: string;
   /** The stage's name. */

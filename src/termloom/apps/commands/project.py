@@ -74,6 +74,8 @@ def options_layout(sub) -> None:
     s = sub.add_parser("layout", help="change how a module's term files are arranged in folders")
     s.add_argument("module", help="the module's id")
     s.add_argument("layout", choices=["flat", "by-letter"], help="flat: <module>/<id>.ttl; by-letter: <module>/<letter>/<id>.ttl")
+    s.add_argument("--letters", type=int, help="by-letter: how many letters get a folder, each inside the one before "
+                   "(default: as many as needed to keep each folder below GitHub's limit)")
     s.add_argument("--dry-run", action="store_true", help="only show what would move")
     s.set_defaults(func=cmd_layout)
 
@@ -82,11 +84,13 @@ def cmd_layout(args) -> int:
     from ...files.layout import relayout, shared_files
 
     cfg = config_of(args)
-    moves = relayout(cfg, args.module, args.layout, args.dry_run)
+    moves = relayout(cfg, args.module, args.layout, args.dry_run, args.letters)
     for m in moves:
         print(f"{'Would move' if args.dry_run else 'Moved'} {m.source.relative_to(cfg.root)} -> {m.target.relative_to(cfg.root)}")
     if not args.dry_run:
-        print(f"Module '{args.module}' now uses the layout '{args.layout}' ({len(moves)} file(s) moved; ids are unchanged).")
+        letters = cfg.module(args.module).letters
+        how = f"{args.layout}' with {letters} letters" if letters > 1 else f"{args.layout}'"
+        print(f"Module '{args.module}' now uses the layout '{how} ({len(moves)} file(s) moved; ids are unchanged).")
     shared = shared_files(cfg, cfg.module(args.module))
     if shared:
         print(f"Left {len(shared)} file(s) with several terms where they are; 'termloom tidy' gives each term its own "

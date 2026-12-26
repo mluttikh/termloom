@@ -1,5 +1,6 @@
 """Sub-folders for large modules, and the merge/split round trip for single-file ontology tools."""
 
+import shutil
 import subprocess
 
 import pytest
@@ -76,6 +77,99 @@ def test_crowded_folders_warn_then_fail(config, monkeypatch):
     assert issues[0].severity == "error"
 
 
+def add_codes(config, ids, module="fleet"):
+    for cid in ids:
+        (config.root / "vocab" / module / f"{cid}.ttl").write_text(
+            f'@prefix skos: <{SKOS}> .\n<{T}{cid}> a skos:Concept ; skos:prefLabel "Code {cid}"@en ; skos:inScheme <{T}{module}> .\n')
+
+
+def test_by_letter_takes_as_many_letters_as_the_ids_need(config, monkeypatch):
+    """Codes, and names that begin alike: with one letter, they would all go into one folder."""
+    import termloom.files.layout as layout
+
+    monkeypatch.setattr(layout, "WARN_AT", 4)
+    root = config.root
+    add_codes(config, ["c30100", "c30200", "c31000", "c40000", "c41000", "c42000"])
+    assert {m.target.parent.name for m in relayout(config, "fleet", "by-letter", dry_run=True) if "c30" in m.source.name} == {"3"}
+    assert config.module("fleet").layout == "flat"
+    relayout(config, "fleet", "by-letter", letters=1)  # as termloom did until 0.17
+    hint = [i.message for i in validate(load_project(config)) if i.rule == "crowded-folder"]
+    assert len(hint) == 1 and "'termloom layout fleet by-letter' to put the terms in sub-folders by more letters" in hint[0]
+    relayout(config, "fleet", "by-letter")
+    assert "    layout: by-letter\n    letters: 2\n" in (root / "ontology.yaml").read_text()
+    assert [f for f in files(root) if f.startswith("c/3")] == ["c/3/c30100.ttl", "c/3/c30200.ttl", "c/3/c31000.ttl"]
+    assert "v/a/van.ttl" in files(root) and not {"crowded-folder", "file-location"} & rules(load_config(root))
+
+    cfg = load_config(root)
+    assert add_concept(cfg, ConceptSpec(label="Bus", module="fleet", definition="x")) == root / "vocab/fleet/b/u/bus.ttl"
+    (root / "vocab/fleet/c/3/c30100.ttl").unlink()  # one letter would do now, but nothing moves back
+    assert relayout(cfg, "fleet", "by-letter") == []
+    assert main(["-C", str(root), "layout", "fleet", "flat"]) == 0
+    assert "letters" not in (root / "ontology.yaml").read_text() and "van.ttl" in files(root)
+
+
+def test_more_letters_are_no_advice_when_they_dont_help(config, monkeypatch):
+    import termloom.files.layout as layout
+
+    monkeypatch.setattr(layout, "WARN_AT", 3)
+    add_codes(config, ["code-0001", "code-0002", "code-0003"])
+    assert main(["-C", str(config.root), "layout", "fleet", "by-letter"]) == 0
+    said = [i.message for i in validate(load_project(load_config(config.root))) if i.rule == "crowded-folder"]
+    assert len(said) == 1 and "Split the module" in said[0]
+
+
+@pytest.mark.parametrize("letters", ["0", "7", "two", "true"])
+def test_a_wrong_number_of_letters_is_refused(project_dir, letters):
+    cfg = project_dir / "ontology.yaml"
+    cfg.write_text(cfg.read_text().replace("    path: vocab/fleet", f"    path: vocab/fleet\n    layout: by-letter\n    letters: {letters}"))
+    with pytest.raises(Exception, match="letters must be a whole number from 1 to 6"):
+        load_config(project_dir)
+
+
+def test_letters_need_the_layout_by_letter(config, capsys):
+    assert main(["-C", str(config.root), "layout", "fleet", "flat", "--letters", "2"]) == 2
+    assert main(["-C", str(config.root), "layout", "fleet", "by-letter", "--letters", "9"]) == 2
+    assert "from 1 to 6" in capsys.readouterr().err
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args], cwd=root, check=True,
+                          capture_output=True, text=True).stdout
+
+
+def test_moving_leaves_edits_and_new_files_unstaged(project_dir, tmp_path_factory):
+    """As `git mv` did, also for a project in a folder of its repository."""
+    repo = tmp_path_factory.mktemp("repo")  # of its own: the folder above a test's own is that of all tests
+    root = shutil.copytree(project_dir, repo / "vocabulary")
+    config = load_config(root)
+    for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", "start")):
+        git(repo, *args)
+    truck = root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text() + "# an edit\n")
+    add_codes(config, ["new"])
+    relayout(config, "fleet", "by-letter")
+    status = [line for line in git(root, "status", "--porcelain", "-uall", ".").splitlines() if ".ttl" in line]
+    at = f"{root.name}/vocab/fleet"
+    assert f"RM {at}/truck.ttl -> {at}/t/truck.ttl" in status and f"R  {at}/van.ttl -> {at}/v/van.ttl" in status
+    assert f"?? {at}/n/new.ttl" in status and len(status) == 5
+
+
+@pytest.mark.parametrize("in_git", [True, False])
+def test_files_that_hold_each_others_term_change_places(config, in_git):
+    folder = config.root / "vocab/fleet"
+    truck, van = (folder / "truck.ttl").read_text(), (folder / "van.ttl").read_text()
+    (folder / "truck.ttl").write_text(van)
+    (folder / "van.ttl").write_text(truck)
+    if in_git:
+        git(config.root, "init", "-q")
+        git(config.root, "add", "-A")
+    relayout(config, "fleet", "flat")
+    assert ((folder / "truck.ttl").read_text(), (folder / "van.ttl").read_text()) == (truck, van)
+    if in_git:
+        assert git(config.root, "diff", "--name-only") == "ontology.yaml\n" or git(config.root, "diff", "--name-only") == ""
+        assert git(config.root, "show", ":./vocab/fleet/van.ttl") == van
+
+
 def test_unknown_layout_is_refused(project_dir):
     cfg = project_dir / "ontology.yaml"
     cfg.write_text(cfg.read_text().replace("    path: vocab/fleet", "    path: vocab/fleet\n    layout: alphabetical"))
@@ -89,6 +183,10 @@ def test_editor_and_python_agree_on_file_places(config):
     assert m.term_file("Pallet") == "vocab/fleet/p/Pallet.ttl"
     assert m.term_file("9-tonner") == "vocab/fleet/9/9-tonner.ttl"
     assert m.term_file("_draft") == "vocab/fleet/_/_draft.ttl"
+    m.letters = 3
+    assert m.term_file("30213100") == "vocab/fleet/3/0/2/30213100.ttl"
+    assert m.term_file("E-bike") == "vocab/fleet/e/_/b/E-bike.ttl"
+    assert m.term_file("ax") == "vocab/fleet/a/x/ax.ttl"
 
 
 # -- merge / split -------------------------------------------------------------------------------
