@@ -6,7 +6,7 @@ import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import {
   readFrontMatter, writeFrontMatter, isArticlePath, articleId, slugOf, resolveLink, articlesFor, namesToDefine,
-  nameKeys, versionsOf,
+  nameKeys, versionsOf, moduleArticlesFirst,
 } from "../../src/termloom/editor/articleindex.js";
 import {
   indexArticles, renderArticle, articleText, checkArticles, svgProblem, checkProjectArticles, draftArticle,
@@ -403,4 +403,59 @@ test("words that don't become links; a link in a table; footnotes; a callout's t
   assert.equal((html.match(/>\[1\]<\/a>/g) || []).length, 2);
   assert.doesNotMatch(html, /1:1\]|\uE000/);
   assert.match(articleText(t.V, t.O, t.index, "m/a", text).text, /\| halts \(t:stop\) \| two \|/);
+});
+
+const TABLES = [
+  { source: "mart", hidden: false, tables: [
+    { name: "mart.fct_shipment", title: "Shipment", href: "https://data.example.org/tables/shipment.html", card: "data/mart/mart.fct_shipment.json",
+      columns: [{ name: "gross_weight", title: "Gross weight", href: "https://data.example.org/tables/shipment.html#gross_weight" }] },
+    { name: "dim_date", title: "", href: "data/mart/dim_date.html", card: "data/mart/dim_date.json", columns: [] }] },
+  { source: "lake", hidden: false, tables: [{ name: "dim_date", title: "Day", href: "data/lake/dim_date.html", card: "", columns: [] }] }];
+
+test("[[data:…]] links a table or a column of the data, by its name or title", () => {
+  const { V, O } = project();
+  const index = indexArticles(V, O, {}, { folder: "articles", tables: TABLES });
+  const at = (t) => resolveLink(V, O, index, t);
+  for (const t of ["data:shipment", "data:Shipment", "data:fct_shipment", "data:mart.fct_shipment", "data:mart/shipment"]) assert.equal(at(t).name, "mart.fct_shipment", t);
+  assert.equal(at("data:shipment.gross_weight").href, "https://data.example.org/tables/shipment.html#gross_weight");
+  assert.equal(at("data:mart.fct_shipment.Gross_Weight").title, "Gross weight");
+  assert.match(at("data:shipment.colour").problem, /no column of the table mart.fct_shipment: it has no colour/);
+  assert.match(at("data:dim_date").problem, /names 2 tables: write \[\[data:mart\/dim_date\]\] or \[\[data:lake\/dim_date\]\]/);
+  assert.equal(at("data:lake/dim_date").title, "Day");
+  assert.match(at("data:truck").problem, /names no table of the data$/);
+  assert.match(resolveLink(V, O, indexArticles(V, O, {}, {}), "data:shipment").problem, /no data source/);
+  const hidden = indexArticles(V, O, {}, { tables: [{ source: "secret", hidden: true, tables: [] }] });
+  assert.match(resolveLink(V, O, hidden, "data:shipment").problem, /doesn't show the tables of secret/);
+
+  const text = "# N\n\nSee [[data:shipment]], [[data:dim_date|days]] and [[data:mart/dim_date|the dates]].\n\n| A |\n| --- |\n| [[data:shipment.gross_weight|weight]] |\n";
+  const own = indexArticles(V, O, { "articles/m/n.md": { text } }, { folder: "articles", tables: TABLES });
+  assert.deepEqual(checkArticles(V, O, own).map((i) => i.rule), ["article-link"]); // dim_date alone names two
+  const html = renderArticle(V, O, own, "m/n", text, { ...CTX, dataHref: (h) => (h.startsWith("https:") ? h : "../" + h), cardHref: (c) => "../" + c }).html;
+  assert.match(html, /<a class="data-link" href="https:\/\/data\.example\.org\/tables\/shipment\.html" data-card="\.\.\/data\/mart\/mart\.fct_shipment\.json">Shipment<\/a>/);
+  assert.match(html, /<a class="data-link" href="\.\.\/data\/mart\/dim_date\.html"[^>]*>the dates<\/a>/);
+  assert.match(html, /data-column="gross_weight">weight<\/a>/);
+  assert.match(articleText(V, O, own, "m/n", text).text, /Shipment \(table mart\.fct_shipment\).*[\s\S]*weight \(column mart\.fct_shipment\.gross_weight\)/);
+});
+
+test("a picture on its own with a title is a figure with a caption; a photo without a maker gets a hint", () => {
+  const pic = (md, front = "") => one(`${front}# N\n\n${md}\n`);
+  const r = pic("![Pallets](pic.png \"Seen by [Ann Smit](https://example.org/a_(1).jpg), *CC BY 4.0*, beside a [[forklift]] <b>\")");
+  assert.match(r.html, /<figure><img src="\.\.\/files\/articles\/m\/pic\.png" alt="Pallets" loading="lazy"><figcaption>Seen by <a href="https:\/\/example\.org\/a_\(1\)\.jpg"[^>]*>Ann Smit<\/a>, <em>CC BY 4\.0<\/em>, beside a <a class="term-link"[^>]*>forklift<\/a> &lt;b&gt;<\/figcaption>\s*<\/figure>/);
+  assert.ok(!/<p>\s*<figure|<p><\/p>/.test(r.html));
+  assert.ok(r.a.links.includes(T + "forklift"));
+  assert.match(articleText(r.V, r.O, r.index, "m/note", "# N\n\n![Pallets](pic.png \"By Ann (1),\nCC BY\") and ![x](a_(1).png).\n").text, /\[Picture: Pallets\. By Ann \(1\),\nCC BY\] and \[Picture: x\]\./);
+  assert.match(pic("![P](pic.png \"T\") in a sentence").html, /<p><img [^>]*title="T"[^>]*> in a sentence<\/p>/);
+  assert.match(pic("![P](pic.png)").html, /<p><img /);
+  assert.ok(pic("![P](pic.png \"[[nothing here]]\")").issues.some((i) => i.rule === "article-link")); // a caption's links are checked
+  const credit = (md, front) => pic(md, front).issues.filter((i) => i.rule === "article-picture-credit").length;
+  assert.equal(credit("![P](big.jpg)"), 1);
+  assert.equal(credit("![P](big.jpg \"Photo: Ann Smit\")"), 0);
+  assert.equal(credit("![P](big.jpg)", "---\ncredit: Own photos\n---\n"), 0);
+  assert.equal(credit("![P](pic.png)"), 0);
+});
+
+test("the articles about a whole module come first", () => {
+  const { V } = project();
+  V.s = { ...V.s, modules: [{ id: "m" }] };
+  assert.deepEqual(moduleArticlesFirst(V, [{ id: 1, main: T + "pallet" }, { id: 2, main: T + "m" }, { id: 3, main: "" }]).map((a) => a.id), [2, 1, 3]);
 });

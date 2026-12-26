@@ -7,7 +7,7 @@ import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { articlesFor, indexFrom, moduleOfArticle, pageOf, readFrontMatter } from "../../src/termloom/editor/articleindex.js";
 import { draftArticle, indexArticles, updateArticle } from "../../src/termloom/editor/articles.js";
 import { applyTool, linkQuery, linkChoices, completeLink, pictureExtension, pictureTarget, composeArticle, fieldsOf,
-  articlePathFor, newArticleText, textDiff } from "../../src/termloom/editor/articleedit.js";
+  articlePathFor, newArticleText, pictureMarkdown, showsPicture, textDiff } from "../../src/termloom/editor/articleedit.js";
 import { articleFile } from "../../src/termloom/editor/backends.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
@@ -157,4 +157,21 @@ test("relinkText: each link to the old name, whatever its case or text; not pict
   const { relinkText } = await import("../../src/termloom/editor/articleedit.js");
   assert.equal(relinkText("A [[wooden pallet]][[Wooden Pallet|those]], [[wooden pallets]], ![[wooden pallet]] and [[ wooden pallet ]].", "wooden pallet", "pallet"),
     "A [[pallet]][[pallet|those]], [[wooden pallets]], ![[wooden pallet]] and [[pallet]].");
+});
+
+test("[[ offers the data's tables: a few with the terms, all of them after data:", () => {
+  const { V, O } = project();
+  const table = (name, title) => ({ name, title, href: "", card: "", columns: [] });
+  const index = indexFrom([], { tables: [{ source: "mart", tables: [table("mart.fct_pallet", "Pallet move"), table("dim_date", "")] }, { source: "lake", tables: [table("dim_date", "")] }] });
+  assert.deepEqual(linkChoices(V, O, index, "pallet").map((c) => c.target), ["pallet", "euro-pallet", "data:mart.fct_pallet"]);
+  assert.deepEqual(linkChoices(V, O, index, "data:pallet").map((c) => [c.target, c.name]), [["data:mart.fct_pallet", "Pallet move"]]);
+  assert.deepEqual(linkChoices(V, O, index, "data:date").map((c) => c.target), ["data:mart/dim_date", "data:lake/dim_date"]);
+  assert.equal(linkChoices(V, O, index, "data:").length, 3);
+});
+
+test("a picture's Markdown, with and without a caption", () => {
+  assert.equal(pictureMarkdown(" A [big] pallet ", "assets/a-1.jpg"), "![A big pallet](assets/a-1.jpg)");
+  const md = pictureMarkdown("A pallet", "assets/a-1.jpg", 'The "blue" one.\n Photo: Ann ');
+  assert.equal(md, '![A pallet](assets/a-1.jpg "The \\"blue\\" one. Photo: Ann")');
+  assert.ok(showsPicture(md, "assets/a-1.jpg") && showsPicture("![x](a-1.png)", "a-1.png") && !showsPicture(md, "assets/a-1.jp"));
 });

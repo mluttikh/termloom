@@ -278,6 +278,8 @@ export interface Snapshot {
       /** An SVG's text, to check it. */
       text?: string;
     }>;
+    /** The data's tables that an article can link to, as [[data:shipment]] (model/data.py for_articles). */
+    tables?: Record<string, any>[];
     /** Their Markdown, by path. Only on this computer. */
     texts?: Record<string, string>;
     /** On the website instead of the texts: what each article is called, is about and links to (editor/articles.js). */

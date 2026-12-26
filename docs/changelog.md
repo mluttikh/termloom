@@ -5,6 +5,20 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **Captions.** A text in quotes after a picture's address stands below the picture, and may have links:
+  `![Pallets at a dock](dock.jpg "Photo: Ann Smit, CC BY 4.0")`. The editor asks for it when you add a picture. `validate` gives a
+  hint for a photo of which the article doesn't say who made it. [More](guides/stewards/articles.md#pictures-formulas-diagrams)
+- **Links to the data.** `[[data:shipment]]` in an article links a table of the data that uses the vocabulary, and
+  `[[data:shipment.weight]]` a column. The editor's list after `[[` has them too, and `validate` says when a table isn't there.
+- **Read first.** An article about a whole module stands at the top of the module's page, and first in the lists.
+
+### Changed
+
+- The list of articles names every subject of an article, not only the first.
+- A table in an article that is wider than the screen has a shadow at the edge where there is more.
+
 ## 0.19.0 (2026-12-26)
 
 Better articles. An article can now have a translation, and links to terms lead where you expect. We found most of this by writing

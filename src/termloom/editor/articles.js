@@ -8,7 +8,8 @@
 //
 //   indexArticles(V, O, files, opts)       {folder, articles: [{id, path, slug, title, about, main, ...}]}; opts.former:
 //                                          names entities had before ({lower-case name: {key, until}}, from Git), so a
-//                                          link by an old name gets "did you mean" and a fix
+//                                          link by an old name gets "did you mean" and a fix; opts.tables: the
+//                                          data's tables, for [[data:…]] (data.py for_articles)
 //   renderArticle(V, O, index, id, text, ctx)  {html, toc, math, mermaid}: safe HTML, formulas already rendered
 //   articleText(V, O, index, id, text)     {title, text}: the article as Markdown for AI, links as "Name (prefix:id)"
 //   checkArticles(V, O, index, opts)       [{severity, rule, message, focus, file, fix?}], as checks.js reports them;
@@ -99,6 +100,8 @@ function replacementOf(V, O, key) {
   const r = t && t.replacedBy;
   return Array.isArray(r) ? r[0] || "" : r || "";
 }
+
+const PHOTO = /\.(jpe?g|webp)$/i; // drawings and screenshots are mostly PNG or SVG
 
 const RETIRED = new Set(["deprecated", "withdrawn"]);
 
@@ -226,6 +229,33 @@ function calloutRule(state) {
   }
 }
 
+/** A picture on its own with a title, ![what it shows](picture.jpg "Photo: Ann Smit, CC BY 4.0"), is a figure: its title
+ * is the caption below it, with links and other Markdown. (A title is what Markdown has for this; elsewhere it shows
+ * when you point at the picture.) */
+function captionRule(state) {
+  const out = [];
+  const add = (type, tag, nesting) => { const t = new state.Token(type, tag, nesting); t.block = true; out.push(t); return t; };
+  const t = state.tokens;
+  for (let i = 0; i < t.length; i++) {
+    const kids = t[i].type === "paragraph_open" && t[i + 1].type === "inline" ? t[i + 1].children || [] : [];
+    const caption = kids.length === 1 && kids[0].type === "image" ? (kids[0].attrGet("title") || "").trim() : "";
+    if (!caption) { out.push(t[i]); continue; }
+    kids[0].attrs = kids[0].attrs.filter(([name]) => name !== "title");
+    kids[0].meta = { caption };
+    add("figure_open", "figure", 1).level = t[i].level;
+    out.push(t[i + 1]);
+    add("figcaption_open", "figcaption", 1);
+    const text = add("inline", "", 0);
+    text.content = caption;
+    text.children = [];
+    state.md.inline.parse(caption, state.md, state.env, text.children);
+    add("figcaption_close", "figcaption", -1);
+    add("figure_close", "figure", -1).level = t[i].level;
+    i += 2; // the inline and paragraph_close
+  }
+  state.tokens = out;
+}
+
 /** Names of terms in the text that aren't linked become links, the first time each one appears (env.mentions). */
 function mentionRule(state) {
   const env = state.env;
@@ -285,7 +315,8 @@ function md() {
   m.core.ruler.before("block", "hide_bars", hideBars);
   m.core.ruler.after("block", "show_bars", showBars);
   m.core.ruler.after("inline", "callouts", calloutRule);
-  m.core.ruler.after("callouts", "mentions", mentionRule);
+  m.core.ruler.after("callouts", "captions", captionRule);
+  m.core.ruler.after("captions", "mentions", mentionRule);
   const r = m.renderer.rules;
   const fence = r.fence;
   r.fence = (tokens, i, options, env, self) => {
@@ -371,6 +402,11 @@ function wikilinkHtml(meta, env) {
   const r = resolveLink(V, O, index, meta.target);
   const text = meta.text || (r.key ? shownName(V, O, r.key, meta.target) : meta.target);
   if (r.key) return termLink(env, r.key, text, "term-link");
+  if (r.kind === "table") {
+    const href = env.ctx.dataHref ? env.ctx.dataHref(r.href) : "", label = esc(meta.text || r.title), what = ` title="${esc(`${r.column ? "Column" : "Table"} ${r.name}`)}"`;
+    const card = r.card && env.ctx.cardHref ? ` data-card="${esc(env.ctx.cardHref(r.card))}"${r.column ? ` data-column="${esc(r.column)}"` : ""}` : "";
+    return href ? `<a class="data-link" href="${esc(href)}"${card || what}>${label}</a>` : `<span class="data-link"${what}>${label}</span>`;
+  }
   if (r.kind === "article" || r.kind === "heading") {
     const other = r.kind === "article" ? lookups(index).byPath.get(index.articles.find((a) => a.id === r.id).path) : article;
     const href = (r.kind === "article" && env.ctx.articleHref ? env.ctx.articleHref(r.id) : "") + (r.heading ? `#${slugPart(r.heading)}` : "");
@@ -463,7 +499,7 @@ function readArticle(V, O, index, path, file) {
       else if (strong !== null) strong = c.type === "text" ? strong + c.content : c.type === "softbreak" ? strong + " " : null;
       if (c.type === "wikilink") (c.meta.embed ? images : wikilinks).push(c.meta.embed ? { embed: true, ref: c.meta.target, alt: c.meta.text } : c.meta);
       else if (c.type === "link_open") links.push(c.attrGet("href") || "");
-      else if (c.type === "image") images.push({ ref: c.attrGet("src") || "", alt: textOf(c.children) });
+      else if (c.type === "image") images.push({ ref: c.attrGet("src") || "", alt: textOf(c.children), caption: (c.meta && c.meta.caption) || c.attrGet("title") || "" });
       else if (c.type === "code_inline") code.push(c.content);
       else if (c.type === "math_inline") math.push({ tex: c.content, display: c.meta.display });
       else if (c.type === "text" || c.type === "mention") prose.push(c.content);
@@ -485,11 +521,11 @@ function readArticle(V, O, index, path, file) {
 }
 
 /** The articles of the project. files: {path: {text, data?, yamlError?, ...}} (data: the front matter as YAML reads
- * it, from articles.py; without it the subset reader's); opts: {folder, assets: {path: {size, text?}}}. Returns
+ * it, from articles.py; without it the subset reader's); opts: {folder, assets: {path: {size, text?}}, tables}. Returns
  * {folder, assets, articles: [...]}, each article with its links resolved and its own problems (checkArticles adds
  * those across articles). Paths that aren't articles are left out. */
-export function indexArticles(V, O, files, { folder = "articles", assets = {}, former = {} } = {}) {
-  const index = { folder: folderOf(folder), assets, former, lang: V.s.defaultLanguage, articles: [] };
+export function indexArticles(V, O, files, { folder = "articles", assets = {}, former = {}, tables = [] } = {}) {
+  const index = { folder: folderOf(folder), assets, former, tables, lang: V.s.defaultLanguage, articles: [] };
   for (const path of Object.keys(files).sort(cmp)) {
     if (isArticlePath(path, index.folder)) index.articles.push(readArticle(V, O, index, path, files[path]));
   }
@@ -564,6 +600,7 @@ function resolveArticle(V, O, index, a) {
     if (!a.assets.includes(found.path)) a.assets.push(found.path);
     if (!PICTURES.some((x) => found.path.toLowerCase().endsWith(x))) continue;
     if (!img.alt || /^\d+(x\d+)?$/.test(img.alt)) say(WARNING, "article-picture", `The picture ${img.ref} has no text for people who can't see it: write one, as ![what it shows](${img.ref}).`);
+    if (PHOTO.test(found.path) && !img.caption && !a.credit) say(INFO, "article-picture-credit", `The photo ${img.ref} doesn't say who made it: add a caption, as ![what it shows](${img.ref} "Photo: its maker, the licence"), or "credit" for the whole article.`);
     const size = (index.assets[found.path] || {}).size || 0;
     if (size > PICTURE_WARN) say(WARNING, "article-picture", `The picture ${img.ref} is ${(size / 1048576).toFixed(1)} MB: make it smaller than 1 MB, so the page stays quick.`);
   }
@@ -615,7 +652,7 @@ export function updateArticle(V, O, index, path, text) {
  * draft, for renderArticle)}. `assets`: pictures added but not saved yet ({path: {size, text?}}). The index isn't
  * changed. */
 export function draftArticle(V, O, index, path, text, assets = {}) {
-  const copy = { folder: index.folder, assets: { ...index.assets, ...assets }, former: index.former, lang: index.lang, articles: index.articles.filter((a) => a.path !== path) };
+  const copy = { folder: index.folder, assets: { ...index.assets, ...assets }, former: index.former, tables: index.tables, lang: index.lang, articles: index.articles.filter((a) => a.path !== path) };
   const article = updateArticle(V, O, copy, path, text);
   const mine = (i) => i.file === path || i.message.includes(path); // also "… is also that of <path>"
   return { article, issues: checkArticles(V, O, copy).filter(mine), index: copy };
@@ -696,6 +733,9 @@ export function renderArticle(V, O, index, id, text, ctx = {}) {
   return { html: lead + rest, lead, rest, toc: out.toc, math: out.math, mermaid: out.mermaid };
 }
 
+// ![alt](address "title"): the address may have ( ) in it, the title goes on to its quote
+const PICTURE_LINK = /!\[([^\]]*)\]\(\s*(?:<[^>\n]*>|(?:[^\s()]|\([^\s()]*\))*)(?:\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?\s*\)/g;
+
 // -- for AI ---------------------------------------------------------------------------------------------------------
 
 /** The article as Markdown for an AI assistant: its title as a heading, links to terms as "Name (prefix:id)", links to
@@ -706,21 +746,30 @@ export function articleText(V, O, index, id, text) {
   const body = readFrontMatter(text).body;
   const out = [];
   let fence = "";
-  for (const line of body.split("\n")) {
-    const f = /^\s*(```+|~~~+)/.exec(line);
-    if (f) { if (!fence) fence = f[1]; else if (f[1].startsWith(fence[0]) && f[1].length >= fence.length) fence = ""; out.push(line); continue; }
-    if (fence) { out.push(line); continue; }
-    out.push(line
+  const read = (text) => text
       .replace(/!\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/g, (m, ref, alt) => (alt && !/^\d+(x\d+)?$/.test(alt) ? `[Picture: ${alt}]` : "[Picture]"))
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, (m, alt) => (alt ? `[Picture: ${alt}]` : "[Picture]"))
+      .replace(PICTURE_LINK, (m, alt, title) => {
+        const caption = (title || "").slice(1, -1).replace(/\\(["'])/g, "$1");
+        return alt || caption ? `[Picture: ${[alt, caption].filter(Boolean).join(". ")}]` : "[Picture]";
+      })
       .replace(/\[\[([^[\]\n]+)\]\]/g, (m, inner) => {
         const { target, text: shown } = splitLink(inner);
         const r = resolveLink(V, O, index, target);
         if (r.key) return `${shown || shownName(V, O, r.key, target)} (${curieOf(V, r.key)})`;
         if (r.kind === "article") return shown || index.articles.find((a) => a.id === r.id).title;
+        if (r.kind === "table") return `${shown || r.title} (${r.column ? "column" : "table"} ${r.name})`;
         return shown || target;
-      }));
+      });
+  let lines = []; // of the text between the code blocks: a picture's caption may go on over lines
+  const flush = () => { if (lines.length) out.push(read(lines.join("\n"))); lines = []; };
+  for (const line of body.split("\n")) {
+    const f = /^\s*(```+|~~~+)/.exec(line);
+    if (!f && !fence) { lines.push(line); continue; }
+    flush();
+    if (f) { if (!fence) fence = f[1]; else if (f[1].startsWith(fence[0]) && f[1].length >= fence.length) fence = ""; }
+    out.push(line);
   }
+  flush();
   const textOut = out.join("\n").trim();
   const heading = /^#\s/.test(textOut) ? "" : `# ${article.title}\n\n`;
   return { title: article.title, text: heading + textOut + "\n" };
@@ -732,11 +781,11 @@ export function articleText(V, O, index, id, text) {
  * external ontologies), then indexArticles and checkArticles. articles: {path: {text, data?, yamlError?}}; assets:
  * {path: {size, text? (SVG)}}. Returns {issues, unreadable (Turtle files the parser can't read), articles (the index,
  * without problems)}. */
-export function checkProjectArticles({ settings, files, external = {}, folder, articles = {}, assets = {}, former = {} }) {
+export function checkProjectArticles({ settings, files, external = {}, folder, articles = {}, assets = {}, former = {}, tables = [] }) {
   const V = new Vocabulary(settings, files);
   const O = new Ontology(V);
   O.setExternal(external);
-  const index = indexArticles(V, O, articles, { folder, assets, former });
+  const index = indexArticles(V, O, articles, { folder, assets, former, tables });
   const issues = checkArticles(V, O, index).map(({ fix, ...i }) => i); // a fix is for the editor
   const unreadable = [...V.files].filter(([, f]) => f.error).map(([path]) => path);
   return { issues, unreadable, articles: index.articles.map(({ problems, ...a }) => a) };

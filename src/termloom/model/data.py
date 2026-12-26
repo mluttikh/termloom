@@ -292,6 +292,32 @@ def answer(config: Config, r: Request, *, term: str = "", no: str = "") -> Path:
     return ans.write(config, r.source.name, given)
 
 
+def table_slug(name: str) -> str:
+    """A table's name as a file name: 'mart.fct_shipment' stays as it is; anything else becomes '-'."""
+    return re.sub(r"[^A-Za-z0-9._-]", "-", name) or "-"
+
+
+def for_articles(config: Config) -> list[dict]:
+    """The tables that an article can link to as [[data:shipment]] (articleindex.js): [{source, hidden, tables: [{name,
+    title, href, card, columns: [{name, title, href}]}]}]. href: the page on the source's own website, or else on this
+    one, from its root. A source of which the website shows no names has no tables here (`hidden`)."""
+    out = []
+    for source, manifest, _ in pinned(config):
+        if manifest is None:
+            continue
+        shown = source.publish in ("full", "names")
+        tables = []
+        for t in (manifest.get("tables") or []) if shown else []:
+            name = str(t.get("name", ""))
+            here = f"data/{source.name}/{table_slug(name)}"
+            columns = [{"name": str(c.get("name", "")), "title": str(c.get("title") or ""),
+                        "href": page_of(manifest, c, t) or f"{here}.html#{c.get('name')}"} for c in t.get("columns") or []]
+            tables.append({"name": name, "title": str(t.get("title") or ""), "href": page_of(manifest, t) or f"{here}.html",
+                           "card": f"{here}.json", "columns": columns})
+        out.append({"source": source.name, "hidden": not shown, "tables": tables})
+    return out
+
+
 def for_editor(config: Config, published: bool = False) -> list[dict]:
     """The pinned manifests as the editor and the engine read them (editor/datause.js, relationships.js): per source,
     where it uses each entity, the terms it asks for with the answers, and its foreign keys. In the editor published with the website (`published`), a source that

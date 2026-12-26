@@ -170,11 +170,13 @@ class ArticleSite:
                         "translations": [{"id": x["id"], "title": x["title"], "href": root + self.urls[x["id"]], "lang": x["lang"],
                                           "language": self.language(x["lang"])} for x in others],
                         "date": info.get("updated", ""), "stale": info.get("stale", ""),
-                        "main": self.views.p.label(URIRef(a["main"])) if a.get("main") else ""})
+                        "about": [self.views.p.label(URIRef(k)) for k in a["about"]],
+                        "whole": any(self.views.cfg.scheme_iri(m.id) == a.get("main") for m in self.views.cfg.modules)})
         return sorted(out, key=lambda x: (x["title"].lower(), x["id"]))
 
     def for_module(self, module_id: str, root: str) -> list[dict]:
-        return [a for a in self.listed(root) if a["module"] == module_id]
+        """A module's articles, those about the whole module first: they are the ones to read first."""
+        return sorted((a for a in self.listed(root) if a["module"] == module_id), key=lambda a: not a["whole"])
 
     def engine_payload(self) -> dict | None:
         """For sitepages.js load: the articles, their addresses and what Git says of them."""
@@ -286,7 +288,7 @@ class ArticleSite:
         groups = []
         listed = self.listed("../")
         for m in site.cfg.modules:
-            mine = [a for a in listed if a["module"] == m.id]
+            mine = self.for_module(m.id, "../")
             if mine:
                 groups.append({"title": m.title, "href": f"../m/{m.id}.html", "articles": mine})
         general = [a for a in listed if not a["module"]]
@@ -370,7 +372,7 @@ class ArticleSite:
                  "they differ, the term's definition and usage rules hold.", ""]
         for a in self.listed(""):
             md = self.urls[a["id"]][:-len(".html")] + ".md"
-            about = f" About {a['main']}." if a["main"] else ""
+            about = f" About {', '.join(a['about'])}." if a["about"] else ""
             lines.append(f"- [{a['title']}]({site}{md}): {a['summary']}{about}".rstrip())
             for x in a["translations"]:
                 lines.append(f"  - In {x['language']}: [{x['title']}]({site}{self.urls[x['id']][:-len('.html')]}.md)")

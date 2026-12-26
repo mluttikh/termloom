@@ -945,7 +945,7 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 ### `article-link` { #article-link }
 
-**Warning.** A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; or a link with an address that can't be followed (only https, http, mailto and files in the folder can). When a term had that name before (Git's history says so), the message names the term: did you mean …?
+**Warning.** A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; a link to a table of the data ([[data:shipment]]) that isn't there; or a link with an address that can't be followed (only https, http, mailto and files in the folder can). When a term had that name before (Git's history says so), the message names the term: did you mean …?
 
 **How to fix it:** Link the term by its id, such as [[pallet]] or [[acme:pallet|pallets]], or correct the file's name. In the editor, the problem's button changes every link by the old name.
 
@@ -954,6 +954,12 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 **Warning.** A picture in an article is missing, is outside the articles folder, has no text for people who can't see it, or is bigger than 1 MB.
 
 **How to fix it:** Put the picture in the articles folder, write what it shows (![what it shows](picture.png)), and make it smaller than 1 MB.
+
+### `article-picture-credit` { #article-picture-credit }
+
+**Info.** A photo in an article (JPEG or WebP) has no caption, and the article has no `credit`: readers can't see who made it. Somebody else's photo may often be used only when its maker and licence stand beside it.
+
+**How to fix it:** Write a caption after the address, in quotes: ![what it shows](photo.jpg "Photo: Ann Smit, CC BY 4.0"). Or set `credit` for the whole article.
 
 ### `article-deprecated` { #article-deprecated }
 

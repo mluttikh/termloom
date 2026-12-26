@@ -9,6 +9,8 @@
 //   articleId(path, folder), slugOf(id)    an article's id (its path in the folder, without .md) and its address' slug
 //   nameKeys(V, O)                         {lower-case name: key} of the names that name one thing now
 //   resolveLink(V, O, index, target)       what a wikilink's target names: {kind, key|id|path, heading} or {problem}
+//                                          (kind "table": a table or column of the data, [[data:train-stop]])
+//   moduleArticlesFirst(V, list)           the list with the articles about a whole module first
 //   splitLink(inner)                       {target, text} of what is between [[ and ]]
 //   articlesFor(index, key, term)          {main, about, mentions}: the articles a term's page lists (ids); term: the
 //                                          one a class or individual models, whose articles its page lists too
@@ -314,6 +316,7 @@ export function resolveLink(V, O, index, target) {
   if (!t) return heading ? { kind: "heading", heading } : { problem: "is empty" };
   const e = namedEntity(V, O, t);
   if (e) return { ...e, heading };
+  if (DATA_LINK.test(t)) return tableOf(index, t.replace(DATA_LINK, "").trim());
   const named = names(V, O).byName.get(t.toLowerCase());
   const article = articleKey(index, t);
   if (article && !article.problem) return { ...article, heading };
@@ -323,6 +326,48 @@ export function resolveLink(V, O, index, target) {
   }
   if (article) return article;
   return { problem: NO_MATCH };
+}
+
+const DATA_LINK = /^data:/i;
+
+/** The table or column that [[data:…]] names: a table by its name (with or without its schema) or its title, in any
+ * spelling ("fct_train_stop", "train-stop", "Train stop"), then .column; source/ before it says which data source.
+ * {kind: "table", source, table, column, name, title, href, card} or {problem}. index.tables: data.py for_articles.
+ * @returns {any} */
+function tableOf(index, text) {
+  const all = index.tables || [];
+  if (!all.length) return { problem: "names a table, but the project has no data source to look in" };
+  const slash = text.indexOf("/");
+  const source = slash > 0 ? all.find((s) => s.source === text.slice(0, slash).trim()) : null;
+  const rest = source ? text.slice(slash + 1).trim() : text;
+  const from = source ? [source] : all;
+  const find = (name) => {
+    const want = slugPart(name);
+    if (!want) return [];
+    const hits = from.flatMap((s) => s.tables.filter((t) => [t.name, t.name.split(".").pop(), t.title].some((x) => slugPart(x || "") === want)).map((t) => ({ s, t })));
+    const exact = hits.filter((x) => x.t.name === name);
+    return exact.length === 1 ? exact : hits;
+  };
+  let hits = find(rest), column = "";
+  const dot = rest.lastIndexOf(".");
+  if (!hits.length && dot > 0) { hits = find(rest.slice(0, dot)); column = rest.slice(dot + 1).trim(); }
+  if (!hits.length) {
+    const closed = from.filter((s) => s.hidden).map((s) => s.source);
+    return { problem: `names no table of the data${closed.length ? ` that the website shows (it doesn't show the tables of ${closed.join(", ")})` : ""}` };
+  }
+  if (hits.length > 1) return { problem: `names ${hits.length} tables: write ${hits.map((x) => `[[data:${x.s.source}/${x.t.name}]]`).join(" or ")}` };
+  const { s, t } = hits[0];
+  const found = { kind: "table", source: s.source, table: t.name, column: "", name: t.name, title: t.title || t.name, href: t.href, card: t.card || "" };
+  if (!column) return found;
+  const c = t.columns.find((x) => x.name.toLowerCase() === column.toLowerCase());
+  if (!c) return { problem: `names no column of the table ${t.name}: it has no ${column}` };
+  return { ...found, column: c.name, name: `${t.name}.${c.name}`, title: c.title || c.name, href: c.href || t.href };
+}
+
+/** The articles with those about a whole module first: the ones to read first. The rest stays in its order. */
+export function moduleArticlesFirst(V, list) {
+  const whole = new Set((V.s.modules || []).map((m) => V.s.baseIri + m.id));
+  return [...list.filter((a) => whole.has(a.main)), ...list.filter((a) => !whole.has(a.main))];
 }
 
 export const NO_MATCH = "matches no term, class, article or name";
@@ -367,8 +412,8 @@ export function shownName(V, O, key, target) {
 }
 
 /** An index from articles read elsewhere (the website's build, for its editor): {folder, assets, articles}. */
-export function indexFrom(list, { folder = "articles", assets = {}, former = {}, lang = "" } = {}) {
-  return { folder: folderOf(folder), assets, former, lang, articles: (list || []).map((a) => ({ problems: [], ...a })).sort((x, y) => cmp(x.path, y.path)) };
+export function indexFrom(list, { folder = "articles", assets = {}, former = {}, tables = [], lang = "" } = {}) {
+  return { folder: folderOf(folder), assets, former, tables, lang, articles: (list || []).map((a) => ({ problems: [], ...a })).sort((x, y) => cmp(x.path, y.path)) };
 }
 
 /** The module an article is listed under: its main subject's, else its first folder when that is a module's id. */

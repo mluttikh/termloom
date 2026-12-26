@@ -6,6 +6,8 @@
 <h1>{{ module.title }}</h1>
 {% if scheme_definition %}<p class="lead">{{ scheme_definition }}</p>{% elif module.description %}<p class="lead">{{ module.description }}</p>{% endif %}
 <p class="muted">{{ count }} terms{% for s, n in statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if module.steward %} · steward {{ module.steward }}{% endif %} · aim: <span title="{{ aim_help[aim] }}">{{ aims[aim] | lower }}</span></p>
+{% for a in articles if a.whole %}<p class="read-first"><strong>Read first:</strong> <a href="{{ a.href }}">{{ a.title }}</a>{% for x in a.translations %} <span class="muted small">· in {{ x.language }}: <a href="{{ x.href }}" lang="{{ x.lang }}">{{ x.title }}</a></span>{% endfor %}{% if a.summary %}<br><span class="muted small">{{ a.summary }}</span>{% endif %}</p>
+{% endfor %}
 <h2 id="terms">Terms</h2>
 <div class="toolbar js-only">
   <button type="button" data-tree="open">Expand all</button>

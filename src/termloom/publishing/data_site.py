@@ -17,7 +17,6 @@ readers on.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from functools import cached_property
 from html import escape
@@ -26,7 +25,7 @@ from typing import TYPE_CHECKING
 from rdflib import Literal, URIRef
 from rdflib.namespace import SKOS
 
-from ..model.data import Use, label, page_of, pinned, requests, uses, website
+from ..model.data import Use, label, page_of, pinned, requests, table_slug, uses, website
 from ..model.ontology import CONCEPT_LINK
 from .site_html import sends_on
 
@@ -75,7 +74,7 @@ class Source:
         return website(self.manifest)
 
     def table_page(self, name: str) -> str:
-        return f"data/{self.source.name}/{slug(name)}.html"
+        return f"data/{self.source.name}/{table_slug(name)}.html"
 
     @cached_property
     def elements(self) -> dict[tuple[str, str], dict]:
@@ -102,11 +101,6 @@ class Source:
     @property
     def columns(self) -> int:
         return sum(len(t.get("columns") or []) for t in self.manifest.get("tables") or [])
-
-
-def slug(name: str) -> str:
-    """A table's name as a file name: 'mart.fct_shipment' stays as it is; anything else becomes '-'."""
-    return re.sub(r"[^A-Za-z0-9._-]", "-", name) or "-"
 
 
 def sources(sb: SiteBuilder) -> list[Source]:
