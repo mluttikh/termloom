@@ -332,6 +332,30 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-rules ul, .ed-views { margin: 8px 0 0; padding-left: 18px; }
 .ed-welcome h2 { font-size: var(--text-md); margin: 22px 0 10px; }
 
+/* What to do next on a module's page: the tasks, and the five steps under them. */
+.ed-guide .tasks { margin: 0; padding-left: 1.5em; }
+.ed-guide .tasks > li { margin: 0 0 18px; }
+.ed-guide .tasks > li::marker { font-weight: 700; color: var(--accent); }
+.ed-guide h3 { font-size: var(--text-base); margin: 0 0 4px; }
+.ed-guide .tasks h3 { color: var(--ink); }
+.ed-guide .tasks p { margin: 0 0 8px; max-width: 72ch; }
+.ed-guide .names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ed-guide .names.long { display: block; }
+.ed-guide .names .make { margin-left: 8px; font-size: var(--text-sm); }
+.ed-guide details { margin: 6px 0 14px; }
+.ed-guide summary, .ed-stage summary { cursor: pointer; }
+.ed-guide details > :not(summary) { margin-top: 10px; }
+.ed-guide .steps { list-style: none; margin: 8px 0 12px; padding: 0; }
+.ed-guide .steps li { display: grid; grid-template-columns: 1.4em 10em 7em 1fr; gap: 2px 8px; margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
+.ed-guide .steps .ready .mark, .ed-guide .steps .ready .state { color: var(--good); }
+.ed-guide .steps .begun .mark { color: var(--accent); }
+.ed-guide .steps .none .mark, .ed-guide .steps .none .state { color: var(--muted); }
+.ed-stage .ladder { margin: 12px 0; }
+@media (max-width: 640px) {
+  .ed-guide .steps li { grid-template-columns: 1.4em 1fr auto; }
+  .ed-guide .steps li > :last-child { grid-column: 2 / -1; }
+}
+
 /* The Facet table: filters on the left, a virtualized table on the right. */
 .ed-ftable-tools { display: flex; gap: 8px; margin: 0 0 8px; }
 .ed-ftable-tools .ed-input { flex: 1; }

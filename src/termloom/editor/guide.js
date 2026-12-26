@@ -10,7 +10,9 @@
 // A module whose aim is "vocabulary" (shared words) stops after step 3. Agreement (approved terms) is no step: people can
 // ask for a review at any moment, so it is a count and never a task.
 //
-// Nothing shows this yet: checks.js works it out for the replay test (scripts/replay_guide.py).
+// checks.js works it out with the checks. The module's page in the editor (guideview.js) and `termloom guide` show it, with the
+// words that are here. scripts/replay_guide.py replays it on old versions of a vocabulary: run it after changing what the
+// guide suggests.
 
 import { NS, iri } from "./turtle.js";
 import { nameIndex, longest, norm } from "./testcards.js";
@@ -22,9 +24,10 @@ const OWL = (n) => NS.owl + n;
 const STATUS = "http://www.w3.org/ns/adms#status", APPROVED = "http://purl.org/adms/status/Completed";
 const CONCEPT_LINK = NS.dcterms + "subject";
 export const AIMS = ["vocabulary", "ontology"];
-export const STEPS = ["purpose", "words", "order", "classes", "try"];
-/** The most tasks to show at once (the guide gives them all, the most useful first), and the fewest terms that make a start. */
-export const MAX_TASKS = 3, FEW_TERMS = 3;
+const STEPS = { purpose: "Purpose", words: "Words", order: "Order", classes: "Classes and rules", try: "Try it" };
+const STATES = { ready: "in place", begun: "begun", none: "not started" };
+/** The most tasks to show at once (the others wait, `now` is false), and the fewest terms that make a start. */
+const MAX_TASKS = 3, FEW_TERMS = 3;
 /** A step is in place at these shares: its last few terms may wait, so they never keep a more useful task away. */
 const MOST = 0.8, HALF = 0.5;
 
@@ -92,7 +95,8 @@ function openRelations(P, terms, classOf) {
 }
 
 /**
- * The guide for every module: {moduleId: {aim, steps: [{key, state, counts}], approved, terms, tasks: [{key, step, items}]}}.
+ * The guide for every module: {moduleId: {aim, steps: [{key, title, state, words, detail}], note, approved, terms,
+ * tasks: [{key, step, now, title, why, items, names}]}}.
  * `P` and `f` are checks.js's Project and Facts, `questions` {moduleId: [{question, status, data}]}. A step's state is
  * "none", "begun" or "ready" (enough to go on). A task's items are IRIs, or pairs of them.
  */
@@ -105,7 +109,11 @@ export function guide(P, f, questions = {}) {
 function moduleGuide(P, f, m, questions, classOf) {
   const g = P.data, terms = f.terms.get(m.id), n = terms.length;
   const classes = f.classes.get(m.id), properties = f.properties.get(m.id);
-  const aim = AIMS.includes(m.aim) ? m.aim : classes.length || P.atLeast(m, "ontology") ? "ontology" : "vocabulary";
+  // Until a module has an aim of its own: questions or classes say that it must become more than shared words.
+  const aim = AIMS.includes(m.aim) ? m.aim : classes.length || questions.length || P.atLeast(m, "ontology") ? "ontology" : "vocabulary";
+  // What it covers: the description in ontology.yaml, or on the module itself, or its guidance.
+  const scheme = iri(P.s.baseIri + m.id);
+  const described = !!(m.description || f.text(scheme, NS.dcterms + "description") || f.text(scheme, NS.cmnsav + "usageNote"));
   const has = (t, p) => g.objects(t, p).length > 0;
   const iris = (xs) => xs.map((x) => (Array.isArray(x) ? x[0].v : x.v));
 
@@ -121,22 +129,28 @@ function moduleGuide(P, f, m, questions, classOf) {
   const answered = questions.filter((q) => q.status === "pass"), open = questions.filter((q) => q.status !== "pass");
   const approved = terms.filter((t) => g.objects(t, STATUS).some((o) => o.v === APPROVED));
 
-  const state = (some, enough) => (enough ? "ready" : some ? "begun" : "none");
-  /** @type {{key: string, state: string, counts: Record<string, number>}[]} */
-  const steps = [
-    { key: "purpose", state: state(m.description, m.description && (aim === "vocabulary" || questions.length)), counts: { questions: questions.length } },
-    { key: "words", state: state(n, n >= FEW_TERMS && n - undefinedTerms.length >= MOST * n), counts: { terms: n, defined: n - undefinedTerms.length } },
-    { key: "order", state: state(n && loose.length < n, n && n - loose.length >= HALF * n), counts: { inTree: inTree.length, related: related.length } },
-  ];
-  if (aim === "ontology") steps.push(
-    { key: "classes", state: state(classes.length, classes.length && properties.length && !classUndefined.length), counts: { classes: classes.length, properties: properties.length } },
-    { key: "try", state: state(answered.length, questions.length && !open.length), counts: { answered: answered.length, questions: questions.length } });
+  /** @type {{key: string, title: string, state: string, words: string, detail: string}[]} */
+  const steps = [];
+  const step = (key, some, enough, detail) => {
+    const state = enough ? "ready" : some ? "begun" : "none";
+    steps.push({ key, title: STEPS[key], state, words: STATES[state], detail });
+  };
+  const asked = questions.length ? many(questions.length, "question") : "no questions yet";
+  step("purpose", described || questions.length, described && (aim === "vocabulary" || questions.length),
+    (described ? "what it covers is written down" : "no description yet") + (aim === "ontology" ? `, ${asked}` : ""));
+  step("words", n, n >= FEW_TERMS && n - undefinedTerms.length >= MOST * n, n ? `${n - undefinedTerms.length} of ${many(n, "term")} defined` : "no terms yet");
+  step("order", loose.length < n, n && n - loose.length >= HALF * n, n ? `${inTree.length} of ${many(n, "term")} in a tree, ${related.length} with related terms` : "no terms yet");
+  if (aim === "ontology") {
+    step("classes", classes.length, classes.length && properties.length && !classUndefined.length,
+      classes.length ? `${many(classes.length, "class", "classes")}, ${many(properties.length, "property", "properties")}` : "no classes yet");
+    step("try", answered.length, questions.length && !open.length, questions.length ? `${answered.length} of ${many(questions.length, "question")} answered` : asked);
+  }
   const ready = (key) => steps.find((s) => s.key === key).state === "ready";
 
   // Every task that has something to do, in the order of the steps. `first`: its step isn't in place without it.
   const tasks = [];
   const task = (key, step, items = [], first = !ready(step)) => tasks.push({ key, step, items, first });
-  if (!m.description) task("describe", "purpose");
+  if (!described) task("describe", "purpose");
   if (aim === "ontology" && !questions.length) task("write-questions", "purpose");
   if (n < FEW_TERMS) task("add-terms", "words");
   if (undefinedTerms.length) task("define-terms", "words", iris(undefinedTerms));
@@ -146,7 +160,7 @@ function moduleGuide(P, f, m, questions, classOf) {
     // Only the questions tell which terms people record facts about: guesses from the tree were mostly wrong.
     if (named.length || (questions.length && !classes.length)) task("choose-classes", "classes", named);
     const kinds = openSubclasses(P, terms, classOf);
-    if (kinds.length) task("is-a", "classes", kinds, true);
+    if (kinds.length) task("is-a", "classes", kinds);
     const pairs = openRelations(P, terms, classOf);
     if (pairs.length) task("relate-classes", "classes", pairs, !properties.length);
     if (classUndefined.length) task("define-classes", "classes", iris(classUndefined));
@@ -155,5 +169,38 @@ function moduleGuide(P, f, m, questions, classOf) {
   }
   if (untranslated.length) task("translate", "words", iris(untranslated), false);
   const order = [...tasks.filter((t) => t.first), ...tasks.filter((t) => !t.first)];
-  return { aim, steps, terms: n, approved: approved.length, tasks: order.map(({ key, step, items }) => ({ key, step, items })) };
+  const about = { module: m.id, classes: classes.length };
+  const note = aim === "vocabulary" && n ? `Shared words need only these three steps. Do you also want to record facts in data? Then write a question in questions/${m.id}.yaml, and the guide goes on with classes.` : "";
+  return { aim, steps, note, terms: n, approved: approved.length, tasks: order.map((t, i) => ({ key: t.key, step: t.step, now: i < MAX_TASKS, items: t.items,
+    names: t.items.slice(0, NAMED).map((x) => nameOf(P, t.key, x)), ...say(P, t, about) })) };
+}
+
+const NAMED = 5; // how many names a task gives in words; the editor links all of them
+const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
+/** An item in words: a term, class or property by its name, a pair as "Return shipment – Shipment", a question as it is. */
+const nameOf = (P, key, x) => (key === "answer-questions" ? x : Array.isArray(x) ? x.map((v) => P.label(iri(v))).join(" – ") : P.label(iri(x)));
+
+/** A task in words: {title, why}. */
+function say(P, { key, items }, { module, classes }) {
+  const n = items.length, terms = many(n, "term"), file = `questions/${module}.yaml`;
+  const [a, b] = Array.isArray(items[0]) ? items[0].map((v) => P.label(iri(v))) : [];
+  const more = n > 1 ? ` Ask the same of the other ${many(n - 1, "pair")}.` : "";
+  const said = {
+    describe: ["Say what this module covers", "One or two sentences that tell which words belong here and which don't. Write them under Covers in the module's guidance, or as its description in ontology.yaml."],
+    "write-questions": ["Write two or three questions that it must answer",
+      `Ask the people who will use it. For instance: "Which carriers deliver on Saturday?" The questions show which classes you need, and later whether the ontology works. They go in ${file}.`],
+    "add-terms": ["Add the first terms", "Start with the words that people use every day, and that they explain to a new colleague."],
+    "define-terms": [`Define ${terms}`, "A definition says what kind of thing it is, and what sets it apart from the others of that kind."],
+    translate: [`Finish ${terms} in every language`, "A name or a definition is missing in one of the vocabulary's languages."],
+    "place-terms": [`Look at ${terms} without a link to another term`, "Is it a kind of another term? Then give it a broader term. Does it have to do with one? Then link the two as related terms. If neither is true, leave it as it is."],
+    "choose-classes": !n ? ["Choose the first classes", "Your questions don't name a term by its name here. Which terms do they mean? Those are the first candidates."]
+      : [classes ? `Look at ${many(n, "more term")} that your questions name` : `Choose the first classes, from ${terms} that your questions name`,
+        `Is it a kind of thing that you record facts about, one by one, such as each shipment with its weight and date? Then make it a class. Is it a value in a list, such as a mode of transport? Then it can stay a term.${classes ? "" : " This is a start: you will need more classes than the questions name."}`],
+    "is-a": [`Is every ${a} a ${b}?`, `The one is the broader term of the other, and both have a class. If the answer is always yes, make ${a} a subclass of ${b}. If it is a part, or a role that someone has for a while, don't.${more}`],
+    "relate-classes": [`What does ${a} have to do with ${b}?`, `They are related terms and both have a class, but nothing says how they belong together. Finish the sentence "${a} … ${b}", and make a relation of the verb.${more}`],
+    "define-classes": [`Define ${many(n, "class", "classes")}`, "Say what one member of the class is, so that two people count the same things."],
+    "property-ends": [`Complete ${many(n, "property", "properties")}`, "Say which things have the property (its domain), and what its value is (its range)."],
+    "answer-questions": [`Get an answer to ${many(n, "question")}`, "What is missing: a class, a relation, or data to try it with? termloom readiness says it for each question."],
+  }[key];
+  return { title: said[0], why: said[1] };
 }

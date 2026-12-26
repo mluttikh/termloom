@@ -180,6 +180,25 @@ def test_module_page_and_editor_show_the_stage_and_what_is_missing(project_dir, 
     assert settings["stages"]["thesaurus"] == "Thesaurus"
 
 
+def test_guide_command(project_dir, capsys):
+    import json
+
+    from termloom.apps.cli import main
+
+    assert main(["-C", str(project_dir), "guide", "fleet"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Fleet\n-----\n") and "1. Purpose" in out and "What to do next" in out
+    assert "terms approved" in out and "5. Try it" not in out  # shared words need three steps
+    questions = project_dir / "questions" / "fleet.yaml"
+    questions.parent.mkdir(exist_ok=True)
+    questions.write_text("- question: Which kinds of vehicle are there?\n", encoding="utf-8")
+    assert main(["-C", str(project_dir), "guide", "fleet", "--format", "json"]) == 0
+    g = json.loads(capsys.readouterr().out)["fleet"]
+    assert g["aim"] == "ontology" and [s["key"] for s in g["steps"]][-1] == "try"
+    assert next(t for t in g["tasks"] if t["key"] == "choose-classes")["names"] == ["Vehicle"]
+    assert main(["-C", str(project_dir), "guide", "nope"]) == 1
+
+
 def test_readiness_command(project_dir, capsys):
     from termloom.apps.cli import main
 

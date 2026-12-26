@@ -49,6 +49,32 @@ termloom does three things with the stage:
 - **Readiness says what the next stage needs.** For each module, termloom lists the checks of its
   own stage and the next one, with what is missing.
 
+## What to do next
+
+```bash
+termloom guide                # every module; or: termloom guide shipping
+```
+
+The guide looks at what is in a module, and names at most three tasks that are most useful now. A module's page in the editor
+starts with the same list. Nobody sets anything for it: it reads the files, and measures five steps:
+
+| Step | The question it asks |
+| --- | --- |
+| **1. Purpose** | Who is this for, and which questions must it answer? |
+| **2. Words** | What do people call these things, and what do they mean? |
+| **3. Order** | Which is a kind of which, and what has to do with what? |
+| **4. Classes and rules** | Which of these words do you want to record facts about? |
+| **5. Try it** | Can it answer the questions, with real or example data? |
+
+A module with only shared words needs the first three. The other two appear when it has a question or a class. The steps are a good
+order of work and not a rule: nothing is locked, and new words often come up while you make classes.
+
+Going from words to classes is the hardest part, so the guide helps most there. It starts with the terms that your questions
+name, and asks of each: is it a kind of thing that you record facts about, such as each shipment with its weight and date, or a
+value in a list, such as a mode of transport? For two classes whose terms are broader and narrower it asks "Is every return
+shipment a shipment?" The questions give you a start and not the whole list: in a test on ontologies of others, they named
+about four in ten of the classes that people made in the end.
+
 ## Readiness
 
 ```bash

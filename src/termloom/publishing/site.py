@@ -280,7 +280,7 @@ class SiteBuilder(SiteViews):
         if self.cfg.github.enabled and not self.preview:
             from .editor_site import write_editor
 
-            write_editor(self.cfg, self.out / "edit", c.ready, version=code_version(), articles=self.articles)
+            write_editor(self.cfg, self.out / "edit", c.ready, version=code_version(), articles=self.articles, questions=c.questions)
         # An identifier leads to the website, never to a preview of it.
         addresses = [] if self.preview else write_addresses(self, c.items, (record or {}).get("addresses", []))
         if self.cache and not self.preview:

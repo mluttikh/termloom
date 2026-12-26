@@ -10,7 +10,7 @@ from test_digest import DEMO, conforms
 from termloom.files.config import load_config
 from termloom.files.project import load_project
 from termloom.model import engine
-from termloom.model.pipeline import readiness
+from termloom.model.pipeline import readiness, run_questions
 from termloom.model.project_data import (
     SETTINGS_FORMAT,
     SETTINGS_SCHEMA,
@@ -47,9 +47,11 @@ def test_every_part_gets_the_same_settings():
 
 
 def test_the_published_settings_and_files_are_what_the_schemas_say(demo, tmp_path):
-    write_editor(demo, tmp_path / "edit", readiness(load_project(demo)), version="abc")
+    project = load_project(demo)
+    write_editor(demo, tmp_path / "edit", readiness(project), version="abc", questions=run_questions(project))
     mine = json.loads((tmp_path / "edit/settings.json").read_text(encoding="utf-8"))
     assert conforms(mine, SETTINGS, SETTINGS) == [] and all(m["readiness"]["checks"] for m in mine["modules"])
+    assert any(q["question"] and q["status"] == "pass" for m in mine["modules"] for q in m["questions"])  # for the guide
     assert mine["projectValues"] is mine["configText"] is mine["ai"] is None  # the file is public
     files = json.loads((tmp_path / "edit/snapshot.json").read_text(encoding="utf-8"))
     assert conforms(files, SNAPSHOT, SNAPSHOT) == [] and files["data"] and "texts" not in files["articles"]

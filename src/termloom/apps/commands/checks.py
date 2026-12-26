@@ -166,6 +166,55 @@ def cmd_tidy(args) -> int:
     return 0
 
 
+def options_guide(sub) -> None:
+    s = sub.add_parser("guide", help="what is in each module, in five steps from purpose to data, and what to do next")
+    s.add_argument("module", nargs="?", help="only this module (its id)")
+    s.add_argument("--all", action="store_true", help="every task, not only the first three")
+    s.add_argument("--format", default="text", choices=["text", "json"], help="text for people, json for tools")
+    s.set_defaults(func=cmd_guide)
+
+
+def cmd_guide(args) -> int:
+    import json
+    import textwrap
+
+    from ...files.project import load_project
+    from ...model.pipeline import guide
+
+    cfg = config_of(args)
+    if args.module and args.module not in {m.id for m in cfg.modules}:
+        print(f"Error: there is no module '{args.module}'.", file=sys.stderr)
+        return 1
+    found = {k: g for k, g in guide(load_project(cfg)).items() if not args.module or k == args.module}
+    if args.format == "json":
+        print(json.dumps(found, indent=2, ensure_ascii=False))
+        return 0
+    titles = {m.id: m.title for m in cfg.modules}
+    marks = {"ready": "✓", "begun": "◐", "none": "○"}
+    for mid, g in found.items():
+        print(titles[mid])
+        print("-" * len(titles[mid]))
+        for i, s in enumerate(g["steps"], 1):
+            print(f"  {marks[s['state']]} {i}. {s['title']:18} {s['words']:12} {s['detail']}")
+        if g["terms"]:
+            print(f"  {g['approved']} of {g['terms']} terms approved")
+        tasks = g["tasks"] if args.all else [t for t in g["tasks"] if t["now"]]
+        print("\n  What to do next" if tasks else "\n  Nothing to suggest now.")
+        for i, t in enumerate(tasks, 1):
+            print(f"  {i}. {t['title']}")
+            print(textwrap.fill(t["why"], 100, initial_indent="     ", subsequent_indent="     "))
+            for name in t["names"]:
+                print(f"       {name}")
+            if len(t["items"]) > len(t["names"]):
+                print(f"       and {len(t['items']) - len(t['names'])} more")
+        if len(g["tasks"]) > len(tasks):
+            print(f"  {len(g['tasks']) - len(tasks)} more with --all.")
+        if g["note"]:
+            print("\n" + textwrap.fill(g["note"], 100, initial_indent="  ", subsequent_indent="  "))
+        print()
+    return 0
+
+
 def options_readiness(sub) -> None:
     s = sub.add_parser("readiness", help="what each module still needs for its next stage (vocabulary, taxonomy, ..., "
                        "ontology), and its competency questions")

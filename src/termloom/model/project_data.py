@@ -45,7 +45,8 @@ def project_settings(config: Config) -> dict:
                                                              "duration", "link")],
         "statuses": {name: str(iri) for name, iri in STATUSES.items()},
         "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "steward": m.steward,
-                     "layout": m.layout, "letters": m.letters, "stage": m.stage, "stageLabel": m.stage_label} for m in config.modules],
+                     "layout": m.layout, "letters": m.letters, "stage": m.stage, "stageLabel": m.stage_label,
+                     "description": m.description} for m in config.modules],
         "stages": STAGES,
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         "readinessAI": config.ai_readiness.to_dict(),
@@ -54,17 +55,22 @@ def project_settings(config: Config) -> dict:
     }
 
 
-def editor_settings(config: Config, mode: str, readiness: dict | None = None) -> dict:
+def editor_settings(config: Config, mode: str, readiness: dict | None = None, questions: dict | None = None) -> dict:
     """What the editor gets (settings.json): the project's settings, and what only its screens need. `mode`: "local"
     (termloom edit) or "github" (on the website, where this file is public). `readiness`: per module, what it still
-    needs for its next stage (pipeline.readiness), shown on the module's page in the editor."""
+    needs for its next stage (pipeline.readiness), shown on the module's page in the editor; `questions`: the results of its
+    questions (pipeline.run_questions), which the editor on the website can't run itself, for the guide."""
     from ..files.config import STAGE_HELP, public_url
+    from .pipeline import for_checks
 
     gh = config.github
     out = project_settings(config)
+    asked = for_checks(questions or {})
     for m in out["modules"]:
         if readiness and m["id"] in readiness:
             m["readiness"] = readiness[m["id"]].to_dict()
+        if questions is not None:
+            m["questions"] = asked.get(m["id"], [])
     return {
         **out,
         "mode": mode,

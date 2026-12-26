@@ -111,6 +111,13 @@ def readiness(project: LoadedProject, questions: dict | None = None) -> dict[str
     return out
 
 
+def guide(project: LoadedProject) -> dict:
+    """What is in each module, in five steps, and what to do next, in words (editor/guide.js)."""
+    from .engine import analyze
+
+    return analyze(project)["guide"]
+
+
 def ai_readiness(project: LoadedProject) -> dict:
     """Readiness for data and AI: the engine's checklist per term, class and property, per module and for
     the project (aiready.js), with the rubric in ontology.yaml (readiness.ai)."""
@@ -193,6 +200,11 @@ class Result:
         return {"question": self.question, "status": self.status, "detail": self.detail,
                 **({"phrasings": self.phrasings} if self.phrasings else {}),
                 **({"onboarding": True} if self.onboarding else {})}
+
+
+def for_checks(results: dict[str, list[Result]]) -> dict[str, list[dict]]:
+    """The questions' results as the checks engine takes them (readiness and the guide in editor/checks.js)."""
+    return {m: [{"question": r.question, "status": r.status, "data": bool(r.data)} for r in rs] for m, rs in results.items()}
 
 
 def run_questions(project: LoadedProject) -> dict[str, list[Result]]:

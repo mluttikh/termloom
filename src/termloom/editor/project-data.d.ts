@@ -18,6 +18,17 @@ export interface Module {
   stage: string;
   /** The stage's name. */
   stageLabel: string;
+  /** What it covers, or empty. */
+  description: string;
+  /** Its competency questions, for the guide. Only on the website, where the build runs them. */
+  questions?: {
+    /** The question. */
+    question: string;
+    /** pass: it has an answer. fail, error or open: not yet. */
+    status: string;
+    /** Whether it has example data. */
+    data: boolean;
+  }[];
   readiness?: Readiness;
 }
 
