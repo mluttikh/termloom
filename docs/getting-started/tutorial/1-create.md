@@ -17,12 +17,6 @@ uv tool install termloom
 This tutorial needs termloom 0.18 or newer; `uv tool upgrade termloom` gets you there from an older one. There are
 [other ways to install termloom](../install.md).
 
-<!-- until 0.18.0 -->
-!!! note "0.18 isn't released yet"
-
-    Until it is, install the newest version from GitHub:
-    `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
-
 ## Create the project
 
 <!-- test -->

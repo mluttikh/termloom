@@ -5,6 +5,19 @@ when they do.
 
 ## Unreleased
 
+## 0.18.0 (2026-12-26)
+
+termloom now says what to do next. It looks at what is in a module, and names at most three tasks that help most: define these terms,
+write a question that the ontology must answer, make a class of this term. That goes in five steps, from the purpose of a module to an
+ontology that answers your questions. Nothing is locked, and shared words need only the first three.
+
+The stages of a module are gone. A module has an aim instead: shared words, or an ontology.
+
+Upgrading from 0.17: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your vocabulary files stay as they are. In `ontology.yaml` you can
+delete the lines with `stage:`, which do nothing any more. If you used `termloom readiness` without `--ai`, use `termloom guide`. Do
+you use varda too? Then get [varda 0.9](https://github.com/mluttikh/varda/releases) along with it.
+
 ### Added
 
 - **What to do next.** A module's page in the editor starts with at most three tasks, chosen from what is in the module, and
@@ -43,7 +56,7 @@ when they do.
   `add-class` and `add-property`.
 - **A warning about a rule that stops OWL reasoners** (`property-steps`): it counts the values of a property that has a chain or is
   transitive, or of its inverse.
-- `termloom import-csv` says so when most of a long list has no definitions, and points to that other way.
+- `termloom import-csv` says so when most of a long list has no definitions, and points to `termloom external add`.
 
 ### Fixed
 
@@ -56,7 +69,7 @@ when they do.
 - Texts with a name in them say *an Award notice* where they said *a Award notice*.
 - **`termloom import-csv` left columns out without a word**: `scope_note@nl` and `experts`, which the documentation promised. It
   reads them now, and also usage rules and examples in another language. It names every column that it doesn't know.
-- **A test about a property whose name starts with *is***, such as *Every lot is part of exactly 1 shipment*, couldn't be checked.
+- **A test about a property whose name starts with "is"**, such as *Every lot is part of exactly 1 shipment*, couldn't be checked.
 - ***Which kinds of … are there?* lost its answer** when a class with that name was made. A class without narrower classes now
   gives its members, or the narrower terms of its term.
 - `termloom reason` says why the reasoner stopped, where it showed only warnings of Java.
