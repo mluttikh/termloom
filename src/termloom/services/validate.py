@@ -240,15 +240,19 @@ def _view_checks(project: LoadedProject, issues: list) -> None:
 # -- the files' layout ------------------------------------------------------------
 def _layout_checks(project: LoadedProject, issues: list, rel) -> None:
     from ..files.config import LAYOUTS
-    from ..files.layout import GITHUB_FOLDER_LIMIT, crowded_folders, planned_moves
+    from ..files.layout import GITHUB_FOLDER_LIMIT, crowded_folders, letters_for, planned_moves, term_files
 
     cfg = project.config
     for folder, n in crowded_folders(cfg):
         module = next((m for m in cfg.modules if (cfg.root / m.path) in (folder, *folder.parents)), None)
         # Classes, properties and individuals (_ontology/, _individuals/) have no layout of their own.
         terms = not any(p.startswith("_") for p in folder.relative_to(cfg.root).parts)
-        hint = (f"Run 'termloom layout {module.id} by-letter' to put the terms in sub-folders by first letter."
-                if module and module.layout == "flat" and terms else "Split the module into smaller modules.")
+        flat = module and module.layout == "flat"
+        # By letter already: only when more letters help.
+        helps = terms and module and (flat or letters_for(module, term_files(cfg, module, project.files).values()) > module.letters)
+        hint = (f"Run 'termloom layout {module.id} by-letter' to put the terms in sub-folders by "
+                f"{'first letter' if flat else 'more letters'}."
+                if module and helps else "Split the module into smaller modules.")
         issues.append(Issue(ERROR if n > GITHUB_FOLDER_LIMIT else WARNING, "crowded-folder",
                             f"This folder holds {n} files; GitHub shows at most {GITHUB_FOLDER_LIMIT} files per folder, "
                             f"and the website's editor can't list more. {hint}", "", rel(folder)))

@@ -162,6 +162,9 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("modules[].description", '""', "A sentence about the module, shown on its page."),
     ("modules[].layout", "flat", "`flat`: `<path>/<id>.ttl`. `by-letter`: `<path>/<first letter>/<id>.ttl`, for "
      "modules with more than about 800 terms. Change it with `termloom layout`."),
+    ("modules[].letters", "1", "With `layout: by-letter`: how many characters of the id get a folder, each inside the "
+     "one before. With 2, `30213100` is in `<path>/3/0/`. `termloom layout` chooses it, so that no folder gets too "
+     "many files."),
 ]
 
 
@@ -170,6 +173,7 @@ class ConfigError(Exception):
 
 
 LAYOUTS = ("flat", "by-letter")
+MAX_LETTERS = 6  # sub-folders inside each other, with layout: by-letter
 
 # Names starting with this, directly in a module folder, are module-level files and folders:
 # _scheme.ttl, _ontology.ttl, _ontology/<Id>.ttl and _individuals/<id>.ttl. They never hold terms, so
@@ -204,14 +208,15 @@ class Module:
     stage: str = "vocabulary"
     description: str = ""
     layout: str = "flat"  # "flat": <path>/<id>.ttl; "by-letter": <path>/<first letter>/<id>.ttl
+    letters: int = 1  # by-letter: how many characters of the id get a folder, each inside the one before
 
     def term_file(self, cid: str) -> str:
         """Where a term's file belongs, relative to the project root."""
         base = self.path.strip("/")
         if self.layout == "by-letter":
-            first = cid[:1].lower()
-            folder = first if first.isascii() and first.isalnum() else "_"
-            return f"{base}/{folder}/{cid}.ttl"
+            # A folder per character, not one named "con" or "aux": Windows has no folders with such names.
+            folders = [c if c.isascii() and c.isalnum() else "_" for c in cid[:self.letters].lower()]
+            return "/".join([base, *(folders or ["_"]), f"{cid}.ttl"])
         return f"{base}/{cid}.ttl"
 
     @property
@@ -563,6 +568,9 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         layout = str(m.get("layout", "flat"))
         if layout not in LAYOUTS:
             raise ConfigError(f"module '{m['id']}': unknown layout '{layout}' (use one of {', '.join(LAYOUTS)})")
+        letters = m.get("letters", 1)
+        if type(letters) is not int or not 1 <= letters <= MAX_LETTERS:
+            raise ConfigError(f"module '{m['id']}': letters must be a whole number from 1 to {MAX_LETTERS}")
         modules.append(
             Module(
                 id=str(m["id"]),
@@ -572,6 +580,7 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
                 stage=stage,
                 description=str(m.get("description", "")),
                 layout=layout,
+                letters=letters,
             )
         )
 

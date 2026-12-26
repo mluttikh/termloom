@@ -140,6 +140,7 @@
         "path": {"type": "string", "description": "Its folder."},
         "steward": {"type": "string", "description": "Who approves its major changes: a user or team on GitHub."},
         "layout": {"type": "string", "description": "How its files are ordered: flat, or by the first letter."},
+        "letters": {"type": "integer", "description": "By letter: how many characters of the id get a folder, each inside the one before."},
         "stage": {"type": "string", "description": "Its stage, a key of `stages`."},
         "stageLabel": {"type": "string", "description": "The stage's name."},
         "readiness": {"$ref": "#/$defs/readiness"}

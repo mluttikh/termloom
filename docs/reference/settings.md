@@ -99,6 +99,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `modules[].stage` | `vocabulary` | Maturity stage: `vocabulary`, `metadata`, `taxonomy`, `thesaurus`, `ontology` or `knowledge-graph`. |
 | `modules[].description` | `""` | A sentence about the module, shown on its page. |
 | `modules[].layout` | `flat` | `flat`: `&lt;path&gt;/&lt;id&gt;.ttl`. `by-letter`: `&lt;path&gt;/&lt;first letter&gt;/&lt;id&gt;.ttl`, for modules with more than about 800 terms. Change it with `termloom layout`. |
+| `modules[].letters` | `1` | With `layout: by-letter`: how many characters of the id get a folder, each inside the one before. With 2, `30213100` is in `&lt;path&gt;/3/0/`. `termloom layout` chooses it, so that no folder gets too many files. |
 
 ## Review
 

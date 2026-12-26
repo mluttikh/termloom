@@ -5,6 +5,17 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **`termloom layout <module> by-letter` takes as many letters as it needs.** Codes, and other identifiers that begin
+  alike, all went into one folder, far above GitHub's limit of 1,000 files. Now `30213100` goes to `3/0/30213100.ttl`
+  when one letter isn't enough. The setting is `letters` on the module, and `--letters` chooses the number yourself. A module
+  that is already by letter stays as it is until you run the command again.
+
+### Changed
+
+- **`termloom layout` is much faster in a Git repository**: seconds for 10,000 terms, where it took minutes.
+
 ## 0.17.0 (2026-12-26)
 
 The words of an ontology are now explained where you meet them: in the editor, on your website, in the terminal, and to

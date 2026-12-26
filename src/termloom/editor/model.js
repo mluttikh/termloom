@@ -502,8 +502,8 @@ export class Vocabulary {
     const m = this.s.modules.find((x) => x.id === moduleId);
     if (m.layout === "by-letter") {
       // the same rule as Module.term_file in Python
-      const first = id.slice(0, 1).toLowerCase();
-      return `${m.path}/${/^[a-z0-9]$/.test(first) ? first : "_"}/${id}.ttl`;
+      const folders = [...id.slice(0, m.letters ?? 1).toLowerCase()].map((c) => (/^[a-z0-9]$/.test(c) ? c : "_"));
+      return `${m.path}/${folders.join("/") || "_"}/${id}.ttl`;
     }
     return `${m.path}/${id}.ttl`;
   }

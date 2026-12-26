@@ -28,6 +28,10 @@ test("new terms go where the module's layout puts them (same rule as Python)", (
   assert.equal(V.pathFor("fleet", "9-tonner"), "vocab/fleet/9/9-tonner.ttl");
   assert.equal(V.pathFor("fleet", "_draft"), "vocab/fleet/_/_draft.ttl");
   assert.equal(V.pathFor("flat", "crate"), "vocab/flat/crate.ttl");
+  s.modules[0].letters = 3;
+  assert.equal(V.pathFor("fleet", "30213100"), "vocab/fleet/3/0/2/30213100.ttl");
+  assert.equal(V.pathFor("fleet", "E-bike"), "vocab/fleet/e/_/b/E-bike.ttl");
+  assert.equal(V.pathFor("fleet", "ax"), "vocab/fleet/a/x/ax.ttl");
 });
 
 test("terms in a hand-written file with several terms are found, and new terms can't take its place", () => {

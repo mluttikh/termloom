@@ -14,9 +14,14 @@ termloom layout beans by-letter
 termloom validate
 ```
 
-`vocab/beans/green-bean.ttl` moves to `vocab/beans/g/green-bean.ttl`, with `git mv`, so each file's
+termloom takes as many letters as it needs to keep each folder below 800 files. That matters for terms whose
+identifiers begin alike, such as codes: with two letters, `30213100` goes to `vocab/codes/3/0/30213100.ttl`.
+Choose the number yourself with `--letters 2`. Has the module grown since, and does `termloom validate` warn
+again? Then run the same command again.
+
+`vocab/beans/green-bean.ttl` moves to `vocab/beans/g/green-bean.ttl`, as `git mv` does it, so each file's
 history is kept. Identifiers and IRIs don't change, and the website looks the same. The setting is
-stored as `layout: by-letter` on the module in `ontology.yaml`, and `add`, `import-csv`, the editor and
+stored as `layout: by-letter` on the module in `ontology.yaml`, with `letters: 2` when it is more than one, and `add`, `import-csv`, the editor and
 `split` follow it. `termloom layout beans flat` moves them back. Files that hold several terms are
 left where they are; [`termloom tidy`](tidy.md) gives their terms files of their own.
 
@@ -28,6 +33,11 @@ Measured on a module of 5,000 terms: the tree draws only the rows in view, the m
 map open at once, and the checks run in the background (a few seconds, the first time) without
 holding up the page. The **table view** shows 200 rows at a time and the **board** 50 cards per
 column, each with *Show more*; to work on a part of a big module, use *Find and filter* instead.
+
+## A list of codes that isn't yours
+
+Thousands of codes that others maintain, such as the product codes of the European Union, are better read than copied:
+see [A code list of others](external.md#a-code-list-of-others).
 
 ## Splitting a module
 

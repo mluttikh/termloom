@@ -7,7 +7,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 
 - `vocab/<module>/_scheme.ttl`: the module (a `skos:ConceptScheme`).
 - `vocab/<module>/<id>.ttl`: **one term per file**. The file name is the term's id. A module with
-  `layout: by-letter` in `ontology.yaml` keeps its terms in `vocab/<module>/<first letter>/<id>.ttl`;
+  `layout: by-letter` in `ontology.yaml` keeps its terms in `vocab/<module>/<first letter>/<id>.ttl`, and with
+  `letters: 2` in a folder per letter, `<first>/<second>/<id>.ttl`;
   `termloom add` puts new terms in the right place, and `termloom validate` warns about misplaced files.
   Names starting with `_` directly in a module folder are module-level (`_scheme.ttl`, `_ontology.ttl`,
   `_ontology/`), so ids never start with `_` and never contain `/`.

@@ -590,13 +590,14 @@ termloom split [--module MODULE] [--allow-delete] [--dry-run] file
 Change how a module's term files are arranged in folders.
 
 ```
-termloom layout [--dry-run] module {flat,by-letter}
+termloom layout [--letters LETTERS] [--dry-run] module {flat,by-letter}
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `module` | The module's id. |
 | `layout` | Flat: &lt;module&gt;/&lt;id&gt;.ttl; by-letter: &lt;module&gt;/&lt;letter&gt;/&lt;id&gt;.ttl. |
+| `--letters` `LETTERS` | By-letter: how many letters get a folder, each inside the one before (default: as many as needed to keep each folder below GitHub's limit) |
 | `--dry-run` | Only show what would move. |
 
 ## tidy
