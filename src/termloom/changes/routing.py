@@ -2,7 +2,7 @@
 
 Every change is classified automatically. What happens to a term, class, property, individual, group or rule is judged by
 editor/changes.js (diff.py asks it), which says what is **minor** and what is **major**. Here are the other files: competency
-questions and test cards, answers to the guide, saved views, review campaigns and articles are minor; a module's stage (promotion), SHACL rules,
+questions and test cards, answers to the guide, saved views, review campaigns and articles are minor; a module's aim, SHACL rules,
 settings, and files termloom doesn't know are major. A major change needs the approval of the steward of each module it
 touches (`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
 
@@ -86,7 +86,7 @@ def _at(name: str) -> str:
 
 
 def _settings(text: str) -> tuple[dict[str, dict], dict]:
-    """ontology.yaml's text: each module's stage and steward, and all the rest."""
+    """ontology.yaml's text: each module's aim and steward, and all the rest."""
     try:
         data = yaml.safe_load(text) or {}
     except yaml.YAMLError:
@@ -94,7 +94,7 @@ def _settings(text: str) -> tuple[dict[str, dict], dict]:
     if not isinstance(data, dict):
         return {}, {"unreadable": text}
     modules = [dict(m) for m in data.get("modules") or [] if isinstance(m, dict)]
-    own = {str(m.get("id")): {k: str(m.pop(k, "") or "") for k in ("stage", "steward")} for m in modules}
+    own = {str(m.get("id")): {k: str(m.pop(k, "") or "") for k in ("aim", "steward")} for m in modules}
     return own, {**data, "modules": modules}
 
 
@@ -102,8 +102,8 @@ def _settings_reasons(before: str, after: str) -> list[Reason]:
     (was, rest_was), (now, rest) = _settings(before), _settings(after)
     out = []
     for m in sorted(set(was) & set(now)):
-        if was[m]["stage"] != now[m]["stage"]:
-            out.append(Reason(MAJOR, f"moves the module {m} to the stage {now[m]['stage'] or 'none'}", m))
+        if was[m]["aim"] != now[m]["aim"]:
+            out.append(Reason(MAJOR, f"changes the aim of the module {m} from {was[m]['aim'] or 'not set'} to {now[m]['aim'] or 'not set'}", m))
         if was[m]["steward"] != now[m]["steward"]:
             out.append(Reason(MAJOR, f"changes the steward of the module {m} from {was[m]['steward'] or 'nobody'} to "
                               f"{now[m]['steward'] or 'nobody'}"))

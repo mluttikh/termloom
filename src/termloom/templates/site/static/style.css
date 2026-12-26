@@ -237,19 +237,13 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 ul.plain { list-style: none; padding: 0; }
 ul.plain li { margin: 4px 0; }
 
-/* the home page's module cards: the stage as a slim bar, and a filter when there are many */
-.stage-bar { display: flex; gap: 3px; margin: 10px 0 0; padding: 0; list-style: none; }
-.stage-bar li { flex: 1; height: 6px; border-radius: var(--radius-sm); background: var(--line); }
-.stage-bar li.done { background: var(--accent-soft); }
-.stage-bar li.current { background: var(--accent); }
+/* the home page's module cards: the guide's steps as a slim bar, and a filter when there are many */
+.step-bar { display: flex; gap: 3px; margin: 10px 0 0; padding: 0; list-style: none; }
+.step-bar li { flex: 1; height: 6px; border-radius: var(--radius-sm); background: var(--line); }
+.step-bar li.begun { background: linear-gradient(90deg, var(--accent) 50%, var(--line) 50%); }
+.step-bar li.ready { background: var(--accent); }
 .module-filter { width: min(360px, 100%); padding: 8px 12px; margin: 0 0 14px; }
 .cards .card[hidden] { display: none; }
-/* maturity ladder */
-.ladder { display: flex; gap: 4px; list-style: none; padding: 0; margin: 10px 0 0; flex-wrap: wrap; }
-.ladder li { font-size: var(--text-sm); padding: 3px 8px; border-radius: var(--radius-pill); border: 1px solid var(--line); color: var(--muted); }
-.ladder li.done { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.ladder li.current { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
-
 /* chips (look: Components) */
 .chip { margin: 2px 4px 2px 0; }
 /* Text AI drafted and a person accepted (provenance.py): marked until a person edits it. */
@@ -482,13 +476,20 @@ ul.changes p { margin: 6px 0 0; }
 .pv-ask { margin: 1em 0 1.5em; }
 .changes .rv-buttons { margin-top: 0.6em; }
 
-/* readiness for the next stage, competency questions */
+/* the guide's steps and tasks, readiness for data and AI, competency questions */
 .readiness { margin: 14px 0 6px; padding: 10px 16px; }
 .readiness summary { cursor: pointer; }
 .readiness h2 { font-size: var(--text-base); margin: 12px 0 4px; }
 .answers { padding-left: 1.2em; }
 .answers li { margin: 6px 0; }
 .answers .chip { padding: 0 8px; margin: 0 4px 0 0; font-size: var(--text-sm); }
+.guide-steps { list-style: none; margin: 8px 0 12px; padding: 0; }
+.guide-steps li { display: grid; grid-template-columns: 1.4em 10em 7em 1fr; gap: 2px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.guide-steps .ready .mark, .guide-steps .ready .state { color: var(--good); }
+.guide-steps .begun .mark { color: var(--accent); }
+.guide-steps .none .mark, .guide-steps .none .state { color: var(--muted); }
+.guide-tasks li { margin: 0 0 12px; }
+@media (max-width: 640px) { .guide-steps li { grid-template-columns: 1.4em 1fr auto; } .guide-steps li > :last-child { grid-column: 2 / -1; } }
 .checks { list-style: none; padding: 0; margin: 4px 0; }
 .checks li { margin: 3px 0; padding-left: 1.4em; text-indent: -1.4em; }
 .checks .mark { display: inline-block; width: 1.4em; text-indent: 0; font-weight: 700; }
@@ -585,7 +586,7 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .progress-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
 .progress-table th, .progress-table td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
 .progress-table th { font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
-.progress-table .stage-bar { margin: 0 0 6px; max-width: 180px; }
+.progress-table .step-bar { margin: 0 0 6px; max-width: 180px; }
 @media (max-width: 860px) { .progress-table { display: block; overflow-x: auto; } }
 
 /* A term's page in three parts (editor/page.js pageHtml): the card, how to use it, reference. */

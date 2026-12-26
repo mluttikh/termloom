@@ -18,7 +18,7 @@ import { breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./pa
 import { essentials, ESSENTIALS_HIDES, remember, setView, slowWay, whatsHidden } from "./prefs.js";
 import { answerChange, answersNote, requestNamed } from "./requestsview.js";
 import { nothingToSave, refreshChanges, saveButtons, savedAt, savedNote, saveStatus, saveThen } from "./saving.js";
-import { atStage, B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, moduleTitle, O, pendingAction, S,
+import { B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, moduleTitle, O, pendingAction, S,
   setAnswers, setState, V } from "./state.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
 import { exampleList, extraTexts, keptSection, matchingNotes, notesSection, otherNotes, picker, sourceList, SOURCES,
@@ -165,14 +165,7 @@ export function renderForm() {
   $("#ed-sb-save").textContent = status.textContent;
 
   const view = form.isNew ? null : h("a", { href: termUrl(editor.id), target: "_blank", rel: "noopener", class: "small" }, "View on the website");
-  // What the module's stage offers, plus whatever the term already has.
-  const show = {
-    broader: atStage(form.module, "taxonomy") || form.broader.length > 0,
-    related: atStage(form.module, "thesaurus") || form.related.length > 0,
-    links: atStage(form.module, "thesaurus") || form.links.length > 0,
-    searchNames: (l) => atStage(form.module, "thesaurus") || (form.searchNames[l] || []).length > 0,
-    ontology: hasOntology(form.module) || O.classesOfTerm(form.iri).length > 0,
-  };
+  const showOntology = hasOntology(form.module) || O.classesOfTerm(form.iri).length > 0;
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); save(); } },
     form.isNew ? null : breadcrumbs(form.iri, (v) => (V.terms.get(v)?.broader || []).filter((b) => V.terms.has(b)), (v) => V.label(v),
       (v) => `#term=${encodeURIComponent(V.terms.get(v).id)}`),
@@ -193,7 +186,7 @@ export function renderForm() {
         sourceList(form, ro), "sources"),
       field([TITLES.otherName, need("synonyms")], "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),
-      show.searchNames(lang) && !(ro && !(form.searchNames[lang] || []).length) ? field([TITLES.searchName, need("searchNames")], "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
+      !(ro && !(form.searchNames[lang] || []).length) ? field([TITLES.searchName, need("searchNames")], "Misspellings, old spellings and words people search with that aren't right as a name, such as \"palet\". Searches find the term by them; pages don't show them.",
         chips(form, lang, ro, "searchNames", "Search-only names"), "searchNames") : null),
     h("section", { class: "ed-section" }, h("h2", {}, "How to use"),
       field([TITLES.scopeNote, need("scopeNotes")], rules.scopeNotes.single ? "What it covers and what it doesn't, and which term to use for the rest."
@@ -212,27 +205,27 @@ export function renderForm() {
         h("p", { class: "ed-hint" }, "What systems and data store for this term, such as ROAD for Road transport. Each code belongs to a code system, and means one term in it."),
         codeRows),
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: addCode }, "+ Add code")),
-    S.modules.length > 1 || show.broader || show.related ? h("section", { class: "ed-section" }, h("h2", {}, show.broader || show.related ? "Connections" : "Module"),
+    h("section", { class: "ed-section" }, h("h2", {}, "Connections"),
       S.modules.length > 1 ? field(TITLES.module, form.isNew ? "" : "Moving a term keeps its identifier; its narrower terms stay where they are.",
         h("select", { disabled: ro, name: "module", onchange: (e) => { form.module = e.target.value; markDirty(); } },
           S.modules.map((m) => h("option", { value: m.id, selected: m.id === form.module }, m.title))), "module") : null,
-      show.broader ? field([rules.broader.max === 1 ? "Broader term" : "Broader terms", need("broader")], rules.broader.max === 1
+      field([rules.broader.max === 1 ? "Broader term" : "Broader terms", need("broader")], rules.broader.max === 1
         ? "The more general term this one is a kind or part of: one, as this vocabulary is a strict tree. Leave empty for a top term."
-        : "The more general term this one is a kind or part of. Leave empty for a top term.", picker(form, "broader", { ro, max: rules.broader.max }), "broader") : null,
-      show.broader && !ro ? aiBox(form, "broader") : null,
-      show.broader && !form.isNew ? narrowerList(form) : null,
-      show.related ? field([TITLES.related, need("related")], "Terms in other branches that are closely connected.", picker(form, "related", { ro, max: rules.related.max }), "related") : null) : null,
+        : "The more general term this one is a kind or part of. Leave empty for a top term.", picker(form, "broader", { ro, max: rules.broader.max }), "broader"),
+      !ro ? aiBox(form, "broader") : null,
+      !form.isNew ? narrowerList(form) : null,
+      field([TITLES.related, need("related")], "Terms in other branches that are closely connected.", picker(form, "related", { ro, max: rules.related.max }), "related")),
     V.groups.size || form.groups.length ? h("section", { class: "ed-section" }, h("h2", {}, "Groups"),
       field(TITLES.group, "Groups of terms this one is in, such as the load carriers a system offers. Saving changes the groups too.",
         picker(form, "groups", { ro, source: SOURCES.group }), "groups")) : null,
-    form.isNew || !show.ontology ? null : ontologySection(form, ro),
+    form.isNew || !showOntology ? null : ontologySection(form, ro),
     usedBySection(form),
     others.length ? h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
       ro ? null : aiBox(form, "translations"),
       others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, l ? langName(l) : "Without a language"),
         h("div", { class: "ed-grid2" }, field(TITLES.name, "", text("labels", l)), field(TITLES.otherName, "", chips(form, l, ro))),
         extras("labels", l),
-        show.searchNames(l) && !(ro && !(form.searchNames[l] || []).length) ? field(TITLES.searchName, "", chips(form, l, ro, "searchNames", "Search-only names")) : null,
+        !(ro && !(form.searchNames[l] || []).length) ? field(TITLES.searchName, "", chips(form, l, ro, "searchNames", "Search-only names")) : null,
         field(TITLES.definition, "", text("definitions", l, { long: true, rows: 2 })),
         extras("definitions", l),
         ro && !(form.scopeNotes[l] || "").trim() ? null : field(TITLES.scopeNote, "", text("scopeNotes", l, { long: true, rows: 2 })),
@@ -240,9 +233,9 @@ export function renderForm() {
         ro && !(form.usage[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, TITLES.usageRule), usageRules(form, l, ro)),
         ro && !(form.examples[l] || []).length ? null : h("div", { class: "ed-field" }, h("span", {}, TITLES.example), exampleList(form, l, ro)),
         ...otherNotes(form, l, ro)))) : null,
-    show.links ? h("section", { class: "ed-section" }, h("h2", {}, "Links to other vocabularies"),
+    h("section", { class: "ed-section" }, h("h2", {}, "Links to other vocabularies"),
       field(TITLES.link, "Web pages or terms in other vocabularies about the same thing.", linkRows, "links"),
-      ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.links.push({ kind: Object.keys(LINK_KINDS)[0], url: "" }); drawLinks(); markDirty(); } }, "+ Add link")) : null,
+      ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.links.push({ kind: Object.keys(LINK_KINDS)[0], url: "" }); drawLinks(); markDirty(); } }, "+ Add link")),
     h("section", { class: "ed-section" }, h("h2", {}, "Status"),
       field(TITLES.status, "", h("select", { disabled: ro, name: "status", onchange: (e) => { form.status = e.target.value; replaced.hidden = form.status !== "deprecated"; hint.textContent = statusHelp[form.status] || ""; markDirty(); } },
         Object.keys(S.statuses).map((k) => h("option", { value: k, selected: k === form.status }, k[0].toUpperCase() + k.slice(1)))), "status"),
@@ -258,7 +251,7 @@ export function renderForm() {
     ro ? h("p", { class: "muted" }, B ? "You can't change this term here." : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, save),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
-        form.isNew || !atStage(form.module, "taxonomy") ? null : h("button", { class: "ed-btn", type: "button", onclick: () => addTerm({ module: form.module, broader: [form.iri] }) }, "+ Narrower term"),
+        form.isNew ? null : h("button", { class: "ed-btn", type: "button", onclick: () => addTerm({ module: form.module, broader: [form.iri] }) }, "+ Narrower term"),
         status,
         form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));

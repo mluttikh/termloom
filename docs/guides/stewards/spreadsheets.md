@@ -16,15 +16,13 @@ Use any of these. They give the same file.
   for CSV, and leave out `--module` for every module in one sheet (it then gets a `module` column).
 
 The sheet has one row per term, in the order of the module's tree, and an *About* sheet that explains
-the columns. Which columns it has depends on the module's [stage](../../concepts/pipeline.md): a
-taxonomy adds `broader`, a thesaurus adds `related`, `search_names` and `see_also`. A column that a term already uses
-is always included.
+the columns. Columns that few terms need, such as `sources` and notes, are there when a term has some.
 
 | Column | What it holds |
 | --- | --- |
 | `id` | The identifier. Leave it as it is. To add a new term, leave it empty. |
 | `label`, `synonyms`, `definition`, `scope_note` | The texts in the default language. |
-| `search_names` | The term's [search-only names](../editor/describe-a-term.md#search-only-names): misspellings and other words people search with, separated by semicolons. From the thesaurus stage, or when a term has some. |
+| `search_names` | The term's [search-only names](../editor/describe-a-term.md#search-only-names): misspellings and other words people search with, separated by semicolons. |
 | `examples` | Examples of the term in use, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). Sheets with the older `example` column still import. |
 | `usage_rules` | The term's [usage rules](usage-rules.md) in the default language, one per line in the cell (Alt+Enter in Excel, Ctrl+Enter in Google Sheets). |
 | `codes` | The term's [codes](../editor/describe-a-term.md#codes), each with its code system in brackets: `ROAD (Transport codes)`. A code in no system has no brackets. Shown when the project has code systems, or a term has a code. |

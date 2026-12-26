@@ -35,8 +35,7 @@ it:
 | **Notes** (`skos:note`) | Readers: anything else they should know | |
 | **Notes for editors** (`skos:editorialNote`) | The people who keep the vocabulary: questions and things to do | *Check with the warehouse team whether a half pallet counts.* |
 
-Deprecating or renaming a term writes a history note for you. The form offers *History* from the thesaurus
-[stage](../../concepts/pipeline.md) on, or when a term has some.
+Deprecating or renaming a term writes a history note for you.
 
 **Notes for editors are not secret.** The website doesn't show them: not on the page, in its `.json`, in
 search or to AI assistants. But they are in the term's file, which the website offers for download.
@@ -56,7 +55,7 @@ is a minor change.
 
 People also search with words that aren't right as a name: *palet* for *Pallet*, an old spelling, or a word
 that is close but not quite the same. Put those in **Search-only names**, under *Other names*
-(`skos:hiddenLabel`). The field is there from the thesaurus stage on, or when a term has some.
+(`skos:hiddenLabel`).
 
 Every search finds the term by them: on the website, in the editor, in the term picker and by AI assistants.
 The page doesn't show them. A search does say why it found the term: *found by "palet"*.

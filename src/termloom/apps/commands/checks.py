@@ -5,7 +5,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from ...files.config import STAGES
 from . import config_of
 from .reviews import event_author, route_of
 
@@ -169,7 +168,7 @@ def cmd_tidy(args) -> int:
 def options_guide(sub) -> None:
     s = sub.add_parser("guide", help="what is in each module, in five steps from purpose to data, and what to do next")
     s.add_argument("module", nargs="?", help="only this module (its id)")
-    s.add_argument("--all", action="store_true", help="every task, not only the first three")
+    s.add_argument("--all", action="store_true", help="every task, not only the first three, and every question")
     s.add_argument("--format", default="text", choices=["text", "json"], help="text for people, json for tools")
     s.set_defaults(func=cmd_guide)
 
@@ -178,22 +177,28 @@ def cmd_guide(args) -> int:
     import json
     import textwrap
 
+    from ...files.config import AIMS
     from ...files.project import load_project
-    from ...model.pipeline import guide
+    from ...model.pipeline import guide, run_questions
 
     cfg = config_of(args)
     if args.module and args.module not in {m.id for m in cfg.modules}:
         print(f"Error: there is no module '{args.module}'.", file=sys.stderr)
         return 1
-    found = {k: g for k, g in guide(load_project(cfg)).items() if not args.module or k == args.module}
+    project = load_project(cfg)
+    questions = run_questions(project)
+    found = {k: g for k, g in guide(project, questions).items() if not args.module or k == args.module}
     if args.format == "json":
-        print(json.dumps(found, indent=2, ensure_ascii=False))
+        print(json.dumps({k: {**g, "questions": [q.to_dict() for q in questions.get(k, [])]} for k, g in found.items()},
+                         indent=2, ensure_ascii=False))
         return 0
     titles = {m.id: m.title for m in cfg.modules}
     marks = {"ready": "✓", "begun": "◐", "none": "○"}
+    answers = {"pass": "✓", "fail": "✗", "error": "!", "open": "–"}
     for mid, g in found.items():
-        print(titles[mid])
-        print("-" * len(titles[mid]))
+        head = f"{titles[mid]}: {AIMS[g['aim']].lower()}"
+        print(head)
+        print("-" * len(head))
         for i, s in enumerate(g["steps"], 1):
             print(f"  {marks[s['state']]} {i}. {s['title']:18} {s['words']:12} {s['detail']}")
         if g["terms"]:
@@ -207,6 +212,14 @@ def cmd_guide(args) -> int:
                 print(f"       {name}")
             if len(t["items"]) > len(t["names"]):
                 print(f"       and {len(t['items']) - len(t['names'])} more")
+        asked = questions.get(mid, []) if args.module or args.all else []
+        if asked:
+            print("  The questions")
+            for q in asked:
+                print(f"    {answers[q.status]} {q.question}" + (" (start here)" if q.onboarding else "")
+                      + ("" if q.status == "pass" else f" ({q.detail})"))
+                if q.phrasings:
+                    print("        also asked as: " + " · ".join(q.phrasings))
         if g["answered"]:
             print(f"  Answered with no, in guide/{mid}.json:")
             for x in g["answered"]:
@@ -220,17 +233,17 @@ def cmd_guide(args) -> int:
 
 
 def options_readiness(sub) -> None:
-    s = sub.add_parser("readiness", help="what each module still needs for its next stage (vocabulary, taxonomy, ..., "
-                       "ontology), and its competency questions")
+    s = sub.add_parser("readiness", help="how ready the vocabulary is for data and AI: a checklist per term, class and "
+                       "property. What a module still needs: termloom guide")
     s.add_argument("module", nargs="?", help="only this module (its id)")
     s.add_argument("--ai", action="store_true",
                    help="readiness for data and AI: a checklist per term, class and property (definition, names "
                         "without abbreviations, unique other names, datatypes, owner, approved, AI text checked), "
                         "with the rubric in ontology.yaml (readiness.ai)")
-    s.add_argument("--minimum", type=float, help="--ai: the lowest score (percent) to accept; below it the exit "
+    s.add_argument("--minimum", type=float, help="the lowest score (percent) to accept; below it the exit "
                                                  "code is 1 (default: readiness.ai.minimum, if set)")
     s.add_argument("--format", default="text", choices=["text", "markdown", "json"],
-                   help="text for people, markdown (--ai) for a workflow's summary, json for tools")
+                   help="text for people, markdown for a workflow's summary, json for tools")
     s.set_defaults(func=cmd_readiness)
 
 
@@ -261,55 +274,16 @@ def _ai_readiness(cfg, project, args) -> int:
 
 
 def cmd_readiness(args) -> int:
-    import json
-
     from ...files.project import load_project
-    from ...model.pipeline import readiness, run_questions
 
     cfg = config_of(args)
     if args.module and args.module not in {m.id for m in cfg.modules}:
         print(f"Error: there is no module '{args.module}'.", file=sys.stderr)
         return 1
-    project = load_project(cfg)
-    if args.ai:
-        return _ai_readiness(cfg, project, args)
-    if args.format == "markdown" or args.minimum is not None:
-        print("Error: --format markdown and --minimum go with --ai.", file=sys.stderr)
+    if not args.ai:
+        print("Error: this command is for data and AI: add --ai. What a module still needs is in 'termloom guide'.", file=sys.stderr)
         return 2
-    questions = run_questions(project)
-    result = {k: v for k, v in readiness(project, questions=questions).items() if not args.module or k == args.module}
-    if args.format == "json":
-        print(json.dumps({k: {**r.to_dict(), "questions": [q.to_dict() for q in questions.get(k, [])]}
-                          for k, r in result.items()}, indent=2, ensure_ascii=False))
-        return 0
-    marks = {"pass": "✓", "fail": "✗", "error": "!", "open": "–"}
-    for mid, r in result.items():
-        m = r.module
-        head = f"{m.title}: {m.stage_label}" + (f", next {STAGES[r.next].lower()}" if r.next else " (the last stage)")
-        print(head)
-        print("-" * len(head))
-        if r.ahead_text:
-            print(f"  {r.ahead_text} Then change its stage in ontology.yaml.")
-        for stage, when, checks in r.groups():
-            print(f"  {STAGES[stage]}" + {"now": " (this stage)", "next": " (next stage)", "earlier": " (still open)"}[when])
-            for c in checks:
-                mark = "✓" if c.ok else "·" if c.advice else "✗"
-                print(f"    {mark} {c.text}{f' ({c.detail})' if c.detail else ''}{' (advice)' if c.advice and not c.ok else ''}")
-                for item in [] if c.ok else c.items:
-                    print(f"        {item}")
-        qs = questions.get(mid, [])
-        if qs:
-            print("  Competency questions")
-            for q in qs:
-                print(f"    {marks[q.status]} {q.question}" + (" (start here)" if q.onboarding else "")
-                      + ("" if q.status == "pass" else f" ({q.detail})"))
-                if q.phrasings:
-                    print("        also asked as: " + " · ".join(q.phrasings))
-        if r.next:
-            print(f"  {'Ready' if r.ready else 'Not yet ready'} for the {STAGES[r.next].lower()} stage."
-                  + (" Change the module's stage in ontology.yaml." if r.ready else ""))
-        print()
-    return 0
+    return _ai_readiness(cfg, load_project(cfg), args)
 
 
 def options_reason(sub) -> None:

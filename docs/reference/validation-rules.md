@@ -105,11 +105,11 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **How to fix it:** Remove it: termloom makes the header from `ontology` in `ontology.yaml` when publishing.
 
-### `stage-behind` { #stage-behind }
+### `aim-behind` { #aim-behind }
 
-**Info.** A module has more than its [stage](../concepts/pipeline.md) says: classes before the *ontology* stage, or at least half of its terms (and no fewer than three) with a related term before *thesaurus*, or with a broader term before *taxonomy*.
+**Info.** A module has `aim: vocabulary` (shared words) in `ontology.yaml`, but it has classes.
 
-**How to fix it:** Set the module's `stage` in `ontology.yaml` to what it is. The forms then offer the fields of that stage for every term, and its checks run.
+**How to fix it:** Set `aim: ontology`, or leave the aim out: then termloom works it out. The guide goes on with classes and questions.
 
 ## Names
 
@@ -198,7 +198,7 @@ These happen at different places and times, so data needs to tell them apart.
 
 ### `missing-translation` { #missing-translation }
 
-**Warning.** From the *thesaurus* stage: a term has no name, or no definition, in one of the project's languages.
+**Warning or info.** A term has no name, or no definition, in one of the project's languages: a warning for an approved term, a note (info) for others.
 
 **How to fix it:** Add the translation, in the editor or the term's file.
 
@@ -327,13 +327,13 @@ Container is below Shipping unit, so the twenty-foot container is too.
 
 ### `single-narrower` { #single-narrower }
 
-**Info.** From the *taxonomy* stage: a term has exactly one narrower term.
+**Info.** A term has exactly one narrower term.
 
 **How to fix it:** Check whether the two really differ, or whether other kinds are missing.
 
 ### `many-top-terms` { #many-top-terms }
 
-**Info.** From the *taxonomy* stage: a module has more than 12 top terms.
+**Info.** A module whose terms have broader terms has more than 12 top terms.
 
 **How to fix it:** Group them under a few broader terms, so the tree is easier to use.
 
@@ -773,7 +773,7 @@ Nothing is both a parcel and a container, so a small container can't exist. See 
 
 ### `property-domain-range` { #property-domain-range }
 
-**Warning.** From the *ontology* stage: a property has no domain (`rdfs:domain`: the class that has it) or no range (`rdfs:range`: what it links to, or the kind of value).
+**Warning.** A property has no domain (`rdfs:domain`: the class that has it) or no range (`rdfs:range`: what it links to, or the kind of value).
 
 **How to fix it:** Add both; they are what make the property usable in data.
 

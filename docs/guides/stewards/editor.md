@@ -81,7 +81,7 @@ SSO* in GitHub's list of your tokens.
 
 Some things you change in the files, or in [Protégé](../engineers/protege.md):
 
-- a module's stage, steward or folder, once the module is made: in `ontology.yaml`
+- a module's aim, steward or folder, once the module is made: in `ontology.yaml`
 - annotation properties
 - statements about several classes at once, such as `owl:AllDisjointClasses` in a module's `_ontology.ttl` (a
   class's form does show them)

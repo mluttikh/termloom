@@ -9,7 +9,7 @@ import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
 import { facetHash, pageHash, renderTree, newModule } from "./nav.js";
 import { cantCheck, helpLink, whyLink } from "./parts.js";
 import { recentlyOpened, recentName, viewSwitch } from "./prefs.js";
-import { B, canAddModule, checksRun, feedbackAll, lastHash, moduleTitle, O, S, V, what } from "./state.js";
+import { aimOf, B, canAddModule, checksRun, feedbackAll, lastHash, moduleTitle, O, S, V, what } from "./state.js";
 import { $, day, h, toast } from "./ui.js";
 
 /** On the Workspace: the terms and classes opened last, if any. */
@@ -122,7 +122,7 @@ export function renderInbox() {
         S.modules.length > 8 ? h("input", { type: "search", class: "module-filter", placeholder: `Filter the ${S.modules.length} modules…`, "aria-label": "Filter the modules",
           oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const c of e.target.nextElementSibling.children) c.hidden = !!q && !c.textContent.toLowerCase().includes(q); } }) : null,
         h("ul", { class: "ed-ws-modules" }, S.modules.map((m) => h("li", {}, h("a", { href: `#module=${m.id}` }, m.title),
-          h("small", { class: "muted" }, ` · ${m.stageLabel ? m.stageLabel.toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · ${m.steward}` : ""}`)))),
+          h("small", { class: "muted" }, ` · ${S.aims ? S.aims[aimOf(m.id)].toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · ${m.steward}` : ""}`)))),
         canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModule }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
         h("h3", {}, "View"), viewSwitch(),
         h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have.")))));

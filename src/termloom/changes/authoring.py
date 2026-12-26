@@ -12,6 +12,7 @@ import csv
 import json
 import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -377,10 +378,12 @@ def module_id_problem(config: Config, module_id: str) -> str:
     return ""
 
 
-def add_module_to_config(config: Config, module_id: str, title: str, stage: str, steward: str,
-                         description: str = "") -> Module:
-    """Append a module to ontology.yaml (keeps the file's comments) and create its scheme."""
-    from ..files.config import CONFIG_FILE, STAGES
+def add_module_to_config(config: Config, module_id: str, title: str, aim: str = "", steward: str = "",
+                         description: str = "", questions: Sequence[str] = ()) -> Module:
+    """Append a module to ontology.yaml (keeps the file's comments) and create its scheme, and a file with its first
+    questions if there are any."""
+    from ..files.config import AIMS, CONFIG_FILE
+    from ..files.questions import QUESTIONS_DIR
 
     if any(m.id == module_id for m in config.modules):
         module = config.module(module_id)
@@ -388,19 +391,19 @@ def add_module_to_config(config: Config, module_id: str, title: str, stage: str,
         problem = module_id_problem(config, module_id)
         if problem:
             raise ConfigError(problem)
-        if stage not in STAGES:
-            raise ConfigError(f"Unknown stage '{stage}'")
+        if aim and aim not in AIMS:
+            raise ConfigError(f"Unknown aim '{aim}'")
         steward = steward.strip()
         if steward and not re.fullmatch(r"@?[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?", steward):
             raise ConfigError(f"'{steward}' isn't a GitHub user (@name) or team (@organization/team).")
         module = Module(id=module_id, title=title.strip() or module_id.title(), path=f"vocab/{module_id}",
-                        steward=steward, stage=stage, description=" ".join(description.split()))
+                        steward=steward, aim=aim, description=" ".join(description.split()))
         cfg_path = config.root / CONFIG_FILE
         text = cfg_path.read_text(encoding="utf-8").rstrip("\n")
         # Texts in JSON quotes, which YAML reads too: a title with a colon or a quote stays one text.
         block = (
             f"\n  - id: {module.id}\n    title: {json.dumps(module.title, ensure_ascii=False)}\n    path: {module.path}\n"
-            f"    stage: {module.stage}\n    steward: {json.dumps(module.steward)}\n"
+            + (f"    aim: {module.aim}\n" if module.aim else "") + f"    steward: {json.dumps(module.steward)}\n"
             + (f"    description: {json.dumps(module.description, ensure_ascii=False)}\n" if module.description else "")
         )
         if re.search(r"^modules:\s*\[\]\s*$", text, flags=re.MULTILINE):
@@ -410,6 +413,11 @@ def add_module_to_config(config: Config, module_id: str, title: str, stage: str,
         cfg_path.write_text(_insert_module_block(text, block) + "\n", encoding="utf-8")
         config.modules.append(module)
     ensure_module(config, module)
+    asked = [q for q in (" ".join(q.split()) for q in questions) if q]
+    file = config.root / QUESTIONS_DIR / f"{module.id}.yaml"
+    if asked and not file.exists():
+        file.parent.mkdir(exist_ok=True)
+        file.write_text("".join(f"- question: {json.dumps(q, ensure_ascii=False)}\n" for q in asked), encoding="utf-8")
     return module
 
 

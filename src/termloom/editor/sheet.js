@@ -20,12 +20,11 @@ const STATUS = NS.adms + "status";
 const REPLACED_BY = NS.dcterms + "isReplacedBy";
 const SEE_ALSO = NS.rdfs + "seeAlso";
 const CONTACT = NS.dcat + "contactPoint";
-const STAGE_ORDER = ["vocabulary", "metadata", "taxonomy", "thesaurus", "ontology", "knowledge-graph"];
 
 const COLUMNS = ALL_FIELDS.filter((f) => f.sheet);
 const byColumn = (fields, value) => Object.fromEntries(fields.map((f) => [f.sheet.column, value(f)]));
 const withCell = (cell) => byColumn(COLUMNS.filter((f) => f.sheet.cell === cell), propertyOf);
-export const FIELDS = byColumn(COLUMNS, (f) => [f.sheet.help, f.sheet.stage]);
+export const FIELDS = byColumn(COLUMNS, (f) => [f.sheet.help, !f.sheet.extra]);
 const TRANSLATED = COLUMNS.filter((f) => f.sheet.translated).map((f) => f.sheet.column);
 const ALIASES = Object.fromEntries(COLUMNS.flatMap((f) => (f.sheet.aliases || []).map((a) => [a, f.sheet.column])));
 const LIST_FIELDS = new Set(["synonyms", "search_names", "codes", "broader", "related", "see_also"]);
@@ -250,11 +249,6 @@ export class SheetTerms {
   }
 }
 
-function stageAtLeast(module, stage) {
-  const at = STAGE_ORDER.indexOf(STAGE_ORDER.includes(module.stage) ? module.stage : "ontology");
-  return at >= STAGE_ORDER.indexOf(stage);
-}
-
 /** The sheet for some modules (all when none are given): { columns, rows, title }. */
 export function exportSheet(V, moduleIds = null) {
   const S = V.s;
@@ -265,8 +259,7 @@ export function exportSheet(V, moduleIds = null) {
   const columns = allColumns(S).filter((col) => {
     const base = col.split("@")[0];
     // Codes when the project has code systems, or a term has a code.
-    const stage = FIELDS[base][1];
-    const offered = base === "codes" ? terms.systems.length > 0 : !!stage && modules.some((m) => stageAtLeast(m, stage));
+    const offered = base === "codes" ? terms.systems.length > 0 : FIELDS[base][1];
     return offered || order.some((c) => values.get(c)[col]);
   });
   if (modules.length > 1) columns.splice(1, 0, "module");

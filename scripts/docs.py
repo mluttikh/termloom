@@ -145,10 +145,8 @@ def settings() -> str:
         out += ["| Key | Default | Meaning |", "| --- | --- | --- |"]
         out += [f"| `{k}` | {default(d)} | {cell(text)} |" for k, d, text in rows]
         out.append("")
-    stages = ", ".join(f"`{k}` ({v})" for k, v in config.STAGES.items())
     example = (ROOT / "examples/acme-logistics/ontology.yaml").read_text(encoding="utf-8").strip()
-    out += ["## Maturity stages", "", f"From simple to rich: {stages}.", "",
-            "## Example", "", "The demo project's file:", "", "```yaml", example, "```", ""]
+    out += ["## Example", "", "The demo project's file:", "", "```yaml", example, "```", ""]
     return "\n".join(out)
 
 
@@ -158,7 +156,7 @@ RULE_EXAMPLES = ROOT / "scripts/rule_examples.yaml"
 
 # The parts of the page, each with how its rules' names begin, or their whole names. The first that fits counts.
 RULE_GROUPS = [
-    ("Files and settings", ["syntax", "shape", "unknown-module", "stage-behind", "missing-scheme", "case-clash", "review-campaign", "view", "view-target", "guide-answers", "pattern",
+    ("Files and settings", ["syntax", "shape", "unknown-module", "aim-behind", "missing-scheme", "case-clash", "review-campaign", "view", "view-target", "guide-answers", "pattern",
      "crowded-folder", "file-location", "foreign-iri", "split-definition", "wrong-folder", "ontology-header"]),
     ("Names", ["one-name-", "one-scope-", "synonym-", "search-name-", "duplicate-name", "shared-synonym", "compound-name", "missing-translation"]),
     ("Broader, narrower and related terms", ["unknown-broader", "unknown-related", "hierarchy-loop", "orphan", "top-with-broader",

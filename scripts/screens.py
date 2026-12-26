@@ -418,7 +418,7 @@ def add_big_module(project: Path, n: int) -> None:
     cfg = project / "ontology.yaml"
     text = cfg.read_text()
     cfg.write_text(text.replace("modules:\n", 'modules:\n  - id: big\n    title: Big\n    path: vocab/big\n'
-                                              '    stage: thesaurus\n    steward: "@mluttikh"\n', 1))
+                                              '    aim: vocabulary\n    steward: "@mluttikh"\n', 1))
 
 
 class Servers:

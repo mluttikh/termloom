@@ -23,7 +23,7 @@ modules:
   - id: m
     title: M
     path: vocab/m
-    stage: ontology
+    aim: ontology
 """
 
 

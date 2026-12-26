@@ -50,7 +50,7 @@ def editor_page(config: Config, mode: str, version: str = "") -> str:
     return page.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{policy}">', 1)
 
 
-def write_editor(config: Config, out: Path, readiness: dict | None = None, version: str = "", articles=None,
+def write_editor(config: Config, out: Path, version: str = "", articles=None,
                  questions: dict | None = None) -> None:
     """Put the editor at <site>/edit/, for editing on GitHub from the published website. With a `version`
     (site.code_version), its files ask for each other with ?v=<version>, so that a browser loads all the new
@@ -63,7 +63,7 @@ def write_editor(config: Config, out: Path, readiness: dict | None = None, versi
             (out / name).write_text(versioned((EDITOR_DIR / name).read_text(encoding="utf-8"), version), encoding="utf-8")
         else:
             shutil.copy(EDITOR_DIR / name, out / name)
-    (out / "settings.json").write_text(json.dumps(editor_settings(config, "github", readiness, questions), ensure_ascii=False),
+    (out / "settings.json").write_text(json.dumps(editor_settings(config, "github", questions), ensure_ascii=False),
                                        encoding="utf-8")
     (out / "snapshot.json").write_text(json.dumps(snapshot(config, published=True, articles=articles), ensure_ascii=False),
                                        encoding="utf-8")

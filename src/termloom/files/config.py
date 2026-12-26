@@ -12,23 +12,15 @@ import yaml
 CONFIG_FILE = "ontology.yaml"
 CACHE_DIR = ".termloom/cache"  # what termloom keeps between runs (it ignores itself in Git)
 
-# The maturity ladder. Keys are stored in ontology.yaml, labels are shown to people.
-STAGES: dict[str, str] = {
-    "vocabulary": "Controlled vocabulary",
-    "metadata": "Metadata standard",
-    "taxonomy": "Taxonomy",
-    "thesaurus": "Thesaurus",
-    "ontology": "Ontology",
-    "knowledge-graph": "Knowledge graph",
+# What a module is for. Keys are stored in ontology.yaml, labels are shown to people.
+AIMS: dict[str, str] = {
+    "vocabulary": "Shared words",
+    "ontology": "An ontology",
 }
-# What each stage means, in one line, wherever its name is shown to readers.
-STAGE_HELP: dict[str, str] = {
-    "vocabulary": "terms have agreed names and definitions",
-    "metadata": "terms also have a status, and the module a steward",
-    "taxonomy": "terms are arranged as broader and narrower",
-    "thesaurus": "terms also have other names, related terms, translations and links",
-    "ontology": "classes and properties with rules describe things in data",
-    "knowledge-graph": "real data answers the module's questions",
+# What each aim means, in one line, wherever its name is shown to readers.
+AIM_HELP: dict[str, str] = {
+    "vocabulary": "people use the same words, with the same meaning",
+    "ontology": "shared words, and also classes, relations and rules to record facts with",
 }
 
 
@@ -159,8 +151,8 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("modules[].path", "vocab/<id>", "Folder with the module's term files."),
     ("modules[].steward", '""', "GitHub user (`@name`) or team who looks after the module; feedback is assigned "
      "to them."),
-    ("modules[].stage", "vocabulary", "Maturity stage: `vocabulary`, `metadata`, `taxonomy`, `thesaurus`, "
-     "`ontology` or `knowledge-graph`."),
+    ("modules[].aim", "worked out", "What the module is for: `vocabulary` (shared words) or `ontology` (also classes, relations and "
+     "rules). Left out, a module with classes, questions or test cards is an ontology."),
     ("modules[].description", '""', "A sentence about the module, shown on its page."),
     ("modules[].layout", "flat", "`flat`: `<path>/<id>.ttl`. `by-letter`: `<path>/<first letter>/<id>.ttl`, for "
      "modules with more than about 800 terms. Change it with `termloom layout`."),
@@ -207,7 +199,7 @@ class Module:
     title: str
     path: str
     steward: str = ""
-    stage: str = "vocabulary"
+    aim: str = ""  # a key of AIMS; "": worked out from what is in it (editor/guide.js)
     description: str = ""
     layout: str = "flat"  # "flat": <path>/<id>.ttl; "by-letter": <path>/<first letter>/<id>.ttl
     letters: int = 1  # by-letter: how many characters of the id get a folder, each inside the one before
@@ -220,15 +212,6 @@ class Module:
             folders = [c if c.isascii() and c.isalnum() else "_" for c in cid[:self.letters].lower()]
             return "/".join([base, *(folders or ["_"]), f"{cid}.ttl"])
         return f"{base}/{cid}.ttl"
-
-    @property
-    def stage_label(self) -> str:
-        return STAGES.get(self.stage, self.stage)
-
-    @property
-    def stage_index(self) -> int:
-        keys = list(STAGES)
-        return keys.index(self.stage) if self.stage in keys else 0
 
 
 @dataclass
@@ -565,9 +548,9 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
     for m in raw.get("modules") or []:
         if "id" not in m:
             raise ConfigError("every module needs an 'id'")
-        stage = m.get("stage", "vocabulary")
-        if stage not in STAGES:
-            raise ConfigError(f"module '{m['id']}': unknown stage '{stage}' (use one of {', '.join(STAGES)})")
+        aim = str(m.get("aim") or "")
+        if aim and aim not in AIMS:
+            raise ConfigError(f"module '{m['id']}': unknown aim '{aim}' (use one of {', '.join(AIMS)})")
         layout = str(m.get("layout", "flat"))
         if layout not in LAYOUTS:
             raise ConfigError(f"module '{m['id']}': unknown layout '{layout}' (use one of {', '.join(LAYOUTS)})")
@@ -580,7 +563,7 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
                 title=str(m.get("title", m["id"])),
                 path=str(m.get("path", f"vocab/{m['id']}")),
                 steward=str(m.get("steward", "")),
-                stage=stage,
+                aim=aim,
                 description=str(m.get("description", "")),
                 layout=layout,
                 letters=letters,

@@ -5,7 +5,7 @@
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › {{ module.title }}</nav>
 <h1>{{ module.title }}</h1>
 {% if scheme_definition %}<p class="lead">{{ scheme_definition }}</p>{% elif module.description %}<p class="lead">{{ module.description }}</p>{% endif %}
-<p class="muted">{{ count }} terms{% for s, n in statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if module.steward %} · steward {{ module.steward }}{% endif %} · stage <a href="{{ module.id }}/progress.html" title="How far this module is">{{ module.stage_label }}</a>: {{ stage_help[module.stage] }}</p>
+<p class="muted">{{ count }} terms{% for s, n in statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if module.steward %} · steward {{ module.steward }}{% endif %} · aim: <span title="{{ aim_help[aim] }}">{{ aims[aim] | lower }}</span></p>
 <h2 id="terms">Terms</h2>
 <div class="toolbar js-only">
   <button type="button" data-tree="open">Expand all</button>
@@ -73,5 +73,5 @@
 {% endif %}
 </details>
 {% endif %}
-<p class="muted small"><a href="{{ module.id }}/progress.html">How far this module is</a>: its stage, what it still needs, its readiness for data and AI, and its test cards.</p>
+<p class="muted small"><a href="{{ module.id }}/progress.html">How far this module is</a>: what it has and what comes next, its readiness for data and AI, and its test cards.</p>
 {% endblock %}

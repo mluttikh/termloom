@@ -1,16 +1,9 @@
 {% macro status_badge(status) %}{% if status %}<span class="badge s-{{ status }}">{% if status in status_icons %}{{ icon(status_icons[status]) }}{% endif %}{{ status|capitalize }}</span>{% endif %}{% endmacro %}
 
-{% macro ladder(module, stages) %}
-<ol class="ladder" aria-label="Maturity: {{ module.stage_label }}">
-  {% for key, label in stages.items() %}
-  <li class="{% if loop.index0 < module.stage_index %}done{% elif loop.index0 == module.stage_index %}current{% endif %}" title="{{ label }}">{{ label }}</li>
-  {% endfor %}
-</ol>
-{% endmacro %}
-
-{% macro stage_bar(module, stages) %}
-<ol class="stage-bar" aria-hidden="true" title="Stage {{ module.stage_index + 1 }} of {{ stages|length }}: {{ module.stage_label }}">
-  {% for key, label in stages.items() %}<li class="{% if loop.index0 < module.stage_index %}done{% elif loop.index0 == module.stage_index %}current{% endif %}"></li>{% endfor %}
+{# The guide's steps as a slim bar: how far each is (guide.js). #}
+{% macro step_bar(guide) %}
+<ol class="step-bar" role="img" aria-label="{{ guide.steps | selectattr('state', 'equalto', 'ready') | list | length }} of {{ guide.steps | length }} steps in place">
+  {% for s in guide.steps %}<li class="{{ s.state }}" title="{{ s.title }}: {{ s.words }}"></li>{% endfor %}
 </ol>
 {% endmacro %}
 
@@ -53,7 +46,6 @@
 {% endif %}
 {% endmacro %}
 
-{# What a module still needs for its next stage, and its competency questions (pipeline.py). #}
 {% macro ai_block(a) %}
 {% if a %}
 <details class="readiness panel" id="ready-for-ai">
@@ -79,24 +71,29 @@
 {% endif %}
 {% endmacro %}
 
-{% macro readiness_block(r, questions, stages, tests=[]) %}
-{% if r %}
-<details class="readiness panel"{% if not r.ready %} open{% endif %}>
-  <summary>{% if r.next %}{% if r.ready %}Ready for the next stage: <strong>{{ stages[r.next] }}</strong>{% else %}Before the next stage, <strong>{{ stages[r.next] }}</strong>: {{ r.checks | rejectattr("ok") | rejectattr("advice") | list | length }} to do{% endif %}{% else %}Checks for this stage{% endif %}</summary>
-  {% if r.ahead_text %}<p>{{ r.ahead_text }} The steward can change its stage.</p>{% endif %}
-  {% for stage, when, checks in r.groups() %}
-  <h2>{{ stages[stage] }} <span class="muted small">{{ {"now": "this stage", "next": "next stage", "earlier": "still open"}[when] }}</span></h2>
-  <ul class="checks">
-    {% for c in checks %}
-    <li class="{{ 'ok' if c.ok else 'advice' if c.advice else 'todo' }}"><span class="mark" aria-hidden="true">{{ '✓' if c.ok else '·' if c.advice else '✗' }}</span>
-      {{ c.text }}{% if c.detail %} <span class="muted small">({{ c.detail }})</span>{% endif %}{% if c.advice and not c.ok %} <span class="muted small">advice</span>{% endif %}
-      {% if not c.ok and c.items %}<span class="muted small"> · {{ c.items | join(", ") }}</span>{% endif %}</li>
-    {% endfor %}
-  </ul>
+{# What is in a module, in its steps, and what to do next (guide.js). #}
+{% macro guide_block(g) %}
+<h2>What is there now</h2>
+<ol class="guide-steps">
+  {% for s in g.steps %}
+  <li class="{{ s.state }}"><span class="mark" aria-hidden="true">{{ {'ready': '✓', 'begun': '◐', 'none': '○'}[s.state] }}</span> <strong>{{ s.title }}</strong> <span class="state">{{ s.words }}</span> <span>{{ s.detail }}</span></li>
   {% endfor %}
-  {% if r.next and r.ready %}<p class="muted small">Ready: the steward can move the module up to the next stage.</p>{% endif %}
-</details>
+</ol>
+{% if g.terms %}<p class="muted small">{{ g.approved }} of {{ g.terms }} terms approved.</p>{% endif %}
+{% set now = g.tasks | selectattr("now") | list %}
+{% if now %}
+<h2>What to do next</h2>
+<ol class="guide-tasks">
+  {% for t in now %}
+  <li><strong>{{ t.title }}</strong><br>{{ t.why }}{% if t.names %}<br><span class="muted small">{{ t["names"] | join(" · ") }}{% if t["items"] | length > t["names"] | length %} · and {{ t["items"] | length - t["names"] | length }} more{% endif %}</span>{% endif %}</li>
+  {% endfor %}
+</ol>
+{% if g.tasks | length > now | length %}<p class="muted small">{{ g.tasks | length - now | length }} more for later: see the module's page in the editor.</p>{% endif %}
 {% endif %}
+{% endmacro %}
+
+{# A module's competency questions and test cards. #}
+{% macro questions_block(questions, tests=[]) %}
 {% if questions %}
 <h2 id="questions">Competency questions</h2>
 <p class="muted">The questions this module's data must be able to answer. Each with a query is checked on every change.</p>

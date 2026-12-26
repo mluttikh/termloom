@@ -5,7 +5,7 @@
 //   2 words     the terms, with their definitions
 //   3 order     which term is a kind of which, and what has to do with what
 //   4 classes   the terms people record facts about, as classes, with relations and rules
-//   5 try       the questions answered, with real or example data
+//   5 try       the questions answered, with real or example data, and the test cards true
 //
 // A module whose aim is "vocabulary" (shared words) stops after step 3. Agreement (approved terms) is no step: people can
 // ask for a review at any moment, so it is a count and never a task.
@@ -20,12 +20,11 @@ import { NS, iri } from "./turtle.js";
 import { nameIndex, longest, norm } from "./testcards.js";
 import { Reasoner } from "./el.js";
 import { an } from "./fields.js";
-import { guidePath, noTo, readNos, sayNo } from "./guideanswers.js";
+import { guidePath, noTo, readNos, sayNo, SENTENCES } from "./guideanswers.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDFS = (n) => NS.rdfs + n;
 const OWL = (n) => NS.owl + n;
-const STATUS = "http://www.w3.org/ns/adms#status", APPROVED = "http://purl.org/adms/status/Completed";
 const CONCEPT_LINK = NS.dcterms + "subject";
 export const AIMS = ["vocabulary", "ontology"];
 const STEPS = { purpose: "Purpose", words: "Words", order: "Order", classes: "Classes and rules", try: "Try it" };
@@ -102,20 +101,20 @@ function openRelations(P, terms, classOf) {
  * The guide for every module: {moduleId: {aim, steps: [{key, title, state, words, detail}], note, approved, terms,
  * tasks: [{key, step, now, title, why, items, names}], answered: [{key, about, words, why}]}}.
  * `P` and `f` are checks.js's Project and Facts, `questions` {moduleId: [{question, status, data}]}, `answers` the files of
- * guideanswers.js ({path: text}). A step's state is
+ * guideanswers.js ({path: text}), `cards` the test cards with their outcomes (testcards.js). A step's state is
  * "none", "begun" or "ready" (enough to go on). A task's items are IRIs, or pairs of them.
  */
-export function guide(P, f, questions = {}, answers = {}) {
+export function guide(P, f, questions = {}, answers = {}, cards = []) {
   const classOf = classOfTerm(P), out = {};
-  for (const m of P.s.modules) out[m.id] = moduleGuide(P, f, m, questions[m.id] || [], classOf, readNos(answers[guidePath(m.id)]));
+  for (const m of P.s.modules) out[m.id] = moduleGuide(P, f, m, questions[m.id] || [], cards.filter((c) => c.module === m.id), classOf, readNos(answers[guidePath(m.id)]));
   return out;
 }
 
-function moduleGuide(P, f, m, questions, classOf, nos) {
+function moduleGuide(P, f, m, questions, cards, classOf, nos) {
   const g = P.data, terms = f.terms.get(m.id), n = terms.length;
   const classes = f.classes.get(m.id), properties = f.properties.get(m.id);
-  // Until a module has an aim of its own: questions or classes say that it must become more than shared words.
-  const aim = AIMS.includes(m.aim) ? m.aim : classes.length || questions.length || P.atLeast(m, "ontology") ? "ontology" : "vocabulary";
+  // Not set in ontology.yaml: questions or classes say that it must become more than shared words.
+  const aim = AIMS.includes(m.aim) ? m.aim : classes.length || properties.length || questions.length || cards.length ? "ontology" : "vocabulary";
   // What it covers: the description in ontology.yaml, or on the module itself, or its guidance.
   const scheme = iri(P.s.baseIri + m.id);
   const described = !!(m.description || f.text(scheme, NS.dcterms + "description") || f.text(scheme, NS.cmnsav + "usageNote"));
@@ -132,7 +131,7 @@ function moduleGuide(P, f, m, questions, classOf, nos) {
   const classUndefined = classes.filter((c) => !f.text(c, SKOS("definition")) && !f.text(c, RDFS("comment")));
   const openEnds = f.propertiesWithoutDomainOrRange(m);
   const passed = questions.filter((q) => q.status === "pass"), open = questions.filter((q) => q.status !== "pass");
-  const approved = terms.filter((t) => g.objects(t, STATUS).some((o) => o.v === APPROVED));
+  const approved = terms.filter((t) => f.approved(t)), untrue = cards.filter((c) => c.outcome !== "holds");
 
   /** @type {{key: string, title: string, state: string, words: string, detail: string}[]} */
   const steps = [];
@@ -148,7 +147,9 @@ function moduleGuide(P, f, m, questions, classOf, nos) {
   if (aim === "ontology") {
     step("classes", classes.length, classes.length && properties.length && !classUndefined.length,
       classes.length ? `${many(classes.length, "class", "classes")}, ${many(properties.length, "property", "properties")}` : "no classes yet");
-    step("try", passed.length, questions.length && !open.length, questions.length ? `${passed.length} of ${many(questions.length, "question")} answered` : asked);
+    step("try", passed.length || cards.length > untrue.length, questions.length && !open.length && !untrue.length,
+      (questions.length ? `${passed.length} of ${many(questions.length, "question")} answered` : asked)
+      + (cards.length ? `, ${cards.length - untrue.length} of ${many(cards.length, "test card")} true` : ""));
   }
   const ready = (key) => steps.find((s) => s.key === key).state === "ready";
 
@@ -164,6 +165,7 @@ function moduleGuide(P, f, m, questions, classOf, nos) {
   });
   if (!described) task("describe", "purpose");
   if (aim === "ontology" && !questions.length) task("write-questions", "purpose");
+  if (!m.steward) task("steward", "purpose", [], false);
   if (n < FEW_TERMS) task("add-terms", "words");
   if (undefinedTerms.length) task("define-terms", "words", iris(undefinedTerms));
   if (n >= FEW_TERMS && loose.length) task("place-terms", "order", iris(loose));
@@ -178,11 +180,12 @@ function moduleGuide(P, f, m, questions, classOf, nos) {
     if (classUndefined.length) task("define-classes", "classes", iris(classUndefined));
     if (openEnds.length) task("property-ends", "classes", iris(openEnds));
     if (classes.length && open.length) task("answer-questions", "try", open.map((q) => q.question));
+    if (classes.length && untrue.length) task("test-cards", "try", untrue.map((c) => c.text));
   }
   if (untranslated.length) task("translate", "words", iris(untranslated), false);
   const order = [...tasks.filter((t) => t.first), ...tasks.filter((t) => !t.first)];
   const about = { module: m.id, classes: classes.length, kept: answered.some((x) => x.key === "choose-classes") };
-  const note = aim === "vocabulary" && n ? `Shared words need only these three steps. Do you also want to record facts in data? Then write a question in questions/${m.id}.yaml, and the guide goes on with classes.` : "";
+  const note = aim === "vocabulary" && n ? `Shared words need only these three steps. Do you also want to record facts in data? Then ${m.aim === "vocabulary" ? "set its aim to ontology in ontology.yaml" : `write a question in questions/${m.id}.yaml`}, and the guide goes on with classes.` : "";
   return { aim, steps, note, terms: n, approved: approved.length, answered, tasks: order.map((t, i) => ({ key: t.key, step: t.step, now: i < MAX_TASKS, items: t.items,
     names: t.items.slice(0, NAMED).map((x) => nameOf(P, t.key, x)), ...say(P, t, about) })) };
 }
@@ -190,7 +193,7 @@ function moduleGuide(P, f, m, questions, classOf, nos) {
 const NAMED = 5; // how many names a task gives in words; the editor links all of them
 const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
 /** An item in words: a term, class or property by its name, a pair as "Return shipment – Shipment", a question as it is. */
-const nameOf = (P, key, x) => (key === "answer-questions" ? x : Array.isArray(x) ? x.map((v) => P.label(iri(v))).join(" – ") : P.label(iri(x)));
+const nameOf = (P, key, x) => (SENTENCES.has(key) ? x : Array.isArray(x) ? x.map((v) => P.label(iri(v))).join(" – ") : P.label(iri(x)));
 
 /** A task in words: {title, why}. */
 function say(P, { key, items }, { module, classes, kept }) {
@@ -201,6 +204,7 @@ function say(P, { key, items }, { module, classes, kept }) {
     describe: ["Say what this module covers", "One or two sentences that tell which words belong here and which don't. Write them under Covers in the module's guidance, or as its description in ontology.yaml."],
     "write-questions": ["Write two or three questions that it must answer",
       `Ask the people who will use it. For instance: "Which carriers deliver on Saturday?" The questions show which classes you need, and later whether the ontology works. They go in ${file}.`],
+    steward: ["Name a steward", "The person or team who looks after these words. Changes of meaning wait for their approval. Set steward in ontology.yaml, such as @their-github-name."],
     "add-terms": ["Add the first terms", "Start with the words that people use every day, and that they explain to a new colleague."],
     "define-terms": [`Define ${terms}`, "A definition says what kind of thing it is, and what sets it apart from the others of that kind."],
     translate: [`Finish ${terms} in every language`, "A name or a definition is missing in one of the vocabulary's languages."],
@@ -212,7 +216,8 @@ function say(P, { key, items }, { module, classes, kept }) {
     "relate-classes": [`What does ${a} have to do with ${b}?`, `They are related terms and both have a class, but nothing says how they belong together. Finish the sentence "${a} … ${b}", and make a relation of the verb. If it reads better from ${b} to ${a}, make it the other way round.${more}`],
     "define-classes": [`Define ${many(n, "class", "classes")}`, "Say what one member of the class is, so that two people count the same things."],
     "property-ends": [`Complete ${many(n, "property", "properties")}`, "Say which things have the property (its domain), and what its value is (its range)."],
-    "answer-questions": [`Get an answer to ${many(n, "question")}`, "What is missing: a class, a relation, or data to try it with? termloom readiness says it for each question."],
+    "answer-questions": [`Get an answer to ${many(n, "question")}`, `What is missing: a class, a relation, or data to try it with? termloom guide ${module} says it for each question.`],
+    "test-cards": [`Make ${many(n, "test card")} true`, "What the ontology says doesn't lead to this yet, or contradicts it. Change the ontology, or the card when it is wrong."],
   }[key];
   return { title: said[0], why: said[1] };
 }

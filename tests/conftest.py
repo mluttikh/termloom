@@ -21,7 +21,7 @@ def project_dir(tmp_path: Path) -> Path:
     cfg_path = tmp_path / "ontology.yaml"
     cfg_path.write_text(cfg_path.read_text().replace("languages: [en]", "languages: [en, nl]"))
     cfg = load_config(tmp_path)
-    add_module_to_config(cfg, "fleet", "Fleet", "taxonomy", "@fleet-owner")
+    add_module_to_config(cfg, "fleet", "Fleet", "vocabulary", "@fleet-owner")
     csv_path = tmp_path / "glossary.csv"
     csv_path.write_text(CSV)
     import_csv(load_config(tmp_path), csv_path)

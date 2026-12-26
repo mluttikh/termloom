@@ -10,7 +10,7 @@ when they do.
 - **What to do next.** A module's page in the editor starts with at most three tasks, chosen from what is in the module, and
   `termloom guide` shows the same: write the questions it must answer, define these terms, choose the first classes from the
   terms that your questions name, "Is every return shipment a shipment?" Under it are five steps, from purpose to data,
-  with how far each one is. Nothing is locked. The stage stays as it is, further down on the page.
+  with how far each one is. Nothing is locked. It also asks for a steward, and names the test cards that aren't true yet.
   [More](concepts/pipeline.md#what-to-do-next)
 - **Answer the guide's questions where they stand.** "Is every return shipment a shipment?" has the buttons *Yes, always*, which
   makes the subclass, and *No*. A relation between two classes opens with both ends filled in. A no, with a reason if you like, is
@@ -62,6 +62,19 @@ when they do.
 
 ### Changed
 
+- **A module has an aim instead of a stage.** The six stages are gone: *controlled vocabulary*, *metadata standard*, *taxonomy*,
+  *thesaurus*, *ontology* and *knowledge graph*. A module's aim is `vocabulary` (shared words) or `ontology`; leave it out, and termloom
+  works it out from what is in the module. The guide says what comes next. [More](concepts/pipeline.md#the-aim-of-a-module) This
+  changes a few things for you:
+    - `stage:` in `ontology.yaml` does nothing any more. Delete the line, and add `aim: ontology` if you like.
+    - Every field of a term is there from the start: broader and related terms, search-only names, history notes and links. In
+      spreadsheets too.
+    - The checks no longer wait for a stage. A missing translation is a warning for an approved term, and a note for a draft. The rule
+      `stage-behind` is now `aim-behind`.
+    - `termloom add-module` has `--aim` instead of `--stage`, and `--question` for the first questions. A new module in the editor asks
+      for the same, or *Later*.
+    - `termloom readiness` needs `--ai`. What it said without it is in `termloom guide`.
+    - For AI assistants, a module's `stage` is now its `aim`.
 - **The Connections picture fits the page.** On a laptop, wide pictures were cut off: you had to scroll sideways to see the rest.
   Now long names go on two or three lines, and so do the words along a line: *has consignee* above it, *exactly 1* below it. The boxes at the
   sides stand closer, and the middle is for the hierarchy of the term or class itself. On a page, lines no longer run behind

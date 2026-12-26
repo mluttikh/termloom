@@ -81,6 +81,7 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-index-mini a { color: var(--muted); }
 .ed-index-mini a:hover { color: var(--accent); }
 .ed-field { display: block; margin: 0 0 14px; }
+.ed-field[hidden] { display: none; }
 .ed-field:last-child { margin-bottom: 0; }
 .ed-field > span:first-child { display: block; font-weight: 600; font-size: var(--text-base); }
 .ed-hint { display: block; color: var(--muted); font-size: var(--text-sm); font-weight: 400; margin-bottom: 4px; }
@@ -350,14 +351,13 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-guide .asks .ed-error:empty { display: none; }
 .ed-guide h2:focus { outline: none; }
 .ed-guide details { margin: 6px 0 14px; }
-.ed-guide summary, .ed-stage summary { cursor: pointer; }
+.ed-guide summary { cursor: pointer; }
 .ed-guide details > :not(summary) { margin-top: 10px; }
 .ed-guide .steps { list-style: none; margin: 8px 0 12px; padding: 0; }
 .ed-guide .steps li { display: grid; grid-template-columns: 1.4em 10em 7em 1fr; gap: 2px 8px; margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
 .ed-guide .steps .ready .mark, .ed-guide .steps .ready .state { color: var(--good); }
 .ed-guide .steps .begun .mark { color: var(--accent); }
 .ed-guide .steps .none .mark, .ed-guide .steps .none .state { color: var(--muted); }
-.ed-stage .ladder { margin: 12px 0; }
 @media (max-width: 640px) {
   .ed-guide .steps li { grid-template-columns: 1.4em 1fr auto; }
   .ed-guide .steps li > :last-child { grid-column: 2 / -1; }

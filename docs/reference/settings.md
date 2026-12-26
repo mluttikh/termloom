@@ -96,7 +96,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `modules[].title` | `the id` | The module's name, shown on the website. |
 | `modules[].path` | `vocab/<id>` | Folder with the module's term files. |
 | `modules[].steward` | `""` | GitHub user (`@name`) or team who looks after the module; feedback is assigned to them. |
-| `modules[].stage` | `vocabulary` | Maturity stage: `vocabulary`, `metadata`, `taxonomy`, `thesaurus`, `ontology` or `knowledge-graph`. |
+| `modules[].aim` | `worked out` | What the module is for: `vocabulary` (shared words) or `ontology` (also classes, relations and rules). Left out, a module with classes, questions or test cards is an ontology. |
 | `modules[].description` | `""` | A sentence about the module, shown on its page. |
 | `modules[].layout` | `flat` | `flat`: `&lt;path&gt;/&lt;id&gt;.ttl`. `by-letter`: `&lt;path&gt;/&lt;first letter&gt;/&lt;id&gt;.ttl`, for modules with more than about 800 terms. Change it with `termloom layout`. |
 | `modules[].letters` | `1` | With `layout: by-letter`: how many characters of the id get a folder, each inside the one before. With 2, `30213100` is in `&lt;path&gt;/3/0/`. `termloom layout` chooses it, so that no folder gets too many files. |
@@ -158,10 +158,6 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `data[].title` | `the name` | The source's name, shown on the website. |
 | `data[].publish` | `full` | How much of the source the website shows: `full` (tables and columns, with descriptions and owners), `names` (tables and columns, without descriptions), `counts` (how many columns use each term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private source, choose less than `full`. |
 
-## Maturity stages
-
-From simple to rich: `vocabulary` (Controlled vocabulary), `metadata` (Metadata standard), `taxonomy` (Taxonomy), `thesaurus` (Thesaurus), `ontology` (Ontology), `knowledge-graph` (Knowledge graph).
-
 ## Example
 
 The demo project's file:
@@ -210,18 +206,17 @@ reasoner: hermit
 # Extra prefixes for links to other vocabularies, e.g.  wd: http://www.wikidata.org/entity/
 prefixes: {}
 
-# Modules: each has its own folder, steward and maturity stage.
-# Stages: vocabulary, metadata, taxonomy, thesaurus, ontology, knowledge-graph
+# Modules: each has its own folder, steward and aim: vocabulary (shared words) or ontology (also classes and rules).
 modules:
   - id: shipping
     title: Shipping
     path: vocab/shipping
-    stage: ontology
+    aim: ontology
     steward: "@mluttikh"
   - id: warehousing
     title: Warehousing
     path: vocab/warehousing
-    stage: taxonomy
+    aim: vocabulary
     steward: "@mluttikh"
 
 # Ontologies and vocabularies used read-only (termloom external add).

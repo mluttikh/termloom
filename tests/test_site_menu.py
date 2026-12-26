@@ -59,7 +59,7 @@ def test_which_item_a_page_is():
 
 def test_many_modules_go_under_one_menu(project_dir, tmp_path):
     for i in range(12):
-        add_module_to_config(load_config(project_dir), f"area{i}", f"Area {i}", "taxonomy", "@someone")
+        add_module_to_config(load_config(project_dir), f"area{i}", f"Area {i}", "vocabulary", "@someone")
     out = tmp_path / "site"
     SiteBuilder(load_project(load_config(project_dir)), out).build()
     home = (out / "index.html").read_text(encoding="utf-8")

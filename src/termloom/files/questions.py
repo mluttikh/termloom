@@ -67,6 +67,11 @@ def load_tests(cfg: Config, texts: dict[str, str] | None = None) -> list[dict]:
     return out
 
 
+def modules_with_questions(cfg: Config) -> set[str]:
+    """The modules that have a question or a test card: without an aim of their own, they are ontologies."""
+    return {q.module for q in load_questions(cfg)[0]} | {t["module"] for t in load_tests(cfg)}
+
+
 def load_questions(cfg: Config) -> tuple[list[Question], list[str]]:
     """The competency questions of every module, and the problems with the files (test cards aside)."""
     questions: list[Question] = []

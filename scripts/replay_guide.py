@@ -1,5 +1,5 @@
 """Replay the guide (editor/guide.js) on every old version of a vocabulary, and compare what it suggests with what was
-done next. Nothing shows the guide yet: this is the test that decides whether it is worth showing.
+done next. Run it after changing what the guide suggests.
 
     python scripts/replay_guide.py WORKDIR REPOSITORY [REPOSITORY ...]
 
@@ -23,14 +23,6 @@ from rdflib.namespace import DCTERMS, SKOS
 
 STATUS, APPROVED = URIRef("http://www.w3.org/ns/adms#status"), URIRef("http://purl.org/adms/status/Completed")
 USAGE = URIRef("https://www.omg.org/spec/Commons/AnnotationVocabulary/usageNote")  # a module's guidance says what it covers
-# What the ladder's points ask for, as kinds of work.
-LADDER = {"Every term has a definition": ["define-terms"], "Every term has a status": ["status"], "The module has a steward": ["steward"],
-          "Every term has a broader": ["place-terms"], "Other names": ["synonyms"], "Related terms": ["related"],
-          "Names and definitions in every": ["translate"], "Competency questions are": ["write-questions"],
-          "The ontology has classes": ["choose-classes"], "Every class has a def": ["define-classes"],
-          "Every property has": ["property-ends"], "Every competency question has": ["answer-questions"]}
-STAGE_WORK = {"metadata": ["define-terms", "status", "steward"], "taxonomy": ["place-terms"], "thesaurus": ["synonyms", "related", "translate"],
-              "ontology": ["write-questions", "choose-classes", "relate-classes"], "knowledge-graph": ["answer-questions"]}
 
 
 def git(repo: Path, *args: str) -> bytes:
@@ -43,7 +35,7 @@ def versions(repo: Path) -> list[str]:
 
 
 def read(job: tuple[Path, str, Path, dict[str, str], bool]) -> dict:
-    """One version: per module what is in it, the guide and the ladder. `covered`: without its subclass links and relations."""
+    """One version: per module what is in it, the guide. `covered`: without its subclass links and relations."""
     repo, rev, where, aims, covered = job
     from termloom.files.config import load_config
     from termloom.files.project import load_project
@@ -90,7 +82,7 @@ def read(job: tuple[Path, str, Path, dict[str, str], bool]) -> dict:
             return langs <= {o.language for o in g.objects(t, p)}
         qs = questions.get(m.id, [])
         out[m.id] = {
-            "terms": sorted(terms), "classes": sorted(classes), "relations": sorted(props), "stage": m.stage,
+            "terms": sorted(terms), "classes": sorted(classes), "relations": sorted(props),
             "defined": having(SKOS.definition), "synonyms": having(SKOS.altLabel), "related": having(SKOS.related), "status": having(STATUS),
             "placed": sorted(t for t in terms if any((t, p, None) in g for p in (SKOS.broader, SKOS.related)) or any((None, p, t) in g for p in (SKOS.broader, SKOS.related))),
             "translated": sorted(t for t in terms if every(t, SKOS.prefLabel) and every(t, SKOS.definition)),
@@ -100,7 +92,7 @@ def read(job: tuple[Path, str, Path, dict[str, str], bool]) -> dict:
             "ended": sorted(p for p in props if (p, RDFS.domain, None) in g and (p, RDFS.range, None) in g),
             "questions": sorted(q.question for q in qs), "answered": sorted(q.question for q in qs if q.status == "pass"),
             "described": ["yes"] if m.description or (scheme, USAGE, None) in g else [], "steward": [m.steward] if m.steward else [],
-            "guide": found["guide"][m.id] if covered else {**found["guide"][m.id], "tasks": [t for t in found["guide"][m.id]["tasks"] if t["now"]]}, "ladder": found["readiness"][m.id],
+            "guide": found["guide"][m.id] if covered else {**found["guide"][m.id], "tasks": [t for t in found["guide"][m.id]["tasks"] if t["now"]]},
         }
         out[m.id] = {k: [str(x) for x in v] if isinstance(v, list) else v for k, v in out[m.id].items()}  # no URIRef: it never equals a str
     for c, eq in list(g.subject_objects(OWL.equivalentClass)):  # "an Organization that won an Award" is an Organization
@@ -154,14 +146,6 @@ def item_done(kind: str, item, new: dict, b: dict) -> bool:
     return item in new[ITEMS[kind]]
 
 
-def ladder_says(module: dict) -> tuple[str, list[str]]:
-    r = module["ladder"]
-    miss = next((c for c in r["checks"] if not c["ok"] and not c["advice"]), None)
-    if miss:
-        return miss["text"], next((k for t, k in LADDER.items() if miss["text"].startswith(t)), [])
-    return (f"ready for {r['next']}", STAGE_WORK[r["next"]]) if r["next"] else ("nothing left", [])
-
-
 def content(m: dict) -> dict:
     return {k: v for k, v in m.items() if k in set(SHOWS.values()) | {"modelled"}}
 
@@ -187,14 +171,10 @@ def main(where: Path, repos: list[Path]) -> None:
                     nxt, end = later[0], later[-1]
                     N, E = nxt["modules"][mod], end["modules"][mod]
                     tasks = old["guide"]["tasks"]
-                    says, kinds = ladder_says(old)
                     total["moments"] += 1
-                    total["ladder next"] += any(done(k, old, N, a, nxt) for k in kinds)
-                    total["ladder later"] += any(done(k, old, E, a, end) for k in kinds)
                     did = [k for k in SHOWS if k != "is-a" and done(k, old, N, a, nxt)]
                     print(f"\n{a['rev']} {mod}: {len(old['terms'])} terms, {len(old['classes'])} classes, {len(old['questions'])} questions; "
                           + " ".join(f"{s['key']}={s['state']}" for s in old["guide"]["steps"]))
-                    print(f"   ladder ({old['stage']}): {says}")
                     for j, t in enumerate(tasks):
                         n_, l_ = done(t["key"], old, N, a, nxt), done(t["key"], old, E, a, end)
                         hits = [item_done(t["key"], x, E, end) for x in t["items"]]

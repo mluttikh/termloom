@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from ... import __version__
-from ...files.config import STAGES
+from ...files.config import AIMS
 from . import config_of
 
 
@@ -48,9 +48,11 @@ def options_add_module(sub) -> None:
     s = sub.add_parser("add-module", help="add a module (concept scheme) to the project")
     s.add_argument("id", help="the module's identifier, e.g. warehousing")
     s.add_argument("--title", help="the module's name (default: the id)")
-    s.add_argument("--stage", default="vocabulary", choices=list(STAGES), help="maturity stage")
+    s.add_argument("--aim", default="", choices=list(AIMS), help="shared words, or an ontology with classes, relations and rules too "
+                   "(default: worked out from what is in the module)")
     s.add_argument("--steward", help="who looks after it, e.g. @github-user")
     s.add_argument("--description", help="a sentence about what the module covers")
+    s.add_argument("--question", action="append", default=[], help="a question that it must answer (repeatable)")
     s.set_defaults(func=cmd_add_module)
 
 
@@ -59,7 +61,8 @@ def cmd_add_module(args) -> int:
     from ...changes.routing import CODEOWNERS, update_codeowners
 
     cfg = config_of(args)
-    module = add_module_to_config(cfg, args.id, args.title or "", args.stage, args.steward or "", args.description or "")
+    module = add_module_to_config(cfg, args.id, args.title or "", args.aim, args.steward or "",
+                                  args.description or "", args.question)
     print(f"Module '{module.id}' ready in {module.path}/")
     written = update_codeowners(cfg)
     if written:

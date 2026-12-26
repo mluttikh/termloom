@@ -17,8 +17,9 @@ ONTO = "vocab/fleet/_ontology"
 
 
 def issues(config):
-    """The problems, but not that the module has classes while its stage is still taxonomy (test_pipeline.py)."""
-    return {(i.rule, i.severity) for i in validate(load_project(config)) if i.rule != "stage-behind"}
+    """The problems, but not that the module has classes while its aim is still shared words, or
+    that its terms have no Dutch definitions (test_pipeline.py)."""
+    return {(i.rule, i.severity) for i in validate(load_project(config)) if i.rule not in ("aim-behind", "missing-translation")}
 
 
 @pytest.fixture

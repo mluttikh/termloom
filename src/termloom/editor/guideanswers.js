@@ -61,3 +61,6 @@ export const noTo = (nos, key, about) => (nos[key] || []).find((x) => idOf(key, 
 export function sayNo(key, [a, b = ""]) {
   return { "is-a": `${a}: not always ${an(b)}`, "relate-classes": `${a} and ${b}: no relation needed`, "choose-classes": `${a}: stays a term` }[key];
 }
+
+/** The tasks whose items are sentences, not terms or classes. */
+export const SENTENCES = new Set(["answer-questions", "test-cards"]);

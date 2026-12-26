@@ -1,4 +1,4 @@
-// A module's page: what to do next, its guidance and groups, its stage, the row of views above it; and making a new module.
+// A module's page: what to do next, its guidance and groups, its aim, the row of views above it; and making a new module.
 
 import { blobSha, moduleRequest } from "./backends.js";
 import { projectChecks, reportChecks } from "./checking.js";
@@ -10,35 +10,9 @@ import { busy, cantCheck } from "./parts.js";
 import { patternSection } from "./patternsview.js";
 import { refreshChanges, saveFirst } from "./saving.js";
 import { sheetSection } from "./sheetview.js";
-import { B, canWrite, isDirty, lastHash, moduleOf, moduleTitle, O, S, setState, STAGE_ORDER, V } from "./state.js";
+import { aimOf, B, canWrite, isDirty, lastHash, moduleOf, moduleTitle, O, S, setState, V } from "./state.js";
 import { $, failed, h, plainError, toast } from "./ui.js";
 import { injection, length, LIMITS } from "./usage.js";
-import { an } from "./fields.js";
-
-/** What a module still needs for its next stage: readiness `r` ({next, nextLabel, ready, checks}). `live`:
- * worked out in the editor from the files as they are now (else: as of the published version). */
-function readinessSection(m, r, live) {
-  if (!r || !r.next) return null;
-  const stages = S.stages || {};
-  const keys = STAGE_ORDER.filter((k) => k in stages);
-  const groups = [];
-  for (const k of keys) {
-    const when = k === m.stage ? "this stage" : k === r.next ? "next stage" : "still open";
-    const checks = r.checks.filter((c) => c.stage === k && (when !== "still open" || !c.ok));
-    if (checks.length) groups.push(h("h3", {}, stages[k], " ", h("span", { class: "muted small" }, when)),
-      h("ul", { class: "checks" }, checks.map((c) => h("li", { class: c.ok ? "ok" : c.advice ? "advice" : "todo" },
-        h("span", { class: "mark", "aria-hidden": "true" }, c.ok ? "✓" : c.advice ? "·" : "✗"), c.text,
-        c.detail ? h("span", { class: "muted small" }, ` (${c.detail})`) : null,
-        !c.ok && c.items.length ? h("span", { class: "muted small" }, ` · ${c.items.join(", ")}`) : null))));
-  }
-  const todo = r.checks.filter((c) => !c.ok && !c.advice).length;
-  return h("section", {},
-    h("h2", {}, r.ready ? `Ready to become ${an(r.nextLabel.toLowerCase())}` : `Before it can become ${an(r.nextLabel.toLowerCase())}: ${todo} to do`),
-    r.ahead ? h("p", {}, `It looks like a module at the stage ${stages[r.ahead.stage]} already: ${r.ahead.why}. A maintainer changes its stage in ontology.yaml.`) : null,
-    ...groups,
-    h("p", { class: "small muted" }, r.ready ? "A maintainer moves the module up by changing its stage in ontology.yaml."
-      : live ? "These checks are of the files as they are now, with your changes." : "These checks are as of the published version."));
-}
 
 /** A module's readiness for data and AI: its score, and per check how many miss it, each a link to Find
  * and filter showing them. */
@@ -60,34 +34,18 @@ function aiReadinessSection(id, ai) {
     h("p", { class: "small muted" }, "The checks and the minimum score are set in ontology.yaml (readiness.ai). termloom readiness --ai shows the same."));
 }
 
-/** A module's page: what to do next (the guide), its guidance and groups, and its stage. */
+/** A module's page: what to do next (the guide), its aim, its guidance and its groups. */
 export function renderModule(id) {
   const m = moduleOf(id);
   renderTree();
-  const stages = S.stages || {};
-  const keys = STAGE_ORDER.filter((k) => k in stages);
-  const at = keys.indexOf(m.stage);
-  const offers = {
-    vocabulary: "names, other names, definitions, examples and statuses",
-    metadata: "names, other names, definitions, examples and statuses",
-    taxonomy: "everything of a vocabulary, plus broader and narrower terms",
-    thesaurus: "everything of a taxonomy, plus related terms, search-only names and links to other vocabularies",
-    ontology: "everything of a thesaurus, plus classes and properties (the Ontology tab)",
-    "knowledge-graph": "everything of an ontology",
-  };
   const n = [...V.terms.values()].filter((t) => t.module === id).length;
-  // The guide and what the next stage needs: worked out here, with the checks engine, for the files as they are now.
+  // The guide: worked out here, with the checks engine, for the files as they are now.
   const guideBox = h("section", { class: "ed-section", "aria-busy": "true" }, h("p", { class: "muted" }, "Looking at what is there and what comes next…"));
-  const stageBox = h("div");
   const parts = [
-    moduleHead(id, "module", [`${n} terms${O.classes(id).length ? `, ${O.classes(id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""} · `,
+    moduleHead(id, "module", [`${n} terms${O.classes(id).length ? `, ${O.classes(id).length} classes` : ""}${m.steward ? ` · steward ${m.steward}` : ""} · aim: `,
+      h("span", { title: `${(S.aimHelp || {})[aimOf(id)] || ""}. ${m.aim ? "The" : "Worked out from what is in it; the"} aim is set in ontology.yaml.` }, ((S.aims || {})[aimOf(id)] || "").toLowerCase()), " · ",
       h("a", { href: `${S.siteUrl || "../"}m/${encodeURIComponent(id)}/progress.html`, target: "_blank", rel: "noopener" }, "How far it is, on the website")]),
     guideBox,
-    h("details", { class: "ed-section ed-stage" }, h("summary", {}, "Its stage: ", h("strong", {}, m.stageLabel || m.stage || "")),
-      h("ol", { class: "ladder", "aria-label": `Stage: ${m.stageLabel || m.stage}` }, keys.map((k, i) =>
-        h("li", { class: i < at ? "done" : i === at ? "current" : null }, stages[k]))),
-      h("p", {}, `The stage is set in ontology.yaml, and decides which fields and checks there are. The forms offer ${offers[m.stage] || offers.ontology}; fields of later stages appear when a term already uses them.`),
-      stageBox),
   ];
   const here = lastHash;
   (async () => {
@@ -106,9 +64,6 @@ export function renderModule(id) {
       const again = await projectChecks(); // after an answer
       return again && again.guide ? again.guide[id] : null;
     }) : cantCheck("What to do next", "termloom guide"));
-    const raw = result && result.readiness[id];
-    const r = m.readiness || (raw && raw.next ? { ...raw, nextLabel: stages[raw.next] || raw.next, ready: raw.checks.every((c) => c.ok || c.advice) } : null);
-    stageBox.replaceChildren(readinessSection(m, r, !m.readiness) || "");
   })();
   // Ready for data and AI (aiready.js): worked out with the checks engine, for the files as they are now.
   const aiBox = h("section", { class: "ed-section", "aria-busy": "true" }, h("p", { class: "muted small" }, "Checking whether it is ready for data and AI…"));
@@ -189,7 +144,7 @@ export function newModuleDialog() {
   if (local && !mayChange()) return;
   if (local && isDirty()) return saveFirst(); // the editor reloads with the new module
   const panel = document.getElementById("ed-panel") || document.body.appendChild(h("dialog", { id: "ed-panel", class: "ed-panel", "aria-labelledby": "ed-panel-title" }));
-  const m = { title: "", id: "", description: "", stage: "vocabulary", steward: B && B.login ? `@${B.login}` : "" };
+  const m = { title: "", id: "", description: "", aim: "vocabulary", questions: [], steward: B && B.login ? `@${B.login}` : "" };
   let idTouched = false, attempted = false;
   const idIn = h("input", { class: "ed-input", name: "id", autocomplete: "off", spellcheck: "false",
     oninput: (e) => { m.id = e.target.value.trim(); idTouched = true; update(); } });
@@ -197,10 +152,13 @@ export function newModuleDialog() {
     oninput: (e) => { m.title = e.target.value; if (!idTouched) { m.id = m.title.trim() ? slugify(m.title) : ""; idIn.value = m.id; } update(); } });
   const address = h("span", { class: "ed-hint" });
   const descIn = h("textarea", { class: "ed-input", name: "description", rows: 2, oninput: (e) => { m.description = e.target.value.trim(); } });
-  const stageIn = h("select", { class: "ed-input", name: "stage", onchange: (e) => { m.stage = e.target.value; update(); } },
-    Object.entries(S.stages || {}).map(([k, label]) => h("option", { value: k }, label)));
-  stageIn.value = m.stage;
-  const stageHelp = h("span", { class: "ed-hint" });
+  const aims = S.aims || {};
+  const aimHelp = h("span", { class: "ed-hint" });
+  const aimIn = h("select", { class: "ed-input", name: "aim", onchange: (e) => { m.aim = e.target.value; update(); } },
+    Object.entries(aims).map(([k, label]) => h("option", { value: k }, label)));
+  aimIn.value = m.aim;
+  const askedIn = h("textarea", { class: "ed-input", name: "questions", rows: 3, placeholder: "Which carriers deliver on Saturday?",
+    oninput: (e) => { m.questions = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); } });
   const stewardIn = h("input", { class: "ed-input", name: "steward", autocomplete: "off", spellcheck: "false", placeholder: "@github-name or @organization/team",
     value: m.steward, oninput: (e) => { m.steward = e.target.value.trim(); update(); } });
   const notes = h("ul", { class: "ed-problems", "aria-live": "polite" });
@@ -215,16 +173,23 @@ export function newModuleDialog() {
   ].filter(Boolean);
   function update() {
     address.textContent = `Its web address will be ${S.baseIri}${m.id || "…"}, and its folder vocab/${m.id || "…"}. Hard to change later.`;
-    stageHelp.textContent = (S.stageHelp || {})[m.stage] ? `At this stage ${S.stageHelp[m.stage]}.` : "";
+    aimHelp.textContent = (S.aimHelp || {})[m.aim] ? `The aim: ${S.aimHelp[m.aim]}. You can change it later.` : "";
+    askedField.hidden = m.aim !== "ontology";
     const list = problems().filter((x) => attempted || m.id || !/^Give/.test(x));
     notes.replaceChildren(...list.map((x) => h("li", { class: "error" }, x)));
     return list;
   }
-  const make = h("button", { class: "ed-btn primary", type: "submit" }, local ? "Make module" : "Open the request on GitHub");
-  async function submit() {
+  const words = local ? "Make module" : "Open the request on GitHub";
+  const make = h("button", { class: "ed-btn primary", type: "submit" }, words);
+  const next = h("button", { class: "ed-btn primary", type: "submit" }, "Next");
+  const later = h("button", { class: "ed-btn", type: "button", title: `${words} without this`, onclick: () => submit(true) }, "Later");
+  let second = false; // the second part of the form: what the module is for
+  const askedField = field("Questions that it must answer", "Two or three, each on its own line, from the people who will use it. They show which classes you need.", askedIn);
+  async function submit(without = false) {
     attempted = true;
     if (update().length) { (m.title.trim() ? idIn : nameIn).focus(); return; }
-    const answers = { ...m, title: m.title.trim(), steward: m.steward && !m.steward.startsWith("@") ? `@${m.steward}` : m.steward };
+    if (!second) { show(true); return; }
+    const answers = { ...m, ...(without && { description: "" }), questions: without || m.aim !== "ontology" ? [] : m.questions, title: m.title.trim(), steward: m.steward && !m.steward.startsWith("@") ? `@${m.steward}` : m.steward };
     if (!local) {
       window.open(moduleRequest(S, answers).url, "_blank", "noopener");
       panel.replaceChildren(h("div", { class: "ed-form-done" },
@@ -234,28 +199,44 @@ export function newModuleDialog() {
       return;
     }
     busy(make, "Making…");
+    later.disabled = true;
     try {
       const made = await B.addModule(answers);
       panel.close();
       location.hash = `module=${encodeURIComponent(made.id)}`;
       location.reload(); // the settings and the files, with the new module
     } catch (e) {
-      make.disabled = false; make.textContent = "Make module";
+      make.disabled = later.disabled = false; make.textContent = words;
       notes.replaceChildren(h("li", { class: "error" }, e.status === 400 && e.github ? e.github : plainError(e)));
     }
   }
-  panel.replaceChildren(h("form", { method: "dialog", onsubmit: (e) => { e.preventDefault(); submit(); } },
-    h("h2", { id: "ed-panel-title" }, local ? "Add a module" : "Ask for a new module"),
+  const cancel = () => h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel");
+  const first = h("div", {},
     h("p", { class: "ed-hint" }, local
       ? "A module is an area of the vocabulary, with its own folder and steward. It is added to ontology.yaml, as termloom add-module does."
       : "Modules are set up by the vocabulary's maintainers. Fill this in, and send it to them as a GitHub issue."),
     field("Name", "As people in the domain call this area.", nameIn),
     field("Identifier", "", idIn, address),
-    field("What it covers", "One sentence, shown on the module's page.", descIn),
-    field("Stage", "", stageIn, stageHelp),
+    field("What it is for", "", aimIn, aimHelp),
     field("Steward", "Looks after it, and reviews changes to it.", stewardIn),
     notes,
-    h("div", { class: "ed-actions" }, make, h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel"))));
+    h("div", { class: "ed-actions" }, next, cancel()));
+  const purpose = h("div", { hidden: true },
+    h("p", { class: "ed-hint" }, "It helps everyone who adds words here. You can also do it later: the module's page asks for it."),
+    field("What it covers", "One or two sentences: which words belong here, and which don't.", descIn),
+    askedField,
+    h("div", { class: "ed-actions" }, make, later, h("button", { class: "ed-btn link", type: "button", onclick: () => show(false) }, "Back"), cancel()));
+  const title = h("h2", { id: "ed-panel-title" });
+  function show(on) {
+    second = on;
+    first.hidden = on; purpose.hidden = !on;
+    make.disabled = !on; next.disabled = on; // Enter uses the button that shows
+    (on ? purpose : first).insertBefore(notes, (on ? purpose : first).lastChild);
+    title.textContent = on ? `What is ${m.title.trim()} for?` : local ? "Add a module" : "Ask for a new module";
+    (on ? descIn : nameIn).focus();
+  }
+  panel.replaceChildren(h("form", { method: "dialog", onsubmit: (e) => { e.preventDefault(); submit(); } }, title, first, purpose));
+  show(false);
   update();
   panel.showModal();
   nameIn.focus();

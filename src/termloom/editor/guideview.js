@@ -5,7 +5,7 @@
 import { blobSha, ConflictError } from "./backends.js";
 import { reportChecks } from "./checking.js";
 import { an } from "./fields.js";
-import { guidePath, isGuidePath, QUESTIONS, withNo, withoutNo } from "./guideanswers.js";
+import { guidePath, isGuidePath, QUESTIONS, SENTENCES, withNo, withoutNo } from "./guideanswers.js";
 import { renderTree } from "./nav.js";
 import { refreshChanges } from "./saving.js";
 import { B, canWrite, guideFiles, O, S, setGuideFile, V } from "./state.js";
@@ -101,8 +101,8 @@ function ask(moduleId, key, x, again) {
 
 function taskView(moduleId, t, again) {
   const asks = t.key in QUESTIONS;
-  const li = (x) => (asks ? ask(moduleId, t.key, x, again) : h("li", {}, t.key === "answer-questions" ? x : link(x)));
-  const list = (items) => h("ul", { class: asks ? "asks" : `names${t.key === "answer-questions" ? " long" : ""}` }, items.map(li));
+  const li = (x) => (asks ? ask(moduleId, t.key, x, again) : h("li", {}, SENTENCES.has(t.key) ? x : link(x)));
+  const list = (items) => h("ul", { class: asks ? "asks" : `names${SENTENCES.has(t.key) ? " long" : ""}` }, items.map(li));
   const rest = t.items.slice(SHOWN);
   return h("li", {}, h("h3", {}, t.title), h("p", {}, t.why),
     t.items.length ? list(t.items.slice(0, SHOWN)) : null,

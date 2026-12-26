@@ -44,6 +44,5 @@ prefixes: {}
 #     minimum: 80
 #     allow: [SKU, ETA]
 
-# Modules: each has its own folder, steward and maturity stage.
-# Stages: vocabulary, metadata, taxonomy, thesaurus, ontology, knowledge-graph
+# Modules: each has its own folder, steward and aim: vocabulary (shared words) or ontology (also classes and rules).
 modules: []

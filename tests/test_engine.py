@@ -134,7 +134,6 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
     config = demo_with_problems(tmp_path)
     project = load_project(config)
     from termloom.apps.editing import LocalEditor
-    from termloom.model.pipeline import readiness
 
     expected = engine.analyze(project)
     payload = {"settings": editor_settings(config, "local"), "snapshot": snapshot(config), "questions": LocalEditor(config).questions()}
@@ -144,10 +143,7 @@ def test_the_editor_finds_what_validate_finds(tmp_path):
     assert found["issues"] == expected["issues"]
     assert any(i["rule"] == "unknown-broader" for i in expected["issues"])
     assert any(i["rule"] == "data-cardinality" for i in expected["issues"]), "the data keeps one carrier per shipment"
-    python = {m: r.to_dict() for m, r in readiness(project).items()}
-    for m, r in python.items():  # the editor adds nextLabel and ready to the engine's {stage, next, checks}
-        assert found["readiness"][m]["checks"] == r["checks"], m
-        assert found["readiness"][m]["next"] == r["next"]
+    assert found["guide"] == expected["guide"]
     assert payload["questions"], "the demo has competency questions"
 
 

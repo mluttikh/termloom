@@ -43,8 +43,9 @@ export const isPicture = (path) => PICTURE.test(path);
 /** The command a maintainer runs to make a module (termloom add-module), with each text in double quotes. */
 export function addModuleCommand(m) {
   const q = (t) => `"${String(t).replace(/["\\$`]/g, "\\$&")}"`;
-  return [`termloom add-module ${m.id}`, m.title ? `--title ${q(m.title)}` : "", m.stage ? `--stage ${m.stage}` : "",
-    m.steward ? `--steward ${m.steward}` : "", m.description ? `--description ${q(m.description)}` : ""].filter(Boolean).join(" ");
+  return [`termloom add-module ${m.id}`, m.title ? `--title ${q(m.title)}` : "", m.aim ? `--aim ${m.aim}` : "",
+    m.steward ? `--steward ${m.steward}` : "", m.description ? `--description ${q(m.description)}` : "",
+    ...(m.questions || []).map((x) => `--question ${q(x)}`)].filter(Boolean).join(" ");
 }
 
 /** A request for a new module, as a new GitHub issue for the maintainers: its address, with the title and the
@@ -57,7 +58,8 @@ export function moduleRequest(settings, m) {
     `- **Name:** ${m.title || m.id}`,
     `- **Identifier:** ${m.id}`,
     `- **What it covers:** ${m.description || "(not given)"}`,
-    `- **Stage:** ${(settings.stages && settings.stages[m.stage]) || m.stage}`,
+    `- **Aim:** ${(settings.aims && settings.aims[m.aim]) || m.aim}`,
+    `- **First questions:** ${(m.questions || []).join(" · ") || "(not given)"}`,
     `- **Steward:** ${m.steward || "(not given)"}`, "",
     "To make it, a maintainer runs this in the project, and opens a pull request with the result:", "",
     "```", addModuleCommand(m), "termloom codeowners", "```",

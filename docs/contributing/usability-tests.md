@@ -37,7 +37,7 @@ expected instead.
 | 3 | everyone | "Ask to be told when someone answers your feedback from task 1." | Done in task 1, or found afterwards |
 | 4 | everyone | "A kind of pallet is missing: the *Block pallet*. Add it in the right place." | A new term under *Pallet*, saved |
 | 5 | modellers | "Every shipment must have exactly one carrier. Make the vocabulary say so." | A rule on the *Shipment* class, saved |
-| 6 | modellers | "How ready is the *Warehousing* module for the next stage, and what is missing?" | Names the readiness checks |
+| 6 | modellers | "What would you do next for the *Shipping* module?" | Names a task of the guide |
 
 Then the questionnaire, then two questions: *What was the most confusing moment?* and *What would
 you tell a colleague about this tool?*
