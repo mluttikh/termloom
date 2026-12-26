@@ -99,6 +99,12 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **How to fix it:** Remove it: termloom makes the header from `ontology` in `ontology.yaml` when publishing.
 
+### `stage-behind` { #stage-behind }
+
+**Info.** A module has more than its [stage](../concepts/pipeline.md) says: classes before the *ontology* stage, or at least half of its terms (and no fewer than three) with a related term before *thesaurus*, or with a broader term before *taxonomy*.
+
+**How to fix it:** Set the module's `stage` in `ontology.yaml` to what it is. The forms then offer the fields of that stage for every term, and its checks run.
+
 ## Names
 
 ### `one-name-per-language` { #one-name-per-language }

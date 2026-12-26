@@ -25,6 +25,8 @@ when they do.
   `termloom external add … --names-only`. [How](guides/engineers/external.md#when-the-license-doesnt-allow-a-copy)
 - The website shows the scope note, usage rules and examples in the other languages too, under *Other languages*. Until now it
   showed only the name and the definition.
+- **A hint when a module is further than its stage says** (`stage-behind`): it has classes, or most of its terms have a broader or
+  related term. `validate`, `readiness`, the editor and the website's *How far it is* say so.
 - `termloom import-csv` says so when most of a long list has no definitions, and points to that other way.
 
 ### Fixed

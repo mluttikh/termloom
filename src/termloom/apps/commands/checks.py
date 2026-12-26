@@ -235,6 +235,8 @@ def cmd_readiness(args) -> int:
         head = f"{m.title}: {m.stage_label}" + (f", next {STAGES[r.next].lower()}" if r.next else " (the last stage)")
         print(head)
         print("-" * len(head))
+        if r.ahead_text:
+            print(f"  {r.ahead_text} Then change its stage in ontology.yaml.")
         for stage, when, checks in r.groups():
             print(f"  {STAGES[stage]}" + {"now": " (this stage)", "next": " (next stage)", "earlier": " (still open)"}[when])
             for c in checks:

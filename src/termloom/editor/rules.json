@@ -599,6 +599,12 @@
     "fix": "Check whether the two really differ, or whether other kinds are missing.",
     "where": "engine"
   },
+  "stage-behind": {
+    "severity": "info",
+    "what": "A module has more than its [stage](../concepts/pipeline.md) says: classes before the *ontology* stage, or at least half of its terms (and no fewer than three) with a related term before *thesaurus*, or with a broader term before *taxonomy*.",
+    "fix": "Set the module's `stage` in `ontology.yaml` to what it is. The forms then offer the fields of that stage for every term, and its checks run.",
+    "where": "engine"
+  },
   "many-top-terms": {
     "severity": "info",
     "what": "From the *taxonomy* stage: a module has more than 12 top terms.",

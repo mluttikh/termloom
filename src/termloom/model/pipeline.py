@@ -69,6 +69,13 @@ class Readiness:
     module: Module
     next: str | None
     checks: list[Check]  # for the current and the next stage
+    ahead: dict | None = None  # {stage, why}: the later stage whose content it has already
+
+    @property
+    def ahead_text(self) -> str:
+        """That it is further than its stage says, in a sentence; "" when it isn't."""
+        a = self.ahead
+        return f"It looks like a module at the stage {STAGES[a['stage']]} already: {a['why']}." if a else ""
 
     @property
     def ready(self) -> bool:
@@ -88,7 +95,7 @@ class Readiness:
 
     def to_dict(self) -> dict:
         return {"stage": self.module.stage, "next": self.next, "nextLabel": STAGES.get(self.next or "", ""),
-                "ready": self.ready, "checks": [c.to_dict() for c in self.checks]}
+                "ready": self.ready, "ahead": self.ahead, "checks": [c.to_dict() for c in self.checks]}
 
 
 def readiness(project: LoadedProject, questions: dict | None = None) -> dict[str, Readiness]:
@@ -100,7 +107,7 @@ def readiness(project: LoadedProject, questions: dict | None = None) -> dict[str
     out = {}
     for m in project.config.modules:
         r: dict = found.get(m.id) or {"next": next_stage(m), "checks": []}
-        out[m.id] = Readiness(m, r["next"], [Check(**c) for c in r["checks"]])
+        out[m.id] = Readiness(m, r["next"], [Check(**c) for c in r["checks"]], r.get("ahead"))
     return out
 
 

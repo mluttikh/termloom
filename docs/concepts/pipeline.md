@@ -26,7 +26,15 @@ modules:
 ```
 
 The stage is a decision, made by the module's maintainers, and changed like anything else: in a pull
-request. termloom doesn't move a module up by itself. It does three things with the stage:
+request. termloom doesn't move a module up by itself. `validate` does say so when a module has more than its stage
+says, such as broader terms for most terms of a *vocabulary* (rule
+[`stage-behind`](../reference/validation-rules.md#stage-behind)).
+
+A stage says which structure a module has. It says nothing about how good or how agreed the terms are: that is
+the [status](../guides/editor/describe-a-term.md) of each term. You don't have to take the steps one by one. If you write
+broader terms and translations from the first day, start at *thesaurus*.
+
+termloom does three things with the stage:
 
 - **The editor offers what the stage needs.** A vocabulary's form has names, other names, definitions
   and status; a taxonomy's adds the broader term; a thesaurus's adds related terms, search-only names,

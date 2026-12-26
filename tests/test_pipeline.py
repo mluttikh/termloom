@@ -2,6 +2,7 @@ import re
 
 from rdflib import URIRef
 
+from termloom.apps.cli import main
 from termloom.changes.authoring import ConceptSpec, add_concept
 from termloom.files.config import load_config
 from termloom.files.project import load_project
@@ -65,6 +66,34 @@ def test_properties_need_domain_and_range_from_the_ontology_stage(project_dir):
     assert "property-domain-range" not in {r for r, _ in rules(cfg)}
     cfg = set_stage(project_dir, "ontology")
     assert ("property-domain-range", "hasDriver") in rules(cfg)
+
+
+def test_a_module_that_has_more_than_its_stage_says(project_dir, capsys):
+    def behind(cfg):
+        return [i.message for i in validate(load_project(cfg)) if i.rule == "stage-behind"]
+
+    cfg = set_stage(project_dir, "vocabulary")
+    assert behind(cfg) == []  # two of four terms have a broader term: too few to say
+    add_concept(cfg, ConceptSpec(label="Bus", module="fleet", definition="A long one for people.", broader=["vehicle"]))
+    [said] = behind(cfg)
+    assert "has the stage 'vocabulary', but 3 of its 5 terms have a broader term." in said and "'taxonomy'" in said
+    r = readiness(load_project(cfg))["fleet"]
+    assert r.to_dict()["ahead"] == {"stage": "taxonomy", "why": "3 of its 5 terms have a broader term"}
+    assert main(["-C", str(project_dir), "readiness"]) == 0
+    assert "looks like a module at the stage Taxonomy already: 3 of its 5 terms" in capsys.readouterr().out
+    cfg = set_stage(project_dir, "taxonomy")
+    assert behind(cfg) == [] and readiness(load_project(cfg))["fleet"].ahead is None
+    for a, b in (("Bike", "bus"), ("Tram", "bus")):
+        add_concept(cfg, ConceptSpec(label=a, module="fleet", definition="Moves people.", related=[b]))
+    assert behind(cfg) == []  # three of seven, with Truck: some related terms are no thesaurus yet
+    add_concept(cfg, ConceptSpec(label="Metro", module="fleet", definition="Moves people below the street.", related=["bus"]))
+    [said] = behind(cfg)
+    assert "4 of its 8 terms have a related term" in said and "'thesaurus'" in said
+    cfg = set_stage(project_dir, "thesaurus")
+    add_class(cfg, "fleet", "Vehicle", term="vehicle", definition="A vehicle in our fleet.")
+    [said] = behind(cfg)
+    assert "but it has 1 class." in said and "'ontology'" in said
+    assert behind(set_stage(project_dir, "ontology")) == []
 
 
 def test_readiness_lists_what_the_next_stage_needs(project_dir):
