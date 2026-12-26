@@ -982,7 +982,7 @@ class Server:
                                                                        strict=True) if d and d["json"].get("relationship")}
         columns = []
         for c in t.get("columns") or []:
-            col = {k: c[k] for k in ("name", "type", "required", "role", "description", "unit", "additivity",
+            col = {k: c[k] for k in ("name", "type", "required", "role", "description", "unit", "unit_from", "additivity",
                                      "not_summed_over", "joins", "on", "unbound") if c.get(k) not in (None, "", [])}
             col.update(meaning(c))
             if c.get("of"):  # about a thing with a number, not about the row: a stop's operator is its train service's

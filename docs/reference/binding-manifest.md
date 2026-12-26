@@ -73,8 +73,9 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `about` |  | What it is about, short of being it: each an IRI and how closely it matches. |
 | `codes` |  | The code list its values come from: the name of one of code_lists. |
 | `unit` |  | The unit its numbers are in. |
-| `additivity` |  | For a measure, whether it may be summed: across everything, across everything but not_summed_over, or not at all. |
-| `not_summed_over` |  | For a semi-additive measure, the columns it must not be summed across (usually the date). |
+| `unit_from` |  | The column that holds each row's unit, when it differs per row: the currency of an amount. Add up or compare only rows with the same one; counting them is fine. It is in not_summed_over too, and aggregate doesn't apply to it. Since varda 0.9. |
+| `additivity` |  | For a measure, whether it may be summed: across everything, across everything but not_summed_over, or not at all. An additive measure with a unit_from is summed across everything but that column. |
+| `not_summed_over` |  | The columns a measure must not be summed across: those of a semi-additive measure (usually the date), and the one in unit_from. |
 | `aggregate` |  | For a semi-additive measure, what it takes across not_summed_over in place of the sum. |
 | `unbound` |  | Why it means nothing in the ontology: it serves the machinery (technical), needs a term the ontology doesn't have yet (pending), means something outside the pinned ontologies (external), or is deliberately not covered (out_of_scope). |
 | `row_iri` |  | Reserved for naming each row by an IRI, in a later version. |
@@ -152,7 +153,7 @@ Not in the RDF: `model`, `role`, `page`, `unbound`.
 | `about` | `dcterms:subject` |
 | `unit` | `sdo:unitText` |
 
-Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `of`, `codes`, `additivity`, `not_summed_over`, `aggregate`, `unbound`.
+Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `of`, `codes`, `unit_from`, `additivity`, `not_summed_over`, `aggregate`, `unbound`.
 
 **Each code list**
 

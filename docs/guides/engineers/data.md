@@ -400,4 +400,8 @@ A foreign key isn't always about the row. In a table of shipping units, the ship
 shipment, whose number is in each unit. A manifest says that with `of`, and the checks then look at the shipment
 and not at the unit. In varda you write it as `determines:` at the number (since varda 0.8).
 
+An amount can have another currency in each row. A manifest then names the column with the currency in
+`unit_from`, and the website and the MCP server say to add up or compare only rows with the same one. In varda you
+write it as `unit: {from: currency}` (since varda 0.9).
+
 The format of the manifest is in the [reference](../../reference/binding-manifest.md).
