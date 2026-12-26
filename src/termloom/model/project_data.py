@@ -23,7 +23,7 @@ SNAPSHOT_SCHEMA = PACKAGE / "schemas" / "project-snapshot-1.schema.json"
 def project_settings(config: Config) -> dict:
     """The project's settings that every part reads: the checks, the edits and the pages in Python's engine, and the
     editor. The schema's required fields (schemas/project-settings-1.schema.json)."""
-    from ..files.config import LANGUAGE_NAMES, STAGES
+    from ..files.config import AIMS, LANGUAGE_NAMES
     from .ontology import DATATYPE_NAMES, DATATYPES
 
     return {
@@ -45,9 +45,9 @@ def project_settings(config: Config) -> dict:
                                                              "duration", "link")],
         "statuses": {name: str(iri) for name, iri in STATUSES.items()},
         "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "steward": m.steward,
-                     "layout": m.layout, "letters": m.letters, "stage": m.stage, "stageLabel": m.stage_label,
+                     "layout": m.layout, "letters": m.letters, "aim": m.aim,
                      "description": m.description} for m in config.modules],
-        "stages": STAGES,
+        "aims": AIMS,
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
         "readinessAI": config.ai_readiness.to_dict(),
         "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
@@ -55,26 +55,25 @@ def project_settings(config: Config) -> dict:
     }
 
 
-def editor_settings(config: Config, mode: str, readiness: dict | None = None, questions: dict | None = None) -> dict:
+def editor_settings(config: Config, mode: str, questions: dict | None = None) -> dict:
     """What the editor gets (settings.json): the project's settings, and what only its screens need. `mode`: "local"
-    (termloom edit) or "github" (on the website, where this file is public). `readiness`: per module, what it still
-    needs for its next stage (pipeline.readiness), shown on the module's page in the editor; `questions`: the results of its
-    questions (pipeline.run_questions), which the editor on the website can't run itself, for the guide."""
-    from ..files.config import STAGE_HELP, public_url
+    (termloom edit) or "github" (on the website, where this file is public). `questions`: the results of
+    each module's questions (pipeline.run_questions), which the editor on the website can't run itself, for the guide."""
+    from ..files.config import AIM_HELP, public_url
+    from ..files.questions import modules_with_questions
     from .pipeline import for_checks
 
     gh = config.github
     out = project_settings(config)
-    asked = for_checks(questions or {})
+    asked, some = for_checks(questions or {}), modules_with_questions(config)
     for m in out["modules"]:
-        if readiness and m["id"] in readiness:
-            m["readiness"] = readiness[m["id"]].to_dict()
+        m["aim"] = m["aim"] or ("ontology" if m["id"] in some else "")  # its classes the editor sees itself
         if questions is not None:
             m["questions"] = asked.get(m["id"], [])
     return {
         **out,
         "mode": mode,
-        "stageHelp": STAGE_HELP,
+        "aimHelp": AIM_HELP,
         "siteUrl": public_url(config),
         "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
         "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},

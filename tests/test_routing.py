@@ -110,10 +110,10 @@ def test_route_says_who_reviews_in_the_diff(repo, capsys):
     assert "**Major change**: it changes meaning or structure, so the steward of Fleet (@fleet-owner) approves it." in out
     assert "- It changes the definition of Truck." in out
     settings = (repo.root / "ontology.yaml").read_text()
-    (repo.root / "ontology.yaml").write_text(settings.replace("stage: taxonomy", "stage: thesaurus"))
+    (repo.root / "ontology.yaml").write_text(settings.replace("aim: vocabulary", "aim: ontology"))
     assert main(["-C", str(repo.root), "route", "--base", "HEAD", "--format", "json"]) == 0
     reasons = json.loads(capsys.readouterr().out)["reasons"]
-    assert {"level": "major", "text": "moves the module fleet to the stage thesaurus", "module": "fleet"} in reasons
+    assert {"level": "major", "text": "changes the aim of the module fleet from vocabulary to ontology", "module": "fleet"} in reasons
 
 
 class Pull:
@@ -264,7 +264,7 @@ def test_the_maintainers_stand_in_for_a_steward_who_is_the_author(repo, monkeypa
 def test_without_a_maintainer_anyone_else_who_may_write_stands_in(repo, monkeypatch, capsys):
     pr = Pull(repo, monkeypatch, author="fleet-owner")
     edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
-    pr.settings("stage: taxonomy", "stage: thesaurus")
+    pr.settings("aim: vocabulary", "aim: ontology")
     pr.commit()
     pr.gh.permissions.update(reader="read", bob="write")
     pr.gh.review(7, "reader")
@@ -292,7 +292,7 @@ OTHERS = "review:\n  steward_approval: others\n"
 def test_a_stewards_own_change_can_pass(repo, monkeypatch, capsys):
     pr = Pull(repo, monkeypatch, author="Fleet-Owner", settings=OTHERS)
     edit(repo, "truck", "A large motor vehicle", "A heavy motor vehicle")
-    pr.settings("stage: taxonomy", "stage: thesaurus")
+    pr.settings("aim: vocabulary", "aim: ontology")
     (repo.root / "notes.txt").write_text("belongs to no module\n")
     pr.commit()
     assert pr.check() == 0

@@ -44,7 +44,7 @@ class Sheet:
 
 
 def export(project: LoadedProject, module_ids: list[str] | None = None) -> Sheet:
-    """The sheet for some modules (all when None). Columns a module's stage doesn't use are left out,
+    """The sheet for some modules (all when None). Columns that few terms need (sources, notes, matches) are left out,
     unless a term uses them."""
     for m in module_ids or []:
         project.config.module(m)  # an unknown module stops here, with its message

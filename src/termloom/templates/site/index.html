@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import stage_bar %}
+{% from "macros.html" import step_bar %}
 {% block content %}
 <section class="hero">
   <h1>{{ cfg.title }}</h1>
@@ -26,8 +26,8 @@
       <h3>{{ m.title }}</h3>
       {% if m.description %}<p>{{ m.description }}</p>{% endif %}
       <p class="muted">{{ item.count }} terms{% for s, n in item.statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if item.classes %} · {{ item.classes }} classes{% endif %}{% if item.properties %} · {{ item.properties }} properties{% endif %}</p>
-      <p class="muted">Stage: <strong title="{{ stage_help[m.stage] }}">{{ m.stage_label }}</strong>{% if m.steward %} · steward {{ m.steward }}{% endif %}</p>
-      {{ stage_bar(m, stages) }}
+      <p class="muted">{% set g = guides[m.id] %}Aim: <strong title="{{ aim_help[g.aim] }}">{{ aims[g.aim] | lower }}</strong>{% if m.steward %} · steward {{ m.steward }}{% endif %}</p>
+      {{ step_bar(g) }}
     </a>
     {% endfor %}
   </div>

@@ -15,8 +15,8 @@ One file per module, `questions/<module id>.yaml`, a list of questions:
 - question: Who is the consignee of a shipment?
 ```
 
-That alone is useful: it is what the domain experts agreed the ontology is for, and readiness for
-the *ontology* stage asks for it. The module's page on the website lists the questions.
+That alone is useful: it is what the domain experts agreed the ontology is for, and the
+[guide](../../concepts/pipeline.md#what-to-do-next) asks for it. The module's page on the website lists the questions.
 
 ## Questions termloom reads itself
 
@@ -70,7 +70,7 @@ Add a SPARQL query that answers the question, and what you expect:
   shipments, carriers and parties. Keep them out of the module folders, for instance in `examples/`.
 
 `termloom validate` runs every query (rule `competency-question`): a question that isn't answered
-as expected is a warning, and a query that can't run is an error. `termloom readiness` and the
+as expected is a warning, and a query that can't run is an error. `termloom guide <module>` and the
 module's *How far it is* page on the website show each question as answered (✓), not answered (✗), failing (!) or without a query
 yet (–).
 

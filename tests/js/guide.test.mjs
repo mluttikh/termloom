@@ -13,7 +13,7 @@ const cls = (id, about, rest = "") => `to:${id} a owl:Class ; rdfs:label "${id}"
 const TERMS = term("shipment", "Shipment", "; skos:related t:carrier") + term("return-shipment", "Return shipment", "; skos:broader t:shipment")
   + term("carrier", "Carrier") + term("pallet", "Pallet");
 const guide = (ttl, { aim = "ontology", questions = [], nos = "" } = {}) => checkProject({
-  settings: { ...SETTINGS, languages: ["en"], stages: { vocabulary: "Vocabulary", ontology: "Ontology" }, modules: [{ id: "m", path: "vocab/m", stage: "vocabulary", description: "Shipping.", aim }] },
+  settings: { ...SETTINGS, languages: ["en"], modules: [{ id: "m", path: "vocab/m", steward: "@ann", description: "Shipping.", aim }] },
   files: { "vocab/m/all.ttl": HEAD + ttl }, questions: { m: questions }, guideFiles: nos ? { "guide/m.json": nos } : {} }).guide.m;
 const keys = (g) => g.tasks.map((t) => t.key);
 const items = (g, key) => g.tasks.find((t) => t.key === key).items;
@@ -66,7 +66,8 @@ test("at most three tasks come now, and each says what to do in words", () => {
   assert.ok(g.tasks.filter((t) => t.now).length <= 3);
   for (const t of g.tasks) assert.ok(t.title && t.why && t.names.length === Math.min(5, t.items.length), t.key);
   assert.equal(g.tasks.find((t) => t.key === "is-a").title, "Is every Return a Shipment?");
-  assert.equal(guide(TERMS, { aim: "vocabulary" }).note.includes("questions/m.yaml"), true);
+  assert.ok(guide(TERMS, { aim: "vocabulary" }).note.includes("set its aim to ontology"));
+  assert.ok(guide(TERMS, { aim: "" }).note.includes("questions/m.yaml"));
 });
 
 test("without an aim, a question or a class says that the module must become an ontology", () => {
@@ -76,7 +77,7 @@ test("without an aim, a question or a class says that the module must become an 
 });
 
 test("what a module covers can be in its guidance", () => {
-  const without = (ttl) => checkProject({ settings: { ...SETTINGS, languages: ["en"], modules: [{ id: "m", path: "vocab/m", stage: "vocabulary", description: "", aim: "vocabulary" }] },
+  const without = (ttl) => checkProject({ settings: { ...SETTINGS, languages: ["en"], modules: [{ id: "m", path: "vocab/m", steward: "@ann", description: "", aim: "vocabulary" }] },
     files: { "vocab/m/all.ttl": HEAD + ttl } }).guide.m;
   assert.equal(keys(without(TERMS))[0], "describe");
   const covers = `t:m a skos:ConceptScheme ; <https://www.omg.org/spec/Commons/AnnotationVocabulary/usageNote> "## Covers\\nShipping."@en .\n`;

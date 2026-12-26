@@ -187,8 +187,9 @@ class LocalEditor:
         if any(m.id == module_id for m in self.cfg.modules):
             raise EditError(409, f"There is already a module '{module_id}'.")
         try:
-            module = add_module_to_config(self.cfg, module_id, str(data.get("title", "")), str(data.get("stage", "")),
-                                          str(data.get("steward", "")), str(data.get("description", "")))
+            module = add_module_to_config(self.cfg, module_id, str(data.get("title", "")), str(data.get("aim", "")),
+                                          str(data.get("steward", "")), str(data.get("description", "")),
+                                          [str(q) for q in data.get("questions") or []])
         except ConfigError as e:
             raise EditError(400, str(e)) from e
         update_codeowners(self.cfg)
@@ -444,7 +445,7 @@ class LocalEditor:
         return self._waiting
 
     def questions(self) -> dict:
-        """The competency questions' results per module, as the checks engine takes them for readiness and the guide. That
+        """The competency questions' results per module, as the checks engine takes them for the guide. That
         needs the whole project loaded: also a question without a query of its own can have an answer, from its form."""
         from ..files.project import load_project
         from ..files.questions import load_questions
@@ -573,7 +574,6 @@ def make_handler(editor: LocalEditor, port: int):
                     self.send_header("Location", "/edit/")
                     self.end_headers()
                 elif p == "/edit/settings.json":
-                    # No readiness: the editor works it out with the checks engine, quickly, as files change.
                     self.send_json(editor_settings(editor.cfg, "local"))
                 elif p == "/edit/snapshot.json":
                     self.send_json(snapshot(editor.cfg))

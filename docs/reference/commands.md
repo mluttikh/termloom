@@ -40,18 +40,18 @@ termloom init --title TITLE --base-iri BASE_IRI --prefix PREFIX [--repo REPO] \
 Add a module (concept scheme) to the project.
 
 ```
-termloom add-module [--title TITLE] [--stage \
-    {vocabulary,metadata,taxonomy,thesaurus,ontology,knowledge-graph}] [--steward STEWARD] \
-    [--description DESCRIPTION] id
+termloom add-module [--title TITLE] [--aim {vocabulary,ontology}] [--steward STEWARD] \
+    [--description DESCRIPTION] [--question QUESTION] id
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `id` | The module's identifier, e.g. warehousing. |
 | `--title` `TITLE` | The module's name (default: the id) |
-| `--stage` `STAGE` | Maturity stage. One of: `vocabulary`, `metadata`, `taxonomy`, `thesaurus`, `ontology`, `knowledge-graph`. Default: `vocabulary`. |
+| `--aim` `AIM` | Shared words, or an ontology with classes, relations and rules too (default: worked out from what is in the module) One of: `vocabulary`, `ontology`. Default: ``. |
 | `--steward` `STEWARD` | Who looks after it, e.g. @github-user. |
 | `--description` `DESCRIPTION` | A sentence about what the module covers. |
+| `--question` `QUESTION` | A question that it must answer (repeatable) Default: `[]`. Can be given more than once. |
 
 ## add
 
@@ -309,12 +309,12 @@ termloom guide [--all] [--format {text,json}] [module]
 | Argument | Meaning |
 | --- | --- |
 | `module` | Only this module (its id) |
-| `--all` | Every task, not only the first three. |
+| `--all` | Every task, not only the first three, and every question. |
 | `--format` `FORMAT` | Text for people, json for tools. One of: `text`, `json`. Default: `text`. |
 
 ## readiness
 
-What each module still needs for its next stage (vocabulary, taxonomy, ..., ontology), and its competency questions.
+How ready the vocabulary is for data and AI: a checklist per term, class and property. What a module still needs: termloom guide.
 
 ```
 termloom readiness [--ai] [--minimum MINIMUM] [--format {text,markdown,json}] [module]
@@ -324,8 +324,8 @@ termloom readiness [--ai] [--minimum MINIMUM] [--format {text,markdown,json}] [m
 | --- | --- |
 | `module` | Only this module (its id) |
 | `--ai` | Readiness for data and AI: a checklist per term, class and property (definition, names without abbreviations, unique other names, datatypes, owner, approved, AI text checked), with the rubric in ontology.yaml (readiness.ai) |
-| `--minimum` `MINIMUM` | --ai: the lowest score (percent) to accept; below it the exit code is 1 (default: readiness.ai.minimum, if set) |
-| `--format` `FORMAT` | Text for people, markdown (--ai) for a workflow's summary, json for tools. One of: `text`, `markdown`, `json`. Default: `text`. |
+| `--minimum` `MINIMUM` | The lowest score (percent) to accept; below it the exit code is 1 (default: readiness.ai.minimum, if set) |
+| `--format` `FORMAT` | Text for people, markdown for a workflow's summary, json for tools. One of: `text`, `markdown`, `json`. Default: `text`. |
 
 ## diff
 

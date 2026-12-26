@@ -43,5 +43,5 @@ opens the list:
 ## Your work
 
 At the right are the terms and classes that you opened last, the project's [saved views](find.md#save-a-view),
-and its modules. A module's page says what it still needs for its next stage. **+ New module** starts
+and its modules. A module's page says what to do next. **+ New module** starts
 [a new one](whole-module.md#add-a-module).

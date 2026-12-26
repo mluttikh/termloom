@@ -16,7 +16,7 @@ from rdflib import URIRef
 from rdflib.namespace import SKOS
 
 from .. import PACKAGE, __version__
-from ..files.config import STAGE_HELP, STAGES
+from ..files.config import AIM_HELP, AIMS
 from ..files.history import contributors
 from ..files.project import SITE_MARKER, LoadedProject
 from ..model.guidance import to_html as guidance_html
@@ -85,7 +85,7 @@ class Content:
     modules: list[dict]  # {module, count, statuses, classes, properties}
     downloads: list[dict]
     questions: dict  # module id -> the results of its competency questions
-    ready: dict  # module id -> its readiness for the next stage
+    guides: dict  # module id -> what is in it, in five steps, and what to do next (editor/guide.js)
     ai: dict  # readiness for data and AI, as the engine gives it
     picker: dict = field(default_factory=dict)  # module id -> the term picker's data
 
@@ -218,7 +218,7 @@ class SiteBuilder(SiteViews):
         depth = target.count("/")
         root = "../" * depth
         html_text = self.env.get_template(template).render(
-            cfg=self.cfg, root=root, stages=STAGES, stage_help=STAGE_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
+            cfg=self.cfg, root=root, aims=AIMS, aim_help=AIM_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures), has_reviews=bool(self.campaigns),
             has_data=bool(self.datasite), data_site=self.datasite.switch(root) if self.datasite else None, has_articles=bool(self.articles),
             mermaid=self.articles.mermaid if self.articles else None,
@@ -280,7 +280,7 @@ class SiteBuilder(SiteViews):
         if self.cfg.github.enabled and not self.preview:
             from .editor_site import write_editor
 
-            write_editor(self.cfg, self.out / "edit", c.ready, version=code_version(), articles=self.articles, questions=c.questions)
+            write_editor(self.cfg, self.out / "edit", version=code_version(), articles=self.articles, questions=c.questions)
         # An identifier leads to the website, never to a preview of it.
         addresses = [] if self.preview else write_addresses(self, c.items, (record or {}).get("addresses", []))
         if self.cache and not self.preview:
@@ -321,27 +321,26 @@ class SiteBuilder(SiteViews):
         if extra := self.articles.download(self.out / "downloads"):
             downloads.append(extra)
         from ..model.engine import analyze
-        from ..model.pipeline import readiness, run_questions
+        from ..model.pipeline import run_questions
 
         questions = run_questions(self.p)
-        ready = readiness(self.p, questions=questions)
-        ai = analyze(self.p)["ai"]  # readiness for data and AI, from the same run of the checks engine
-        return Content(views, onto, groups, modules, downloads, questions, ready, ai)
+        found = analyze(self.p, questions)
+        return Content(views, onto, groups, modules, downloads, questions, found["guide"], found["ai"])
 
     def _overview_pages(self, c: Content) -> None:
         """The home page, the terms A to Z, what changed recently, and how far the vocabulary is."""
         write_ai_readiness(self, c.ai)
-        self.render("index.html", "index.html", modules=c.modules, total=len(c.views), groups=c.groups_by_name,
+        self.render("index.html", "index.html", modules=c.modules, guides=c.guides, total=len(c.views), groups=c.groups_by_name,
                     n_classes=len(self.classes), n_properties=len(self.properties), downloads=c.downloads,
                     ai_score=c.ai["score"], n_articles=len(self.articles.articles))
         self.render("terms.html", "terms.html", **self.az(c.views))
         if not self.preview:  # a preview has its own Changes page: what the proposal changes
             self.render("recent.html", "recent.html", days=self.recent(c.views, c.onto))
-        # How far the vocabulary is: each module's stage and readiness for data and AI, for people (the
+        # How far the vocabulary is: each module's steps and readiness for data and AI, for people (the
         # home page links here; api/readiness.json says the same for machines).
         self.render("progress.html", "progress.html", modules=c.modules, ai_score=c.ai["score"],
                     ai_modules={m["module"].id: c.ai["modules"].get(m["module"].id) for m in c.modules},
-                    ready={m["module"].id: c.ready.get(m["module"].id) for m in c.modules})
+                    guides=c.guides)
 
     def _module_pages(self, c: Content) -> None:
         """Each module's page, the page of how far it is, and its terms as a spreadsheet."""
@@ -361,12 +360,12 @@ class SiteBuilder(SiteViews):
             inds = sorted((o for o in c.onto.values() if o.kind == "individual" and o.module and o.module.id == m.id),
                           key=lambda o: o.label.lower())
             tree = self.tree(m, "../")
-            # The module's page is for readers; how far it is (stage, readiness, questions, test cards) is a
+            # The module's page is for readers; how far it is (its steps, readiness, questions, test cards) is a
             # page of its own, for its steward and the people who help.
             self.render("module-progress.html", f"m/{m.id}/progress.html", module=m, count=item["count"],
-                        ai=self.module_ai_readiness(c.ai, m, "../../", tree), readiness=c.ready.get(m.id),
+                        ai=self.module_ai_readiness(c.ai, m, "../../", tree), guide=c.guides[m.id],
                         questions=c.questions.get(m.id, []), tests=cards.get(m.id, []))
-            self.render("module.html", f"m/{m.id}.html", module=m, tree=tree, count=item["count"],
+            self.render("module.html", f"m/{m.id}.html", module=m, aim=c.guides[m.id]["aim"], tree=tree, count=item["count"],
                         answers=answered_questions(c.questions.get(m.id, [])),
                         statuses=item["statuses"], scheme_definition=self.text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition),
                         guidance=guidance_html(self.guidance().get(m.id, "")),

@@ -277,7 +277,7 @@ Each command of `termloom` has two functions next to each other in `apps/command
 
 ### One engine
 
-The checks of terms, classes, properties and individuals, and what a module needs for its next stage,
+The checks of terms, classes, properties and individuals, and the guide that says what comes next,
 are written once, in JavaScript: `src/termloom/editor/checks.js`, with the rules described in
 `editor/rules.json`. The editor runs them in the browser; `termloom validate`, the website build and CI
 run them through `engine.py`, in V8 from the `mini-racer` package (no Node.js needed), or with Node.js

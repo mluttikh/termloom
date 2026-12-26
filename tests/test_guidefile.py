@@ -22,6 +22,8 @@ def text(about, why=""):
 @pytest.fixture
 def asked(project_dir):
     """A project whose question names the term Vehicle, and that term's IRI."""
+    settings = project_dir / "ontology.yaml"
+    settings.write_text(settings.read_text(encoding="utf-8").replace("aim: vocabulary", "aim: ontology"), encoding="utf-8")
     questions = project_dir / "questions" / "fleet.yaml"
     questions.parent.mkdir(exist_ok=True)
     questions.write_text("- question: Which kinds of vehicle are there?\n", encoding="utf-8")

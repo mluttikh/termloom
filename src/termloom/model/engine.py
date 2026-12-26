@@ -1,5 +1,5 @@
-"""The checks engine. The checks of terms, classes, properties and individuals, and what a module still
-needs for its next stage, have one implementation: in JavaScript (editor/checks.js), so that the editor
+"""The checks engine. The checks of terms, classes, properties and individuals, and the guide (what is in
+a module and what comes next), have one implementation: in JavaScript (editor/checks.js), so that the editor
 in the browser finds exactly what `termloom validate`, the website build and CI find.
 
 termloom runs it in V8, the JavaScript engine of Chrome and Node.js, which the `mini-racer` package brings
@@ -285,7 +285,7 @@ def review_terms(project: LoadedProject) -> list[str]:
 
 
 def analyze(project: LoadedProject, questions: dict | None = None) -> dict:
-    """{issues, readiness} for a loaded project, from the engine (kept with the project). `questions`: the
+    """{issues, guide, ai, …} for a loaded project, from the engine (kept with the project). `questions`: the
     results of the competency questions (pipeline.run_questions), run if not given."""
     if project.engine_results is not None and questions is None:
         return project.engine_results

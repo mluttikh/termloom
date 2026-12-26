@@ -8,7 +8,7 @@ import { isWebAddress, LINK_KINDS, textsOf } from "./model.js";
 import { addTerm, itemHref } from "./nav.js";
 import { KIND_NAMES } from "./ontology.js";
 import { termTexts } from "./page.js";
-import { atStage, canWrite, editor, langName, moduleTitle, O, S, V } from "./state.js";
+import { canWrite, editor, langName, moduleTitle, O, S, V } from "./state.js";
 import { NS } from "./turtle.js";
 import { h, markActive } from "./ui.js";
 import { length, LIMITS } from "./usage.js";
@@ -48,14 +48,13 @@ const NOTE_KINDS = [
   ["editorialNote", "Questions and to-dos for the people who keep the vocabulary. Shown here and in reviews, not on the website."],
 ].map(([id, hint]) => [fieldNamed(id).form, TITLES[id], fieldNamed(id).one, hint]);
 
-/** The Notes section of a term's form: history notes (from the thesaurus stage, or when it has some), notes,
+/** The Notes section of a term's form: history notes, notes,
  * notes for editors, and its change notes, read-only (Git records changes; the file keeps them). */
 export function notesSection(form, lang, ro) {
   const changes = form.changeNotes || [];
   const fields = NOTE_KINDS.map(([key, title, what, hint]) => {
     const has = (form[key][lang] || []).length > 0;
     if (ro && !has) return null;
-    if (key === "history" && !has && !atStage(form.module, "thesaurus")) return null;
     return h("div", { class: "ed-field", dataset: { field: key } }, h("span", {}, title), h("span", { class: "ed-hint" }, hint),
       textList(form, key, lang, ro, { what }));
   });

@@ -1,19 +1,22 @@
 import re
 
+import pytest
 from rdflib import URIRef
+from rdflib.namespace import SKOS
 
 from termloom.apps.cli import main
 from termloom.changes.authoring import ConceptSpec, add_concept
 from termloom.files.config import load_config
 from termloom.files.project import load_project
 from termloom.model.ontology import add_class, add_property
-from termloom.model.pipeline import readiness, run_questions
+from termloom.model.pipeline import guide, run_questions
 from termloom.services.validate import validate
 
 
-def set_stage(project_dir, stage):
+def set_aim(project_dir, aim):
+    """The aim of the project's modules; "" takes the line out."""
     p = project_dir / "ontology.yaml"
-    p.write_text(re.sub(r"stage: [a-z-]+", f"stage: {stage}", p.read_text()))
+    p.write_text(re.sub(r" +aim: [a-z]+\n", f"    aim: {aim}\n" if aim else "", p.read_text()))
     return load_config(project_dir)
 
 
@@ -21,7 +24,7 @@ def rules(cfg):
     return {(i.rule, i.focus.rsplit("/", 1)[-1]) for i in validate(load_project(cfg))}
 
 
-def test_term_checks_in_every_stage(config):
+def test_term_checks(config):
     add_concept(config, ConceptSpec(label="Lorry", module="fleet", definition="A lorry with a closed body.",
                                     broader=["truck"], synonyms=["van"]))
     add_concept(config, ConceptSpec(label="Cars and bikes", module="fleet", definition="Things with wheels.",
@@ -48,71 +51,66 @@ def test_search_only_names_are_not_names_of_the_term_or_of_another(config):
     assert "has the search-only name 'van', which is a name of another term" in said[3][2]
 
 
-def test_checks_that_wait_for_a_stage(project_dir):
-    cfg = set_stage(project_dir, "vocabulary")
-    found = {r for r, _ in rules(cfg)}
-    assert "single-narrower" not in found and "missing-translation" not in found
-    cfg = set_stage(project_dir, "thesaurus")
-    found = rules(cfg)
-    # Only Truck is narrower than Vehicle; Van's broader term "vehicle" too, so Vehicle has two.
-    assert ("single-narrower", "vehicle") not in found
-    assert ("missing-translation", "vehicle") in found  # names in nl, but no Dutch definitions
+def test_a_missing_translation_is_a_warning_once_a_term_is_approved(config):
+    found = {i.focus.rsplit("/", 1)[-1]: i.severity for i in validate(load_project(config)) if i.rule == "missing-translation"}
+    assert found["vehicle"] == "warning"  # names in nl, but no Dutch definitions
+    truck = config.root / "vocab/fleet/truck.ttl"
+    truck.write_text(re.sub(r"adms:status <[^>]+>|adms:status [\w-]+:\w+", "adms:status <http://purl.org/adms/status/UnderDevelopment>", truck.read_text()))
+    found = {i.focus.rsplit("/", 1)[-1]: i.severity for i in validate(load_project(config)) if i.rule == "missing-translation"}
+    assert (found["truck"], found["vehicle"]) == ("info", "warning")
 
 
-def test_properties_need_domain_and_range_from_the_ontology_stage(project_dir):
-    cfg = set_stage(project_dir, "taxonomy")
-    add_class(cfg, "fleet", "Vehicle", term="vehicle", definition="A vehicle in our fleet.")
+def test_many_top_terms_are_only_worth_a_note_in_a_tree(project_dir):
+    cfg = load_config(project_dir)
+    for i in range(14):
+        add_concept(cfg, ConceptSpec(label=f"Thing {i}", module="fleet", definition="One of them."))
+    assert ("many-top-terms", "fleet") in rules(cfg)
+    for f in ("truck", "van"):
+        p = project_dir / f"vocab/fleet/{f}.ttl"
+        p.write_text(re.sub(r"skos:broader [^;.]+", "skos:topConceptOf <https://example.org/test/fleet> ", p.read_text()))
+    assert not any((c, SKOS.broader, None) in load_project(cfg).data for c in load_project(cfg).data.subjects())
+    assert "many-top-terms" not in {r for r, _ in rules(cfg)}  # a flat list has no tree to tidy
+
+
+def test_properties_need_domain_and_range(project_dir):
+    cfg = load_config(project_dir)
     add_property(cfg, "fleet", "has driver")
-    assert "property-domain-range" not in {r for r, _ in rules(cfg)}
-    cfg = set_stage(project_dir, "ontology")
     assert ("property-domain-range", "hasDriver") in rules(cfg)
 
 
-def test_a_module_that_has_more_than_its_stage_says(project_dir, capsys):
-    def behind(cfg):
-        return [i.message for i in validate(load_project(cfg)) if i.rule == "stage-behind"]
+def test_the_aim_is_worked_out_and_a_written_one_that_is_behind_is_said(project_dir):
+    from termloom.apps.mcp import Vocabulary
 
-    cfg = set_stage(project_dir, "vocabulary")
-    assert behind(cfg) == []  # two of four terms have a broader term: too few to say
-    add_concept(cfg, ConceptSpec(label="Bus", module="fleet", definition="A long one for people.", broader=["vehicle"]))
-    [said] = behind(cfg)
-    assert "has the stage 'vocabulary', but 3 of its 5 terms have a broader term." in said and "'taxonomy'" in said
-    r = readiness(load_project(cfg))["fleet"]
-    assert r.to_dict()["ahead"] == {"stage": "taxonomy", "why": "3 of its 5 terms have a broader term"}
-    assert main(["-C", str(project_dir), "readiness"]) == 0
-    assert "looks like a module at the stage Taxonomy already: 3 of its 5 terms" in capsys.readouterr().out
-    cfg = set_stage(project_dir, "taxonomy")
-    assert behind(cfg) == [] and readiness(load_project(cfg))["fleet"].ahead is None
-    for a, b in (("Bike", "bus"), ("Tram", "bus")):
-        add_concept(cfg, ConceptSpec(label=a, module="fleet", definition="Moves people.", related=[b]))
-    assert behind(cfg) == []  # three of seven, with Truck: some related terms are no thesaurus yet
-    add_concept(cfg, ConceptSpec(label="Metro", module="fleet", definition="Moves people below the street.", related=["bus"]))
-    [said] = behind(cfg)
-    assert "4 of its 8 terms have a related term" in said and "'thesaurus'" in said
-    cfg = set_stage(project_dir, "thesaurus")
+    def behind(cfg):
+        return [i.message for i in validate(load_project(cfg)) if i.rule == "aim-behind"]
+
+    def aims(cfg):
+        return guide(load_project(cfg))["fleet"]["aim"], Vocabulary.load(cfg).modules[0]["aim"]
+
+    cfg = set_aim(project_dir, "vocabulary")
+    assert behind(cfg) == [] and aims(cfg) == ("vocabulary", "vocabulary")
     add_class(cfg, "fleet", "Vehicle", term="vehicle", definition="A vehicle in our fleet.")
     [said] = behind(cfg)
-    assert "but it has 1 class." in said and "'ontology'" in said
-    assert behind(set_stage(project_dir, "ontology")) == []
+    assert "has the aim 'vocabulary' (shared words), but it has 1 class." in said and "aim: ontology" in said
+    cfg = set_aim(project_dir, "")
+    assert behind(cfg) == [] and aims(cfg) == ("ontology", "ontology")
 
 
-def test_readiness_lists_what_the_next_stage_needs(project_dir):
-    cfg = set_stage(project_dir, "taxonomy")
-    r = readiness(load_project(cfg))["fleet"]
-    assert r.next == "thesaurus" and not r.ready
-    by_text = {c.text: c for c in r.checks}
-    assert by_text["Every term has a definition"].ok
-    assert by_text["The module has a steward"].ok
-    assert by_text["Every term has a broader term, or is a top term"].ok
-    translations = by_text["Names and definitions in every language (en, nl)"]
-    assert not translations.ok and translations.detail == "0 of 4 terms" and len(translations.items) == 4
-    assert by_text["Other names are recorded"].ok
-    assert {c.stage for c in r.checks} == {"metadata", "taxonomy", "thesaurus"}
-    assert "Competency questions are written down" not in by_text  # that's for later
+def test_an_unknown_aim_is_refused_and_an_old_stage_does_nothing(project_dir):
+    from termloom.files.config import ConfigError
+
+    p = project_dir / "ontology.yaml"
+    text = p.read_text()
+    p.write_text(text.replace("aim: vocabulary", "aim: thesaurus"))
+    with pytest.raises(ConfigError, match="unknown aim 'thesaurus'"):
+        load_config(project_dir)
+    p.write_text(text.replace("aim: vocabulary", "stage: knowledge-graph"))  # as before 0.18
+    cfg = load_config(project_dir)
+    assert cfg.module("fleet").aim == "" and guide(load_project(cfg))["fleet"]["aim"] == "vocabulary"
 
 
 def test_competency_questions_are_run_against_the_data_and_examples(project_dir):
-    cfg = set_stage(project_dir, "ontology")
+    cfg = set_aim(project_dir, "ontology")
     (project_dir / "questions").mkdir()
     (project_dir / "examples").mkdir()
     (project_dir / "examples" / "fleet.ttl").write_text(
@@ -140,11 +138,8 @@ def test_competency_questions_are_run_against_the_data_and_examples(project_dir)
     issues = [i for i in validate(load_project(cfg)) if i.rule == "competency-question"]
     assert [i.severity for i in issues] == ["error", "warning"]
     assert "Which drivers drive which truck?" in issues[1].message
-    r = readiness(load_project(cfg))["fleet"]
-    by_text = {c.text: c for c in r.checks}
-    assert by_text["Competency questions are written down"].ok
-    assert by_text["Every competency question has a query that answers it"].detail == "3 of 6 answered"
-    assert by_text["Example data shows the ontology in use"].ok
+    steps = {s["key"]: s["detail"] for s in guide(load_project(cfg))["fleet"]["steps"]}
+    assert steps["purpose"].endswith("6 questions") and steps["try"] == "3 of 6 questions answered"
 
 
 def test_question_files_are_checked(project_dir):
@@ -157,12 +152,12 @@ def test_question_files_are_checked(project_dir):
     assert any("missing.ttl doesn't exist" in m for m in messages)
 
 
-def test_module_page_and_editor_show_the_stage_and_what_is_missing(project_dir, tmp_path_factory):
+def test_module_page_and_editor_show_the_aim_and_what_comes_next(project_dir, tmp_path_factory):
     import json
 
     from termloom.apps.cli import main
 
-    cfg = set_stage(project_dir, "ontology")
+    cfg = set_aim(project_dir, "ontology")
     (project_dir / "questions").mkdir()
     (project_dir / "questions" / "fleet.yaml").write_text(
         "- question: Which kinds of vehicle are there?\n  query: SELECT ?k WHERE { ?k skos:broader t:vehicle }\n"
@@ -170,14 +165,12 @@ def test_module_page_and_editor_show_the_stage_and_what_is_missing(project_dir, 
     out = tmp_path_factory.mktemp("site")
     assert main(["-C", str(cfg.root), "build", "--out", str(out)]) == 0
     page = (out / "m" / "fleet" / "progress.html").read_text()  # how far it is: a page of its own
-    assert "Before the next stage, <strong>Knowledge graph</strong>" in page
-    assert "Competency questions are written down" in page and "The ontology has classes" in page
+    assert "Its aim: <strong>an ontology</strong>" in page and "What to do next" in page and "Choose the first classes" in page
     assert "<h2 id=\"questions\">Competency questions</h2>" in page and "no query yet" in page
     settings = json.loads((out / "edit" / "settings.json").read_text())
     fleet = settings["modules"][0]
-    assert fleet["stage"] == "ontology" and fleet["stageLabel"] == "Ontology"
-    assert fleet["readiness"]["next"] == "knowledge-graph" and not fleet["readiness"]["ready"]
-    assert settings["stages"]["thesaurus"] == "Thesaurus"
+    assert fleet["aim"] == "ontology" and settings["aims"] == {"vocabulary": "Shared words", "ontology": "An ontology"}
+    assert "readiness" not in fleet and len(fleet["questions"]) == 2
 
 
 def test_guide_command(project_dir, capsys):
@@ -187,8 +180,9 @@ def test_guide_command(project_dir, capsys):
 
     assert main(["-C", str(project_dir), "guide", "fleet"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("Fleet\n-----\n") and "1. Purpose" in out and "What to do next" in out
+    assert out.startswith("Fleet: shared words\n-------------------\n") and "1. Purpose" in out and "What to do next" in out
     assert "terms approved" in out and "5. Try it" not in out  # shared words need three steps
+    set_aim(project_dir, "")
     questions = project_dir / "questions" / "fleet.yaml"
     questions.parent.mkdir(exist_ok=True)
     questions.write_text("- question: Which kinds of vehicle are there?\n", encoding="utf-8")
@@ -196,29 +190,35 @@ def test_guide_command(project_dir, capsys):
     g = json.loads(capsys.readouterr().out)["fleet"]
     assert g["aim"] == "ontology" and [s["key"] for s in g["steps"]][-1] == "try"
     assert next(t for t in g["tasks"] if t["key"] == "choose-classes")["names"] == ["Vehicle"]
+    assert [q["status"] for q in g["questions"]] == ["open"] or g["questions"][0]["question"].startswith("Which kinds")
+    assert main(["-C", str(project_dir), "guide", "fleet"]) == 0
+    assert "The questions\n" in capsys.readouterr().out
     assert main(["-C", str(project_dir), "guide", "nope"]) == 1
 
 
-def test_readiness_command(project_dir, capsys):
-    from termloom.apps.cli import main
+def test_readiness_is_for_data_and_ai(project_dir, capsys):
+    assert main(["-C", str(project_dir), "readiness"]) == 2
+    assert "termloom guide" in capsys.readouterr().err
+    assert main(["-C", str(project_dir), "readiness", "--ai"]) == 0
+    assert main(["-C", str(project_dir), "readiness", "--ai", "nope"]) == 1
 
-    assert main(["-C", str(project_dir), "readiness"]) == 0
-    out = capsys.readouterr().out
-    assert out.startswith("Fleet: Taxonomy, next thesaurus\n")
-    assert "  Thesaurus (next stage)\n" in out and "✗ Names and definitions in every language (en, nl) (0 of 4 terms)" in out
-    assert "Not yet ready for the thesaurus stage." in out
-    assert main(["-C", str(project_dir), "readiness", "nope"]) == 1
+
+def test_a_module_without_a_steward_is_asked_for_one(project_dir):
+    p = project_dir / "ontology.yaml"
+    assert "steward" not in {t["key"] for t in guide(load_project(load_config(project_dir)))["fleet"]["tasks"]}
+    p.write_text(re.sub(r" +steward: .*\n", "", p.read_text()))
+    assert "steward" in {t["key"] for t in guide(load_project(load_config(project_dir)))["fleet"]["tasks"]}
 
 
 def test_test_cards(project_dir, tmp_path_factory):
     """Test cards (editor/testcards.js): sentences in the questions files, checked by the engine, in validate,
-    readiness, the module page and the editor."""
+    the guide, the module page and the editor."""
     import json
 
     from termloom.apps.cli import main
     from termloom.files.questions import load_questions, load_tests
 
-    cfg = set_stage(project_dir, "ontology")
+    cfg = set_aim(project_dir, "ontology")
     add_class(cfg, "fleet", "Vehicle")
     add_class(cfg, "fleet", "Lorry", subclass_of=["Vehicle"])
     add_class(cfg, "fleet", "Driver", rules=[])
@@ -238,8 +238,9 @@ def test_test_cards(project_dir, tmp_path_factory):
     issues = [i for i in validate(load_project(cfg)) if i.rule == "test-card"]
     assert [(i.severity, i.file) for i in issues] == [("info", "questions/fleet.yaml")]  # not there yet: a note
     assert 'nothing called "wagon"' in issues[0].message
-    check = next(c for c in readiness(load_project(cfg))["fleet"].checks if c.text == "Every test card holds")
-    assert not check.ok and check.detail == "1 of 3 hold"
+    g = guide(load_project(cfg))["fleet"]
+    assert g["steps"][-1]["detail"].endswith("1 of 3 test cards true")
+    assert next(x for x in g["tasks"] if x["key"] == "test-cards")["items"] == ["Every Vehicle is a Driver", "Every Wagon is a Vehicle"]
     out = tmp_path_factory.mktemp("site")
     assert main(["-C", str(cfg.root), "build", "--out", str(out)]) == 0
     page = (out / "m" / "fleet" / "progress.html").read_text()
@@ -252,7 +253,7 @@ def test_test_cards(project_dir, tmp_path_factory):
 def test_questions_without_a_query_are_read_from_their_form(project_dir):
     """A question in one of the forms of editor/questions.js needs no query: termloom writes it, and says what
     the question names that doesn't exist yet."""
-    cfg = set_stage(project_dir, "ontology")
+    cfg = set_aim(project_dir, "ontology")
     add_class(cfg, "fleet", "Vehicle")
     add_class(cfg, "fleet", "Lorry", subclass_of=["Vehicle"])
     add_class(cfg, "fleet", "Driver")
@@ -278,8 +279,7 @@ def test_questions_without_a_query_are_read_from_their_form(project_dir):
     assert results[4].detail == "no query yet"
     infos = [i for i in validate(load_project(cfg)) if i.rule == "competency-question"]
     assert [i.severity for i in infos] == ["info"] and "carry dangerous goods" in infos[0].message
-    check = next(c for c in readiness(load_project(cfg))["fleet"].checks if c.text.startswith("Every competency question"))
-    assert check.detail == "2 of 5 answered"
+    assert guide(load_project(cfg))["fleet"]["steps"][-1]["detail"] == "2 of 5 questions answered"
 
 
 def test_questions_have_phrasings_and_first_questions(project_dir, tmp_path_factory):

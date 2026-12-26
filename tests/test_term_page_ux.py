@@ -49,7 +49,7 @@ def test_the_fact_box_says_who_looks_after_it(config, tmp_path):
 def test_without_feedback_readers_see_no_setup_advice(tmp_path, capsys):
     root = tmp_path / "p"
     init_project(root, title="Plain", base_iri="https://example.org/plain/", prefix="p")
-    add_module_to_config(load_config(root), "fleet", "Fleet", "taxonomy", "")
+    add_module_to_config(load_config(root), "fleet", "Fleet", "vocabulary", "")
     (root / "g.csv").write_text("id,module,label,definition\ntruck,fleet,Truck,A large motor vehicle.\n")
     import_csv(load_config(root), root / "g.csv")
     assert main(["-C", str(root), "build", "--out", str(tmp_path / "site")]) == 0

@@ -91,16 +91,11 @@ export function setGuideFile(path, text) {
 }
 export const isViewPath = (p) => /^views\/[a-z0-9][a-z0-9-]*\.json$/.test(p);
 
-// A module's stage (ontology.yaml) decides what the forms offer: a vocabulary has names and definitions,
-// a taxonomy adds the hierarchy, a thesaurus related terms and links, an ontology classes and properties.
-// A field that already has a value is always shown, so nothing in a file is hidden.
-export const STAGE_ORDER = ["vocabulary", "metadata", "taxonomy", "thesaurus", "ontology", "knowledge-graph"];
-export function atStage(id, stage) {
-  const m = moduleOf(id);
-  return STAGE_ORDER.indexOf(m.stage || "ontology") >= STAGE_ORDER.indexOf(stage);
-}
-/** Whether a module has an ontology to edit: from the ontology stage, or when it has classes anyway. */
-export const hasOntology = (id) => atStage(id, "ontology") || O.classes(id).length > 0 || O.properties(id).length > 0;
+const modelled = (id) => O.classes(id).length > 0 || O.properties(id).length > 0;
+/** What a module is for: "vocabulary" (shared words) or "ontology". Not set in ontology.yaml: its contents tell. */
+export const aimOf = (id) => moduleOf(id).aim || (modelled(id) ? "ontology" : "vocabulary");
+/** Whether a module has an ontology to edit: that is its aim, or it has classes or properties anyway. */
+export const hasOntology = (id) => aimOf(id) === "ontology" || modelled(id);
 
 export const isDirty = () => !!(editor && editor.dirty);
 /** Whether Save can go on to submitting: on GitHub, with changes not yet submitted. */

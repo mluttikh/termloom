@@ -41,18 +41,17 @@ reasoner: hermit
 # Extra prefixes for links to other vocabularies, e.g.  wd: http://www.wikidata.org/entity/
 prefixes: {}
 
-# Modules: each has its own folder, steward and maturity stage.
-# Stages: vocabulary, metadata, taxonomy, thesaurus, ontology, knowledge-graph
+# Modules: each has its own folder, steward and aim: vocabulary (shared words) or ontology (also classes and rules).
 modules:
   - id: shipping
     title: Shipping
     path: vocab/shipping
-    stage: ontology
+    aim: ontology
     steward: "@mluttikh"
   - id: warehousing
     title: Warehousing
     path: vocab/warehousing
-    stage: taxonomy
+    aim: vocabulary
     steward: "@mluttikh"
 
 # Ontologies and vocabularies used read-only (termloom external add).

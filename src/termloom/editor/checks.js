@@ -115,7 +115,6 @@ export class Project {
     this.prefixUses = Object.fromEntries([...uses].filter(([, ps]) => ps.size > 1).map(([v, ps]) => [v, sortedStrings(ps)]));
     this.lang = settings.defaultLanguage;
     this.schemes = new Map(settings.modules.map((m) => [settings.baseIri + m.id, m]));
-    this.stages = Object.keys(settings.stages || {});
   }
 
   // -- names, as project.py -------------------------------------------------------------------------
@@ -186,19 +185,15 @@ export class Project {
     const fits = (this.s.external || []).filter((e) => v.startsWith(e.namespace));
     return fits.reduce((a, e) => (!a || e.namespace.length > a.namespace.length ? e : a), null);
   }
-  atLeast(module, stage) {
-    const i = this.stages.indexOf(module.stage);
-    return (i < 0 ? 0 : i) >= this.stages.indexOf(stage);
-  }
   hasText(node, ...preds) { return preds.some((p) => this.data.objects(node, p).some((o) => isLit(o) && (!o.lang || o.lang === this.lang))); }
 }
 
 /** The problems of a project: { issues: [{severity, rule, message, focus, file}], unreadable: [paths],
- * readiness: {moduleId: {stage, next, ahead, checks}}, ai: readiness for data and AI (aiready.js) }. `files` are the vocabulary's Turtle files
+ * guide: what is in each module and what comes next (guide.js), ai: readiness for data and AI (aiready.js) }. `files` are the vocabulary's Turtle files
  * ({path: text}), `external` those of the external ontologies, `paths` the project's other files (for
  * names that differ only in case), `prefixes` the prefixes for short forms if the caller knows them,
  * `questions` the results of each module's competency questions ({moduleId: [{status, data}]}), for
- * readiness: per module, what it still needs for its next stage; `provenance` the records of AI-drafted text;
+ * the guide; `provenance` the records of AI-drafted text;
  * `guideFiles` the guide's questions that were answered with a no (guideanswers.js). */
 export function checkProject({ settings, files, external = {}, paths = [], prefixes = null, questions = {}, tests = [], reviewTerms = [], provenance = [], shapes = {}, data = [], guideFiles = {} }) {
   const P = new Project(settings, files, external);
@@ -221,7 +216,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   owlChecks(P, add);
   individualChecks(P, add);
   reasonerChecks(P, add, issues);
-  stageChecks(P, add);
+  moduleChecks(P, add);
   textChecks(P, add);
   contrastChecks(P, add);
   writingChecks(P, add);
@@ -243,69 +238,8 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   // Review cards (reviewcards.js) for the terms of review campaigns that ask with cards.
   const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
   const f = new Facts(P);
-  return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, f, questions, cards), tests: cards, reviewCards: review,
-    ai: aiReadiness(P, f, { provenance, issues }), follows: followsFrom(P), guide: guide(P, f, questions, guideFiles) };
-}
-
-// -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------
-
-function readiness(P, f, questions, cards = []) {
-  const out = {};
-  const keys = P.stages;
-  for (const m of P.s.modules) {
-    const i = Math.max(0, keys.indexOf(m.stage));
-    const next = i + 1 < keys.length ? keys[i + 1] : null;
-    const wanted = new Set(keys.slice(1, Math.min(i + 2, keys.length)));
-    out[m.id] = { stage: m.stage, next, ahead: f.ahead(m), checks: moduleChecks(P, f, m, questions[m.id] || [], cards.filter((r) => r.module === m.id)).filter((c) => wanted.has(c.stage)) };
-  }
-  return out;
-}
-
-function moduleChecks(P, f, m, questions, cards = []) {
-  const g = P.data;
-  const terms = f.terms.get(m.id);
-  const n = terms.length;
-  const check = (stage, text, ok, detail = "", items = [], advice = false) => ({ stage, text, ok, detail, items, advice });
-  const first = (x) => (Array.isArray(x) ? x[0] : x);
-  const every = (stage, text, missing, of = terms, what = "terms") => check(stage, text, !missing.length && of.length > 0,
-    of.length ? `${of.length - missing.length} of ${of.length} ${what}` : `no ${what} yet`, missing.slice(0, 5).map((x) => P.describe(first(x))));
-  const none = (stage, text, found, advice = false) => check(stage, text, !found.length, found.length ? `${found.length} found` : "",
-    found.slice(0, 5).map((x) => P.describe(first(x))), advice);
-  const without = (pred) => terms.filter((c) => !f.text(c, pred));
-  const tops = f.tops(m).length;
-  const withSynonyms = terms.filter((c) => f.texts(c, SKOS("altLabel")).size).length;
-  const withRelated = terms.filter((c) => g.value(c, SKOS("related"))).length;
-  const checks = [
-    every("metadata", "Every term has a definition", without(SKOS("definition"))),
-    none("metadata", "No definition repeats the term's own name", f.circular(m)),
-    every("metadata", "Every term has a status", terms.filter((c) => !g.value(c, ADMS + "status"))),
-    check("metadata", "The module has a steward", !!m.steward, m.steward || "not set in ontology.yaml"),
-    every("taxonomy", "Every term has a broader term, or is a top term", terms.filter((c) => !g.value(c, SKOS("broader")) && !g.value(c, SKOS("topConceptOf")))),
-    check("taxonomy", `At most ${MANY_TOP_TERMS} top terms`, tops > 0 && tops <= MANY_TOP_TERMS, `${tops} top terms`, [], true),
-    none("taxonomy", "No term with only one narrower term", f.singleNarrower(m), true),
-    check("thesaurus", "Other names are recorded", withSynonyms > 0, `${withSynonyms} of ${n} terms have other names`),
-    check("thesaurus", "Related terms are linked", withRelated > 0, `${withRelated} of ${n} terms have related terms`),
-    none("thesaurus", "No other name is the name of another term", f.synonymClashes(m)),
-  ];
-  if (P.s.languages.length > 1) checks.push(every("thesaurus", `Names and definitions in every language (${P.s.languages.join(", ")})`, f.untranslated(m)));
-  const classes = f.classes.get(m.id);
-  const answered = questions.filter((r) => r.status === "pass").length;
-  const examples = questions.some((r) => r.data);
-  const never = unsatisfiable(g, sortedStrings(classes.map((c) => c.v)), (v) => P.label(iri(v))).map((p) => iri(p.cls));
-  checks.push(
-    check("ontology", "Competency questions are written down", questions.length > 0,
-      questions.length ? `${questions.length} in questions/${m.id}.yaml` : `add questions/${m.id}.yaml`),
-    check("ontology", "The ontology has classes", classes.length > 0, `${classes.length} classes`),
-    every("ontology", "Every class has a definition", classes.filter((c) => !(f.text(c, SKOS("definition")) || f.text(c, RDFS("comment")))), classes, "classes"),
-    none("ontology", "Every property has a domain and a range", f.propertiesWithoutDomainOrRange(m)),
-    none("ontology", "No class that can never have members", never),
-    ...(cards.length ? [check("ontology", "Every test card holds", cards.every((r) => r.outcome === "holds"),
-      `${cards.filter((r) => r.outcome === "holds").length} of ${cards.length} hold`, cards.filter((r) => r.outcome !== "holds").slice(0, 5).map((r) => r.text))] : []),
-    check("knowledge-graph", "Every competency question has a query that answers it", questions.length > 0 && answered === questions.length,
-      questions.length ? `${answered} of ${questions.length} answered` : "no questions yet"),
-    check("knowledge-graph", "Example data shows the ontology in use", examples, examples ? "example data files in the questions" : "none yet", [], true),
-  );
-  return checks;
+  return { issues, unreadable: P.errors.map((e) => e.path), tests: cards, reviewCards: review,
+    ai: aiReadiness(P, f, { provenance, issues }), follows: followsFrom(P), guide: guide(P, f, questions, guideFiles, cards) };
 }
 
 // -- the rules for terms, from the shapes ---------------------------------------------------------------
@@ -952,7 +886,7 @@ function individualChecks(P, add) {
   }
 }
 
-// -- rules that depend on a module's stage (as pipeline.Facts and stage_checks) ----------------------
+// -- what is in each module, and the rules about it ---------------------------------------------------
 
 export class Facts {
   constructor(P) {
@@ -1044,18 +978,7 @@ export class Facts {
     }
     return out;
   }
-  /** The later stage whose content the module has already: { stage, why }, or null. A stage is a decision, so this is a
-   * hint: classes make an ontology; broader or related terms count once half of the terms, and at least three, have them. */
-  ahead(m) {
-    const { P } = this, terms = this.terms.get(m.id), classes = this.classes.get(m.id).length;
-    const having = (p) => terms.filter((c) => P.data.value(c, SKOS(p))).length;
-    const most = (n) => n >= 3 && n * 2 >= terms.length;
-    const broader = having("broader"), related = having("related");
-    const stage = classes ? "ontology" : most(related) ? "thesaurus" : most(broader) ? "taxonomy" : "";
-    if (!stage || P.atLeast(m, stage)) return null;
-    const of = `of its ${terms.length} terms have a`;
-    return { stage, why: classes ? `it has ${classes} class${classes === 1 ? "" : "es"}` : stage === "thesaurus" ? `${related} ${of} related term` : `${broader} ${of} broader term` };
-  }
+  approved(c) { return this.P.data.objects(c, ADMS + "status").some((o) => o.v === this.P.s.statuses.approved); }
   propertiesWithoutDomainOrRange(m) {
     const out = [];
     for (const s of this.properties.get(m.id)) {
@@ -1067,26 +990,22 @@ export class Facts {
   }
 }
 
-function stageChecks(P, add) {
+function moduleChecks(P, add) {
   const f = new Facts(P);
   for (const m of P.s.modules) {
-    const ahead = f.ahead(m);
-    if (ahead) add(INFO, "stage-behind", iri(P.s.baseIri + m.id), `has the stage '${m.stage}', but ${ahead.why}. Is it a module at the stage '${ahead.stage}' already? Then set that in ontology.yaml.`);
+    const classes = f.classes.get(m.id).length;
+    if (m.aim === "vocabulary" && classes) add(INFO, "aim-behind", iri(P.s.baseIri + m.id), `has the aim 'vocabulary' (shared words), but it has ${classes} class${classes === 1 ? "" : "es"}. Is it an ontology? Then set 'aim: ontology' in ontology.yaml.`);
     for (const c of f.circular(m)) add(WARNING, "circular-definition", c, `has a definition that uses its own name, '${f.text(c, SKOS("prefLabel"))}'. Say what kind of thing it is and what sets it apart, in other words.`);
     for (const c of f.compound(m)) add(INFO, "compound-name", c, `has a name with 'and', 'or' or '/': '${f.text(c, SKOS("prefLabel"))}'. If it covers two things, make two terms.`);
     for (const [c, alt, other] of f.synonymClashes(m)) add(WARNING, "synonym-is-other-term", c, `has the other name '${alt}', which is the name of another term, ${P.describe(other)}. Remove the other name, or merge the terms.`);
     for (const [c, h, other] of f.searchNameClashes(m)) add(WARNING, "search-name-is-other-term", c, `has the search-only name '${h}', which is a name of another term, ${P.describe(other)}. Remove the search-only name, or merge the terms.`);
-    if (P.atLeast(m, "taxonomy")) {
-      for (const c of f.singleNarrower(m)) add(INFO, "single-narrower", c, "has only one narrower term. Is the narrower term really different, or are more kinds missing?");
-      const tops = f.tops(m);
-      if (tops.length > MANY_TOP_TERMS) add(INFO, "many-top-terms", iri(P.s.baseIri + m.id), `has ${tops.length} top terms. Group them under a few broader terms, so the tree is easier to use.`);
-    }
-    if (P.atLeast(m, "thesaurus") && P.s.languages.length > 1) {
-      for (const [c, langs] of f.untranslated(m)) add(WARNING, "missing-translation", c, `has no name or definition in ${langs.join(", ")}.`);
-    }
-    if (P.atLeast(m, "ontology")) {
-      for (const [s, missing] of f.propertiesWithoutDomainOrRange(m)) add(WARNING, "property-domain-range", s, `has no ${missing.join(" and no ")}.`);
-    }
+    for (const c of f.singleNarrower(m)) add(INFO, "single-narrower", c, "has only one narrower term. Is the narrower term really different, or are more kinds missing?");
+    const tops = f.tops(m);
+    // A list without any broader term has no tree to tidy.
+    if (tops.length > MANY_TOP_TERMS && tops.length < f.terms.get(m.id).length) add(INFO, "many-top-terms", iri(P.s.baseIri + m.id), `has ${tops.length} top terms. Group them under a few broader terms, so the tree is easier to use.`);
+    // A draft may still wait for its translation; an approved term may not.
+    if (P.s.languages.length > 1) for (const [c, langs] of f.untranslated(m)) add(f.approved(c) ? WARNING : INFO, "missing-translation", c, `has no name or definition in ${langs.join(", ")}.`);
+    for (const [s, missing] of f.propertiesWithoutDomainOrRange(m)) add(WARNING, "property-domain-range", s, `has no ${missing.join(" and no ")}.`);
   }
 }
 

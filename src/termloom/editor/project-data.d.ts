@@ -14,10 +14,8 @@ export interface Module {
   layout: string;
   /** By letter: how many characters of the id get a folder, each inside the one before. */
   letters?: number;
-  /** Its stage, a key of `stages`. */
-  stage: string;
-  /** The stage's name. */
-  stageLabel: string;
+  /** What it is for, a key of `aims`. Empty: worked out from what is in it. */
+  aim: string;
   /** What it covers, or empty. */
   description: string;
   /** Its competency questions, for the guide. Only on the website, where the build runs them. */
@@ -29,23 +27,6 @@ export interface Module {
     /** Whether it has example data. */
     data: boolean;
   }[];
-  readiness?: Readiness;
-}
-
-/** What the module still needs for its next stage. Only on the website, where the build works it out. */
-export interface Readiness {
-  /** Its stage. */
-  stage: string;
-  /** The next stage, or null at the last. */
-  next: string | null;
-  /** The next stage's name. */
-  nextLabel: string;
-  /** Whether nothing is missing. */
-  ready: boolean;
-  /** The later stage whose content the module has already, and why: a hint to change its stage. */
-  ahead?: Record<string, any> | null;
-  /** The checks, as the engine gives them (editor/checks.js). */
-  checks: Record<string, any>[];
 }
 
 /** The settings that every part gets: the checks, the edits, the pages and the editor. */
@@ -85,8 +66,8 @@ export interface ProjectSettings {
   statuses: Record<string, string>;
   /** The modules. */
   modules: Module[];
-  /** The stages a module goes through, in order, with their names. */
-  stages: Record<string, string>;
+  /** What a module can be for, with the names. */
+  aims: Record<string, string>;
   /** The ontologies the project uses and doesn't change. */
   external: {
     /** Its prefix. */
@@ -115,8 +96,8 @@ export interface ProjectSettings {
 export interface EditorSettings extends ProjectSettings {
   /** local: termloom edit, on this computer. github: on the website. */
   mode: "local" | "github";
-  /** What each stage means. */
-  stageHelp: Record<string, string>;
+  /** What each aim means. */
+  aimHelp: Record<string, string>;
   /** The address of the website, ending in /, or empty when it isn't known. */
   siteUrl: string;
   /** The address of the feedback and sign-in service, or empty. */

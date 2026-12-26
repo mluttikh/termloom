@@ -31,10 +31,8 @@ section with a problem opens by itself.
 Not everything is there:
 
 - **Empty fields** are out of the way. **+ Add field**, below the form, lists them.
-- **The module's [stage](../../concepts/pipeline.md)** decides what it offers. A vocabulary has names,
-  definitions and a status. A taxonomy adds the broader term. A thesaurus adds related terms, search-only
-  names, history notes and links. An ontology adds the *Ontology* tab. What a term already has is always
-  shown.
+- **The *Ontology* tab** is there when the module's [aim](../../concepts/pipeline.md#the-aim-of-a-module) is an
+  ontology, or when it has classes. Every field of a term is there in every module.
 - **Essentials or Full.** *Full* has every field and action. *Essentials* has what most people need to
   describe a term, and leaves out *In the ontology*, *Used by*, *Technical details*, the module and the *File*
   tab. In that view, **More actions** marks merging, moving a branch, changing the identifier and deleting as

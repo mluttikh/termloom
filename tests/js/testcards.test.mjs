@@ -89,8 +89,8 @@ test("can't be checked: a name that isn't there, a sentence termloom doesn't und
   assert.match(run("Pallets are nice").words, /doesn't understand/);
 });
 
-test("the engine: issues for contradictions and tests that can't run; readiness; the results", () => {
-  const S = { ...SETTINGS, stages: { draft: "Draft", metadata: "Metadata", taxonomy: "Taxonomy", thesaurus: "Thesaurus", ontology: "Ontology", "knowledge-graph": "Knowledge graph" }, modules: [{ id: "m", path: "vocab/m", title: "M", stage: "ontology" }] };
+test("the engine: issues for contradictions and tests that can't run; the guide; the results", () => {
+  const S = { ...SETTINGS, modules: [{ id: "m", path: "vocab/m", title: "M", aim: "ontology" }] };
   const tests = ["Every Euro pallet is a Shipping unit", "Every Euro pallet is a Container", "Every Wibble is a Pallet", "Every Pallet is a Party"]
     .map((text) => ({ text, module: "m", file: "questions/m.yaml" }));
   const out = checkProject({ settings: S, files: { "vocab/m/_ontology/all.ttl": TTL }, tests });
@@ -98,11 +98,8 @@ test("the engine: issues for contradictions and tests that can't run; readiness;
   assert.deepEqual(cards.map((i) => i.severity).sort(), ["info", "warning"], "a name that isn't there yet is a note");
   assert.ok(cards.every((i) => i.file === "questions/m.yaml"));
   assert.deepEqual(out.tests.map((r) => r.outcome), ["holds", "contradicts", "cannot-run", "absent"]);
-  const check = out.readiness.m.checks.find((c) => c.text === "Every test card holds");
-  assert.equal(check.ok, false);
-  assert.equal(check.detail, "1 of 4 hold");
-  assert.equal(checkProject({ settings: S, files: { "vocab/m/_ontology/all.ttl": TTL } }).readiness.m.checks.find((c) => c.text === "Every test card holds"), undefined,
-    "no check without test cards");
+  assert.match(out.guide.m.steps.at(-1).detail, /, 1 of 4 test cards true$/);
+  assert.doesNotMatch(checkProject({ settings: S, files: { "vocab/m/_ontology/all.ttl": TTL } }).guide.m.steps.at(-1).detail, /test card/);
 });
 
 test("incoherent: a kind of a class it never overlaps with contradicts both ways", () => {

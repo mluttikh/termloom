@@ -607,31 +607,31 @@
   },
   "single-narrower": {
     "severity": "info",
-    "what": "From the *taxonomy* stage: a term has exactly one narrower term.",
+    "what": "A term has exactly one narrower term.",
     "fix": "Check whether the two really differ, or whether other kinds are missing.",
     "where": "engine"
   },
-  "stage-behind": {
+  "aim-behind": {
     "severity": "info",
-    "what": "A module has more than its [stage](../concepts/pipeline.md) says: classes before the *ontology* stage, or at least half of its terms (and no fewer than three) with a related term before *thesaurus*, or with a broader term before *taxonomy*.",
-    "fix": "Set the module's `stage` in `ontology.yaml` to what it is. The forms then offer the fields of that stage for every term, and its checks run.",
+    "what": "A module has `aim: vocabulary` (shared words) in `ontology.yaml`, but it has classes.",
+    "fix": "Set `aim: ontology`, or leave the aim out: then termloom works it out. The guide goes on with classes and questions.",
     "where": "engine"
   },
   "many-top-terms": {
     "severity": "info",
-    "what": "From the *taxonomy* stage: a module has more than 12 top terms.",
+    "what": "A module whose terms have broader terms has more than 12 top terms.",
     "fix": "Group them under a few broader terms, so the tree is easier to use.",
     "where": "engine"
   },
   "missing-translation": {
-    "severity": "warning",
-    "what": "From the *thesaurus* stage: a term has no name, or no definition, in one of the project's languages.",
+    "severity": "warning or info",
+    "what": "A term has no name, or no definition, in one of the project's languages: a warning for an approved term, a note (info) for others.",
     "fix": "Add the translation, in the editor or the term's file.",
     "where": "engine"
   },
   "property-domain-range": {
     "severity": "warning",
-    "what": "From the *ontology* stage: a property has no domain (`rdfs:domain`: the class that has it) or no range (`rdfs:range`: what it links to, or the kind of value).",
+    "what": "A property has no domain (`rdfs:domain`: the class that has it) or no range (`rdfs:range`: what it links to, or the kind of value).",
     "fix": "Add both; they are what make the property usable in data.",
     "where": "engine"
   },

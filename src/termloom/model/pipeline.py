@@ -1,10 +1,6 @@
-"""The ontology pipeline: each module has a stage (vocabulary, metadata, taxonomy, thesaurus, ontology,
-knowledge graph; see STAGES in config.py). This module holds what depends on it:
-
-- checks that only make sense from a stage on, and readiness: what a module still needs for its next stage
-  (both worked out by the engine, see engine.py);
-- running the competency questions (questions.py reads them): the questions a module's ontology must answer,
-  each optionally with a SPARQL query that is run against the data and example files.
+"""What is in each module and what comes next (the guide), readiness for data and AI, and the competency questions
+(questions.py reads them): the questions a module's ontology must answer, each optionally with a SPARQL query that is
+run against the data and example files. The engine works out the guide and the readiness (see engine.py).
 """
 
 from __future__ import annotations
@@ -14,21 +10,9 @@ from dataclasses import dataclass, field
 
 from rdflib import Graph, URIRef
 
-from ..files.config import STAGES, Module
 from ..files.project import LoadedProject
 from ..files.questions import load_questions, repeated_wordings
 
-STAGE_KEYS = list(STAGES)
-
-
-def next_stage(module: Module) -> str | None:
-    i = module.stage_index
-    return STAGE_KEYS[i + 1] if i + 1 < len(STAGE_KEYS) else None
-
-
-# -- checks for validate ------------------------------------------------------------------------------
-# The rules that depend on a module's stage are checked by the engine (editor/checks.js, see engine.py),
-# with the others. What stays here are the competency questions: their SPARQL queries run with rdflib.
 
 def question_checks(project: LoadedProject, add, results: dict | None = None) -> None:
     """Problems with the competency questions: files that can't be read, and questions not answered."""
@@ -48,74 +32,13 @@ def question_checks(project: LoadedProject, add, results: dict | None = None) ->
                 add("info", "competency-question", None, f"{r.file}: '{r.question}': {note}")
 
 
-# -- readiness ----------------------------------------------------------------------------------------
+# -- the guide and readiness ------------------------------------------------------------------------------
 
-@dataclass
-class Check:
-    stage: str  # the stage that needs it
-    text: str  # what it checks, as a goal
-    ok: bool
-    detail: str = ""  # e.g. "37 of 39 terms"
-    items: list[str] = field(default_factory=list)  # the first few that miss it, as "Label (prefix:id)"
-    advice: bool = False  # worth doing, but doesn't hold the module back
-
-    def to_dict(self) -> dict:
-        return {"stage": self.stage, "text": self.text, "ok": self.ok, "detail": self.detail, "items": self.items,
-                "advice": self.advice}
-
-
-@dataclass
-class Readiness:
-    module: Module
-    next: str | None
-    checks: list[Check]  # for the current and the next stage
-    ahead: dict | None = None  # {stage, why}: the later stage whose content it has already
-
-    @property
-    def ahead_text(self) -> str:
-        """That it is further than its stage says, in a sentence; "" when it isn't."""
-        a = self.ahead
-        return f"It looks like a module at the stage {STAGES[a['stage']]} already: {a['why']}." if a else ""
-
-    @property
-    def ready(self) -> bool:
-        return all(c.ok or c.advice for c in self.checks)
-
-    def groups(self) -> list[tuple[str, str, list[Check]]]:
-        """(stage, "earlier" | "now" | "next", checks) in order; of earlier stages only what is still open."""
-        out = []
-        for stage in STAGE_KEYS:
-            checks = [c for c in self.checks if c.stage == stage]
-            when = "now" if stage == self.module.stage else "next" if stage == self.next else "earlier"
-            if when == "earlier":
-                checks = [c for c in checks if not c.ok]
-            if checks:
-                out.append((stage, when, checks))
-        return out
-
-    def to_dict(self) -> dict:
-        return {"stage": self.module.stage, "next": self.next, "nextLabel": STAGES.get(self.next or "", ""),
-                "ready": self.ready, "ahead": self.ahead, "checks": [c.to_dict() for c in self.checks]}
-
-
-def readiness(project: LoadedProject, questions: dict | None = None) -> dict[str, Readiness]:
-    """For each module: the checks of its own stage and of the next one (what it still needs to move up). The
-    engine works them out (moduleChecks in editor/checks.js); `questions` are run_questions' results."""
-    from .engine import analyze
-
-    found = analyze(project, questions)["readiness"]
-    out = {}
-    for m in project.config.modules:
-        r: dict = found.get(m.id) or {"next": next_stage(m), "checks": []}
-        out[m.id] = Readiness(m, r["next"], [Check(**c) for c in r["checks"]], r.get("ahead"))
-    return out
-
-
-def guide(project: LoadedProject) -> dict:
+def guide(project: LoadedProject, questions: dict | None = None) -> dict:
     """What is in each module, in five steps, and what to do next, in words (editor/guide.js)."""
     from .engine import analyze
 
-    return analyze(project)["guide"]
+    return analyze(project, questions)["guide"]
 
 
 def ai_readiness(project: LoadedProject) -> dict:
@@ -203,7 +126,7 @@ class Result:
 
 
 def for_checks(results: dict[str, list[Result]]) -> dict[str, list[dict]]:
-    """The questions' results as the checks engine takes them (readiness and the guide in editor/checks.js)."""
+    """The questions' results as the checks engine takes them (the guide, editor/guide.js)."""
     return {m: [{"question": r.question, "status": r.status, "data": bool(r.data)} for r in rs] for m, rs in results.items()}
 
 

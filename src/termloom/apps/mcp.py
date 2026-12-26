@@ -94,6 +94,7 @@ class Vocabulary:
     def load(cls, config: Config) -> Vocabulary:
         from ..files.config import CACHE_DIR, public_url
         from ..files.project import load_project
+        from ..files.questions import modules_with_questions
         from ..model.data import pinned
         from ..model.guidance import section, text_of
         from ..publishing.site_views import SiteViews
@@ -115,6 +116,7 @@ class Vocabulary:
         own = engine.Module("sitepages")  # not the shared one: a build in this process loads its own project
         out.stack.callback(own.close)
         out.pages = out.stack.enter_context(site.pages_engine({**views, **onto}, module=own))
+        asked = modules_with_questions(config)
         for m in config.modules:
             count = {"terms": 0, "classes": 0, "properties": 0, "individuals": 0}
             for v in out.items.values():
@@ -129,7 +131,7 @@ class Vocabulary:
                 out.guidance[m.id] = text
             count["groups"] = sum(1 for x in out.groups if x.get("module") == m.id)
             out.modules.append({"id": m.id, "title": m.title, "description": getattr(m, "description", "") or "",
-                                "stage": getattr(m, "stage", "") or "", **count,
+                                "aim": m.aim or ("ontology" if m.id in asked or count["classes"] or count["properties"] else "vocabulary"), **count,
                                 **({"covers": section(text, "Covers")} if section(text, "Covers") else {}),
                                 **({"guidance": True} if text else {})})
         out.manifests = [(s, man) for s, man, _ in pinned(config) if man is not None]

@@ -36,14 +36,14 @@ def snapshot(root):
     return {p: p.read_text() for p in sorted(root.rglob("*.ttl"))}
 
 
-def test_export_shows_the_module_in_tree_order_with_the_columns_of_its_stage(config):
+def test_export_shows_the_module_in_tree_order_with_its_columns(config):
     sheet = export(load_project(config), ["fleet"])
     assert [r[0] for r in sheet.rows] == ["driver", "vehicle", "truck", "van"]
-    assert sheet.columns == ["id", "label", "synonyms", "definition", "examples", "scope_note", "usage_rules", "broader", "related",
-                             "status", "replaced_by", "experts", "label@nl", "synonyms@nl", "definition@nl", "scope_note@nl", VERSION]
+    assert sheet.columns == ["id", "label", "synonyms", "search_names", "definition", "examples", "scope_note", "usage_rules", "broader", "related",
+                             "status", "replaced_by", "see_also", "experts", "label@nl", "synonyms@nl", "search_names@nl", "definition@nl", "scope_note@nl", VERSION]
     tbl = table(sheet)
     assert cell(tbl, "truck", "broader") == "Vehicle"  # by name: no other term has it
-    assert cell(tbl, "truck", "related") == "Driver"  # a taxonomy has no related column, but a term uses it
+    assert cell(tbl, "truck", "related") == "Driver"
     assert cell(tbl, "truck", "label@nl") == "Vrachtwagen"
 
 
@@ -372,11 +372,7 @@ ROOT = Path(__file__).parent.parent
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 
 
-def test_search_only_names_have_a_column_from_the_thesaurus_stage(config):
-    assert "search_names" not in export(load_project(config), ["fleet"]).columns  # a taxonomy
-    yaml = config.root / "ontology.yaml"
-    yaml.write_text(yaml.read_text().replace("stage: taxonomy", "stage: thesaurus"))
-    config = load_config(config.root)
+def test_search_only_names_have_a_column(config):
     project = load_project(config)
     old = table(export(project, ["fleet"]))
     assert old[0][:4] == ["id", "label", "synonyms", "search_names"] and "search_names@nl" in old[0]

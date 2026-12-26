@@ -1,12 +1,11 @@
 # Work on a whole module
 
-A module is a part of the vocabulary with its own folder, stage and steward. Pick it at the top of the tree at
+A module is a part of the vocabulary with its own folder, aim and steward. Pick it at the top of the tree at
 the left: click its name, type a part of another name and press Enter.
 
 ## A module's views
 
-- **Overview**: its [stage](../../concepts/pipeline.md) and what it still needs for the next one, its
-  guidance, and whether it is ready for data and AI
+- **Overview**: [what to do next](../../concepts/pipeline.md#what-to-do-next), its aim, its guidance, and whether it is ready for data and AI
 - **Table**: a row for each term
 - **Board**: the terms in a column for each status
 - **Map**: the terms or classes as [a picture](connections.md#the-map), from general to specific
@@ -36,8 +35,9 @@ it. It follows the capitals of what it found: *Shipment* becomes *Consignment*, 
 
 ## Add a module
 
-Click **+ New module**, the last card under *Modules* on the Workspace. It asks for the name, an identifier, a
-sentence on what the module covers, its stage and its steward.
+Click **+ New module**, the last card under *Modules* on the Workspace. It asks for the name, an identifier, its
+[aim](../../concepts/pipeline.md#the-aim-of-a-module) and its steward. **Next** asks what the module covers and, for an ontology, for
+the first questions that it must answer. With **Later** you skip that; the module's page asks for it again.
 
 Think about the **identifier**, as it is hard to change later. It is made from the name, and becomes the
 module's web address and its folder. A term can't have the same one.
