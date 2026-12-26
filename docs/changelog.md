@@ -11,6 +11,11 @@ when they do.
   alike, all went into one folder, far above GitHub's limit of 1,000 files. Now `30213100` goes to `3/0/30213100.ttl`
   when one letter isn't enough. The setting is `letters` on the module, and `--letters` chooses the number yourself. A module
   that is already by letter stays as it is until you run the command again.
+- **Read a code list of others instead of copying it.** `termloom external add` keeps the codes now. The website and the
+  editor show the name and code of what a term is linked to, where they showed a bare web address, and `validate` warns about a
+  link to a term or code that the other vocabulary doesn't have (`unknown-external`). For a list that you added before, run
+  `termloom external add` again to get its codes. [How](guides/engineers/external.md#a-code-list-of-others)
+- `termloom import-csv` says so when most of a long list has no definitions, and points to that other way.
 
 ### Changed
 

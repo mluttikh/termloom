@@ -144,3 +144,47 @@ def test_the_reasoner_reads_the_external_ontologies(config, tmp_path):
     f = explain(project, "unsatisfiable", Explanation(p + "Trailer", "Trailer", [f"{link} DisjointWith {link}"]), "HermiT")
     assert f.kind == "outside" and f.file == "external/p.ttl"
     assert f.message.startswith("Trailer (p:Trailer), in Partner: can never have members (HermiT), because:")
+
+
+CODES = """
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix c: <https://codes.example/list/> .
+c:30213100 a skos:Concept ; skos:notation "30213100" ; skos:prefLabel "Portable computers"@en ; skos:broader c:30213000 .
+c:30213000 a skos:Concept ; skos:notation "30213000" ; skos:prefLabel "Personal computers"@en .
+"""
+
+
+def test_a_code_list_of_others_keeps_its_codes_and_a_wrong_code_is_noticed(config, tmp_path):
+    """Such as CPV: 9,454 codes without a definition, that others maintain. It is read, not copied."""
+    from termloom.publishing.site import SiteBuilder
+
+    src = tmp_path.parent / "codes.ttl"
+    src.write_text(CODES)
+    assert main(["-C", str(config.root), "external", "add", str(src), "--prefix", "c",
+                 "--namespace", "https://codes.example/", "--title", "Product codes"]) == 0
+    config = load_config(config.root)
+    item = next(x for x in external_data(config)["items"] if x["i"].endswith("/30213100"))
+    assert (item["c"], item["l"]) == ("30213100", "Portable computers")
+
+    truck = config.root / "vocab/fleet/truck.ttl"
+    links = ["list/30213100", "list/99999999", "other-list/7"]  # there, not there, and of a list that the copy doesn't have
+    truck.write_text(truck.read_text() + "".join(
+        f"\n<https://example.org/test/truck> <{SKOS.closeMatch}> <https://codes.example/{x}> .\n" for x in links))
+    found = [i for i in validate(load_project(config)) if i.rule == "unknown-external"]
+    assert [i.message for i in found] == ["Truck (t:truck): is linked to c:list/99999999, which Product codes doesn't have."]
+    out = tmp_path / "site"
+    SiteBuilder(load_project(config), out).build()
+    page = (out / "c/truck.html").read_text()
+    assert 'Portable computers</a> <span class="muted">30213100 · Product codes</span>' in page
+    assert ">codes.example/list/99999999</a>" in page
+
+
+def test_importing_a_code_list_points_to_the_other_way(config, tmp_path, capsys):
+    rows = tmp_path / "codes.csv"
+    rows.write_text("id,label\n" + "".join(f"c{n},Product {n}\n" for n in range(120)))
+    assert main(["-C", str(config.root), "import-csv", str(rows), "--module", "fleet"]) == 0
+    out = capsys.readouterr().out
+    assert "120 of them have no definition" in out and "termloom external add" in out
+    rows.write_text("id,label\nd1,A thing\n")
+    assert main(["-C", str(config.root), "import-csv", str(rows), "--module", "fleet"]) == 0
+    assert "no definition" not in capsys.readouterr().out

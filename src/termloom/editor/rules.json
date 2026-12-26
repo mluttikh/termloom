@@ -343,8 +343,8 @@
   },
   "unknown-external": {
     "severity": "warning",
-    "what": "A class or property refers to a class or property of an external ontology (`external` in `ontology.yaml`) that it doesn't have, often a typo.",
-    "fix": "Check the name, for example in the editor, which offers the external ontology's classes.",
+    "what": "A class or property refers to a class or property of an external ontology (`external` in `ontology.yaml`) that it doesn't have, or a term is linked to a term or code of it that it doesn't have. Often it is a typo.",
+    "fix": "Check the name or code, for example in the editor, which offers what the external ontology has. Is it new there? Then run `termloom external add` again.",
     "where": "engine"
   },
   "class-namespace": {

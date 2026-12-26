@@ -76,6 +76,7 @@ export function renderMapping(moduleId, sourceId) {
     else if (!found.length) suggestions = h("span", { class: "muted small" }, src.kind === "local" ? "No similar names." : "Nothing found.");
     else suggestions = h("ul", { class: "ed-map-found" }, found.filter((r) => !linked.has(r.iri)).map((r) => h("li", {},
       h("a", { href: isWebAddress(r.iri) ? r.iri : null, target: "_blank", rel: "noopener", title: r.description || null }, r.label),
+      r.id ? h("span", { class: "muted small" }, ` ${r.id}`) : null,
       r.description ? h("span", { class: "muted small" }, ` · ${r.description.length > 90 ? r.description.slice(0, 88) + "…" : r.description}`) : null,
       ro ? null : h("span", { class: "ed-map-kinds" }, MATCH_KINDS.slice(0, 3).map((k) => h("button", { class: "ed-btn small", type: "button",
         title: `${V.label(t)}: ${k.label.toLowerCase()} ${r.label}`, onclick: () => add(t, k.iri, r.iri) }, k.label.replace(" match", "")))))));

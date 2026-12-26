@@ -180,7 +180,10 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     // The codes of the narrower terms: the term's code list, as data tools make it.
     const coded = d.narrower.filter((k) => V.terms.get(k)?.codes.length);
     d.narrowerCodes = Object.fromEntries(coded.map((k) => [k, V.terms.get(k).codes]));
-    d.mappings = Object.keys(LINK_KINDS).flatMap((p) => g.objects(s, p).filter(named).map((o) => ({ kind: LINK_KINDS[p], url: o.v })));
+    d.mappings = Object.keys(LINK_KINDS).flatMap((p) => g.objects(s, p).filter(named).map((o) => {
+      const e = O.external?.get(o.v); // of a vocabulary kept in external/: its name, and its code in a code list
+      return { kind: LINK_KINDS[p], url: o.v, ...(e ? { name: e.label, code: e.code, from: O.externalTitle(o.v), definition: e.definition } : {}) };
+    }));
     d.classes = order(g.subjects(CONCEPT_LINK, s).filter((x) => named(x) && O.items.get(x.v)?.kind === "class").map((x) => x.v));
     // Not to be confused with: the terms its scope note and usage rules set it apart from, and those whose
     // texts set themselves apart from it (contrasts.js); "Mentioned in": other terms' texts that name it.
@@ -225,7 +228,9 @@ const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")
 
 /** A link to an address the vocabulary gives: a web page or an e-mail address. Any other is only text, as a
  * javascript: address would run on the page. */
-const webLink = (url, text) => (/^(?:https?|mailto):/i.test(url) ? `<a href="${esc(url)}" rel="noopener">${esc(text)}</a>` : esc(text));
+const webLink = (url, text, title = "") => (/^(?:https?|mailto):/i.test(url) ? `<a href="${esc(url)}" rel="noopener"${title ? ` title="${esc(title)}"` : ""}>${esc(text)}</a>` : esc(text));
+/** A link to another vocabulary: its name there, its code and whose it is, or the bare address when we don't know it. */
+const mapped = (m) => (m.name ? `${webLink(m.url, m.name, m.definition)} <span class="muted">${esc([m.code, m.from].filter(Boolean).join(" · "))}</span>` : webLink(m.url, shortUrl(m.url)));
 
 /** Of {name: {lang: [texts]}}, those where a language has more than one text. */
 function several(maps) {
@@ -786,7 +791,7 @@ export function pageHtml(d, ctx) {
       + "</tbody></table>", languages.length <= 3));
   }
   if (d.mappings && d.mappings.length) {
-    out.push(fold("Links to other vocabularies", `${d.mappings.length}`, `<ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> ${webLink(m.url, shortUrl(m.url))}</li>`).join("")}</ul>`, d.mappings.length <= 3, "Links to other vocabularies"));
+    out.push(fold("Links to other vocabularies", `${d.mappings.length}`, `<ul class="plain">${d.mappings.map((m) => `<li><span class="label">${esc(m.kind)}</span> ${mapped(m)}</li>`).join("")}</ul>`, d.mappings.length <= 3, "Links to other vocabularies"));
   }
   const textsOf = (m) => pick(m)[0] || [];
   const textsIn = (m) => { const [xs, l] = pick(m); return (xs || []).map((x) => `<li${l && l !== lang ? ` lang="${esc(l)}"` : ""}>${esc(x)}</li>`).join(""); };
