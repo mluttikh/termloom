@@ -5,6 +5,16 @@ when they do.
 
 ## Unreleased
 
+## 0.19.0 (2026-12-26)
+
+Better articles. An article can now have a translation, and links to terms lead where you expect. We found most of this by writing
+articles for a real vocabulary, that of the Dutch railways.
+
+Upgrading from 0.18: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your files stay as they are. Do your articles link to a class by
+its bare name, such as `[[Pallet]]`, while a term has that name too? That link now leads to the term: write `[[acmeo:Pallet]]` for the
+class.
+
 ### Added
 
 - **An article in more languages.** A translation says which article it translates: `translates: shipping/euro-pallet`, or
