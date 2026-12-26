@@ -3,6 +3,8 @@ mini-racer package), or with Node.js where mini-racer has no build."""
 
 import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -232,3 +234,22 @@ def test_the_editor_starts_the_engines_its_requests_use_before_it_answers():
     source = Path(editing.__file__).read_text(encoding="utf-8")
     serve = source[source.index("def serve("):]
     assert serve.index("start_engines()") < serve.index("serve_forever()")
+
+
+def test_v8_started_from_a_thread_works_in_the_main_thread_after():
+    """An older thread that starts an engine after a newer one was the first: on Linux, on processors that protect
+    memory per thread, that crashed Python itself. So in a process of its own."""
+    code = """
+import threading
+from termloom.model import engine
+t = threading.Thread(target=lambda: engine.module("usage"))
+t.start(); t.join()
+assert threading.current_thread() is threading.main_thread()
+assert engine.module("checks").v8 and engine.module("guide").v8
+try:
+    engine.module("usage").call("nothing", {})
+except engine.EngineError:
+    print("fine")  # an error comes back to the thread that asked
+"""
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert (r.returncode, r.stdout.strip()) == (0, "fine"), r.stderr[-2000:]

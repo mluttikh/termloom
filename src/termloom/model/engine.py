@@ -16,6 +16,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -23,7 +24,9 @@ import tempfile
 import threading
 import weakref
 from collections.abc import Callable
+from concurrent.futures import Future
 from functools import cache
+from typing import TypeVar
 
 from .. import PACKAGE
 from ..files.project import LoadedProject, is_shape_file
@@ -102,6 +105,39 @@ def node() -> str:
     return exe
 
 
+T = TypeVar("T")
+
+
+class _OneThread:
+    """Runs what it is given in one thread of its own, one thing at a time, and gives back the answer (or raises the
+    error) in the thread that asked."""
+
+    def __init__(self) -> None:
+        self.work: queue.SimpleQueue[tuple[Callable[[], object], Future]] = queue.SimpleQueue()
+        self.thread: threading.Thread | None = None
+        self.starting = threading.Lock()
+
+    def _loop(self) -> None:
+        while True:
+            do, answer = self.work.get()
+            try:
+                answer.set_result(do())
+            except BaseException as e:  # noqa: BLE001 (for the thread that asked)
+                answer.set_exception(e)
+            del do, answer  # nothing is kept while it waits
+
+    def run(self, do: Callable[[], T]) -> T:
+        if threading.current_thread() is self.thread:
+            return do()
+        with self.starting:
+            if self.thread is None:
+                self.thread = threading.Thread(target=self._loop, name="termloom-v8", daemon=True)
+                self.thread.start()
+        answer: Future[T] = Future()
+        self.work.put((do, answer))
+        return answer.result()
+
+
 class Module:
     """One of the editor's modules (editor/<name>.js), loaded once, whose exported functions Python calls with
     JSON: in V8 (mini-racer), or in a Node.js process that stays open for the calls (editor/run.mjs). A
@@ -115,8 +151,7 @@ class Module:
         # One call at a time: a module keeps what a call loaded, and a server (termloom edit) answers in threads.
         self.lock = threading.RLock()
         if os.environ.get("TERMLOOM_ENGINE") != "node":
-            with _V8:  # see _V8
-                self._start_v8(name)
+            _V8.run(lambda: self._start_v8(name))
 
     def _start_v8(self, name: str) -> None:
         try:
@@ -133,8 +168,7 @@ function __call(fn, input) {{
     def call(self, fn: str, arg):
         with self.lock:
             if self.v8 is not None:
-                with _V8:
-                    return self._call(fn, arg)
+                return _V8.run(lambda: self._call(fn, arg))
             return self._call(fn, arg)
 
     def _call(self, fn: str, arg):
@@ -174,11 +208,14 @@ function __call(fn, input) {{
         """Give back the memory of what the calls made and no longer need (V8 keeps it until it collects). Under
         the lock: collecting while another thread calls into the same engine crashes the process (termloom edit
         answers in threads)."""
-        with self.lock, _V8:
+        with self.lock:
             if self.v8 is not None:
-                self.v8.low_memory_notification()
+                _V8.run(self.v8.low_memory_notification)
 
     def close(self) -> None:
+        if self.v8 is not None:
+            v8, self.v8 = self.v8, None
+            _V8.run(v8.close)
         if self.process is not None:
             if self.process.stdin:
                 self.process.stdin.close()
@@ -188,9 +225,10 @@ function __call(fn, input) {{
 
 
 _MODULES: dict[str, Module] = {}
-# One thing at a time in V8, in the whole process: starting an engine, a call, or giving memory back. Starting one
-# while another thread was in V8 crashed termloom edit (it answers in threads); so did two starting at once.
-_V8 = threading.RLock()
+# Everything in V8 happens in one thread, whichever thread asks: starting an engine, a call, giving memory back. V8
+# protects some of its memory per thread (on processors that can, on Linux): when one thread was the first to start an
+# engine and another, older one started the next, the process crashed. So did two threads in V8 at the same time.
+_V8 = _OneThread()
 _LOADING = threading.Lock()  # around module(): one Module per name, also when threads ask at once
 
 
