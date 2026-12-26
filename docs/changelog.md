@@ -42,6 +42,9 @@ when they do.
 
 ### Fixed
 
+- **The form of a class showed web addresses instead of names** under *Disjoint with*, for a class in a group of classes that never
+  overlap. They are links with the classes' names now.
+- Texts with a name in them say *an Award notice* where they said *a Award notice*.
 - **`termloom import-csv` left columns out without a word**: `scope_note@nl` and `experts`, which the documentation promised. It
   reads them now, and also usage rules and examples in another language. It names every column that it doesn't know.
 - **A test about a property whose name starts with *is***, such as *Every lot is part of exactly 1 shipment*, couldn't be checked.

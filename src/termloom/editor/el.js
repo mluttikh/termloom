@@ -11,6 +11,7 @@
 // that make it so, in order, as sentences: the first derivation found, which is usually the shortest.
 import { classIndex } from "./ontology.js";
 import { NS, compareStrings } from "./turtle.js";
+import { an } from "./fields.js";
 
 const OWL = (n) => NS.owl + n;
 const RDFS = (n) => NS.rdfs + n;
@@ -18,7 +19,6 @@ const RDF_TYPE = NS.rdf + "type";
 const TOP = 0, BOT = 1;
 const named = (t) => t && t.t === "iri";
 const node = (v) => ({ t: "iri", v });
-const an = (n) => (/^[aeiou]/i.test(n) ? "an " : "a ") + n;
 const SKIP_TYPES = new Set([OWL("NamedIndividual"), OWL("Class"), RDFS("Class"), OWL("Restriction"), OWL("ObjectProperty"),
   OWL("DatatypeProperty"), OWL("AnnotationProperty"), OWL("Ontology"), OWL("AllDisjointClasses"), NS.skos + "Concept",
   NS.skos + "ConceptScheme", OWL("TransitiveProperty"), OWL("FunctionalProperty"), OWL("InverseFunctionalProperty"),

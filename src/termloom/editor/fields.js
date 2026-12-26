@@ -72,6 +72,9 @@ const iriOf = (curie) => { const [p, name] = curie.split(":"); return (PREFIXES[
 const BY_ID = new Map(FIELDS.map((f) => [f.id, f]));
 const BY_PROPERTY = new Map(FIELDS.flatMap((f) => (f.properties || []).map((p) => [iriOf(p), f])));
 
+/** A name with its article: "a Shipment", "an Award notice", "a unit", "an hour". */
+export const an = (n) => ((/^[aeiou]/i.test(n) && !/^(eu|uni|use|usu|uti|one\b|once)/i.test(n)) || /^(hour|honest|heir)/i.test(n) ? "an " : "a ") + n;
+
 /** The field with this id. */
 export const fieldNamed = (id) => BY_ID.get(id);
 /** The field that is this RDF property (its IRI), or undefined. */

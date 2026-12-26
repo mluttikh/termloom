@@ -13,6 +13,7 @@ import { sheetSection } from "./sheetview.js";
 import { B, canWrite, isDirty, lastHash, moduleOf, moduleTitle, O, S, setState, STAGE_ORDER, V } from "./state.js";
 import { $, failed, h, plainError, toast } from "./ui.js";
 import { injection, length, LIMITS } from "./usage.js";
+import { an } from "./fields.js";
 
 /** What a module still needs for its next stage: readiness `r` ({next, nextLabel, ready, checks}). `live`:
  * worked out in the editor from the files as they are now (else: as of the published version). */
@@ -32,7 +33,7 @@ function readinessSection(m, r, live) {
   }
   const todo = r.checks.filter((c) => !c.ok && !c.advice).length;
   return h("section", {},
-    h("h2", {}, r.ready ? `Ready to become a ${r.nextLabel.toLowerCase()}` : `Before it can become a ${r.nextLabel.toLowerCase()}: ${todo} to do`),
+    h("h2", {}, r.ready ? `Ready to become ${an(r.nextLabel.toLowerCase())}` : `Before it can become ${an(r.nextLabel.toLowerCase())}: ${todo} to do`),
     r.ahead ? h("p", {}, `It looks like a module at the stage ${stages[r.ahead.stage]} already: ${r.ahead.why}. A maintainer changes its stage in ontology.yaml.`) : null,
     ...groups,
     h("p", { class: "small muted" }, r.ready ? "A maintainer moves the module up by changing its stage in ontology.yaml."

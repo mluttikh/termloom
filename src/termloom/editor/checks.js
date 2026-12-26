@@ -6,7 +6,7 @@
 
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
-import { FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
+import { an, FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
 import { classIndex, severalClasses, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
 import { followed, Reasoner } from "./el.js";
@@ -920,9 +920,9 @@ function individualChecks(P, add) {
     const mine = members(s);
     let clash = null;
     for (let i = 0; i < types.length && !clash; i++) for (const b of types.slice(i + 1)) if (!clash && k.neverOverlap(types[i], b)) clash = [types[i], b];
-    if (clash) add(ERROR, "individual-classes", s, `is a ${P.label(iri(clash[0]))} and a ${P.label(iri(clash[1]))}, which never overlap.`);
+    if (clash) add(ERROR, "individual-classes", s, `is ${an(P.label(iri(clash[0])))} and ${an(P.label(iri(clash[1])))}, which never overlap.`);
     for (const t of types) {
-      if (never.has(t) || k.up(t).some((c) => never.has(c))) add(ERROR, "individual-classes", s, `is a ${P.label(iri(t))}, which can never have members; see that class's problem.`);
+      if (never.has(t) || k.up(t).some((c) => never.has(c))) add(ERROR, "individual-classes", s, `is ${an(P.label(iri(t)))}, which can never have members; see that class's problem.`);
     }
     const pairs = g.about(s).map(([, p, o]) => [p, o]).sort((a, b) => byString(a[0].v, b[0].v) || byString(a[1].v, b[1].v));
     for (const [pt, o] of pairs) {
@@ -942,10 +942,10 @@ function individualChecks(P, add) {
       const domains = g.objects(pt, RDFS("domain")).filter(isIri);
       if (domains.length && types.length && !domains.every((d) => mine.has(d.v))) {
         const need = domains.filter((d) => !mine.has(d.v)).map((d) => P.label(d)).join(", ");
-        add(WARNING, "individual-fit", s, `uses ${pname}, which is meant for a ${need}, but isn't one.`);
+        add(WARNING, "individual-fit", s, `uses ${pname}, which is meant for ${an(need)}, but isn't one.`);
       }
       if (kind === "object" && isIri(rng) && P.isClass(rng) && ownSet.has(o.v) && P.typesOf(o).length && !members(o).has(rng.v)) {
-        add(WARNING, "individual-fit", s, `has ${P.label(o)} as ${pname}, which links to a ${P.label(rng)}; ${P.label(o)} isn't one.`);
+        add(WARNING, "individual-fit", s, `has ${P.label(o)} as ${pname}, which links to ${an(P.label(rng))}; ${P.label(o)} isn't one.`);
       }
     }
   }

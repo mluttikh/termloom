@@ -17,6 +17,7 @@
 import { NS, iri } from "./turtle.js";
 import { nameIndex, longest, norm } from "./testcards.js";
 import { Reasoner } from "./el.js";
+import { an } from "./fields.js";
 
 const SKOS = (n) => NS.skos + n;
 const RDFS = (n) => NS.rdfs + n;
@@ -196,7 +197,7 @@ function say(P, { key, items }, { module, classes }) {
     "choose-classes": !n ? ["Choose the first classes", "Your questions don't name a term by its name here. Which terms do they mean? Those are the first candidates."]
       : [classes ? `Look at ${many(n, "more term")} that your questions name` : `Choose the first classes, from ${terms} that your questions name`,
         `Is it a kind of thing that you record facts about, one by one, such as each shipment with its weight and date? Then make it a class. Is it a value in a list, such as a mode of transport? Then it can stay a term.${classes ? "" : " This is a start: you will need more classes than the questions name."}`],
-    "is-a": [`Is every ${a} a ${b}?`, `The one is the broader term of the other, and both have a class. If the answer is always yes, make ${a} a subclass of ${b}. If it is a part, or a role that someone has for a while, don't.${more}`],
+    "is-a": [`Is every ${a} ${an(b)}?`, `The one is the broader term of the other, and both have a class. If the answer is always yes, make ${a} a subclass of ${b}. If it is a part, or a role that someone has for a while, don't.${more}`],
     "relate-classes": [`What does ${a} have to do with ${b}?`, `They are related terms and both have a class, but nothing says how they belong together. Finish the sentence "${a} … ${b}", and make a relation of the verb.${more}`],
     "define-classes": [`Define ${many(n, "class", "classes")}`, "Say what one member of the class is, so that two people count the same things."],
     "property-ends": [`Complete ${many(n, "property", "properties")}`, "Say which things have the property (its domain), and what its value is (its range)."],
