@@ -85,8 +85,9 @@ Writes &lt;module&gt;/_ontology/&lt;Id&gt;.ttl. With --term the class models tha
 
 ```
 termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--definition \
-    DEFINITION] [--subclass-of SUBCLASS_OF] [--rule RULE] [--key KEY] [--divided-into \
-    DIVIDED_INTO] [--defined-as DEFINED_AS] [--status {draft,approved,deprecated,withdrawn}]
+    DEFINITION] [--label-in LANGUAGE TEXT] [--definition-in LANGUAGE TEXT] [--subclass-of \
+    SUBCLASS_OF] [--rule RULE] [--key KEY] [--divided-into DIVIDED_INTO] [--defined-as \
+    DEFINED_AS] [--status {draft,approved,deprecated,withdrawn}]
 ```
 
 | Argument | Meaning |
@@ -96,6 +97,8 @@ termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--de
 | `--term` `TERM` | The term (id or name) the class models, e.g. pallet. |
 | `--id` `ID` | Identifier (default: made from the name, e.g. PalletJack) |
 | `--definition` `DEFINITION` | What every member of the class is. |
+| `--label-in` `('LANGUAGE', 'TEXT')` | The label in another language of the project, e.g. nl "..." (repeatable) Can be given more than once. |
+| `--definition-in` `('LANGUAGE', 'TEXT')` | The definition in another language of the project, e.g. nl "..." (repeatable) Can be given more than once. |
 | `--subclass-of` `SUBCLASS_OF` | A superclass (a broader class): id, name, prefix:name or IRI. Can be given more than once. |
 | `--rule` `RULE` | What is true of every member, in Manchester syntax, e.g. 'hasDriver exactly 1 Person'. Can be given more than once. |
 | `--key` `KEY` | Properties whose values together identify a member, separated by commas, e.g. 'tracking number'. Can be given more than once. |
@@ -136,8 +139,9 @@ Writes &lt;module&gt;/_ontology/&lt;id&gt;.ttl. An object property links things 
 
 ```
 termloom add-property --module MODULE --label LABEL [--id ID] [--kind \
-    {object,datatype,annotation}] [--definition DEFINITION] [--domain DOMAIN] [--range RANGE] \
-    [--subproperty-of SUBPROPERTY_OF] [--inverse-of INVERSE_OF] [--characteristic \
+    {object,datatype,annotation}] [--definition DEFINITION] [--label-in LANGUAGE TEXT] \
+    [--definition-in LANGUAGE TEXT] [--domain DOMAIN] [--range RANGE] [--subproperty-of \
+    SUBPROPERTY_OF] [--inverse-of INVERSE_OF] [--characteristic \
     {functional,identifies,transitive,symmetric,asymmetric,irreflexive,reflexive}] [--same-as \
     SAME_AS] [--disjoint-with DISJOINT_WITH] [--chain CHAIN] [--status \
     {draft,approved,deprecated,withdrawn}]
@@ -150,6 +154,8 @@ termloom add-property --module MODULE --label LABEL [--id ID] [--kind \
 | `--id` `ID` | Identifier (default: made from the name, e.g. hasDriver) |
 | `--kind` `KIND` | Default: datatype when the range is a datatype, else object. One of: `object`, `datatype`, `annotation`. |
 | `--definition` `DEFINITION` | What the property means. |
+| `--label-in` `('LANGUAGE', 'TEXT')` | The label in another language of the project, e.g. nl "..." (repeatable) Can be given more than once. |
+| `--definition-in` `('LANGUAGE', 'TEXT')` | The definition in another language of the project, e.g. nl "..." (repeatable) Can be given more than once. |
 | `--domain` `DOMAIN` | The class whose members have this property; given more than once, everything that has it is a member of each. Can be given more than once. |
 | `--range` `RANGE` | What it links to: a class; or the kind of value: text, number, whole number, yes/no, date, date and time, link, or xsd:...; with limits: 'whole number[&gt;= 0]', 'text[maxLength 8]'. |
 | `--subproperty-of` `SUBPROPERTY_OF` | A superproperty: whatever has this property also has that one. Can be given more than once. |

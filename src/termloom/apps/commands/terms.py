@@ -53,6 +53,16 @@ def cmd_add(args) -> int:
     return 0
 
 
+def options_translations(s) -> None:
+    for field in ("label", "definition"):
+        s.add_argument(f"--{field}-in", action="append", nargs=2, metavar=("LANGUAGE", "TEXT"),
+                       help=f"the {field} in another language of the project, e.g. nl \"...\" (repeatable)")
+
+
+def translations(args) -> dict[str, dict[str, str]]:
+    return {"name": dict(args.label_in or []), "definition": dict(args.definition_in or [])}
+
+
 def options_add_class(sub) -> None:
     s = sub.add_parser("add-class", help="add an OWL class to a module's ontology",
                        description="Writes <module>/_ontology/<Id>.ttl. With --term the class models that term: "
@@ -62,6 +72,7 @@ def options_add_class(sub) -> None:
     s.add_argument("--term", help="the term (id or name) the class models, e.g. pallet")
     s.add_argument("--id", help="identifier (default: made from the name, e.g. PalletJack)")
     s.add_argument("--definition", help="what every member of the class is")
+    options_translations(s)
     s.add_argument("--subclass-of", action="append", help="a superclass (a broader class): id, name, prefix:name or IRI")
     s.add_argument("--rule", action="append", help="what is true of every member, in Manchester syntax, "
                    "e.g. 'hasDriver exactly 1 Person'")
@@ -83,7 +94,8 @@ def cmd_add_class(args) -> int:
     path = add_class(cfg, args.module, args.label or "", id=args.id or "", definition=args.definition or "",
                      subclass_of=args.subclass_of or [], term=args.term or "", status=args.status,
                      rules=args.rule or [], defined_as=args.defined_as or [],
-                     keys=args.key or [], divided_into=args.divided_into or [])
+                     keys=args.key or [], divided_into=args.divided_into or [],
+                     translations=translations(args))
     print(f"Added {path.relative_to(cfg.root)}")
     return 0
 
@@ -98,6 +110,7 @@ def options_add_property(sub) -> None:
     s.add_argument("--kind", choices=["object", "datatype", "annotation"],
                    help="default: datatype when the range is a datatype, else object")
     s.add_argument("--definition", help="what the property means")
+    options_translations(s)
     s.add_argument("--domain", action="append", help="the class whose members have this property; "
                    "given more than once, everything that has it is a member of each")
     s.add_argument("--range", help="what it links to: a class; or the kind of value: text, number, whole number, yes/no, date, "
@@ -128,7 +141,8 @@ def cmd_add_property(args) -> int:
                         definition=args.definition or "", domain=args.domain or [], range=args.range or "",
                         subproperty_of=args.subproperty_of or [], inverse_of=args.inverse_of or "",
                         status=args.status, characteristics=args.characteristic or [], same_as=args.same_as or [],
-                        disjoint_with=args.disjoint_with or [], chains=args.chain or [])
+                        disjoint_with=args.disjoint_with or [], chains=args.chain or [],
+                        translations=translations(args))
     print(f"Added {path.relative_to(cfg.root)}")
     return 0
 

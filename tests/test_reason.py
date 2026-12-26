@@ -188,3 +188,15 @@ def test_java_is_found_where_homebrew_puts_it(monkeypatch, tmp_path):
     monkeypatch.setenv("JAVA_HOME", str(tmp_path / "gone"))
     with pytest.raises(module.ReasonError, match="no Java in JAVA_HOME"):
         module.find_java()
+
+
+def test_why_the_reasoner_stopped_is_said_without_javas_warnings():
+    from termloom.services.reason import stopped
+
+    noise = ("Use the -vvv option to show the stack trace.\nUse the --help option to see usage information.\n"
+             "WARNING: A terminally deprecated method in sun.misc.Unsafe has been called\n")
+    said = stopped("Non-simple property '<https://example.org/o/shippedBy>' or its inverse appears in the cardinality "
+                   "restriction 'ObjectMaxCardinality(1 <https://example.org/o/shippedBy>)'.\n" + noise)
+    assert said.startswith("a rule counts the values of shippedBy") and "property-steps" in said
+    assert stopped("The file is empty\n" + noise) == "The file is empty"
+    assert stopped(noise) == "it gave no reason."

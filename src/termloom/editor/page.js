@@ -14,6 +14,7 @@ import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
 import { NS, compareStrings } from "./turtle.js";
 import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
+import { followed } from "./el.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
 import { TITLES } from "./fields.js";
 import { pathsTo } from "./tree.js";
@@ -211,7 +212,7 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     else Object.assign(d, propertyFacts(V, O, key, order));
   }
   d.usedBy = usedBy(V, O, key, kind, order);
-  d.summary = summary(d);
+  d.summary = summary(d, (v) => nameOf(V, O, v));
   d.examples = { texts: d.examples, items: kind === "class" ? d.members.slice(0, 8) : NONE };
   d.nonExamples = kind === "class" ? d.disjointSiblings : NONE;
   return d;
@@ -288,7 +289,9 @@ function classFacts(V, O, key, order) {
     paths: paths(V, O, key, parents),
     superclasses: order(uniq([...supers.filter(named), ...definedKinds(g, key).map(node)], (o) => o.v).map((o) => o.v)),
     subclasses: order(O.subclassesOf(key)),
+    follows: followed(g, key, { name: (v) => nameOf(V, O, v), known: (v) => O.items.get(v)?.kind === "class" }),
     disjoint: order([...disjoint]),
+    inheritedDisjoint: inheritedDisjoint(k, key, ancestors, disjoint, (v) => O.items.has(v), order),
     disjointSiblings: order([...disjoint].filter((x) => siblings.has(x))),
     rules: rulesOf(key),
     inheritedRules: ancestors.map((a) => ({ from: a, rules: rulesOf(a) })).filter((x) => x.rules.length),
@@ -300,6 +303,17 @@ function classFacts(V, O, key, order) {
     inheritedProperties: ancestors.map((a) => ({ from: a, properties: propsOf(a) })).filter((x) => x.properties.length),
     members: order(membersIndex(O, k).get(key) || NONE),
   };
+}
+
+/** What a class never is because a broader class never is: [{from, disjoint}], each class once. */
+function inheritedDisjoint(k, key, ancestors, own, known, order) {
+  const seen = new Set(own), out = [];
+  for (const from of ancestors) {
+    const more = [...(k.disjoint.get(from) || [])].filter((v) => v !== key && known(v) && !seen.has(v));
+    for (const v of more) seen.add(v);
+    if (more.length) out.push({ from, disjoint: order(more) });
+  }
+  return out;
 }
 
 function propertyFacts(V, O, key, order) {
@@ -477,7 +491,7 @@ function words(O, x, g) {
  * The summary in plain words, by aspect: what it is, what it must have, what it can't be. Each sentence is a
  * list of texts and {key} references: [{aspect, parts}].
  */
-function summary(d) {
+function summary(d, name) {
   const out = [];
   const say = (aspect, ...parts) => out.push({ aspect, parts: parts.flat(Infinity).filter((p) => p !== "" && p !== null) });
   const and = (keys, max = 6) => {
@@ -487,6 +501,8 @@ function summary(d) {
     return parts;
   };
   const self = { key: d.key };
+  /** "a " or "an ", as the name after it needs. */
+  const a = (key) => (/^[aeiou]/i.test(name(key)) ? "an " : "a ");
   // A term's broader, narrower and related terms: said in words for the JSON and llms-full.txt, and
   // marked `listed`, as the page shows them once, in its lists under Connections.
   const listed = (...args) => { say(...args); out[out.length - 1].listed = true; };
@@ -502,17 +518,18 @@ function summary(d) {
     else say("has", self, " is a group without members yet.");
     if (d.memberOf.length) listed("is", "It is part of the group", d.memberOf.length === 1 ? " " : "s ", and(d.memberOf), ".");
   } else if (d.kind === "class") {
-    if (d.superclasses.length) say("is", "Every ", self, " is a ", and(d.superclasses), ".");
+    if (d.superclasses.length) say("is", "Every ", self, " is ", a(d.superclasses[0]), and(d.superclasses), ".");
     else say("is", self, " is a top class: it is not a kind of another class.");
-    for (const e of d.equivalent) say("is", "Anything that is ", e, " is a ", self, ", and the other way round.");
+    for (const f of d.follows) say("is", "It follows from the rules that every ", self, " is ", a(f.key), { key: f.key }, ".");
+    for (const e of d.equivalent) say("is", "Anything that is ", e, " is ", a(d.key), self, ", and the other way round.");
     for (const r of d.rules) say("has", "Every ", self, " ", r, ".");
     for (const { from, rules } of d.inheritedRules) for (const r of rules) say("has", "Every ", self, " ", r, " (as every ", { key: from }, ").");
     for (const div of d.divisions) say("is", "Every ", self, " is exactly one of ", and(div, 12), ".");
     for (const k of d.keys) say("has", "No two have the same ", and(k), ".");
-    if (d.disjoint.length) say("not", "A ", self, " is never also a ", and(d.disjoint).map((p) => (p === " and " ? " or " : p)), ".");
+    if (d.disjoint.length) say("not", a(d.key).replace("a", "A"), self, " is never also ", a(d.disjoint[0]), and(d.disjoint).map((p) => (p === " and " ? " or " : p)), ".");
     if (d.subclasses.length) say("has", `It has ${d.subclasses.length} narrower class${d.subclasses.length === 1 ? "" : "es"}: `, and(d.subclasses), ".");
   } else if (d.kind === "individual") {
-    if (d.types.length) say("is", self, " is a ", and(d.types), ".");
+    if (d.types.length) say("is", self, " is ", a(d.types[0]), and(d.types), ".");
     if (d.sameAs.length) say("is", "It is the same as ", and(d.sameAs), ".");
     if (d.differentFrom.length) say("not", "It is not ", and(d.differentFrom).map((p) => (p === " and " ? " or " : p)), ".");
   } else {
@@ -903,9 +920,17 @@ function codesHtml(codes, systemName) {
   return codes.map((c) => `<code class="code">${esc(c.code)}</code>${c.system ? ` <span class="muted">in ${esc(systemName(c.system))}</span>` : ""}`).join("; ");
 }
 
+/** What a class also is because of the rules, with the steps folded. */
+function followsHtml(d, link) {
+  if (!d.follows.length) return "";
+  return '<p class="muted small">It follows from the rules that it is also:</p>'
+    + `<ul class="refs">${d.follows.map((f) => `<li>${link(f.key)}<details class="small"><summary>Why</summary><ul>${f.why.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details></li>`).join("")}</ul>`;
+}
+
 function classHtml(d, out, { link, links, list, parts, name, label, explain }) {
-  out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of${explain("Subclass of")}</h3>${list(d.superclasses, "A top class")}</div>`
-    + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also${explain("Disjoint with")}</h3>${list(d.disjoint)}</div></div>`);
+  out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of${explain("Subclass of")}</h3>${list(d.superclasses, "A top class")}${followsHtml(d, link)}</div>`
+    + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also${explain("Disjoint with")}</h3>${d.disjoint.length || !d.inheritedDisjoint.length ? list(d.disjoint) : ""}`
+    + d.inheritedDisjoint.map((x) => `<p class="muted small">As every ${link(x.from)}:</p>${list(x.disjoint)}`).join("") + "</div></div>");
   for (const div of d.divisions) out.push(`<p>${label("Divided into", links(div))} <span class="muted small">(every ${esc(name(d.key))} is exactly one of these)</span></p>`);
   for (const k of d.keys) out.push(`<p>${label("Identified by", links(k), "Keys")} <span class="muted small">(no two have the same)</span></p>`);
   if (d.rules.length || d.equivalent.length || d.inheritedRules.length) {

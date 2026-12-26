@@ -427,6 +427,20 @@ def _file(project: LoadedProject, iri: str) -> str:
         return str(path)
 
 
+def stopped(log: str) -> str:
+    """Why the reasoner stopped, from what it wrote: its own message, without Java's warnings and ROBOT's hints."""
+    lines = [x.strip() for x in log.splitlines()
+             if x.strip() and not x.startswith("WARNING:") and not re.match(r"Use the -\S+ option", x)]
+    found = next((m for x in lines if (m := re.search(r"Non-simple property '<([^>]+)>'", x))), None)
+    if found:
+        name = re.split(r"[#/]", found.group(1).rstrip("/#"))[-1]
+        return (f"a rule counts the values of {name}, or it has a characteristic such as functional, while it or its "
+                "inverse has a chain or is transitive. OWL doesn't allow that together. 'termloom validate' says where "
+                "(property-steps).")
+    lines = [x for x in lines if "ERROR" in x or "Exception" in x] or lines[-3:]
+    return " ".join(lines[:3]) or "it gave no reason."
+
+
 def reason(project: LoadedProject, reasoner: str = "hermit", robot: str = "", timeout: int = 600) -> list[Finding]:
     """Run the reasoner on the whole project (vocabulary, ontology, individuals). Returns its findings, in
     sentences; [] when every class can have members and nothing contradicts."""
@@ -449,8 +463,7 @@ def reason(project: LoadedProject, reasoner: str = "hermit", robot: str = "", ti
         elif "unsatisfiable" in log:
             kind, mode = "unsatisfiable", ["-M", "unsatisfiability", "--unsatisfiable", "all"]
         else:
-            lines = [x for x in log.splitlines() if "ERROR" in x or "Exception" in x] or log.splitlines()[-3:]
-            raise ReasonError("The reasoner stopped: " + " ".join(x.strip() for x in lines[:3]))
+            raise ReasonError("The reasoner stopped: " + stopped(log))
         target = Path(tmp) / "explanation.md"
         done = _run([*command, "explain", "--reasoner", name,
                      "--input", str(source), *mode, "--explanation", str(target)], timeout)

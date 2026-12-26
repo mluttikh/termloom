@@ -9,7 +9,7 @@ import { Graph } from "./store.js";
 import { FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
 import { classIndex, severalClasses, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
-import { Reasoner } from "./el.js";
+import { followed, Reasoner } from "./el.js";
 import { reviewCards } from "./reviewcards.js";
 import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
 import { ALLOWED, aiReadiness } from "./aiready.js";
@@ -242,7 +242,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
   const f = new Facts(P);
   return { issues, unreadable: P.errors.map((e) => e.path), readiness: readiness(P, f, questions, cards), tests: cards, reviewCards: review,
-    ai: aiReadiness(P, f, { provenance, issues }) };
+    ai: aiReadiness(P, f, { provenance, issues }), follows: followsFrom(P) };
 }
 
 // -- readiness: what a module still needs for its next stage (as pipeline.readiness) -----------------
@@ -712,6 +712,7 @@ function owlChecks(P, add) {
       add(ERROR, "property-axioms", s, `has a chain and is ${said}, which OWL reasoners can't handle together. Remove the chain or the characteristic.`);
     }
   }
+  composedChecks(P, add);
   // A property's range must fit its kind.
   for (const s of P.properties()) {
     const kind = P.propertyKind(s);
@@ -799,6 +800,92 @@ function reasonerChecks(P, add, issues) {
     if (found.has(s.v) || !r.never(s.v) || P.typesOf(s).some((t) => never.has(t))) continue;
     add(ERROR, "individual-classes", s, `contradicts the ontology, because: ${because(s.v)}`);
   }
+}
+
+/** What each class is a kind of only because of the rules: {class: [{key, why}]}, for the classes that have any. The website
+ * keeps it, to know which pages to make again when a rule elsewhere changes. */
+function followsFrom(P) {
+  const out = {};
+  const classes = sortedStrings(P.classes().map((c) => c.v));
+  const known = new Set(classes);
+  for (const c of classes) {
+    const found = followed(P.data, c, { name: (v) => P.label(iri(v)), known: (v) => known.has(v) });
+    if (found.length) out[c] = found;
+  }
+  return out;
+}
+
+/** The object properties that follow from several steps: those with a chain or that pass along (transitive), and then their
+ * inverses, the ones that mean the same, and the broader ones too. {property: [the one with the steps, "a chain" | "transitive"]} */
+function composed(g) {
+  const found = new Map();
+  const next = new Map();
+  const link = (a, b) => (next.get(a) || next.set(a, []).get(a)).push(b);
+  for (const [p, both] of [["subPropertyOf", false], ["inverseOf", true], ["equivalentProperty", true]]) {
+    for (const [s, , o] of g.withPredicate(p === "subPropertyOf" ? RDFS(p) : OWL(p))) {
+      if (!isIri(s) || !isIri(o)) continue;
+      link(s.v, o.v);
+      if (both) link(o.v, s.v);
+    }
+  }
+  const start = (v, why) => { if (!found.has(v)) found.set(v, [v, why]); };
+  for (const [s] of g.withPredicate(OWL("propertyChainAxiom"))) if (isIri(s)) start(s.v, "a chain");
+  for (const s of g.subjects(RDF_TYPE, iri(OWL("TransitiveProperty")))) if (isIri(s)) start(s.v, "transitive");
+  const todo = [...found.keys()];
+  while (todo.length) {
+    const v = todo.pop();
+    for (const o of next.get(v) || []) if (!found.has(o)) { found.set(o, found.get(v)); todo.push(o); }
+  }
+  return found;
+}
+
+/** OWL reasoners refuse an ontology that counts the values of a property that follows from several steps. */
+function composedChecks(P, add) {
+  const g = P.data;
+  const found = composed(g);
+  if (!found.size) return;
+  const because = (v) => {
+    const [from, how] = found.get(v);
+    if (from === v) return how === "a chain" ? "it has a chain" : "it is transitive";
+    return `it follows from ${P.label(iri(from))}, which ${how === "a chain" ? "has a chain" : "is transitive"}`;
+  };
+  const counted = [[OWL("FunctionalProperty"), "functional"], [OWL("InverseFunctionalProperty"), "inverse functional"],
+    [OWL("AsymmetricProperty"), "asymmetric"], [OWL("IrreflexiveProperty"), "irreflexive"]];
+  for (const s of P.properties()) {
+    if (!found.has(s.v) || g.objects(s, OWL("propertyChainAxiom")).length) continue; // with a chain of its own: said above
+    const said = counted.filter(([t]) => g.has(s, RDF_TYPE, iri(t))).map(([, w]) => w).join(" and ");
+    if (said) add(WARNING, "property-steps", s, `is ${said}, but ${because(s.v)}. OWL reasoners can't handle that together, and stop. Remove one of the two.`);
+  }
+  for (const c of P.classes()) {
+    const seen = new Set();
+    for (const p of rulesWithNumbers(g, c)) {
+      if (!found.has(p) || seen.has(p)) continue;
+      seen.add(p);
+      add(WARNING, "property-steps", c, `has a rule with a number for ${P.label(iri(p))}, but ${because(p)}. OWL reasoners can't handle that together, and stop. Use "at least one" without a number, or remove the ${found.get(p)[1] === "a chain" ? "chain" : "characteristic"}.`);
+    }
+  }
+}
+
+/** The properties that the rules and full definitions of class `c` count: at least, at most or exactly so many. */
+function rulesWithNumbers(g, c) {
+  const out = [], seen = new Set();
+  const todo = [RDFS("subClassOf"), OWL("equivalentClass")].flatMap((p) => g.objects(c, p));
+  while (todo.length) {
+    const x = todo.pop();
+    if (x.t !== "bnode" || seen.has(x.v)) continue;
+    seen.add(x.v);
+    let counts = false, p = null;
+    for (const [, q, o] of g.about(x)) {
+      if (/ardinality$/.test(q.v)) counts = true;
+      else if (q.v === OWL("onProperty")) p = o;
+      todo.push(o);
+    }
+    if (counts && p) {
+      const inverse = p.t === "bnode" ? g.objects(p, OWL("inverseOf"))[0] : p;
+      if (inverse && isIri(inverse)) out.push(inverse.v);
+    }
+  }
+  return out.sort(compareStrings);
 }
 
 // -- individuals ------------------------------------------------------------------------------------

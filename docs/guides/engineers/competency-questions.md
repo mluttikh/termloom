@@ -27,7 +27,7 @@ ontology yet*, or *There is nothing called "wibble" in the ontology yet.*
 
 | Form | Answers |
 | --- | --- |
-| Which kinds of *X* are there? | *X*'s narrower classes, or narrower terms |
+| Which kinds of *X* are there? | *X*'s narrower classes. Without those, its members, or the narrower terms of its term |
 | Which *X*s are there? | The members of *X* |
 | Which *X*s *property* (a) *Y*? | Members of *X* with a value of the property that is a *Y*, or that is the individual *Y*: *Which shipments use transport mode road?* |
 | What is the *property* of a *X*? | The values of the property of the members of *X* |

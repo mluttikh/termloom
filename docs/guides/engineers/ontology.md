@@ -56,6 +56,9 @@ refused before anything is written, such as a datatype property whose range is a
 termloom add-property --module beans --label "origin" --kind datatype --range "Growing region"
 ```
 
+In a project with more languages, give the name and definition in the others with `--label-in nl "..."` and
+`--definition-in nl "..."`. Both commands have them. A class that models a term takes that term's names and definitions by itself.
+
 ### Domain and range
 
 The **domain** (`rdfs:domain`) is the class that has the property, and the **range** (`rdfs:range`) is what it links to: a

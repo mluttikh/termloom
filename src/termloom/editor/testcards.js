@@ -146,7 +146,16 @@ export function readTest(g, text, ix = nameIndex(g)) {
       if ((words[i] === "kind" || words[i] === "kinds" || words[i] === "type") && words[i + 1] === "of") i = skip(i + 2);
       if (words[i] === "narrower" && words[i + 1] === "than") i = skip(i + 2);
       const y = longest(ix, words, i, x.kind === "term" ? ["term", "class"] : KINDS, { plural });
-      if (!y || y.end !== words.length) return unknown(i);
+      if (!y || y.end !== words.length) {
+        // A property whose name starts with "is": Every Lot is lot of exactly 1 Tender.
+        const own = longest(ix, ["is", ...words.slice(verb + 1)], 0, ["property"]);
+        if (words[0] !== "no" && x.kind === "class" && own) {
+          const as = [...words.slice(0, verb), "is", ...words.slice(verb + 1)];
+          const rule = readRule(ix, as, verb);
+          return rule ? { form: "rule", x: x.iri, ...rule } : missingInRule(ix, as, missing) || unknown(i);
+        }
+        return unknown(i);
+      }
       return { form: words[0] === "no" ? "disjoint" : "subclass", x: x.iri, y: y.iri, kind: x.kind === "term" && y.kind === "term" ? "term" : "class" };
     }
     if (words[0] === "no" || (verb > 0 && !x && !longest(ix, words, 1, ["class"], { plural }))) return x ? { error: "grammar" } : unknown(1, verb > 0 ? verb : words.length);

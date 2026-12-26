@@ -9,6 +9,7 @@
 //
 // Each derived fact remembers the rule and the statements it came from, so why(x, y) gives the statements
 // that make it so, in order, as sentences: the first derivation found, which is usually the shortest.
+import { classIndex } from "./ontology.js";
 import { NS, compareStrings } from "./turtle.js";
 
 const OWL = (n) => NS.owl + n;
@@ -436,4 +437,16 @@ export class Reasoner {
   unsatisfiable(classes) {
     return classes.filter((c) => this.never(c)).sort(compareStrings);
   }
+}
+
+/** The classes that class `key` is a kind of although nothing says so directly: it follows from the rules. Only the nearest,
+ * each with the steps of why: [{key, why: [text]}]. known(iri): whether it is a class to name. */
+export function followed(g, key, { name, known }) {
+  const r = g.memo("reasoner", () => new Reasoner(g, { name }));
+  if (r.never(key)) return []; // it would be a kind of everything; validate says so
+  const k = classIndex(g);
+  const said = new Set(k.up(key));
+  const found = [...r.superclasses(key)].filter((v) => !said.has(v) && known(v)).sort(compareStrings);
+  const covered = (v) => found.some((x) => x !== v && r.isA(x, v) && (!r.isA(v, x) || x < v));
+  return found.filter((v) => !covered(v)).map((v) => ({ key: v, why: r.why(key, v).map((s) => s.text) }));
 }
