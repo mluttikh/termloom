@@ -32,7 +32,8 @@ function exactly(ix, words, from, to, kinds) {
 const VERB = { have: ["has"], are: ["is"], do: ["does"], go: ["goes"] };
 const verbForms = (w) => [w, ...(VERB[w] || [w + "s", w + "es", w.replace(/y$/, "ies")])];
 
-/** A property at words[from..]: its own name (with its verb as after a plural), or "has <words>" for it.
+/** A property at words[from..]: its own name (with its verb as after a plural), "has <words>" for it, or without
+ * the "are" that a sentence needs ("beans are grown in Huila", for the property "grown in").
  * {iri, end} or null. */
 function property(ix, words, from, to = words.length) {
   let own = null;
@@ -47,6 +48,7 @@ function property(ix, words, from, to = words.length) {
     const hit = (ix.names.get(["has", ...words.slice(from, end)].join(" ")) || []).find((x) => x.kind === "property");
     if (hit) has = { ...hit, end };
   }
+  if (!own && !has && ["are", "is"].includes(words[from])) return property(ix, words, from + 1, to);
   return !own ? has : !has ? own : own.end >= has.end ? own : has;
 }
 

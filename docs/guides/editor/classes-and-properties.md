@@ -1,7 +1,8 @@
 # Make classes and properties
 
-This is for a project with an [ontology](../engineers/ontology.md). Is it new to you? First read
-[Terms and classes](../../concepts/terms-and-classes.md). Each word on the forms has a question mark, and is
+This is for a project with an [ontology](../engineers/ontology.md). Is it new to you? First do
+[part 5 of the tutorial](../../getting-started/tutorial/5-ontology.md), and read
+[which terms become a class](../../concepts/terms-and-classes.md#which-terms-become-a-class). Each word on the forms has a question mark, and is
 explained in full in [The building blocks](../../concepts/building-blocks.md).
 
 Click **Ontology** at the top of the tree. It has the module's classes as a tree, and its properties as a
@@ -9,7 +10,8 @@ list. Saving, moving, deleting and undoing work as for terms.
 
 | What you make | Start from |
 | --- | --- |
-| A class for a term that you have | **Model as a class** on the term's form. The names and definitions come along |
+| A class for a term that your questions name | **Make a class** under *What to do next*, on the module's page |
+| A class for another term | **Model as a class** on the term's form. The names and definitions come along |
 | A property of a class | **+ Property** on the class's form |
 | A member of a class | **+ Individual** on the class's form |
 

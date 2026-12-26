@@ -5,7 +5,8 @@ project and check it; after that, most work happens on GitHub and on the publish
 
 1. [Install termloom](install.md) on your computer (it needs Python 3.11 or newer).
 2. Follow the [tutorial](tutorial/1-create.md): create a small vocabulary, check it, look at its website,
-   put it on GitHub, and handle the first feedback. It takes about half an hour.
+   put it on GitHub, and handle the first feedback. It takes about half an hour. Do you also want classes and
+   rules? Its [last part](tutorial/5-ontology.md) makes an ontology of it.
 3. Do you also describe data? [Terms and data together](with-data.md) builds a small vocabulary and a small data
    model, and links the two. It takes about twenty minutes.
 4. Or first [look at the demo](demo.md): a fictional logistics company's vocabulary, with its
@@ -18,7 +19,8 @@ project and check it; after that, most work happens on GitHub and on the publish
     cd my-vocabulary
     termloom check
     termloom serve
-    termloom add-module products --title "Products"
+    termloom add-module products --title "Products" --description "What we sell."
     termloom add --module products --label "Bundle" --definition "A product sold as a set of other products."
+    termloom guide
     termloom edit
     ```

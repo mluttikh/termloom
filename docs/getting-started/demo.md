@@ -28,6 +28,8 @@ uv run termloom edit         # the editor, saving into the files
 
 Things to try:
 
+- Run `termloom guide shipping`: how far the module is in [five steps](../concepts/pipeline.md), and what to do next. `termloom guide warehousing` shows
+  one with only shared words.
 - Open `vocab/warehousing/picking.ttl`: this is a whole term.
 - Open `vocab/shipping/_ontology/Shipment.ttl`: a class, with rules, that models the term
   `vocab/shipping/shipment.ttl`.

@@ -34,6 +34,29 @@ termloom check
 Validation passed. No problems found.
 ```
 
+## Ask what to do next
+
+`check` says what is wrong. `guide` says what would be useful to do next:
+
+<!-- test -->
+```bash
+termloom guide
+```
+
+```text
+Coffee beans: shared words
+--------------------------
+  ✓ 1. Purpose            in place     what it covers is written down
+  ✓ 2. Words              in place     3 of 3 terms defined
+  ✓ 3. Order              in place     3 of 3 terms in a tree, 0 with related terms
+  0 of 3 terms approved
+
+  Nothing to suggest now.
+```
+
+A vocabulary grows in steps: what it is for, the words, and their order. For three terms that is quickly done. In your
+own project, start here when you don't know how to go on. See [From words to an ontology](../../concepts/pipeline.md).
+
 ## Keep the files tidy
 
 <!-- test -->

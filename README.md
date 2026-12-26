@@ -2,7 +2,7 @@
 
 **Build a shared vocabulary with people who aren't ontology experts, on GitHub.**
 
-termloom keeps a vocabulary (a glossary, taxonomy or SKOS thesaurus) in a Git repository, one small
+termloom keeps a vocabulary (a glossary, taxonomy, SKOS thesaurus or OWL ontology) in a Git repository, one small
 Turtle file per term. It checks every change in plain language, publishes the vocabulary as a website,
 and lets the people who know the domain comment, suggest changes and review terms with one click,
 without learning RDF or Git. Accepted suggestions become pull requests, and every pull request gets a
@@ -12,6 +12,8 @@ preview of the website.
 
 - [Tutorial](https://mluttikh.github.io/termloom/getting-started/tutorial/1-create/): a vocabulary on
   GitHub, with its website and the first feedback, in half an hour.
+- [From words to an ontology](https://mluttikh.github.io/termloom/concepts/pipeline/): five steps, and
+  termloom says what to do next.
 - [Demo](https://mluttikh.github.io/termloom/getting-started/demo/): a fictional logistics company's
   vocabulary ([website](https://mluttikh.github.io/acme-logistics-demo/),
   [repository](https://github.com/mluttikh/acme-logistics-demo)).

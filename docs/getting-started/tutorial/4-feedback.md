@@ -45,3 +45,8 @@ loop that needs no Git from the people giving feedback. From here:
 - ask experts to check a set of terms by a date: [Run a review campaign](../../guides/stewards/reviews.md);
 - edit terms in the browser: [Use the editor](../../guides/stewards/editor.md);
 - let people without a GitHub account give feedback: [Deploy the feedback bot](../../guides/admins/feedback-bot.md).
+
+Is a shared vocabulary all you need? Then you are done. Do you also want to record facts in data, and check them? The last
+part makes an ontology of it.
+
+[Next: from words to an ontology →](5-ontology.md){ .md-button }
