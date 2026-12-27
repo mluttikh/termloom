@@ -949,6 +949,12 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 **How to fix it:** Link the term by its id, such as [[pallet]] or [[acme:pallet|pallets]], or correct the file's name. In the editor, the problem's button changes every link by the old name.
 
+### `article-live` { #article-live }
+
+**Warning.** An article shows something from the vocabulary or the data that can't be shown: ![[name]] or a line of a ```termloom block names no term, class, group or table, or asks for the list under something that has nothing under it.
+
+**How to fix it:** Correct the name, such as ![[pallet]] or list: [[pallet]]. When the name was changed, the message says what it is called now, and in the editor its button corrects it.
+
 ### `article-old-name` { #article-old-name }
 
 **Warning.** A diagram in an article has a name that a term, class or property no longer has, or a query (or a name between backticks) has a table or column that the data no longer has. Git's history says that it had. Names that nothing ever had are left alone.

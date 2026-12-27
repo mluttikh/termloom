@@ -353,6 +353,8 @@ const DATA_LINK = /^data:/i;
 
 /** The table or column that [[data:…]] names: a table by its name (with or without its schema) or its title, in any
  * spelling ("fct_train_stop", "train-stop", "Train stop"), then .column; source/ before it says which data source.
+ * In one source an exact name goes before a title. Between sources nothing does: a source that is added later must not
+ * change what an article shows, so a name that fits tables of two sources is a problem.
  * {kind: "table", source, table, column, name, title, href, card} or {problem}. index.tables: data.py for_articles.
  * @returns {any} */
 function tableOf(index, text) {
@@ -360,14 +362,17 @@ function tableOf(index, text) {
   if (!all.length) return { problem: "names a table, but the project has no data source to look in" };
   const slash = text.indexOf("/");
   const source = slash > 0 ? all.find((s) => s.source === text.slice(0, slash).trim()) : null;
+  if (slash > 0 && !source) return { problem: `names a data source that the project doesn't have (it has ${all.map((s) => s.source).join(", ")})` };
   const rest = source ? text.slice(slash + 1).trim() : text;
   const from = source ? [source] : all;
   const find = (name) => {
     const want = slugPart(name);
     if (!want) return [];
-    const hits = from.flatMap((s) => s.tables.filter((t) => [t.name, t.name.split(".").pop(), t.title].some((x) => slugPart(x || "") === want)).map((t) => ({ s, t })));
-    const exact = hits.filter((x) => x.t.name === name);
-    return exact.length === 1 ? exact : hits;
+    return from.flatMap((s) => {
+      const hits = s.tables.filter((t) => [t.name, t.name.split(".").pop(), t.title].some((x) => slugPart(x || "") === want));
+      const exact = hits.filter((t) => t.name === name);
+      return (exact.length === 1 ? exact : hits).map((t) => ({ s, t }));
+    });
   };
   let hits = find(rest), column = "";
   const dot = rest.lastIndexOf(".");

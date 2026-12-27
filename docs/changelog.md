@@ -9,6 +9,9 @@ when they do.
 
 - **The website's search looks inside articles.** Search for any word of an article's text: the result shows the sentence, and
   leads to that section. When nothing is found, you can also ask a question about what you searched for. [More](guides/stewards/publishing.md)
+- **Live parts in an article.** Show a term's definition, a list of its narrower terms or of a group's members, the columns of a table, or
+  the Connections picture. The article always shows them as they are now, so there is no copy to keep up to date. Use *From the
+  vocabulary* in the toolbar. [More](guides/stewards/articles.md#live-parts)
 - **Articles on the Changes page**, beside the terms, classes and properties.
 - **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
   and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)
@@ -22,6 +25,8 @@ when they do.
 
 ### Changed
 
+- **A table's name that fits two data sources is unclear.** Before, a link such as `[[data:shipment]]` could go to a table of a source that was
+  added later, without a warning. `validate` now asks for the source: `[[data:logistics-mart/shipment]]`. The editor always writes it.
 - **Only a check takes "May be out of date" away**: *Still correct* in the editor, or a new `checked` date. Before, any later change
   of the article did, such as a corrected word or a renamed term. After you upgrade, an article may therefore get the mark for a change of
   some time ago: read it once, and click *Still correct*.

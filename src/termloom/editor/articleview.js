@@ -4,7 +4,7 @@
 // The text is plain Markdown; the preview is articles.js renderArticle, as on the website, so they can't differ.
 // What other screens show of articles is in articleparts.js.
 
-import { applyTool, articlePathFor, completeLink, composeArticle, fieldsOf, linkChoices, linkQuery, newArticleText,
+import { applyTool, articlePathFor, completeLink, composeArticle, fieldsOf, insertBlock, linkChoices, linkQuery, liveChoices, liveText, newArticleText,
   pictureExtension, pictureMarkdown, pictureTarget, relinkText, renameInDiagrams, showsPicture, textDiff, TOOLS } from "./articleedit.js";
 import { curieOf, indexFrom, moduleArticlesFirst, namesToDefine, pageOf, PICTURE_LIMIT, PICTURE_WARN, resolveLink } from "./articleindex.js";
 import { articleHash, byId, drawDiagrams, hashOf, linkCtx, loadStale, moduleOf, needKatex, sorted, staleKnown, textOf,
@@ -274,12 +274,12 @@ function articleScreen({ path, text, isNew, module }) {
   const tool = (name) => {
     const t = TOOLS[name];
     return h("button", { type: "button", class: `ed-tool ed-tool-${name}`, title: t.keys ? `${t.title} (${MOD}${t.keys})` : t.title, disabled: ro,
-      onmousedown: (e) => e.preventDefault(), onclick: () => (name === "picture" ? pickFile() : use(name)) }, t.label);
+      onmousedown: (e) => e.preventDefault(), onclick: () => (name === "picture" ? pickFile() : name === "live" ? addLive() : use(name)) }, t.label);
   };
   const toolbar = ro ? null : h("div", { class: "ed-art-toolbar", role: "toolbar", "aria-label": "Formatting" },
     ...["bold", "italic", "heading"].map(tool), h("span", { class: "ed-tool-gap" }),
     ...["term", "link", "list", "numbered"].map(tool), h("span", { class: "ed-tool-gap" }),
-    ...["picture", "formula", "diagram", "callout", "table"].map(tool));
+    ...["picture", "formula", "diagram", "callout", "table"].map(tool), h("span", { class: "ed-tool-gap" }), tool("live"));
   function use(name) {
     const r = applyTool(area.value, area.selectionStart, area.selectionEnd, name);
     replaceText(area, r.text, r.start, r.end);
@@ -333,6 +333,36 @@ function articleScreen({ path, text, isNew, module }) {
       if (name) { e.preventDefault(); e.stopPropagation(); use(name); }
     }
   });
+
+  // A live part (live.js): which one, then of what.
+  function addLive() {
+    const start = area.selectionStart, end = area.selectionEnd;
+    const part = h("select", { class: "ed-input", onchange: () => { word.value = ""; show(); word.focus(); } },
+      [["definition", "The definition of a term, class or property"], ["list", "The narrower terms of a term, or the members of a group"],
+        ["connections", "The Connections picture"], ...((X.index.tables || []).some((s) => s.tables.length) ? [["columns", "The columns of a table"]] : [])]
+        .map(([v, label]) => h("option", { value: v }, label)));
+    const word = h("input", { class: "ed-input", type: "search", autocomplete: "off", placeholder: "Type a name", oninput: () => show() });
+    const found = h("ul", { class: "ed-live-found" });
+    const insert = (c) => {
+      $("#ed-dialog").close();
+      const r = insertBlock(area.value, start, end, liveText(part.value, c.target));
+      replaceText(area, r.text, r.start, r.end);
+      dirty();
+    };
+    const show = () => {
+      const list = word.value.trim() || part.value === "columns" ? liveChoices(V, O, X.index, part.value, word.value) : [];
+      found.replaceChildren(...(list.length ? list.map((c) => h("li", {}, h("button", { type: "button", class: "ed-btn", onclick: () => insert(c) }, c.name, h("small", {}, ` ${c.sub}`))))
+        : word.value.trim() ? [h("li", { class: "muted" }, part.value === "list" ? "Nothing with a list has that name." : "Nothing has that name.")] : []));
+    };
+    dialog(h("form", { onsubmit: (e) => { e.preventDefault(); found.querySelector("button")?.click(); } },
+      h("h2", {}, "Show something from the vocabulary"),
+      h("p", { class: "ed-hint" }, "The article always shows it as it is now, so there is no copy to keep up to date."),
+      h("label", { class: "ed-field" }, h("span", {}, "What to show"), part),
+      h("label", { class: "ed-field" }, h("span", {}, "Of what"), word),
+      found, h("div", { class: "ed-actions" }, closeButton())));
+    show();
+    word.focus();
+  }
 
   // Pictures: pasted, dropped or chosen; their text for people who can't see them is asked first.
   const fileInput = h("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp,image/svg+xml", hidden: true,

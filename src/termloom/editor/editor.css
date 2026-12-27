@@ -585,6 +585,11 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-tool-bold { font-weight: 700; }
 .ed-tool-italic { font-style: italic; }
 .ed-tool-gap { width: 8px; }
+.ed-live-found { list-style: none; margin: 8px 0; padding: 0; max-height: 300px; overflow: auto; }
+.ed-live-found li { margin: 0; padding: 0; }
+#ed-dialog .ed-live-found { padding: 0; }
+.ed-live-found .ed-btn { width: 100%; text-align: left; border-color: transparent; }
+.ed-live-found small { color: var(--muted); }
 .ed-art-modes { flex: none; }
 .ed-art-modes button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .ed-art-editor { position: relative; }

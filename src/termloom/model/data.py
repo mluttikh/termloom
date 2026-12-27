@@ -298,8 +298,8 @@ def table_slug(name: str) -> str:
 
 
 def for_articles(config: Config) -> list[dict]:
-    """The tables that an article can link to as [[data:shipment]] (articleindex.js): [{source, hidden, tables: [{name,
-    title, href, card, columns: [{name, title, href}]}]}]. href: the page on the source's own website, or else on this
+    """The tables that an article can link to as [[data:shipment]] (articleindex.js): [{source, title, hidden, tables: [{name,
+    title, href, card, columns: [{name, title, type, text (its description, when the source publishes that), is, href}]}]}]. href: the page on the source's own website, or else on this
     one, from its root. A source of which the website shows no names has no tables here (`hidden`)."""
     out = []
     for source, manifest, _ in pinned(config):
@@ -310,11 +310,12 @@ def for_articles(config: Config) -> list[dict]:
         for t in (manifest.get("tables") or []) if shown else []:
             name = str(t.get("name", ""))
             here = f"data/{source.name}/{table_slug(name)}"
-            columns = [{"name": str(c.get("name", "")), "title": str(c.get("title") or ""),
+            columns = [{"name": str(c.get("name", "")), "title": str(c.get("title") or ""), "type": str(c.get("type") or ""),
+                        "text": str(c.get("description") or "") if source.publish == "full" else "", "is": str(c.get("is") or ""),
                         "href": page_of(manifest, c, t) or f"{here}.html#{c.get('name')}"} for c in t.get("columns") or []]
             tables.append({"name": name, "title": str(t.get("title") or ""), "href": page_of(manifest, t) or f"{here}.html",
                            "card": f"{here}.json", "columns": columns})
-        out.append({"source": source.name, "hidden": not shown, "tables": tables})
+        out.append({"source": source.name, "title": source.title or source.name, "hidden": not shown, "tables": tables})
     return out
 
 

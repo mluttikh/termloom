@@ -75,6 +75,8 @@ Commit and push the article as usual, or open a pull request: a change to an art
 | Formulas, Mermaid diagrams | yes | yes | yes |
 | Callouts | yes | yes | partly |
 | `![[picture.png]]` | yes | yes | no |
+| `![[euro-pallet]]` on a line of its own ([live part](articles.md#live-parts)) | the term's card | the definition | as text |
+| `termloom` blocks | as code | the list or picture | as code |
 | `![[another note]]` (a note inside a note) | yes | a link to it | no |
 | Plugins, Dataview | with the plugin | shown as code | as code |
 
