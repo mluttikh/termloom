@@ -87,6 +87,7 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
   is the title. Without a title it says *Note* or *Warning* in the article's language (Dutch, German, French and
   Spanish; English for others).
 - **Footnotes**: `text[^1]` and, anywhere below, `[^1]: The note.`
+- **Sources**: `[@en-13698-1, clause 3.1]` makes a footnote that names a [source of the project](sources.md#in-an-article).
 
 HTML in an article is shown as text, not used. That keeps articles safe to publish: an article can't
 run anything in a reader's browser, whoever wrote it.

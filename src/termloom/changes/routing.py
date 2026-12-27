@@ -31,7 +31,7 @@ from ..model.experts import experts_of, mentions
 from .diff import Reason, SubjectChange
 
 MINOR, MAJOR = "minor", "major"
-MINOR_FOLDERS = ("questions/", "views/", "reviews/", "guide/")
+MINOR_FOLDERS = ("sources/", "questions/", "views/", "reviews/", "guide/")
 CODEOWNERS = ".github/CODEOWNERS"
 LABELS = {MINOR: ("minor change", "C2E0C6", "Adds without changing meaning: one approval"),
           MAJOR: ("major change", "F9D0C4",

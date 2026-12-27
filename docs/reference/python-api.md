@@ -107,7 +107,7 @@ any other.
 | --- | --- | --- |
 | `rename` | `term`, `to`, `lang`, `keepOldName` | A new name. The old one stays as another name, unless `keepOldName` is `False`. In another language it stays only when `keepOldName` is `True`, and an empty `to` removes the translation. |
 | `setText` | `term`, `field`, `to`, `lang`, `from` | A new `definition` or `scopeNote`; an empty `to` removes it. `from` says which text it replaces, when there are several. |
-| `addText`, `removeText` | `term`, `field`, `text`, `lang` | One `otherName`, `searchName`, `example`, `usageRule`, `source`, `note`, `historyNote`, `editorialNote` or `expert`. |
+| `addText`, `removeText` | `term`, `field`, `text`, `lang` | One `otherName`, `searchName`, `example`, `usageRule`, `quotedFrom`, `source`, `note`, `historyNote`, `editorialNote` or `expert`. |
 | `addLink`, `removeLink` | `term`, `field`, `to` | One `broader` or `related` term. |
 | `move` | `term`, `to` | All its broader terms, as a list. An empty list makes it a top term. |
 | `setList` | `term`, `field`, `to`, `lang` | All values of a field, as a list: the fields of `setText` and `addText`, and `related`, `replacement`, `link` and `code`. |
@@ -116,7 +116,7 @@ any other.
 | `addTerm` | `module`, `name`, `id`, `definition`, `otherNames`, `example`, `source`, `broader` | A new draft term. Only `module` and `name` are needed; the identifier comes from the name. `otherNames` and `broader` are lists. |
 
 - A term or group is its identifier, its web address, or one of its names when no other has it.
-- `lang` is the project's main language when you leave it out. A `source`, `expert`, `link` or `code` has no language.
+- `lang` is the project's main language when you leave it out. A `quotedFrom`, `source`, `expert`, `link` or `code` has no language.
 - Write a code as in a spreadsheet: `"PAL"`, or `"PAL (Package types)"` with the name of its code system.
 
 ## Read the vocabulary

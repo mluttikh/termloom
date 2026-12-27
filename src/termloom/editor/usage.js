@@ -67,7 +67,7 @@ export function withhold(d) {
       else delete byLang[lang];
     }
   }
-  if (d.sources) d.sources = d.sources.filter((x) => { const why = x.text ? injection(x.text) : ""; if (why) out.push(`source: ${why}`); return !why; });
+  for (const k of ["quotedFrom", "sources"]) if (d[k]) d[k] = d[k].filter((x) => { const why = injection(x.text || x.place || ""); if (why) out.push(`source: ${why}`); return !why; });
   if (d.more) { // "Other facts": any other text in the file
     for (const m of d.more) m.values = m.values.filter((x) => { const why = x.text ? injection(x.text) : ""; if (why) out.push(`${m.name.toLowerCase()}: ${why}`); return !why; });
     d.more = d.more.filter((m) => m.values.length);

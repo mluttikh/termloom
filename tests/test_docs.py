@@ -24,6 +24,8 @@ def test_every_rule_validate_can_report_is_described():
     engine |= set(re.findall(r'rule: "([a-z-]+)"', relationships))
     articles = (ROOT / "src/termloom/editor/articles.js").read_text()  # run by articles.py for validate
     python |= set(re.findall(r'(?:say\((?:ERROR|WARNING|INFO), |severity: (?:ERROR|WARNING|INFO), rule: )"([a-z-]+)"', articles))
+    sources = (ROOT / "src/termloom/editor/sourcechecks.js").read_text()  # run by validate.py
+    python |= set(re.findall(r'say\("([a-z-]+)", ', sources))
     assert python and engine, "found no rules"
     assert python | engine == set(validate.RULES), ((python | engine) ^ set(validate.RULES))
     catalogue = json.loads(validate.RULES_FILE.read_text())

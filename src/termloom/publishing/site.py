@@ -19,7 +19,9 @@ from rdflib.namespace import DCTERMS, SKOS
 from .. import PACKAGE, __version__
 from ..files.config import AIM_HELP, AIMS
 from ..files.history import contributors
+from ..files.namespaces import CMNS_AV
 from ..files.project import SITE_MARKER, LoadedProject
+from ..files.source_files import shown_sources
 from ..model.articles import find
 from ..model.guidance import to_html as guidance_html
 from ..services.packs import SERVED, essentials
@@ -156,9 +158,15 @@ class SiteBuilder(SiteViews):
                     self.reviews_of.setdefault(t, []).append(c)
 
     @functools.cached_property
+    def sources(self) -> list[dict]:
+        """The project's own sources (sources/*.md), as others may see them."""
+        return shown_sources(self.cfg.root)
+
+    @functools.cached_property
     def has_sources(self) -> bool:
-        """Whether something names a source, so that there is a page Sources: ontology.yaml, a term, or a footnote."""
-        return (bool(self.cfg.sources) or (None, DCTERMS.source, None) in self.g
+        """Whether there is a source, so that there is a page Sources: one with a file, or named by ontology.yaml, a term, or a
+        footnote."""
+        return (bool(self.cfg.sources or self.sources) or any((None, p, None) in self.g for p in (DCTERMS.source, CMNS_AV.directSource))
                 or any(re.search(r"^\s*\[\^[^\]\s]+\]:|\^\[", x, re.MULTILINE) for x in find(self.cfg).texts.values()))
 
     # -- feedback ----------------------------------------------------------------

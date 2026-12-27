@@ -58,6 +58,11 @@ def declarations(g: Graph) -> Graph:
         out.add((usage, RDFS.label, Literal("usage note", lang="en")))
         out.add((usage, SKOS.definition, Literal("note that provides information about how a given resource is used "
                                                  "or may be extended", lang="en")))
+    quoted = CMNS_AV.directSource
+    if next(g.triples((None, quoted, None)), None) is not None:  # tools that don't know it find a dcterms:source
+        out.add((quoted, RDF.type, OWL.AnnotationProperty))
+        out.add((quoted, RDFS.subPropertyOf, DCTERMS.source))
+        out.add((quoted, RDFS.label, Literal("direct source", lang="en")))
     return out
 
 

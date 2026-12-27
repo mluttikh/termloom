@@ -6,7 +6,7 @@
 
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
-import { an, FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
+import { an, FIELDS, SOURCE_FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
 import { classIndex, severalClasses, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
 import { followed, Reasoner } from "./el.js";
@@ -17,6 +17,7 @@ import { LIMITS, length, injection } from "./usage.js";
 import { graphIndex, notConfusedWith, oneSided, whereWords } from "./contrasts.js";
 import { contentWords, normalised, writingProblems } from "./writing.js";
 import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
+import { sourceAt } from "./sourcefiles.js";
 import { conceptShapes, termRules } from "./termrules.js";
 import { joinChecks } from "./relationships.js";
 import { groupIndex, groupLoops } from "./groups.js";
@@ -222,6 +223,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   writingChecks(P, add);
   acrossTermChecks(P, add);
   expertChecks(P, add);
+  sourceChecks(P, add);
   caseChecks(P, issues, paths);
   // The data's foreign keys against the relationships they are bound to (relationships.js): data is the pinned
   // binding manifests as data.py for_editor gives them.
@@ -338,7 +340,7 @@ function skosChecks(P, add) {
 }
 
 // Texts that must say something: a term's names and notes (qSKOS "empty labels", "unprintable characters").
-const TERM_TEXTS = FIELDS.filter((f) => f.text && !["source", "comment"].includes(f.id)).map((f) => [propertyOf(f), f]);
+const TERM_TEXTS = FIELDS.filter((f) => f.text && ![...SOURCE_FIELDS, "comment"].includes(f.id)).map((f) => [propertyOf(f), f]);
 const NAMES = new Set([SKOS("prefLabel"), SKOS("altLabel"), SKOS("hiddenLabel")]);
 const MATCHES = { exactMatch: "an exact match", closeMatch: "a close match", broadMatch: "a broader match", narrowMatch: "a narrower match", relatedMatch: "a related match" };
 // eslint-disable-next-line no-control-regex
@@ -1237,6 +1239,14 @@ function acrossTermChecks(P, add) {
 }
 
 // -- "Not to be confused with" (contrasts.js): from both sides, and where two terms share a name ---------------
+
+/** The project's own sources (sources/<key>.md) that a term, class or property names and that aren't there. */
+function sourceChecks(P, add) {
+  for (const p of [NS.cmnsav + "directSource", NS.dcterms + "source"]) for (const [s, , o] of P.data.withPredicate(p)) {
+    const at = isIri(o) && sourceAt(P.s, o.v);
+    if (at && !at.record && isIri(s)) add(WARNING, "source-unknown", s, `names the source @${at.key}, and there is no sources/${at.key}.md.`);
+  }
+}
 
 /** Experts (dcat:contactPoint, experts.js): a few people who know the term best, as GitHub users or teams. */
 function expertChecks(P, add) {

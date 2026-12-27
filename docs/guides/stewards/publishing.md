@@ -135,6 +135,7 @@ A data source can say the same of its data. varda takes it from `varda.yaml`, an
 with the terms and articles that name it. So when a standard gets a new edition, you see what to read again. termloom makes the page from
 what is there already:
 
+- the [sources with a file of their own](sources.md): each also has a page of its own
 - the [Sources](../editor/describe-a-term.md#sources) of terms, classes, properties and groups
 - the footnotes of [articles](articles.md)
 - the `sources` in `ontology.yaml`: those of the whole vocabulary come first

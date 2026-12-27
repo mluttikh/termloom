@@ -3,7 +3,7 @@
   "title": "The settings of a termloom project, version 1",
   "description": "What termloom's JavaScript needs to know about a project (project_data.py). The required fields are for every part: the checks, the edits, the pages and the editor. The editor's screens also get the others, as settings.json.",
   "type": "object",
-  "required": ["format", "title", "baseIri", "prefix", "languages", "defaultLanguage", "languageNames", "prefixes", "ontologyNs", "individualsNs", "shapes", "datatypeNames", "datatypeChoices", "statuses", "modules", "aims", "external", "readinessAI", "githubWeb", "packSize"],
+  "required": ["format", "title", "baseIri", "prefix", "languages", "defaultLanguage", "languageNames", "prefixes", "ontologyNs", "individualsNs", "shapes", "datatypeNames", "datatypeChoices", "statuses", "modules", "aims", "external", "readinessAI", "githubWeb", "packSize", "sourceFiles"],
   "properties": {
     "format": {"const": "project-settings/1", "description": "The format and its version."},
     "title": {"type": "string", "description": "The vocabulary's name."},
@@ -59,6 +59,20 @@
     },
     "githubWeb": {"type": "string", "description": "The address of the GitHub server that stewards and experts have their accounts on."},
     "packSize": {"type": "integer", "description": "The largest context pack, in tokens."},
+    "sourceFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A source.",
+        "required": ["key", "data", "text"],
+        "properties": {
+          "key": {"type": "string", "description": "What terms and articles call it: the name of its file, without .md."},
+          "data": {"type": "object", "additionalProperties": {"type": ["string", "array"], "items": {"type": "string"}}, "description": "Its fields, each a text or a list of texts."},
+          "text": {"type": "string", "description": "What it is or why it matters, in Markdown."}
+        }
+      },
+      "description": "The project's sources (sources/*.md), each as others may see it: an internal one without its address, a restricted one without its title."
+    },
     "mode": {"enum": ["local", "github"], "description": "local: termloom edit, on this computer. github: on the website."},
     "aimHelp": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What each aim means."},
     "siteUrl": {"type": "string", "description": "The address of the website, ending in /, or empty when it isn't known."},

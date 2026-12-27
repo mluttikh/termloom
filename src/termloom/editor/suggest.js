@@ -38,7 +38,7 @@ export function fieldsOf(json, names = {}) {
     usage: Object.fromEntries(Object.entries(json.usage || {}).map(([l, v]) => [l, [...v]])),
     broader: (json.broader || []).map((i) => names[i] || i), related: (json.related || []).map((i) => names[i] || i),
     experts: [...(json.experts || [])],
-    sources: (json.sources || []).map((x) => x.url || x.text),
+    sources: (json.sources || []).map((x) => x.words || x.url || x.text),
   };
 }
 

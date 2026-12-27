@@ -719,6 +719,24 @@
     "fix": "Write about the business, not to the assistant.",
     "where": "python"
   },
+  "source-access": {
+    "severity": "warning",
+    "what": "A source in `sources/` may tell others more than it should. Its address looks like one that only people within the company can open, but the source isn't marked as internal, so the website shows it. Or it is marked as internal or restricted, but the repository is public, so everybody can read its file. termloom knows that the repository is public only in a GitHub workflow; `termloom doctor` asks GitHub.",
+    "fix": "Add `access: internal` and say in `owner` whom to ask: the website then shows only the title and the owner. In a public repository, take the address out of the file too.",
+    "where": "python"
+  },
+  "source-file": {
+    "severity": "error or warning",
+    "what": "A file in `sources/` isn't complete: it has no title or type, its type isn't one of the kinds, a date isn't written as 2026, 2026-12 or 2026-12-27, or it has a field that termloom doesn't know. Or its fields can't be read, or its text reads like an instruction to an AI assistant.",
+    "fix": "Correct what the message names. The kinds and the fields are in [Sources](../guides/stewards/sources.md#kinds).",
+    "where": "python"
+  },
+  "source-unknown": {
+    "severity": "warning",
+    "what": "A term, an article or another source names a source of the project, such as @en-13698-1, that has no file in `sources/`.",
+    "fix": "Correct the name, or make the file `sources/<name>.md` with at least a type and a title.",
+    "where": "engine"
+  },
   "article-link": {
     "severity": "warning",
     "what": "A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; a link to a table of the data ([[data:shipment]]) that isn't there; or a link with an address that can't be followed (only https, http, mailto and files in the folder can). When a term or an article had that name before (Git's history says so), the message names the term: did you mean …?",

@@ -9,7 +9,7 @@ checked: 2026-12-14
 # Euro pallets in practice
 
 Most of our road freight travels on a [[euro-pallet|Euro pallet]]: a pallet of 1200 by 800 mm, built
-to the EPAL standard[^epal]. Because every Euro pallet has the same size, a carrier can plan a load
+to the EPAL standard[@en-13698-1; @epal]. Because every Euro pallet has the same size, a carrier can plan a load
 before the goods arrive.
 
 ![A Euro pallet seen from above: 1200 mm long and 800 mm wide, with three boards across](euro-pallet.svg)
@@ -43,5 +43,3 @@ narrower: plan those loads by pallet, not by floor area.
 
 A block pallet of 1200 by 1000 mm is also a [[pallet]], but not a Euro pallet: it doesn't fit the same
 trailer plan. When an order says only "pallet", ask which kind.
-
-[^epal]: The European Pallet Association (EPAL) sets the size, the materials and the markings.

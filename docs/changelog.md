@@ -7,6 +7,12 @@ when they do.
 
 ### Added
 
+- **Sources of the project.** Keep a source in a file of its own, `sources/<name>.md`: a book, a standard, a web page, but also a procedure, a
+  contract, a dashboard, a meeting or what somebody knows. Terms and articles name it with the place in it, `[@sop-dock, step 3]`. Every
+  source has a page with everything that rests on it. An internal source shows its title and whom to ask, without its address, and
+  `validate` warns when a source tells others too much. [More](guides/stewards/sources.md)
+- **Quoted from.** A term can say that its definition has the words of a source (`cmns-av:directSource`), apart from the sources it is based on.
+  A spreadsheet has the column `quoted_from`. [More](guides/editor/describe-a-term.md#sources)
 - **What rests on a source.** The website has a page *Sources*, under *Explore*. It lists each standard, document and web page that the terms and
   articles name as a source, with everything that names it. termloom makes it from what is there already.
   [More](guides/stewards/publishing.md#what-rests-on-a-source)

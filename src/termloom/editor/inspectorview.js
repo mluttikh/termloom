@@ -2,7 +2,7 @@
 // says about its changes (the version pill, Show changes).
 
 import { projectChecks } from "./checking.js";
-import { changed as changedWords, FIELDS } from "./fields.js";
+import { changed as changedWords, FIELDS, SOURCE_FIELDS } from "./fields.js";
 import { pageCtx, pageHash, readLink } from "./nav.js";
 import { entity, historyHtml, pageHtml, sourceHtml, statusBadge } from "./page.js";
 import { kindLine, whyLink } from "./parts.js";
@@ -227,7 +227,7 @@ export function termHead(form, name, moduleTitle, view) {
 export const CHANGES_KEY = "termloom.editor.showChanges";
 export const showingChanges = () => { try { return localStorage.getItem(CHANGES_KEY) === "on"; } catch { return false; } };
 /** The form's fields that Show changes compares; the texts, but for a source, are by language. */
-const CHANGE_FIELDS = FIELDS.filter((f) => f.form && f.id !== "group").map((f) => ({ key: f.form, at: f.at || f.form, byLang: !!f.text && f.id !== "source" }));
+const CHANGE_FIELDS = FIELDS.filter((f) => f.form && f.id !== "group").map((f) => ({ key: f.form, at: f.at || f.form, byLang: !!f.text && !SOURCE_FIELDS.includes(f.id) }));
 
 /** The published version of the open term, as a form: from the official file when the term's file is among
  * your changes (null when the term is new in them), else the form as it was opened. */

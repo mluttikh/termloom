@@ -4,6 +4,7 @@ language."""
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -85,6 +86,7 @@ def validate(project: LoadedProject) -> list[Issue]:
     _pattern_checks(project, issues)
     _data_checks(project, issues)
     _article_checks(project, issues)
+    _source_checks(project, issues)
 
     order = {ERROR: 0, WARNING: 1, INFO: 2}
     issues.sort(key=lambda i: (order[i.severity], i.file, i.message))
@@ -97,6 +99,28 @@ def _article_checks(project: LoadedProject, issues: list) -> None:
     from ..model.articles import check
 
     issues += [Issue(**i) for i in check(project)["issues"]]
+
+
+# -- sources ------------------------------------------------------------------------
+def _source_checks(project: LoadedProject, issues: list) -> None:
+    """The problems of the source files (sources/*.md, editor/sourcechecks.js); in a GitHub workflow also what a public
+    repository tells that the website doesn't."""
+    from ..files.source_files import read_sources
+    from ..model import engine
+
+    if files := read_sources(project.config.root):
+        found = engine.module("sourcechecks").call("sourceProblems", {"files": files, "publicRepository": _public_repository()})
+        issues += [Issue(**i) for i in found]
+
+
+def _public_repository() -> bool | None:
+    """Whether everybody can read the repository, as GitHub tells its workflows; None when it isn't known, as on your own
+    computer (there `termloom doctor` asks GitHub)."""
+    try:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        return not event["repository"]["private"]
+    except (KeyError, OSError, ValueError, TypeError):
+        return None
 
 
 # -- data that uses the vocabulary ---------------------------------------------------

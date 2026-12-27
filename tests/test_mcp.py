@@ -209,7 +209,8 @@ def test_a_term_has_its_notes_and_history_but_not_the_notes_for_editors(server):
     assert pallet["more"] == [{"prop": "http://purl.org/dc/terms/created", "name": "Created",
                                "values": [{"text": "4 March 2019", "lang": "", "type": "", "date": "2019-03-04"}]}]
     assert tool(server, "get_term", term="euro-pallet")["notes"]["en"][0].startswith("Licensed makers")
-    assert tool(server, "get_term", term="euro-pallet")["sources"] == [{"text": "EN 13698-1:2003", "lang": ""},
+    assert tool(server, "get_term", term="euro-pallet")["sources"] == [{"url": "https://example.org/acme/def/sources/en-13698-1", "title": "EN 13698-1:2003", "line": "EN 13698-1:2003: Pallet production specification - Part 1: "
+         "Construction specification for 800 mm x 1200 mm flat wooden pallets, CEN, 2003", "place": "", "read": "", "words": "@en-13698-1"},
                                                                       {"url": "https://www.epal-pallets.org/"}]
     got = tool(server, "get_term", term="last-mile-delivery")
     assert "editorial" not in got and "parcel lockers" not in json.dumps(got)

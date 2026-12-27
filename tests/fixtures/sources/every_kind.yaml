@@ -1,0 +1,428 @@
+# Sources of every kind, public and within a company, to test that each can be written and read. Those of Acme are made up.
+craft-of-research:
+  type: book
+  title: The Craft of Research
+  authors:
+  - Booth, Wayne C.
+  - Colomb, Gregory G.
+  - Williams, Joseph M.
+  version: '4'
+  date: '2016'
+  publisher: University of Chicago Press
+  isbn: '9780226239736'
+  language: en
+handbook-ch3:
+  type: book
+  title: Databases
+  genre: chapter
+  in: Handbook of Acme Logistics
+  authors:
+  - Jansen, Ann
+  editors:
+  - Smit, Bo
+  pages: 41-66
+  date: '2019'
+one-in-five:
+  type: paper
+  title: 'Scholarly Context Not Found: One in Five Articles Suffers from Reference Rot'
+  authors:
+  - Klein, Martin
+  - Van de Sompel, Herbert
+  in: PLoS ONE
+  volume: '9'
+  issue: '12'
+  date: '2014-12-26'
+  doi: 10.1371/journal.pone.0115253
+ref-halluc:
+  type: paper
+  title: Detecting and Correcting Reference Hallucinations in Commercial LLMs and Deep Research Agents
+  genre: preprint
+  in: arXiv
+  number: '2604.03173'
+  date: '2026-04-03'
+  url: https://arxiv.org/abs/2604.03173
+pallet-thesis:
+  type: paper
+  title: Pallet pooling in Europe
+  genre: thesis
+  authors:
+  - Peters, Cor
+  publisher: Example University
+  date: '2018'
+gel-trains:
+  type: article
+  title: Meer geltreinen om gladde sporen te bestrijden
+  in: Treinreiziger.nl
+  date: '2017-09-29'
+  language: nl
+  url: https://www.treinreiziger.nl/meer-geltreinen-om-gladde-sporen-bestrijden/
+blog-dwh:
+  type: article
+  title: How we count stops
+  genre: blog post
+  in: Acme tech blog
+  authors:
+  - Jansen, Ann
+  date: 2025-03
+dict-pallet:
+  type: article
+  title: pallet
+  genre: dictionary entry
+  in: Oxford English Dictionary
+  accessed: '2026-12-27'
+wikipedia-pallet:
+  type: webpage
+  title: Pallet
+  genre: wiki page
+  in: Wikipedia
+  version: revision 1200000000
+  accessed: '2026-12-27'
+  url: https://en.wikipedia.org/wiki/Pallet
+rdt-how:
+  type: webpage
+  title: How it counts
+  publisher: Rijden de Treinen
+  accessed: '2026-12-26'
+  url: https://www.rijdendetreinen.nl/en/statistics/explanation
+  archived: https://web.archive.org/web/20210926125050/https://www.rijdendetreinen.nl/en/statistics/explanation
+ns-2024:
+  type: report
+  title: Jaarverantwoording 2024
+  genre: annual report
+  authors:
+  - NS
+  language: nl
+  url: https://zoek.officielebekendmakingen.nl/blg-1195009.pdf
+forklift-manual:
+  type: report
+  title: Operating manual forklift X20
+  genre: manual
+  publisher: Example Trucks, Inc.
+  version: rev. C
+  number: OM-X20-EN
+press-release:
+  type: article
+  title: Acme opens a hub in Venlo
+  genre: press release
+  publisher: Acme Logistics
+  date: '2026-02-11'
+en-13698-1:
+  type: standard
+  title: 'Pallet production specification - Part 1: Construction specification for 800 mm x 1200 mm flat wooden pallets'
+  number: EN 13698-1:2003
+  publisher: CEN
+  date: '2003'
+iso-8601-2004:
+  type: standard
+  title: Data elements and interchange formats - Representation of dates and times
+  number: ISO 8601:2004
+  publisher: ISO
+  date: '2004'
+  replaced_by: iso-8601-1-2019
+iso-8601-1-2019:
+  type: standard
+  title: 'Date and time - Part 1: Basic rules'
+  number: ISO 8601-1:2019
+  publisher: ISO
+  date: '2019'
+skos:
+  type: standard
+  title: SKOS Simple Knowledge Organization System Reference
+  publisher: W3C
+  date: '2009-08-18'
+  url: https://www.w3.org/TR/skos-reference/
+rfc3986:
+  type: standard
+  title: 'Uniform Resource Identifier (URI): Generic Syntax'
+  number: RFC 3986
+  publisher: IETF
+  date: 2005-01
+  url: https://www.rfc-editor.org/rfc/rfc3986
+gdpr:
+  type: law
+  title: General Data Protection Regulation
+  genre: regulation
+  number: Regulation (EU) 2016/679
+  publisher: European Union
+  date: '2016-04-27'
+  url: http://data.europa.eu/eli/reg/2016/679/oj
+bw:
+  type: law
+  title: Burgerlijk Wetboek Boek 1
+  number: BWBR0002656
+  language: nl
+  version: '2026-01-01'
+  url: https://wetten.overheid.nl/BWBR0002656/2026-01-01
+hr-2016-764:
+  type: law
+  title: Hoge Raad
+  genre: court decision
+  number: ECLI:NL:HR:2016:764
+  date: '2016'
+incoterms:
+  type: standard
+  title: Incoterms 2020
+  publisher: ICC
+  date: '2020'
+  version: '2020'
+patent-1:
+  type: document
+  title: Stackable pallet
+  genre: patent
+  number: EP0000001
+  authors:
+  - Doe, Jan
+  date: '1978'
+rdt-archive:
+  type: dataset
+  title: Train archive
+  publisher: Rijden de Treinen
+  date: 2019/
+  accessed: '2026-12-26'
+  url: https://www.rijdendetreinen.nl/en/open-data/train-archive
+unlocode:
+  type: dataset
+  title: UN/LOCODE
+  genre: code list
+  publisher: UNECE
+  version: 2024-2
+  url: https://unece.org/trade/uncefact/unlocode
+kvk-entry:
+  type: dataset
+  title: Acme Logistics B.V.
+  genre: register entry
+  in: Handelsregister
+  number: '00000000'
+  accessed: '2026-12-01'
+duckdb:
+  type: software
+  title: DuckDB
+  publisher: DuckDB Foundation
+  version: 1.4.0
+  url: https://duckdb.org
+route-code:
+  type: software
+  title: route-planner
+  publisher: Acme IT
+  version: commit 1a2b3c4
+  url: https://git.acme.example/route-planner/src/late.py
+  access: internal
+  owner: team Routing
+orders-api:
+  type: software
+  title: Orders API
+  genre: API
+  version: v3
+  url: https://api.acme.example/docs/orders
+  access: internal
+  owner: team Orders
+eta-model:
+  type: software
+  title: ETA model
+  genre: machine learning model
+  version: 2026-11
+  owner: team Data science
+  access: internal
+loading-video:
+  type: media
+  title: Loading a trailer
+  publisher: Acme Academy
+  date: '2025-06-01'
+  url: https://video.acme.example/1
+  access: internal
+rail-podcast:
+  type: media
+  title: Why trains are late
+  genre: podcast
+  in: The Rail Podcast
+  date: '2024-05-01'
+depot-map:
+  type: media
+  title: Depot Utrecht, floor plan
+  genre: map
+  version: '3'
+  number: DWG-1042
+  access: internal
+  owner: Facilities
+kickoff-slides:
+  type: talk
+  title: Kick-off data warehouse
+  authors:
+  - Jansen, Ann
+  date: '2026-01-15'
+  url: https://acme.sharepoint.example/s/kickoff.pptx
+  access: internal
+driver-training:
+  type: talk
+  title: Driver basics
+  genre: training
+  publisher: Acme Academy
+  version: '2026'
+  access: internal
+  owner: HR
+returns-policy:
+  type: document
+  title: Returns policy
+  genre: policy
+  number: POL-014
+  version: '3.2'
+  date: '2026-03-01'
+  owner: Head of customer service
+  access: internal
+  url: https://acme.sharepoint.example/policies/POL-014
+sop-dock:
+  type: document
+  title: Dock check-in
+  genre: procedure
+  number: SOP-22
+  version: '7'
+  owner: Warehouse team
+  access: internal
+contract-dhx:
+  type: document
+  title: Framework contract with Example Carrier
+  genre: contract
+  number: C-2025-118
+  date: 2025-07-01/2028-06-30
+  access: restricted
+  owner: Legal
+  body: Annex 2 defines *on time*.
+cmr-form:
+  type: document
+  title: CMR consignment note
+  genre: form
+  access: public
+confl-late:
+  type: webpage
+  title: What is a late delivery?
+  genre: wiki page
+  in: Confluence, space Operations
+  version: '12'
+  date: '2026-10-02'
+  url: https://acme.atlassian.example/wiki/x/12
+  access: internal
+  owner: Operations
+jira-dwh-31:
+  type: ticket
+  title: Count a cancelled stop as not on time
+  number: DWH-31
+  in: Jira
+  authors:
+  - Smit, Bo
+  date: '2026-05-06'
+  url: https://jira.acme.example/DWH-31
+  access: internal
+servicenow-1:
+  type: ticket
+  title: 'Change: new status codes'
+  genre: change request
+  number: CHG0031337
+  in: ServiceNow
+  access: internal
+mail-carrier:
+  type: message
+  title: Definition of on time
+  authors:
+  - Visser, Dana
+  date: '2025-09-03'
+  access: restricted
+  owner: Bo Smit
+  body: The carrier accepts 15 minutes.
+teams-chat:
+  type: message
+  title: Half pallets
+  genre: chat
+  in: Teams, channel Warehouse
+  date: '2026-11-19'
+  access: internal
+so-question:
+  type: message
+  title: How do I count overlapping intervals?
+  genre: forum post
+  in: Stack Overflow
+  date: '2015'
+  url: https://stackoverflow.com/q/1
+minutes-0412:
+  type: meeting
+  title: Data council
+  date: '2026-04-12'
+  number: decision 7
+  access: internal
+  owner: Data office
+event-storming:
+  type: meeting
+  title: 'Workshop: life of a shipment'
+  genre: workshop
+  date: '2026-02-02'
+  place: Utrecht
+  access: internal
+dana-planning:
+  type: person
+  title: Dana Visser, planner since 2009
+  genre: expert knowledge
+  date: '2026-06-10'
+  owner: Dana Visser
+  access: internal
+interview-driver:
+  type: person
+  title: Interview with a driver
+  date: '2026-06-11'
+  authors:
+  - Bakker, Eli
+  access: restricted
+sap-screen:
+  type: system
+  title: SAP, transaction VA03
+  version: S/4HANA 2023
+  owner: team ERP
+  access: internal
+orders-table:
+  type: system
+  title: orders
+  genre: table
+  in: warehouse.sales
+  owner: team Orders
+  access: internal
+pbi-otd:
+  type: system
+  title: On-time delivery
+  genre: dashboard
+  in: Power BI
+  owner: Control tower
+  access: internal
+  url: https://app.powerbi.example/1
+excel-regions:
+  type: dataset
+  title: regions_final_v2.xlsx
+  in: Shared drive, Sales
+  date: 2024-08
+  access: internal
+  owner: Sales
+acme-inc:
+  type: report
+  title: Rate card
+  authors:
+  - '{Example Trucks, Inc.}'
+  date: '2026'
+dock-sign:
+  type: other
+  title: 'Sign at dock 4: max. 2,500 kg'
+  place: Depot Utrecht
+  date: '2026-09-01'
+site-visit:
+  type: other
+  title: Loading at night
+  genre: observation
+  place: Depot Venlo
+  date: '2026-09-14'
+  authors:
+  - Jansen, Ann
+bible:
+  type: book
+  title: Bible
+  genre: classic
+  version: King James Version
+roman-law:
+  type: law
+  title: Lex Julia
+  date: '-18'

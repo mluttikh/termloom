@@ -35,6 +35,7 @@ import { mdfootnote } from "./mdfootnote.js";
 import { mentionsIn } from "./mentions.js";
 import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
+import { citation, citationText, readRefs, sourceBase, sourceByKey, sourceUrl } from "./sourcefiles.js";
 import { injection } from "./usage.js";
 
 const ERROR = "error", WARNING = "warning", INFO = "info";
@@ -343,6 +344,68 @@ function mentionRule(state) {
   }
 }
 
+/** The project's sources in a text (sourcefiles.js): [@iso-445, clause 4.2], or several, [@a, p. 1; @b]. Anything else that begins
+ * with [@ stays text. sourceNotes makes footnotes of them. */
+function sourceRule(state, silent) {
+  const { src, pos } = state;
+  if (src[pos] !== "[" || !/[@\s]/.test(src[pos + 1] || "")) return false;
+  const m = /^\[((?:[^[\]\\]|\\.)*)\](?![[(])/.exec(src.slice(pos, state.posMax));
+  const refs = m && readRefs(m[1].replace(/\\([[\]\\])/g, "$1"));
+  if (!refs) return false;
+  if (!silent) state.push("source_ref", "", 0).meta = { refs };
+  state.pos += m[0].length;
+  return true;
+}
+
+/** Each [@source] in the text becomes a footnote that names the source; the same source and place again, the same footnote. One
+ * that is in a footnote already stays there. The footnotes are numbered as they come in the text. */
+function sourceNotes(state) {
+  const env = state.env, inNotes = [], inText = [];
+  let depth = 0;
+  for (const t of state.tokens) {
+    if (t.type === "footnote_reference_open") depth++;
+    if (t.type === "inline") (depth ? inNotes : inText).push(t);
+    if (t.type === "footnote_reference_close") depth--;
+  }
+  if (!inText.some((t) => t.children.some((c) => c.type === "source_ref"))) return;
+  const old = ((env.footnotes ||= {}).list ||= []), list = [], ids = new Map(); // of a footnote as it was, or of a source and place
+  const at = (key, note) => { if (!ids.has(key)) { ids.set(key, list.length); list.push(note()); } return ids.get(key); };
+  const number = (children) => {
+    for (const c of children) {
+      if (c.type === "footnote_ref") c.meta = { ...c.meta, id: at(c.meta.id, () => old[c.meta.id]) };
+    }
+  };
+  for (const t of inText) {
+    t.children = t.children.map((c, i, all) => {
+      if (c.type === "footnote_ref") number([c]);
+      if (c.type !== "source_ref") return c;
+      if (all[i - 1]?.type === "text") all[i - 1].content = all[i - 1].content.trimEnd(); // its number goes against the word
+      const id = at(JSON.stringify(c.meta.refs), () => ({ content: "", count: 0, tokens: [c] }));
+      const ref = new state.Token("footnote_ref", "", 0);
+      ref.meta = { id, subId: list[id].count++ };
+      return ref;
+    });
+  }
+  for (let i = 0; i < list.length; i++) if (list[i].tokens) number(list[i].tokens);
+  for (const t of inNotes) number(t.children);
+  env.footnotes.list = list;
+}
+
+/** What a footnote says of a source: its line, with a link to its page (or, without one, to where it can be read), and the place. */
+function sourceHtml({ key, place }, env) {
+  const record = sourceByKey(env.V.s, key);
+  if (!record) return `<span class="broken-link" title="${esc(`Not found: sources/${key}.md`)}">@${esc(key)}</span>${place ? `, ${esc(place)}` : ""}`;
+  const { before, title, after } = citation(record);
+  const href = (env.ctx.href && env.ctx.href(sourceBase(env.V.s) + key)) || sourceUrl(record);
+  const name = href ? `<a class="source-link" href="${esc(href)}">${esc(title)}</a>` : `<cite class="source-link">${esc(title)}</cite>`;
+  return `${before ? `${esc(before)}, ` : ""}${name}${after ? `, ${esc(after)}` : ""}${place && record.data.access !== "restricted" ? `, ${esc(place)}` : ""}`;
+}
+/** The same in words. */
+function sourceSays({ key, place }, V) {
+  const record = sourceByKey(V.s, key);
+  return [record ? citationText(record) : `@${key}`, record && record.data.access === "restricted" ? "" : place].filter(Boolean).join(", ");
+}
+
 function headingText(tokens, i) {
   return (tokens[i + 1] && tokens[i + 1].children || []).map((c) => (c.type === "wikilink" ? (c.meta.text || c.meta.target) : c.content || "")).join("");
 }
@@ -357,7 +420,9 @@ function md() {
     const u = String(url).trim();
     return SAFE_LINK.test(u) || !/^[a-z][a-z0-9+.-]*:/i.test(u.replace(/[\u0000- ]/g, ""));
   };
+  m.core.ruler.after("inline", "source_notes", sourceNotes); // before the footnotes go to the end
   m.inline.ruler.before("link", "wikilink", wikilinkRule);
+  m.inline.ruler.after("wikilink", "source", sourceRule);
   m.inline.ruler.after("escape", "math_inline", mathInlineRule);
   m.block.ruler.before("fence", "math_block", mathBlockRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
   m.core.ruler.before("block", "hide_bars", hideBars);
@@ -377,6 +442,7 @@ function md() {
     return fence(tokens, i, options, env, self);
   };
   r.footnote_caption = (tokens, i) => `[${Number(tokens[i].meta.id) + 1}]`; // the same number each time it is referred to
+  r.source_ref = (tokens, i, options, env) => tokens[i].meta.refs.map((x) => sourceHtml(x, env)).join("; ") + (tokens.length === 1 ? "." : "");
   r.math_inline = (tokens, i, options, env) => formula(tokens[i].content, tokens[i].meta.display, env);
   r.math_block = (tokens, i, options, env) => `<div class="math">${formula(tokens[i].content, true, env)}</div>\n`;
   r.wikilink = (tokens, i, options, env) => wikilinkHtml(tokens[i].meta, env);
@@ -520,14 +586,15 @@ function norm(v) {
   return Array.isArray(v) ? JSON.stringify(v.map(String)) : String(v);
 }
 
-/** Adds a paragraph of a footnote to {text, links: [{url, text}]}. */
+/** Adds a paragraph of a footnote to {text, links: [{url, text}], refs: [{key, place}]}. */
 function readFootnote(note, children) {
   let link = null;
   if (note.text) note.text += " ";
   for (const c of children) {
+    if (c.type === "source_ref") note.refs.push(...c.meta.refs);
     if (c.type === "link_open") note.links.push(link = { url: c.attrGet("href") || "", text: "" });
     else if (c.type === "link_close") link = null;
-    const said = c.type === "wikilink" ? c.meta.text || c.meta.target : /break$/.test(c.type) ? " " : c.type === "image" ? textOf(c.children) : c.content || "";
+    const said = c.type === "source_ref" ? c.meta.refs.map((x) => `@${x.key}${x.place ? `, ${x.place}` : ""}`).join("; ") : c.type === "wikilink" ? c.meta.text || c.meta.target : /break$/.test(c.type) ? " " : c.type === "image" ? textOf(c.children) : c.content || "";
     note.text += said;
     if (link) link.text += said;
   }
@@ -559,7 +626,7 @@ function readArticle(V, O, index, path, file) {
   let note = null;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
-    if (t.type === "footnote_open") footnotes.push(note = { text: "", links: [] });
+    if (t.type === "footnote_open") footnotes.push(note = { text: "", links: [], refs: [] });
     if (t.type === "footnote_close") note = null;
     if (note && t.type === "inline") readFootnote(note, t.children || []);
     if (t.type === "heading_open") { const text = headingText(tokens, i); headings.push(text); if (t.tag === "h1" && !h1) h1 = text; }
@@ -715,6 +782,9 @@ function resolveArticle(V, O, index, a) {
     const was = (index.former || {})[`data:${low}`];
     if (was) say(WARNING, "article-old-name", `It uses ${name}, ${was.table ? "a table" : `a column of ${was.where}`} that the data had ${was.until ? `until ${was.until}` : "before the latest change"}. Look up what it is called now, and correct the query or the text.`);
   }
+  for (const key of new Set(a.footnotes.flatMap((n) => n.refs.map((x) => x.key)))) {
+    if (!sourceByKey(V.s, key)) say(WARNING, "source-unknown", `It names the source @${key}, and there is no sources/${key}.md.`);
+  }
   if (ask.size) a.ask = [...ask].sort(); else delete a.ask;
   a.links = [...linked].sort();
   for (const b of p.bold) {
@@ -848,6 +918,12 @@ export function renderArticle(V, O, index, id, text, ctx = {}) {
     ...(parts ? { parts } : {}), ...(ctx.sections ? { sections: sectionsOf(tokens, env, out.toc) } : {}) };
 }
 
+/** A source's text (Markdown, as an article's) as HTML for its page. */
+export function renderNote(V, O, index, text, ctx = {}) {
+  const env = { V, O, index, article: { path: "", id: "" }, ctx, lang: V.s.defaultLanguage, main: "", linked: new Set(), mentions: new Set(), ids: new Set(), unlinked: new Set(), docId: "note", idPrefix: "note-" };
+  return md().render(text, env);
+}
+
 /** What a reader can change on the article's page: the blocks of the text itself, not a picture, diagram or live part. */
 const PARTS = new Set(["paragraph_open", "heading_open", "bullet_list_open", "ordered_list_open", "table_open", "blockquote_open"]);
 const partAttr = (t) => (t.attrGet("data-part") ? ` data-part="${esc(t.attrGet("data-part"))}"` : "");
@@ -876,6 +952,7 @@ function shownText(children, env) {
   return (children || []).map((c) => {
     if (c.type === "text" || c.type === "mention" || c.type === "code_inline") return c.content;
     if (c.type === "softbreak" || c.type === "hardbreak") return " ";
+    if (c.type === "source_ref") return c.meta.refs.map((x) => sourceSays(x, env.V)).join("; ");
     if (c.type === "image") return ` ${textOf(c.children)} `;
     if (c.type !== "wikilink") return "";
     if (c.meta.embed) return /^\d+(x\d+)?$/.test(c.meta.text || "") ? "" : ` ${c.meta.text || ""} `;
@@ -915,7 +992,11 @@ export function articleText(V, O, index, id, text, { links = false } = {}) {
   const body = fillLive(V, O, index, readFrontMatter(text).body, article.lang);
   const out = [];
   let fence = "";
-  const read = (text) => (links ? asLinks(text) : asWords(text));
+  const sources = (text) => text.replace(/(?<!`)\[(\s*@(?:[^[\]\\\n]|\\.)*)\](?![[(`])/g, (m, inner) => {
+    const refs = readRefs(inner);
+    return refs && refs.some((x) => sourceByKey(V.s, x.key)) ? `(source: ${refs.map((x) => sourceSays(x, V)).join("; ")})` : m;
+  });
+  const read = (text) => (links ? asLinks(sources(text)) : asWords(sources(text)));
   const asLinks = (text) => text.replace(/(!?)\[\[([^[\]\n]+)\]\]/g, (m, embed, inner) => {
     const { target, text: shown } = splitLink(inner);
     const picture = embed ? assetPath(index, article.path, target, { embed: true }) : {};

@@ -10,6 +10,7 @@ import { LINK_KINDS, slugify } from "./model.js";
 import { FIELDS as ALL_FIELDS, changed, propertyOf } from "./fields.js";
 import { Edits } from "./edits.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
+import { sourceWords } from "./sourcefiles.js";
 import { NOTATION, codesFrom, codesCell, parseCodes, systemRefs, systemResolver } from "./codes.js";
 
 export const VERSION = "_version";
@@ -59,11 +60,11 @@ export function fnv1a(text) {
 
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
-const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "groups", ...Object.keys(MATCH_PROPS)]; // columns left out of the checksum while empty (added after the first sheets)
+const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "quoted_from", "groups", ...Object.keys(MATCH_PROPS)]; // columns left out of the checksum while empty (added after the first sheets)
 const OPTIONAL_TRANSLATED = ["scope_note"]; // the same, for the column in another language (scope_note@nl, since 0.6.0)
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once. */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
-const SOURCE = NS.dcterms + "source";
+const SOURCE_COLUMNS = { quoted_from: NS.cmnsav + "directSource", sources: NS.dcterms + "source" };
 const rules = (value) => [...new Set((value || "").split(/\r?\n|\r/).filter((x) => x.trim()).map(oneLine))];
 const sorted = (xs) => [...xs].sort(compareStrings);
 
@@ -165,10 +166,10 @@ export class SheetTerms {
   }
 
   /** Its sources a sheet shows, by the text a cell has for them: links, and texts in no language or the sheet's. */
-  sources(c) {
+  sources(c, column) {
     const out = new Map();
     for (const [, p, o] of this.triples(c)) {
-      if (p.v === SOURCE && (o.t === "iri" || (o.t === "lit" && !o.dt && ["", this.lang].includes(o.lang || "")))) out.set(oneLine(o.v), o);
+      if (p.v === SOURCE_COLUMNS[column] && (o.t === "iri" || (o.t === "lit" && !o.dt && ["", this.lang].includes(o.lang || "")))) out.set(oneLine((o.t === "iri" && sourceWords(this.S, o.v)) || o.v), o);
     }
     return out;
   }
@@ -202,7 +203,7 @@ export class SheetTerms {
       see_also: sorted(this.iris(c, SEE_ALSO)).join(SEP),
       experts: sorted(this.iris(c, CONTACT).map((v) => expertHandle(v, this.S.githubWeb))).join(SEP),
       ...Object.fromEntries(["note", "history_note", "editorial_note"].map((k) => [k, this.texts(c, LINE_PROPS[k], this.lang).map(oneLine).join("\n")])),
-      sources: sorted([...this.sources(c).keys()]).join("\n"),
+      ...Object.fromEntries(Object.keys(SOURCE_COLUMNS).map((k) => [k, sorted([...this.sources(c, k).keys()]).join("\n")])),
       ...Object.fromEntries(Object.entries(MATCH_PROPS).map(([k, p]) => [k, sorted(this.iris(c, p).map((v) => this.outside(v))).join(SEP)])),
       groups: sorted(this.V.groupsHolding(c).filter((x) => !this.V.terms.has(x)).map((x) => this.groupRef(x))).join(SEP),
     };
@@ -386,7 +387,7 @@ export function planImport(V, table, moduleId = "") {
   const codesOfCell = (value) => parseCodes(items(value), terms.resolveSystem);
   const meant = (base, value) => {
     if (["broader", "related", "replaced_by"].includes(base)) return asSet(items(value).map((x) => resolve(x) || x));
-    if (base in LINE_PROPS || base === "sources") return JSON.stringify(rules(value)); // one per line
+    if (base in LINE_PROPS || base in SOURCE_COLUMNS) return JSON.stringify(rules(value)); // one per line
     if (base === "experts") return asSet(items(value).map((x) => expertIri(x, S.githubWeb) || x));
     if (base === "codes") { const r = codesOfCell(value); return r.error === undefined ? JSON.stringify(r.codes.map((c) => [c.system, c.code])) : `\u0000${value}`; }
     if (base === "groups") { const r = terms.groupSet(value); return r.bad ? `\u0000${value}` : asSet(r.want); }
@@ -407,7 +408,7 @@ export function planImport(V, table, moduleId = "") {
     }
     if (base in LINE_PROPS) return all(rules(value), true);
     if (base in NAME_PROPS) return all(items(value), true);
-    if (base === "sources") return all(rules(value));
+    if (base in SOURCE_COLUMNS) return all(rules(value));
     if (base === "codes") {
       const { codes, error } = codesOfCell(value);
       const systems = terms.systems.length ? ` (${terms.systems.map((x) => terms.systemRefs[x.iri]).join(", ")})` : ", once one is declared";

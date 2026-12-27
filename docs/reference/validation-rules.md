@@ -1015,6 +1015,26 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 **How to fix it:** Use Markdown instead: **bold**, *italics*, links, lists, tables.
 
+## Sources
+
+### `source-access` { #source-access }
+
+**Warning.** A source in `sources/` may tell others more than it should. Its address looks like one that only people within the company can open, but the source isn't marked as internal, so the website shows it. Or it is marked as internal or restricted, but the repository is public, so everybody can read its file. termloom knows that the repository is public only in a GitHub workflow; `termloom doctor` asks GitHub.
+
+**How to fix it:** Add `access: internal` and say in `owner` whom to ask: the website then shows only the title and the owner. In a public repository, take the address out of the file too.
+
+### `source-file` { #source-file }
+
+**Error or warning.** A file in `sources/` isn't complete: it has no title or type, its type isn't one of the kinds, a date isn't written as 2026, 2026-12 or 2026-12-27, or it has a field that termloom doesn't know. Or its fields can't be read, or its text reads like an instruction to an AI assistant.
+
+**How to fix it:** Correct what the message names. The kinds and the fields are in [Sources](../guides/stewards/sources.md#kinds).
+
+### `source-unknown` { #source-unknown }
+
+**Warning.** A term, an article or another source names a source of the project, such as @en-13698-1, that has no file in `sources/`.
+
+**How to fix it:** Correct the name, or make the file `sources/&lt;name&gt;.md` with at least a type and a title.
+
 ## The SHACL rules of a new project
 
 `termloom init` puts these rules in `shapes/vocabulary.ttl`. They are reported with the rule id `shape` and the message below. Edit the file to change or add rules; the message is what contributors see.

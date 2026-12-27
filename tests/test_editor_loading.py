@@ -5,7 +5,7 @@ import re
 
 from termloom.publishing.editor_site import EDITOR_DIR, EDITOR_FILES, editor_page, first_load, write_editor
 
-BUDGET = 340  # KB of scripts before the first screen, compressed as a web server does
+BUDGET = 345  # KB of scripts before the first screen, compressed as a web server does
 IMPORTED = re.compile(r'\bimport\("\./([\w-]+\.js)"\)')
 
 

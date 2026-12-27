@@ -2,8 +2,8 @@
 // build calls load() once with the project, then render() for the pages, a few hundred at a time (engine.py).
 
 import { neighbours as agentNeighbours, search as agentSearch } from "./agent.js";
-import { articlesFor, curieOf, moduleOfArticle, readFrontMatter, versionsOf } from "./articleindex.js";
-import { articleText, indexArticles, renderArticle } from "./articles.js";
+import { articlesFor, curieOf, indexFrom, moduleOfArticle, readFrontMatter, versionsOf } from "./articleindex.js";
+import { articleText, indexArticles, renderArticle, renderNote } from "./articles.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { similarNames } from "./duplicates.js";
 import { rank } from "./find.js";
@@ -15,6 +15,7 @@ import { Vocabulary } from "./model.js";
 import { networkData, networkGraph, networkLayout } from "./network.js";
 import { Ontology } from "./ontology.js";
 import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
+import { KINDS, sourceByKey, sourceGenre, sourceName } from "./sourcefiles.js";
 import { sourcesOf } from "./sources.js";
 import { toJsonLd } from "./turtle.js";
 import { injection, withhold } from "./usage.js";
@@ -452,13 +453,20 @@ export function articlesToShare() {
   });
 }
 
-/** For sources.html (sources.js): what the vocabulary rests on, with the pages of what names it. credits: ontology.yaml's sources. */
+/** For sources.html (sources.js): what the vocabulary rests on, with the pages of what names it, and of a source with a file
+ * its text as HTML. credits: ontology.yaml's sources. */
 export function sources({ credits }) {
   const { sources: all, notes } = sourcesOf(V, O, A && A.index, credits);
   const page = (a) => ({ ...a, href: A.url[a.id] || "" });
   const moduleOf = (id) => ({ title: (V.s.modules.find((m) => m.id === id) || {}).title || id, href: `m/${id}.html` });
+  const index = A ? A.index : indexFrom([]);
+  const about = (key) => {
+    const { data, text } = sourceByKey(V.s, key), next = typeof data.replaced_by === "string" ? sourceByKey(V.s, data.replaced_by) : null;
+    const html = text && renderNote(V, O, index, text, { href: (k) => (urls[k] ? `../${urls[k]}` : null), articleHref: (id) => (A && A.url[id] ? `../${A.url[id]}` : "") });
+    return { data, html, genre: sourceGenre({ data }), kind: KINDS[data.type]?.name || "", next: next && { key: next.key, title: sourceName(next) } };
+  };
   return { notes: notes.map((n) => ({ ...n, articles: n.articles.map(page) })),
-    sources: all.map((x) => ({ ...x, modules: x.modules.map(moduleOf), entities: x.entities.map((e) => ({ ...e, href: urls[e.key] || "" })), articles: x.articles.map(page) })) };
+    sources: all.map((x) => ({ ...x, ...(x.key ? about(x.key) : {}), modules: x.modules.map(moduleOf), entities: x.entities.map((e) => ({ ...e, href: urls[e.key] || "" })), articles: x.articles.map(page) })) };
 }
 
 /** For the context packs: {key: {id, title}} of the served main articles. */
