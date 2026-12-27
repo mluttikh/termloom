@@ -394,6 +394,64 @@ def cmd_rename(args) -> int:
     return 0
 
 
+def options_sources(sub) -> None:
+    s = sub.add_parser("sources", help="give the sources that terms and articles repeat a file of their own",
+                       description="Finds the web addresses and titles that terms and the footnotes of articles name as a "
+                                   "source, and shows which files it would make (sources/<name>.md) and change. With "
+                                   "--write it does so. It reads only the project, never a website, so check the kind "
+                                   "and title in the new files.")
+    s.add_argument("name", nargs="*", help="only these sources, by the names in the list; name=other gives one another name")
+    s.add_argument("--all", action="store_true", help="also the sources that only one term or article uses")
+    s.add_argument("--write", action="store_true", help="make the files and change the terms and articles")
+    s.set_defaults(func=cmd_sources)
+
+
+def _some(names: list[str], most: int = 4) -> str:
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
+def cmd_sources(args) -> int:
+    from ...changes.collect_sources import collect, write
+
+    cfg = config_of(args)
+    plan = collect(cfg, {k: v for k, _, v in (n.partition("=") for n in args.name)}, args.all)
+    for p in plan["problems"]:
+        print(p, file=sys.stderr)
+    if plan["problems"]:
+        return 1
+    would = "" if args.write else "Would "
+    for s in plan["sources"]:
+        print(f"{s['key']}: {s['title']}" + (" (has a file)" if s["exists"] else f" ({s['type']}, a guess)"))
+        if s["url"] and s["title"] not in s["url"]:
+            print(f"  {s['url']}")
+        if s["entities"]:
+            print(f"  used by {_some(s['entities'])}")
+        if s["articles"]:
+            print(f"  in the articles {_some(s['articles'])}" if len(s["articles"]) > 1 else f"  in the article {s['articles'][0]}")
+    if plan["left"]:
+        print("Footnotes that stay as they are:")
+        for x in plan["left"]:
+            print(f"  {x['path']}{', [^' + x['note'] + ']' if x['note'] else ''}: {x['why']}")
+    if plan["once"] and not args.name:
+        print(f"{plan['once']} more {'source is' if plan['once'] == 1 else 'sources are'} used by one term or article: see them with --all.")
+    if not plan["changes"]:
+        print("Nothing to change.")
+        return 0
+    n, made = len(plan["changes"]), len(plan["created"])
+    changed = n - made
+    said = " and ".join(([f"{'made' if args.write else 'make'} {made} source {'file' if made == 1 else 'files'}"] if made else [])
+                        + ([f"{'changed' if args.write else 'change'} {changed} {'file that uses' if changed == 1 else 'files that use'} them"] if changed else []))
+    print(f"{would}{said}." if would else f"{said[0].upper()}{said[1:]}.")
+    if plan["checked"]:
+        print(f"Somebody checked {_some(plan['checked'])}: readers will see that the text changed since then.")
+    if not args.write:
+        print("Nothing is written yet: do so with --write.")
+        return 0
+    write(cfg, plan)
+    print("Look at the kind and title in the new files. Then run 'termloom validate', and commit on a branch.")
+    return 0
+
+
 def options_merge(sub) -> None:
     s = sub.add_parser("merge", help="write all terms into one Turtle file, for tools like Protégé")
     s.add_argument("-o", "--output", help="where to write it (default: dist/edit/<prefix>.ttl)")

@@ -349,7 +349,7 @@ function mentionRule(state) {
 function sourceRule(state, silent) {
   const { src, pos } = state;
   if (src[pos] !== "[" || !/[@\s]/.test(src[pos + 1] || "")) return false;
-  const m = /^\[((?:[^[\]\\]|\\.)*)\](?![[(])/.exec(src.slice(pos, state.posMax));
+  const m = /^\[((?:[^[\]\\]|\\.)*)\](?!\(|\[[^@^])/.exec(src.slice(pos, state.posMax));
   const refs = m && readRefs(m[1].replace(/\\([[\]\\])/g, "$1"));
   if (!refs) return false;
   if (!silent) state.push("source_ref", "", 0).meta = { refs };
@@ -395,7 +395,7 @@ function sourceNotes(state) {
 function sourceHtml({ key, place }, env) {
   const record = sourceByKey(env.V.s, key);
   if (!record) return `<span class="broken-link" title="${esc(`Not found: sources/${key}.md`)}">@${esc(key)}</span>${place ? `, ${esc(place)}` : ""}`;
-  const { before, title, after } = citation(record);
+  const { before, title, after } = citation(record, env.lang || env.V.s.defaultLanguage);
   const href = (env.ctx.href && env.ctx.href(sourceBase(env.V.s) + key)) || sourceUrl(record);
   const name = href ? `<a class="source-link" href="${esc(href)}">${esc(title)}</a>` : `<cite class="source-link">${esc(title)}</cite>`;
   return `${before ? `${esc(before)}, ` : ""}${name}${after ? `, ${esc(after)}` : ""}${place && record.data.access !== "restricted" ? `, ${esc(place)}` : ""}`;
@@ -403,7 +403,7 @@ function sourceHtml({ key, place }, env) {
 /** The same in words. */
 function sourceSays({ key, place }, V) {
   const record = sourceByKey(V.s, key);
-  return [record ? citationText(record) : `@${key}`, record && record.data.access === "restricted" ? "" : place].filter(Boolean).join(", ");
+  return [record ? citationText(record, V.s.defaultLanguage) : `@${key}`, record && record.data.access === "restricted" ? "" : place].filter(Boolean).join(", ");
 }
 
 function headingText(tokens, i) {

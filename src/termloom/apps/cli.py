@@ -19,7 +19,7 @@ COMMANDS = [
     reviews.options_waiting, reviews.options_codeowners, website.options_build, website.options_serve,
     assistants.options_provenance, assistants.options_mcp, assistants.options_gaps, website.options_vault,
     website.options_export, website.options_edit, website.options_pages, reviews.options_comment, reviews.options_notify,
-    assistants.options_suggestion, terms.options_rename, terms.options_merge, terms.options_split,
+    assistants.options_suggestion, terms.options_rename, terms.options_sources, terms.options_merge, terms.options_split,
     project.options_layout, checks.options_tidy, website.options_release, checks.options_reason,
     assistants.options_suggest, project.options_upgrade, project.options_doctor, project.options_setup_github,
     reviews.options_review, reviews.options_triage,

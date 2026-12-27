@@ -8,7 +8,7 @@ const ACCESS = ["public", "internal", "restricted"];
 const DAY = String.raw`-?\d{1,4}(?:-\d\d(?:-\d\d)?)?`;
 const DATE = new RegExp(`^${DAY}(?:/(?:${DAY})?)?$`);
 // an address that only people within the company can open
-const INSIDE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?(?:[^./:[\]]+|[^/:]*\.(?:local|internal|intranet|corp|lan|home\.arpa)|10\.[\d.]+|192\.168\.[\d.]+|172\.(?:1[6-9]|2\d|3[01])\.[\d.]+)(?::\d+)?(?:[/?#]|$)|^(?:file:|\\\\)/i;
+export const INSIDE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?(?:[^./:[\]]+|[^/:]*\.(?:local|internal|intranet|corp|lan|home\.arpa)|10\.[\d.]+|192\.168\.[\d.]+|172\.(?:1[6-9]|2\d|3[01])\.[\d.]+)(?::\d+)?(?:[/?#]|$)|^(?:file:|\\\\)/i;
 const HIDDEN = ["url", "archived", "doi", "place"]; // where it is
 
 /** The problems of the source files. files: [{key, path, data, text, error}] (source_files.py), in full; publicRepository: whether

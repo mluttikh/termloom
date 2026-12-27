@@ -229,7 +229,7 @@ function sourceLink(V, url) {
   if (!at) return {};
   const { key, place, record } = at;
   const hidden = record && record.data.access === "restricted"; // nor where in it
-  return { title: record ? shortName(record) : key, line: record ? citationText(record) : "", place: hidden ? "" : place, read: record ? sourceUrl(record) : "",
+  return { title: record ? shortName(record) : key, line: record ? citationText(record, V.s.defaultLanguage) : "", place: hidden ? "" : place, read: record ? sourceUrl(record) : "",
     words: sourceWords(V.s, url) || url };
 }
 function sourcesOfNode(V, g, s, property) {

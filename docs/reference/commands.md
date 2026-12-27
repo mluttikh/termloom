@@ -578,6 +578,22 @@ termloom rename [--dry-run] old new
 | `new` | The new identifier (or prefix:name in the same namespace) |
 | `--dry-run` | Only show what would change. |
 
+## sources
+
+Give the sources that terms and articles repeat a file of their own.
+
+Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files.
+
+```
+termloom sources [--all] [--write] [name ...]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | Only these sources, by the names in the list; name=other gives one another name. |
+| `--all` | Also the sources that only one term or article uses. |
+| `--write` | Make the files and change the terms and articles. |
+
 ## merge
 
 Write all terms into one Turtle file, for tools like Protégé.

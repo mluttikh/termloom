@@ -11,6 +11,8 @@ when they do.
   contract, a dashboard, a meeting or what somebody knows. Terms and articles name it with the place in it, `[@sop-dock, step 3]`. Every
   source has a page with everything that rests on it. An internal source shows its title and whom to ask, without its address, and
   `validate` warns when a source tells others too much. [More](guides/stewards/sources.md)
+- **`termloom sources`** makes the files for the web addresses and titles that your terms and articles already repeat, and changes them to use
+  these. It first shows what it would do. [More](guides/stewards/sources.md#collect)
 - **Quoted from.** A term can say that its definition has the words of a source (`cmns-av:directSource`), apart from the sources it is based on.
   A spreadsheet has the column `quoted_from`. [More](guides/editor/describe-a-term.md#sources)
 - **What rests on a source.** The website has a page *Sources*, under *Explore*. It lists each standard, document and web page that the terms and
