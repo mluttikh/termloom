@@ -32,6 +32,31 @@ export const SOURCE = NS.dcterms + "source";
 export const SOURCE_LISTS = { quotedFrom: NS.cmnsav + "directSource", sources: SOURCE };
 /** Whether a source is a web address (written as a link) rather than a text. */
 export const isWebAddress = (value) => /^https?:\/\/\S+$/.test(String(value || "").trim());
+/** A source as a form has it, {value, iri, lang}: a link or a text, kept as it is until it is changed (then a web address is a link). One
+ * of the project's sources is a link too, shown as people write it: "@en-13698-1, clause 3.1". null: not one that a form can show. */
+export function readSource(settings, o) {
+  if (o.t === "iri") return { value: sourceWords(settings, o.v) || o.v, iri: true, lang: "" };
+  return o.t === "lit" && !o.dt ? { value: o.v, iri: false, lang: o.lang || "" } : null;
+}
+/** What a form's list of sources is in the file: links and texts, each once and without the empty ones. */
+export function sourceObjects(settings, list) {
+  const out = new Map();
+  for (const src of list || []) {
+    const v = src.value.trim();
+    if (v && !out.has(v)) out.set(v, src.iri ? iri(sourceIri(settings, v) || v) : lit(v, src.lang || ""));
+  }
+  return [...out.values()];
+}
+/** Warns of a form's sources that there is no file for, that another came in the place of, or that look like a link and aren't. */
+export function checkSources(settings, form, warn, what) {
+  for (const field of Object.keys(SOURCE_LISTS)) for (const src of form[field] || []) {
+    const at = src.iri && sourceAt(settings, sourceIri(settings, src.value));
+    if (at && !at.record) warn(field, `There is no source "${at.key}": the project has no file sources/${at.key}.md.`, "source-unknown");
+    const next = at?.record && replacementFor(settings, at.record, nameForSource(settings, form.iri || ""));
+    if (next && !Object.keys(SOURCE_LISTS).some((k) => (form[k] || []).some((x) => sourceAt(settings, sourceIri(settings, x.value))?.key === next.key))) warn(field, `${shortName(next)} came in the place of ${shortName(at.record)}. Does this ${what} still hold?`, "source-replaced");
+    if (!src.iri && /^https?:\/\//i.test(src.value.trim()) && !isWebAddress(src.value)) warn(field, `"${src.value.trim()}" will be saved as text, not as a link: a web address has no spaces.`);
+  }
+}
 const CONTACT = NS.dcat + "contactPoint"; // an expert: a GitHub user or team (experts.js)
 const BOOLEAN = NS.xsd + "boolean";
 const DATATYPE = NS.rdfs + "Datatype";
@@ -645,11 +670,8 @@ export class Vocabulary {
         if (o.t === "lit" && !o.dt) (form[key][lang] ||= []).push(o.v);
         else keep(t);
       } else if (Object.values(SOURCE_LISTS).includes(p.v)) {
-        // {value, iri, lang}: a link or a text, kept as it is until it is changed (then a web address is a link); one of the
-        // project's sources is a link too, shown as people write it: "@en-13698-1, clause 3.1"
-        const values = form[p.v === SOURCE ? "sources" : "quotedFrom"];
-        if (o.t === "iri") values.push({ value: sourceWords(this.s, o.v) || o.v, iri: true, lang: "" });
-        else if (o.t === "lit" && !o.dt) values.push({ value: o.v, iri: false, lang });
+        const source = readSource(this.s, o);
+        if (source) form[p.v === SOURCE ? "sources" : "quotedFrom"].push(source);
         else keep(t);
       } else if (p.v === CONTACT) {
         if (o.t === "iri") form.experts.push(expertHandle(o.v, this.s.githubWeb));
@@ -767,15 +789,7 @@ export class Vocabulary {
         for (const v of values) if (v.trim() && !seen.has(v.trim())) { seen.add(v.trim()); add(pred, lit(v.trim(), lang)); }
       }
     }
-    for (const [key, pred] of Object.entries(SOURCE_LISTS)) {
-      const seen = new Set();
-      for (const src of form[key] || []) {
-        const v = src.value.trim();
-        if (!v || seen.has(v)) continue;
-        seen.add(v);
-        add(pred, src.iri ? iri(sourceIri(this.s, v) || v) : lit(v, src.lang || ""));
-      }
-    }
+    for (const [key, pred] of Object.entries(SOURCE_LISTS)) for (const o of sourceObjects(this.s, form[key])) add(pred, o);
     const experts = new Set((form.experts || []).map((x) => expertIri(x, this.s.githubWeb)).filter(Boolean));
     for (const e of experts) add(CONTACT, iri(e));
     for (const b of form.broader) add(SKOS("broader"), iri(b));
@@ -963,13 +977,7 @@ export class Vocabulary {
     for (const { url } of form.links) {
       if (url.trim() && !/^https?:\/\/\S+$/.test(url.trim())) err("links", `Not a web address: ${url}`);
     }
-    for (const field of Object.keys(SOURCE_LISTS)) for (const src of form[field] || []) { // a link is one when typed as a web address; this one won't be
-      const at = src.iri && sourceAt(this.s, sourceIri(this.s, src.value));
-      if (at && !at.record) warn(field, `There is no source "${at.key}": the project has no file sources/${at.key}.md.`, "source-unknown");
-      const next = at?.record && replacementFor(this.s, at.record, nameForSource(this.s, form.iri || ""));
-      if (next && !Object.keys(SOURCE_LISTS).some((k) => (form[k] || []).some((x) => sourceAt(this.s, sourceIri(this.s, x.value))?.key === next.key))) warn(field, `${shortName(next)} came in the place of ${shortName(at.record)}. Does this term still hold?`, "source-replaced");
-      if (!src.iri && /^https?:\/\//i.test(src.value.trim()) && !isWebAddress(src.value)) warn(field, `"${src.value.trim()}" will be saved as text, not as a link: a web address has no spaces.`);
-    }
+    checkSources(this.s, form, warn, "term");
     return problems;
   }
 

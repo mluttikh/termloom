@@ -87,9 +87,10 @@ export function sourceEntry(src, { ro = false, label = "Source", open = false, o
   return box;
 }
 
-/** The sources of a term. An unchanged one stays as the file has it; a changed one is a link when it is a web address or one of the
- * project's sources. Without a source there is an empty box; it isn't a source, and not a change, until something is typed. */
-export function sourceList(form, ro, key = "sources", { onchange = markDirty } = {}) {
+/** The sources of a term, class, property or individual. An unchanged one stays as the file has it; a changed one is a link when it is a web address or one of the
+ * project's sources. Without a source there is an empty box; it isn't a source, and not a change, until something is typed. quiet: only a button then, where the
+ * term that a class models may say it already. */
+export function sourceList(form, ro, key = "sources", { onchange = markDirty, quiet = false } = {}) {
   const what = key === "quotedFrom" ? "source it quotes" : "source";
   const box = h("div", { class: "ed-sources" });
   const row = (src, i) => {
@@ -104,7 +105,7 @@ export function sourceList(form, ro, key = "sources", { onchange = markDirty } =
   };
   const more = h("button", { class: "ed-btn", type: "button", onclick: () => { form[key].push({ value: "", iri: false, lang: "" }); draw(form[key].length - 1); onchange(); } }, `+ Add ${what}`);
   const draw = (focus = -1) => {
-    const blank = !ro && key === "sources" && !form[key].length;
+    const blank = !ro && !quiet && key === "sources" && !form[key].length;
     box.replaceChildren(...(blank ? [{ value: "", iri: false, lang: "" }] : form[key]).map(row), ro ? "" : more);
     more.hidden = blank;
     if (focus >= 0) box.children[focus]?.querySelector("input")?.focus();

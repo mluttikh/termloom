@@ -5,7 +5,7 @@
 
 import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js";
 import { an, fieldOf, labelOf } from "./fields.js";
-import { closureOf } from "./model.js";
+import { checkSources, closureOf, readSource, SOURCE_LISTS, sourceObjects } from "./model.js";
 import { Graph, Lookup } from "./store.js";
 import { rank } from "./find.js";
 import { readExpression, writeExpression, expressionText, parseExpression, incomplete, restrictionsIn, partsOf, facetDatatype, ruleWords } from "./expressions.js";
@@ -78,7 +78,7 @@ const PREDICATE_WORDS = {
 const predicateWords = (p) => PREDICATE_WORDS[p] || (fieldOf(p) && labelOf(fieldOf(p)).toLowerCase());
 // Statements of an individual that its form's own fields make: everything else (but blank nodes) is a value.
 const INDIVIDUAL_FIELDS = new Set([RDF_TYPE, RDFS("label"), PREF_LABEL, ALT_LABEL, SKOS("definition"), COMMENT, STATUS, DEPRECATED, REPLACED_BY, MODULE_LINK,
-  OWL("sameAs"), OWL("differentFrom"), CONCEPT_LINK]);
+  OWL("sameAs"), OWL("differentFrom"), CONCEPT_LINK, ...Object.values(SOURCE_LISTS)]);
 
 /** All plain texts of `s` for `p`, per language: {lang: [values]}. */
 function groupTexts(g, s, p) {
@@ -410,12 +410,13 @@ export class Ontology {
     const labelPredicate = !g.objects(s, RDFS("label")).length && g.objects(s, PREF_LABEL).length ? PREF_LABEL : RDFS("label");
     const [labels, moreLabels] = texts(labelPredicate);
     const otherNames = labelPredicate === PREF_LABEL ? groupTexts(g, s, ALT_LABEL) : moreLabels;
+    const sources = (p) => g.objects(s, p).map((o) => readSource(this.s, o)).filter(Boolean).sort((a, b) => compareStrings(a.value, b.value));
     const status = this.V.statusByIri[(g.objects(s, STATUS).find(isNamed) || {}).v] || "";
     const form = {
       iri: v, kind, typeIri, module: moduleId, home: moduleId, labelPredicate,
       // Whether the file says which module it belongs to; a file that doesn't is not changed to say so.
       moduleLink: g.objects(s, MODULE_LINK).some((o) => o.v === this.s.baseIri + moduleId),
-      labels, otherNames, definitions: texts(SKOS("definition"))[0], comments: texts(COMMENT)[0],
+      labels, otherNames, definitions: texts(SKOS("definition"))[0], comments: texts(COMMENT)[0], quotedFrom: sources(SOURCE_LISTS.quotedFrom), sources: sources(SOURCE_LISTS.sources),
       status, deprecated: g.objects(s, DEPRECATED).some(isTrue), replacedBy: one(REPLACED_BY), term: one(CONCEPT_LINK),
       superclasses: named(RDFS("subClassOf")).sort(compareStrings), equivalent: named(OWL("equivalentClass")),
       defined: kind === "class" ? g.objects(s, OWL("equivalentClass")).filter((o) => o.t === "bnode").map((b) => this.expressionOf(g, b)) : [],
@@ -571,7 +572,7 @@ export class Ontology {
     const form = {
       iri: "", isNew: true, kind, typeIri: kind === "class" ? OWL("Class") : kind === "individual" ? NAMED_INDIVIDUAL : KIND_TYPE[kind], module: moduleId, labelPredicate: RDFS("label"),
       types: type ? [type] : [], declared: true, values: [],
-      labels: {}, otherNames: {}, definitions: {}, comments: {}, status: "draft", deprecated: false, replacedBy: "", term: "",
+      labels: {}, otherNames: {}, definitions: {}, comments: {}, quotedFrom: [], sources: [], status: "draft", deprecated: false, replacedBy: "", term: "",
       superclasses: parent ? [parent] : [], equivalent: [], defined: [], disjoint: [], domain: domain ? [domain] : [], range, superproperties: [], inverse: "", sameProperties: [], disjointProperties: [], chains: [], keys: [], divisions: [], sameAs: [], differentFrom: [], rangeLimits: [],
       characteristics: Object.fromEntries(Object.keys(CHARACTERISTICS).map((k) => [k, false])), rules: [], kept: [],
     };
@@ -614,6 +615,7 @@ export class Ontology {
     for (const [lang, list] of Object.entries(form.otherNames || {})) for (const v of list) if (v) add(otherPredicate, lit(v, lang));
     for (const [lang, v] of Object.entries(form.definitions)) if (v) add(SKOS("definition"), lit(v, lang));
     for (const [lang, v] of Object.entries(form.comments || {})) if (v) add(COMMENT, lit(v, lang));
+    for (const [key, p] of Object.entries(SOURCE_LISTS)) for (const o of sourceObjects(this.s, form[key])) add(p, o);
     if (form.status) add(STATUS, iri(this.s.statuses[form.status] || form.status));
     if (form.status === "deprecated" || form.deprecated) add(DEPRECATED, lit("true", "", BOOLEAN));
     if (form.replacedBy) add(REPLACED_BY, iri(form.replacedBy));
@@ -736,6 +738,7 @@ export class Ontology {
       .find((i) => i.iri !== self && (i.kind === "class") === (form.kind === "class") && group(i));
     if (same) warn("label", `"${form.labels[lang]}" is already the name of another ${what} in this module.`, "duplicate-class-name");
     if (!(form.definitions[lang] || "").trim() && form.kind !== "individual") warn("definition", form.kind === "class" ? "Add a definition: what every member of this class is." : "Add a definition: what the property means.");
+    checkSources(this.s, form, warn, what);
     const unknown = (v) => v.startsWith(this.ns) && !this.items.has(v) && v !== self;
     if (form.kind === "individual") {
       problems.push(...this.checkIndividual(form, self));
