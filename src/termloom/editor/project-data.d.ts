@@ -118,6 +118,8 @@ export interface EditorSettings extends ProjectSettings {
     /** Who is asked then. */
     escalateTo: string;
   };
+  /** Ask where a definition comes from, after saving one without a source. */
+  askSource: boolean;
   /** The outside services that the project allows. */
   lookups: {
     /** Wikidata. */

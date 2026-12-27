@@ -118,7 +118,7 @@ def commands() -> str:
 def settings() -> str:
     groups = {"": "Project", "license.": "License", "sources[].": "Sources", "github.": "GitHub", "site.": "Website", "articles.": "Articles", "feedback.": "Feedback without a GitHub account",
               "ontology.": "Ontology (OWL classes and properties)", "individuals.": "Individuals", "modules[].": "Modules",
-              "review.": "Review", "external[].": "Ontologies and vocabularies used read-only", "lookups.": "Lookups",
+              "review.": "Review", "external[].": "Ontologies and vocabularies used read-only", "editor.": "Editor", "lookups.": "Lookups",
               "ai.": "AI suggestions", "readiness.": "Readiness for AI", "data[].": "Data that uses the vocabulary"}
     if left := [s[0] for s in config.SETTINGS if "." in s[0] and not s[0].startswith(tuple(g for g in groups if g))]:
         raise SystemExit(f"settings.md has no section for {', '.join(left)}: add one to `groups`.")

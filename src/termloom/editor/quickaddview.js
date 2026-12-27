@@ -5,6 +5,7 @@ import { chipList } from "./chips.js";
 import { similarNames } from "./duplicates.js";
 import { TITLES } from "./fields.js";
 import { slugify } from "./model.js";
+import { load } from "./loading.js";
 import { go, mayChange, pageCtx, pageHash, renderTree } from "./nav.js";
 import { entity, readyToTry, summaryHtml } from "./page.js";
 import { addWords } from "./formhelp.js";
@@ -81,7 +82,10 @@ export function quickAdd({ module: moduleId, name = "", broader = [], onAdded = 
       toast(`Added "${label}".`);
       if (openFull) { setState({ justAdded: iriValue }); go(`term=${encodeURIComponent(id)}&edit`); }
       else if (onAdded) onAdded(iriValue);
-      else renderTree();
+      else {
+        renderTree();
+        if (S.askSource) load("part").then((x) => x.askForSource(iriValue, form, null, `Added "${label}".`), () => {});
+      }
     } catch (e) {
       add.disabled = false; add.textContent = "Add term"; addOpen.disabled = false;
       notes.replaceChildren(h("li", { class: "error" }, plainError(e)));

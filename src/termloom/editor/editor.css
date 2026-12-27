@@ -176,6 +176,12 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-toast[hidden] { display: none; }
 .ed-toast button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-width: 24px; min-height: 24px; border-radius: var(--radius-pill); }
 .ed-toast .ed-toast-action { font-weight: 600; text-decoration: underline; padding: 2px 8px; }
+.ed-toast .ed-toast-no { padding: 2px 10px; }
+/* A question stays until somebody answers: its buttons go below the text where there is no room beside it, and it is above a form's Save. */
+.ed-toast.asks { width: max-content; box-sizing: border-box; max-width: min(720px, calc(100vw - 32px)); flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; border-radius: var(--radius); padding: 10px 10px 10px 18px; }
+.ed-toast.asks > span { margin-right: auto; }
+.ed-toast.asks button { flex: none; white-space: nowrap; }
+body:has(.ed-form) .ed-toast.asks { bottom: calc(112px + var(--statusbar)); }
 .ed-toast .ed-toast-close { font-size: var(--text-lg); line-height: 1; opacity: .8; }
 .ed-toast button:hover, .ed-toast button:focus-visible { background: color-mix(in srgb, var(--card) 18%, transparent); opacity: 1; }
 @media (max-width: 760px) {

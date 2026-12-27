@@ -117,6 +117,16 @@ clause, a minute. Typing the same as in an article, `@en-13698-1, clause 3.1`, w
 The forms of classes, properties and individuals have sources too: click **+ Add source** below the definition. Does a class model a term that already
 says where the definition comes from? Then you don't need to say it again.
 
+After you save a new or changed definition without a source, the editor asks: *Do you know where this definition comes from?* Click **Add a source** or
+**Not now**. It asks once for each term. A definition that you agreed on in a meeting may have no source, and that is fine. The card *No source yet* in the
+[Workspace](../editor/workspace.md#suggestions) lists the terms without one, to do a few in a row. To turn off the question and the card for your vocabulary, add this to
+`ontology.yaml`:
+
+```yaml
+editor:
+  ask_source: false
+```
+
 ## Kinds
 
 Choose the kind that fits best. For a more exact word, add `genre`, such as `genre: handbook`: any word is fine. Without it, termloom uses the

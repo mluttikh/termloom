@@ -83,6 +83,7 @@
       "required": ["waitingDays", "escalateTo"],
       "properties": {"waitingDays": {"type": "integer", "description": "After how many days a proposal is waiting."}, "escalateTo": {"type": "string", "description": "Who is asked then."}}
     },
+    "askSource": {"type": "boolean", "description": "Ask where a definition comes from, after saving one without a source."},
     "lookups": {
       "type": "object",
       "description": "The outside services that the project allows.",

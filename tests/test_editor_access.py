@@ -314,3 +314,11 @@ def test_the_state_is_in_one_file():
         assert "./app.js" not in text, file.name
         if file.name != "state.js":
             assert not re.search(r"^export let ", text, re.MULTILINE), f"{file.name}: others would see it change"
+
+
+def test_the_question_after_saving_waits_and_can_be_turned_down():
+    ui, css = (EDITOR / "ui.js").read_text(), (EDITOR / "editor.css").read_text()
+    assert "ms = no ? Infinity" in ui and "if (wait < Infinity)" in ui  # no time limit on an answer (WCAG 2.2.1)
+    assert "body:has(.ed-form) .ed-toast.asks { bottom:" in css  # not over the form's Save
+    part = (EDITOR / "partview.js").read_text()
+    assert "if (!S.askSource || !asksForSource(" in part and 'no: "Not now"' in part

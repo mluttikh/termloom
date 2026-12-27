@@ -11,6 +11,7 @@ import { TITLES } from "./fields.js";
 import { addHelp } from "./formhelp.js";
 import { articlesAfterSave, assistBox, discard, effectsBox, liveSummary, markDirty, oldNameBox, savedForm, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
+import { load } from "./loading.js";
 import { renderInspector, termHead } from "./inspectorview.js";
 import { LINK_KINDS, slugify, TEXT_FIELDS, Vocabulary } from "./model.js";
 import { addTerm, go, itemHref, pageCtx, pageHash, renderTree, termUrl } from "./nav.js";
@@ -461,7 +462,7 @@ export async function save() {
   const message = isNew ? `Add term "${name}"`
     : moved ? `Move "${name}" to ${moduleTitle}${what ? ` and change ${what}` : ""}`
     : `Change ${what || "details"} of "${name}"`;
-  const toCheck = editor.toCheck;
+  const toCheck = editor.toCheck, was = isNew ? null : editor.original;
   editor.saving = true;
   editor.saveBtn.disabled = true;
   saveStatus("Saving…");
@@ -479,11 +480,13 @@ export async function save() {
     editor.saving = false;
     await refreshChanges();
     savedAt.set(iriValue, new Date());
-    toast(isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".${articlesAfterSave(toCheck)}`);
+    const said = isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".${articlesAfterSave(toCheck)}`;
+    toast(said);
     notice("");
     reportChecks(changes.map((c) => c.path));
     if (isNew || moved) go(`term=${encodeURIComponent(id)}`);
     else await openTerm(iriValue);
+    if (S.askSource) load("part").then((x) => x.askForSource(iriValue, form, was, said), () => {});
   } catch (e) {
     editor.saving = false;
     if (e instanceof ConflictError) {

@@ -38,7 +38,7 @@ from .config import Config
 VIEWS_DIR = "views"
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.json")
 # The facets of the editor's table (facets.js FACETS); a view may only filter on these.
-FACETS = ("kind", "module", "status", "severity", "rule", "definition", "place", "feedback", "changed", "language")
+FACETS = ("kind", "module", "status", "severity", "rule", "definition", "source", "ready", "place", "feedback", "changed", "language")
 KEYS = ("title", "description", "filters", "query", "connections", "map")
 # The Lens's kinds of connection (lens.js RELATIONS) and the Map's colours (map.js MODES).
 RELATIONS = ("broader", "subclass", "subproperty", "type", "related", "term", "property", "rule", "domain", "range",

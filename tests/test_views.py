@@ -11,7 +11,7 @@ import pytest
 from termloom.apps.editing import EditError, LocalEditor
 from termloom.files.config import load_config
 from termloom.files.project import load_project
-from termloom.files.views import ViewError, canonical, check, is_view_path
+from termloom.files.views import FACETS, ViewError, canonical, check, is_view_path
 from termloom.model.project_data import snapshot
 from termloom.publishing.site import SiteBuilder
 
@@ -152,3 +152,8 @@ def test_every_connections_picture_of_the_demo_fits_a_page(tmp_path):
             pictures += 1
             assert int(width) <= (604 if place == " lens-across" else 290), f"{page.name}: {width}px{place}"
     assert pictures > 100
+
+
+def test_a_view_may_filter_on_every_facet_of_the_table():
+    table = (ROOT / "src/termloom/editor/facets.js").read_text(encoding="utf-8").split("export const FACETS", 1)[1].split("];", 1)[0]
+    assert sorted(re.findall(r'\{ key: "(\w+)"', table)) == sorted(FACETS)

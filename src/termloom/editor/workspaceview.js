@@ -31,7 +31,7 @@ function drawTodo(todo, byRule, saved, at) {
     if (lastHash !== at || !todo.isConnected) return;
     if (checksRun) checksRun.done = issues;
     const rows = currentRows(issues);
-    const { queues: qs, rules: rq } = queues(rows, rules, { languages: S.languages });
+    const { queues: qs, rules: rq } = queues(rows, rules, { languages: S.languages, askSource: S.askSource });
     const card = (q) => h("a", { class: ["ed-queue", q.count ? "" : "empty", q.severity || ""].join(" ").trim(), href: "#" + facetHash({ title: q.title, filters: q.filters }) },
       h("span", { class: "ed-queue-n" }, q.count.toLocaleString("en")), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
     todo.removeAttribute("aria-busy");

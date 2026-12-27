@@ -19,7 +19,7 @@ function settingWords(text) {
 /** The project's settings in groups, by the first part of their names. */
 const SETTING_GROUPS = [["", "General"], ["modules", "Modules"], ["github", "GitHub"], ["site", "Website"], ["articles", "Articles"],
   ["ontology", "Ontology"], ["individuals", "Ontology"], ["feedback", "Feedback"], ["review", "Reviews"], ["external", "Other vocabularies"],
-  ["data", "Data sources"], ["lookups", "Look up"], ["ai", "AI drafts"], ["readiness", "Readiness for data and AI"]];
+  ["data", "Data sources"], ["editor", "Editor"], ["lookups", "Look up"], ["ai", "AI drafts"], ["readiness", "Readiness for data and AI"]];
 function settingGroup(key) {
   const head = key.includes(".") ? key.split(".")[0].replace("[]", "") : "";
   return (SETTING_GROUPS.find(([k]) => k === head) || [head, "Other"])[1];
