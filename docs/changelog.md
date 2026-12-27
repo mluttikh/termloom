@@ -16,6 +16,10 @@ when they do.
   sends it; with the feedback bot nobody needs an account. Add the label `accepted`, and termloom makes the pull request. *Ask a question*
   stands beside it. Feedback on an article now goes to the steward of its module. `termloom upgrade` adds *Text of an article* to the
   repository's form. A feedback bot that already runs needs no change. [More](guides/stewards/articles.md#changes-from-readers)
+- **Accept, change or decline a suggestion in the editor.** A suggestion in the Inbox opens a page with the text as it is and as suggested
+  beside each other, and why. *Accept* makes the pull request, *Change it first* lets you correct the words, and *Decline* sends your reason
+  and closes it. It works for terms, new terms and articles. An access token for the website's editor needs *Issues: Read and write* for
+  this: change yours on GitHub, or make a new one. [More](guides/stewards/suggestions.md)
 - **Articles on the Changes page**, beside the terms, classes and properties.
 - **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
   and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)

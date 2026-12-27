@@ -1,9 +1,27 @@
 # Accept suggestions
 
-When a suggested change or a proposed new term is good, you don't retype it: add the label
-**`accepted`** to the issue, and termloom turns it into a pull request.
+When a suggested change or a proposed new term is good, you don't retype it: you accept it, and termloom turns it
+into a pull request. You can do that in the editor, or on GitHub.
 
-## Steps
+## In the editor
+
+Open the suggestion from the Inbox of the [Workspace](../editor/workspace.md), or from *Feedback* beside the term. The page
+shows the text as it is now and as suggested beside each other, with the words that change marked, and why somebody asks for it.
+
+| Button | What it does |
+| --- | --- |
+| **Accept** | Makes a pull request with the change. That takes about a minute; then the page has a link to review it |
+| **Change it first** | Lets you correct the words. *What it changes* follows while you type, and *Accept* takes your words |
+| **Decline** | Asks you why, puts your reason on the suggestion for the person who sent it, and closes it |
+| **Change the term myself** | Opens the term, for a change that is bigger than the suggestion |
+
+When a suggestion can't be applied, for example because it names a term that doesn't exist, the page says why, and *Accept* is off
+until you change it. *Next suggestion* brings you to the next one.
+
+You need write access to the repository. If you signed in with an access token, it needs the permission *Issues: Read and write*. On
+your own computer (`termloom edit`) the editor uses your sign-in for GitHub.
+
+## On GitHub
 
 1. Read the suggestion. If the wording needs work, **edit the issue**: click the **⋯** menu on
    the issue's first comment, then *Edit*, and change the text under *Your suggestion* (or *Name of the

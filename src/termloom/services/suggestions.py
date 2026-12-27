@@ -195,25 +195,10 @@ def plan_article(project: LoadedProject, s: Suggestion) -> Plan:
     """The article with one part of its text replaced: the same lines as the reader saw, or nothing changes."""
     path = project.config.root / s.article
     raw = path.read_bytes().decode("utf-8")
-    text = raw.replace("\r\n", "\n")
-    top = re.match(r"---\n.*?\n(?:---|\.\.\.)[ \t]*\n", text, re.DOTALL)  # its front matter isn't text
-    start = top.end() if top else 0
-    lines = text[start:].split("\n")
-    old = s.current.split("\n")
-    places = [i for i in range(len(lines) - len(old) + 1) if [x.rstrip() for x in lines[i:i + len(old)]] == [x.rstrip() for x in old]]
-    if s.text == s.current.rstrip():
-        raise SuggestionError("The new text is the same as the old.")
-    if not places:
-        raise SuggestionError("The article has changed since: the old text isn't in it any more.", editable=False)
-    if len(places) > 1:
-        raise SuggestionError("The old text is in the article more than once, so it isn't clear which one is meant.", editable=False)
-    at, end = places[0], places[0] + len(old)
-    if not s.text and end < len(lines) and not lines[end].strip():
-        end += 1  # a part that goes takes the empty line after it along
-    new = text[:start] + "\n".join(lines[:at] + (s.text.split("\n") if s.text else []) + lines[end:])
+    new = _ask(project, "articlePart", {"text": raw, "before": s.current, "after": s.text})["text"]
     details = [f"- Article: `{s.article}`", "", "**Before**", "", quote_user_text(s.current), "", "**After**", "",
                quote_user_text(s.text) if s.text else "_(taken out)_"]
-    return Plan({path: new.replace("\n", "\r\n") if "\r\n" in raw else new}, f'Change the text of the article "{s.label}"', details)
+    return Plan({path: new}, f'Change the text of the article "{s.label}"', details)
 
 
 def find_term(project: LoadedProject, ref: str) -> URIRef:
@@ -419,6 +404,32 @@ def apply_suggestion(api, config: Config, project: LoadedProject, number: int, b
                    f"**Accepted.** Pull request #{pr['number']} makes this change: {plan.title.lower()}. "
                    "It is published on the website once it has been reviewed and merged; this issue is then closed.")
     return log
+
+
+def suggestion_issue(api, number: int) -> dict:
+    """An issue with its comments and the open pull requests made from it, for its page in the local editor."""
+    head = quote(f"{api.repo.split('/')[0]}:{branch_name(number)}")
+    return {"issue": api.request("GET", f"issues/{number}"), "comments": api.paginate(f"issues/{number}/comments"),
+            "pulls": api.request("GET", f"pulls?state=open&head={head}")}
+
+
+def decide(api, number: int, seen: str, accept: bool, body: str | None = None, reason: str = "") -> bool:
+    """Accept or decline a suggestion from the local editor, as backends.js does on GitHub: accepted with the label from
+    which the workflow makes a pull request, after the issue's text got other words (`body`); declined with the reason as a
+    comment. False when the issue isn't as the person saw it any more, and nothing is done then."""
+    issue = api.request("GET", f"issues/{number}")
+    if issue.get("state") != "open" or (issue.get("body") or "") != seen:
+        return False
+    if not {lab["name"] for lab in issue.get("labels", [])} & {"change", "new-term"}:
+        raise SuggestionError("Only suggested changes and proposed new terms can be accepted or declined here.", editable=False)
+    if accept:
+        if body is not None and body != seen:
+            api.request("PATCH", f"issues/{number}", {"body": body})
+        api.request("POST", f"issues/{number}/labels", {"labels": [ACCEPT_LABEL]})
+    else:
+        api.request("POST", f"issues/{number}/comments", {"body": f"**Not taken over.** {reason}"})
+        api.request("PATCH", f"issues/{number}", {"state": "closed", "state_reason": "not_planned"})
+    return True
 
 
 def accept_hint(project: LoadedProject, body: str, title: str) -> str:

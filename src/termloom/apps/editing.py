@@ -431,6 +431,44 @@ class LocalEditor:
                     pass
         return self._feedback
 
+    def _github(self):
+        """GitHub, with a sign-in of this computer (GITHUB_TOKEN, or the GitHub CLI's)."""
+        from ..adapters.github_api import login
+
+        api = login(self.cfg) if self.cfg.github.enabled else None
+        if api is None:
+            raise EditError(400, "There is no sign-in for GitHub on this computer. Run: gh auth login")
+        return api
+
+    def suggestion(self, number: int) -> dict:
+        """A reader's suggestion, as it is on GitHub now."""
+        from ..adapters.github_api import GitHubError
+        from ..services.suggestions import suggestion_issue
+
+        try:
+            return suggestion_issue(self._github(), number)
+        except (GitHubError, OSError) as e:
+            raise EditError(502, f"GitHub didn't give the suggestion: {e}") from e
+
+    def decide(self, data: dict) -> dict:
+        """Accept or decline a reader's suggestion, on GitHub (services/suggestions.py)."""
+        from ..adapters.github_api import GitHubError
+        from ..services.suggestions import SuggestionError, decide
+
+        accept, reason = data["accept"] is True, str(data.get("reason") or "").strip()
+        if not accept and not reason:
+            raise EditError(400, "Say why it isn't taken over.")
+        try:
+            done = decide(self._github(), int(data["number"]), str(data["seen"]), accept, data.get("body"), reason)
+        except SuggestionError as e:
+            raise EditError(400, str(e)) from e
+        except (GitHubError, OSError) as e:
+            raise EditError(502, f"GitHub refused it: {e}") from e
+        if not done:
+            raise EditError(409, "The suggestion changed while you looked at it. It has been loaded again; please look once more.")
+        self._feedback = self._waiting = None  # read again
+        return {"ok": True}
+
     def waiting(self) -> dict:
         """Open suggestions and pull requests, by how long they have waited for a decision (waiting.py), when the
         project is on GitHub and a token can read them. Read once per editing session."""
@@ -592,6 +630,11 @@ def make_handler(editor: LocalEditor, port: int):
                     self.send_json({"files": editor.changes()})
                 elif p == "/edit/api/history":
                     self.send_json({"commits": editor.history(parse_qs(url.query).get("path", [""])[0])})
+                elif p == "/edit/api/suggestion":
+                    number = parse_qs(url.query).get("number", [""])[0]
+                    if not number.isdigit():
+                        raise EditError(400, "Which suggestion?")
+                    self.send_json(editor.suggestion(int(number)))
                 elif p == "/edit/api/feedback":
                     self.send_json(editor.feedback())
                 elif p == "/edit/api/waiting":
@@ -635,6 +678,14 @@ def make_handler(editor: LocalEditor, port: int):
                 try:
                     data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
                     return self.send_json(suggest(editor.cfg, data))
+                except EditError as e:
+                    return self.send_json({"message": str(e)}, e.status)
+                except (ValueError, KeyError, TypeError) as e:
+                    return self.send_json({"message": f"Bad request: {e}"}, 400)
+            if urlparse(self.path).path == "/edit/api/suggestion":
+                try:
+                    data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                    return self.send_json(editor.decide(data))
                 except EditError as e:
                     return self.send_json({"message": str(e)}, e.status)
                 except (ValueError, KeyError, TypeError) as e:

@@ -16,9 +16,9 @@ export function myModules(me, modules) {
 /**
  * The Inbox's items, by section. `pulls`: open pull requests as GitHub.inbox() gives them ({ number, title,
  * url, author, created, updated, draft, reviewers, modules, changesRequested, checks, decided }); `feedback`: open
- * feedback ({ number, title, url, kind, iri, created, updated, comments }); `moduleOfIri(iri)` the module of
+ * feedback ({ number, title, url, kind, iri, article, accepted, created, updated, comments }); `moduleOfIri(iri)` the module of
  * the term or class it is about, `nameOfIri(iri)` its name. Returns { decide, fix, people, waiting }, each
- * item { key, title, url, review (the Review room's number, if any), reason, stamp (what Done remembers),
+ * item { key, title, url, review (the Review room's number, if any), suggestion (its number, for one to accept or decline), reason, stamp (what Done remembers),
  * created, over (it waits longer than the `aim`, in working days) }.
  */
 export function inboxItems({ me, pulls = [], feedback = [], modules = [], moduleOfIri = () => "", nameOfIri = () => "", today, aim = Infinity }) {
@@ -45,9 +45,14 @@ export function inboxItems({ me, pulls = [], feedback = [], modules = [], module
   const KIND = { comment: "A question or comment", change: "A suggested change", "new-term": "A new term asked for", review: "A review" };
   for (const f of feedback) {
     const mod = f.iri ? moduleOfIri(f.iri) : "";
-    const about = f.iri && nameOfIri(f.iri) ? ` about ${nameOfIri(f.iri)}` : "";
-    out.people.push({ key: `fb:${f.number}`, title: f.title.replace(/^\[[^\]]*\]\s*/, ""), url: f.url, stamp: f.updated || f.created, created: f.created, over: days(f) > aim,
-      reason: `${KIND[f.kind] || "Feedback"}${about}${mod && looked.has(mod) ? ` (${title(mod)}, which you look after)` : ""} · ${days(f) === 0 ? "today" : `${days(f)} working day${days(f) === 1 ? "" : "s"} ago`}`,
+    const about = f.article ? ` to the article “${f.article}”` : f.iri && nameOfIri(f.iri) ? ` about ${nameOfIri(f.iri)}` : "";
+    const item = { key: `fb:${f.number}`, title: f.title.replace(/^\[[^\]]*\]\s*/, ""), url: f.url, stamp: f.updated || f.created, created: f.created, over: days(f) > aim,
+      ...(["change", "new-term"].includes(f.kind) ? { suggestion: f.number } : {}) };
+    if (f.accepted) { // its pull request waits for a review now
+      out.waiting.push({ ...item, reason: "An accepted suggestion: its proposal is made, then reviewed" });
+      continue;
+    }
+    out.people.push({ ...item, reason: `${KIND[f.kind] || "Feedback"}${about}${mod && looked.has(mod) ? ` (${title(mod)}, which you look after)` : ""} · ${days(f) === 0 ? "today" : `${days(f)} working day${days(f) === 1 ? "" : "s"} ago`}`,
       yours: !!(mod && looked.has(mod)) });
   }
   // Longest waiting first; feedback on what you look after before the rest.

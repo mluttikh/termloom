@@ -172,9 +172,9 @@ With *Improve this article*, at the top of an article's page, a reader clicks a 
 text, sees how it will read, and sends it. With the [feedback bot](../admins/feedback-bot.md) they need no account; without it they need a
 GitHub account, but no rights in your repository.
 
-**What you do:** the change arrives as an issue with the old and the new text. Is it good? Add the label **`accepted`**, and termloom makes
-the pull request, as for [any suggestion](suggestions.md). You can correct the new text in the issue first; leave the lines with
-` ``` ` around it. When the old text isn't in the article any more, or is in it twice, the issue says so: make the change in the editor then.
+**What you do:** open the change from the Inbox in the editor. It shows the old and the new text beside each other, and you
+[accept, change or decline it](suggestions.md). The change is also an issue on GitHub, where you can add the label **`accepted`**. If you
+correct the new text there, leave the lines with ` ``` ` around it. When the old text isn't in the article any more, or is in it twice, the issue says so: make the change in the editor then.
 
 Two other ways are there for readers:
 

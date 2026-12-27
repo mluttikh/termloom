@@ -8,6 +8,7 @@ import { Ontology } from "./ontology.js";
 import { relationshipFacts } from "./page.js";
 import { parse } from "./turtle.js";
 import { makeEdits } from "./scriptedits.js";
+import { replacePart } from "./suggestion.js";
 import { columnHelp as helpFor, exportSheet, planImport, sentence } from "./sheet.js";
 
 let V = null;
@@ -31,6 +32,8 @@ const answer = (make) => (input) => {
 };
 /** What an accepted suggestion does, or { problem, editable }. */
 export const suggestionPlan = answer((s) => planSuggestion(V, s));
+/** An article with one part of its text replaced: { text }, or { problem, editable }. */
+export const articlePart = answer(({ text, before, after }) => ({ text: replacePart(text, before, after) }));
 /** The term someone means, or { problem, editable }. */
 export const termMeant = answer((text) => ({ iri: findTerm(V, text) }));
 

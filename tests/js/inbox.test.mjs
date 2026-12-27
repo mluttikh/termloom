@@ -93,3 +93,12 @@ test("what waits is shown once: in the Inbox, or below it", () => {
   const all = [{ kind: "pull request", number: 1 }, { kind: "pull request", number: 2 }, { kind: "suggestion", number: 3 }, { kind: "suggestion", number: 1 }];
   assert.deepEqual(notInInbox(all, sections).map((w) => [w.kind, w.number]), [["pull request", 2], ["suggestion", 1]]);
 });
+
+test("a suggestion opens its own page; an accepted one waits on others and isn't counted", () => {
+  const change = { number: 12, title: "[Change] Article: Bins", kind: "change", iri: "x:pallet", article: "Bins", created: "2026-12-17T09:00:00Z" };
+  const s = inboxItems({ ...args, pulls: [], feedback: [...feedback, change, { ...change, number: 13, accepted: true }] });
+  assert.deepEqual(s.people.map((x) => [x.key, x.suggestion]), [["fb:10", undefined], ["fb:12", 12], ["fb:11", 11]]);
+  assert.match(s.people[1].reason, /^A suggested change to the article “Bins” \(Shipping/);
+  assert.deepEqual(s.waiting.map((x) => x.key), ["fb:13"]);
+  assert.equal(asksCount(s, {}, "2026-12-18"), 3);
+});

@@ -8,6 +8,7 @@ import { entity, historyHtml, pageHtml, sourceHtml, statusBadge } from "./page.j
 import { kindLine, whyLink } from "./parts.js";
 import { essentials } from "./prefs.js";
 import { changesNow, officially, versionState } from "./saving.js";
+import { isSuggestion } from "./backends.js";
 import { B, changed, editor, feedback, moduleOf, moduleTitle, O, S, V } from "./state.js";
 import { $, day, h, plainError, sameJson, wireCopy } from "./ui.js";
 
@@ -322,9 +323,9 @@ function feedbackList(list) {
   return [
     h("ul", {}, list.map((f) => h("li", {},
       h("span", { class: "ed-tag" }, FEEDBACK_KINDS[f.kind] || "Feedback"), f.ai ? [" ", h("span", { class: "ed-tag ai", title: "Drafted by AI; not checked by a person yet" }, "AI")] : null, " ",
-      h("a", { href: f.url, target: "_blank", rel: "noopener" }, f.title.replace(/^\[[^\]]*\]\s*/, "")),
+      h("a", isSuggestion(f.kind) ? { href: `#suggestion=${f.number}` } : { href: f.url, target: "_blank", rel: "noopener" }, f.title.replace(/^\[[^\]]*\]\s*/, "")),
       h("span", { class: "muted small" }, ` · ${day(f.created)}${f.comments ? ` · ${f.comments} ${f.comments === 1 ? "reply" : "replies"}` : ""}`)))),
-    h("p", { class: "small muted" }, "Change the form to act on it, then answer on GitHub. Submitted changes that mention “Closes #n” close it when they are accepted.")];
+    h("p", { class: "small muted" }, "Open a suggestion to accept or decline it. For anything else, change the form and answer on GitHub. Submitted changes that mention “Closes #n” close it when they are accepted.")];
 }
 
 /** What changed on the form of a class, property or individual, in words: fields.js, and the parts that aren't one property. */

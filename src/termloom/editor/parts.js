@@ -64,6 +64,7 @@ export const HELP = {
   Individuals: "guides/engineers/ontology/#add-individuals",
   "Checks on data (SHACL)": "guides/engineers/shacl/",
   Workspace: "guides/editor/workspace/",
+  "A suggestion": "guides/stewards/suggestions/",
   "Rules for terms": "guides/stewards/rules-for-terms/",
   "On your computer": "guides/editor/save-and-submit/#on-your-computer", // the top bar's "How to publish"
 };

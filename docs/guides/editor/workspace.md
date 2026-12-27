@@ -24,7 +24,8 @@ With the keyboard, **J** and **K** go through the items, and Enter opens one.
 
 An item that waits longer than the aim says so, and *Also waiting for a decision* lists what waits elsewhere
 ([Waiting too long](../stewards/approval.md#waiting-too-long)). A proposal opens in the
-[Review room](../stewards/review-room.md).
+[Review room](../stewards/review-room.md). A suggested change or a new term opens a page where you
+[accept, change or decline it](../stewards/suggestions.md). A question or a comment opens on GitHub.
 
 The number on *Workspace* counts what people asked, and not what the checks found. On your own computer the
 Inbox has the feedback from the website, and no proposals.
