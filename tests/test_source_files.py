@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -232,3 +233,20 @@ def test_the_editor_saves_a_source(config):
             editor.write(other, text, None)
     editor.commit([{"path": path, "text": None, "sha": blob_sha(text.encode())}])
     assert read_sources(config.root) == []
+
+
+def test_the_website_has_the_list_for_zotero_and_latex(sourced, tmp_path):
+    out = tmp_path / "site"
+    build(sourced, out)
+    csl = json.loads(read(out, "sources.csl.json"))
+    assert [(x["id"], x["type"]) for x in csl] == [("en-1", "standard"), ("en-2", "standard"), ("pol-14", "document")]
+    assert csl[2] == {"id": "pol-14", "type": "document", "title": "On time", "genre": "policy", "custom": {"kind": "document", "access": "internal", "owner": "Customer service"}}
+    assert json.loads(read(out, "sources/en-1.csl.json")) == [csl[0]]
+    bib = read(out, "sources.bib")
+    assert bib.count("\n@") == 2 and read(out, "sources/en-1.bib") in bib and not (out / "sources/deal.bib").exists()
+    for text in (bib, json.dumps(csl)):
+        assert "deal" not in text and "Fast Freight" not in text and SECRETS[0] not in text
+    assert 'href="sources.csl.json" download' in read(out, "sources.html") and 'href="en-1.bib" download' in read(out, "sources/en-1.html")
+    shutil.rmtree(sourced / "sources")
+    build(sourced, out)
+    assert not (out / "sources.bib").exists() and not (out / "sources.csl.json").exists()

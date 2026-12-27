@@ -259,6 +259,20 @@ termloom warns you ([`source-access`](../../reference/validation-rules.md#source
 
 A change to a source is a [minor change](approval.md).
 
+## Use the list somewhere else { #lists }
+
+Are you writing a report or a paper that rests on the same sources? The page *Sources* of the website has them as a file, and the page of a source has only that one:
+
+| File | For |
+|---|---|
+| `sources.csl.json` (CSL JSON) | Zotero, Pandoc and Quarto. From Zotero, also Word and Google Docs. In Zotero: *File*, *Import*. |
+| `sources.bib` (BibTeX) | LaTeX, and other tools that only read BibTeX |
+
+Take CSL JSON if you can choose. BibTeX has no kind for a standard, a contract or a ticket, so there they are `@misc`, with what they are in words.
+
+Both have every source with a file of its own. Of an internal source they have only what the website shows, and restricted sources are left out. They are copies: change
+a source here, and not in the file, as the next build of the website makes the files again.
+
 ## For other tools
 
 The downloads have every source as a `dcterms:BibliographicResource` with its title, publisher, number and date. A term's

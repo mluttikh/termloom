@@ -22,5 +22,5 @@
 {{ uses(s, root, cfg) }}
 </section>
 <p class="muted small">Name it in an article as <code>[@{{ s.key }}, page 2]</code>, with the page, clause or minute that you mean. The same as data:
-<a href="{{ s.key }}.ttl">Turtle</a>, <a href="{{ s.key }}.jsonld">JSON-LD</a>, <a href="{{ s.key }}.json">JSON</a>.{% if repo.edit %} <a href="{{ repo.edit }}">Edit it on GitHub</a>{% endif %}</p>
+<a href="{{ s.key }}.ttl">Turtle</a>, <a href="{{ s.key }}.jsonld">JSON-LD</a>, <a href="{{ s.key }}.json">JSON</a>. For your own list of sources: <a href="{{ s.key }}.csl.json" download>CSL JSON</a> (Zotero), <a href="{{ s.key }}.bib" download>BibTeX</a> (LaTeX).{% if repo.edit %} <a href="{{ repo.edit }}">Edit it on GitHub</a>{% endif %}</p>
 {% endblock %}
