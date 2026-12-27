@@ -14,7 +14,7 @@ import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
 import { NS, compareStrings } from "./turtle.js";
 import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
-import { citationText, shortName, sourceAt, sourceUrl, sourceWords } from "./sourcefiles.js";
+import { citationText, replacementFor, shortName, sourceAt, sourceUrl, sourceWords } from "./sourcefiles.js";
 import { followed } from "./el.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
 import { TITLES } from "./fields.js";
@@ -229,7 +229,8 @@ function sourceLink(V, url) {
   if (!at) return {};
   const { key, place, record } = at;
   const hidden = record && record.data.access === "restricted"; // nor where in it
-  return { title: record ? shortName(record) : key, line: record ? citationText(record, V.s.defaultLanguage) : "", place: hidden ? "" : place, read: record ? sourceUrl(record) : "",
+  const next = record && replacementFor(V.s, record);
+  return { title: record ? shortName(record) : key, ...(next ? { newer: shortName(next) } : {}), line: record ? citationText(record, V.s.defaultLanguage) : "", place: hidden ? "" : place, read: record ? sourceUrl(record) : "",
     words: sourceWords(V.s, url) || url };
 }
 function sourcesOfNode(V, g, s, property) {
@@ -238,7 +239,7 @@ function sourcesOfNode(V, g, s, property) {
     .sort((a, b) => compareStrings(a.url || a.text, b.url || b.text));
 }
 /** A source in words: one of the project's own by its line and the place in it, else its address or text. */
-const sourceText = (x) => (x.words ? [x.line || x.title, x.place].filter(Boolean).join(", ") : x.url || x.text);
+const sourceText = (x) => (x.words ? [x.line || x.title, x.place, x.newer && `replaced by ${x.newer}`].filter(Boolean).join(", ") : x.url || x.text);
 
 /** The sources a page in `lang` shows: links, and texts in no language or in `lang` (or else in `main`). */
 export function sourcesIn(sources, lang, main) {
@@ -732,7 +733,7 @@ export function pageHtml(d, ctx) {
   // One of the project's own sources: its page, where the page has one (the website), else where it can be read.
   const ownSource = (x) => {
     const to = ctx.href(x.url.split("#")[0]) || x.read, t = x.line ? ` title="${esc(x.line)}"` : "";
-    return (to ? `<a href="${esc(to)}"${t}>${esc(x.title)}</a>` : `<span${t}>${esc(x.title)}</span>`) + (x.place ? `, ${esc(x.place)}` : "");
+    return (to ? `<a href="${esc(to)}"${t}>${esc(x.title)}</a>` : `<span${t}>${esc(x.title)}</span>`) + (x.place ? `, ${esc(x.place)}` : "") + (x.newer ? ` <span class="muted">(replaced by ${esc(x.newer)})</span>` : "");
   };
   for (const [words, all] of [[["Quoted from", "Quoted from"], d.quotedFrom || []], [["Source", "Sources"], d.sources]]) {
     const sources = sourcesIn(all, lang, V.s.defaultLanguage);

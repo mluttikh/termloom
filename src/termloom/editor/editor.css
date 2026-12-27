@@ -509,6 +509,9 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-lookup label > span:first-child { font-weight: 600; }
 .ed-lookup-said { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .ed-lookup-said ul { margin: 4px 0 0; padding-left: 1.2em; }
+.ed-replaced h2 small { font-weight: 400; }
+.ed-replaced blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+.ed-replaced-actions { position: static; background: none; padding-bottom: 0; }
 .ed-source-line { margin: 0; overflow-wrap: anywhere; }
 .ed-usage-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ed-usage-count.long { color: var(--warn); }

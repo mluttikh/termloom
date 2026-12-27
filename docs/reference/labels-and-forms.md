@@ -61,7 +61,8 @@ File: `suggest-change.yml`. Propose a better name, definition, synonym, usage ru
 | Current definition |  | Filled in automatically; no need to change this. |
 | What should change? | yes | Choices: Definition, Name, Other names, Broader term (place in the hierarchy), Related terms, Usage rule, Translation, Other, Several changes (listed), Text of an article, An article still holds. |
 | Your suggestion | yes | The new text, or what should be different. For a usage rule: Use [this term], not [other term], for [purpose], because [reason]. |
-| Why? |  | Context, examples or sources that support the change. |
+| Why? |  | What is wrong now, or an example. |
+| How do you know this? |  | A document, a web page, or a person or team we can ask. You may leave it empty. |
 | Page |  | Filled in automatically; no need to change this. |
 | Version |  | Filled in automatically; no need to change this. |
 

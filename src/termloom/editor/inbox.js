@@ -80,6 +80,6 @@ export function notInInbox(items, sections) {
   return items.filter((w) => !there.has(`${w.kind === "pull request" ? "pr" : "fb"}:${w.number}`));
 }
 
-/** The top bar's count: the asks of people (decide, fix, people) still open. */
+/** The top bar's count: the asks (decide, fix, people, and sources: sourcereplaced.js) still open. */
 export const asksCount = (sections, kept, now) =>
-  ["decide", "fix", "people"].reduce((n, s) => n + stillOpen(sections[s], kept, now).length, 0);
+  ["decide", "fix", "people", "sources"].reduce((n, s) => n + stillOpen(sections[s] || [], kept, now).length, 0);

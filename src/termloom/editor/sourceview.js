@@ -4,12 +4,13 @@
 
 import { articleHash, X } from "./articleparts.js";
 import { ConflictError } from "./backends.js";
+import { load } from "./loading.js";
 import { go, hashOfSource, mayChange, pageHash, renderTree } from "./nav.js";
 import { closeButton, dialog, helpLink, plural, renderMessage } from "./parts.js";
 import { nothingToSave, refreshChanges, saveButtons, saveThen } from "./saving.js";
 import { sourceProblems } from "./sourcechecks.js";
 import { FITS, GUESSED, KEY, newKey, PEOPLE, readSource, shownSource, UNNAMED, writeSource } from "./sourceedit.js";
-import { citation, KINDS, one, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceUrl } from "./sourcefiles.js";
+import { citation, KINDS, one, replacementFor, shortName, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceUrl } from "./sourcefiles.js";
 import { fill, lookUp, recognise } from "./sourcelookup.js";
 import { sourcesOf } from "./sources.js";
 import { B, canWrite, O, S, setState, V } from "./state.js";
@@ -78,7 +79,7 @@ export function renderSources() {
   const row = (s) => {
     const record = sourceByKey(S, s.key);
     return h("li", { class: "ed-source" }, record ? h("a", { href: hashOfSource(s.key) }, s.line.title) : h("strong", {}, s.title),
-      h("small", { class: "muted" }, ` ${[record && sourceGenre(record), count(s)].filter(Boolean).join(" · ")}`),
+      h("small", { class: "muted" }, ` ${[record && sourceGenre(record), record && replacementFor(S, record) && `replaced by ${shortName(replacementFor(S, record))}`, count(s)].filter(Boolean).join(" · ")}`),
       record ? null : [s.url && s.title !== s.url ? h("small", { class: "ed-source-url muted" }, s.url) : null,
         canWrite ? h("button", { class: "ed-btn link", type: "button", "aria-label": `Give ${s.title} a file`, onclick: () => go(`newsource=${encodeURIComponent(s.url || s.title)}`) }, "Give it a file") : null]);
   };
@@ -222,7 +223,8 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
     }
     const genres = k === "genre" ? h("datalist", { id: "ed-source-genres" }, KINDS[data.type]?.genres.map((g) => h("option", { value: g }))) : k === "replaced_by" ? h("datalist", { id: "ed-source-keys" }, (S.sourceFiles || []).filter((x) => x.key !== source.key).map((x) => h("option", { value: x.key }, one(x.data.title)))) : null;
     return h("div", { class: "ed-field", dataset: { field: k } }, field(label, hint, h("input", { class: "ed-input", name: k, disabled: readOnly, spellcheck: "false", list: genres ? genres.id : null, value: one(v),
-      oninput: (e) => set(k, e.target.value.trim()) })), genres);
+      oninput: (e) => set(k, e.target.value.trim()) })), genres,
+      k === "replaced_by" && !readOnly && !v ? h("button", { class: "ed-btn link small", type: "button", onclick: () => quickSource("", (key) => put({ ...data, replaced_by: key }), Object.fromEntries(["type", "genre", "title", "publisher", "in", "language"].filter((x) => x in data).map((x) => [x, data[x]]))) }, "+ New source for the newer one") : null);
   };
   // The fields that fit the kind, and those with something in them; the others wait behind a button.
   const boxes = h("div", {}), open = new Set();
@@ -267,6 +269,8 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
       setSource(path, now);
       state.dirty = false;
       await refreshChanges();
+      const left = !isNew && one(data.replaced_by) !== one(source.data.replaced_by) && (await load("replaced")).leftOn(source.key);
+      if (left) { toast(`Saved. ${plural(left, "thing")} still ${left === 1 ? "rests" : "rest"} on it: do they hold?`.replace("1 thing still rests on it: do they hold?", "One thing still rests on it: does it hold?")); return go(`replaced=${encodeURIComponent(source.key)}`); }
       toast(isNew ? `Added the source "${one(data.title)}". Name it as @${form.key}.` : `Saved "${one(data.title)}".`);
       go(hashOfSource(form.key).slice(1));
     } catch (e) {
@@ -295,7 +299,7 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
       h("h3", {}, "What others see"), preview),
     h("section", { class: "ed-section" }, h("h2", {}, "About it"),
       field("What it is, or why it matters", "Only when the title doesn't say enough. Not required.", h("textarea", { class: "ed-input", rows: 3, name: "body", disabled: readOnly, oninput: (e) => { form.body = e.target.value.trim(); changed(); } }, form.body))),
-    isNew ? null : h("section", { class: "ed-section" }, h("h2", {}, "What rests on it"), list || h("p", { class: "muted" }, "No term or article names it yet.")),
+    isNew ? null : h("section", { class: "ed-section" }, h("h2", {}, "What rests on it"), list && replacementFor(S, sourceByKey(S, source.key)) ? h("p", {}, h("a", { href: `#replaced=${encodeURIComponent(source.key)}` }, "Look whether it still holds"), " now that there is a newer source.") : null, list || h("p", { class: "muted" }, "No term or article names it yet.")),
     problems,
     readOnly ? h("p", { class: "muted" }, B ? "You can't change this source here." : "Sign in to change it.")
       : h("div", { class: "ed-actions" }, saveButtons(saveBtn, save),
@@ -328,13 +332,14 @@ function askDelete(source, sha, uses) {
   dialog(h("h2", {}, `Delete the source “${title}”?`), h("p", {}, "No term or article names it."), h("div", { class: "ed-actions" }, del, closeButton()));
 }
 
-/** Make a source while a term is open, with only what is required; its page has the rest. onAdded: (key) => … */
-export function quickSource(from, onAdded) {
+/** Make a source while a term is open, with only what is required; its page has the rest. onAdded: (key) => …; older: what a
+ * newer edition has from the one that it replaces, and then its number and date are asked too. */
+export function quickSource(from, onAdded, older = null) {
   if (!mayChange()) return;
-  const data = { title: "", url: "", ...startOf(from) };
-  let chosen = false; // whether somebody chose the kind
+  const data = { title: "", url: "", ...startOf(from), ...older };
+  let chosen = !!older; // whether somebody chose the kind
   const input = (k, label, hint) => h("label", { class: "ed-field" }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null,
-    h("input", { class: "ed-input", name: k, value: data[k], oninput: (e) => { data[k] = e.target.value.trim(); } }));
+    h("input", { class: "ed-input", name: k, value: data[k] || "", oninput: (e) => { data[k] = e.target.value.trim(); } }));
   const more = h("p", { class: "ed-hint" });
   const wrong = h("p", { class: "ed-field-msg error", role: "alert", hidden: true });
   const add = h("button", { class: "ed-btn primary", type: "submit" }, "Add source");
@@ -357,18 +362,19 @@ export function quickSource(from, onAdded) {
   // What the panel has no box for is said on a line; it is in the file, and on the source's page.
   const put = (next) => {
     for (const k of SOURCE_FIELDS) if (one(next[k])) data[k] = next[k]; else delete data[k];
-    for (const k of ["type", "title", "url"]) dlg.querySelector(`[name=${k}]`).value = one(data[k]);
-    const rest = Object.keys(data).filter((k) => FIELDS[k] && k !== "url" && one(data[k]));
+    const boxes = ["type", "title", "url", ...(older ? ["number", "version", "date"] : [])];
+    for (const k of boxes) dlg.querySelector(`[name=${k}]`).value = one(data[k]);
+    const rest = Object.keys(data).filter((k) => FIELDS[k] && !boxes.includes(k) && one(data[k]));
     more.textContent = rest.map((k) => `${FIELDS[k][0]}: ${lines(data[k]).split("\n").join("; ")}`).join(" · ");
   };
   const dlg = dialog(h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, h("h2", {}, "New source"),
     h("p", { class: "muted" }, "Only what is needed now. You can add more later, under Sources."),
     lookUpBox({ get: () => data, put, free: () => (chosen ? [] : ["type"]) }),
     h("label", { class: "ed-field" }, h("span", {}, "Kind"), h("select", { class: "ed-input", name: "type", onchange: (e) => { chosen = true; data.type = e.target.value; } }, Object.entries(KINDS).map(([k, x]) => h("option", { value: k, selected: k === data.type }, x.name)))),
-    input("title", "Title", ""), input("url", "Web address", "If it has one."), more, wrong,
+    input("title", "Title", ""), older ? ["number", "version", "date"].map((k) => input(k, ...FIELDS[k])) : null, input("url", "Web address", "If it has one."), more, wrong,
     h("div", { class: "ed-actions" }, add, closeButton())));
   put({ ...data });
-  dlg.querySelector(`[name=${data.title ? "type" : "title"}]`).focus();
+  dlg.querySelector(`[name=${older ? "number" : data.title ? "type" : "title"}]`).focus();
 }
 
 /** A proposal's sources, in words (reviewroomview.js): [{path, before, after: text or null}]. */

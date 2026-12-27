@@ -35,7 +35,7 @@ import { mdfootnote } from "./mdfootnote.js";
 import { mentionsIn } from "./mentions.js";
 import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
-import { citation, citationText, readRefs, sourceBase, sourceByKey, sourceUrl } from "./sourcefiles.js";
+import { citation, citationText, readRefs, replacementFor, shortName, sourceBase, sourceByKey, sourceUrl } from "./sourcefiles.js";
 import { injection } from "./usage.js";
 
 const ERROR = "error", WARNING = "warning", INFO = "info";
@@ -782,8 +782,11 @@ function resolveArticle(V, O, index, a) {
     const was = (index.former || {})[`data:${low}`];
     if (was) say(WARNING, "article-old-name", `It uses ${name}, ${was.table ? "a table" : `a column of ${was.where}`} that the data had ${was.until ? `until ${was.until}` : "before the latest change"}. Look up what it is called now, and correct the query or the text.`);
   }
-  for (const key of new Set(a.footnotes.flatMap((n) => n.refs.map((x) => x.key)))) {
-    if (!sourceByKey(V.s, key)) say(WARNING, "source-unknown", `It names the source @${key}, and there is no sources/${key}.md.`);
+  const sources = new Set(a.footnotes.flatMap((n) => n.refs.map((x) => x.key)));
+  for (const key of sources) {
+    const record = sourceByKey(V.s, key), next = record && replacementFor(V.s, record, a.path);
+    if (next && !sources.has(next.key)) say(WARNING, "source-replaced", `It rests on ${shortName(record)}, and ${shortName(next)} came in its place. Does it still hold?`);
+    if (!record) say(WARNING, "source-unknown", `It names the source @${key}, and there is no sources/${key}.md.`);
   }
   if (ask.size) a.ask = [...ask].sort(); else delete a.ask;
   a.links = [...linked].sort();

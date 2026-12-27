@@ -391,6 +391,7 @@ function drawPage() {
   if (params.review !== undefined) return show("review", (x) => (params.review ? x.renderReviewRoom(Number(params.review)) : x.renderProposals()));
   if (params.suggestion) return show("suggestion", (x) => x.renderSuggestion(Number(params.suggestion)));
   if (params.sources !== undefined) return show("source", (x) => x.renderSources());
+  if (params.replaced) return show("replaced", (x) => x.renderReplaced(params.replaced));
   if (params.source) return show("source", (x) => x.openSource(params.source));
   if (params.newsource !== undefined) {
     if (!canWrite) return renderMessage("New source", B ? "You can't change this vocabulary." : "Sign in to add a source.");

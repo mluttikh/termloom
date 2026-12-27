@@ -12,7 +12,7 @@ import { LIMITS, length, injection } from "./usage.js";
 import { writingProblems } from "./writing.js";
 import { ALLOWED } from "./aiready.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
-import { sourceAt, sourceIri, sourceWords } from "./sourcefiles.js";
+import { nameForSource, replacementFor, shortName, sourceAt, sourceIri, sourceWords } from "./sourcefiles.js";
 import { termRules } from "./termrules.js";
 import { GROUP, ORDERED_GROUP, MEMBER, MEMBER_LIST, describeGroup, applyGroup, setMember, replaceMember } from "./groups.js";
 
@@ -966,6 +966,8 @@ export class Vocabulary {
     for (const field of Object.keys(SOURCE_LISTS)) for (const src of form[field] || []) { // a link is one when typed as a web address; this one won't be
       const at = src.iri && sourceAt(this.s, sourceIri(this.s, src.value));
       if (at && !at.record) warn(field, `There is no source "${at.key}": the project has no file sources/${at.key}.md.`, "source-unknown");
+      const next = at?.record && replacementFor(this.s, at.record, nameForSource(this.s, form.iri || ""));
+      if (next && !Object.keys(SOURCE_LISTS).some((k) => (form[k] || []).some((x) => sourceAt(this.s, sourceIri(this.s, x.value))?.key === next.key))) warn(field, `${shortName(next)} came in the place of ${shortName(at.record)}. Does this term still hold?`, "source-replaced");
       if (!src.iri && /^https?:\/\//i.test(src.value.trim()) && !isWebAddress(src.value)) warn(field, `"${src.value.trim()}" will be saved as text, not as a link: a web address has no spaces.`);
     }
     return problems;

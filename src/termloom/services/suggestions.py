@@ -85,6 +85,9 @@ class Plan:
     details: list[str]  # markdown lines for the pull request
 
 
+KNOWN = "How do you know this?"
+
+
 def _clean(text: str) -> str:
     """Undo the feedback bot's protection against mentions, and drop wrapping quotes."""
     s = (text or "").replace("@\u200b", "@").strip()
@@ -149,7 +152,7 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
         s.kind = "change"
         if about := article_meant(project.config, sections.get("Term", "")):
             s.article, s.label = about
-            s.what, s.why = "article", sections.get("Why?", "")
+            s.what, s.why = "article", _reason(sections)
             if _field_key(sections.get("What should change?", "")) == "checked":
                 return _still_holds(s, sections.get("Your suggestion", ""), issue)
             before, after = unfenced(sections.get("Current definition", "")), unfenced(sections.get("Your suggestion", ""))
@@ -165,13 +168,19 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
         s.what = _field_key(sections.get("What should change?", ""))
         s.text = sections.get("Your suggestion", "")
         s.current = sections.get("Current definition", "")
-        s.why = sections.get("Why?", "")
+        s.why = _reason(sections)
         if not _clean(s.text):
             raise SuggestionError("The suggestion itself (*Your suggestion*) is empty.")
     else:
         raise SuggestionError("Only suggested changes and proposed new terms can be turned into a pull request.",
                               editable=False)
     return s
+
+
+def _reason(sections: dict[str, str]) -> str:
+    """Why, and how the sender knows it: the feedback bot has both in one answer already."""
+    known = sections.get(KNOWN, "")
+    return "\n\n".join(x for x in (sections.get("Why?", ""), f"{KNOWN} {known}" if _clean(known) else "") if x)
 
 
 def _still_holds(s: Suggestion, text: str, issue: dict) -> Suggestion:

@@ -45,7 +45,12 @@ body:
     id: why
     attributes:
       label: Why?
-      description: Context, examples or sources that support the change.
+      description: What is wrong now, or an example.
+  - type: textarea
+    id: known
+    attributes:
+      label: How do you know this?
+      description: A document, a web page, or a person or team we can ask. You may leave it empty.
   - type: input
     id: page
     attributes:

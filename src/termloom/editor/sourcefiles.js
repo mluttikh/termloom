@@ -39,7 +39,7 @@ export const KINDS = {
 };
 /** The fields of a source, each a text or a list of texts. */
 export const SOURCE_FIELDS = ["type", "genre", "title", "number", "version", "language", "authors", "editors", "publisher", "date", "url", "doi", "isbn", "issn",
-  "in", "volume", "issue", "pages", "place", "archived", "accessed", "access", "owner", "replaced_by"];
+  "in", "volume", "issue", "pages", "place", "archived", "accessed", "access", "owner", "replaced_by", "kept_for"];
 
 const list = (v) => [].concat(v ?? []).map((x) => String(x).trim()).filter(Boolean);
 export const one = (v) => list(v).join(", ");
@@ -113,6 +113,19 @@ export function sourceByKey(settings, key) {
   const files = settings.sourceFiles || [];
   if (!records.has(files)) records.set(files, new Map(files.map((r) => [r.key, r])));
   return records.get(files).get(key) || null;
+}
+/** What names a source, as kept_for in the source's file has it: the address of a term, class or module without the vocabulary's
+ * own, and an article's file. */
+export const nameForSource = (settings, iri) => (iri.startsWith(settings.baseIri) ? iri.slice(settings.baseIri.length) : iri);
+export const articleFileName = (index, id) => index.articles.find((a) => a.id === id)?.path || id;
+/** The source that came in the place of this one (of several in a row the last), or null. name: null too when what has that name
+ * goes by the old one on purpose. */
+export function replacementFor(settings, record, name = "") {
+  if (name && list(record.data.kept_for).includes(name)) return null;
+  const seen = new Set();
+  let r = record;
+  for (let next = r; next && !seen.has(next.key); next = sourceByKey(settings, one(r.data.replaced_by))) { seen.add(next.key); r = next; }
+  return r === record || one(r.data.replaced_by) === record.key ? null : r;
 }
 /** Whether a project file is a source (source_files.py). */
 export const isSourcePath = (path) => /^sources\/(?!readme\.md$)[A-Za-z0-9][A-Za-z0-9_-]*\.md$/i.test(path);

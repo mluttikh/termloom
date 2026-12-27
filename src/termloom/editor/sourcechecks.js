@@ -43,6 +43,7 @@ export function sourceProblems({ files, publicRepository = null, others = [] }) 
   }
   for (const f of files) {
     const next = f.error ? "" : one(f.data.replaced_by);
+    if (next === f.key) out.push({ severity: "warning", rule: "source-file", message: `Source "${f.key}": replaced_by names the source itself.`, file: f.path });
     if (next && !files.some((x) => x.key === next) && !others.includes(next)) out.push({ severity: "warning", rule: "source-unknown", message: `Source "${f.key}": replaced_by names ${next}, and there is no sources/${next}.md.`, file: f.path });
   }
   return out;

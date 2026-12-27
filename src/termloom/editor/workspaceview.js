@@ -7,6 +7,7 @@ import { queues } from "./facets.js";
 import { drawSavedViews } from "./facetsview.js";
 import { isSuggestion } from "./backends.js";
 import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
+import { load } from "./loading.js";
 import { facetHash, pageHash, renderTree, newModule } from "./nav.js";
 import { cantCheck, helpLink, whyLink } from "./parts.js";
 import { recentlyOpened, recentName, viewSwitch } from "./prefs.js";
@@ -65,9 +66,10 @@ async function inboxSections() {
   }
   const pulls = B.inbox ? await inboxRead.promise : [];
   const item = (iri) => V.terms.get(iri) || O.items.get(iri);
-  return inboxItems({ me: B.login || "", pulls: pulls || [], feedback: feedbackAll || [], modules: S.modules,
+  const sources = (S.sourceFiles || []).some((r) => r.data.replaced_by) ? await load("replaced").then((x) => x.toLookAt(B.login || ""), () => []) : [];
+  return { sources, ...inboxItems({ me: B.login || "", pulls: pulls || [], feedback: feedbackAll || [], modules: S.modules,
     moduleOfIri: (iri) => item(iri)?.module || "", nameOfIri: (iri) => (V.terms.has(iri) ? V.label(iri) : O.items.has(iri) ? O.name(iri) : ""),
-    today: new Date().toISOString().slice(0, 10), aim: waitingAim() });
+    today: new Date().toISOString().slice(0, 10), aim: waitingAim() }) };
 }
 
 /** What needs this person changed (a review was given): read it again. */
@@ -103,6 +105,7 @@ const INBOX_SECTIONS = [
   ["decide", "Needs your decision", "Nothing waits for your decision."],
   ["fix", "Needs your fix", "None of your proposals needs a fix."],
   ["people", "New from people", "No open questions or suggestions from readers."],
+  ["sources", "Sources that were replaced", "Nothing rests on a source that was replaced."],
   ["waiting", "Waiting on others", "None of your proposals waits for a review."],
 ];
 const INBOX_FOLD_KEY = "termloom.editor.inbox.folded";
@@ -166,10 +169,11 @@ export async function drawInbox(box, at) {
   const row = (x, id) => h("li", { class: "ed-inbox-item" },
     h("div", {}, x.review && B.proposal
       ? h("a", { class: "ed-inbox-open", href: `#review=${x.review}` }, x.title)
+      : x.hash ? h("a", { class: "ed-inbox-open", href: x.hash }, x.title)
       : x.suggestion ? h("a", { class: "ed-inbox-open", href: `#suggestion=${x.suggestion}` }, x.title)
       : h("a", { class: "ed-inbox-open", href: x.url, target: "_blank", rel: "noopener" }, x.title),
     h("small", { class: `muted ed-inbox-why${x.over && id !== "waiting" ? " over" : ""}` }, x.reason, x.over && id !== "waiting" ? ", longer than the aim" : "")), verbs(x));
-  const parts = INBOX_SECTIONS.filter(([id]) => github || id === "people").map(([id, title, none]) => {
+  const parts = INBOX_SECTIONS.filter(([id]) => (id === "sources" ? sections.sources.length : github || id === "people")).map(([id, title, none]) => {
     const all = sections[id];
     const open = stillOpen(all, kept, now);
     const hidden = all.length - open.length;
