@@ -114,6 +114,9 @@ clause, a minute. Typing the same as in an article, `@en-13698-1, clause 3.1`, w
 
 *Links* takes only web addresses.
 
+The forms of classes, properties and individuals have sources too: click **+ Add source** below the definition. Does a class model a term that already
+says where the definition comes from? Then you don't need to say it again.
+
 ## Kinds
 
 Choose the kind that fits best. For a more exact word, add `genre`, such as `genre: handbook`: any word is fine. Without it, termloom uses the

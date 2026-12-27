@@ -14,6 +14,8 @@ when they do.
   others, with *+ New source* and a filter.
 - **Name a source in the same way on a term and in an article.** Choose it or make a new one, and then say where in it, in a box of its own. You don't need to
   type `@en-13698-1, clause 3.1` any more, but you still can. Paste a web address, a DOI or an ISBN, and termloom finds the source that already has it.
+- **Classes, properties and individuals have sources too**, with the same boxes. Before, their form only listed a source under *Other facts*, and you had to
+  change it in the file.
 
 ### Fixed
 

@@ -28,6 +28,7 @@ import { breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, render
 import { remember, slowWay } from "./prefs.js";
 import { changesNow, nothingToSave, refreshChanges, removedOf, saveButtons, savedAt, savedNote, saveFirst, saveStatus,
   saveThen } from "./saving.js";
+import { sourceList } from "./sourcelist.js";
 import { B, canWrite, changed, editor, langName, moduleOf, moduleTitle, O, S, setState, SHP, snapshotFiles, V, views,
   what } from "./state.js";
 import { NS } from "./turtle.js";
@@ -221,6 +222,10 @@ export function renderItemForm() {
     field(TITLES.name, isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
     field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", text("definitions", lang, { long: true }), "definition"),
     isClass && !ro ? assistBox() : null,
+    form.quotedFrom.length ? field(TITLES.quotedFrom, "The definition has the words of this source.", sourceList(form, ro, "quotedFrom"), "quotedFrom") : null,
+    ro && !form.sources.length ? null : field(TITLES.source, isClass ? "Where does this definition come from? Leave it out when the term that it models already says it."
+      : isIndividual ? "Where does this come from? A standard, a list, or what somebody told you." : "Where does this definition come from? A standard, a contract, or what somebody told you.",
+      sourceList(form, ro, "sources", { quiet: true }), "sources"),
     field(TITLES.otherName, "Other names people use for it. Press Enter after each.", chips(form, lang, ro, "otherNames"), "otherNames"),
     field(TITLES.comment, "Notes for people who use it in data: how, and when not.", text("comments", lang, { long: true, rows: 2 }), "comments"),
     isClass || isIndividual ? field(TITLES.modelledTerm, isClass ? "The term in the vocabulary that this class puts into data. Its name and definition are a good start."

@@ -184,7 +184,9 @@ def test_a_term_without_a_source_asks_for_one():
     assert "!d.sources.length && !d.quotedFrom?.length && !d.deprecated) askSource(article, v)" in page
     assert '"Add a source"' in body("askSource")
     rows = body("sourceList")
-    assert "!ro && key === \"sources\" && !form[key].length" in rows and "if (!form[key].includes(src)) form[key].push(src)" in rows
+    assert "!ro && !quiet && key === \"sources\" && !form[key].length" in rows and "if (!form[key].includes(src)) form[key].push(src)" in rows
+    # a class may model a term that says it already: only a button, + Add source
+    assert 'sourceList(form, ro, "sources", { quiet: true })' in (EDITOR / "ontologyview.js").read_text()
 
 
 def test_a_part_of_a_term_is_edited_in_place_from_read_mode():

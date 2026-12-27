@@ -238,3 +238,29 @@ test("keys and divisions: lists of names, saved exactly as written when unchange
   back.divisions[0].pop();
   assert.match(O.check(back, "RoadThing").find((p) => p.field === "division-0").message, /two or more classes/);
 });
+
+test("a class, property or individual has sources, as a term has: read, written back the same, and checked", () => {
+  const sourceFiles = [{ key: "iso-3833", data: { type: "standard", title: "Road vehicles" }, notes: "" }];
+  const own = `${BASE}sources/iso-3833#clause%203.1`;
+  const V = new Vocabulary({ ...settings, sourceFiles }, { ...files,
+    "vocab/fleet/_ontology/Car.ttl": P + `@prefix dcterms: <http://purl.org/dc/terms/> .\n@prefix cmns-av: <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .\n`
+      + `to:Car a owl:Class ; rdfs:label "Car"@en ; rdfs:isDefinedBy t:fleet ; dcterms:source <${own}>, "Fleet handbook"@en, "2024"^^<${XSD}gYear> ; cmns-av:directSource <https://example.org/cars> .\n` });
+  const O = new Ontology(V), f = V.files.get("vocab/fleet/_ontology/Car.ttl"), item = O.items.get(ONS + "Car");
+  const form = O.toForm(item.iri, f.triples, "fleet");
+  assert.deepEqual(form.sources, [{ value: "@iso-3833, clause 3.1", iri: true, lang: "" }, { value: "Fleet handbook", iri: false, lang: "en" }]);
+  assert.deepEqual(form.quotedFrom.map((x) => x.value), ["https://example.org/cars"]);
+  assert.deepEqual(form.kept.map((k) => k.p), ["http://purl.org/dc/terms/source"]); // a year is no text: kept as it is
+  const same = V.write(f.triples, f.prefixes);
+  assert.equal(O.fileChanges(item, f, form, "Car")[0].text, same);
+  form.sources = [{ value: "@iso-3834", iri: true, lang: "" }, { value: "", iri: false, lang: "" }];
+  assert.deepEqual(O.check(form, "Car").filter((x) => x.field === "sources").map((x) => x.rule), ["source-unknown"]);
+  const text = O.fileChanges(item, f, form, "Car")[0].text;
+  assert.match(text, /sources\/iso-3834>/);
+  assert.doesNotMatch(text, /iso-3833|Fleet handbook/);
+  for (const [kind, id] of [["object", "ownedBy"], ["individual", "my-car"]]) {
+    const made = { ...O.newForm("fleet", kind), labels: { en: id }, sources: [{ value: "@iso-3833", iri: true, lang: "" }], iri: O.iriFor(kind, id) };
+    assert.match(O.fileChanges(null, null, made, id)[0].text, /dcterms:source/);
+    const back = O.toForm(made.iri, O.applyForm([], made), "fleet");
+    assert.deepEqual([back.sources.length, back.values.length, back.kept.length], [1, 0, 0], kind);
+  }
+});

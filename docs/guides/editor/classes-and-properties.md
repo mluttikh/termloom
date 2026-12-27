@@ -47,7 +47,8 @@ another individual, and a value must fit the property: a date looks like `2026-1
 *Same as* names the same thing under another name. *Different from* names individuals that are surely other
 things.
 
-Classes, properties and individuals can also have other names and a comment.
+Classes, properties and individuals can also have other names, a comment and
+[sources](../stewards/sources.md#on-a-term).
 
 ## What the editor checks
 
