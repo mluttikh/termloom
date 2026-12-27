@@ -173,10 +173,15 @@ instructions to an assistant isn't served at all. The article doesn't count towa
 ## May be out of date
 
 An article explains terms as they were when it was written, or last checked. When the name, definition, usage rule,
-scope note or broader term of a term in its `about` changes later, or the term is deprecated, the
+scope note or broader term of a term in its `about` changes later (or a property's domain or range, or an
+individual's own relations), or the term is deprecated, the
 article's page and the term's page say *May be out of date*, with what changed and when. The article's
 page also has the old and the new text, under *What changed*. The pull request that makes such a change
 lists the articles to check in its comment, and the editor names them on the term's form while you make it.
+
+An article that only *links* to the term isn't marked: that would mark too many. The pull request's comment names
+those too, in a list of its own, and those that link to the term under which a new one was put. An article that says
+"there are nine groups" is wrong once there is a tenth, and this is where somebody can see it.
 
 When you have checked an article and it still holds, click **Still correct** on it in the editor, or
 set `checked` to today's date in its front matter: the mark goes until the next change. Only that takes
@@ -191,7 +196,13 @@ A link by name, such as `[[skid]]`, leads nowhere once the term is no longer cal
 says which term had that name, and until when: *Pallet was called that until 12 Dec 2026. Did you mean
 [[pallet]]?* It looks in Git's history, only for links that lead nowhere. In the editor the problem has a
 button, *Link [[pallet]]*, which changes every link by the old name in the article; that works too for a
-name you changed in the editor a moment ago.
+name you changed in the editor a moment ago. An article with a new title or file works the same: the check says what
+it is called now.
+
+Text in a diagram or a query is no link, but the check looks at it too. When a term had the name that a diagram
+uses, or the data had the column that a query uses, and they don't any more, `validate` says so
+(`article-old-name`). For a diagram the button *Change to "Pallet"* corrects it. A name that nothing ever had is
+left alone.
 
 ## What validate checks
 

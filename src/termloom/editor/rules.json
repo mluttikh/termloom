@@ -721,8 +721,14 @@
   },
   "article-link": {
     "severity": "warning",
-    "what": "A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; a link to a table of the data ([[data:shipment]]) that isn't there; or a link with an address that can't be followed (only https, http, mailto and files in the folder can). When a term had that name before (Git's history says so), the message names the term: did you mean …?",
+    "what": "A link in an article leads nowhere: a [[wikilink]] that names no term, class or article, or names more than one; a link to a file that isn't in the articles folder; a link to a table of the data ([[data:shipment]]) that isn't there; or a link with an address that can't be followed (only https, http, mailto and files in the folder can). When a term or an article had that name before (Git's history says so), the message names the term: did you mean …?",
     "fix": "Link the term by its id, such as [[pallet]] or [[acme:pallet|pallets]], or correct the file's name. In the editor, the problem's button changes every link by the old name.",
+    "where": "python"
+  },
+  "article-old-name": {
+    "severity": "warning",
+    "what": "A diagram in an article has a name that a term, class or property no longer has, or a query (or a name between backticks) has a table or column that the data no longer has. Git's history says that it had. Names that nothing ever had are left alone.",
+    "fix": "Write the name it has now. In the editor, the problem's button does that for a diagram. For a column, look in the data's documentation for what it is called now.",
     "where": "python"
   },
   "article-picture": {

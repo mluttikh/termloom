@@ -11,6 +11,8 @@ import {
 import {
   indexArticles, renderArticle, articleText, checkArticles, svgProblem, checkProjectArticles, draftArticle,
 } from "../../src/termloom/editor/articles.js";
+import { renameInDiagrams } from "../../src/termloom/editor/articleedit.js";
+import { diagramNames, queryNames } from "../../src/termloom/editor/articles.js";
 import { meaningChanges } from "../../src/termloom/editor/articleindex.js";
 import { Graph } from "../../src/termloom/editor/store.js";
 import { SETTINGS, syntheticFiles } from "./fixtures/synthetic.mjs";
@@ -473,4 +475,15 @@ test("what changes the meaning of a term, for the articles that explain it", () 
   assert.deepEqual(changes([S + "prefLabel", lit("Skid")], was[1], was[2]), ["name"]);
   assert.deepEqual(changes(was[0], was[1], [S + "definition", lit("A flat wooden base.")], [S + "broader", { t: "iri", v: X + "y" }]), ["definition", "broader"]);
   assert.deepEqual(changes(...was, ["http://www.w3.org/ns/adms#status", { t: "iri", v: "http://purl.org/adms/status/Deprecated" }]), ["status"]);
+});
+
+test("names in diagrams and queries, to find the old ones", () => {
+  assert.deepEqual(diagramNames('flowchart LR\n  D((Shipment))\n  D -- has carrier --> C["Euro pallet<br>and two more"]\n  C -->|moved by| T[Truck]'),
+    ["flowchart LR", "Shipment", "has carrier", "Euro pallet", "and two more", "moved by", "Truck"]);
+  assert.deepEqual(diagramNames("sequenceDiagram\n  participant A as Freight forwarder").at(-1), "Freight forwarder");
+  const found = queryNames("select w.weight_kg, count(*) as pallets -- old_name\nfrom mart.fct_load w where kind = 'big_one' order by pallets");
+  for (const n of ["weight_kg", "fct_load", "mart"]) assert.ok(found.includes(n), n);
+  for (const n of ["old_name", "big_one", "pallets", "count"]) assert.ok(!found.includes(n), n);
+  const text = 'A Truck.\n\n```mermaid\nflowchart LR\n  A[Truck] -- uses truck --> B["Truck<br>Truck stop"]\n```\n\nA Truck.\n';
+  assert.equal(renameInDiagrams(text, "Truck", "Lorry"), 'A Truck.\n\n```mermaid\nflowchart LR\n  A[Lorry] -- uses truck --> B["Lorry<br>Truck stop"]\n```\n\nA Truck.\n');
 });

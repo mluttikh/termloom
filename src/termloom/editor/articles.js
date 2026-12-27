@@ -16,6 +16,8 @@
 //                                          fix: {from, to}, a link target to change (relinkText in articleedit.js)
 //   updateArticle(V, O, index, path, text) reads one article again after a save (text null: it was deleted)
 //   draftArticle(V, O, index, path, text, assets)  {article, issues, index} of a text being written; changes nothing
+//   diagramNames(text), queryNames(text)   the names in a Mermaid diagram, and the columns and tables in a query, that
+//                                          may be old: only one that Git knows (opts.former) is reported
 //   checkProjectArticles(payload)          for `termloom validate` (articles.py): loads the project, then the above
 //
 // Safety: articles come from pull requests and are served from the same origin as the editor, which keeps a GitHub
@@ -71,12 +73,40 @@ function formerOf(V, O, index, target) {
   const hash = target.indexOf("#");
   const t = (hash < 0 ? target : target.slice(0, hash)).trim();
   const x = (index.former || {})[t.toLowerCase()];
+  const article = x && x.article && lookups(index).byId.has(x.article.toLowerCase()) ? index.articles.find((a) => a.id === x.article) : null;
+  if (article) { // by its title now, when that names it alone and can stand in a link
+    const named = !/[[\]|#]/.test(article.title) && !namedEntity(V, O, article.title) && (articleKey(index, article.title) || {}).id === article.id;
+    return { key: "", name: `the article "${article.title}"`, until: x.until || "", to: (named ? article.title : article.id) + (hash < 0 ? "" : target.slice(hash)) };
+  }
   if (!x || !kindOf(V, O, x.key) || kindOf(V, O, x.key) === "external") return null;
   const name = nameOf(V, O, x.key);
   // In a sentence, "pallet ring" becomes "pallet collar", not "Pallet collar"; names like "EUR-pallet" stay as they are.
   const cased = /^\p{Ll}/u.test(t) && /^\p{Lu}[^\p{Lu}]*$/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
   const to = (nameKey(V, O, name) === x.key ? cased : curieOf(V, x.key)) + (hash < 0 ? "" : target.slice(hash));
   return { key: x.key, name, until: x.until || "", to };
+}
+
+/** The texts in a Mermaid diagram that may be names: of its boxes, arrows and participants. What is between brackets,
+ * quotes, bars and arrows, each line on its own; other text comes along, which does no harm (nothing had that name). */
+export function diagramNames(text) {
+  return [...new Set(String(text).split(DIAGRAM_BREAK).map((s) => s.replace(/^.*\sas\s+/, "").trim()).filter(looksLikeName))];
+}
+const DIAGRAM_BREAK = /<br\s*\/?>|[[\](){}|";:\n<>]|-{2,}|={2,}|-\.|\.-/i;
+
+/** The names in an SQL query that may be columns or tables: its words outside texts and comments, without functions and
+ * the names the query gives itself. */
+export function queryNames(text) {
+  const sql = String(text).replace(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'/g, " ");
+  const own = new Set([...sql.matchAll(/\bas\s+"?(\w+)|\b(\w+)"?\s+as\s*\(/gi)].map((m) => (m[1] || m[2]).toLowerCase()));
+  return [...new Set([...sql.matchAll(/[A-Za-z_]\w*(?!\w*\s*\()/g)].map((m) => m[0]))].filter((w) => !own.has(w.toLowerCase()));
+}
+
+/** The names of the data's tables (with and without their schema) and columns, in lower case. */
+function dataNames(index) {
+  if (index._dataNames) return index._dataNames;
+  const all = new Set((index.tables || []).flatMap((s) => s.tables.flatMap((t) => [t.name, t.name.split(".").pop(), ...t.name.split("."), ...t.columns.map((c) => c.name)])).map((n) => n.toLowerCase()));
+  Object.defineProperty(index, "_dataNames", { value: all, enumerable: false });
+  return all;
 }
 
 /** Whether a phrase could be the name of a term: some letters, at most five words, not a sentence. */
@@ -484,12 +514,15 @@ function readArticle(V, O, index, path, file) {
   const env = { V, O, index, article: { path }, ctx: {}, lang, main: "", linked: new Set(), mentions: new Set(), unlinked: unlinkedWords(data.unlinked) };
   const tokens = md().parse(fm.body, env);
   let h1 = "", first = "";
+  const labels = new Set(), columns = new Set(); // names in diagrams, and in queries and `code`
   const wikilinks = [], links = [], images = [], headings = [], prose = [], code = [], math = [], bold = [];
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.type === "heading_open") { const text = headingText(tokens, i); headings.push(text); if (t.tag === "h1" && !h1) h1 = text; }
     if (t.type === "paragraph_open" && !first && tokens[i + 1] && tokens[i + 1].type === "inline" && !(i > 0 && tokens[i - 1].type === "blockquote_open")) first = textOf(tokens[i + 1].children).trim();
     if (t.type === "fence" || t.type === "code_block") code.push(t.content);
+    if (t.type === "fence" && /^mermaid\b/i.test((t.info || "").trim())) for (const n of diagramNames(t.content)) labels.add(n);
+    if (t.type === "fence" && /^(sql|duckdb|postgres(ql)?)\b/i.test((t.info || "").trim())) for (const n of queryNames(t.content)) columns.add(n);
     if (t.type === "math_block") math.push({ tex: t.content, display: true });
     if (t.type !== "inline") continue;
     let strong = null; // the text of a **bold** phrase being read; null when it holds a link or a known name
@@ -500,7 +533,10 @@ function readArticle(V, O, index, path, file) {
       if (c.type === "wikilink") (c.meta.embed ? images : wikilinks).push(c.meta.embed ? { embed: true, ref: c.meta.target, alt: c.meta.text } : c.meta);
       else if (c.type === "link_open") links.push(c.attrGet("href") || "");
       else if (c.type === "image") images.push({ ref: c.attrGet("src") || "", alt: textOf(c.children), caption: (c.meta && c.meta.caption) || c.attrGet("title") || "" });
-      else if (c.type === "code_inline") code.push(c.content);
+      else if (c.type === "code_inline") {
+        code.push(c.content);
+        if (/^\w+([._]\w+)+$/.test(c.content)) for (const n of c.content.split(".")) columns.add(n);
+      }
       else if (c.type === "math_inline") math.push({ tex: c.content, display: c.meta.display });
       else if (c.type === "text" || c.type === "mention") prose.push(c.content);
     }
@@ -516,7 +552,7 @@ function readArticle(V, O, index, path, file) {
     aliases: list(data.aliases), checked: data.checked ? String(data.checked) : "", credit: data.credit ? String(data.credit) : "",
     headings, links: [], articleLinks: [], mentions: [...env.mentions].sort(), assets: [],
     stats: { math: math.length, mermaid: tokens.filter((t) => t.type === "fence" && /^mermaid\b/i.test((t.info || "").trim())).length },
-    problems, _parts: { wikilinks, links, images, prose: prose.join(""), code, math, bold, summary: String(data.summary || "") },
+    problems, _parts: { labels, columns, wikilinks, links, images, prose: prose.join(""), code, math, bold, summary: String(data.summary || "") },
   };
 }
 
@@ -566,8 +602,10 @@ function resolveArticle(V, O, index, a) {
   }
   a.main = a.about[0] || "";
   const unknown = new Map(); // lower case -> {name, link}: names it uses that name nothing (namesToDefine)
+  const ask = new Set(); // names that name nothing now: articles.py asks Git what had them
   for (const w of p.wikilinks) {
     const r = resolveLink(V, O, index, w.target);
+    if (r.problem === NO_MATCH) ask.add(w.target.split("#")[0].trim().toLowerCase());
     const was = r.problem === NO_MATCH ? formerOf(V, O, index, w.target) : null;
     if (was) { // a name it had: not a name to define, but a link to change
       say(WARNING, "article-link", `The link [[${w.target}]] ${r.problem}: ${was.name} was called that ${was.until ? `until ${was.until}` : "before the latest change"}. Did you mean [[${was.to}]]?`,
@@ -604,6 +642,25 @@ function resolveArticle(V, O, index, a) {
     const size = (index.assets[found.path] || {}).size || 0;
     if (size > PICTURE_WARN) say(WARNING, "article-picture", `The picture ${img.ref} is ${(size / 1048576).toFixed(1)} MB: make it smaller than 1 MB, so the page stays quick.`);
   }
+  for (const name of p.labels) {
+    const low = name.toLowerCase();
+    if (names(V, O).byName.has(low) || articleKey(index, name)) continue;
+    ask.add(low);
+    const was = formerOf(V, O, index, name);
+    if (was && was.key) {
+      const now = nameOf(V, O, was.key), to = /^\p{Ll}/u.test(name) && /^\p{Lu}[^\p{Lu}]*$/u.test(now) ? now[0].toLowerCase() + now.slice(1) : now;
+      say(WARNING, "article-old-name", `A diagram says "${name}". That was a name of ${now}${was.until ? ` until ${was.until}` : " before the latest change"}.`, was.key,
+        /^[\p{L}\p{N} ,.'’-]+$/u.test(to) ? { from: name, to, diagram: true } : null);
+    }
+  }
+  if ((index.tables || []).length) for (const name of p.columns) {
+    const low = name.toLowerCase();
+    if (dataNames(index).has(low)) continue;
+    ask.add(`data:${low}`);
+    const was = (index.former || {})[`data:${low}`];
+    if (was) say(WARNING, "article-old-name", `It uses ${name}, ${was.table ? "a table" : `a column of ${was.where}`} that the data had ${was.until ? `until ${was.until}` : "before the latest change"}. Look up what it is called now, and correct the query or the text.`);
+  }
+  if (ask.size) a.ask = [...ask].sort(); else delete a.ask;
   a.links = [...linked].sort();
   for (const b of p.bold) {
     const name = b.trim().replace(/[.,:;!?]+$/, "");

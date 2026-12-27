@@ -11,6 +11,11 @@ when they do.
   and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)
 - **Which articles to check.** While you change the meaning of a term, its form names the articles that explain it, and so does the
   message after saving.
+- **Articles that only link to a change.** The comment on a pull request names them in a list of its own: an article that links to a term
+  that changes, or to the term under which a new one was put. They aren't marked on the website.
+- **Old names in diagrams and queries.** `validate` says when a diagram has a name that a term no longer has, or a query a table or
+  column that the data no longer has. In the editor, a button corrects the diagram.
+- A link by an article's old title or file name says what the article is called now, with a button to change the link.
 
 ### Changed
 
@@ -19,6 +24,8 @@ when they do.
   some time ago: read it once, and click *Still correct*.
 - A change on a branch that is merged later counts too, and so does a second change on the day of the check. On your own computer, the
   editor marks an article at once, before you commit the change.
+
+- An article may also be out of date because the domain or range of a property changed, the property above it, or what an individual is linked to.
 
 ### Fixed
 

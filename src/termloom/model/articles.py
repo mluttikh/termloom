@@ -189,57 +189,128 @@ def check(project, history: dict | None = None) -> dict:
         return engine.with_files(project, lambda x: engine.module("articles").call("checkProjectArticles", x), **given, **more)
 
     out = checked()
-    # Links that name nothing (articles.js names, link: true): perhaps by a name a term had before.
-    dead = {n["name"].strip().lower() for a in out["articles"] for n in a.get("names", []) if n.get("link")}
+    # Names that name nothing (articles.js ask), in links, diagrams and queries: perhaps something had them before.
+    wanted = {name for a in out["articles"] for name in a.pop("ask", [])}
     out["former"] = {}
-    if dead:
+    if wanted:
         if history is None:
             from ..files.history import project_history
-            history = project_history(cfg.root, [m.path.strip("/") for m in cfg.modules])
-        former = former_names(project, history, dead)
+            history = project_history(cfg.root, [*(m.path.strip("/") for m in cfg.modules), cfg.articles_path])
+        data = {name for name in wanted if name.startswith(DATA)}
+        former = former_names(project, history, wanted - data)
+        former = {**former_titles(cfg, history, wanted - data - former.keys()), **former, **former_columns(cfg, data)}
         if former:
             out = checked(former=former)
+            for a in out["articles"]:
+                a.pop("ask", None)
             out["former"] = former
     return out
 
 
 NAMES_IN_HISTORY = 30  # the versions of each file read for names it had: the most recent
+DATA = "data:"  # before the name of a table or column, in `ask` and `former`
+
+
+def _versions(config: Config, history: dict, places: dict[str, list[str]]) -> dict[str, list[tuple]]:
+    """{file: [(change, the path it had, its text)]}, the most recent first; `places`: {file: the paths it has or had}."""
+    from ..files.history import _git, read_versions
+
+    prefix = (_git(config.root, "rev-parse", "--show-prefix") or "").strip()
+    texts = read_versions(config.root, [(c.sha, prefix + p) for rel, paths in places.items()
+                                        for c in history.get(rel, [])[:NAMES_IN_HISTORY] for p in paths])
+    return {rel: [(c, p, texts[(c.sha, prefix + p)]) for c in history.get(rel, [])[:NAMES_IN_HISTORY]
+                  for p in paths if (c.sha, prefix + p) in texts] for rel, paths in places.items()}
+
+
+def _until(newer) -> str:
+    """The day a name went: that of the commit after the last version that had it, "" when that isn't committed yet."""
+    when = _when(newer.date) if newer else None
+    return _day(when) if when else ""
 
 
 def former_names(project, history: dict, wanted: set[str]) -> dict[str, dict]:
     """Of the names in `wanted` (lower case), those that were a name or other name of an entity that is still in the
-    vocabulary: {name: {key, until}}, `until` the day the name went (in the commit after the last version that had it;
-    "" when that change isn't committed yet). From Git, most recent first; empty without history."""
-    from rdflib import Graph, Literal, URIRef
+    vocabulary: {name: {key, until}}, `until` the day the name went (_until). From Git, most recent first; empty without
+    history."""
+    from rdflib import Literal, URIRef
     from rdflib.namespace import RDFS, SKOS
 
-    from ..files.history import _git
-
-    cfg = project.config
-    prefix = (_git(cfg.root, "rev-parse", "--show-prefix") or "").strip()
     found: dict[str, dict] = {}
-    for path in project.texts:
-        rel = cfg.rel(path)
+    if not wanted:
+        return found
+    cfg = project.config
+    for versions in _versions(cfg, history, {rel: [rel] for rel in map(cfg.rel, project.texts)}).values():
         newer = None  # the commit after the version being read: the one that changed it
-        for change in history.get(rel, [])[:NAMES_IN_HISTORY]:
+        for change, _, text in versions:
             left = wanted - found.keys()
-            if not left:
-                return found
-            text = _git(cfg.root, "show", f"{change.sha}:{prefix}{rel}")
-            low = (text or "").lower()
-            if text is not None and any(name in low for name in left):
-                g = Graph()
-                try:
-                    g.parse(data=text, format="turtle")
-                except Exception:  # noqa: BLE001 (a version that couldn't be read)
-                    g = Graph()
+            low = text.lower()
+            if any(name in low for name in left) and (g := _parsed(text)) is not None:
                 for p in (SKOS.prefLabel, RDFS.label, SKOS.altLabel):
                     for node, name in g.subject_objects(p):
                         key = str(name).strip().lower()
                         if (isinstance(name, Literal) and isinstance(node, URIRef) and key in left and key not in found
                                 and (node, None, None) in project.data):
-                            when = _when(newer.date) if newer else None
-                            found[key] = {"key": str(node), "until": _day(when) if when else ""}
+                            found[key] = {"key": str(node), "until": _until(newer)}
+            newer = change
+    return found
+
+
+def former_titles(config: Config, history: dict, wanted: set[str]) -> dict[str, dict]:
+    """Of the names in `wanted` (lower case), those that were the title, another name or the file of an article that is
+    still there: {name: {article: its id, until}}."""
+    import re
+
+    from ..files.history import renames
+
+    if not wanted:
+        return {}
+    places = {path: [path] for path in find(config).texts}
+    for old, new in renames(config.root, config.articles_path).items():
+        if new in places:
+            places[new].append(old)
+    found: dict[str, dict] = {}
+    for path, versions in _versions(config, history, places).items():
+        newer = None
+        for change, was, text in versions:
+            data = front_matter_yaml(text).get("data") or {}
+            heading = re.search(r"^#[ \t]+(.+?)[ \t]*#*$", _body(text), re.MULTILINE)
+            aliases = data.get("aliases") or []
+            for name in (data.get("title") or (heading.group(1) if heading else ""), *([aliases] if isinstance(aliases, str) else aliases),
+                         article_id(config, was), Path(was).stem):
+                key = str(name).strip().lower()
+                if key in wanted and key not in found:
+                    found[key] = {"article": article_id(config, path), "until": _until(newer)}
+            newer = change
+    return found
+
+
+def former_columns(config: Config, wanted: set[str]) -> dict[str, dict]:
+    """Of the tables and columns in `wanted` ("data:cause_key", lower case), those that the data had before, from the
+    earlier versions of its pinned manifests: {name: {where: the column's table, table: whether it is a table, until}}. Not
+    those of a source whose names the website doesn't show."""
+    import json
+
+    from ..files.history import project_history
+    from .data import file_of
+
+    found: dict[str, dict] = {}
+    files = [config.rel(file_of(config, s)) for s in config.data if s.publish in ("full", "names")] if wanted else []
+    if not files:
+        return found
+    for versions in _versions(config, project_history(config.root, files), {f: [f] for f in files}).values():
+        newer = None
+        for change, _, text in versions:
+            try:
+                tables = json.loads(text).get("tables") or []
+            except (ValueError, AttributeError):
+                tables = []
+            for t in tables:
+                table = str(t.get("name", ""))
+                had = {table.lower(): "", table.lower().split(".")[-1]: ""}
+                had.update({str(c.get("name", "")).lower(): table for c in t.get("columns") or []})
+                for name, where in had.items():
+                    if DATA + name in wanted:
+                        found.setdefault(DATA + name, {"where": where, "table": not where, "until": _until(newer)})
             newer = change
     return found
 
@@ -289,10 +360,11 @@ def _day(when) -> str:
     return f"{when.day} {when.strftime('%b')} {when.year}"
 
 
-def _meaning(g, node, lang: str) -> dict:
+def _meaning(g, node, lang: str, ns: str) -> dict:
     """The fields of an entity that carry its meaning, to compare two versions: its name (in the main language),
-    definitions, usage rules and scope notes (in any language), broader ones, and whether it is retired."""
-    from rdflib import Literal
+    definitions, usage rules and scope notes (in any language), broader ones, a relation's domain and range, what an
+    individual is linked to by the vocabulary's own relations (`ns`), and whether it is retired."""
+    from rdflib import Literal, URIRef
     from rdflib.namespace import OWL, RDFS, SKOS
 
     from ..files.namespaces import CMNS_AV
@@ -301,10 +373,14 @@ def _meaning(g, node, lang: str) -> dict:
     def texts(p) -> set:
         return {(o.language or "", str(o)) for o in g.objects(node, p) if isinstance(o, Literal)}
 
+    def things(*preds) -> set:
+        return {str(o) for p in preds for o in g.objects(node, p) if isinstance(o, URIRef)}
+
     names = {t for t in texts(SKOS.prefLabel) | texts(RDFS.label) if t[0] in (lang, "")}
     return {"name": names, "definition": texts(SKOS.definition), "usage rule": texts(CMNS_AV.usageNote),
             "scope note": texts(SKOS.scopeNote),
-            "broader": {str(o) for p in (SKOS.broader, RDFS.subClassOf) for o in g.objects(node, p)},
+            "broader": things(SKOS.broader, RDFS.subClassOf, RDFS.subPropertyOf), "domain": things(RDFS.domain), "range": things(RDFS.range),
+            "facts": {(str(p), str(o)) for p, o in g.predicate_objects(node) if str(p).startswith(ns)},
             "status": status_of(g, node) in ("deprecated", "withdrawn") or (node, OWL.deprecated, Literal(True)) in g}
 
 
@@ -418,6 +494,9 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
     versions = read_versions(cfg.root, asked)
     graphs: dict = {}
 
+    def now_called(iri: str) -> str:
+        return str(renamed.get(URIRef(iri), iri))
+
     def meaning_then(node, places: list[tuple], sha: str) -> dict | None:
         """What the entity meant in a commit, or None when it wasn't there or can't be read."""
         for n, rel in places:
@@ -425,13 +504,14 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
             if text is None:
                 continue
             if n == node and text == texts.get(rel):
-                return _meaning(project.data, node, cfg.default_language)  # the same file: nothing changed
+                return _meaning(project.data, node, cfg.default_language, cfg.ontology_ns)  # the same file: nothing changed
             if (sha, rel) not in graphs:
                 graphs[(sha, rel)] = _parsed(text)
             g = graphs[(sha, rel)]
             if g is not None and (n, None, None) in g:
-                was = _meaning(g, n, cfg.default_language)
-                return {**was, "broader": {str(renamed.get(URIRef(b), b)) for b in was["broader"]}}
+                was = _meaning(g, n, cfg.default_language, cfg.ontology_ns)
+                return {**was, **{f: {now_called(x) for x in was[f]} for f in ("broader", "domain", "range")},
+                        "facts": {(now_called(p), now_called(o)) for p, o in was["facts"]}}
         return None
 
     def changed_when(node, places: list[tuple], now: dict) -> str:
@@ -447,7 +527,9 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
         return f"changed on {_day(when)}" if when else UNCOMMITTED
 
     def shown(field: str, values: set) -> list[str]:
-        return sorted(project.label(URIRef(v)) if field == "broader" else v[1] for v in values)
+        if field == "facts":
+            return sorted(f"{project.label(URIRef(p))} {project.label(URIRef(o))}" for p, o in values)
+        return sorted(project.label(URIRef(v)) if field in ("broader", "domain", "range") else v[1] for v in values)
 
     out: dict[str, dict] = {}
     for a in articles:
@@ -465,7 +547,7 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
             was = meaning_then(node, there, sha)
             if was is None:
                 continue
-            now = _meaning(project.data, node, cfg.default_language)
+            now = _meaning(project.data, node, cfg.default_language, cfg.ontology_ns)
             fields = [f for f in was if was[f] != now[f]]
             if not fields:
                 continue
@@ -505,11 +587,20 @@ def _new_or_moved(config: Config, base: str) -> tuple[set[str], dict[str, str]]:
     return new, moved
 
 
+LOOK_LINES = 10  # how many changes the articles that only link to them are named for
+
+
 def pr_section(project, changes: list, paths: list[str], base: str = "") -> str:
     """The section 'Articles' of a pull request's comment (markdown), or "": the articles it adds, changes or
     deletes, and the articles about what it changes the meaning of (name, definition, usage rule, scope note,
-    broader one, status), to check before it is merged: the earliest moment they can go out of date. `base`: the
-    revision it is compared with, which says which articles are new."""
+    broader one, status), to check before it is merged: the earliest moment they can go out of date. Then those that only
+    link to it, or to what a new term was put under: they aren't marked later, so this is where somebody sees it.
+    `base`: the revision it is compared with, which says which articles are new."""
+    from rdflib import URIRef
+    from rdflib.namespace import DCTERMS
+
+    from ..files.project import is_tombstone
+
     cfg = project.config
     if not cfg.articles_path:
         return ""
@@ -525,30 +616,67 @@ def pr_section(project, changes: list, paths: list[str], base: str = "") -> str:
         done = "Deletes" if not a else "Moves" if path in moved else "Adds" if path in new else "Changes"
         was = f", which was `{moved[path]}`" if a and path in moved else ""
         lines.append(f"- {done} the article {'*' + a['title'] + '* ' if a else ''}(`{path}`{was})")
-    meaning = {"name", "definition", "usageRule", "scopeNote", "broader", "superclass", "rule", "status", "deprecated"}
+    meaning = {"name", "definition", "usageRule", "scopeNote", "broader", "superclass", "rule", "status", "deprecated",
+               "domain", "range", "superproperty"}
     touched = set(paths)
-    check_lines = []
+    check_lines, look_lines = [], []
+
+    def linking(*nodes) -> list[dict]:
+        keys = {str(n) for n in nodes if n is not None}
+        return [a for a in index if keys & {*a["about"], *a["links"]} and a["path"] not in touched]
+
+    def titles(articles: list[dict]) -> str:
+        return ", ".join(f"*{a['title']}* (`{a['path']}`)" for a in articles)
+
+    def renamed(node) -> bool:
+        return any(is_tombstone(project.data, old) for old in project.data.subjects(DCTERMS.isReplacedBy, node))
+
+    def field_name(f) -> str:
+        return project.label(URIRef(f.id)) if f.id.startswith(cfg.ontology_ns) else f.name
+
     for ch in changes:
+        parents = _above(project, ch.subject) if ch.kind == "added" and ch.entity in ("term", "class") and not renamed(ch.subject) else []
+        for parent, names in parents:
+            if articles := linking(parent, *names):
+                look_lines.append(f"- **{project.label(ch.subject)}** is new below **{project.label(parent)}**: {titles(articles)}")
         if ch.kind != "changed":
             continue
-        # A translation of a name doesn't change the meaning.
-        if not any(f.id in meaning and (f.main or f.id != "name") for f in ch.fields):
+        # A translation of a name doesn't change the meaning. A fact is a property of the vocabulary's own.
+        said = [f for f in ch.fields if (f.id in meaning or f.id.startswith(cfg.ontology_ns)) and (f.main or f.id != "name")]
+        if not said:
             continue
+        models = project.data.value(ch.subject, DCTERMS.subject)
+        if articles := [a for a in linking(ch.subject, models) if str(ch.subject) not in a["about"]]:
+            look_lines.append(f"- **{project.label(ch.subject)}** ({', '.join(dict.fromkeys(field_name(f) for f in said if f.id != 'deprecated')) or 'status'}): {titles(articles)}")
         about = [a for a in index if str(ch.subject) in a["about"] and a["path"] not in touched]
         if about:
-            names = ", ".join(f"*{a['title']}* (`{a['path']}`)" for a in about)
+            names = titles(about)
             n = len(about)
             check_lines.append(f"- {n} article{'s' if n > 1 else ''} explain{'' if n > 1 else 's'} "
                                f"**{project.label(ch.subject)}**: {names}. Check whether {'they' if n > 1 else 'it'} still hold"
                                f"{'' if n > 1 else 's'}, and set `checked` to today's date in {'each' if n > 1 else 'it'}.")
-    if not lines and not check_lines:
+    if not lines and not check_lines and not look_lines:
         return ""
     out = ["### Articles", ""]
     if lines:
         out += [*lines, ""]
     if check_lines:
         out += ["This changes the meaning of terms that articles explain:", "", *check_lines, ""]
+    if look_lines:
+        rest = len(look_lines) - LOOK_LINES
+        out += ["These articles only link to what changes. Look whether they say something about it that no longer holds:", "",
+                *look_lines[:LOOK_LINES], *([f"- and {rest} more"] if rest > 0 else []), ""]
     return "\n".join(out).rstrip() + "\n"
+
+
+def _above(project, node) -> list[tuple]:
+    """What a new term or class was put under: [(the broader term, class or module, [the term it models])]."""
+    from rdflib import URIRef
+    from rdflib.namespace import DCTERMS, RDFS, SKOS
+
+    g = project.data
+    return [(o, [t for t in g.objects(o, DCTERMS.subject) if isinstance(t, URIRef)])
+            for p in (SKOS.broader, RDFS.subClassOf, SKOS.topConceptOf) for o in g.objects(node, p) if isinstance(o, URIRef)]
 
 
 # -- termloom rename ----------------------------------------------------------------------------------------------

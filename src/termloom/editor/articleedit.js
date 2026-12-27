@@ -14,6 +14,7 @@
 //   newArticleText({title, about})           the first text of a new article
 //   textDiff(before, after)                  [{op: "=" | "-" | "+", text}]: by line, and by word inside changed lines
 //   relinkText(text, from, to)               the text with each [[from]] and [[from|text]] linking to `to` instead
+//   renameInDiagrams(text, from, to)         the text with a name in its diagrams changed
 //   articlesLeftOut(list, out, pictures)     {path: text | null}: a proposal without the article changes left out
 //   articlesReviewLines(list, out, reasons, {committed})  the review's lines about them
 import { curieOf, readFrontMatter, slugOf, writeFrontMatter } from "./articleindex.js";
@@ -258,6 +259,14 @@ export function relinkText(text, from, to) {
   const want = from.trim().toLowerCase();
   return String(text).replace(/(?<!!)\[\[([^\[\]\n|]+?)(\\?\|[^\[\]\n]*)?\]\]/g,
     (all, target, shown) => (target.trim().toLowerCase() === want ? `[[${to}${shown || ""}]]` : all));
+}
+
+/** The text with an old name (`from`) in its Mermaid diagrams changed to `to`, where it is a whole label: the fix of
+ * article-old-name. */
+export function renameInDiagrams(text, from, to) {
+  const old = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const label = new RegExp(`(^|<br\\s*/?>|\\bas (?=\\S)|[[\\](){}|";:<>\\n]|[-=.] ?)(\\s*)${old}(?=\\s*(?:$|<|[\\](){}|";:\\n]|--|==|\\.-))`, "giu");
+  return String(text).replace(/(^|\n)(```+|~~~+)[ \t]*mermaid\b[^\n]*\n[\s\S]*?\n\2/gi, (fence) => fence.replace(label, (all, before, space) => before + space + to));
 }
 
 export function textDiff(before, after) {
