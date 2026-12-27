@@ -649,6 +649,15 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .article-body a.retired { text-decoration: line-through; }
 .article-body .broken-link { text-decoration: underline dotted var(--bad); }
 .article-body .missing-picture { color: var(--muted); font-style: italic; }
+.ck-card h3 { margin: 14px 0 4px; font-size: var(--text-md); }
+.ck-card :is(del, ins) { text-decoration: none; }
+.ck-change p { margin: 4px 0; }
+.ck-says { border-left: 3px solid var(--line); padding-left: 14px; overflow-x: auto; }
+.ck-card .rv-q { margin: 14px 0 0; font-weight: 600; }
+.ck-card .rv-q a { font-weight: 400; margin-left: 6px; }
+.ck-card .rv-buttons .btn { font-size: var(--text-base); }
+.ck-card.ck-done > :not(h2, .ck-said) { display: none; }
+@media (max-width: 600px) { .ck-card .rv-buttons .btn { flex: 1 1 100%; text-align: center; min-height: 44px; } .ck-card .ck-said .btn { min-height: 0; } }
 .article-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 16px; }
 .article-actions p { flex-basis: 100%; margin: 0; }
 .improve-bar { position: sticky; top: 70px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; margin: 0 0 12px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-md); }

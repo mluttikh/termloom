@@ -6,6 +6,7 @@ import html
 import json
 import re
 import subprocess
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import yaml
@@ -193,7 +194,7 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
         return out_of_date(project, check(project)["articles"], history)
 
     assert stale() == {"fleet/trucks": {"why": "the definition of Truck changed on 20 Dec 2026", "changes": [
-        {"name": "Truck", "field": "definition", "was": ["A large motor vehicle for transporting goods."], "now": ["A heavy goods vehicle."]}]}}
+        {"key": T + "truck", "name": "Truck", "field": "definition", "was": ["A large motor vehicle for transporting goods."], "now": ["A heavy goods vehicle."]}], "translation": False}}
     path = root / "articles/fleet/trucks.md"
     path.write_text(path.read_text().replace("goods", "cargo"))  # another word doesn't say that it was checked
     git(root, "commit", "-qam", "A word", date="2026-12-21T13:00:00+00:00")
@@ -226,7 +227,45 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
     git(root, "commit", "-qm", "Rename", date="2026-12-25T12:00:00+00:00")
     found = stale()["fleet/lorries"]
     assert found["why"] == "the definition of Truck changed on 24 Dec 2026"  # and not the day of the rename
-    assert found["changes"] == [{"name": "Truck", "field": "definition", "was": ["A vehicle for heavy goods."], "now": ["A big vehicle."]}]
+    assert found["changes"] == [{"key": T + "lorry-truck", "name": "Truck", "field": "definition", "was": ["A vehicle for heavy goods."], "now": ["A big vehicle."]}]
+
+
+def test_a_card_asks_whether_an_article_still_holds(config, tmp_path):
+    from termloom.model.articles import check, seen_code
+
+    root = config.root
+    git(root, "init", "-q", "-b", "main")
+    settings(root, github={"repo": "acme/test-vocab"})
+    write(root, "articles/fleet/trucks.md", ARTICLE.replace("## Loading", "Nothing about it.\n\nSee [the site](https://example.org/x) and [[drivers]], for a truck.\n\n## Trucks and loading"))
+    write(root, "articles/fleet/drivers.md", "---\nabout: driver\n---\n# Drivers\n\nA [[driver]] drives.\n")
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "Start", date="2026-12-01T12:00:00+00:00")
+
+    def page(name):
+        out, _ = build(root, tmp_path / name)
+        return out, (out / "check-articles.html").read_text(encoding="utf-8") if (out / "check-articles.html").exists() else None
+
+    out, nothing = page("before")
+    assert nothing is None and "check-articles" not in (out / "a/index.html").read_text(encoding="utf-8")
+    truck = root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text().replace("A large motor vehicle for transporting goods.", "A heavy <goods> vehicle."))
+    git(root, "commit", "-qam", "Definition", date="2026-12-20T12:00:00+00:00")
+    out, cards = page("after")
+    assert cards.count('class="rv-item ck-card"') == 1  # nothing changed for the drivers
+    assert "<del>A large motor vehicle for transporting goods.</del>" in cards and "<ins>A heavy &lt;goods&gt; vehicle.</ins>" in cards
+    says = cards[cards.index('class="article-body ck-says"'):cards.index('class="rv-q"')]
+    assert "carries goods" in says and "Nothing about it" not in says and "Trucks and loading" not in says
+    assert 'href="a/fleet/drivers.html"' in says and 'href="https://example.org/x"' in says and "data-part" not in says and "../" not in says
+    project = load_project(load_config(root))
+    articles = check(project)["articles"]
+    code = seen_code(project, next(a for a in articles if a["id"] == "fleet/trucks"), articles)
+    link = html.unescape(re.search(r'href="([^"]+)"[^>]* data-check-yes', cards).group(1))
+    form = {k: v[0] for k, v in parse_qs(urlsplit(link).query).items()}
+    assert form["field"] == "An article still holds" and form["proposed"].endswith(f"seen: {code}")
+    assert form["concept"] == "Article: Trucks in practice (articles/fleet/trucks.md)" and "now: A heavy <goods> vehicle." in form["current"]
+    assert 'href="../../check-articles.html#fleet/trucks"' in (out / "a/fleet/trucks.html").read_text(encoding="utf-8")
+    assert 'href="../check-articles.html"' in (out / "a/index.html").read_text(encoding="utf-8")
+    assert 'href="a/fleet/trucks.html#improve"' in cards
 
 
 def test_who_checked_an_article_and_whether_its_text_changed_since(config, tmp_path):
@@ -471,7 +510,7 @@ def test_a_translation_may_be_out_of_date_when_the_text_of_its_original_changes(
     write(root, "articles/fleet/trucks.md", ARTICLE.replace("carries goods", "carries heavy goods"))
     git(root, "commit", "-qam", "three", "--no-gpg-sign", date="2026-12-20T12:00:00+00:00")
     assert stale() == {"fleet/a-nl": {
-        "why": "the article it translates, Trucks in practice, changed on 20 Dec 2026", "changes": []}}
+        "why": "the article it translates, Trucks in practice, changed on 20 Dec 2026", "changes": [], "translation": True}}
 
 
 def test_the_pull_requests_comment_says_which_articles_are_new_or_moved(config, capsys):

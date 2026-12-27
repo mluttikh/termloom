@@ -31,6 +31,7 @@ body:
         - Other
         - Several changes (listed)
         - Text of an article
+        - An article still holds
     validations:
       required: true
   - type: textarea

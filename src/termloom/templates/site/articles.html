@@ -4,6 +4,7 @@
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Articles</nav>
 <h1>Articles</h1>
 <p class="lead">{{ total }} longer explanation{{ "s" if total != 1 }} of the terms, with pictures, formulas and diagrams. They explain the terms; where they differ, the definitions decide.</p>
+{% if to_check %}<p class="notice">{{ "An article explains" if to_check == 1 else to_check ~ " articles explain" }} a term that changed. Do you know the subject? <a href="{{ root }}check-articles.html">Say whether {{ "it still holds" if to_check == 1 else "they still hold" }}</a>.</p>{% endif %}
 {% if recent and total > 5 %}
 <section class="recent"><h2>Recently changed</h2>
 <ul class="refs">{% for a in recent %}<li><a href="{{ a.href }}">{{ a.title }}</a> <span class="muted small">{{ a.updated }}</span></li>{% endfor %}</ul>

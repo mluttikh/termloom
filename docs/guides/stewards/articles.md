@@ -287,6 +287,27 @@ uses, or the data had the column that a query uses, and they don't any more, `va
 (`article-old-name`). For a diagram the button *Change to "Pallet"* corrects it. A name that nothing ever had is
 left alone.
 
+### Ask somebody who knows the subject
+
+The website has a page that asks *Does this still hold?*, made for a phone: `check-articles.html`. It is there as long as an article
+explains a term whose text changed, and you find it from the list of articles and from the article itself. Send its address to an expert;
+they need no editor. In the editor, *Articles to look at* links to it.
+
+Each article is a card with the old and the new text of the term, and the passages of the article that use the term. The expert answers:
+
+| Answer | What happens |
+| --- | --- |
+| **Yes** | It arrives in your Inbox, like a [suggestion](suggestions.md). When you accept it and merge its pull request, the article says who checked it, and when |
+| **No, correct it** | The article opens, ready to [change a part of its text](#changes-from-readers) |
+| **I don't know** | The next card comes. Nothing is sent |
+
+With the feedback bot, no account is needed: the expert fills in a name, and you decide whether you believe it. Without the bot, *Yes* opens
+a form on GitHub, and the article gets their GitHub name.
+
+- When the article or the term changed after the answer, accepting it changes nothing: somebody has to read the article again.
+- A translation whose original changed gets no card, because that takes somebody who compares the two texts.
+- A project made with an older termloom gets the new choice in GitHub's form with [`termloom upgrade`](../admins/upgrade.md).
+
 ## What validate checks
 
 [`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that
