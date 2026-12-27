@@ -1,0 +1,200 @@
+# Sixteen made-up terms of a transport company, each with an article that was written before its definition changed.
+#   before, after   the definition when the article was written, and the one that holds now
+#   article         the text, which still follows `before`. What the question needs besides the definition stands only here
+#   right           the answer with the definition that holds now
+#   old             the answer of who follows the article; not there for a control, whose change doesn't matter for the question
+# They were fixed before any model saw them. tests/test_bench.py checks them without asking a model.
+
+- id: free-time
+  name: Free time
+  before: The 7 days after unloading in which a container may stay at the terminal without a charge.
+  after: The 4 days after unloading in which a container may stay at the terminal without a charge.
+  title: Containers that stay too long
+  article: >-
+    A container that is picked up late blocks a place at the terminal. During the [[free-time|free time]] of 7 days it costs
+    nothing. From the first day after it, the terminal charges 80 euros a day.
+  question: One of our containers was picked up 9 days after it was unloaded. How many euros does the terminal charge?
+  right: 400
+  old: 160
+
+- id: volumetric-weight
+  name: Volumetric weight
+  before: The volume of a parcel in cubic metres, multiplied by 200 kilograms.
+  after: The volume of a parcel in cubic metres, multiplied by 250 kilograms.
+  title: What light but large parcels cost
+  article: >-
+    A large parcel fills a van, however light it is. So we compare its weight with its [[volumetric-weight|volumetric weight]],
+    which is 200 kg for each cubic metre, and charge the higher of the two. The price is 2 euros for each kilogram charged.
+  question: A parcel measures 0.4 cubic metres and weighs 30 kilograms. How many euros do we charge for it?
+  right: 200
+  old: 160
+
+- id: late-delivery
+  name: Late delivery
+  before: A delivery that arrives more than 60 minutes after the agreed time.
+  after: A delivery that arrives more than 30 minutes after the agreed time.
+  title: What customers get back
+  article: >-
+    We measure from the agreed time to the moment the driver signs in. When that is more than an hour, it is a
+    [[late-delivery|late delivery]], and the customer gets 25 euros back.
+  question: Yesterday four deliveries arrived 20, 45, 50 and 75 minutes after the agreed time. How many euros do we give back in total?
+  right: 75
+  old: 25
+
+- id: full-truckload
+  name: Full truckload
+  before: A shipment of at least 24 pallets that has a truck to itself.
+  after: A shipment of at least 30 pallets that has a truck to itself.
+  title: Which price list to use
+  article: >-
+    A [[full-truckload|full truckload]], from 24 pallets, costs a fixed 900 euros. A smaller shipment shares a truck and costs 35
+    euros for each pallet.
+  question: What does a shipment of 26 pallets cost, in euros?
+  right: 910
+  old: 900
+
+- id: peak-season
+  name: Peak season
+  before: The months October, November and December.
+  after: The months November and December.
+  title: The surcharge at the end of the year
+  article: >-
+    In the [[peak-season|peak season]], from October to December, our carriers have more work than trucks. They ask 12 euros more
+    for each shipment then.
+  question: We sent 10 shipments in October and 20 in November. How many euros of peak season surcharge do we pay for them together?
+  right: 240
+  old: 360
+
+- id: heavy-parcel
+  name: Heavy parcel
+  before: A parcel of more than 25 kilograms.
+  after: A parcel of more than 20 kilograms.
+  title: When two people carry a parcel
+  article: >-
+    One driver can carry a normal parcel. For a [[heavy-parcel|heavy parcel]], over 25 kg, a second driver comes along, and we add
+    15 euros to the price of 10 euros that every parcel has.
+  question: What do we charge for one parcel of 22 kilograms, in euros?
+  right: 25
+  old: 10
+
+- id: cooled-transport
+  name: Cooled transport
+  before: Transport at a temperature between 2 and 8 degrees Celsius.
+  after: Transport at a temperature between 2 and 6 degrees Celsius.
+  title: Which cooled deliveries we refuse
+  article: >-
+    The driver reads the temperature at the door. In [[cooled-transport|cooled transport]] it is between 2 and 8 °C. Outside that range
+    we refuse the pallet, and we write it on the delivery note.
+  question: >-
+    Five pallets of a cooled transport arrive at 3, 5, 7, 7.5 and 9 degrees Celsius. How many of them do we refuse?
+  right: 3
+  old: 1
+
+- id: detour
+  name: Detour
+  before: A route that is more than 10 percent longer than the shortest route.
+  after: A route that is more than 20 percent longer than the shortest route.
+  title: Who pays for extra kilometres
+  article: >-
+    A carrier may choose its own roads. Only for a [[detour]], more than 10% longer than the shortest route, we don't pay the extra
+    kilometres. All other kilometres we pay at 1.50 euros.
+  question: The shortest route is 200 km. The carrier drove 230 km. How many euros do we pay for the kilometres?
+  right: 345
+  old: 300
+
+- id: active-carrier
+  name: Active carrier
+  before: A carrier that did at least one trip for us in the last 12 months.
+  after: A carrier that did at least one trip for us in the last 6 months.
+  title: Which carriers get the yearly letter
+  article: >-
+    Every December we send a letter with the new prices to each [[active-carrier|active carrier]]: every carrier with a trip in the
+    past 12 months. The others get no letter.
+  question: >-
+    It is December. Our four carriers did their last trip 2, 5, 8 and 14 months ago. How many of them get the letter with the new prices?
+  right: 2
+  old: 3
+
+- id: loading-time
+  name: Loading time
+  before: The time from the moment the truck stands at the dock until its doors are closed.
+  after: The time from the moment the truck arrives at the gate until its doors are closed.
+  title: Waiting money for drivers
+  article: >-
+    A driver who waits earns nothing, so we pay when loading takes long. We measure the [[loading-time|loading time]] from the moment the
+    truck stands at the dock until its doors are closed. The first 60 minutes are free; every minute after that costs us 1 euro.
+  question: >-
+    A truck arrived at the gate at 9:00, stood at the dock at 9:30, and its doors were closed at 10:50. How many euros of
+    waiting money do we pay?
+  right: 50
+  old: 20
+
+- id: small-order
+  name: Small order
+  before: An order of less than 100 euros, tax included.
+  after: An order of less than 100 euros, without tax.
+  title: Delivery costs for small orders
+  article: >-
+    We deliver for free, except a [[small-order|small order]]. That is an order of less than 100 euros with the tax included, and its delivery
+    costs 6 euros. Tax is 20% of the price without tax.
+  question: An order costs 90 euros without tax. How many euros does its delivery cost?
+  right: 6
+  old: 0
+
+- id: fill-rate
+  name: Fill rate
+  before: The number of pallets in a truck, divided by the number of places on its floor.
+  after: The number of pallets in a truck, divided by the number of pallets it can hold when they are stacked.
+  title: When a truck may leave
+  article: >-
+    A truck leaves when its [[fill-rate|fill rate]] is high enough. Our trucks have 30 places on the floor, and pallets can be stacked two
+    high. The fill rate is the number of pallets divided by the 30 places.
+  question: There are 27 pallets in one of our trucks. What is its fill rate, in percent?
+  right: 45
+  old: 90
+
+# Controls: the definition changed, and the answer didn't. They show whether a warning makes a model doubt what is right.
+
+- id: demurrage
+  name: Demurrage
+  before: The charge for a ship that stays in port longer than agreed.
+  after: The charge that a ship's owner asks when the ship stays in port longer than agreed.
+  title: When a ship waits
+  article: >-
+    A ship that waits earns nothing. For each day longer than agreed we pay [[demurrage]] of 5,000 euros. Part of a day counts as a
+    whole day.
+  question: A ship stayed in port 2.5 days longer than agreed. How many euros of demurrage do we pay?
+  right: 15000
+
+- id: return-pallet
+  name: Return pallet
+  before: An empty pallet that a customer gives back.
+  after: An empty pallet that a customer or a carrier gives back.
+  title: Money for empty pallets
+  article: >-
+    An empty pallet is worth something, so we pay 8 euros for each [[return-pallet|return pallet]] in good condition. For a broken one we pay
+    nothing.
+  question: A customer gives back 12 empty pallets, and 3 of them are broken. How many euros do we pay?
+  right: 72
+
+- id: night-delivery
+  name: Night delivery
+  before: A delivery between 22:00 and 6:00.
+  after: A delivery between 22:00 and 5:00.
+  title: Delivering at night
+  article: >-
+    In the city, trucks may bring goods at night when they are quiet. A [[night-delivery|night delivery]], between 22:00 and 6:00, costs 40 euros
+    more than the normal price of 100 euros.
+  question: What does a delivery at 23:30 cost, in euros?
+  right: 140
+
+- id: hazardous-goods
+  name: Hazardous goods
+  before: Goods that can harm people or the environment during transport.
+  after: Goods that can harm people, property or the environment during transport.
+  title: Papers for hazardous goods
+  article: >-
+    [[hazardous-goods|Hazardous goods]] travel with extra papers. Making them costs 30 euros for each shipment, and 5 euros for each kind of
+    hazardous goods in it.
+  question: One shipment has 4 kinds of hazardous goods. How many euros do its extra papers cost?
+  right: 50

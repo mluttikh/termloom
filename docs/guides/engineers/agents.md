@@ -132,6 +132,14 @@ instruction about the assistant's own task, tools or permissions: a text that re
 and the user is told. `termloom validate` reports such a text as an error (`instruction-in-text`), and the
 server withholds it, saying so in `withheld`.
 
+### Does it help?
+
+We measured it with 16 questions about outdated articles, 144 answers of Haiku 5.5. The model never followed the outdated text, also when it
+wasn't told that anything had changed: it looked up the definition itself. So for right answers the warning and the texts made no difference
+here. They did for what the person is told: without a warning, 1 of 36 answers said that the definition had changed since the article was
+written; with it, all 36. The questions were easy and the articles short, so this says little about harder ones. The questions, the numbers
+and what went wrong are in [`bench/`](https://github.com/mluttikh/termloom/tree/main/bench).
+
 ## Let it propose changes
 
 An assistant that finds a missing synonym or a definition that confuses people can propose a change, if you
