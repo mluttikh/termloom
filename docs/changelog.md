@@ -5,6 +5,13 @@ when they do.
 
 ## Unreleased
 
+## 0.21.1 (2026-12-27)
+
+Three small repairs, found by sending a change of an article all the way from the website to the published page. The menu of the website no longer
+cuts off a word, and the preview of a pull request shows what changes in an article.
+
+Upgrading from 0.21.0: get the new termloom. There is nothing to change in your project.
+
 ### Added
 
 - **What changes in an article.** The preview of a pull request shows the paragraphs of an article that change, with the old and the new words. It only
@@ -12,7 +19,9 @@ when they do.
 
 ### Fixed
 
-- The website's menu no longer cuts off a word, such as *Reviews*. What doesn't fit goes under *More*.
+- The website's menu no longer cuts off a word, such as *Reviews*. What doesn't fit goes under *More*, and on a tablet the
+  search moves below the menu.
+- The comment on a pull request says in clearer words that a change does nothing to the rules, test cards and data.
 
 ## 0.21.0 (2026-12-27)
 
