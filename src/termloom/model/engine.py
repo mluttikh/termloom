@@ -137,6 +137,10 @@ class _OneThread:
         self.work.put((do, answer))
         return answer.result()
 
+    def later(self, do: Callable[[], object]) -> None:
+        """Run it there without waiting: for clean-up, which Python may do in any thread and at any moment."""
+        self.work.put((do, Future()))
+
 
 class Module:
     """One of the editor's modules (editor/<name>.js), loaded once, whose exported functions Python calls with
@@ -159,6 +163,11 @@ class Module:
         except ImportError:
             return  # Node.js instead, at the first call
         self.v8 = MiniRacer()
+        # A module that is dropped without close(), as when loading a vocabulary fails halfway: MiniRacer would clean up in
+        # the thread that dropped it, which crashed the tests now and then.
+        self.dropped = weakref.finalize(self, _V8.later, self.v8.close)
+        self.dropped.atexit = False  # _close_all does that, and waits for it
+        _OPEN.add(self)
         self.v8.eval(bundle(name) + f"""
 function __call(fn, input) {{
   const out = __m_{name}[fn](JSON.parse(input));
@@ -215,6 +224,7 @@ function __call(fn, input) {{
     def close(self) -> None:
         if self.v8 is not None:
             v8, self.v8 = self.v8, None
+            self.dropped.detach()
             _V8.run(v8.close)
         if self.process is not None:
             if self.process.stdin:
@@ -225,7 +235,8 @@ function __call(fn, input) {{
 
 
 _MODULES: dict[str, Module] = {}
-# Everything in V8 happens in one thread, whichever thread asks: starting an engine, a call, giving memory back. V8
+_OPEN: weakref.WeakSet[Module] = weakref.WeakSet()  # every module in V8, also those that aren't in _MODULES
+# Everything in V8 happens in one thread, whichever thread asks: starting an engine, a call, giving memory back, closing it. V8
 # protects some of its memory per thread (on processors that can, on Linux): when one thread was the first to start an
 # engine and another, older one started the next, the process crashed. So did two threads in V8 at the same time.
 _V8 = _OneThread()
@@ -241,6 +252,13 @@ def module(name: str) -> Module:
 
 
 @atexit.register
+def _close_all() -> None:
+    """At the end of the program: what is still open, in V8's own thread."""
+    reset()
+    for m in list(_OPEN):
+        m.close()
+
+
 def reset() -> None:
     """Forget the loaded modules (and end their Node.js processes): the next call loads them again."""
     for m in _MODULES.values():

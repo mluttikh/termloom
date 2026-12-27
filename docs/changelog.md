@@ -51,6 +51,8 @@ when they do.
 
 ### Fixed
 
+- V8, which runs the checks, is always cleaned up in its own thread, also when nothing closed it, such as after an error. In another thread
+  that could crash the program.
 - `termloom rename` of a class or property changes the articles about it too. It did so only for terms.
 - An article that you open in the editor by its address shows that it may be out of date. The mark was missing until you went to another page.
 
