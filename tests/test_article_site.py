@@ -194,7 +194,8 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
         return out_of_date(project, check(project)["articles"], history)
 
     assert stale() == {"fleet/trucks": {"why": "the definition of Truck changed on 20 Dec 2026", "changes": [
-        {"key": T + "truck", "name": "Truck", "field": "definition", "was": ["A large motor vehicle for transporting goods."], "now": ["A heavy goods vehicle."]}], "translation": False}}
+        {"key": T + "truck", "name": "Truck", "field": "definition", "was": ["A large motor vehicle for transporting goods."], "now": ["A heavy goods vehicle."]}], "translation": False,
+        "since": "2026-12-20"}}
     path = root / "articles/fleet/trucks.md"
     path.write_text(path.read_text().replace("goods", "cargo"))  # another word doesn't say that it was checked
     git(root, "commit", "-qam", "A word", date="2026-12-21T13:00:00+00:00")
@@ -206,7 +207,7 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
 
     # Later that day the definition changes again; checked once more, but not committed yet.
     truck.write_text(truck.read_text().replace("A heavy goods vehicle.", "A vehicle for heavy goods."))
-    assert stale()["fleet/trucks"]["why"] == "the definition of Truck changed, and that isn't committed yet"
+    assert stale()["fleet/trucks"]["why"] == "the definition of Truck changed, and that isn't committed yet" and not stale()["fleet/trucks"]["since"]
     git(root, "commit", "-qam", "Again", date="2026-12-22T15:00:00+00:00")
     assert stale()["fleet/trucks"]["why"] == "the definition of Truck changed on 22 Dec 2026"
     path.write_text(path.read_text().replace("checked: 2026-12-22", "checked: 2026-12-22T16:05"))
@@ -510,7 +511,7 @@ def test_a_translation_may_be_out_of_date_when_the_text_of_its_original_changes(
     write(root, "articles/fleet/trucks.md", ARTICLE.replace("carries goods", "carries heavy goods"))
     git(root, "commit", "-qam", "three", "--no-gpg-sign", date="2026-12-20T12:00:00+00:00")
     assert stale() == {"fleet/a-nl": {
-        "why": "the article it translates, Trucks in practice, changed on 20 Dec 2026", "changes": [], "translation": True}}
+        "why": "the article it translates, Trucks in practice, changed on 20 Dec 2026", "changes": [], "translation": True, "since": "2026-12-20"}}
 
 
 def test_the_pull_requests_comment_says_which_articles_are_new_or_moved(config, capsys):

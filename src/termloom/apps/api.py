@@ -72,6 +72,19 @@ class Project:
 
         return make(self._read())
 
+    def articles(self) -> list[dict]:
+        """The articles, each with its text as ordinary Markdown: live parts filled in, links to terms as links to their web
+        address, and links to articles and pictures as paths from the project's folder, starting with a slash."""
+        from ..publishing.site_views import SiteViews
+
+        self._readable()
+        views = SiteViews(self._loaded)
+        views.read_articles()
+        if not views.articles:
+            return []
+        with views.pages_engine({}) as pages:
+            return pages.call("articlesToShare", {})
+
     def _read(self) -> SiteViews:
         from ..publishing.site_views import SiteViews
 

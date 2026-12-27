@@ -185,7 +185,8 @@ class ArticleSite:
             changes = history.get(a["path"]) or []
             self.info[a["id"]] = {"updated": changes[0].date if changes else "",
                                   "author": changes[0].author if changes else "", "stale": stale.get(a["id"], {}).get("why", ""),
-                                  "changes": stale.get(a["id"], {}).get("changes", []), "translation": stale.get(a["id"], {}).get("translation", False), "edited": edited.get(a["id"], "")}
+                                  "changes": stale.get(a["id"], {}).get("changes", []), "translation": stale.get(a["id"], {}).get("translation", False), "edited": edited.get(a["id"], ""),
+                                  "since": stale.get(a["id"], {}).get("since", "")}
 
     def module_of(self, a: dict) -> str:
         """The module an article is listed under: its main subject's, else its first folder when that is a module."""
@@ -235,7 +236,7 @@ class ArticleSite:
         if not self:
             return None
         return {**payload(self.views.cfg, self.found), "urls": self.urls, "assetUrls": self.asset_urls,
-                "info": {k: {"updated": v["updated"], "stale": v["stale"], "edited": v["edited"], "changes": v["changes"]} for k, v in self.info.items()}}
+                "info": {k: {"updated": v["updated"], "stale": v["stale"], "edited": v["edited"], "changes": v["changes"], "since": v["since"]} for k, v in self.info.items()}}
 
     def state(self) -> tuple[dict, dict, dict]:
         """For incremental builds (site.build_state): each article file's content, the key of its page as its

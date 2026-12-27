@@ -440,7 +440,7 @@ def _uncommitted(root: Path) -> set[str]:
 
 
 def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]:
-    """The articles that may be out of date: {id: {why, changes}}. A term (or class) it is about had its name,
+    """The articles that may be out of date: {id: {why, changes, since: the first day of those changes, or ""}}. A term (or class) it is about had its name,
     definition, usage rule, scope note or broader one changed, or was deprecated, since somebody last said that the
     article holds (_confirmed): `why` is "the definition of Pallet changed on 20 Dec 2026", and `changes` has the texts
     before and after, [{key, name, field, was: [...], now: [...]}]. A translation may also be out of date because the text
@@ -493,6 +493,7 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
             asked.append((confirmed[a["path"]], prefix + original["path"]))
     versions = read_versions(cfg.root, asked)
     graphs: dict = {}
+    days: list[str] = []  # when what one article explains changed
 
     def now_called(iri: str) -> str:
         return str(renamed.get(URIRef(iri), iri))
@@ -524,6 +525,8 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
                 break
             since = c
         when = _when(since.date) if since else None
+        if when:
+            days.append(when.isoformat()[:10])
         return f"changed on {_day(when)}" if when else UNCOMMITTED
 
     def shown(field: str, values: set) -> list[str]:
@@ -537,12 +540,15 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
         if not sha:
             continue
         reasons, details, translation = [], [], False
+        days.clear()
         if original := by_id.get(a.get("translationOf") or ""):
             was = versions.get((sha, prefix + original["path"]))
             now = _original_text(cfg, original)
             if was is not None and _body(was) != _body(now):
                 last = None if original["path"] in uncommitted else _when(history[original["path"]][0].date)
                 translation = True
+                if last:
+                    days.append(last.isoformat()[:10])
                 reasons.append(f"the article it translates, {original['title']}, {f'changed on {_day(last)}' if last else UNCOMMITTED}")
         for node, there in wanted[a["id"]]:
             was = meaning_then(node, there, sha)
@@ -561,7 +567,7 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
             reasons.append(f"the {said} of {name} {when}")
             details += [{"key": str(node), "name": name, "field": f, "was": shown(f, was[f] - now[f]), "now": shown(f, now[f] - was[f])} for f in words]
         if reasons:
-            out[a["id"]] = {"why": "; ".join(reasons), "changes": details, "translation": translation}
+            out[a["id"]] = {"why": "; ".join(reasons), "changes": details, "translation": translation, "since": min(days, default="")}
     return out
 
 

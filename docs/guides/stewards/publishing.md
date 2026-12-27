@@ -13,8 +13,8 @@ The website has:
   has), the search box (press `/` or ⌘K) and a button for the theme (as the computer is set, light or
   dark);
 - **Terms**: every term, A to Z, with its module and the start of its definition;
-- **Changes**: the terms, classes and properties changed most recently, by day and by change (in a
-  preview, what the proposal changes);
+- **Changes**: the terms, classes, properties and articles changed most recently, by day and by change (in a
+  preview, what the proposal changes), and [feeds](#follow-the-changes) to follow them;
 - a home page with the modules, and a page per module with its terms as a tree;
 - a **Map** of every term (and every class) at once, coloured for what needs attention, to zoom into;
 - with `site.network: true` in `ontology.yaml`, the **Network**: every term and class as a dot, linked as
@@ -163,6 +163,20 @@ the same facts.
 
 A group of terms (a `skos:Collection` or `skos:OrderedCollection`, in a file of the module) is shown on
 each member's page as *Member of*, by the group's name.
+
+## Follow the changes
+
+People can follow the vocabulary without looking at the website: it has a feed (Atom), which feed readers such as Feedly or
+Thunderbird read. Many chat programs can read one too; in Slack, `/feed subscribe` and the feed's address in a channel, when the
+Slack app *RSS* is installed.
+
+The addresses are on the **Changes** page: one for everything (`feed.xml`), and one for each module (`m/shipping.xml`). A message in
+the feed is one change, with its description and the terms and articles it touched. So write the title of a change for the people who
+follow it: "Free time is 5 days now" says more than "Update free-time.ttl".
+
+- The website needs its address in `ontology.yaml` (`site.url`), otherwise it has no feeds.
+- When people must sign in to see the website, a feed reader or Slack usually can't read the feed.
+- The feed has the last 40 changes. A preview of a proposal has none.
 
 ## Previews of pull requests
 

@@ -7,6 +7,11 @@ when they do.
 
 ### Added
 
+- **Follow the changes.** The website has feeds (Atom) for feed readers and chat programs: one for everything and one for each module.
+  Each message is a change, with the terms and articles it touched. The addresses are on the *Changes* page; it needs `site.url`.
+- **Articles in the Python API.** `project.articles()` gives each article with its text as ordinary Markdown and what is known about it.
+- **Open Knowledge Format.** A separate package, `extensions/termloom-okf`, exports the terms and articles as a folder of Markdown files
+  that AI agents and other tools read.
 - **The website's search looks inside articles.** Search for any word of an article's text: the result shows the sentence, and
   leads to that section. When nothing is found, you can also ask a question about what you searched for. [More](guides/stewards/publishing.md)
 - **Live parts in an article.** Show a term's definition, a list of its narrower terms or of a group's members, the columns of a table, or
