@@ -888,14 +888,27 @@ const PICTURE_LINK = /!\[([^\]]*)\]\(\s*(?:<[^>\n]*>|(?:[^\s()]|\([^\s()]*\))*)(
 // -- for AI ---------------------------------------------------------------------------------------------------------
 
 /** The article as Markdown for an AI assistant: its title as a heading, links to terms as "Name (prefix:id)", links to
- * articles as their title, live parts filled in, pictures as their alt text; formulas stay LaTeX and diagrams Mermaid. {title, text}. */
-export function articleText(V, O, index, id, text) {
+ * articles as their title, live parts filled in, pictures as their alt text; formulas stay LaTeX and diagrams Mermaid. {title, text}.
+ * `links`: ordinary Markdown for other tools instead: a link to a term goes to its IRI, one to an article or a picture to its
+ * path in the project, as /articles/shipping/pallets.md, and pictures stay. */
+export function articleText(V, O, index, id, text, { links = false } = {}) {
   const article = index.articles.find((a) => a.id === id);
   if (!article) return null;
   const body = fillLive(V, O, index, readFrontMatter(text).body, article.lang);
   const out = [];
   let fence = "";
-  const read = (text) => text
+  const read = (text) => (links ? asLinks(text) : asWords(text));
+  const asLinks = (text) => text.replace(/(!?)\[\[([^[\]\n]+)\]\]/g, (m, embed, inner) => {
+    const { target, text: shown } = splitLink(inner);
+    const picture = embed ? assetPath(index, article.path, target, { embed: true }) : {};
+    if (picture.path) return `![${/^\d+(x\d+)?$/.test(shown || "") ? "" : shown || ""}](/${encodeURI(picture.path)})`;
+    const r = resolveLink(V, O, index, target);
+    if (r.key) return `[${shown || shownName(V, O, r.key, target)}](${r.key})`;
+    const other = r.kind === "article" && index.articles.find((a) => a.id === r.id);
+    if (other) return `[${shown || other.title}](/${encodeURI(other.path)})`;
+    return r.kind === "table" ? `${shown || r.title} (${r.column ? "column" : "table"} ${r.name})` : shown || target;
+  });
+  const asWords = (text) => text
       .replace(/!\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/g, (m, ref, alt) => (resolveLink(V, O, index, ref).kind ? m.slice(1) : alt && !/^\d+(x\d+)?$/.test(alt) ? `[Picture: ${alt}]` : "[Picture]"))
       .replace(PICTURE_LINK, (m, alt, title) => {
         const caption = (title || "").slice(1, -1).replace(/\\(["'])/g, "$1");

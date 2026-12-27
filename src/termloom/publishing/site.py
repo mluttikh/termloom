@@ -23,6 +23,8 @@ from ..model.guidance import to_html as guidance_html
 from ..services.packs import SERVED, essentials
 from .addresses import write_addresses
 from .article_site import INLINE_SCRIPT, SPECULATION_RULES
+from .feed import address as feed_address
+from .feed import write_feeds
 from .preview import Preview
 from .site_cache import RECORD, affected, build_state, load_record, remove_pages, save_record
 from .site_files import (
@@ -219,7 +221,7 @@ class SiteBuilder(SiteViews):
         depth = target.count("/")
         root = "../" * depth
         html_text = self.env.get_template(template).render(
-            cfg=self.cfg, root=root, aims=AIMS, aim_help=AIM_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
+            cfg=self.cfg, root=root, has_feeds=bool(feed_address(self)), aims=AIMS, aim_help=AIM_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures), has_reviews=bool(self.campaigns),
             has_data=bool(self.datasite), data_site=self.datasite.switch(root) if self.datasite else None, has_articles=bool(self.articles),
             mermaid=self.articles.mermaid if self.articles else None,
@@ -337,6 +339,7 @@ class SiteBuilder(SiteViews):
         self.render("terms.html", "terms.html", **self.az(c.views))
         if not self.preview:  # a preview has its own Changes page: what the proposal changes
             self.render("recent.html", "recent.html", days=self.recent(c.views, c.onto))
+        write_feeds(self, self.changed(c.views, c.onto))
         # How far the vocabulary is: each module's steps and readiness for data and AI, for people (the
         # home page links here; api/readiness.json says the same for machines).
         self.render("progress.html", "progress.html", modules=c.modules, ai_score=c.ai["score"],

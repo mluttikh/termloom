@@ -414,20 +414,8 @@ class SiteViews:
 
     def recent(self, views: dict, onto: dict) -> list[dict]:
         """The Changes page: the entities and articles whose file changed most recently (RECENT), by day, newest first."""
-        found = []
-        for v in [*views.values(), *onto.values()]:
-            changes = self.history.get(v.file) if getattr(v, "file", "") else None
-            if not changes:
-                continue
-            what = "term" if v.kind == "term" else KIND_NAMES.get(v.kind, "property").split(" (")[0].lower()
-            found.append({"date": changes[0].date, "sha": changes[0].sha, "label": v.label, "url": v.url, "what": what,
-                          "module": v.module.title if v.module else "", "message": changes[0].message})
-        modules = {m.id: m.title for m in self.cfg.modules}
-        for a in self.articles.articles:
-            changes = self.history.get(a["path"])
-            if changes:
-                found.append({"date": changes[0].date, "sha": changes[0].sha, "label": a["title"], "url": self.articles.urls[a["id"]],
-                              "what": "article", "module": modules.get(self.articles.module_of(a), ""), "message": changes[0].message})
+        found = [{**x, "date": x["changes"][0].date, "sha": x["changes"][0].sha, "message": x["changes"][0].message}
+                 for x in self.changed(views, onto)]
         found.sort(key=lambda x: (x["date"], x["sha"], x["label"].casefold()), reverse=True)
         days: dict[str, dict] = {}  # day -> commit -> what it changed
         for x in found[:RECENT]:
@@ -437,6 +425,25 @@ class SiteViews:
             for c in commits.values():
                 c["entities"].sort(key=lambda x: x["label"].casefold())
         return [{"day": d, "commits": list(commits.values())} for d, commits in days.items()]
+
+    def changed(self, views: dict, onto: dict) -> list[dict]:
+        """Every entity and article with a history: {label, url, what, module, module_id, changes: [Change], newest first}."""
+        found = []
+        for v in [*views.values(), *onto.values()]:
+            changes = self.history.get(v.file) if getattr(v, "file", "") else None
+            if not changes:
+                continue
+            what = "term" if v.kind == "term" else KIND_NAMES.get(v.kind, "property").split(" (")[0].lower()
+            found.append({"label": v.label, "url": v.url, "what": what, "module": v.module.title if v.module else "",
+                          "module_id": v.module.id if v.module else "", "changes": changes})
+        modules = {m.id: m.title for m in self.cfg.modules}
+        for a in self.articles.articles:
+            changes = self.history.get(a["path"])
+            if changes:
+                module = self.articles.module_of(a)
+                found.append({"label": a["title"], "url": self.articles.urls[a["id"]], "what": "article",
+                              "module": modules.get(module, ""), "module_id": module, "changes": changes})
+        return found
 
     @staticmethod
     def side(v) -> dict | None:

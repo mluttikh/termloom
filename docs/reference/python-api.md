@@ -27,6 +27,37 @@ the commands do. A file that can't be read doesn't stop it: `check()` reports it
 (`"error"`, `"warning"` or `"info"`), `rule` (see [Validation rules](validation-rules.md)), `message`, `focus` (the web address of
 the term or class, or empty) and `file`.
 
+## Read the articles
+
+```python
+for article in project.articles():
+    print(article["title"], "-", len(article["about"]), "subjects")
+```
+
+```text
+Euro pallets in practice - 2 subjects
+Decision: one term per container size - 3 subjects
+How goods flow through a warehouse - 2 subjects
+```
+
+Each article is a dictionary:
+
+| Key | What it is |
+| --- | --- |
+| `id`, `path`, `page` | Its name, its file in the project and its page on the website |
+| `title`, `summary`, `lang`, `module` | As on its page |
+| `about`, `main` | The web addresses of what it is about, and of its main subject |
+| `status` | The status of its main subject |
+| `updated`, `checked`, `checked_by` | When its file last changed (from Git), and who checked it, when |
+| `text_since_check`, `stale`, `stale_since` | That its text, or the meaning of a term, changed after the check |
+| `translation_of` | The article it translates |
+| `withheld` | Why assistants don't get it: its text reads like instructions to them |
+| `pictures` | The files it shows |
+| `text` | The text as ordinary Markdown |
+
+In `text`, the live parts are filled in and `[[links]]` are ordinary links: to a term's web address, or to an article or
+picture as a path from the project's folder, such as `/articles/shipping/euro-pallet.md`. A key that says nothing isn't there.
+
 ## Change terms
 
 ```python
@@ -167,6 +198,10 @@ line:
 ```sh
 termloom export word-list --output words.md
 ```
+
+One such package is in termloom's own repository:
+[termloom-okf](https://github.com/mluttikh/termloom/tree/main/extensions/termloom-okf) exports the terms and the articles in the Open
+Knowledge Format, a folder of Markdown files that AI agents and other tools read.
 
 termloom loads the package only when someone asks for its format. The website's downloads and the release files stay
 termloom's own; to publish yours too, run the command in a workflow.

@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% from "macros.html" import tree as render_tree %}
 {% block title %}{{ module.title }} · {{ cfg.title }}{% endblock %}
+{% block head %}{% if has_feeds %}<link rel="alternate" type="application/atom+xml" title="Changes · {{ module.title }}" href="{{ module.id }}.xml">
+{% endif %}{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › {{ module.title }}</nav>
 <h1>{{ module.title }}</h1>

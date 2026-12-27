@@ -436,6 +436,21 @@ export function articleForAgent({ id, statuses, source = false, definitions = fa
   return out;
 }
 
+/** Every article for other tools (api.py Project.articles): what its file and Git say of it, and `text`, ordinary Markdown.
+ * `withheld`: why assistants don't get it. */
+export function articlesToShare() {
+  if (!A) return [];
+  return A.index.articles.map((a) => {
+    const why = injection([a.title, a.summary, ...a.aliases, agentText(a)].join("\n"));
+    const { stale, checked, checked_by, text_since_check } = articleBrief(a), status = a.main ? statusOfKey(a.main) : null;
+    return { id: a.id, path: a.path, title: a.title, summary: a.summary, lang: a.lang, module: moduleOfArticle(V, O, a) || "", about: a.about,
+      ...(a.main ? { main: a.main } : {}), ...(status ? { status } : {}), ...(a.translationOf ? { translation_of: a.translationOf } : {}),
+      ...(updated(a.id) ? { updated: updated(a.id) } : {}), ...(a.checked ? { checked, ...(checked_by ? { checked_by } : {}) } : {}),
+      ...(text_since_check ? { text_since_check } : {}), ...(stale ? { stale, ...(A.info[a.id].since ? { stale_since: A.info[a.id].since } : {}) } : {}), ...(why ? { withheld: why } : {}), ...(A.url[a.id] ? { page: A.url[a.id] } : {}),
+      pictures: a.assets, text: articleText(V, O, A.index, a.id, A.texts[a.path], { links: true }).text };
+  });
+}
+
 /** For the context packs: {key: {id, title}} of the served main articles. */
 export function mainArticles({ statuses }) {
   const out = {};
