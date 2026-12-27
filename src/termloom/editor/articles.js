@@ -29,6 +29,7 @@ import { articleId, articleKey, cmp, curieOf, decode, dirOf, folderOf, isArticle
   kindOf, lookups, LOOKUPS, namedEntity, nameKey, nameOf, names, NO_MATCH, PICTURE_WARN, PICTURES, readFrontMatter,
   resolveLink, shownName, slugOf, slugPart, splitLink, stem } from "./articleindex.js";
 import { katex } from "./katex.js";
+import { embedded, fillLive, liveHtml, livePart, partsOf } from "./live.js";
 import { markdownit } from "./markdownit.js";
 import { mdfootnote } from "./mdfootnote.js";
 import { mentionsIn } from "./mentions.js";
@@ -286,6 +287,23 @@ function captionRule(state) {
   state.tokens = out;
 }
 
+/** The live parts (live.js): a ```termloom block, and ![[a term or table]] on a line of its own. */
+function liveRule(state) {
+  const env = state.env;
+  if (!env || !env.V) return;
+  const out = [], t = state.tokens;
+  const add = (p, from) => { const x = new state.Token("live", "", 0); x.block = true; x.level = from.level; x.map = from.map; x.meta = p; out.push(x); };
+  for (let i = 0; i < t.length; i++) {
+    if (t[i].type === "fence" && /^termloom$/i.test((t[i].info || "").trim().split(/\s+/)[0])) { for (const p of partsOf(t[i].content)) add(p, t[i]); continue; }
+    const kids = t[i].type === "paragraph_open" && t[i + 1].type === "inline" ? t[i + 1].children || [] : [];
+    const p = kids.length === 1 && kids[0].type === "wikilink" && kids[0].meta.embed ? embedded(env.V, env.O, env.index, kids[0].meta.target) : null;
+    if (!p) { out.push(t[i]); continue; }
+    add(p, t[i]);
+    i += 2; // the inline and paragraph_close
+  }
+  state.tokens = out;
+}
+
 /** Names of terms in the text that aren't linked become links, the first time each one appears (env.mentions). */
 function mentionRule(state) {
   const env = state.env;
@@ -346,7 +364,8 @@ function md() {
   m.core.ruler.after("block", "show_bars", showBars);
   m.core.ruler.after("inline", "callouts", calloutRule);
   m.core.ruler.after("callouts", "captions", captionRule);
-  m.core.ruler.after("captions", "mentions", mentionRule);
+  m.core.ruler.after("captions", "live", liveRule);
+  m.core.ruler.after("live", "mentions", mentionRule);
   const r = m.renderer.rules;
   const fence = r.fence;
   r.fence = (tokens, i, options, env, self) => {
@@ -361,6 +380,12 @@ function md() {
   r.math_inline = (tokens, i, options, env) => formula(tokens[i].content, tokens[i].meta.display, env);
   r.math_block = (tokens, i, options, env) => `<div class="math">${formula(tokens[i].content, true, env)}</div>\n`;
   r.wikilink = (tokens, i, options, env) => wikilinkHtml(tokens[i].meta, env);
+  r.live = (tokens, i, options, env) => {
+    const ctx = env.ctx, live = livePart(env.V, env.O, env.index, tokens[i].meta);
+    env.live = (env.live || 0) + 1;
+    return liveHtml(env.V, env.O, live, { lang: env.lang, link: (k, name) => termLink(env, k, name, "term-link"), dataHref: ctx.dataHref,
+      href: ctx.href || (() => null), id: `${env.idPrefix || ""}live-${env.live}`, shows: (env.shows ||= new Set()) });
+  };
   r.mention = (tokens, i, options, env) => termLink(env, tokens[i].meta.key, tokens[i].content, "mention");
   r.blockquote_open = (tokens, i) => {
     const c = tokens[i].meta && tokens[i].meta.callout;
@@ -515,7 +540,7 @@ function readArticle(V, O, index, path, file) {
   const tokens = md().parse(fm.body, env);
   let h1 = "", first = "";
   const labels = new Set(), columns = new Set(); // names in diagrams, and in queries and `code`
-  const wikilinks = [], links = [], images = [], headings = [], prose = [], code = [], math = [], bold = [];
+  const wikilinks = [], links = [], images = [], headings = [], prose = [], code = [], math = [], bold = [], live = [];
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.type === "heading_open") { const text = headingText(tokens, i); headings.push(text); if (t.tag === "h1" && !h1) h1 = text; }
@@ -523,6 +548,7 @@ function readArticle(V, O, index, path, file) {
     if (t.type === "fence" || t.type === "code_block") code.push(t.content);
     if (t.type === "fence" && /^mermaid\b/i.test((t.info || "").trim())) for (const n of diagramNames(t.content)) labels.add(n);
     if (t.type === "fence" && /^(sql|duckdb|postgres(ql)?)\b/i.test((t.info || "").trim())) for (const n of queryNames(t.content)) columns.add(n);
+    if (t.type === "live") live.push(t.meta);
     if (t.type === "math_block") math.push({ tex: t.content, display: true });
     if (t.type !== "inline") continue;
     let strong = null; // the text of a **bold** phrase being read; null when it holds a link or a known name
@@ -552,7 +578,7 @@ function readArticle(V, O, index, path, file) {
     aliases: list(data.aliases), checked: data.checked ? String(data.checked) : "", credit: data.credit ? String(data.credit) : "",
     headings, links: [], articleLinks: [], mentions: [...env.mentions].sort(), assets: [],
     stats: { math: math.length, mermaid: tokens.filter((t) => t.type === "fence" && /^mermaid\b/i.test((t.info || "").trim())).length },
-    problems, _parts: { labels, columns, wikilinks, links, images, prose: prose.join(""), code, math, bold, summary: String(data.summary || "") },
+    problems, _parts: { labels, columns, wikilinks, links, images, prose: prose.join(""), code, math, bold, live, summary: String(data.summary || "") },
   };
 }
 
@@ -616,6 +642,16 @@ function resolveArticle(V, O, index, a) {
     if (r.problem) say(WARNING, "article-link", `The link [[${w.target}]] ${r.problem}.`);
     else if (r.key) linked.add(r.key);
     else if (r.kind === "article" && !a.articleLinks.includes(r.id)) a.articleLinks.push(r.id);
+  }
+  for (const x of p.live) {
+    if (!x.problem && resolveLink(V, O, index, x.target).kind === "article") continue; // ![[another article]]: a link
+    const part = livePart(V, O, index, x);
+    if (part.key) linked.add(part.key);
+    if (!part.problem) continue;
+    if (part.missing) ask.add(x.target.split("#")[0].trim().toLowerCase());
+    const was = part.missing ? formerOf(V, O, index, x.target) : null;
+    say(WARNING, "article-live", was && was.key ? `${part.problem} ${was.name} was called that ${was.until ? `until ${was.until}` : "before the latest change"}. Did you mean [[${was.to}]]?` : part.problem,
+      was && was.key ? was.key : "", was && was.key ? { from: x.target, to: was.to } : null);
   }
   for (const href of p.links) {
     const h = href.trim();
@@ -763,7 +799,8 @@ export function checkArticles(V, O, index) {
 
 // -- rendering ------------------------------------------------------------------------------------------------------
 
-/** The article `id` (its file's `text`) as HTML for a page: {html, lead, rest, toc: [{level, text, id}], math, mermaid}.
+/** The article `id` (its file's `text`) as HTML for a page: {html, lead, rest, toc: [{level, text, id}], math, mermaid,
+ * shows: the entities in its live parts}.
  * ctx: {href(key) the page of a term, class or module, articleHref(id), assetHref(path), self (the key of the page it is
  * on: not linked)}; what has no address is shown as text. Formulas are rendered here (KaTeX); diagrams are left for Mermaid in the browser (pre.mermaid). For an
  * article inside another page (a term's): ctx.sections adds `sections`, its text for the search; ctx.dropTitle leaves out a first # heading, ctx.shift moves headings down
@@ -787,7 +824,7 @@ export function renderArticle(V, O, index, id, text, ctx = {}) {
   const cut = heads.length ? (heads[0] > 0 ? heads[0] : heads[1] ?? tokens.length) : tokens.length;
   const lead = m.renderer.render(tokens.slice(0, cut), m.options, env);
   const rest = cut < tokens.length ? m.renderer.render(tokens.slice(cut), m.options, env) : "";
-  return { html: lead + rest, lead, rest, toc: out.toc, math: out.math, mermaid: out.mermaid,
+  return { html: lead + rest, lead, rest, toc: out.toc, math: out.math, mermaid: out.mermaid, shows: [...(env.shows || [])],
     ...(ctx.sections ? { sections: sectionsOf(tokens, env, out.toc) } : {}) };
 }
 
@@ -830,15 +867,15 @@ const PICTURE_LINK = /!\[([^\]]*)\]\(\s*(?:<[^>\n]*>|(?:[^\s()]|\([^\s()]*\))*)(
 // -- for AI ---------------------------------------------------------------------------------------------------------
 
 /** The article as Markdown for an AI assistant: its title as a heading, links to terms as "Name (prefix:id)", links to
- * articles as their title, pictures as their alt text; formulas stay LaTeX and diagrams Mermaid. {title, text}. */
+ * articles as their title, live parts filled in, pictures as their alt text; formulas stay LaTeX and diagrams Mermaid. {title, text}. */
 export function articleText(V, O, index, id, text) {
   const article = index.articles.find((a) => a.id === id);
   if (!article) return null;
-  const body = readFrontMatter(text).body;
+  const body = fillLive(V, O, index, readFrontMatter(text).body, article.lang);
   const out = [];
   let fence = "";
   const read = (text) => text
-      .replace(/!\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/g, (m, ref, alt) => (alt && !/^\d+(x\d+)?$/.test(alt) ? `[Picture: ${alt}]` : "[Picture]"))
+      .replace(/!\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/g, (m, ref, alt) => (resolveLink(V, O, index, ref).kind ? m.slice(1) : alt && !/^\d+(x\d+)?$/.test(alt) ? `[Picture: ${alt}]` : "[Picture]"))
       .replace(PICTURE_LINK, (m, alt, title) => {
         const caption = (title || "").slice(1, -1).replace(/\\(["'])/g, "$1");
         return alt || caption ? `[Picture: ${[alt, caption].filter(Boolean).join(". ")}]` : "[Picture]";

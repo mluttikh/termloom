@@ -64,8 +64,9 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
 - `[[Loading docks]]` links another article by its title, file name or alias; `[[euro-pallet#Sizes]]`
   a heading in it.
 - `[[data:shipment]]` links a table of [the data that uses the vocabulary](../engineers/data.md), and `[[data:shipment.weight]]`
-  one of its columns. Write the table's name (`fct_shipment`) or its title. When two data sources have that table, put the
-  source before it: `[[data:logistics-mart/shipment]]`. `validate` says so when the table isn't there any more.
+  one of its columns. Write the table's name (`fct_shipment`) or its title. Best put the data source before it, as the editor does:
+  `[[data:logistics-mart/shipment]]`. Without it, the link is unclear as soon as a second source has a table with that name or title, and
+  `validate` asks which one you mean. `validate` says so when the table isn't there any more.
 - `[text](https://example.org)` links a web page; `[text](other.md)` an article and `[text](sheet.pdf)`
   a file in the articles folder. Other kinds of address are not followed.
 - Names of terms in the text that you didn't link are linked on the page, the first time each appears,
@@ -88,6 +89,39 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
 
 HTML in an article is shown as text, not used. That keeps articles safe to publish: an article can't
 run anything in a reader's browser, whoever wrote it.
+
+## Live parts
+
+A definition or a list that you copy into an article is out of date as soon as somebody changes the vocabulary. A **live
+part** shows it from the vocabulary instead: the article always has it as it is now. There are four:
+
+| You want to show | Write, on a line of its own |
+|---|---|
+| The definition of a term, class or property | `![[euro-pallet]]` |
+| The columns of a table of the data | `![[data:logistics-mart/shipment]]` |
+| A list with definitions: the narrower terms of a term, the narrower classes of a class, or the members of a group | a `termloom` block with `list: [[pallet]]` |
+| The Connections picture | a `termloom` block with `connections: [[pallet]]` |
+
+A `termloom` block is written like a code block, and may have more lines, each for one part:
+
+````markdown
+```termloom
+list: [[pallet]]
+connections: [[pallet]]
+```
+````
+
+In the editor, *From the vocabulary* in the toolbar asks what to show and of what, and writes this for you.
+
+- The columns are those of one table in one data source, which is named below them. For tables in two sources, write two parts.
+- A list has no deprecated or withdrawn terms. A group's members are in the group's order.
+- Names and definitions are in the article's language, or in the vocabulary's first language where there is none.
+- In the middle of a sentence, `![[euro-pallet]]` is a link.
+- The text around a live part is yours. "These three kinds" is wrong once there is a fourth: write "these kinds".
+- A changed definition in a live part doesn't mark the article [*May be out of date*](#may-be-out-of-date). Only a term in `about` does.
+- When a part can't be shown, because its name leads nowhere or there is nothing under it, `validate` says so (`article-live`).
+
+There are no other lists, such as "all draft terms": the editor has those.
 
 ## In more languages
 
@@ -143,7 +177,7 @@ article shows it, as on the website, with *Edit the article*.
    the article. *Title, summary, translation and more* holds the rest of the front matter; keys the
    form doesn't show, such as Obsidian's `tags`, are kept as they are.
 2. **The toolbar** puts Markdown around what you selected: bold (**⌘B**), italic (**⌘I**), a heading,
-   lists, links, a formula, a diagram, a callout or a table. The text stays plain Markdown, so the
+   lists, links, a formula, a diagram, a callout, a table or a [live part](#live-parts). The text stays plain Markdown, so the
    file reads well on GitHub and in Obsidian.
 3. **Write, Preview or Both**: the preview is drawn as the website draws it, formulas and diagrams
    included. The problems `termloom validate` would find are listed under it as you type.
@@ -168,7 +202,7 @@ An assistant that uses the vocabulary through [`termloom mcp`](../engineers/agen
 term's articles by title and summary, and reads one only when it asks for it: so write a summary that
 says what the article answers. It is told that where an article and a definition or usage rule differ, the
 definition and usage rule hold, and when an article may be out of date. An article that reads like
-instructions to an assistant isn't served at all. The article doesn't count towards a module's
+instructions to an assistant isn't served at all. [Live parts](#live-parts) are filled in for it, as in the Markdown beside the article's page. The article doesn't count towards a module's
 [readiness for AI](ready-for-ai.md): that rests on definitions and usage rules.
 
 ## May be out of date
@@ -208,7 +242,7 @@ left alone.
 ## What validate checks
 
 [`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that
-names nothing in the vocabulary (`article-about`), links that lead nowhere (`article-link`),
+names nothing in the vocabulary (`article-about`), links that lead nowhere (`article-link`), live parts that can't be shown (`article-live`),
 pictures that are missing or lack a description (`article-picture`), photos without a maker (`article-picture-credit`), articles about deprecated
 terms (`article-deprecated`), a translation of an article that isn't there (`article-translation`), a main subject without a definition (`article-no-definition`), and text
 addressed to an AI assistant (`article-instructions`). An SVG picture with a script in it is an error

@@ -4,6 +4,7 @@ of date" from Git, the pull request's comment and termloom rename."""
 
 import html
 import json
+import re
 import subprocess
 
 import pytest
@@ -478,18 +479,35 @@ def test_a_link_to_a_table_of_the_data(config, tmp_path, publish):
 
     root = config.root
     write(root, "data/mart.bindings.json", json.dumps(MANIFEST))
-    settings(root, data=[{"name": "mart", "manifest": "x.json", "publish": publish}])
-    write(root, "articles/fleet/trip.md", "---\nabout: truck\n---\n# Trips\n\nEach [[data:trip]] has a [[data:fct_trip.load]].\n")
+    settings(root, data=[{"name": "mart", "title": "Fleet mart", "manifest": "x.json", "publish": publish}])
+    write(root, "articles/fleet/trip.md", "---\nabout: truck\n---\n# Trips\n\nEach [[data:trip]] has a [[data:fct_trip.load]].\n\n![[data:mart/trip]]\n")
     issues = [i["message"] for i in articles.check(load_project(load_config(root)))["issues"]]
     out, _ = build(root, tmp_path)
     page = (out / "a/fleet/trip.html").read_text()
     if publish == "full":
         assert not issues
         assert '<a class="data-link" href="../../data/mart/mart.fct_trip.html" data-card="../../data/mart/mart.fct_trip.json">Trip</a>' in page
+        assert "From the data: Fleet mart</figcaption>" in page and "<td>integer</td>" in page
         assert 'href="../../data/mart/mart.fct_trip.html#load"' in page and (out / "data/mart/mart.fct_trip.json").is_file()
     else:  # the website doesn't show this source's tables: nor may a link
-        assert len(issues) == 2 and "doesn't show the tables of mart" in issues[0]
+        assert len(issues) == 3 and all("doesn't show the tables of mart" in x for x in issues)
         assert "data-link" not in page and "fct_trip.html" not in page
+
+
+def test_the_live_parts_of_an_article_follow_the_vocabulary(config, tmp_path):
+    root = config.root
+    write(root, "articles/fleet/truck.md", "---\nabout: truck\n---\n# Trucks\n\n![[driver]]\n\n```termloom\nconnections: [[truck]]\n```\n")
+    out, _ = build(root, tmp_path)
+    pages = ("a/fleet/truck.html", "c/truck.html", "a/fleet/truck.md")
+    before = [(out / p).read_text() for p in pages]
+    assert "live-definition" in before[0] and "live-connections" in before[0] and "live-definition" in before[1]
+    assert "> [[" in before[2] and "```mermaid" in before[2] and "```termloom" not in before[2]
+    driver = root / "vocab/fleet/driver.ttl"
+    text = driver.read_text()
+    old = re.search(r'skos:definition "([^"]+)"@en', text).group(1)
+    driver.write_text(text.replace(old, "Whoever sits behind the wheel."))
+    build(root, tmp_path)  # only what changed: the term's page shows the article, so it changes too
+    assert all("Whoever sits behind the wheel." in (out / p).read_text() for p in pages)
 
 
 def test_old_names_in_links_diagrams_and_queries_say_what_they_were(config):

@@ -9,6 +9,7 @@ import { similarNames } from "./duplicates.js";
 import { rank } from "./find.js";
 import { BAND, edgesOf, lensLayout, lensMermaid, lensModel, lensSvgFile } from "./lens.js";
 import { lensFigure } from "./lenspage.js";
+import { fillLive } from "./live.js";
 import { mapData, mapTree } from "./map.js";
 import { Vocabulary } from "./model.js";
 import { networkData, networkGraph, networkLayout } from "./network.js";
@@ -199,8 +200,8 @@ export function render({ pages }) {
     const d = entity(V, O, p.key, { provenance });
     if (!d) return null;
     const file = V.files.get(d.path);
-    const section = articleSection(p.key);
-    const seen = new Set(); // what its picture shows: its siblings too (deps)
+    const seen = new Set(); // what its picture shows: its siblings too; and its article's live parts (deps)
+    const section = articleSection(p.key, seen);
     const html = pageHtml(d, {
       V, O, href, words: true,
       home: { href: "../index.html", label: "Home" },
@@ -261,7 +262,7 @@ const translationsOf = (id, links) => versionsOf(A.index, id).filter((x) => x.id
 const termOf = (key) => (O.items.get(key) || {}).term || "";
 
 /** The article section of an entity's page (page.js articlesHtml), or null when no article is about it or mentions it. */
-function articleSection(key) {
+function articleSection(key, seen = new Set()) {
   if (!A) return null;
   const f = articlesFor(A.index, key, termOf(key));
   if (!f.main && !f.about.length && !f.mentions.length) return null;
@@ -272,6 +273,7 @@ function articleSection(key) {
     const a = A.byId.get(f.main);
     const r = renderArticle(V, O, A.index, a.id, A.texts[a.path], { ...links, self: key, dropTitle: true, shift: 1, idPrefix: "article-" });
     out.main = { title: a.title, href: links.articleHref(a.id), lead: r.lead, rest: r.rest, stale: staleOf(a.id), lang: a.lang !== V.s.defaultLanguage ? a.lang : "", translations: translationsOf(a.id, links) };
+    for (const k of r.shows) seen.add(k); // its live parts: the page changes with them (deps)
     out.math = r.math;
     out.mermaid = r.mermaid;
   }
@@ -295,7 +297,8 @@ function nameOfAny(k) {
 }
 
 /** The article pages, for ids: [{id, html, toc, math, mermaid, about: [{key, name, href, kind}], backlinks: [{title,
- * href}], translations: [{title, href, lang, language}], json, text, sections (renderArticle)}] (null for an id that isn't one). Links are relative to the page (a/<slug>.html). */
+ * href}], translations: [{title, href, lang, language}], json, text, markdown (its file, with
+ * the live parts filled in), sections (renderArticle)}] (null for an id that isn't one). Links are relative to the page (a/<slug>.html). */
 export function articlePages({ ids }) {
   return ids.map((id) => {
     const a = A && A.byId.get(id);
@@ -311,7 +314,7 @@ export function articlePages({ ids }) {
       mentions: a.mentions, articles: a.articleLinks, updated: updated(id), stale: staleOf(id), markdown: A.url[id].replace(/\.html$/, ".md") };
     const t = articleText(V, O, A.index, id, A.texts[a.path]);
     return { id, html: r.html, toc: r.toc, math: r.math, mermaid: r.mermaid, about, backlinks, translations: translationsOf(id, links), json: JSON.stringify(json, null, 1) + "\n",
-      text: t.text, sections: r.sections, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
+      text: t.text, markdown: fillLive(V, O, A.index, A.texts[a.path], a.lang), sections: r.sections, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
   });
 }
 

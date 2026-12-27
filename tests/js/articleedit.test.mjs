@@ -153,18 +153,36 @@ test("an article's change left out of a proposal, and what the review says", asy
   assert.deepEqual(articlesReviewLines([], new Set()), []);
 });
 
-test("relinkText: each link to the old name, whatever its case or text; not pictures or other links", async () => {
+test("relinkText: each link to the old name, whatever its case or text, also when it is shown; not pictures or other links", async () => {
   const { relinkText } = await import("../../src/termloom/editor/articleedit.js");
-  assert.equal(relinkText("A [[wooden pallet]][[Wooden Pallet|those]], [[wooden pallets]], ![[wooden pallet]] and [[ wooden pallet ]].", "wooden pallet", "pallet"),
-    "A [[pallet]][[pallet|those]], [[wooden pallets]], ![[wooden pallet]] and [[pallet]].");
+  assert.equal(relinkText("A [[wooden pallet]][[Wooden Pallet|those]], [[wooden pallets]], ![[wooden pallet]], ![[wooden pallet.png]] and [[ wooden pallet ]].", "wooden pallet", "pallet"),
+    "A [[pallet]][[pallet|those]], [[wooden pallets]], ![[pallet]], ![[wooden pallet.png]] and [[pallet]].");
+});
+
+test("a live part: what the dialog offers, and what it puts in the text", async () => {
+  const { insertBlock, liveChoices, liveText } = await import("../../src/termloom/editor/articleedit.js");
+  const V = new Vocabulary(SET, { ...FILES,
+    "vocab/m/euro-pallet.ttl": term("euro-pallet", "Euro pallet").replace("skos:inScheme", "skos:broader t:pallet ; skos:inScheme"),
+    "vocab/m/_groups/pallets.ttl": `${HEAD}t:pallet-kinds a skos:Collection ; skos:prefLabel "Pallet kinds"@en ; skos:member t:pallet .\n` });
+  const O = new Ontology(V); O.setExternal({});
+  const index = indexFrom([], { tables: [{ source: "mart", tables: [{ name: "fct_pallet", title: "Pallet move", columns: [] }] }] });
+  const names = (part, q) => liveChoices(V, O, index, part, q).map((c) => c.name);
+  assert.deepEqual(names("definition", "pallet"), ["Pallet", "Euro pallet"]);
+  assert.deepEqual(names("list", "pallet"), ["Pallet", "Pallet kinds"], "only what has something under it");
+  assert.deepEqual(names("columns", ""), ["Pallet move"]);
+  assert.equal(liveText("definition", "pallet"), "![[pallet]]");
+  assert.equal(liveText("columns", "data:fct_pallet"), "![[data:fct_pallet]]");
+  const r = insertBlock("One.\nTwo.", 4, 4, liveText("list", "pallet"));
+  assert.equal(r.text, "One.\n\n```termloom\nlist: [[pallet]]\n```\n\nTwo.");
 });
 
 test("[[ offers the data's tables: a few with the terms, all of them after data:", () => {
   const { V, O } = project();
   const table = (name, title) => ({ name, title, href: "", card: "", columns: [] });
   const index = indexFrom([], { tables: [{ source: "mart", tables: [table("mart.fct_pallet", "Pallet move"), table("dim_date", "")] }, { source: "lake", tables: [table("dim_date", "")] }] });
-  assert.deepEqual(linkChoices(V, O, index, "pallet").map((c) => c.target), ["pallet", "euro-pallet", "data:mart.fct_pallet"]);
-  assert.deepEqual(linkChoices(V, O, index, "data:pallet").map((c) => [c.target, c.name]), [["data:mart.fct_pallet", "Pallet move"]]);
+  assert.deepEqual(linkChoices(V, O, index, "pallet").map((c) => c.target), ["pallet", "euro-pallet", "data:mart/mart.fct_pallet"]);
+  assert.deepEqual(linkChoices(V, O, index, "data:pallet").map((c) => [c.target, c.name]), [["data:mart/mart.fct_pallet", "Pallet move"]]);
+  assert.deepEqual(linkChoices(V, O, index, "data:lake/date").map((c) => [c.target, c.sub]), [["data:lake/dim_date", "table dim_date in lake"]]);
   assert.deepEqual(linkChoices(V, O, index, "data:date").map((c) => c.target), ["data:mart/dim_date", "data:lake/dim_date"]);
   assert.equal(linkChoices(V, O, index, "data:").length, 3);
 });

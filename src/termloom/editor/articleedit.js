@@ -69,6 +69,7 @@ export const TOOLS = {
   diagram: { label: "Diagram", title: "A diagram, drawn by Mermaid" },
   callout: { label: "Callout", title: "A note, tip or warning in a box" },
   table: { label: "Table", title: "A table" },
+  live: { label: "From the vocabulary", title: "Show a definition, a list, a table's columns or the Connections picture, always as it is now" },
 };
 
 /** The text after a toolbar button (or its shortcut): {text, start, end} with what to type next selected. */
@@ -140,11 +141,34 @@ export function linkChoices(V, O, index, query, limit = 8) {
 }
 
 /** The data's tables whose name or title has the words of `query`: linked by name, with the source when two have it. */
+/** The data's tables for `query`, always with their source: a source that is added later then can't make the link unclear. */
 function tableChoices(index, query, limit) {
-  const words = query.toLowerCase().split(/[\s_]+/).filter(Boolean);
+  const words = query.toLowerCase().split(/[\s_/]+/).filter(Boolean);
   const all = ((index && index.tables) || []).flatMap((s) => s.tables.map((t) => ({ s, t })));
-  return all.filter(({ t }) => words.every((w) => `${t.name} ${t.title}`.toLowerCase().includes(w))).slice(0, limit).map(({ s, t }) => ({
-    target: `data:${all.some((x) => x.s !== s && x.t.name === t.name) ? `${s.source}/` : ""}${t.name}`, name: t.title || t.name, sub: `table ${t.name}`, kind: "table" }));
+  return all.filter(({ s, t }) => words.every((w) => `${t.name} ${t.title} ${s.source} ${s.title || ""}`.toLowerCase().includes(w))).slice(0, limit).map(({ s, t }) => ({
+    target: `data:${s.source}/${t.name}`, name: t.title || t.name, sub: `table ${t.name} in ${s.title || s.source}`, kind: "table" }));
+}
+
+/** What the dialog for a live part (live.js) offers: [{target, name, sub}] for `part` (definition, list, columns, connections). */
+export function liveChoices(V, O, index, part, query, limit = 8) {
+  const q = query.trim();
+  if (part === "columns") return tableChoices(index, q.replace(/^data:/i, ""), limit);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const groups = part === "definition" ? [] : [...V.groups.values()].map((g) => ({ target: curieOf(V, g.iri), name: Object.values(g.labels)[0] || g.id, sub: "group", key: g.iri }))
+    .filter((g) => words.every((w) => g.name.toLowerCase().includes(w)));
+  const has = (k) => (V.terms.has(k) ? V.childrenOf(k).length : O.subclassesOf(k).length) > 0;
+  const found = linkChoices(V, O, { ...index, articles: [], tables: [] }, q, part === "list" ? limit * 5 : limit).filter((x) => part !== "list" || has(x.key));
+  return [...found, ...groups].slice(0, limit);
+}
+
+/** A live part as Markdown: ![[target]] where that says it, else a block. */
+export const liveText = (part, target) => (part === "definition" || part === "columns" ? `![[${target}]]` : `\`\`\`termloom\n${part}: [[${target}]]\n\`\`\``);
+
+/** `body` put at the caret, as a block of its own: {text, start, end}, the caret after it. */
+export function insertBlock(text, start, end, body) {
+  const r = block(text, start, end, body, "");
+  const caret = Math.min(r.text.length, r.start + body.length + 2);
+  return { text: r.text, start: caret, end: caret };
 }
 
 /** The typed "[[query" (and a "]]" right after the caret) replaced with the chosen link, which shows the name as the
@@ -253,12 +277,12 @@ function diffLists(a, b, max = 4e6) {
 
 /** What changed from `before` to `after` (texts; null for none): [{op, text}], by line, and inside a run of changed
  * lines by word, so that a changed word in a long paragraph shows as that word. */
-/** The text with each link to `from` ([[from]], [[from|its text]], not a picture's ![[…]]) linking to `to`: the
+/** The text with each link to `from` ([[from]], [[from|its text]], also when it is shown with ![[…]], but not a picture's) linking to `to`: the
  * fix of a link by a name a term no longer has (articles.js formerOf). */
 export function relinkText(text, from, to) {
   const want = from.trim().toLowerCase();
-  return String(text).replace(/(?<!!)\[\[([^\[\]\n|]+?)(\\?\|[^\[\]\n]*)?\]\]/g,
-    (all, target, shown) => (target.trim().toLowerCase() === want ? `[[${to}${shown || ""}]]` : all));
+  return String(text).replace(/(!?)\[\[([^\[\]\n|]+?)(\\?\|[^\[\]\n]*)?\]\]/g,
+    (all, bang, target, shown) => (target.trim().toLowerCase() === want && !(bang && /\.\w{2,5}$/.test(target.trim())) ? `${bang}[[${to}${shown || ""}]]` : all));
 }
 
 /** The text with an old name (`from`) in its Mermaid diagrams changed to `to`, where it is a whole label: the fix of

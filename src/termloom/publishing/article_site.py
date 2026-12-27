@@ -280,7 +280,7 @@ class ArticleSite:
                 site.render("article.html", url, a=a, page=page, module=module, info=info, updated=_iso_day(info.get("updated", "")),
                           csp=self.csp(), stem=stem.rsplit("/", 1)[-1], feedback=self.feedback(a, url), repo=self.repo(a["path"]),
                           lang_name=self.lang_name(a["lang"]))
-                (site.out / f"{stem}.md").write_text(self.found.texts[a["path"]], encoding="utf-8")
+                (site.out / f"{stem}.md").write_text(page["markdown"], encoding="utf-8")
                 (site.out / f"{stem}.json").write_text(page["json"], encoding="utf-8")
                 self.pages_written += 1
         for path, url in self.asset_urls.items():

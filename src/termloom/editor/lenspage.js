@@ -109,7 +109,7 @@ export function lensColumn(model, { href = () => null, id = "lens-column" } = {}
  * skips) and the same in words, folded away (screen readers and keyboards use that; the page's own lists
  * say most of it too). "" when the entity has nothing to show.
  */
-export function lensFigure(V, O, key, { href = () => null, id = "lens", lang, open, hidden, fold, before = null, changes = null, context = false, band = null, seen = null } = {}) {
+export function lensFigure(V, O, key, { href = () => null, id = "lens", lang = V.s.defaultLanguage, open, hidden, fold, before = null, changes = null, context = false, band = null, seen = null } = {}) {
   const model = lensModel(V, O, key, { lang, open, hidden, fold, before, changes, context, band });
   if (model && seen) for (const n of model.nodes) if (n.kind !== "group") seen.add(n.key); // what the page shows (the site's deps)
   if (!model || model.nodes.length < 2) return "";
