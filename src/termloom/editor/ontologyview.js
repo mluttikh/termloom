@@ -12,7 +12,7 @@ import { readView } from "./facets.js";
 import { pictureSaving, saveViewDialog } from "./facetsview.js";
 import { an, TITLES } from "./fields.js";
 import { addHelp } from "./formhelp.js";
-import { assistBox, discard, effectsBox, HOW_MANY, howManyField, liveSummary, markDirty, trackVisits, updateFormState,
+import { articlesAfterSave, assistBox, discard, effectsBox, HOW_MANY, howManyField, liveSummary, markDirty, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
 import { changedFields, renderInspector, statusMark } from "./inspectorview.js";
 import { kindOf } from "./lens.js";
@@ -504,6 +504,7 @@ export async function saveItem() {
   const message = isNew ? `Add ${what(form.kind)} "${name}"`
     : moved ? `Move ${what(form.kind)} "${name}" to ${moduleTitle(form.module)}${fields.length ? ` and change ${fields.join(", ")}` : ""}`
     : `Change ${fields.join(", ") || "details"} of ${what(form.kind)} "${name}"`;
+  const toCheck = editor.toCheck;
   editor.saving = true;
   editor.saveBtn.disabled = true;
   saveStatus("Saving…");
@@ -519,7 +520,7 @@ export async function saveItem() {
     editor.saving = false;
     await refreshChanges();
     savedAt.set(target.iri, new Date());
-    toast(isNew ? `Added "${name}".` : moved ? `Moved "${name}" to ${moduleTitle(form.module)}.` : `Saved "${name}".`);
+    toast(isNew ? `Added "${name}".` : moved ? `Moved "${name}" to ${moduleTitle(form.module)}.` : `Saved "${name}".${articlesAfterSave(toCheck)}`);
     notice("");
     reportChecks(changes.map((c) => c.path));
     if (isNew || moved) go(`${form.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(id)}`);

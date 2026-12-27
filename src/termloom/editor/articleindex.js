@@ -20,6 +20,8 @@
 //   namesToDefine(index)                   names articles use that aren't in the vocabulary (unresolved [[links]],
 //                                          **bold** names in more than one article), for the steward's to-do list
 
+import { NS } from "./turtle.js";
+
 /** Front-matter keys termloom knows, in the order it writes them; any other key is kept as it was. */
 export const KEYS = ["title", "about", "lang", "translates", "summary", "checked", "aliases", "unlinked", "credit"];
 const LISTS = new Set(["about", "aliases", "unlinked"]);
@@ -271,6 +273,21 @@ export function entityKey(V, O, text) {
     if (item) return hit(item);
   }
   return null;
+}
+
+const MEANING = [["name", [NS.skos + "prefLabel", NS.rdfs + "label"]], ["definition", [NS.skos + "definition"]],
+  ["usage rule", [NS.cmnsav + "usageNote"]], ["scope note", [NS.skos + "scopeNote"]], ["broader", [NS.skos + "broader", NS.rdfs + "subClassOf"]]];
+
+/** Which parts of an entity's meaning differ between two graphs, in words: what makes the articles about it "may be out
+ * of date" (model/articles.py out_of_date). Its name counts in the main language only; "status" is being retired. */
+export function meaningChanges(before, after, key, lang) {
+  const s = { t: "iri", v: key };
+  const texts = (g, field, preds) => preds.flatMap((p) => g.objects(s, p)).filter((o) => (field === "broader" ? o.t === "iri" : o.t === "lit"))
+    .filter((o) => field !== "name" || !o.lang || o.lang === lang).map((o) => `${o.lang || ""} ${o.v}`).sort().join("\n");
+  const retired = (g) => g.objects(s, NS.adms + "status").some((o) => /\/(Deprecated|Withdrawn)$/.test(o.v))
+    || g.objects(s, NS.owl + "deprecated").some((o) => o.v === "true");
+  return [...MEANING.filter(([field, preds]) => texts(before, field, preds) !== texts(after, field, preds)).map(([field]) => field),
+    ...(retired(before) !== retired(after) ? ["status"] : [])];
 }
 
 /** The index's lookups of articles, made once per index. */

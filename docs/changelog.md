@@ -5,6 +5,26 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
+  and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)
+- **Which articles to check.** While you change the meaning of a term, its form names the articles that explain it, and so does the
+  message after saving.
+
+### Changed
+
+- **Only a check takes "May be out of date" away**: *Still correct* in the editor, or a new `checked` date. Before, any later change
+  of the article did, such as a corrected word or a renamed term. After you upgrade, an article may therefore get the mark for a change of
+  some time ago: read it once, and click *Still correct*.
+- A change on a branch that is merged later counts too, and so does a second change on the day of the check. On your own computer, the
+  editor marks an article at once, before you commit the change.
+
+### Fixed
+
+- `termloom rename` of a class or property changes the articles about it too. It did so only for terms.
+- An article that you open in the editor by its address shows that it may be out of date. The mark was missing until you went to another page.
+
 ## 0.20.0 (2026-12-27)
 
 Articles again: pictures have captions, a link can lead to a table of your data, and the article to read first stands at the top of its

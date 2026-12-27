@@ -611,6 +611,8 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 
 /* articles (article.html, and the article section of a term page: page.js articlesHtml) */
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
+.article-changes summary { cursor: pointer; }
+.article-changes p { margin: .4em 0; }
 .chip.stale { padding: 0 8px; font-size: var(--text-sm); background: var(--warn-soft); color: var(--warn); }
 .chip.retired { text-decoration: line-through; }
 .article-page { max-width: 760px; }

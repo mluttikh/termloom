@@ -3,6 +3,8 @@
 // open form. What differs between a term and a class it brings itself: save(), draw() again, reopen() as it is saved,
 // and problems(), when they aren't the ones of a term.
 
+import { meaningChanges } from "./articleindex.js";
+import { articlesOn, explainedIn, loadStale } from "./articleparts.js";
 import { openBeside } from "./beside.js";
 import { dataEffects, usedBy, usesOf } from "./datause.js";
 import { definitionHelp } from "./define.js";
@@ -341,14 +343,27 @@ export function updateFormState() {
 
 /** The Consequence panel: what saving the change does, beyond the statements it changes. On the form of a
  * class, a property or an individual, what follows from it (consequences.js), each line with the steps of why; on every form,
- * what it does to the data that uses it (datause.js). The form of an ontology gives it `consequences`, which a term's
+ * what it does to the data that uses it (datause.js) and the articles that explain it. The form of an ontology gives it `consequences`, which a term's
  * doesn't need, so that it isn't loaded at the start. */
 export function effectsBox(consequences = null) {
-  if (!editor.onto && (editor.form.isNew || !usesOf(dataUse, editor.form.iri).length)) return null;
+  if (!editor.onto && (editor.form.isNew || !usesOf(dataUse, editor.form.iri).length && !explainedIn(editor.form.iri).length)) return null;
   editor.effectsEl = h("section", { class: "ed-effects", hidden: true, "aria-live": "polite", "aria-label": "What this change does" });
   editor.effectsKey = null;
   editor.consequences = consequences;
   return editor.effectsEl;
+}
+
+/** "2 articles explain it: check whether A and B still hold." */
+function articlesToCheck(titles) {
+  const n = titles.length, some = titles.slice(0, 3).map((t) => `"${t}"`), rest = n - some.length;
+  return `${n === 1 ? "1 article explains" : `${n} articles explain`} it: check whether ${rest ? `${some.join(", ")} and ${rest} more`
+    : some.length > 1 ? `${some.slice(0, -1).join(", ")} and ${some.at(-1)}` : some[0]} still hold${n === 1 ? "s" : ""}.`;
+}
+
+/** After saving the open form: which articles to check now, for the message; their marks are read again. */
+export function articlesAfterSave(toCheck) {
+  if (articlesOn()) loadStale();
+  return toCheck ? ` ${toCheck}` : "";
 }
 
 function drawEffects() {
@@ -358,18 +373,22 @@ function drawEffects() {
   const file = form.isNew ? null : editor.file;
   const logical = editor.onto;
   const used = !form.isNew && usesOf(dataUse, form.iri).length > 0;
-  const change = !editor.dirty || (!logical && !used) ? null : editor.onto ? O.afterSave(form, editor.id, file)
+  const explained = form.isNew ? [] : explainedIn(form.iri);
+  const change = !editor.dirty || (!logical && !used && !explained.length) ? null : editor.onto ? O.afterSave(form, editor.id, file)
     : { self: form.iri, after: O.g.with(file.triples, V.applyForm(file.triples, savedForm())), key: "", same: true };
   const names = [...Object.values(form.labels), ...Object.values(form.otherNames || {}).flat()].filter(Boolean);
   const logicalKey = logical && change && !change.same ? `${change.key}\n${testCards.length ? JSON.stringify(names) : ""}` : "";
-  const dataKey = used && change ? sameJson(form) : "";
+  const dataKey = (used || explained.length) && change ? sameJson(form) : "";
+  editor.toCheck = ""; // for the message after saving
+  if (dataKey && explained.length && meaningChanges(O.g, change.after, change.self, S.defaultLanguage).length) editor.toCheck = articlesToCheck(explained);
   const key = logicalKey || dataKey ? `${V.version}\n${logicalKey}\n${dataKey}` : "";
   if (key === editor.effectsKey) return;
   editor.effectsKey = key;
   if (!key) { box.hidden = true; box.replaceChildren(); return; }
   const own = form.labels[S.defaultLanguage] || editor.id;
   const name = (v) => (v === change.self ? own : V.terms.has(v) ? V.label(v) : O.name(v));
-  const found = [...(dataKey ? dataEffects(O.g, change.after, change.self, dataUse, { name, lang: S.defaultLanguage }) : []),
+  const found = [...(editor.toCheck ? [{ sign: "·", text: `${editor.toCheck} The website says "May be out of date" there until someone has.`, why: [] }] : []),
+    ...(dataKey ? dataEffects(O.g, change.after, change.self, dataUse, { name, lang: S.defaultLanguage }) : []),
     ...(logicalKey ? editor.consequences(O.g, change.after, { self: change.self, kind: ["class", "individual"].includes(form.kind) ? form.kind : "property", names, name, tests: testCards }) : [])];
   const link = (v, text) => { const href = v && v !== change.self && (V.terms.has(v) || O.items.has(v)) ? `#${pageHash(v)}` : null; return href ? h("a", { href }, text) : text; };
   const shown = found.slice(0, 12);

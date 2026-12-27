@@ -48,7 +48,7 @@ A [[euro-pallet]] measures 1200 × 800 mm …
 | `summary` | A sentence for lists and search. Without one, the start of the first paragraph. |
 | `lang` | Its language, when it isn't the project's first. |
 | `translates` | The article it is a translation of, by its path: `shipping/euro-pallet`. See [In more languages](#in-more-languages). |
-| `checked` | The date someone last checked it against the terms, such as `2026-12-14`. |
+| `checked` | The date someone last checked it against the terms, such as `2026-12-14`. Checked twice on one day? Add the time: `2026-12-14T15:30`. |
 | `aliases` | Other titles to link it by. |
 | `unlinked` | Words in the text that shouldn't become links by themselves. See [Links](#links). |
 | `credit` | Who wrote it, or where it comes from. |
@@ -172,16 +172,20 @@ instructions to an assistant isn't served at all. The article doesn't count towa
 
 ## May be out of date
 
-An article explains terms as they were when it was written. When the name, definition, usage rule,
+An article explains terms as they were when it was written, or last checked. When the name, definition, usage rule,
 scope note or broader term of a term in its `about` changes later, or the term is deprecated, the
-article's page and the term's page say *May be out of date*, with what changed and when. The pull
-request that makes such a change lists the articles to check in its comment.
+article's page and the term's page say *May be out of date*, with what changed and when. The article's
+page also has the old and the new text, under *What changed*. The pull request that makes such a change
+lists the articles to check in its comment, and the editor names them on the term's form while you make it.
 
 When you have checked an article and it still holds, click **Still correct** on it in the editor, or
-set `checked` to today's date in its front matter: the mark goes until the next change. The Articles
+set `checked` to today's date in its front matter: the mark goes until the next change. Only that takes
+the mark away. A change in the article's text doesn't, because a corrected word or a renamed term
+doesn't say that somebody read the rest. So after rewriting an article, click **Still correct** too. The Articles
 tab marks these articles with *check*, and its list can show only them.
 
-`termloom rename` changes the term's identifier in the articles' `about` and `[[links]]` too.
+`termloom rename` changes the identifier of a term, class or property in the articles' `about` and `[[links]]` too. A link such as
+`[[Pallet]]` that means the *term* Pallet stays as it is when you rename the class with that identifier.
 
 A link by name, such as `[[skid]]`, leads nowhere once the term is no longer called that. The check then
 says which term had that name, and until when: *Pallet was called that until 12 Dec 2026. Did you mean

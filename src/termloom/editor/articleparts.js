@@ -13,7 +13,7 @@ import { B, canWrite, changed, langName, moduleTitle, O, S, V } from "./state.js
 import { darkTheme, h } from "./ui.js";
 
 
-export const X = { on: false, index: null, texts: new Map(), stale: {}, blobs: new Map(), loading: new Map(), former: {} };
+export const X = { on: false, index: null, texts: new Map(), stale: {}, staleChanges: {}, blobs: new Map(), loading: new Map(), former: {} };
 
 /** Called once, with the snapshot: the articles' index (and texts, on this computer). */
 export async function setupArticles(snapshot) {
@@ -29,6 +29,7 @@ export async function setupArticles(snapshot) {
     await reindex(a.folder, a.assets || {}, a.tables || []);
   } else X.index = indexFrom(a.index, { folder: a.folder, assets: a.assets || {}, former: X.former, tables: a.tables || [], lang: S.defaultLanguage });
   X.stale = a.stale || {};
+  X.staleChanges = a.staleChanges || {};
 }
 
 /** The index made again from the texts (on this computer, where the editor has them all). */
@@ -58,9 +59,10 @@ export function loadStale() {
   X.staleRead = (async () => {
     if (!X.on || !B || !B.stale || !X.index.articles.length) return;
     try {
-      const found = await B.stale(); // {stale, former}, from Git
+      const found = await B.stale(); // {stale, staleChanges, former}, from Git
       if (!found) return;
       X.stale = found.stale || {};
+      X.staleChanges = found.staleChanges || {};
       if (found.former && Object.keys(found.former).length) {
         Object.assign(X.former, found.former);
         await reindex(X.index.folder, X.index.assets, X.index.tables);
@@ -73,6 +75,9 @@ export function loadStale() {
 
 /** Once what may be out of date is known (the Workspace's To do waits for it). */
 export const staleKnown = () => X.staleRead || Promise.resolve();
+
+/** The titles of the articles that explain an entity (its translations too): those to check when its meaning changes. */
+export const explainedIn = (key) => (X.on && key ? sorted(X.index.articles.filter((a) => a.about.includes(key))).map((a) => a.title) : []);
 
 export const byId = (id) => X.index.articles.find((a) => a.id === id);
 

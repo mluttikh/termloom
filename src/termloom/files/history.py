@@ -43,6 +43,31 @@ def _git(root: Path, *args: str) -> str | None:
     return r.stdout if r.returncode == 0 else None
 
 
+def read_versions(root: Path, wanted: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """Files as they were: {(commit, path from the repository's root): text}, for those that were there. One `git
+    cat-file` for all of them, so that asking for many is as fast as for one."""
+    asked = [w for w in dict.fromkeys(wanted) if "\n" not in w[1]]
+    if not asked:
+        return {}
+    try:
+        r = subprocess.run(["git", "cat-file", "--batch"], cwd=root, capture_output=True,
+                           input="".join(f"{sha}:{path}\n" for sha, path in asked).encode("utf-8"))
+    except FileNotFoundError:
+        return {}
+    found, data, at = {}, r.stdout, 0
+    for key in asked:
+        end = data.find(b"\n", at)
+        if end < 0:
+            break
+        head = data[at:end].split(b" ")
+        at = end + 1
+        if len(head) == 3 and head[2].isdigit():  # else "<name> missing"
+            size = int(head[2])
+            found[key] = data[at:at + size].decode("utf-8", errors="replace").replace("\r\n", "\n")
+            at += size + 1
+    return found
+
+
 def _commits(out: str) -> list[tuple[Change, list[str]]]:
     """Commits of `git log --format=FORMAT [--name-only]`, each with the files it touched."""
     found = []
@@ -111,6 +136,25 @@ def renames(root: Path, folder: str) -> dict[str, str]:
         old, new = old[len(prefix):], new[len(prefix):]
         found.setdefault(old, found.get(new, new))
     return {old: new for old, new in found.items() if old != new and not (Path(root) / old).exists()}
+
+
+def line_changes(root: Path, folder: str, line: str) -> dict[str, str]:
+    """{file under `folder` as it is called now: the last commit that changed a line matching `line` (a regular
+    expression) in it}, relative to `root`. A move without such a change doesn't count."""
+    prefix = (_git(root, "rev-parse", "--show-prefix") or "").strip()
+    out = _git(root, "-c", "core.quotepath=off", "log", "-M", "-G", line, "--name-status", "--format=" + START + "%H", "--", folder)
+    if not out:
+        return {}
+    moved = renames(root, folder)
+    found: dict[str, str] = {}
+    for chunk in out.split(START)[1:]:
+        sha, _, names = chunk.partition("\n")
+        for row in names.splitlines():
+            path = row.split("\t")[-1]
+            if path and path.startswith(prefix):
+                path = path[len(prefix):]
+                found.setdefault(moved.get(path, path), sha.strip())
+    return found
 
 
 def contributors(changes: list[Change]) -> list[str]:

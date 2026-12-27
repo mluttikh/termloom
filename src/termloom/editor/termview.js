@@ -8,7 +8,7 @@ import { chipList, chips } from "./chips.js";
 import { handle as expertHandle, iriOf as expertIri, MAX_EXPERTS } from "./experts.js";
 import { TITLES } from "./fields.js";
 import { addHelp } from "./formhelp.js";
-import { assistBox, discard, effectsBox, liveSummary, markDirty, oldNameBox, savedForm, trackVisits, updateFormState,
+import { articlesAfterSave, assistBox, discard, effectsBox, liveSummary, markDirty, oldNameBox, savedForm, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
 import { renderInspector, termHead } from "./inspectorview.js";
 import { LINK_KINDS, slugify, TEXT_FIELDS, Vocabulary } from "./model.js";
@@ -457,6 +457,7 @@ export async function save() {
   const message = isNew ? `Add term "${name}"`
     : moved ? `Move "${name}" to ${moduleTitle}${what ? ` and change ${what}` : ""}`
     : `Change ${what || "details"} of "${name}"`;
+  const toCheck = editor.toCheck;
   editor.saving = true;
   editor.saveBtn.disabled = true;
   saveStatus("Saving…");
@@ -474,7 +475,7 @@ export async function save() {
     editor.saving = false;
     await refreshChanges();
     savedAt.set(iriValue, new Date());
-    toast(isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".`);
+    toast(isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".${articlesAfterSave(toCheck)}`);
     notice("");
     reportChecks(changes.map((c) => c.path));
     if (isNew || moved) go(`term=${encodeURIComponent(id)}`);

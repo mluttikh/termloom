@@ -14,7 +14,7 @@ export { blobSha, checkToken, ConflictError, neededPermission, refusal, tokenUrl
 //                              changes: [{ path, text (null: delete), sha (what the file must be now) }]; a picture
 //                              of an article has `base64` instead of `text`
 //   original(path)          -> { text } (a picture: { base64 }) or null: the file in the official version
-//   stale()                 -> {stale: {article id: why it may be out of date}, former: {old name: {key, until}}}
+//   stale()                 -> {stale: {article id: why it may be out of date}, staleChanges: {article id: [{name, field, was, now}]}, former: {old name: {key, until}}}
 //                              (from Git), or null when the snapshot has them
 //   changes()               -> [{ path, status }]           files changed in this editing session
 //   overlay()               -> { path: text | null }       current versions of the changed files

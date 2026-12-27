@@ -11,6 +11,8 @@ import {
 import {
   indexArticles, renderArticle, articleText, checkArticles, svgProblem, checkProjectArticles, draftArticle,
 } from "../../src/termloom/editor/articles.js";
+import { meaningChanges } from "../../src/termloom/editor/articleindex.js";
+import { Graph } from "../../src/termloom/editor/store.js";
 import { SETTINGS, syntheticFiles } from "./fixtures/synthetic.mjs";
 
 const T = SETTINGS.baseIri;
@@ -458,4 +460,17 @@ test("the articles about a whole module come first", () => {
   const { V } = project();
   V.s = { ...V.s, modules: [{ id: "m" }] };
   assert.deepEqual(moduleArticlesFirst(V, [{ id: 1, main: T + "pallet" }, { id: 2, main: T + "m" }, { id: 3, main: "" }]).map((a) => a.id), [2, 1, 3]);
+});
+
+test("what changes the meaning of a term, for the articles that explain it", () => {
+  const S = "http://www.w3.org/2004/02/skos/core#", X = "https://example.org/x";
+  const graph = (...facts) => new Graph(facts.map(([p, o]) => [{ t: "iri", v: X }, { t: "iri", v: p }, o]));
+  const lit = (v, lang = "en") => ({ t: "lit", v, lang });
+  const was = [[S + "prefLabel", lit("Pallet")], [S + "prefLabel", lit("Pallet", "nl")], [S + "definition", lit("A flat base.")]];
+  const changes = (...facts) => meaningChanges(graph(...was), graph(...facts), X, "en");
+  assert.deepEqual(changes(...was), []);
+  assert.deepEqual(changes(was[0], [S + "prefLabel", lit("Laadbord", "nl")], was[2], [S + "altLabel", lit("skid")]), []);
+  assert.deepEqual(changes([S + "prefLabel", lit("Skid")], was[1], was[2]), ["name"]);
+  assert.deepEqual(changes(was[0], was[1], [S + "definition", lit("A flat wooden base.")], [S + "broader", { t: "iri", v: X + "y" }]), ["definition", "broader"]);
+  assert.deepEqual(changes(...was, ["http://www.w3.org/ns/adms#status", { t: "iri", v: "http://purl.org/adms/status/Deprecated" }]), ["status"]);
 });
