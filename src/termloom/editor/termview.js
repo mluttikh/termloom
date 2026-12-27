@@ -182,7 +182,9 @@ export function renderForm() {
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
       ro ? null : lookupBox(form),
-      ro && !form.sources.length ? null : field([TITLES.source, need("sources")], "Where the definition comes from: a standard, a contract, a web page. A web address becomes a link.",
+      ro && !form.quotedFrom.length ? null : field([TITLES.quotedFrom], "Only when the definition has the words of a source. @ and the name of a source of the project, and the place in it: @en-13698-1, clause 3.1.",
+        sourceList(form, ro, "quotedFrom"), "quotedFrom"),
+      ro && !form.sources.length ? null : field([TITLES.source, need("sources")], "Where the definition comes from: a standard, a contract, a web page. A web address becomes a link, and so does a source of the project: @ and its name.",
         sourceList(form, ro), "sources"),
       field([TITLES.otherName, need("synonyms")], "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),
@@ -287,6 +289,7 @@ function essentialsForm(formEl, form, detailsBox) {
  * section is hidden while it is empty, else the field alone. */
 const ADD_FIELDS = [
   { name: "Search-only names", section: "Name and definition", field: "searchNames", rule: "searchNames" },
+  { name: "Quoted from", section: "Name and definition", field: "quotedFrom" },
   { name: "Sources", section: "Name and definition", field: "sources", rule: "sources" },
   { name: "Scope", section: "How to use", field: "scope", whole: true }, { name: "Usage rules", section: "How to use", field: "usage", whole: true },
   { name: "Examples", section: "How to use", field: "examples", whole: true },
@@ -313,7 +316,7 @@ function addFieldMenu(formEl, form, lang, before) {
     "Links to other vocabularies": !form.links.length,
   };
   const emptyField = {
-    searchNames: !(form.searchNames[lang] || []).length, sources: !form.sources.length,
+    searchNames: !(form.searchNames[lang] || []).length, quotedFrom: !form.quotedFrom.length, sources: !form.sources.length,
     related: !form.related.length, experts: !(form.experts || []).length,
   };
   const sectionOf = (title) => [...formEl.querySelectorAll(":scope > .ed-section")].find((x) => x.querySelector(":scope > h2, :scope > summary > h2")?.textContent === title);

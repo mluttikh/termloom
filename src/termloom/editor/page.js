@@ -14,6 +14,7 @@ import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
 import { NS, compareStrings } from "./turtle.js";
 import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
+import { citationText, shortName, sourceAt, sourceUrl, sourceWords } from "./sourcefiles.js";
 import { followed } from "./el.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
 import { TITLES } from "./fields.js";
@@ -158,9 +159,10 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     notes: merged(texts(SKOS("note")), term || group ? {} : texts(SKOS("scopeNote"))),
     history: merged(texts(SKOS("historyNote")), texts(SKOS("changeNote"))),
     // Where its definition comes from (dcterms:source): [{url}] for a link, [{text, lang}] for a text.
-    sources: g.objects(s, NS.dcterms + "source").filter((o) => named(o) || (o.t === "lit" && !o.dt))
-      .map((o) => (named(o) ? { url: o.v } : { text: o.v, lang: o.lang || "" }))
-      .sort((a, b) => compareStrings(a.url || a.text, b.url || b.text)),
+    // One of the project's own sources (sources/<key>.md) is a link too, with {title, line, place, words} (sourceLink).
+    sources: sourcesOfNode(V, g, s, NS.dcterms + "source"),
+    // Where its definition's words come from (cmns-av:directSource), in the same way.
+    quotedFrom: sourcesOfNode(V, g, s, NS.cmnsav + "directSource"),
     ...(editorial ? { editorial: texts(SKOS("editorialNote")) } : {}),
     status: own.status,
     deprecated: g.objects(s, DEPRECATED).some((o) => o.v === "true"),
@@ -219,6 +221,24 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
   d.nonExamples = kind === "class" ? d.disjointSiblings : NONE;
   return d;
 }
+
+/** What a page says of one of the project's own sources, by its IRI: {url: the IRI, title, line: the source on one line, place,
+ * read: the address where it can be read, words: "@key, place"}; {} for any other address. */
+function sourceLink(V, url) {
+  const at = sourceAt(V.s, url);
+  if (!at) return {};
+  const { key, place, record } = at;
+  const hidden = record && record.data.access === "restricted"; // nor where in it
+  return { title: record ? shortName(record) : key, line: record ? citationText(record) : "", place: hidden ? "" : place, read: record ? sourceUrl(record) : "",
+    words: sourceWords(V.s, url) || url };
+}
+function sourcesOfNode(V, g, s, property) {
+  return g.objects(s, property).filter((o) => named(o) || (o.t === "lit" && !o.dt))
+    .map((o) => (named(o) ? { url: o.v, ...sourceLink(V, o.v) } : { text: o.v, lang: o.lang || "" }))
+    .sort((a, b) => compareStrings(a.url || a.text, b.url || b.text));
+}
+/** A source in words: one of the project's own by its line and the place in it, else its address or text. */
+const sourceText = (x) => (x.words ? [x.line || x.title, x.place].filter(Boolean).join(", ") : x.url || x.text);
 
 /** The sources a page in `lang` shows: links, and texts in no language or in `lang` (or else in `main`). */
 export function sourcesIn(sources, lang, main) {
@@ -351,7 +371,7 @@ function individualFacts(V, O, key, order) {
   const own = new Set([RDF_TYPE, RDFS("label"), SKOS("prefLabel"), SKOS("altLabel"), SKOS("definition"), RDFS("comment"), NS.adms + "status",
     DEPRECATED, REPLACED_BY, RDFS("isDefinedBy"), SKOS("note"), SKOS("changeNote"), SKOS("historyNote"), SKOS("scopeNote"), USAGE_NOTE, SKOS("example"), OWL("sameAs"), OWL("differentFrom"),
     // shown elsewhere on the page (sources), or not at all (search-only names; notes for editors, but in the editor)
-    NS.dcterms + "source", SKOS("hiddenLabel"), SKOS("editorialNote")]);
+    NS.dcterms + "source", NS.cmnsav + "directSource", SKOS("hiddenLabel"), SKOS("editorialNote")]);
   const values = g.about(s).filter(([, p, o]) => !own.has(p.v) && o.t !== "bnode" && !(p.v === CONCEPT_LINK && named(o))) // the term it is
     .map(([, p, o]) => ({ prop: p.v, value: o.t === "iri" ? { key: o.v } : { text: o.v + (o.dt && V.s.datatypeNames?.[o.dt] && o.dt !== NS.xsd + "string" ? ` (${V.s.datatypeNames[o.dt]})` : "") } }));
   values.sort((a, b) => byName(O, a.prop, b.prop) || (a.value.key || a.value.text).localeCompare(b.value.key || b.value.text));
@@ -388,7 +408,7 @@ const literalForm = (g, x) => g.objects(x, SKOSXL + "literalForm").find((o) => o
 // What a term's page shows in its own sections (or, for search-only names and notes for editors, on purpose
 // not at all): "Other facts" lists every other statement about it.
 const TERM_SHOWN = new Set([SKOS("prefLabel"), SKOS("altLabel"), SKOS("hiddenLabel"), SKOS("definition"), SKOS("scopeNote"), SKOS("example"),
-  USAGE_NOTE, SKOS("note"), SKOS("historyNote"), SKOS("changeNote"), SKOS("editorialNote"), NS.dcterms + "source", SKOS("broader"),
+  USAGE_NOTE, SKOS("note"), SKOS("historyNote"), SKOS("changeNote"), SKOS("editorialNote"), NS.dcterms + "source", NS.cmnsav + "directSource", SKOS("broader"),
   SKOS("narrower"), SKOS("related"), SKOS("inScheme"), SKOS("topConceptOf"), SKOS("notation"), ...Object.keys(LINK_KINDS), NS.adms + "status",
   DEPRECATED, REPLACED_BY, NS.dcat + "contactPoint", SKOSXL + "hiddenLabel"]);
 
@@ -709,11 +729,18 @@ export function pageHtml(d, ctx) {
     const nm = (k) => (V.terms.has(k) ? V.label(k, lang) : O.name(k));
     for (const s of aiSentences(d.ai, { name: nm, langName, lang })) out.push(`<p class="ai-mark small"><span class="chip ai" title="Drafted by AI and accepted by a person; it stays marked until a person edits the text">AI</span> ${esc(s)}</p>`);
   }
-  const sources = sourcesIn(d.sources, lang, V.s.defaultLanguage);
-  if (sources.length) {
-    out.push(`<p class="sources small">${label(sources.length === 1 ? "Source" : "Sources", sources.map((x) => (x.url
-      ? webLink(x.url, shortUrl(x.url))
-      : `<span${x.lang && x.lang !== lang ? langAttr(x.lang) : ""}>${esc(x.text)}</span>`)).join(" · "))}</p>`);
+  // One of the project's own sources: its page, where the page has one (the website), else where it can be read.
+  const ownSource = (x) => {
+    const to = ctx.href(x.url.split("#")[0]) || x.read, t = x.line ? ` title="${esc(x.line)}"` : "";
+    return (to ? `<a href="${esc(to)}"${t}>${esc(x.title)}</a>` : `<span${t}>${esc(x.title)}</span>`) + (x.place ? `, ${esc(x.place)}` : "");
+  };
+  for (const [words, all] of [[["Quoted from", "Quoted from"], d.quotedFrom || []], [["Source", "Sources"], d.sources]]) {
+    const sources = sourcesIn(all, lang, V.s.defaultLanguage);
+    if (sources.length) {
+      out.push(`<p class="sources small">${label(words[sources.length === 1 ? 0 : 1], sources.map((x) => (x.words ? ownSource(x) : x.url
+        ? webLink(x.url, shortUrl(x.url))
+        : `<span${x.lang && x.lang !== lang ? langAttr(x.lang) : ""}>${esc(x.text)}</span>`)).join(" · "))}</p>`);
+    }
   }
   if (ctx.slots?.afterDefinition) out.push(ctx.slots.afterDefinition);
 
@@ -1067,6 +1094,7 @@ export function entityJson(d, { V, O, page = "" }) {
   if (rest.more) rest.more = rest.more.map((m) => ({ ...m, values: m.values.map((x) => (x.key ? { iri: x.key, name: names(x.key) } : x)) }));
   rest.experts = rest.experts.map((x) => x.handle);
   if (!rest.experts.length) delete rest.experts;
+  if (!rest.quotedFrom.length) delete rest.quotedFrom;
   if (d.module && d.module.steward) rest.stewards = [d.module.steward];
   const where = [module ? module.title : "", ...(d.paths[0] || []).map(names)].filter(Boolean); // the website's hover cards
   return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, where, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
@@ -1092,8 +1120,10 @@ export function entityText(d, { V, O, page = "" }) {
   const scope = pick(d.scope);
   if (scope) for (const x of all(d.allScopes, scope)) lines.push(`Scope: ${x}`);
   for (const x of d.examples.texts[lang] || d.examples.texts[V.s.defaultLanguage] || []) lines.push(`Example: ${x}`);
+  const quoted = sourcesIn(d.quotedFrom || [], lang, V.s.defaultLanguage);
+  if (quoted.length) lines.push(`Quoted from: ${quoted.map(sourceText).join("; ")}.`);
   const sources = sourcesIn(d.sources || [], lang, V.s.defaultLanguage);
-  if (sources.length) lines.push(`${sources.length === 1 ? "Source" : "Sources"}: ${sources.map((x) => x.url || x.text).join("; ")}.`);
+  if (sources.length) lines.push(`${sources.length === 1 ? "Source" : "Sources"}: ${sources.map(sourceText).join("; ")}.`);
   for (const x of d.notes[lang] || d.notes[V.s.defaultLanguage] || []) lines.push(`Note: ${x.replace(/\s*\n\s*/g, " ")}`);
   for (const x of d.history[lang] || d.history[V.s.defaultLanguage] || []) lines.push(`History: ${x.replace(/\s*\n\s*/g, " ")}`);
   if (d.kind === "term" && d.memberOf && d.memberOf.length) lines.push(`Member of: ${d.memberOf.map(name).join(", ")}.`); // a group's summary says it

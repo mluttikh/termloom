@@ -214,14 +214,59 @@ def write_words(site: SiteBuilder) -> None:
 
 def write_sources(site: SiteBuilder, pages) -> None:
     """sources.html: each source the vocabulary names, once, with what names it (editor/sources.js, through `pages`, the page
-    engine with the project loaded)."""
+    engine with the project loaded). And a page for each source with a file of its own: sources/<key>.html, with its data."""
     found = pages.call("sources", {"credits": [x.to_dict() for x in site.cfg.sources]})
     for s in found["sources"]:
         address = re.match(r"https?://(?:www\.)?([^\s/?#]+)(.*)", s["url"], re.IGNORECASE)
         s["link"] = bool(address)
         # where it is, unless the title is the address already
         s["host"] = address[1] if address and not s["title"].startswith(address[1]) else ""
+        s["href"] = source_page(s["key"]) if s["key"] and s["data"].get("access") != "restricted" else ""
     site.render("sources.html", "sources.html", **found)
+    shutil.rmtree(site.out / "sources", ignore_errors=True)  # a source that is gone, or isn't shown any more
+    if not any(s["href"] for s in found["sources"]):
+        return
+    from ..model.source_graph import source_graph
+
+    every = source_graph(site.cfg)
+    pages_of = {s["key"]: s for s in found["sources"] if s["href"]}
+    for s in pages_of.values():
+        rows = [(name, _source_values(field, s["data"][field])) for field, name in SOURCE_ROWS.items()
+                if s["data"].get(field) and not (field == "owner" and s["data"].get("access") == "internal")]  # said above them
+        if s["next"]:
+            s["next"]["href"] = source_page(s["next"]["key"]) if s["next"]["key"] in pages_of else ""
+        site.render("source.html", s["href"], s=s, rows=rows, repo=site.articles.repo(f"sources/{s['key']}.md"))
+        g, node = Graph(), URIRef(f"{site.cfg.base_iri}sources/{s['key']}")
+        for t in every.triples((node, None, None)):
+            g.add(t)
+        stem = (site.out / s["href"]).with_suffix("")
+        stem.with_suffix(".ttl").write_text(serialize(g, site.p.prefixes, site.cfg.languages), encoding="utf-8")
+        stem.with_suffix(".jsonld").write_text(json.dumps(to_jsonld(g, site.p.prefixes), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        stem.with_suffix(".json").write_text(json.dumps({"iri": str(node), "key": s["key"], **s["data"]}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+# What a source's page shows of its fields, beside the line that names it.
+SOURCE_ROWS = {"authors": "Authors", "editors": "Editors", "in": "In", "publisher": "Publisher", "number": "Number", "version": "Version", "date": "Date",
+               "volume": "Volume", "issue": "Issue", "pages": "Pages", "place": "Place", "language": "Language", "doi": "DOI", "isbn": "ISBN", "issn": "ISSN",
+               "url": "Address", "archived": "Archived copy", "accessed": "Read on", "owner": "Whom to ask"}
+
+
+def source_keys(sources: list[dict]) -> list[str]:
+    """Those that have a page: not the restricted ones."""
+    return [s["key"] for s in sources if s["data"].get("access") != "restricted"]
+
+
+def source_page(key: str) -> str:
+    return f"sources/{key}.html"
+
+
+def _source_values(field: str, value) -> list[dict]:
+    """The field's texts, each with where it links to (only a web address)."""
+    out = []
+    for x in value if isinstance(value, list) else [value]:
+        text = x.removeprefix("{").removesuffix("}") if field in ("authors", "editors") else x
+        out.append({"text": text, "href": x if field in ("url", "archived") and re.match(r"https?://[^\s/]", x, re.IGNORECASE) else ""})
+    return out
 
 
 def write_picker(site: SiteBuilder, views: dict) -> dict:
@@ -388,7 +433,9 @@ def published_graph(views: SiteViews) -> Graph:
     from ..files.namespaces import declarations
 
     g += declarations(views.g)
-    return g
+    from ..model.source_graph import source_graph
+
+    return g + source_graph(views.cfg)
 
 
 def _shapes(views: SiteViews, _graph) -> str:

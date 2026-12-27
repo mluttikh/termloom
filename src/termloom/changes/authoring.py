@@ -22,6 +22,7 @@ from rdflib.namespace import DCAT, DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 from ..files.config import ID_PATTERN, RESERVED_PREFIX, Config, ConfigError, Module, reserved_id, reserved_name
 from ..files.names import AuthoringError, Resolver, slugify
 from ..files.namespaces import ADMS, CMNS_AV, STATUSES
+from ..files.source_files import source_iri
 from ..files.turtle import parse_turtle, serialize
 from ..model.codes import code_systems
 from ..model.experts import iri_of as expert_iri
@@ -163,7 +164,8 @@ def build_concept(config: Config, spec: ConceptSpec, resolver: Resolver) -> tupl
     for url in spec.see_also:
         g.add((c, RDFS.seeAlso, URIRef(url)))
     for x in spec.sources:
-        g.add((c, DCTERMS.source, URIRef(x) if re.fullmatch(r"https?://\S+", x) else Literal(x)))
+        link = source_iri(config.base_iri, x) or (x if re.fullmatch(r"https?://\S+", x) else "")
+        g.add((c, DCTERMS.source, URIRef(link) if link else Literal(x)))
     status = spec.status.strip().lower() or "draft"
     if status not in STATUSES:
         raise AuthoringError(f"Unknown status '{spec.status}'. Use one of: {', '.join(STATUSES)}.")

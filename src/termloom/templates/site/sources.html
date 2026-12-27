@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {#- What the vocabulary rests on: each source once, with everything that names it (editor/sources.js). -#}
 {% block title %}Sources · {{ cfg.title }}{% endblock %}
-{% macro named(xs) %}{% for x in xs %}{% if x.href %}<a href="{{ root }}{{ x.href }}">{{ x.name or x.title }}</a>{% else %}{{ x.name or x.title }}{% endif %}{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
-{% macro article(a) %}{% if a.href %}<a href="{{ root }}{{ a.href }}"{% if a.lang != cfg.default_language %} lang="{{ a.lang }}"{% endif %}>{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}{% endmacro %}
+{% from "source-uses.html" import article, uses %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Sources</nav>
 <h1>Sources</h1>
@@ -11,13 +10,9 @@
 <ul class="source-list">
 {% for s in sources %}
 <li>
-  <h2>{% if s.link %}<a href="{{ s.url }}" rel="noopener">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}{% if s.host %} <span class="muted small">{{ s.host }}</span>{% endif %}</h2>
-  {% if s.whole %}<p>The whole vocabulary was made from it.</p>{% endif %}
-  {% if s.modules %}<p>{{ "The module" if s.modules|length == 1 else "The modules" }} {{ named(s.modules) }}</p>{% endif %}
-  {% if s.entities|length > 12 %}<details><summary>{{ s.entities|length }} definitions</summary><p>{{ named(s.entities) }}</p></details>
-  {% elif s.entities %}<p>{{ "1 definition" if s.entities|length == 1 else s.entities|length ~ " definitions" }}: {{ named(s.entities) }}</p>{% endif %}
-  {% if s.articles %}<p>{{ "1 article" if s.articles|length == 1 else s.articles|length ~ " articles" }}:</p>
-  <ul>{% for a in s.articles %}<li>{{ article(a) }}{% for n in a.notes %}<br><span class="muted small"{% if a.lang != cfg.default_language %} lang="{{ a.lang }}"{% endif %}>{{ n }}</span>{% endfor %}</li>{% endfor %}</ul>{% endif %}
+  <h2>{% if s.href %}<a href="{{ root }}{{ s.href }}">{{ s.title }}</a>{% elif s.link %}<a href="{{ s.url }}" rel="noopener">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}{% if s.host %} <span class="muted small">{{ s.host }}</span>{% endif %}</h2>
+  {% if s.line and (s.line.before or s.line.after) %}<p class="muted small">{{ [s.line.before, s.line.after]|select|join(" · ") }}</p>{% endif %}
+  {{ uses(s, root, cfg) }}
 </li>
 {% endfor %}
 </ul>
@@ -26,7 +21,7 @@
 <section>
 <h2 id="without-address">Footnotes without a web address</h2>
 <p class="muted">They may name a source, or only be a remark.</p>
-<ul class="article-list">{% for n in notes %}<li>{{ n.text }}<br><span class="muted small">In {% for a in n.articles %}{{ article(a) }}{{ ", " if not loop.last }}{% endfor %}</span></li>{% endfor %}</ul>
+<ul class="article-list">{% for n in notes %}<li>{{ n.text }}<br><span class="muted small">In {% for a in n.articles %}{{ article(a, root, cfg) }}{{ ", " if not loop.last }}{% endfor %}</span></li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

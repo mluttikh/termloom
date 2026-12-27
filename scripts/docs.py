@@ -173,6 +173,7 @@ RULE_GROUPS = [
     ("Questions and tests", ["competency-question", "test-card"]),
     ("Data that uses the vocabulary", ["data-", "unknown-data-name"]),
     ("Articles", ["article-"]),
+    ("Sources", ["source-"]),
 ]
 
 

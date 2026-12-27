@@ -555,10 +555,13 @@ class SiteViews:
         if not needed:
             yield None
             return
+        from ..files.source_files import shown_sources
         from ..model import engine
         from ..model.project_data import external_data
+        from .site_files import source_keys, source_page
 
         urls = {v.iri: v.url for v in every.values()}
+        urls |= {f"{self.cfg.base_iri}sources/{key}": source_page(key) for key in source_keys(shown_sources(self.cfg.root))}
         pages = module or engine.module("sitepages")
         engine.with_files(
             self.p, lambda given: pages.call("load", given),

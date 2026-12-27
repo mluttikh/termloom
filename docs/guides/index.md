@@ -49,6 +49,7 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 - [Rules for terms](stewards/rules-for-terms.md): what every term must have, such as a definition
 - [Ready for data and AI](stewards/ready-for-ai.md): a checklist per term (definition, names without abbreviations, unique other names, owner, approved) and a score per module
 - [Write articles](stewards/articles.md): Markdown pages that explain terms at more length, with pictures, formulas and diagrams
+- [Sources](stewards/sources.md): what definitions and articles rest on, from a standard to what a colleague knows
 - [Write articles in Obsidian](stewards/obsidian.md): the articles folder as a vault, with a card per term
 - [Work in a spreadsheet](stewards/spreadsheets.md): export a module, change it in Excel, import the changes
 - [Publish and preview](stewards/publishing.md)

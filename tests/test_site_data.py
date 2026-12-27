@@ -113,7 +113,8 @@ def test_notes_and_history_are_shown_and_notes_for_editors_are_not(site):
     euro = (site / "c" / "euro-pallet.html").read_text()
     assert '<summary><h2>Notes</h2> <span class="muted small">1 note</span></summary><ul class="notes"><li>Licensed makers burn the EPAL mark' in euro
     assert json.loads((site / "c" / "euro-pallet.json").read_text())["notes"]["en"][0].startswith("Licensed makers")
-    assert ('<p class="sources small"><span class="label">Sources</span> <span>EN 13698-1:2003</span> · '
+    assert ('<p class="sources small"><span class="label">Sources</span> <a href="../sources/en-13698-1.html" title="EN 13698-1:2003: Pallet production specification' in euro)
+    assert ('>EN 13698-1:2003</a> · '
             '<a href="https://www.epal-pallets.org/" rel="noopener">epal-pallets.org</a></p>') in euro
     last_mile = (site / "c" / "last-mile-delivery.html").read_text()
     shown = last_mile.split('<details class="expert">', 1)[0]  # before the file's Turtle, under Technical details

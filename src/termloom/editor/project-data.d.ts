@@ -90,6 +90,15 @@ export interface ProjectSettings {
   githubWeb: string;
   /** The largest context pack, in tokens. */
   packSize: number;
+  /** The project's sources (sources/*.md), each as others may see it: an internal one without its address, a restricted one without its title. */
+  sourceFiles: {
+    /** What terms and articles call it: the name of its file, without .md. */
+    key: string;
+    /** Its fields, each a text or a list of texts. */
+    data: Record<string, string | string[]>;
+    /** What it is or why it matters, in Markdown. */
+    text: string;
+  }[];
 }
 
 /** settings.json: what the editor's screens get. */

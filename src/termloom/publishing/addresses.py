@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
+from .site_files import source_keys, source_page
 from .site_html import sends_on
 
 if TYPE_CHECKING:
@@ -39,7 +40,8 @@ def write_addresses(site: SiteBuilder, items: dict, before: list[str]) -> list[s
     to = {cfg.base_iri: ("index.html", cfg.title), cfg.ontology_ns: ("index.html", cfg.title),
           cfg.ontology_iri: ("index.html", cfg.title),
           **{cfg.scheme_iri(m.id): (f"m/{m.id}.html", m.title) for m in cfg.modules},
-          **{str(k): (v.url, v.label) for k, v in items.items()}}
+          **{str(k): (v.url, v.label) for k, v in items.items()},
+          **{f"{cfg.base_iri}sources/{key}": (source_page(key), key) for key in source_keys(site.sources)}}
     pages: dict[str, dict[str, tuple[str, str]]] = {}  # file -> anchor ("": the page itself) -> (page, name)
     for iri, target in to.items():
         if found := place(cfg.site_url, iri):
@@ -52,7 +54,7 @@ def write_addresses(site: SiteBuilder, items: dict, before: list[str]) -> list[s
             continue
         up = "../" * file.count("/")
         url, name = anchors.pop("", ("index.html", cfg.title))
-        entity = url[:2] in ("c/", "o/", "i/", "g/")
+        entity = url[:2] in ("c/", "o/", "i/", "g/") or url.startswith("sources/")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(sends_on(
             cfg.default_language, up + url, f'See <a href="{html.escape(up + url)}">{html.escape(name)}</a>.', title=name,

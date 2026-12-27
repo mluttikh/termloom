@@ -1,0 +1,147 @@
+# Sources
+
+A definition or an article is easier to trust when a reader can see where it comes from. A **source** is anything it can come from:
+a standard, a book or a web page, but also a procedure, a contract, a dashboard, a decision in a meeting, or what an
+experienced planner told you.
+
+You can simply type a title or a web address in the [Sources](../editor/describe-a-term.md#sources) of a term, or write a footnote in an
+article. Give a source a **file of its own** when more than one term or article uses it, or when readers need to know more about it. Then:
+
+- you describe it once, and correct it once
+- every term and article that uses it shows the same words
+- it has a page on the website with everything that rests on it, so you know what to read again when it changes
+
+A definition doesn't need a source. Many definitions are simply how your organisation uses a word.
+
+## Make one
+
+Make a file in the folder `sources/`, such as `sources/en-13698-1.md`. The name of the file is what people type, so keep it short, and
+don't change it later. It has only letters without accents, digits, `-` and `_`.
+
+```markdown
+---
+type: standard
+title: Pallet production specification - Part 1
+number: EN 13698-1:2003
+publisher: CEN
+date: 2003
+---
+The size, the wood and the nails of a Euro pallet. The standard costs money, so ask the warehouse team for their copy.
+```
+
+Only `type` and `title` are required. Below the second `---`, write what it is or why it matters, if that isn't clear from the title.
+
+## In an article
+
+Write the name after `@`, between square brackets, with the place that you mean:
+
+```markdown
+We check the goods against the order [@sop-dock, step 3].
+```
+
+It becomes a numbered footnote that names the source. The place can be anything: a page, a clause, a minute of a video, a sheet and
+cell. Name several with a semicolon: `[@en-13698-1, clause 3.1; @epal]`. Ordinary footnotes stay as they are.
+
+## On a term
+
+Type the same in the box: `@en-13698-1, clause 3.1`. There are three boxes, for three questions:
+
+| Box | Means | In RDF |
+|---|---|---|
+| **Quoted from** | The definition has the words of this source. | `cmns-av:directSource` |
+| **Source** | The definition is based on it, in your own words. | `dcterms:source` |
+| **Links**, *See also* | More to read about the subject. | `rdfs:seeAlso` |
+
+*Links* takes only web addresses.
+
+## Kinds
+
+Choose the kind that fits best. For a more exact word, add `genre`, such as `genre: handbook`: any word is fine. Without it, termloom uses the
+first word in the third column.
+
+| `type` | For | Usual words for `genre` |
+|---|---|---|
+| `book` | Book, or a chapter in one | book, chapter, classic, sheet music |
+| `paper` | Research paper, preprint or thesis | journal article, conference paper, preprint, thesis |
+| `article` | Newspaper, magazine or blog, or an entry in a dictionary or encyclopedia | newspaper article, blog post, dictionary entry |
+| `report` | Report, white paper or manual | report, annual report, white paper, manual |
+| `media` | Picture, map, video, podcast or photo | video, podcast, map, picture |
+| `talk` | Presentation, lecture or training | presentation, training |
+| `standard` | Standard or specification | standard |
+| `law` | Law, regulation, treaty, bill or court decision | law, regulation, court decision |
+| `document` | Policy, procedure, contract, form or other document | document, policy, procedure, contract, form |
+| `webpage` | Page on a website, wiki or intranet | web page, wiki page, intranet page |
+| `dataset` | Data set, code list or register | data set, code list, register entry |
+| `software` | Program, source code, API or model | software, API |
+| `system` | Application, database, table, report or screen | application, database, table, dashboard |
+| `ticket` | Ticket, request or case in a system | ticket, change request |
+| `message` | E-mail, letter, chat or forum post | e-mail, letter, chat |
+| `meeting` | Meeting, decision or workshop | minutes, decision, workshop |
+| `person` | What somebody knows: an expert or an interview | interview, expert knowledge |
+| `other` | Anything else, such as a sign, a label or an observation | other |
+
+For a table or column that a [data source](../engineers/data.md) of the project has, link the table itself: `[[data:shipment]]`.
+
+The answer of an AI assistant is not a source: nobody can look it up, and the next answer may differ. Name what the assistant based it on,
+after you have read it.
+
+## Fields
+
+Every kind has the same fields. Fill in what helps a reader to find the source.
+
+| Field | What to write |
+|---|---|
+| `type`, `title` | Required. |
+| `genre` | A more exact word for what it is. |
+| `number` | What people know it by: *EN 13698-1:2003*, *SOP-22*, *CHG0031337*. |
+| `version` | The edition, version or revision that you used. |
+| `authors`, `editors` | One name, or a list. A person is *Jansen, Ann*. Put an organisation with a comma in its name in braces: `"{Example Trucks, Inc.}"`. |
+| `publisher` | The organisation that brought it out. |
+| `date` | `2026`, `2026-12` or `2026-12-27`. A period is `2025-07-01/2028-06-30`, and `2019/` is since 2019. |
+| `url`, `doi`, `isbn`, `issn` | Where to find it. |
+| `archived`, `accessed` | The address of a saved copy, and the day you read the page. Good for web pages, which change. |
+| `in`, `volume`, `issue`, `pages` | The journal, book, site or system it is in, and where. |
+| `place` | Where it was or is: a town, a building, a shared drive. |
+| `language` | The language it is written in: `nl`. |
+| `access`, `owner` | Who may see it, and whom to ask: see below. |
+| `replaced_by` | The name of the source that came in its place. The page of the old one then leads to the new one. |
+
+## Internal sources { #who-may-see-it }
+
+Many good sources are inside your organisation. Say so with `access`, and termloom shows others only what they may see:
+
+| `access` | The website, the downloads and AI assistants get |
+|---|---|
+| `public`, or nothing | Everything |
+| `internal` | The kind, the title and the `owner`. Not the address, the text or the other fields |
+| `restricted` | Only the words *A restricted source*. It has no page of its own |
+
+In `owner`, write a role or a team rather than a person: *the warehouse team* still answers when somebody leaves.
+
+!!! warning "The file itself is in Git"
+    `access` changes what termloom shows. It doesn't hide the file: whoever can read the repository can read all of it, and its history. In
+    a public repository, leave out what others may not know. The name of the file is visible too, also for a restricted source, because
+    terms and articles use it. So don't put a secret in the name.
+
+termloom warns you ([`source-access`](../../reference/validation-rules.md#source-access)):
+
+- when the address of a source looks internal and the source isn't marked as internal
+- when the repository is public and the file of an internal or restricted source tells more than the website. The checks on GitHub know
+  whether the repository is public; on your own computer, `termloom doctor` asks GitHub.
+
+## What termloom checks
+
+`termloom validate` reports a source that has no title or an unknown kind, a date it can't read, a field it doesn't know
+([`source-file`](../../reference/validation-rules.md#source-file)), and a name such as `@en-13698-1` that has no file
+([`source-unknown`](../../reference/validation-rules.md#source-unknown)). It never visits the address of a source by itself.
+
+A change to a source is a [minor change](approval.md).
+
+## For other tools
+
+The downloads have every source as a `dcterms:BibliographicResource` with its title, publisher, number and date. A term's
+`dcterms:source` is the web address of the source, with the place after the `#`:
+
+```turtle
+acme:euro-pallet dcterms:source <https://example.org/acme/def/sources/en-13698-1#clause%203.1> .
+```

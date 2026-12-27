@@ -166,4 +166,5 @@ def test_the_cases_cover_every_edit_and_field_that_a_term_shares_with_them():
     known = set(re.findall(r"^//   (\w+)  ", (EDITOR / "edits.js").read_text(encoding="utf-8"), re.MULTILINE))
     assert known - {e["edit"] for e in edits} == {"addTerm", "setGroups"}
     lines = (EDITOR / "edits.js").read_text(encoding="utf-8").split("const LINE_FIELDS = ", 1)[1].split("]", 1)[0]
-    assert set(re.findall(r'"(\w+)"', lines)) - {e.get("field") for e in edits} == {"name", "broader", "expert", "source"}
+    assert "...SOURCE_FIELDS" in lines  # quotedFrom and source
+    assert set(re.findall(r'"(\w+)"', lines)) - {e.get("field") for e in edits} == {"name", "broader", "expert"}

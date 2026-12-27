@@ -35,6 +35,11 @@ Configuration is in `ontology.yaml`; the published website is generated from the
   When a pull request changes a term's definition, its comment lists the articles that may now be out of
   date: say which ones still hold and which don't. The fields `checked` and `checked_by` say that a person read
   the article: never set or change them yourself; the person clicks *I checked this* in the editor. A change to an article alone is minor.
+- `sources/<name>.md`: what definitions and articles rest on, one file each: `type` (book, paper, article, report, media, talk,
+  standard, law, document, webpage, dataset, software, system, ticket, message, meeting, person or other) and `title`, and what
+  else is known. Name one in an article as `[@name, page 2]`, and on a term as `<…/sources/name#page%202>`: `cmns-av:directSource` when
+  the definition has its words, `dcterms:source` when it is based on it. Only name a source that you were given or have read, and
+  never yourself: an assistant's answer is no source. `access: internal` or `restricted` for what the public may not see.
 - Branches `edit/<user>-<time>` come from the browser editor (one commit per saved term).
 - `dist/`: generated output. Never edit it.
 

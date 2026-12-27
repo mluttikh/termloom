@@ -24,6 +24,7 @@ def project_settings(config: Config) -> dict:
     """The project's settings that every part reads: the checks, the edits and the pages in Python's engine, and the
     editor. The schema's required fields (schemas/project-settings-1.schema.json)."""
     from ..files.config import AIMS, LANGUAGE_NAMES
+    from ..files.source_files import shown_sources
     from .ontology import DATATYPE_NAMES, DATATYPES
 
     return {
@@ -52,6 +53,7 @@ def project_settings(config: Config) -> dict:
         "readinessAI": config.ai_readiness.to_dict(),
         "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
         "packSize": config.site_pack_size,  # module guidance must leave room in its context packs
+        "sourceFiles": shown_sources(config.root),  # sources/*.md, each as others may see it
     }
 
 

@@ -1,0 +1,192 @@
+"""The project's own sources (files/source_files.py, sources/<key>.md): reading them, what others may see, and their pages."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+from rdflib import RDF, Graph, Literal, URIRef
+from rdflib.namespace import DCTERMS, SKOS
+from test_sources import build, read
+
+from termloom.changes.routing import MINOR, classify_files
+from termloom.changes.spreadsheet import apply_import, export, plan_import
+from termloom.files.config import load_config
+from termloom.files.namespaces import CMNS_AV
+from termloom.files.project import load_project
+from termloom.files.source_files import read_sources, shown_sources, source_iri
+from termloom.model import engine
+from termloom.model.project_data import editor_settings
+from termloom.services.validate import validate
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES = yaml.safe_load((ROOT / "tests/fixtures/sources/every_kind.yaml").read_text(encoding="utf-8"))
+T = "https://example.org/test/"
+SECRETS = ("https://sharepoint.example/pol-14", "Eighteen minutes", "Contract with Fast Freight", "Legal desk", "Annex 2")
+
+
+def write(root, key, text="", **data):
+    folder = root / "sources"
+    folder.mkdir(exist_ok=True)
+    head = yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=10**6)
+    (folder / f"{key}.md").write_text(f"---\n{head}---\n{text}\n", encoding="utf-8")
+
+
+def about_truck(root, more):
+    truck = root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text() + more)
+
+
+def issues(root, rule="source-"):
+    return [(i.severity, i.rule, i.message) for i in validate(load_project(load_config(root))) if i.rule.startswith(rule)]
+
+
+@pytest.fixture
+def sourced(config):
+    root = config.root
+    write(root, "en-1", "About a [[truck]].", type="standard", title="Trucks", number="EN 1", publisher="CEN", date="2003", replaced_by="en-2")
+    write(root, "en-2", type="standard", title="Trucks", number="EN 2", url="https://example.org/en-2")
+    write(root, "pol-14", "Eighteen minutes is late.", type="document", genre="policy", title="On time", url=SECRETS[0], access="internal", owner="Customer service")
+    write(root, "deal", "Annex 2 says it.", type="document", title="Contract with Fast Freight", access="restricted", owner="Legal desk")
+    about_truck(root, f"\n<{T}truck> <{CMNS_AV.directSource}> <{T}sources/en-1#clause%203.1> ; <{DCTERMS.source}> <{T}sources/deal> .\n")
+    (root / "articles").mkdir()
+    (root / "articles/late.md").write_text("# Late\n\nLate is after 15 minutes [@pol-14, section 2], or [@deal, page 9].\n")
+    return root
+
+
+def test_a_source_of_every_kind_can_be_written_and_read(tmp_path):
+    for key, data in EXAMPLES.items():
+        write(tmp_path, key, data.get("body", ""), **{k: v for k, v in data.items() if k != "body"})
+    found = read_sources(tmp_path)
+    assert {s["key"]: {**s["data"], **({"body": s["text"]} if s["text"] else {})} for s in found} == EXAMPLES
+    kinds = set(re.findall(r'^  (\w+): kind\("', (ROOT / "src/termloom/editor/sourcefiles.js").read_text(encoding="utf-8"), re.MULTILINE))
+    assert {d["type"] for d in EXAMPLES.values()} == kinds
+    problems = engine.module("sourcechecks").call("sourceProblems", {"files": found})
+    assert [p["message"] for p in problems if p["severity"] == "error"] == []
+    lines = engine.module("sourcefiles").call("citations", shown_sources(tmp_path))
+    assert all(lines) and len(lines) == len(EXAMPLES)
+
+
+def test_the_guide_names_every_kind_and_field():
+    page = (ROOT / "docs/guides/stewards/sources.md").read_text(encoding="utf-8")
+    said = (ROOT / "src/termloom/editor/sourcefiles.js").read_text(encoding="utf-8")
+    fields = re.findall(r'"(\w+)"', said.split("export const SOURCE_FIELDS = ", 1)[1].split("]", 1)[0])
+    kinds = re.findall(r'^  (\w+): kind\("', said, re.MULTILINE)
+    assert len(fields) == 24 and len(kinds) == 18
+    assert [x for x in [*fields, *kinds] if f"`{x}`" not in page] == []
+
+
+def test_values_are_read_as_they_are_written(tmp_path):
+    (tmp_path / "sources").mkdir()
+    (tmp_path / "sources/a.md").write_text("---\ntype: software\ntitle: No\nversion: 3.10\ndate: 2026-12-27\nin: {a: b}\n---\n")
+    (tmp_path / "sources/README.md").write_text("How we name sources.")
+    [a] = read_sources(tmp_path)
+    assert a["data"] == {"type": "software", "title": "No", "version": "3.10", "date": "2026-12-27"} and a["unread"] == ["in"]
+    (tmp_path / "sources/b.md").write_text("Only words.")
+    (tmp_path / "sources/c.md").write_text('---\ntitle: "open\n---\n')
+    assert [bool(s["error"]) for s in read_sources(tmp_path)] == [False, True, True]
+
+
+@pytest.mark.parametrize("access", ["restricted", "secret", "Internal", ["internal"]])
+def test_an_access_that_is_not_known_shows_nothing(tmp_path, access):
+    write(tmp_path, "a", "Text", type="book", title="Hidden", url="https://x.example", access=access)
+    assert shown_sources(tmp_path) == [{"key": "a", "data": {"type": "other", "title": "A restricted source", "access": "restricted"}, "text": ""}]
+
+
+def test_a_source_has_a_page_with_what_rests_on_it(sourced, tmp_path):
+    out = tmp_path / "site"
+    build(sourced, out)
+    page = read(out, "sources/en-1.html")
+    assert "<h1>EN 1: Trucks</h1>" in page and '<a class="term-link" href="../c/truck.html"' in page
+    assert 'Replaced by <a href="../sources/en-2.html">EN 2: Trucks</a>' in page
+    assert '1 definition with its words: <a href="../c/truck.html">Truck</a> <span class="muted small">(clause 3.1)</span>' in page
+    assert '<a href="../sources.html" aria-current="page">Sources</a>' in page
+    truck = read(out, "c/truck.html")
+    assert '<span class="label">Quoted from</span> <a href="../sources/en-1.html"' in truck and ">EN 1</a>, clause 3.1" in truck
+    assert "Nothing names it yet." in read(out, "sources/en-2.html")
+    late = read(out, "a/late.html")
+    assert '<a class="source-link" href="../sources/pol-14.html">On time</a>, policy, internal, ask Customer service, section 2.' in late
+    assert '<a href="sources/en-1.html">EN 1: Trucks</a>' in read(out, "sources.html")
+    g = Graph().parse(out / "sources/en-1.ttl")
+    node = URIRef(T + "sources/en-1")
+    assert (node, RDF.type, DCTERMS.BibliographicResource) in g and (node, DCTERMS.isReplacedBy, URIRef(T + "sources/en-2")) in g
+    assert json.loads(read(out, "sources/en-1.json"))["number"] == "EN 1"
+
+
+def test_nothing_that_is_published_tells_what_is_internal_or_restricted(sourced, tmp_path):
+    out = tmp_path / "site"
+    build(sourced, out)
+    texts = {f.relative_to(out).as_posix(): f.read_text(encoding="utf-8", errors="ignore") for f in out.rglob("*") if f.is_file()}
+    assert {(name, s) for name, text in texts.items() for s in SECRETS if s in text} == set()
+    assert "sources/deal.html" not in texts and "On time" in texts["sources/pol-14.html"]
+    assert "page 9" not in texts["sources.html"]
+    for mode in ("local", "github"):
+        assert not any(s in json.dumps(editor_settings(load_config(sourced), mode)) for s in SECRETS)
+    everything = Graph().parse(next(out.glob("downloads/*.ttl")))
+    assert (URIRef(T + "sources/pol-14"), DCTERMS.title, Literal("On time")) in everything
+    assert set(everything.predicates(URIRef(T + "sources/deal"))) == {RDF.type, DCTERMS.bibliographicCitation}
+
+
+def test_identifiers_of_sources_open_their_page(sourced, tmp_path):
+    settings = sourced / "ontology.yaml"
+    text = settings.read_text(encoding="utf-8")
+    config = yaml.safe_load(text)
+    config.setdefault("site", {})["url"] = T
+    settings.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    out = tmp_path / "site"
+    build(sourced, out)
+    assert "../../sources/en-1.html" in read(out, "sources/en-1/index.html")
+    assert not (out / "sources/deal").exists()
+
+
+def test_building_on_the_last_build_follows_a_source(sourced, tmp_path):
+    out, cache = tmp_path / "site", tmp_path / "cache"
+    build(sourced, out, cache)
+    write(sourced, "en-1", type="standard", title="Lorries", number="EN 1 A")
+    (sourced / "sources/en-2.md").unlink()
+    build(sourced, out, cache)
+    assert ">EN 1 A</a>, clause 3.1" in read(out, "c/truck.html") and not (out / "sources/en-2.html").exists()
+
+
+def test_validate_reports_the_files_and_the_names_without_one(sourced, monkeypatch, tmp_path):
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    assert issues(sourced) == []
+    about_truck(sourced, f"\n<{T}truck> <{DCTERMS.source}> <{T}sources/nothing> .\n")
+    write(sourced, "bad", type="boek", title="B")
+    write(sourced, "wiki", type="webpage", title="W", url="http://wiki/x")
+    assert [(s, r) for s, r, _ in issues(sourced)] == [("error", "source-file"), ("warning", "source-access"), ("warning", "source-unknown")]
+    event = tmp_path / "event.json"
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    for private, n in ((True, 1), (False, 3)):  # in a public repository also the policy's address, and the contract
+        event.write_text(json.dumps({"repository": {"private": private}}))
+        assert len(issues(sourced, "source-access")) == n
+    event.write_text("{}")
+    assert len(issues(sourced, "source-access")) == 1
+
+
+def test_a_spreadsheet_has_a_source_as_people_type_it(sourced):
+    project = load_project(load_config(sourced))
+    sheet = export(project, ["fleet"])
+    rows, cols = [list(r) for r in sheet.rows], list(sheet.columns)
+    row = next(r for r in rows if r[0] == "truck")
+    assert row[cols.index("quoted_from")] == "@en-1, clause 3.1" and row[cols.index("sources")] == "@deal"
+    assert plan_import(project, [cols, *rows], "fleet").changes == []
+    row[cols.index("quoted_from")] = "@en-2, clause 4"
+    plan = plan_import(project, [cols, *rows], "fleet")
+    assert not plan.problems
+    apply_import(plan)
+    g = load_project(load_config(sourced)).data
+    assert list(g.objects(URIRef(T + "truck"), CMNS_AV.directSource)) == [URIRef(T + "sources/en-2#clause%204")]
+    assert (URIRef(T + "truck"), SKOS.prefLabel, None) in g
+
+
+def test_python_and_the_editor_make_the_same_address(config):
+    said = ["@en-1", "@en-1, clause 3.1", " @en-1 ,  p. 2,  line 3 ", "@k, 50% of (it) & \"more\"!", "@k, §7: a/b#c", "en-1", "@en 1", "a@b.example"]
+    settings = editor_settings(config, "local")
+    for text in said:
+        assert engine.module("sourcefiles").call("iriFor", {"settings": settings, "text": text}) == source_iri(config.base_iri, text), text
+
+
+def test_a_change_to_a_source_is_minor(config):
+    assert [r.level for r in classify_files(config, ["sources/en-1.md"])] == [MINOR]

@@ -4,10 +4,11 @@ import { oneSided, whereWords } from "./contrasts.js";
 import { fieldNamed, TITLES } from "./fields.js";
 import { markDirty } from "./formview.js";
 import { peek } from "./inspectorview.js";
-import { isWebAddress, LINK_KINDS, textsOf } from "./model.js";
+import { LINK_KINDS, textsOf } from "./model.js";
 import { addTerm, itemHref } from "./nav.js";
 import { KIND_NAMES } from "./ontology.js";
 import { termTexts } from "./page.js";
+import { typedSource } from "./sourcefiles.js";
 import { canWrite, editor, langName, moduleTitle, O, S, V } from "./state.js";
 import { NS } from "./turtle.js";
 import { h, markActive } from "./ui.js";
@@ -27,14 +28,15 @@ export function usageRules(form, lang, ro) {
 /** Examples of the term in use, one text each (skos:example), in one language. */
 /** A term's sources: one row each, a text or a web address (saved as a link). An unchanged one stays as the file
  * has it; a changed one is a link when it is a web address. */
-export function sourceList(form, ro) {
+export function sourceList(form, ro, key = "sources") {
+  const what = key === "quotedFrom" ? "source it quotes" : "source";
   const box = h("div", { class: "ed-sources" });
   const draw = (focus = -1) => {
-    box.replaceChildren(...[...form.sources.map((src, i) => h("div", { class: "ed-source-row" },
-      h("input", { class: "ed-input", value: src.value, disabled: ro, name: "source", "aria-label": `Source ${i + 1}`, placeholder: "ISO 445:2013, or https://…",
-        oninput: (e) => { src.value = e.target.value; src.iri = isWebAddress(e.target.value); markDirty(); } }),
-      ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove source ${i + 1}`, onclick: () => { form.sources.splice(i, 1); draw(); markDirty(); } }, "Remove"))),
-    ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.sources.push({ value: "", iri: false, lang: "" }); draw(form.sources.length - 1); markDirty(); } }, "+ Add source")].filter(Boolean));
+    box.replaceChildren(...[...form[key].map((src, i) => h("div", { class: "ed-source-row" },
+      h("input", { class: "ed-input", value: src.value, disabled: ro, name: "source", "aria-label": `${what[0].toUpperCase()}${what.slice(1)} ${i + 1}`, placeholder: "@en-13698-1, clause 3.1, or a title, or https://…",
+        oninput: (e) => { src.value = e.target.value; src.iri = typedSource(S, e.target.value).iri; markDirty(); } }),
+      ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what} ${i + 1}`, onclick: () => { form[key].splice(i, 1); draw(); markDirty(); } }, "Remove"))),
+    ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form[key].push({ value: "", iri: false, lang: "" }); draw(form[key].length - 1); markDirty(); } }, `+ Add ${what}`)].filter(Boolean));
     if (focus >= 0) box.querySelectorAll("input[name=source]")[focus]?.focus();
   };
   draw();
@@ -190,7 +192,7 @@ const KEPT_NAMES = {
   [NS.skos + "prefLabel"]: "Name", [NS.skos + "altLabel"]: "Other name", [NS.skos + "hiddenLabel"]: "Search-only name",
   [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note", [NS.skos + "example"]: "Example",
   [NS.skos + "note"]: "Note", [NS.skos + "historyNote"]: "History note", [NS.skos + "editorialNote"]: "Note for editors",
-  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcterms + "source"]: "Source", [NS.dcat + "contactPoint"]: "Expert",
+  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcterms + "source"]: "Source", [NS.cmnsav + "directSource"]: "Quoted from", [NS.dcat + "contactPoint"]: "Expert",
   [NS.skos + "broader"]: "Broader term", [NS.skos + "related"]: "Related term", [NS.skos + "topConceptOf"]: "Top term of",
   [NS.adms + "status"]: "Status", [NS.owl + "deprecated"]: "Deprecated", [NS.dcterms + "isReplacedBy"]: "Replaced by",
   [NS.skos + "notation"]: "Code", [NS.rdfs + "seeAlso"]: "See also",

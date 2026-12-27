@@ -1,0 +1,15 @@
+{#- What rests on a source (editor/sources.js), for sources.html and a source's own page. -#}
+{% macro named(xs, root) %}{% for x in xs %}{% if x.href %}<a href="{{ root }}{{ x.href }}">{{ x.name or x.title }}</a>{% else %}{{ x.name or x.title }}{% endif %}{% if x.places %} <span class="muted small">({{ x.places|join("; ") }})</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
+{% macro article(a, root, cfg) %}{% if a.href %}<a href="{{ root }}{{ a.href }}"{% if a.lang != cfg.default_language %} lang="{{ a.lang }}"{% endif %}>{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}{% endmacro %}
+{% macro definitions(xs, what, root) %}
+  {% if xs|length > 12 %}<details><summary>{{ xs|length }} definitions{{ what }}</summary><p>{{ named(xs, root) }}</p></details>
+  {% elif xs %}<p>{{ "1 definition" if xs|length == 1 else xs|length ~ " definitions" }}{{ what }}: {{ named(xs, root) }}</p>{% endif %}{% endmacro %}
+{% macro uses(s, root, cfg) %}
+  {% if s.whole %}<p>The whole vocabulary was made from it.</p>{% endif %}
+  {% if s.modules %}<p>{{ "The module" if s.modules|length == 1 else "The modules" }} {{ named(s.modules, root) }}</p>{% endif %}
+  {{ definitions(s.entities|selectattr("quoted")|list, " with its words", root) }}
+  {{ definitions(s.entities|rejectattr("quoted")|list, "", root) }}
+  {% if s.articles %}<p>{{ "1 article" if s.articles|length == 1 else s.articles|length ~ " articles" }}:</p>
+  <ul>{% for a in s.articles %}<li>{{ article(a, root, cfg) }}{% for n in a.notes %}<br><span class="muted small"{% if a.lang != cfg.default_language %} lang="{{ a.lang }}"{% endif %}>{{ n }}</span>{% endfor %}</li>{% endfor %}</ul>{% endif %}
+  {% if not (s.whole or s.modules or s.entities or s.articles) %}<p class="muted">Nothing names it yet.</p>{% endif %}
+{% endmacro %}

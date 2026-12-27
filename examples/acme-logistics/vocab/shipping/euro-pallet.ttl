@@ -12,8 +12,8 @@ acme:euro-pallet
         "EUR pallet"@en ;
     skos:definition "A pallet of 1200 by 800 millimetres that conforms to the EPAL standard."@en,
         "Een pallet van 1200 bij 800 millimeter volgens de EPAL-norm."@nl ;
-    dcterms:source <https://www.epal-pallets.org/>,
-        "EN 13698-1:2003" ;
+    dcterms:source <https://example.org/acme/def/sources/en-13698-1>,
+        <https://www.epal-pallets.org/> ;
     skos:broader acme:pallet ;
     skos:inScheme acme:shipping ;
     adms:status admsstatus:Completed ;

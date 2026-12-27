@@ -48,8 +48,13 @@ who changed what, and why.
 
 **Sources** (`dcterms:source`), under the definition, say where it comes from: a standard (*EN 13698-1:2003*),
 a contract, a policy or a web page. Readers can then check it. Type one per box. A web address that starts
-with `https://` becomes a link. The page shows the sources right under the definition. Adding or changing one
-is a minor change.
+with `https://` becomes a link, and so does one of the project's [own sources](../stewards/sources.md): `@` and its name, with
+the place in it when that helps (*@en-13698-1, clause 3.1*). The page shows the sources right under the definition. Adding or
+changing one is a minor change.
+
+**Quoted from** (`cmns-av:directSource`) is for a definition that has the *words* of a source, such as a definition that you copied from a
+standard. When you wrote it yourself with a source beside you, use *Sources*. A definition doesn't need either: many
+are simply how your organisation uses the word.
 
 ## Search-only names
 

@@ -16,7 +16,7 @@ flowchart LR
   R -. cross-dock .-> D
 ```
 
-1. **[[receiving|Receiving]]**: check the goods against the order and the delivery note.
+1. **[[receiving|Receiving]]**: check the goods against the order and the delivery note [@sop-dock, step 3].
 2. **[[put-away|Put-away]]**: move them to a [[storage-location]], such as a [[pallet-rack-location]].
 3. **[[picking|Picking]]**: collect what an order needs.
 4. **[[packing|Packing]]**: pack it into shipping units.
@@ -27,4 +27,4 @@ flowchart LR
 > storage. There is no put-away and no picking from stock.
 
 Each step has its own term, so that reports can say where time is lost: a long time between receiving
-and put-away is a different problem from slow picking.
+and put-away is a different problem from slow picking [@night-shift-venlo].

@@ -35,6 +35,7 @@ def fingerprint(site: SiteBuilder) -> str:
             h.update(f.name.encode() + b"\0" + f.read_bytes())
     h.update(",".join(sorted(c.id for c in site.campaigns if c.active())).encode())
     h.update(b"sources" if site.has_sources else b"")  # the menu
+    h.update(json.dumps(site.sources).encode())  # terms and articles name them by their titles
     h.update(site.datasite.fingerprint())  # every entity page says where data uses it
     h.update(json.dumps(site.provenance(), sort_keys=True).encode())  # and what AI drafted (provenance.py)
     from ..files.views import read_views

@@ -24,11 +24,13 @@ import { NS, compareStrings } from "./turtle.js";
 import { LINK_KINDS, slugify, textsOf } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { setMember } from "./groups.js";
-import { TITLES, fieldNamed, labelOf, propertyOf, withArticle } from "./fields.js";
+import { typedSource } from "./sourcefiles.js";
+import { SOURCE_FIELDS, TITLES, fieldNamed, labelOf, propertyOf, withArticle } from "./fields.js";
 
 const RELATED = NS.skos + "related";
 const STATUS = NS.adms + "status";
 const isWebAddress = (s) => /^https?:\/\/\S+$/.test(s);
+const isSource = (field) => SOURCE_FIELDS.includes(field);
 const onOneLine = (s) => s.split(/\s+/).filter(Boolean).join(" ");
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -154,9 +156,10 @@ export class Edits {
   addText(form, edit) {
     const { field, lang = "" } = edit;
     let text = edit.text;
-    if (field === "source") { // a web address is a link; a text has no language (a title, a standard)
-      if (form.sources.some((x) => same(x.value, text))) return null;
-      form.sources.push({ value: text, iri: isWebAddress(text), lang: "" });
+    if (isSource(field)) { // a web address is a link; a text has no language (a title, a standard)
+      const have = form[fieldNamed(field).form];
+      if (have.some((x) => same(x.value, text))) return null;
+      have.push(typedSource(this.V.s, text));
     } else if (field === "expert") {
       text = this.expert(text);
       if (form.experts.includes(text)) return null;
@@ -180,10 +183,10 @@ export class Edits {
       form.experts = form.experts.filter((x) => x !== who);
       return { form, edit: { ...edit, text: who } };
     }
-    if (field === "source") {
-      const left = form.sources.filter((x) => !same(x.value, edit.text));
-      if (left.length === form.sources.length) throw new EditError(`${name} has no source "${edit.text}".`);
-      form.sources = left;
+    if (isSource(field)) {
+      const f = fieldNamed(field), left = form[f.form].filter((x) => !same(x.value, edit.text));
+      if (left.length === form[f.form].length) throw new EditError(`${name} has no ${f.one} "${edit.text}".`);
+      form[f.form] = left;
       return { form, edit };
     }
     const f = fieldNamed(field), have = form[f.form][lang] || [];
@@ -232,11 +235,11 @@ export class Edits {
     const to = [...new Set(field === "expert" ? edit.to.map((x) => this.expert(x)) : edit.to)];
     const list = (have, shown = (x) => x) => [...have.filter((x) => to.includes(shown(x))), ...to.filter((x) => !have.some((y) => shown(y) === x))];
     let from;
-    if (field === "source") { // a text in another language isn't in the cell
+    if (isSource(field)) { // a text in another language isn't in the cell
       const shown = (x) => x.iri || ["", this.lang].includes(x.lang);
-      from = form.sources.filter(shown).map((x) => x.value);
-      form.sources = [...form.sources.filter((x) => !shown(x) || to.includes(onOneLine(x.value))),
-        ...to.filter((x) => !from.some((y) => onOneLine(y) === x)).map((x) => ({ value: x, iri: isWebAddress(x), lang: "" }))];
+      from = form[key].filter(shown).map((x) => x.value);
+      form[key] = [...form[key].filter((x) => !shown(x) || to.includes(onOneLine(x.value))),
+        ...to.filter((x) => !from.some((y) => onOneLine(y) === x)).map((x) => typedSource(this.V.s, x))];
     } else if (propertyOf(f) in LINK_KINDS) { // a page about it, or the same thing in another vocabulary
       const kind = propertyOf(f), links = form.links.filter((x) => x.kind === kind);
       from = links.map((x) => x.url);
@@ -306,7 +309,7 @@ export class Edits {
     form.synonyms[lang] = [];
     for (const x of edit.otherNames || []) if (![edit.name, ...form.synonyms[lang]].some((y) => same(x, y))) form.synonyms[lang].push(x);
     if (edit.example) form.examples[lang] = [edit.example];
-    if (edit.source) form.sources = [{ value: edit.source, iri: isWebAddress(edit.source), lang: "" }];
+    if (edit.source) form.sources = [typedSource(this.V.s, edit.source)];
     this.draft.set(path, V.applyForm([], form));
     this.added.set(form.iri, { iri: form.iri, path, module: edit.module });
     return { ...edit, term: form.iri, otherNames: form.synonyms[lang] };
@@ -357,7 +360,7 @@ export function findTerm(V, text) {
 
 // What a line of Suggest mode calls the fields (suggest.js writes them): the field's own name, and "synonym", as
 // issues from before termloom 0.12 have it.
-const LINE_FIELDS = Object.fromEntries([...["name", "definition", "scopeNote", "otherName", "example", "usageRule", "broader", "related", "expert", "source"]
+const LINE_FIELDS = Object.fromEntries([...["name", "definition", "scopeNote", "otherName", "example", "usageRule", "broader", "related", "expert", ...SOURCE_FIELDS]
   .map((id) => [fieldNamed(id).one, id]), ["synonym", "otherName"]]);
 const LINE = new RegExp(`^(?:(add|remove) )?(${Object.keys(LINE_FIELDS).join("|")})(?: \\(([A-Za-z][A-Za-z0-9-]*)\\))?: (.+)$`, "i");
 
@@ -372,7 +375,7 @@ export function parseLines(text) {
     if (!m) throw new EditError(`I don't understand the change *${line}*. Each line should look like \`- Definition (en): "..."\` or \`- Add other name (en): "..."\`.`);
     const op = (m[1] || "").toLowerCase(), field = LINE_FIELDS[m[2].toLowerCase()], lang = m[3] || "";
     const f = fieldNamed(field), link = field === "broader" || field === "related";
-    if (!op !== Boolean(f.perLanguage) || (!lang && !link && field !== "expert" && field !== "source")) throw new EditError(`I don't understand the change *${line}*.`);
+    if (!op !== Boolean(f.perLanguage) || (!lang && !link && field !== "expert" && !isSource(field))) throw new EditError(`I don't understand the change *${line}*.`);
     let value = m[4].trim();
     if (!op && value.toLowerCase() === "none") value = "";
     else {

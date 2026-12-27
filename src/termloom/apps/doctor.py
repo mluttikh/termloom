@@ -258,6 +258,14 @@ class Doctor:
         perms = repo.get("permissions") or {}
         self.is_admin = bool(perms.get("admin"))
         self.add(area, OK, f"Found {repo.get('full_name')} ({repo.get('visibility', 'private' if repo.get('private') else 'public')}).")
+        from ..files.source_files import read_sources
+
+        kept = [s["key"] for s in read_sources(self.cfg.root) if s["data"].get("access", "public") != "public"]
+        if kept and repo.get("private") is False:
+            self.add(area, WARN, f"The repository is public, and {len(kept)} of its sources {'is' if len(kept) == 1 else 'are'} internal or "
+                     f"restricted ({', '.join(kept[:5])}{', ...' if len(kept) > 5 else ''}). The website doesn't show where they are, but "
+                     "everybody can read their files in sources/.",
+                     "Take addresses and other things that others may not know out of those files, or make the repository private.")
         if not repo.get("has_issues", True):
             self.add(area, FAIL, "Issues are switched off, so feedback can't be collected.",
                      "Repository Settings → General → Features → Issues.")
