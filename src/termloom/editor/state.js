@@ -18,7 +18,7 @@ export let canWrite = false;
 
 // What is on the screen.
 export let module = "";
-export let side = "terms"; // what the sidebar shows: terms, ontology or articles
+export let side = "terms"; // what the sidebar shows: terms, ontology, articles or sources
 /** @type {any} */
 export let editor = null; // the open form: { form, original, file, id, dirty }
 export let lastHash = "";

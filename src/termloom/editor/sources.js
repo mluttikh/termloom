@@ -105,3 +105,11 @@ export function sourcesOf(V, O, index = null, credits = []) {
   sources.sort((x, y) => Number(y.whole) - Number(x.whole) || uses(y) - uses(x) || byName(x, y));
   return { sources, notes: [...remarks].map(([text, x]) => ({ text, articles: articles(x) })).sort((x, y) => compareStrings(x.text, y.text)) };
 }
+
+/** The sources with a file, by title: {mine: those that the module, its terms or its articles name, others}. sources: sourcesOf's;
+ * moduleOf: (the key of a term, class or group, or null, and the id of an article) => its module. */
+export function sourcesFor(module, files, sources, moduleOf) {
+  const here = new Set(sources.filter((s) => s.modules.includes(module) || s.entities.some((e) => moduleOf(e.key) === module) || s.articles.some((a) => moduleOf(null, a.id) === module)).map((s) => s.key));
+  const sorted = [...files].sort((a, b) => compareStrings(sourceName(a).toLowerCase(), sourceName(b).toLowerCase()));
+  return { mine: sorted.filter((r) => here.has(r.key)), others: sorted.filter((r) => !here.has(r.key)) };
+}
