@@ -27,6 +27,33 @@ the commands do. A file that can't be read doesn't stop it: `check()` reports it
 (`"error"`, `"warning"` or `"info"`), `rule` (see [Validation rules](validation-rules.md)), `message`, `focus` (the web address of
 the term or class, or empty) and `file`.
 
+## Read the sources
+
+```python
+for source in project.sources():
+    print(source["title"], "-", len(source["articles"]), "articles")
+```
+
+```text
+EN 13698-1:2003: Pallet production specification - Part 1: Construction specification for 800 mm x 1200 mm flat wooden pallets - 1 articles
+European Pallet Association (EPAL) - 1 articles
+Dock check-in - 1 articles
+How the night shift puts goods away - 1 articles
+ISO 6346:2022: Freight containers - Coding, identification and marking - 0 articles
+```
+
+Each source of the vocabulary once, as the website shows it: of an internal source only its title and whom to ask, and no restricted ones.
+
+| Key | What it is |
+| --- | --- |
+| `key`, `iri`, `page` | Its name, its web address in the vocabulary and its page; empty for one without a file of its own |
+| `title`, `line`, `kind` | Its name, the same with who made it and when, on one line, and what kind of thing it is |
+| `url` | Where it can be read |
+| `data`, `text` | The [fields](../guides/stewards/sources.md#fields) and the text of its file |
+| `entities` | The terms and classes that name it: `iri`, `name`, `places` in the source, and whether they have its words (`quoted`) |
+| `articles` | The articles that name it: `id`, `title`, `places` |
+| `modules` | The modules that name it |
+
 ## Read the articles
 
 ```python

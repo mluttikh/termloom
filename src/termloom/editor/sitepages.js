@@ -16,6 +16,7 @@ import { networkData, networkGraph, networkLayout } from "./network.js";
 import { Ontology } from "./ontology.js";
 import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
 import { KINDS, sourceByKey, sourceGenre, sourceName } from "./sourcefiles.js";
+import { searchSources, shareSources, sourceForAgent as agentSource } from "./sourceagent.js";
 import { sourcesOf } from "./sources.js";
 import { toJsonLd } from "./turtle.js";
 import { injection, withhold } from "./usage.js";
@@ -468,6 +469,13 @@ export function sources({ credits }) {
   return { notes: notes.map((n) => ({ ...n, articles: n.articles.map(page) })),
     sources: all.map((x) => ({ ...x, ...(x.key ? about(x.key) : {}), modules: x.modules.map(moduleOf), entities: x.entities.map((e) => ({ ...e, href: urls[e.key] || "" })), articles: x.articles.map(page) })) };
 }
+
+// The sources for AI assistants and other tools (sourceagent.js).
+const allSources = () => sourcesOf(V, O, A && A.index, []).sources;
+const sourcePage = (key) => `${site}sources/${key}.html`;
+export const sourcesForAgent = ({ text, limit }) => searchSources(V, allSources(), { text, limit });
+export const sourceForAgent = ({ name, statuses }) => agentSource(V, allSources(), name, { status: statusOfKey, statuses, url: sourcePage });
+export const sourcesToShare = () => shareSources(V, allSources(), sourcePage);
 
 /** For the context packs: {key: {id, title}} of the served main articles. */
 export function mainArticles({ statuses }) {
