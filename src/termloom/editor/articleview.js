@@ -5,9 +5,9 @@
 // What other screens show of articles is in articleparts.js.
 
 import { applyTool, articlePathFor, completeLink, composeArticle, fieldsOf, linkChoices, linkQuery, newArticleText,
-  pictureExtension, pictureMarkdown, pictureTarget, relinkText, showsPicture, textDiff, TOOLS } from "./articleedit.js";
+  pictureExtension, pictureMarkdown, pictureTarget, relinkText, renameInDiagrams, showsPicture, textDiff, TOOLS } from "./articleedit.js";
 import { curieOf, indexFrom, moduleArticlesFirst, namesToDefine, pageOf, PICTURE_LIMIT, PICTURE_WARN, resolveLink } from "./articleindex.js";
-import { articleHash, byId, drawDiagrams, hashOf, linkCtx, moduleOf, needKatex, sorted, staleKnown, textOf,
+import { articleHash, byId, drawDiagrams, hashOf, linkCtx, loadStale, moduleOf, needKatex, sorted, staleKnown, textOf,
   X } from "./articleparts.js";
 import { draftArticle, renderArticle, svgProblem, updateArticle } from "./articles.js";
 import { blobSha, ConflictError } from "./backends.js";
@@ -411,12 +411,12 @@ function articleScreen({ path, text, isNew, module }) {
     const list = d.issues;
     problems.replaceChildren(...(list.length ? [h("p", { class: "small" }, list.length === 1 ? "1 problem:" : `${list.length} problems:`),
       h("ul", {}, list.map((i) => h("li", { class: `ed-field-msg ${i.severity}` }, i.message.replace(/^Article "[^"]*": /, ""), whyLink(i.rule),
-        i.fix && !ro ? [" ", h("button", { type: "button", class: "ed-btn small", onclick: () => relink(i.fix) }, `Link [[${i.fix.to}]]`)] : null)))] : []));
+        i.fix && !ro ? [" ", h("button", { type: "button", class: "ed-btn small", onclick: () => relink(i.fix) }, i.fix.diagram ? `Change to "${i.fix.to}"` : `Link [[${i.fix.to}]]`)] : null)))] : []));
   }
 
-  /** A link by a name the term no longer has: every such link in the text gets the target it has now. */
-  function relink({ from, to }) {
-    area.value = relinkText(area.value, from, to);
+  /** A link by a name the term or article no longer has, or that name in a diagram: all of them get the one it has now. */
+  function relink({ from, to, diagram = false }) {
+    area.value = (diagram ? renameInDiagrams : relinkText)(area.value, from, to);
     dirty();
     draw();
   }
@@ -436,11 +436,12 @@ function articleScreen({ path, text, isNew, module }) {
     try {
       const changes = [{ path, text: now, sha: original !== null ? await blobSha(original) : null },
         ...pictures.map(([p, x]) => ({ path: p, base64: x.base64, sha: null }))];
-      const title = titleNow();
+      const title = titleNow(), before = (byId(id) || {}).title;
       await B.commit(changes, message || `${isNew ? "Add" : "Change"} the article "${title}"`);
       X.texts.set(path, now);
       for (const [p, x] of pictures) { X.index.assets[p] = { size: x.size, text: x.text }; X.blobs.set(p, x.url); }
       updateArticle(V, O, X.index, path, now);
+      if (before && before !== title) loadStale(); // links by its old title say what it is called now
       if (checked) { delete X.stale[id]; delete X.staleChanges[id]; }
       original = now;
       state.dirty = false;

@@ -487,3 +487,63 @@ def test_a_link_to_a_table_of_the_data(config, tmp_path, publish):
     else:  # the website doesn't show this source's tables: nor may a link
         assert len(issues) == 2 and "doesn't show the tables of mart" in issues[0]
         assert "data-link" not in page and "fct_trip.html" not in page
+
+
+def test_old_names_in_links_diagrams_and_queries_say_what_they_were(config):
+    from termloom.model.articles import check
+
+    root = config.root
+    manifest = {"format": "binding-manifest/1", "source": {"name": "mart", "version": "1"},
+                "tables": [{"name": "mart.fct_load", "title": "Load", "columns": [{"name": "truck_key", "type": "integer"}, {"name": "weight_kg", "type": "integer"}]}]}
+    text = (root / "ontology.yaml").read_text()
+    (root / "ontology.yaml").write_text(text + "\ndata:\n  - name: mart\n    manifest: https://example.org/bindings.json\n")
+    write(root, "data/mart.bindings.json", json.dumps(manifest))
+    write(root, "articles/fleet/trucks.md", "---\nabout: truck\n---\n# Trucks in practice\n\nText.\n")
+    write(root, "articles/fleet/loads.md", "# Loads\n\nSee [[Trucks in practice]].\n\n```mermaid\nflowchart LR\n  A[Truck] --> B[Something else]\n```\n\n"
+                                           "```sql\nselect truck_key, never_there from mart.fct_load\n```\n")
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "Start")
+
+    def said():
+        return sorted(i["message"].split(": ", 1)[1] for i in check(load_project(load_config(root)))["issues"])
+
+    assert said() == []
+    truck = root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text().replace('"Truck"@en', '"Road vehicle"@en'))
+    manifest["tables"][0]["columns"][0]["name"] = "vehicle_key"
+    write(root, "data/mart.bindings.json", json.dumps(manifest))
+    write(root, "articles/fleet/trucks.md", "---\nabout: truck\n---\n# Vehicles in practice\n\nText.\n")
+    assert said() == [
+        'A diagram says "Truck". That was a name of Road vehicle before the latest change.',
+        "It uses truck_key, a column of mart.fct_load that the data had before the latest change. Look up what it is called now, and correct the query or the text.",
+        'The link [[Trucks in practice]] matches no term, class, article or name: the article "Vehicles in practice" was called that before the latest change. '
+        "Did you mean [[Vehicles in practice]]?"]
+    git(root, "commit", "-qam", "Names", date="2026-12-20T12:00:00+00:00")
+    assert all("until 20 Dec 2026" in message for message in said())
+
+
+def test_the_pull_requests_comment_names_the_articles_that_only_link_to_a_change(config, capsys):
+    from termloom.apps.cli import main
+
+    root = config.root
+    write(root, "articles/fleet/trucks.md", "---\nabout: van\n---\n# Vans\n\nSmaller than a [[truck]].\n")
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "one")
+    truck = root / "vocab/fleet/truck.ttl"
+    text = truck.read_text()
+    truck.write_text(text.replace("A large motor vehicle for transporting goods.", "A heavy goods vehicle."))
+    write(root, "vocab/fleet/tanker.ttl", text.replace("t:truck\n", "t:tanker\n").replace("Truck", "Tanker").replace(
+        "a skos:Concept ;", "a skos:Concept ;\n    skos:broader t:truck ;"))
+    assert main(["-C", str(root), "diff", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "- **Truck** (definition): *Vans* (`articles/fleet/trucks.md`)" in out
+    assert "- **Tanker** is new below **Truck**: *Vans*" in out
+    assert "explain" not in out.split("### Articles")[1].split("###")[0]
+    git(root, "checkout", "-q", "--", ".")
+    (root / "vocab/fleet/tanker.ttl").unlink()
+    assert main(["-C", str(root), "rename", "truck", "lorry-truck"]) == 0
+    capsys.readouterr()
+    main(["-C", str(root), "diff", "--base", "HEAD"])
+    assert "is new below" not in capsys.readouterr().out

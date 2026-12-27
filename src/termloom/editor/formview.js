@@ -380,7 +380,7 @@ function drawEffects() {
   const logicalKey = logical && change && !change.same ? `${change.key}\n${testCards.length ? JSON.stringify(names) : ""}` : "";
   const dataKey = (used || explained.length) && change ? sameJson(form) : "";
   editor.toCheck = ""; // for the message after saving
-  if (dataKey && explained.length && meaningChanges(O.g, change.after, change.self, S.defaultLanguage).length) editor.toCheck = articlesToCheck(explained);
+  if (dataKey && explained.length && meaningChanges(O.g, change.after, change.self, S.defaultLanguage, S.ontologyNs).length) editor.toCheck = articlesToCheck(explained);
   const key = logicalKey || dataKey ? `${V.version}\n${logicalKey}\n${dataKey}` : "";
   if (key === editor.effectsKey) return;
   editor.effectsKey = key;

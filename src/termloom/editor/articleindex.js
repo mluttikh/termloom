@@ -276,18 +276,22 @@ export function entityKey(V, O, text) {
 }
 
 const MEANING = [["name", [NS.skos + "prefLabel", NS.rdfs + "label"]], ["definition", [NS.skos + "definition"]],
-  ["usage rule", [NS.cmnsav + "usageNote"]], ["scope note", [NS.skos + "scopeNote"]], ["broader", [NS.skos + "broader", NS.rdfs + "subClassOf"]]];
+  ["usage rule", [NS.cmnsav + "usageNote"]], ["scope note", [NS.skos + "scopeNote"]], ["broader", [NS.skos + "broader", NS.rdfs + "subClassOf", NS.rdfs + "subPropertyOf"]],
+  ["domain", [NS.rdfs + "domain"]], ["range", [NS.rdfs + "range"]]];
+const THINGS = new Set(["broader", "domain", "range"]);
 
 /** Which parts of an entity's meaning differ between two graphs, in words: what makes the articles about it "may be out
- * of date" (model/articles.py out_of_date). Its name counts in the main language only; "status" is being retired. */
-export function meaningChanges(before, after, key, lang) {
+ * of date" (model/articles.py out_of_date). Its name counts in the main language only; "facts" are its relations of the
+ * project's own (in `ns`), "status" is being retired. */
+export function meaningChanges(before, after, key, lang, ns = "") {
   const s = { t: "iri", v: key };
-  const texts = (g, field, preds) => preds.flatMap((p) => g.objects(s, p)).filter((o) => (field === "broader" ? o.t === "iri" : o.t === "lit"))
+  const texts = (g, field, preds) => preds.flatMap((p) => g.objects(s, p)).filter((o) => (THINGS.has(field) ? o.t === "iri" : o.t === "lit"))
     .filter((o) => field !== "name" || !o.lang || o.lang === lang).map((o) => `${o.lang || ""} ${o.v}`).sort().join("\n");
+  const facts = (g) => g.about(s).filter((t) => t[1].v.startsWith(ns)).map((t) => `${t[1].v} ${t[2].v}`).sort().join("\n");
   const retired = (g) => g.objects(s, NS.adms + "status").some((o) => /\/(Deprecated|Withdrawn)$/.test(o.v))
     || g.objects(s, NS.owl + "deprecated").some((o) => o.v === "true");
   return [...MEANING.filter(([field, preds]) => texts(before, field, preds) !== texts(after, field, preds)).map(([field]) => field),
-    ...(retired(before) !== retired(after) ? ["status"] : [])];
+    ...(ns && facts(before) !== facts(after) ? ["facts"] : []), ...(retired(before) !== retired(after) ? ["status"] : [])];
 }
 
 /** The index's lookups of articles, made once per index. */
