@@ -285,14 +285,6 @@ def _when(iso: str):
     return d if d.tzinfo else d.replace(tzinfo=dt.UTC)
 
 
-def _checked(text: str):
-    try:
-        d = dt.date.fromisoformat(str(text)[:10])
-    except ValueError:
-        return None
-    return dt.datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=dt.UTC)
-
-
 def _day(when) -> str:
     return f"{when.day} {when.strftime('%b')} {when.year}"
 
@@ -325,73 +317,176 @@ def _body(text: str) -> str:
     return "\n".join(lines[end + 1:]).strip()
 
 
-def out_of_date(project, articles: list[dict], history: dict) -> dict[str, str]:
-    """For each article that may be out of date, why: a term (or class) it is about had its name, definition, usage
-    rule, scope note or broader one changed, or was deprecated, after the article last changed or was checked (its
-    `checked` date). {id: "the definition of Pallet changed on 20 Dec 2026"}. From Git: without history (a shallow
-    clone), or for an article that isn't committed yet, nothing is out of date. A translation may also be out of date
-    because the text of the article it translates changed since."""
-    from rdflib import Graph, URIRef
+VERSIONS_FOR_DATE = 30  # how many versions of a term are read to say when its meaning changed: the most recent
+UNCOMMITTED = "changed, and that isn't committed yet"
 
+
+def _parsed(text: str | None):
+    from rdflib import Graph
+
+    if text is None:
+        return None
+    try:
+        return Graph().parse(data=text, format="turtle")
+    except Exception:  # noqa: BLE001 (a file that couldn't be read then: no comparison)
+        return None
+
+
+def _confirmed(config: Config, articles: list[dict], history: dict) -> dict[str, str]:
+    """{path: the commit in which somebody last said that the article holds}: the one that last changed its `checked`,
+    else the one that added it. Any other change of the text doesn't say so. An article whose `checked` changed and
+    isn't committed yet was confirmed just now: it is left out, as is one that isn't in Git."""
+    from ..files.history import _git, line_changes, read_versions
+
+    root = config.root
+    with_date = [a for a in articles if a.get("checked") and history.get(a["path"])]
+    at = {a["path"]: history[a["path"]][-1].sha for a in articles if history.get(a["path"])}
+    if not with_date:
+        return at
+    at.update({path: sha for path, sha in line_changes(root, config.articles_path, "^checked[ \t]*:").items()
+               if any(a["path"] == path for a in with_date)})
+    prefix = (_git(root, "rev-parse", "--show-prefix") or "").strip()
+    changed = _uncommitted(root)
+    last = read_versions(root, [("HEAD", prefix + a["path"]) for a in with_date if a["path"] in changed])
+    for a in with_date:
+        if a["path"] in changed:
+            was = front_matter_yaml(last.get(("HEAD", prefix + a["path"]), "")).get("data") or {}
+            if str(was.get("checked") or "") != a["checked"]:
+                del at[a["path"]]
+    return at
+
+
+def _uncommitted(root: Path) -> set[str]:
+    """The files that aren't as in the last commit, relative to `root`."""
     from ..files.history import _git
 
+    return set((_git(root, "-c", "core.quotepath=off", "diff", "--name-only", "--relative", "HEAD") or "").splitlines())
+
+
+def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]:
+    """The articles that may be out of date: {id: {why, changes}}. A term (or class) it is about had its name,
+    definition, usage rule, scope note or broader one changed, or was deprecated, since somebody last said that the
+    article holds (_confirmed): `why` is "the definition of Pallet changed on 20 Dec 2026", and `changes` has the texts
+    before and after, [{name, field, was: [...], now: [...]}]. A translation may also be out of date because the text
+    of the article it translates changed since.
+
+    What counts is the vocabulary in that commit, not the days: so a branch that is merged later counts too, and so
+    does a second change on the same day. From Git: without history (a shallow clone), or for an article that isn't
+    committed yet, nothing is out of date."""
+    from rdflib import URIRef
+    from rdflib.namespace import DCTERMS
+
+    from ..files.history import _git, read_versions, renames
+    from ..files.project import is_tombstone
+
     cfg = project.config
+    confirmed = _confirmed(cfg, articles, history)
+    if not confirmed:
+        return {}
     prefix = (_git(cfg.root, "rev-parse", "--show-prefix") or "").strip()
-    out: dict[str, str] = {}
-    old_graphs: dict[tuple[str, str], Graph | None] = {}
+    texts = {cfg.rel(path): text for path, text in project.texts.items()}
     by_id = {a["id"]: a for a in articles}
+    # The identifiers that `termloom rename` left behind: a term is still the term it was under its old one.
+    renamed = {old: new for old in project.data.subjects(DCTERMS.isReplacedBy, None) if is_tombstone(project.data, old)
+               for new in project.data.objects(old, DCTERMS.isReplacedBy)}
+    before: dict = {}
+    for old, new in renamed.items():
+        before.setdefault(new, []).append(old)
+    moved: dict[str, list[str]] = {}  # a file -> the paths it had
+    for module in cfg.modules:
+        for old, new in renames(cfg.root, module.path.strip("/")).items():
+            moved.setdefault(new, []).append(old)
+
+    def places(node) -> list[tuple]:
+        """Where the entity may have been then: [(identifier, path)], the likeliest first."""
+        out = []
+        for n in (node, *before.get(node, [])):
+            file = project.file_of(n)
+            if file is not None:
+                out += [(n, rel) for rel in (cfg.rel(file), *moved.get(cfg.rel(file), []))]
+        return out
+
+    wanted = {}
     for a in articles:
-        own = history.get(a["path"])
-        if not own:
+        if a["path"] in confirmed:
+            wanted[a["id"]] = [(URIRef(key), places(URIRef(key))) for key in a["about"]]
+    uncommitted = _uncommitted(cfg.root)
+    asked = [(confirmed[by_id[i]["path"]], prefix + rel) for i, about in wanted.items() for _, ps in about for _, rel in ps]
+    for a in articles:
+        if a["path"] in confirmed and (original := by_id.get(a.get("translationOf") or "")):
+            asked.append((confirmed[a["path"]], prefix + original["path"]))
+    versions = read_versions(cfg.root, asked)
+    graphs: dict = {}
+
+    def meaning_then(node, places: list[tuple], sha: str) -> dict | None:
+        """What the entity meant in a commit, or None when it wasn't there or can't be read."""
+        for n, rel in places:
+            text = versions.get((sha, prefix + rel))
+            if text is None:
+                continue
+            if n == node and text == texts.get(rel):
+                return _meaning(project.data, node, cfg.default_language)  # the same file: nothing changed
+            if (sha, rel) not in graphs:
+                graphs[(sha, rel)] = _parsed(text)
+            g = graphs[(sha, rel)]
+            if g is not None and (n, None, None) in g:
+                was = _meaning(g, n, cfg.default_language)
+                return {**was, "broader": {str(renamed.get(URIRef(b), b)) for b in was["broader"]}}
+        return None
+
+    def changed_when(node, places: list[tuple], now: dict) -> str:
+        """"changed on 20 Dec 2026": the commit since which the entity means what it does now."""
+        commits = list({c.sha: c for _, rel in places for c in history.get(rel, [])}.values())[:VERSIONS_FOR_DATE]
+        versions.update(read_versions(cfg.root, [(c.sha, prefix + rel) for c in commits for _, rel in places]))
+        since = None
+        for c in commits:  # newest first
+            if meaning_then(node, places, c.sha) not in (None, now):
+                break
+            since = c
+        when = _when(since.date) if since else None
+        return f"changed on {_day(when)}" if when else UNCOMMITTED
+
+    def shown(field: str, values: set) -> list[str]:
+        return sorted(project.label(URIRef(v)) if field == "broader" else v[1] for v in values)
+
+    out: dict[str, dict] = {}
+    for a in articles:
+        sha = confirmed.get(a["path"])
+        if not sha:
             continue
-        ref = max(filter(None, [_when(own[0].date), _checked(a.get("checked", ""))]))
-        reasons = []
+        reasons, details = [], []
         if original := by_id.get(a.get("translationOf") or ""):
-            rel = original["path"]
-            changes = history.get(rel, [])
-            base = next((c for c in changes if (_when(c.date) or ref) <= ref), None)
-            if base is not None and base is not changes[0]:
-                was, now = (_git(cfg.root, "show", f"{c.sha}:{prefix}{rel}") for c in (base, changes[0]))
-                if was is not None and now is not None and _body(was) != _body(now):
-                    reasons.append(f"the article it translates, {original['title']}, changed on {_day(_when(changes[0].date))}")
-        for key in a["about"]:
-            node = URIRef(key)
-            file = project.file_of(node)
-            if file is None:
+            was = versions.get((sha, prefix + original["path"]))
+            now = _original_text(cfg, original)
+            if was is not None and _body(was) != _body(now):
+                last = None if original["path"] in uncommitted else _when(history[original["path"]][0].date)
+                reasons.append(f"the article it translates, {original['title']}, {f'changed on {_day(last)}' if last else UNCOMMITTED}")
+        for node, there in wanted[a["id"]]:
+            was = meaning_then(node, there, sha)
+            if was is None:
                 continue
-            rel = cfg.rel(file)
-            changes = history.get(rel, [])
-            newer = [c for c in changes if (_when(c.date) or ref) > ref]
-            base = next((c for c in changes if (_when(c.date) or ref) <= ref), None)
-            if not newer or base is None:
-                continue
-            if (base.sha, rel) not in old_graphs:
-                text = _git(cfg.root, "show", f"{base.sha}:{prefix}{rel}")
-                g = None
-                if text is not None:
-                    try:
-                        g = Graph().parse(data=text, format="turtle")
-                    except Exception:  # noqa: BLE001 (a file that couldn't be read then: no comparison)
-                        g = None
-                old_graphs[(base.sha, rel)] = g
-            old = old_graphs[(base.sha, rel)]
-            if old is None:
-                continue
-            was, now = _meaning(old, node, cfg.default_language), _meaning(project.data, node, cfg.default_language)
+            now = _meaning(project.data, node, cfg.default_language)
             fields = [f for f in was if was[f] != now[f]]
             if not fields:
                 continue
-            name = project.label(node)
+            name, when = project.label(node), changed_when(node, there, now)
             if fields == ["status"]:
-                reasons.append(f"{name} was deprecated on {_day(_when(newer[0].date))}" if now["status"] else
-                               f"{name} changed status on {_day(_when(newer[0].date))}")
+                reasons.append(f"{name} was deprecated{when[len('changed'):]}" if now["status"] else f"{name} changed status{when[len('changed'):]}")
                 continue
             words = [f for f in fields if f != "status"]
             said = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
-            reasons.append(f"the {said} of {name} changed on {_day(_when(newer[0].date))}")
+            reasons.append(f"the {said} of {name} {when}")
+            details += [{"name": name, "field": f, "was": shown(f, was[f] - now[f]), "now": shown(f, now[f] - was[f])} for f in words]
         if reasons:
-            out[a["id"]] = "; ".join(reasons)
+            out[a["id"]] = {"why": "; ".join(reasons), "changes": details}
     return out
+
+
+def _original_text(config: Config, original: dict) -> str:
+    try:
+        return (config.root / original["path"]).read_text(encoding="utf-8")
+    except OSError:
+        return ""
 
 
 # -- in a pull request's comment (termloom diff) ---------------------------------------------------------------------
@@ -491,14 +586,15 @@ def rename_in(text: str, forms: dict[str, str]) -> str:
     return "\n".join(out)
 
 
-def rename_forms(config: Config, old: str, new: str) -> dict[str, str]:
-    """The ways an article may name the entity `old` (an IRI), with what they become when it is `new`."""
+def rename_forms(config: Config, old: str, new: str, taken: set[str] | frozenset[str] = frozenset()) -> dict[str, str]:
+    """The ways an article may name the entity `old` (an IRI), with what they become when it is `new`. `taken`: names
+    (lower case) that mean something else, so that [[Pallet]], the term, stays when the class Pallet is renamed."""
     forms = {old: new}
     for prefix, ns in config.all_prefixes().items():
         if prefix and old.startswith(ns) and new.startswith(ns):
             forms[f"{prefix}:{old[len(ns):]}"] = f"{prefix}:{new[len(ns):]}"
-    for ns in (config.base_iri, config.ontology_ns, config.individuals_ns):
-        if old.startswith(ns) and new.startswith(ns):
-            forms[old[len(ns):]] = new[len(ns):]
-            break
+    # By its id alone. The addresses may lie under each other (def/ and def/ontology/): the longest that fits is the one.
+    ns = max((n for n in (config.base_iri, config.ontology_ns, config.individuals_ns) if old.startswith(n)), key=len, default="")
+    if ns and new.startswith(ns) and old[len(ns):].lower() not in taken:
+        forms[old[len(ns):]] = new[len(ns):]
     return forms

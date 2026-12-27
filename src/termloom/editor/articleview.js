@@ -14,6 +14,7 @@ import { blobSha, ConflictError } from "./backends.js";
 import { caretPoint } from "./caret.js";
 import { go, renderTree } from "./nav.js";
 import { closeButton, dialog, moreMenu, whyLink } from "./parts.js";
+import { wordDiff } from "./reviewroom.js";
 import { refreshChanges } from "./saving.js";
 import { B, canWrite, changed, langName, moduleTitle, O, S, setState, V } from "./state.js";
 import { $, failed, h, MOD, notice, toast } from "./ui.js";
@@ -23,6 +24,19 @@ const GUIDE = "https://mluttikh.github.io/termloom/guides/stewards/articles/";
 const siteRoot = () => S.siteUrl || "../"; // for links to the published website
 const entityName = (key) => (V.terms.has(key) ? V.label(key) : O.items.has(key) ? O.name(key)
   : ((S.modules || []).find((m) => S.baseIri + m.id === key) || {}).title || key);
+
+/** Now, for `checked`: today's date, with the time when it was checked today already (`was`), so that it changes. */
+function checkedNow(was) {
+  const d = new Date(), two = (n) => String(n).padStart(2, "0");
+  const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  return String(was || "").startsWith(day) ? `${day}T${two(d.getHours())}:${two(d.getMinutes())}` : day;
+}
+
+/** What changed in the terms an article explains: each text before and after, one change marked by word. */
+const whatChanged = (list) => h("div", { class: "ed-art-changes" }, list.map((c) => h("div", {}, h("strong", {}, `${c.name}: ${c.field}`),
+  c.was.length === 1 && c.now.length === 1 ? h("p", { class: "ed-diff" }, wordDiff(c.was[0], c.now[0]).map((x) => (x.op === "same" ? x.text
+    : h(x.op, { title: x.op === "del" ? "Taken out" : "Put in" }, x.text))))
+    : [...c.was.map((t) => h("p", { class: "ed-diff" }, h("del", { title: "Taken out" }, t))), ...c.now.map((t) => h("p", { class: "ed-diff" }, h("ins", { title: "Put in" }, t)))])));
 
 /** Changes the text area's text to `text` with [start, end] selected, as typing would: the browser's Undo takes it
  * back. Only the part that differs is replaced. */
@@ -83,8 +97,8 @@ export function renderArticleTodo() {
     h("h2", {}, `May be out of date (${stale.length})`),
     stale.length ? h("ul", { class: "ed-article-list" }, stale.map((a) => h("li", {},
       h("a", { href: articleHash(a.id) }, h("strong", {}, a.title)), h("p", { class: "muted small" }, X.stale[a.id]))))
-      : h("p", { class: "muted" }, "None: every article was written or checked after the last change to the terms it explains."),
-    h("p", { class: "muted small" }, "Open one, read it against the terms, and click Still correct when it holds; or change it."),
+      : h("p", { class: "muted" }, "None: the terms that the articles explain mean the same as when each article was written or last checked."),
+    h("p", { class: "muted small" }, "Open one, read it against the terms, and change what no longer holds, and click Still correct."),
     h("h2", {}, `Names that aren't terms (${names.length})`),
     ...(names.length ? [
       h("p", { class: "muted small" }, "Written as a [[link]] that leads nowhere, or in bold in more than one article. When the vocabulary needs the term, add it; when it has it under another name, add that name as a synonym or link the term in the article."),
@@ -427,11 +441,11 @@ function articleScreen({ path, text, isNew, module }) {
       X.texts.set(path, now);
       for (const [p, x] of pictures) { X.index.assets[p] = { size: x.size, text: x.text }; X.blobs.set(p, x.url); }
       updateArticle(V, O, X.index, path, now);
-      if (checked) delete X.stale[id];
+      if (checked) { delete X.stale[id]; delete X.staleChanges[id]; }
       original = now;
       state.dirty = false;
       pending.clear();
-      toast(isNew ? `Saved the article "${title}".` : checked ? "Marked as still correct." : "Saved.");
+      toast(isNew ? `Saved the article "${title}".` : checked ? "Marked as still correct." : X.stale[id] ? "Saved. It still says \"May be out of date\": click Still correct once it holds." : "Saved.");
       const wasNew = isNew;
       isNew = false;
       await refreshChanges();
@@ -450,10 +464,12 @@ function articleScreen({ path, text, isNew, module }) {
   function drawStale() {
     const why = X.stale[id];
     staleBox.replaceChildren(...(why ? [h("div", { class: "notice warn small ed-art-stale" }, `May be out of date: ${why}. `,
-      ro ? "" : h("button", { class: "ed-btn", type: "button", title: "Sets checked to today's date: the mark goes until the next change",
-        onclick: () => save({ checked: new Date().toISOString().slice(0, 10), message: `Check the article "${titleNow()}": still correct` }) }, "Still correct"))] : []));
+      ro ? "" : h("button", { class: "ed-btn", type: "button", title: "Saves the article with today's date as checked: the mark goes until the next change",
+        onclick: () => save({ checked: checkedNow(fields.checked), message: `Check the article "${titleNow()}": still correct` }) }, "Still correct")),
+      ...((X.staleChanges[id] || []).length ? [whatChanged(X.staleChanges[id])] : [])] : []));
   }
   drawStale();
+  staleKnown().then(drawStale); // opened by its address: Git answers later
 
   const a = byId(id);
   const siteHref = a && !isNew ? siteRoot() + pageOf(path, X.index.folder) : "";

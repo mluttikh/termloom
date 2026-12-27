@@ -17,7 +17,10 @@
 {% if page.translations %}<p class="small" lang="en">Also in {% for x in page.translations %}{{ x.language }}: <a href="{{ x.href }}" lang="{{ x.lang }}">{{ x.title }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 {% if page.about %}<p class="about-chips"><span class="label">About</span> {% for x in page.about %}{% if x.href %}<a class="chip{% if x.deprecated %} retired{% endif %}" href="{{ x.href }}">{{ x.name }}</a>{% else %}<span class="chip">{{ x.name }}</span>{% endif %}{% endfor %}</p>{% endif %}
 <p class="meta muted small">{% if updated %}Changed {{ updated }}{% if info.author %} by {{ info.author }}{% endif %}{% else %}Not published in Git yet{% endif %}{% if a.checked %} · checked {{ a.checked|isoday }}{% endif %} · explains the terms; their definitions decide</p>
-{% if info.stale %}<p class="notice warn">May be out of date: {{ info.stale }}. Check it against {% if page.about|length == 1 %}the term{% else %}the terms{% endif %}, and set <code>checked</code> to today's date when it still holds.</p>{% endif %}
+{% if info.stale %}<p class="notice warn">May be out of date: {{ info.stale }}. Check it against {% if page.about|length == 1 %}the term{% else %}the terms{% endif %}, and set <code>checked</code> to today's date when it still holds.</p>
+{% if info.changes %}<details class="what-changed article-changes"><summary>What changed</summary>{% for c in info.changes %}
+<p><strong>{{ c.name }}: {{ c.field }}</strong></p>
+{% for x in c.was %}<p><span class="label">Was</span> <del>{{ x }}</del></p>{% endfor %}{% for x in c.now %}<p><span class="label">Now</span> <ins>{{ x }}</ins></p>{% endfor %}{% endfor %}</details>{% endif %}{% endif %}
 {% if page.toc|length >= 3 %}
 <nav class="toc" aria-label="On this page"><p class="toc-head">On this page</p><ol>
 {% for h in page.toc if h.level <= 3 %}<li class="toc-{{ h.level }}"><a href="#{{ h.id }}">{{ h.text }}</a></li>{% endfor %}

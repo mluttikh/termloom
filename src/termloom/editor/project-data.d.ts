@@ -286,6 +286,8 @@ export interface Snapshot {
     index?: Record<string, any>[];
     /** Which articles may be out of date, and why, by id. */
     stale?: Record<string, string>;
+    /** What changed in the terms those articles explain, by id: [{name, field, was, now}] (model/articles.py out_of_date). */
+    staleChanges?: Record<string, Record<string, any>[]>;
     /** Names that terms had before, from Git. */
     former?: Record<string, Record<string, any>>;
   };

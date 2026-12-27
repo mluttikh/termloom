@@ -188,11 +188,74 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
         history = project_history(root, ["vocab/fleet", "articles"])
         return out_of_date(project, check(project)["articles"], history)
 
-    assert stale() == {"fleet/trucks": "the definition of Truck changed on 20 Dec 2026"}
+    assert stale() == {"fleet/trucks": {"why": "the definition of Truck changed on 20 Dec 2026", "changes": [
+        {"name": "Truck", "field": "definition", "was": ["A large motor vehicle for transporting goods."], "now": ["A heavy goods vehicle."]}]}}
+    path = root / "articles/fleet/trucks.md"
+    path.write_text(path.read_text().replace("goods", "cargo"))  # another word doesn't say that it was checked
+    git(root, "commit", "-qam", "A word", date="2026-12-21T13:00:00+00:00")
+    assert list(stale()) == ["fleet/trucks"]
     text = (root / "articles/fleet/trucks.md").read_text()
     (root / "articles/fleet/trucks.md").write_text(text.replace("summary:", "checked: 2026-12-22\nsummary:"))
-    git(root, "commit", "-qam", "Checked", date="2026-12-01T13:00:00+00:00")  # committed early, checked later
+    git(root, "commit", "-qam", "Checked", date="2026-12-22T13:00:00+00:00")
     assert stale() == {}
+
+    # Later that day the definition changes again; checked once more, but not committed yet.
+    truck.write_text(truck.read_text().replace("A heavy goods vehicle.", "A vehicle for heavy goods."))
+    assert stale()["fleet/trucks"]["why"] == "the definition of Truck changed, and that isn't committed yet"
+    git(root, "commit", "-qam", "Again", date="2026-12-22T15:00:00+00:00")
+    assert stale()["fleet/trucks"]["why"] == "the definition of Truck changed on 22 Dec 2026"
+    path.write_text(path.read_text().replace("checked: 2026-12-22", "checked: 2026-12-22T16:05"))
+    assert stale() == {}
+    git(root, "commit", "-qam", "Checked again", date="2026-12-22T16:05:00+00:00")
+    assert stale() == {}
+
+    # A move keeps what was said; so does a rename of the term.
+    git(root, "mv", "articles/fleet/trucks.md", "articles/fleet/lorries.md")
+    git(root, "commit", "-qam", "Move", date="2026-12-23T12:00:00+00:00")
+    assert stale() == {}
+    truck.write_text(truck.read_text().replace("A vehicle for heavy goods.", "A big vehicle."))
+    git(root, "commit", "-qam", "Third", date="2026-12-24T12:00:00+00:00")
+    from termloom.apps.cli import main
+
+    assert main(["-C", str(root), "rename", "truck", "lorry-truck"]) == 0
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "Rename", date="2026-12-25T12:00:00+00:00")
+    found = stale()["fleet/lorries"]
+    assert found["why"] == "the definition of Truck changed on 24 Dec 2026"  # and not the day of the rename
+    assert found["changes"] == [{"name": "Truck", "field": "definition", "was": ["A vehicle for heavy goods."], "now": ["A big vehicle."]}]
+
+
+def test_a_change_on_a_branch_that_is_merged_later_counts(config):
+    from termloom.files.history import project_history
+    from termloom.model.articles import check
+
+    root = config.root
+    git(root, "init", "-q", "-b", "main")
+    write(root, "articles/fleet/trucks.md", ARTICLE)
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "Start", date="2026-12-01T12:00:00+00:00")
+    git(root, "checkout", "-qb", "work")
+    truck = root / "vocab/fleet/truck.ttl"
+    truck.write_text(truck.read_text().replace("A large motor vehicle for transporting goods.", "A heavy goods vehicle."))
+    git(root, "commit", "-qam", "Redefine truck", date="2026-12-03T12:00:00+00:00")
+    git(root, "checkout", "-q", "main")
+    path = root / "articles/fleet/trucks.md"
+    path.write_text(path.read_text().replace("summary:", "checked: 2026-12-05\nsummary:"))
+    git(root, "commit", "-qam", "Checked", date="2026-12-05T12:00:00+00:00")
+    git(root, "merge", "-q", "--no-ff", "-m", "Merge", "work", date="2026-12-07T12:00:00+00:00")
+    project = load_project(load_config(root))
+    history = project_history(root, ["vocab/fleet", "articles"])
+    assert out_of_date(project, check(project)["articles"], history)["fleet/trucks"]["why"] == "the definition of Truck changed on 3 Dec 2026"
+
+
+def test_a_rename_of_a_relation_changes_the_articles_and_not_the_links_to_a_term_of_that_name(config):
+    from termloom.model.articles import rename_forms, rename_in
+
+    o = config.ontology_ns
+    forms = rename_forms(config, o + "carries", o + "transports", {"truck"})
+    text = "---\nabout:\n  - carries\n---\n[[carries]] and [[Truck]]\n"
+    assert rename_in(text, forms) == "---\nabout:\n  - transports\n---\n[[transports]] and [[Truck]]\n"
+    assert rename_in(text, rename_forms(config, o + "Truck", o + "Lorry", {"truck"})) == text
 
 
 def test_a_link_by_a_name_the_term_had_says_which_term_it_was(config):
@@ -357,7 +420,8 @@ def test_a_translation_may_be_out_of_date_when_the_text_of_its_original_changes(
     assert stale() == {}
     write(root, "articles/fleet/trucks.md", ARTICLE.replace("carries goods", "carries heavy goods"))
     git(root, "commit", "-qam", "three", "--no-gpg-sign", date="2026-12-20T12:00:00+00:00")
-    assert stale() == {"fleet/a-nl": "the article it translates, Trucks in practice, changed on 20 Dec 2026"}
+    assert stale() == {"fleet/a-nl": {
+        "why": "the article it translates, Trucks in practice, changed on 20 Dec 2026", "changes": []}}
 
 
 def test_the_pull_requests_comment_says_which_articles_are_new_or_moved(config, capsys):

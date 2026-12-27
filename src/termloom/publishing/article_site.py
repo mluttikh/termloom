@@ -102,7 +102,7 @@ class ArticleSite:
         self.articles: list[dict] = []  # articles.js's index (without problems), with page and module added
         self.urls: dict[str, str] = {}  # id -> a/<slug>.html
         self.asset_urls: dict[str, str] = {}  # path -> a/.../<name>
-        self.info: dict[str, dict] = {}  # id -> {updated, author, stale}
+        self.info: dict[str, dict] = {}  # id -> {updated, author, stale (why), changes (texts before and after)}
         self.pages_written = 0
         self.former: dict = {}
         if not self.found.texts:
@@ -133,7 +133,8 @@ class ArticleSite:
         for a in self.articles:
             changes = history.get(a["path"]) or []
             self.info[a["id"]] = {"updated": changes[0].date if changes else "",
-                                  "author": changes[0].author if changes else "", "stale": stale.get(a["id"], "")}
+                                  "author": changes[0].author if changes else "", "stale": stale.get(a["id"], {}).get("why", ""),
+                                  "changes": stale.get(a["id"], {}).get("changes", [])}
 
     def module_of(self, a: dict) -> str:
         """The module an article is listed under: its main subject's, else its first folder when that is a module."""

@@ -54,6 +54,17 @@ def _in_text(text: str, old: str, new: str, prefixes: dict[str, str]) -> str:
     return text
 
 
+def _term_names(cfg: Config, but: URIRef) -> frozenset[str]:
+    """The names and synonyms of the terms, in lower case, but not those of `but`."""
+    from rdflib.namespace import RDF, SKOS
+
+    from ..files.project import load_project
+
+    data = load_project(cfg).data
+    return frozenset(str(name).strip().lower() for term in data.subjects(RDF.type, SKOS.Concept) if term != but
+                     for p in (SKOS.prefLabel, SKOS.altLabel) for name in data.objects(term, p))
+
+
 def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed:
     """What renaming `old` (an IRI, prefix:name or identifier) to `new` (an identifier, or prefix:name or IRI
     in the same namespace) changes. Nothing is written."""
@@ -115,8 +126,9 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
 
     from ..model.articles import find, rename_forms, rename_in
 
-    forms = rename_forms(cfg, out.old, out.new)  # articles: about and [[wikilinks]] (articles.py)
-    for path, text in find(cfg).texts.items():
+    articles = find(cfg).texts
+    forms = rename_forms(cfg, out.old, out.new, _term_names(cfg, a) if articles else frozenset())  # about and [[wikilinks]]
+    for path, text in articles.items():
         changed = rename_in(text, forms)
         if changed != text:
             out.changes[path] = changed

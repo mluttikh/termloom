@@ -327,7 +327,8 @@ class LocalEditor:
         return path.read_bytes(), types[path.suffix.lower()]
 
     def stale(self) -> dict:
-        """From the project's Git history: {stale: {article id: why it may be out of date} (articles.out_of_date),
+        """From the project's Git history: {stale: {article id: why it may be out of date}, staleChanges: {article id: the
+        texts before and after} (articles.out_of_date),
         former: names terms had that links still use (articles.former_names)}."""
         from ..files.history import project_history
         from ..files.project import load_project
@@ -338,8 +339,10 @@ class LocalEditor:
         history = project_history(self.cfg.root, folders)
         found = check(project, history)
         if not found["articles"]:
-            return {"stale": {}, "former": {}}
-        return {"stale": out_of_date(project, found["articles"], history), "former": found["former"]}
+            return {"stale": {}, "staleChanges": {}, "former": {}}
+        stale = out_of_date(project, found["articles"], history)
+        return {"stale": {k: v["why"] for k, v in stale.items()}, "staleChanges": {k: v["changes"] for k, v in stale.items() if v["changes"]},
+                "former": found["former"]}
 
     def record_ai(self, plan: list, used: list) -> None:
         """Records of the AI drafts that were saved as they were drafted (a person's edit makes them theirs)."""

@@ -134,6 +134,7 @@
         "texts": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Their Markdown, by path. Only on this computer."},
         "index": {"type": "array", "items": {"type": "object"}, "description": "On the website instead of the texts: what each article is called, is about and links to (editor/articles.js)."},
         "stale": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Which articles may be out of date, and why, by id."},
+        "staleChanges": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "object"}}, "description": "What changed in the terms those articles explain, by id: [{name, field, was, now}] (model/articles.py out_of_date)."},
         "former": {"type": "object", "additionalProperties": {"type": "object"}, "description": "Names that terms had before, from Git."}
       }
     }

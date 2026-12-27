@@ -198,7 +198,9 @@ def _articles(config: Config, published: bool, site) -> dict:
     return {"folder": found.folder, "index": index, "assets": {path: {"size": n} for path, n in found.assets.items()},
             "tables": for_articles(config),
             "stale": {a["id"]: site.info.get(a["id"], {}).get("stale", "") for a in index if site.info.get(a["id"], {}).get("stale")}
-            if site else {}, "former": site.former if site else {}}
+            if site else {},
+            "staleChanges": {a["id"]: found for a in index if (found := site.info.get(a["id"], {}).get("changes"))} if site else {},
+            "former": site.former if site else {}}
 
 
 def external_data(config: Config) -> dict:
