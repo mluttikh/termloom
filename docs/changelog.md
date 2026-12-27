@@ -26,7 +26,7 @@ when they do.
 - **`termloom sources --from`** makes source files from a list that you have already, in CSL JSON or BibTeX, such as an export from Zotero. It shows first what it would make.
   [More](guides/stewards/sources.md#from)
 - **Sources for Zotero and LaTeX.** The website offers the sources of the project as CSL JSON and BibTeX, all of them or one. [More](guides/stewards/sources.md#lists)
-- **`termloom sources --check`** visits the addresses of your sources and says which are gone or have moved, with where to look for a saved copy. It changes nothing, and works only
+- **`termloom sources --check`** visits the addresses of your sources and says which are gone or have moved, with where to look for a saved copy. With `--titles` it gives a source the title of its page. It works only
   when `lookups.sources` is on. [More](guides/stewards/sources.md#check)
 - **A quote in a source.** Keep the words that matter in *Quote*. The link opens the page at these words, and the check looks whether they are still there.
 - **`termloom sources`** makes the files for the web addresses and titles that your terms and articles already repeat, and changes them to use

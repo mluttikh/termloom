@@ -5,7 +5,7 @@
 //   toCsl(records)     [a CSL item for each]
 //   toBibtex(records)  [{key, text}]: an entry for each
 //   lists(records)     {csl, bibtex}, for the website (site_files.py)
-import { KINDS, one, replacementFor, sourceGenre, sourceName } from "./sourcefiles.js";
+import { citationText, KINDS, one, replacementFor, sourceGenre, sourceName, sourceUrl } from "./sourcefiles.js";
 import { injection } from "./usage.js";
 
 /** The types of CSL: of a kind, and of its genres that have another one.
@@ -107,3 +107,8 @@ export const toBibtex = (records) => shared(records).map((r) => {
 });
 
 export const lists = (records) => ({ csl: toCsl(records), bibtex: toBibtex(records) });
+
+/** For Python (source_graph.py), of each source: its line, the address to read it at, and what it is. */
+export const citations = (files) => files.map((f) => citationText(f));
+export const addresses = (files) => files.map(sourceUrl);
+export const genres = (files) => files.map(sourceGenre);

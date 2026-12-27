@@ -143,7 +143,7 @@ const NAMES = { publisher: "publisher", date: "date", accessed: "day it was read
 /** What would change. sourceFiles: the project's sources in full; articles: {path: {text}}; pick: {key: name}, only these (with
  * the name that somebody wants for it, or ""); all: also what is used once.
  * {sources: [{key, exists, title, url, type, uses, entities, articles: titles}], changes: [{path, text}], created: [path], once: how
- * many more are used once, left: [{path, note, why}], checked: [titles of checked articles that change], problems: [text]}. */
+ * many more are used once, left: [{path, note, why}], problems: [text]}. */
 export function collect({ settings, files, sourceFiles = [], articles = {}, folder = "articles", assets = {}, credits = [], pick = {}, all = false }) {
   const V = new Vocabulary({ ...settings, sourceFiles }, files), O = new Ontology(V);
   const options = { folder: folder || "articles", assets }, index = indexArticles(V, O, articles, options);
@@ -193,7 +193,7 @@ export function collect({ settings, files, sourceFiles = [], articles = {}, fold
   }
   const names = wanted.map(([, name]) => name.toLowerCase()).filter(Boolean);
   if (new Set(names).size < names.length) problems.push("Two sources would get the same name.");
-  if (problems.length) return { sources: [], changes: [], created: [], once: 0, left: [], checked: [], problems };
+  if (problems.length) return { sources: [], changes: [], created: [], once: 0, left: [], problems };
   const chosen = new Set([...found.values()].filter((x) => (wanted.length ? x.key in pick : x.exists || all || x.uses > 1)));
   const once = fresh.filter((x) => !chosen.has(x)).length;
   for (const x of fresh) if (pick[x.key]) x.key = pick[x.key];
@@ -228,7 +228,7 @@ export function collect({ settings, files, sourceFiles = [], articles = {}, fold
     if (out.some((t, i) => t !== f.triples[i])) draft.set(path, out);
   }
 
-  const changes = draft.changes(), left = [], checked = [];
+  const changes = draft.changes(), left = [];
   const files2 = [...sourceFiles, ...[...chosen].filter((x) => !x.exists).map((x) => ({ key: x.key, data: { type: x.type, title: x.title }, text: "" }))];
   const V2 = new Vocabulary({ ...V.s, sourceFiles: files2 }, files), O2 = new Ontology(V2);
   for (const [path, { a, lines, code, notes, start }] of read) {
@@ -262,7 +262,6 @@ export function collect({ settings, files, sourceFiles = [], articles = {}, fold
     if (page(V, O, index, articles[path].text) !== page(V2, O2, later, text)) { left.push({ path, note: "", why: "its text would change too" }); continue; }
     for (const x of mine) { used.add(x); x.articles.push(a.title); }
     changes.push({ path, text });
-    if (a.checked) checked.push(a.title);
   }
 
   const sources = [...chosen].filter((x) => used.has(x));
@@ -277,5 +276,5 @@ export function collect({ settings, files, sourceFiles = [], articles = {}, fold
     created.push(path);
   }
   return { sources: sources.map(({ key, exists, title, titled, url, type, uses, entities, articles: inside }) => ({ key, exists, title, titled, url, type, uses, entities, articles: inside })),
-    changes, created, once, left, checked, problems };
+    changes, created, once, left, problems };
 }

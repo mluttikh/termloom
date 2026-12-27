@@ -86,6 +86,10 @@ export function shortName(record) {
 /** Languages by the name that a reader sees: a source in another language says so. */
 export const LANGUAGES = { en: "English", nl: "Dutch", de: "German", fr: "French", es: "Spanish", it: "Italian", pt: "Portuguese", pl: "Polish", da: "Danish", sv: "Swedish" };
 
+/** "20 November 2025", or "20 november 2025" for readers of Dutch; any other date as it is. */
+export const dateWords = (date, lang = "") => (/^\d{4}-\d\d(-\d\d)?$/.test(date) && !isNaN(+new Date(date))
+  ? new Date(date).toLocaleDateString(!lang || lang === "en" ? "en-GB" : lang, { day: date[7] ? "numeric" : undefined, month: "long", year: "numeric", timeZone: "UTC" }) : date);
+
 export function citation(record, lang = "") {
   const d = record.data, type = one(d.type), genre = sourceGenre(record), name = sourceName(record);
   if (one(d.access) === "restricted") return { before: "", title: name, after: "" };
@@ -101,7 +105,7 @@ export function citation(record, lang = "") {
     version && !name.includes(version) && (/^\d/.test(version) ? `${type === "book" || type === "standard" ? "edition" : "version"} ${version}` : version),
     one(d.volume) && one(d.volume) + (one(d.issue) ? `(${one(d.issue)})` : ""),
     one(d.pages) && `pages ${one(d.pages)}`,
-    date ? (date.endsWith("/") ? `${date.slice(0, -1)} and later` : date.replace("/", " to ")) : one(d.accessed) && `read ${one(d.accessed)}`,
+    date ? (date.endsWith("/") ? `${dateWords(date.slice(0, -1), lang)} and later` : date.split("/").map((x) => dateWords(x, lang)).join(" to ")) : one(d.accessed) && `read ${dateWords(one(d.accessed), lang)}`,
     ["other", "meeting", "talk"].includes(type) && one(d.place),
     foreign && `in ${foreign}`,
     access === "internal" && `internal${one(d.owner) ? `, ask ${one(d.owner)}` : ""}`,
@@ -167,8 +171,5 @@ export function readRefs(text) {
   return refs.every(Boolean) ? refs.map((m) => ({ key: m[1], place: spaces(m[2] || "") })) : null;
 }
 
-/** For Python (source_graph.py), of each source: its line, the address to read it at, and what it is. */
-export const citations = (files) => files.map((f) => citationText(f));
-export const addresses = (files) => files.map(sourceUrl);
-export const genres = (files) => files.map(sourceGenre);
+/** For Python. */
 export const iriFor = ({ settings, text }) => sourceIri(settings, text);

@@ -7,6 +7,7 @@
 //   fill(data, found, free)          {data, other: the fields that already said something else}
 import { INSIDE } from "./sourcechecks.js";
 import { one, SOURCE_FIELDS } from "./sourcefiles.js";
+import { injection } from "./usage.js";
 
 export const isbnRight = (s) => (s.length === 13 ? /^97[89]\d{10}$/.test(s) && [...s].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0) % 10 === 0
   : /^\d{9}[\dX]$/.test(s) && [...s].reduce((n, c, i) => n + (c === "X" ? 10 : Number(c)) * (10 - i), 0) % 11 === 0);
@@ -124,6 +125,15 @@ export function fromPage(page, url, today) {
     date: dateOf(m("citation_publication_date", "citation_date", "article:published_time", "dcterms.issued", "dc.date") || thing.datePublished), language: /^[a-z]{2}$/.test(lang) ? lang : "", url, doi,
     in: type === "paper" ? journal : type === "article" ? site : "", volume: m("citation_volume"), issue: m("citation_issue"),
     pages: [m("citation_firstpage"), m("citation_lastpage")].filter(Boolean).join("-"), accessed: type === "webpage" ? today : "" });
+}
+
+/** The page's own title, when the source has another one (termloom sources --check), or "". Without the website's name behind it, and
+ * not when it reads like an instruction to an assistant. */
+export function otherTitle({ page, data }) {
+  const site = [one(data.publisher), plain(page.meta?.["og:site_name"]?.[0])].filter(Boolean).map((x) => x.toLowerCase());
+  const said = String(fromPage(page, "", "").title || ""), at = said.search(/\s[|–—-]\s(?!.*\s[|–—-]\s)/), title = at > 0 && site.includes(said.slice(at + 3).trim().toLowerCase()) ? said.slice(0, at) : said;
+  const bare = (s) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), a = bare(title), b = bare(one(data.title));
+  return !a || injection(title) || ` ${a} `.includes(` ${b} `) && b.includes(" ") || ` ${b} `.includes(` ${a} `) ? "" : title;
 }
 
 // -- asking ---------------------------------------------------------------------------------------------------------------------

@@ -514,6 +514,20 @@ def test_a_translation_may_be_out_of_date_when_the_text_of_its_original_changes(
         "why": "the article it translates, Trucks in practice, changed on 20 Dec 2026", "changes": [], "translation": True, "since": "2026-12-20"}}
 
 
+def test_how_an_article_names_its_sources_isnt_its_text():
+    from termloom.model.articles import _said
+
+    def same(a, b):
+        return _said("---\ntitle: x\n---\n" + a) == _said(b)
+
+    link = "[the law](https://example.org/a_(b))"
+    old = f"Trucks drive[^1]. Vans[^2] too.\n\n[^1]: The Office, {link}, p. 3, 5 Nov. 2025, in Dutch.\n[^2]: {link}, read today. The quote is ours,\n    not theirs.\n"
+    assert same(old, "Trucks drive[@law, p. 3]. Vans[^2]\ntoo.\n\n[^2]: [@law]. The quote is ours, not theirs.\n")
+    assert not same(old, old.replace("drive", "stand")) and not same(old, old.replace("quote is ours", "quote is yours"))
+    assert not same("A.[^1]\n\n[^1]: Not on Sunday.", "A.[^1]\n\n[^1]: Not on Monday.")  # a note without a source is text
+    assert not same("Read [the law](https://a.example).", "Read [the rule](https://a.example).")
+
+
 def test_the_pull_requests_comment_says_which_articles_are_new_or_moved(config, capsys):
     from termloom.apps.cli import main
 

@@ -22,7 +22,7 @@ def source_graph(config: Config) -> Graph:
     if not sources:
         return g
     base = f"{config.base_iri}{SOURCES_DIR}/"
-    said = engine.module("sourcefiles")
+    said = engine.module("sourcelists")
     for s, line, address, genre in zip(sources, said.call("citations", sources), said.call("addresses", sources),
                                        said.call("genres", sources), strict=True):
         node, data = URIRef(base + s["key"]), s["data"]

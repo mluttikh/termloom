@@ -400,13 +400,15 @@ def options_sources(sub) -> None:
                                    "source, and shows which files it would make (sources/<name>.md) and change. With "
                                    "--write it does so. It reads only the project, never a website, so check the kind "
                                    "and title in the new files. With --check it visits the addresses of the sources that have a "
-                                   "file, and says which are gone or moved. It changes nothing. With --from it reads a list "
+                                   "file, and says which are gone or moved, and which page has another title. It changes nothing, but for those titles "
+                                   "with --titles. With --from it reads a list "
                                    "that you have already, such as an export from Zotero, and shows which files it would make.")
     s.add_argument("name", nargs="*", help="only these sources, by the names in the list; name=other gives one another name")
     s.add_argument("--all", action="store_true", help="also the sources that only one term or article uses")
     s.add_argument("--write", action="store_true", help="make the files and change the terms and articles")
     s.add_argument("--check", action="store_true", help="visit the addresses of the sources that have a file: are they still there, with the "
                                                         "quote? It needs lookups.sources in ontology.yaml")
+    s.add_argument("--titles", action="store_true", help="with --check: give the sources the title that their page has")
     s.add_argument("--from", dest="list", metavar="FILE", help="make source files from a list in CSL JSON or BibTeX, such as an export from "
                                                                 "Zotero; with names, only those of the list")
     s.set_defaults(func=cmd_sources)
@@ -421,7 +423,7 @@ SAID = {"gone": "Gone", "moved": "Moved", "words": "The quote isn't there any mo
 
 def _check_sources(cfg, args) -> int:
     """Exit status 1 when somebody has to look at a source; not for what it couldn't check."""
-    from ...services.check_sources import check_sources
+    from ...services.check_sources import check_sources, take_titles
 
     if args.write or args.all:
         print("Use --check without --write and --all: it changes nothing.", file=sys.stderr)
@@ -447,6 +449,11 @@ def _check_sources(cfg, args) -> int:
                 print(f"    is now at {c.to}")
             if c.copies:
                 print(f"    has a saved copy: {c.saved}" if c.saved else f"    look for a saved copy: {c.copies}")
+    other = [c for c in found["checked"] if c.title]
+    if other:
+        print("The page has another title:")
+    for c in other:
+        print(f"  {c.key}: {c.title}")
     n = len(of["here"])
     if n:
         print(f"{n} {'source is' if n == 1 else 'sources are'} still there.")
@@ -456,6 +463,11 @@ def _check_sources(cfg, args) -> int:
         print(f"Without a web address: {found['without']}.")
     if not found["checked"]:
         print("No source has an address to visit.")
+    if other and args.titles:
+        taken = len(take_titles(cfg.root, other))
+        print(f"Gave {taken} {'source' if taken == 1 else 'sources'} the title of the page.")
+    elif other:
+        print("To take over these titles, add --titles; name the sources to take only some.")
     return 1 if of["gone"] or of["moved"] or of["words"] else 0
 
 
@@ -514,6 +526,9 @@ def cmd_sources(args) -> int:
     cfg = config_of(args)
     if args.list:
         return _import_sources(cfg, args)
+    if args.titles and not args.check:
+        print("Use --titles with --check: the titles come from the pages.", file=sys.stderr)
+        return 2
     if args.check:
         return _check_sources(cfg, args)
     plan = collect(cfg, {k: v for k, _, v in (n.partition("=") for n in args.name)}, args.all)
@@ -544,12 +559,12 @@ def cmd_sources(args) -> int:
     said = " and ".join(([f"{'made' if args.write else 'make'} {made} source {'file' if made == 1 else 'files'}"] if made else [])
                         + ([f"{'changed' if args.write else 'change'} {changed} {'file that uses' if changed == 1 else 'files that use'} them"] if changed else []))
     print(f"{would}{said}." if would else f"{said[0].upper()}{said[1:]}.")
-    if plan["checked"]:
-        print(f"Somebody checked {_some(plan['checked'])}: readers will see that the text changed since then.")
     if not args.write:
         print("Nothing is written yet: do so with --write.")
         return 0
     write(cfg, plan)
+    if made and cfg.lookups.sources:
+        print("'termloom sources --check' shows which pages have another title than the new files.")
     print("Look at the kind and title in the new files. Then run 'termloom validate', and commit on a branch.")
     return 0
 

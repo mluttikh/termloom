@@ -188,8 +188,11 @@ The quote isn't there any more:
 Couldn't check:
   iso-668: https://www.iso.example/standard/668
     The page doesn't let programs read it.
+The page has another title:
+  tariffs: Tariffs and conditions 2026
 5 sources are still there.
 Not visited: 2 internal or restricted sources.
+To take over these titles, add --titles; name the sources to take only some.
 ```
 
 It changes nothing, because a page can be away for a day. You decide:
@@ -199,6 +202,8 @@ It changes nothing, because a page can be away for a day. You decide:
 - **Moved:** put the new address in the source.
 - **The quote isn't there any more:** read the page again. Does what rests on it still hold? If the page says something else now, see [A newer one](#a-newer-one).
 - **Couldn't check:** this doesn't mean that it is gone. Many websites don't let programs in. Open the address yourself.
+- **The page has another title:** `termloom sources --check --titles tariffs` gives the source that title. That helps after `--write`, which takes the words of a link as
+  the title. A title that you wrote on purpose can stay. termloom compares titles only for web pages, articles and data sets.
 
 It looks for a quote only if you filled in *Quote* (`quote`), and not in a PDF. For a few sources, name them: `termloom sources --check epal iso-668`.
 

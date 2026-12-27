@@ -7,7 +7,7 @@ import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { shownSource } from "../../src/termloom/editor/sourceedit.js";
 import { sourceProblems } from "../../src/termloom/editor/sourcechecks.js";
-import { citationText, KINDS, readRefs, sourceAt, sourceIri, sourceRead, sourceWords } from "../../src/termloom/editor/sourcefiles.js";
+import { citation, citationText, KINDS, readRefs, sourceAt, sourceIri, sourceRead, sourceWords } from "../../src/termloom/editor/sourcefiles.js";
 import { sourcesOf } from "../../src/termloom/editor/sources.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
@@ -61,7 +61,7 @@ test("a source in an article is a footnote; footnotes are numbered as they come"
   assert.match(a.html, /One<sup[^>]*><a href="#fn-a-1"[^>]*>\[1\]<\/a><\/sup>, two<sup[^>]*><a[^>]*>\[2\]<\/a><\/sup>, again<sup[^>]*><a[^>]*>\[2\]<\/a><\/sup>, three<sup[^>]*><a[^>]*>\[3\]/);
   assert.match(a.html, /<p>See <cite class="source-link">EN 1:2003: Flat pallets<\/cite>, CEN, 2003 too\. /);
   assert.match(a.html, /<p><cite class="source-link">EN 1:2003: Flat pallets<\/cite>, CEN, 2003, p\. 2\. <a/);
-  assert.match(a.html, /<a class="source-link" href="https:\/\/epal.example\/">EPAL &lt;site&gt;<\/a>, read 2026-12-27; <cite class="source-link">A restricted source<\/cite>\. /);
+  assert.match(a.html, /<a class="source-link" href="https:\/\/epal.example\/">EPAL &lt;site&gt;<\/a>, read 27 December 2026; <cite class="source-link">A restricted source<\/cite>\. /);
   assert.ok(!a.html.includes("p. 3")); // of a restricted source, not where in it either
   assert.deepEqual(a.problems, []);
   assert.match(a.text, /two \(source: EN 1:2003: Flat pallets, CEN, 2003, p\. 2\)/);
@@ -124,6 +124,14 @@ test("the checks of the source files", () => {
   assert.deepEqual(rules({ ...book, access: "restricted" }, open), [["warning", "source-access"]]);
   const two = sourceProblems({ files: [src("a", book), src("A", book)] });
   assert.match(two[0].message, /same name but for capitals/);
+});
+
+test("a date in the line about a source is written out, in the language of its readers", () => {
+  const line = (date, lang) => citation({ key: "a", data: { type: "webpage", title: "T", date } }, lang).after;
+  assert.deepEqual(["2025-11-20", "2025-11", "2025", "2019-03/", "2025-01-02/2025-02", "-0380", "2025-13-01"].map((d) => line(d, "en")),
+    ["20 November 2025", "November 2025", "2025", "March 2019 and later", "2 January 2025 to February 2025", "-0380", "2025-13-01"]);
+  assert.equal(line("2025-11-20", "nl"), "20 november 2025");
+  assert.equal(citation({ key: "a", data: { type: "webpage", title: "T", accessed: "2026-12-26" } }).after, "read 26 December 2026");
 });
 
 test("a field that speaks to an assistant isn't in the line about a source, and validate says so", () => {

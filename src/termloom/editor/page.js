@@ -14,7 +14,7 @@ import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
 import { NS, compareStrings } from "./turtle.js";
 import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
-import { citationText, replacementFor, shortName, sourceAt, sourceRead, sourceWords } from "./sourcefiles.js";
+import { citationText, replacementFor, shortName, sourceAt, sourceRead, sourceWords, dateWords } from "./sourcefiles.js";
 import { followed } from "./el.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
 import { TITLES } from "./fields.js";
@@ -1059,11 +1059,10 @@ export function historyHtml(changes, more = "", notes = "", { folded = false } =
     + `<p class="muted small">${names.length ? `Contributors: ${esc(names.join(", "))}. ` : ""}${more ? `<a href="${esc(more)}">All changes</a>` : ""}</p></section>`;
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** "3 March 2026" from an ISO date (as the website writes dates). */
 export function day(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
+  const m = /^\d{4}-\d\d-\d\d/.exec(iso || "");
+  return m ? dateWords(m[0]) : "";
 }
 
 /** prefix:name for an IRI, with the longest namespace that fits. */

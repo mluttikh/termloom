@@ -66,7 +66,7 @@ def test_a_source_of_every_kind_can_be_written_and_read(tmp_path):
     assert {d["type"] for d in EXAMPLES.values()} == kinds
     problems = engine.module("sourcechecks").call("sourceProblems", {"files": found})
     assert [p["message"] for p in problems if p["severity"] == "error"] == []
-    lines = engine.module("sourcefiles").call("citations", shown_sources(tmp_path))
+    lines = engine.module("sourcelists").call("citations", shown_sources(tmp_path))
     assert all(lines) and len(lines) == len(EXAMPLES)
 
 

@@ -112,6 +112,12 @@ export function findSources(files, text, limit = 8) {
   return files.map((r) => [r, score(r)]).filter(([, n]) => n >= 0).sort((a, b) => b[1] - a[1]).slice(0, limit).map(([r]) => r);
 }
 
+/** The text of a source's file with another title. Its kind stays a guess when it was one: nobody looked at that. */
+export function retitled({ text, source, title }) {
+  const type = /^type:.*$/m.exec(text)?.[0];
+  return writeSource(text, { ...source.data, title }, source.text).replace(/^type:.*$/m, (x) => type?.trimEnd() || x);
+}
+
 /** For Python's tests: each source written as a new file, and each file read. */
 export const written = (sources) => sources.map(({ data, text }) => writeSource("", data, text));
 export const readAll = (texts) => texts.map((t) => { const r = readSource("sources/x.md", t); return { ...r, shown: shownSource(r) }; });

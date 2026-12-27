@@ -7,6 +7,7 @@ the engine's problems into Issues. See reports/Articles design.html."""
 from __future__ import annotations
 
 import datetime as dt
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -71,7 +72,6 @@ _MAGIC = {".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": 
 def svg_problem(text: str) -> str:
     """What makes an SVG unsafe to publish, or "" (as articles.js svgProblem): a picture may draw, never run a
     script or load something from elsewhere."""
-    import re
 
     def char(m) -> str:  # &#106; as the letter it stands for
         n = int(m[1][1:], 16) if m[1][0] in "xX" else int(m[1])
@@ -258,8 +258,6 @@ def former_names(project, history: dict, wanted: set[str]) -> dict[str, dict]:
 def former_titles(config: Config, history: dict, wanted: set[str]) -> dict[str, dict]:
     """Of the names in `wanted` (lower case), those that were the title, another name or the file of an article that is
     still there: {name: {article: its id, until}}."""
-    import re
-
     from ..files.history import renames
 
     if not wanted:
@@ -323,7 +321,6 @@ def article_id(config: Config, path: str) -> str:
 
 
 def _slug_part(text: str) -> str:
-    import re
     import unicodedata
 
     s = re.sub("[̀-ͯ]", "", unicodedata.normalize("NFKD", text))
@@ -391,6 +388,19 @@ def _body(text: str) -> str:
         return text.strip()
     end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() in ("---", "...")), 0)
     return "\n".join(lines[end + 1:]).strip()
+
+
+# What names a source: [^1] and [@en-13698-1, clause 3] in the text, and a note below it, with its first sentence that has the link.
+_NOTE = re.compile(r"^\[\^[^\]\s]+\]:[ \t]*((?:.*)(?:\n(?!\[\^)[ \t]*\S.*)*)", re.MULTILINE)
+_MARK = re.compile(r"\s*(?:\[\^[^\]\s]+\](?!:)|\[@[A-Za-z0-9][^\[\]]*\](?!\())")
+_NAMED = re.compile(r"^.*?(?:\]\(\s*<?https?://[^)\s]*\)|<?https?://\S+|\[@[A-Za-z0-9][^\[\]]*\]).*?(?:\.(?=\s+[^\Wa-z\d_])|$)", re.DOTALL)
+
+
+def _said(text: str) -> str:
+    """What an article says, to compare two versions of it: without its front matter, how it names its sources, and where its
+    lines end. So giving a source a file of its own (termloom sources --write) isn't a change of the text."""
+    body = _NOTE.sub(lambda m: _NAMED.sub("", m[1], count=1), _body(text))
+    return " ".join(_MARK.sub("", body).split())
 
 
 VERSIONS_FOR_DATE = 30  # how many versions of a term are read to say when its meaning changed: the most recent
@@ -544,7 +554,7 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
         if original := by_id.get(a.get("translationOf") or ""):
             was = versions.get((sha, prefix + original["path"]))
             now = _original_text(cfg, original)
-            if was is not None and _body(was) != _body(now):
+            if was is not None and _said(was) != _said(now):
                 last = None if original["path"] in uncommitted else _when(history[original["path"]][0].date)
                 translation = True
                 if last:
@@ -598,7 +608,7 @@ def _original_text(config: Config, original: dict) -> str:
 
 def text_changed(config: Config, articles: list[dict], history: dict) -> dict[str, str]:
     """The checked articles whose text changed since somebody checked them: {id: "changed on 20 Dec 2026"}. Whoever checked
-    it hasn't read the new text. Front matter isn't text."""
+    it hasn't read the new text. Front matter isn't text, nor is how it names its sources."""
     from ..files.history import _git, read_versions, renames
 
     checked = [a for a in articles if a.get("checked")]
@@ -614,14 +624,14 @@ def text_changed(config: Config, articles: list[dict], history: dict) -> dict[st
 
     def then(path: str, sha: str) -> str | None:
         text = next((versions[k] for p in places[path] if (k := (sha, prefix + p)) in versions), None)
-        return None if text is None else _body(text)
+        return None if text is None else _said(text)
 
     out = {}
     for a in checked:
         path = a["path"]
         if path not in confirmed:
             continue
-        now, was = _body((config.root / path).read_text(encoding="utf-8")), then(path, confirmed[path])
+        now, was = _said((config.root / path).read_text(encoding="utf-8")), then(path, confirmed[path])
         if was is None or was == now:
             continue
         commits = history.get(path, [])[:VERSIONS_FOR_DATE]
@@ -770,7 +780,6 @@ def _above(project, node) -> list[tuple]:
 def rename_in(text: str, forms: dict[str, str]) -> str:
     """An article with the names in `forms` ({old: new}: an IRI, prefix:id or id) changed where they name an entity:
     in `about` in the front matter and as the target of [[wikilinks]]. Other text is left as it is."""
-    import re
 
     def wikilink(m) -> str:
         target, rest = m.group(2), m.group(3) or ""
