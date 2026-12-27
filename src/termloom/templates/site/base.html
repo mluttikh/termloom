@@ -56,9 +56,9 @@
       </details>
     </nav>
     <div class="search js-only">
-      <input id="q" type="search" placeholder="Search {{ "terms and tables" if has_data else "terms (/ or ⌘K)" }}" autocomplete="off" aria-label="Search terms{{ " and tables" if has_data }}"
+      <input id="q" type="search" placeholder="Search {{ "this website" if has_articles else "terms and tables" if has_data else "terms (/ or ⌘K)" }}" autocomplete="off" aria-label="Search terms{{ ", articles and tables" if has_articles and has_data else " and articles" if has_articles else " and tables" if has_data }}"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results"{% if cfg.github.enabled and not preview %}
-        data-propose="{{ cfg.github.url }}/issues/new?template=new-term.yml"{% endif %}>
+        data-propose="{{ cfg.github.url }}/issues/new?template=new-term.yml" data-ask="{{ cfg.github.url }}/issues/new?template=term-comment.yml"{% endif %}>
       <div class="search-pop" hidden>
         <div class="search-facets" hidden>
           <select id="q-module" aria-label="Only in module"></select>

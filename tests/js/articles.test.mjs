@@ -487,3 +487,17 @@ test("names in diagrams and queries, to find the old ones", () => {
   const text = 'A Truck.\n\n```mermaid\nflowchart LR\n  A[Truck] -- uses truck --> B["Truck<br>Truck stop"]\n```\n\nA Truck.\n';
   assert.equal(renameInDiagrams(text, "Truck", "Lorry"), 'A Truck.\n\n```mermaid\nflowchart LR\n  A[Lorry] -- uses truck --> B["Lorry<br>Truck stop"]\n```\n\nA Truck.\n');
 });
+
+test("the text of an article by section, for the website's search: what a reader sees, without code and formulas", () => {
+  const text = "# Loading\n\nA **[[forklift|person]]** loads $x$ it[^1].\n\n| Who | When |\n|---|---|\n| Ann | |\n| Bob | noon |\n\n## Then `drive`\n\n"
+    + "```sql\nselect hidden\n```\n\n![A dock.](dock.png \"At night\")\n\n## Then drive\n\n[^1]: A source.\n";
+  const files = { "articles/a.md": { text } };
+  const { V, O } = project();
+  const index = indexArticles(V, O, files, { folder: "articles" });
+  const r = renderArticle(V, O, index, "a", text, { dropTitle: true, sections: true });
+  assert.deepEqual(r.sections, [
+    { h: "", a: "", t: "A person loads it. Who · When · Ann · Bob · noon" },
+    { h: "Then drive", a: "then-drive", t: "A dock. At night" },
+    { h: "Then drive", a: "then-drive-2", t: "A source." }]);
+  assert.equal(renderArticle(V, O, index, "a", text, {}).sections, undefined);
+});

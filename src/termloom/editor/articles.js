@@ -766,7 +766,7 @@ export function checkArticles(V, O, index) {
 /** The article `id` (its file's `text`) as HTML for a page: {html, lead, rest, toc: [{level, text, id}], math, mermaid}.
  * ctx: {href(key) the page of a term, class or module, articleHref(id), assetHref(path), self (the key of the page it is
  * on: not linked)}; what has no address is shown as text. Formulas are rendered here (KaTeX); diagrams are left for Mermaid in the browser (pre.mermaid). For an
- * article inside another page (a term's): ctx.dropTitle leaves out a first # heading, ctx.shift moves headings down
+ * article inside another page (a term's): ctx.sections adds `sections`, its text for the search; ctx.dropTitle leaves out a first # heading, ctx.shift moves headings down
  * (1: # becomes h2) and ctx.idPrefix starts their ids; `lead` is the HTML before the second section, `rest` the
  * remainder, to fold. */
 export function renderArticle(V, O, index, id, text, ctx = {}) {
@@ -787,7 +787,41 @@ export function renderArticle(V, O, index, id, text, ctx = {}) {
   const cut = heads.length ? (heads[0] > 0 ? heads[0] : heads[1] ?? tokens.length) : tokens.length;
   const lead = m.renderer.render(tokens.slice(0, cut), m.options, env);
   const rest = cut < tokens.length ? m.renderer.render(tokens.slice(cut), m.options, env) : "";
-  return { html: lead + rest, lead, rest, toc: out.toc, math: out.math, mermaid: out.mermaid };
+  return { html: lead + rest, lead, rest, toc: out.toc, math: out.math, mermaid: out.mermaid,
+    ...(ctx.sections ? { sections: sectionsOf(tokens, env, out.toc) } : {}) };
+}
+
+const TAGS = /<[^>]*>/g;
+const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+
+/** The words a reader sees in an inline token's children, for the website's search: links as they are shown, pictures
+ * by their text (a caption is a text of its own); without formulas and footnote numbers. */
+function shownText(children, env) {
+  return (children || []).map((c) => {
+    if (c.type === "text" || c.type === "mention" || c.type === "code_inline") return c.content;
+    if (c.type === "softbreak" || c.type === "hardbreak") return " ";
+    if (c.type === "image") return ` ${textOf(c.children)} `;
+    if (c.type !== "wikilink") return "";
+    if (c.meta.embed) return /^\d+(x\d+)?$/.test(c.meta.text || "") ? "" : ` ${c.meta.text || ""} `;
+    return wikilinkHtml(c.meta, env).replace(TAGS, "").replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENTITIES[m]);
+  }).join("");
+}
+
+/** The text of a rendered article by section, for the website's search: [{h: heading, a: its id on the page, t: text}],
+ * the text before the first heading first. toc: the headings as they were rendered. Without code and diagrams. */
+function sectionsOf(tokens, env, toc) {
+  const out = [{ h: "", a: "", t: "" }];
+  let heading = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === "heading_open") {
+      const { text, id } = toc[heading++];
+      out.push({ h: text, a: id, t: "" });
+      i++; // its text is the heading
+    } else if (t.type === "inline") out[out.length - 1].t += shownText(t.children, env) + " ";
+    else if (t.type === "td_close" || t.type === "th_close") out[out.length - 1].t += "· ";
+  }
+  return out.map((s) => ({ ...s, t: s.t.replace(/\s+/g, " ").replace(/(· )+/g, "· ").replace(/[ ·]+$/, "").trim() })).filter((s) => s.h || s.t);
 }
 
 // ![alt](address "title"): the address may have ( ) in it, the title goes on to its quote

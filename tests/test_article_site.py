@@ -120,6 +120,9 @@ def test_the_index_module_page_search_and_llms_txt_list_them(site):
     assert '<h2 id="articles">Articles</h2>' in module and "../a/fleet/trucks.html" in module
     search = "".join(p.read_text(encoding="utf-8") for p in (site / "search").rglob("*.js*"))
     assert "Trucks in practice" in search and "a/fleet/trucks.html" in search
+    texts = "".join(p.read_text(encoding="utf-8") for p in (site / "search/ts").glob("*.js"))
+    assert '["Loading","loading","A truck at a dock"]' in texts and "graph LR" not in texts  # by section; no diagrams
+    assert "carries goods; a driver drives it" in texts and "[[driver" not in texts
     llms = (site / "llms.txt").read_text(encoding="utf-8")
     assert "## Articles" in llms and "https://example.org/site/a/fleet/trucks.md" in llms
 
@@ -547,3 +550,13 @@ def test_the_pull_requests_comment_names_the_articles_that_only_link_to_a_change
     capsys.readouterr()
     main(["-C", str(root), "diff", "--base", "HEAD"])
     assert "is new below" not in capsys.readouterr().out
+
+
+def test_the_changes_page_lists_articles(config, tmp_path):
+    write(config.root, "articles/fleet/drivers.md", "---\nabout: driver\n---\n# Drivers\n\nThey drive.\n")
+    git(config.root, "init", "-q")
+    git(config.root, "add", ".")
+    git(config.root, "commit", "-qm", "Explain drivers")
+    out, _ = build(config.root, tmp_path)
+    page = (out / "recent.html").read_text(encoding="utf-8")
+    assert '<a href="a/fleet/drivers.html">Drivers</a> <span class="muted small">article' in page
