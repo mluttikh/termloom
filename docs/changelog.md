@@ -12,6 +12,8 @@ when they do.
 - **Live parts in an article.** Show a term's definition, a list of its narrower terms or of a group's members, the columns of a table, or
   the Connections picture. The article always shows them as they are now, so there is no copy to keep up to date. Use *From the
   vocabulary* in the toolbar. [More](guides/stewards/articles.md#live-parts)
+- **Improve this article.** A button at the top of every article opens its text on GitHub. A reader needs an account but no rights: the change
+  arrives as a pull request. *Ask a question* stands beside it. [More](guides/stewards/articles.md#changes-from-readers)
 - **Articles on the Changes page**, beside the terms, classes and properties.
 - **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
   and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)

@@ -494,6 +494,26 @@ def test_a_link_to_a_table_of_the_data(config, tmp_path, publish):
         assert "data-link" not in page and "fct_trip.html" not in page
 
 
+def test_everybody_can_improve_an_article(config, tmp_path):
+    root = config.root
+    write(root, "articles/fleet/on the road.md", "---\nabout: truck\n---\n# On the road\n\nText.\n")
+    settings(root, github={"repo": "acme/words", "branch": "main"})
+    out, _ = build(root, tmp_path)
+    page = (out / f"a/fleet/{slug_of('on the road')}.html").read_text()
+    top = page[:page.index('class="article-body"')]
+    assert 'href="https://github.com/acme/words/edit/main/articles/fleet/on%20the%20road.md"' in top
+    assert "template=term-comment.yml" in top and "Describe a change in words" not in top
+    assert 'edit/#article=fleet/on%20the%20road"' in page
+    assert 'feedback.html#articles"' in top and 'id="articles"' in (out / "feedback.html").read_text()
+
+
+def test_without_github_an_article_has_no_buttons(config, tmp_path):
+    write(config.root, "articles/fleet/road.md", "# Road\n\nText.\n")
+    settings(config.root, github={"repo": ""})
+    out, _ = build(config.root, tmp_path)
+    assert "article-actions" not in (out / "a/fleet/road.html").read_text()
+
+
 def test_the_live_parts_of_an_article_follow_the_vocabulary(config, tmp_path):
     root = config.root
     write(root, "articles/fleet/truck.md", "---\nabout: truck\n---\n# Trucks\n\n![[driver]]\n\n```termloom\nconnections: [[truck]]\n```\n")

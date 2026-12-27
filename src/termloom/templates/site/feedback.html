@@ -22,6 +22,17 @@
   {% endif %}
 </ol>
 
+{% if has_articles and cfg.github.enabled %}
+<h2 id="articles">Improve an article</h2>
+<p>At the top of every article are two buttons. <em>Ask a question</em> opens a short form. With <em>Improve this article</em> you change the text yourself; you need a GitHub account, and no other rights:</p>
+<ol class="steps">
+  <li><strong>GitHub opens the article's text.</strong> If it asks to make a copy (a <em>fork</em>), say yes: that copy is yours, so nothing can go wrong.</li>
+  <li><strong>Change what you want.</strong> Leave the lines at the top, between the two <code>---</code>, as they are. <em>Preview</em> shows roughly how it reads.</li>
+  <li><strong>Click <em>Commit changes</em></strong>, say in one line what you changed, and send it as a pull request.</li>
+</ol>
+<p>A maintainer reads it, and the website shows it after they accept it. Would you rather describe the change? Use <em>Describe a change in words</em> below the article.</p>
+{% endif %}
+
 <h2>What happens next</h2>
 <p>All feedback is public, so please don't include personal or confidential information.</p>
 <p>Every piece of feedback becomes a tracked item for the module's steward. They may ask you a question, propose a change for you to review, or explain why the current wording stays. Accepted changes appear on this site after they are reviewed.</p>
