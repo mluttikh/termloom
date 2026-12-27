@@ -10,7 +10,8 @@ import { EditError, planSuggestion } from "./edits.js";
 import { pageHash, renderTree } from "./nav.js";
 import { busy, helpLink, plural, renderMessage } from "./parts.js";
 import { proposalChanges, wordDiff } from "./reviewroom.js";
-import { B, canWrite, feedbackAll, lastHash, moduleOf, moduleTitle, O, S, V } from "./state.js";
+import { officialVersion } from "./saving.js";
+import { B, canWrite, changed, feedbackAll, lastHash, moduleTitle, O, S } from "./state.js";
 import { readSuggestion, replacePart, withWords } from "./suggestion.js";
 import { $, day, failed, h, toast } from "./ui.js";
 import { suggestionDecided } from "./workspaceview.js";
@@ -28,19 +29,20 @@ function sides(before, after) {
   return h("div", { class: "ed-sug-sides" }, side("Now", "ins", "del", "Nothing"), side("As suggested", "del", "ins", "Taken out"));
 }
 
-/** What accepting the suggestion changes: { shown: [elements], major }, or an EditError. `article`: the article's text now. */
-function effect(s, article) {
+/** What accepting the suggestion changes in the published vocabulary `V`: { shown: [elements], major, paths: [files] }, or an
+ * EditError. `article`: the published text of the article. */
+function effect(V, s, article) {
   if (s.problem) throw new EditError(s.problem, s.editable);
   if (s.article) {
     if (article === null) throw new EditError("The article isn't there any more.", false);
     replacePart(article, s.current, s.text); // whether it can be put in the article
-    return { shown: [sides(s.current, s.text)], major: false };
+    return { shown: [sides(s.current, s.text)], major: false, paths: [s.article.path] };
   }
   const plan = planSuggestion(V, s.plan);
   if (s.kind === "new-term") {
     const { label, definition, synonyms, example } = s.plan;
     const rows = [["Name", label], ["Definition", definition], ["Broader term", s.term ? V.label(s.term) : "None: a top term"], ["Other names", synonyms], ["Example or source", example]];
-    return { major: false, shown: [h("dl", { class: "ed-sug-new" }, rows.filter(([, x]) => x).map(([name, x]) => [h("dt", {}, name), h("dd", {}, x)])),
+    return { major: false, paths: [], shown: [h("dl", { class: "ed-sug-new" }, rows.filter(([, x]) => x).map(([name, x]) => [h("dt", {}, name), h("dd", {}, x)])),
       h("p", { class: "muted small" }, "It is added as a draft.")] };
   }
   const before = Object.fromEntries(plan.changes.map((c) => [c.path, V.files.get(c.path)?.text ?? null]));
@@ -48,7 +50,7 @@ function effect(s, article) {
   const names = Object.fromEntries([...(O.external || [])].map(([v, x]) => [v, x.label]));
   const changes = proposalChanges(before, after, { files: V.files, settings: S, names }).flatMap((e) => e.changes);
   const texts = changes.filter((c) => c.op === "change" && quoted(c.from) && quoted(c.to)), rest = changes.filter((c) => !texts.includes(c));
-  return { major: changes.some((c) => c.level === "major"), shown: [
+  return { major: changes.some((c) => c.level === "major"), paths: plan.changes.map((c) => c.path), shown: [
     ...texts.flatMap((c) => [h("p", { class: "ed-sug-field" }, h("strong", {}, c.text.endsWith(`${c.from} → ${c.to}`) ? c.text.slice(0, -`${c.from} → ${c.to}`.length).replace(/:\s*$/, "") : c.label || "Text")),
       sides(c.from.replace(/^"|"$/g, ""), c.to.replace(/^"|"$/g, ""))]),
     rest.length ? h("ul", { class: "ed-rv-changes" }, rest.map((c) => h("li", { class: `ed-change ${c.op}` },
@@ -74,12 +76,12 @@ export async function renderSuggestion(n) {
   if (!B || !B.suggestion) return renderMessage("A suggestion", "Sign in to see what people suggest, and to decide on it.");
   const at = lastHash, here = () => lastHash === at;
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" }, h("h1", {}, "A suggestion"), h("p", { class: "muted", "aria-busy": "true" }, "Loading it from GitHub…")));
-  let issue, article = null;
+  let issue, V, article = null; // V: the published vocabulary, without your own changes: accepting changes that
   const folder = (S.articles || {}).path || "articles";
   try {
-    issue = await B.suggestion(n);
+    [issue, { V }] = await Promise.all([B.suggestion(n), officialVersion()]);
     const path = readSuggestion(V, issue, { folder })?.article?.path;
-    if (path) article = (await B.original(path) || await B.read(path))?.text ?? null; // as it is published, when git knows: accepting changes that
+    if (path) article = (await B.original(path) || await B.read(path))?.text ?? null; // as it is published, when git knows
   } catch (e) {
     if (!here()) return;
     renderMessage("A suggestion", `Suggestion #${n} couldn't be loaded.`);
@@ -101,9 +103,10 @@ export async function renderSuggestion(n) {
     problem = null;
     try {
       body = Object.keys(values).length ? withWords(issue.body, values) : issue.body;
-      const out = effect(readSuggestion(V, { ...issue, body }, { folder }), article);
+      const out = effect(V, readSuggestion(V, { ...issue, body }, { folder }), article);
       major = out.major;
-      effectBox.replaceChildren(...out.shown, major ? h("p", { class: "muted small" }, h("span", { class: "badge major" }, "major"), " The meaning, the structure or what AI assistants are told changes, so the module's steward approves the proposal.") : "");
+      effectBox.replaceChildren(...out.shown, major ? h("p", { class: "muted small" }, h("span", { class: "badge major" }, "major"), " The meaning, the structure or what AI assistants are told changes, so the module's steward approves the proposal.") : "",
+        out.paths.some((x) => changed.has(x)) ? h("p", { class: "ed-review-state warn" }, h("strong", {}, `You changed this ${first.article ? "article" : "term"} too. `), "Your own change isn't published yet, so it isn't shown here. When both change the same lines, the one that is merged last has to be brought up to date.") : "");
     } catch (e) {
       if (!(e instanceof EditError)) throw e;
       problem = e;
@@ -184,7 +187,7 @@ export async function renderSuggestion(n) {
 
   const from = /_Sent from the website by (.+?), without a GitHub account/.exec(issue.body);
   const sender = issue.ai ? "drafted by AI, not checked by a person yet" : from ? `from ${from[1]}, through the website` : /\[bot\]$/.test(issue.author) || !issue.author ? "from the website" : `from @${issue.author}`;
-  const about = first.article ? ["the article ", h("a", { href: place }, first.article.title)] : first.term && first.kind === "change" ? [h("a", { href: `#${pageHash(first.term)}` }, V.label(first.term)), h("span", { class: "muted" }, ` (${moduleTitle(moduleOf(V.terms.get(first.term).module).id)})`)] : null;
+  const about = first.article ? ["the article ", h("a", { href: place }, first.article.title)] : first.term && first.kind === "change" ? [h("a", { href: pageHash(first.term) ? `#${pageHash(first.term)}` : null }, V.label(first.term)), h("span", { class: "muted" }, ` (${moduleTitle(V.terms.get(first.term).module)})`)] : null;
   draw();
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
     h("p", { class: "ed-crumbs" }, h("a", { href: "#" }, "Workspace")),

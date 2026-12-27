@@ -10,21 +10,28 @@ import { B, changed, editor, guideFiles, isDirty, O, S, setGuideFile, setState, 
 import { isGuidePath } from "./guideanswers.js";
 import { $, failed, h, notice, toast } from "./ui.js";
 
-/** Diff mode: the project as it officially is (your changed files as the backend has them officially) and
- * what your changes do to each entity: {before, changes}, or null without changes. The official files are
- * fetched once, until the set of changed files changes. */
+const changedPaths = () => (B ? [...changed.keys()].filter((p) => p.endsWith(".ttl")).sort() : []);
 let beforeCache = null;
-export async function changesNow() {
-  const paths = B ? [...changed.keys()].filter((p) => p.endsWith(".ttl")).sort() : [];
-  if (!paths.length) return null;
+/** The project as it officially is, your changed files as the backend has them officially: {V, O}. The official files
+ * are fetched once, until the set of changed files changes. */
+export async function officialVersion() {
+  const paths = changedPaths();
+  if (!paths.length) return { V, O };
   const key = JSON.stringify(paths);
   if (!beforeCache || beforeCache.key !== key) {
     const texts = {};
     await Promise.all(paths.map(async (p) => { const o = await B.original(p); texts[p] = o ? o.text : null; }));
     beforeCache = { key, was: beforeModel(V, O, texts) };
   }
-  const changes = changesBetween(beforeCache.was, { V, O }, paths);
-  return changes.size ? { before: beforeCache.was, changes } : null;
+  return beforeCache.was;
+}
+
+/** Diff mode: the official version and what your changes do to each entity: {before, changes}, or null without changes. */
+export async function changesNow() {
+  const paths = changedPaths();
+  if (!paths.length) return null;
+  const before = await officialVersion(), changes = changesBetween(before, { V, O }, paths);
+  return changes.size ? { before, changes } : null;
 }
 
 /** The official version changesNow compared with last: {V, O}, or null. */
