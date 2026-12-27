@@ -7,6 +7,8 @@
 //   linkChoices(V, O, index, query, limit)   [{target, name, sub, kind}]: terms first, then classes and properties,
 //                                            then articles (design D8), then tables of the data (all of them after data:)
 //   completeLink(text, from, caret, choice)  {text, caret}: the typed [[… replaced with [[target|Name]]
+//   sourceQuery(text, caret), completeSource(text, from, caret, key)  the same for a source of the project: [@…
+//   insertSource(text, end, key, place)      {text, start, end}: with "[@key, place]" after the selection
 //   pictureMarkdown(alt, ref, caption)       ![alt](ref "caption"); showsPicture(text, ref): whether a text shows it
 //   pictureTarget(articlePath, name, taken)  {path, ref}: assets/<article>-<n>.<ext> next to the article
 //   composeArticle(fm, fields, body)         the file's text: the front matter (articles.js writeFrontMatter) and body
@@ -17,6 +19,7 @@
 //   renameInDiagrams(text, from, to)         the text with a name in its diagrams changed
 //   articlesLeftOut(list, out, pictures)     {path: text | null}: a proposal without the article changes left out
 //   articlesReviewLines(list, out, reasons, {committed})  the review's lines about them
+import { readRefs } from "./sourcefiles.js";
 import { curieOf, readFrontMatter, slugOf, writeFrontMatter } from "./articleindex.js";
 
 const lineStart = (text, i) => text.lastIndexOf("\n", i - 1) + 1;
@@ -64,6 +67,7 @@ export const TOOLS = {
   link: { label: "Link", title: "Link to a web page" },
   list: { label: "List", title: "A list" },
   numbered: { label: "1. List", title: "A numbered list" },
+  source: { label: "Source", title: "Name a source, with the place in it: it becomes a footnote" },
   picture: { label: "Picture", title: "Add a picture (or paste or drop one in the text)" },
   formula: { label: "Formula", title: "A formula, in LaTeX: $E = mc^2$" },
   diagram: { label: "Diagram", title: "A diagram, drawn by Mermaid" },
@@ -114,6 +118,31 @@ export function linkQuery(text, caret) {
   const from = caret - line.length + at;
   if (text[from - 1] === "!") return null; // ![[picture]]
   return { from, query };
+}
+
+// The source being typed: "[@" or "; @" before the caret on the same line, before its place. {from, query} or null.
+export function sourceQuery(text, caret) {
+  const line = text.slice(lineStart(text, caret), caret), m = /\[(?:\s*@[^[\]]*;)?\s*@([^[\],;]{0,60})$/.exec(line);
+  return m && !/`[^`]*$/.test(line.replace(/`[^`]*`/g, "")) ? { from: caret - m[1].length, query: m[1] } : null;
+}
+
+/** The typed name replaced with the chosen source, closed with a ]; the caret is where its place goes. */
+export function completeSource(text, from, caret, key) {
+  const after = text.slice(caret), open = /^[^[\n]*\]/.test(after);
+  return { text: text.slice(0, from) + key + (open ? "" : "]") + after, caret: from + key.length };
+}
+
+// A source named in the text, "[@sop-dock, step 3]", after what is selected, or within the brackets when the caret is in some; null when the place can't be written there.
+export function insertSource(text, end, key, place = "") {
+  const ref = `@${key}${place.trim() ? `, ${place.trim()}` : ""}`, read = readRefs(ref);
+  if (/[[\]\\\n]/.test(place) || read?.length !== 1 || read[0].place !== place.replace(/\s+/g, " ").trim()) return null;
+  const line = lineStart(text, end), open = text.slice(line, end).lastIndexOf("["), close = text.indexOf("]", end);
+  if (open >= 0 && close >= 0 && readRefs(text.slice(line + open + 1, close))) {
+    const at = close + 2 + ref.length;
+    return { text: `${text.slice(0, close)}; ${ref}${text.slice(close)}`, start: at + 1, end: at + 1 };
+  }
+  const out = `${end && !/\s/.test(text[end - 1]) ? " " : ""}[${ref}]`;
+  return { text: text.slice(0, end) + out + text.slice(end), start: end + out.length, end: end + out.length };
 }
 
 /** What [[ offers for `query`: terms, then classes and properties, then articles. Terms are linked by id, others

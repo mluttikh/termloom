@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .. import PACKAGE
+from ..adapters import web_page
 from ..files.config import Config
 from ..model.project_data import editor_settings, external_data, snapshot
 from ..publishing.editor_site import EDITOR_DIR, EDITOR_FILES, KATEX_DIR, editor_page
@@ -497,6 +498,15 @@ class LocalEditor:
         self._feedback = self._waiting = None  # read again
         return {"ok": True}
 
+    def page(self, data: dict) -> dict:
+        """What a web page says about itself, to fill in a source; only when the project allows it (web_page.py)."""
+        if not self.cfg.lookups.sources:
+            raise EditError(403, "This project doesn't look sources up. An admin can switch it on: lookups.sources in ontology.yaml.")
+        try:
+            return web_page.read_page(str(data["url"]))
+        except web_page.PageError as e:
+            raise EditError(422, str(e)) from e
+
     def waiting(self) -> dict:
         """Open suggestions and pull requests, by how long they have waited for a decision (waiting.py), when the
         project is on GitHub and a token can read them. Read once per editing session."""
@@ -716,6 +726,14 @@ def make_handler(editor: LocalEditor, port: int):
                 try:
                     data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
                     return self.send_json(editor.decide(data))
+                except EditError as e:
+                    return self.send_json({"message": str(e)}, e.status)
+                except (ValueError, KeyError, TypeError) as e:
+                    return self.send_json({"message": f"Bad request: {e}"}, 400)
+            if urlparse(self.path).path == "/edit/api/page":
+                try:
+                    data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                    return self.send_json(editor.page(data))
                 except EditError as e:
                     return self.send_json({"message": str(e)}, e.status)
                 except (ValueError, KeyError, TypeError) as e:

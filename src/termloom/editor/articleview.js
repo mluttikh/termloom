@@ -4,8 +4,8 @@
 // The text is plain Markdown; the preview is articles.js renderArticle, as on the website, so they can't differ.
 // What other screens show of articles is in articleparts.js.
 
-import { applyTool, articlePathFor, completeLink, composeArticle, fieldsOf, insertBlock, linkChoices, linkQuery, liveChoices, liveText, newArticleText,
-  pictureExtension, pictureMarkdown, pictureTarget, relinkText, renameInDiagrams, showsPicture, textDiff, TOOLS } from "./articleedit.js";
+import { applyTool, articlePathFor, completeLink, completeSource, composeArticle, fieldsOf, insertBlock, insertSource, linkChoices, linkQuery, liveChoices, liveText, newArticleText,
+  pictureExtension, pictureMarkdown, pictureTarget, relinkText, renameInDiagrams, showsPicture, sourceQuery, textDiff, TOOLS } from "./articleedit.js";
 import { curieOf, indexFrom, moduleArticlesFirst, namesToDefine, pageOf, PICTURE_LIMIT, PICTURE_WARN, resolveLink } from "./articleindex.js";
 import { articleHash, byId, drawDiagrams, hashOf, linkCtx, loadStale, moduleOf, needKatex, sorted, staleKnown, textOf,
   X } from "./articleparts.js";
@@ -15,7 +15,10 @@ import { caretPoint } from "./caret.js";
 import { go, renderTree } from "./nav.js";
 import { closeButton, dialog, moreMenu, whyLink } from "./parts.js";
 import { wordDiff } from "./reviewroom.js";
+import { load } from "./loading.js";
 import { refreshChanges } from "./saving.js";
+import { findSources } from "./sourceedit.js";
+import { sourceName } from "./sourcefiles.js";
 import { B, canWrite, changed, langName, moduleTitle, O, S, setState, V } from "./state.js";
 import { $, day, failed, h, MOD, notice, toast } from "./ui.js";
 
@@ -290,11 +293,11 @@ function articleScreen({ path, text, isNew, module }) {
   const tool = (name) => {
     const t = TOOLS[name];
     return h("button", { type: "button", class: `ed-tool ed-tool-${name}`, title: t.keys ? `${t.title} (${MOD}${t.keys})` : t.title, disabled: ro,
-      onmousedown: (e) => e.preventDefault(), onclick: () => (name === "picture" ? pickFile() : name === "live" ? addLive() : use(name)) }, t.label);
+      onmousedown: (e) => e.preventDefault(), onclick: () => (name === "picture" ? pickFile() : name === "live" ? addLive() : name === "source" ? addSource() : use(name)) }, t.label);
   };
   const toolbar = ro ? null : h("div", { class: "ed-art-toolbar", role: "toolbar", "aria-label": "Formatting" },
     ...["bold", "italic", "heading"].map(tool), h("span", { class: "ed-tool-gap" }),
-    ...["term", "link", "list", "numbered"].map(tool), h("span", { class: "ed-tool-gap" }),
+    ...["term", "link", "source", "list", "numbered"].map(tool), h("span", { class: "ed-tool-gap" }),
     ...["picture", "formula", "diagram", "callout", "table"].map(tool), h("span", { class: "ed-tool-gap" }), tool("live"));
   function use(name) {
     const r = applyTool(area.value, area.selectionStart, area.selectionEnd, name);
@@ -303,12 +306,17 @@ function articleScreen({ path, text, isNew, module }) {
     if (name === "term") complete();
   }
 
-  // [[ completion: terms first, then classes and properties, then articles.
+  // [[ completion: terms first, then classes and properties, then articles. [@ completes a source.
   const menu = h("ul", { class: "ed-suggest ed-art-complete", role: "listbox", hidden: true });
   let choices = [], active = 0, query = null;
   function complete() {
     query = ro ? null : linkQuery(area.value, area.selectionStart);
     choices = query && query.query.trim() ? linkChoices(V, O, X.index, query.query, 8) : [];
+    const named = ro || query ? null : sourceQuery(area.value, area.selectionStart);
+    if (named) {
+      query = named;
+      choices = findSources(S.sourceFiles || [], named.query).filter((r) => r.key !== named.query).map((r) => ({ name: sourceName(r), sub: `@${r.key}`, source: r.key }));
+    }
     active = 0;
     if (!choices.length) { menu.hidden = true; return; }
     menu.replaceChildren(...choices.map((c, n) => h("li", { role: "option", class: n === active ? "active" : null,
@@ -323,7 +331,7 @@ function articleScreen({ path, text, isNew, module }) {
     }
   }
   function choose(c) {
-    const r = completeLink(area.value, query.from, area.selectionStart, c);
+    const r = c.source ? completeSource(area.value, query.from, area.selectionStart, c.source) : completeLink(area.value, query.from, area.selectionStart, c);
     menu.hidden = true;
     replaceText(area, r.text, r.caret, r.caret);
     dirty();
@@ -376,6 +384,36 @@ function articleScreen({ path, text, isNew, module }) {
       h("label", { class: "ed-field" }, h("span", {}, "What to show"), part),
       h("label", { class: "ed-field" }, h("span", {}, "Of what"), word),
       found, h("div", { class: "ed-actions" }, closeButton())));
+    show();
+    word.focus();
+  }
+
+  // A source of the project, with the place in it; one that isn't there yet can be made here.
+  function addSource() {
+    const end = area.selectionEnd, files = S.sourceFiles || [];
+    let place = "";
+    const insert = (key) => {
+      const r = insertSource(area.value, end, key, place);
+      if (!r) { wrong.textContent = "A place can't have [ or ] in it, or end with a comma."; wrong.hidden = false; return; }
+      $("#ed-dialog").close();
+      replaceText(area, r.text, r.start, r.end);
+      dirty();
+    };
+    const wrong = h("p", { class: "ed-field-msg error", role: "alert", hidden: true });
+    const word = h("input", { class: "ed-input", type: "search", name: "source", autocomplete: "off", placeholder: "Type a part of its title or number", oninput: () => show() });
+    const where = h("input", { class: "ed-input", name: "place", autocomplete: "off", placeholder: "page 12, clause 3.1, step 3", oninput: () => { place = where.value.trim(); wrong.hidden = true; } });
+    const found = h("ul", { class: "ed-live-found" });
+    const show = () => {
+      const typed = word.value.trim();
+      found.replaceChildren(...findSources(files, typed, 20).map((r) => h("li", {}, h("button", { type: "button", class: "ed-btn", onclick: () => insert(r.key) }, sourceName(r), h("small", {}, ` @${r.key}`)))),
+        h("li", {}, h("button", { type: "button", class: "ed-btn ed-create", onclick: () => load("source").then((x) => x.quickSource(typed.replace(/^@/, ""), insert), (e) => failed("Could not open the panel", e)) }, typed ? `+ New source "${typed.replace(/^@/, "")}"` : "+ New source")));
+    };
+    dialog(h("form", { onsubmit: (e) => { e.preventDefault(); found.querySelector("button")?.click(); } },
+      h("h2", {}, "Name a source"),
+      h("p", { class: "ed-hint" }, "It becomes a footnote with what readers need to find it."),
+      h("label", { class: "ed-field" }, h("span", {}, "Place in it"), h("span", { class: "ed-hint" }, "If you know it: a page, a clause, a minute."), where),
+      h("label", { class: "ed-field" }, h("span", {}, "Source"), word),
+      found, wrong, h("div", { class: "ed-actions" }, closeButton())));
     show();
     word.focus();
   }

@@ -86,7 +86,7 @@
     "lookups": {
       "type": "object",
       "description": "The outside services that the project allows.",
-      "required": ["wikidata", "vocabularies"],
+      "required": ["wikidata", "vocabularies", "sources"],
       "properties": {
         "wikidata": {"type": "boolean", "description": "Wikidata."},
         "vocabularies": {
@@ -103,7 +103,8 @@
             }
           },
           "description": "Other vocabularies to look terms up in."
-        }
+        },
+        "sources": {"type": "boolean", "description": "Fill in a source from its DOI, ISBN or web page."}
       }
     },
     "ai": {

@@ -504,6 +504,11 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-source-access { border: 0; padding: 0; min-width: 0; }
 .ed-source-access legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ed-source-access .ed-hint { margin-left: 1.6em; }
+.ed-lookup { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: end; margin-bottom: 16px; }
+.ed-lookup label { display: grid; gap: 2px; min-width: 0; }
+.ed-lookup label > span:first-child { font-weight: 600; }
+.ed-lookup-said { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.ed-lookup-said ul { margin: 4px 0 0; padding-left: 1.2em; }
 .ed-source-line { margin: 0; overflow-wrap: anywhere; }
 .ed-usage-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ed-usage-count.long { color: var(--warn); }
