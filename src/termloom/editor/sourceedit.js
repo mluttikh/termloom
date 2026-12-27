@@ -8,7 +8,9 @@
 //   newKey(source, taken)           a name for its file, from its number, title or address
 //   FITS[type]                      the fields that a form shows first for a kind; the others can be added
 import { readFrontMatter } from "./articleindex.js";
-import { one, SOURCE_FIELDS, sourceName } from "./sourcefiles.js";
+import { one, SOURCE_FIELDS, sourceName, sourceUrl } from "./sourcefiles.js";
+import { recognise } from "./sourcelookup.js";
+import { sameAddress } from "./sources.js";
 
 export const KEY = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 /** What termloom writes behind a field that it guessed (sourcecollect.js), until somebody saves the form. */
@@ -104,6 +106,9 @@ export function newKey({ number = "", title = "", url = "" }, taken = new Set())
 
 /** The project's sources with every word of `text` in their name, title, number or publisher; the best first. */
 export function findSources(files, text, limit = 8) {
+  // An address, a DOI or an ISBN: the source that has it, so that nobody makes it twice.
+  const { url = "", doi = "", isbn = "" } = recognise(text) || {}, to = url || (doi && `https://doi.org/${doi}`), digits = (x) => x.replace(/[\s-]/g, "").toUpperCase();
+  if (to || isbn) return files.filter((r) => (to ? !!sourceUrl(r) && sameAddress(sourceUrl(r)) === sameAddress(to) : digits(one(r.data.isbn)) === digits(isbn))).slice(0, limit);
   const words = text.toLowerCase().replace(/^@/, "").split(/\s+/).filter(Boolean);
   const score = (r) => {
     const name = sourceName(r).toLowerCase(), all = [r.key, name, ...["number", "publisher", "genre", "authors", "owner"].map((k) => one(r.data[k]))].join(" ").toLowerCase();

@@ -18,7 +18,8 @@ import { wordDiff } from "./reviewroom.js";
 import { load } from "./loading.js";
 import { refreshChanges } from "./saving.js";
 import { findSources } from "./sourceedit.js";
-import { sourceName } from "./sourcefiles.js";
+import { readRefs, sourceByKey, sourceName } from "./sourcefiles.js";
+import { sourceEntry } from "./sourcelist.js";
 import { B, canWrite, changed, langName, moduleTitle, O, S, setState, V } from "./state.js";
 import { $, day, failed, h, MOD, notice, toast } from "./ui.js";
 
@@ -388,34 +389,28 @@ function articleScreen({ path, text, isNew, module }) {
     word.focus();
   }
 
-  // A source of the project, with the place in it; one that isn't there yet can be made here.
-  function addSource() {
-    const end = area.selectionEnd, files = S.sourceFiles || [];
-    let place = "";
-    const insert = (key) => {
-      const r = insertSource(area.value, end, key, place);
-      if (!r) { wrong.textContent = "A place can't have [ or ] in it, or end with a comma."; wrong.hidden = false; return; }
+  // A source of the project, with the place in it (sourcelist.js, as on a term); one that isn't there yet can be made here.
+  // end: where it goes, kept while the panel for a new source is open.
+  function addSource(value = "", end = area.selectionEnd) {
+    const src = { value, iri: false, lang: "" };
+    const wrong = h("p", { class: "ed-field-msg error", role: "alert", hidden: true });
+    const say = (text) => { wrong.textContent = text; wrong.hidden = !text; };
+    const entry = sourceEntry(src, { open: true, onchange: () => say(""),
+      makeNew: (typed) => load("source").then((x) => x.quickSource(typed, (key) => addSource(`@${key}`, end)), (e) => failed("Could not open the panel", e)) });
+    const insert = () => {
+      const [ref] = readRefs(src.value) || [];
+      if (!ref || !sourceByKey(S, ref.key)) { say("Choose one of your sources, or make a new one."); return entry.querySelector("input").focus(); }
+      const r = insertSource(area.value, end, ref.key, ref.place);
+      if (!r) return say("A place can't have [ or ] in it, or end with a comma.");
       $("#ed-dialog").close();
       replaceText(area, r.text, r.start, r.end);
       dirty();
     };
-    const wrong = h("p", { class: "ed-field-msg error", role: "alert", hidden: true });
-    const word = h("input", { class: "ed-input", type: "search", name: "source", autocomplete: "off", placeholder: "Type a part of its title or number", oninput: () => show() });
-    const where = h("input", { class: "ed-input", name: "place", autocomplete: "off", placeholder: "page 12, clause 3.1, step 3", oninput: () => { place = where.value.trim(); wrong.hidden = true; } });
-    const found = h("ul", { class: "ed-live-found" });
-    const show = () => {
-      const typed = word.value.trim();
-      found.replaceChildren(...findSources(files, typed, 20).map((r) => h("li", {}, h("button", { type: "button", class: "ed-btn", onclick: () => insert(r.key) }, sourceName(r), h("small", {}, ` @${r.key}`)))),
-        h("li", {}, h("button", { type: "button", class: "ed-btn ed-create", onclick: () => load("source").then((x) => x.quickSource(typed.replace(/^@/, ""), insert), (e) => failed("Could not open the panel", e)) }, typed ? `+ New source "${typed.replace(/^@/, "")}"` : "+ New source")));
-    };
-    dialog(h("form", { onsubmit: (e) => { e.preventDefault(); found.querySelector("button")?.click(); } },
-      h("h2", {}, "Name a source"),
+    dialog(h("form", { onsubmit: (e) => { e.preventDefault(); insert(); } },
+      h("h2", {}, "Add a source"),
       h("p", { class: "ed-hint" }, "It becomes a footnote with what readers need to find it."),
-      h("label", { class: "ed-field" }, h("span", {}, "Place in it"), h("span", { class: "ed-hint" }, "If you know it: a page, a clause, a minute."), where),
-      h("label", { class: "ed-field" }, h("span", {}, "Source"), word),
-      found, wrong, h("div", { class: "ed-actions" }, closeButton())));
-    show();
-    word.focus();
+      entry, wrong, h("div", { class: "ed-actions" }, h("button", { class: "ed-btn primary", type: "submit" }, "Add to the article"), closeButton())));
+    entry.querySelector("input").focus();
   }
 
   // Pictures: pasted, dropped or chosen; their text for people who can't see them is asked first.

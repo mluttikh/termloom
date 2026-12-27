@@ -183,7 +183,7 @@ export function renderForm() {
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
       ro ? null : lookupBox(form),
-      ro && !form.quotedFrom.length ? null : field([TITLES.quotedFrom], "Only when the definition has the words of a source. Choose the source, then type the place in it: @en-13698-1, clause 3.1.",
+      ro && !form.quotedFrom.length ? null : field([TITLES.quotedFrom], "Only when the definition has the words of a source. Choose the source, then say where in it.",
         sourceList(form, ro, "quotedFrom"), "quotedFrom"),
       ro && !form.sources.length ? null : field([TITLES.source, need("sources")], SOURCES_HINT,
         sourceList(form, ro), "sources"),

@@ -20,7 +20,7 @@ source with what rests on it. Below those are the web addresses and titles that 
 
 - **+ New source** first asks for the kind, and then shows the fields that fit. The others are one click away, behind *Add*.
 - **Who may see it** shows right away what others will see. [More about that](#who-may-see-it)
-- **On a term**, type a part of the title in *Sources* or *Quoted from* and choose the source. Then type a comma and the place, such as *clause 3.1*. Isn't it
+- **On a term**, type a part of the title in *Sources* or *Quoted from* and choose the source. Then fill in the place in it, such as *clause 3.1*. Isn't it
   there yet? Choose *+ New source*: a small panel asks for the kind and title, and you go on with the term.
 
 - **In an article**, click *Source* in the toolbar, or type `[@` and a part of the title. [More](#in-an-article)
@@ -86,8 +86,8 @@ Only `type` and `title` are required. Below the second `---`, write what it is o
 
 ## In an article
 
-In the editor, click **Source** in the toolbar, type the place, and choose the source. You can also type `[@` and a part of its title, choose it, and type a comma and
-the place. Is the source new? Choose *+ New source* there.
+In the editor, click **Source** in the toolbar, choose the source, and fill in the place in it if you know it. You can also type `[@` and a part of its title, choose it, and type a comma and
+the place. Is the source new? Click **Source** and choose *+ New source*.
 
 The text then has its name after `@`, between square brackets, with the place that you mean:
 
@@ -103,7 +103,8 @@ cell. Name several with a semicolon: `[@en-13698-1, clause 3.1; @epal]`. Ordinar
 The form of a term asks for its sources below the definition, and so does the panel *Add a term*. A term without a source says so on its page in the
 editor: click *Add a source* there.
 
-Click the box to choose one of your sources, type a part of its title, or type the same as in an article: `@en-13698-1, clause 3.1`. There are three boxes, for three questions:
+Click the box to choose one of your sources, type a part of its title, or paste its web address, DOI or ISBN. Then fill in **Place in it** if you know it: a page, a
+clause, a minute. Typing the same as in an article, `@en-13698-1, clause 3.1`, works too. There are three boxes, for three questions:
 
 | Box | Means | In RDF |
 |---|---|---|

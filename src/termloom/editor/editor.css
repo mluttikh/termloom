@@ -30,6 +30,9 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 .ed-tabs button { flex: 1; padding: 6px 8px; font: inherit; font-size: var(--text-base); border: 0; background: var(--bg); color: var(--muted); cursor: pointer; }
 .ed-tabs button + button { border-left: 1px solid var(--line); }
 .ed-tabs button.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+/* Four of them in the sidebar, and other letters than those of a Mac are wider: less room beside the words, and a second row before one is cut off. */
+.ed-side .ed-tabs { flex-wrap: wrap; flex: none; }
+.ed-side .ed-tabs button { flex: 1 1 auto; padding: 6px 4px; white-space: nowrap; }
 .ed-side-actions .ed-btn { flex: 1 1 0; white-space: nowrap; }
 .ed-side-actions #ed-new { flex-basis: 100%; }
 .ed-side-actions #ed-new-class, .ed-side-actions #ed-new-property { flex-basis: calc(50% - 3px); }
@@ -495,6 +498,8 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-source-row:has(> [hidden]) { column-gap: 0; }
 .ed-source-box { position: relative; min-width: 0; }
 .ed-source-box .ed-suggest { top: 38px; }
+.ed-source-place { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
+#ed-dialog .ed-source-box .ed-suggest { position: static; margin-top: 8px; padding: 4px; box-shadow: none; max-height: 300px; }
 .ed-source-said { margin: 2px 0 4px; overflow-wrap: anywhere; }
 .ed-source-list { list-style: none; margin: 12px 0; padding: 0; }
 .ed-source { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
