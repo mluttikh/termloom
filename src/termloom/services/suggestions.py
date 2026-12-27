@@ -215,7 +215,7 @@ def plan_article(project: LoadedProject, s: Suggestion) -> Plan:
     """The article with one part of its text replaced: the same lines as the reader saw, or nothing changes."""
     path = project.config.root / s.article
     raw = path.read_bytes().decode("utf-8")
-    new = _ask(project, "articlePart", {"text": raw, "before": s.current, "after": s.text})["text"]
+    new = ask_engine(project, "articlePart", {"text": raw, "before": s.current, "after": s.text})["text"]
     details = [f"- Article: `{s.article}`", "", "**Before**", "", quote_user_text(s.current), "", "**After**", "",
                quote_user_text(s.text) if s.text else "_(taken out)_"]
     return Plan({path: new}, f'Change the text of the article "{s.label}"', details)
@@ -230,19 +230,19 @@ def plan_checked(project: LoadedProject, s: Suggestion) -> Plan:
     if seen_code(project, article, articles) != s.seen:
         raise SuggestionError("The article or a term that it explains changed after this answer, so somebody has to read it again.", editable=False)
     path = project.config.root / s.article
-    new = _ask(project, "articleChecked", {"text": path.read_bytes().decode("utf-8"), "by": s.by, "when": s.when})["text"]
+    new = ask_engine(project, "articleChecked", {"text": path.read_bytes().decode("utf-8"), "by": s.by, "when": s.when})["text"]
     return Plan({path: new}, f'Check the article "{s.label}"',
                 [f"- Article: `{s.article}`", f"- `{s.by.replace('`', '')}` says that it still holds. Its text doesn't change."])
 
 
 def find_term(project: LoadedProject, ref: str) -> URIRef:
     """A term named in an issue: its address, id, or name in any language (also 'Name (address)')."""
-    return URIRef(_ask(project, "termMeant", ref)["iri"])
+    return URIRef(ask_engine(project, "termMeant", ref)["iri"])
 
 
 # -- making the change ------------------------------------------------------------------------------
 
-def _ask(project: LoadedProject, fn: str, arg) -> dict:
+def ask_engine(project: LoadedProject, fn: str, arg) -> dict:
     """What editor/edits.js answers about the project. Raises SuggestionError when it can't be done."""
     from ..model import engine
 
@@ -256,7 +256,7 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
     """What accepting the suggestion does. The edits are made as the editor makes them, in editor/edits.js."""
     if s.article:
         return plan_checked(project, s) if s.what == "checked" else plan_article(project, s)
-    plan = _ask(project, "suggestionPlan", {
+    plan = ask_engine(project, "suggestionPlan", {
         "kind": s.kind, "term": str(s.term or ""), "what": s.what, "text": s.text, "current": s.current,
         "label": s.label, "definition": s.definition, "synonyms": s.synonyms, "example": s.example})
     return Plan({project.config.root / c["path"]: c["text"] for c in plan["changes"]}, plan["title"], plan["details"])

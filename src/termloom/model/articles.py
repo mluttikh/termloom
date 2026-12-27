@@ -171,13 +171,13 @@ def payload(config: Config, found: ArticleFiles) -> dict:
     return {"folder": found.folder, "articles": articles, "assets": assets, "tables": for_articles(config)}
 
 
-def check(project, history: dict | None = None) -> dict:
+def check(project, history: dict | None = None, found: ArticleFiles | None = None) -> dict:
     """{issues: [{severity, rule, message, focus, file}], articles: [...], former: {...}} of a loaded project's articles
     (articles.js checkProjectArticles, run by the checks engine). Nothing when the project has no articles. A link by a
     name that names nothing gets "did you mean" when Git knows an entity that was called that (former_names, from
-    `history`, or the project's history read when there is such a link)."""
+    `history`, or the project's history read when there is such a link). `found`: the articles, if not as they are on disk."""
     cfg = project.config
-    found = find(cfg)
+    found = found or find(cfg)
     if not found.texts and not found.assets:
         return {"issues": [], "articles": []}
     from . import engine

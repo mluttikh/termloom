@@ -105,10 +105,16 @@ their text only when it asks for one, so a long article never fills its context 
 
 The server says what articles are: *Articles explain terms; where an article and a definition or usage
 rule differ, the definition and usage rule hold.* An article that may be out of date, because a term it is
-about changed since it was last checked, comes with `stale`, which says what changed and when, so the
-assistant can say so. Articles about a draft term are served only when asked for with `include_drafts`,
+about changed since it was last checked, comes with `stale`, which says what changed and when, and with
+`changes`: the texts of those terms before and after. So the assistant can use the new definition where the
+article still follows the old one, and say so. Articles about a draft term are served only when asked for with `include_drafts`,
 those about a deprecated term with a notice; an article with text that reads like an instruction to an
 assistant (`article-instructions`) is never served.
+
+You can also ask an assistant to check an article: *Does the article about Euro pallets agree with our
+definitions?* With `definitions: true`, `get_article` adds the definition and usage rules of every term in the
+article. termloom gives the texts and doesn't judge them: the comparing is done by the assistant and the model
+that you chose.
 
 ## Drafts and retired terms
 
@@ -136,7 +142,7 @@ claude mcp add termloom -- termloom -C /path/to/your/vocabulary mcp --allow-prop
 ```
 
 The assistant then has one more tool, `propose_change`. It changes a term's definition, name, broader term,
-synonyms or related terms, or adds a new term as a draft. The change is made as a suggestion from the website
+synonyms or related terms, adds a new term as a draft, or changes sentences in an [article](#a-change-to-an-article). The change is made as a suggestion from the website
 is, from the files as they are committed, so it has the same form a steward reviews.
 
 The proposal becomes a **commit on a new local branch**, `proposal/<what it does>`, for example
@@ -165,6 +171,23 @@ Three things keep proposals clean:
 - **No personal data or secrets.** A proposal is committed and read by reviewers, so one with an e-mail
   address, an access token, a key or a password in any of its texts is refused. The answer says which field,
   not what was found.
+
+### A change to an article
+
+With `kind: article` an assistant proposes new words for some sentences of an article, for example after a
+definition changed:
+
+```json
+{"kind": "article", "article": "shipping/euro-pallet",
+ "changes": [{"replace": "A Euro pallet carries 1,500 kg.", "with": "A Euro pallet carries at most 1,500 kg."}],
+ "why": "The definition now says that it is a maximum."}
+```
+
+- It changes only those words, and only when they are in the article exactly once. For the words as the file has
+  them, `get_article` has `source: true`.
+- It can't touch what stands at the top of the file, between the lines `---`. So an assistant can't say that
+  somebody [checked the article](../stewards/articles.md#who-checked-it).
+- After you merge it, the article still says that it may be out of date, until a person has read it and says that it holds.
 
 At 20,000 terms a proposal takes about 15 seconds, most of it termloom's checks; on a few hundred, a second.
 

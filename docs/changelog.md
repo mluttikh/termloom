@@ -20,6 +20,10 @@ when they do.
   beside each other, and why. *Accept* makes the pull request, *Change it first* lets you correct the words, and *Decline* sends your reason
   and closes it. It works for terms, new terms and articles. An access token for the website's editor needs *Issues: Read and write* for
   this: change yours on GitHub, or make a new one. [More](guides/stewards/suggestions.md)
+- **AI assistants can repair an article.** When a term changed that an article explains, `termloom mcp` gives an assistant the old and the
+  new text with the article. With `--allow-proposals` it can propose other words for some sentences, on a branch of their own, for a person
+  to review; it can never say that an article was checked. On request it gets the definitions of all terms in an article, to compare them.
+  [More](guides/engineers/agents.md#a-change-to-an-article)
 - **Does this article still hold?** When a term changed that an article explains, the website asks it on a page for experts, one card per
   article: what changed, and the passages that use the term. *Yes* arrives in the Inbox, and accepting it puts the expert's name in the
   article. It works on a phone, without the editor. [More](guides/stewards/articles.md#ask-somebody-who-knows-the-subject)

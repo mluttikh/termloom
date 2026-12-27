@@ -327,7 +327,8 @@ ARTICLE_TOOLS: list[dict] = [
      "description": "One article's text, as Markdown: links to terms written as 'Name (prefix:id)', pictures as what "
                     "they show, formulas as LaTeX and diagrams as Mermaid source; with the terms it is about, when it "
                     "last changed, whether it may be out of date (a term it is about changed since), and who checked it and when: "
-                    "a person who read it, never an AI. A long "
+                    "a person who read it, never an AI. When it may be out of date, `changes` has the texts of the terms before and "
+                    "after: use the new ones where the article still says the old, and say so. A long "
                     "article is cut at a heading (truncated: true).",
      "inputSchema": {"type": "object", "properties": {
          "article": {"type": "string", "description": "Its id, as search_articles or get_term give it, e.g. "
@@ -335,6 +336,11 @@ ARTICLE_TOOLS: list[dict] = [
          "include_drafts": {"type": "boolean", "description": "Also when it is about a draft term (default false)"},
          "max_chars": {"type": "integer", "minimum": 2000, "maximum": 200000,
                        "description": f"The most characters of text (default {ARTICLE_CHARS:,})"},
+         "source": {"type": "boolean", "description": "The text as its file has it, with links as [[pallet|pallets]]: to copy "
+                                                       "words from for propose_change (default false)"},
+         "definitions": {"type": "boolean", "description": "Also what the vocabulary says of each term in the article: its definition "
+                                                            "and usage rules, to find sentences that disagree with them. Ask for it "
+                                                            "when the user wants the article checked (default false)"},
      }, "required": ["article"]}},
 ]
 
@@ -355,7 +361,7 @@ def cut(text: str, limit: int) -> tuple[str, bool]:
 
 PROPOSE: dict = {
     "name": "propose_change",
-    "description": "Suggest a change to a term, or a new term, for a person to review. It is committed on a new "
+    "description": "Suggest a change to a term or to the text of an article, or a new term, for a person to review. It is committed on a new "
                    "local branch proposal/<what it does>, built on the commit checked out; the files you work in, "
                    "the checked-out branch and the default branch stay as they are, and nothing is pushed. Returns "
                    "the branch, the diff and what termloom's checks say. Tell the user the branch: they decide "
@@ -365,7 +371,7 @@ PROPOSE: dict = {
                    "a second branch. Never put personal data or secrets (e-mail addresses, keys, passwords) in a "
                    "proposal: it is refused.",
     "inputSchema": {"type": "object", "properties": {
-        "kind": {"enum": ["change", "new-term"]},
+        "kind": {"enum": ["change", "new-term", "article"], "description": "change: of a term; article: of an article's text"},
         "why": {"type": "string", "description": "Why the change is needed: the reviewer reads it"},
         "term": {"type": "string", "description": "change: the term (IRI, identifier or name)"},
         "what": {"enum": ["definition", "name", "synonyms", "broader", "related"],
@@ -377,6 +383,14 @@ PROPOSE: dict = {
         "broader": {"type": "string", "description": "new-term: its broader term, which also decides its module"},
         "synonyms": {"type": "array", "items": {"type": "string"}, "description": "new-term: other names"},
         "example": {"type": "string", "description": "new-term: an example or a source (a link)"},
+        "article": {"type": "string", "description": "article: its id, as get_article gives it"},
+        "changes": {"type": "array", "description": "article: the sentences to change, and only those, all in one proposal. A person still "
+                                                     "has to check the article afterwards; you can't mark it as checked",
+                    "items": {"type": "object", "properties": {
+                        "replace": {"type": "string", "description": "The words as they are in the article (get_article with source: "
+                                                                     "true), enough of them to be found once"},
+                        "with": {"type": "string", "description": "The new words, in the article's language; empty takes the old out"},
+                    }, "required": ["replace", "with"]}},
         "request_id": {"type": "string", "description": "An id of your own for this proposal, such as a UUID: a "
                                                         "retry with the same one returns the branch the first call "
                                                         "made instead of making a second"},
@@ -730,12 +744,16 @@ class Server:
         return {"query": query, **({"about": key} if key else {}), "results": found,
                 **({} if found else {"hint": hint})}
 
-    def tool_get_article(self, article: str, include_drafts: bool = False, max_chars: int | None = None) -> dict:
+    def tool_get_article(self, article: str, include_drafts: bool = False, max_chars: int | None = None, source: bool = False,
+                         definitions: bool = False) -> dict:
         v = self.current()
         statuses = [*SERVED, *(["draft"] if include_drafts else [])]
-        out = v.call("articleForAgent", {"id": str(article), "statuses": statuses})
+        out = v.call("articleForAgent", {"id": str(article), "statuses": statuses, "source": bool(source), "definitions": bool(definitions)})
         if "error" in out:
             raise ToolError(out["error"] + " search_articles lists the articles.")
+        if out.get("changes") and self.proposals:
+            out["repair"] = ("Where the text still says what was before, propose the new sentences with propose_change, kind article. "
+                             "Leave what still holds as it is.")
         limit = max(2000, min(int(max_chars or ARTICLE_CHARS), 200000))
         out["text"], truncated = cut(out["text"], limit)
         if truncated:
@@ -775,6 +793,11 @@ class Server:
             keep = ("iri", "name", "why", "status", "definition")
             return [{k: x[k] for k in keep if x.get(k)} for x in v.call("similar", {"names": names, "limit": 5})]
 
+        if args.get("kind") == "article":  # one that isn't served, such as one with instructions to an assistant, isn't changed either
+            found = v.call("articleForAgent", {"id": str(args.get("article") or ""), "statuses": [*SERVED, "draft"]})
+            if "error" in found:
+                raise ToolError(found["error"] + " search_articles lists the articles.")
+            args["article"] = found["id"]
         try:
             p = propose(self.config, args, by=f"an AI assistant ({self.client})" if self.client else "an AI assistant",
                         model=self.client, similar=similar)

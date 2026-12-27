@@ -235,7 +235,7 @@ class ArticleSite:
         if not self:
             return None
         return {**payload(self.views.cfg, self.found), "urls": self.urls, "assetUrls": self.asset_urls,
-                "info": {k: {"updated": v["updated"], "stale": v["stale"], "edited": v["edited"]} for k, v in self.info.items()}}
+                "info": {k: {"updated": v["updated"], "stale": v["stale"], "edited": v["edited"], "changes": v["changes"]} for k, v in self.info.items()}}
 
     def state(self) -> tuple[dict, dict, dict]:
         """For incremental builds (site.build_state): each article file's content, the key of its page as its
