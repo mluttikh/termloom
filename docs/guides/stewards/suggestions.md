@@ -15,6 +15,8 @@ shows the text as it is now and as suggested beside each other, with the words t
 | **Decline** | Asks you why, puts your reason on the suggestion for the person who sent it, and closes it |
 | **Change the term myself** | Opens the term, for a change that is bigger than the suggestion |
 
+The page compares with the published version. When you changed the same term or article yourself and that isn't published yet, it says so.
+
 When a suggestion can't be applied, for example because it names a term that doesn't exist, the page says why, and *Accept* is off
 until you change it. *Next suggestion* brings you to the next one.
 

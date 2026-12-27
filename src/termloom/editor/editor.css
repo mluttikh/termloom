@@ -811,6 +811,7 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-review-queue-head { margin: 0; }
 @media (max-width: 900px) { .ed-review-split { grid-template-columns: minmax(0, 1fr); } .ed-review-queue { position: static; max-height: none; } }
 .ed-review-state { padding: 10px 12px; border-left: 3px solid var(--good); background: var(--good-soft); border-radius: var(--radius-sm); }
+.ed-review-state.warn { border-left-color: var(--warn); background: var(--warn-soft); }
 .ed-review-state.bad { border-left-color: var(--bad); background: var(--bad-soft); }
 .ed-review-short { padding: 10px 12px; background: var(--soft); border-radius: var(--radius-sm); }
 .ed-art-changes { max-width: 860px; margin: 0 0 14px; font-size: var(--text-sm); }
