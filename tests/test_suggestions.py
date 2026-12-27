@@ -1,6 +1,7 @@
 """Accepted suggestions (feedback issues) become pull requests."""
 
 import json
+import re
 import shutil
 import subprocess
 from urllib.parse import parse_qs, urlparse
@@ -299,7 +300,7 @@ def test_the_forms_choices_are_the_ones_the_workflow_understands(project_dir):
     issue_options = next(b for b in issue_form["body"] if b.get("id") == "field")["attributes"]["options"]
     site_options = re.findall(r"<option>([^<]+)</option>", (root / "site/feedback-form.html").read_text())
     # The text of an article comes from the article's own page (editor/improve.js), not from a term's form.
-    for options, all_of in ((issue_options, set(APPLICABLE)), ([o for o in site_options if o in issue_options], set(APPLICABLE) - {"article"})):
+    for options, all_of in ((issue_options, set(APPLICABLE)), ([o for o in site_options if o in issue_options], set(APPLICABLE) - {"article", "checked"})):
         assert {_field_key(o) for o in options} >= all_of
         assert {o for o in options if _field_key(o) not in APPLICABLE} == {"Translation", "Other"}
     wf = (project_dir / ".github/workflows/accept-suggestion.yml").read_text()
@@ -481,3 +482,44 @@ def test_feedback_on_an_article_goes_to_its_steward(article):
     assert result.found and result.module == "fleet" and "the article **Trucks (big ones)**" in result.message
     assert "add the label **accepted**" in accept_hint(project, text, "[change] x")
     assert "make this change in the editor" in accept_hint(project, article_change("### Loads", None), "[change] x")
+
+
+# -- an expert's answer that an article still holds (check-articles.html) -----------------------------------------------
+
+def still_holds(config, name="", seen=None):
+    from termloom.model.articles import check, seen_code
+
+    project = load_project(config)
+    articles = check(project)["articles"]
+    code = seen_code(project, articles[0], articles) if seen is None else seen
+    text = body(("Term", f"Article: Trucks (big ones) ({PATH}) ({T}truck)"), ("Current definition", "The definition of Truck changed."),
+                ("What should change?", "An article still holds"), ("Your suggestion", f"I read it.\n\nseen: {code}"), website=bool(name))
+    return text.replace("website by Ann", f"website by {name}")
+
+
+@pytest.mark.parametrize("name, user, by", [("", "ann", '"@ann"'), ("@\u200bBea Example", "termloom-bot[bot]", "Bea Example")])
+def test_an_answer_that_an_article_still_holds_says_who_checked_it(article, gh, name, user, by):
+    n, _ = accept(gh, article, still_holds(article, name), "[change] x", ["change"], user=user)
+    text = branch_file(gh, n, PATH)
+    assert f"checked_by: {by}\n" in text and re.search(r"^checked: \d{4}-\d\d-\d\d$", text, re.MULTILINE)
+    assert text.split("---\n", 2)[2] == ARTICLE.split("---\n", 2)[2]  # the text is as it was
+    (pr,) = gh.pulls.values()
+    assert pr["title"].startswith('Check the article "Trucks (big ones)"') and "says that it still holds" in pr["body"]
+
+
+def test_an_answer_about_what_changed_since_or_from_nobody_changes_nothing(article, gh):
+    def said(text, user="ann"):
+        n, _ = accept(gh, article, text, "[change] x", ["change"], user=user)
+        assert not gh.pulls
+        return comment(gh, n)
+
+    before = still_holds(article)
+    truck = article.root / "vocab/fleet/truck.ttl"
+    was = truck.read_text()
+    truck.write_text(was.replace("A large motor vehicle", "A very large motor vehicle"))
+    assert "changed after this answer" in said(before)
+    truck.write_text(was)
+    (article.root / PATH).write_text(ARTICLE.replace("Twice", "Often"))
+    assert "changed after this answer" in said(before)
+    assert "doesn't say who" in said(still_holds(article), user="termloom-bot[bot]")
+    assert "which version" in said(still_holds(article, seen="x"))

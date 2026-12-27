@@ -14,17 +14,32 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import shutil
 from datetime import datetime
-from html import escape
+from html import escape, unescape
 from pathlib import Path
+from posixpath import dirname, join, normpath
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlencode
 
 from rdflib import URIRef
 
 from .. import PACKAGE
-from ..model.articles import MERMAID_CDN, MERMAID_SRI, ArticleFiles, article_id, check, find, out_of_date, page_of, payload, svg_problem, text_changed
+from ..model.articles import (
+    MERMAID_CDN,
+    MERMAID_SRI,
+    ArticleFiles,
+    article_id,
+    check,
+    find,
+    out_of_date,
+    page_of,
+    payload,
+    seen_code,
+    svg_problem,
+    text_changed,
+)
 from .site_html import sends_on
 
 if TYPE_CHECKING:
@@ -32,6 +47,8 @@ if TYPE_CHECKING:
     from .site_views import SiteViews
 
 KATEX = PACKAGE / "templates" / "site" / "katex"  # scripts/vendor_js.py writes it
+CHECK_PAGE = "check-articles.html"  # does this article still hold? One question per card
+STILL_HOLDS = "An article still holds"  # the form's "What should change?" (services/suggestions.py APPLICABLE)
 BATCH = 200  # article pages rendered per call of the page engine
 # The one inline script of the website's pages (base.html) and the editor (editor/index.html), allowed on article
 # pages by its hash. It runs after the stylesheets and before the page is drawn: it marks that JavaScript runs
@@ -82,6 +99,36 @@ INLINE_SCRIPT = """(function () {
   });
   apply();
 })();"""
+
+
+PASSAGES = 3  # how many of an article's passages a card shows
+
+
+def passages(html: str) -> list[str]:
+    """The blocks of an article's page that a reader can change (data-part, articles.js), without the headings, as HTML
+    that can stand on another page: without ids."""
+    out = []
+    for m in re.finditer(r"<(p|ul|ol|table|blockquote)\b[^>]*\bdata-part=", html):
+        tag, depth = m.group(1), 0
+        for t in re.finditer(rf"<(/?){tag}\b", html[m.start():]):
+            depth += -1 if t.group(1) else 1
+            if not depth:
+                block = html[m.start():html.index(">", m.start() + t.start()) + 1]
+                out.append(re.sub(r"(<[^>]*?)\s(?:id|data-part)=\"[^\"]*\"", r"\1", block))
+                break
+    return out
+
+
+def _at_root(html: str, url: str) -> str:
+    """HTML of the page `url` with its links as they are from a page at the website's root."""
+    def moved(m: re.Match) -> str:
+        to = unescape(m.group(2))
+        if re.match(r"[a-z][a-z0-9+.-]*:|/", to, re.IGNORECASE):
+            return m.group(0)
+        path, mark, rest = to.partition("#")
+        return f'{m.group(1)}="{escape(normpath(join(dirname(url), path)) if path else url)}{mark}{escape(rest)}"'
+
+    return re.sub(r'\b(href|src)="([^"]*)"', moved, html)
 
 
 def _iso_day(iso: str) -> str:
@@ -138,7 +185,7 @@ class ArticleSite:
             changes = history.get(a["path"]) or []
             self.info[a["id"]] = {"updated": changes[0].date if changes else "",
                                   "author": changes[0].author if changes else "", "stale": stale.get(a["id"], {}).get("why", ""),
-                                  "changes": stale.get(a["id"], {}).get("changes", []), "edited": edited.get(a["id"], "")}
+                                  "changes": stale.get(a["id"], {}).get("changes", []), "translation": stale.get(a["id"], {}).get("translation", False), "edited": edited.get(a["id"], "")}
 
     def module_of(self, a: dict) -> str:
         """The module an article is listed under: its main subject's, else its first folder when that is a module."""
@@ -269,17 +316,45 @@ class ArticleSite:
         return {"view": f"{gh.url}/blob/{gh.branch}/{rel}", "edit": f"{gh.url}/edit/{gh.branch}/{rel}",
                 "history": f"{gh.url}/commits/{gh.branch}/{rel}"}
 
+    def card(self, a: dict, page: dict, info: dict) -> dict | None:
+        """The article's card on check-articles.html, when a text of a term it explains changed: what changed, and the passages
+        that use the term. None for a translation whose original changed: that takes somebody who compares the two."""
+        if not info.get("changes") or info.get("translation"):
+            return None
+        url = self.urls[a["id"]]
+        hrefs = {x["key"]: x["href"] for x in page["about"] if x["href"]}
+        changed = {c["key"]: c for c in info["changes"]}
+        names = {n for c in info["changes"] for n in (c["name"], *(c["was"] if c["field"] == "name" else []))}
+        word = re.compile(rf"(?<!\w)(?:{'|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))})(?!\w)", re.IGNORECASE)
+        links = [f'href="{escape(hrefs[k])}"' for k in changed if k in hrefs]
+        found = [p for p in passages(page["html"]) if any(x in p for x in links) or word.search(unescape(re.sub(r"<[^>]*>", "", p)))]
+        code = seen_code(self.views.p, a, self.articles)
+        what = [f"{info['stale'][0].upper()}{info['stale'][1:]}."]
+        what += [f"{c['name']}, {c['field']}, now: {'; '.join(c['now']) or 'none'}" for c in info["changes"]]
+        subject = self.subject(a, url)
+        proposed = f"The article still holds.\n\nseen: {code}"
+        gh = self.feedback(a, url)["change"] + "&" + urlencode({"field": STILL_HOLDS, "proposed": proposed})
+        current = "\n\n".join(what)
+        current = current if len(current) <= 1500 else current[:1500].rstrip() + "…"
+        gh = re.sub(r"([?&]current=)[^&]*", lambda m: m.group(1) + quote(current), gh)
+        return {"id": a["id"], "title": a["title"], "lang": a["lang"], "url": url, "why": info["stale"], "changes": info["changes"],
+                "passages": [_at_root(p, url) for p in found[:PASSAGES]], "more": max(0, len(found) - PASSAGES), "summary": a["summary"],
+                "names": sorted(names), "code": code, "gh": gh, "current": current, "proposed": proposed, "subject": subject,
+                "math": page["math"]}
+
     def write(self, site: SiteBuilder, pages) -> None:
         """Every article page (`pages`: the page engine, loaded with engine_payload), the Markdown and data next to
         them, the pictures, a/index.html, redirects, and KaTeX's style sheet and Mermaid when a page needs them."""
         out = site.out / "a"
         shutil.rmtree(out, ignore_errors=True)  # moved and deleted articles: their pages too
+        (site.out / CHECK_PAGE).unlink(missing_ok=True)
         shutil.rmtree(site.out / "assets" / "katex", ignore_errors=True)
         (site.out / "assets" / "mermaid.js").unlink(missing_ok=True)
         if not self:
             return
         modules = {m.id: m for m in site.cfg.modules}
         math = mermaid = False
+        cards = []
         ids = [a["id"] for a in self.articles]
         by_id = {a["id"]: a for a in self.articles}
         for i in range(0, len(ids), BATCH):
@@ -300,6 +375,8 @@ class ArticleSite:
                           lang_name=self.lang_name(a["lang"]), c=self.subject(a, url))
                 (site.out / f"{stem}.md").write_text(page["markdown"], encoding="utf-8")
                 (site.out / f"{stem}.json").write_text(page["json"], encoding="utf-8")
+                if feedback and (card := self.card(a, page, info)):
+                    cards.append(card)
                 if feedback:  # the text of each part that a reader can change (improveview.js)
                     (site.out / f"{stem}.parts.json").write_text(json.dumps(page["parts"], ensure_ascii=False) + "\n", encoding="utf-8")
                 self.pages_written += 1
@@ -318,7 +395,10 @@ class ArticleSite:
         if general:
             groups.append({"title": "General", "href": "", "articles": general})
         recent = sorted((a for a in listed if a["date"]), key=lambda a: a["date"], reverse=True)[:5]
-        site.render("articles.html", "a/index.html", groups=groups, recent=recent, total=len(listed))
+        site.render("articles.html", "a/index.html", groups=groups, recent=recent, total=len(listed), to_check=len(cards))
+        if cards:
+            cards.sort(key=lambda x: (x["title"].lower(), x["id"]))
+            site.render("check-articles.html", CHECK_PAGE, cards=cards, csp=self.csp(), c=cards[0]["subject"], field=STILL_HOLDS, feedback={})
         # The term pages that show an article need them too, also those an incremental build didn't render again.
         if math or any(a["stats"]["math"] for a in self.articles):
             shutil.copytree(KATEX, site.out / "assets" / "katex")

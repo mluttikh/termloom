@@ -443,7 +443,7 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
     """The articles that may be out of date: {id: {why, changes}}. A term (or class) it is about had its name,
     definition, usage rule, scope note or broader one changed, or was deprecated, since somebody last said that the
     article holds (_confirmed): `why` is "the definition of Pallet changed on 20 Dec 2026", and `changes` has the texts
-    before and after, [{name, field, was: [...], now: [...]}]. A translation may also be out of date because the text
+    before and after, [{key, name, field, was: [...], now: [...]}]. A translation may also be out of date because the text
     of the article it translates changed since.
 
     What counts is the vocabulary in that commit, not the days: so a branch that is merged later counts too, and so
@@ -536,12 +536,13 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
         sha = confirmed.get(a["path"])
         if not sha:
             continue
-        reasons, details = [], []
+        reasons, details, translation = [], [], False
         if original := by_id.get(a.get("translationOf") or ""):
             was = versions.get((sha, prefix + original["path"]))
             now = _original_text(cfg, original)
             if was is not None and _body(was) != _body(now):
                 last = None if original["path"] in uncommitted else _when(history[original["path"]][0].date)
+                translation = True
                 reasons.append(f"the article it translates, {original['title']}, {f'changed on {_day(last)}' if last else UNCOMMITTED}")
         for node, there in wanted[a["id"]]:
             was = meaning_then(node, there, sha)
@@ -558,10 +559,26 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
             words = [f for f in fields if f != "status"]
             said = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
             reasons.append(f"the {said} of {name} {when}")
-            details += [{"name": name, "field": f, "was": shown(f, was[f] - now[f]), "now": shown(f, now[f] - was[f])} for f in words]
+            details += [{"key": str(node), "name": name, "field": f, "was": shown(f, was[f] - now[f]), "now": shown(f, now[f] - was[f])} for f in words]
         if reasons:
-            out[a["id"]] = {"why": "; ".join(reasons), "changes": details}
+            out[a["id"]] = {"why": "; ".join(reasons), "changes": details, "translation": translation}
     return out
+
+
+def seen_code(project, article: dict, articles: list[dict]) -> str:
+    """A short code of what somebody sees who reads the article now: its text and what the terms it is about mean (for a
+    translation also the original's text). It says whether an answer from the website is still about the same."""
+    import hashlib
+
+    from rdflib import URIRef
+
+    cfg = project.config
+    original = next((a for a in articles if a["id"] == article.get("translationOf")), None)
+    parts = [_body(_original_text(cfg, article)), _body(_original_text(cfg, original)) if original else ""]
+    for key in article["about"]:
+        meaning = _meaning(project.data, URIRef(key), cfg.default_language, cfg.ontology_ns)
+        parts.append(repr([key, *((f, sorted(v) if isinstance(v, set) else v) for f, v in meaning.items())]))
+    return hashlib.sha1("\0".join(parts).encode("utf-8")).hexdigest()[:12]
 
 
 def _original_text(config: Config, original: dict) -> str:

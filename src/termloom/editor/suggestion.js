@@ -7,8 +7,10 @@
 //   readSuggestion(V, issue, {folder})     what it asks for, or an EditError that says why that isn't clear
 //   withWords(issue, values)               the issue's text with other words in these answers
 //   replacePart(text, before, after)       an article with one part replaced, or an EditError
+//   markChecked(text, by, when)            an article with who checked it and when, or an EditError
 //
 // Pure, without the DOM.
+import { composeArticle, fieldsOf } from "./articleedit.js";
 import { EditError, findTerm } from "./edits.js";
 
 const lines = (text) => String(text || "").replace(/\r\n?/g, "\n").split("\n");
@@ -53,7 +55,7 @@ export function unfenced(text) {
 
 /** What can be changed by itself, as the forms call it (suggestions.py APPLICABLE). */
 export const APPLICABLE = { definition: "Definition", name: "Name", synonyms: "Other names", broader: "Broader term (place in the hierarchy)",
-  related: "Related terms", usage: "Usage rule", several: "Several changes (listed)", article: "Text of an article" };
+  related: "Related terms", usage: "Usage rule", several: "Several changes (listed)", article: "Text of an article", checked: "An article still holds" };
 
 function whatOf(text) {
   const t = text.trim().toLowerCase();
@@ -99,6 +101,12 @@ export function readSuggestion(V, issue, { folder = "articles" } = {}) {
     return out;
   }
   out.article = articleNamed(get("Term"), folder);
+  if (out.article && whatOf(get("What should change?")) === "checked") { // from the website's cards (check-articles.html)
+    const name = /_Sent from the website by (.+?), without a GitHub account/.exec(issue.body)?.[1] || "";
+    const by = name ? shown(name).replace(/^[@ ]+/, "") : issue.ai || !issue.author || /\[bot\]$/.test(issue.author) ? "" : `@${issue.author}`;
+    Object.assign(out, { what: "checked", current: shown(get("Current definition")), text: by, words: [], editable: false });
+    return by ? out : wrong("It doesn't say who read the article, and only a person who read it can say that it holds.", false);
+  }
   if (out.article) {
     const before = unfenced(get("Current definition")), after = unfenced(get("Your suggestion"));
     if (!before || after === null) return wrong("It describes a change to an article in words, so somebody has to make it.", false);
@@ -132,6 +140,15 @@ export function withWords(body, values) {
     }
   }
   return all.join("\n");
+}
+
+/** An article's text with who checked it (`by`) and when (`when`, ISO). Nothing else changes. */
+export function markChecked(raw, by, when) {
+  const { fm, body, fields } = fieldsOf(raw), at = when || new Date().toISOString(), day = at.slice(0, 10), was = fields.checked;
+  if (was.slice(0, 10) > day || (was.length > 10 && was >= at.slice(0, 16))) throw new EditError("Somebody checked the article after this answer.", false);
+  // the same day again: with the time, so that the line changes, which is what counts (model/articles.py _confirmed)
+  const out = composeArticle(fm, { ...fields, checked: was.slice(0, 10) === day ? at.slice(0, 16) : day, checked_by: by }, body);
+  return raw.includes("\r\n") ? out.replace(/\n/g, "\r\n") : out;
 }
 
 /** An article's text with one part of it replaced: the same lines as the reader saw, or nothing changes. An empty `after`

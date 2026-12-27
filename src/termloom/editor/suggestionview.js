@@ -12,7 +12,7 @@ import { busy, helpLink, plural, renderMessage } from "./parts.js";
 import { proposalChanges, wordDiff } from "./reviewroom.js";
 import { officialVersion } from "./saving.js";
 import { B, canWrite, changed, feedbackAll, lastHash, moduleTitle, O, S } from "./state.js";
-import { readSuggestion, replacePart, withWords } from "./suggestion.js";
+import { markChecked, readSuggestion, replacePart, withWords } from "./suggestion.js";
 import { $, day, failed, h, toast } from "./ui.js";
 import { suggestionDecided } from "./workspaceview.js";
 
@@ -31,10 +31,16 @@ function sides(before, after) {
 
 /** What accepting the suggestion changes in the published vocabulary `V`: { shown: [elements], major, paths: [files] }, or an
  * EditError. `article`: the published text of the article. */
-function effect(V, s, article) {
+function effect(V, s, article, created) {
   if (s.problem) throw new EditError(s.problem, s.editable);
   if (s.article) {
     if (article === null) throw new EditError("The article isn't there any more.", false);
+    if (s.what === "checked") {
+      markChecked(article, s.text, created); // whether nobody checked it later
+      return { major: false, paths: [s.article.path], shown: [h("p", {}, h("strong", {}, `${s.text} says that the article still holds.`), " Its page will say so. The text doesn't change."),
+        s.current ? h("p", { class: "ed-comment" }, s.current) : "",
+        h("p", { class: "muted small" }, "If the article or the term changed after this answer, accepting it changes nothing, and the conversation says why.")] };
+    }
     replacePart(article, s.current, s.text); // whether it can be put in the article
     return { shown: [sides(s.current, s.text)], major: false, paths: [s.article.path] };
   }
@@ -103,7 +109,7 @@ export async function renderSuggestion(n) {
     problem = null;
     try {
       body = Object.keys(values).length ? withWords(issue.body, values) : issue.body;
-      const out = effect(V, readSuggestion(V, { ...issue, body }, { folder }), article);
+      const out = effect(V, readSuggestion(V, { ...issue, body }, { folder }), article, issue.created);
       major = out.major;
       effectBox.replaceChildren(...out.shown, major ? h("p", { class: "muted small" }, h("span", { class: "badge major" }, "major"), " The meaning, the structure or what AI assistants are told changes, so the module's steward approves the proposal.") : "",
         out.paths.some((x) => changed.has(x)) ? h("p", { class: "ed-review-state warn" }, h("strong", {}, `You changed this ${first.article ? "article" : "term"} too. `), "Your own change isn't published yet, so it isn't shown here. When both change the same lines, the one that is merged last has to be brought up to date.") : "");
@@ -192,7 +198,7 @@ export async function renderSuggestion(n) {
   $("#ed-content").replaceChildren(h("div", { class: "ed-review" },
     h("p", { class: "ed-crumbs" }, h("a", { href: "#" }, "Workspace")),
     h("h1", {}, plainTitle(issue.title), helpLink("A suggestion")),
-    h("p", { class: "ed-sub" }, `${TITLES[first.kind]} `, about ? ["to ", ...about, " "] : "", `${sender}, ${day(issue.created)}. `, onGitHub(`#${n} on GitHub`)),
+    h("p", { class: "ed-sub" }, `${first.what === "checked" ? "Answer" : TITLES[first.kind]} `, about ? [first.what === "checked" ? "about " : "to ", ...about, " "] : "", `${sender}, ${day(issue.created)}. `, onGitHub(`#${n} on GitHub`)),
     h("h2", {}, "What it changes"), effectBox,
     first.why ? [h("h2", {}, "Why"), h("p", { class: "ed-sug-why" }, first.why.replace(/@\u200b/g, "@"))] : "",
     ...conversation(issue.said),
@@ -204,7 +210,7 @@ export async function renderSuggestion(n) {
   else if (issue.accepted) say(h("strong", {}, "Accepted. "), "Its proposal is being made. ", onGitHub("See on GitHub how it goes"), ".");
   else if (!canWrite) decision.replaceChildren(h("p", { class: "muted" }, "Only people who may change this vocabulary can decide on it."));
   else {
-    const canChange = first.editable || !first.problem;
+    const canChange = first.words.length && (first.editable || !first.problem);
     decision.replaceChildren(h("div", { class: "ed-review-finish ed-sug-buttons" }, accept, canChange ? change : "", decline,
       place ? h("a", { class: "ed-btn", href: place }, first.article ? "Open the article" : first.kind === "change" ? "Change the term myself" : "Open the broader term") : ""),
     why, h("p", { class: "muted small" }, "Accept makes a proposal of it (a pull request), with the checks and a preview. Nothing is published before that is merged."));

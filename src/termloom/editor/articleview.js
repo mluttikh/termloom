@@ -107,7 +107,8 @@ export function renderArticleTodo() {
     stale.length ? h("ul", { class: "ed-article-list" }, stale.map((a) => h("li", {},
       h("a", { href: articleHash(a.id) }, h("strong", {}, a.title)), h("p", { class: "muted small" }, X.stale[a.id]))))
       : h("p", { class: "muted" }, "None: the terms that the articles explain mean the same as when each article was written or last checked."),
-    h("p", { class: "muted small" }, "Open one, read it against the terms, change what no longer holds, and click I checked this."),
+    h("p", { class: "muted small" }, "Open one, read it against the terms, change what no longer holds, and click I checked this.",
+      stale.length && S.github ? [" Or ask somebody who knows the subject: ", h("a", { href: `${siteRoot()}check-articles.html`, target: "_blank", rel: "noopener" }, "the website asks it one article at a time"), ", also on a phone."] : ""),
     ...(edited.length ? [h("h2", {}, `The text changed since the check (${edited.length})`),
       h("ul", { class: "ed-article-list" }, edited.map((a) => h("li", {}, h("a", { href: articleHash(a.id) }, h("strong", {}, a.title)),
         h("p", { class: "muted small" }, checkedLine(a.checked, a.checkedBy, X.edited[a.id])))))] : []),

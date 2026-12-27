@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{#- Does this article still hold? One card per article that explains a term whose text changed (article_site.py card). The answer
+    Yes goes the way of a suggestion (services/suggestions.py), with a code of what was read. -#}
+{% block title %}Does this still hold? · {{ cfg.title }}{% endblock %}
+{% block csp %}<meta http-equiv="Content-Security-Policy" content="{{ csp }}">
+{% endblock %}
+{% block head %}<meta name="robots" content="noindex">
+{% if cards|selectattr("math")|list %}<link rel="stylesheet" href="{{ root }}assets/katex/katex.css?v={{ asset_v }}">{% endif %}{% endblock %}
+{% set bot = cfg.feedback.enabled %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › <a href="{{ root }}a/index.html">Articles</a></nav>
+<h1>Does this still hold?</h1>
+<p class="lead">{{ "A term" if cards|length == 1 else "Terms" }} changed after {{ "this article was" if cards|length == 1 else "these articles were" }} written or last checked. You know the subject: is what {{ "it says" if cards|length == 1 else "they say" }} still right?</p>
+<p class="muted small">{% if bot %}You don't need an account.{% else %}You need a GitHub account. <em>Yes</em> opens a form there with everything filled in.{% endif %} Don't know? Then leave it to somebody else.</p>
+<ol class="rv-list ck-list">
+{% for x in cards %}
+<li class="rv-item ck-card" id="{{ x.id }}" data-check="{{ x.code }}">
+  <h2><a href="{{ x.url }}"{% if x.lang != cfg.default_language %} lang="{{ x.lang }}"{% endif %}>{{ x.title }}</a></h2>
+  <h3>What changed</h3>
+  {% for c in x.changes %}<div class="ck-change"><p><strong>{{ c.name }}: {{ c.field }}</strong></p>
+  {% for t in c.was %}<p><span class="label">Was</span> <del>{{ t }}</del></p>{% endfor %}{% for t in c.now %}<p><span class="label">Now</span> <ins>{{ t }}</ins></p>{% endfor %}</div>{% endfor %}
+  {% if x.passages %}<h3>What the article says</h3>
+  <div class="article-body ck-says"{% if x.lang != cfg.default_language %} lang="{{ x.lang }}"{% endif %}>{% for p in x.passages %}{{ p|safe }}{% endfor %}</div>
+  {% if x.more %}<p class="muted small">{{ x.more }} more passage{{ "s" if x.more != 1 }} in the article use{{ "s" if x.more == 1 }} {{ x.names|join(" or ") }}.</p>{% endif %}
+  {% else %}<p>No passage of the article uses the name {{ x.names|join(" or ") }}, so read the article itself.</p>{% endif %}
+  <p class="rv-q">Does the article still hold? <a class="small" href="{{ x.url }}">Read all of it</a></p>
+  <div class="rv-buttons">
+    <a class="btn primary" href="{{ x.gh }}" target="_blank" rel="noopener" data-check-yes{% if bot %} data-term="{{ x.subject.iri }}" data-label="{{ x.subject.label }}" data-title="{{ x.title }}" data-current="{{ x.current }}" data-proposed="{{ x.proposed }}" data-page="{{ (cfg.site_url.rstrip('/') ~ '/' ~ x.url) if cfg.site_url else x.url }}"{% endif %}>Yes</a>
+    <a class="btn" href="{{ x.url }}#improve">No, correct it</a>
+    <button type="button" class="btn js-only" data-check-skip>I don't know</button>
+  </div>
+  <p class="ck-said muted small" role="status"></p>
+</li>
+{% endfor %}
+</ol>
+<p class="muted small">Your answer is public, with your name. A maintainer accepts it, and then the article says that you checked it.</p>
+{% if bot %}{% include "feedback-form.html" %}{% endif %}
+{% endblock %}

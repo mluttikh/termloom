@@ -287,7 +287,7 @@
     fbForm.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       fbForm.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
-      const missing = Array.from(fbForm.querySelectorAll("fieldset:not([disabled]) [required]")).filter((el) => !el.value.trim());
+      const missing = Array.from(fbForm.querySelectorAll("fieldset:not([disabled]) [required], label > [name=name][required]")).filter((el) => !el.value.trim());
       if (missing.length) {
         missing.forEach((el) => el.setAttribute("aria-invalid", "true"));
         status.className = "fb-status error";
@@ -312,6 +312,7 @@
         const result = await r.json().catch(() => ({}));
         if (!r.ok || !result.ok) throw new Error(result.error || "Your feedback could not be sent.");
         fbForm.reset();
+        dialog.dispatchEvent(new Event("termloom-sent"));
         status.textContent = "";
         fbForm.hidden = true;
         done.hidden = false;
@@ -330,9 +331,62 @@
       }
     });
 
+    // "Yes" on a card of check-articles.html: the same form, with the answer in it; the reader adds their name.
+    document.querySelectorAll("[data-check-yes][data-term]").forEach((b) => b.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      const f = fbForm.elements, words = f.proposed.closest("label");
+      open("change");
+      heading.textContent = "“" + b.dataset.title + "” still holds";
+      for (const k of ["term", "label", "current", "page"]) fbForm.dataset[k] = b.dataset[k];
+      f.field.value = "An article still holds";
+      f.proposed.value = b.dataset.proposed;
+      words.hidden = true;
+      f.why.closest("label").firstChild.data = "A remark ";
+      f.why.previousElementSibling.textContent = "Optional.";
+      f.name.required = true;
+      f.name.previousElementSibling.textContent = "The article will say that you checked it.";
+      f.name.focus();
+      const sent = () => window.termloomChecked(b, "Sent. Thank you!");
+      dialog.addEventListener("termloom-sent", sent, { once: true });
+      dialog.addEventListener("close", () => dialog.removeEventListener("termloom-sent", sent), { once: true });
+    }));
+
     // Links like page.html#feedback-change open the form directly.
     const m = location.hash.match(/^#feedback-(comment|change|new)$/);
     if (m) open(m[1]);
+  }
+})();
+
+// ---- does this article still hold (check-articles.html): a card that is answered folds, and the next one comes ----
+(function () {
+  const cards = Array.from(document.querySelectorAll(".ck-card"));
+  if (!cards.length) return;
+  const KEY = "termloom-checked";
+  let answered = [];
+  try { answered = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { /* no storage: asked again next time */ }
+  const fold = (card, text) => {
+    card.classList.add("ck-done");
+    const again = document.createElement("button");
+    again.type = "button"; again.className = "btn small"; again.textContent = "Show again";
+    again.addEventListener("click", () => { card.classList.remove("ck-done"); card.querySelector(".ck-said").textContent = ""; });
+    card.querySelector(".ck-said").replaceChildren(text + " ", again);
+  };
+  const next = (card, text) => {
+    fold(card, text);
+    const to = cards.slice(cards.indexOf(card) + 1).find((x) => !x.classList.contains("ck-done"));
+    (to || card).scrollIntoView({ block: "start" });
+  };
+  window.termloomChecked = (b, text) => {
+    const card = b.closest(".ck-card");
+    answered = [...answered.filter((x) => x !== card.dataset.check), card.dataset.check].slice(-200);
+    try { localStorage.setItem(KEY, JSON.stringify(answered)); } catch (e) { /* as above */ }
+    next(card, text);
+  };
+  for (const card of cards) {
+    if (answered.includes(card.dataset.check)) fold(card, "You answered this one.");
+    card.querySelector("[data-check-skip]").addEventListener("click", () => next(card, "Skipped."));
+    const yes = card.querySelector("[data-check-yes]:not([data-term])"); // GitHub's form, in a new tab
+    if (yes) yes.addEventListener("click", () => window.termloomChecked(yes, "Send the form on GitHub, and your answer is in."));
   }
 })();
 
@@ -353,6 +407,7 @@
     });
     loading.then(() => window.termloomImprove(button)).catch(() => { location.href = button.href; });
   });
+  if (location.hash === "#improve") button.click(); // "No, correct it" on a card of check-articles.html
 })();
 
 // ---- the menu: one line, the rest under More ------------------------------------------------

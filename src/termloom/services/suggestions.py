@@ -35,7 +35,8 @@ WORKFLOWS_TO_START = ("ontology-checks.yml", "pr-preview.yml")
 APPLICABLE = {"definition": "Definition", "name": "Name", "synonyms": "Other names",
               "broader": "Broader term (place in the hierarchy)", "related": "Related terms", "usage": "Usage rule",
               "several": "Several changes (listed)",  # from the website's Suggest mode (editor/suggest.js)
-              "article": "Text of an article"}  # from an article's page (editor/improve.js)
+              "article": "Text of an article",  # from an article's page (editor/improve.js)
+              "checked": "An article still holds"}  # from the website's cards (check-articles.html)
 
 
 class SuggestionError(Exception):
@@ -68,7 +69,10 @@ class Suggestion:
     author_id: int = 0
     website_name: str = ""
     ai: str = ""  # the model, when an AI drafted it (termloom suggest --issues)
-    article: str = ""  # the article to change, its path: what is then "article"
+    article: str = ""  # the article, its path: what is then "article" (a changed text) or "checked" (it still holds)
+    by: str = ""  # checked: who read it, "@login" or a name
+    when: str = ""  # checked: when they answered, ISO
+    seen: str = ""  # checked: the code of what they read (model/articles.py seen_code)
     ai_task: str = ""  # what it was asked to draft (ai.py Draft.kind)
     ai_prompt: str = ""
     ai_edited: bool = False  # a person changed the draft in the issue before it was accepted
@@ -146,6 +150,8 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
         if about := article_meant(project.config, sections.get("Term", "")):
             s.article, s.label = about
             s.what, s.why = "article", sections.get("Why?", "")
+            if _field_key(sections.get("What should change?", "")) == "checked":
+                return _still_holds(s, sections.get("Your suggestion", ""), issue)
             before, after = unfenced(sections.get("Current definition", "")), unfenced(sections.get("Your suggestion", ""))
             if not before or after is None:
                 raise SuggestionError("It describes a change to an article in words.", editable=False)
@@ -165,6 +171,20 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
     else:
         raise SuggestionError("Only suggested changes and proposed new terms can be turned into a pull request.",
                               editable=False)
+    return s
+
+
+def _still_holds(s: Suggestion, text: str, issue: dict) -> Suggestion:
+    """An expert's answer that an article still holds (check-articles.html)."""
+    s.what = "checked"
+    # A name typed on the website is no GitHub account, so it doesn't get to look like one.
+    s.by = f"@{s.author}" if s.author else s.website_name.lstrip("@ ")
+    if s.ai or not s.by:
+        raise SuggestionError("It doesn't say who read the article, and only a person who read it can say that it holds.", editable=False)
+    code = re.search(r"\bseen: ([0-9a-f]{12})\b", text)
+    if not code:
+        raise SuggestionError("It doesn't say which version of the article was read.", editable=False)
+    s.seen, s.when = code.group(1), issue.get("created_at") or ""
     return s
 
 
@@ -201,6 +221,20 @@ def plan_article(project: LoadedProject, s: Suggestion) -> Plan:
     return Plan({path: new}, f'Change the text of the article "{s.label}"', details)
 
 
+def plan_checked(project: LoadedProject, s: Suggestion) -> Plan:
+    """The article with who checked it and when, unless it or its terms changed since they read it."""
+    from ..model.articles import check, seen_code
+
+    articles = check(project)["articles"]
+    article = next(a for a in articles if a["path"] == s.article)
+    if seen_code(project, article, articles) != s.seen:
+        raise SuggestionError("The article or a term that it explains changed after this answer, so somebody has to read it again.", editable=False)
+    path = project.config.root / s.article
+    new = _ask(project, "articleChecked", {"text": path.read_bytes().decode("utf-8"), "by": s.by, "when": s.when})["text"]
+    return Plan({path: new}, f'Check the article "{s.label}"',
+                [f"- Article: `{s.article}`", f"- `{s.by.replace('`', '')}` says that it still holds. Its text doesn't change."])
+
+
 def find_term(project: LoadedProject, ref: str) -> URIRef:
     """A term named in an issue: its address, id, or name in any language (also 'Name (address)')."""
     return URIRef(_ask(project, "termMeant", ref)["iri"])
@@ -221,7 +255,7 @@ def _ask(project: LoadedProject, fn: str, arg) -> dict:
 def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
     """What accepting the suggestion does. The edits are made as the editor makes them, in editor/edits.js."""
     if s.article:
-        return plan_article(project, s)
+        return plan_checked(project, s) if s.what == "checked" else plan_article(project, s)
     plan = _ask(project, "suggestionPlan", {
         "kind": s.kind, "term": str(s.term or ""), "what": s.what, "text": s.text, "current": s.current,
         "label": s.label, "definition": s.definition, "synonyms": s.synonyms, "example": s.example})
@@ -442,7 +476,7 @@ def accept_hint(project: LoadedProject, body: str, title: str) -> str:
         sections = parse_sections(body)
         key = _field_key(sections.get("What should change?", ""))
         if article_meant(project.config, sections.get("Term", "")):  # its texts can be put in it; words can't
-            key = "article" if unfenced(sections.get("Your suggestion", "")) is not None else "other"
+            key = "checked" if key == "checked" else "article" if unfenced(sections.get("Your suggestion", "")) is not None else "other"
         if key not in APPLICABLE:
             return ("_Maintainers: make this change in the editor; this kind of suggestion can't be applied "
                     "automatically._")

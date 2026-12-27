@@ -6,7 +6,7 @@ import { GitHubBackend } from "../../src/termloom/editor/backends.js";
 import { planSuggestion } from "../../src/termloom/editor/edits.js";
 import { fenced } from "../../src/termloom/editor/improve.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
-import { APPLICABLE, articleNamed, parseSections, readSuggestion, replacePart, withWords } from "../../src/termloom/editor/suggestion.js";
+import { APPLICABLE, articleNamed, markChecked, parseSections, readSuggestion, replacePart, withWords } from "../../src/termloom/editor/suggestion.js";
 
 const B = "https://example.org/acme/";
 const V = new Vocabulary({
@@ -112,4 +112,19 @@ test("a suggestion that changed, or was closed, since it was read isn't decided 
     await assert.rejects(b.declineSuggestion(12, { seen: "text", reason: "x" }), { name: "ConflictError" });
     assert.deepEqual(calls, []);
   }
+});
+
+test("an answer that an article still holds: who says so, and what it writes", () => {
+  const i = issue("change", ["Term", `Article: Pallets (articles/pallets.md) (${B}pallet)`], ["What should change?", "An article still holds"], ["Your suggestion", "I read it.\n\nseen: 0123456789ab"]);
+  const read = (more, body = i.body) => readSuggestion(V, { ...i, body, ...more });
+  assert.deepEqual([read({ author: "ann" }).what, read({ author: "ann" }).text, read({ author: "ann" }).words.length], ["checked", "@ann", 0]);
+  assert.equal(read({ author: "x[bot]" }, `${i.body}\n\n---\n_Sent from the website by @\u200bBea, without a GitHub account.`).text, "Bea");
+  assert.match(read({ author: "x[bot]" }).problem, /doesn't say who/);
+  const text = "---\nabout: pallet\nchecked: 2026-12-05\ntags: [a]\n---\n# Pallets\n\nText.\n";
+  const now = markChecked(text, "@ann", "2026-12-20T09:30:00Z");
+  assert.match(now, /^checked: 2026-12-20\nchecked_by: "@ann"$/m);
+  assert.ok(now.includes("tags: [a]") && now.endsWith("---\n# Pallets\n\nText.\n"));
+  assert.match(markChecked(text, "@ann", "2026-12-05T09:30:00Z"), /^checked: 2026-12-05T09:30$/m); // the same day again: the line changes
+  assert.throws(() => markChecked(text, "@ann", "2026-12-04T09:30:00Z"), /after this answer/);
+  assert.match(markChecked(text.replace(/\n/g, "\r\n"), "Bea", "2026-12-20T09:30:00Z"), /checked_by: Bea\r\n/);
 });
