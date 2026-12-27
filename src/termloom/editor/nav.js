@@ -1,5 +1,6 @@
 // Where things are in the editor: the address of each page, and going there. app.js draws the page for an address.
 
+import { sourceAt } from "./sourcefiles.js";
 import { load } from "./loading.js";
 import { B, canWrite, editor, O, S, setState, V } from "./state.js";
 import { failed, h, toast } from "./ui.js";
@@ -36,9 +37,14 @@ export function go(hash) {
 export function pageHash(v) {
   if (V.terms.has(v)) return `term=${encodeURIComponent(V.terms.get(v).id)}`;
   if (V.groups.has(v)) return `group=${encodeURIComponent(V.groups.get(v).id)}`;
+  const source = sourceAt(S, v);
+  if (source) return source.record ? hashOfSource(source.key).slice(1) : "";
   const item = O.items.get(v);
   return item ? `${item.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(item.id)}` : "";
 }
+
+/** The address of a source's page in the editor. */
+export const hashOfSource = (key) => `#source=${encodeURIComponent(key)}`;
 
 /** An action on a term chosen in Read mode that needs its form (merge, deprecate…): open the form, then run it. */
 export function inForm(v, run) {

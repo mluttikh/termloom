@@ -1,6 +1,7 @@
 // The Review room: the open proposals, and one proposal's changes to accept or leave out one by one (its logic is in
 // reviewroom.js).
 
+import { sourcesChanged } from "./sourceview.js";
 import { articlesLeftOut, articlesReviewLines } from "./articleedit.js";
 import { articleChanges } from "./articleview.js";
 import { ConflictError } from "./backends.js";
@@ -255,6 +256,7 @@ export async function renderReviewRoom(n) {
       `${unread.join(", ")} can't be read: the checks on the pull request say why.`) : null,
     p.answers.length ? h("div", { class: "ed-review-state" }, h("strong", {}, "It answers what data asks for: "), h("ul", {}, answeredIn(p.answers).map((x) => h("li", {}, x)))) : null,
     p.guides.length ? h("div", { class: "ed-review-state" }, h("strong", {}, "It answers questions of the guide: "), h("ul", {}, p.guides.flatMap(guideAnswered).map((x) => h("li", {}, x)))) : null,
+    p.sources.length ? h("div", { class: "ed-review-state" }, h("strong", {}, "It changes sources: "), h("ul", {}, sourcesChanged(p.sources).map((x) => h("li", {}, x)))) : null,
     p.others.length ? h("p", { class: "ed-review-state" }, h("strong", {}, "It also changes files that aren't shown here: "),
       `${p.others.slice(0, 8).join(", ")}${p.others.length > 8 ? ` and ${p.others.length - 8} more` : ""}. `,
       h("a", { href: `${p.url}/files`, target: "_blank", rel: "noopener" }, "See them on GitHub")) : null].filter(Boolean);

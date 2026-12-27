@@ -1,5 +1,6 @@
 // The form of a term: its fields, what is hidden while empty, and saving.
 
+import { sourceList } from "./sourcelist.js";
 import { aiBox, lookupBox } from "./aidraftview.js";
 import { blobSha, ConflictError } from "./backends.js";
 import { termActions } from "./bulkview.js";
@@ -21,7 +22,7 @@ import { nothingToSave, refreshChanges, saveButtons, savedAt, savedNote, saveSta
 import { B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, moduleTitle, O, pendingAction, S,
   setAnswers, setState, V } from "./state.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
-import { exampleList, extraTexts, keptSection, matchingNotes, notesSection, otherNotes, picker, sourceList, SOURCES,
+import { exampleList, extraTexts, keptSection, matchingNotes, notesSection, otherNotes, picker, SOURCES,
   usageRules } from "./widgets.js";
 
 // -- the term form ----------------------------------------------------------------------------------
@@ -182,9 +183,9 @@ export function renderForm() {
       ro ? null : assistBox(),
       ro ? null : aiBox(form, "definition"),
       ro ? null : lookupBox(form),
-      ro && !form.quotedFrom.length ? null : field([TITLES.quotedFrom], "Only when the definition has the words of a source. @ and the name of a source of the project, and the place in it: @en-13698-1, clause 3.1.",
+      ro && !form.quotedFrom.length ? null : field([TITLES.quotedFrom], "Only when the definition has the words of a source. Choose the source, then type the place in it: @en-13698-1, clause 3.1.",
         sourceList(form, ro, "quotedFrom"), "quotedFrom"),
-      ro && !form.sources.length ? null : field([TITLES.source, need("sources")], "Where the definition comes from: a standard, a contract, a web page. A web address becomes a link, and so does a source of the project: @ and its name.",
+      ro && !form.sources.length ? null : field([TITLES.source, need("sources")], "What the definition is based on: a standard, a contract, a web page. Type a part of its title to find it, or paste an address.",
         sourceList(form, ro), "sources"),
       field([TITLES.otherName, need("synonyms")], "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),

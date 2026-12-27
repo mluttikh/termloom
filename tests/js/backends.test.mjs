@@ -198,6 +198,24 @@ test("the Review room: a large proposal is read whole; what isn't shown is said"
   assert.equal((await b.proposal(3)).missing, 9);
 });
 
+test("sources: changed ones are part of your changes, and a proposal has them before and after", async () => {
+  const gh = fakeGitHub({ login: "steward" });
+  gh.commits.c0["sources/old.md"] = "old\n";
+  gh.commits.h1 = { "vocab/a.ttl": "A\n", "sources/new.md": "new\n", "sources/README.md": "r\n" };
+  gh.refs["edit/ann-1"] = "h1";
+  gh.pulls.push({ number: 3, title: "Sources", state: "open", html_url: "u", user: { login: "ann" }, created_at: "2026-12-01T09:00:00Z",
+    head: { ref: "edit/ann-1", repo: { full_name: "acme/vocab" } }, baseSha: "c0" });
+  const b = new GitHubBackend(settings(), "t");
+  await b.start();
+  assert.equal(await b.isPublic(), null); // GitHub didn't say
+  const p = await b.proposal(3);
+  assert.deepEqual(p.sources.sort((x, y) => (x.path < y.path ? -1 : 1)), [{ path: "sources/new.md", before: null, after: "new\n" }, { path: "sources/old.md", before: "old\n", after: null }]);
+  assert.deepEqual(p.others, ["sources/README.md"]);
+  await b.commit([{ path: "sources/mine.md", text: "m\n", sha: null }], "Add source");
+  assert.deepEqual(await b.changes(), [{ path: "sources/mine.md", status: "added" }]);
+  assert.deepEqual(await b.overlay(), { "sources/mine.md": "m\n" });
+});
+
 test("the token page comes filled in, and a pasted token is checked in plain words", async () => {
   const { tokenUrl, checkToken } = await import("../../src/termloom/editor/backends.js");
   const gh = { repo: "acme/vocab", webUrl: "https://github.com", apiUrl: "https://api.github.com" };
