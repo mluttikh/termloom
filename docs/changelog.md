@@ -5,6 +5,15 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **What changes in an article.** The preview of a pull request shows the paragraphs of an article that change, with the old and the new words. It only
+  named the article.
+
+### Fixed
+
+- The website's menu no longer cuts off a word, such as *Reviews*. What doesn't fit goes under *More*.
+
 ## 0.21.0 (2026-12-27)
 
 What does a definition rest on, and does an article still hold? termloom now keeps the sources of your vocabulary, from a standard to what

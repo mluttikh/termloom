@@ -168,6 +168,10 @@ html.js .no-js { display: none !important; }
 .theme-toggle:hover { color: var(--ink); }
 .theme-toggle > span { display: none; align-items: center; }
 .theme-toggle[data-theme-now=""] > [data-for=""], .theme-toggle[data-theme-now="light"] > [data-for="light"], .theme-toggle[data-theme-now="dark"] > [data-for="dark"] { display: inline-flex; }
+.two-rows { flex-wrap: wrap; gap: 8px 14px; padding-top: 10px; padding-bottom: 10px; }
+.two-rows .search { flex: 1 1 100%; order: 9; }
+.tight .theme-toggle > span { font-size: 0; } /* only its picture; the word stays for screen readers */
+.tight .theme-toggle .icon { font-size: var(--text-lg); margin: 0; }
 @media (max-width: 720px) { .theme-toggle { display: none; } }
 .rail { font-size: var(--text-sm); margin: 0 0 16px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
 .rail-head { margin: 0 0 6px; font-weight: 600; }

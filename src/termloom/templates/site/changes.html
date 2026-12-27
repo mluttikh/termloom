@@ -45,7 +45,8 @@
 {% if articles %}
 <h2>Articles ({{ articles|length }})</h2>
 <ul class="article-list">
-{% for a in articles %}<li>{% if a.href %}<a href="{{ root }}{{ a.href }}">{{ a.title }}</a>{% else %}{{ a.title }} <span class="muted small">(deleted)</span>{% endif %} <code class="small">{{ a.path }}</code></li>
+{% for a in articles %}<li>{% if a.href %}<a href="{{ root }}{{ a.href }}">{{ a.title }}</a>{% else %}{{ a.title }} <span class="muted small">(deleted)</span>{% endif %} <code class="small">{{ a.path }}</code>{% if a.changes %}
+<ul class="ch-fields">{% for f in a.changes[:20] %}<li>{{ f | change_html }}</li>{% endfor %}{% if a.changes | length > 20 %}<li>And {{ a.changes | length - 20 }} more.</li>{% endif %}</ul>{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}

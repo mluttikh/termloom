@@ -152,7 +152,7 @@ def render_effects(effects: dict) -> str:
         summary = f"Test cards: {', '.join(parts)} ({total} in all)."
     if not lines and not summary:
         return ""
-    return "\n".join(["### What this change does", "", *(lines or ["Nothing beyond the changes above."]), "", summary]).rstrip() + "\n"
+    return "\n".join(["### What this change does", "", *(lines or ["The rules, test cards and data work as before."]), "", summary]).rstrip() + "\n"
 
 
 def render_markdown(changes: list[SubjectChange], files: list[str] | None = None) -> str:
