@@ -83,3 +83,17 @@ def test_files_the_engine_cannot_read_are_given_as_termloom_writes_them(demo):
     first, second = given
     assert first.keys() == second.keys() and second[path] == engine.rewritten(project, [path])[path]
     assert {p for p in first if first[p] != second[p]} <= {path}
+
+
+def test_a_project_can_turn_off_the_question_where_a_definition_comes_from(tmp_path):
+    from termloom.files.config import ConfigError
+
+    root = shutil.copytree(DEMO, tmp_path / "demo", ignore=shutil.ignore_patterns("dist", ".termloom"))
+    path = root / "ontology.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert editor_settings(load_config(root), "local")["askSource"] is True
+    path.write_text(text + "\neditor:\n  ask_source: false\n", encoding="utf-8")
+    assert editor_settings(load_config(root), "local")["askSource"] is False
+    path.write_text(text + "\neditor:\n  ask_source: sometimes\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="true or false"):
+        load_config(root)

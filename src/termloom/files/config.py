@@ -126,6 +126,8 @@ SETTINGS: list[tuple[str, str, str]] = [
      "with descriptions and owners), `names` (tables and columns, without descriptions), `counts` (how many columns use each "
      "term) or `impact-only` (nothing on the website; only the checks and the editor know). For a private "
      "source, choose less than `full`."),
+    ("editor.ask_source", "true", "Ask where a definition comes from, once for each term, after somebody saves a new or changed definition that "
+     "has no [source](../guides/stewards/sources.md#on-a-term). It never stops anyone from saving. Also shows the card *No source yet* in the Workspace."),
     ("lookups.wikidata", "false", "Offer *Look up* in Wikidata on the editor's term forms and in the mapping view. "
      "Off by default: it sends the term's name to Wikidata when someone clicks it."),
     ("lookups.vocabularies", "[]", "Other vocabularies to look terms up in, through their Skosmos REST API: "
@@ -417,6 +419,7 @@ class Config:
     individuals: IndividualsConfig = field(default_factory=IndividualsConfig)
     external: list[External] = field(default_factory=list)
     data: list[DataSource] = field(default_factory=list)
+    editor_ask_source: bool = True  # ask where a definition comes from, after saving one without a source
     lookups: Lookups = field(default_factory=Lookups)
     ai: AIConfig = field(default_factory=AIConfig)
     ai_readiness: AIReadinessConfig = field(default_factory=AIReadinessConfig)
@@ -620,6 +623,9 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         data.append(DataSource(name=str(d["name"]), manifest=str(d.get("manifest") or ""),
                                title=str(d.get("title") or d["name"]), publish=publish,
                                dbt=str(d.get("dbt") or ""), include=[str(x) for x in include]))
+    ed = raw.get("editor") or {}
+    if not isinstance(ask := ed.get("ask_source", True), bool):
+        raise ConfigError(f"editor.ask_source must be true or false, not '{ask}'")
     lk = raw.get("lookups") or {}
     vocabularies = []
     for v in lk.get("vocabularies") or []:
@@ -687,6 +693,7 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         individuals=individuals,
         external=external,
         data=data,
+        editor_ask_source=ask,
         lookups=Lookups(wikidata=bool(lk.get("wikidata", False)), vocabularies=vocabularies,
                         sources=lk.get("sources") is True),
         ai=ai_config,

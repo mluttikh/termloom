@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { isSourcePath, KINDS, SOURCE_FIELDS } from "../../src/termloom/editor/sourcefiles.js";
-import { findSources, FITS, GUESSED, newKey, readSource, shownSource, UNNAMED, writeSource } from "../../src/termloom/editor/sourceedit.js";
+import { asksForSource, findSources, FITS, GUESSED, newKey, readSource, shownSource, UNNAMED, writeSource } from "../../src/termloom/editor/sourceedit.js";
 
 const PATH = "sources/x.md";
 const again = (text, change = {}, body = null) => { const s = readSource(PATH, text); return writeSource(text, { ...s.data, ...change }, body ?? s.text); };
@@ -73,4 +73,16 @@ test("the form has every kind, with fields that exist; and what a source's file 
   for (const [k, fields] of Object.entries(FITS)) for (const f of fields) assert.ok(SOURCE_FIELDS.includes(f), `${k}: ${f}`);
   for (const p of ["sources/a.md", "sources/EN-1_b.md"]) assert.ok(isSourcePath(p));
   for (const p of ["sources/README.md", "sources/_a.md", "sources/a/b.md", "sources/../a.md", "sources/a.ttl", "x/sources/a.md", "sources/a b.md"]) assert.ok(!isSourcePath(p), p);
+});
+
+test("after saving, a new or changed definition without a source is asked about", () => {
+  const form = (definition, sources = [], more = {}) => ({ definitions: { en: definition }, sources: sources.map((value) => ({ value })), quotedFrom: [], status: "draft", ...more });
+  assert.equal(asksForSource(form("A flat frame."), null, "en"), true);
+  assert.equal(asksForSource(form("A flat frame."), form("A frame."), "en"), true);
+  assert.equal(asksForSource(form("A flat frame. "), form("A flat frame."), "en"), false); // another field changed
+  assert.equal(asksForSource(form(""), form("A frame."), "en"), false);
+  assert.equal(asksForSource(form("A flat frame.", ["Handbook"]), null, "en"), false);
+  assert.equal(asksForSource(form("A flat frame.", ["  "]), null, "en"), true);
+  assert.equal(asksForSource(form("A flat frame.", [], { quotedFrom: [{ value: "@en-13698-1" }] }), null, "en"), false);
+  assert.equal(asksForSource(form("A flat frame.", [], { status: "deprecated" }), form("x"), "en"), false);
 });

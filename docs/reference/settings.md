@@ -121,6 +121,12 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `external[].names_only` | `false` | Whether its copy has only names and codes, without definitions and links: for one whose license doesn't allow more (`termloom external add … --names-only`). |
 | `external[].source` | `""` | Where `termloom external add` downloaded it from, to update it later. |
 
+## Editor
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `editor.ask_source` | `true` | Ask where a definition comes from, once for each term, after somebody saves a new or changed definition that has no [source](../guides/stewards/sources.md#on-a-term). It never stops anyone from saving. Also shows the card *No source yet* in the Workspace. |
+
 ## Lookups
 
 | Key | Default | Meaning |

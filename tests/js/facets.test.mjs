@@ -13,7 +13,7 @@ const HEAD = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> . @prefix owl
 const term = (id, rest) => HEAD + `t:${id} a skos:Concept ; skos:inScheme t:m ; ${rest} .\n`;
 const files = {
   "vocab/m/_scheme.ttl": HEAD + 't:m a skos:ConceptScheme ; skos:prefLabel "M"@en .\n',
-  "vocab/m/unit.ttl": term("unit", 'skos:prefLabel "Unit"@en, "Eenheid"@nl ; skos:definition "A thing that is moved."@en ; skos:topConceptOf t:m'),
+  "vocab/m/unit.ttl": term("unit", 'skos:prefLabel "Unit"@en, "Eenheid"@nl ; skos:definition "A thing that is moved."@en ; skos:topConceptOf t:m ; <http://purl.org/dc/terms/source> "Handbook"'),
   "vocab/m/pallet.ttl": term("pallet", 'skos:prefLabel "Pallet"@en ; skos:altLabel "skid"@en ; skos:broader t:unit ; adms:status st:UnderDevelopment'),
   "vocab/m/lonely.ttl": term("lonely", 'skos:prefLabel "Lonely"@en ; skos:definition "On its own."@en ; skos:broader t:ghost'),
   "vocab/m/_ontology/Unit.ttl": HEAD + 'to:Unit a owl:Class ; rdfs:label "Unit"@en ; rdfs:isDefinedBy t:m .\n',
@@ -68,6 +68,8 @@ test("the Workspace's queues count what their filter shows", () => {
   const n = Object.fromEntries(qs.map((q) => [q.id, q.count]));
   assert.equal(n.errors, 1);
   assert.equal(n.definitions, 2);
+  assert.ok(!("sources" in n)); // the project doesn't ask
+  assert.equal(queues(rows, {}, { askSource: true }).queues.find((q) => q.id === "sources").count, 1); // Unit has one, Pallet no definition, Lonely neither
   assert.equal(n.drafts, 1);
   assert.equal(n.changed, 1);
   assert.equal(n["lang-nl"], 3);

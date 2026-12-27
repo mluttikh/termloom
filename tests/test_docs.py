@@ -38,9 +38,9 @@ def test_every_setting_load_config_reads_is_described():
 
     source = inspect.getsource(config.load_config)
     scopes = {"raw": "", "m": "modules[].", "gh": "github.", "site": "site.", "fb": "feedback.", "onto": "ontology.",
-              "e": "external[].", "d": "data[].", "lk": "lookups.", "ai": "ai.", "ind": "individuals.", "rv": "review."}
-    used = {scopes[v] + k for v, k in re.findall(r'\b(raw|m|gh|site|fb|onto|e|d|lk|ai|ind|rv)(?:\.get\(|\[)"([a-z_]+)"', source)}
-    used -= {"github", "site", "feedback", "modules", "ontology", "external", "data", "lookups", "ai", "individuals", "review",
+              "e": "external[].", "d": "data[].", "lk": "lookups.", "ai": "ai.", "ind": "individuals.", "rv": "review.", "ed": "editor."}
+    used = {scopes[v] + k for v, k in re.findall(r'\b(raw|m|gh|site|fb|onto|e|d|lk|ai|ind|rv|ed)(?:\.get\(|\[)"([a-z_]+)"', source)}
+    used -= {"github", "site", "feedback", "modules", "ontology", "external", "data", "lookups", "ai", "individuals", "review", "editor",
              "readiness", "articles"}
     used |= {"readiness.ai." + k for k in re.findall(r'\braw\.get\("([a-z_]+)"', inspect.getsource(config._ai_readiness))}
     used |= {"articles." + k for k in re.findall(r'\braw\.get\("([a-z_]+)"', inspect.getsource(config._articles))}

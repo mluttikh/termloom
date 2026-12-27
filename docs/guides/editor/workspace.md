@@ -37,6 +37,7 @@ opens the list:
 
 - **Errors to fix** and **Warnings**, and under *Problems, by kind* the same for each rule
 - **No definition yet**: terms, classes and properties
+- **No source yet**: terms with a definition that doesn't say [where it comes from](../stewards/sources.md#on-a-term)
 - **Not linked to other terms**: no broader and no narrower ones
 - **Drafts**, **Open feedback** and **Your changes**
 - **No name in** each other language, when the project has several

@@ -16,10 +16,14 @@ when they do.
   type `@en-13698-1, clause 3.1` any more, but you still can. Paste a web address, a DOI or an ISBN, and termloom finds the source that already has it.
 - **Classes, properties and individuals have sources too**, with the same boxes. Before, their form only listed a source under *Other facts*, and you had to
   change it in the file.
+- **The editor asks where a definition comes from**, after you save a new or changed one without a source: *Add a source* or *Not now*. It asks once for each
+  term, and never stops you from saving. To turn it off for your vocabulary, set `ask_source: false` under `editor:` in `ontology.yaml`.
+- **The Workspace has a card *No source yet***: the terms with a definition that doesn't say where it comes from. *Find and filter* has the filter *Source*.
 
 ### Fixed
 
 - In an article, adding a source right behind a footnote could put it into the text of the next picture or link. It now becomes a footnote of its own.
+- A saved view can filter on *Ready for AI*. `termloom validate` refused it.
 
 ## 0.21.1 (2026-12-27)
 

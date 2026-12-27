@@ -126,3 +126,11 @@ export function retitled({ text, source, title }) {
 /** For Python's tests: each source written as a new file, and each file read. */
 export const written = (sources) => sources.map(({ data, text }) => writeSource("", data, text));
 export const readAll = (texts) => texts.map((t) => { const r = readSource("sources/x.md", t); return { ...r, shown: shownSource(r) }; });
+
+/** Whether to ask where the definition of a term comes from, now that `form` is saved: it is new or changed (was: the form before, or null
+ * for a new term), it says nothing of a source, and the term is in use. */
+export function asksForSource(form, was, lang) {
+  const definition = (x) => (x?.definitions[lang] || "").trim();
+  return !!definition(form) && definition(form) !== definition(was) && !["deprecated", "withdrawn"].includes(form.status)
+    && ![...form.sources, ...form.quotedFrom].some((x) => x.value.trim());
+}

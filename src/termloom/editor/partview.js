@@ -6,12 +6,13 @@ import { chips } from "./chips.js";
 import { TITLES } from "./fields.js";
 import { markDirty, oldNameBox, savedForm } from "./formview.js";
 import { Vocabulary } from "./model.js";
-import { pageHash } from "./nav.js";
+import { inForm, pageHash } from "./nav.js";
 import { renderPage } from "./pageview.js";
 import { refreshChanges, savedAt, savedNote, saveFirst, saveStatus } from "./saving.js";
+import { asksForSource } from "./sourceedit.js";
 import { SOURCES_HINT, sourceList } from "./sourcelist.js";
 import { B, editor, isDirty, S, setState, V } from "./state.js";
-import { clone, failed, h, notice, toast } from "./ui.js";
+import { $, clone, failed, h, notice, toast } from "./ui.js";
 import { exampleList, usageRules } from "./widgets.js";
 
 /** The fields of each part, by its name (PAGE_PARTS in pageview.js). */
@@ -83,7 +84,7 @@ async function saveInline(problemsEl, back) {
   editor.saving = true;
   editor.saveBtn.disabled = true;
   saveStatus("Saving…");
-  const y = scrollY;
+  const y = scrollY, was = editor.original;
   try {
     await B.commit(changes, `Change ${what || "details"} of "${name}"`, []);
     for (const c of changes) V.setFile(c.path, c.text);
@@ -95,6 +96,7 @@ async function saveInline(problemsEl, back) {
     reportChecks(changes.map((c) => c.path));
     back();
     scrollTo(0, y);
+    askForSource(form.iri, form, was, `Saved "${name}".`);
   } catch (e) {
     editor.saving = false;
     editor.saveBtn.disabled = false;
@@ -102,4 +104,36 @@ async function saveInline(problemsEl, back) {
     if (e instanceof ConflictError) { notice(e.message, true); editor.dirty = false; return back(); }
     failed("Could not save", e);
   }
+}
+
+// -- where a definition comes from, asked after saving ----------------------------------------
+
+const askedKey = () => `termloom.editor.askedSource.${S.baseIri}`;
+const asked = new Set(); // where the browser keeps nothing
+const askedBefore = () => { try { return JSON.parse(localStorage.getItem(askedKey())) || []; } catch { return []; } };
+
+/** After a term is saved: asks where its definition comes from, when it doesn't say so; once for each term, and only if the project
+ * wants it (editor.ask_source). The question waits for an answer, and goes when somebody opens something else. said: what the message
+ * of the saving was, which it goes on from. */
+export function askForSource(v, form, was, said) {
+  if (!S.askSource || !asksForSource(form, was, S.defaultLanguage)) return;
+  const before = askedBefore();
+  if (asked.has(v) || before.includes(v)) return;
+  asked.add(v);
+  try { localStorage.setItem(askedKey(), JSON.stringify([...before, v].slice(-2000))); } catch { /* private mode */ }
+  const here = () => location.hash.slice(1).split("&")[0] === pageHash(v);
+  const box = () => {
+    const input = $(".ed-form [data-field=sources] input");
+    if (!input) return;
+    const folded = input.closest("details");
+    if (folded) folded.open = true;
+    input.scrollIntoView({ block: "center" });
+    input.focus();
+  };
+  const hide = toast(`${said} Do you know where this definition comes from?`, { no: "Not now", action: { label: "Add a source", run: () => {
+    const line = here() && $(".ed-no-source button"); // its page, or else its form
+    if (line) line.click(); else if (editor && !editor.inline && editor.form.iri === v) box(); else inForm(v, box)();
+  } } });
+  const left = () => { if (here()) return; hide(); removeEventListener("hashchange", left); };
+  addEventListener("hashchange", left);
 }
