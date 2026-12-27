@@ -12,6 +12,12 @@ when they do.
   sources you already have.
 - **Sources have a tab of their own** in the editor's sidebar, beside *Terms*, *Ontology* and *Articles*: first the ones that the module uses, then the
   others, with *+ New source* and a filter.
+- **Name a source in the same way on a term and in an article.** Choose it or make a new one, and then say where in it, in a box of its own. You don't need to
+  type `@en-13698-1, clause 3.1` any more, but you still can. Paste a web address, a DOI or an ISBN, and termloom finds the source that already has it.
+
+### Fixed
+
+- In an article, adding a source right behind a footnote could put it into the text of the next picture or link. It now becomes a footnote of its own.
 
 ## 0.21.1 (2026-12-27)
 

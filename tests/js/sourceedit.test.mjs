@@ -61,6 +61,13 @@ test("finding a source by what somebody types", () => {
   assert.deepEqual([find("pallet"), find("@ep"), find("pool epal"), find("en 1"), find("truck")], [["en-1", "epal"], ["epal"], ["epal"], ["en-1"], []]);
 });
 
+test("a source is found by its address, DOI or ISBN, however it is written", () => {
+  const files = [{ key: "epal", data: { type: "webpage", title: "The pallet pool", url: "https://www.epal-pallets.org/" } }, { key: "doi", data: { type: "paper", title: "Stacking", doi: "10.1000/182" } },
+    { key: "book", data: { type: "book", title: "Pallets", isbn: "978-0-306-40615-7" } }, { key: "secret", data: { type: "other", title: "A restricted source", access: "restricted" } }];
+  const find = (t) => findSources(files, t).map((r) => r.key);
+  assert.deepEqual([find("http://epal-pallets.org"), find("https://doi.org/10.1000/182"), find("10.1000/182"), find("9780306406157"), find("https://example.org/")], [["epal"], ["doi"], ["doi"], ["book"], []]);
+});
+
 test("the form has every kind, with fields that exist; and what a source's file is called", () => {
   assert.deepEqual(Object.keys(FITS), Object.keys(KINDS));
   for (const [k, fields] of Object.entries(FITS)) for (const f of fields) assert.ok(SOURCE_FIELDS.includes(f), `${k}: ${f}`);

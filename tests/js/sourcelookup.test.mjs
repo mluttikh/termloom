@@ -79,6 +79,7 @@ test("a source in an article: typed after [@, or from the toolbar", () => {
   assert.equal(insertSource("", 0, "sop").text, "[@sop]");
   assert.deepEqual(insertSource("The [@a, p. 1] b", 13, "sop", "step 3"), { text: "The [@a, p. 1; @sop, step 3] b", start: 28, end: 28 });
   assert.equal(insertSource("[@a] b", 6, "sop").text, "[@a] b [@sop]");
+  assert.equal(insertSource("[@a]\n\n![A pallet](a.svg)", 4, "sop").text, "[@a] [@sop]\n\n![A pallet](a.svg)"); // right behind a footnote, with a picture after it
   for (const place of ["a]b", "[x", "1; @b", "a\nb"]) assert.equal(insertSource("x", 1, "sop", place), null, place);
 });
 

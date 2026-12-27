@@ -156,6 +156,15 @@ def test_the_form_shows_what_the_term_has():
     assert '"‹ Back"' in look and '"Open"' in look and "of ${list.length}" in look and 'e.key === "Escape"' in look
 
 
+def test_naming_a_source_is_the_same_on_a_term_and_in_an_article():
+    """sourceEntry: find one or make a new one, then a box for the place in it."""
+    assert "sourceEntry(src, {" in body("sourceList")
+    assert "sourceEntry(src, { open: true" in (EDITOR / "articleview.js").read_text()
+    assert "(key) => addSource(`@${key}`, end)" in (EDITOR / "articleview.js").read_text()  # the footnote goes where the cursor was
+    entry = body("sourceEntry")
+    assert "Place in it" in entry and '"+ New source"' in entry and 'name: "place"' in entry
+
+
 def test_the_sources_have_a_tab_in_the_sidebar():
     """Beside Terms, Ontology and Articles, with its own + New; the list loads with the screen of the sources."""
     page = (EDITOR / "index.html").read_text()
