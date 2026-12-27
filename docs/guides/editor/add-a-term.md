@@ -5,7 +5,8 @@ Use this for a word that your vocabulary doesn't have yet. First look whether it
 
 1. Click **+ New term** (or press `N`). Or open the broader term and click **+ Narrower term**; the broader
    term is then filled in.
-2. Fill in the name, the definition and the broader term. Press Enter after each other name.
+2. Fill in the name, the definition and the broader term. Do you know where the definition comes from? Choose or type
+   the [source](../stewards/sources.md). Press Enter after each other name.
 3. Read *In short*. It says what you wrote as a sentence: *Block pallet is a kind of Pallet.* Is that true?
 4. Click **Add term**. It is saved as a draft. With **Add, then add details** the full form opens as well.
 

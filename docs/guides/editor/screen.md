@@ -30,7 +30,7 @@ section with a problem opens by itself.
 
 Not everything is there:
 
-- **Empty fields** are out of the way. **+ Add field**, below the form, lists them.
+- **Empty fields** are out of the way, but for *Sources*. **+ Add field**, below the form, lists them.
 - **The *Ontology* tab** is there when the module's [aim](../../concepts/pipeline.md#the-aim-of-a-module) is an
   ontology, or when it has classes. Every field of a term is there in every module.
 - **Essentials or Full.** *Full* has every field and action. *Essentials* has what most people need to

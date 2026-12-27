@@ -492,6 +492,7 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-other-facts { margin-top: 14px; }
 .ed-other-facts h3 { font-size: var(--text-base); margin: 0; }
 .ed-source-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; margin-bottom: 6px; }
+.ed-source-row:has(> [hidden]) { column-gap: 0; }
 .ed-source-box { position: relative; min-width: 0; }
 .ed-source-box .ed-suggest { top: 38px; }
 .ed-source-said { margin: 2px 0 4px; overflow-wrap: anywhere; }

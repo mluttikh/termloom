@@ -156,11 +156,25 @@ def test_the_form_shows_what_the_term_has():
     assert '"‹ Back"' in look and '"Open"' in look and "of ${list.length}" in look and 'e.key === "Escape"' in look
 
 
+def test_a_term_without_a_source_asks_for_one():
+    """The form and Add a term always show the box for a source, and a term's page in the editor says when it has none. An
+    empty box is no change, and typing in the panel leaves the form behind it alone."""
+    fields = (EDITOR / "termview.js").read_text().split("const ADD_FIELDS")[1].split("];")[0]
+    assert '"quotedFrom"' in fields and '"sources"' not in fields
+    assert "sources:" not in body("addFieldMenu")
+    assert 'sourceList(form, false, "sources", { onchange: update })' in body("quickAdd")
+    page = body("renderPage")
+    assert "!d.sources.length && !d.quotedFrom?.length && !d.deprecated) askSource(article, v)" in page
+    assert '"Add a source"' in body("askSource")
+    rows = body("sourceList")
+    assert "!ro && key === \"sources\" && !form[key].length" in rows and "if (!form[key].includes(src)) form[key].push(src)" in rows
+
+
 def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
     """Read mode has a pencil (with a name) on the card, How to use and Examples; it opens just
     that part with Save and Cancel beside it, checks before saving, and leaving unsaved asks first (editor.save)."""
     assert "sectionPencils(article, v)" in body("renderPage")
-    assert '"aria-label": `Edit ${part.name}`' in body("sectionPencils")
+    assert '"aria-label": `Edit ${name}`' in body("sectionPencils")
     for where in ('".card-top"', '"section.usage"', '"section.examples"'):
         assert where in APP, where
     part = body("editPart")

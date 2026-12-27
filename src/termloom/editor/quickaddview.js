@@ -11,11 +11,12 @@ import { addWords } from "./formhelp.js";
 import { busy } from "./parts.js";
 import { refreshChanges, savedAt } from "./saving.js";
 import { B, canWrite, moduleTitle, O, S, setState, V } from "./state.js";
+import { SOURCES_HINT, sourceList } from "./sourcelist.js";
 import { h, plainError, toast } from "./ui.js";
 import { picker } from "./widgets.js";
 
-/** "Add a term": a short panel beside the page with the four fields most new terms need (name, definition,
- * broader, other names), the "In short" read-back and the near-duplicate guard. Add term saves it as it
+/** "Add a term": a short panel beside the page with the fields most new terms need (name, definition,
+ * source, broader, other names), the "In short" read-back and the near-duplicate guard. Add term saves it as it
  * is; Add, then add details saves it and opens it. From a Broader or Related picker (onAdded) the new
  * term is linked there, without leaving the form.
  * @param {{module?: string, name?: string, broader?: string[], onAdded?: ((iri: string) => void) | null}} [options] */
@@ -91,6 +92,8 @@ export function quickAdd({ module: moduleId, name = "", broader = [], onAdded = 
     h("h2", { id: "ed-panel-title" }, `Add a term to ${moduleTitle(moduleId)}`),
     field(TITLES.name, "The preferred name, as people in the domain say it.", nameIn),
     field(TITLES.definition, "One or two sentences: what kind of thing it is, and what makes it different.", defIn),
+    h("div", { class: "ed-field", dataset: { field: "sources" } }, h("span", {}, TITLES.source), h("span", { class: "ed-hint" }, SOURCES_HINT),
+      sourceList(form, false, "sources", { onchange: update })), // no label: a click on its text would press a button
     h("div", { class: "ed-field", dataset: { field: "broader" } }, h("span", {}, "Broader term"),
       h("span", { class: "ed-hint" }, "The more general term it is a kind or part of. Leave empty for a top term."), broaderBox),
     field(TITLES.otherName, "Synonyms or abbreviations. Press Enter after each.", otherIn),

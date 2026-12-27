@@ -1,6 +1,6 @@
 // The form of a term: its fields, what is hidden while empty, and saving.
 
-import { sourceList } from "./sourcelist.js";
+import { SOURCES_HINT, sourceList } from "./sourcelist.js";
 import { aiBox, lookupBox } from "./aidraftview.js";
 import { blobSha, ConflictError } from "./backends.js";
 import { termActions } from "./bulkview.js";
@@ -185,7 +185,7 @@ export function renderForm() {
       ro ? null : lookupBox(form),
       ro && !form.quotedFrom.length ? null : field([TITLES.quotedFrom], "Only when the definition has the words of a source. Choose the source, then type the place in it: @en-13698-1, clause 3.1.",
         sourceList(form, ro, "quotedFrom"), "quotedFrom"),
-      ro && !form.sources.length ? null : field([TITLES.source, need("sources")], "What the definition is based on: a standard, a contract, a web page. Type a part of its title to find it, or paste an address.",
+      ro && !form.sources.length ? null : field([TITLES.source, need("sources")], SOURCES_HINT,
         sourceList(form, ro), "sources"),
       field([TITLES.otherName, need("synonyms")], "Synonyms, abbreviations or spellings people also use. Press Enter after each.", chips(form, lang, ro), "synonyms"),
       ro ? null : aiBox(form, "synonyms"),
@@ -291,7 +291,6 @@ function essentialsForm(formEl, form, detailsBox) {
 const ADD_FIELDS = [
   { name: "Search-only names", section: "Name and definition", field: "searchNames", rule: "searchNames" },
   { name: "Quoted from", section: "Name and definition", field: "quotedFrom" },
-  { name: "Sources", section: "Name and definition", field: "sources", rule: "sources" },
   { name: "Scope", section: "How to use", field: "scope", whole: true }, { name: "Usage rules", section: "How to use", field: "usage", whole: true },
   { name: "Examples", section: "How to use", field: "examples", whole: true },
   { name: "History note", section: "Notes", field: "history", whole: true }, { name: "Note", section: "Notes", field: "notes", whole: true },
@@ -304,7 +303,8 @@ const ADD_FIELDS = [
 ];
 
 /** The form shows only what the term has: a field or section that is empty, and isn't
- * required, is hidden, and + Add field (with a search) brings back the one you need. */
+ * required, is hidden, and + Add field (with a search) brings back the one you need. Sources always show: a
+ * definition without one is what asks for one. */
 function addFieldMenu(formEl, form, lang, before) {
   const filled = (key) => Object.values(form[key] || {}).some((x) => (Array.isArray(x) ? x.some((y) => String(y).trim()) : String(x || "").trim()));
   const required = (...keys) => keys.some((k) => V.rules[k] && V.rules[k].min);
@@ -317,7 +317,7 @@ function addFieldMenu(formEl, form, lang, before) {
     "Links to other vocabularies": !form.links.length,
   };
   const emptyField = {
-    searchNames: !(form.searchNames[lang] || []).length, quotedFrom: !form.quotedFrom.length, sources: !form.sources.length,
+    searchNames: !(form.searchNames[lang] || []).length, quotedFrom: !form.quotedFrom.length,
     related: !form.related.length, experts: !(form.experts || []).length,
   };
   const sectionOf = (title) => [...formEl.querySelectorAll(":scope > .ed-section")].find((x) => x.querySelector(":scope > h2, :scope > summary > h2")?.textContent === title);
