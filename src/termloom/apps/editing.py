@@ -328,21 +328,34 @@ class LocalEditor:
 
     def stale(self) -> dict:
         """From the project's Git history: {stale: {article id: why it may be out of date}, staleChanges: {article id: the
-        texts before and after} (articles.out_of_date),
+        texts before and after} (articles.out_of_date), edited: {article id: when its text changed since it was checked},
         former: names terms had that links still use (articles.former_names)}."""
         from ..files.history import project_history
         from ..files.project import load_project
-        from ..model.articles import check, out_of_date
+        from ..model.articles import check, out_of_date, text_changed
 
         project = load_project(self.cfg)
         folders = [m.path for m in self.cfg.modules] + [self.cfg.articles_path]
         history = project_history(self.cfg.root, folders)
         found = check(project, history)
         if not found["articles"]:
-            return {"stale": {}, "staleChanges": {}, "former": {}}
+            return {"stale": {}, "staleChanges": {}, "edited": {}, "former": {}}
         stale = out_of_date(project, found["articles"], history)
         return {"stale": {k: v["why"] for k, v in stale.items()}, "staleChanges": {k: v["changes"] for k, v in stale.items() if v["changes"]},
-                "former": found["former"]}
+                "edited": text_changed(self.cfg, found["articles"], history), "former": found["former"]}
+
+    def me(self) -> dict:
+        """Who works on this computer, for "I checked this": the account on GitHub, or else the name that Git puts in commits."""
+        from ..adapters.github_api import GitHubError, login
+
+        try:
+            api = login(self.cfg) if self.cfg.github.enabled else None
+            if api is not None and (name := api.request("GET", "/user").get("login")):
+                return {"name": f"@{name}"}
+        except (GitHubError, OSError):
+            pass
+        r = subprocess.run(["git", "config", "user.name"], cwd=self.cfg.root, capture_output=True, text=True, encoding="utf-8")
+        return {"name": r.stdout.strip()}
 
     def record_ai(self, plan: list, used: list) -> None:
         """Records of the AI drafts that were saved as they were drafted (a person's edit makes them theirs)."""
@@ -639,6 +652,8 @@ def make_handler(editor: LocalEditor, port: int):
                     self.send_json(editor.feedback())
                 elif p == "/edit/api/waiting":
                     self.send_json(editor.waiting())
+                elif p == "/edit/api/me":
+                    self.send_json(editor.me())
                 elif p == "/edit/api/stale":
                     self.send_json(editor.stale())
                 elif p == "/edit/api/beside":

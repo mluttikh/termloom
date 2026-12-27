@@ -193,7 +193,7 @@ async function undo(path) {
       else V.setFile(c.path, c.text);
     }
     await refreshChanges();
-    if (article) loadStale(); // "Still correct" undone: the mark may be back
+    if (article) loadStale(); // "I checked this" undone: the mark may be back
     toast(`Undid the changes to ${names}.`);
     showChanges();
     if (!isDirty()) route();

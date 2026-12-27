@@ -368,6 +368,27 @@ def test_local_editor_says_what_waits(config, monkeypatch):
     assert LocalEditor(config).waiting() == {"available": False, "items": []}
 
 
+def test_local_editor_knows_who_checks_an_article(local_server, config, monkeypatch):
+    """The name for "I checked this": the account on GitHub, or else the name that Git puts in commits."""
+    import subprocess
+    from types import SimpleNamespace
+
+    from termloom.adapters.github_api import GitHubError
+
+    for args in (["init", "-q"], ["config", "user.name", "Ann Example"]):
+        subprocess.run(["git", *args], cwd=config.root, check=True)
+    url = f"{local_server}/edit/api/me"
+    monkeypatch.setattr("termloom.adapters.github_api.login", lambda cfg: SimpleNamespace(request=lambda *a: {"login": "ann"}))
+    assert call(url)[1] == {"name": "@ann"}
+
+    def refused(*args):
+        raise GitHubError(403, "Resource not accessible by integration")
+
+    for login in (lambda cfg: None, lambda cfg: SimpleNamespace(request=refused)):
+        monkeypatch.setattr("termloom.adapters.github_api.login", login)
+        assert call(url)[1] == {"name": "Ann Example"}
+
+
 def test_local_editor_decides_on_suggestions(local_server, config, monkeypatch):
     """Accept, change first and decline from the editor on this computer, as backends.js does on GitHub."""
     import sys

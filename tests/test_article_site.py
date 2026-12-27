@@ -229,6 +229,52 @@ def test_out_of_date_after_a_change_of_meaning_and_not_after_checking(config):
     assert found["changes"] == [{"name": "Truck", "field": "definition", "was": ["A vehicle for heavy goods."], "now": ["A big vehicle."]}]
 
 
+def test_who_checked_an_article_and_whether_its_text_changed_since(config, tmp_path):
+    from termloom.files.history import project_history
+    from termloom.model.articles import check, text_changed
+
+    root, path = config.root, config.root / "articles/fleet/trucks.md"
+    git(root, "init", "-q", "-b", "main")
+    write(root, "articles/fleet/trucks.md", ARTICLE)
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "Start", date="2026-12-01T12:00:00+00:00")
+
+    def edited():
+        project = load_project(load_config(root))
+        return text_changed(project.config, check(project)["articles"], project_history(root, ["vocab/fleet", "articles"]))
+
+    def page(name, article="trucks"):
+        out, _ = build(root, tmp_path / name)
+        return (out / f"a/fleet/{article}.html").read_text(encoding="utf-8")
+
+    path.write_text(path.read_text().replace("goods", "cargo"))
+    assert edited() == {}  # nobody checked it
+    assert "Not checked yet." in page("never")
+
+    path.write_text(path.read_text().replace("summary:", 'checked: 2026-12-05\nchecked_by: "@sanne"\nsummary:'))
+    assert edited() == {}  # the check is of the text as it is saved with it
+    project = load_project(load_config(root))
+    said = lambda who: pr_section(project, [], ["articles/fleet/trucks.md"], "HEAD", who)  # noqa: E731
+    assert "checked by `@sanne`" in said("Sanne") and "Look at this" not in said("Sanne") and "Look at this" not in said("")
+    assert "`@sanne` checked it, but `tom` made this pull request" in said("tom")
+    git(root, "commit", "-qam", "Checked", date="2026-12-05T12:00:00+00:00")
+    assert "checked by" not in said("tom")  # it said so already
+    html = page("checked")
+    assert "Checked by <strong>@sanne</strong> on 5 December 2026." in html and "Since then" not in html
+
+    path.write_text(path.read_text().replace("cargo", "freight"))
+    assert edited() == {"fleet/trucks": "changed, and that isn't committed yet"}
+    git(root, "commit", "-qam", "A word", date="2026-12-20T12:00:00+00:00")
+    path.write_text(path.read_text().replace("summary:", "credit: Own work\nsummary:"))  # no text
+    git(root, "commit", "-qam", "Credit", date="2026-12-21T12:00:00+00:00")
+    git(root, "mv", "articles/fleet/trucks.md", "articles/fleet/lorries.md")
+    git(root, "commit", "-qm", "Move", date="2026-12-22T12:00:00+00:00")
+    assert edited() == {"fleet/lorries": "changed on 20 Dec 2026"}
+    assert "Since then the text changed on 20 Dec 2026." in page("edited", "lorries")
+    data = json.loads((tmp_path / "edited/site/a/fleet/lorries.json").read_text(encoding="utf-8"))  # and for AI assistants
+    assert (data["checked"], data["checked_by"], data["text_since_check"]) == ("2026-12-05", "@sanne", "changed on 20 Dec 2026")
+
+
 def test_a_change_on_a_branch_that_is_merged_later_counts(config):
     from termloom.files.history import project_history
     from termloom.model.articles import check

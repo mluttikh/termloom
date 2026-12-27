@@ -49,6 +49,7 @@ A [[euro-pallet]] measures 1200 × 800 mm …
 | `lang` | Its language, when it isn't the project's first. |
 | `translates` | The article it is a translation of, by its path: `shipping/euro-pallet`. See [In more languages](#in-more-languages). |
 | `checked` | The date someone last checked it against the terms, such as `2026-12-14`. Checked twice on one day? Add the time: `2026-12-14T15:30`. |
+| `checked_by` | Who checked it: a GitHub name such as `"@ann"`, or a person's name. The button *I checked this* fills in both. See [Who checked it](#who-checked-it). |
 | `aliases` | Other titles to link it by. |
 | `unlinked` | Words in the text that shouldn't become links by themselves. See [Links](#links). |
 | `credit` | Who wrote it, or where it comes from. |
@@ -228,6 +229,30 @@ definition and usage rule hold, and when an article may be out of date. An artic
 instructions to an assistant isn't served at all. [Live parts](#live-parts) are filled in for it, as in the Markdown beside the article's page. The article doesn't count towards a module's
 [readiness for AI](ready-for-ai.md): that rests on definitions and usage rules.
 
+## Who checked it
+
+An article's page says who checked it and when, below who changed it last:
+
+| The line | What it means |
+| --- | --- |
+| *Checked by @ann on 12 December 2026.* | Ann read it, and it held on that day |
+| *Checked by @ann on 12 December 2026. Since then the text changed on 20 Dec 2026.* | Ann hasn't read the text as it is now |
+| *Not checked yet.* | Nobody said so yet. That is no problem by itself |
+
+When a term that it explains changed since the check, [*May be out of date*](#may-be-out-of-date) stands below the line.
+
+Read an article, and it holds? Click **I checked this** at the top of the article in the editor. That saves your GitHub name and today's
+date in the article, without changing the text. On the website's editor it goes into your changes, and you submit it like any other. On
+your own computer without a sign-in for GitHub, your name comes from Git.
+
+- You can check an article that you wrote yourself: the page also says who changed it last, so readers see that it is the same person.
+- There is no date on which a check ends. A check holds until something changes.
+- When a pull request names somebody else as the one who checked an article, its comment says so.
+- AI assistants see the line when they read an article. They have no way to set it, because it means that a person read the article.
+
+The card *Articles to check again* in the [Workspace](../editor/workspace.md) counts the articles with a change since their check, and
+opens the list. The articles that were never checked are at the bottom of that list.
+
 ## May be out of date
 
 An article explains terms as they were when it was written, or last checked. When the name, definition, usage rule,
@@ -241,10 +266,10 @@ An article that only *links* to the term isn't marked: that would mark too many.
 those too, in a list of its own, and those that link to the term under which a new one was put. An article that says
 "there are nine groups" is wrong once there is a tenth, and this is where somebody can see it.
 
-When you have checked an article and it still holds, click **Still correct** on it in the editor, or
-set `checked` to today's date in its front matter: the mark goes until the next change. Only that takes
+When you have checked an article and it still holds, click **I checked this** on it in the editor:
+the mark goes until the next change. Only that takes
 the mark away. A change in the article's text doesn't, because a corrected word or a renamed term
-doesn't say that somebody read the rest. So after rewriting an article, click **Still correct** too. The Articles
+doesn't say that somebody read the rest. So after rewriting an article, click **I checked this** too. The Articles
 tab marks these articles with *check*, and its list can show only them.
 
 `termloom rename` changes the identifier of a term, class or property in the articles' `about` and `[[links]]` too. A link such as

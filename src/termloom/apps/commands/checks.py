@@ -363,7 +363,7 @@ def cmd_diff(args) -> int:
     if not args.head:  # the articles as they are in the working tree, as head is
         from ...model.articles import pr_section
 
-        if articles := pr_section(head, changes, paths, args.base):
+        if articles := pr_section(head, changes, paths, args.base, event_author()):
             print(articles)
     print(render_route(base.config, route_of(cfg, base, head, changes, args.base, args.head), event_author()))
     return 0

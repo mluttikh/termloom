@@ -573,6 +573,46 @@ def _original_text(config: Config, original: dict) -> str:
 
 # -- in a pull request's comment (termloom diff) ---------------------------------------------------------------------
 
+def text_changed(config: Config, articles: list[dict], history: dict) -> dict[str, str]:
+    """The checked articles whose text changed since somebody checked them: {id: "changed on 20 Dec 2026"}. Whoever checked
+    it hasn't read the new text. Front matter isn't text."""
+    from ..files.history import _git, read_versions, renames
+
+    checked = [a for a in articles if a.get("checked")]
+    confirmed = _confirmed(config, checked, history) if checked else {}
+    if not confirmed:
+        return {}
+    prefix = (_git(config.root, "rev-parse", "--show-prefix") or "").strip()
+    places: dict[str, list[str]] = {a["path"]: [a["path"]] for a in checked}
+    for old, new in renames(config.root, config.articles_path).items():
+        if new in places:
+            places[new].append(old)
+    versions = read_versions(config.root, [(confirmed[path], prefix + p) for path in confirmed for p in places[path]])
+
+    def then(path: str, sha: str) -> str | None:
+        text = next((versions[k] for p in places[path] if (k := (sha, prefix + p)) in versions), None)
+        return None if text is None else _body(text)
+
+    out = {}
+    for a in checked:
+        path = a["path"]
+        if path not in confirmed:
+            continue
+        now, was = _body((config.root / path).read_text(encoding="utf-8")), then(path, confirmed[path])
+        if was is None or was == now:
+            continue
+        commits = history.get(path, [])[:VERSIONS_FOR_DATE]
+        versions.update(read_versions(config.root, [(c.sha, prefix + p) for c in commits for p in places[path]]))
+        since = None
+        for c in commits:  # newest first: the first commit since which the text is as it is now
+            if then(path, c.sha) != now:
+                break
+            since = c
+        when = _when(since.date) if since else None
+        out[a["id"]] = f"changed on {_day(when)}" if when else UNCOMMITTED
+    return out
+
+
 def _new_or_moved(config: Config, base: str) -> tuple[set[str], dict[str, str]]:
     """The articles that aren't in the Git revision `base`, and of those the ones that were elsewhere: {new: old}."""
     from ..files.history import _git
@@ -587,15 +627,34 @@ def _new_or_moved(config: Config, base: str) -> tuple[set[str], dict[str, str]]:
     return new, moved
 
 
+def _name(who: str) -> str:
+    """A name between backticks, so that nobody is notified."""
+    return " ".join(who.replace("`", "").split())[:80]
+
+
 LOOK_LINES = 10  # how many changes the articles that only link to them are named for
 
 
-def pr_section(project, changes: list, paths: list[str], base: str = "") -> str:
+def _checked_by(config: Config, path: str, base: str) -> str:
+    """Who an article newly says checked it, compared with the Git revision `base`: "" when that is as it was."""
+    from ..files.history import _git
+
+    def said(text: str | None) -> tuple:
+        data = front_matter_yaml(text or "").get("data") or {}
+        return data.get("checked"), data.get("checked_by")
+
+    file = config.root / path
+    now = said(file.read_text(encoding="utf-8") if file.is_file() else "")
+    return str(now[1]).strip() if now[1] and now != said(_git(config.root, "show", f"{base}:./{path}")) else ""
+
+
+def pr_section(project, changes: list, paths: list[str], base: str = "", author: str = "") -> str:
     """The section 'Articles' of a pull request's comment (markdown), or "": the articles it adds, changes or
     deletes, and the articles about what it changes the meaning of (name, definition, usage rule, scope note,
     broader one, status), to check before it is merged: the earliest moment they can go out of date. Then those that only
     link to it, or to what a new term was put under: they aren't marked later, so this is where somebody sees it.
-    `base`: the revision it is compared with, which says which articles are new."""
+    `base`: the revision it is compared with, which says which articles are new. `author`: who made the pull request, to say
+    when an article got the name of somebody else as the one who checked it."""
     from rdflib import URIRef
     from rdflib.namespace import DCTERMS
 
@@ -615,7 +674,11 @@ def pr_section(project, changes: list, paths: list[str], base: str = "") -> str:
         a = by_path.get(path)
         done = "Deletes" if not a else "Moves" if path in moved else "Adds" if path in new else "Changes"
         was = f", which was `{moved[path]}`" if a and path in moved else ""
-        lines.append(f"- {done} the article {'*' + a['title'] + '* ' if a else ''}(`{path}`{was})")
+        by = _checked_by(cfg, path, base) if a and base else ""
+        lines.append(f"- {done} the article {'*' + a['title'] + '* ' if a else ''}(`{path}`{was})" + (f", checked by `{_name(by)}`" if by else ""))
+        if by and author and by.lstrip("@").lower() != author.lstrip("@").lower():
+            lines.append(f"    - **Look at this:** the article says that `{_name(by)}` checked it, but `{_name(author)}` made this pull request. "
+                         "Only somebody who read the article should be named.")
     meaning = {"name", "definition", "usageRule", "scopeNote", "broader", "superclass", "rule", "status", "deprecated",
                "domain", "range", "superproperty"}
     touched = set(paths)
@@ -654,7 +717,7 @@ def pr_section(project, changes: list, paths: list[str], base: str = "") -> str:
             n = len(about)
             check_lines.append(f"- {n} article{'s' if n > 1 else ''} explain{'' if n > 1 else 's'} "
                                f"**{project.label(ch.subject)}**: {names}. Check whether {'they' if n > 1 else 'it'} still hold"
-                               f"{'' if n > 1 else 's'}, and set `checked` to today's date in {'each' if n > 1 else 'it'}.")
+                               f"{'' if n > 1 else 's'}, and click *I checked this* in the editor.")
     if not lines and not check_lines and not look_lines:
         return ""
     out = ["### Articles", ""]

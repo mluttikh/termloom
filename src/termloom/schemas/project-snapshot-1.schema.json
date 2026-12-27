@@ -135,6 +135,7 @@
         "index": {"type": "array", "items": {"type": "object"}, "description": "On the website instead of the texts: what each article is called, is about and links to (editor/articles.js)."},
         "stale": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Which articles may be out of date, and why, by id."},
         "staleChanges": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "object"}}, "description": "What changed in the terms those articles explain, by id: [{name, field, was, now}] (model/articles.py out_of_date)."},
+        "edited": {"type": "object", "additionalProperties": {"type": "string"}, "description": "When the text of a checked article changed since somebody checked it, by id: \"changed on 20 Dec 2026\" (model/articles.py text_changed)."},
         "former": {"type": "object", "additionalProperties": {"type": "object"}, "description": "Names that terms had before, from Git."}
       }
     }

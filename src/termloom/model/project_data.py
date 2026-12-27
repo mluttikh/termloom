@@ -200,6 +200,7 @@ def _articles(config: Config, published: bool, site) -> dict:
             "stale": {a["id"]: site.info.get(a["id"], {}).get("stale", "") for a in index if site.info.get(a["id"], {}).get("stale")}
             if site else {},
             "staleChanges": {a["id"]: found for a in index if (found := site.info.get(a["id"], {}).get("changes"))} if site else {},
+            "edited": {a["id"]: found for a in index if (found := site.info.get(a["id"], {}).get("edited"))} if site else {},
             "former": site.former if site else {}}
 
 

@@ -253,6 +253,9 @@ function articleLinks(root) {
 
 const updated = (id) => (A.info[id] && A.info[id].updated) || "";
 const staleOf = (id) => (A.info[id] && A.info[id].stale) || "";
+/** Whether somebody who knows the subject read it: for agents, as the line on the article's page says it. */
+const checkOf = (a) => (a.checked ? { checked: a.checked, ...(a.checkedBy ? { checked_by: a.checkedBy } : {}),
+  ...(A.info[a.id]?.edited ? { text_since_check: A.info[a.id].edited } : {}) } : { checked: "not yet" });
 
 /** The article's other languages, as links: [{title, href, lang, language}]. */
 const translationsOf = (id, links) => versionsOf(A.index, id).filter((x) => x.id !== id && A.url[x.id])
@@ -311,7 +314,7 @@ export function articlePages({ ids }) {
     const backlinks = A.index.articles.filter((b) => b.articleLinks.includes(id) && (b.translationOf || b.id) !== (a.translationOf || a.id)).map((b) => ({ title: b.title, href: links.articleHref(b.id) }));
     const absolute = site ? site + A.url[id].replace(/\.html$/, "") : "";
     const json = { title: a.title, url: A.url[id], lang: a.lang, ...(a.translationOf ? { translationOf: a.translationOf } : {}), summary: a.summary, about: a.about, main: a.main, links: a.links,
-      mentions: a.mentions, articles: a.articleLinks, updated: updated(id), stale: staleOf(id), markdown: A.url[id].replace(/\.html$/, ".md") };
+      mentions: a.mentions, articles: a.articleLinks, updated: updated(id), stale: staleOf(id), ...checkOf(a), markdown: A.url[id].replace(/\.html$/, ".md") };
     const t = articleText(V, O, A.index, id, A.texts[a.path]);
     return { id, html: r.html, toc: r.toc, math: r.math, mermaid: r.mermaid, about, backlinks, translations: translationsOf(id, links), json: JSON.stringify(json, null, 1) + "\n",
       text: t.text, markdown: fillLive(V, O, A.index, A.texts[a.path], a.lang), sections: r.sections, parts: r.parts, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
@@ -361,6 +364,7 @@ function articleBrief(a) {
     lang: a.lang, module: moduleOfArticle(V, O, a) };
   if (a.translationOf) out.translation_of = a.translationOf;
   if (staleOf(a.id)) out.stale = staleOf(a.id);
+  Object.assign(out, checkOf(a));
   const note = articleNotice(a);
   if (note) out.notice = note;
   return out;
