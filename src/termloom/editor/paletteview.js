@@ -105,6 +105,8 @@ function actions() {
   add("Filter the tree in the sidebar", () => openSidebar($("#ed-search")), "", true, { also: "narrow sidebar browse", rare: true });
   for (const m of S.modules) if (m.id !== module) add(`Go to module ${m.title}`, () => go(`module=${m.id}`), "", true, { rare: true });
   add("Keyboard shortcuts", showShortcuts, "?", true, { also: "keys hotkeys help" });
+  add("Sources: what definitions and articles rest on", () => go("sources"), "", true, { also: "references bibliography standards books citations literature" });
+  add("New source", () => go("newsource="), "", canWrite, { also: "add create reference book standard citation", rare: true });
   add("Settings", () => go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });
   add(compact() ? "Comfortable rows" : "Compact rows: more terms on the screen", () => setDensity(!compact()), "", true, { also: "density dense spacing tight small", rare: true });
   add(essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => setView(!essentials()), "", true, { also: "simple simpler advanced expert basic view mode", rare: true });

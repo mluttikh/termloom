@@ -13,9 +13,21 @@ article. Give a source a **file of its own** when more than one term or article 
 
 A definition doesn't need a source. Many definitions are simply how your organisation uses a word.
 
-## Make one
+## In the editor
 
-Make a file in the folder `sources/`, such as `sources/en-13698-1.md`. The name of the file is what people type, so keep it short, and
+Open **Workspace** and click **Sources**, or press ⌘K (Ctrl+K) and type *sources*. You see every source with what rests on it. Below it are the web addresses and
+titles that terms and articles name without a file: **Give it a file** starts a source with what is known.
+
+- **New source** first asks for the kind, and then shows the fields that fit. The others are one click away, behind *Add*.
+- **Who may see it** shows right away what others will see. [More about that](#who-may-see-it)
+- **On a term**, type a part of the title in *Sources* or *Quoted from* and choose the source. Then type a comma and the place, such as *clause 3.1*. Isn't it
+  there yet? Choose *+ New source*: a small panel asks for the kind and title, and you go on with the term.
+
+A source that a term or article still uses can't be deleted. When a newer one came in its place, keep the old one and fill in *Replaced by*.
+
+## The file
+
+The editor makes a file for you. You can also make it yourself, in the folder `sources/`, such as `sources/en-13698-1.md`. The name of the file is what people type, so keep it short, and
 don't change it later. It has only letters without accents, digits, `-` and `_`.
 
 ```markdown
@@ -44,7 +56,7 @@ cell. Name several with a semicolon: `[@en-13698-1, clause 3.1; @epal]`. Ordinar
 
 ## On a term
 
-Type the same in the box: `@en-13698-1, clause 3.1`. There are three boxes, for three questions:
+Type a part of its title and choose it, or type the same as in an article: `@en-13698-1, clause 3.1`. There are three boxes, for three questions:
 
 | Box | Means | In RDF |
 |---|---|---|

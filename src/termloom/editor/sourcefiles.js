@@ -114,6 +114,8 @@ export function sourceByKey(settings, key) {
   if (!records.has(files)) records.set(files, new Map(files.map((r) => [r.key, r])));
   return records.get(files).get(key) || null;
 }
+/** Whether a project file is a source (source_files.py). */
+export const isSourcePath = (path) => /^sources\/(?!readme\.md$)[A-Za-z0-9][A-Za-z0-9_-]*\.md$/i.test(path);
 export const sourceBase = (settings) => `${settings.baseIri}sources/`;
 
 export function sourceAt(settings, iri) {

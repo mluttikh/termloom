@@ -89,7 +89,7 @@ class LocalEditor:
         module's other own files. Ontology files: _ontology/<Id>.ttl, _ontology.ttl and _individuals/<id>.ttl;
         groups of terms: _groups/<id>.ttl (groups.py). A module's _scheme.ttl, where its code systems are declared (codes.py), may be changed, never deleted.
         And saved views: views/<name>.json; the answers to what a data source asks for: data/<source>.answers.json
-        (answers.py); the answers to a module's guide: guide/<module>.json (guidefile.py); and articles: .md files and pictures in the articles folder, not in a
+        (answers.py); the answers to a module's guide: guide/<module>.json (guidefile.py); sources: sources/<name>.md (source_files.py); and articles: .md files and pictures in the articles folder, not in a
         folder or with a name that starts with _ or . (articles.py)."""
         from ..changes.authoring import SCHEME_FILE
         from ..changes.tidy import ONTOLOGY_DIR, ONTOLOGY_FILE
@@ -105,6 +105,8 @@ class LocalEditor:
         if self.answers_path(rel) and path.parent == (root / "data").resolve():
             return path
         if self.guide_path(rel) and path.parent == (root / "guide").resolve():
+            return path
+        if self.source_path(rel) and path.parent == (root / "sources").resolve():
             return path
         if self.article_path(rel):
             return path
@@ -133,6 +135,13 @@ class LocalEditor:
 
         found = FILE.fullmatch(rel)
         return bool(found) and any(m.id == found[1] for m in self.cfg.modules)
+
+    @staticmethod
+    def source_path(rel: str) -> bool:
+        """Whether `rel` is the file of one of the project's sources."""
+        from ..files.source_files import FILE
+
+        return FILE.fullmatch(rel) is not None
 
     def article_path(self, rel: str) -> bool:
         """Whether `rel` is an article (.md) or a picture of one, below the articles folder and not reserved."""
@@ -226,6 +235,12 @@ class LocalEditor:
                                      "reloaded; please make your change again.")
             if self.is_picture(c["path"]) and text is not None:
                 raise EditError(400, "A picture is sent as base64.")
+            if text is not None and self.source_path(c["path"]):
+                from ..files.source_files import parse_source
+
+                why = parse_source(path.stem, text)["error"]
+                if why:
+                    raise EditError(400, f"This source can't be saved: {why}.")
             if text is not None and path.suffix.lower() == ".md":  # an article: as articles.js writes it
                 if "\r" in text or "\0" in text or (text and not text.endswith("\n")):
                     raise EditError(500, "The editor wrote the article with unusual line endings. Please report this; "
@@ -513,7 +528,7 @@ class LocalEditor:
         from ..files.views import VIEWS_DIR, is_view_path
 
         folders = [m.path for m in self.cfg.modules] + list(self.cfg.shapes) + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else []) \
-            + (["guide"] if (self.cfg.root / "guide").is_dir() else []) \
+            + (["sources"] if (self.cfg.root / "sources").is_dir() else []) + (["guide"] if (self.cfg.root / "guide").is_dir() else []) \
             + (["data"] if self.cfg.data and (self.cfg.root / "data").is_dir() else []) \
             + ([self.cfg.articles_path] if self.cfg.articles_path and (self.cfg.root / self.cfg.articles_path).is_dir() else [])
         # -z: names as they are (without it, Git escapes Überblick.md). A renamed file is one removed and one added.
@@ -532,7 +547,7 @@ class LocalEditor:
             except ValueError:
                 continue
             if not rel.endswith(".ttl") and not is_view_path(rel) and not self.answers_path(rel) and not self.guide_path(rel) \
-                    and not self.article_path(rel):
+                    and not self.source_path(rel) and not self.article_path(rel):
                 continue
             status = "added" if "?" in code or "A" in code else "removed" if "D" in code else "modified"
             out.append({"path": rel, "status": status})

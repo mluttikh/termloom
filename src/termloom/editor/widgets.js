@@ -8,7 +8,6 @@ import { LINK_KINDS, textsOf } from "./model.js";
 import { addTerm, itemHref } from "./nav.js";
 import { KIND_NAMES } from "./ontology.js";
 import { termTexts } from "./page.js";
-import { typedSource } from "./sourcefiles.js";
 import { canWrite, editor, langName, moduleTitle, O, S, V } from "./state.js";
 import { NS } from "./turtle.js";
 import { h, markActive } from "./ui.js";
@@ -26,23 +25,6 @@ export function usageRules(form, lang, ro) {
 }
 
 /** Examples of the term in use, one text each (skos:example), in one language. */
-/** A term's sources: one row each, a text or a web address (saved as a link). An unchanged one stays as the file
- * has it; a changed one is a link when it is a web address. */
-export function sourceList(form, ro, key = "sources") {
-  const what = key === "quotedFrom" ? "source it quotes" : "source";
-  const box = h("div", { class: "ed-sources" });
-  const draw = (focus = -1) => {
-    box.replaceChildren(...[...form[key].map((src, i) => h("div", { class: "ed-source-row" },
-      h("input", { class: "ed-input", value: src.value, disabled: ro, name: "source", "aria-label": `${what[0].toUpperCase()}${what.slice(1)} ${i + 1}`, placeholder: "@en-13698-1, clause 3.1, or a title, or https://…",
-        oninput: (e) => { src.value = e.target.value; src.iri = typedSource(S, e.target.value).iri; markDirty(); } }),
-      ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what} ${i + 1}`, onclick: () => { form[key].splice(i, 1); draw(); markDirty(); } }, "Remove"))),
-    ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form[key].push({ value: "", iri: false, lang: "" }); draw(form[key].length - 1); markDirty(); } }, `+ Add ${what}`)].filter(Boolean));
-    if (focus >= 0) box.querySelectorAll("input[name=source]")[focus]?.focus();
-  };
-  draw();
-  return box;
-}
-
 /** The notes of a form, by who reads them: [form key, heading, one of them, hint]. */
 const NOTE_KINDS = [
   ["historyNote", "What it used to mean or be called, and when that changed, such as \"Called skid until 2021.\" Shown on its page, under History."],

@@ -9,6 +9,7 @@ import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
 import { shortUrl } from "./page.js";
 import { INSIDE } from "./sourcechecks.js";
+import { GUESSED, newKey, UNNAMED, yaml } from "./sourceedit.js";
 import { LANGUAGES, one, sourceBase, sourceIri } from "./sourcefiles.js";
 import { sameAddress, sourcesOf } from "./sources.js";
 import { NS, iri } from "./turtle.js";
@@ -134,19 +135,6 @@ const withoutNotes = (html) => html.replace(/<hr class="footnotes-sep">[\s\S]*?<
 
 // -- the plan ----------------------------------------------------------------------------------------------------------
 
-const SMALL = new Set("the a an of and or for in on to with by at from de het een van en of voor op met".split(" "));
-function keyFor(source, taken) {
-  const from = source.number || source.title || source.url.split("#")[0].replace(/^https?:\/\/(?:www\.)?/i, "").replace(/\.[a-z]{2,4}(?=\/|$)/i, "").replace(/\.\w{2,5}$/, "");
-  const all = from.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  if (all.length > 1 && /^(?:the|an?|de|het|een)$/.test(all[0])) all.shift();
-  const long = all.filter((w) => !SMALL.has(w)), short = source.title || source.number ? long.slice(0, 5) : [long[0], ...long.slice(1).slice(-1)];
-  const key = (all.length <= 4 && (source.title || source.number) ? all : short.length ? short : all).filter(Boolean).join("-").slice(0, 50).replace(/-+$/, "") || "source";
-  let free = key;
-  for (let n = 2; taken.has(free.toLowerCase()); n++) free = `${key}-${n}`;
-  taken.add(free.toLowerCase());
-  return free;
-}
-const yaml = (text) => (/^[\p{L}\p{N}/][^\n]*$/u.test(text) && !/: |:$| #|\s$/.test(text) && !/^(?:https?:)?.*[\t]/.test(text) ? text : JSON.stringify(text));
 const most = (values) => { const n = new Map(); for (const v of values) n.set(v, (n.get(v) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || ""; };
 const NAMES = { publisher: "publisher", date: "date", accessed: "day it was read", language: "language" };
 
@@ -193,7 +181,7 @@ export function collect({ settings, files, sourceFiles = [], articles = {}, fold
       facts: Object.fromEntries(Object.keys(NAMES).map((k) => [k, most(notes.map((n) => n.facts[k]).filter(Boolean))])), uses, entities: s.entities.map((e) => e.name), articles: [] });
   }
   const fresh = [...found.values()].filter((x) => !x.exists);
-  for (const x of fresh) x.key = keyFor({ number: x.number, title: x.titled ? x.title : "", url: x.url }, taken);
+  for (const x of fresh) { x.key = newKey({ number: x.number, title: x.titled ? x.title : "", url: x.url }, taken); taken.add(x.key.toLowerCase()); }
 
   const problems = [];
   const wanted = Object.entries(pick);
@@ -283,7 +271,7 @@ export function collect({ settings, files, sourceFiles = [], articles = {}, fold
     if (x.exists) continue;
     const path = `sources/${x.key}.md`;
     const field = (k, v, remark = "") => (v ? [`${k}: ${yaml(v)}${remark && `  # ${remark}`}`] : []);
-    changes.push({ path, text: ["---", ...field("type", x.type, "a guess: change it if it is wrong"), ...field("title", x.title, x.titled ? "" : "nobody named it yet: write its title"),
+    changes.push({ path, text: ["---", ...field("type", x.type, GUESSED), ...field("title", x.title, x.titled ? "" : UNNAMED),
       ...field("number", x.number), ...field("publisher", x.facts.publisher), ...field("date", x.facts.date), ...field("url", x.url), ...field("accessed", x.facts.accessed), ...field("language", x.facts.language),
       ...(x.internal ? ["access: internal  # its address looks like one within the company", "owner: \"\"  # whom to ask, such as the warehouse team"] : []), "---", ""].join("\n") });
     created.push(path);

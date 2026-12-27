@@ -14,6 +14,7 @@ from urllib.parse import quote
 import yaml
 
 SOURCES_DIR = "sources"
+FILE = re.compile(r"sources/(?!readme\.md$)[A-Za-z0-9][A-Za-z0-9_-]*\.md", re.IGNORECASE)  # as isSourcePath in sourcefiles.js
 INTERNAL = ("type", "genre", "title", "language", "access", "owner", "replaced_by")  # an internal source: what it is, and whom to ask
 
 
@@ -34,10 +35,14 @@ def yaml_problem(e: yaml.YAMLError) -> str:
 
 
 def read_source(path: Path) -> dict:
+    return parse_source(path.stem, path.read_text(encoding="utf-8", errors="replace"))
+
+
+def parse_source(key: str, text: str) -> dict:
     """{key, path, data: {field: text or list of texts}, text, unread: [field], error}. Values are texts as they are written:
     version 3.10 isn't 3.1, and a date stays what it says."""
-    out: dict = {"key": path.stem, "path": f"{SOURCES_DIR}/{path.name}", "data": {}, "text": "", "unread": [], "error": ""}
-    head, body = split_front_matter(path.read_text(encoding="utf-8", errors="replace"))
+    out: dict = {"key": key, "path": f"{SOURCES_DIR}/{key}.md", "data": {}, "text": "", "unread": [], "error": ""}
+    head, body = split_front_matter(text)
     out["text"] = body.strip()
     if head is None:
         return {**out, "error": "the file has no fields between --- and ---, such as type: book and title: The Craft of Research"}
@@ -67,7 +72,7 @@ def shown(source: dict) -> dict:
     """What others may see of it: {key, data, text}. Of an internal source its title and whom to ask, of a restricted one
     only that there is one. An access that isn't known counts as restricted."""
     data, access = source["data"], source["data"].get("access", "public")
-    if source["error"]:  # its access isn't known either
+    if source["error"] or "access" in source["unread"]:  # its access isn't known
         access = "restricted"
     if access == "public":
         return {"key": source["key"], "data": data, "text": source["text"]}

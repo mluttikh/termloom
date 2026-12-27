@@ -12,8 +12,8 @@ export const INSIDE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?(?:[^./:[\]]+|[^/:]*\.
 const HIDDEN = ["url", "archived", "doi", "place"]; // where it is
 
 /** The problems of the source files. files: [{key, path, data, text, error}] (source_files.py), in full; publicRepository: whether
- * everybody can read the project's files (null: not known). [{severity, rule, message, file}]. */
-export function sourceProblems({ files, publicRepository = null }) {
+ * everybody can read the project's files (null: not known); others: the names of sources that are there too. [{severity, rule, message, file}]. */
+export function sourceProblems({ files, publicRepository = null, others = [] }) {
   const out = [];
   const keys = new Map();
   for (const f of files) {
@@ -43,7 +43,7 @@ export function sourceProblems({ files, publicRepository = null }) {
   }
   for (const f of files) {
     const next = f.error ? "" : one(f.data.replaced_by);
-    if (next && !files.some((x) => x.key === next)) out.push({ severity: "warning", rule: "source-unknown", message: `Source "${f.key}": replaced_by names ${next}, and there is no sources/${next}.md.`, file: f.path });
+    if (next && !files.some((x) => x.key === next) && !others.includes(next)) out.push({ severity: "warning", rule: "source-unknown", message: `Source "${f.key}": replaced_by names ${next}, and there is no sources/${next}.md.`, file: f.path });
   }
   return out;
 }

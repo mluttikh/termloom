@@ -5,6 +5,7 @@
 // This file starts the editor, signs in, and draws the screen for an address (drawPage). Nothing imports it: it is the
 // page's script, and importing it would start a second editor.
 
+import { isSourcePath } from "./sourcefiles.js";
 import { isAnswersPath } from "./answers.js";
 import { isGuidePath } from "./guideanswers.js";
 import { articlesOn, isArticleFile, loadStale, overlayArticle, setupArticles } from "./articleparts.js";
@@ -124,7 +125,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["module", "term", "quickadd", "ontology", "table", "review", "suggestion", "board", "settings", "mapping", "rules", "sheet", "workbook",
+  loadRest(["module", "term", "quickadd", "ontology", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
@@ -161,6 +162,7 @@ async function connect() {
       if (isViewPath(path)) text === null ? views.delete(path) : views.set(path, text);
       else if (isAnswersPath(path)) setAnswers(path, text);
       else if (isGuidePath(path)) setGuideFile(path, text);
+      else if (isSourcePath(path)) (await load("source")).setSource(path, text);
       else if (isArticleFile(path)) await overlayArticle(path, text);
       else V.setFile(path, text);
     }
@@ -388,6 +390,12 @@ function drawPage() {
   if (params.pattern !== undefined) return renderPattern(params.pattern, params.in || "");
   if (params.review !== undefined) return show("review", (x) => (params.review ? x.renderReviewRoom(Number(params.review)) : x.renderProposals()));
   if (params.suggestion) return show("suggestion", (x) => x.renderSuggestion(Number(params.suggestion)));
+  if (params.sources !== undefined) return show("source", (x) => x.renderSources());
+  if (params.source) return show("source", (x) => x.openSource(params.source));
+  if (params.newsource !== undefined) {
+    if (!canWrite) return renderMessage("New source", B ? "You can't change this vocabulary." : "Sign in to add a source.");
+    return show("source", (x) => x.openSource(null, params.newsource));
+  }
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
   if (params.rules !== undefined) return show("rules", (x) => x.renderTermRules());
   if (params.settings !== undefined) return show("settings", (x) => x.renderSettings(params.settings));

@@ -10,12 +10,13 @@ from rdflib import RDF, Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, SKOS
 from test_sources import build, read
 
+from termloom.apps.editing import EditError, LocalEditor, blob_sha
 from termloom.changes.routing import MINOR, classify_files
 from termloom.changes.spreadsheet import apply_import, export, plan_import
 from termloom.files.config import load_config
 from termloom.files.namespaces import CMNS_AV
 from termloom.files.project import load_project
-from termloom.files.source_files import read_sources, shown_sources, source_iri
+from termloom.files.source_files import FILE, parse_source, read_sources, shown, shown_sources, source_iri
 from termloom.model import engine
 from termloom.model.project_data import editor_settings
 from termloom.services.validate import validate
@@ -190,3 +191,40 @@ def test_python_and_the_editor_make_the_same_address(config):
 
 def test_a_change_to_a_source_is_minor(config):
     assert [r.level for r in classify_files(config, ["sources/en-1.md"])] == [MINOR]
+
+
+AWKWARD = ["Only words.", "---\ntitle: T\n", "---\n---\nText", "---\r\ntype: book\r\ntitle: 'It''s'\r\n---\r\nA\r\nB\r\n", "---\ntype: [a, 'b, c']\ntitle: \"\\u00e9: x\"\n---\n",
+           "---\naccess: internal # for now\ntitle: T # x\nurl: https://x.example/#a\n---\nSecret", "---\naccess:\n  a: b\ntitle: T\n---\n", "---\naccess: [internal]\ntitle: T\n---\nSecret",
+           "---\naccess: Internal\ntitle: T\n---\n", "---\naccess:\ntitle: T\nauthors:\n- A\n- B, C\n---\n"]
+
+
+def test_the_editor_and_python_read_and_write_the_same(tmp_path):
+    """What the website's build shows of a source is what the editor shows of it: nothing more, whoever reads the file."""
+    edit = engine.module("sourceedit")
+    data = [{k: v for k, v in d.items() if k != "body"} for d in EXAMPLES.values()]
+    texts = edit.call("written", [{"data": d, "text": e.get("body", "")} for d, e in zip(data, EXAMPLES.values(), strict=True)])
+    assert [parse_source("x", t)["data"] for t in texts] == data
+    for text, theirs in zip([*texts, *AWKWARD], edit.call("readAll", [*texts, *AWKWARD]), strict=True):
+        mine = parse_source("x", text)
+        assert bool(theirs["error"]) == bool(mine["error"]), text
+        assert theirs["shown"] == shown(mine), text
+        if not mine["error"]:
+            assert (theirs["data"], theirs["text"]) == (mine["data"], mine["text"]), text
+
+
+def test_the_editor_saves_a_source(config):
+    editor, path = LocalEditor(config), "sources/en-1.md"
+    text = "---\ntype: standard\ntitle: Trucks\n---\nAbout it.\n"
+    editor.write(path, text, None)
+    assert read_sources(config.root)[0]["data"]["title"] == "Trucks" and editor.read(path)["text"] == text
+    for wrong in ("Only words.\n", '---\ntitle: "open\n---\n'):
+        with pytest.raises(EditError, match="can't be saved"):
+            editor.write(path, wrong, blob_sha(text.encode()))
+    with pytest.raises(EditError, match="changed outside"):
+        editor.write(path, text, None)
+    for other in ("sources/README.md", "sources/a/b.md", "sources/../ontology.yaml", "sources/../sources/a.md", "sources/a.txt", "sources/.a.md"):
+        assert not FILE.fullmatch(other)
+        with pytest.raises(EditError, match="Not a term"):
+            editor.write(other, text, None)
+    editor.commit([{"path": path, "text": None, "sha": blob_sha(text.encode())}])
+    assert read_sources(config.root) == []
