@@ -17,7 +17,7 @@ import { LIMITS, length, injection } from "./usage.js";
 import { graphIndex, notConfusedWith, oneSided, whereWords } from "./contrasts.js";
 import { contentWords, normalised, writingProblems } from "./writing.js";
 import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
-import { sourceAt } from "./sourcefiles.js";
+import { nameForSource, replacementFor, shortName, sourceAt } from "./sourcefiles.js";
 import { conceptShapes, termRules } from "./termrules.js";
 import { joinChecks } from "./relationships.js";
 import { groupIndex, groupLoops } from "./groups.js";
@@ -1240,11 +1240,17 @@ function acrossTermChecks(P, add) {
 
 // -- "Not to be confused with" (contrasts.js): from both sides, and where two terms share a name ---------------
 
-/** The project's own sources (sources/<key>.md) that a term, class or property names and that aren't there. */
+/** The project's own sources (sources/<key>.md) that a term, class or property names: those that aren't there, and those that were replaced. */
 function sourceChecks(P, add) {
-  for (const p of [NS.cmnsav + "directSource", NS.dcterms + "source"]) for (const [s, , o] of P.data.withPredicate(p)) {
-    const at = isIri(o) && sourceAt(P.s, o.v);
-    if (at && !at.record && isIri(s)) add(WARNING, "source-unknown", s, `names the source @${at.key}, and there is no sources/${at.key}.md.`);
+  const all = [NS.cmnsav + "directSource", NS.dcterms + "source"].flatMap((p) => [...P.data.withPredicate(p)].map(([s, , o]) => ({ s, at: isIri(s) && isIri(o) && sourceAt(P.s, o.v) })).filter((x) => x.at));
+  const names = new Set(all.map(({ s, at }) => `${s.v} ${at.key}`)), said = new Set();
+  for (const { s, at } of all) {
+    const next = at.record && replacementFor(P.s, at.record, nameForSource(P.s, s.v));
+    if (next && !names.has(`${s.v} ${next.key}`) && !said.has(`${s.v} ${at.key}`)) {
+      said.add(`${s.v} ${at.key}`);
+      add(WARNING, "source-replaced", s, `rests on ${shortName(at.record)}, and ${shortName(next)} came in its place. Does it still hold?`);
+    }
+    if (!at.record) add(WARNING, "source-unknown", s, `names the source @${at.key}, and there is no sources/${at.key}.md.`);
   }
 }
 

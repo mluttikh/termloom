@@ -65,6 +65,7 @@ export const HELP = {
   "Checks on data (SHACL)": "guides/engineers/shacl/",
   Workspace: "guides/editor/workspace/",
   Sources: "guides/stewards/sources/#in-the-editor",
+  Replaced: "guides/stewards/sources/#a-newer-one",
   "A suggestion": "guides/stewards/suggestions/",
   "Rules for terms": "guides/stewards/rules-for-terms/",
   "On your computer": "guides/editor/save-and-submit/#on-your-computer", // the top bar's "How to publish"

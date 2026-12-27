@@ -25,7 +25,24 @@ titles that terms and articles name without a file: **Give it a file** starts a 
 
 - **In an article**, click *Source* in the toolbar, or type `[@` and a part of the title. [More](#in-an-article)
 
-A source that a term or article still uses can't be deleted. When a newer one came in its place, keep the old one and fill in *Replaced by*.
+A source that a term or article still uses can't be deleted. When a newer one came in its place, keep the old one: see [below](#a-newer-one).
+
+## A newer one
+
+A standard gets a new edition, a procedure a new version. What rests on the old one may not hold any more. So tell termloom:
+
+1. Open the old source, click *Replaced by* under *Add*, and choose the new source. Isn't it there yet? *+ New source for the newer one* makes it.
+2. Save. termloom shows everything that still rests on the old one: terms, modules and articles, each with what it says.
+3. Answer for each one: does it still hold?
+
+| Answer | What happens |
+|---|---|
+| **Still right** | It names the new source from now on. Is the place in it another one now, such as clause 4.1 and no longer clause 3? Change that first. |
+| **Change it** | Opens the term or article. Correct it, and name the new source there. |
+| **Keep the old one** | It goes by the old source on purpose, such as a contract that follows the edition of 2003. It isn't asked again. |
+
+You don't have to finish at once. What is left waits in the **Inbox** of the Workspace, for the people who look after those modules, and `termloom validate` warns
+about it ([`source-replaced`](../../reference/validation-rules.md#source-replaced)). Readers see on the page of a term that its source was replaced, and by which one.
 
 ## Look it up
 
@@ -171,7 +188,8 @@ Every kind has the same fields. Fill in what helps a reader to find the source.
 | `place` | Where it was or is: a town, a building, a shared drive. |
 | `language` | The language it is written in: `nl`. |
 | `access`, `owner` | Who may see it, and whom to ask: see below. |
-| `replaced_by` | The name of the source that came in its place. The page of the old one then leads to the new one. |
+| `replaced_by` | The name of the source that came in its place. The page of the old one then leads to the new one. [More](#a-newer-one) |
+| `kept_for` | What keeps this old source on purpose. The editor fills it in when you choose *Keep the old one*: a term by its identifier (`euro-pallet`), an article by its file (`articles/shipping/euro-pallet.md`). |
 
 ## Internal sources { #who-may-see-it }
 

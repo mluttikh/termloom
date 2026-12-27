@@ -15,7 +15,7 @@ import yaml
 
 SOURCES_DIR = "sources"
 FILE = re.compile(r"sources/(?!readme\.md$)[A-Za-z0-9][A-Za-z0-9_-]*\.md", re.IGNORECASE)  # as isSourcePath in sourcefiles.js
-INTERNAL = ("type", "genre", "title", "language", "access", "owner", "replaced_by")  # an internal source: what it is, and whom to ask
+INTERNAL = ("type", "genre", "title", "language", "access", "owner", "replaced_by", "kept_for")  # an internal source: what it is, and whom to ask
 
 
 def split_front_matter(text: str) -> tuple[str | None, str]:

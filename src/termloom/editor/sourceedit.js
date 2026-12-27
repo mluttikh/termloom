@@ -17,7 +17,7 @@ export const UNNAMED = "nobody named it yet: write its title";
 /** The fields with a text for each: a person or organisation. */
 export const PEOPLE = ["authors", "editors"];
 
-const INTERNAL = ["type", "genre", "title", "language", "access", "owner", "replaced_by"]; // as INTERNAL in source_files.py
+const INTERNAL = ["type", "genre", "title", "language", "access", "owner", "replaced_by", "kept_for"]; // as INTERNAL in source_files.py
 
 export const FITS = {
   book: ["authors", "publisher", "version", "date", "isbn"],

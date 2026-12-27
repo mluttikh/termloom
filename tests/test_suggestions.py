@@ -523,3 +523,11 @@ def test_an_answer_about_what_changed_since_or_from_nobody_changes_nothing(artic
     assert "changed after this answer" in said(before)
     assert "doesn't say who" in said(still_holds(article), user="termloom-bot[bot]")
     assert "which version" in said(still_holds(article, seen="x"))
+
+
+def test_how_somebody_knows_it_goes_with_the_reason():
+    from termloom.services.suggestions import _reason
+
+    assert _reason({"Why?": "Too vague.", "How do you know this?": "EN 1"}) == "Too vague.\n\nHow do you know this? EN 1"
+    assert _reason({"How do you know this?": "The dock team"}) == "How do you know this? The dock team"
+    assert _reason({"Why?": "Too vague."}) == "Too vague."

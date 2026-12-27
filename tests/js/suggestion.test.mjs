@@ -27,6 +27,13 @@ test("the kinds are the ones that the workflow can apply", () => {
   assert.deepEqual(Object.fromEntries([...dict.matchAll(/"([a-z]+)": "([^"]+)"/g)].map((m) => [m[1], m[2]])), APPLICABLE);
 });
 
+test("how somebody knows it goes with the reason", () => {
+  const why = (...more) => readSuggestion(V, issue("change", ["Term", `Pallet (${B}pallet)`], ["What should change?", "Definition"], ["Your suggestion", "A."], ...more)).why;
+  assert.equal(why(["Why?", "Too vague."], ["How do you know this?", "EN 13698-1"]), "Too vague.\n\nHow do you know this? EN 13698-1");
+  assert.equal(why(["Why?", ""], ["How do you know this?", "The dock team"]), "How do you know this? The dock team");
+  assert.equal(why(["Why?", "Too vague."], ["How do you know this?", ""]), "Too vague.");
+});
+
 test("a changed definition: what it asks, and other words in the same issue", () => {
   const i = change("A flat platform. Ask @\u200bann.");
   const s = readSuggestion(V, i);

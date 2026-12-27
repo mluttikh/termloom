@@ -298,6 +298,9 @@
       const data = new FormData(fbForm);
       const fields = {};
       fbForm.querySelectorAll("fieldset:not([disabled]) [name]").forEach((el) => { fields[el.name] = el.value; });
+      // with the reason, so that every version of the bot passes it on
+      if (fields.known && fields.known.trim()) fields.why = [fields.why.trim(), "How do you know this? " + fields.known.trim()].filter(Boolean).join("\n\n");
+      delete fields.known;
       const d = fbForm.dataset;
       const payload = {
         kind, fields, term: d.term, label: d.label, current: d.current, page: d.page, version: d.version,
@@ -341,6 +344,7 @@
       f.field.value = "An article still holds";
       f.proposed.value = b.dataset.proposed;
       words.hidden = true;
+      f.known.closest("label").hidden = true;
       f.why.closest("label").firstChild.data = "A remark ";
       f.why.previousElementSibling.textContent = "Optional.";
       f.name.required = true;

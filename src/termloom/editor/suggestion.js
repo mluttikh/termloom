@@ -72,6 +72,7 @@ export function articleNamed(term, folder = "articles") {
 }
 
 /** Where each kind of suggestion has its words, for "Change it first". */
+const KNOWN = "How do you know this?";
 const WORDS = {
   "new-term": [["Name of the new term", "Name", 1], ["What does it mean?", "Definition", 3], ["Broader term", "Broader term", 1],
     ["Other names people use", "Other names", 1], ["Example or source", "Example or source", 2]],
@@ -89,7 +90,7 @@ export function readSuggestion(V, issue, { folder = "articles" } = {}) {
   const kind = ["new-term", "change"].find((k) => issue.labels.includes(k));
   if (!kind) return null;
   const s = parseSections(issue.body), get = (heading) => s[heading] || "";
-  const out = { kind, article: null, term: "", what: "", text: "", current: "", why: get("Why?"), problem: "", editable: true, plan: null,
+  const out = { kind, article: null, term: "", what: "", text: "", current: "", why: [get("Why?"), get(KNOWN) && `${KNOWN} ${get(KNOWN)}`].filter(Boolean).join("\n\n"), problem: "", editable: true, plan: null,
     words: WORDS[kind].map(([heading, label, rows]) => ({ heading, label, rows, value: shown(get(heading)) })) };
   const wrong = (problem, editable = true) => Object.assign(out, { problem, editable });
   const term = (text) => { try { return findTerm(V, text); } catch (e) { if (e instanceof EditError) { wrong(e.message); return ""; } throw e; } };

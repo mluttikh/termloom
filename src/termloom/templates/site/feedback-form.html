@@ -43,8 +43,10 @@
         </select></label>{% endif %}
       <label>Your suggestion <span class="muted">The new text, or what should be different. {% if c.kind != "article" %}For a usage rule: Use [this term], not [other term], for [purpose], because [reason].{% endif %}</span>
         <textarea name="proposed" rows="4" maxlength="4000" required></textarea></label>
-      <label>Why? <span class="muted">Optional: context, examples or sources.</span>
-        <textarea name="why" rows="3" maxlength="4000"></textarea></label>
+      <label>Why? <span class="muted">Optional: what is wrong now, or an example.</span>
+        <textarea name="why" rows="3" maxlength="3000"></textarea></label>
+      <label>How do you know this? <span class="muted">Optional: a document, a web page, or a person or team we can ask.</span>
+        <textarea name="known" rows="2" maxlength="900"></textarea></label>
     </fieldset>
 
     <fieldset data-kind="new">

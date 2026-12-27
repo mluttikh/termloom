@@ -1029,6 +1029,12 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 **How to fix it:** Correct what the message names. The kinds and the fields are in [Sources](../guides/stewards/sources.md#kinds).
 
+### `source-replaced` { #source-replaced }
+
+**Warning.** A term, class, property, module or article rests on a source that was replaced (`replaced_by` in the source's file), such as an older edition of a standard, and it doesn't name the new one. What it says may have changed.
+
+**How to fix it:** Read whether it still holds. In the editor, the Inbox has a page for each replaced source: *Still right* names the new one, and *Keep the old one* is for what goes by the old one on purpose (`kept_for` in the old one's file).
+
 ### `source-unknown` { #source-unknown }
 
 **Warning.** A term, an article or another source names a source of the project, such as @en-13698-1, that has no file in `sources/`.

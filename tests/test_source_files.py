@@ -74,7 +74,7 @@ def test_the_guide_names_every_kind_and_field():
     said = (ROOT / "src/termloom/editor/sourcefiles.js").read_text(encoding="utf-8")
     fields = re.findall(r'"(\w+)"', said.split("export const SOURCE_FIELDS = ", 1)[1].split("]", 1)[0])
     kinds = re.findall(r'^  (\w+): kind\("', said, re.MULTILINE)
-    assert len(fields) == 24 and len(kinds) == 18
+    assert len(fields) == 25 and len(kinds) == 18
     assert [x for x in [*fields, *kinds] if f"`{x}`" not in page] == []
 
 
@@ -101,6 +101,7 @@ def test_a_source_has_a_page_with_what_rests_on_it(sourced, tmp_path):
     page = read(out, "sources/en-1.html")
     assert "<h1>EN 1: Trucks</h1>" in page and '<a class="term-link" href="../c/truck.html"' in page
     assert 'Replaced by <a href="../sources/en-2.html">EN 2: Trucks</a>' in page
+    assert "(replaced by EN 2)" in read(out, "c/truck.html")
     assert '1 definition with its words: <a href="../c/truck.html">Truck</a> <span class="muted small">(clause 3.1)</span>' in page
     assert '<a href="../sources.html" aria-current="page">Sources</a>' in page
     truck = read(out, "c/truck.html")
@@ -152,6 +153,9 @@ def test_building_on_the_last_build_follows_a_source(sourced, tmp_path):
 
 def test_validate_reports_the_files_and_the_names_without_one(sourced, monkeypatch, tmp_path):
     monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    assert issues(sourced) == [("warning", "source-replaced", "Truck (t:truck): rests on EN 1, and EN 2 came in its place. Does it still hold?")]
+    old = sourced / "sources/en-1.md"  # kept on purpose
+    old.write_text(old.read_text().replace("replaced_by: en-2", "replaced_by: en-2\nkept_for: truck"))
     assert issues(sourced) == []
     about_truck(sourced, f"\n<{T}truck> <{DCTERMS.source}> <{T}sources/nothing> .\n")
     write(sourced, "bad", type="boek", title="B")

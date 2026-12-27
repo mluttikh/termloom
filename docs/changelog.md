@@ -16,6 +16,10 @@ when they do.
 - **Look a source up.** Paste a DOI, an ISBN or a web address in the form of a source, and *Look it up* fills in the title, authors and date for you to check.
   It asks doi.org, openlibrary.org or the page itself, only when you click. Off until you set `lookups.sources`. [More](guides/stewards/sources.md#look-it-up)
 - **Sources in the article editor.** *Source* in the toolbar, or `[@` and a part of the title, names a source with the place in it.
+- **A source that was replaced.** Say in a source which one came in its place, such as a new edition of a standard. Everything that rests on the old one then comes to
+  the Inbox: does it still hold? *Still right* names the new source, and *Keep the old one* is for what goes by the old one on purpose.
+  [More](guides/stewards/sources.md#a-newer-one)
+- **How do you know this?** The forms where readers suggest a change ask it, and they may leave it empty. The answer is with the reason, for who decides on it.
 - **`termloom sources`** makes the files for the web addresses and titles that your terms and articles already repeat, and changes them to use
   these. It first shows what it would do. [More](guides/stewards/sources.md#collect)
 - **Quoted from.** A term can say that its definition has the words of a source (`cmns-av:directSource`), apart from the sources it is based on.
