@@ -7,6 +7,9 @@ when they do.
 
 ### Added
 
+- **What rests on a source.** The website has a page *Sources*, under *Explore*. It lists each standard, document and web page that the terms and
+  articles name as a source, with everything that names it. termloom makes it from what is there already.
+  [More](guides/stewards/publishing.md#what-rests-on-a-source)
 - **Follow the changes.** The website has feeds (Atom) for feed readers and chat programs: one for everything and one for each module.
   Each message is a change, with the terms and articles it touched. The addresses are on the *Changes* page; it needs `site.url`.
 - **Articles in the Python API.** `project.articles()` gives each article with its text as ordinary Markdown and what is known about it.

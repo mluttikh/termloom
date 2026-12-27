@@ -15,6 +15,7 @@ import { Vocabulary } from "./model.js";
 import { networkData, networkGraph, networkLayout } from "./network.js";
 import { Ontology } from "./ontology.js";
 import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
+import { sourcesOf } from "./sources.js";
 import { toJsonLd } from "./turtle.js";
 import { injection, withhold } from "./usage.js";
 
@@ -449,6 +450,15 @@ export function articlesToShare() {
       ...(text_since_check ? { text_since_check } : {}), ...(stale ? { stale, ...(A.info[a.id].since ? { stale_since: A.info[a.id].since } : {}) } : {}), ...(why ? { withheld: why } : {}), ...(A.url[a.id] ? { page: A.url[a.id] } : {}),
       pictures: a.assets, text: articleText(V, O, A.index, a.id, A.texts[a.path], { links: true }).text };
   });
+}
+
+/** For sources.html (sources.js): what the vocabulary rests on, with the pages of what names it. credits: ontology.yaml's sources. */
+export function sources({ credits }) {
+  const { sources: all, notes } = sourcesOf(V, O, A && A.index, credits);
+  const page = (a) => ({ ...a, href: A.url[a.id] || "" });
+  const moduleOf = (id) => ({ title: (V.s.modules.find((m) => m.id === id) || {}).title || id, href: `m/${id}.html` });
+  return { notes: notes.map((n) => ({ ...n, articles: n.articles.map(page) })),
+    sources: all.map((x) => ({ ...x, modules: x.modules.map(moduleOf), entities: x.entities.map((e) => ({ ...e, href: urls[e.key] || "" })), articles: x.articles.map(page) })) };
 }
 
 /** For the context packs: {key: {id, title}} of the served main articles. */

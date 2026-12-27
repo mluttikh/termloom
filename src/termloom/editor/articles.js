@@ -520,6 +520,19 @@ function norm(v) {
   return Array.isArray(v) ? JSON.stringify(v.map(String)) : String(v);
 }
 
+/** Adds a paragraph of a footnote to {text, links: [{url, text}]}. */
+function readFootnote(note, children) {
+  let link = null;
+  if (note.text) note.text += " ";
+  for (const c of children) {
+    if (c.type === "link_open") note.links.push(link = { url: c.attrGet("href") || "", text: "" });
+    else if (c.type === "link_close") link = null;
+    const said = c.type === "wikilink" ? c.meta.text || c.meta.target : /break$/.test(c.type) ? " " : c.type === "image" ? textOf(c.children) : c.content || "";
+    note.text += said;
+    if (link) link.text += said;
+  }
+}
+
 /** One article read: front matter, title, links and the rest of what the index needs; its problems. */
 function readArticle(V, O, index, path, file) {
   const fm = readFrontMatter(file.text);
@@ -542,8 +555,13 @@ function readArticle(V, O, index, path, file) {
   let h1 = "", first = "";
   const labels = new Set(), columns = new Set(); // names in diagrams, and in queries and `code`
   const wikilinks = [], links = [], images = [], headings = [], prose = [], code = [], math = [], bold = [], live = [];
+  const footnotes = []; // those the text refers to: their words, and the links in them (sources.js)
+  let note = null;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
+    if (t.type === "footnote_open") footnotes.push(note = { text: "", links: [] });
+    if (t.type === "footnote_close") note = null;
+    if (note && t.type === "inline") readFootnote(note, t.children || []);
     if (t.type === "heading_open") { const text = headingText(tokens, i); headings.push(text); if (t.tag === "h1" && !h1) h1 = text; }
     if (t.type === "paragraph_open" && !first && tokens[i + 1] && tokens[i + 1].type === "inline" && !(i > 0 && tokens[i - 1].type === "blockquote_open")) first = textOf(tokens[i + 1].children).trim();
     if (t.type === "fence" || t.type === "code_block") code.push(t.content);
@@ -577,7 +595,7 @@ function readArticle(V, O, index, path, file) {
     aboutText: list(data.about), about: [], main: "", translates: String(list(data.translates)[0] || "").replace(/^\[\[|\]\]$/g, "").trim(), translationOf: "",
     summary: cut(String(data.summary || "").trim() || first, SUMMARY),
     aliases: list(data.aliases), checked: data.checked ? String(data.checked) : "", checkedBy: data.checked && data.checked_by ? String(data.checked_by).trim() : "", credit: data.credit ? String(data.credit) : "",
-    headings, links: [], articleLinks: [], mentions: [...env.mentions].sort(), assets: [],
+    headings, footnotes, links: [], articleLinks: [], mentions: [...env.mentions].sort(), assets: [],
     stats: { math: math.length, mermaid: tokens.filter((t) => t.type === "fence" && /^mermaid\b/i.test((t.info || "").trim())).length },
     problems, _parts: { labels, columns, wikilinks, links, images, prose: prose.join(""), code, math, bold, live, summary: String(data.summary || "") },
   };

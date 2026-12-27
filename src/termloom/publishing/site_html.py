@@ -78,7 +78,7 @@ def badge(label: str, score: float | None, minimum: float | None = None) -> str:
             f'<text x="{a / 2}" y="14">{html.escape(label)}</text><text x="{a + b / 2}" y="14">{value}</text></g></svg>\n')
 
 
-NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures",
+NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures", "sources.html": "sources",
              "data": "data", "reviews.html": "reviews", "r": "reviews", "terms.html": "terms", "recent.html": "changes",
              "changes.html": "changes", "check-articles.html": "articles"}
 
