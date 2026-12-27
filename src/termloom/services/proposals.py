@@ -1,7 +1,8 @@
 """A change an AI assistant proposes (termloom mcp's propose_change), as a commit on a branch of its own.
 
 The change is planned as a suggestion from the website is (suggestions.py: plan_change), from the files as
-they are committed at HEAD, so it has the same form a steward reviews. It is then written with Git's plumbing
+they are committed at HEAD, so it has the same form a steward reviews; of an article, some words are replaced
+(article_plan). It is then written with Git's plumbing
 only: the files into Git's object store, a tree from a temporary index, a commit whose parent is HEAD, and a
 new branch `proposal/<what it does>` pointing at it. Nothing else changes: not the working tree, not the index,
 not the branch that is checked out, and never the default branch or a branch that exists. Nothing is pushed:
@@ -28,14 +29,15 @@ from urllib.parse import quote
 from ..files.config import Config
 from ..model import engine
 from ..model.sensitive import found as sensitive
-from .suggestions import Suggestion, SuggestionError, find_term, plan_change
+from .suggestions import Plan, Suggestion, SuggestionError, ask_engine, find_term, plan_change, quote_user_text
 
 BRANCH_PREFIX = "proposal/"
 WHATS = ("definition", "name", "synonyms", "broader", "related")
+MAX_CHANGES = 20  # of one article in one proposal
 MAX_DIFF = 6000  # characters of the diff in the answer
 REQUEST_TRAILER = "Termloom-Request"
 REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
-TEXTS = ("why", "term", "text", "name", "definition", "broader", "synonyms", "example")  # what a reviewer reads
+TEXTS = ("why", "term", "text", "name", "definition", "broader", "synonyms", "example", "article")  # what a reviewer reads
 
 
 class ProposalError(Exception):
@@ -91,11 +93,11 @@ def protected(config: Config, top: Path) -> set[str]:
     return out
 
 
-def suggestion(project, args: dict) -> Suggestion:
-    """The proposal as the suggestion planner takes it."""
-    kind = args.get("kind")
-    for key in TEXTS:  # committed, and read by reviewers: never personal data or a secret
-        value = args.get(key)
+def _why(args: dict) -> str:
+    """The reason given, after a look at every text: a proposal is committed and read by reviewers."""
+    texts = {key: args.get(key) for key in TEXTS}
+    texts["changes"] = [c.get("with") for c in args.get("changes") or [] if isinstance(c, dict)]
+    for key, value in texts.items():
         for text in value if isinstance(value, list) else [value]:
             kinds = sensitive(str(text or ""))
             if kinds:
@@ -104,6 +106,48 @@ def suggestion(project, args: dict) -> Suggestion:
     why = str(args.get("why") or "").strip()
     if not why:
         raise ProposalError("Say why (why): the steward who reviews the change reads it.")
+    return why
+
+
+def article_plan(project, args: dict, top: Path, base: str) -> Plan:
+    """Some words of an article replaced, in its text as it is committed at `base`. Never what stands above the text: that
+    says who checked it, which only a person can."""
+    from ..model.articles import article_id, front_matter_yaml
+
+    config = project.config
+    changes = args.get("changes")
+    if not isinstance(changes, list) or not changes or not all(isinstance(c, dict) and isinstance(c.get("with"), str) for c in changes):
+        raise ProposalError("Give the changes: a list of {replace, with}, the words as they are in the article and the new ones.")
+    if len(changes) > MAX_CHANGES:
+        raise ProposalError(f"At most {MAX_CHANGES} changes in one proposal, so that a person can review them.")
+    wanted = str(args.get("article") or "").strip().removesuffix(".md")
+    folder = config.root.resolve().relative_to(top) / config.articles_path if config.articles_path else None
+    listed = _git(top, "ls-tree", "-r", "-z", "--name-only", base, "--", folder.as_posix()).split("\0") if folder else []
+    root = config.root.resolve()
+    rels = [(top / name).relative_to(root).as_posix() for name in listed if name.lower().endswith(".md")]
+    rel = next((r for r in rels if article_id(config, r) == wanted), None)
+    if rel is None:
+        raise ProposalError(f"There is no article '{wanted}' in the last commit. search_articles gives the ids; an article that "
+                            "isn't committed yet can't be changed with a proposal.")
+    shown = (top / root.relative_to(top) / rel).relative_to(top).as_posix()
+    raw = subprocess.run(["git", "cat-file", "blob", f"{base}:{shown}"], cwd=top, capture_output=True, check=True).stdout.decode("utf-8")
+    try:
+        new = ask_engine(project, "articleWords", {"text": raw, "changes": [{"replace": str(c.get("replace") or ""), "with": c["with"]} for c in changes]})["text"]
+    except SuggestionError as exc:
+        more = " Read it with get_article and source: true, and copy them from there." if "as its file has them" in str(exc) else ""
+        raise ProposalError(f"{exc}{more}") from exc
+    heading = re.search(r"^#[ \t]+(.+?)[ \t#]*$", raw, re.MULTILINE)
+    title = str((front_matter_yaml(raw).get("data") or {}).get("title") or (heading.group(1) if heading else wanted))
+    details = [f"- Article: `{rel}`"]
+    for c in changes:
+        details += ["", "**Before**", "", quote_user_text(str(c["replace"])), "", "**After**", "", quote_user_text(c["with"]) if c["with"].strip() else "_(taken out)_"]
+    return Plan({config.root / rel: new}, f'Change the text of the article "{title}"', details)
+
+
+def suggestion(project, args: dict) -> Suggestion:
+    """The proposal as the suggestion planner takes it."""
+    kind = args.get("kind")
+    why = _why(args)
     try:
         if kind == "new-term":
             name, definition = str(args.get("name") or "").strip(), str(args.get("definition") or "").strip()
@@ -127,7 +171,7 @@ def suggestion(project, args: dict) -> Suggestion:
                               what=what, text=str(text), why=why)
     except SuggestionError as exc:
         raise ProposalError(str(exc)) from exc
-    raise ProposalError("kind is 'change' (of a term) or 'new-term'.")
+    raise ProposalError("kind is 'change' (of a term), 'new-term' or 'article'.")
 
 
 def _request(args: dict) -> tuple[str, str]:
@@ -187,12 +231,15 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     cache = config.root / CACHE_DIR / "parsed.json"  # as termloom build and mcp: unchanged files aren't parsed again
     project = load_project_at_revision(config, base, cache)
     try:
-        s = suggestion(project, args)
-        if s.kind == "new-term" and similar and not args.get("force"):
-            near = similar([s.label, *s.synonyms])
-            if near:
-                raise Similar(near)
-        plan = plan_change(project, s)
+        if args.get("kind") == "article":
+            why, plan = _why(args), article_plan(project, args, top, base)
+        else:
+            s = suggestion(project, args)
+            if s.kind == "new-term" and similar and not args.get("force"):
+                near = similar([s.label, *s.synonyms])
+                if near:
+                    raise Similar(near)
+            why, plan = s.why, plan_change(project, s)
     except SuggestionError as exc:
         raise ProposalError(str(exc)) from exc
     finally:
@@ -226,7 +273,7 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
         raise ProposalError("The change leaves the files as they are.")
     from ..model.provenance import TRAILER
 
-    message = "\n".join([plan.title, "", *plan.details, "", "Why:", "", *(f"> {x}" for x in s.why.splitlines()), "",
+    message = "\n".join([plan.title, "", *plan.details, "", "Why:", "", *(f"> {x}" for x in why.splitlines()), "",
                          f"Proposed by {by} through termloom mcp, for a person to review.", "", TRAILER,
                          *([f"{REQUEST_TRAILER}: {rid} {digest}"] if rid else [])])
     identity = {}
@@ -266,6 +313,16 @@ def _checks(project, plan_files: dict, files: list[str], top: Path) -> list[dict
     from .validate import validate
 
     config = project.config
+    if articles := {Path(p): text for p, text in plan_files.items() if Path(p).suffix == ".md"}:
+        from ..model.articles import check, find
+
+        try:
+            found = find(config)
+            changed = {config.rel(p): text for p, text in articles.items()}
+            found.texts.update(changed)
+            return [i for i in check(project, found=found)["issues"] if i["severity"] in ("error", "warning") and i["file"] in changed]
+        except Exception as exc:  # noqa: BLE001 - as below
+            return [{"severity": "info", "rule": "checks", "message": f"The checks didn't run: {exc}"}]
     try:
         issues = validate(replace_files(project, {Path(p): text for p, text in plan_files.items()
                                                   if Path(p).suffix == ".ttl"}))

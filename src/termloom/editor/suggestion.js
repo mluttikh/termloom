@@ -7,6 +7,7 @@
 //   readSuggestion(V, issue, {folder})     what it asks for, or an EditError that says why that isn't clear
 //   withWords(issue, values)               the issue's text with other words in these answers
 //   replacePart(text, before, after)       an article with one part replaced, or an EditError
+//   replaceWords(text, changes)            an article with some of its sentences replaced, or an EditError
 //   markChecked(text, by, when)            an article with who checked it and when, or an EditError
 //
 // Pure, without the DOM.
@@ -140,6 +141,33 @@ export function withWords(body, values) {
     }
   }
   return all.join("\n");
+}
+
+const front = (raw) => (/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(raw) || [""])[0];
+
+/** An article's text with some of its words replaced: `changes` [{ replace, with }], as an AI assistant proposes them
+ * (services/proposals.py). Each `replace` is in the text once; how its lines are broken doesn't matter. What stands above the
+ * text, between the lines ---, never changes: it says who checked the article. */
+export function replaceWords(raw, changes) {
+  const top = front(raw), eol = raw.includes("\r\n") ? "\r\n" : "\n";
+  let body = raw.slice(top.length);
+  for (const [i, c] of changes.entries()) {
+    const which = changes.length > 1 ? `Change ${i + 1}: ` : "", old = String(c.replace || "").trim(), now = lines(c.with).join("\n").trim();
+    if (!old) throw new EditError(`${which}say which words of the article to replace.`);
+    if (old === now) throw new EditError(`${which}the new text is the same as the old.`);
+    const words = old.split(/\s+/).map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("(?:[ \\t]+|[ \\t]*\\r?\\n[ \\t]*)");
+    const found = [...body.matchAll(new RegExp(words, "g"))];
+    if (!found.length) throw new EditError(`${which}the words to replace aren't in the article as its file has them.`);
+    if (found.length > 1) throw new EditError(`${which}the words to replace are in the article ${found.length} times: give more of the text around them.`);
+    let from = found[0].index, to = from + found[0][0].length;
+    if (!now) { // taken out: with the space, or the empty lines, that it leaves
+      const before = /[ \t]*$/.exec(body.slice(0, from))[0].length, alone = (from - before === 0 || body[from - before - 1] === "\n");
+      if (alone) to += /^[ \t]*(?:\r?\n)*/.exec(body.slice(to))[0].length; else from -= before;
+    }
+    body = body.slice(0, from) + now.replace(/\n/g, eol) + body.slice(to);
+  }
+  if (front(top + body) !== top) throw new EditError("A change can't add lines between --- at the start of the article.");
+  return top + body;
 }
 
 /** An article's text with who checked it (`by`) and when (`when`, ISO). Nothing else changes. */

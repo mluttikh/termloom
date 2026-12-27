@@ -2,7 +2,7 @@
 // build calls load() once with the project, then render() for the pages, a few hundred at a time (engine.py).
 
 import { neighbours as agentNeighbours, search as agentSearch } from "./agent.js";
-import { articlesFor, curieOf, moduleOfArticle, versionsOf } from "./articleindex.js";
+import { articlesFor, curieOf, moduleOfArticle, readFrontMatter, versionsOf } from "./articleindex.js";
 import { articleText, indexArticles, renderArticle } from "./articles.js";
 import { beforeModel, changesBetween } from "./compare.js";
 import { similarNames } from "./duplicates.js";
@@ -399,9 +399,27 @@ export function searchArticles({ text, about = "", module = "", statuses, limit 
     ...(h.via ? { matched: h.tier === 6 ? "in the text" : h.tier === 4 ? "its path" : `heading or other name: ${h.via}` } : {}) }));
 }
 
+/** What changed in the terms an article explains, since it was last checked: [{term, field, before, after}], without texts
+ * that read like instructions. */
+const changesFor = (id) => (A.info[id]?.changes || []).map((c) => ({ term: c.name, iri: c.key, field: c.field,
+  before: c.was.filter((x) => !injection(x)), after: c.now.filter((x) => !injection(x)) }));
+
+/** What the vocabulary says about the terms an article is about, links to or mentions, to compare it with:
+ * [{name, curie, status?, definition, usage_rules?}]. */
+function toCompare(a) {
+  return [...new Set([...a.about, ...a.links, ...a.mentions])].flatMap((key) => {
+    const d = entity(V, O, key);
+    if (!d) return [];
+    withhold(d);
+    const of = (all) => all?.[a.lang] || all?.[V.s.defaultLanguage] || Object.values(all || {})[0], status = statusOfKey(key), rules = of(d.usage);
+    return [{ name: nameOfAny(key), curie: curieOf(V, key), ...(status && status !== "approved" ? { status } : {}), definition: of(d.definitions) || "",
+      ...(rules?.length ? { usage_rules: rules } : {}) }];
+  }).slice(0, 60);
+}
+
 /** One article for an agent: {id, title, about: [{iri, name, curie}], lang, updated, stale?, notice?, text: Markdown
- * (articles.js articleText)}, or {error} when there is none or it isn't served. */
-export function articleForAgent({ id, statuses }) {
+ * (articles.js articleText; `source`: as its file has it)}, with `definitions` what the vocabulary says of its terms, or {error} when there is none or it isn't served. */
+export function articleForAgent({ id, statuses, source = false, definitions = false }) {
   if (!A) return { error: "This vocabulary has no articles." };
   const want = String(id || "").trim().replace(/\.md$/i, "").replace(/^\/+/, "");
   const a = A.byId.get(want) || A.index.articles.find((x) => x.path === id || x.path.endsWith("/" + want + ".md")
@@ -410,10 +428,11 @@ export function articleForAgent({ id, statuses }) {
   if (!servedArticle(a, statuses)) {
     return { error: a.withheld ? `The article '${a.id}' is withheld: ${a.withheld}.` : `The article '${a.id}' is about a draft. Ask with include_drafts to read it.` };
   }
-  const out = { ...articleBrief(a), about: a.about.map((k) => ({ iri: k, name: nameOfAny(k), curie: curieOf(V, k) })) };
+  const changed = changesFor(a.id);
+  const out = { ...articleBrief(a), about: a.about.map((k) => ({ iri: k, name: nameOfAny(k), curie: curieOf(V, k) })), ...(changed.length ? { changes: changed } : {}), ...(definitions ? { definitions: toCompare(a) } : {}) };
   if (updated(a.id)) out.updated = updated(a.id).slice(0, 10);
   if (A.url[a.id]) out.page = site ? site + A.url[a.id] : A.url[a.id];
-  out.text = agentText(a);
+  out.text = source ? readFrontMatter(A.texts[a.path]).body.trimStart() : agentText(a);
   return out;
 }
 

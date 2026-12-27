@@ -6,7 +6,7 @@ import { GitHubBackend } from "../../src/termloom/editor/backends.js";
 import { planSuggestion } from "../../src/termloom/editor/edits.js";
 import { fenced } from "../../src/termloom/editor/improve.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
-import { APPLICABLE, articleNamed, markChecked, parseSections, readSuggestion, replacePart, withWords } from "../../src/termloom/editor/suggestion.js";
+import { APPLICABLE, articleNamed, markChecked, parseSections, readSuggestion, replacePart, replaceWords, withWords } from "../../src/termloom/editor/suggestion.js";
 
 const B = "https://example.org/acme/";
 const V = new Vocabulary({
@@ -127,4 +127,17 @@ test("an answer that an article still holds: who says so, and what it writes", (
   assert.match(markChecked(text, "@ann", "2026-12-05T09:30:00Z"), /^checked: 2026-12-05T09:30$/m); // the same day again: the line changes
   assert.throws(() => markChecked(text, "@ann", "2026-12-04T09:30:00Z"), /after this answer/);
   assert.match(markChecked(text.replace(/\n/g, "\r\n"), "Bea", "2026-12-20T09:30:00Z"), /checked_by: Bea\r\n/);
+});
+
+test("words in an article are replaced where they are, once, and never above the text", () => {
+  const text = "---\nabout: pallet\nchecked: 2026-12-05\n---\n# Pallets\n\nA [[pallet]] carries\n$5 (or more). It is flat.\n\nOld.\n\nEnd. End.\n";
+  const change = (...c) => replaceWords(text, c.map(([replace, w]) => ({ replace, with: w })));
+  assert.equal(change(["A [[pallet]] carries $5 (or more).", "A [[pallet]] carries $& at most."]), text.replace("carries\n$5 (or more).", () => "carries $& at most."));
+  assert.equal(change(["It is flat.", ""], ["Old.", ""]), text.replace(" It is flat.", "").replace("Old.\n\n", ""));
+  assert.throws(() => change(["End.", "x"]), /2 times/);
+  assert.throws(() => change(["Old.", "x"], ["Nowhere", "x"]), /Change 2: the words .* aren't in the article/);
+  assert.throws(() => change(["checked: 2026-12-05", "checked: 2026-12-27"]), /aren't in the article/);
+  assert.throws(() => change(["", "x"]), /which words/);
+  assert.throws(() => replaceWords("Old.\n\nText.\n", [{ replace: "Old.", with: "---\nchecked: 2026-12-27\n---" }]), /can't add lines/);
+  assert.equal(replaceWords("One.\r\n\r\nTwo.\r\n", [{ replace: "One.", with: "a\nb" }]), "a\r\nb\r\n\r\nTwo.\r\n");
 });
