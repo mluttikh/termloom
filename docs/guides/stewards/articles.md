@@ -168,18 +168,24 @@ changes that copy has its diagrams as text in its preview, as a proposal's own s
 
 ## Changes from readers
 
-*Improve this article*, at the top of an article's page, opens its text on GitHub. A reader needs a GitHub account, but no rights in your
-repository: GitHub makes a copy for them, and sends their change as a pull request. The website's page *How to give feedback* explains the steps.
-In a private repository, a reader needs to be able to read it, and copies (forks) must be allowed.
+With *Improve this article*, at the top of an article's page, a reader clicks a paragraph, a heading, a list or a table, changes its
+text, sees how it will read, and sends it. With the [feedback bot](../admins/feedback-bot.md) they need no account; without it they need a
+GitHub account, but no rights in your repository.
 
-For you it is a pull request like any other, with two differences:
+**What you do:** the change arrives as an issue with the old and the new text. Is it good? Add the label **`accepted`**, and termloom makes
+the pull request, as for [any suggestion](suggestions.md). You can correct the new text in the issue first; leave the lines with
+` ``` ` around it. When the old text isn't in the article any more, or is in it twice, the issue says so: make the change in the editor then.
 
-- **You may have to start the checks.** For somebody's first change to a public repository, GitHub waits until you click *Approve and run*
-  on the pull request. Look at the changed files first.
-- **There is no preview**, because a copy may not write to your repository. The [Review room](review-room.md) shows how the text will read.
+Two other ways are there for readers:
 
-*Ask a question* and *Describe a change in words* (below the article) open an issue, as [feedback on a term](feedback.md) does. A change to an
-article in words isn't applied by the label `accepted`: make it in the editor.
+- **Change the whole article on GitHub**, for larger changes. GitHub makes a copy for who has no rights, and sends the change as a pull
+  request. For somebody's first change to a public repository, GitHub may wait until you click *Approve and run* before it starts the checks:
+  look at the changed files first. There is no preview, because a copy may not write to your repository. The [Review room](review-room.md)
+  shows how the text will read.
+- **Ask a question** and **Describe a change in words** open an issue, as [feedback on a term](feedback.md) does. A change in words can't be
+  applied by the label `accepted`: make it in the editor.
+
+Pictures, diagrams, formulas and live parts can't be clicked: change those in the editor, or in the whole article.
 
 ## Write one in the editor
 

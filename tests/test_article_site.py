@@ -507,6 +507,19 @@ def test_everybody_can_improve_an_article(config, tmp_path):
     assert 'feedback.html#articles"' in top and 'id="articles"' in (out / "feedback.html").read_text()
 
 
+def test_with_the_feedback_bot_nobody_needs_an_account(config, tmp_path):
+    root = config.root
+    write(root, "articles/fleet/road.md", "---\nabout: truck\n---\n# Road\n\nSome *text*.\n")
+    settings(root, feedback={"endpoint": "https://bot.example/x", "turnstile_site_key": "k"})
+    out, _ = build(root, tmp_path)
+    page = (out / "a/fleet/road.html").read_text()
+    assert "without an account" in page and 'data-bot="1"' in page and page.count("data-fb-open=") == 2
+    assert f'data-term="{T}truck" data-label="Article: Road (articles/fleet/road.md)"' in page
+    assert "connect-src 'self' https://bot.example;" in html.unescape(page) and "frame-src https://challenges.cloudflare.com;" in html.unescape(page)
+    assert '<p data-part="0">' in page and json.loads((out / "a/fleet/road.parts.json").read_text()) == ["Some *text*."]
+    assert "termloomImprove" in (out / "assets/improve.js").read_text()
+
+
 def test_without_github_an_article_has_no_buttons(config, tmp_path):
     write(config.root, "articles/fleet/road.md", "# Road\n\nText.\n")
     settings(config.root, github={"repo": ""})

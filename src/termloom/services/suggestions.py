@@ -34,7 +34,8 @@ MARKER = "suggestion"  # the sticky comment on the issue
 WORKFLOWS_TO_START = ("ontology-checks.yml", "pr-preview.yml")
 APPLICABLE = {"definition": "Definition", "name": "Name", "synonyms": "Other names",
               "broader": "Broader term (place in the hierarchy)", "related": "Related terms", "usage": "Usage rule",
-              "several": "Several changes (listed)"}  # from the website's Suggest mode (editor/suggest.js)
+              "several": "Several changes (listed)",  # from the website's Suggest mode (editor/suggest.js)
+              "article": "Text of an article"}  # from an article's page (editor/improve.js)
 
 
 class SuggestionError(Exception):
@@ -67,6 +68,7 @@ class Suggestion:
     author_id: int = 0
     website_name: str = ""
     ai: str = ""  # the model, when an AI drafted it (termloom suggest --issues)
+    article: str = ""  # the article to change, its path: what is then "article"
     ai_task: str = ""  # what it was asked to draft (ai.py Draft.kind)
     ai_prompt: str = ""
     ai_edited: bool = False  # a person changed the draft in the issue before it was accepted
@@ -141,6 +143,14 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
             raise SuggestionError("The definition of the new term is missing.")
     elif "change" in labels:
         s.kind = "change"
+        if about := article_meant(project.config, sections.get("Term", "")):
+            s.article, s.label = about
+            s.what, s.why = "article", sections.get("Why?", "")
+            before, after = unfenced(sections.get("Current definition", "")), unfenced(sections.get("Your suggestion", ""))
+            if not before or after is None:
+                raise SuggestionError("It describes a change to an article in words.", editable=False)
+            s.current, s.text = before, after
+            return s
         result = triage(project, body, title)
         if not result.found:
             raise SuggestionError("I can't tell which term this suggestion is about. Put the term's name or "
@@ -156,6 +166,54 @@ def parse_suggestion(project: LoadedProject, issue: dict) -> Suggestion:
         raise SuggestionError("Only suggested changes and proposed new terms can be turned into a pull request.",
                               editable=False)
     return s
+
+
+def article_meant(config: Config, term: str) -> tuple[str, str] | None:
+    """The article that a form's *Term* names, "Article: Pallets (articles/shipping/pallets.md)": (its path, its title). Only
+    a file that is there: the text comes from the website's visitors."""
+    from ..model.articles import find
+
+    text = _one_line(term)
+    if not text.startswith("Article: "):
+        return None
+    for path in sorted(find(config).texts, key=len, reverse=True):
+        at = text.find(f"({path})")
+        if at > 0:
+            return path, text[len("Article: "):at].strip()
+        if text.startswith(f"Article: {path}"):
+            return path, path
+    return None
+
+
+def unfenced(text: str) -> str | None:
+    """The text between the fences that editor/improve.js puts around it, or None without them."""
+    m = re.match(r"^(`{3,})[^\n`]*\n(.*?)\n?\1\s*$", (text or "").replace("\r\n", "\n").replace("@\u200b", "@").strip(), re.DOTALL)
+    return m.group(2).rstrip() if m else None
+
+
+def plan_article(project: LoadedProject, s: Suggestion) -> Plan:
+    """The article with one part of its text replaced: the same lines as the reader saw, or nothing changes."""
+    path = project.config.root / s.article
+    raw = path.read_bytes().decode("utf-8")
+    text = raw.replace("\r\n", "\n")
+    top = re.match(r"---\n.*?\n(?:---|\.\.\.)[ \t]*\n", text, re.DOTALL)  # its front matter isn't text
+    start = top.end() if top else 0
+    lines = text[start:].split("\n")
+    old = s.current.split("\n")
+    places = [i for i in range(len(lines) - len(old) + 1) if [x.rstrip() for x in lines[i:i + len(old)]] == [x.rstrip() for x in old]]
+    if s.text == s.current.rstrip():
+        raise SuggestionError("The new text is the same as the old.")
+    if not places:
+        raise SuggestionError("The article has changed since: the old text isn't in it any more.", editable=False)
+    if len(places) > 1:
+        raise SuggestionError("The old text is in the article more than once, so it isn't clear which one is meant.", editable=False)
+    at, end = places[0], places[0] + len(old)
+    if not s.text and end < len(lines) and not lines[end].strip():
+        end += 1  # a part that goes takes the empty line after it along
+    new = text[:start] + "\n".join(lines[:at] + (s.text.split("\n") if s.text else []) + lines[end:])
+    details = [f"- Article: `{s.article}`", "", "**Before**", "", quote_user_text(s.current), "", "**After**", "",
+               quote_user_text(s.text) if s.text else "_(taken out)_"]
+    return Plan({path: new.replace("\n", "\r\n") if "\r\n" in raw else new}, f'Change the text of the article "{s.label}"', details)
 
 
 def find_term(project: LoadedProject, ref: str) -> URIRef:
@@ -177,6 +235,8 @@ def _ask(project: LoadedProject, fn: str, arg) -> dict:
 
 def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
     """What accepting the suggestion does. The edits are made as the editor makes them, in editor/edits.js."""
+    if s.article:
+        return plan_article(project, s)
     plan = _ask(project, "suggestionPlan", {
         "kind": s.kind, "term": str(s.term or ""), "what": s.what, "text": s.text, "current": s.current,
         "label": s.label, "definition": s.definition, "synonyms": s.synonyms, "example": s.example})
@@ -253,6 +313,10 @@ def _editor_link(config: Config, s: Suggestion) -> str:
     from ..files.config import public_url
 
     site = public_url(config)
+    if site and s.article:
+        from ..model.articles import article_id
+
+        return f"{site}edit/#article={quote(article_id(config, s.article))}"
     if not site or s.term is None:
         return ""
     cid = str(s.term)[len(config.base_iri):]
@@ -364,7 +428,10 @@ def accept_hint(project: LoadedProject, body: str, title: str) -> str:
         kind = "new-term"
     elif t.startswith("[change]"):
         kind = "change"
-        key = _field_key(parse_sections(body).get("What should change?", ""))
+        sections = parse_sections(body)
+        key = _field_key(sections.get("What should change?", ""))
+        if article_meant(project.config, sections.get("Term", "")):  # its texts can be put in it; words can't
+            key = "article" if unfenced(sections.get("Your suggestion", "")) is not None else "other"
         if key not in APPLICABLE:
             return ("_Maintainers: make this change in the editor; this kind of suggestion can't be applied "
                     "automatically._")

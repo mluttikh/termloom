@@ -63,10 +63,46 @@ def _and(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+def _article(project: LoadedProject, body: str) -> TriageResult | None:
+    """Feedback about an article: thanks its sender, and goes to the steward of the module it is in (its first folder, else
+    its main subject's)."""
+    from .reviews import parse_sections
+    from .suggestions import article_meant
+
+    cfg = project.config
+    term = parse_sections(body).get("Term", "")
+    found = article_meant(cfg, term)
+    if found is None:
+        return None
+    path, title = found
+    folders = path[len(cfg.articles_path) + 1:].split("/")[:-1]
+    module = next((m for m in cfg.modules if folders and m.id == folders[0]), None)
+    if module is None:
+        for iri in re.findall(r"\((https?://[^\s()]+)\)", term):
+            file = project.file_of(URIRef(iri))
+            module = cfg.module_for_path(file) if file else next((m for m in cfg.modules if cfg.scheme_iri(m.id) == iri), None)
+    steward = module.steward if module else ""
+    parts = [f"Thanks for your feedback on the article **{title}**."]
+    if module:
+        parts.append(f"It belongs to the *{module.title}* module" + (f", maintained by {steward}." if steward else "."))
+    parts.append(_replies(body))
+    return TriageResult(True, "", title, module.id if module else "", steward, " ".join(parts))
+
+
+def _replies(body: str) -> str:
+    if WEBSITE_MARKER in body and EMAILED in body:
+        return "We'll reply on this page, and you'll get an email for each reply and when it is closed."
+    if WEBSITE_MARKER in body:
+        return "We'll reply on this page; bookmark it to check back, as you won't get a notification."
+    return "We'll follow up here; you'll be notified of replies and when a change is published."
+
+
 def triage(project: LoadedProject, body: str, title: str = "") -> TriageResult:
     from ..model.ontology import classes, individuals, module_of, properties
 
     cfg = project.config
+    if about := _article(project, body):
+        return about
     concepts = set(project.concepts())
     ontology = {*classes(cfg, project.data), *properties(cfg, project.data), *individuals(cfg, project.data)}
     namespaces = "|".join(re.escape(ns) for ns in sorted(set(cfg.namespaces), key=len, reverse=True))
@@ -95,12 +131,7 @@ def triage(project: LoadedProject, body: str, title: str = "") -> TriageResult:
         experts = [x for x in mentions(experts_of(project.data, node, cfg.github.web_url)) if x.casefold() != steward.strip().casefold()]
         if experts:
             parts.append(f"{_and(experts)}, who know{'s' if len(experts) == 1 else ''} this term well: could you have a look?")
-        if WEBSITE_MARKER in body and EMAILED in body:
-            parts.append("We'll reply on this page, and you'll get an email for each reply and when it is closed.")
-        elif WEBSITE_MARKER in body:
-            parts.append("We'll reply on this page; bookmark it to check back, as you won't get a notification.")
-        else:
-            parts.append("We'll follow up here; you'll be notified of replies and when a change is published.")
+        parts.append(_replies(body))
         return TriageResult(True, str(node), label, module.id if module else "", steward, " ".join(parts), experts)
     return TriageResult(False, message="No known term found in this issue.")
 

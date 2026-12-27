@@ -43,10 +43,20 @@ VERDICT_LABEL = "review"
 # -- reading verdict issues -------------------------------------------------------------------
 
 def parse_sections(body: str) -> dict[str, str]:
-    """The answers of an issue created from an issue form (or by the bot): heading -> text."""
+    """The answers of an issue created from an issue form (or by the bot): heading -> text. What stands between fences
+    (```) is text, also when it has a heading or a line: a suggested text of an article (editor/improve.js)."""
     sections, current = {}, None
-    for line in (body or "").splitlines():
-        m = re.match(r"^###\s+(.+?)\s*$", line)
+    all_lines = (body or "").splitlines()
+    fence_end = -1
+    for i, line in enumerate(all_lines):
+        opened = re.match(r"^(`{3,})[^`]*$", line) if i > fence_end else None
+        if opened:  # one that is never closed is only a line
+            fence_end = next((j for j in range(i + 1, len(all_lines)) if all_lines[j].rstrip() == opened.group(1)), fence_end)
+        fenced = i <= fence_end
+        if line == "---" and not fenced and current is not None:  # what follows is the bot's own
+            current = None
+            continue
+        m = None if fenced else re.match(r"^###\s+(.+?)\s*$", line)
         if m:
             current = m.group(1)
             sections[current] = []
@@ -54,7 +64,7 @@ def parse_sections(body: str) -> dict[str, str]:
             sections[current].append(line)
     out = {}
     for k, lines in sections.items():
-        text = "\n".join(lines).split("\n---\n")[0].strip()
+        text = "\n".join(lines).strip()
         out[k] = "" if text == "_No response_" else text
     return out
 

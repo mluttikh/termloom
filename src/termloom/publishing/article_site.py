@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import shutil
 from datetime import datetime
 from html import escape
@@ -227,7 +228,12 @@ class ArticleSite:
         m = self.mermaid
         scripts = " ".join(["'self'", f"'sha256-{inline}'", f"'sha256-{rules}'",
                             *(["https://cdn.jsdelivr.net"] if m and m["sri"] else [])])
-        return (f"default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        cfg = self.views.cfg.feedback
+        bot = "/".join(cfg.endpoint.split("/")[:3]) if cfg.enabled else ""  # the feedback form sends to it
+        check = "https://challenges.cloudflare.com" if bot and cfg.turnstile_site_key else ""
+        more = (f"connect-src 'self' {bot}; " if bot else "") + (f"frame-src {check}; " if check else "")
+        scripts += f" {check}" if check else ""
+        return (f"default-src 'self'; {more}script-src {scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                 "font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'")
 
     def feedback(self, a: dict, page: str) -> dict:
@@ -243,6 +249,15 @@ class ArticleSite:
 
         return {"comment": link("term-comment.yml", f"[comment] article {a['title']}"),
                 "change": link("suggest-change.yml", f"[change] article {a['title']}")}
+
+    def subject(self, a: dict, page: str) -> dict:
+        """The article as feedback-form.html reads what a page is about. The feedback bot takes only what is about an entity:
+        the article's main subject, else the module it is in."""
+        modules = self.views.cfg.modules
+        label = f"Article: {a['title']} ({a['path']})"
+        return {"kind": "article", "title": a["title"], "url": page, "definition": "",
+                "label": label if len(label) <= 200 else f"Article: {a['path']}",
+                "iri": a.get("main") or (self.views.cfg.scheme_iri(self.module_of(a) or modules[0].id) if modules else "")}
 
     def repo(self, path: str) -> dict:
         gh = self.views.cfg.github
@@ -277,11 +292,14 @@ class ArticleSite:
                 self.sections[a["id"]] = page["sections"]
                 module = modules.get(self.module_of(a))
                 stem = url[:-len(".html")]
+                feedback = self.feedback(a, url)
                 site.render("article.html", url, a=a, page=page, module=module, info=info, updated=_iso_day(info.get("updated", "")),
-                          csp=self.csp(), stem=stem.rsplit("/", 1)[-1], feedback=self.feedback(a, url), repo=self.repo(a["path"]),
-                          lang_name=self.lang_name(a["lang"]))
+                          csp=self.csp(), stem=stem.rsplit("/", 1)[-1], feedback=feedback, repo=self.repo(a["path"]),
+                          lang_name=self.lang_name(a["lang"]), c=self.subject(a, url))
                 (site.out / f"{stem}.md").write_text(page["markdown"], encoding="utf-8")
                 (site.out / f"{stem}.json").write_text(page["json"], encoding="utf-8")
+                if feedback:  # the text of each part that a reader can change (improveview.js)
+                    (site.out / f"{stem}.parts.json").write_text(json.dumps(page["parts"], ensure_ascii=False) + "\n", encoding="utf-8")
                 self.pages_written += 1
         for path, url in self.asset_urls.items():
             target = site.out / url

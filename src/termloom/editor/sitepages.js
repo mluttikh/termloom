@@ -305,7 +305,7 @@ export function articlePages({ ids }) {
     if (!a || !A.url[id]) return null;
     const root = "../".repeat(A.url[id].split("/").length - 1);
     const links = articleLinks(root);
-    const r = renderArticle(V, O, A.index, id, A.texts[a.path], { ...links, dropTitle: true, sections: true });
+    const r = renderArticle(V, O, A.index, id, A.texts[a.path], { ...links, dropTitle: true, sections: true, parts: true });
     const about = a.about.map((k) => ({ key: k, name: nameOfAny(k), href: links.href(k) || ((V.s.modules || []).some((m) => V.s.baseIri + m.id === k) ? `${root}m/${k.slice(V.s.baseIri.length)}.html` : null),
       deprecated: ["deprecated", "withdrawn"].includes((V.terms.get(k) || O.items.get(k) || {}).status) }));
     const backlinks = A.index.articles.filter((b) => b.articleLinks.includes(id) && (b.translationOf || b.id) !== (a.translationOf || a.id)).map((b) => ({ title: b.title, href: links.articleHref(b.id) }));
@@ -314,7 +314,7 @@ export function articlePages({ ids }) {
       mentions: a.mentions, articles: a.articleLinks, updated: updated(id), stale: staleOf(id), markdown: A.url[id].replace(/\.html$/, ".md") };
     const t = articleText(V, O, A.index, id, A.texts[a.path]);
     return { id, html: r.html, toc: r.toc, math: r.math, mermaid: r.mermaid, about, backlinks, translations: translationsOf(id, links), json: JSON.stringify(json, null, 1) + "\n",
-      text: t.text, markdown: fillLive(V, O, A.index, A.texts[a.path], a.lang), sections: r.sections, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
+      text: t.text, markdown: fillLive(V, O, A.index, A.texts[a.path], a.lang), sections: r.sections, parts: r.parts, iri: absolute, mainCurie: a.main ? curieOf(V, a.main) : "" };
   });
 }
 
