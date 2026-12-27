@@ -10,6 +10,7 @@ import { nothingToSave, refreshChanges, saveButtons, saveThen } from "./saving.j
 import { sourceProblems } from "./sourcechecks.js";
 import { FITS, GUESSED, KEY, newKey, PEOPLE, readSource, shownSource, UNNAMED, writeSource } from "./sourceedit.js";
 import { citation, KINDS, one, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceUrl } from "./sourcefiles.js";
+import { fill, lookUp, recognise } from "./sourcelookup.js";
 import { sourcesOf } from "./sources.js";
 import { B, canWrite, O, S, setState, V } from "./state.js";
 import { compareStrings } from "./turtle.js";
@@ -38,6 +39,7 @@ const FIELDS = {
   owner: ["Whom to ask", "Better a role or a team than a person, such as the warehouse team: it still answers when somebody leaves."],
   replaced_by: ["Replaced by", "The name of the source that came in its place."],
 };
+const LABELS = { type: "Kind", title: "Title" };
 const ACCESS = [
   ["public", "Everybody", "Readers of the website see everything you fill in here."],
   ["internal", "Only people in our organisation", "Others see its kind, its title and whom to ask. They don't see the address or the rest."],
@@ -97,6 +99,56 @@ export function renderSources() {
       h("p", { class: "ed-hint" }, "Terms or articles name these by their address or title. Give one a file when more than one uses it, or when readers should know more about it. What names it now then belongs to it."), looseBox] : null));
 }
 
+// -- filling in from a DOI, ISBN or web address ---------------------------------------------------------------------------------
+
+const today = () => { const d = new Date(), two = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+const WHERE = { doi: "doi.org", isbn: "openlibrary.org" };
+
+/** The first fields of a new source, from what somebody typed: an address, a DOI, an ISBN or a title. */
+function startOf(from) {
+  const what = recognise(from) || { url: "" };
+  return what.url ? { type: "webpage", url: what.url } : what.doi ? { type: "paper", doi: what.doi } : what.isbn ? { type: "book", isbn: what.isbn } : { type: "document", ...(from ? { title: from } : {}) };
+}
+
+/** The box that fills in a source, when the project allows it. get: the fields now; free: () => those that nobody chose;
+ * put: (fields) => shows them in the form. */
+function lookUpBox({ get, free, put }) {
+  if (!S.lookups?.sources) return null;
+  const now = get();
+  const input = h("input", { class: "ed-input", name: "lookup", spellcheck: "false", autocomplete: "off", value: one(now.doi) || one(now.isbn) || one(now.url), placeholder: "10.1000/182, 978-… or https://…",
+    oninput: () => { said.replaceChildren(); sends(); }, onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); ask(); } } });
+  const button = h("button", { class: "ed-btn", type: "button", onclick: () => ask() }, "Look it up");
+  const hint = h("span", { class: "ed-hint" }), said = h("div", { class: "ed-lookup-said", role: "status" });
+  const sends = () => {
+    const what = recognise(input.value), k = what && Object.keys(what)[0];
+    hint.textContent = k === "url" ? (B?.readPage ? "Look it up opens this page and reads its title and date." : "The editor on the website can't read other web pages.") : WHERE[k] ? `Look it up sends this ${k.toUpperCase()} to ${WHERE[k]}.` : "Then termloom can fill in the title and more. It asks only when you click.";
+  };
+  const show = (k, v) => (k === "type" ? KINDS[v]?.name || v : lines(v).split("\n").join("; "));
+  async function ask() {
+    const what = recognise(input.value);
+    if (!what) { said.replaceChildren("This is no web address, DOI or ISBN."); return; }
+    if (!what.wrong) { put({ type: get().type, ...fill(typed(), startOf(input.value.trim()), [...free(), ...Object.keys(what)]).data }); auto = {}; }
+    button.disabled = true;
+    said.replaceChildren("Looking it up…");
+    try {
+      const { from, data } = await lookUp(what, { readPage: B?.readPage ? (url) => B.readPage(url) : null, today: today() });
+      if (!input.isConnected) return; // somebody went on
+      const r = fill(get(), data, [...free(), ...Object.keys(what)]);
+      auto = Object.fromEntries(Object.keys(data).filter((k) => one(r.data[k]) === one(data[k])).map((k) => [k, one(data[k])]));
+      const kept = r.other.filter((k) => k !== "genre");
+      put(r.data);
+      said.replaceChildren(`Filled in from ${from === "The page" ? "the page" : from}. Is it right? Check it before you save.`, kept.length ? h("ul", {}, kept.map((k) => {
+        const li = h("li", {}, `${LABELS[k] || FIELDS[k][0]}: ${from === "The page" ? "the page" : from} says “${show(k, data[k])}”. `, h("button", { class: "ed-btn link small", type: "button", onclick: () => { put({ ...get(), [k]: data[k] }); li.remove(); } }, "Use that"));
+        return li;
+      })) : "");
+    } catch (e) { said.replaceChildren(e.github || e.message); } finally { button.disabled = false; }
+  }
+  sends();
+  let auto = {}; // what an earlier look filled in and nobody changed: it goes when somebody looks up another source
+  const typed = () => Object.fromEntries(Object.entries(get()).filter(([k, v]) => !(k in auto) || one(v) !== auto[k]));
+  return h("div", { class: "ed-field ed-lookup" }, h("label", {}, h("span", {}, "Web address, DOI or ISBN"), hint, input), button, said);
+}
+
 // -- the form ---------------------------------------------------------------------------------------------------------------
 
 const lines = (v) => [].concat(v ?? []).join("\n");
@@ -117,13 +169,13 @@ export async function openSource(key, from = "") {
   const text = file ? file.text : "";
   const source = file ? readSource(path, text) : isNew ? { key: "", path, data: {}, text: "", unread: [], error: "" } : { ...shown, path, unread: [], error: "" };
   if (source.error) return renderMessage(key, `The form can't show ${path}: ${source.error}. Repair the file first.`);
-  const web = /^https?:\/\//i.test(from);
-  if (isNew) Object.assign(source.data, { type: web ? "webpage" : "document", ...(web ? { url: from } : from ? { title: from } : {}) });
+  if (isNew) Object.assign(source.data, startOf(from));
   drawForm({ source, text, sha: file ? file.sha : null, isNew, readOnly: !canWrite || (!isNew && !file) });
 }
 
 function drawForm({ source, text, sha, isNew, readOnly }) {
   const data = { ...source.data };
+  let chosen = false; // whether somebody chose the kind
   const form = { data, body: source.text, key: source.key };
   const before = JSON.stringify([data, form.body]);
   let touched = false, attempted = false; // whether somebody typed the name of the file; and pressed Save
@@ -182,10 +234,19 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
     boxes.replaceChildren(box("genre"), ...now.map(box), !readOnly && rest.length ? h("div", { class: "ed-source-more" }, h("span", { class: "muted small" }, "Add: "),
       rest.map((k) => h("button", { class: "ed-btn link small", type: "button", onclick: () => { open.add(k); drawFields(); boxes.querySelector(`[name=${k}]`)?.focus(); } }, FIELDS[k][0]))) : "");
   };
-  const kind = h("select", { class: "ed-input", name: "type", disabled: readOnly, onchange: (e) => { data.type = e.target.value; drawFields(); changed(); } },
+  const kind = h("select", { class: "ed-input", name: "type", disabled: readOnly, onchange: (e) => { chosen = true; data.type = e.target.value; drawFields(); changed(); } },
     [...(data.type in KINDS ? [] : [[one(data.type), { name: one(data.type) || "Choose one" }]]), ...Object.entries(KINDS)].map((/** @type {[string, {name: string}]} */ [k, x]) => h("option", { value: k, selected: k === data.type }, x.name)));
   const titleBox = h("input", { class: "ed-input", name: "title", disabled: readOnly || source.unread.includes("title"), value: one(data.title), oninput: (e) => set("title", e.target.value.trim()) });
   const keyBox = isNew ? h("input", { class: "ed-input", name: "key", spellcheck: "false", value: form.key, oninput: (e) => { touched = true; form.key = e.target.value.trim(); changed(); } }) : null;
+  // Replaces the fields in the form, except those that only the file can show.
+  const put = (next) => {
+    for (const k of SOURCE_FIELDS) if (!source.unread.includes(k)) { if (one(next[k])) data[k] = next[k]; else delete data[k]; }
+    kind.value = data.type;
+    titleBox.value = one(data.title);
+    drawFields();
+    changed();
+  };
+  const lookup = readOnly ? null : lookUpBox({ get: () => data, put, free: () => [...((isNew || guess.type) && !chosen ? ["type"] : []), ...(guess.title && data.title === source.data.title ? ["title"] : [])] });
   const access = one(data.access) || "public";
   const who = h("fieldset", { class: "ed-field ed-source-access", disabled: readOnly || source.unread.includes("access") }, h("legend", {}, "Who may see it"),
     ACCESS.map(([k, label, means]) => h("label", { class: "ed-check" }, h("input", { type: "radio", name: "access", value: k, checked: k === access,
@@ -224,7 +285,7 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
     heading,
     isNew ? null : h("p", { class: "ed-sub" }, "Name it in an article as ", h("code", {}, `[@${source.key}, page 2]`), ", and on a term as ", h("code", {}, `@${source.key}, page 2`), ", with the place that you mean."),
     hidden ? h("p", { class: "muted" }, "This is what everybody may see of it. Sign in to see the rest.") : null,
-    h("section", { class: "ed-section" }, h("h2", {}, "What it is"),
+    h("section", { class: "ed-section" }, h("h2", {}, "What it is"), lookup,
       field("Kind", guess.type ? "termloom guessed this from the address. Is it right? Then save." : "The one that fits best.", kind, "type"),
       field("Title", guess.title ? "Nobody has written its title yet." : "As it calls itself. For what somebody told you: what it was about.", titleBox, "title"),
       isNew ? field("Short name", "What people type to name it, after an @. It can't be changed here later.", keyBox, "key") : null,
@@ -241,7 +302,7 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
         h("button", { class: "ed-btn", type: "button", onclick: () => { state.dirty = false; go("sources"); } }, "Cancel"), status,
         isNew ? null : h("button", { class: "ed-btn link danger", type: "button", onclick: () => askDelete(source, sha, uses) }, "Delete source…"))));
   showState();
-  if (isNew) (one(data.title) ? kind : titleBox).focus();
+  if (isNew) (one(data.title) ? kind : lookup?.querySelector("input") || titleBox).focus();
 }
 
 /** Delete a source, after asking. One that is named stays: the names would lead nowhere. */
@@ -270,13 +331,15 @@ function askDelete(source, sha, uses) {
 /** Make a source while a term is open, with only what is required; its page has the rest. onAdded: (key) => … */
 export function quickSource(from, onAdded) {
   if (!mayChange()) return;
-  const web = /^https?:\/\//i.test(from), data = { type: web ? "webpage" : "document", title: web ? "" : from, url: web ? from : "" };
+  const data = { title: "", url: "", ...startOf(from) };
+  let chosen = false; // whether somebody chose the kind
   const input = (k, label, hint) => h("label", { class: "ed-field" }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null,
     h("input", { class: "ed-input", name: k, value: data[k], oninput: (e) => { data[k] = e.target.value.trim(); } }));
+  const more = h("p", { class: "ed-hint" });
   const wrong = h("p", { class: "ed-field-msg error", role: "alert", hidden: true });
   const add = h("button", { class: "ed-btn primary", type: "submit" }, "Add source");
   const save = async () => {
-    const given = Object.fromEntries(Object.entries(data).filter(([, v]) => v)), key = newKey(given, taken()), path = `sources/${key}.md`;
+    const given = Object.fromEntries(Object.entries(data).filter(([, v]) => one(v))), key = newKey(given, taken()), path = `sources/${key}.md`;
     const problem = sourceProblems({ files: [{ key, path, data: given, text: "" }] }).find((p) => p.severity === "error");
     if (problem) { wrong.textContent = problem.message.replace(/^Source "[^"]*": ./, (x) => x.slice(-1).toUpperCase()); wrong.hidden = false; return; }
     add.disabled = true;
@@ -287,15 +350,24 @@ export function quickSource(from, onAdded) {
       setSource(path, text);
       $("#ed-dialog").close();
       onAdded(key);
-      toast(`Added the source "${data.title}".`);
+      toast(`Added the source "${one(data.title)}".`);
       await refreshChanges();
     } catch (e) { add.disabled = false; wrong.textContent = e.message; wrong.hidden = false; }
   };
+  // What the panel has no box for is said on a line; it is in the file, and on the source's page.
+  const put = (next) => {
+    for (const k of SOURCE_FIELDS) if (one(next[k])) data[k] = next[k]; else delete data[k];
+    for (const k of ["type", "title", "url"]) dlg.querySelector(`[name=${k}]`).value = one(data[k]);
+    const rest = Object.keys(data).filter((k) => FIELDS[k] && k !== "url" && one(data[k]));
+    more.textContent = rest.map((k) => `${FIELDS[k][0]}: ${lines(data[k]).split("\n").join("; ")}`).join(" · ");
+  };
   const dlg = dialog(h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, h("h2", {}, "New source"),
     h("p", { class: "muted" }, "Only what is needed now. You can add more later, under Sources."),
-    h("label", { class: "ed-field" }, h("span", {}, "Kind"), h("select", { class: "ed-input", name: "type", onchange: (e) => { data.type = e.target.value; } }, Object.entries(KINDS).map(([k, x]) => h("option", { value: k, selected: k === data.type }, x.name)))),
-    input("title", "Title", ""), input("url", "Web address", "If it has one."), wrong,
+    lookUpBox({ get: () => data, put, free: () => (chosen ? [] : ["type"]) }),
+    h("label", { class: "ed-field" }, h("span", {}, "Kind"), h("select", { class: "ed-input", name: "type", onchange: (e) => { chosen = true; data.type = e.target.value; } }, Object.entries(KINDS).map(([k, x]) => h("option", { value: k, selected: k === data.type }, x.name)))),
+    input("title", "Title", ""), input("url", "Web address", "If it has one."), more, wrong,
     h("div", { class: "ed-actions" }, add, closeButton())));
+  put({ ...data });
   dlg.querySelector(`[name=${data.title ? "type" : "title"}]`).focus();
 }
 

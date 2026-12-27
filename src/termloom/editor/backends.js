@@ -125,6 +125,11 @@ export class LocalBackend {
     return this.call("POST", "module", m);
   }
 
+  /** What a web page says about itself (web_page.py), to fill in a source; a browser may not read it. */
+  async readPage(url) {
+    return this.call("POST", "page", { url });
+  }
+
   /** The editors of data that run on this computer now (beside.py). */
   async beside() {
     return this.call("GET", "beside");

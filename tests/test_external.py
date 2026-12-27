@@ -102,7 +102,7 @@ def test_the_editor_gets_the_external_items(config, tmp_path):
     config = add_partner(config, tmp_path)
     s = editor_settings(config, "local")
     assert s["external"] == [{"prefix": "p", "namespace": "https://partner.example/def/", "title": "Partner"}]
-    assert s["lookups"] == {"wikidata": False, "vocabularies": []}  # outside services: off by default
+    assert s["lookups"] == {"wikidata": False, "vocabularies": [], "sources": False}  # outside services: off by default
     items = {x["i"].rsplit("/", 1)[1]: x for x in external_data(config)["items"]}
     assert items["Lorry"] == {"i": "https://partner.example/def/Lorry", "k": "class", "l": "Lorry",
                               "p": ["https://partner.example/def/Vehicle"], "s": "p",

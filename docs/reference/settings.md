@@ -127,6 +127,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `lookups.wikidata` | `false` | Offer *Look up* in Wikidata on the editor's term forms and in the mapping view. Off by default: it sends the term's name to Wikidata when someone clicks it. |
 | `lookups.vocabularies` | `[]` | Other vocabularies to look terms up in, through their Skosmos REST API: `{title, url, vocab, lang}` with `url` like `https://finto.fi/rest/v1/` and `vocab` like `yso`. Also off until listed. |
+| `lookups.sources` | `false` | Offer *Look it up* on the form of a [source](../guides/stewards/sources.md#look-it-up): it fills in the title, authors and date from a DOI (doi.org), an ISBN (openlibrary.org) or a web page (that page itself, only in `termloom edit`). Off by default: it sends them the DOI, ISBN or address when someone clicks it. |
 
 ## AI suggestions
 

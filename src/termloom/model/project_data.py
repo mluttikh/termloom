@@ -80,7 +80,8 @@ def editor_settings(config: Config, mode: str, questions: dict | None = None) ->
         "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
         "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},
         # Outside services: off unless the project switched them on (lookups in ontology.yaml).
-        "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies},
+        "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies,
+                    "sources": config.lookups.sources},
         # AI drafts, only on this computer (termloom edit): the key stays in the server's environment.
         "ai": {"model": config.ai.model_name, "provider": config.ai.provider}
         if config.ai.enabled and mode == "local" else None,

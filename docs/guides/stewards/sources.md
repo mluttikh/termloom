@@ -23,7 +23,31 @@ titles that terms and articles name without a file: **Give it a file** starts a 
 - **On a term**, type a part of the title in *Sources* or *Quoted from* and choose the source. Then type a comma and the place, such as *clause 3.1*. Isn't it
   there yet? Choose *+ New source*: a small panel asks for the kind and title, and you go on with the term.
 
+- **In an article**, click *Source* in the toolbar, or type `[@` and a part of the title. [More](#in-an-article)
+
 A source that a term or article still uses can't be deleted. When a newer one came in its place, keep the old one and fill in *Replaced by*.
+
+## Look it up
+
+Does it have a DOI, an ISBN or a web address? Paste that at the top of the form and click **Look it up**. termloom fills in the title, the authors, the
+publisher and the date. Check them before you save: others wrote them, and they can be wrong. What you typed yourself stays. Where the two differ, you see both and can
+choose.
+
+An admin switches this on in `ontology.yaml`, because it asks services outside your project:
+
+```yaml
+lookups:
+  sources: true
+```
+
+| You paste | termloom asks | On the website's editor |
+|---|---|---|
+| a DOI, such as `10.1000/182` | doi.org, which sends it on to the register that has it | yes |
+| an ISBN | openlibrary.org | yes |
+| a web address | that page itself | no: a browser may not read another website |
+
+It asks only when somebody clicks, and sends only the DOI, ISBN or address. It never opens an address within your company's network. It also can't read a page
+that asks for a sign-in, or a PDF. Not every book or DOI is known there; then you fill in the rest yourself.
 
 ## The file
 
@@ -45,7 +69,10 @@ Only `type` and `title` are required. Below the second `---`, write what it is o
 
 ## In an article
 
-Write the name after `@`, between square brackets, with the place that you mean:
+In the editor, click **Source** in the toolbar, type the place, and choose the source. You can also type `[@` and a part of its title, choose it, and type a comma and
+the place. Is the source new? Choose *+ New source* there.
+
+The text then has its name after `@`, between square brackets, with the place that you mean:
 
 ```markdown
 We check the goods against the order [@sop-dock, step 3].

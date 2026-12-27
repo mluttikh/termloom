@@ -13,6 +13,9 @@ when they do.
   `validate` warns when a source tells others too much. [More](guides/stewards/sources.md)
 - **Sources in the editor.** A list of all sources with what rests on each, a form that shows the fields that fit the kind, and what others may see of it.
   On a term, type a part of a title to choose a source, or make a new one on the spot. [More](guides/stewards/sources.md#in-the-editor)
+- **Look a source up.** Paste a DOI, an ISBN or a web address in the form of a source, and *Look it up* fills in the title, authors and date for you to check.
+  It asks doi.org, openlibrary.org or the page itself, only when you click. Off until you set `lookups.sources`. [More](guides/stewards/sources.md#look-it-up)
+- **Sources in the article editor.** *Source* in the toolbar, or `[@` and a part of the title, names a source with the place in it.
 - **`termloom sources`** makes the files for the web addresses and titles that your terms and articles already repeat, and changes them to use
   these. It first shows what it would do. [More](guides/stewards/sources.md#collect)
 - **Quoted from.** A term can say that its definition has the words of a source (`cmns-av:directSource`), apart from the sources it is based on.

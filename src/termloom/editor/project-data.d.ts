@@ -133,6 +133,8 @@ export interface EditorSettings extends ProjectSettings {
       /** The language to search in, or empty. */
       lang: string;
     }[];
+    /** Fill in a source from its DOI, ISBN or web page. */
+    sources: boolean;
   };
   /** The model that drafts texts, only on this computer. */
   ai: {

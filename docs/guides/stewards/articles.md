@@ -209,6 +209,7 @@ article shows it, as on the website, with *Edit the article*.
 4. **Link to a term**: type `[[` (or **⌘K**, or the toolbar's *[[ Link to term*) and part of a name.
    The list offers terms first, then classes and properties, articles, and tables of the data (only those after `[[data:`); Enter writes the link as
    `[[euro-pallet|Euro pallet]]`, by identifier, so it keeps working when the name changes.
+   Name a [source](sources.md#in-an-article) the same way: type `[@`, or click *Source*.
 
 **Pictures**: paste one, drop it on the text, or use *Picture*. The editor asks what it shows (for
 people who can't see it, and for search) and what caption goes below it, saves it as `assets/<article>-1.png` next to the article,

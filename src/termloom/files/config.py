@@ -131,6 +131,9 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("lookups.vocabularies", "[]", "Other vocabularies to look terms up in, through their Skosmos REST API: "
      "`{title, url, vocab, lang}` with `url` like `https://finto.fi/rest/v1/` and `vocab` like `yso`. Also off "
      "until listed."),
+    ("lookups.sources", "false", "Offer *Look it up* on the form of a [source](../guides/stewards/sources.md#look-it-up): it fills in the title, "
+     "authors and date from a DOI (doi.org), an ISBN (openlibrary.org) or a web page (that page itself, only in "
+     "`termloom edit`). Off by default: it sends them the DOI, ISBN or address when someone clicks it."),
     ("ai.provider", '""', "Which AI service drafts suggestions (`termloom suggest`, and *Suggest* in `termloom edit`): "
      "`anthropic`, or `openai` for any server with an OpenAI-compatible API (OpenAI, Azure OpenAI, Ollama, ...). Off "
      "when empty: the service receives the terms it is asked about. See [AI suggestions](../guides/engineers/ai.md)."),
@@ -356,10 +359,11 @@ class Lookups:
 
     wikidata: bool = False
     vocabularies: list[dict] = field(default_factory=list)  # Skosmos: {title, url, vocab, lang}
+    sources: bool = False  # doi.org, openlibrary.org and web pages
 
     @property
     def enabled(self) -> bool:
-        return self.wikidata or bool(self.vocabularies)
+        return self.wikidata or bool(self.vocabularies) or self.sources
 
 
 @dataclass
@@ -683,7 +687,8 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         individuals=individuals,
         external=external,
         data=data,
-        lookups=Lookups(wikidata=bool(lk.get("wikidata", False)), vocabularies=vocabularies),
+        lookups=Lookups(wikidata=bool(lk.get("wikidata", False)), vocabularies=vocabularies,
+                        sources=lk.get("sources") is True),
         ai=ai_config,
         ai_readiness=ai_readiness,
     )
