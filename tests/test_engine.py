@@ -91,7 +91,11 @@ def test_the_bundle_keeps_modules_apart(tmp_path, monkeypatch):
         assert script.index("__m_a =") < script.index("__m_b =") < script.index("__m_c =")
         from py_mini_racer import MiniRacer
 
-        assert MiniRacer().eval(script + "__m_c.total") == 7
+        def total():
+            with MiniRacer() as v8:
+                return v8.eval(script + "__m_c.total")
+
+        assert engine._V8.run(total) == 7  # V8 runs in its own thread only, here too
         (tmp_path / "a.js").write_text('import { total } from "./c.js";\nexport const one = 1;\n')
         engine.bundle.cache_clear()
         with pytest.raises(engine.EngineError, match="in a loop: c -> b -> a -> c"):
@@ -234,6 +238,37 @@ def test_the_editor_starts_the_engines_its_requests_use_before_it_answers():
     source = Path(editing.__file__).read_text(encoding="utf-8")
     serve = source[source.index("def serve("):]
     assert serve.index("start_engines()") < serve.index("serve_forever()")
+
+
+def test_a_module_that_is_dropped_is_cleaned_up_in_v8s_own_thread(monkeypatch):
+    """Without close(), as when loading a vocabulary fails halfway: cleaning up in another thread crashed the tests now
+    and then."""
+    import gc
+    import threading
+
+    from py_mini_racer import MiniRacer
+
+    where, real = [], MiniRacer.close
+
+    def close(self, *args):
+        if self._own_context_maker is not None:  # not closed yet
+            where.append(threading.current_thread().name)
+        real(self, *args)
+
+    monkeypatch.setattr(MiniRacer, "close", close)
+    m = engine.Module("usage")
+    m.call("injection", "Hello.")
+    del m
+    gc.collect()
+    engine._V8.run(lambda: None)  # after what was asked before
+    assert where == ["termloom-v8"]
+    m = engine.Module("usage")
+    m.close()
+    m.close()  # twice is fine
+    del m
+    gc.collect()
+    engine._V8.run(lambda: None)
+    assert where == ["termloom-v8"] * 2
 
 
 def test_v8_started_from_a_thread_works_in_the_main_thread_after():
