@@ -85,6 +85,34 @@ For a table or column that a [data source](../engineers/data.md) of the project 
 The answer of an AI assistant is not a source: nobody can look it up, and the next answer may differ. Name what the assistant based it on,
 after you have read it.
 
+## Start from what is there { #collect }
+
+Does your project already name the same web addresses again and again? Let termloom make the files:
+
+```console
+$ termloom sources
+epal-pallets: epal-pallets.org (webpage, a guess)
+  https://www.epal-pallets.org/
+  used by Euro pallet, Pallet
+Would make 1 source file and change 2 files that use them.
+Nothing is written yet: do so with --write.
+```
+
+It finds the web addresses and titles that more than one term or article names as a source. With `--all`, also those that are used once.
+A name in the list becomes the name of the file, and is hard to change later. So give a better one right away, or choose
+only some:
+
+```bash
+termloom sources --write epal-pallets=epal
+```
+
+It then makes the files and changes the terms and footnotes that name them. Look at the new files: termloom never visits a
+website, so it guesses the kind, and can't know a title that nobody wrote. Both have a remark in the file.
+
+A footnote such as *CEN, [Pallet specification](https://example.org), 2003, clause 3* becomes `[@pallet-specification, clause 3]`, and its publisher and
+date go to the file. Other words stay in the footnote. A footnote that termloom doesn't understand stays as it is, and the list says why.
+A source that you made a file for yourself works too: what still names its address then changes to its name.
+
 ## Fields
 
 Every kind has the same fields. Fill in what helps a reader to find the source.

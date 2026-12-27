@@ -3,7 +3,8 @@
 // between a book and a ticket is its kind (`type`), and nobody has to fill in more than that and a title. Pure, without the DOM.
 //
 //   KINDS                      the kinds: {type: {name, genres: [the usual one first], behaviour}}
-//   citation(record)           {before, title, after}: the source on one line for readers, for every kind the same
+//   citation(record, lang)     {before, title, after}: the source on one line for readers, for every kind the same; with `lang`,
+//                              the readers' language, also the language of a source in another one
 //   sourceName(record)         its title, with the number that people know it by: "EN 13698-1:2003: Pallet production"
 //   sourceAt(settings, iri)    {key, place, record} of a source's IRI, or null for any other; record null: there is no such file
 //   sourceIri(settings, text)  the IRI for what people write, "@en-13698-1, clause 4.2", or "" for any other text
@@ -75,10 +76,14 @@ export function shortName(record) {
   return number && name === `${number}: ${title(record)}` ? number : name;
 }
 
-export function citation(record) {
+/** Languages by the name that a reader sees: a source in another language says so. */
+export const LANGUAGES = { en: "English", nl: "Dutch", de: "German", fr: "French", es: "Spanish", it: "Italian", pt: "Portuguese", pl: "Polish", da: "Danish", sv: "Swedish" };
+
+export function citation(record, lang = "") {
   const d = record.data, type = one(d.type), genre = sourceGenre(record), name = sourceName(record);
   if (one(d.access) === "restricted") return { before: "", title: name, after: "" };
   const authors = list(d.authors), editors = list(d.editors), publisher = one(d.publisher), inside = one(d.in);
+  const own = one(d.language).split("-")[0].toLowerCase(), foreign = lang && own !== lang.split("-")[0].toLowerCase() && LANGUAGES[own];
   const number = one(d.number), version = one(d.version), date = one(d.date), access = one(d.access);
   const who = authors.length ? people(authors) : editors.length ? `${people(editors)} (${editors.length > 1 ? "eds." : "ed."})` : "";
   const after = [
@@ -91,11 +96,12 @@ export function citation(record) {
     one(d.pages) && `pages ${one(d.pages)}`,
     date ? (date.endsWith("/") ? `${date.slice(0, -1)} and later` : date.replace("/", " to ")) : one(d.accessed) && `read ${one(d.accessed)}`,
     ["other", "meeting", "talk"].includes(type) && one(d.place),
+    foreign && `in ${foreign}`,
     access === "internal" && `internal${one(d.owner) ? `, ask ${one(d.owner)}` : ""}`,
   ].filter(Boolean).join(", ");
   return { before: who, title: name, after };
 }
-export const citationText = (record) => { const c = citation(record); return [c.before, c.title, c.after].filter(Boolean).join(", "); };
+export const citationText = (record, lang = "") => { const c = citation(record, lang); return [c.before, c.title, c.after].filter(Boolean).join(", "); };
 
 // -- naming a source ------------------------------------------------------------------------------------------------
 
@@ -140,7 +146,7 @@ export function readRefs(text) {
 }
 
 /** For Python (source_graph.py), of each source: its line, the address to read it at, and what it is. */
-export const citations = (files) => files.map(citationText);
+export const citations = (files) => files.map((f) => citationText(f));
 export const addresses = (files) => files.map(sourceUrl);
 export const genres = (files) => files.map(sourceGenre);
 export const iriFor = ({ settings, text }) => sourceIri(settings, text);
