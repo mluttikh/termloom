@@ -5,6 +5,12 @@ when they do.
 
 ## Unreleased
 
+### Changed
+
+- **Sources are easier to add.** A term's form always asks where the definition comes from, also when there is no source yet, and so does the panel
+  *Add a term*. The page of a term in the editor says *Source: none yet*, with *Add a source* beside it. Click the empty box to choose from the
+  sources you already have.
+
 ## 0.21.1 (2026-12-27)
 
 Three small repairs, found by sending a change of an article all the way from the website to the published page. The menu of the website no longer

@@ -100,7 +100,10 @@ cell. Name several with a semicolon: `[@en-13698-1, clause 3.1; @epal]`. Ordinar
 
 ## On a term
 
-Type a part of its title and choose it, or type the same as in an article: `@en-13698-1, clause 3.1`. There are three boxes, for three questions:
+The form of a term asks for its sources below the definition, and so does the panel *Add a term*. A term without a source says so on its page in the
+editor: click *Add a source* there.
+
+Click the box to choose one of your sources, type a part of its title, or type the same as in an article: `@en-13698-1, clause 3.1`. There are three boxes, for three questions:
 
 | Box | Means | In RDF |
 |---|---|---|

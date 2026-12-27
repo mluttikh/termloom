@@ -13,6 +13,7 @@ const PARTS = {
   mapping: () => import("./mappingview.js"),
   module: () => import("./moduleview.js"), // a module's page, and making a new one
   ontology: () => import("./ontologyview.js"),
+  part: () => import("./partview.js"), // one part of a term's page, edited in place
   quickadd: () => import("./quickaddview.js"), // opened by nav.js addTerm
   replaced: () => import("./replacedview.js"), // what still rests on a source that was replaced
   review: () => import("./reviewroomview.js"),
