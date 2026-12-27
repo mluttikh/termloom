@@ -14,6 +14,7 @@ export { blobSha, checkToken, ConflictError, neededPermission, refusal, tokenUrl
 //                              changes: [{ path, text (null: delete), sha (what the file must be now) }]; a picture
 //                              of an article has `base64` instead of `text`
 //   original(path)          -> { text } (a picture: { base64 }) or null: the file in the official version
+//   me()                    -> who works here, for "I checked this": "@ann", or a name
 //   stale()                 -> {stale: {article id: why it may be out of date}, staleChanges: {article id: [{name, field, was, now}]}, former: {old name: {key, until}}}
 //                              (from Git), or null when the snapshot has them
 //   changes()               -> [{ path, status }]           files changed in this editing session
@@ -141,6 +142,10 @@ export class LocalBackend {
     return "api/raw?path=" + encodeURIComponent(path);
   }
 
+  async me() {
+    return (await this.call("GET", "me")).name;
+  }
+
   async stale() {
     return this.call("GET", "stale");
   }
@@ -232,6 +237,10 @@ export class GitHubBackend extends Repository {
   async original(path) {
     const file = await this.readAt(path, this.base);
     return file ? (file.base64 !== undefined ? { base64: file.base64 } : { text: file.text }) : null;
+  }
+
+  async me() {
+    return this.login ? `@${this.login}` : "";
   }
 
   async stale() {

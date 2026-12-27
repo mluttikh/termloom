@@ -24,7 +24,7 @@ from urllib.parse import quote, urlencode
 from rdflib import URIRef
 
 from .. import PACKAGE
-from ..model.articles import MERMAID_CDN, MERMAID_SRI, ArticleFiles, article_id, check, find, out_of_date, page_of, payload, svg_problem
+from ..model.articles import MERMAID_CDN, MERMAID_SRI, ArticleFiles, article_id, check, find, out_of_date, page_of, payload, svg_problem, text_changed
 from .site_html import sends_on
 
 if TYPE_CHECKING:
@@ -104,7 +104,8 @@ class ArticleSite:
         self.urls: dict[str, str] = {}  # id -> a/<slug>.html
         self.asset_urls: dict[str, str] = {}  # path -> a/.../<name>
         self.sections: dict[str, list[dict]] = {}  # id -> its text by section, for the search (set by write)
-        self.info: dict[str, dict] = {}  # id -> {updated, author, stale (why), changes (texts before and after)}
+        self.info: dict[str, dict] = {}  # id -> {updated, author, stale (why), changes (texts before and after),
+        # edited (when its text changed since it was checked)}
         self.pages_written = 0
         self.former: dict = {}
         if not self.found.texts:
@@ -132,11 +133,12 @@ class ArticleSite:
     def load_history(self, history: dict) -> None:
         """Dates and authors from Git (site.project_history, with the articles' folder), and what may be out of date."""
         stale = out_of_date(self.views.p, self.articles, history) if self.articles else {}
+        edited = text_changed(self.views.cfg, self.articles, history)
         for a in self.articles:
             changes = history.get(a["path"]) or []
             self.info[a["id"]] = {"updated": changes[0].date if changes else "",
                                   "author": changes[0].author if changes else "", "stale": stale.get(a["id"], {}).get("why", ""),
-                                  "changes": stale.get(a["id"], {}).get("changes", [])}
+                                  "changes": stale.get(a["id"], {}).get("changes", []), "edited": edited.get(a["id"], "")}
 
     def module_of(self, a: dict) -> str:
         """The module an article is listed under: its main subject's, else its first folder when that is a module."""
@@ -186,7 +188,7 @@ class ArticleSite:
         if not self:
             return None
         return {**payload(self.views.cfg, self.found), "urls": self.urls, "assetUrls": self.asset_urls,
-                "info": {k: {"updated": v["updated"], "stale": v["stale"]} for k, v in self.info.items()}}
+                "info": {k: {"updated": v["updated"], "stale": v["stale"], "edited": v["edited"]} for k, v in self.info.items()}}
 
     def state(self) -> tuple[dict, dict, dict]:
         """For incremental builds (site.build_state): each article file's content, the key of its page as its

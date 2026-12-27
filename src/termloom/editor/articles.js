@@ -576,7 +576,7 @@ function readArticle(V, O, index, path, file) {
     id, path, slug: slugOf(id), title, lang,
     aboutText: list(data.about), about: [], main: "", translates: String(list(data.translates)[0] || "").replace(/^\[\[|\]\]$/g, "").trim(), translationOf: "",
     summary: cut(String(data.summary || "").trim() || first, SUMMARY),
-    aliases: list(data.aliases), checked: data.checked ? String(data.checked) : "", credit: data.credit ? String(data.credit) : "",
+    aliases: list(data.aliases), checked: data.checked ? String(data.checked) : "", checkedBy: data.checked && data.checked_by ? String(data.checked_by).trim() : "", credit: data.credit ? String(data.credit) : "",
     headings, links: [], articleLinks: [], mentions: [...env.mentions].sort(), assets: [],
     stats: { math: math.length, mermaid: tokens.filter((t) => t.type === "fence" && /^mermaid\b/i.test((t.info || "").trim())).length },
     problems, _parts: { labels, columns, wikilinks, links, images, prose: prose.join(""), code, math, bold, live, summary: String(data.summary || "") },

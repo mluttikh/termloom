@@ -209,7 +209,7 @@ export function pictureTarget(articlePath, ext, taken) {
 }
 
 /** The file's text: the front matter `fm` (readFrontMatter's result) with the form's `fields` ({title, about, lang,
- * translates, summary, aliases, unlinked, credit, checked}; "" or [] takes a key away), then the body; \n line endings and a final newline. */
+ * translates, summary, aliases, unlinked, credit, checked, checked_by}; "" or [] takes a key away), then the body; \n line endings and a final newline. */
 export function composeArticle(fm, fields, body) {
   const data = { ...(fm.data || {}) };
   for (const [k, v] of Object.entries(fields)) data[k] = Array.isArray(v) ? v.filter(Boolean) : v;
@@ -226,7 +226,7 @@ export function fieldsOf(text) {
   const str = (v) => (v === null || v === undefined || Array.isArray(v) ? "" : String(v));
   const arr = (v) => (v === null || v === undefined ? [] : [].concat(v).map(String));
   return { fm, body: fm.body, fields: { title: str(fm.data.title), about: arr(fm.data.about), lang: str(fm.data.lang), translates: str(fm.data.translates), summary: str(fm.data.summary),
-    aliases: arr(fm.data.aliases), unlinked: arr(fm.data.unlinked), credit: str(fm.data.credit), checked: str(fm.data.checked) } };
+    aliases: arr(fm.data.aliases), unlinked: arr(fm.data.unlinked), credit: str(fm.data.credit), checked: str(fm.data.checked), checked_by: str(fm.data.checked_by) } };
 }
 
 /** The path of a new article: <folder>/<module>/<slug of the title>.md, with -2, -3… when taken. */

@@ -16,7 +16,8 @@
 <h1>{{ a.title }}</h1>
 {% if page.translations %}<p class="small" lang="en">Also in {% for x in page.translations %}{{ x.language }}: <a href="{{ x.href }}" lang="{{ x.lang }}">{{ x.title }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 {% if page.about %}<p class="about-chips"><span class="label">About</span> {% for x in page.about %}{% if x.href %}<a class="chip{% if x.deprecated %} retired{% endif %}" href="{{ x.href }}">{{ x.name }}</a>{% else %}<span class="chip">{{ x.name }}</span>{% endif %}{% endfor %}</p>{% endif %}
-<p class="meta muted small">{% if updated %}Changed {{ updated }}{% if info.author %} by {{ info.author }}{% endif %}{% else %}Not published in Git yet{% endif %}{% if a.checked %} · checked {{ a.checked|isoday }}{% endif %} · explains the terms; their definitions decide</p>
+<p class="meta muted small">{% if updated %}Changed {{ updated }}{% if info.author %} by {{ info.author }}{% endif %}{% else %}Not published in Git yet{% endif %} · explains the terms; their definitions decide</p>
+<p class="meta muted small article-check" lang="en">{% if a.checked %}Checked{% if a.checkedBy %} by <strong>{{ a.checkedBy }}</strong>{% endif %} on {{ a.checked|isoday }}.{% if info.edited %} Since then the text {{ info.edited }}.{% endif %}{% else %}Not checked yet.{% endif %}</p>
 {# For everybody: GitHub's own page to change the file makes a copy of the repository for who may not write to it, and a pull request. -#}
 {% if feedback %}<div class="article-actions" lang="en">
 {% set bot = cfg.feedback.enabled %}
@@ -24,7 +25,7 @@
 <a class="btn" href="{{ feedback.comment }}" target="_blank" rel="noopener"{% if bot %} data-fb-open="comment"{% endif %}>Ask a question</a>
 <p class="muted small">{% if bot %}Anyone can do this, without an account.{% else %}Anyone with a GitHub account can do this.{% endif %} A maintainer reads your change before it appears here. <a href="{{ root }}feedback.html#articles">How this works</a></p>
 </div>{% endif %}
-{% if info.stale %}<p class="notice warn">May be out of date: {{ info.stale }}. Check it against {% if page.about|length == 1 %}the term{% else %}the terms{% endif %}, and set <code>checked</code> to today's date when it still holds.</p>
+{% if info.stale %}<p class="notice warn">May be out of date: {{ info.stale }}.</p>
 {% if info.changes %}<details class="what-changed article-changes"><summary>What changed</summary>{% for c in info.changes %}
 <p><strong>{{ c.name }}: {{ c.field }}</strong></p>
 {% for x in c.was %}<p><span class="label">Was</span> <del>{{ x }}</del></p>{% endfor %}{% for x in c.now %}<p><span class="label">Now</span> <ins>{{ x }}</ins></p>{% endfor %}{% endfor %}</details>{% endif %}{% endif %}

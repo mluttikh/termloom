@@ -13,7 +13,7 @@ import { B, canWrite, changed, langName, moduleTitle, O, S, V } from "./state.js
 import { darkTheme, h } from "./ui.js";
 
 
-export const X = { on: false, index: null, texts: new Map(), stale: {}, staleChanges: {}, blobs: new Map(), loading: new Map(), former: {} };
+export const X = { on: false, index: null, texts: new Map(), stale: {}, staleChanges: {}, edited: {}, blobs: new Map(), loading: new Map(), former: {} };
 
 /** Called once, with the snapshot: the articles' index (and texts, on this computer). */
 export async function setupArticles(snapshot) {
@@ -30,6 +30,7 @@ export async function setupArticles(snapshot) {
   } else X.index = indexFrom(a.index, { folder: a.folder, assets: a.assets || {}, former: X.former, tables: a.tables || [], lang: S.defaultLanguage });
   X.stale = a.stale || {};
   X.staleChanges = a.staleChanges || {};
+  X.edited = a.edited || {}; // {article id: when its text changed since it was checked}
 }
 
 /** The index made again from the texts (on this computer, where the editor has them all). */
@@ -63,6 +64,7 @@ export function loadStale() {
       if (!found) return;
       X.stale = found.stale || {};
       X.staleChanges = found.staleChanges || {};
+      X.edited = found.edited || {};
       if (found.former && Object.keys(found.former).length) {
         Object.assign(X.former, found.former);
         await reindex(X.index.folder, X.index.assets, X.index.tables);
@@ -204,17 +206,17 @@ export function articleHits(q) {
   return searchArticles(q, 3).map((a) => ({ title: a.title, sub: `article${moduleOf(a) ? ` · ${moduleTitle(moduleOf(a))}` : ""}`, run: () => go(`article=${encodeURIComponent(a.id)}`) }));
 }
 
-// -- to do: articles that may be out of date, names that aren't terms ---------------------------------------------------
+// -- to do: articles to check again, names that aren't terms ---------------------------------------------------
 
 /** The Workspace's To do cards about articles (none when there is nothing to do). */
 export function articleTodo() {
   if (!X.on) return [];
-  const stale = X.index.articles.filter((a) => X.stale[a.id]).length;
+  const stale = X.index.articles.filter((a) => X.stale[a.id] || X.edited[a.id]).length;
   const names = namesToDefine(X.index).length;
   const card = (n, title, hint) => h("a", { class: "ed-queue", href: "#articletodo" },
     h("span", { class: "ed-queue-n" }, n.toLocaleString("en")), h("span", {}, h("strong", {}, title), h("small", { class: "muted" }, hint)));
   return [
-    stale ? card(stale, stale === 1 ? "Article may be out of date" : "Articles may be out of date", "A term they explain changed since they were checked.") : null,
+    stale ? card(stale, stale === 1 ? "Article to check again" : "Articles to check again", "A term they explain, or their own text, changed since somebody checked them.") : null,
     names ? card(names, names === 1 ? "Name in articles that isn't a term" : "Names in articles that aren't terms", "Used in articles, but not in the vocabulary: add them, or link the term meant.") : null,
   ].filter(Boolean);
 }

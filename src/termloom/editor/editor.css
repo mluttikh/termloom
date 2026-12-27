@@ -579,6 +579,7 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-art-more { margin-top: 12px; }
 .ed-art-more > summary { cursor: pointer; color: var(--muted); font-size: var(--text-base); }
 .ed-art-more[open] > summary { margin-bottom: 10px; }
+.ed-art-check { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 12px; }
 .ed-art-stale { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--radius-md); margin: 0 0 14px; max-width: 860px; }
 .ed-art-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
 .ed-art-toolbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1 1 auto; }

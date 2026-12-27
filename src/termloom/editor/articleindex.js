@@ -23,7 +23,7 @@
 import { NS } from "./turtle.js";
 
 /** Front-matter keys termloom knows, in the order it writes them; any other key is kept as it was. */
-export const KEYS = ["title", "about", "lang", "translates", "summary", "checked", "aliases", "unlinked", "credit"];
+export const KEYS = ["title", "about", "lang", "translates", "summary", "checked", "checked_by", "aliases", "unlinked", "credit"];
 const LISTS = new Set(["about", "aliases", "unlinked"]);
 export const PICTURES = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"];
 export const PICTURE_WARN = 1024 * 1024; // bytes: a picture over 1 MB makes pages slow

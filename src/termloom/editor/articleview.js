@@ -1,6 +1,6 @@
 // The screens of articles (design: reports/Articles design.html, part 3): the list of a module's articles, the article
 // screen (what it is about and its other front matter as fields, the text with a toolbar and a live preview, [[
-// completion, pictures by paste or drop, its problems, "Still correct"), and an article's changes in the Review room.
+// completion, pictures by paste or drop, its problems, "I checked this"), and an article's changes in the Review room.
 // The text is plain Markdown; the preview is articles.js renderArticle, as on the website, so they can't differ.
 // What other screens show of articles is in articleparts.js.
 
@@ -17,7 +17,7 @@ import { closeButton, dialog, moreMenu, whyLink } from "./parts.js";
 import { wordDiff } from "./reviewroom.js";
 import { refreshChanges } from "./saving.js";
 import { B, canWrite, changed, langName, moduleTitle, O, S, setState, V } from "./state.js";
-import { $, failed, h, MOD, notice, toast } from "./ui.js";
+import { $, day, failed, h, MOD, notice, toast } from "./ui.js";
 
 const VIEW_KEY = "termloom.editor.articleView";
 const GUIDE = "https://mluttikh.github.io/termloom/guides/stewards/articles/";
@@ -30,6 +30,13 @@ function checkedNow(was) {
   const d = new Date(), two = (n) => String(n).padStart(2, "0");
   const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
   return String(was || "").startsWith(day) ? `${day}T${two(d.getHours())}:${two(d.getMinutes())}` : day;
+}
+
+/** Who checked an article and when, in words: the same line as on its page (article.html). */
+function checkedLine(checked, by, edited) {
+  if (!checked) return "Not checked yet.";
+  const when = day(checked);
+  return `Checked${by ? ` by ${by}` : ""} ${/^(to|yester)day$/.test(when) ? when : `on ${when || checked}`}.${edited ? ` Since then the text ${edited}.` : ""}`;
 }
 
 /** What changed in the terms an article explains: each text before and after, one change marked by word. */
@@ -86,19 +93,24 @@ export function renderArticles(moduleId) {
 export function renderArticleTodo() {
   renderTree();
   const stale = sorted(X.index.articles.filter((a) => X.stale[a.id]));
+  const edited = sorted(X.index.articles.filter((a) => X.edited[a.id]));
+  const never = sorted(X.index.articles.filter((a) => !a.checked));
   const names = namesToDefine(X.index);
   const byId = (id) => X.index.articles.find((a) => a.id === id);
   const articleLinks = (ids) => ids.flatMap((id, i) => [i ? ", " : "", h("a", { href: articleHash(id) }, byId(id).title)]);
   $("#ed-content").replaceChildren(
     h("p", { class: "ed-crumbs" }, h("a", { href: "#workspace" }, "Workspace")),
     h("h1", {}, "Articles to look at"),
-    h("p", { class: "ed-sub" }, "What the articles need: a check after a term they explain changed, and the names they use that the vocabulary doesn't have. ",
+    h("p", { class: "ed-sub" }, "What the articles need: a check after a term they explain or their own text changed, and the names they use that the vocabulary doesn't have. ",
       h("a", { href: GUIDE + "#may-be-out-of-date", target: "_blank", rel: "noopener" }, "How this works")),
     h("h2", {}, `May be out of date (${stale.length})`),
     stale.length ? h("ul", { class: "ed-article-list" }, stale.map((a) => h("li", {},
       h("a", { href: articleHash(a.id) }, h("strong", {}, a.title)), h("p", { class: "muted small" }, X.stale[a.id]))))
       : h("p", { class: "muted" }, "None: the terms that the articles explain mean the same as when each article was written or last checked."),
-    h("p", { class: "muted small" }, "Open one, read it against the terms, and change what no longer holds, and click Still correct."),
+    h("p", { class: "muted small" }, "Open one, read it against the terms, change what no longer holds, and click I checked this."),
+    ...(edited.length ? [h("h2", {}, `The text changed since the check (${edited.length})`),
+      h("ul", { class: "ed-article-list" }, edited.map((a) => h("li", {}, h("a", { href: articleHash(a.id) }, h("strong", {}, a.title)),
+        h("p", { class: "muted small" }, checkedLine(a.checked, a.checkedBy, X.edited[a.id])))))] : []),
     h("h2", {}, `Names that aren't terms (${names.length})`),
     ...(names.length ? [
       h("p", { class: "muted small" }, "Written as a [[link]] that leads nowhere, or in bold in more than one article. When the vocabulary needs the term, add it; when it has it under another name, add that name as a synonym or link the term in the article."),
@@ -108,7 +120,10 @@ export function renderArticleTodo() {
           h("p", { class: "small" }, `In ${n.articles.length === 1 ? "" : n.articles.length + " articles: "}`, ...articleLinks(n.articles)),
           canWrite && mod ? h("a", { class: "ed-btn small", href: `#new=${encodeURIComponent(mod)}&name=${encodeURIComponent(n.name)}` }, "Add as a term…") : null);
       }))]
-      : [h("p", { class: "muted" }, "None: the articles use the vocabulary's names.")]));
+      : [h("p", { class: "muted" }, "None: the articles use the vocabulary's names.")]),
+    ...(never.length ? [h("details", { class: "ed-art-never" }, h("summary", {}, `Never checked (${never.length})`),
+      h("p", { class: "muted small" }, "Nobody said yet that they read these and that they hold. That is no problem by itself."),
+      h("ul", { class: "ed-article-list" }, never.map((a) => h("li", {}, h("a", { href: articleHash(a.id) }, a.title)))))] : []));
 }
 
 // -- a new article --------------------------------------------------------------------------------------------------
@@ -454,12 +469,15 @@ function articleScreen({ path, text, isNew, module }) {
   // Saving: the text and the pictures it shows, in one commit.
   const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: () => save() }, isNew ? "Save the article" : "Save");
   state.saveBtn = saveBtn;
-  async function save({ message = "", checked = "" } = {}) {
+  async function save({ message = "", check = false } = {}) {
     if (ro) return;
-    if (checked) fields.checked = checked;
+    const said = { checked: fields.checked, checked_by: fields.checked_by };
+    if (check) { fields.checked = checkedNow(fields.checked); fields.checked_by = by; }
     const now = textNow();
-    if (!now.trim()) return notice("Write something first.", true);
-    if (!B) return go("signin");
+    if (!now.trim() || !B) {
+      Object.assign(fields, said);
+      return B ? notice("Write something first.", true) : go("signin");
+    }
     const pictures = [...pending].filter(([, x]) => showsPicture(now, x.ref)); // those it still shows
     saveBtn.disabled = true;
     saveBtn.textContent = "Saving…";
@@ -472,17 +490,20 @@ function articleScreen({ path, text, isNew, module }) {
       for (const [p, x] of pictures) { X.index.assets[p] = { size: x.size, text: x.text }; X.blobs.set(p, x.url); }
       updateArticle(V, O, X.index, path, now);
       if (before && before !== title) loadStale(); // links by its old title say what it is called now
-      if (checked) { delete X.stale[id]; delete X.staleChanges[id]; }
+      if (check) { delete X.stale[id]; delete X.staleChanges[id]; delete X.edited[id]; }
+      else if (fields.checked && original !== null && fieldsOf(original).body.trim() !== fieldsOf(now).body.trim()) X.edited[id] = "changed just now";
       original = now;
       state.dirty = false;
       pending.clear();
-      toast(isNew ? `Saved the article "${title}".` : checked ? "Marked as still correct." : X.stale[id] ? "Saved. It still says \"May be out of date\": click Still correct once it holds." : "Saved.");
+      toast(isNew ? `Saved the article "${title}".` : check ? `Saved: ${checkedLine(fields.checked, fields.checked_by, "")}` : X.stale[id] ? "Saved. It still says \"May be out of date\": click I checked this once it holds."
+        : X.edited[id] ? "Saved. The text changed since it was checked: click I checked this when you have read all of it." : "Saved.");
       const wasNew = isNew;
       isNew = false;
       await refreshChanges();
       if (wasNew) go(`article=${encodeURIComponent(id)}`);
       else { status.textContent = `Saved ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`; drawStale(); }
     } catch (e) {
+      Object.assign(fields, said);
       e instanceof ConflictError ? notice("This article was changed elsewhere in the meantime. Reload the editor; copy your text first if you want to keep it.", true) : failed("Could not save", e);
     } finally {
       saveBtn.disabled = false;
@@ -490,13 +511,19 @@ function articleScreen({ path, text, isNew, module }) {
     }
   }
 
-  // May be out of date: why, and "Still correct" to say it was checked.
+  // Who checked it and when, why it may be out of date, and "I checked this".
+  let by = ""; // who that is, as the backend knows them
+  const checkBtn = h("button", { class: "ed-btn small", type: "button", title: "Saves the article with your name and today's date: you read it, and it holds. The text needn't change.",
+    onclick: async () => {
+      checkBtn.disabled = true;
+      try { by ||= B ? await B.me().catch(() => "") : ""; await save({ check: true, message: `Check the article "${titleNow()}"` }); }
+      finally { checkBtn.disabled = false; }
+    } }, "I checked this");
   const staleBox = h("div");
   function drawStale() {
     const why = X.stale[id];
-    staleBox.replaceChildren(...(why ? [h("div", { class: "notice warn small ed-art-stale" }, `May be out of date: ${why}. `,
-      ro ? "" : h("button", { class: "ed-btn", type: "button", title: "Saves the article with today's date as checked: the mark goes until the next change",
-        onclick: () => save({ checked: checkedNow(fields.checked), message: `Check the article "${titleNow()}": still correct` }) }, "Still correct")),
+    if (isNew) return staleBox.replaceChildren();
+    staleBox.replaceChildren(h("p", { class: "ed-art-check small muted" }, checkedLine(fields.checked, fields.checked_by, X.edited[id]), " ", ro ? "" : checkBtn), ...(why ? [h("div", { class: "notice warn small ed-art-stale" }, `May be out of date: ${why}.`),
       ...((X.staleChanges[id] || []).length ? [whatChanged(X.staleChanges[id])] : [])] : []));
   }
   drawStale();

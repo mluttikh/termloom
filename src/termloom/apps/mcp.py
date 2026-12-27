@@ -326,7 +326,8 @@ ARTICLE_TOOLS: list[dict] = [
     {"name": "get_article",
      "description": "One article's text, as Markdown: links to terms written as 'Name (prefix:id)', pictures as what "
                     "they show, formulas as LaTeX and diagrams as Mermaid source; with the terms it is about, when it "
-                    "last changed, and whether it may be out of date (a term it is about changed since). A long "
+                    "last changed, whether it may be out of date (a term it is about changed since), and who checked it and when: "
+                    "a person who read it, never an AI. A long "
                     "article is cut at a heading (truncated: true).",
      "inputSchema": {"type": "object", "properties": {
          "article": {"type": "string", "description": "Its id, as search_articles or get_term give it, e.g. "

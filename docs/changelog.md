@@ -20,6 +20,9 @@ when they do.
   beside each other, and why. *Accept* makes the pull request, *Change it first* lets you correct the words, and *Decline* sends your reason
   and closes it. It works for terms, new terms and articles. An access token for the website's editor needs *Issues: Read and write* for
   this: change yours on GitHub, or make a new one. [More](guides/stewards/suggestions.md)
+- **Who checked an article.** An article's page says who checked it and when, whether its text changed since, or that nobody did yet. The
+  editor has a button *I checked this* on every article; it replaces *Still correct*, and saves your name in the new field `checked_by`. AI
+  assistants see it too, and can't set it. [More](guides/stewards/articles.md#who-checked-it)
 - **Articles on the Changes page**, beside the terms, classes and properties.
 - **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
   and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)

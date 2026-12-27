@@ -33,7 +33,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
   definition first. Files and folders starting with `_` or `.` aren't articles (`.obsidian/`).
   Pictures go in an `assets/` folder next to the article, with alt text (`![what it shows](assets/x.png)`).
   When a pull request changes a term's definition, its comment lists the articles that may now be out of
-  date: check them, and set their `checked` date once they still hold. A change to an article alone is minor.
+  date: say which ones still hold and which don't. The fields `checked` and `checked_by` say that a person read
+  the article: never set or change them yourself; the person clicks *I checked this* in the editor. A change to an article alone is minor.
 - Branches `edit/<user>-<time>` come from the browser editor (one commit per saved term).
 - `dist/`: generated output. Never edit it.
 

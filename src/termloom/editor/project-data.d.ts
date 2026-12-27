@@ -288,6 +288,8 @@ export interface Snapshot {
     stale?: Record<string, string>;
     /** What changed in the terms those articles explain, by id: [{name, field, was, now}] (model/articles.py out_of_date). */
     staleChanges?: Record<string, Record<string, any>[]>;
+    /** When the text of a checked article changed since somebody checked it, by id: "changed on 20 Dec 2026" (model/articles.py text_changed). */
+    edited?: Record<string, string>;
     /** Names that terms had before, from Git. */
     former?: Record<string, Record<string, any>>;
   };
