@@ -18,7 +18,7 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from rdflib import URIRef
 
@@ -248,7 +248,7 @@ class ArticleSite:
         gh = self.views.cfg.github
         if not gh.enabled:
             return {}
-        rel = f"{gh.path}/{path}" if gh.path else path
+        rel = quote(f"{gh.path}/{path}" if gh.path else path)  # an article's file name may have a space
         return {"view": f"{gh.url}/blob/{gh.branch}/{rel}", "edit": f"{gh.url}/edit/{gh.branch}/{rel}",
                 "history": f"{gh.url}/commits/{gh.branch}/{rel}"}
 

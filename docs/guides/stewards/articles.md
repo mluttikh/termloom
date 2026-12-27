@@ -144,6 +144,8 @@ text of the original changes later, the translation says *May be out of date*.
 - Each article has a page, `a/<path>.html`, with the terms it is about at the top, a table of contents
   when it has three headings or more, and the articles that link to it at the bottom. Its Markdown is
   next to it (`.md`), for AI assistants and anyone who wants the source.
+- At the top are two buttons for every reader: *Improve this article* and *Ask a question*
+  ([more](#changes-from-readers)).
 - The page of its **main subject** shows the article under *Article · not part of the definition*,
   after how to use the term: its first part, and the rest folded under *Show the whole article*. The
   page of every other term in `about` lists it under *More about this*. So does the page of a class, property or
@@ -163,6 +165,21 @@ pages load a pinned version from jsDelivr, which the browser checks against a fi
 organisation doesn't allow that, set [`articles.mermaid`](../../reference/settings.md#articles) to
 `off` (diagrams show as their text) or to a copy of `mermaid.min.js` in the project. A pull request that
 changes that copy has its diagrams as text in its preview, as a proposal's own script doesn't run there.
+
+## Changes from readers
+
+*Improve this article*, at the top of an article's page, opens its text on GitHub. A reader needs a GitHub account, but no rights in your
+repository: GitHub makes a copy for them, and sends their change as a pull request. The website's page *How to give feedback* explains the steps.
+In a private repository, a reader needs to be able to read it, and copies (forks) must be allowed.
+
+For you it is a pull request like any other, with two differences:
+
+- **You may have to start the checks.** For somebody's first change to a public repository, GitHub waits until you click *Approve and run*
+  on the pull request. Look at the changed files first.
+- **There is no preview**, because a copy may not write to your repository. The [Review room](review-room.md) shows how the text will read.
+
+*Ask a question* and *Describe a change in words* (below the article) open an issue, as [feedback on a term](feedback.md) does. A change to an
+article in words isn't applied by the label `accepted`: make it in the editor.
 
 ## Write one in the editor
 

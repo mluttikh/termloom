@@ -649,6 +649,8 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .article-body a.retired { text-decoration: line-through; }
 .article-body .broken-link { text-decoration: underline dotted var(--bad); }
 .article-body .missing-picture { color: var(--muted); font-style: italic; }
+.article-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 16px; }
+.article-actions p { flex-basis: 100%; margin: 0; }
 .article-body .live { margin: 1em 0; }
 .article-body .live-definition { padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .article-body .live-definition p { margin: 0 0 4px; }
