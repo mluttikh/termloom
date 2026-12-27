@@ -29,6 +29,7 @@ from .site_files import (
     picture_href,
     write_ai_readiness,
     write_downloads,
+    write_improve_script,
     write_machine_files,
     write_map_data,
     write_map_page,
@@ -431,6 +432,8 @@ class SiteBuilder(SiteViews):
         write_map_page(self)
         write_trees(self, c.views, c.onto)
         write_suggest_script(self)
+        if self.articles:
+            write_improve_script(self)
         write_words(self)
         c.picker = write_picker(self, c.views)
         self.render("picker.html", "picker.html", modules=self.cfg.modules, groups=sorted(c.groups.values(), key=lambda v: v.label.casefold()),

@@ -277,7 +277,10 @@
       if (location.hash.startsWith("#feedback")) history.replaceState(null, "", location.pathname + location.search);
     }
 
-    document.querySelectorAll("[data-fb-open]").forEach((b) => b.addEventListener("click", () => open(b.dataset.fbOpen)));
+    document.querySelectorAll("[data-fb-open]").forEach((b) => b.addEventListener("click", (ev) => {
+      ev.preventDefault(); // on an article's page it is a link to GitHub's form, for when there is no JavaScript
+      open(b.dataset.fbOpen);
+    }));
     dialog.querySelectorAll("[data-fb-close]").forEach((b) => b.addEventListener("click", close));
     dialog.addEventListener("click", (ev) => { if (ev.target === dialog) close(); });
 
@@ -331,6 +334,25 @@
     const m = location.hash.match(/^#feedback-(comment|change|new)$/);
     if (m) open(m[1]);
   }
+})();
+
+// ---- "Improve this article": assets/improve.js, loaded at the first click. When it can't start, the link's own address ----
+(function () {
+  const button = document.querySelector("[data-improve]");
+  if (!button) return;
+  let loading = null;
+  button.addEventListener("click", (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+    ev.preventDefault();
+    loading ||= new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = button.dataset.improve;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.append(s);
+    });
+    loading.then(() => window.termloomImprove(button)).catch(() => { location.href = button.href; });
+  });
 })();
 
 // ---- the menu: one line, the rest under More ------------------------------------------------

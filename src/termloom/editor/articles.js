@@ -389,15 +389,16 @@ function md() {
   r.mention = (tokens, i, options, env) => termLink(env, tokens[i].meta.key, tokens[i].content, "mention");
   r.blockquote_open = (tokens, i) => {
     const c = tokens[i].meta && tokens[i].meta.callout;
-    if (!c) return "<blockquote>\n";
-    return `<blockquote class="callout callout-${esc(c)}">\n<p class="callout-title">${esc(tokens[i].meta.title)}</p>\n`;
+    const part = partAttr(tokens[i]);
+    if (!c) return `<blockquote${part}>\n`;
+    return `<blockquote${part} class="callout callout-${esc(c)}">\n<p class="callout-title">${esc(tokens[i].meta.title)}</p>\n`;
   };
   r.heading_open = (tokens, i, options, env) => {
     const text = headingText(tokens, i);
     let id = (env.idPrefix || "") + (slugPart(text) || "section");
     if (env.ids) { let n = 1; const base = id; while (env.ids.has(id)) id = `${base}-${++n}`; env.ids.add(id); }
     if (env.out) env.out.toc.push({ level: Number(tokens[i].tag.slice(1)), text, id });
-    return `<${tokens[i].tag} id="${esc(id)}">`;
+    return `<${tokens[i].tag} id="${esc(id)}"${partAttr(tokens[i])}>`;
   };
   r.link_open = (tokens, i, options, env, self) => {
     const tok = tokens[i];
@@ -803,7 +804,7 @@ export function checkArticles(V, O, index) {
  * shows: the entities in its live parts}.
  * ctx: {href(key) the page of a term, class or module, articleHref(id), assetHref(path), self (the key of the page it is
  * on: not linked)}; what has no address is shown as text. Formulas are rendered here (KaTeX); diagrams are left for Mermaid in the browser (pre.mermaid). For an
- * article inside another page (a term's): ctx.sections adds `sections`, its text for the search; ctx.dropTitle leaves out a first # heading, ctx.shift moves headings down
+ * article inside another page (a term's): ctx.sections adds `sections`, its text for the search; ctx.parts numbers the blocks a reader can change (data-part) and adds `parts`, their Markdown; ctx.dropTitle leaves out a first # heading, ctx.shift moves headings down
  * (1: # becomes h2) and ctx.idPrefix starts their ids; `lead` is the HTML before the second section, `rest` the
  * remainder, to fold. */
 export function renderArticle(V, O, index, id, text, ctx = {}) {
@@ -819,13 +820,33 @@ export function renderArticle(V, O, index, id, text, ctx = {}) {
   if (ctx.shift) {
     for (const t of tokens) if (t.type === "heading_open" || t.type === "heading_close") t.tag = `h${Math.min(6, Number(t.tag.slice(1)) + ctx.shift)}`;
   }
+  const parts = ctx.parts ? partsOfText(tokens, fm.body) : null;
   // The lead: up to the second heading at the top (the first, when the text comes before any heading).
   const heads = tokens.map((t, i) => (t.type === "heading_open" && t.level === 0 ? i : -1)).filter((i) => i >= 0);
   const cut = heads.length ? (heads[0] > 0 ? heads[0] : heads[1] ?? tokens.length) : tokens.length;
   const lead = m.renderer.render(tokens.slice(0, cut), m.options, env);
   const rest = cut < tokens.length ? m.renderer.render(tokens.slice(cut), m.options, env) : "";
   return { html: lead + rest, lead, rest, toc: out.toc, math: out.math, mermaid: out.mermaid, shows: [...(env.shows || [])],
-    ...(ctx.sections ? { sections: sectionsOf(tokens, env, out.toc) } : {}) };
+    ...(parts ? { parts } : {}), ...(ctx.sections ? { sections: sectionsOf(tokens, env, out.toc) } : {}) };
+}
+
+/** What a reader can change on the article's page: the blocks of the text itself, not a picture, diagram or live part. */
+const PARTS = new Set(["paragraph_open", "heading_open", "bullet_list_open", "ordered_list_open", "table_open", "blockquote_open"]);
+const partAttr = (t) => (t.attrGet("data-part") ? ` data-part="${esc(t.attrGet("data-part"))}"` : "");
+
+/** Numbers those blocks (data-part), and gives their Markdown as it is in the file: [text]. */
+function partsOfText(tokens, body) {
+  const lines = body.split("\n"), out = [];
+  for (const [i, t] of tokens.entries()) {
+    if (t.level !== 0 || !t.map || !PARTS.has(t.type)) continue;
+    const kids = t.type === "paragraph_open" ? tokens[i + 1].children || [] : [];
+    if (kids.length && kids.every((c) => c.type === "image" || (c.type === "wikilink" && c.meta.embed))) continue; // a picture on its own
+    t.attrSet("data-part", String(out.length));
+    const own = lines.slice(t.map[0], t.map[1]);
+    while (own.length && !own[own.length - 1].trim()) own.pop();
+    out.push(own.join("\n"));
+  }
+  return out;
 }
 
 const TAGS = /<[^>]*>/g;

@@ -1,27 +1,31 @@
-{# Feedback form sent to the feedback bot (feedback.endpoint); opened by the data-fb-open buttons. #}
+{# Feedback form sent to the feedback bot (feedback.endpoint); opened by the data-fb-open buttons. On an article's page `c` is the
+   article (article_site.py subject): fewer questions, and improveview.js fills in a changed text. #}
+{% set name = c.title if c.kind == "article" else c.label %}
 <dialog id="fb-dialog" class="fb-dialog" aria-labelledby="fb-heading">
   <form id="fb-form" class="fb-form" novalidate
         data-endpoint="{{ cfg.feedback.endpoint }}" data-term="{{ c.iri }}" data-label="{{ c.label }}"
         data-current="{{ c.definition }}" data-page="{{ (cfg.site_url.rstrip('/') ~ '/' ~ c.url) if cfg.site_url else c.url }}"
         data-version="{{ version or 'unknown' }}">
     <div class="fb-head">
-      <h2 id="fb-heading" data-title-comment="Comment on {{ c.label }}" data-title-change="Suggest a change to {{ c.label }}"
+      <h2 id="fb-heading" data-title-comment="{{ 'Ask about' if c.kind == 'article' else 'Comment on' }} {{ name }}" data-title-change="Suggest a change to {{ name }}"
           data-title-new="Propose a term under {{ c.label }}">Feedback</h2>
       <button type="button" class="fb-close" data-fb-close aria-label="Close">×</button>
     </div>
     {% if c.definition %}<p class="fb-current"><span class="label">Current definition</span> {{ c.definition }}</p>{% endif %}
 
     <fieldset data-kind="comment">
+      {% if c.kind == "article" %}<input type="hidden" name="verdict" value="I have a question">{% else %}
       <label>Is the current description right?
         <select name="verdict" required>
           <option value="">Choose…</option>
           <option>Not quite</option><option>It is wrong</option><option>I have a question</option><option>It is right, but I have a remark</option>
-        </select></label>
-      <label>Your comment <span class="muted">What is unclear or wrong? Examples and sources help.</span>
+        </select></label>{% endif %}
+      <label>Your {{ "question" if c.kind == "article" else "comment" }} <span class="muted">What is unclear or wrong? Examples and sources help.</span>
         <textarea name="comment" rows="5" maxlength="4000" required></textarea></label>
     </fieldset>
 
     <fieldset data-kind="change">
+      {% if c.kind == "article" %}<input type="hidden" name="field" value="Other">{% else %}
       <label>What should change?
         <select name="field" required>
           <option value="">Choose…</option>
@@ -36,8 +40,8 @@
           <option>Definition</option><option>Name</option><option>What it is used on</option><option>Its value</option>
           <option>Translation</option><option>Other</option>
           {% endif %}
-        </select></label>
-      <label>Your suggestion <span class="muted">The new text, or what should be different. For a usage rule: Use [this term], not [other term], for [purpose], because [reason].</span>
+        </select></label>{% endif %}
+      <label>Your suggestion <span class="muted">The new text, or what should be different. {% if c.kind != "article" %}For a usage rule: Use [this term], not [other term], for [purpose], because [reason].{% endif %}</span>
         <textarea name="proposed" rows="4" maxlength="4000" required></textarea></label>
       <label>Why? <span class="muted">Optional: context, examples or sources.</span>
         <textarea name="why" rows="3" maxlength="4000"></textarea></label>
@@ -70,7 +74,7 @@
   </form>
   <div class="fb-done" hidden>
     <div class="fb-head"><h2>Thank you!</h2><button type="button" class="fb-close" data-fb-close aria-label="Close">×</button></div>
-    <p class="fb-done-text">Your feedback has been sent to the people who maintain this term.</p>
+    <p class="fb-done-text">Your feedback has been sent to the people who maintain this {{ 'article' if c.kind == 'article' else 'term' }}.</p>
     <p class="fb-done-link" hidden>You can follow it, and see replies, on <a target="_blank" rel="noopener">GitHub</a>.</p>
     <p class="fb-done-notify" hidden>We'll email you when someone replies.</p>
     <button type="button" class="btn" data-fb-close>Close</button>

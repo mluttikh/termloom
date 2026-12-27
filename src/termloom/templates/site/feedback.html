@@ -24,13 +24,15 @@
 
 {% if has_articles and cfg.github.enabled %}
 <h2 id="articles">Improve an article</h2>
-<p>At the top of every article are two buttons. <em>Ask a question</em> opens a short form. With <em>Improve this article</em> you change the text yourself; you need a GitHub account, and no other rights:</p>
+<p>At the top of every article are two buttons. <em>Ask a question</em> opens a short form. With <em>Improve this article</em> you change the text yourself{% if cfg.feedback.enabled %}; you don't need an account{% else %}; you need a GitHub account, and no other rights{% endif %}:</p>
 <ol class="steps">
-  <li><strong>GitHub opens the article's text.</strong> If it asks to make a copy (a <em>fork</em>), say yes: that copy is yours, so nothing can go wrong.</li>
-  <li><strong>Change what you want.</strong> Leave the lines at the top, between the two <code>---</code>, as they are. <em>Preview</em> shows roughly how it reads.</li>
-  <li><strong>Click <em>Commit changes</em></strong>, say in one line what you changed, and send it as a pull request.</li>
+  <li><strong>Click <em>Improve this article</em></strong>, and then the text you want to change: a paragraph, a heading, a list or a table.</li>
+  <li><strong>Change it.</strong> Below it you see roughly how it will read. Two stars make <strong>bold</strong> text: <code>**bold**</code>.</li>
+  <li>{% if cfg.feedback.enabled %}<strong>Say why, and send it.</strong>{% else %}<strong>Continue on GitHub.</strong> Your change is already in the form: say why, and send it.{% endif %}</li>
 </ol>
-<p>A maintainer reads it, and the website shows it after they accept it. Would you rather describe the change? Use <em>Describe a change in words</em> below the article.</p>
+<p>A maintainer reads it, and the website shows it after they accept it.</p>
+<p>For larger changes, choose <em>Change the whole article on GitHub</em>. You need a GitHub account. If GitHub asks to make a copy (a <em>fork</em>), say yes: that copy is yours, so nothing can go wrong. Leave the lines at the top, between the two <code>---</code>, as they are. Then click <em>Commit changes</em> and send it as a pull request.</p>
+<p>Would you rather describe the change? Use <em>Describe a change in words</em> below the article.</p>
 {% endif %}
 
 <h2>What happens next</h2>

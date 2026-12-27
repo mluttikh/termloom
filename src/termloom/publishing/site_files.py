@@ -194,6 +194,13 @@ def write_suggest_script(site: SiteBuilder) -> None:
                                                    encoding="utf-8")
 
 
+def write_improve_script(site: SiteBuilder) -> None:
+    """assets/improve.js: "Improve this article" (editor/improveview.js and improve.js), loaded at the first click."""
+    from ..model import engine
+
+    (site.out / "assets" / "improve.js").write_text(f"(function () {{\n{engine.bundle('improveview')}}})();\n", encoding="utf-8")
+
+
 def write_words(site: SiteBuilder) -> None:
     """assets/words.js: what the words of the pages mean, for the question marks beside them (page.js, app.js). A script,
     not JSON, so that it loads when the site is opened from disk too."""

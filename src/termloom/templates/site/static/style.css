@@ -651,6 +651,15 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .article-body .missing-picture { color: var(--muted); font-style: italic; }
 .article-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 16px; }
 .article-actions p { flex-basis: 100%; margin: 0; }
+.improve-bar { position: sticky; top: 70px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; margin: 0 0 12px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-md); }
+.improve-bar p { margin: 0 auto 0 0; }
+.improve-bar .btn { flex: none; width: auto; }
+.fb-form label[hidden] { display: none; }
+.improve-whole { margin: 10px 0 0; }
+.improving [data-part] { cursor: pointer; border-radius: var(--radius-sm); outline: 1px dashed var(--control-line); outline-offset: 4px; }
+.improving [data-part]:hover, .improve-part:focus-visible + [data-part] { outline: 2px solid var(--accent); background: var(--accent-soft); }
+.improve-part { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.improve-preview { max-height: 34vh; overflow: auto; padding: 4px 14px; margin: 6px 0 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); }
 .article-body .live { margin: 1em 0; }
 .article-body .live-definition { padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .article-body .live-definition p { margin: 0 0 4px; }

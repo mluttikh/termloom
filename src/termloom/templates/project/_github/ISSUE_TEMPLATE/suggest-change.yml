@@ -30,6 +30,7 @@ body:
         - Translation
         - Other
         - Several changes (listed)
+        - Text of an article
     validations:
       required: true
   - type: textarea

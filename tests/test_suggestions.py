@@ -298,8 +298,9 @@ def test_the_forms_choices_are_the_ones_the_workflow_understands(project_dir):
     issue_form = yaml.safe_load((root / "project/_github/ISSUE_TEMPLATE/suggest-change.yml").read_text())
     issue_options = next(b for b in issue_form["body"] if b.get("id") == "field")["attributes"]["options"]
     site_options = re.findall(r"<option>([^<]+)</option>", (root / "site/feedback-form.html").read_text())
-    for options in (issue_options, [o for o in site_options if o in issue_options]):
-        assert {_field_key(o) for o in options} >= set(APPLICABLE)
+    # The text of an article comes from the article's own page (editor/improve.js), not from a term's form.
+    for options, all_of in ((issue_options, set(APPLICABLE)), ([o for o in site_options if o in issue_options], set(APPLICABLE) - {"article"})):
+        assert {_field_key(o) for o in options} >= all_of
         assert {o for o in options if _field_key(o) not in APPLICABLE} == {"Translation", "Other"}
     wf = (project_dir / ".github/workflows/accept-suggestion.yml").read_text()
     assert 'termloom suggestion apply "$ISSUE" --by "$SENDER"' in wf
@@ -419,3 +420,64 @@ def test_the_files_reach_the_engine_also_when_it_cant_read_one(two_definitions, 
     engine.forget()
     assert by_suggestion(project, two_definitions).files == first.files and len(given) == 3
     engine.reset()
+
+
+# -- the text of an article, from its page (editor/improve.js) ----------------------------------------------------------
+
+ARTICLE = "---\nabout: truck\n---\n# Trucks (big ones)\n\nA truk is big.\nAsk @ann.\n\n### Loads\n\nTwice.\n\nTwice.\n"
+PATH = "articles/fleet/big trucks.md"
+
+
+def article_change(old, new, why="", website=True):
+    fenced = lambda t: f"```markdown\n{t}\n```" if t is not None else "In my words."  # noqa: E731
+    return body(("Term", f"Article: Trucks (big ones) ({PATH}) ({T}truck)"), ("Current definition", fenced(old)),
+                ("What should change?", "Text of an article"), ("Your suggestion", fenced(new)), ("Why?", why), website=website)
+
+
+@pytest.fixture
+def article(config):
+    (config.root / PATH).parent.mkdir(parents=True)
+    (config.root / PATH).write_bytes(ARTICLE.encode())
+    return config
+
+
+def test_a_readers_change_to_an_article_becomes_a_pull_request(article, gh):
+    n, _ = accept(gh, article, article_change("A truk is big.\nAsk @\u200bann.", "A truck is big.\n\n### New\n\n---\n\nAsk @\u200bann.", why="A typo."),
+                  "[change] Article: Trucks (big ones)", ["change"], user="termloom-bot[bot]")
+    assert branch_file(gh, n, PATH) == ARTICLE.replace("A truk is big.\n", "A truck is big.\n\n### New\n\n---\n\n")
+    (pr,) = gh.pulls.values()
+    assert pr["title"] == f'Change the text of the article "Trucks (big ones)" (suggestion #{n})'
+    assert "> A truk is big." in pr["body"] and "> A truck is big." in pr["body"] and "> A typo." in pr["body"]
+    assert "@ann" not in pr["body"]  # nobody is notified
+
+
+def test_a_part_taken_out_and_windows_line_ends(article, gh):
+    (article.root / PATH).write_bytes(ARTICLE.replace("\n", "\r\n").encode())
+    n, _ = accept(gh, article, article_change("### Loads", ""), "[change] x", ["change"])
+    assert branch_file(gh, n, PATH) == ARTICLE.replace("### Loads\n\n", "").replace("\n", "\r\n")
+
+
+@pytest.mark.parametrize("old, new, reason", [
+    ("A truck was here.", "x", "has changed since"), ("Twice.", "Once.", "more than once"), ("about: truck", "about: car", "has changed since"),
+    ("### Loads", "### Loads", "the same as the old"), ("### Loads", None, "in words"),
+])
+def test_a_change_to_an_article_that_cant_be_made_changes_nothing(article, gh, old, new, reason):
+    n, _ = accept(gh, article, article_change(old, new), "[change] x", ["change"])
+    assert reason in comment(gh, n) and not gh.pulls and "accepted" not in gh.issue_labels[n]
+
+
+def test_only_a_file_that_is_an_article_can_be_changed(article, gh):
+    text = article_change("a", "b").replace(PATH, "ontology.yaml").replace(f" ({T}truck)", "")
+    n, _ = accept(gh, article, text, "[change] x", ["change"])
+    assert not gh.pulls
+
+
+def test_feedback_on_an_article_goes_to_its_steward(article):
+    from termloom.services.triage import triage
+
+    project = load_project(article)
+    text = article_change("### Loads", "### Load")
+    result = triage(project, text)
+    assert result.found and result.module == "fleet" and "the article **Trucks (big ones)**" in result.message
+    assert "add the label **accepted**" in accept_hint(project, text, "[change] x")
+    assert "make this change in the editor" in accept_hint(project, article_change("### Loads", None), "[change] x")
