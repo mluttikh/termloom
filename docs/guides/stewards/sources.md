@@ -15,10 +15,10 @@ A definition doesn't need a source. Many definitions are simply how your organis
 
 ## In the editor
 
-Open **Workspace** and click **Sources**, or press ⌘K (Ctrl+K) and type *sources*. You see every source with what rests on it. Below it are the web addresses and
-titles that terms and articles name without a file: **Give it a file** starts a source with what is known.
+Click the tab **Sources** in the sidebar. The sidebar lists the sources that the open module uses, and then the others; click one to open it. The page beside it shows every
+source with what rests on it. Below those are the web addresses and titles that terms and articles name without a file: **Give it a file** starts a source with what is known.
 
-- **New source** first asks for the kind, and then shows the fields that fit. The others are one click away, behind *Add*.
+- **+ New source** first asks for the kind, and then shows the fields that fit. The others are one click away, behind *Add*.
 - **Who may see it** shows right away what others will see. [More about that](#who-may-see-it)
 - **On a term**, type a part of the title in *Sources* or *Quoted from* and choose the source. Then type a comma and the place, such as *clause 3.1*. Isn't it
   there yet? Choose *+ New source*: a small panel asks for the kind and title, and you go on with the term.

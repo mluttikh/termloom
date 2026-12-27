@@ -21,7 +21,7 @@ def test_the_new_term_panel_asks_first():
 
 
 def test_the_sidebar_buttons_that_add_ask_first():
-    for button in ("ed-new-class", "ed-new-property", "ed-new-article"):
+    for button in ("ed-new-class", "ed-new-property", "ed-new-article", "ed-new-source"):
         line = re.search(rf'\$\("#{button}"\)\.addEventListener\("click", (.+)\);', APP).group(1)
         assert "mayChange()" in line, button
 
@@ -154,6 +154,14 @@ def test_the_form_shows_what_the_term_has():
     assert "ed-dot s-" in chips and "peek(values(), n)" in chips and "e.metaKey || e.ctrlKey" in chips
     look = body("peek")
     assert '"‹ Back"' in look and '"Open"' in look and "of ${list.length}" in look and 'e.key === "Escape"' in look
+
+
+def test_the_sources_have_a_tab_in_the_sidebar():
+    """Beside Terms, Ontology and Articles, with its own + New; the list loads with the screen of the sources."""
+    page = (EDITOR / "index.html").read_text()
+    assert page.index('id="ed-tab-articles"') < page.index('id="ed-tab-sources"') < page.index('id="ed-search"')
+    assert '["sources", "source", "newsource", "replaced"]' in APP and 'setSide("sources")' in APP
+    assert 'load("source").then(renderTree' in (EDITOR / "treeview.js").read_text()
 
 
 def test_a_term_without_a_source_asks_for_one():

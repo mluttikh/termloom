@@ -10,6 +10,8 @@ when they do.
 - **Sources are easier to add.** A term's form always asks where the definition comes from, also when there is no source yet, and so does the panel
   *Add a term*. The page of a term in the editor says *Source: none yet*, with *Add a source* beside it. Click the empty box to choose from the
   sources you already have.
+- **Sources have a tab of their own** in the editor's sidebar, beside *Terms*, *Ontology* and *Articles*: first the ones that the module uses, then the
+  others, with *+ New source* and a filter.
 
 ## 0.21.1 (2026-12-27)
 

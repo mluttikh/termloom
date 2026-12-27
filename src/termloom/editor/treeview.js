@@ -2,6 +2,7 @@
 
 import { articleRows, drawArticleRow } from "./articleparts.js";
 import { reason } from "./find.js";
+import { load, loaded } from "./loading.js";
 import { itemHref, readingKey, renderTree } from "./nav.js";
 import { KIND_NAMES } from "./ontology.js";
 import { compact } from "./prefs.js";
@@ -34,7 +35,7 @@ export function setModule(id) {
 const collapsed = new Set(); // branches closed by hand (all are open at first)
 let tree = null; // the VirtualList in the sidebar
 /** The entity open in a form or in Read mode, which the tree marks. */
-const openKey = () => (editor ? editor.form && editor.form.iri : readingKey());
+const openKey = () => (side === "sources" ? loaded("source")?.openSourceRow() : editor ? editor.form && editor.form.iri : readingKey());
 let treeCurrent = null; // the item the tree showed as open last time, to scroll to it once
 /** Draw the tree and scroll to the open item, when the sidebar opens. */
 export function showCurrent() {
@@ -87,7 +88,7 @@ export function drawTree() {
   }
   const current = openKey();
   if (current && current !== treeCurrent) openAbove(current);
-  const rows = side === "ontology" ? ontologyRows() : side === "articles" ? articleRows(module, $("#ed-search").value) : termRows();
+  const rows = side === "ontology" ? ontologyRows() : side === "articles" ? articleRows(module, $("#ed-search").value) : side === "sources" ? sourceRows() : termRows();
   const at = current && current !== treeCurrent ? rows.findIndex((r) => r.v === current && !r.again) : -1;
   treeCurrent = current;
   tree.show(rows, at);
@@ -107,6 +108,10 @@ function treeFoot(rows) {
     const shown = rows.filter((r) => r.kind === "article");
     parts = [count(shown.length, "article")];
     changes = shown.filter((r) => r.changed).length;
+  } else if (side === "sources") {
+    const shown = rows.filter((r) => r.kind === "source");
+    parts = [count(shown.length, "source")];
+    changes = shown.filter((r) => r.changed).length;
   } else {
     const terms = [...V.terms.values()].filter((t) => t.module === module);
     parts = [count(terms.length, "term")];
@@ -117,6 +122,15 @@ function treeFoot(rows) {
 
 const toggle = (v) => { collapsed.has(v) ? collapsed.delete(v) : collapsed.add(v); renderTree(); };
 const isOpen = (v) => !collapsed.has(v);
+
+/** The sources, from the screen that lists them (sourceview.js); it loads when the tab is first opened.
+ * @returns {any[]} */
+function sourceRows() {
+  const screen = loaded("source");
+  if (screen) return screen.sourceRows(module, $("#ed-search").value);
+  load("source").then(renderTree, () => {});
+  return [{ note: "Loading…" }];
+}
 
 /** @returns {any[]} */
 function termRows() {
@@ -157,6 +171,7 @@ function drawTreeRow(r) {
   if (r.note) return h("div", { class: "ed-row muted small", role: "presentation" }, r.note, // an empty list offers the next step
     r.action ? [" ", h("a", { href: r.action.href, class: "ed-row-action" }, r.action.label)] : "");
   if (r.kind === "article") return drawArticleRow(r, !!(editor && editor.form && editor.form.iri === r.v));
+  if (r.kind === "source") return loaded("source").drawSourceRow(r, openKey() === r.v);
   const onto = r.kind !== "term";
   const item = onto ? O.items.get(r.v) : V.terms.get(r.v);
   const current = openKey() === r.v;
@@ -195,16 +210,14 @@ function treeKeys(e) {
   }
 }
 
+const TABS = { terms: ["ed-tab-terms", "ed-new"], ontology: ["ed-tab-onto", "ed-new-class", "ed-new-property"], articles: ["ed-tab-articles", "ed-new-article"],
+  sources: ["ed-tab-sources", "ed-new-source"] };
 export function setSide(s) {
   setState({ side: s });
-  $("#ed-tab-terms").classList.toggle("on", s === "terms");
-  $("#ed-tab-onto").classList.toggle("on", s === "ontology");
-  $("#ed-tab-terms").setAttribute("aria-pressed", String(s === "terms")); // two switches, not tabs: each opens a page
-  $("#ed-tab-onto").setAttribute("aria-pressed", String(s === "ontology"));
-  $("#ed-tab-articles").classList.toggle("on", s === "articles");
-  $("#ed-tab-articles").setAttribute("aria-pressed", String(s === "articles"));
-  $("#ed-new").hidden = s !== "terms";
-  for (const id of ["ed-new-class", "ed-new-property"]) $("#" + id).hidden = s !== "ontology";
-  $("#ed-new-article").hidden = s !== "articles";
+  for (const [name, [tab, ...buttons]] of Object.entries(TABS)) {
+    $("#" + tab).classList.toggle("on", s === name);
+    $("#" + tab).setAttribute("aria-pressed", String(s === name)); // switches, not tabs: each opens a page
+    for (const id of buttons) $("#" + id).hidden = s !== name;
+  }
   $("#ed-search").placeholder = "Filter this tree…"; // finding anything is the box in the top bar
 }

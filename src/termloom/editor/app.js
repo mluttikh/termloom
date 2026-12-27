@@ -100,7 +100,7 @@ async function main() {
 
   const sel = $("#ed-module");
   sel.replaceChildren(...S.modules.map((m) => h("option", { value: m.id }, m.title)));
-  sel.addEventListener("change", () => go(`${side === "articles" ? "articles" : "module"}=${sel.value}`));
+  sel.addEventListener("change", () => go(`${side === "articles" || side === "sources" ? side : "module"}=${sel.value}`));
   const switcher = moduleSwitcher(sel, { describe: (id) => { const n = [...V.terms.values()].filter((t) => t.module === id).length; return `${n.toLocaleString("en")} term${n === 1 ? "" : "s"}`; } });
   $("#ed-browse-module").textContent = moduleTitle(module) || "Browse";
   setSwitcher(switcher);
@@ -116,6 +116,8 @@ async function main() {
   $("#ed-tab-terms").addEventListener("click", () => go(`module=${module}`));
   $("#ed-tab-onto").addEventListener("click", () => go(`onto=${module}`));
   $("#ed-tab-articles").addEventListener("click", () => go(`articles=${module}`));
+  $("#ed-tab-sources").addEventListener("click", () => go(`sources=${module}`));
+  $("#ed-new-source").addEventListener("click", () => mayChange() && go("newsource="));
   $("#ed-new-article").addEventListener("click", async () => { if (mayChange()) (await load("article")).newArticleDialog(module); });
   $("#ed-changes").addEventListener("click", () => showChanges());
   window.addEventListener("hashchange", route);
@@ -390,7 +392,8 @@ function drawPage() {
   if (params.pattern !== undefined) return renderPattern(params.pattern, params.in || "");
   if (params.review !== undefined) return show("review", (x) => (params.review ? x.renderReviewRoom(Number(params.review)) : x.renderProposals()));
   if (params.suggestion) return show("suggestion", (x) => x.renderSuggestion(Number(params.suggestion)));
-  if (params.sources !== undefined) return show("source", (x) => x.renderSources());
+  if (["sources", "source", "newsource", "replaced"].some((k) => params[k] !== undefined)) setSide("sources");
+  if (params.sources !== undefined) { if (params.sources) setModule(params.sources); return show("source", (x) => x.renderSources()); }
   if (params.replaced) return show("replaced", (x) => x.renderReplaced(params.replaced));
   if (params.source) return show("source", (x) => x.openSource(params.source));
   if (params.newsource !== undefined) {

@@ -2,18 +2,18 @@
 // while a term is open. The lists and pages have what others may see of a source (S.sourceFiles, as shownSource gives it); the
 // form reads the file itself.
 
-import { articleHash, X } from "./articleparts.js";
+import { articleHash, moduleOf, X } from "./articleparts.js";
 import { ConflictError } from "./backends.js";
 import { load } from "./loading.js";
 import { go, hashOfSource, mayChange, pageHash, renderTree } from "./nav.js";
 import { closeButton, dialog, helpLink, plural, renderMessage } from "./parts.js";
 import { nothingToSave, refreshChanges, saveButtons, saveThen } from "./saving.js";
 import { sourceProblems } from "./sourcechecks.js";
-import { FITS, GUESSED, KEY, newKey, PEOPLE, readSource, shownSource, UNNAMED, writeSource } from "./sourceedit.js";
-import { citation, KINDS, one, replacementFor, shortName, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceRead } from "./sourcefiles.js";
+import { findSources, FITS, GUESSED, KEY, newKey, PEOPLE, readSource, shownSource, UNNAMED, writeSource } from "./sourceedit.js";
+import { citation, KINDS, one, replacementFor, shortName, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceName, sourceRead } from "./sourcefiles.js";
 import { fill, lookUp, recognise } from "./sourcelookup.js";
-import { sourcesOf } from "./sources.js";
-import { B, canWrite, O, S, setState, V } from "./state.js";
+import { sourcesFor, sourcesOf } from "./sources.js";
+import { B, canWrite, changed, lastHash, moduleTitle, O, S, setState, V } from "./state.js";
 import { compareStrings } from "./turtle.js";
 import { $, failed, h, toast } from "./ui.js";
 
@@ -73,6 +73,31 @@ const count = (s) => {
   return parts.length ? parts.join(" and ") : "nothing names it yet";
 };
 
+/** The sidebar's rows: the sources that the module's terms and articles name, then the others; or the search hits.
+ * @returns {any[]} */
+export function sourceRows(module, query) {
+  const files = S.sourceFiles || [], q = query.trim(), first = canWrite ? { label: "Add the first", href: "#newsource=" } : null;
+  const row = (r) => ({ kind: "source", v: `source:${r.key}`, key: r.key, title: sourceName(r), sub: sourceGenre(r), replaced: !!replacementFor(S, r), changed: changed.has(`sources/${r.key}.md`), depth: 0 });
+  if (q) {
+    const hits = findSources(files, q, 200);
+    return hits.length ? hits.map(row) : [{ note: "No sources found.", action: canWrite ? { label: `Add "${q}"`, href: `#newsource=${encodeURIComponent(q)}` } : null }];
+  }
+  const all = used(), loose = all.filter((s) => !s.key).length;
+  const { mine, others } = sourcesFor(module, files, all, (key, article) => (key ? (V.terms.get(key) || V.groups.get(key) || O.items.get(key))?.module
+    : moduleOf(X.index.articles.find((a) => a.id === article))));
+  return [...(!files.length ? [{ note: "No sources yet.", action: first }] : [{ head: `Used in ${moduleTitle(module)}` }, ...(mine.length ? mine.map(row) : [{ note: "None yet." }])]),
+    ...(others.length ? [{ head: "Other sources" }, ...others.map(row)] : []),
+    ...(loose ? [{ note: `${loose} without a file.`, action: { label: loose === 1 ? "Show it" : "Show them", href: `#sources=${encodeURIComponent(module)}` } }] : [])];
+}
+/** The row of the source that is open, as the sidebar marks it. */
+export const openSourceRow = () => { const m = /^(?:source|replaced)=([^&]+)/.exec(lastHash || ""); return m ? `source:${decodeURIComponent(m[1])}` : null; };
+export function drawSourceRow(r, current) {
+  const cls = [current ? "current" : "", r.changed ? "changed" : ""].join(" ").trim() || null;
+  return h("div", { class: "ed-row", role: "treeitem", "aria-level": "1", "aria-selected": String(current), style: "padding-left: 16px" },
+    h("a", { href: hashOfSource(r.key), class: cls, title: `${r.title} (${r.sub})` }, r.title),
+    r.replaced ? h("span", { class: "ed-stale", title: "A newer source came in its place" }, "replaced") : null);
+}
+
 /** Every source, the most used first, and those that terms and articles name without a file. */
 export function renderSources() {
   renderTree();
@@ -96,7 +121,7 @@ export function renderSources() {
     h("p", { class: "ed-sub" }, "What definitions and articles rest on: standards, books and web pages, but also procedures, meetings and what somebody knows."),
     canWrite ? h("p", {}, h("button", { class: "ed-btn primary", type: "button", onclick: () => go("newsource=") }, "+ New source")) : null,
     own.length + loose.length > 8 ? filter : null,
-    own.length ? box : h("p", { class: "muted" }, "No source has a file of its own yet."),
+    own.length ? box : h("p", { class: "muted" }, loose.length ? "No source has a file of its own yet." : "No sources yet. Start with the standard, contract or web page that most of your definitions come from."),
     loose.length ? [h("h2", {}, "Without a file"),
       h("p", { class: "ed-hint" }, "Terms or articles name these by their address or title. Give one a file when more than one uses it, or when readers should know more about it. What names it now then belongs to it."), looseBox] : null));
 }

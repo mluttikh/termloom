@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { indexArticles } from "../../src/termloom/editor/articles.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { sameAddress, sourcesOf } from "../../src/termloom/editor/sources.js";
+import { sameAddress, sourcesFor, sourcesOf } from "../../src/termloom/editor/sources.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
 const NS = SETTINGS.baseIri;
@@ -62,4 +62,15 @@ test("a footnote without a web address isn't called a source; one nobody refers 
   });
   assert.deepEqual(r.sources, []);
   assert.deepEqual(r.notes.map((n) => [n.text, n.articles.map((a) => a.id)]), [["Counted by hand.", ["a", "b"]], ["Half of a pallet.", ["a"]]]);
+});
+
+test("the sidebar has the sources that a module uses first, each part by title", () => {
+  const files = ["c", "b", "a", "d"].map((key) => ({ key, data: { type: "document", title: `The ${key} book` } }));
+  const named = (key, more) => ({ key, modules: [], entities: [], articles: [], ...more });
+  const sources = [named("a"), named("b", { entities: [{ key: "ex:pallet" }] }), named("c", { articles: [{ id: "x" }] }), named("d", { modules: ["shipping"] }), named("", { entities: [{ key: "ex:pallet" }] })];
+  const moduleOf = (key, article) => ({ "ex:pallet": "shipping", x: "warehousing" })[key || article];
+  const keys = (module) => { const r = sourcesFor(module, files, sources, moduleOf); return [r.mine.map((x) => x.key), r.others.map((x) => x.key)]; };
+  assert.deepEqual(keys("shipping"), [["b", "d"], ["a", "c"]]);
+  assert.deepEqual(keys("warehousing"), [["c"], ["a", "b", "d"]]);
+  assert.deepEqual(keys("other"), [[], ["a", "b", "c", "d"]]);
 });
