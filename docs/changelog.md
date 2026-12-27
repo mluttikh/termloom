@@ -7,6 +7,9 @@ when they do.
 
 ### Added
 
+- **The website's search looks inside articles.** Search for any word of an article's text: the result shows the sentence, and
+  leads to that section. When nothing is found, you can also ask a question about what you searched for. [More](guides/stewards/publishing.md)
+- **Articles on the Changes page**, beside the terms, classes and properties.
 - **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
   and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)
 - **Which articles to check.** While you change the meaning of a term, its form names the articles that explain it, and so does the

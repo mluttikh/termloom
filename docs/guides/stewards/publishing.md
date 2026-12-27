@@ -47,8 +47,9 @@ The website has:
 - a search box that finds as the editor does: names, other names and other languages, with a typo,
   and definitions. Its results are grouped (terms, the ontology, articles, the data), each with where
   it sits, how it was found and the start of its definition, and a status unless it is approved; when
-  they come from more than one module or status, you can keep only one. With nothing found it offers to
-  propose the name as a new term. It loads only the parts of the index a search needs, so it stays quick
+  they come from more than one module or status, you can keep only one. It also looks in the text of the
+  articles: the result shows the sentence and leads to its section. With nothing found it offers to
+  propose the name as a new term, or to ask a question about it. It loads only the parts of the index a search needs, so it stays quick
   on a site of tens of thousands of terms; it also works when the site is opened from disk;
 - the [review campaigns](reviews.md);
 - downloads of the whole vocabulary: Turtle, JSON-LD and CSV, and the SHACL rules.

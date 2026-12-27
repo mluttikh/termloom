@@ -117,7 +117,8 @@ text of the original changes later, the translation says *May be out of date*.
   links to or mentions under *Mentioned in*.
 - *Articles* in the menu lists them by module; a module's page lists its own. An article about the whole module comes
   first in both, and stands at the top of the module's page under *Read first*. The search box finds
-  them by title, alias and heading.
+  them by title, alias and heading, and by any word of their text (not of code, formulas or diagrams): it shows
+  the sentence with the word and opens the article at that section. The *Changes* page lists changed articles too.
 - `downloads/articles.ttl` describes each article as a `schema:Article` about its terms, and each
   term's own `.ttl` and `.jsonld` say `schema:subjectOf` the article. The vocabulary's downloads don't
   change. Both need the website's address (`site.url`).

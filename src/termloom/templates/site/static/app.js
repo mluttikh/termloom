@@ -73,12 +73,13 @@
   const GROUPS = { term: "Terms", group: "Groups of terms", ontology: "In the ontology", data: "In the data", article: "Articles" };
   const STATUS = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function hitHtml(e) {
-    const via = e.via === "in the definition" ? "in the definition" : e.searchOnly ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
+    const via = e.via === "in the definition" ? (e.group === "article" ? "in the summary" : e.via) : e.snippet ? e.via : e.searchOnly || (e.via && e.group === "article") ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
     const where = (e.group || "term") === "term" && e.module ? [e.module, e.where].filter(Boolean).join(" \u203a ") : e.what;
     const href = (/^https?:\/\//.test(e.url) ? "" : root) + escapeHtml(e.url); // a table may have its page on another website
-    return '<li role="option"><a tabindex="-1" href="' + href + '"><span class="r-name">' + escapeHtml(e.name) + "</span>" +
+    return '<li role="option"><a tabindex="-1" href="' + href + '"><span class="r-name">' + escapeHtml(e.name) + (e.section ? " \u203a " + escapeHtml(e.section) : "") + "</span>" +
       (e.status && e.status !== "approved" ? ' <span class="badge s-' + escapeHtml(e.status) + '">' + escapeHtml(STATUS(e.status)) + "</span>" : "") +
       '<span class="r-meta">' + escapeHtml(where || "") + (via ? '<span class="r-via"> · ' + via + "</span>" : "") + "</span>" +
+      (e.snippet ? '<span class="r-def r-found">' + e.snippet.map(([t, found]) => found ? "<mark>" + escapeHtml(t) + "</mark>" : escapeHtml(t)).join("") + "</span>" : "") +
       (e.definition ? '<span class="r-def">' + escapeHtml(e.definition) + "</span>" : "") + "</a></li>";
   }
   // The filters: a module and a status, offered when the hits have more than one of either.
@@ -130,13 +131,18 @@
     if (found.error) {
       list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Search isn\'t available here. The module pages list every term.</li>';
     } else if (!found.hits.length) {
-      // Nothing found: the next step, not a dead end. Propose it as a new term (the GitHub form, with the
-      // name filled in), or browse.
+      // Nothing found: the next step, not a dead end. Propose it as a new term, ask a question (the GitHub
+      // forms, with the words filled in), or browse.
+      const ask = input.dataset.ask
+        ? '<li role="option"><a tabindex="-1" href="' + escapeHtml(input.dataset.ask + "&title=" + encodeURIComponent("[question] " + q.trim()) +
+          "&concept=" + encodeURIComponent("Searched for: " + q.trim()) + "&verdict=" + encodeURIComponent("I have a question")) +
+          '" target="_blank" rel="noopener">Ask a question about “' + escapeHtml(q.trim()) + '”<span class="r-meta">opens a short form on GitHub</span></a></li>'
+        : "";
       const propose = input.dataset.propose
         ? '<li role="option"><a tabindex="-1" href="' + escapeHtml(input.dataset.propose + "&title=" + encodeURIComponent("[new term] " + q.trim()) + "&label=" + encodeURIComponent(q.trim())) +
           '" target="_blank" rel="noopener">Propose “' + escapeHtml(q.trim()) + '” as a new term<span class="r-meta">opens a short form on GitHub</span></a></li>'
         : "";
-      list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">No term matches “' + escapeHtml(q.trim()) + '”.</li>' + propose +
+      list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Nothing matches “' + escapeHtml(q.trim()) + '”.</li>' + propose + ask +
         '<li role="option"><a tabindex="-1" href="' + root + 'index.html#modules">Browse the modules<span class="r-meta">every term, module by module</span></a></li>';
     } else {
       const a = facet(byModule, shown.map((e) => e.module), "All modules", (v) => v);

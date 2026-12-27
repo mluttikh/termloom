@@ -391,7 +391,7 @@ def test_the_top_bar_switches_to_the_data(project, tmp_path):
     assert switch(out / "data/logistics-mart.html") == [("Vocabulary", "../index.html", False), ("Data", "../data/index.html", True)]
     home = (out / "index.html").read_text(encoding="utf-8")
     assert "Data sources</a>" not in home  # the switch goes there already
-    assert 'aria-label="Search terms and tables"' in home
+    assert 'aria-label="Search terms, articles and tables"' in home
 
 
 def test_the_switch_goes_to_the_datas_own_website(project, tmp_path):

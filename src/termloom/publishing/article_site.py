@@ -102,6 +102,7 @@ class ArticleSite:
         self.articles: list[dict] = []  # articles.js's index (without problems), with page and module added
         self.urls: dict[str, str] = {}  # id -> a/<slug>.html
         self.asset_urls: dict[str, str] = {}  # path -> a/.../<name>
+        self.sections: dict[str, list[dict]] = {}  # id -> its text by section, for the search (set by write)
         self.info: dict[str, dict] = {}  # id -> {updated, author, stale (why), changes (texts before and after)}
         self.pages_written = 0
         self.former: dict = {}
@@ -273,6 +274,7 @@ class ArticleSite:
                 info = self.info.get(a["id"], {})
                 math |= bool(page["math"])
                 mermaid |= bool(page["mermaid"])
+                self.sections[a["id"]] = page["sections"]
                 module = modules.get(self.module_of(a))
                 stem = url[:-len(".html")]
                 site.render("article.html", url, a=a, page=page, module=module, info=info, updated=_iso_day(info.get("updated", "")),
@@ -363,7 +365,7 @@ class ArticleSite:
         for a in self.articles:
             module = modules.get(self.module_of(a), "")
             out.append({"l": a["title"], "o": [], "s": [*a.get("aliases", []), *a.get("headings", [])][:20],
-                        "d": a["summary"], "u": self.urls[a["id"]], "m": "Article" + (f" · {module}" if module else ""), "x": "", "md": module})
+                        "d": a["summary"], "u": self.urls[a["id"]], "m": "Article" + (f" · {module}" if module else ""), "x": "", "md": module, "t": self.sections.get(a["id"], [])})
         return out
 
     def llms(self, site: str) -> list[str]:

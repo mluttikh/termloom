@@ -4,8 +4,8 @@
 install.*
 
 1. **Find a word you use every day.** Type it in the search box at the top (or press `/`). The
-   website looks in names, other names and definitions, and forgives a typo. Nothing found? The
-   search offers to propose it as a new term.
+   website looks in names, other names, definitions and articles, and forgives a typo in a name.
+   Nothing found? The search offers to propose it as a new term, or to ask a question.
 
 2. **Read its card.** At the top of the term's page: the name, how settled it is (*draft*,
    *approved*, *deprecated*), who looks after it, the definition, the other names people use, and

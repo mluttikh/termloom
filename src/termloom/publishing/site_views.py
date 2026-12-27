@@ -413,7 +413,7 @@ class SiteViews:
                                                for k in order]}
 
     def recent(self, views: dict, onto: dict) -> list[dict]:
-        """The Changes page: the entities whose file changed most recently (RECENT), by day, newest first."""
+        """The Changes page: the entities and articles whose file changed most recently (RECENT), by day, newest first."""
         found = []
         for v in [*views.values(), *onto.values()]:
             changes = self.history.get(v.file) if getattr(v, "file", "") else None
@@ -422,6 +422,12 @@ class SiteViews:
             what = "term" if v.kind == "term" else KIND_NAMES.get(v.kind, "property").split(" (")[0].lower()
             found.append({"date": changes[0].date, "sha": changes[0].sha, "label": v.label, "url": v.url, "what": what,
                           "module": v.module.title if v.module else "", "message": changes[0].message})
+        modules = {m.id: m.title for m in self.cfg.modules}
+        for a in self.articles.articles:
+            changes = self.history.get(a["path"])
+            if changes:
+                found.append({"date": changes[0].date, "sha": changes[0].sha, "label": a["title"], "url": self.articles.urls[a["id"]],
+                              "what": "article", "module": modules.get(self.articles.module_of(a), ""), "message": changes[0].message})
         found.sort(key=lambda x: (x["date"], x["sha"], x["label"].casefold()), reverse=True)
         days: dict[str, dict] = {}  # day -> commit -> what it changed
         for x in found[:RECENT]:

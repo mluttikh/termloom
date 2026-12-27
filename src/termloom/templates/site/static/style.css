@@ -149,6 +149,9 @@ html.js .no-js { display: none !important; }
 .results .badge { font-size: var(--text-xs); vertical-align: 1px; }
 .results .r-meta { display: block; font-size: var(--text-sm); color: var(--muted); }
 .results .r-def { display: block; font-size: var(--text-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results .r-found { white-space: normal; }
+.results mark { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.results a:is(:hover, .active) mark { background: none; text-decoration: underline; }
 .results .r-note { padding: 8px 10px; font-size: var(--text-sm); }
 .crumbs { font-size: var(--text-base); color: var(--muted); }
 .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: var(--text-sm); padding-bottom: 40px; }

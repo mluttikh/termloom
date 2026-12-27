@@ -536,7 +536,8 @@ them with the page.
 
 The website's search is `editor/sitesearch.js`, with the editor's `find.js`: `indexFiles` writes the
 index in small files when the site is built (through the engine, like the pages) and `search` finds in
-them in the browser, loading only the files a search needs. `assets/search.js` is that module bundled
+them in the browser, loading only the files a search needs. The articles' texts are in it by section
+(`renderArticle` with `sections`); their files load only when someone searches. `assets/search.js` is that module bundled
 (`engine.bundle`) with `templates/site/search/loader.js`, which loads the files with `<script>` tags so
 the search also works from disk. Tested in `tests/js/sitesearch.test.mjs`, including that it ranks as
 the Finder does.

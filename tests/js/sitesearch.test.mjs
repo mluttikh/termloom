@@ -1,7 +1,7 @@
 // The website's search (sitesearch.js): an index in small files, found in as the editor's Finder does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { indexFiles, search, filesFor, fileKey } from "../../src/termloom/editor/sitesearch.js";
+import { indexFiles, search, snippet, filesFor, fileKey } from "../../src/termloom/editor/sitesearch.js";
 import { rank } from "../../src/termloom/editor/find.js";
 
 const ENTRIES = [
@@ -99,4 +99,41 @@ test("file names are safe on every host", () => {
   assert.equal(fileKey("中文"), "_4e2d_6587");
   const files = indexFiles({ entries: [{ l: "中文 术语", o: [], s: [], d: "", u: "c/x.html" }] });
   assert.ok(Object.keys(files).every((p) => /^search\/[a-z0-9_./]+\.js$/.test(p)), Object.keys(files).join(" "));
+});
+
+const ARTICLES = [
+  { l: "Lifting", o: [], s: [], d: "How to lift.", u: "a/lifting.html", m: "Article", g: "article", md: "Shipping", t: [
+    { h: "", a: "", t: "Read this before you lift a pallet." },
+    { h: "Half of them", a: "half-of-them", t: "First something else. We give the median, and not an average, of the weight." }] },
+  { l: "Stacking", o: [], s: [], d: "", u: "a/stacking.html", m: "Article", g: "article", t: [
+    { h: "Weight", a: "weight", t: "The bottom one carries the most." }, { h: "Median", a: "median", t: "Never mind." }] },
+];
+
+test("finds articles by their text, at the section, after the names and definitions", async () => {
+  const { load, loaded } = loaderOf(indexFiles({ entries: [...ENTRIES, ...ARTICLES] }));
+  assert.deepEqual((await search("average", load)).hits, [{ name: "Lifting", url: "a/lifting.html#half-of-them", what: "Article", status: "", definition: "",
+    via: "in the text", group: "article", module: "Shipping", section: "Half of them",
+    snippet: [["… We give the median, and not an ", false], ["average,", true], [" of the weight.", false]] }]);
+  assert.ok(loaded.includes("texts") && loaded.includes("ts/0"));
+  // Every word must be there: in one section first, then over the sections.
+  assert.deepEqual((await search("median weight", load)).hits.map((h) => h.url), ["a/lifting.html#half-of-them", "a/stacking.html#weight"]);
+  assert.deepEqual(names(await search("median forklift", load)), []);
+  assert.deepEqual(names(await search("pallet", load)), ["Pallet", "Pallet rack location", "Euro pallet", "Lifting"]);
+  // A full list of names keeps places for articles; one found by its name isn't there twice.
+  assert.deepEqual(names(await search("pallet", load, 2)), ["Pallet", "Lifting"]);
+  assert.deepEqual(names(await search("lifting", load)), ["Lifting"]);
+});
+
+test("without articles there are no files for their texts", () => {
+  const files = indexFiles({ entries: ENTRIES });
+  assert.ok(!Object.keys(files).some((f) => /search\/(t\/|ts\/|texts)/.test(f)));
+  assert.ok(!files["search/manifest.js"].includes("texts"));
+});
+
+test("a snippet shows the place with most of the words, cut on both sides", () => {
+  const long = `${"word ".repeat(60)}late here. ${"more ".repeat(60).trim()}. A train is late today. ${"end ".repeat(60)}`.trim();
+  const s = snippet(long, ["train", "late"]);
+  assert.equal(s.map(([t]) => t).join("").startsWith("… A train is late today. end"), true);
+  assert.deepEqual(s.filter(([, found]) => found).map(([t]) => t), ["train", "late"]);
+  assert.ok(s.map(([t]) => t).join("").length < 200);
 });
