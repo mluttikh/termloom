@@ -39,7 +39,7 @@ export const KINDS = {
 };
 /** The fields of a source, each a text or a list of texts. */
 export const SOURCE_FIELDS = ["type", "genre", "title", "number", "version", "language", "authors", "editors", "publisher", "date", "url", "doi", "isbn", "issn",
-  "in", "volume", "issue", "pages", "place", "archived", "accessed", "access", "owner", "replaced_by", "kept_for"];
+  "in", "volume", "issue", "pages", "place", "archived", "accessed", "access", "owner", "replaced_by", "kept_for", "quote"];
 
 const list = (v) => [].concat(v ?? []).map((x) => String(x).trim()).filter(Boolean);
 export const one = (v) => list(v).join(", ");
@@ -57,6 +57,13 @@ const SILENT = new Set(["web page", "book", "law", "standard", "report", "journa
 export function sourceUrl({ data }) {
   const url = one(data.url), doi = one(data.doi).replace(/^(?:doi:|https?:\/\/(?:dx\.)?doi\.org\/)\s*/i, "");
   return /^https?:\/\/[^\s/]/i.test(url) ? url : /^10\.\d+\/\S+$/.test(doi) ? `https://doi.org/${encodeURI(doi)}` : "";
+}
+
+/** The address to open: at the words of its quote, in browsers that can do that. */
+export function sourceRead(record) {
+  const url = sourceUrl(record), parts = one(record.data.quote).split(/\s*\[?(?:…|\.{3,})\]?\s*/).filter(Boolean);
+  const words = parts.length > 1 ? [parts[0], parts.at(-1)] : parts;
+  return url && words.length ? `${url}${url.includes("#") ? "" : "#"}:~:text=${words.map((w) => encodeURIComponent(w).replace(/-/g, "%2D")).join(",")}` : url;
 }
 
 /** The source's kind of thing, in words: its genre, else the usual one of its type. */

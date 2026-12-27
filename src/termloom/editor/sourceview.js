@@ -10,7 +10,7 @@ import { closeButton, dialog, helpLink, plural, renderMessage } from "./parts.js
 import { nothingToSave, refreshChanges, saveButtons, saveThen } from "./saving.js";
 import { sourceProblems } from "./sourcechecks.js";
 import { FITS, GUESSED, KEY, newKey, PEOPLE, readSource, shownSource, UNNAMED, writeSource } from "./sourceedit.js";
-import { citation, KINDS, one, replacementFor, shortName, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceUrl } from "./sourcefiles.js";
+import { citation, KINDS, one, replacementFor, shortName, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceRead } from "./sourcefiles.js";
 import { fill, lookUp, recognise } from "./sourcelookup.js";
 import { sourcesOf } from "./sources.js";
 import { B, canWrite, O, S, setState, V } from "./state.js";
@@ -37,6 +37,7 @@ const FIELDS = {
   place: ["Place", "Where it was or is: a town, a building, a shared drive."],
   archived: ["Saved copy", "The address of a copy that stays the same, for a page that can change."],
   accessed: ["Day you read it", "Such as 2026-12-27. Good to know for a page that can change."],
+  quote: ["Quote", "The words that matter, exactly as they are there. The link opens the page at these words, and termloom sources --check looks whether they are still there."],
   owner: ["Whom to ask", "Better a role or a team than a person, such as the warehouse team: it still answers when somebody leaves."],
   replaced_by: ["Replaced by", "The name of the source that came in its place."],
 };
@@ -201,7 +202,7 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
     if (isNew && !touched) { form.key = one(data.title) || one(data.number) || one(data.url) ? newKey({ number: one(data.number), title: one(data.title), url: one(data.url) }, taken()) : ""; if (keyBox) keyBox.value = form.key; }
     heading.textContent = name();
     problems.replaceChildren(...found().filter((p) => attempted || p.level !== "error").map((p) => h("li", { class: p.level }, p.message)));
-    const seen = shownSource(record()), c = citation(one(data.title) ? seen : { ...seen, data: { ...seen.data, title: seen.data.title || "…" } }, S.defaultLanguage), href = sourceUrl(seen);
+    const seen = shownSource(record()), c = citation(one(data.title) ? seen : { ...seen, data: { ...seen.data, title: seen.data.title || "…" } }, S.defaultLanguage), href = sourceRead(seen);
     preview.replaceChildren(c.before ? `${c.before}, ` : "", href ? h("a", { href, target: "_blank", rel: "noopener" }, c.title) : h("cite", {}, c.title), c.after ? `, ${c.after}` : "");
   };
   const changed = () => {

@@ -169,6 +169,42 @@ A footnote such as *CEN, [Pallet specification](https://example.org), 2003, clau
 date go to the file. Other words stay in the footnote. A footnote that termloom doesn't understand stays as it is, and the list says why.
 A source that you made a file for yourself works too: what still names its address then changes to its name.
 
+## Is it still there? { #check }
+
+Web pages disappear, move and change. Ask termloom to visit the addresses of your sources:
+
+```console
+$ termloom sources --check
+Visiting 9 pages...
+Gone:
+  pallet-guide: https://www.carrier.example/pallets
+    look for a saved copy: https://web.archive.org/web/20250314/https://www.carrier.example/pallets
+Moved:
+  epal: https://www.epal.example/euro-pallet
+    is now at https://www.epal.example/pallets/euro
+The quote isn't there any more:
+  waiting-times: https://www.port.example/waiting
+    look for a saved copy: https://web.archive.org/web/*/https://www.port.example/waiting
+Couldn't check:
+  iso-668: https://www.iso.example/standard/668
+    The page doesn't let programs read it.
+5 sources are still there.
+Not visited: 2 internal or restricted sources.
+```
+
+It changes nothing, because a page can be away for a day. You decide:
+
+- **Gone:** open the link to the Internet Archive. If there is a copy, put its address in *Saved copy* (`archived`). It opens near the day you read the page, if you
+  filled that in.
+- **Moved:** put the new address in the source.
+- **The quote isn't there any more:** read the page again. Does what rests on it still hold? If the page says something else now, see [A newer one](#a-newer-one).
+- **Couldn't check:** this doesn't mean that it is gone. Many websites don't let programs in. Open the address yourself.
+
+It looks for a quote only if you filled in *Quote* (`quote`), and not in a PDF. For a few sources, name them: `termloom sources --check epal iso-668`.
+
+It works when `lookups.sources` is on, as for [Look it up](#look-it-up). It sends only the address, so not your quote. It skips internal and restricted sources, and never
+opens an address within your company's network. It visits only sources that have a file. The exit status is 1 when something is gone, has moved or lost its quote.
+
 ## Fields
 
 Every kind has the same fields. Fill in what helps a reader to find the source.
@@ -184,6 +220,7 @@ Every kind has the same fields. Fill in what helps a reader to find the source.
 | `date` | `2026`, `2026-12` or `2026-12-27`. A period is `2025-07-01/2028-06-30`, and `2019/` is since 2019. |
 | `url`, `doi`, `isbn`, `issn` | Where to find it. |
 | `archived`, `accessed` | The address of a saved copy, and the day you read the page. Good for web pages, which change. |
+| `quote` | The words that matter to you, exactly as they are there. The link then opens the page at these words, in browsers that can do that. Write `...` where you left words out. |
 | `in`, `volume`, `issue`, `pages` | The journal, book, site or system it is in, and where. |
 | `place` | Where it was or is: a town, a building, a shared drive. |
 | `language` | The language it is written in: `nl`. |
@@ -218,7 +255,7 @@ termloom warns you ([`source-access`](../../reference/validation-rules.md#source
 
 `termloom validate` reports a source that has no title or an unknown kind, a date it can't read, a field it doesn't know
 ([`source-file`](../../reference/validation-rules.md#source-file)), and a name such as `@en-13698-1` that has no file
-([`source-unknown`](../../reference/validation-rules.md#source-unknown)). It never visits the address of a source by itself.
+([`source-unknown`](../../reference/validation-rules.md#source-unknown)). It never visits the address of a source by itself: [ask for that](#check).
 
 A change to a source is a [minor change](approval.md).
 

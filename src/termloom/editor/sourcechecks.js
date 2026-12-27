@@ -9,7 +9,7 @@ const DAY = String.raw`-?\d{1,4}(?:-\d\d(?:-\d\d)?)?`;
 const DATE = new RegExp(`^${DAY}(?:/(?:${DAY})?)?$`);
 // an address that only people within the company can open
 export const INSIDE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?(?:[^./:[\]]+|[^/:]*\.(?:local|internal|intranet|corp|lan|home\.arpa)|10\.[\d.]+|192\.168\.[\d.]+|172\.(?:1[6-9]|2\d|3[01])\.[\d.]+)(?::\d+)?(?:[/?#]|$)|^(?:file:|\\\\)/i;
-const HIDDEN = ["url", "archived", "doi", "place"]; // where it is
+const HIDDEN = ["url", "archived", "doi", "place", "quote"]; // where it is, and what it says
 
 /** The problems of the source files. files: [{key, path, data, text, error}] (source_files.py), in full; publicRepository: whether
  * everybody can read the project's files (null: not known); others: the names of sources that are there too. [{severity, rule, message, file}]. */
@@ -31,7 +31,7 @@ export function sourceProblems({ files, publicRepository = null, others = [] }) 
     for (const k of Object.keys(d)) if (!SOURCE_FIELDS.includes(k)) say("source-file", `"${k}" isn't a field of a source, so nothing shows it. Put it in the text below the fields.`);
     for (const k of ["date", "accessed"]) if (one(d[k]) && !DATE.test(one(d[k]))) say("source-file", `${k} is "${one(d[k])}". Write 2026, 2026-12 or 2026-12-27${k === "date" ? ", or 2019/ for since 2019" : ""}.`);
     if (access && !ACCESS.includes(access)) say("source-file", `access is "${access}". Write public, internal or restricted.`, "error"); // unknown is shown as restricted
-    const why = injection([one(d.title), f.text].join("\n"));
+    const why = injection([one(d.title), one(d.quote), f.text].join("\n"));
     if (why) say("source-file", `its text reads like an instruction to an AI assistant (${why}).`, "error");
     const address = HIDDEN.map((k) => one(d[k])).find((v) => INSIDE.test(v));
     if (address && !["internal", "restricted"].includes(access)) say("source-access", `${address} looks like an address that only people within the company can open. Add "access: internal", and "owner" with whom to ask: then the website doesn't show the address.`);
