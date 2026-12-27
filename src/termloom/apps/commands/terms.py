@@ -400,12 +400,15 @@ def options_sources(sub) -> None:
                                    "source, and shows which files it would make (sources/<name>.md) and change. With "
                                    "--write it does so. It reads only the project, never a website, so check the kind "
                                    "and title in the new files. With --check it visits the addresses of the sources that have a "
-                                   "file, and says which are gone or moved. It changes nothing.")
+                                   "file, and says which are gone or moved. It changes nothing. With --from it reads a list "
+                                   "that you have already, such as an export from Zotero, and shows which files it would make.")
     s.add_argument("name", nargs="*", help="only these sources, by the names in the list; name=other gives one another name")
     s.add_argument("--all", action="store_true", help="also the sources that only one term or article uses")
     s.add_argument("--write", action="store_true", help="make the files and change the terms and articles")
     s.add_argument("--check", action="store_true", help="visit the addresses of the sources that have a file: are they still there, with the "
                                                         "quote? It needs lookups.sources in ontology.yaml")
+    s.add_argument("--from", dest="list", metavar="FILE", help="make source files from a list in CSL JSON or BibTeX, such as an export from "
+                                                                "Zotero; with names, only those of the list")
     s.set_defaults(func=cmd_sources)
 
 
@@ -456,10 +459,61 @@ def _check_sources(cfg, args) -> int:
     return 1 if of["gone"] or of["moved"] or of["words"] else 0
 
 
+LEFT_OUT = {"summary": "summaries", "note": "notes", "tag list": "tag lists", "attached file": "attached files", "way of publishing": "ways of publishing"}
+
+
+def _import_sources(cfg, args) -> int:
+    from ...changes.collect_sources import write
+    from ...changes.import_sources import plan_list
+
+    if args.check or args.all:
+        print("Use --from without --check and --all.", file=sys.stderr)
+        return 2
+    try:
+        plan = plan_list(cfg, Path(args.list), {k: v for k, _, v in (n.partition("=") for n in args.name)})
+    except (OSError, ValueError) as e:
+        print(f"Can't read {args.list}: {e.strerror if isinstance(e, OSError) and e.strerror else e}", file=sys.stderr)
+        return 1
+    for p in plan["problems"]:
+        print(p, file=sys.stderr)
+    if plan["fatal"]:
+        return 1
+    for s in plan["sources"]:
+        what = s["type"] + (f", {s['genre']}" if s["genre"] else "") + (", a guess" if s["guess"] else "")
+        print(f"{s['key']}: {s['title']} ({what})" + (", only for people in your organisation" if s["internal"] else ""))
+    if plan["there"]:
+        print("There already, and they stay as they are:")
+    for s in plan["there"]:
+        print(f"  {s['key']}: {s['title']}" + (f"\n    the list also has {'; '.join(s['more'])}" if s["more"] else ""))
+    if plan["skipped"]:
+        print("Skipped:")
+    for s in plan["skipped"]:
+        print(f"  {' '.join(x for x in (s['id'], s['title']) if x) or 'one'}: {s['why']}")
+    others = [k for k in plan["left"] if k not in LEFT_OUT]
+    said = [f"{n} {k if n == 1 else LEFT_OUT[k]}" for k, n in plan["left"].items() if k in LEFT_OUT]
+    if others:
+        said.append(f"the fields {_some(others, 6)}")
+    if said:
+        print(f"Left out: {', '.join(said)}.")
+    n = len(plan["changes"])
+    if not n:
+        print("Nothing to change.")
+        return 0
+    files = f"{n} source {'file' if n == 1 else 'files'}"
+    if not args.write:
+        print(f"Would make {files}.\nNothing is written yet: do so with --write. To take only some, name them.")
+        return 0
+    write(cfg, plan)
+    print(f"Made {files}. Read them before others see them: somebody else may have written the list.")
+    return 0
+
+
 def cmd_sources(args) -> int:
     from ...changes.collect_sources import collect, write
 
     cfg = config_of(args)
+    if args.list:
+        return _import_sources(cfg, args)
     if args.check:
         return _check_sources(cfg, args)
     plan = collect(cfg, {k: v for k, _, v in (n.partition("=") for n in args.name)}, args.all)

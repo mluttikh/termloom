@@ -8,7 +8,7 @@
 import { INSIDE } from "./sourcechecks.js";
 import { one, SOURCE_FIELDS } from "./sourcefiles.js";
 
-const isbnRight = (s) => (s.length === 13 ? /^97[89]\d{10}$/.test(s) && [...s].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0) % 10 === 0
+export const isbnRight = (s) => (s.length === 13 ? /^97[89]\d{10}$/.test(s) && [...s].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0) % 10 === 0
   : /^\d{9}[\dX]$/.test(s) && [...s].reduce((n, c, i) => n + (c === "X" ? 10 : Number(c)) * (10 - i), 0) % 11 === 0);
 
 /** @returns {{doi?: string, isbn?: string, url?: string, wrong?: string} | null} */
@@ -57,7 +57,7 @@ const nameOf = (x) => {
   const family = plain(x.family), given = plain(x.given), whole = plain(x.literal || x.name);
   return family && given ? `${family}, ${given}` : organisation(whole || family);
 };
-const organisation = (s) => (/,\s/.test(s) ? `{${s}}` : s);
+export const organisation = (s) => (/,\s/.test(s) ? `{${s}}` : s);
 /** "Wayne C. Booth" as "Booth, Wayne C."; a name that has a comma already stays. Only for people. */
 const familyFirst = (s) => { const m = /^(.*\S)\s+(\S+)$/.exec(s); return !m || s.includes(",") || /\b(?:inc|ltd|llc|van|von|de|der|den|di|da|la|le|jr\.?|sr\.?|ii|iii)\b/i.test(s) ? s : `${m[2]}, ${m[1]}`; };
 const tidy = (data) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Array.isArray(v) ? [...new Set(v.filter(Boolean))].slice(0, 30) : v]).filter(([, v]) => v && v.length));
@@ -65,7 +65,7 @@ const tidy = (data) => Object.fromEntries(Object.entries(data).map(([k, v]) => [
 // -- DOI ------------------------------------------------------------------------------------------------------------------------
 
 /** The kinds of CSL and of Crossref: [type, genre]. */
-const CSL = {
+export const CSL = {
   book: ["book"], monograph: ["book"], "edited-book": ["book"], "reference-book": ["book"], chapter: ["book", "chapter"], "book-chapter": ["book", "chapter"], "reference-entry": ["article", "encyclopedia entry"],
   "article-journal": ["paper"], "journal-article": ["paper"], "paper-conference": ["paper", "conference paper"], "proceedings-article": ["paper", "conference paper"],
   "posted-content": ["paper", "preprint"], preprint: ["paper", "preprint"], thesis: ["paper", "thesis"], dissertation: ["paper", "thesis"], "peer-review": ["paper", "peer review"], review: ["paper", "peer review"],
