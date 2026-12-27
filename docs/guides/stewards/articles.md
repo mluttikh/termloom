@@ -238,7 +238,7 @@ An article's page says who checked it and when, below who changed it last:
 | The line | What it means |
 | --- | --- |
 | *Checked by @ann on 12 December 2026.* | Ann read it, and it held on that day |
-| *Checked by @ann on 12 December 2026. Since then the text changed on 20 Dec 2026.* | Ann hasn't read the text as it is now |
+| *Checked by @ann on 12 December 2026. Since then the text changed on 20 Dec 2026.* | Ann hasn't read the text as it is now. A change in how the article [names its sources](sources.md) doesn't count |
 | *Not checked yet.* | Nobody said so yet. That is no problem by itself |
 
 When a term that it explains changed since the check, [*May be out of date*](#may-be-out-of-date) stands below the line.

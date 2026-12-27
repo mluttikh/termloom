@@ -70,3 +70,26 @@ def test_the_command(project, capsys):
         assert line in out, line
     assert "secret" not in out and "deal" not in out
     assert main([*command, "here", "no"]) == 0
+
+
+def test_a_page_with_another_title(project, monkeypatch, capsys):
+    pages = {"here": "Rules: for trucks", "doi": "A shop", "moved": "moved"}
+
+    def visit(url, quote="", follow=True):
+        name = url.rsplit("/", 1)[1]
+        return {"state": "here", "why": "", "to": "", "home": name == "no", "about": {"title": pages.get(name, name), "lang": "", "meta": {}, "data": []}}
+
+    monkeypatch.setattr(web_page, "visit", visit)
+    settings, here = project.root / "ontology.yaml", project.root / "sources/here.md"
+    settings.write_text(settings.read_text() + "\nlookups:\n  sources: true\n")
+    here.write_text("---\n# ours\ntype: webpage  # a guess: change it if it is wrong\ntitle: here\nurl: https://a.example/here\n---\nRead it.\n")
+    (project.root / "sources/norm.md").write_text("---\ntype: standard\ntitle: A norm\nurl: https://a.example/shop\n---\n")
+    before = {p: p.read_bytes() for p in project.root.rglob("*") if p.is_file()}
+    command = ["-C", str(project.root), "sources", "--titles"]
+    assert main(command) == 2 and main([*command[:3], "--check"]) == 0
+    out = capsys.readouterr().out
+    assert "The page has another title:\n  here: Rules: for trucks\n" in out and "add --titles" in out
+    assert before == {p: p.read_bytes() for p in project.root.rglob("*") if p.is_file()}
+    assert main([*command, "--check", "here"]) == 0 and "Gave 1 source the title of the page." in capsys.readouterr().out
+    assert here.read_text() == '---\n# ours\ntype: webpage  # a guess: change it if it is wrong\ntitle: "Rules: for trucks"\nurl: https://a.example/here\n---\nRead it.\n'
+    assert [p.name for p, text in before.items() if p.read_bytes() != text] == ["here.md"]

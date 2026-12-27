@@ -35,7 +35,7 @@ def test_it_shows_first_and_then_writes(repeated, capsys):
     out = capsys.readouterr().out
     assert "rules-for-trucks: Rules: for trucks (webpage, a guess)" in out and "used by Truck, Van" in out and "in the article Late" in out
     assert "Would make 1 source file and change 3 files that use them." in out and "--write" in out
-    assert "Somebody checked Late" in out
+    assert "Somebody checked" not in out  # how it names its sources isn't its text
     assert texts(repeated) == before
 
     assert main(["-C", str(repeated), "sources", "--write", "rules-for-trucks=rules"]) == 0

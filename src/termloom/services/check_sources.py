@@ -1,7 +1,8 @@
 """Whether the project's sources are still where they were: ``termloom sources --check``.
 
 Only when somebody asks for it and the project allows it (`lookups.sources`). It visits the address of each public source
-that has a file and changes nothing: a page can be away for a day, so a person decides. Nothing about the project is sent, also not
+that has a file and changes nothing: a page can be away for a day, so a person decides. Only the page's own title can be taken over
+(`take_titles`), when somebody asks for that too. Nothing about the project is sent, also not
 the quote that it looks for."""
 
 from __future__ import annotations
@@ -10,13 +11,15 @@ import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..adapters import web_page
-from ..files.source_files import read_sources, shown
+from ..files.source_files import SOURCES_DIR, parse_source, read_sources, shown
+from ..model import engine
 
 AT_ONCE = 8  # websites at the same time; the pages of one website go one after the other
+TITLED = ("webpage", "article", "dataset")  # a page that is the source itself: that of a standard may be a shop's
 PAUSE = 1.0  # seconds between two pages of one website
 DOI = re.compile(r"(?:doi:|https?://(?:dx\.)?doi\.org/)?\s*(10\.\d+/\S+)", re.IGNORECASE)
 
@@ -30,6 +33,8 @@ class Checked:
     to: str = ""  # its new address
     saved: str = ""  # the saved copy that the source names
     copies: str = ""  # where to look for one
+    title: str = ""  # the page's own title, when the source has another
+    about: dict | None = field(default=None, repr=False)  # what the page says about itself
 
 
 def _one(value) -> str:
@@ -59,6 +64,7 @@ def _check(key: str, data: dict) -> Checked:
         out.state, out.why = "unsure", str(e)
         return out
     out.state, out.why, out.to = v["state"], v["why"], v["to"]
+    out.about = None if is_doi or v["home"] else v.get("about")
     if out.state in ("gone", "words") or v["home"]:
         out.copies = "" if is_doi else _copies(url, _one(data.get("accessed")))
     return out
@@ -93,4 +99,22 @@ def check_sources(root: Path, names: list[str] | None = None, tell: Callable[[in
 
     with ThreadPoolExecutor(AT_ONCE) as pool:
         checked = [c for website in pool.map(one_website, websites.values()) for c in website]
+    data = {s["key"]: s["data"] for s in public}
+    for c in checked:
+        if c.about and _one(data[c.key].get("type")) in TITLED:
+            c.title = engine.module("sourcelookup").call("otherTitle", {"page": c.about, "data": data[c.key]})
     return {"checked": sorted(checked, key=lambda c: c.key), "hidden": len(sources) - len(public), "without": len(public) - n, "problems": []}
+
+
+def take_titles(root: Path, checked: list[Checked]) -> list[str]:
+    """Give the sources the title of their page. The rest of each file stays as it is. Returns their names."""
+    write = engine.module("sourceedit")
+    taken = []
+    for c in checked:
+        path = root / SOURCES_DIR / f"{c.key}.md"
+        if not c.title or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        path.write_text(write.call("retitled", {"text": text, "source": parse_source(c.key, text), "title": c.title}), encoding="utf-8")
+        taken.append(c.key)
+    return taken

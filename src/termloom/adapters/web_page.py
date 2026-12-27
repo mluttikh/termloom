@@ -275,16 +275,21 @@ def _first_page(url: str, to: str) -> bool:
 
 
 def visit(url: str, quote: str = "", follow: bool = True) -> dict:
-    """Whether the page is still there: {state, why, to, home}. state: here, gone, moved (for good, `to` its new address),
+    """Whether the page is still there: {state, why, to, home, about}. state: here, gone, moved (for good, `to` its new address),
     words (the page is there, the quote isn't) or unsure. home: it leads to the website's first page, as many do for a page that is
-    gone. PageError when it can't be visited. follow False: an address that only leads on, such as that of a DOI, is there when it does."""
+    gone. about: what a web page says about itself, or None. PageError when it can't be visited. follow False: an address that only leads on, such as that of a DOI, is there when it does."""
     started, steps = time.monotonic(), _Steps()
     opener = _opener(steps if follow else None)
-    out = {"state": "here", "why": "", "to": "", "home": False}
+    out = {"state": "here", "why": "", "to": "", "home": False, "about": None}
     try:
         with opener.open(_request(url), timeout=TIMEOUT) as r:
             kind, last = r.headers.get_content_type(), r.geturl()
-            html, whole = _body(r, started) if quote and kind in HTML else ("", False)
+            try:
+                html, whole = _body(r, started) if kind in HTML else ("", False)
+            except (OSError, http.client.HTTPException):
+                if quote:
+                    raise
+                html, whole = "", False  # it is there, which is what was asked
     except urllib.error.HTTPError as e:
         if not follow and e.code in (301, 302, 303, 307, 308):
             return out
@@ -293,6 +298,7 @@ def visit(url: str, quote: str = "", follow: bool = True) -> dict:
         raise _no_answer(e) from e
     if steps.steps and urlsplit(address(url)).path.strip("/") and not urlsplit(last).path.strip("/") and not urlsplit(last).query:
         return {**out, "state": "unsure", "why": f"It leads to the first page of {urlsplit(last).hostname}, so the page itself is probably gone.", "home": True}
+    out["about"] = about(html) if html else None
     for good, to in steps.steps:
         if not good:
             break
