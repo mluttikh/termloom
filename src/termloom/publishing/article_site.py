@@ -435,11 +435,15 @@ class ArticleSite:
                 sends_on(cfg.default_language, href, f'This article moved: <a href="{escape(href)}">{escape(href)}</a>.'),
                 encoding="utf-8")
 
-    def changed(self, paths: list[str]) -> list[dict]:
-        """The articles a proposal adds, changes or deletes (Preview.articles), for changes.html."""
+    def changed(self, paths: list[str], before: dict[str, str | None]) -> list[dict]:
+        """The articles a proposal adds, changes or deletes (Preview.articles), for changes.html, with the paragraphs that change."""
+        from ..model.articles import paragraphs_changed
+
         by_path = {a["path"]: a for a in self.articles}
+        root = self.views.cfg.root
         return [{"path": p, "title": by_path[p]["title"] if p in by_path else p.rsplit("/", 1)[-1][:-3],
-                 "href": self.urls[by_path[p]["id"]] if p in by_path else ""} for p in paths]
+                 "href": self.urls[by_path[p]["id"]] if p in by_path else "",
+                 "changes": paragraphs_changed(was, (root / p).read_text(encoding="utf-8")) if p in by_path and (was := before.get(p)) else []} for p in paths]
 
     def pack_lines(self, call, statuses: tuple | list) -> dict[str, tuple[str, str]]:
         """For the context packs (packs.py): key -> (title, where to read it) of each term's main article that

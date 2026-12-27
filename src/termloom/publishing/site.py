@@ -503,4 +503,4 @@ class SiteBuilder(SiteViews):
             self.render("changes.html", "changes.html", items=self.preview.items,
                         urls={**{k: v.url for k, v in c.views.items()}, **{s: o.url for s, o in c.onto.items()},
                               **{s: x.url for s, x in c.groups.items()}},
-                        articles=self.articles.changed(self.preview.articles))
+                        articles=self.articles.changed(self.preview.articles, self.preview.articles_before))

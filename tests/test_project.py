@@ -201,6 +201,9 @@ def test_cli_end_to_end(tmp_path, capsys):
 
 def test_preview_build_shows_what_changes(config, tmp_path_factory):
     root = config.root
+    article = root / "articles/fleet/trucks.md"
+    article.parent.mkdir(parents=True)
+    article.write_text("---\nabout: truck\n---\n# Trucks\n\nTrucks drive <fast>\non the road.\n\nAn old remark.\n\nThe same.\n")
     for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"]):
         subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", *args], cwd=root, check=True,
                        capture_output=True)
@@ -208,6 +211,8 @@ def test_preview_build_shows_what_changes(config, tmp_path_factory):
                                     broader=["truck"]))
     truck = root / "vocab" / "fleet" / "truck.ttl"
     truck.write_text(truck.read_text().replace("A large motor vehicle", "A heavy motor vehicle"))
+    article.write_text(article.read_text().replace("on the road", "on every road").replace("An old remark.\n\n", "") + "\nA new end.\n")
+    (article.parent / "vans.md").write_text("---\nabout: truck\n---\n# Vans\n\nNew here.\n")
     out = tmp_path_factory.mktemp("preview")
     assert main(["-C", str(root), "build", "--out", str(out), "--preview-base", "HEAD", "--preview-number", "5"]) == 0
 
@@ -216,6 +221,9 @@ def test_preview_build_shows_what_changes(config, tmp_path_factory):
     assert 'href="../c/tanker.html"' not in changes and 'href="c/tanker.html"' in changes
     assert "<del>large</del><ins>heavy</ins>" in changes  # only the changed word is marked
     assert "https://github.com/acme/test-vocab/pull/5" in changes
+    articles = changes[changes.index("Articles (2)"):]
+    assert "Trucks drive &lt;fast&gt; on <del>the</del><ins>every</ins> road." in articles and "The same." not in articles
+    assert "<del>An old remark.</del> (removed)" in articles and "<ins>A new end.</ins> (added)" in articles and "New here." not in articles
 
     page = (out / "c" / "truck.html").read_text()
     assert "Changed in this proposal" in page and "Discuss this proposal" in page

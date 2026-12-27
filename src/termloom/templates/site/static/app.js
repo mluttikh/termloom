@@ -421,16 +421,24 @@
   const list = nav.querySelector(".nav-list");
   const more = nav.querySelector(".nav-more");
   const extra = nav.querySelector(".nav-more-list");
+  const bar = nav.parentElement;
   const items = [...list.children];
   // The page you are on and the reviews stay in view; the others go, last first.
   const stays = (li) => li.classList.contains("nav-keep") || li.querySelector("[aria-current]");
   function fit() {
+    const tooWide = () => list.scrollWidth > list.clientWidth + 1;
     for (const li of items) list.appendChild(li);
     more.hidden = true;
-    if (list.scrollWidth <= list.clientWidth + 1) return;
+    bar.classList.remove("tight", "two-rows");
+    if (!tooWide()) return;
     more.hidden = false;
     const movable = items.filter((li) => !stays(li));
-    while (list.scrollWidth > list.clientWidth + 1 && movable.length) extra.prepend(movable.pop());
+    while (tooWide() && movable.length) extra.prepend(movable.pop());
+    // Still too wide: the theme button without its word, then the reviews go too, rather than half a word.
+    if (tooWide()) bar.classList.add("tight");
+    const last = items.filter((li) => li.classList.contains("nav-keep") && !li.querySelector("details, [aria-current]"));
+    while (tooWide() && last.length) extra.prepend(last.pop());
+    if (tooWide()) bar.classList.add("two-rows"); // the search below, as on a phone
     if (!extra.children.length) more.hidden = true;
   }
   let queued = false;

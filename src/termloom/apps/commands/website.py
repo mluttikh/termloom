@@ -81,6 +81,7 @@ def _build(args):
             preview.changed = None
         if cfg.articles_path:  # the articles it adds, changes or deletes, listed on changes.html
             preview.articles = [p for p in preview.changed or [] if p.startswith(cfg.articles_path + "/") and p.lower().endswith(".md")]
+            preview.articles_before = {p: text_at_revision(cfg, args.preview_base, p) for p in preview.articles}
         if official and number:
             cfg.site_url = f"{official}{preview_path(number)}/"
             # Only the pages it affects, when the rest is on the website: a proposal to change its branch.
@@ -92,7 +93,6 @@ def _build(args):
                 print(f"The preview has every page, as the proposal changes {why}.")
             else:
                 preview.partial = True
-                preview.articles_before = {p: text_at_revision(cfg, args.preview_base, p) for p in preview.articles}
     builder = SiteBuilder(project, out, preview=preview, cache=cache)
     n = builder.build(full=getattr(args, "full", False))
     extra = f" and {builder.ontology_pages} ontology pages (classes, properties, individuals)" if builder.ontology_pages else ""

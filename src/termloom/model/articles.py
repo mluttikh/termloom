@@ -7,6 +7,7 @@ the engine's problems into Issues. See reports/Articles design.html."""
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -401,6 +402,25 @@ def _said(text: str) -> str:
     lines end. So giving a source a file of its own (termloom sources --write) isn't a change of the text."""
     body = _NOTE.sub(lambda m: _NAMED.sub("", m[1], count=1), _body(text))
     return " ".join(_MARK.sub("", body).split())
+
+
+@dataclass
+class Passage:
+    """A paragraph before and after a change, as diff.FieldChange has a field: for site_html.change_html."""
+    old: list[str]
+    new: list[str]
+
+
+def paragraphs_changed(before: str, after: str) -> list[Passage]:
+    """The paragraphs of an article's Markdown that differ, without its front matter."""
+    was, now = ([" ".join(p.split()) for p in re.split(r"\n[ \t]*\n", _body(t)) if p.strip()] for t in (before, after))
+    out = []
+    for kind, a, b, c, d in difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes():
+        if kind != "equal":
+            pairs = min(b - a, d - c)
+            out += [Passage([was[a + i]], [now[c + i]]) for i in range(pairs)]
+            out += [Passage([x], []) for x in was[a + pairs:b]] + [Passage([], [x]) for x in now[c + pairs:d]]
+    return out
 
 
 VERSIONS_FOR_DATE = 30  # how many versions of a term are read to say when its meaning changed: the most recent
