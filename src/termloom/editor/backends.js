@@ -75,12 +75,29 @@ export function feedbackTarget(body) {
   return iri ? iri[1] : "";
 }
 
+/** The name of the article a feedback issue is about, "" when it is about something else. */
+const articleOf = (body) => (/^###\s+Term\s*\n+Article: ([^\n]*?) \(/m.exec((body || "").replace(/\r/g, "")) || [])[1] || "";
+
+/** Whether an issue is a suggestion that can be accepted (services/suggestions.py), and whether it was. */
+export const isSuggestion = (kind) => kind === "change" || kind === "new-term";
+const ACCEPTED = "accepted";
+
+/** A suggestion as its page shows it (suggestionview.js), from GitHub's issue, its comments and the pull requests made from
+ * it. */
+export function suggestionItem(issue, comments, pulls) {
+  return { ...feedbackItem(issue), labels: (issue.labels || []).map((l) => (typeof l === "string" ? l : l.name)), body: issue.body || "",
+    open: issue.state === "open", author: issue.user?.login || "",
+    said: comments.map((c) => ({ author: c.user?.login || "", body: c.body || "", created: c.created_at })),
+    proposal: pulls.length ? { number: pulls[0].number, url: pulls[0].html_url } : null };
+}
+
 /** A feedback issue as the editor lists it. */
 export function feedbackItem(issue) {
   const names = (issue.labels || []).map((l) => (typeof l === "string" ? l : l.name));
   const kind = ["review", "change", "new-term", "comment"].find((k) => names.includes(k)) || "comment";
   return { number: issue.number, title: issue.title, url: issue.html_url, kind, iri: feedbackTarget(issue.body),
-    created: issue.created_at, updated: issue.updated_at || issue.created_at, comments: issue.comments || 0, ai: names.includes("ai-suggestion") };
+    created: issue.created_at, updated: issue.updated_at || issue.created_at, comments: issue.comments || 0, ai: names.includes("ai-suggestion"),
+    article: articleOf(issue.body), accepted: names.includes(ACCEPTED) };
 }
 
 // -- local files, through `termloom edit` -------------------------------------------------------
@@ -162,6 +179,22 @@ export class LocalBackend {
   async feedback() {
     const r = await this.call("GET", "feedback");
     return r.available ? r.issues.map(feedbackItem) : null;
+  }
+
+  /** One suggestion, as it is on GitHub now. */
+  async suggestion(number) {
+    const r = await this.call("GET", `suggestion?number=${number}`);
+    return suggestionItem(r.issue, r.comments, r.pulls);
+  }
+
+  /** Accept one ({ body: the issue's text with other words }, if those changed), or decline it ({ reason }). `seen` is the
+   * issue's text as the person saw it. */
+  async acceptSuggestion(number, { seen, body = null }) {
+    await this.call("POST", "suggestion", { number, seen, accept: true, body });
+  }
+
+  async declineSuggestion(number, { seen, reason }) {
+    await this.call("POST", "suggestion", { number, seen, accept: false, reason });
   }
 
   async waiting() {
@@ -250,6 +283,37 @@ export class GitHubBackend extends Repository {
       if (r.length < 100) break;
     }
     return (this._issues = out);
+  }
+
+  /** One suggestion, as it is now. */
+  async suggestion(number) {
+    const head = `${this.gh.repo.split("/")[0]}:suggestion/issue-${number}`;
+    return suggestionItem(...await Promise.all([this.api("GET", `issues/${number}`), this.every(`issues/${number}/comments`),
+      this.api("GET", `pulls?state=open&head=${encodeURIComponent(head)}`)]));
+  }
+
+  /** Only what the person saw is decided on. */
+  async asSeen(number, seen) {
+    const issue = await this.api("GET", `issues/${number}`);
+    if (issue.state === "open" && (issue.body || "") === seen) return;
+    throw new ConflictError("The suggestion changed while you looked at it. It has been loaded again; please look once more.");
+  }
+
+  /** Accept one: with `body`, first the issue's text with other words; then the label from which the workflow
+   * accept-suggestion.yml makes a pull request. */
+  async acceptSuggestion(number, { seen, body = null }) {
+    await this.asSeen(number, seen);
+    if (body !== null && body !== seen) await this.api("PATCH", `issues/${number}`, { body });
+    await this.api("POST", `issues/${number}/labels`, { labels: [ACCEPTED] });
+    this._issues = null;
+  }
+
+  /** Decline one: the reason as a comment, for whoever suggested it, and the issue is closed. */
+  async declineSuggestion(number, { seen, reason }) {
+    await this.asSeen(number, seen);
+    await this.api("POST", `issues/${number}/comments`, { body: `**Not taken over.** ${reason}` });
+    await this.api("PATCH", `issues/${number}`, { state: "closed", state_reason: "not_planned" });
+    this._issues = null;
   }
 
   async waiting(modules) {

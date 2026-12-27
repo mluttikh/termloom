@@ -18,6 +18,7 @@ const PARTS = {
   rules: () => import("./termrulesview.js"),
   settings: () => import("./settingsview.js"),
   sheet: () => import("./sheet.js"),
+  suggestion: () => import("./suggestionview.js"), // a reader's suggestion, to accept or decline
   table: () => import("./tableview.js"),
   term: () => import("./termview.js"),
   workbook: () => import("./workbook.js"),

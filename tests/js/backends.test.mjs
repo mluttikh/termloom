@@ -206,6 +206,8 @@ test("the token page comes filled in, and a pasted token is checked in plain wor
   assert.equal(url.searchParams.get("target_name"), "acme");
   assert.equal(url.searchParams.get("contents"), "write");
   assert.equal(url.searchParams.get("pull_requests"), "write");
+  assert.equal(url.searchParams.get("issues"), "read"); // varda's editor only shows them
+  assert.equal(new URL(tokenUrl(gh, "x", { issues: "write" })).searchParams.get("issues"), "write"); // to decide on suggestions
   assert.ok(url.searchParams.get("name").length <= 40);
   const answers = (user, repo) => async (u) => (u.endsWith("/user") ? user : repo);
   const res = (status, body = {}) => ({ status, ok: status < 300, json: async () => body });

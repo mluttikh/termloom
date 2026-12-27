@@ -880,3 +880,18 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-member-actions .ed-btn.link { padding: 2px 6px; }
 .ed-group-form .ed-check { display: block; margin: 0 0 4px; font-weight: 600; }
 .ed-group-form .ed-check .ed-hint { margin: 2px 0 0 1.6em; }
+
+/* A reader's suggestion (suggestionview.js): the text as it is beside the text as suggested. */
+.ed-sug-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin: 10px 0 14px; }
+.ed-sug-side { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px 10px; min-width: 0; }
+.ed-sug-side h3 { margin: 0 0 4px; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+.ed-sug-side p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ed-sug-words { display: grid; gap: 10px; margin: 12px 0; }
+.ed-sug-words[hidden] { display: none; }
+.ed-sug-words label { display: grid; gap: 4px; font-weight: 500; }
+.ed-review .ed-sug-words :is(textarea, input), .ed-review .ed-sug-decline textarea { font: inherit; font-weight: 400; width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); box-sizing: border-box; background: var(--card); color: var(--ink); }
+.ed-sug-buttons { margin-bottom: 14px; }
+.ed-sug-new { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 8px 0; }
+.ed-sug-new dt { color: var(--muted); }
+.ed-sug-new dd { margin: 0; overflow-wrap: anywhere; }
+.ed-sug-why { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }

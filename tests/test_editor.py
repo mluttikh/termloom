@@ -368,6 +368,38 @@ def test_local_editor_says_what_waits(config, monkeypatch):
     assert LocalEditor(config).waiting() == {"available": False, "items": []}
 
 
+def test_local_editor_decides_on_suggestions(local_server, config, monkeypatch):
+    """Accept, change first and decline from the editor on this computer, as backends.js does on GitHub."""
+    import sys
+
+    from termloom.adapters.github_api import GitHubAPI
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from fake_github import FakeGitHub
+
+    gh = FakeGitHub(repo="acme/test-vocab")
+    good, bad, question = (gh.open_issue("text", "[Change] Truck", ["feedback", kind]) for kind in ("change", "new-term", "comment"))
+    monkeypatch.setattr("termloom.adapters.github_api.login", lambda cfg: GitHubAPI(gh.api, "t", gh.repo, gh))
+    url, own = f"{local_server}/edit/api/suggestion", {"X-Termloom": "1"}
+    status, got = call(f"{url}?number={good}")
+    assert status == 200 and got["issue"]["body"] == "text" and got["comments"] == got["pulls"] == []
+    assert call(f"{url}?number=x")[0] == 400
+    accept = {"number": good, "seen": "text", "accept": True, "body": "better"}
+    assert call(url, "POST", accept)[0] == 403  # not from another website
+    assert call(url, "POST", {**accept, "seen": "older"}, own)[0] == 409
+    assert "accepted" not in gh.issue_labels[good] and gh.issues[good]["body"] == "text"
+    assert call(url, "POST", accept, own)[0] == 200
+    assert "accepted" in gh.issue_labels[good] and gh.issues[good]["body"] == "better"
+    decline = {"number": bad, "seen": "text", "accept": False}
+    assert call(url, "POST", decline, own)[0] == 400  # with a reason
+    assert call(url, "POST", {**decline, "reason": "We count crates."}, own)[0] == 200
+    assert gh.issues[bad]["state"] == "closed" and gh.comments[bad][-1]["body"] == "**Not taken over.** We count crates."
+    assert call(url, "POST", {**decline, "number": question, "reason": "x"}, own)[0] == 400
+    assert gh.issues[question]["state"] == "open"
+    monkeypatch.setattr("termloom.adapters.github_api.login", lambda cfg: None)
+    assert "gh auth login" in call(f"{url}?number={good}")[1]["message"]
+
+
 def test_local_editor_makes_a_module_as_add_module_does(local_server, config):
     """The editor's New module… on this computer: ontology.yaml, the module's scheme and CODEOWNERS, and the
     same checks as termloom add-module (an identifier that is a term's, a steward that isn't a GitHub name)."""

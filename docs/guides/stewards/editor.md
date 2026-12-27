@@ -65,7 +65,8 @@ copy or paste, so set the bot up if you can.
 Otherwise you use an access token, in three steps:
 
 1. *Create a token on GitHub* opens GitHub's form with the name and the three permissions already filled in:
-   *Contents* and *Pull requests* (read and write), and *Issues* (read).
+   *Contents*, *Pull requests* and *Issues* (read and write). With a token that may only read issues, everything works except
+   [deciding on a suggestion](suggestions.md).
 2. Pick the repository there, and generate the token.
 3. Paste it in the editor.
 

@@ -124,7 +124,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["module", "term", "quickadd", "ontology", "table", "review", "board", "settings", "mapping", "rules", "sheet", "workbook",
+  loadRest(["module", "term", "quickadd", "ontology", "table", "review", "suggestion", "board", "settings", "mapping", "rules", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
@@ -387,6 +387,7 @@ function drawPage() {
   }
   if (params.pattern !== undefined) return renderPattern(params.pattern, params.in || "");
   if (params.review !== undefined) return show("review", (x) => (params.review ? x.renderReviewRoom(Number(params.review)) : x.renderProposals()));
+  if (params.suggestion) return show("suggestion", (x) => x.renderSuggestion(Number(params.suggestion)));
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
   if (params.rules !== undefined) return show("rules", (x) => x.renderTermRules());
   if (params.settings !== undefined) return show("settings", (x) => x.renderSettings(params.settings));
@@ -448,14 +449,14 @@ function renderSignIn() {
     h("summary", {}, S.feedbackEndpoint ? "Or sign in with an access token" : "Sign in with an access token"),
     h("ol", { class: "ed-steps" },
       h("li", {}, h("strong", {}, "Open GitHub's form. "),
-        h("a", { href: tokenUrl(gh, S.title), target: "_blank", rel: "noopener" }, "Create a token on GitHub"),
+        h("a", { href: tokenUrl(gh, S.title, { issues: "write" }), target: "_blank", rel: "noopener" }, "Create a token on GitHub"),
         ". It opens with the name and permissions filled in. Under ", h("em", {}, "Repository access"), ", choose ",
         h("em", {}, "Only select repositories"), " and pick ", h("strong", {}, gh.repo), "."),
       h("li", {}, h("strong", {}, "Check what it allows, and create it. "), "It lets the editor:",
         h("ul", {},
           h("li", {}, h("em", {}, "Contents: read and write"), ": read the vocabulary and save your changes as a draft"),
           h("li", {}, h("em", {}, "Pull requests: read and write"), ": submit your draft for review"),
-          h("li", {}, h("em", {}, "Issues: read"), ": show the feedback people left")),
+          h("li", {}, h("em", {}, "Issues: read and write"), ": show the feedback people left, and accept or decline what they suggest")),
         "Nothing else, and only in this repository. It stops working after 90 days. Click ", h("em", {}, "Generate token"), " and copy it."),
       h("li", {}, h("label", { for: "ed-token" }, h("strong", {}, "Paste it here. ")), "It is kept only in this browser tab.",
         h("p", {}, tokenInput), signIn, result))));

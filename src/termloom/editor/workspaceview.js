@@ -5,11 +5,12 @@ import { articleTodo, staleKnown } from "./articleparts.js";
 import { currentRows, loadRules, projectChecks } from "./checking.js";
 import { queues } from "./facets.js";
 import { drawSavedViews } from "./facetsview.js";
+import { isSuggestion } from "./backends.js";
 import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
 import { facetHash, pageHash, renderTree, newModule } from "./nav.js";
 import { cantCheck, helpLink, whyLink } from "./parts.js";
 import { recentlyOpened, recentName, viewSwitch } from "./prefs.js";
-import { aimOf, B, canAddModule, checksRun, feedbackAll, lastHash, moduleTitle, O, S, V, what } from "./state.js";
+import { aimOf, B, canAddModule, checksRun, feedback, feedbackAll, lastHash, moduleTitle, O, S, setState, V, what } from "./state.js";
 import { $, day, h, toast } from "./ui.js";
 
 /** On the Workspace: the terms and classes opened last, if any. */
@@ -73,6 +74,16 @@ async function inboxSections() {
 export function inboxChanged() {
   inboxRead = null;
   return refreshInbox();
+}
+
+const decided = new Set(); // the suggestions decided on here, for lists that were read before
+/** A suggestion was accepted, or declined: it leaves the lists of what waits for a decision. */
+export function suggestionDecided(number, accepted) {
+  decided.add(number);
+  const after = (list) => (accepted ? list.map((f) => (f.number === number ? { ...f, accepted: true } : f)) : list.filter((f) => f.number !== number));
+  if (feedbackAll) setState({ feedbackAll: after(feedbackAll) });
+  if (feedback) for (const [key, list] of feedback) feedback.set(key, after(list));
+  return inboxChanged();
 }
 
 /** The working days within which a decision is the aim (review.waiting_days). */
@@ -154,6 +165,7 @@ export async function drawInbox(box, at) {
   const row = (x, id) => h("li", { class: "ed-inbox-item" },
     h("div", {}, x.review && B.proposal
       ? h("a", { class: "ed-inbox-open", href: `#review=${x.review}` }, x.title)
+      : x.suggestion ? h("a", { class: "ed-inbox-open", href: `#suggestion=${x.suggestion}` }, x.title)
       : h("a", { class: "ed-inbox-open", href: x.url, target: "_blank", rel: "noopener" }, x.title),
     h("small", { class: `muted ed-inbox-why${x.over && id !== "waiting" ? " over" : ""}` }, x.reason, x.over && id !== "waiting" ? ", longer than the aim" : "")), verbs(x));
   const parts = INBOX_SECTIONS.filter(([id]) => github || id === "people").map(([id, title, none]) => {
@@ -183,7 +195,7 @@ export function drawWaiting(box) {
   if (!B || !B.waiting) return;
   if (!waitingList) waitingList = B.waiting(S.modules).catch(() => null);
   Promise.all([waitingList, inboxSections()]).then(([all, sections]) => {
-    const items = notInInbox(all || [], sections || {});
+    const items = notInInbox(all || [], sections || {}).filter((w) => !decided.has(w.number));
     if (!box.isConnected) return;
     if (!items.length) { box.replaceChildren(); return; }
     const limit = waitingAim();
@@ -196,6 +208,7 @@ export function drawWaiting(box) {
         h("span", { class: "ed-age", title: `Opened ${day(w.created)}` }, `${w.days} ${w.days === 1 ? "day" : "days"}`),
         w.kind === "pull request" && B.proposal
           ? h("a", { href: `#review=${w.number}` }, w.title)
+          : (w.labels || []).some(isSuggestion) ? h("a", { href: `#suggestion=${w.number}` }, w.title.replace(/^\[[^\]]*\]\s*/, ""))
           : h("a", { href: w.url, target: "_blank", rel: "noopener" }, w.title.replace(/^\[[^\]]*\]\s*/, "")),
         h("small", { class: "muted" }, ` · ${w.kind}${w.module ? ` · ${moduleTitle(w.module)}` : ""}`)))),
       items.length > shown.length ? h("p", { class: "muted small" }, `And ${items.length - shown.length} more.`) : "");
