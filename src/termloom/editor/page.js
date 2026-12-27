@@ -27,6 +27,8 @@ import { groupIndex, groupsOf as groupsHolding, membersInOrder } from "./groups.
 const RDF_TYPE = NS.rdf + "type";
 const SKOS = (x) => NS.skos + x;
 const RDFS = (x) => NS.rdfs + x;
+/** What a page says about an entity in texts that may be things of their own, with a source of their own. */
+export const DEFINITION_TEXTS = ["definition", "scopeNote", "example", "note", "historyNote", "changeNote"].map(SKOS);
 const OWL = (x) => NS.owl + x;
 const USAGE_NOTE = NS.cmnsav + "usageNote"; // a usage rule: how the term is used, and what to use instead
 const CONCEPT_LINK = NS.dcterms + "subject";
@@ -219,13 +221,13 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
 }
 
 /** The sources a page in `lang` shows: links, and texts in no language or in `lang` (or else in `main`). */
-function sourcesIn(sources, lang, main) {
+export function sourcesIn(sources, lang, main) {
   const texts = (l) => sources.filter((x) => x.text !== undefined && x.lang === l);
   const shown = texts(lang).length ? lang : main;
   return sources.filter((x) => x.url || x.lang === "" || x.lang === shown);
 }
 /** A web address as a page shows it: without https:// and www., and without a / at the end. */
-const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+export const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 /** A link to an address the vocabulary gives: a web page or an e-mail address. Any other is only text, as a
  * javascript: address would run on the page. */

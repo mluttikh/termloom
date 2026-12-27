@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -209,6 +210,18 @@ def write_words(site: SiteBuilder) -> None:
     data = {w.name: [w.text, list(w.formal)] for w in words().values()}
     (site.out / "assets" / "words.js").write_text(f"window.TERMLOOM_WORDS = {json.dumps(data, ensure_ascii=False)};\n",
                                                  encoding="utf-8")
+
+
+def write_sources(site: SiteBuilder, pages) -> None:
+    """sources.html: each source the vocabulary names, once, with what names it (editor/sources.js, through `pages`, the page
+    engine with the project loaded)."""
+    found = pages.call("sources", {"credits": [x.to_dict() for x in site.cfg.sources]})
+    for s in found["sources"]:
+        address = re.match(r"https?://(?:www\.)?([^\s/?#]+)(.*)", s["url"], re.IGNORECASE)
+        s["link"] = bool(address)
+        # where it is, unless the title is the address already
+        s["host"] = address[1] if address and not s["title"].startswith(address[1]) else ""
+    site.render("sources.html", "sources.html", **found)
 
 
 def write_picker(site: SiteBuilder, views: dict) -> dict:

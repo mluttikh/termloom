@@ -129,6 +129,22 @@ Where one term comes from is a field of that term: [Sources](../editor/describe-
 
 A data source can say the same of its data. varda takes it from `varda.yaml`, and the source's page shows it.
 
+### What rests on a source
+
+*Sources*, under *Explore* in the menu, lists every standard, document and web page that the vocabulary names as a source, once each,
+with the terms and articles that name it. So when a standard gets a new edition, you see what to read again. termloom makes the page from
+what is there already:
+
+- the [Sources](../editor/describe-a-term.md#sources) of terms, classes, properties and groups
+- the footnotes of [articles](articles.md)
+- the `sources` in `ontology.yaml`: those of the whole vocabulary come first
+
+A web address counts as the same source with `http` or `https`, with or without `www.`, and whatever its place on the page (`#…`). The name
+comes from `ontology.yaml`, else from the words of the link in a footnote; else you see the address. A source in words, such as *EN 13698-1:2003*,
+counts as the same one only when the words are the same.
+
+Footnotes without a web address come at the end. They may be a source or only a remark: termloom can't tell.
+
 ### The Network
 
 The Network shows the health of the whole vocabulary at a glance, which the tree and the pages can't:

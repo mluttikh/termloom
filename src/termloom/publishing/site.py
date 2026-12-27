@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import shutil
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -13,12 +14,13 @@ from urllib.parse import urlencode
 from jinja2 import Environment, PackageLoader, select_autoescape
 from markupsafe import Markup
 from rdflib import URIRef
-from rdflib.namespace import SKOS
+from rdflib.namespace import DCTERMS, SKOS
 
 from .. import PACKAGE, __version__
 from ..files.config import AIM_HELP, AIMS
 from ..files.history import contributors
 from ..files.project import SITE_MARKER, LoadedProject
+from ..model.articles import find
 from ..model.guidance import to_html as guidance_html
 from ..services.packs import SERVED, essentials
 from .addresses import write_addresses
@@ -41,6 +43,7 @@ from .site_files import (
     write_picker,
     write_picture_views,
     write_search_index,
+    write_sources,
     write_suggest_script,
     write_trees,
     write_words,
@@ -152,6 +155,12 @@ class SiteBuilder(SiteViews):
                 for t in c.terms:
                     self.reviews_of.setdefault(t, []).append(c)
 
+    @functools.cached_property
+    def has_sources(self) -> bool:
+        """Whether something names a source, so that there is a page Sources: ontology.yaml, a term, or a footnote."""
+        return (bool(self.cfg.sources) or (None, DCTERMS.source, None) in self.g
+                or any(re.search(r"^\s*\[\^[^\]\s]+\]:|\^\[", x, re.MULTILINE) for x in find(self.cfg).texts.values()))
+
     # -- feedback ----------------------------------------------------------------
     def feedback_links(self, v: ConceptView | OntoView, version: str = "") -> dict[str, str]:
         """`version`: of the page (the last change of its file), else the site's."""
@@ -223,7 +232,7 @@ class SiteBuilder(SiteViews):
         html_text = self.env.get_template(template).render(
             cfg=self.cfg, root=root, has_feeds=bool(feed_address(self)), aims=AIMS, aim_help=AIM_HELP, version=self.version, tool_version=__version__, asset_v=code_version(),
             preview=self.preview, active_campaigns=[c for c in self.campaigns if c.active()], has_pictures=bool(self.pictures), has_reviews=bool(self.campaigns),
-            has_data=bool(self.datasite), data_site=self.datasite.switch(root) if self.datasite else None, has_articles=bool(self.articles),
+            has_sources=self.has_sources, has_data=bool(self.datasite), data_site=self.datasite.switch(root) if self.datasite else None, has_articles=bool(self.articles),
             mermaid=self.articles.mermaid if self.articles else None,
             built=datetime.now(UTC).strftime("%Y-%m-%d"), nav_current=nav_current(target, ctx), **ctx,
         )
@@ -405,6 +414,8 @@ class SiteBuilder(SiteViews):
                 write_picture_views(self, pages, c.items)
                 if self.cfg.site_network:
                     write_network_data(self, pages, c.items)
+            if pages and self.has_sources:
+                write_sources(self, pages)
             self.articles.write(self, pages)  # every article page: they show the names and definitions of terms
             made.articles = self.articles.pack_lines(pages.call, SERVED) if pages else {}
         return made

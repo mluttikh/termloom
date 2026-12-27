@@ -684,6 +684,11 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .read-first { max-width: 760px; padding-left: 14px; border-left: 3px solid var(--accent); }
 ul.article-list { padding-left: 1.2em; }
 ul.article-list li { margin-bottom: 0.5em; }
+ul.source-list { list-style: none; padding: 0; }
+ul.source-list > li { padding: 16px 0; border-top: 1px solid var(--line); }
+.source-list h2 { margin: 0 0 6px; font-size: var(--text-lg); overflow-wrap: anywhere; }
+.source-list h2 .small { font-weight: 400; }
+.source-list p { margin: 4px 0; }
 .entity .part-articles { border-top: 1px solid var(--line); padding-top: 14px; }
 .entity .part-articles .part-head + * { margin-top: 1.4em; }
 .entity details.article-more > summary { cursor: pointer; color: var(--accent); margin: 0.6em 0; }
