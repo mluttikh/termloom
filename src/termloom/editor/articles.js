@@ -35,7 +35,7 @@ import { mdfootnote } from "./mdfootnote.js";
 import { mentionsIn } from "./mentions.js";
 import { Vocabulary } from "./model.js";
 import { Ontology } from "./ontology.js";
-import { citation, citationText, readRefs, replacementFor, shortName, sourceBase, sourceByKey, sourceUrl } from "./sourcefiles.js";
+import { citation, citationText, readRefs, replacementFor, shortName, sourceBase, sourceByKey, sourceRead } from "./sourcefiles.js";
 import { injection } from "./usage.js";
 
 const ERROR = "error", WARNING = "warning", INFO = "info";
@@ -396,7 +396,7 @@ function sourceHtml({ key, place }, env) {
   const record = sourceByKey(env.V.s, key);
   if (!record) return `<span class="broken-link" title="${esc(`Not found: sources/${key}.md`)}">@${esc(key)}</span>${place ? `, ${esc(place)}` : ""}`;
   const { before, title, after } = citation(record, env.lang || env.V.s.defaultLanguage);
-  const href = (env.ctx.href && env.ctx.href(sourceBase(env.V.s) + key)) || sourceUrl(record);
+  const href = (env.ctx.href && env.ctx.href(sourceBase(env.V.s) + key)) || sourceRead(record);
   const name = href ? `<a class="source-link" href="${esc(href)}">${esc(title)}</a>` : `<cite class="source-link">${esc(title)}</cite>`;
   return `${before ? `${esc(before)}, ` : ""}${name}${after ? `, ${esc(after)}` : ""}${place && record.data.access !== "restricted" ? `, ${esc(place)}` : ""}`;
 }

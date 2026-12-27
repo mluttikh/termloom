@@ -29,7 +29,7 @@ export const FITS = {
   standard: ["number", "publisher", "version", "date", "url"],
   law: ["number", "publisher", "date", "url"],
   document: ["number", "publisher", "version", "date", "url"],
-  webpage: ["url", "publisher", "accessed", "archived"],
+  webpage: ["url", "publisher", "accessed", "archived", "quote"],
   dataset: ["url", "publisher", "version", "accessed"],
   software: ["url", "publisher", "version"],
   system: ["in", "url"],

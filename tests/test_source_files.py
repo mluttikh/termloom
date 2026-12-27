@@ -74,7 +74,7 @@ def test_the_guide_names_every_kind_and_field():
     said = (ROOT / "src/termloom/editor/sourcefiles.js").read_text(encoding="utf-8")
     fields = re.findall(r'"(\w+)"', said.split("export const SOURCE_FIELDS = ", 1)[1].split("]", 1)[0])
     kinds = re.findall(r'^  (\w+): kind\("', said, re.MULTILINE)
-    assert len(fields) == 25 and len(kinds) == 18
+    assert len(fields) == 26 and len(kinds) == 18
     assert [x for x in [*fields, *kinds] if f"`{x}`" not in page] == []
 
 

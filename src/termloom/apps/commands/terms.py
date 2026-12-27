@@ -399,10 +399,13 @@ def options_sources(sub) -> None:
                        description="Finds the web addresses and titles that terms and the footnotes of articles name as a "
                                    "source, and shows which files it would make (sources/<name>.md) and change. With "
                                    "--write it does so. It reads only the project, never a website, so check the kind "
-                                   "and title in the new files.")
+                                   "and title in the new files. With --check it visits the addresses of the sources that have a "
+                                   "file, and says which are gone or moved. It changes nothing.")
     s.add_argument("name", nargs="*", help="only these sources, by the names in the list; name=other gives one another name")
     s.add_argument("--all", action="store_true", help="also the sources that only one term or article uses")
     s.add_argument("--write", action="store_true", help="make the files and change the terms and articles")
+    s.add_argument("--check", action="store_true", help="visit the addresses of the sources that have a file: are they still there, with the "
+                                                        "quote? It needs lookups.sources in ontology.yaml")
     s.set_defaults(func=cmd_sources)
 
 
@@ -410,10 +413,55 @@ def _some(names: list[str], most: int = 4) -> str:
     return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
+SAID = {"gone": "Gone", "moved": "Moved", "words": "The quote isn't there any more", "unsure": "Couldn't check"}
+
+
+def _check_sources(cfg, args) -> int:
+    """Exit status 1 when somebody has to look at a source; not for what it couldn't check."""
+    from ...services.check_sources import check_sources
+
+    if args.write or args.all:
+        print("Use --check without --write and --all: it changes nothing.", file=sys.stderr)
+        return 2
+    if not cfg.lookups.sources:
+        print("This visits other websites, and the project doesn't allow that yet. An admin switches it on in ontology.yaml:\n\n"
+              "lookups:\n  sources: true", file=sys.stderr)
+        return 1
+    found = check_sources(cfg.root, args.name, lambda n: print(f"Visiting {n} {'page' if n == 1 else 'pages'}...", file=sys.stderr))
+    for p in found["problems"]:
+        print(p, file=sys.stderr)
+    if found["problems"]:
+        return 1
+    of = {state: [c for c in found["checked"] if c.state == state] for state in ("here", *SAID)}
+    for state, title in SAID.items():
+        if of[state]:
+            print(f"{title}:")
+        for c in of[state]:
+            print(f"  {c.key}: {c.url}")
+            if state == "unsure":
+                print(f"    {c.why}")
+            if c.to:
+                print(f"    is now at {c.to}")
+            if c.copies:
+                print(f"    has a saved copy: {c.saved}" if c.saved else f"    look for a saved copy: {c.copies}")
+    n = len(of["here"])
+    if n:
+        print(f"{n} {'source is' if n == 1 else 'sources are'} still there.")
+    if found["hidden"]:
+        print(f"Not visited: {found['hidden']} internal or restricted {'source' if found['hidden'] == 1 else 'sources'}.")
+    if found["without"]:
+        print(f"Without a web address: {found['without']}.")
+    if not found["checked"]:
+        print("No source has an address to visit.")
+    return 1 if of["gone"] or of["moved"] or of["words"] else 0
+
+
 def cmd_sources(args) -> int:
     from ...changes.collect_sources import collect, write
 
     cfg = config_of(args)
+    if args.check:
+        return _check_sources(cfg, args)
     plan = collect(cfg, {k: v for k, _, v in (n.partition("=") for n in args.name)}, args.all)
     for p in plan["problems"]:
         print(p, file=sys.stderr)

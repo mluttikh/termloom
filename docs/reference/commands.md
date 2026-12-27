@@ -582,10 +582,10 @@ termloom rename [--dry-run] old new
 
 Give the sources that terms and articles repeat a file of their own.
 
-Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files.
+Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files. With --check it visits the addresses of the sources that have a file, and says which are gone or moved. It changes nothing.
 
 ```
-termloom sources [--all] [--write] [name ...]
+termloom sources [--all] [--write] [--check] [name ...]
 ```
 
 | Argument | Meaning |
@@ -593,6 +593,7 @@ termloom sources [--all] [--write] [name ...]
 | `name` | Only these sources, by the names in the list; name=other gives one another name. |
 | `--all` | Also the sources that only one term or article uses. |
 | `--write` | Make the files and change the terms and articles. |
+| `--check` | Visit the addresses of the sources that have a file: are they still there, with the quote? It needs lookups.sources in ontology.yaml. |
 
 ## merge
 

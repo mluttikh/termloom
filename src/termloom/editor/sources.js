@@ -5,7 +5,7 @@
 // Pure, without the DOM, like articles.js.
 
 import { DEFINITION_TEXTS, nameOf, shortUrl, sourcesIn } from "./page.js";
-import { citation, sourceAt, sourceBase, sourceName, sourceUrl } from "./sourcefiles.js";
+import { citation, sourceAt, sourceBase, sourceName, sourceRead, sourceUrl } from "./sourcefiles.js";
 import { NS, compareStrings } from "./turtle.js";
 
 const SOURCE = NS.dcterms + "source", QUOTED = NS.cmnsav + "directSource";
@@ -99,7 +99,7 @@ export function sourcesOf(V, O, index = null, credits = []) {
   const articles = (x) => [...x.articles.values()].sort(byName);
   // of a restricted source, nor where in it
   const placed = (x, notes) => (x.record?.data.access === "restricted" ? [] : notes);
-  const sources = [...found.values()].map((x) => ({ key: x.record?.key || "", line: x.record ? citation(x.record, V.s.defaultLanguage) : null, title: x.given || sentence(mostUsed(x.names)) || shortUrl(x.url), url: x.url, whole: x.whole, modules: [...x.modules],
+  const sources = [...found.values()].map((x) => ({ key: x.record?.key || "", read: x.record ? sourceRead(x.record) : x.url, line: x.record ? citation(x.record, V.s.defaultLanguage) : null, title: x.given || sentence(mostUsed(x.names)) || shortUrl(x.url), url: x.url, whole: x.whole, modules: [...x.modules],
     entities: [...x.entities.values()].map((e) => ({ ...e, places: placed(x, e.places) })).sort(byName), articles: articles(x).map((a) => ({ ...a, notes: placed(x, a.notes) })) }));
   const uses = (x) => x.modules.length + x.entities.length + x.articles.length;
   sources.sort((x, y) => Number(y.whole) - Number(x.whole) || uses(y) - uses(x) || byName(x, y));

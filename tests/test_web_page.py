@@ -89,3 +89,63 @@ def test_the_editor_reads_a_page_only_when_the_project_allows_it(config, monkeyp
         editor.page({"url": "https://x.example/"})
     config.lookups.sources = True
     assert editor.page({"url": "https://x.example/"}) == {"title": "https://x.example/"}
+
+
+# -- termloom sources --check --------------------------------------------------------------------------------------------------
+
+LONG = "<p>" + "Pallets wait at the dock. " * 30 + "</p>"
+VISITS = {
+    "/": (200, "text/html", {}, LONG), "/ok": (200, "text/html", {}, LONG + "<p>A <b>Euro</b>\n pallet is 1200\u00a0\u00d7 800 \u2013 \u201cEPAL\u201d&nbsp;size, in wood.<script>var hidden = 'secret words'</script>"),
+    "/gone": (404, "text/html", {}, ""), "/gone2": (410, "text/html", {}, ""), "/no": (403, "text/html", {}, ""), "/broken": (500, "text/html", {}, ""),
+    "/moved": (301, "text/html", {"Location": "/moved2"}, ""), "/moved2": (308, "text/html", {"Location": "/ok"}, ""), "/today": (302, "text/html", {"Location": "/ok"}, ""),
+    "/half": (301, "text/html", {"Location": "/today"}, ""), "/slash": (301, "text/html", {"Location": "/slash/"}, ""), "/home": (302, "text/html", {"Location": "/"}, ""),
+    "/movedgone": (301, "text/html", {"Location": "/gone"}, ""), "/inside": (301, "text/html", {"Location": "http://intranet.example/x"}, ""), "/round": (302, "text/html", {"Location": "/round"}, ""),
+    "/pdf": (200, "application/pdf", {}, "%PDF"), "/app": (200, "text/html", {}, "<div id=app></div><script>" + "x" * 900 + "</script>"),
+}
+
+
+@pytest.fixture
+def visits(site, monkeypatch):
+    def get(self):
+        self.asked.append((self.path, dict(self.headers)))
+        status, kind, extra, text = VISITS.get(self.path, (200, "text/html", {}, LONG))
+        self.send_response(status)
+        for k, v in {"Content-Type": kind + "; charset=utf-8", "Content-Length": str(len(text.encode())), **extra}.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(text.encode())
+
+    monkeypatch.setattr(Pages, "do_GET", get)
+    return site
+
+
+def test_whether_a_page_is_still_there(visits, monkeypatch):
+    said = {}
+    for path in ("ok", "gone", "gone2", "no", "broken", "moved", "today", "half", "slash", "home", "movedgone", "round", "pdf", "app"):
+        v = web_page.visit(f"{visits}/{path}")
+        said[path] = (v["state"], v["to"].replace(visits, ""))
+    assert said == {"ok": ("here", ""), "gone": ("gone", ""), "gone2": ("gone", ""), "no": ("unsure", ""), "broken": ("unsure", ""), "moved": ("moved", "/ok"), "today": ("here", ""),
+                    "half": ("moved", "/today"), "slash": ("here", ""), "home": ("unsure", ""), "movedgone": ("gone", ""), "round": ("unsure", ""), "pdf": ("here", ""), "app": ("here", "")}
+    assert web_page.visit(visits + "/home")["home"] and web_page.visit(visits + "/")["state"] == "here"
+    with pytest.raises(PageError, match="own network"):
+        web_page.visit(visits + "/inside")
+    with pytest.raises(PageError, match="no website"):
+        web_page.visit("http://nowhere.invalid/")
+    monkeypatch.setitem(VISITS, "/", (301, "text/html", {"Location": "/en/"}, ""))  # the first page, in your language
+    assert web_page.visit(visits + "/")["state"] == web_page.visit(visits)["state"] == "here"
+    # the address of a DOI only leads on: that is enough
+    Pages.asked = []
+    assert [web_page.visit(f"{visits}/{p}", follow=False)["state"] for p in ("today", "gone", "broken")] == ["here", "gone", "unsure"]
+    assert [p for p, _ in Pages.asked] == ["/today", "/gone", "/broken"]
+
+
+def test_whether_the_quote_is_still_there(visits):
+    def said(path, quote):
+        return web_page.visit(visits + path, quote)["state"]
+
+    for quote in ("A Euro pallet is 1200 \u00d7 800 - \"EPAL\" size", "\u201ca euro pallet ... in wood.\u201d", "Euro pallet is\u2026in wood"):
+        assert said("/ok", quote) == "here", quote
+    assert [said("/ok", q) for q in ("A Euro pallet is 1000", "in wood ... Euro", "secret words")] == ["words"] * 3
+    assert said("/moved", "Euro pallet") == "moved" and web_page.visit(visits + "/moved", "steel")["state"] == "words"
+    assert said("/pdf", "Euro") == "unsure" and said("/app", "Euro") == "unsure"  # it is there, but nobody can say
+    assert not any("Euro" in path or "Euro" in str(headers) for path, headers in Pages.asked)

@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { articleText, indexArticles, renderArticle } from "../../src/termloom/editor/articles.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
+import { shownSource } from "../../src/termloom/editor/sourceedit.js";
 import { sourceProblems } from "../../src/termloom/editor/sourcechecks.js";
-import { citationText, KINDS, readRefs, sourceAt, sourceIri, sourceWords } from "../../src/termloom/editor/sourcefiles.js";
+import { citationText, KINDS, readRefs, sourceAt, sourceIri, sourceRead, sourceWords } from "../../src/termloom/editor/sourcefiles.js";
 import { sourcesOf } from "../../src/termloom/editor/sources.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
@@ -123,4 +124,13 @@ test("the checks of the source files", () => {
   assert.deepEqual(rules({ ...book, access: "restricted" }, open), [["warning", "source-access"]]);
   const two = sourceProblems({ files: [src("a", book), src("A", book)] });
   assert.match(two[0].message, /same name but for capitals/);
+});
+
+test("the link opens the page at the quote", () => {
+  const read = (data) => sourceRead({ key: "a", data });
+  assert.equal(read({ url: "https://x.example/a" }), "https://x.example/a");
+  assert.equal(read({ url: "https://x.example/a", quote: "a last-mile, short" }), "https://x.example/a#:~:text=a%20last%2Dmile%2C%20short");
+  assert.equal(read({ url: "https://x.example/a#top", quote: "From here ... and … to there" }), "https://x.example/a#top:~:text=From%20here,to%20there");
+  assert.equal(read({ quote: "words" }), "");
+  assert.equal(shownSource({ key: "a", data: { title: "T", access: "internal", quote: "words" }, text: "", unread: [], error: "" }).data.quote, undefined);
 });

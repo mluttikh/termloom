@@ -231,7 +231,7 @@ def write_sources(site: SiteBuilder, pages) -> None:
     every = source_graph(site.cfg)
     pages_of = {s["key"]: s for s in found["sources"] if s["href"]}
     for s in pages_of.values():
-        rows = [(name, _source_values(field, s["data"][field])) for field, name in SOURCE_ROWS.items()
+        rows = [(name, _source_values(field, s["data"][field], s["read"])) for field, name in SOURCE_ROWS.items()
                 if s["data"].get(field) and not (field == "owner" and s["data"].get("access") == "internal")]  # said above them
         if s["next"]:
             s["next"]["href"] = source_page(s["next"]["key"]) if s["next"]["key"] in pages_of else ""
@@ -248,7 +248,7 @@ def write_sources(site: SiteBuilder, pages) -> None:
 # What a source's page shows of its fields, beside the line that names it.
 SOURCE_ROWS = {"authors": "Authors", "editors": "Editors", "in": "In", "publisher": "Publisher", "number": "Number", "version": "Version", "date": "Date",
                "volume": "Volume", "issue": "Issue", "pages": "Pages", "place": "Place", "language": "Language", "doi": "DOI", "isbn": "ISBN", "issn": "ISSN",
-               "url": "Address", "archived": "Archived copy", "accessed": "Read on", "owner": "Whom to ask"}
+               "url": "Address", "archived": "Archived copy", "accessed": "Read on", "quote": "Quote", "owner": "Whom to ask"}
 
 
 def source_keys(sources: list[dict]) -> list[str]:
@@ -260,12 +260,12 @@ def source_page(key: str) -> str:
     return f"sources/{key}.html"
 
 
-def _source_values(field: str, value) -> list[dict]:
-    """The field's texts, each with where it links to (only a web address)."""
+def _source_values(field: str, value, read: str) -> list[dict]:
+    """The field's texts, each with where it links to (only a web address; that of the source at its quote: `read`)."""
     out = []
     for x in value if isinstance(value, list) else [value]:
         text = x.removeprefix("{").removesuffix("}") if field in ("authors", "editors") else x
-        out.append({"text": text, "href": x if field in ("url", "archived") and re.match(r"https?://[^\s/]", x, re.IGNORECASE) else ""})
+        out.append({"text": text, "href": (read if field == "url" and read.startswith(x) else x) if field in ("url", "archived") and re.match(r"https?://[^\s/]", x, re.IGNORECASE) else ""})
     return out
 
 

@@ -14,7 +14,7 @@ import { contrastIndex, notConfusedWith, whereWords } from "./contrasts.js";
 import { NS, compareStrings } from "./turtle.js";
 import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
-import { citationText, replacementFor, shortName, sourceAt, sourceUrl, sourceWords } from "./sourcefiles.js";
+import { citationText, replacementFor, shortName, sourceAt, sourceRead, sourceWords } from "./sourcefiles.js";
 import { followed } from "./el.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
 import { TITLES } from "./fields.js";
@@ -230,7 +230,7 @@ function sourceLink(V, url) {
   const { key, place, record } = at;
   const hidden = record && record.data.access === "restricted"; // nor where in it
   const next = record && replacementFor(V.s, record);
-  return { title: record ? shortName(record) : key, ...(next ? { newer: shortName(next) } : {}), line: record ? citationText(record, V.s.defaultLanguage) : "", place: hidden ? "" : place, read: record ? sourceUrl(record) : "",
+  return { title: record ? shortName(record) : key, ...(next ? { newer: shortName(next) } : {}), line: record ? citationText(record, V.s.defaultLanguage) : "", place: hidden ? "" : place, read: record ? sourceRead(record) : "",
     words: sourceWords(V.s, url) || url };
 }
 function sourcesOfNode(V, g, s, property) {
