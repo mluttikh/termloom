@@ -20,6 +20,8 @@ when they do.
   the Inbox: does it still hold? *Still right* names the new source, and *Keep the old one* is for what goes by the old one on purpose.
   [More](guides/stewards/sources.md#a-newer-one)
 - **How do you know this?** The forms where readers suggest a change ask it, and they may leave it empty. The answer is with the reason, for who decides on it.
+- **`termloom sources --from`** makes source files from a list that you have already, in CSL JSON or BibTeX, such as an export from Zotero. It shows first what it would make.
+  [More](guides/stewards/sources.md#from)
 - **Sources for Zotero and LaTeX.** The website offers the sources of the project as CSL JSON and BibTeX, all of them or one. [More](guides/stewards/sources.md#lists)
 - **`termloom sources --check`** visits the addresses of your sources and says which are gone or have moved, with where to look for a saved copy. It changes nothing, and works only
   when `lookups.sources` is on. [More](guides/stewards/sources.md#check)

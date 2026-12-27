@@ -8,8 +8,9 @@
 import { KINDS, one, replacementFor, sourceGenre, sourceName } from "./sourcefiles.js";
 import { injection } from "./usage.js";
 
-/** The types of CSL: of a kind, and of its genres that have another one. */
-const TYPES = {
+/** The types of CSL: of a kind, and of its genres that have another one.
+ * @type {Record<string, [string, Record<string, string>?]>} */
+export const TYPES = {
   book: ["book", { chapter: "chapter", classic: "classic", "sheet music": "musical_score" }],
   paper: ["article-journal", { "conference paper": "paper-conference", preprint: "article", thesis: "thesis", manuscript: "manuscript", "peer review": "review", "journal issue": "periodical" }],
   article: ["article-newspaper", { "magazine article": "article-magazine", "blog post": "post-weblog", "encyclopedia entry": "entry-encyclopedia", "dictionary entry": "entry-dictionary", "book review": "review-book" }],
@@ -30,7 +31,7 @@ const TYPES = {
   other: ["document"],
 };
 const PLAIN = { publisher: "publisher", number: "number", language: "language", isbn: "ISBN", issn: "ISSN", in: "container-title", volume: "volume", issue: "issue", pages: "page" };
-const OWN = ["archived", "access", "owner", "replaced_by", "quote"]; // CSL has no field for these
+export const OWN = ["archived", "access", "owner", "replaced_by", "quote"]; // CSL has no field for these
 
 const list = (v) => [].concat(v ?? []).map((x) => String(x).trim()).filter(Boolean);
 /** A name as its parts: {family, given}, or {literal} for an organisation and for a name without a comma. */

@@ -205,6 +205,35 @@ It looks for a quote only if you filled in *Quote* (`quote`), and not in a PDF. 
 It works when `lookups.sources` is on, as for [Look it up](#look-it-up). It sends only the address, so not your quote. It skips internal and restricted sources, and never
 opens an address within your company's network. It visits only sources that have a file. The exit status is 1 when something is gone, has moved or lost its quote.
 
+## Start from a list you have { #from }
+
+Do you keep your sources in Zotero, or in a `.bib` file? Then don't type them again:
+
+```console
+$ termloom sources --from references.json
+craft-of-research: The Craft of Research (book)
+pallets-in-europe: Pallets in Europe (paper)
+rules-for-half-pallets: Rules for half pallets (document, a guess)
+There already, and they stay as they are:
+  iso-6346: ISO 6346:2022: Freight containers - Coding, identification and marking
+    the list also has url: https://www.iso.example/standard/6346
+Left out: 2 summaries, 1 note.
+Would make 3 source files.
+Nothing is written yet: do so with --write. To take only some, name them.
+```
+
+It reads CSL JSON and BibTeX. **Take CSL JSON if you can choose**: Zotero offers it when you export a library or a collection. BibTeX has fewer kinds, so there termloom has to
+guess more often. A guess is marked in the file.
+
+- **Take only what you need.** A library can have hundreds of sources, and a vocabulary may need ten: `termloom sources --from references.json --write craft-of-research`. With
+  `craft-of-research=craft` it gets another name.
+- **What you have stays.** termloom recognises a source by its DOI, ISBN, web address or number, or by its title with the year and the first author. It changes nothing in
+  it, but says what more the list knows.
+- **Summaries, notes, tags and attached files are left out.** Your notes may not be meant for others.
+- **An address within your company** makes the source `internal`.
+
+It is a copy, made once. After that, the files here are the ones to change.
+
 ## Fields
 
 Every kind has the same fields. Fill in what helps a reader to find the source.

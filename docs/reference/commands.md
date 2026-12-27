@@ -582,10 +582,10 @@ termloom rename [--dry-run] old new
 
 Give the sources that terms and articles repeat a file of their own.
 
-Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files. With --check it visits the addresses of the sources that have a file, and says which are gone or moved. It changes nothing.
+Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files. With --check it visits the addresses of the sources that have a file, and says which are gone or moved. It changes nothing. With --from it reads a list that you have already, such as an export from Zotero, and shows which files it would make.
 
 ```
-termloom sources [--all] [--write] [--check] [name ...]
+termloom sources [--all] [--write] [--check] [--from FILE] [name ...]
 ```
 
 | Argument | Meaning |
@@ -594,6 +594,7 @@ termloom sources [--all] [--write] [--check] [name ...]
 | `--all` | Also the sources that only one term or article uses. |
 | `--write` | Make the files and change the terms and articles. |
 | `--check` | Visit the addresses of the sources that have a file: are they still there, with the quote? It needs lookups.sources in ontology.yaml. |
+| `--from` `FILE` | Make source files from a list in CSL JSON or BibTeX, such as an export from Zotero; with names, only those of the list. |
 
 ## merge
 
