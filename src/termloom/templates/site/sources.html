@@ -16,6 +16,7 @@
 </li>
 {% endfor %}
 </ul>
+{% if listed %}<p class="muted">Use {{ "this source" if listed == 1 else "these " ~ listed ~ " sources" if listed == sources|length else "the " ~ listed ~ " sources that have a page here" }} in your own work: <a href="{{ root }}sources.csl.json" download>CSL JSON</a> for Zotero, Pandoc and Quarto, or <a href="{{ root }}sources.bib" download>BibTeX</a> for LaTeX. CSL JSON keeps more.</p>{% endif %}
 {% else %}<p class="lead">No term or article names a source yet that others can look up.</p>{% endif %}
 {% if notes %}
 <section>

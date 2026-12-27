@@ -33,6 +33,7 @@ HTACCESS = """# Made by termloom build. On Apache (with mod_rewrite), a page's a
 # page or its data, as the client asks: c/pallet with "Accept: text/turtle" is c/pallet.ttl.
 AddType text/turtle .ttl
 AddType application/ld+json .jsonld
+AddType application/x-bibtex .bib
 AddType application/json .json
 AddType text/markdown .md
 <IfModule mod_rewrite.c>
@@ -222,10 +223,14 @@ def write_sources(site: SiteBuilder, pages) -> None:
         # where it is, unless the title is the address already
         s["host"] = address[1] if address and not s["title"].startswith(address[1]) else ""
         s["href"] = source_page(s["key"]) if s["key"] and s["data"].get("access") != "restricted" else ""
-    site.render("sources.html", "sources.html", **found)
+    for name in SOURCE_LISTS:
+        (site.out / name).unlink(missing_ok=True)
+    lists = _source_lists(site) if any(s["href"] for s in found["sources"]) else {"csl": []}
+    site.render("sources.html", "sources.html", **found, listed=len(lists["csl"]))
     shutil.rmtree(site.out / "sources", ignore_errors=True)  # a source that is gone, or isn't shown any more
     if not any(s["href"] for s in found["sources"]):
         return
+    csl, bibtex = {x["id"]: x for x in lists["csl"]}, {x["key"]: x["text"] for x in lists["bibtex"]}
     from ..model.source_graph import source_graph
 
     every = source_graph(site.cfg)
@@ -240,9 +245,29 @@ def write_sources(site: SiteBuilder, pages) -> None:
         for t in every.triples((node, None, None)):
             g.add(t)
         stem = (site.out / s["href"]).with_suffix("")
+        stem.with_suffix(".csl.json").write_text(_csl([csl[s["key"]]]), encoding="utf-8")
+        stem.with_suffix(".bib").write_text(bibtex[s["key"]], encoding="utf-8")
         stem.with_suffix(".ttl").write_text(serialize(g, site.p.prefixes, site.cfg.languages), encoding="utf-8")
         stem.with_suffix(".jsonld").write_text(json.dumps(to_jsonld(g, site.p.prefixes), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         stem.with_suffix(".json").write_text(json.dumps({"iri": str(node), "key": s["key"], **s["data"]}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+SOURCE_LISTS = ("sources.csl.json", "sources.bib")
+
+
+def _csl(items: list[dict]) -> str:
+    return json.dumps(items, ensure_ascii=False, indent=1) + "\n"
+
+
+def _source_lists(site: SiteBuilder) -> dict:
+    """sources.csl.json and sources.bib: the sources with a file, for Zotero, LaTeX and other tools (editor/sourcelists.js).
+    Returns {csl: [items], bibtex: [{key, text}]}."""
+    from ..model import engine
+
+    lists = engine.module("sourcelists").call("lists", site.sources)
+    (site.out / SOURCE_LISTS[0]).write_text(_csl(lists["csl"]), encoding="utf-8")
+    (site.out / SOURCE_LISTS[1]).write_text("\n".join(x["text"] for x in lists["bibtex"]), encoding="utf-8")
+    return lists
 
 
 # What a source's page shows of its fields, beside the line that names it.
