@@ -5,87 +5,103 @@ when they do.
 
 ## Unreleased
 
+## 0.21.0 (2026-12-27)
+
+What does a definition rest on, and does an article still hold? termloom now keeps the sources of your vocabulary, from a standard to what
+a colleague knows, and shows what to read again when one changes. And everybody can help with the articles: a reader improves a paragraph on
+the website, an expert says that an article still holds, and you accept it in the editor.
+
+Upgrading from 0.20: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your terms and articles stay as they are. Three things can look different:
+
+- An article may get the mark *May be out of date* for a change of some time ago. Read it once, and click *I checked this* in the editor.
+- Do you edit on the website with an access token? To accept suggestions there, it also needs *Issues: Read and write*. Change yours on GitHub,
+  or make a new one.
+- Does your vocabulary have more than one data source with a table of the same name? `validate` then asks which one an article means:
+  `[[data:logistics-mart/shipment]]`.
+
+termloom visits the pages of your sources only when somebody asks for it, and only after you switch that on (`lookups.sources`).
+
 ### Added
 
+Sources:
+
 - **Sources of the project.** Keep a source in a file of its own, `sources/<name>.md`: a book, a standard, a web page, but also a procedure, a
-  contract, a dashboard, a meeting or what somebody knows. Terms and articles name it with the place in it, `[@sop-dock, step 3]`. Every
-  source has a page with everything that rests on it. An internal source shows its title and whom to ask, without its address, and
-  `validate` warns when a source tells others too much. [More](guides/stewards/sources.md)
-- **Sources in the editor.** A list of all sources with what rests on each, a form that shows the fields that fit the kind, and what others may see of it.
-  On a term, type a part of a title to choose a source, or make a new one on the spot. [More](guides/stewards/sources.md#in-the-editor)
-- **Look a source up.** Paste a DOI, an ISBN or a web address in the form of a source, and *Look it up* fills in the title, authors and date for you to check.
-  It asks doi.org, openlibrary.org or the page itself, only when you click. Off until you set `lookups.sources`. [More](guides/stewards/sources.md#look-it-up)
-- **Sources in the article editor.** *Source* in the toolbar, or `[@` and a part of the title, names a source with the place in it.
-- **A source that was replaced.** Say in a source which one came in its place, such as a new edition of a standard. Everything that rests on the old one then comes to
-  the Inbox: does it still hold? *Still right* names the new source, and *Keep the old one* is for what goes by the old one on purpose.
-  [More](guides/stewards/sources.md#a-newer-one)
-- **How do you know this?** The forms where readers suggest a change ask it, and they may leave it empty. The answer is with the reason, for who decides on it.
-- **AI assistants know the sources.** `termloom mcp` has `search_sources` and `get_source`, with everything that rests on a source. With a proposal an assistant can name its source and quote it.
-  A source that doesn't exist is refused, and the reviewer sees whether the quote is there. [More](guides/engineers/agents.md#what-the-change-rests-on)
-- **Sources from Python and in the Open Knowledge Format.** `project.sources()` gives the sources with what rests on each, and termloom-okf writes them in the `sources` of each term and article.
-- **`termloom sources --from`** makes source files from a list that you have already, in CSL JSON or BibTeX, such as an export from Zotero. It shows first what it would make.
-  [More](guides/stewards/sources.md#from)
-- **Sources for Zotero and LaTeX.** The website offers the sources of the project as CSL JSON and BibTeX, all of them or one. [More](guides/stewards/sources.md#lists)
-- **`termloom sources --check`** visits the addresses of your sources and says which are gone or have moved, with where to look for a saved copy. With `--titles` it gives a source the title of its page. It works only
-  when `lookups.sources` is on. [More](guides/stewards/sources.md#check)
-- **A quote in a source.** Keep the words that matter in *Quote*. The link opens the page at these words, and the check looks whether they are still there.
+  contract, a dashboard, a meeting or what somebody knows. Terms and articles name it with the place in it, `[@sop-dock, step 3]`. An internal
+  source shows its title and whom to ask, without its address, and `validate` warns when a source tells others too much.
+  [More](guides/stewards/sources.md)
+- **What rests on a source.** The website has a page *Sources*, under *Explore*, and a page for each source with a file: which terms, articles and
+  modules name it. It also lists the sources without a file. [More](guides/stewards/publishing.md#what-rests-on-a-source)
+- **Sources in the editor.** A list of all sources, and a form that shows the fields that fit the kind. On a term, type a part of a title to choose a
+  source, or make a new one on the spot. In an article, use *Source* in the toolbar, or type `[@` and a part of the title.
+  [More](guides/stewards/sources.md#in-the-editor)
 - **`termloom sources`** makes the files for the web addresses and titles that your terms and articles already repeat, and changes them to use
   these. It first shows what it would do. [More](guides/stewards/sources.md#collect)
-- **Quoted from.** A term can say that its definition has the words of a source (`cmns-av:directSource`), apart from the sources it is based on.
-  A spreadsheet has the column `quoted_from`. [More](guides/editor/describe-a-term.md#sources)
-- **What rests on a source.** The website has a page *Sources*, under *Explore*. It lists each standard, document and web page that the terms and
-  articles name as a source, with everything that names it. termloom makes it from what is there already.
-  [More](guides/stewards/publishing.md#what-rests-on-a-source)
-- **Follow the changes.** The website has feeds (Atom) for feed readers and chat programs: one for everything and one for each module.
-  Each message is a change, with the terms and articles it touched. The addresses are on the *Changes* page; it needs `site.url`.
-- **Articles in the Python API.** `project.articles()` gives each article with its text as ordinary Markdown and what is known about it.
-- **Open Knowledge Format.** A separate package, `extensions/termloom-okf`, exports the terms and articles as a folder of Markdown files
-  that AI agents and other tools read.
-- **The website's search looks inside articles.** Search for any word of an article's text: the result shows the sentence, and
-  leads to that section. When nothing is found, you can also ask a question about what you searched for. [More](guides/stewards/publishing.md)
-- **Live parts in an article.** Show a term's definition, a list of its narrower terms or of a group's members, the columns of a table, or
-  the Connections picture. The article always shows them as they are now, so there is no copy to keep up to date. Use *From the
-  vocabulary* in the toolbar. [More](guides/stewards/articles.md#live-parts)
+- **`termloom sources --from`** makes the files from a list that you have already, in CSL JSON or BibTeX, such as an export from Zotero. The other way
+  works too: the website offers the sources in both formats. [More](guides/stewards/sources.md#from)
+- **Look a source up.** Paste a DOI, an ISBN or a web address in the form of a source, and *Look it up* fills in the title, authors and date for you to
+  check. It asks doi.org, openlibrary.org or the page itself, only when you click, and only when `lookups.sources` is on.
+  [More](guides/stewards/sources.md#look-it-up)
+- **`termloom sources --check`** visits the addresses of your sources, also only when `lookups.sources` is on. It says which are gone or have moved, with
+  where to look for a saved copy, and which page has another title. [More](guides/stewards/sources.md#check)
+- **A source that was replaced.** Say which one came in its place, such as a new edition of a standard. Everything that rests on the old one then
+  comes to the Inbox: does it still hold? [More](guides/stewards/sources.md#a-newer-one)
+- **Quotes.** Keep the words that matter in *Quote*: the link opens the page there. And a term can say that its definition has the words of a source
+  (`cmns-av:directSource`, column `quoted_from` in a spreadsheet). [More](guides/editor/describe-a-term.md#sources)
+
+Changes from readers and experts:
+
 - **Improve this article.** A button at the top of every article. A reader clicks a paragraph, changes its text with a preview below it, and
-  sends it; with the feedback bot nobody needs an account. Add the label `accepted`, and termloom makes the pull request. *Ask a question*
-  stands beside it. Feedback on an article now goes to the steward of its module. `termloom upgrade` adds *Text of an article* to the
-  repository's form. A feedback bot that already runs needs no change. [More](guides/stewards/articles.md#changes-from-readers)
-- **Accept, change or decline a suggestion in the editor.** A suggestion in the Inbox opens a page with the text as it is and as suggested
-  beside each other, and why. *Accept* makes the pull request, *Change it first* lets you correct the words, and *Decline* sends your reason
-  and closes it. It works for terms, new terms and articles. An access token for the website's editor needs *Issues: Read and write* for
-  this: change yours on GitHub, or make a new one. [More](guides/stewards/suggestions.md)
-- **AI assistants can repair an article.** When a term changed that an article explains, `termloom mcp` gives an assistant the old and the
-  new text with the article. With `--allow-proposals` it can propose other words for some sentences, on a branch of their own, for a person
-  to review; it can never say that an article was checked. On request it gets the definitions of all terms in an article, to compare them.
-  [More](guides/engineers/agents.md#a-change-to-an-article)
+  sends it; with the feedback bot nobody needs an account. *Ask a question* stands beside it. Feedback on an article now goes to the steward of
+  its module. A feedback bot that already runs needs no change. [More](guides/stewards/articles.md#changes-from-readers)
 - **Does this article still hold?** When a term changed that an article explains, the website asks it on a page for experts, one card per
   article: what changed, and the passages that use the term. *Yes* arrives in the Inbox, and accepting it puts the expert's name in the
   article. It works on a phone, without the editor. [More](guides/stewards/articles.md#ask-somebody-who-knows-the-subject)
-- **Who checked an article.** An article's page says who checked it and when, whether its text changed since, or that nobody did yet. The
-  editor has a button *I checked this* on every article; it replaces *Still correct*, and saves your name in the new field `checked_by`. AI
-  assistants see it too, and can't set it. [More](guides/stewards/articles.md#who-checked-it)
-- **Articles on the Changes page**, beside the terms, classes and properties.
+- **Accept, change or decline a suggestion in the editor.** A suggestion in the Inbox opens a page with the text as it is and as suggested
+  beside each other, and why. *Accept* makes the pull request, *Change it first* lets you correct the words, and *Decline* sends your reason
+  and closes it. It works for terms, new terms and articles. The label `accepted` on GitHub works for articles too.
+  [More](guides/stewards/suggestions.md)
+- **How do you know this?** The forms where readers suggest a change ask it, and they may leave it empty.
+
+Articles:
+
+- **Live parts in an article.** Show a term's definition, a list of its narrower terms or of a group's members, the columns of a table, or
+  the Connections picture. The article always shows them as they are now, so there is no copy to keep up to date. Use *From the
+  vocabulary* in the toolbar. [More](guides/stewards/articles.md#live-parts)
+- **Who checked an article.** An article's page says who checked it and when, and whether its text changed since. The editor has a button
+  *I checked this*; it replaces *Still correct*, and saves your name in the new field `checked_by`. [More](guides/stewards/articles.md#who-checked-it)
 - **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
   and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)
-- **Which articles to check.** While you change the meaning of a term, its form names the articles that explain it, and so does the
-  message after saving.
-- **Articles that only link to a change.** The comment on a pull request names them in a list of its own: an article that links to a term
-  that changes, or to the term under which a new one was put. They aren't marked on the website.
-- **Old names in diagrams and queries.** `validate` says when a diagram has a name that a term no longer has, or a query a table or
-  column that the data no longer has. In the editor, a button corrects the diagram.
-- A link by an article's old title or file name says what the article is called now, with a button to change the link.
+- **Which articles to check.** While you change the meaning of a term, its form names the articles that explain it. The comment on a pull request
+  also names the articles that only link to it.
+- **Old names in links, diagrams and queries.** `validate` says when an article uses a name that a term, table or column no longer has. In the
+  editor, a button corrects a link or a diagram.
+
+The website:
+
+- **The search looks inside articles.** The result shows the sentence and leads to that section. When nothing is found, you can ask a
+  question about what you searched for. [More](guides/stewards/publishing.md)
+- **Follow the changes.** Feeds (Atom) for feed readers and chat programs: one for everything and one for each module. The addresses are on the
+  *Changes* page, which now has the articles too. It needs `site.url`.
+
+AI assistants and other tools:
+
+- **AI assistants know the sources.** `termloom mcp` finds sources, with everything that rests on them. With a proposal an assistant can name its source and quote
+  it. A source that doesn't exist is refused, and the reviewer sees whether the quote is there.
+  [More](guides/engineers/agents.md#what-the-change-rests-on)
+- **AI assistants can repair an article.** They get the old and the new text of the terms that changed. With `--allow-proposals` they can propose
+  other words for some sentences, for a person to review; they can never say that an article was checked.
+  [More](guides/engineers/agents.md#a-change-to-an-article)
+- **Articles and sources in the Python API**: `project.articles()` and `project.sources()`. [More](reference/python-api.md#read-the-sources)
 
 ### Changed
 
+- **Only a check takes "May be out of date" away**: *I checked this* in the editor, or a new `checked` date. Before, any later change
+  of the article did, such as a corrected word or a renamed term. A change on a branch that is merged later counts too, and so does a second change
+  on the day of the check.
+- **More changes count**: the domain or range of a property, the property above it, and what an individual is linked to.
 - **A table's name that fits two data sources is unclear.** Before, a link such as `[[data:shipment]]` could go to a table of a source that was
-  added later, without a warning. `validate` now asks for the source: `[[data:logistics-mart/shipment]]`. The editor always writes it.
-- **Only a check takes "May be out of date" away**: *Still correct* in the editor, or a new `checked` date. Before, any later change
-  of the article did, such as a corrected word or a renamed term. After you upgrade, an article may therefore get the mark for a change of
-  some time ago: read it once, and click *Still correct*.
-- A change on a branch that is merged later counts too, and so does a second change on the day of the check. On your own computer, the
-  editor marks an article at once, before you commit the change.
-
-- An article may also be out of date because the domain or range of a property changed, the property above it, or what an individual is linked to.
+  added later, without a warning. The editor always writes the source.
 
 ### Fixed
 
