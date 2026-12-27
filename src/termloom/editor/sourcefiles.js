@@ -106,7 +106,7 @@ export function citation(record, lang = "") {
     foreign && `in ${foreign}`,
     access === "internal" && `internal${one(d.owner) ? `, ask ${one(d.owner)}` : ""}`,
   ].filter(Boolean).join(", ");
-  return { before: who, title: name, after };
+  return injection(`${who}\n${after}`) ? { before: "", title: name, after: "" } : { before: who, title: name, after };
 }
 export const citationText = (record, lang = "") => { const c = citation(record, lang); return [c.before, c.title, c.after].filter(Boolean).join(", "); };
 

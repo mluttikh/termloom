@@ -67,11 +67,18 @@ def bundle(project) -> bytes:
     for e in things:
         place(e["iri"], FOLDERS.get(e["kind"], "properties"), re.sub(r"[^\w.-]+", "-", re.split(r"[/#]", e["iri"].rstrip("/#"))[-1]))
 
+    rests: dict[str, list[dict]] = {}  # an entity's address, or an article's id -> its sources
+    for s in project.sources() if hasattr(project, "sources") else []:  # termloom has them since 0.21
+        if s["url"] or s["iri"]:
+            said = {**({"id": s["key"]} if s["key"] else {}), "resource": s["url"] or s["iri"], "title": s["line"]}
+            for x in [*(e["iri"] for e in s["entities"]), *(a["id"] for a in s["articles"] if s["key"])]:
+                rests.setdefault(x, []).append(said)
+
     files: dict[str, str | bytes] = {}
     for e in things:
-        files[places[e["iri"]]] = _card(e, places, {x["iri"]: _text(x.get("name"), lang) for x in digest["entities"]}, lang, site)
+        files[places[e["iri"]]] = _card(e, places, {x["iri"]: _text(x.get("name"), lang) for x in digest["entities"]}, lang, site, rests.get(e["iri"], []))
     for a in articles:
-        files[places[a["path"]]] = _article(a, places, site)
+        files[places[a["path"]]] = _article(a, places, site, rests.get(a["id"], []))
         for picture in a["pictures"]:
             files[_picture(picture, a)] = (project.root / picture).read_bytes()
     _indexes(files, about, {places[e["iri"]]: (_text(e.get("name"), lang), _text(e.get("definition"), lang)) for e in things}
@@ -108,7 +115,7 @@ def _title(text: str) -> str:
 # -- cards ---------------------------------------------------------------------------------------------------------------
 
 
-def _card(e: dict, places: dict, names: dict, lang: str, site: str) -> str:
+def _card(e: dict, places: dict, names: dict, lang: str, site: str, sources: list[dict]) -> str:
     here = posixpath.dirname(places[e["iri"]])
     name, definition, status = _text(e.get("name"), lang), _text(e.get("definition"), lang), e.get("status", "")
     relations = {k: [v] if isinstance(v, str) else list(v) for k in RELATIONS if (v := e.get(k))}
@@ -121,7 +128,7 @@ def _card(e: dict, places: dict, names: dict, lang: str, site: str) -> str:
     front = {"type": TYPES.get(e["kind"], "Property"), "title": name, "description": _line(definition), "tags": [e["module"]] if e.get("module") else [],
              "status": STATUS.get(status, "draft" if status else ""),
              "superseded_by": "/" + quote(replaced[0]) if replaced and STATUS.get(status) == "deprecated" else "",
-             "x-termloom-iri": e["iri"], "x-termloom-page": site + e["page"] if site and e.get("page") else "",
+             "sources": sources, "x-termloom-iri": e["iri"], "x-termloom-page": site + e["page"] if site and e.get("page") else "",
              **{f"x-termloom-{re.sub('([A-Z])', lambda m: '-' + m[1].lower(), k)}": ["/" + quote(places[x]) if x in places else x for x in v]
                 for k, v in relations.items()}}
     more = [x for x in _text(e.get("definitions"), lang) or [] if x != definition]
@@ -171,7 +178,7 @@ def _outside_code(text: str, change: Callable[[str], str]) -> str:
     return "\n".join([*out, change("\n".join(plain))] if plain else out)
 
 
-def _article(a: dict, places: dict, site: str) -> str:
+def _article(a: dict, places: dict, site: str, named: list[dict]) -> str:
     here, was_here = posixpath.dirname(places[a["path"]]), posixpath.dirname(a["path"])
     root = a["path"][:-len(a["id"] + ".md")]
 
@@ -194,7 +201,7 @@ def _article(a: dict, places: dict, site: str) -> str:
     _outside_code(text, lambda t: sources.extend((m[1], _line(m[2])) for m in FOOTNOTE.finditer(t)) or t)
     front = {"type": "Article", "title": a["title"], "description": _line(a["summary"]), "tags": [a["module"]] if a["module"] else [],
              "status": STATUS.get(a.get("status", ""), "draft" if a.get("status") else ""),
-             "sources": [{"id": key, "resource": found[0], "title": re.sub(r"\[([^\]]*)\]\([^)\s]*\)", r"\1", said)} for key, said in sources if (found := ADDRESS.search(said))],
+             "sources": [{"id": key, "resource": found[0], "title": re.sub(r"\[([^\]]*)\]\([^)\s]*\)", r"\1", said)} for key, said in sources if (found := ADDRESS.search(said))] + named,
              **_trust(a),
              "x-termloom-page": site + a["page"] if site and a.get("page") else "", "x-termloom-lang": a["lang"],
              "x-termloom-about": ["/" + quote(places[k]) if k in places else k for k in a["about"]], "x-termloom-stale": a.get("stale", "")}

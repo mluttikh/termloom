@@ -22,9 +22,9 @@ MODES = ("text", "counts")
 MAX_TEXT = 300  # characters of what was asked
 # The argument that says what was asked, per tool.
 ASKED = {"search_terms": "query", "get_term": "term", "traverse": "term", "get_context_pack": "module",
-         "search_articles": "query", "get_article": "article", "list_tables": "source", "get_table": "table",
+         "search_articles": "query", "get_article": "article", "search_sources": "query", "get_source": "source", "list_tables": "source", "get_table": "table",
          "validate_sparql": "query", "propose_change": "name"}
-LOOKUPS = {"search_terms", "get_term", "traverse", "search_articles", "get_article", "get_table"}
+LOOKUPS = {"search_terms", "get_term", "traverse", "search_articles", "get_article", "search_sources", "get_source", "get_table"}
 
 
 def now() -> datetime:

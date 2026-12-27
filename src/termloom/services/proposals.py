@@ -37,7 +37,7 @@ MAX_CHANGES = 20  # of one article in one proposal
 MAX_DIFF = 6000  # characters of the diff in the answer
 REQUEST_TRAILER = "Termloom-Request"
 REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
-TEXTS = ("why", "term", "text", "name", "definition", "broader", "synonyms", "example", "article")  # what a reviewer reads
+TEXTS = ("why", "term", "text", "name", "definition", "broader", "synonyms", "example", "article", "source", "quote")  # what a reviewer reads
 
 
 class ProposalError(Exception):
@@ -63,6 +63,7 @@ class Proposal:
     details: list[str] = field(default_factory=list)
     issues: list[dict] = field(default_factory=list)  # termloom's checks on the changed files
     compare: str = ""  # where to open a pull request, once the branch is pushed
+    source: dict = field(default_factory=dict)  # what it rests on, and whether its quote is there (proposal_source.py)
     again: bool = False  # made by an earlier call with the same request id: nothing new was made
 
 
@@ -144,8 +145,18 @@ def article_plan(project, args: dict, top: Path, base: str) -> Plan:
     return Plan({config.root / rel: new}, f'Change the text of the article "{title}"', details)
 
 
-def suggestion(project, args: dict) -> Suggestion:
-    """The proposal as the suggestion planner takes it."""
+def _sources_at(top: Path, base: str, config: Config) -> dict[str, str]:
+    """{key: text} of the project's source files, as they are committed."""
+    from ..files.source_files import FILE, SOURCES_DIR
+
+    folder = config.root.resolve().relative_to(top)
+    listed = _git(top, "ls-tree", "-r", "-z", "--name-only", base, "--", (folder / SOURCES_DIR).as_posix()).split("\0")
+    mine = [x for x in listed if x and FILE.fullmatch(Path(x).relative_to(folder).as_posix())]
+    return {Path(x).stem: _git(top, "show", f"{base}:{x}") for x in mine}
+
+
+def suggestion(project, args: dict, source: str = "") -> Suggestion:
+    """The proposal as the suggestion planner takes it. source: "@name, place", for the term that gets a definition."""
     kind = args.get("kind")
     why = _why(args)
     try:
@@ -157,7 +168,7 @@ def suggestion(project, args: dict) -> Suggestion:
             return Suggestion(issue=0, kind="new-term", term=find_term(project, broader) if broader else None,
                               label=name, definition=definition, why=why,
                               synonyms=[str(x).strip() for x in args.get("synonyms") or [] if str(x).strip()],
-                              example=str(args.get("example") or "").strip())
+                              example=str(args.get("example") or "").strip(), source=source)
         if kind == "change":
             what = args.get("what")
             if what not in WHATS:
@@ -168,7 +179,7 @@ def suggestion(project, args: dict) -> Suggestion:
             if not str(text or "").strip():
                 raise ProposalError("Give the new text (text): the definition, the name, or the terms to add.")
             return Suggestion(issue=0, kind="change", term=find_term(project, str(args.get("term") or "")),
-                              what=what, text=str(text), why=why)
+                              what=what, text=str(text), why=why, source=source if what == "definition" else "")
     except SuggestionError as exc:
         raise ProposalError(str(exc)) from exc
     raise ProposalError("kind is 'change' (of a term), 'new-term' or 'article'.")
@@ -229,12 +240,19 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     from ..files.config import CACHE_DIR
 
     cache = config.root / CACHE_DIR / "parsed.json"  # as termloom build and mcp: unchanged files aren't parsed again
+    from .proposal_source import SourceError, look_for_quote, named
+
+    _why(args)  # every text looked at, before anything is asked of others
+    try:
+        source = named(config, args, _sources_at(top, base, config))
+    except SourceError as exc:
+        raise ProposalError(str(exc)) from exc
     project = load_project_at_revision(config, base, cache)
     try:
         if args.get("kind") == "article":
             why, plan = _why(args), article_plan(project, args, top, base)
         else:
-            s = suggestion(project, args)
+            s = suggestion(project, args, source.words if source.key else "")
             if s.kind == "new-term" and similar and not args.get("force"):
                 near = similar([s.label, *s.synonyms])
                 if near:
@@ -244,6 +262,8 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
         raise ProposalError(str(exc)) from exc
     finally:
         engine.forget()
+    look_for_quote(config, source)
+    plan.details.extend(source.lines())
     # Where its text came from, in the same commit: accepted when its pull request is (provenance.py).
     from ..model.provenance import files_for, prompt_of, records_for_plan, today
 
@@ -291,7 +311,8 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     compare = (f"{gh.web_url}/{gh.repo}/compare/{quote(gh.branch)}...{quote(branch)}?expand=1"
                if gh.enabled else "")
     return Proposal(branch=branch, commit=commit, base=base, title=plan.title, files=files, diff=diff,
-                    details=plan.details, issues=_checks(project, plan.files, files, top), compare=compare)
+                    details=plan.details, issues=_checks(project, plan.files, files, top), compare=compare,
+                    source=source.to_dict() if source.words else {})
 
 
 def _record_files_at(top: Path, rev: str, config: Config, records: dict) -> dict[Path, str]:

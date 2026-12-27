@@ -1,7 +1,8 @@
 """termloom mcp: the vocabulary, served to AI assistants over the Model Context Protocol (MCP).
 
 A local server over stdio, which assistants such as Claude Code start themselves: it reads the project's files
-and the pinned data manifests, and never makes a network call. It writes nothing but the parse cache that
+and the pinned data manifests. It makes no network call, but for one that the project allows (lookups.sources): with a proposal, it
+looks for a quote on the page of one of the project's own sources (proposal_source.py). It writes nothing but the parse cache that
 termloom build keeps too (.termloom/cache), so that it starts quickly on a big vocabulary. Its tools answer with the same entities, names
 and page data as the website (sitepages.js, page.js: what <page>.json holds), so an agent and a person reading
 the site see one vocabulary.
@@ -18,6 +19,8 @@ the site see one vocabulary.
     get_table         one table: what a row is, and what each column means, its codes and its unit
     search_articles   the articles (Markdown pages that explain terms) matching some words, or about a term
     get_article       one article's text, its links to terms as "Name (prefix:id)", within a size cap
+    search_sources    the sources (books, standards, contracts, what somebody knows) that terms and articles rest on
+    get_source        one source, with every term and article that rests on it
     explain           what a word of ontologies (domain, broader) or a rule of termloom validate means, and where the
                       documentation explains it in full (words.py)
     propose_change    only with --allow-proposals: a change committed on a new local branch (proposals.py)
@@ -189,6 +192,9 @@ def signature(config: Config, pause=None) -> tuple:
     data = config.root / DATA_DIR
     if data.is_dir():
         paths += sorted(data.glob("*.json"))
+    sources = config.root / "sources"
+    if sources.is_dir():
+        paths += sorted(sources.glob("*.md"))
     from ..files.questions import QUESTIONS_DIR
 
     questions = config.root / QUESTIONS_DIR  # the context packs have the competency questions
@@ -345,6 +351,27 @@ ARTICLE_TOOLS: list[dict] = [
 ]
 
 
+SOURCE_TOOLS: list[dict] = [
+    {"name": "search_sources",
+     "description": "The sources the vocabulary rests on: standards, laws, books, web pages, contracts, meetings, what an expert "
+                    "said. Finds them by name, number, publisher or kind; an empty query lists them. Returns each one's name "
+                    "(such as @en-13698-1), a line about it, and how many terms and articles rest on it.",
+     "inputSchema": {"type": "object", "properties": {
+         "query": {"type": "string", "description": "What to look for, e.g. 'pallet standard'; empty for all"},
+         "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "description": "At most this many (default 10)"},
+     }}},
+    {"name": "get_source",
+     "description": "One source, and every term and article that rests on it, with the place in the source (a clause, a page) "
+                    "where it is known. For the other way, what a definition is based on: get_term has its sources. When a source was "
+                    "replaced, what rests on it may not hold any more: say so. termloom keeps what a source is, not its text: don't say "
+                    "what is in it unless you read it yourself.",
+     "inputSchema": {"type": "object", "properties": {
+         "source": {"type": "string", "description": "Its name (@en-13698-1), number or title"},
+         "include_drafts": {"type": "boolean", "description": "Also draft terms that rest on it (default false)"},
+     }, "required": ["source"]}},
+]
+
+
 def cut(text: str, limit: int) -> tuple[str, bool]:
     """`text` within `limit` characters: cut before the last heading that fits (or the last paragraph), never in a
     code block's middle by choice. (text, whether it was cut)."""
@@ -383,6 +410,12 @@ PROPOSE: dict = {
         "broader": {"type": "string", "description": "new-term: its broader term, which also decides its module"},
         "synonyms": {"type": "array", "items": {"type": "string"}, "description": "new-term: other names"},
         "example": {"type": "string", "description": "new-term: an example or a source (a link)"},
+        "source": {"type": "string", "description": "What the change rests on, if anything: one of the project's sources with the place "
+                                                    "in it, '@en-13698-1, clause 3' (search_sources), or the address of a web page. "
+                                                    "Only one that you have read or the user gave you: never make one up. In an article, "
+                                                    "name it in the new words too, as [@en-13698-1, clause 3]"},
+        "quote": {"type": "string", "description": "The words of the source that say so, exactly as they are there. termloom may look "
+                                                   "whether they are, and the reviewer sees what it found"},
         "article": {"type": "string", "description": "article: its id, as get_article gives it"},
         "changes": {"type": "array", "description": "article: the sentences to change, and only those, all in one proposal. A person still "
                                                      "has to check the article afterwards; you can't mark it as checked",
@@ -494,8 +527,12 @@ class Server:
         path = self.config.articles_path
         return bool(path) and (Path(self.config.root) / path).is_dir()
 
+    def has_sources(self) -> bool:
+        """Whether the project has sources with a file: the tools for them are offered."""
+        return any(p.stem.lower() != "readme" for p in (Path(self.config.root) / "sources").glob("*.md"))
+
     def tools(self) -> list[dict]:
-        return [*TOOLS, *(ARTICLE_TOOLS if self.has_articles() else []), *([PROPOSE] if self.proposals else []),
+        return [*TOOLS, *(ARTICLE_TOOLS if self.has_articles() else []), *(SOURCE_TOOLS if self.has_sources() else []), *([PROPOSE] if self.proposals else []),
                 *([FEEDBACK] if self.usage else [])]
 
     def call(self, name: str, args: dict) -> dict:
@@ -764,6 +801,17 @@ class Server:
         out["notice"] = " ".join(x for x in (out.get("notice", ""), NOTICE) if x)
         return out
 
+    def tool_search_sources(self, query: str = "", limit: int = 10) -> dict:
+        found = self.current().call("sourcesForAgent", {"text": str(query), "limit": max(1, min(int(limit), MAX_LIMIT))})
+        return {"query": query, **found, "notice": NOTICE,
+                **({} if found["results"] else {"hint": "No source matches. Try fewer words, or an empty query for all of them."})}
+
+    def tool_get_source(self, source: str, include_drafts: bool = False) -> dict:
+        out = self.current().call("sourceForAgent", {"name": str(source), "statuses": [*SERVED, *(["draft"] if include_drafts else [])]})
+        if "error" in out:
+            raise ToolError(out["error"] + " search_sources lists the sources.")
+        return {**out, "notice": NOTICE}
+
     def tool_report_feedback(self, kind: str, text: str, about: str = "") -> dict:
         if kind not in FEEDBACK["inputSchema"]["properties"]["kind"]["enum"]:
             raise ToolError("kind is missing, unclear, wrong or other.")
@@ -781,6 +829,7 @@ class Server:
                         "report it again."}
 
     def tool_propose_change(self, **args) -> dict:
+        from ..services.proposal_source import NOT_FOUND
         from ..services.proposals import ProposalError, Similar, propose
 
         known = set(PROPOSE["inputSchema"]["properties"])
@@ -814,6 +863,8 @@ class Server:
                "next": f"Nothing is pushed. To review: git diff {p.base[:7]} {p.branch}. If it is good: "
                        f"git push -u origin {p.branch}, then open a pull request"
                        + (f" at {p.compare}" if p.compare else "") + ". To drop it: git branch -D " + p.branch}
+        if p.source:
+            out["source"] = p.source
         if p.again:
             out["again"] = ("You proposed this before, with the same request_id: this is the branch that call made. "
                             "Nothing new was made.")
@@ -827,6 +878,8 @@ class Server:
                                 + (f"{errors} error{'s' * (errors != 1)} and {warnings} warning{'s' * (warnings != 1)} in the "
                                    "proposed files." if p.issues else
                                    "no errors or warnings in the proposed files."))
+        if p.source.get("quote", "").startswith(NOT_FOUND):
+            out["quote_warning"] = "The words you gave as a quote aren't on the source's page. Tell the user, and don't rely on them."
         if errors:
             out["warning"] = "termloom's checks find errors in the proposed files: fix them, or say so to the user."
         return out
@@ -1066,6 +1119,7 @@ def handle(server: Server, message: dict) -> dict | None:
                                     "answering about a module's domain, get_table before writing SQL. "
                                     + ("search_articles and get_article give the articles that explain terms at "
                                        f"more length. {ARTICLES_NOTICE} " if server.has_articles() else "")
+                                    + ("search_sources and get_source say what the vocabulary rests on. " if server.has_sources() else "")
                                     + "Search with one to three key nouns, not a whole question, and when nothing "
                                     "matches try a broader word or another name before saying the vocabulary hasn't "
                                     "it. Prefer approved entries, and give the IRI of each one you use, so the user "

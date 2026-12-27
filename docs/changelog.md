@@ -20,6 +20,9 @@ when they do.
   the Inbox: does it still hold? *Still right* names the new source, and *Keep the old one* is for what goes by the old one on purpose.
   [More](guides/stewards/sources.md#a-newer-one)
 - **How do you know this?** The forms where readers suggest a change ask it, and they may leave it empty. The answer is with the reason, for who decides on it.
+- **AI assistants know the sources.** `termloom mcp` has `search_sources` and `get_source`, with everything that rests on a source. With a proposal an assistant can name its source and quote it.
+  A source that doesn't exist is refused, and the reviewer sees whether the quote is there. [More](guides/engineers/agents.md#what-the-change-rests-on)
+- **Sources from Python and in the Open Knowledge Format.** `project.sources()` gives the sources with what rests on each, and termloom-okf writes them in the `sources` of each term and article.
 - **`termloom sources --from`** makes source files from a list that you have already, in CSL JSON or BibTeX, such as an export from Zotero. It shows first what it would make.
   [More](guides/stewards/sources.md#from)
 - **Sources for Zotero and LaTeX.** The website offers the sources of the project as CSL JSON and BibTeX, all of them or one. [More](guides/stewards/sources.md#lists)

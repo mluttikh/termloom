@@ -302,6 +302,13 @@ Take CSL JSON if you can choose. BibTeX has no kind for a standard, a contract o
 Both have every source with a file of its own. Of an internal source they have only what the website shows, and restricted sources are left out. They are copies: change
 a source here, and not in the file, as the next build of the website makes the files again.
 
+## For AI assistants
+
+Assistants that use [`termloom mcp`](../engineers/agents.md) can search the sources and see what rests on each. So you can ask: *what do we base the definition of Euro pallet
+on?* or *what must we read again when EN 13698-1 changes?* They see what the website shows, so of an internal source only the title and whom to ask.
+
+An assistant that proposes a change can [name its source](../engineers/agents.md#what-the-change-rests-on). It can only name one that is there, and it can't make a new one.
+
 ## For other tools
 
 The downloads have every source as a `dcterms:BibliographicResource` with its title, publisher, number and date. A term's

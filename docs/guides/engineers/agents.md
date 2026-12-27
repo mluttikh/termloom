@@ -8,7 +8,7 @@ what it connects to, checks the IRIs in a query, and reads what each column of a
 writes anything.
 
 The server runs on your own computer, started by the assistant, and answers from the project's files and the
-data manifests pinned in `data/`. It makes no network calls and changes nothing in the project, unless you let
+data manifests pinned in `data/`. It changes nothing in the project, and it visits no website, unless you let
 it propose changes, on branches of their own. The only
 thing it writes is the cache `termloom build` keeps too, in `.termloom/cache`, so that it starts quickly.
 
@@ -57,6 +57,8 @@ then: the server notices changed files and answers from them at the next questio
 | `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, what it joins, and the relationship a join stands for, with how many each side has |
 | `search_articles` | With [articles](../stewards/articles.md): those matching some words, or about a term; titles and summaries, not the text |
 | `get_article` | One article's text, as Markdown an assistant can read, with the terms it is about (see below) |
+| `search_sources` | With [sources](../stewards/sources.md): those matching some words, with how many terms and articles rest on each |
+| `get_source` | One source, with every term and article that rests on it and the place in the source |
 | `propose_change` | Only with `--allow-proposals`: a change to a term, or a new term, committed on a branch of its own (see below) |
 | `report_feedback` | Only with `--usage-log`: what the vocabulary lacked or got wrong, kept for its stewards (see below) |
 
@@ -159,7 +161,7 @@ The proposal becomes a **commit on a new local branch**, `proposal/<what it does
 - not the files you are working in, nor what you have staged;
 - not the branch you have checked out, nor the default branch: a proposal is never written to an existing
   branch;
-- nothing is pushed: the server makes no network calls.
+- nothing is pushed.
 
 The commit says why the change is needed, in the assistant's words, and that an AI assistant proposed it
 (`Updated-using: AI`). termloom's checks run on the project as the proposal leaves it, and the assistant is
@@ -179,6 +181,27 @@ Three things keep proposals clean:
 - **No personal data or secrets.** A proposal is committed and read by reviewers, so one with an e-mail
   address, an access token, a key or a password in any of its texts is refused. The answer says which field,
   not what was found.
+
+### What the change rests on
+
+An assistant can say where it has it from, with `source` and `quote`:
+
+```json
+{"kind": "change", "term": "euro-pallet", "what": "definition",
+ "text": "A flat wooden pallet of 800 by 1200 mm that conforms to EN 13698-1.",
+ "source": "@en-13698-1, clause 3", "quote": "flat wooden pallets of 800 mm x 1200 mm",
+ "why": "The definition didn't name the standard."}
+```
+
+- **It can't make up a source.** A name that has no file in the project is refused, also in the new words of an article.
+- **The term gets the source,** with a new definition and with a new term. With other changes it is only in the message of the commit.
+- **A web address stays a remark** in the commit. Only a person makes it a [source](../stewards/sources.md) of the project.
+- **You see whether the quote is there.** termloom looks in what the project keeps of the source. When `lookups.sources` is on, it also looks on the page of the source. The commit says what it
+  found: the quote is there, it isn't there, or it couldn't check.
+- **Without a source** the commit says *Source: none given*.
+
+This is the only time that the server visits a website. It opens only the address in a source's own file, never one that the assistant gives: a harmful text could otherwise
+make an assistant send something out with an address.
 
 ### A change to an article
 

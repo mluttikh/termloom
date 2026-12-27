@@ -65,6 +65,7 @@ class Suggestion:
     definition: str = ""
     synonyms: str | list[str] = ""  # as written in an issue, or a list
     example: str = ""
+    source: str = ""  # a source of the term, "@en-13698-1, clause 3" (proposal_source.py)
     author: str = ""  # GitHub login, "" when sent from the website
     author_id: int = 0
     website_name: str = ""
@@ -267,7 +268,7 @@ def plan_change(project: LoadedProject, s: Suggestion) -> Plan:
         return plan_checked(project, s) if s.what == "checked" else plan_article(project, s)
     plan = ask_engine(project, "suggestionPlan", {
         "kind": s.kind, "term": str(s.term or ""), "what": s.what, "text": s.text, "current": s.current,
-        "label": s.label, "definition": s.definition, "synonyms": s.synonyms, "example": s.example})
+        "label": s.label, "definition": s.definition, "synonyms": s.synonyms, "example": s.example, "source": s.source})
     return Plan({project.config.root / c["path"]: c["text"] for c in plan["changes"]}, plan["title"], plan["details"])
 
 

@@ -246,7 +246,12 @@ def has_words(html: str, quote: str) -> bool:
     words = _Words()
     words.feed(html)
     words.close()
-    page, at = _plain("".join(words.words)), 0
+    return contains("".join(words.words), quote)
+
+
+def contains(text: str, quote: str) -> bool:
+    """As has_words, in a plain text."""
+    page, at = _plain(text), 0
     for part in re.split(r"\[?\.\.\.+\]?", _plain(quote).strip("\"'")):
         part = part.rstrip(".")
         found = page.find(part, at)

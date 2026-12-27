@@ -23,7 +23,7 @@ What is in the zip file:
 | *Checked*, with a name | `verified`, by that person |
 | The text changed after the check | `generated`, later than the check, so the check no longer counts |
 | A definition changed after the check | `stale_after`, the day it changed |
-| A footnote with a web address | `sources` |
+| The sources of a term and of an article, and a footnote with a web address | `sources` |
 | Broader, subclass of, domain and the other relations | A link, and a field such as `x-termloom-broader` that says which relation it is |
 
 The format has no links with a meaning. A tool that doesn't know the `x-termloom-` fields skips them and still has the links.

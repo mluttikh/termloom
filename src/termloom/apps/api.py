@@ -85,6 +85,17 @@ class Project:
         with views.pages_engine({}) as pages:
             return pages.call("articlesToShare", {})
 
+    def sources(self) -> list[dict]:
+        """What the vocabulary rests on, each source once, with the terms and articles that name it: as the website shows it, so of
+        an internal source only its title and whom to ask, and no restricted ones."""
+        from ..publishing.site_views import SiteViews
+
+        self._readable()
+        views = SiteViews(self._loaded)
+        views.read_articles()
+        with views.pages_engine({}) as pages:
+            return pages.call("sourcesToShare", {})
+
     def _read(self) -> SiteViews:
         from ..publishing.site_views import SiteViews
 

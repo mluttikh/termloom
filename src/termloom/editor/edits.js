@@ -405,7 +405,7 @@ export function editLine(V, e) {
 
 /** What an accepted suggestion does: { changes: [{ path, text }], title, details: [markdown lines] }. `s`: { kind:
  * "change" or "new-term", term, what (a key of WHAT), text, current (the definition the sender saw) }, and for a new term
- * { label, definition, synonyms, example }, with `term` its broader term. */
+ * { label, definition, synonyms, example }, with `term` its broader term. `source`: a source of the term, "@en-13698-1, clause 3". */
 export function planSuggestion(V, s) {
   const edits = new Edits(V);
   let said;
@@ -417,6 +417,7 @@ export function planSuggestion(V, s) {
         + "definition, name, other names, broader term, related terms, usage rule, several changes).", false);
     }
     said = WHAT[s.what](V, edits, s, V.label(s.term));
+    if (s.source) edits.apply({ edit: "addText", term: s.term, field: "source", text: s.source });
   }
   return { changes: edits.changes(), ...said };
 }
@@ -516,7 +517,7 @@ function newTerm(V, edits, s) {
   if (!module) throw new EditError("The broader term's module can't be found.");
   // "Example or source": a web address is where it comes from.
   const made = edits.apply({ edit: "addTerm", module: module.id, name: oneLine(s.label), definition: oneLine(s.definition), otherNames: itemsOf(s.synonyms),
-    [isWebAddress(clean(s.example)) ? "source" : "example"]: clean(s.example), broader: parent ? [parent.iri] : [] });
+    [isWebAddress(clean(s.example)) ? "source" : "example"]: clean(s.example), ...(s.source ? { source: s.source } : {}), broader: parent ? [parent.iri] : [] });
   const line = (field, value) => (value ? [`- ${labelOf(fieldNamed(field))}: ${value}`] : []);
   return { title: `Add the term "${made.name}"`, details: [`**New term** in the *${module.title}* module, as a draft`, "",
     ...line("name", made.name), ...line("definition", made.definition), ...line("broader", parent ? V.label(parent.iri) : ""),
