@@ -107,6 +107,12 @@
     "fix": "Correct what the message names, or delete the answer and give it again on the module's page in the editor.",
     "where": "python"
   },
+  "foundation": {
+    "severity": "warning",
+    "what": "`foundation` in `ontology.yaml` names a top-level ontology, but the project has no copy of it, or of a part of it. The editor can't offer its classes then.",
+    "fix": "Run `termloom foundation` with the name in the setting, such as `termloom foundation cco`: it puts the copies in `external/`. Or take the setting away.",
+    "where": "python"
+  },
   "view-target": {
     "severity": "warning",
     "what": "A saved picture or map shows an entity or module that is no longer in the project (renamed or deleted).",

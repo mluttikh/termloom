@@ -1,7 +1,7 @@
 """Ontologies and vocabularies used read-only: schema.org, PROV, a partner's thesaurus, ...
 
 `termloom external add` keeps a compact copy in ``external/<prefix>.ttl``: the classes, properties and
-concepts in the namespace, with their names, codes, definitions, and the links between them (broader class,
+concepts in the namespace, with their names, codes, definitions, examples and notes, and the links between them (broader class,
 domain and range, what never overlaps, broader concept). Rules such as "at least one" aren't kept. termloom never changes or publishes these files. They let forms
 offer the classes to build on, show names instead of identifiers, map terms to the vocabulary, and
 check that what you refer to exists.
@@ -44,9 +44,16 @@ KINDS = {OWL.Class: "class", RDFS.Class: "class", OWL.ObjectProperty: "object", 
          OWL.AnnotationProperty: "annotation", RDF.Property: "property", SKOS.Concept: "concept"}
 NAMES = (SKOS.prefLabel, RDFS.label)
 TEXTS = (SKOS.prefLabel, RDFS.label, SKOS.altLabel, SKOS.definition, RDFS.comment)
-# Other ways ontologies write a definition (PROV-O, OBO, Dublin Core); kept as skos:definition.
-DEFINITIONS = (URIRef("http://www.w3.org/ns/prov#definition"), URIRef("http://purl.obolibrary.org/obo/IAO_0000115"),
-               DCTERMS.description)
+IOF_AV = "https://spec.industrialontologies.org/ontology/annotation/"
+# The texts that a copy keeps, and what each becomes: ontologies have their own ways to write a definition (PROV-O, OBO,
+# Dublin Core, the Industrial Ontologies Foundry), an example or a note.
+KEPT_AS = {**{p: p for p in TEXTS}, SKOS.example: SKOS.example, SKOS.scopeNote: SKOS.scopeNote,
+           URIRef("http://www.w3.org/ns/prov#definition"): SKOS.definition,
+           URIRef("http://purl.obolibrary.org/obo/IAO_0000115"): SKOS.definition, DCTERMS.description: SKOS.definition,
+           URIRef("http://purl.obolibrary.org/obo/IAO_0000112"): SKOS.example,
+           URIRef(IOF_AV + "naturalLanguageDefinition"): SKOS.definition, URIRef(IOF_AV + "explanatoryNote"): SKOS.scopeNote,
+           URIRef(IOF_AV + "usageNote"): SKOS.scopeNote, URIRef(IOF_AV + "synonym"): SKOS.altLabel,
+           URIRef(IOF_AV + "abbreviation"): SKOS.altLabel}
 LINKS = (RDFS.subClassOf, RDFS.subPropertyOf, RDFS.domain, RDFS.range, OWL.inverseOf, OWL.equivalentClass, OWL.disjointWith,
          OWL.equivalentProperty, OWL.propertyDisjointWith, SKOS.broader, SKOS.inScheme,
          URIRef(SCHEMA + "domainIncludes"), URIRef(SCHEMA + "rangeIncludes"), DCTERMS.isReplacedBy,
@@ -106,11 +113,13 @@ def compact(g: Graph, namespace: str, languages: list[str], names_only: bool = F
         if not isinstance(s, URIRef) or not str(s).startswith(alts) or t not in KINDS:
             continue
         out.add((fix(s), RDF.type, t))
-        for p in NAMES if names_only else TEXTS + DEFINITIONS:
-            for o in g.objects(s, p):
-                if isinstance(o, Literal) and (o.language in languages or not o.language):
-                    out.add((fix(s), SKOS.definition if p in DEFINITIONS else p,
-                             Literal(re.sub(r"\s+", " ", str(o)).strip(), lang=o.language)))
+        for p in NAMES if names_only else KEPT_AS:
+            texts = [o for o in g.objects(s, p) if isinstance(o, Literal)]
+            written = {o.language for o in texts}
+            for o in texts:
+                lang = _in_project(o.language, languages, written)
+                if lang is not None:
+                    out.add((fix(s), KEPT_AS[p], Literal(re.sub(r"\s+", " ", str(o)).strip(), lang=lang or None)))
         for o in g.objects(s, SKOS.notation):  # its code: what people know an entry of a code list by
             if isinstance(o, Literal):
                 out.add((fix(s), SKOS.notation, Literal(str(o).strip())))
@@ -142,6 +151,15 @@ def compact(g: Graph, namespace: str, languages: list[str], names_only: bool = F
             out.add((fix(s), OWL.disjointUnionOf, new))
             Collection(out, new, [fix(m) for m in parts])
     return out
+
+
+def _in_project(lang: str | None, languages: list[str], written: set) -> str | None:
+    """The project's language that a text is in: its own, or for en-US also en, unless there is a text in en itself. "" for a text
+    without a language, None for one in another language."""
+    if not lang or lang in languages:
+        return lang or ""
+    base = lang.split("-")[0]
+    return base if base in languages and base not in written else None
 
 
 def apart_in(g: Graph, group) -> list[URIRef]:
@@ -195,6 +213,7 @@ def _write_config(config: Config, entry: External) -> None:
     path = config.root / CONFIG_FILE
     text = path.read_text(encoding="utf-8").rstrip("\n")
     block = (f"  - prefix: {entry.prefix}\n    namespace: \"{entry.namespace}\"\n    title: \"{entry.title}\"\n"
+             + (f"    version: \"{entry.version}\"\n" if entry.version else "")
              + (f"    source: \"{entry.source}\"\n" if entry.source else "")
              + ("    names_only: true\n" if entry.names_only else ""))
     lines = text.split("\n")
@@ -226,6 +245,11 @@ def _write_config(config: Config, entry: External) -> None:
 def remove(config: Config, prefix: str) -> None:
     if not any(e.prefix == prefix for e in config.external):
         raise ConfigError(f"There is no external ontology '{prefix}'.")
+    from .foundation import missing_without
+
+    if missing_without(config, prefix):
+        raise ConfigError(f"'{prefix}' is part of the project's foundation ({config.foundation}). To do without a foundation, run "
+                          "'termloom foundation none'.")
     path = config.root / CONFIG_FILE
     lines = path.read_text(encoding="utf-8").split("\n")
     out, skipping = [], False

@@ -20,7 +20,8 @@ Create a new ontology repository.
 
 ```
 termloom init --title TITLE --base-iri BASE_IRI --prefix PREFIX [--repo REPO] \
-    [--description DESCRIPTION] [--tool-spec TOOL_SPEC] [--force] [--host HOST] [directory]
+    [--description DESCRIPTION] [--foundation {bfo,cco,iof}] [--tool-spec TOOL_SPEC] [--force] \
+    [--host HOST] [directory]
 ```
 
 | Argument | Meaning |
@@ -31,6 +32,7 @@ termloom init --title TITLE --base-iri BASE_IRI --prefix PREFIX [--repo REPO] \
 | `--prefix` `PREFIX` | Short name for the base IRI, e.g. ex. |
 | `--repo` `REPO` | GitHub repository as owner/name; enables the feedback buttons and the editor. |
 | `--description` `DESCRIPTION` | One or two sentences about the vocabulary. |
+| `--foundation` `FOUNDATION` | Build on a top-level ontology ('termloom foundation' explains the choices; you can also choose later) One of: `bfo`, `cco`, `iof`. |
 | `--tool-spec` `TOOL_SPEC` | What the workflows install (default: this release's minor version from PyPI, such as termloom~=0.2.0; or termloom==0.2.1, or a Git address) |
 | `--force` | Write into a folder that isn't empty. |
 | `--host` `HOST` | GitHub server: github.com, &lt;company&gt;.ghe.com, or your GitHub Enterprise Server. Default: `github.com`. |
@@ -240,6 +242,18 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 | `--title` `TITLE` | Its name, shown in the editor. |
 | `--source` `SOURCE` | Download from here instead (for a known ontology) |
 | `--names-only` | Keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts. |
+
+## foundation
+
+Build on a top-level ontology: BFO, BFO with Common Core, or BFO with IOF Core.
+
+```
+termloom foundation [{none,bfo,cco,iof}]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | The foundation to use, or none to take it away (default: show the choices, and change nothing) One of: `none`, `bfo`, `cco`, `iof`. |
 
 ## data
 

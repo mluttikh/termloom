@@ -5,6 +5,17 @@ when they do.
 
 ## Unreleased
 
+### Added
+
+- **Build on a top-level ontology, if you want to.** `termloom foundation cco` puts the Basic Formal Ontology (BFO) and the Common Core Ontologies in your
+  project, read-only, and the editor offers their classes. You can also choose BFO alone (`bfo`), or BFO with the core of the Industrial Ontologies Foundry
+  (`iof`). Nothing is downloaded. Without the setting nothing changes. [How it works, and when it helps](guides/engineers/foundation.md).
+
+### Changed
+
+- **The copy of an external ontology keeps its examples and notes**, and also texts in a regional language: names in `en-US` count as English. Run
+  `termloom external add` again to get them for a copy that you have.
+
 ### Fixed
 
 - A term can name the web address of a source, and not the source itself. Exported files and the digest now describe that source too, when exactly one of your sources has the

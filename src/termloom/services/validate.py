@@ -83,6 +83,7 @@ def validate(project: LoadedProject) -> list[Issue]:
         issues.append(Issue(ERROR, "review-campaign", f"Review campaign {problem.file}: {problem.message}", "", problem.file))
     _view_checks(project, issues)
     _guide_checks(project, issues)
+    _foundation_checks(project, issues)
     _pattern_checks(project, issues)
     _data_checks(project, issues)
     _article_checks(project, issues)
@@ -271,6 +272,16 @@ def _guide_checks(project: LoadedProject, issues: list) -> None:
             check(text)
         except GuideFileError as e:
             issues.append(Issue(ERROR, "guide-answers", f"The answers to the guide can't be read: {e}.", "", path))
+
+
+def _foundation_checks(project: LoadedProject, issues: list) -> None:
+    from ..files.config import CONFIG_FILE
+    from ..files.foundation import PARTS, missing
+
+    if parts := missing(project.config):
+        name = project.config.foundation
+        issues.append(Issue(WARNING, "foundation", f"{CONFIG_FILE} says 'foundation: {name}', but the project has no copy of "
+                            f"{' and '.join(PARTS[p].title for p in parts)}. Run 'termloom foundation {name}'.", "", CONFIG_FILE))
 
 
 # -- the files' layout ------------------------------------------------------------

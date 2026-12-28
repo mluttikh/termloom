@@ -65,6 +65,7 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 - [Competency questions](engineers/competency-questions.md): what the ontology must answer, checked on every change
 - [Create many terms from a pattern](engineers/patterns.md): terms or classes of the same shape, from a table
 - [Build on other ontologies](engineers/external.md): reuse well-known classes and code lists
+- [Build on a foundation](engineers/foundation.md): start from BFO, Common Core or IOF Core, if you want to.
 - [Run a reasoner](engineers/reasoner.md): what follows from your rules, and what contradicts them
 - [Data that uses the vocabulary](engineers/data.md): tables and columns that say which term they mean
 - [AI suggestions](engineers/ai.md): drafts of definitions, names and translations, to review

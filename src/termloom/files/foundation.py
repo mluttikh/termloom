@@ -1,0 +1,170 @@
+"""The project's foundation: a top-level ontology that its classes build on (`foundation` in ontology.yaml).
+
+A choice, and by default there is none. The copies come with termloom (foundations/, made by scripts/foundations.py), so
+nothing is downloaded and everybody gets the same version. In a project they are ordinary external ontologies
+(external.py), with an entry and a file each: from then on the project has its own version, also after an upgrade of termloom.
+"""
+
+from __future__ import annotations
+
+import re
+import textwrap
+from dataclasses import dataclass
+
+from .. import PACKAGE
+from .config import CONFIG_FILE, FOUNDATIONS, Config, ConfigError, External
+
+FOLDER = PACKAGE / "foundations"
+COMMENT = "# The top-level ontology that the classes build on (termloom foundation)."
+
+
+@dataclass(frozen=True)
+class Part:
+    """One of the ontologies: its copy is foundations/<prefix>.ttl."""
+
+    title: str
+    version: str
+    namespace: str
+    source: str
+    license: str
+
+
+@dataclass(frozen=True)
+class Foundation:
+    title: str
+    parts: tuple[str, ...]  # the prefixes of its ontologies
+    suits: str
+    costs: str
+
+
+_GITHUB = "https://raw.githubusercontent.com/"
+PARTS: dict[str, Part] = {
+    "bfo": Part("Basic Formal Ontology", "2020", "http://purl.obolibrary.org/obo/BFO_",
+                _GITHUB + "BFO-ontology/BFO-2020/release-2024-01-29/src/owl/bfo-core.ttl", "CC BY 4.0"),
+    "cco": Part("Common Core Ontologies", "2.2", "https://www.commoncoreontologies.org/",
+                _GITHUB + "CommonCoreOntology/CommonCoreOntologies/v2.2/src/cco-merged/CommonCoreOntologiesMerged.ttl",
+                "BSD 3-Clause"),
+    "iof": Part("IOF Core", "202604", "https://spec.industrialontologies.org/ontology/construct/",
+                _GITHUB + "iofoundry/ontology/Release_202604/core/Core.rdf", "CC BY 4.0"),
+}
+CHOICES: dict[str, Foundation] = {
+    "bfo": Foundation(
+        "Basic Formal Ontology (BFO)", ("bfo",),
+        "Fields that have a middle layer of their own, such as biomedicine, or people who know BFO well.",
+        "Small, but abstract: 36 classes such as process, role and quality, and nothing as familiar as an organization."),
+    "cco": Foundation(
+        "BFO with the Common Core Ontologies (CCO)", ("bfo", "cco"),
+        "Most projects that want a foundation: organizations, people, vehicles, acts, information and measurements are in it.",
+        "About 1,400 classes, of which you need only a few. It still changes; your copy stays at one version."),
+    "iof": Foundation(
+        "BFO with IOF Core, of the Industrial Ontologies Foundry", ("bfo", "iof"),
+        "Manufacturing, supply chain and maintenance, and work with partners who use the IOF ontologies.",
+        "Smaller than Common Core, and made for industry. Its modules, such as Supply Chain, are not included."),
+}
+assert tuple(CHOICES) == FOUNDATIONS
+
+
+def _entry(config: Config, part: str) -> External | None:
+    """The project's copy of a part. Somebody may have added it before, under a prefix of their own."""
+    return next((e for e in config.external if e.namespace == PARTS[part].namespace), None)
+
+
+def missing(config: Config) -> list[str]:
+    """The parts of the project's foundation that it has no copy of, as when only the setting was written."""
+    return [p for p in (CHOICES[config.foundation].parts if config.foundation else ())
+            if not (e := _entry(config, p)) or not (config.root / e.file).is_file()]
+
+
+def missing_without(config: Config, prefix: str) -> bool:
+    """Whether the foundation needs the external ontology with this prefix."""
+    return any((e := _entry(config, p)) and e.prefix == prefix for p in (CHOICES[config.foundation].parts if config.foundation else ()))
+
+
+def describe(config: Config) -> str:
+    """The choices, in words."""
+    now = config.foundation
+    out = [f"This project builds on: {CHOICES[now].title}." if now else "This project has no foundation, and it doesn't need one.", ""]
+    for name, f in CHOICES.items():
+        out.append(f"{name}  {f.title}")
+        rows = [("Suits", f.suits), ("Consider", f.costs),
+                ("Version", ", ".join(f"{PARTS[p].title} {PARTS[p].version} ({PARTS[p].license})" for p in f.parts))]
+        out += [textwrap.fill(text, 100, initial_indent=f"     {label + ':':<10}", subsequent_indent=" " * 15) for label, text in rows]
+        out.append("")
+    out.append("Choose one with: termloom foundation cco" if not now else "Take it away with: termloom foundation none")
+    out.append("When it helps, and when not: https://mluttikh.github.io/termloom/guides/engineers/foundation/")
+    return "\n".join(out)
+
+
+def choose(config: Config, name: str) -> list[str]:
+    """Set the project's foundation ("none": take it away), with its copies. Returns what was done, in sentences.
+    Everything is checked first: when it can't be done, nothing has changed."""
+    from . import external
+
+    wanted = CHOICES[name].parts if name != "none" else ()
+    old = CHOICES[config.foundation].parts if config.foundation else ()
+    drop = [e for p in old if p not in wanted and (e := _entry(config, p))]
+    _refuse_used(config, drop)
+    for p in wanted:
+        if not _entry(config, p):
+            _refuse_prefix(config, p)
+
+    _write_setting(config, "" if name == "none" else name)
+    config.foundation = "" if name == "none" else name
+    out = []
+    for e in drop:
+        external.remove(config, e.prefix)
+        config.external.remove(e)
+        out.append(f"Removed {e.title} ({e.file}).")
+    for p in wanted:
+        part, e = PARTS[p], _entry(config, p)
+        if e and (config.root / e.file).is_file():  # never another version unasked, nor over a copy that somebody added
+            out.append(f"{e.title}{' ' + e.version if e.version else ''} was already in {e.file}, and stays as it is.")
+            continue
+        entry = External(prefix=e.prefix if e else p, namespace=part.namespace, title=part.title, source=part.source, version=part.version)
+        path = config.root / entry.file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((FOLDER / f"{p}.ttl").read_bytes())
+        external._write_config(config, entry)
+        config.external = [x for x in config.external if x.prefix != entry.prefix] + [entry]
+        out.append(f"Added {part.title} {part.version} as '{entry.prefix}' in {entry.file} ({part.license}).")
+    if name == "none":
+        return [*out, "The project has no foundation now."]
+    return [*out, f"The project builds on {CHOICES[name].title}. The editor offers the classes at Subclass of. A class without a place in it is fine.",
+            f"Commit {CONFIG_FILE} and the folder external/."]
+
+
+def _refuse_prefix(config: Config, part: str) -> None:
+    taken = config.all_prefixes().get(part)
+    if taken and taken != PARTS[part].namespace:
+        raise ConfigError(f"The prefix '{part}' already means <{taken}> in this project, and {PARTS[part].title} needs it.")
+
+
+def _refuse_used(config: Config, drop: list[External]) -> None:
+    """Classes would lose their place, so say which instead."""
+    if not drop:
+        return
+    from .project import load_project
+
+    project = load_project(config)
+    for e in drop:
+        files = sorted(config.rel(path) for path, g in project.files.items()
+                       if any(str(n).startswith(e.namespace) for t in g for n in t))
+        if files:
+            more = f" and {len(files) - 3} more" if len(files) > 3 else ""
+            raise ConfigError(f"{e.title} is in use, in {', '.join(files[:3])}{more}. Change those first; nothing was changed.")
+
+
+def _write_setting(config: Config, name: str) -> None:
+    path = config.root / CONFIG_FILE
+    lines = path.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    at = next((i for i, line in enumerate(lines) if re.match(r"foundation\s*:", line)), None)
+    if at is not None and name:
+        lines[at] = f"foundation: {name}"
+    elif at is not None:
+        start = at - 1 if at and lines[at - 1] == COMMENT else at
+        if start and not lines[start - 1].strip():
+            start -= 1
+        del lines[start:at + 1]
+    elif name:
+        lines += ["", COMMENT, f"foundation: {name}"]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -75,6 +75,7 @@ nav = [
       "guides/engineers/reasoner.md",
       "guides/engineers/releases.md",
       "guides/engineers/external.md",
+      "guides/engineers/foundation.md",
       "guides/engineers/ai.md",
       "guides/engineers/agents.md",
       "guides/engineers/competency-questions.md",
