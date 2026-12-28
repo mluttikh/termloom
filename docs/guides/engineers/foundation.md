@@ -65,8 +65,8 @@ A word that you type leads to a class that your class may be a *kind of*. It isn
 
 ### Where does it belong?
 
-Do you not know which class to take? Choose *Where does it belong?* under the field. It first shows classes with a name like yours. Is it none
-of those? Then it asks at most four questions, with examples:
+Do you not know which class to take? Choose *Where does it belong?* under the field. It first shows classes that fit your
+class's name, or what its definition begins with: "A building in which …" leads to *Facility*. Is it none of those? Then it asks at most four questions, with examples:
 
 | Question | It separates |
 |---|---|
@@ -77,15 +77,27 @@ of those? Then it asks at most four questions, with examples:
 
 What happens and what is information each get one other question instead of the last ones: does somebody do it on purpose, and what does it do?
 
+**Is it a list of kinds?** Such as *Transport mode* or *Pallet type*. That is an answer to the first question, and the advice is to leave *Subclass of*
+empty. A foundation is about single things and events, and one transport mode, "road", is a kind that many shipments have. Often the kinds are better off
+as terms, in a list that your data takes its values from.
+
 You can go back to every answer. **Not sure** is an answer too: you then see what is certain so far, or the advice to leave the field empty for now.
 At the end you see the class, and what follows from it: what the members are, what it can never be as well, and how the definition can begin.
-Nothing changes in the form until you choose the class.
+The class may be too general. Open *kinds of* below it to go down step by step: *Facility*, *Transportation Facility*, *Airport*. Nothing changes in the form until you choose the class.
 
 !!! example "Shipper"
 
     A shipper is there, a copy of it is another one, and it is only there because a company has it: it is a *role*. What follows is that the
     members of your class are roles, not companies. Do you mean the companies that send goods? Then the class belongs under *Organization*, and *Shipper*
     is what they are for a while. Both are possible, but not in one class.
+
+!!! warning "One class for two things"
+
+    *Haulier: the company, or the trade name on the truck*. A company is there by itself, a name is something that is said or written, and nothing can be both.
+    When you give the narrower classes *Company* and *Trade name* their places, and also give *Haulier* one, termloom says so before you save. Leave *Haulier* itself
+    without a place, or make two classes of it.
+
+    No check can see that a place is *wrong* when nothing contradicts it. So try the class on one example from your data.
 
 The questions are a help, not a judge. People who know BFO well also choose differently at times.
 

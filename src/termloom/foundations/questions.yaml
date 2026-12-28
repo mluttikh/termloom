@@ -4,9 +4,16 @@
 # An answer has the question that comes next (`then`), or the classes that it leads to (`is`): the first one that the project's
 # foundation has. An answer whose classes it doesn't have isn't shown, and a question with one answer left isn't asked: then
 # its `unsure` holds. `unsure` is what is certain when somebody answers "Not sure". `for`: only with that foundation.
+# An answer with `leave` leads to no class: `leave` says why the class is better off without one. A name that ends with one of
+# the words of `kinds`, or a definition that begins with it, gets the hint before the first question.
 # At most four questions in a row; tests/test_foundation.py checks that, and that every way ends at a class.
 
 first: happens
+
+kinds:
+  words: [type, kind, sort, category, class, classification, mode]
+  hint: "This looks like a list of kinds: one “{word}” is then not a single thing, but a kind that many things can have."
+  link: What to do with a list of kinds
 
 questions:
   happens:
@@ -16,6 +23,12 @@ questions:
       - {say: It happens, example: "a delivery, loading a truck, a delay", then: purpose}
       - {say: It is there, example: "a pallet, a carrier, a weight, an order", then: copy}
       - {say: It is a time itself, example: "a delivery window, a month", is: [bfo:0000008]}
+      - say: It is a kind, from a list of kinds
+        example: "a transport mode, a pallet type, a reason for a return"
+        leave: >-
+          The classes of a foundation are about single things and events: this truck, that delivery. In your class, one member is a kind, such as “road” or “broken”,
+          and many things and events can have it. So leave Subclass of empty. Often you need no class at all: the kinds can be terms, in a list that your
+          data takes its values from. Do you want to say something about each single thing? Then make a class for those.
   purpose:
     ask: Does somebody do it on purpose?
     answers:
@@ -80,7 +93,7 @@ follows:
   bfo:0000031: "Its members are what is said, once, however many copies there are. The paper or the file is something else."
   bfo:0000034: "Its members are the functions of single things: what this truck is for. It has that function also when nobody uses it."
   bfo:0000040: Its members are made of matter. You can choose something more precise later.
-  cco:ont00000228: "Its members are single acts, each done by somebody: the loading of truck 7 on Tuesday. The plan or the order for it is something else, information."
+  cco:ont00000228: "Its members are single acts, each done by somebody: the loading of truck 7 on Tuesday. The plan or the order for it is something else, information. An act that was cancelled never took place. Does your data have those too? Then your class is about what was planned."
   cco:ont00000686: It names something or points at it. What it points at is something else, with a class of its own.
   cco:ont00000853: It says how something is, and it can be wrong or out of date. What it is about is something else.
   cco:ont00000958: "Its members are what is said, once, however many copies there are. The paper or the file is an Information Bearing Entity."
@@ -95,4 +108,4 @@ follows:
   iof:MaterialArtifact: "Its members are the things themselves, one by one. A type or a model, such as EUR 1, isn't a thing, but information about things."
   iof:Organization: "Its members are the organizations themselves. Does it matter only while they do something, such as sending goods? Then it may be a role."
   iof:Person: "Its members are human beings. Does it matter only while they do something, such as driving? Then it may be a role."
-  iof:PlannedProcess: "Its members are single happenings that follow a plan: the loading of truck 7 on Tuesday. The plan itself is something else, information."
+  iof:PlannedProcess: "Its members are single happenings that follow a plan: the loading of truck 7 on Tuesday. The plan itself is something else, information. What was cancelled never took place. Does your data have that too? Then your class is about what was planned."

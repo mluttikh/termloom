@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .. import PACKAGE
 from ..files.config import CONFIG_FILE, SETTINGS, Config
+from ..files.foundation import meanings
 from ..files.namespaces import STATUSES
 
 SETTINGS_FORMAT = "project-settings/1"
@@ -50,6 +51,7 @@ def project_settings(config: Config) -> dict:
                      "description": m.description} for m in config.modules],
         "aims": AIMS,
         "external": [{"prefix": e.prefix, "namespace": e.namespace, "title": e.title} for e in config.external],
+        "meanings": meanings(config),  # what the general classes of the foundation mean, for messages
         "readinessAI": config.ai_readiness.to_dict(),
         "githubWeb": config.github.web_url,  # experts and stewards are users of this server (experts.js)
         "packSize": config.site_pack_size,  # module guidance must leave room in its context packs

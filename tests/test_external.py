@@ -142,7 +142,7 @@ def test_what_never_overlaps_in_an_external_ontology_counts(config, tmp_path):
     found = {i.message for i in validate(load_project(config)) if i.rule == "unsatisfiable-class"}
     assert found == {
         "Flying boat (to:FlyingBoat): can never have members: it is a kind of Plane and of Ship, which never overlap.",
-        "Road train (to:RoadTrain): can never have members: it is a kind of Trailer and of Vehicle, which never overlap.",
+        "Road train (to:RoadTrain): can never have members: it is a kind of Trailer and of Lorry, and nothing can be both: every Lorry is a kind of Vehicle, which never overlaps with Trailer.",
         "Sea pilot (to:SeaPilot): can never have members: it is a kind of Pilot and of Sailor, which never overlap."}
 
 

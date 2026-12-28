@@ -274,7 +274,9 @@ def test_the_questions_lead_to_a_class_in_four_steps(config, name):
             ends.add(q["unsure"])
         for a in q["answers"]:
             assert isinstance(a["say"], str) and isinstance(a["example"], str)  # YAML reads a bare Yes as true
-            if "then" in a:
+            if "leave" in a:
+                assert "empty" in a["leave"]
+            elif "then" in a:
                 follow(a["then"], depth + 1)
             else:
                 ends.add(a["is"])
@@ -289,6 +291,18 @@ def test_every_class_that_the_questions_name_is_in_the_copies():
     graphs = {p: Graph().parse(FOLDER / f"{p}.ttl") for p in PARTS}
     named = [c for q in given["questions"].values() for x in [q.get("unsure") or [], *(a.get("is", []) for a in q["answers"])]
              for c in ([x] if isinstance(x, str) else x)] + list(given["follows"])
+    points = yaml.safe_load((FOLDER / "starting-points.yaml").read_text(encoding="utf-8"))
+    named += [*points["meaning"], *points["begin"]]
     for curie in named:
         prefix, local = curie.split(":")
         assert (URIRef(PARTS[prefix].namespace + local), RDF.type, OWL.Class) in graphs[prefix], curie
+
+
+def test_a_contradiction_in_words_that_people_know(config):
+    """One class for two different things, such as "the company or the name on the truck"."""
+    run(config, "foundation", "cco")
+    run(config, "add-class", "--module", "fleet", "--label", "Haulier", "--subclass-of", "Organization")
+    run(config, "add-class", "--module", "fleet", "--label", "Trade name", "--subclass-of", "Haulier", "--subclass-of", "Designative Name")
+    found = [i.message for i in validate(load_project(load_config(config.root))) if i.rule == "unsatisfiable-class"]
+    assert len(found) == 1 and "(what is said or written)" in found[0] and "(what is there by itself)" in found[0]
+    assert "a kind of Designative Name and of Haulier, and nothing can be both" in found[0] or "a kind of Haulier and of Designative Name, and nothing can be both" in found[0]

@@ -3,7 +3,7 @@
   "title": "The settings of a termloom project, version 1",
   "description": "What termloom's JavaScript needs to know about a project (project_data.py). The required fields are for every part: the checks, the edits, the pages and the editor. The editor's screens also get the others, as settings.json.",
   "type": "object",
-  "required": ["format", "title", "baseIri", "prefix", "languages", "defaultLanguage", "languageNames", "prefixes", "ontologyNs", "individualsNs", "shapes", "datatypeNames", "datatypeChoices", "statuses", "modules", "aims", "external", "readinessAI", "githubWeb", "packSize", "sourceFiles"],
+  "required": ["format", "title", "baseIri", "prefix", "languages", "defaultLanguage", "languageNames", "prefixes", "ontologyNs", "individualsNs", "shapes", "datatypeNames", "datatypeChoices", "statuses", "modules", "aims", "external", "meanings", "readinessAI", "githubWeb", "packSize", "sourceFiles"],
   "properties": {
     "format": {"const": "project-settings/1", "description": "The format and its version."},
     "title": {"type": "string", "description": "The vocabulary's name."},
@@ -47,6 +47,7 @@
       },
       "description": "The ontologies the project uses and doesn't change."
     },
+    "meanings": {"type": "object", "additionalProperties": {"type": "string"}, "description": "With a foundation: what its most general classes mean in a few words, by their IRIs. For messages."},
     "readinessAI": {
       "type": "object",
       "description": "What counts for *ready for data and AI*.",

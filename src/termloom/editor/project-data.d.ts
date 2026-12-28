@@ -77,6 +77,8 @@ export interface ProjectSettings {
     /** Its name. */
     title: string;
   }[];
+  /** With a foundation: what its most general classes mean in a few words, by their IRIs. For messages. */
+  meanings: Record<string, string>;
   /** What counts for *ready for data and AI*. */
   readinessAI: {
     /** The checks that count. Empty: all. */

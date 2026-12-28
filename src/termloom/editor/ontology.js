@@ -149,7 +149,7 @@ export class Ontology {
   setExternal(data) {
     const items = data && data.items || [];
     this.external = new Map(items.map((x) => [x.i, {
-      iri: x.i, kind: x.k, label: x.l, others: x.a || [], plain: data.plain?.[x.i] || "", everyday: data.words?.[x.i] || [], code: x.c || "", definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
+      iri: x.i, kind: x.k, label: x.l, others: x.a || [], plain: data.plain?.[x.i] || "", begin: data.begin?.[x.i], everyday: data.words?.[x.i] || [], code: x.c || "", definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
     }]));
     this.starts = data?.start || []; // with a foundation: where to start in it
     this.questions = data?.questions || null; // "Where does it belong?" (place.js)
@@ -908,7 +908,7 @@ export class Ontology {
 
   /** The classes that can never have members now ([{cls, text}]), kept until the ontology changes. */
   neverMembers() {
-    return this.g.memo("neverMembers", (g) => unsatisfiable(g, this.classes().map((c) => c.iri), (v) => this.name(v)));
+    return this.g.memo("neverMembers", (g) => unsatisfiable(g, this.classes().map((c) => c.iri), (v) => this.name(v), this.s.meanings));
   }
 
   /** The ontology as it would be once `form` is saved: {self, after (a view of the store with the change),
@@ -941,11 +941,11 @@ export class Ontology {
     if (fresh) {
       const k = classIndex(after);
       if (k.up(self).slice(1).some((p) => before.has(p))) return []; // a class above it already can't: said there
-      const text = whyNever(after, k, self, name);
+      const text = whyNever(after, k, self, name, this.s.meanings);
       return text ? [say({ cls: self, text: "can never have members: " + text })] : [];
     }
     const own = [...new Set([...this.classes().map((c) => c.iri), ...(form.kind === "class" ? [self] : [])])];
-    return unsatisfiable(after, own, name).filter((p) => p.cls === self || before.get(p.cls) !== p.text).map(say);
+    return unsatisfiable(after, own, name, this.s.meanings).filter((p) => p.cls === self || before.get(p.cls) !== p.text).map(say);
   }
 
   // -- deleting -----------------------------------------------------------------------------------------
@@ -1123,15 +1123,26 @@ export function ownRules(g, owner) {
 }
 
 /** Why class `c` can never have members, in words, or "" (as consistency._why). */
-function whyNever(g, k, c, name) {
+function whyNever(g, k, c, name, meaning = {}) {
   const { up, neverOverlap, apart } = k;
   const ups = up(c);
+  const said = (v) => name(v) + (meaning[v] ? ` (${meaning[v]})` : "");
+  /** Which of its own broader classes brings a class further up along: Lorry, for Vehicle. */
+  const own = [...(k.parents.get(c) || [])].sort(compareStrings);
+  const via = (v) => (own.includes(v) ? v : own.find((p) => up(p).includes(v)) || v);
+  const both = (a, b) => {
+    const x = via(a), y = via(b);
+    if (x === y || (x === a && y === b)) return `it is a kind of ${said(a)} and of ${said(b)}, which never overlap.`;
+    const every = (p, v) => `every ${name(p)} is a kind of ${said(v)}`;
+    return `it is a kind of ${name(x)} and of ${name(y)}, and nothing can be both: `
+      + (x === a ? `${every(y, b)}, which never overlaps with ${said(a)}.` : y === b ? `${every(x, a)}, which never overlaps with ${said(b)}.` : `${every(x, a)}, ${every(y, b)}, and those never overlap.`);
+  };
   for (let i = 0; i < ups.length; i++) {
     for (let j = i + 1; j < ups.length; j++) {
       const b = ups[j];
       if (apart(ups[i], b)) {
-        return ups[i] === c ? `it is a kind of ${name(b)}, and also declared never to overlap with it.`
-          : `it is a kind of ${name(ups[i])} and of ${name(b)}, which never overlap.`;
+        return ups[i] === c ? `it is a kind of ${said(b)}, and also declared never to overlap with it.`
+          : both(ups[i], b);
       }
     }
   }
@@ -1182,11 +1193,11 @@ function whyNever(g, k, c, name) {
 
 /** Classes among `classes` that can never have members: [{cls, text}], sorted, without those that only
  * inherit the problem of a broader class (as consistency.find). */
-export function unsatisfiable(g, classes, name) {
+export function unsatisfiable(g, classes, name, meaning) {
   const k = classIndex(g);
   const found = new Map();
   for (const c of classes) {
-    const text = whyNever(g, k, c, name);
+    const text = whyNever(g, k, c, name, meaning);
     if (text) found.set(c, text);
   }
   return [...found.keys()].sort(compareStrings).filter((c) => !k.up(c).slice(1).some((p) => found.has(p)))
