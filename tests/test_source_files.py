@@ -132,6 +132,7 @@ def test_nothing_that_is_published_tells_what_is_internal_or_restricted(sourced,
     assert {(name, s) for name, text in texts.items() for s in SECRETS if s in text} == set()
     assert "sources/deal.html" not in texts and "On time" in texts["sources/pol-14.html"]
     assert "page 9" not in texts["sources.html"]
+    assert [n for n, t in texts.items() if "sources/deal" in t] == ["edit/snapshot.json"]  # the project's own files, for the editor
     for mode in ("local", "github"):
         assert not any(s in json.dumps(editor_settings(load_config(sourced), mode)) for s in SECRETS)
     everything = Graph().parse(next(out.glob("downloads/*.ttl")))

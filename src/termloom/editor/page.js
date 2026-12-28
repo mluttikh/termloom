@@ -1080,7 +1080,7 @@ const sentence = (V, O, parts, lang) => parts.map((p) => (typeof p === "string" 
  * The page's data as JSON, for the site's API (<page>.json): what the page shows, with entities by their
  * IRI, the summary in words, and `page`, the page's address relative to the site.
  */
-export function entityJson(d, { V, O, page = "" }) {
+export function entityJson(d, { V, O, page = "", sourceName = null }) {
   const { key, summary, lang, narrowerCodes, ...rest } = d;
   const module = rest.module ? { id: rest.module.id, title: rest.module.title } : null;
   const names = (k) => nameOf(V, O, k, lang);
@@ -1094,10 +1094,25 @@ export function entityJson(d, { V, O, page = "" }) {
   if (rest.more) rest.more = rest.more.map((m) => ({ ...m, values: m.values.map((x) => (x.key ? { iri: x.key, name: names(x.key) } : x)) }));
   rest.experts = rest.experts.map((x) => x.handle);
   if (!rest.experts.length) delete rest.experts;
-  if (!rest.quotedFrom.length) delete rest.quotedFrom;
+  for (const k of ["sources", "quotedFrom"]) if (rest[k]) rest[k] = sourcesJson(V, rest[k], sourceName);
+  if (!rest.quotedFrom?.length) delete rest.quotedFrom;
   if (d.module && d.module.steward) rest.stewards = [d.module.steward];
   const where = [module ? module.title : "", ...(d.paths[0] || []).map(names)].filter(Boolean); // the website's hover cards
   return { iri: key, page, name: nameOf(V, O, key, lang), ...rest, module, where, summary: summary.map((s) => ({ aspect: s.aspect, text: sentence(V, O, s.parts, lang) })) };
+}
+
+/** A term's sources for others: of a restricted one only that it is one, so not its key or the place in it, which its address has.
+ * `sourceName(iri)`: how a file that leaves the project names one (sourceout.js); without it, as the project does. */
+function sourcesJson(V, sources, sourceName) {
+  const restricted = (x) => x.words && sourceAt(V.s, x.url)?.record?.data.access === "restricted";
+  const out = sources.filter((x) => !restricted(x)).map((x) => {
+    const name = x.words && sourceName ? sourceName(x.url) : "";
+    if (!name) return x;
+    const { words: _here, ...rest } = x;
+    return { ...rest, url: name };
+  });
+  const hidden = sources.find(restricted);
+  return hidden ? [...out, { title: hidden.title }] : out;
 }
 
 /**
