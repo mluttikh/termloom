@@ -5,6 +5,11 @@ when they do.
 
 ## Unreleased
 
+### Fixed
+
+- A term can name the web address of a source, and not the source itself. Exported files and the digest now describe that source too, when exactly one of your sources has the
+  address. They only had the link. `termloom sources` changes such an address into the source.
+
 ## 0.22.0 (2026-12-28)
 
 Where does a definition come from? Now it is easier to say, and everybody can read it. The editor asks for a source and offers the ones you have. And every

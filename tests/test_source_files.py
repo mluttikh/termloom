@@ -466,3 +466,34 @@ def test_the_website_has_the_list_for_zotero_and_latex(sourced, tmp_path):
     shutil.rmtree(sourced / "sources")
     build(sourced, out)
     assert not (out / "sources.bib").exists() and not (out / "sources.csl.json").exists()
+
+
+def test_a_plain_address_of_a_source_is_described_too(config, tmp_path_factory):
+    """A term that names the web address, and not the source that has it (`termloom sources` would change that)."""
+    out = tmp_path_factory.mktemp("site")
+    root, link = config.root, URIRef("https://www.epal.example/")
+    write(root, "epal", type="webpage", title="The pallet association", url="https://www.epal.example/")
+    write(root, "old", type="webpage", title="Rules", version="1", url="https://port.example/rules")
+    write(root, "new", type="webpage", title="Rules", version="2", url="https://port.example/rules")
+    write(root, "secret", type="webpage", title="Our deal", url="https://deal.example/x", access="internal")
+    others = "<https://www.epal.example/#marks>, <https://port.example/rules>, <https://deal.example/x>, <https://else.example/>"  # none of these is sure to be it
+    about_truck(root, f"""
+        <{T}truck> <http://purl.org/dc/terms/source> <http://epal.example>, {others} ; <http://www.w3.org/2000/01/rdf-schema#seeAlso> <https://www.epal.example/> .""")
+    van = root / "vocab/fleet/van.ttl"
+    van.write_text(van.read_text() + f"\n<{T}van> <{CMNS_AV.directSource}> <https://www.epal.example/> .\n")
+    format_files(config)
+    before = {p: p.read_text(encoding="utf-8") for p in (root / "vocab").rglob("*.ttl")}
+    build(root, out)
+    merged = root / "dist/m.ttl"
+    assert main(["-C", str(root), "merge", "-o", str(merged)]) == 0
+    for file in (merged, out / "c/truck.ttl"):
+        g = Graph().parse(file)
+        assert str(g.value(link, DCTERMS.title)) == "The pallet association", file
+        assert [str(o) for o in g.objects(URIRef(f"{T}truck"), DC.source)] == ["The pallet association"], file
+        assert set(g.objects(URIRef(f"{T}truck"), DCTERMS.source)) == {link, *(URIRef(x[1:-1]) for x in others.split(", "))}, file
+        assert "Our deal" not in file.read_text(encoding="utf-8")
+    assert "The pallet association (quoted)" in merged.read_text(encoding="utf-8")
+    assert main(["-C", str(root), "split", str(merged)]) == 0
+    assert {p: p.read_text(encoding="utf-8") for p in (root / "vocab").rglob("*.ttl")} == before
+    texts = dumps(make(SiteViews(load_project(config))))
+    assert "The pallet association" in texts and "Our deal" not in texts

@@ -19,6 +19,9 @@ export function sameAddress(url) {
   return host.toLowerCase() + path.replace(/\/+$/, "") + route;
 }
 
+/** The same for each way to write an address. One with a place on the page says more than the source does, so it is only itself. */
+export const addressKey = (url) => (url.includes("#") ? url : sameAddress(url));
+
 const words = (text) => text.replace(/\s+/g, " ").trim();
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 

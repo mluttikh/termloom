@@ -18,7 +18,7 @@ import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
 import { KINDS, sourceBase, sourceByKey, sourceGenre, sourceName } from "./sourcefiles.js";
 import { searchSources, shareSources, sourceForAgent as agentSource } from "./sourceagent.js";
 import { outwardNames, SOURCE_PREFIXES } from "./sourceout.js";
-import { sourcesOf } from "./sources.js";
+import { addressKey, sourcesOf } from "./sources.js";
 import { bnode, iri, lit, NS, prefixesFor, serialize, toJsonLd } from "./turtle.js";
 import { injection, withhold } from "./usage.js";
 
@@ -27,13 +27,15 @@ let V = null, O = null, urls = {}, site = "", diff = null, provenance = [], chat
 // info: {id: {updated, stale}}}, or null when the project has none.
 let A = null;
 // The project's sources as files that leave name them (sourceout.js), by their IRI here.
-let outward = new Map();
+let outward = new Map(), outwardAt = new Map(); // by our name for it, and by its address
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
 export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [] }) {
   V = new Vocabulary(settings, files);
-  outward = new Map(outwardNames(settings).map((x) => [sourceBase(settings) + x.key, x]));
+  const names = outwardNames(settings);
+  outward = new Map(names.map((x) => [sourceBase(settings) + x.key, x]));
+  outwardAt = new Map(names.flatMap((x) => x.at.map((a) => [a, x])));
   provenance = records; // what AI drafted (provenance.py): marked on the pages while it holds
   O = new Ontology(V);
   O.setExternal(external);
@@ -164,6 +166,7 @@ export function unload() {
   provenance = [];
   urls = {};
   outward = new Map();
+  outwardAt = new Map();
 }
 
 /**
@@ -248,13 +251,14 @@ function leaving(triples) {
   for (const t of triples) {
     const [s, p, o] = t, source = p.v === NS.dcterms + "source" || p.v === QUOTED, end = p.v === QUOTED ? " (quoted)" : "";
     const [own, place = ""] = o.t === "iri" ? o.v.split(/#(.*)/s) : [""];
-    if (!(source && o.t === "lit") && !outward.has(own)) { out.push(t); continue; }
+    const plain = source && o.t === "iri" && !outward.has(own) ? outwardAt.get(addressKey(o.v)) : null; // the address of one, not its name here
+    if (!(source && o.t === "lit") && !outward.has(own) && !plain) { out.push(t); continue; }
     changed = true;
     const inWords = (v, lang = "") => out.push([s, iri(SOURCE_PREFIXES.dc + "source"), lit(v, lang)]);
     if (o.t === "lit") { inWords(o.v + end, o.lang); continue; }
-    const x = outward.get(own), words = x.words;
+    const x = plain || outward.get(own), words = x.words;
     if (x.iri) { out.push([s, p, iri(x.iri)]); todo.push(x); }
-    if (source) inWords(x.iri ? [words, spaced(place)].filter(Boolean).join(", ") + end : words);
+    if (source) inWords(x.iri ? [words, plain ? "" : spaced(place)].filter(Boolean).join(", ") + end : words);
   }
   const seen = new Set();
   const say = (node, says) => {
