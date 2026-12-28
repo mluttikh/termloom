@@ -28,9 +28,10 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rdflib import BNode, Graph, URIRef
+from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.compare import isomorphic
-from rdflib.namespace import RDF, SKOS
+from rdflib.namespace import DCTERMS, RDF, SKOS
+from rdflib.term import Node
 
 from ..files.config import RESERVED_PREFIX, Config, reserved_id, reserved_name
 from ..files.fmt import prefixes_for
@@ -62,6 +63,9 @@ class TidyPlan:
     converted: list[str] = field(default_factory=list)  # narrower -> broader and the like
     left: dict[Path, list[str]] = field(default_factory=dict)  # what stays, per file, and why
     problems: list[str] = field(default_factory=list)
+    read: dict[Path, Graph] = field(default_factory=dict)  # files that described sources, without those descriptions
+    skipped: list[str] = field(default_factory=list)  # described sources that get no file, and why
+    lost: list[str] = field(default_factory=list)  # what a description says that no source file takes over
 
     @property
     def empty(self) -> bool:
@@ -216,10 +220,12 @@ def plan(config: Config, modules: list[str] | None = None, project: LoadedProjec
         return module is not None and reserved_name(path.resolve().relative_to((root / module.path).resolve()).parts[0])
 
     sources = {p: g for p, g in project.files.items() if not is_shape_file(config, p)}
+    if not modules:
+        sources_back(config, sources, result)
     target: dict[Path, Graph] = {}  # absolute path -> its new content
     contributors: dict[Path, set[Path]] = {}  # target -> the files its statements come from
     for path, original in sorted(sources.items()):
-        g, converted = _normalise(original)
+        g, converted = _normalise(result.read.get(path, original))
         result.converted += [f"{path.relative_to(root)}: {c}" for c in converted]
         owners = _owners(g)
         for t in g:
@@ -274,6 +280,44 @@ def plan(config: Config, modules: list[str] | None = None, project: LoadedProjec
         (result.changed if before is not None else result.added).append(dest)
     result.deleted = [s for s in sources if s not in target and s not in moved_to]
     return result
+
+
+def sources_back(config: Config, files: dict[Path, Graph], result: TidyPlan) -> None:
+    """A file from another project, or an export of this one, describes its sources (source_graph.py): they get files of their own,
+    sources/<key>.md, and the terms name them as the project does."""
+    from ..files.source_files import parse_source, shown
+    from ..model.source_graph import RESTRICTED, Outward
+    from .bundle import _drop, undeclare
+    from .import_sources import described, plan_graph
+    from .source_return import take_back
+
+    if not any((None, DCTERMS.bibliographicCitation, None) in g or (None, RDF.type, DCTERMS.BibliographicResource) in g for g in files.values()):
+        return
+    every = Graph()  # the terms can be in another file than the sources they name
+    for g in files.values():
+        every += g
+    if not described(every):
+        return
+    found = plan_graph(config, every)
+    result.skipped = [f"{s['id'] or s['title'] or 'a source'}: {s['why']}" for s in found["skipped"]]
+    keys: dict[Node, str] = {URIRef(node): key for node, key in found["keys"].items()}
+    result.lost = [f"{s['key']} has a file already, and stays as it is; the other file also says {'; '.join(s['more'])}" for s in found["there"] if s["more"]]
+    if found["left"]:
+        result.lost.append(f"a source file has no field for {', '.join(found['left'])}")
+    names = Outward(config, [shown(parse_source(Path(c["path"]).stem, c["text"])) for c in found["changes"]])
+    for path, g in files.items():
+        if not any(s in keys for s in {*g.subjects(), *g.objects()}):
+            continue  # it has nothing to do with them
+        now, unclear = take_back(names, g, Graph(), keys)
+        for s in unclear:  # nothing here says which one
+            now.add((s, DCTERMS.source, Literal(RESTRICTED)))
+        _drop(now, [s for s in keys if (s, None, None) in now])
+        undeclare(now)
+        if not isomorphic(now, g):
+            result.read[path] = now
+    for c in found["changes"]:
+        result.writes[config.root / c["path"]] = c["text"]
+        result.added.append(config.root / c["path"])
 
 
 def _git(root: Path, *args: str) -> bool:

@@ -1,17 +1,21 @@
 // Sources from a list that somebody has already, CSL JSON or BibTeX, such as an export from Zotero (`termloom sources --from`,
-// import_sources.py). It is copied once: a source that the project has already stays as it is. What the list says is text of others:
+// import_sources.py), or from an RDF file that describes them, such as what termloom exports (sourceout.js). It is copied once: a source that the project has already stays as it is. What the list says is text of others:
 // a person reads the files before they are published, and personal notes in it are left out.
 //
 //   readList(text)                        {format, items: [{id, data, about, guess, left: [what was left out]}], problems}
-//   plan({text, sourceFiles, pick})       what it would make: {sources, there, skipped, left, changes, created, problems}
+//   readDescribed([{node, says}])         the same from RDF, says as in sourceout.js
+//   plan({text | described, sourceFiles, pick})
+//                                         what it would make: {sources, there, skipped, left, changes, created, problems}
 import { address, names, readBibtex, words } from "./bibtex.js";
 import { INSIDE } from "./sourcechecks.js";
 import { guessKind } from "./sourcecollect.js";
 import { GUESSED, KEY, newKey, writeSource } from "./sourceedit.js";
 import { KINDS, LANGUAGES, one, sourceName } from "./sourcefiles.js";
 import { OWN, TYPES } from "./sourcelists.js";
+import { PLAIN_FIELDS } from "./sourceout.js";
 import { CSL, dateOf, isbnRight, organisation, plain } from "./sourcelookup.js";
 import { sameAddress } from "./sources.js";
+import { NS } from "./turtle.js";
 import { injection } from "./usage.js";
 
 const two = (n) => String(n).padStart(2, "0");
@@ -109,6 +113,42 @@ function firstSaid(text) {
   return found ? found[1] : "";
 }
 
+// -- RDF --------------------------------------------------------------------------------------------------------------------
+
+const S = "https://schema.org/", OTHER = "http://schema.org/", FOAF = "http://xmlns.com/foaf/0.1/", TYPE = "http://purl.org/dc/dcmitype/";
+const CLASSES = { [TYPE + "Dataset"]: "dataset", [TYPE + "Software"]: "software", [TYPE + "Event"]: "meeting" };
+const NAMED = ["http://www.w3.org/2006/vcard/ns#fn", FOAF + "name", S + "name", OTHER + "name", NS.rdfs + "label", NS.dcterms + "title"];
+
+/** A source as a file describes it: what termloom wrote comes back as it was, and of others as much as it can. Without an order in RDF,
+ * the authors stand as they do in the reference in words. */
+function fromSays({ node, says }) {
+  const asked = new Set([S + "sameAs"]), all = (...ps) => { for (const p of ps) asked.add(p); return says.filter(([p]) => ps.includes(p)).map(([, v]) => v); }; // asked: what is read here
+  const textOf = (v) => (v.has ? v.has.find(([p]) => NAMED.includes(p))?.[1].text || "" : v.text ?? v.iri ?? "");
+  const texts = (...ps) => all(...ps).map(textOf).map((x) => x.trim()).filter(Boolean), t = (...ps) => texts(...ps)[0] || "";
+  const both = (name) => [S + name, OTHER + name], D = NS.dcterms;
+  const line = t(D + "bibliographicCitation"), titled = all(D + "title")[0], whole = all(D + "isPartOf")[0]?.has || [];
+  const inWhole = (p) => whole.find(([q]) => q === p)?.[1].text || "";
+  const said = texts(D + "type"), kinds = Object.entries(KINDS), classed = all(NS.rdf + "type").map((v) => CLASSES[v.iri]).find(Boolean);
+  const named = said.length > 1 ? said.find((x) => Object.hasOwn(KINDS, x)) : "", genre = said.find((x) => x !== named) || "";
+  const type = named || kinds.find(([, k]) => k.genres.includes(genre.toLowerCase()))?.[0] || (Object.hasOwn(KINDS, genre) ? genre : "") || classed || (guessKind(`${genre} ${titled?.text || ""}`) || "other");
+  const people = (p) => {
+    const spoken = (x) => { const [family, given] = x.split(/,\s+(.*)/s); return given ? `${given} ${family}` : family; };
+    const at = (x) => { const i = [spoken(x), x].map((w) => line.indexOf(w)).filter((n) => n >= 0); return i.length ? Math.min(...i) : line.length; };
+    return texts(p).sort((a, b) => at(a) - at(b) || (a < b ? -1 : 1)).map((x) => (x.includes(", ") && line.includes(x) && !line.includes(spoken(x)) ? `{${x}}` : x));
+  };
+  const plainly = Object.fromEntries(Object.entries(PLAIN_FIELDS).map(([k, p]) => [k, texts(...(p.startsWith(S) ? both(p.slice(S.length)) : [p])).join(", ")]));
+  const own = /\/sources\/([^/#?]+)$/.exec(node)?.[1] || "", address = t(...both("url"), FOAF + "page") || (/^https?:/i.test(node) && !own ? node : ""), doi = doiIn(/doi\.org\//i.test(node) ? decode(node) : decode(t(...both("sameAs"))));
+  const quote = all(...both("hasPart")).flatMap((v) => v.has || []).find(([p]) => both("text").includes(p))?.[1].text || "";
+  const internal = /^internal$/i.test(t(D + "accessRights")), next = all(D + "isReplacedBy")[0]?.iri || "", about = t(NS.rdfs + "comment");
+  const data = finish({
+    ...plainly, type, genre, title: titled?.text || "", authors: people(D + "creator"), editors: people(S + "editor"), version: t(...both("version"), ...both("bookEdition")),
+    url: web(address), doi, isbn: t(...both("isbn")) || inWhole(S + "isbn") || /^urn:isbn:(.+)$/i.exec(node)?.[1] || "", issn: inWhole(D + "identifier").replace(/^urn:issn:/i, ""), in: inWhole(D + "title"),
+    archived: web(t(...both("archivedAt"))), quote, owner: t(NS.dcat + "contactPoint"), ...(internal ? { access: "internal" } : {}) });
+  const left = [...new Set(says.map(([p]) => p))].filter((p) => !asked.has(p)).map((p) => p.replace(/^.*[/#]/, ""));
+  return { id: own, node, data, next, about, guess: !said.length, left };
+}
+export const readDescribed = (found) => ({ format: "RDF", items: found.map(fromSays), problems: found.length ? [] : ["This file doesn't describe a source."] });
+
 // -- the list ---------------------------------------------------------------------------------------------------------------
 
 export function readList(text) {
@@ -139,17 +179,21 @@ function marks(d) {
 }
 const TELL = ["doi", "isbn", "url", "authors", "publisher", "date", "version"];
 
-/** pick: {a name or id in the list: another name for it, or ""}: only these. sourceFiles: the project's, in full. */
-export function plan({ text, sourceFiles = [], pick = {} }) {
-  const { format, items, problems } = readList(text);
-  const out = { format, sources: [], there: [], skipped: [], left: {}, changes: [], created: [], problems: [...problems], fatal: !items.length };
+/** pick: {a name or id in the list: another name for it, or ""}: only these. sourceFiles: the project's, in full. For RDF, `keys`: the name here
+ * of each {node: key}. */
+export function plan({ text = "", described = null, sourceFiles = [], pick = {} }) {
+  const { format, items, problems } = described ? readDescribed(described) : readList(text);
+  const out = { format, sources: [], there: [], skipped: [], left: {}, changes: [], created: [], problems: [...problems], fatal: !items.length, keys: {} }, made = [], used = new Set();
   const taken = new Set(sourceFiles.map((s) => s.key.toLowerCase())), known = new Map(), asked = new Map(Object.entries(pick)), met = new Set();
   for (const s of sourceFiles) if (!s.error) for (const m of marks(s.data)) if (!known.has(m)) known.set(m, { key: s.key, data: s.data, own: true });
   const wanted = (...ns) => { const n = ns.find((x) => asked.has(x)); if (n !== undefined) met.add(n); return n; };
-  for (const { id, data, about, guess, left } of items) {
-    const same = marks(data).map((m) => known.get(m)).find(Boolean), title = data.title ? sourceName({ key: id, data }) : "";
+  for (const { id, node = "", next = "", data, about, guess, left } of items) {
+    // In RDF each has a name of its own, so two at one address are two sources, also when the project has only one of them.
+    const mineAlready = node && sourceFiles.find((s) => s.key === id && !s.error), found = marks(data).map((m) => known.get(m)).find((x) => x && !(node && (!x.own || used.has(x.key))));
+    const same = mineAlready ? { key: mineAlready.key, data: mineAlready.data, own: true } : found, title = data.title ? sourceName({ key: id, data }) : "";
     if (same) {
       const named = wanted(id, same.key);
+      if (node) { out.keys[node] = same.key; used.add(same.key); }
       if (asked.size && named === undefined) continue;
       if (same.own) out.there.push({ key: same.key, title, more: TELL.filter((k) => one(data[k]) && !one(same.data[k])).map((k) => `${k}: ${one(data[k])}`) });
       else out.skipped.push({ id, title, why: `it is in the list twice, see ${same.key}` });
@@ -168,11 +212,16 @@ export function plan({ text, sourceFiles = [], pick = {} }) {
     taken.add(key.toLowerCase());
     for (const m of marks(data)) known.set(m, { key, data, own: false });
     for (const w of left) out.left[w] = (out.left[w] || 0) + 1;
-    const path = `sources/${key}.md`, file = writeSource("", data, about);
+    if (node) out.keys[node] = key;
+    const path = `sources/${key}.md`;
+    made.push(() => {
+      const file = writeSource("", { ...data, ...(out.keys[next] ? { replaced_by: out.keys[next] } : {}) }, about);
+      out.changes.push({ path, text: guess ? file.replace(/^(type: .*)$/m, `$1 # ${GUESSED}`) : file });
+    });
     out.sources.push({ key, id, title, type: data.type, genre: one(data.genre), guess, internal: data.access === "internal" });
-    out.changes.push({ path, text: guess ? file.replace(/^(type: .*)$/m, `$1 # ${GUESSED}`) : file });
     out.created.push(path);
   }
+  for (const f of made) f(); // now that each has its name: a source can name the one that came in its place
   for (const n of asked.keys()) if (!met.has(n)) { out.problems.push(`There is no source ${n} in this list.`); out.fatal = true; }
   return out;
 }

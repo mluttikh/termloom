@@ -15,11 +15,11 @@ from ..model.source_graph import QUOTED, SOURCE_PROPERTIES, Outward
 ALL = (DC.source, *SOURCE_PROPERTIES)
 
 
-def take_back(sources: Outward, edited: Graph, before: Graph) -> tuple[Graph, list[Node]]:
+def take_back(sources: Outward, edited: Graph, before: Graph, others: dict[Node, str] | None = None) -> tuple[Graph, list[Node]]:
     """`edited` with its sources as the project's files name them (`before`: those files), and the subjects with a restricted
-    source that wasn't there before: nobody can tell which one that is."""
+    source that wasn't there before: nobody can tell which one that is. `others`: more names of sources, {IRI in the file: key}."""
     g = Graph() + edited
-    keys, words = _known(sources, g)
+    keys, words = _known(sources, g, others or {})
     restricted = {n.words for n in sources.names.values() if n.iri is None}
     unclear = []
     twins = {_who(before, b): b for b in set(before.subjects()) if isinstance(b, BNode)}
@@ -59,10 +59,10 @@ def _iri(sources: Outward, key: str, place: str = "") -> URIRef:
     return URIRef(source_iri(sources.base.removesuffix("sources/"), f"@{key}, {place}" if place.strip() else f"@{key}"))
 
 
-def _known(sources: Outward, g: Graph) -> tuple[dict[Node, str], dict[str, str]]:
+def _known(sources: Outward, g: Graph, others: dict[Node, str]) -> tuple[dict[Node, str], dict[str, str]]:
     """The sources by address and by words, the longest first: as they are now, and as the file describes them, when a source was
     changed here in the meantime. Not those with the same words as another one."""
-    keys: dict[Node, str] = {n.iri: k for k, n in sources.names.items() if n.iri}
+    keys: dict[Node, str] = {**{n.iri: k for k, n in sources.names.items() if n.iri}, **others}
     every = [n.words for n in sources.names.values()]
     words = {n.words: k for k, n in sources.names.items() if n.iri and every.count(n.words) == 1}
     now = dict(words)

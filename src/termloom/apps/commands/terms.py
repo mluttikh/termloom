@@ -402,7 +402,8 @@ def options_sources(sub) -> None:
                                    "and title in the new files. With --check it visits the addresses of the sources that have a "
                                    "file, and says which are gone or moved, and which page has another title. It changes nothing, but for those titles "
                                    "with --titles. With --from it reads a list "
-                                   "that you have already, such as an export from Zotero, and shows which files it would make.")
+                                   "that you have already, such as an export from Zotero, or an RDF file that describes its sources, and shows "
+                                   "which files it would make.")
     s.add_argument("name", nargs="*", help="only these sources, by the names in the list; name=other gives one another name")
     s.add_argument("--all", action="store_true", help="also the sources that only one term or article uses")
     s.add_argument("--write", action="store_true", help="make the files and change the terms and articles")
@@ -410,7 +411,7 @@ def options_sources(sub) -> None:
                                                         "quote? It needs lookups.sources in ontology.yaml")
     s.add_argument("--titles", action="store_true", help="with --check: give the sources the title that their page has")
     s.add_argument("--from", dest="list", metavar="FILE", help="make source files from a list in CSL JSON or BibTeX, such as an export from "
-                                                                "Zotero; with names, only those of the list")
+                                                                "Zotero, or from RDF, such as another vocabulary; with names, only those of the list")
     s.set_defaults(func=cmd_sources)
 
 
