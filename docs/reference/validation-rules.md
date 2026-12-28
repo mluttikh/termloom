@@ -725,6 +725,30 @@ acmeo:grossWeight rdfs:domain acmeo:ShippingUnit .
 
 The first says that whatever has a gross weight is a parcel *and* a pallet. Parcels and pallets are both shipping units, so that class covers them. See [Domain](../concepts/building-blocks.md#domain).
 
+### `broader-property` { #broader-property }
+
+**Warning.** A property can never be used, because of a broader property: what it links from (or to) and what the broader one links from (or to) never overlap.
+
+**How to fix it:** Choose another broader property, or none. Or is the domain or range wrong?
+
+**Before**
+
+```turtle
+acmeo:Parcel owl:disjointWith acmeo:Container .
+acmeo:stackedOn a owl:ObjectProperty ; rdfs:label "stacked on"@en ; rdfs:domain acmeo:Parcel .
+acmeo:lashedTo a owl:ObjectProperty ; rdfs:label "lashed to"@en ; rdfs:domain acmeo:Container ; rdfs:subPropertyOf acmeo:stackedOn .
+```
+
+**After**
+
+```turtle
+acmeo:Parcel owl:disjointWith acmeo:Container .
+acmeo:stackedOn a owl:ObjectProperty ; rdfs:label "stacked on"@en ; rdfs:domain acmeo:Parcel .
+acmeo:lashedTo a owl:ObjectProperty ; rdfs:label "lashed to"@en ; rdfs:domain acmeo:Container .
+```
+
+Whatever is lashed to something is then also stacked on it. Only parcels are stacked on something, and a container is never a parcel. See [Properties](../concepts/building-blocks.md#properties).
+
 ### `class-loop` { #class-loop }
 
 **Error.** Subclass links form a loop, so a class is (indirectly) a subclass of itself.

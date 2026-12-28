@@ -73,7 +73,7 @@ class's name, or what its definition begins with: "A building in which …" lead
 | Does it happen, or is it there? | A delivery from a pallet |
 | Can you copy it, and still have the same one? | An order from the paper that it is printed on |
 | Is it only there because something or somebody else has it? | A weight and the role of shipper from a pallet and a company |
-| What is it? | Things that people made, people, organizations, groups, places and other matter |
+| What is it? | Things that people made, people, organizations, groups, buildings, spaces, paths and other matter |
 
 What happens and what is information each get one other question instead of the last ones: does somebody do it on purpose, and what does it do?
 
@@ -109,12 +109,21 @@ Use the name of the class:
 termloom add-class --module logistics --label Pallet --subclass-of "Material Artifact"
 ```
 
+The relations of the foundation go the same way. A relation of your own can be a more specific one:
+
+```bash
+termloom add-property --module logistics --label loads --kind object --domain Loading --subproperty-of "has participant"
+```
+
 - **Only your most general classes need a place.** When *Pallet* is a Material Artifact, *Euro pallet* is one too.
 - **A class without a place is fine.** termloom doesn't warn about it. No place is better than a wrong one.
 - **`termloom validate` finds contradictions.** The most important distinction in BFO is between what exists as a whole at any moment (a
   *continuant*, such as a pallet, a role or a weight) and what happens (an *occurrent*, such as a transport). Nothing is both. So when
   *Shipment* is a Material Artifact and also a Planned Act, termloom reports that it can never have members. Then the word
   covers two ideas: the goods, and moving them. Make two classes.
+- **It also looks at relations.** *Has participant* is only for what happens. When you put *tells about*, a relation of a report, under it, termloom
+  warns that [nothing can ever have that relation](../../reference/validation-rules.md#broader-property).
+- **[Test cards](test-cards.md) can name the foundation's classes**: *Every Loading is a Planned Act*.
 
 ## What others get
 

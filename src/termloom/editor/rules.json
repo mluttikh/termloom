@@ -335,6 +335,12 @@
     "fix": "Choose one class that covers them, such as their shared broader class. If you do mean both, leave it: it is only a warning.",
     "where": "engine"
   },
+  "broader-property": {
+    "severity": "warning",
+    "what": "A property can never be used, because of a broader property: what it links from (or to) and what the broader one links from (or to) never overlap.",
+    "fix": "Choose another broader property, or none. Or is the domain or range wrong?",
+    "where": "engine"
+  },
   "class-loop": {
     "severity": "error",
     "what": "Subclass links form a loop, so a class is (indirectly) a subclass of itself.",

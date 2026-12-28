@@ -12,8 +12,18 @@ when they do.
     - The first suggestions also look at what the definition begins with. They no longer offer classes with a longer name than yours: a depot is no kind of *Bus Depot*.
     - From the class that you find, you can go down step by step to a more precise one. What your answers exclude isn't offered any more.
     - The start of a definition is in everyday words, and you are asked to try the class on one example from your data.
+    - A class that only shares a word with yours is no longer suggested: a *Rocket stage* is not the *Stage* of a theatre. A *Satellite* now finds *Satellite Artifact*.
+    - The questions tell a building, the space itself and the path of something apart.
+- **The commands know the relations of a foundation**, and of other ontologies that you use read-only: `termloom add-property --subproperty-of "has participant"`, and in rules. The editor
+  did already.
+- **Test cards can name the classes and relations of a foundation**: *Every Loading is a Planned Act*. The subject of a card is still something of your own.
 - **A class that can't have members: the message says why in words that you know.** It names the two broader classes that don't go together first, and only then
   the general classes behind them. When the problem is in a class that this one refers to, the message says which one. [More about it](reference/validation-rules.md#unsatisfiable-class).
+
+### Added
+
+- **A warning for a relation that can never be used**, because the broader relation above it is about other things, such as a report under *has participant*, which only what happens can
+  have. The form says so before you save. [More about it](reference/validation-rules.md#broader-property).
 
 ## 0.23.0 (2026-12-28)
 

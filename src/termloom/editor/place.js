@@ -40,6 +40,28 @@ export function kindWord({ kinds }, name, definition, lang) {
   return (words.length > 1 && last(words)) || last(headPhrase(definition, lang));
 }
 
+// What others add to a name to say which kind of class it is: "Operator Role" is what others call "operator".
+const ADDED = new Set(["role", "artifact", "process"]);
+
+// Words that say nothing about what a definition is about.
+const SMALL = new Set(("a an the and or but nor of in on at to for from by with without as is are was were be been being it its that which who whom whose this these those "
+  + "some any each every all one two more most other another such than then when where while into onto over under between about not no can may must has have had having "
+  + "do does done use used uses using their his her them they there also only same own designed").split(" "));
+const stem = (w) => w.replace(/(ies|ied)$/, "y").replace(/(ing|es|ed|s)$/, "").slice(0, 7);
+const about = (text) => new Set(wordsIn(text).filter((w) => w.length > 2 && !SMALL.has(w)).map(stem));
+
+/** Whether class `k` of others, found by only the last word of the name, may mean something else: a rocket stage isn't the stage of a
+ * theatre. So when its name isn't in what the definition begins with, and the two definitions have no other word in common. Not when
+ * we chose the word ourselves (`everyday`), or when it is a role: a train operator plays the role of an operator. */
+function otherMeaning(O, k, name, definition, lang) {
+  const e = O.external?.get(k), words = wordsIn(name);
+  if (!e?.definition || e.everyday.includes(words[words.length - 1]) || ADDED.has(wordsIn(e.label).pop()) || !definition || (lang || "").split("-")[0] !== "en" || O.starts.some(([, list]) => list.includes(k))) return false;
+  const own = about([e.label, ...e.others].join(" ")), begins = about(headPhrase(definition, lang).join(" "));
+  if ([...own].some((w) => begins.has(w))) return false;
+  const theirs = about([e.definition, e.plain, ...O.wayUp(k).map((v) => O.name(v))].join(" "));
+  return ![...about(`${name} ${definition}`)].some((w) => theirs.has(w) && !own.has(w));
+}
+
 /** Classes that this one may be a kind of, by its name and by what its definition begins with. `not`: the class itself; the classes
  * below it can't be above it either. A name says less the longer it is: a station can't be a kind of fire station, only the other way
  * round. When the foundation has several of those, the class that they are all a kind of is a good guess. */
@@ -51,13 +73,13 @@ export function alike(O, name, not = "", definition = "", lang = "en") {
   /** The classes that `query` leads to, of which the name has no words that `mine` doesn't have. */
   const lead = (query, mine, roles = true) => O.find(query, { kinds: ["class"], limit: 30 }).filter((x) => x.tier <= 4 && fits(x.key)).map((x) => x.key).filter((k) => {
     const e = O.external?.get(k), names = (e ? [e.label, ...e.others] : [O.name(k)]).map(wordsIn);
-    const short = (ws) => (roles && ws.length > 1 && ws[ws.length - 1] === "role" ? ws.slice(0, -1) : ws); // "Operator Role" is what others call "operator"
+    const short = (ws) => (roles && ws.length > 1 && ADDED.has(ws[ws.length - 1]) ? ws.slice(0, -1) : ws);
     if (e?.everyday.includes(query) || names.some((ws) => ws.length && short(ws).every((w) => mine.includes(w)))) return true;
     if (e && names.some((ws) => ws.length > 1 && ws[ws.length - 1] === words[words.length - 1])) longer.push(k);
     return false;
   });
   let found = lead(words.join(" "), words);
-  if (!found.length && words.length > 1) found = lead(words[words.length - 1], words);
+  if (!found.length && words.length > 1) found = lead(words[words.length - 1], words).filter((k) => !otherMeaning(O, k, name, definition, lang));
   const head = headPhrase(definition, lang);
   for (let i = 0, some = false; i < head.length && !some; i++) { // "written instruction", and else "instruction"
     const more = lead(head.slice(i).join(" "), head.slice(i), false); // "a part of ..." is no Part Role

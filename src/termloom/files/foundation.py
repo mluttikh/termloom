@@ -105,7 +105,7 @@ def starting_points(config: Config, parents: dict[str, list[str]], names: set[st
     questions = _questions(config.foundation, lambda c: full(c) if c.split(":")[0] in PARTS and full(c) in parents else "")
     plain, words, begin = ({x: v for c, v in given[key].items() if (x := full(c)) in parents} for key in ("plain", "words", "begin"))
 
-    named = {name.lower().removesuffix(" role") for name in names}
+    named = {name.lower().removesuffix(" role") for name in names} - set(given["also"])
 
     def above(iri: str) -> set[str]:
         found, todo = set(), [iri]

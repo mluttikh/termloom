@@ -67,13 +67,15 @@ questions:
   itself:
     ask: What is it?
     answers:
-      - {say: One thing that people made for a purpose, example: "a pallet, a truck, a warehouse", is: [cco:ont00000995, iof:MaterialArtifact]}
+      - {say: One thing that people made for a purpose, example: "a pallet, a truck, a box", is: [cco:ont00000995, iof:MaterialArtifact]}
+      - {say: "A building, or a place with buildings or equipment", example: "a warehouse, a port, a loading station", is: [cco:ont00000192, iof:MaterialArtifact]}
       - {say: A person, example: "a driver, when you mean the human being", is: [cco:ont00001262, iof:Person]}
       - {say: An organization, example: "a carrier, a customs authority", is: [cco:ont00001180, iof:Organization]}
       - {say: One separate thing or person, example: "a pallet, a truck, a driver", is: [bfo:0000030], for: bfo}
       - {say: An organization or another group of people, example: "a carrier, a crew", is: [bfo:0000027], for: bfo}
       - {say: Several things together, example: "the goods in a shipment, a fleet", is: [bfo:0000027]}
-      - {say: A place or a space, example: "a hold, a delivery area", is: [bfo:0000029]}
+      - {say: "The space itself, or an area", example: "a hold, a delivery area", is: [bfo:0000029]}
+      - {say: "The path or the line that something follows", example: "the way that a truck drove", is: [cco:ont00000068, bfo:0000006]}
       - {say: Something else that is made of matter, example: "grain, the upper half of a pallet", is: [bfo:0000040]}
     unsure: bfo:0000004
 
@@ -81,6 +83,7 @@ questions:
 follows:
   bfo:0000002: Its members are there as a whole at any moment. They don't happen, but they can take part in what happens.
   bfo:0000004: Its members are there by themselves. They can have characteristics and roles.
+  bfo:0000006: "Its members are parts of space, such as the line that a truck followed. What moves there is something else, and so is the movement. A plan or a description of a route is information."
   bfo:0000008: Its members are stretches or moments of time. What happens in that time is something else.
   bfo:0000015: "Its members are single happenings, each with its own beginning and end: the delay of Tuesday. The things and people in it take part in it."
   bfo:0000016: "Its members are the tendencies of single things: the fragility of this vase. It is there also when the vase never breaks."
@@ -93,6 +96,8 @@ follows:
   bfo:0000031: "Its members are what is said, once, however many copies there are. The paper or the file is something else."
   bfo:0000034: "Its members are the functions of single things: what this truck is for. It has that function also when nobody uses it."
   bfo:0000040: Its members are made of matter. You can choose something more precise later.
+  cco:ont00000068: "Its members are parts of space: where something went. What moves there is something else, and so is the movement. A plan or a description of a route is information."
+  cco:ont00000192: "Its members are the buildings or grounds themselves, one by one. The empty space inside one is something else, and so is the organization that works there."
   cco:ont00000228: "Its members are single acts, each done by somebody: the loading of truck 7 on Tuesday. The plan or the order for it is something else, information. An act that was cancelled never took place. Does your data have those too? Then your class is about what was planned."
   cco:ont00000686: It names something or points at it. What it points at is something else, with a class of its own.
   cco:ont00000853: It says how something is, and it can be wrong or out of date. What it is about is something else.

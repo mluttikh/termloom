@@ -285,6 +285,7 @@ class Item:
     apart: list[str] = field(default_factory=list)  # the classes it never overlaps with
     code: str = ""  # its first skos:notation
     others: list[str] = field(default_factory=list)  # its other names
+    inverses: list[str] = field(default_factory=list)  # of a property: the ones the other way round
 
 
 def items(config: Config, g: Graph) -> list[Item]:
@@ -334,7 +335,7 @@ def items(config: Config, g: Graph) -> list[Item]:
             range=iris(RDFS.range, URIRef(SCHEMA + "rangeIncludes")), source=e.prefix,
             apart=sorted({*iris(OWL.disjointWith), *together.get(s, ())}),
             code=min((str(o) for o in g.objects(s, SKOS.notation)), default=""),
-            others=sorted({str(o) for o in g.objects(s, SKOS.altLabel) if isinstance(o, Literal)})))
+            others=sorted({str(o) for o in g.objects(s, SKOS.altLabel) if isinstance(o, Literal)}), inverses=iris(OWL.inverseOf)))
     return out
 
 
@@ -349,6 +350,6 @@ def editor_data(config: Config, g: Graph) -> dict:
     found = items(config, g)
     most = 700 if config.foundation else 240  # the form shows the formal definition of a class of a foundation
     return {"items": [{k: v for k, v in {"i": it.iri, "k": it.kind, "l": it.label, "a": it.others, "c": it.code, "d": short(it.definition),
-                                          "p": it.parents, "dm": it.domain, "r": it.range, "x": it.apart, "s": it.source}.items() if v}
+                                          "p": it.parents, "dm": it.domain, "r": it.range, "x": it.apart, "n": it.inverses, "s": it.source}.items() if v}
                       for it in found],
             **starting_points(config, {it.iri: it.parents for it in found}, {name for it in found for name in (it.label, *it.others)})}

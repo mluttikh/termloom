@@ -306,3 +306,36 @@ def test_a_contradiction_in_words_that_people_know(config):
     found = [i.message for i in validate(load_project(load_config(config.root))) if i.rule == "unsatisfiable-class"]
     assert len(found) == 1 and "(what is said or written)" in found[0] and "(what is there by itself)" in found[0]
     assert "a kind of Designative Name and of Haulier, and nothing can be both" in found[0] or "a kind of Haulier and of Designative Name, and nothing can be both" in found[0]
+
+
+def _property(config, *more):
+    return run(config, "add-property", "--module", "fleet", "--kind", "object", *more)
+
+
+def test_relations_of_the_foundation_by_their_name(config, capsys):
+    run(config, "foundation", "cco")
+    run(config, "add-class", "--module", "fleet", "--label", "Loading", "--subclass-of", "Planned Act")
+    assert _property(config, "--label", "loads", "--domain", "Loading", "--subproperty-of", "has participant") == 0
+    assert "rdfs:subPropertyOf bfo:0000057" in (config.root / "vocab/fleet/_ontology/loads.ttl").read_text()
+    assert run(config, "add-class", "--module", "fleet", "--label", "Loaded thing", "--rule", "'participates in' some Loading") == 0
+    assert "bfo:0000056" in (config.root / "vocab/fleet/_ontology/LoadedThing.ttl").read_text()
+    assert _property(config, "--label", "other", "--subproperty-of", "nothing such") == 2
+    assert "Cannot find a property called 'nothing such'" in capsys.readouterr().err
+
+
+def test_a_relation_that_its_broader_one_makes_impossible(config):
+    """Also when only the inverse of the broader relation says what it links from."""
+    run(config, "foundation", "cco")
+    run(config, "add-class", "--module", "fleet", "--label", "Report", "--subclass-of", "Descriptive Information Content Entity")
+    assert _property(config, "--label", "reports on", "--domain", "Report", "--subproperty-of", "has participant") == 0
+    assert _property(config, "--label", "made in", "--domain", "Report", "--range", "Report", "--subproperty-of", "participates in") == 0
+    assert _property(config, "--label", "tells about", "--domain", "Report", "--subproperty-of", "describes") == 0
+    found = {i.message.split(" (")[0]: i.message for i in validate(load_project(load_config(config.root))) if i.rule == "broader-property"}
+    assert set(found) == {"reports on", "made in"}
+    assert 'a kind of "has participant", which only links from a process' in found["reports on"] and "links to" in found["made in"]
+
+
+def test_a_site_may_be_the_buildings(config):
+    run(config, "foundation", "cco")
+    words = external_data(load_config(config.root))["words"]
+    assert "site" in words[CCO + "ont00000192"] and "facility" not in str(words)

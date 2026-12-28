@@ -108,6 +108,7 @@ def proposal_effects(base: LoadedProject, head: LoadedProject, changes: list[Sub
             "before": {rel(p): t for p, t in base.texts.items()}, "after": {rel(p): t for p, t in head.texts.items()},
             "testsBefore": tests_before, "testsAfter": tests_after, "subjects": sorted({x for c in changes for x in ([str(c.subject)] if c.subject else c.about)}),
             "data": for_editor(head.config), "lang": head.config.default_language,
+            "external": {rel(p): t for p, t in head.external_texts.items()} if tests_before or tests_after else {},
         })
     finally:
         m.release()

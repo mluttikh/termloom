@@ -343,7 +343,7 @@ export async function renderReviewRoom(n) {
     let found;
     try {
       found = proposalEffects({ before: { ...project, ...p.before }, after: { ...project, ...p.after },
-        testsBefore: testCards, testsAfter: testCards, subjects: [...new Set(entities.flatMap((e) => e.about))] });
+        testsBefore: testCards, testsAfter: testCards, subjects: [...new Set(entities.flatMap((e) => e.about))], outside: O.outside });
     } catch { return; }
     const items = [
       ...found.tests.map((t) => ({ sign: t.outcome === "holds" ? "+" : "!", text: `Test: ${t.text} ${t.before ? `(${t.before} → ${t.outcome})` : `(${t.outcome})`}` })),
