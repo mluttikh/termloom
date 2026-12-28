@@ -40,7 +40,8 @@ when they do.
 
 - **[Move an outside ontology to another version](guides/engineers/external.md#another-version)**, a foundation too, and see first what that means for you:
   `termloom external update cco --dry-run` lists what you use of it that is gone, retired, renamed or has another definition, and which of your classes and
-  terms use it. The summary of a pull request has the same list. It used to say that nothing had changed.
+  terms use it. The summary of a pull request has the same list. It used to say that nothing had changed. The Review room shows it as one change to accept or
+  leave out, instead of one for each class of the other ontology.
 - **A warning when you use something that the makers of another ontology have retired** (`retired-external`), with what to use instead.
 - **`termloom add-to-class`** adds rules, a full definition, a key or a superclass to a class that exists, with the options of `add-class`:
   `termloom add-to-class Shipment --rule "'has carrier' exactly 1 Carrier"`. It takes nothing away.

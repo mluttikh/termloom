@@ -485,6 +485,8 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 :is(.ed-change, .ed-review-major) .badge { margin-left: 0; }
 .badge.major { background: var(--attention-soft); color: var(--attention-ink); }
 .ed-change-details { margin: 4px 0 0; padding-left: 18px; }
+.ed-change.whole { align-items: flex-start; }
+.ed-change.whole .ed-change-details li { margin-bottom: 6px; }
 .ed-change.left-out .ed-change-text { text-decoration: line-through; color: var(--muted); }
 .ed-sign { width: 1.2em; font-weight: 700; text-align: center; }
 .ed-change.add .ed-sign { color: var(--good); }

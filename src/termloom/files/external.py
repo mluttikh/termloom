@@ -278,15 +278,6 @@ def same(copy: Copy, path: Path) -> bool:
     return path.read_text(encoding="utf-8").split(GONE)[0] == copy.text
 
 
-def together(texts: list[str]) -> Graph:
-    from .turtle import parse_turtle
-
-    out = Graph()
-    for text in texts:
-        out += parse_turtle(text, "")
-    return out
-
-
 def _names_of_gone(config: Config, copy: Copy) -> str:
     from .project import load_project
     from .turtle import parse_turtle
