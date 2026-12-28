@@ -32,6 +32,7 @@ class Name(NamedTuple):
     words: str
     next: str = ""  # the key of the source that came in its place
     says: tuple = ()  # what a file says of it (editor/sourceout.js)
+    at: tuple = ()  # its addresses, as sources.js addressKey writes them
 
 
 class Outward:
@@ -45,7 +46,20 @@ class Outward:
         sources = [*shown_sources(config.root), *more]
         settings = {"baseIri": config.base_iri, "defaultLanguage": config.default_language, "sourceFiles": sources}
         found = engine.module("sourceout").call("outwardNames", settings) if sources else []
-        self.names = {x["key"]: Name(URIRef(x["iri"]) if x["iri"] else None, x["words"], x["next"], tuple(x["says"])) for x in found}
+        self.names = {x["key"]: Name(URIRef(x["iri"]) if x["iri"] else None, x["words"], x["next"], tuple(x["says"]), tuple(x["at"])) for x in found}
+
+        self._at = {a: key for key, n in self.names.items() for a in n.at}
+        self._seen: dict[str, str] = {}
+
+    def at(self, p: Node, o: Node) -> str:
+        """The key of the source whose web address a term names as its source, instead of the source itself; "" for any other."""
+        from . import engine
+
+        if p not in SOURCE_PROPERTIES or not self._at or not isinstance(o, URIRef) or not str(o).startswith(("http://", "https://")):
+            return ""
+        if str(o) not in self._seen:
+            self._seen[str(o)] = self._at.get(engine.module("sources").call("addressKey", str(o)), "")
+        return self._seen[str(o)]
 
     def key(self, node: Node) -> str:
         """The key of the source that an IRI names, also with a place in it; "" for any other."""
@@ -57,12 +71,13 @@ class Outward:
         quoted = QUOTED if p == CMNS_AV.directSource else ""
         if isinstance(o, Literal):
             return [(DC.source, Literal(f"{o}{quoted}", lang=o.language))] if p in SOURCE_PROPERTIES else None
-        if not (key := self.key(o)):
+        own = self.key(o)
+        if not (key := own or self.at(p, o)):
             return None
         name = self.names[key]
         out: list[tuple[Node, Node]] = [(p, name.iri)] if name.iri else []
         if p in SOURCE_PROPERTIES:
-            place = " ".join(unquote(str(o).partition("#")[2]).split()) if name.iri else ""
+            place = " ".join(unquote(str(o).partition("#")[2]).split()) if own and name.iri else ""
             out.append((DC.source, Literal(name.words + (f", {place}" if place else "") + (quoted if name.iri else ""))))
         return out
 
@@ -88,7 +103,7 @@ class Outward:
 
     def named(self, g: Graph) -> Graph:
         """`about`, but only the sources that `g` (as it is in the project) names, and those that came in their place."""
-        todo, seen = sorted({key for o in g.objects() if (key := self.key(o))}), set()
+        todo, seen = sorted({key for _, p, o in g if (key := self.key(o) or self.at(p, o))}), set()
         while todo:
             key = todo.pop()
             if key not in seen and self.names[key].iri:
