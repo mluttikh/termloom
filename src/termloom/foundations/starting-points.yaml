@@ -1,5 +1,7 @@
 # Where to start in a foundation: what the picker at Subclass of offers before anything is typed (`starts`), a plain
-# explanation beside the formal definition (`plain`), and everyday words that lead to a class (`words`).
+# explanation beside the formal definition (`plain`), everyday words that lead to a class (`words`), what a very general class
+# means in a few words, for messages (`meaning`: "… is a kind of generically dependent continuant (what is said or written)"), and what a
+# definition can begin with when the class's own name is no everyday word (`begin`; "": with nothing, it is too general).
 #
 # Only for classes that a project's copy has; tests/test_foundation.py checks that termloom's own copies have them all.
 # An everyday word leads to the class that such a thing usually is a *kind of*. It doesn't mean the same: a customer
@@ -77,6 +79,48 @@ plain:
   iof:Person: A human being. Driver and customer are roles.
   iof:PlanSpecification: What a plan says that must happen, and why, such as a loading plan.
   iof:PlannedProcess: Something that happens according to a plan, such as loading a truck.
+
+meaning:
+  bfo:0000002: what is there as a whole at any moment
+  bfo:0000003: what happens, or a time
+  bfo:0000004: what is there by itself
+  bfo:0000008: a time
+  bfo:0000015: what happens
+  bfo:0000016: a tendency
+  bfo:0000017: a role or a tendency
+  bfo:0000019: a characteristic
+  bfo:0000020: what is only there because something else has it
+  bfo:0000023: a role
+  bfo:0000029: a place or a space
+  bfo:0000031: what is said or written
+  bfo:0000040: what is made of matter
+  bfo:0000141: a space, a surface or a line
+
+begin:
+  bfo:0000001: ""
+  bfo:0000002: ""
+  bfo:0000004: ""
+  bfo:0000008: period
+  bfo:0000016: tendency
+  bfo:0000019: characteristic
+  bfo:0000020: ""
+  bfo:0000027: group of things
+  bfo:0000029: place
+  bfo:0000030: ""
+  bfo:0000031: ""
+  bfo:0000040: ""
+  cco:ont00000228: act
+  cco:ont00000686: name or code
+  cco:ont00000853: description
+  cco:ont00000958: ""
+  cco:ont00000965: rule or instruction
+  cco:ont00000995: thing made by people
+  iof:DescriptiveInformationContentEntity: description
+  iof:DesignativeInformationContentEntity: name or code
+  iof:DirectiveInformationContentEntity: rule or instruction
+  iof:InformationContentEntity: ""
+  iof:MaterialArtifact: thing made by people
+  iof:PlannedProcess: planned process
 
 words:
   bfo:0000008: [period, time, moment, date, duration, window]

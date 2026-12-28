@@ -103,7 +103,7 @@ def starting_points(config: Config, parents: dict[str, list[str]], names: set[st
 
     starts = [[title, [x for c in points if (x := full(c)) in parents]] for title, points in given["starts"][config.foundation].items()]
     questions = _questions(config.foundation, lambda c: full(c) if c.split(":")[0] in PARTS and full(c) in parents else "")
-    plain, words = ({x: v for c, v in given[key].items() if (x := full(c)) in parents} for key in ("plain", "words"))
+    plain, words, begin = ({x: v for c, v in given[key].items() if (x := full(c)) in parents} for key in ("plain", "words", "begin"))
 
     named = {name.lower().removesuffix(" role") for name in names}
 
@@ -118,13 +118,21 @@ def starting_points(config: Config, parents: dict[str, list[str]], names: set[st
     # A word that leads to a class and to one above it: only to the first, which says more. And no word that is a class's name.
     general = {(up, w) for x, ws in words.items() for up in above(x) - {x} for w in ws}
     return {"foundation": {e.prefix: f"{e.title} {e.version}".strip() for p in CHOICES[config.foundation].parts if (e := entry(config, p))},
-            "start": [s for s in starts if s[1]], "plain": plain, "questions": questions,
+            "start": [s for s in starts if s[1]], "plain": plain, "begin": begin, "questions": questions,
             "words": {x: left for x, ws in words.items() if (left := [w for w in ws if (x, w) not in general and w not in named])}}
+
+
+def meanings(config: Config) -> dict[str, str]:
+    """What the most general classes of the foundation mean in a few words, for messages: {IRI: "what is said or written"}."""
+    if not config.foundation:
+        return {}
+    given = yaml.safe_load((FOLDER / "starting-points.yaml").read_text(encoding="utf-8"))["meaning"]
+    return {PARTS[c.split(":")[0]].namespace + c.split(":")[1]: text for c, text in given.items()}
 
 
 def _questions(name: str, known: Callable[[str], str]) -> dict:
     """The questions of "Where does it belong?" (foundations/questions.yaml) for this foundation: {"first": id, "questions": {id: {"ask",
-    "help", "answers": [{"say", "example", "then": id or "is": IRI}], "unsure": IRI or ""}}, "follows": {IRI: what follows}}.
+    "help", "answers": [{"say", "example", "then": id or "is": IRI or "leave": why without a class}], "unsure": IRI or ""}}, "follows": {IRI: what follows}}.
     `known`: the IRI of a class, or "" when the project doesn't have it."""
     given = yaml.safe_load((FOLDER / "questions.yaml").read_text(encoding="utf-8"))
 
@@ -139,8 +147,8 @@ def _questions(name: str, known: Callable[[str], str]) -> dict:
         for a in q["answers"]:
             if a.get("for", name) != name:
                 continue
-            to = add(a["then"]) if "then" in a else {"is": leads(a["is"])}
-            if to.get("then") or to.get("is"):
+            to = {"leave": a["leave"]} if "leave" in a else add(a["then"]) if "then" in a else {"is": leads(a["is"])}
+            if to.get("then") or to.get("is") or to.get("leave"):
                 answers.append({"say": a["say"], "example": a["example"], **to})
         unsure = leads(q.get("unsure"))
         if len(answers) < 2:
@@ -149,7 +157,7 @@ def _questions(name: str, known: Callable[[str], str]) -> dict:
         return {"then": key}
 
     add(given["first"])
-    return {"first": given["first"], "questions": out, "follows": {x: text for c, text in given["follows"].items() if (x := known(c))}}
+    return {"first": given["first"], "kinds": given["kinds"], "questions": out, "follows": {x: text for c, text in given["follows"].items() if (x := known(c))}}
 
 
 def describe(config: Config) -> str:

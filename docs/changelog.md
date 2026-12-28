@@ -5,6 +5,16 @@ when they do.
 
 ## Unreleased
 
+### Changed
+
+- **Where does it belong? helps better**, after a trial with a vocabulary from practice:
+    - A list of kinds, such as *Transport mode*, has an answer of its own: leave the class without a place. You get a hint when the name or the definition says that it is one.
+    - The first suggestions also look at what the definition begins with. They no longer offer classes with a longer name than yours: a depot is no kind of *Bus Depot*.
+    - From the class that you find, you can go down step by step to a more precise one. What your answers exclude isn't offered any more.
+    - The start of a definition is in everyday words, and you are asked to try the class on one example from your data.
+- **A class that can't have members: the message says why in words that you know.** It names the two broader classes that don't go together first, and only then
+  the general classes behind them. [More about it](reference/validation-rules.md#unsatisfiable-class).
+
 ## 0.23.0 (2026-12-28)
 
 Does your ontology have to fit together with that of others? Then you can now build it on a foundation: a general ontology that says which basic kinds of things

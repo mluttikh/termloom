@@ -711,7 +711,7 @@ function owlChecks(P, add) {
       add(WARNING, "class-namespace", s, `is a class or property outside the ontology's namespace (${P.s.ontologyNs}), where termloom keeps them apart from the terms.`);
     }
   }
-  for (const p of unsatisfiable(g, sortedStrings(ownClasses), (v) => P.label(iri(v)))) add(ERROR, "unsatisfiable-class", iri(p.cls), p.text);
+  for (const p of unsatisfiable(g, sortedStrings(ownClasses), (v) => P.label(iri(v)), P.s.meanings)) add(ERROR, "unsatisfiable-class", iri(p.cls), p.text);
   for (const s of P.typed(OWL("Ontology")).sort((a, b) => byString(a.v, b.v))) {
     add(WARNING, "ontology-header", s, "is an ontology header (owl:Ontology) in the files. termloom makes the header from 'ontology' in ontology.yaml when publishing; set the title and imports there and remove it.");
   }
