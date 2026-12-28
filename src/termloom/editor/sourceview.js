@@ -44,7 +44,7 @@ const FIELDS = {
 const LABELS = { type: "Kind", title: "Title" };
 const ACCESS = [
   ["public", "Everybody", "Readers of the website see everything you fill in here."],
-  ["internal", "Only people in our organisation", "Others see its kind, its title and whom to ask. They don't see the address or the rest."],
+  ["internal", "Only people in our organisation", "Others see its kind, its title, its number and whom to ask. They don't see the address or the rest."],
   ["restricted", "Only a few people", "Others see only “A restricted source”."],
 ];
 

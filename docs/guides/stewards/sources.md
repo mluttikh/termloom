@@ -286,7 +286,7 @@ Many good sources are inside your organisation. Say so with `access`, and termlo
 | `access` | The website, the downloads and AI assistants get |
 |---|---|
 | `public`, or nothing | Everything |
-| `internal` | The kind, the title and the `owner`. Not the address, the text or the other fields |
+| `internal` | The kind, the title, the `number` and the `owner`. Not the address, the text or the other fields. If others may not know the number either, choose `restricted` |
 | `restricted` | Only the words *A restricted source*. It has no page of its own |
 
 In `owner`, write a role or a team rather than a person: *the warehouse team* still answers when somebody leaves.
@@ -327,17 +327,47 @@ a source here, and not in the file, as the next build of the website makes the f
 ## For AI assistants
 
 Assistants that use [`termloom mcp`](../engineers/agents.md) can search the sources and see what rests on each. So you can ask: *what do we base the definition of Euro pallet
-on?* or *what must we read again when EN 13698-1 changes?* They see what the website shows, so of an internal source only the title and whom to ask.
+on?* or *what must we read again when EN 13698-1 changes?* They see what the website shows, so of an internal source only the title, the number and whom to ask.
 
 An assistant that proposes a change can [name its source](../engineers/agents.md#what-the-change-rests-on). It can only name one that is there, and it can't make a new one.
 
 ## For other tools
 
-Every file that leaves the project says what its sources are, so it can also be read without your website. The downloads have every source as
+Every file that leaves the project says what its sources are, so it can also be read without your website. It names a source by its own address, and
+also in words, with the place in it:
+
+```turtle
+acme:euro-pallet
+    cmns-av:directSource <https://example.org/acme/def/sources/en-13698-1> ;
+    dcterms:source <urn:isbn:9780691170817> ;
+    dc:source
+        "EN 13698-1:2003: Pallet production specification, CEN, 2003, clause 3.1 (quoted)",
+        "Marc Levinson, The Box, Princeton University Press, 2016, page 7" .
+```
+
+| The source has | Its name in these files |
+|---|---|
+| a DOI | `https://doi.org/…` |
+| a web address | that address |
+| only an ISBN, and it is a whole book | `urn:isbn:…` |
+| none of these, such as a standard on paper, *DOC12345* or a meeting | a name in your vocabulary: `…/sources/<key>` |
+| the same address as another source, such as two versions of one page | a name in your vocabulary, for both |
+| `access: restricted` | none, only the words *A restricted source* |
+
+**Several sources** on one term each have a link and a line in words. A line begins with exactly the words that the source has as its
+`dcterms:bibliographicCitation`, so a program can put the two together; it takes the longest one that fits. *(quoted)* at the end means that the
+definition has the words of that source. A source that you typed as plain words has only the line, and a web address without a file only the link.
+
+Do two sources have exactly the same words? Then nobody can tell them apart, and `termloom validate` warns you
+([`source-file`](../../reference/validation-rules.md#source-file)). Fill in the date, the version or the number.
+
+The downloads have every source as
 a `dcterms:BibliographicResource` with its title, publisher, number and date. The file of one term, beside its page, has the sources that it
 names, and so has the file for [Protégé and other ontology tools](../engineers/protege.md). The [digest](../../reference/ontology-digest.md) for
-data teams has them in words, in `citations`. A term's
-`dcterms:source` is the web address of the source, with the place after the `#`:
+data teams has them in words, in `citations`.
+
+Your own files, in `vocab/`, keep the name of the source here, with the place after the `#`. So when you correct a title or an address, you do it
+in one file. Give others a download or a merged file, not a file from `vocab/`:
 
 ```turtle
 acme:euro-pallet dcterms:source <https://example.org/acme/def/sources/en-13698-1#clause%203.1> .

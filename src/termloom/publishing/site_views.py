@@ -546,14 +546,15 @@ class SiteViews:
 
         return [r.to_dict() for r in load(self.cfg) if not r.edited]
 
-    def _described_sources(self) -> dict[str, list]:
-        """What the downloads say about each source, for the data of a page that names it: {IRI: [[predicate, value, is it an IRI]]}."""
-        from ..model.source_graph import source_graph
+    def _described_sources(self) -> dict[str, dict]:
+        """The sources as files that leave name them (source_graph.py), for the data of a page that names one: {names: {the
+        project's IRI: [IRI or "", in words]}, about: {IRI: [[predicate, value, is it an IRI]]}}."""
+        from ..model.source_graph import Outward
 
-        out: dict[str, list] = {}
-        for s, p, o in sorted(source_graph(self.cfg)):
-            out.setdefault(str(s), []).append([str(p), str(o), isinstance(o, URIRef)])
-        return out
+        sources, about = Outward(self.cfg), {}
+        for s, p, o in sorted(sources.about()):
+            about.setdefault(str(s), []).append([str(p), str(o), isinstance(o, URIRef)])
+        return {"names": {sources.base + k: [str(n.iri or ""), n.words] for k, n in sources.names.items()}, "about": about}
 
     @contextmanager
     def pages_engine(self, every: dict, needed: bool = True, module=None):

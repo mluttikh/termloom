@@ -41,6 +41,9 @@ export const KINDS = {
 export const SOURCE_FIELDS = ["type", "genre", "title", "number", "version", "language", "authors", "editors", "publisher", "date", "url", "doi", "isbn", "issn",
   "in", "volume", "issue", "pages", "place", "archived", "accessed", "access", "owner", "replaced_by", "kept_for", "quote"];
 
+/** What others see of an internal source, as INTERNAL in source_files.py. */
+export const INTERNAL = ["type", "genre", "title", "number", "language", "access", "owner", "replaced_by", "kept_for"];
+
 const list = (v) => [].concat(v ?? []).map((x) => String(x).trim()).filter(Boolean);
 export const one = (v) => list(v).join(", ");
 /** "Family, Given" as people say it; a name in braces, {Example Trucks, Inc.}, is an organisation's and stays as it is. */
@@ -108,7 +111,8 @@ export function citation(record, lang = "") {
     date ? (date.endsWith("/") ? `${dateWords(date.slice(0, -1), lang)} and later` : date.split("/").map((x) => dateWords(x, lang)).join(" to ")) : one(d.accessed) && `read ${dateWords(one(d.accessed), lang)}`,
     ["other", "meeting", "talk"].includes(type) && one(d.place),
     foreign && `in ${foreign}`,
-    access === "internal" && `internal${one(d.owner) ? `, ask ${one(d.owner)}` : ""}`,
+    access === "internal" && "internal",
+    one(d.owner) && (access === "internal" || !sourceUrl(record)) && `ask ${one(d.owner)}`, // nobody can look it up
   ].filter(Boolean).join(", ");
   return injection(`${who}\n${after}`) ? { before: "", title: name, after: "" } : { before: who, title: name, after };
 }

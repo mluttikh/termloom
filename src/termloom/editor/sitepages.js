@@ -18,19 +18,20 @@ import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
 import { KINDS, sourceByKey, sourceGenre, sourceName } from "./sourcefiles.js";
 import { searchSources, shareSources, sourceForAgent as agentSource } from "./sourceagent.js";
 import { sourcesOf } from "./sources.js";
-import { toJsonLd } from "./turtle.js";
+import { iri, lit, NS, prefixesFor, serialize, toJsonLd } from "./turtle.js";
 import { injection, withhold } from "./usage.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null, provenance = [], chats = [];
 // The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},
 // info: {id: {updated, stale}}}, or null when the project has none.
 let A = null;
-// What the downloads say about each of the project's sources (source_graph.py): {IRI: [[predicate, value, is it an IRI]]}.
-let described = {};
+// The project's sources as files that leave name them (site_views.py _described_sources).
+const NONE = { names: {}, about: {} };
+let described = NONE;
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [], described: sources = {} }) {
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [], described: sources = NONE }) {
   V = new Vocabulary(settings, files);
   provenance = records; // what AI drafted (provenance.py): marked on the pages while it holds
   O = new Ontology(V);
@@ -162,7 +163,7 @@ export function unload() {
   V = O = diff = A = null;
   provenance = [];
   urls = {};
-  described = {};
+  described = NONE;
 }
 
 /**
@@ -207,6 +208,9 @@ export function render({ pages }) {
     const d = entity(V, O, p.key, { provenance });
     if (!d) return null;
     const file = V.files.get(d.path);
+    const left = file ? leaving(file.triples) : null, prefixes = { ...V.s.prefixes, ...(file?.prefixes || {}) };
+    if (left && !Object.values(prefixes).includes(DC)) prefixes.dc ||= DC;
+    const data = left ? serialize(left, prefixesFor(prefixes), V.s.languages || []) : file?.text || "";
     const seen = new Set(); // what its picture shows: its siblings too; and its article's live parts (deps)
     const section = articleSection(p.key, seen);
     const html = pageHtml(d, {
@@ -214,22 +218,20 @@ export function render({ pages }) {
       home: { href: "../index.html", label: "Home" },
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" || d.kind === "group" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
-      repo: p.repo || null, file: p.file || "", source: file?.text || "",
+      repo: p.repo || null, file: p.file || "", source: data,
       formats: urls[p.key] ? formatsOf(d, urls[p.key]) : null,
       slots: { connections: lensFigure(V, O, p.key, { href, context: true, band: BAND, seen, ...(diff || {}) }), ...(p.slots || {}) },
       articles: section,
     });
     const page = urls[p.key] || "";
     const about = subjectOf(p.key); // the articles about it, as schema:subjectOf (only with the site's address)
-    const sources = sourcesNamed(file ? file.triples : []);
     return {
       html,
       math: section ? section.math : 0,
       mermaid: section ? section.mermaid : 0,
-      ttl: (file?.text || "") + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(statement).join("\n")}\n` : "")
-        + (sources.length ? `\n# Built: the sources it names (from their own files in sources/)\n${sources.map(statement).join("\n")}\n` : ""),
+      ttl: data + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(statement).join("\n")}\n` : ""),
       json: JSON.stringify(entityJson(d, { V, O, page }), null, 1) + "\n",
-      jsonld: JSON.stringify(toJsonLd([...(file ? file.triples : []), ...about, ...sources], { ...V.s.prefixes, ...(file?.prefixes || {}), schema: SCHEMA() }), null, 1) + "\n",
+      jsonld: JSON.stringify(toJsonLd([...(left || file?.triples || []), ...about], { ...prefixes, schema: SCHEMA() }), null, 1) + "\n",
       text: entityText(d, { V, O, page: page && site + page }),
       deps: dependencies(d, seen),
     };
@@ -237,19 +239,38 @@ export function render({ pages }) {
 }
 
 const statement = ([s, p, o]) => `<${s.v}> <${p.v}> ${o.t === "iri" ? `<${o.v}>` : JSON.stringify(o.v)} .`;
-/** What the project's sources are that these triples name, also with a place in them, and those that came in their place: so a page's
- * data says what a definition rests on without the source's own page. As named_sources in source_graph.py. */
-function sourcesNamed(triples) {
-  const out = [], seen = new Set(), todo = triples.filter(([, , o]) => o.t === "iri").map(([, , o]) => o.v.split("#")[0]);
-  for (const iri of todo) { // it grows while we read it
-    if (seen.has(iri) || !Object.hasOwn(described, iri)) continue;
-    seen.add(iri);
-    for (const [p, v, link] of described[iri]) {
-      out.push([{ t: "iri", v: iri }, { t: "iri", v: p }, { t: link ? "iri" : "lit", v }]);
-      if (link) todo.push(v);
+const DC = "http://purl.org/dc/elements/1.1/";
+const QUOTED = NS.cmnsav + "directSource";
+/** A file's triples as they leave the project: its sources by their own address and in words, and what they are. The same as Outward in
+ * source_graph.py; null when it names none. */
+function leaving(triples) {
+  const out = [], todo = [];
+  let changed = false;
+  for (const t of triples) {
+    const [s, p, o] = t, source = p.v === NS.dcterms + "source" || p.v === QUOTED, end = p.v === QUOTED ? " (quoted)" : "";
+    const [own, place = ""] = o.t === "iri" ? o.v.split(/#(.*)/s) : [""];
+    if (!(source && o.t === "lit") && !Object.hasOwn(described.names, own)) { out.push(t); continue; }
+    changed = true;
+    const inWords = (v, lang = "") => out.push([s, iri(DC + "source"), lit(v, lang)]);
+    if (o.t === "lit") { inWords(o.v + end, o.lang); continue; }
+    const [name, words] = described.names[own];
+    if (name) { out.push([s, p, iri(name)]); todo.push(name); }
+    if (source) inWords(name ? [words, spaced(place)].filter(Boolean).join(", ") + end : words);
+  }
+  const seen = new Set();
+  for (const name of todo) { // it grows while we read it: those that came in the place of one
+    if (seen.has(name) || !Object.hasOwn(described.about, name)) continue;
+    seen.add(name);
+    for (const [p, v, link] of described.about[name]) {
+      out.push([iri(name), iri(p), link ? iri(v) : lit(v)]);
+      if (link && p === NS.dcterms + "isReplacedBy") todo.push(v);
     }
   }
-  return out;
+  return changed ? out : null;
+}
+function spaced(place) {
+  try { place = decodeURIComponent(place); } catch { /* a % that is only a % */ }
+  return place.replace(/\s+/g, " ").trim();
 }
 
 // -- articles (articles.js) ----------------------------------------------------------------------------------------

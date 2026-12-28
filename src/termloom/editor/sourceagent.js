@@ -1,5 +1,5 @@
 // The project's sources for AI assistants (termloom mcp) and for other tools (api.py Project.sources), from the list with what
-// rests on each (sources.js). Of an internal source only its title and whom to ask, and nothing of a restricted one. What a source
+// rests on each (sources.js). Of an internal source only its title, number and whom to ask, and nothing of a restricted one. What a source
 // says is text of others: what reads like an instruction to an assistant is left out. Pure.
 import { citationText, KINDS, one, replacementFor, shortName, sourceBase, sourceByKey, sourceGenre, sourceName, sourceUrl } from "./sourcefiles.js";
 import { injection } from "./usage.js";
@@ -12,7 +12,7 @@ const served = (xs, status, statuses) => xs.filter((x) => { const s = status(x.k
 function brief(V, x) {
   const r = sourceByKey(V.s, x.key), next = replacementFor(V.s, r), internal = one(r.data.access) === "internal";
   return { source: `@${x.key}`, iri: sourceBase(V.s) + x.key, title: sourceName(r), kind: sourceGenre(r), line: citationText(r),
-    ...(internal ? { access: `internal: only its title is shown${one(r.data.owner) ? `. Ask ${one(r.data.owner)}` : ""}` } : {}),
+    ...(internal ? { access: `internal: only its title and number are shown${one(r.data.owner) ? `. Ask ${one(r.data.owner)}` : ""}` } : {}),
     ...(next ? { replaced_by: one(next.data.access) === "restricted" ? "another source" : `@${next.key}, ${shortName(next)}` } : {}) };
 }
 

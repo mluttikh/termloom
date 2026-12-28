@@ -87,7 +87,7 @@ class Project:
 
     def sources(self) -> list[dict]:
         """What the vocabulary rests on, each source once, with the terms and articles that name it: as the website shows it, so of
-        an internal source only its title and whom to ask, and no restricted ones."""
+        an internal source only its title, its number and whom to ask, and no restricted ones."""
         from ..publishing.site_views import SiteViews
 
         self._readable()
