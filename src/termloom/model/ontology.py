@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from pathlib import Path
 
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
@@ -264,6 +265,8 @@ class _Refs:
     def __init__(self, config: Config, data: Graph):
         self.config, self.data = config, data
         self.prefixes = config.all_prefixes()
+        self._others: dict[str, dict[URIRef, set[str]]] = {}
+        self._parsed: dict[Path, Graph] = {}
 
     def _iri(self, ref: str) -> URIRef | None:
         ref = ref.strip()
@@ -278,7 +281,7 @@ class _Refs:
     def _named(self, candidates: list[URIRef], ref: str, what: str) -> URIRef:
         iri = self._iri(ref)
         if iri is not None:
-            return iri
+            return self._prefixed(ref, iri, what)
         lang = self.config.default_language
         for c in candidates:
             if individual_id(self.config, c) == ref.strip():
@@ -289,6 +292,16 @@ class _Refs:
         raise OntologyError(f"Cannot find a {what} called '{ref}'." if not matches else
                             f"More than one {what} is called '{ref}'; use its id.")
 
+    def _prefixed(self, ref: str, iri: URIRef, what: str) -> URIRef:
+        """`iri`, as prefix:name says it; or what has that name in the ontology with that prefix that is used read-only: cco:Spacecraft,
+        where the identifier is a number. It tells their Spacecraft from the project's own."""
+        prefix, _, name = ref.strip().partition(":")
+        space = next((e.namespace for e in self.config.external if e.prefix == prefix), "")
+        if not space or what not in ("class", "property"):
+            return iri
+        named = [x for x in self._outside_named(name, what) if x.startswith(space)]
+        return iri if iri in self._outside_all(what) or len(named) != 1 else named[0]
+
     def cls(self, ref: str) -> URIRef:
         try:
             return self._named(classes(self.config, self.data), ref, "class")
@@ -297,23 +310,34 @@ class _Refs:
                 raise
             return self._outside(ref, "class", e)
 
-    def _outside(self, ref: str, what: str, problem: OntologyError) -> URIRef:
-        """The class or property with this name in the ontologies used read-only (external/), such as Material Artifact, or `problem`."""
-        from ..files.external import files
-        from ..files.turtle import parse_turtle
+    def _outside_all(self, what: str) -> dict[URIRef, set[str]]:
+        """The classes or properties of the ontologies used read-only (external/), with their names in lower case."""
+        if what not in self._others:
+            from ..files.external import files
+            from ..files.turtle import parse_turtle
 
-        name = ref.strip().casefold()
-        types = (OWL.Class, RDFS.Class) if what == "class" else (OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty, RDF.Property)
-        found = {c for path in files(self.config) if path.is_file()
-                 for g in [parse_turtle(path.read_text(encoding="utf-8"), str(path))]
-                 for t in types for c in g.subjects(RDF.type, t)
-                 if isinstance(c, URIRef) and any(str(x).casefold() == name for x in g.objects(c, RDFS.label))}
+            types = (OWL.Class, RDFS.Class) if what == "class" else (OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty, RDF.Property)
+            found: dict[URIRef, set[str]] = {}
+            for path in files(self.config):
+                if path.is_file():
+                    g = self._parsed.get(path) or self._parsed.setdefault(path, parse_turtle(path.read_text(encoding="utf-8"), str(path)))
+                    for c in {c for t in types for c in g.subjects(RDF.type, t) if isinstance(c, URIRef)}:
+                        found.setdefault(c, set()).update(str(x).casefold() for x in g.objects(c, RDFS.label))
+            self._others[what] = found
+        return self._others[what]
+
+    def _outside_named(self, name: str, what: str) -> list[URIRef]:
+        return sorted(c for c, names in self._outside_all(what).items() if name.strip().casefold() in names)
+
+    def _outside(self, ref: str, what: str, problem: OntologyError) -> URIRef:
+        """The class or property with this name in the ontologies used read-only, such as Material Artifact, or `problem`."""
+        found = self._outside_named(ref, what)
         if not found:
             raise problem
         if len(found) > 1:
             raise OntologyError(f"More than one {what} that the project uses of others is called '{ref}': "
-                                f"{', '.join(sorted(found))}. Give the identifier.") from problem
-        return found.pop()
+                                f"{', '.join(found)}. Give the identifier.") from problem
+        return found[0]
 
     def prop(self, ref: str) -> URIRef:
         try:
@@ -434,6 +458,7 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
               subclass_of: list[str] | None = None, term: str = "", status: str = "draft",
               rules: list[str] | None = None, defined_as: list[str] | None = None,
               keys: list[str] | None = None, divided_into: list[str] | None = None,
+              disjoint_with: list[str] | None = None,
               translations: dict[str, dict[str, str]] | None = None):
     """Add a class in its own file. With `term`, the class models that term: it gets the term's names
     and definitions (in every language) unless given, and links to it with dcterms:subject. `rules` (what
@@ -481,6 +506,11 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
         head = BNode()
         Collection(g, head, parts)
         g.add((s, OWL.disjointUnionOf, head))
+    for ref in disjoint_with or []:
+        other = refs.cls(ref)
+        if other == s:
+            raise OntologyError("A class can't never overlap with itself.")
+        g.add((s, OWL.disjointWith, other))
     return _write(config, g, path)
 
 

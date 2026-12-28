@@ -106,6 +106,14 @@ test("a class found by the last word of the name is left out when it means somet
   assert.deepEqual(alike(O, "Stage", "", "A part of a rocket."), [X + "s"]); // the same name: worth a look
 });
 
+test("a thing that the definition calls a part isn't the role of a part", () => {
+  const { O } = setup();
+  O.setExternal({ foundation: { up: "Up 1" }, start: [], items: [c("e", "entity"), c("r", "Component Role", "e")] });
+  assert.deepEqual(alike(O, "Component", "", "A part of a machine that came loose."), []);
+  assert.deepEqual(alike(O, "Component", "", "The role of a part in a machine."), [X + "r"]);
+  assert.deepEqual(alike(O, "Component"), [X + "r"]);
+});
+
 test("a word that only says which kind of class it is, is no longer name", () => {
   const { O } = setup();
   O.setExternal({ foundation: { up: "Up 1" }, start: [], items: [c("e", "entity"), c("s", "Satellite Artifact", "e"), c("t", "Satellite Dish", "e")] });
