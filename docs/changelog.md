@@ -7,6 +7,8 @@ when they do.
 
 ### Changed
 
+- **The page of a source in the editor explains how to use it**, with an example: what you write, and what a reader then sees. Before, it only had a line with *page 2* in it,
+  which looked like a part of the source. The guide has a new part about [where in the source](guides/stewards/sources.md#where-in-the-source).
 - **Sources are easier to add.** A term's form always asks where the definition comes from, also when there is no source yet, and so does the panel
   *Add a term*. The page of a term in the editor says *Source: none yet*, with *Add a source* beside it. Click the empty box to choose from the
   sources you already have.

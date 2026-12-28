@@ -10,7 +10,7 @@ import { closeButton, dialog, helpLink, plural, renderMessage } from "./parts.js
 import { nothingToSave, refreshChanges, saveButtons, saveThen } from "./saving.js";
 import { sourceProblems } from "./sourcechecks.js";
 import { findSources, FITS, GUESSED, KEY, newKey, PEOPLE, readSource, shownSource, UNNAMED, writeSource } from "./sourceedit.js";
-import { citation, KINDS, one, replacementFor, shortName, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceName, sourceRead } from "./sourcefiles.js";
+import { citation, citationText, KINDS, one, replacementFor, shortName, SOURCE_FIELDS, sourceByKey, sourceGenre, sourceName, sourceRead } from "./sourcefiles.js";
 import { fill, lookUp, recognise } from "./sourcelookup.js";
 import { sourcesFor, sourcesOf } from "./sources.js";
 import { B, canWrite, changed, lastHash, moduleTitle, O, S, setState, V } from "./state.js";
@@ -313,7 +313,6 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
   $("#ed-content").replaceChildren(h("form", { class: "ed-form ed-source-form", onsubmit: (e) => { e.preventDefault(); saveThen(save); } },
     h("p", { class: "kind" }, h("a", { href: "#sources" }, "Sources")),
     heading,
-    isNew ? null : h("p", { class: "ed-sub" }, "Name it in an article as ", h("code", {}, `[@${source.key}, page 2]`), ", and on a term as ", h("code", {}, `@${source.key}, page 2`), ", with the place that you mean."),
     hidden ? h("p", { class: "muted" }, "This is what everybody may see of it. Sign in to see the rest.") : null,
     h("section", { class: "ed-section" }, h("h2", {}, "What it is"), lookup,
       field("Kind", guess.type ? "termloom guessed this from the address. Is it right? Then save." : "The one that fits best.", kind, "type"),
@@ -325,6 +324,7 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
       h("h3", {}, "What others see"), preview),
     h("section", { class: "ed-section" }, h("h2", {}, "About it"),
       field("What it is, or why it matters", "Only when the title doesn't say enough. Not required.", h("textarea", { class: "ed-input", rows: 3, name: "body", disabled: readOnly, oninput: (e) => { form.body = e.target.value.trim(); changed(); } }, form.body))),
+    isNew ? null : howToUse(shownSource(source)),
     isNew ? null : h("section", { class: "ed-section" }, h("h2", {}, "What rests on it"), list && replacementFor(S, sourceByKey(S, source.key)) ? h("p", {}, h("a", { href: `#replaced=${encodeURIComponent(source.key)}` }, "Look whether it still holds"), " now that there is a newer source.") : null, list || h("p", { class: "muted" }, "No term or article names it yet.")),
     problems,
     readOnly ? h("p", { class: "muted" }, B ? "You can't change this source here." : "Sign in to change it.")
@@ -333,6 +333,26 @@ function drawForm({ source, text, sha, isNew, readOnly }) {
         isNew ? null : h("button", { class: "ed-btn link danger", type: "button", onclick: () => askDelete(source, sha, uses) }, "Delete source…"))));
   showState();
   if (isNew) (one(data.title) ? kind : lookup?.querySelector("input") || titleBox).focus();
+}
+
+/** A place in a source of this kind, for an example. */
+const PLACES = { law: "article 5", standard: "clause 3.1", document: "section 2", webpage: "section Introduction", dataset: "column weight", software: "file README", system: "screen Orders", ticket: "comment 3", message: "second paragraph",
+  meeting: "point 4", media: "minute 4:30", talk: "slide 12", person: "question 2", other: "" };
+
+/** Where to click to name it, and one example: what you write and what a reader then sees. `record`: as others see it. */
+function howToUse(record) {
+  const type = one(record.data.type), place = PLACES[type] ?? "page 12", closed = one(record.data.access) === "restricted"; // of a restricted one nobody sees the place
+  const row = (name, ...what) => [h("dt", {}, name), h("dd", {}, ...what)];
+  return h("section", { class: "ed-section ed-source-use" }, h("h2", {}, "How to use it", helpLink("Using a source")),
+    h("p", {}, "Let a definition or an article say that it rests on this source:"),
+    h("ul", {},
+      h("li", {}, h("strong", {}, "On a term: "), "edit the term, and choose this source below the definition, at ", h("em", {}, "Source"), " or ", h("em", {}, "Quoted from"), "."),
+      h("li", {}, h("strong", {}, "In an article: "), "click ", h("em", {}, "Source"), " in the toolbar, and choose it there.")),
+    h("p", {}, "Both also ask where in the source a reader has to look. You may leave that empty."),
+    h("div", { class: "ed-source-example" },
+      h("p", {}, h("strong", {}, "Example. "), place ? ["Suppose you fill in ", h("em", {}, place), " as the place:"] : "In an article:"),
+      h("dl", {}, row("The text of the article gets", h("code", {}, `[@${record.key}${place && `, ${place}`}]`)),
+        row("A reader sees in the footnote", citationText(record) + (place && !closed ? `, ${place}` : "")))));
 }
 
 /** Delete a source, after asking. One that is named stays: the names would lead nowhere. */
