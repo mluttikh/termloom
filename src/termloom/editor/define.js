@@ -49,6 +49,7 @@ export function startFor(V, O, parent, lang) {
   let name = nameOf(V, O, parent, lang);
   if (!name) return "";
   if (/^\p{Lu}\p{Ll}/u.test(name)) name = name[0].toLowerCase() + name.slice(1); // "Shipping unit", not "GPS unit"
+  if (O.external?.has(parent)) name = name.replace(/\b\p{Lu}(?=\p{Ll})/gu, (c) => c.toLowerCase()); // "Material Artifact": others write every word so
   const l = (lang || "").split("-")[0];
   if (l === "en") return `${an(name) ? "An" : "A"} ${name} that `;
   if (l === "nl") return `Een ${name} die `;

@@ -1,0 +1,98 @@
+# "Where does it belong?" beside Subclass of (editor/place.js): a few questions that lead to a class of the foundation, and
+# what follows from that class.
+#
+# An answer has the question that comes next (`then`), or the classes that it leads to (`is`): the first one that the project's
+# foundation has. An answer whose classes it doesn't have isn't shown, and a question with one answer left isn't asked: then
+# its `unsure` holds. `unsure` is what is certain when somebody answers "Not sure". `for`: only with that foundation.
+# At most four questions in a row; tests/test_foundation.py checks that, and that every way ends at a class.
+
+first: happens
+
+questions:
+  happens:
+    ask: Does it happen, or is it there?
+    help: What happens takes time and has a beginning and an end. What is there, is there as a whole at any moment.
+    answers:
+      - {say: It happens, example: "a delivery, loading a truck, a delay", then: purpose}
+      - {say: It is there, example: "a pallet, a carrier, a weight, an order", then: copy}
+      - {say: It is a time itself, example: "a delivery window, a month", is: [bfo:0000008]}
+  purpose:
+    ask: Does somebody do it on purpose?
+    answers:
+      - {say: "Yes", example: "loading a truck, checking a customs form", is: [cco:ont00000228, iof:PlannedProcess]}
+      - {say: "No, it just happens", example: "fruit that spoils, a delay", is: [bfo:0000015]}
+    unsure: bfo:0000015
+  copy:
+    ask: Can you copy it, and still have the same one?
+    help: An order that you print and also send by e-mail is one order. A pallet that you build after the example of another is a second pallet.
+    answers:
+      - {say: "Yes, it is something that is said or written", example: "an order, a tracking number, a report", then: information}
+      - {say: "No, a copy is another one", example: "a pallet, a carrier, a weight", then: depends}
+    unsure: bfo:0000002
+  information:
+    ask: What does it do?
+    answers:
+      - {say: It says what must or may happen, example: "an order, a contract, a rule", is: [cco:ont00000965, iof:DirectiveInformationContentEntity]}
+      - {say: It says how something is or was, example: "a report, a measured value", is: [cco:ont00000853, iof:DescriptiveInformationContentEntity]}
+      - {say: It names one thing or points at it, example: "a tracking number, an address", is: [cco:ont00000686, iof:DesignativeInformationContentEntity]}
+    unsure: [cco:ont00000958, iof:InformationContentEntity, bfo:0000031]
+  depends:
+    ask: Is it only there because something or somebody else has it?
+    help: A weight is always the weight of something, and there is no shipper without a company or a person that ships. A pallet needs nothing else.
+    answers:
+      - {say: "Yes, something else has it", example: "a weight, the role of shipper, fragility", then: had}
+      - {say: "No, it is there by itself", example: "a pallet, a company, a warehouse, a hold", then: itself}
+    unsure: bfo:0000002
+  had:
+    ask: What is it to the one that has it?
+    answers:
+      - {say: "A characteristic, which always shows", example: "a weight, a shape", is: [bfo:0000019]}
+      - {say: "A part that it plays, and can stop playing without changing itself", example: "shipper, consignee, customer", is: [bfo:0000023]}
+      - {say: "What it can do or tends to do, also when that doesn't happen", example: "fragility, flammability", is: [bfo:0000016]}
+      - {say: What it was made for, example: "carrying goods, keeping them cold", is: [bfo:0000034]}
+    unsure: bfo:0000020
+  itself:
+    ask: What is it?
+    answers:
+      - {say: One thing that people made for a purpose, example: "a pallet, a truck, a warehouse", is: [cco:ont00000995, iof:MaterialArtifact]}
+      - {say: A person, example: "a driver, when you mean the human being", is: [cco:ont00001262, iof:Person]}
+      - {say: An organization, example: "a carrier, a customs authority", is: [cco:ont00001180, iof:Organization]}
+      - {say: One separate thing or person, example: "a pallet, a truck, a driver", is: [bfo:0000030], for: bfo}
+      - {say: An organization or another group of people, example: "a carrier, a crew", is: [bfo:0000027], for: bfo}
+      - {say: Several things together, example: "the goods in a shipment, a fleet", is: [bfo:0000027]}
+      - {say: A place or a space, example: "a hold, a delivery area", is: [bfo:0000029]}
+      - {say: Something else that is made of matter, example: "grain, the upper half of a pallet", is: [bfo:0000040]}
+    unsure: bfo:0000004
+
+# What follows when a class gets this place: what its members are, and what they are easily confused with.
+follows:
+  bfo:0000002: Its members are there as a whole at any moment. They don't happen, but they can take part in what happens.
+  bfo:0000004: Its members are there by themselves. They can have characteristics and roles.
+  bfo:0000008: Its members are stretches or moments of time. What happens in that time is something else.
+  bfo:0000015: "Its members are single happenings, each with its own beginning and end: the delay of Tuesday. The things and people in it take part in it."
+  bfo:0000016: "Its members are the tendencies of single things: the fragility of this vase. It is there also when the vase never breaks."
+  bfo:0000019: "Its members are the characteristics of single things: the weight of this pallet. The value, 25 kg, is information about it. Is the value all that you need in your data? Then make a property with a number, such as gross weight, and no class."
+  bfo:0000020: "Its members are always of something else: the weight of this pallet, the role of this company."
+  bfo:0000023: "Its members are roles, not the companies or people that have them. Acme is an organization, and it has a shipper role while it sends goods. Do you mean the companies themselves? Then go back, and choose that it is there by itself."
+  bfo:0000027: "Its members are whole groups: the goods of one shipment, not each box."
+  bfo:0000029: "Its members are the spaces, not what is around them: the hold, not the ship."
+  bfo:0000030: "Its members are the things themselves, one by one. A type or a model isn't a thing, but information about things."
+  bfo:0000031: "Its members are what is said, once, however many copies there are. The paper or the file is something else."
+  bfo:0000034: "Its members are the functions of single things: what this truck is for. It has that function also when nobody uses it."
+  bfo:0000040: Its members are made of matter. You can choose something more precise later.
+  cco:ont00000228: "Its members are single acts, each done by somebody: the loading of truck 7 on Tuesday. The plan or the order for it is something else, information."
+  cco:ont00000686: It names something or points at it. What it points at is something else, with a class of its own.
+  cco:ont00000853: It says how something is, and it can be wrong or out of date. What it is about is something else.
+  cco:ont00000958: "Its members are what is said, once, however many copies there are. The paper or the file is an Information Bearing Entity."
+  cco:ont00000965: It says what must or may happen. What really happens is something else, and can be different.
+  cco:ont00000995: "Its members are the things themselves, one by one. A type or a model, such as EUR 1, isn't a thing, but information about things."
+  cco:ont00001180: "Its members are the organizations themselves. Does it matter only while they do something, such as sending goods? Then it may be a role."
+  cco:ont00001262: "Its members are human beings. Does it matter only while they do something, such as driving? Then it may be a role."
+  iof:DescriptiveInformationContentEntity: It says how something is, and it can be wrong or out of date. What it is about is something else.
+  iof:DesignativeInformationContentEntity: It names something or points at it. What it points at is something else, with a class of its own.
+  iof:DirectiveInformationContentEntity: It says what must or may happen. What really happens is something else, and can be different.
+  iof:InformationContentEntity: "Its members are what is said, once, however many copies there are. The paper or the file is something else."
+  iof:MaterialArtifact: "Its members are the things themselves, one by one. A type or a model, such as EUR 1, isn't a thing, but information about things."
+  iof:Organization: "Its members are the organizations themselves. Does it matter only while they do something, such as sending goods? Then it may be a role."
+  iof:Person: "Its members are human beings. Does it matter only while they do something, such as driving? Then it may be a role."
+  iof:PlannedProcess: "Its members are single happenings that follow a plan: the loading of truck 7 on Tuesday. The plan itself is something else, information."

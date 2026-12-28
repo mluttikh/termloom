@@ -25,6 +25,7 @@ import { go, itemHref, pageCtx, pageHash, readLink, renderTree } from "./nav.js"
 import { CHARACTERISTICS, classId, classIndex, KIND_NAMES, propertyId } from "./ontology.js";
 import { PAGE_KINDS } from "./page.js";
 import { breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
+import { placeHelp } from "./placeview.js";
 import { remember, slowWay } from "./prefs.js";
 import { changesNow, nothingToSave, refreshChanges, removedOf, saveButtons, savedAt, savedNote, saveFirst, saveStatus,
   saveThen } from "./saving.js";
@@ -260,9 +261,16 @@ export function renderItemForm() {
       remove: () => { form.defined.splice(k, 1); drawDefined(); markDirty(); } })));
     drawDefined();
     const inherited = inheritedRules(form.iri);
+    const superclasses = picker(form, "superclasses", { ro, source: SUPERCLASS });
+    const place = ro ? null : placeHelp(form, (k) => {
+      if (!form.superclasses.includes(k)) form.superclasses.push(k);
+      superclasses.redraw();
+      markDirty();
+    });
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Place among the classes"),
       moduleField,
-      field(TITLES.superclass, "Broader classes: every member of this class is also a member of these.", picker(form, "superclasses", { ro, source: SUPERCLASS }), "superclasses"),
+      field(TITLES.superclass, "Broader classes: every member of this class is also a member of these.", superclasses, "superclasses"),
+      place,
       field(TITLES.equivalentClass, "Classes with exactly the same members, for example the same class in another ontology.", picker(form, "equivalent", { ro, source: SOURCES.class }), "equivalent"),
       field(TITLES.disjointClass, "Classes that can't share a member with this one: nothing is both.", picker(form, "disjoint", { ro, source: SOURCES.class }), "disjoint"),
       disjointGroups(form.iri),

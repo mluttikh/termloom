@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import textwrap
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import yaml
@@ -101,6 +102,7 @@ def starting_points(config: Config, parents: dict[str, list[str]], names: set[st
         return PARTS[prefix].namespace + local
 
     starts = [[title, [x for c in points if (x := full(c)) in parents]] for title, points in given["starts"][config.foundation].items()]
+    questions = _questions(config.foundation, lambda c: full(c) if c.split(":")[0] in PARTS and full(c) in parents else "")
     plain, words = ({x: v for c, v in given[key].items() if (x := full(c)) in parents} for key in ("plain", "words"))
 
     named = {name.lower().removesuffix(" role") for name in names}
@@ -116,8 +118,38 @@ def starting_points(config: Config, parents: dict[str, list[str]], names: set[st
     # A word that leads to a class and to one above it: only to the first, which says more. And no word that is a class's name.
     general = {(up, w) for x, ws in words.items() for up in above(x) - {x} for w in ws}
     return {"foundation": {e.prefix: f"{e.title} {e.version}".strip() for p in CHOICES[config.foundation].parts if (e := entry(config, p))},
-            "start": [s for s in starts if s[1]], "plain": plain,
+            "start": [s for s in starts if s[1]], "plain": plain, "questions": questions,
             "words": {x: left for x, ws in words.items() if (left := [w for w in ws if (x, w) not in general and w not in named])}}
+
+
+def _questions(name: str, known: Callable[[str], str]) -> dict:
+    """The questions of "Where does it belong?" (foundations/questions.yaml) for this foundation: {"first": id, "questions": {id: {"ask",
+    "help", "answers": [{"say", "example", "then": id or "is": IRI}], "unsure": IRI or ""}}, "follows": {IRI: what follows}}.
+    `known`: the IRI of a class, or "" when the project doesn't have it."""
+    given = yaml.safe_load((FOLDER / "questions.yaml").read_text(encoding="utf-8"))
+
+    def leads(classes) -> str:
+        return next((x for c in ([classes] if isinstance(classes, str) else classes or []) if (x := known(c))), "")
+
+    out: dict[str, dict] = {}
+
+    def add(key: str) -> dict:
+        """What an answer that goes on to this question leads to: the question, or its end when there is nothing to choose."""
+        q, answers = given["questions"][key], []
+        for a in q["answers"]:
+            if a.get("for", name) != name:
+                continue
+            to = add(a["then"]) if "then" in a else {"is": leads(a["is"])}
+            if to.get("then") or to.get("is"):
+                answers.append({"say": a["say"], "example": a["example"], **to})
+        unsure = leads(q.get("unsure"))
+        if len(answers) < 2:
+            return {"is": unsure or (answers[0].get("is", "") if answers else "")}
+        out[key] = {"ask": q["ask"], "help": q.get("help", ""), "answers": answers, "unsure": unsure}
+        return {"then": key}
+
+    add(given["first"])
+    return {"first": given["first"], "questions": out, "follows": {x: text for c, text in given["follows"].items() if (x := known(c))}}
 
 
 def describe(config: Config) -> str:

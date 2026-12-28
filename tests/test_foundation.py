@@ -258,3 +258,37 @@ def test_the_pages_show_the_way_up(built, tmp_path):
     assert "Pallet → Material Artifact → material entity" in (site / "o/EuroPallet.md").read_text()
     assert '"Material Artifact"@en' in (site / "o/Pallet.ttl").read_text()
     assert "Turtle without Common Core Ontologies" in (site / "index.html").read_text()
+
+
+@pytest.mark.parametrize("name", CHOICES)
+def test_the_questions_lead_to_a_class_in_four_steps(config, name):
+    run(config, "foundation", name)
+    data = external_data(load_config(config.root))
+    given, items, ends = data["questions"], {x["i"]: x for x in data["items"]}, set()
+
+    def follow(key, depth):
+        assert depth <= 4
+        q = given["questions"][key]
+        assert len(q["answers"]) > 1 and q["ask"]
+        if q["unsure"]:
+            ends.add(q["unsure"])
+        for a in q["answers"]:
+            assert isinstance(a["say"], str) and isinstance(a["example"], str)  # YAML reads a bare Yes as true
+            if "then" in a:
+                follow(a["then"], depth + 1)
+            else:
+                ends.add(a["is"])
+
+    follow(given["first"], 1)
+    assert ends <= set(items) and ends <= set(data["plain"]) and ends <= set(given["follows"])
+    assert {"role", "quality", "process"} <= {items[x]["l"] for x in ends}
+
+
+def test_every_class_that_the_questions_name_is_in_the_copies():
+    given = yaml.safe_load((FOLDER / "questions.yaml").read_text(encoding="utf-8"))
+    graphs = {p: Graph().parse(FOLDER / f"{p}.ttl") for p in PARTS}
+    named = [c for q in given["questions"].values() for x in [q.get("unsure") or [], *(a.get("is", []) for a in q["answers"])]
+             for c in ([x] if isinstance(x, str) else x)] + list(given["follows"])
+    for curie in named:
+        prefix, local = curie.split(":")
+        assert (URIRef(PARTS[prefix].namespace + local), RDF.type, OWL.Class) in graphs[prefix], curie
