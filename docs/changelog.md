@@ -5,14 +5,31 @@ when they do.
 
 ## Unreleased
 
+## 0.23.0 (2026-12-28)
+
+Does your ontology have to fit together with that of others? Then you can now build it on a foundation: a general ontology that says which basic kinds of things
+there are. termloom comes with three: the Basic Formal Ontology (BFO), BFO with the Common Core Ontologies, and BFO with IOF Core for industry. It is a choice.
+Most vocabularies don't need one, and without it you see nothing of it.
+
+The hard part is to find the right place for your own classes, so that is where the help is: starting points in plain words, a search that knows everyday words, and
+a few questions for when you don't know. A class without a place is never an error. This help is new, and only its makers have tried it so far. Tell us where it
+leads you the wrong way.
+
+Upgrading from 0.22: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your own files stay as they are.
+
 ### Added
 
-- **Build on a top-level ontology, if you want to.** `termloom foundation cco` puts the Basic Formal Ontology (BFO) and the Common Core Ontologies in your
-  project, read-only, and the editor offers their classes. You can also choose BFO alone (`bfo`), or BFO with the core of the Industrial Ontologies Foundry
-  (`iof`). At *Subclass of* you start from about twenty classes with a plain explanation, or search by everyday words: "company" finds *Commercial Organization*.
-  Don't you know the right one? *Where does it belong?* asks at most four questions, and shows what follows from the answer.
-  Nothing is downloaded. The website shows the whole way up from a class, and every RDF download has the names and the version of what you use. There is also a download that
-  imports the foundation, for Protégé, and one without it. Without the setting nothing changes. [How it works, and when it helps](guides/engineers/foundation.md).
+- **Choose a foundation, if you want one.** `termloom foundation cco` puts BFO and the Common Core Ontologies in your project, read-only. `bfo` is BFO alone, and
+  `iof` is BFO with the core of the Industrial Ontologies Foundry. Nothing is downloaded, and your project keeps its version. For a new project:
+  `termloom init --foundation cco`. [How it works, and when it helps](guides/engineers/foundation.md).
+- **Start from the classes that people need most.** Click the empty field *Subclass of*: up to about twenty classes, in groups, each with a plain explanation and the classes
+  above it. Everyday words work in the search: "company" finds *Commercial Organization*.
+- **Where does it belong?** Under *Subclass of*, at most four questions with examples lead to a class, and *Not sure* is always an answer. You then see what
+  follows from it, such as what your class can never be as well. [The questions](guides/engineers/foundation.md#where-does-it-belong).
+- **Others see what you build on.** The page of a class has *All the way up*. Every RDF download has the names of the classes of the foundation that you use, and its
+  version, instead of only a number. There are two more downloads: one that imports the whole foundation, for Protégé, and one without the foundation.
+  [What others get](guides/engineers/foundation.md#what-others-get).
 
 ### Changed
 
