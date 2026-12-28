@@ -211,7 +211,7 @@ export function render({ pages }) {
     const d = entity(V, O, p.key, { provenance });
     if (!d) return null;
     const file = V.files.get(d.path);
-    const left = file ? leaving(file.triples) : null, prefixes = { ...V.s.prefixes, ...(file?.prefixes || {}) };
+    const left = file ? withFoundation(file.triples, leaving(file.triples)) : null, prefixes = { ...V.s.prefixes, ...(file?.prefixes || {}) };
     if (left) for (const [k, ns] of Object.entries(SOURCE_PREFIXES)) if (!Object.values(prefixes).includes(ns)) prefixes[k] ||= ns;
     const data = left ? serialize(left, prefixesFor(prefixes), V.s.languages || []) : file?.text || "";
     const seen = new Set(); // what its picture shows: its siblings too; and its article's live parts (deps)
@@ -276,6 +276,24 @@ function leaving(triples) {
     if (next?.iri) { out.push([iri(x.iri), iri(NS.dcterms + "isReplacedBy"), iri(next.iri)]); todo.push(next); }
   }
   return changed ? out : null;
+}
+/** With the names of the foundation's classes that a file refers to, and of those above them (foundation_out.py does so for the
+ * downloads). `left`: the triples as they leave, or null when they are the file's own; so is the result. */
+function withFoundation(triples, left) {
+  const seen = new Set(), out = [];
+  const todo = triples.flatMap((t) => t.filter((x) => x.t === "iri").map((x) => x.v)).filter((v) => O.inFoundation(v));
+  for (const v of todo) { // it grows while we read it
+    if (seen.has(v)) continue;
+    seen.add(v);
+    const e = O.external.get(v), property = e.kind !== "class";
+    out.push([iri(v), iri(NS.rdf + "type"), iri(NS.owl + (property ? `${e.kind[0].toUpperCase()}${e.kind.slice(1)}Property` : "Class"))],
+      [iri(v), iri(NS.rdfs + "label"), lit(e.label, "en")]);
+    for (const p of e.parents) {
+      out.push([iri(v), iri(NS.rdfs + (property ? "subPropertyOf" : "subClassOf")), iri(p)]);
+      if (O.inFoundation(p)) todo.push(p);
+    }
+  }
+  return out.length ? [...(left || triples), ...out] : left;
 }
 function spaced(place) {
   try { place = decodeURIComponent(place); } catch { /* a % that is only a % */ }

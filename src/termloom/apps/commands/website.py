@@ -148,7 +148,7 @@ def cmd_serve(args) -> int:
 
 def options_export(sub) -> None:
     s = sub.add_parser("export", help="write the vocabulary in another format, also one that an installed package adds")
-    s.add_argument("format", nargs="?", help="turtle, jsonld, shacl, csv, digest, or a package's own (default: list them)")
+    s.add_argument("format", nargs="?", help="turtle, jsonld, shacl, csv, with-import, without-foundation, digest, or a package's own (default: list them)")
     s.add_argument("-o", "--output", help="the file to write (default: print it)")
     s.set_defaults(func=cmd_export)
 

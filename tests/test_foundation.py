@@ -2,7 +2,7 @@
 
 import pytest
 import yaml
-from rdflib import OWL, RDF, RDFS, SKOS, Graph, URIRef
+from rdflib import OWL, RDF, RDFS, SKOS, BNode, Graph, URIRef
 
 from termloom.apps.cli import main
 from termloom.files.config import ConfigError, load_config
@@ -176,3 +176,85 @@ def test_a_class_of_the_foundation_by_its_name(config, capsys):
     assert "rdfs:subClassOf cco:ont00000995" in (config.root / "vocab/fleet/_ontology/Pallet.ttl").read_text()
     assert run(config, "add-class", "--module", "fleet", "--label", "Box", "--subclass-of", "Nothing such") == 2
     assert "Cannot find a class called 'Nothing such'" in capsys.readouterr().err
+
+
+CCO = PARTS["cco"].namespace
+
+
+@pytest.fixture
+def built(config):
+    run(config, "foundation", "cco")
+    add = lambda *a: run(config, *a, "--module", "fleet")  # noqa: E731
+    assert not any([add("add-class", "--label", "Pallet", "--subclass-of", "Material Artifact"),
+                    add("add-class", "--label", "Euro pallet", "--subclass-of", "Pallet"),
+                    add("add-property", "--label", "carried by", "--kind", "object", "--domain", "Pallet", "--range", f"{CCO}ont00000713"),
+                    add("add-class", "--label", "Stacked pallet", "--subclass-of", "Pallet",
+                        "--rule", f"carriedBy some (Pallet or <{CCO}ont00000713>)", "--rule", "carriedBy some Pallet")])
+    return load_config(config.root)
+
+
+def _exported(config, name):
+    from termloom.apps.api import load
+
+    return Graph().parse(data=load(config.root).export(name), format="turtle")
+
+
+def test_downloads_name_what_they_use_of_the_foundation(built):
+    g = _exported(built, "turtle")
+    artifact = URIRef(CCO + "ont00000995")
+    assert str(g.value(artifact, RDFS.label)) == "Material Artifact"
+    up = {str(g.value(x, RDFS.label)) for x in g.transitive_objects(URIRef(built.class_iri("EuroPallet")), RDFS.subClassOf) if isinstance(x, URIRef)}
+    assert {"Pallet", "Material Artifact", "material entity", "entity"} <= up
+    assert str(g.value(g.value(artifact, RDFS.isDefinedBy), OWL.versionInfo)) == "2.2"
+    assert len(list(g.subjects(RDF.type, OWL.Ontology))) == 1  # two of them confuse ontology tools
+    assert (URIRef(CCO + "ont00001262"), None, None) not in g  # Person: not used
+
+
+def test_a_download_with_the_import_and_one_without_the_foundation(built):
+    g = _exported(built, "with-import")
+    assert list(g.objects(None, OWL.imports)) == [URIRef(PARTS["cco"].source)]
+    assert (URIRef(CCO + "ont00000995"), None, None) not in g
+    assert (URIRef(built.class_iri("Pallet")), RDFS.subClassOf, URIRef(CCO + "ont00000995")) in g
+
+    g = _exported(built, "without-foundation")
+    spaces = tuple(PARTS[p].namespace for p in ("bfo", "cco"))
+    assert not [t for t in g if any(str(x).startswith(spaces) for x in t)]
+    stacked = list(g.objects(URIRef(built.class_iri("StackedPallet")), RDFS.subClassOf))
+    assert len(stacked) == 2  # Pallet, and the rule that is wholly the project's own
+    reached = {x for s in set(g.subjects()) if isinstance(s, URIRef) for x in g.transitive_objects(s, None)}
+    assert {s for s in g.subjects() if isinstance(s, BNode)} <= reached  # no half rules left behind
+    assert (URIRef(built.class_iri("carriedBy")), RDFS.range, None) not in g
+
+
+def test_without_a_foundation_the_downloads_are_as_they_were(config, tmp_path):
+    from termloom.apps.api import load
+
+    project = load(config.root)
+    assert project.export("with-import") == project.export("without-foundation") == project.export("turtle")
+    site = project.build(tmp_path / "site")
+    assert not [p.name for p in (site / "downloads").iterdir() if "foundation" in p.name or "import" in p.name]
+
+
+def test_split_and_tidy_leave_the_names_of_the_foundation_out(built):
+    from termloom.changes.bundle import merge, split
+    from termloom.changes.tidy import plan
+
+    text = merge(built)
+    assert '"Material Artifact"' in text
+    same = split(built, text, dry_run=True)
+    assert not (same.changed or same.added or same.removed or same.left_out or same.problems)
+    said = split(built, text + f'\n<{CCO}ont00000995> <http://www.w3.org/2004/02/skos/core#note> "Ours" .\n', dry_run=True)
+    assert said.left_out == ["cco:ont00000995 (skos:note)"]  # what somebody else said of it is reported
+    (built.root / "vocab/fleet/again.ttl").write_text(text)
+    assert not [x for left in plan(built).left.values() for x in left if "ont0" in x or "BFO_" in x]
+
+
+def test_the_pages_show_the_way_up(built, tmp_path):
+    from termloom.apps.api import load
+
+    site = load(built.root).build(tmp_path / "site")
+    page = (site / "o/EuroPallet.html").read_text()
+    assert "All the way up" in page and "Common Core Ontologies 2.2" in page and ">material entity</a>" in page
+    assert "Pallet → Material Artifact → material entity" in (site / "o/EuroPallet.md").read_text()
+    assert '"Material Artifact"@en' in (site / "o/Pallet.ttl").read_text()
+    assert "Turtle without Common Core Ontologies" in (site / "index.html").read_text()

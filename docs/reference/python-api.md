@@ -186,7 +186,7 @@ print(termloom.export_formats())
 ```
 
 ```text
-['turtle', 'jsonld', 'shacl', 'csv', 'digest']
+['turtle', 'jsonld', 'shacl', 'csv', 'with-import', 'without-foundation', 'digest']
 ```
 
 `build` makes the whole website in a new or empty folder, or in place of an earlier one. In a folder that holds something else

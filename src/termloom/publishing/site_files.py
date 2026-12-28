@@ -18,6 +18,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from .. import PACKAGE
+from ..files.foundation import foundation_title
 from ..files.project import is_tombstone, status_of
 from ..files.turtle import serialize, to_jsonld
 from ..model.codes import codes_of
@@ -458,7 +459,21 @@ def published_graph(views: SiteViews) -> Graph:
     from ..files.namespaces import declarations
 
     g += declarations(g)
-    return g + sources.about()
+    from ..model.foundation_out import named
+
+    return g + sources.about() + named(views.cfg, views.p.external, g)
+
+
+def _importing(views: SiteViews, graph) -> str:
+    from ..model.foundation_out import importing
+
+    return _turtle(views, lambda: importing(views.cfg, graph()))
+
+
+def _without_foundation(views: SiteViews, graph) -> str:
+    from ..model.foundation_out import without
+
+    return _turtle(views, lambda: without(views.cfg, graph()))
 
 
 def _shapes(views: SiteViews, _graph) -> str:
@@ -510,6 +525,9 @@ DOWNLOADS = {
     "jsonld": (".jsonld", "JSON-LD", _jsonld),
     "shacl": ("-shapes.ttl", "SHACL rules", _shapes),
     "csv": (".csv", "Spreadsheet (CSV)", _csv),
+    # Only for a project with a foundation (foundation_out.py); without one, these two are the same as Turtle.
+    "with-import": ("-with-import.ttl", "Turtle that imports the foundation, for Protégé", _importing),
+    "without-foundation": ("-without-foundation.ttl", "Turtle without the foundation", _without_foundation),
 }
 
 
@@ -524,11 +542,11 @@ def write_downloads(views: SiteViews, d: Path, name: str = "") -> list[dict]:
     g = published_graph(views)
     files = []
     for fmt, (suffix, label, make) in DOWNLOADS.items():
-        if fmt == "shacl" and not len(views.p.shapes):
+        if (fmt == "shacl" and not len(views.p.shapes)) or (fmt in ("with-import", "without-foundation") and not views.cfg.foundation):
             continue
         file = f"{name or views.cfg.prefix}{suffix}"
         (d / file).write_text(make(views, lambda: g), encoding="utf-8")
-        files.append({"name": file, "label": label})
+        files.append({"name": file, "label": label.replace("the foundation", foundation_title(views.cfg))})
     return files
 
 

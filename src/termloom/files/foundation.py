@@ -29,6 +29,7 @@ class Part:
     namespace: str
     source: str
     license: str
+    iri: str  # the ontology's own identifier
 
 
 @dataclass(frozen=True)
@@ -42,12 +43,12 @@ class Foundation:
 _GITHUB = "https://raw.githubusercontent.com/"
 PARTS: dict[str, Part] = {
     "bfo": Part("Basic Formal Ontology", "2020", "http://purl.obolibrary.org/obo/BFO_",
-                _GITHUB + "BFO-ontology/BFO-2020/release-2024-01-29/src/owl/bfo-core.ttl", "CC BY 4.0"),
+                _GITHUB + "BFO-ontology/BFO-2020/release-2024-01-29/src/owl/bfo-core.ttl", "CC BY 4.0", "http://purl.obolibrary.org/obo/bfo.owl"),
     "cco": Part("Common Core Ontologies", "2.2", "https://www.commoncoreontologies.org/",
                 _GITHUB + "CommonCoreOntology/CommonCoreOntologies/v2.2/src/cco-merged/CommonCoreOntologiesMerged.ttl",
-                "BSD 3-Clause"),
+                "BSD 3-Clause", "https://www.commoncoreontologies.org/CommonCoreOntologiesMerged"),
     "iof": Part("IOF Core", "202604", "https://spec.industrialontologies.org/ontology/construct/",
-                _GITHUB + "iofoundry/ontology/Release_202604/core/Core.rdf", "CC BY 4.0"),
+                _GITHUB + "iofoundry/ontology/Release_202604/core/Core.rdf", "CC BY 4.0", "https://spec.industrialontologies.org/ontology/core/Core/"),
 }
 CHOICES: dict[str, Foundation] = {
     "bfo": Foundation(
@@ -66,20 +67,25 @@ CHOICES: dict[str, Foundation] = {
 assert tuple(CHOICES) == FOUNDATIONS
 
 
-def _entry(config: Config, part: str) -> External | None:
+def entry(config: Config, part: str) -> External | None:
     """The project's copy of a part. Somebody may have added it before, under a prefix of their own."""
     return next((e for e in config.external if e.namespace == PARTS[part].namespace), None)
+
+
+def foundation_title(config: Config) -> str:
+    """The name of the foundation for visitors of the website, who don't know that word: "Common Core Ontologies"."""
+    return PARTS[CHOICES[config.foundation].parts[-1]].title if config.foundation else ""
 
 
 def missing(config: Config) -> list[str]:
     """The parts of the project's foundation that it has no copy of, as when only the setting was written."""
     return [p for p in (CHOICES[config.foundation].parts if config.foundation else ())
-            if not (e := _entry(config, p)) or not (config.root / e.file).is_file()]
+            if not (e := entry(config, p)) or not (config.root / e.file).is_file()]
 
 
 def missing_without(config: Config, prefix: str) -> bool:
     """Whether the foundation needs the external ontology with this prefix."""
-    return any((e := _entry(config, p)) and e.prefix == prefix for p in (CHOICES[config.foundation].parts if config.foundation else ()))
+    return any((e := entry(config, p)) and e.prefix == prefix for p in (CHOICES[config.foundation].parts if config.foundation else ()))
 
 
 def starting_points(config: Config, parents: dict[str, list[str]], names: set[str]) -> dict:
@@ -109,7 +115,8 @@ def starting_points(config: Config, parents: dict[str, list[str]], names: set[st
 
     # A word that leads to a class and to one above it: only to the first, which says more. And no word that is a class's name.
     general = {(up, w) for x, ws in words.items() for up in above(x) - {x} for w in ws}
-    return {"start": [s for s in starts if s[1]], "plain": plain,
+    return {"foundation": {e.prefix: f"{e.title} {e.version}".strip() for p in CHOICES[config.foundation].parts if (e := entry(config, p))},
+            "start": [s for s in starts if s[1]], "plain": plain,
             "words": {x: left for x, ws in words.items() if (left := [w for w in ws if (x, w) not in general and w not in named])}}
 
 
@@ -135,10 +142,10 @@ def choose(config: Config, name: str) -> list[str]:
 
     wanted = CHOICES[name].parts if name != "none" else ()
     old = CHOICES[config.foundation].parts if config.foundation else ()
-    drop = [e for p in old if p not in wanted and (e := _entry(config, p))]
+    drop = [e for p in old if p not in wanted and (e := entry(config, p))]
     _refuse_used(config, drop)
     for p in wanted:
-        if not _entry(config, p):
+        if not entry(config, p):
             _refuse_prefix(config, p)
 
     _write_setting(config, "" if name == "none" else name)
@@ -149,17 +156,17 @@ def choose(config: Config, name: str) -> list[str]:
         config.external.remove(e)
         out.append(f"Removed {e.title} ({e.file}).")
     for p in wanted:
-        part, e = PARTS[p], _entry(config, p)
+        part, e = PARTS[p], entry(config, p)
         if e and (config.root / e.file).is_file():  # never another version unasked, nor over a copy that somebody added
             out.append(f"{e.title}{' ' + e.version if e.version else ''} was already in {e.file}, and stays as it is.")
             continue
-        entry = External(prefix=e.prefix if e else p, namespace=part.namespace, title=part.title, source=part.source, version=part.version)
-        path = config.root / entry.file
+        new = External(prefix=e.prefix if e else p, namespace=part.namespace, title=part.title, source=part.source, version=part.version)
+        path = config.root / new.file
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((FOLDER / f"{p}.ttl").read_bytes())
-        external._write_config(config, entry)
-        config.external = [x for x in config.external if x.prefix != entry.prefix] + [entry]
-        out.append(f"Added {part.title} {part.version} as '{entry.prefix}' in {entry.file} ({part.license}).")
+        external._write_config(config, new)
+        config.external = [x for x in config.external if x.prefix != new.prefix] + [new]
+        out.append(f"Added {part.title} {part.version} as '{new.prefix}' in {new.file} ({part.license}).")
     if name == "none":
         return [*out, "The project has no foundation now."]
     return [*out, f"The project builds on {CHOICES[name].title}. The editor offers the classes at Subclass of. A class without a place in it is fine.",

@@ -311,6 +311,7 @@ function classFacts(V, O, key, order) {
   return {
     paths: paths(V, O, key, parents),
     superclasses: order(uniq([...supers.filter(named), ...definedKinds(g, key).map(node)], (o) => o.v).map((o) => o.v)),
+    ...waysUp(O, supers.filter(named).map((o) => o.v)),
     subclasses: order(O.subclassesOf(key)),
     follows: followed(g, key, { name: (v) => nameOf(V, O, v), known: (v) => O.items.get(v)?.kind === "class" }),
     disjoint: order([...disjoint]),
@@ -326,6 +327,12 @@ function classFacts(V, O, key, order) {
     inheritedProperties: ancestors.map((a) => ({ from: a, properties: propsOf(a) })).filter((x) => x.properties.length),
     members: order(membersIndex(O, k).get(key) || NONE),
   };
+}
+
+/** With a foundation: from each broader class the way up into it ({ways: [[key]], foundation: its ontologies}). */
+function waysUp(O, supers) {
+  const ways = supers.map((k) => [k, ...O.wayUp(k)]).filter((w) => w.length > 1 && w.some((k) => O.inFoundation(k)));
+  return ways.length ? { ways, foundation: Object.values(O.foundation) } : {};
 }
 
 /** What a class never is because a broader class never is: [{from, disjoint}], each class once. */
@@ -951,6 +958,12 @@ function codesHtml(codes, systemName) {
   return codes.map((c) => `<code class="code">${esc(c.code)}</code>${c.system ? ` <span class="muted">in ${esc(systemName(c.system))}</span>` : ""}`).join("; ");
 }
 
+/** The way up from the broader classes into the foundation, folded: each step is a kind of the next. */
+function waysHtml({ ways, foundation }, link) {
+  if (!ways) return "";
+  return `<details><summary>All the way up</summary>${ways.map((w) => `<p class="small">${w.map(link).join(" → ")}</p>`).join("")}<p class="muted small">Each is a kind of the next. Built on ${esc(foundation.join(" and "))}.</p></details>`;
+}
+
 /** What a class also is because of the rules, with the steps folded. */
 function followsHtml(d, link) {
   if (!d.follows.length) return "";
@@ -961,7 +974,7 @@ function followsHtml(d, link) {
 function classHtml(d, out, { link, links, list, parts, name, label, explain }) {
   out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of${explain("Subclass of")}</h3>${list(d.superclasses, "A top class")}${followsHtml(d, link)}</div>`
     + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also${explain("Disjoint with")}</h3>${d.disjoint.length || !d.inheritedDisjoint.length ? list(d.disjoint) : ""}`
-    + d.inheritedDisjoint.map((x) => `<p class="muted small">As every ${link(x.from)}:</p>${list(x.disjoint)}`).join("") + "</div></div>");
+    + d.inheritedDisjoint.map((x) => `<p class="muted small">As every ${link(x.from)}:</p>${list(x.disjoint)}`).join("") + `</div></div>${waysHtml(d, link)}`);
   for (const div of d.divisions) out.push(`<p>${label("Divided into", links(div))} <span class="muted small">(every ${esc(name(d.key))} is exactly one of these)</span></p>`);
   for (const k of d.keys) out.push(`<p>${label("Identified by", links(k), "Keys")} <span class="muted small">(no two have the same)</span></p>`);
   if (d.rules.length || d.equivalent.length || d.inheritedRules.length) {
@@ -1086,6 +1099,7 @@ export function entityJson(d, { V, O, page = "", sourceName = null }) {
   const names = (k) => nameOf(V, O, k, lang);
   if (rest.notConfusedWith) rest.notConfusedWith = rest.notConfusedWith.map((x) => ({ iri: x.key, name: names(x.key), from: x.from.map((f) => whereWords(f.field, names(f.iri))) }));
   if (rest.mentionedIn) rest.mentionedIn = rest.mentionedIn.map((m) => ({ iri: m.iri, name: names(m.iri), field: m.field }));
+  if (rest.ways) rest.ways = rest.ways.map((w) => w.map((k) => ({ iri: k, name: names(k) })));
   if (rest.memberOf) rest.memberOf = rest.memberOf.map((k) => ({ iri: k, name: names(k) }));
   if (d.kind === "group") {
     const groupModule = (k) => (V.terms.get(k) || V.groups.get(k) || {}).module || null;
@@ -1128,6 +1142,7 @@ export function entityText(d, { V, O, page = "" }) {
   const definition = pick(d.definitions);
   if (definition) out.push("", ...all(d.allDefinitions, definition).flatMap((x, i) => (i ? ["", x] : [x])));
   const lines = d.summary.map((s) => sentence(V, O, s.parts, lang));
+  for (const w of d.ways || []) lines.push(`All the way up, each a kind of the next: ${w.map(name).join(" → ")} (${d.foundation.join(" and ")}).`);
   const syns = d.synonyms[lang] || d.synonyms[V.s.defaultLanguage] || [];
   if (syns.length) lines.push(`Also called: ${syns.join(", ")}.`);
   if (d.codes && d.codes.length) lines.push(`${d.codes.length === 1 ? "Code" : "Codes"}: ${d.codes.map((c) => (c.system ? `${c.code} (${V.systemName(c.system, lang)})` : c.code)).join("; ")}.`);

@@ -279,8 +279,8 @@ test("a foundation: everyday words, the way up, and no far guesses", () => {
   assert.deepEqual(names("material"), ["material entity", "Material Artifact"]);
   assert.deepEqual(names("comercial"), ["Commercial Organization"]); // a typo later in the word
   assert.deepEqual(names("vehicle"), ["Vehicle"]); // the project's own
-  assert.deepEqual(O.wayUp(X + "a"), ["material entity", "entity"]);
-  assert.deepEqual(O.wayUp(X + "x"), ["Loop 2"]); // a loop ends
+  assert.deepEqual(O.wayUp(X + "a"), [X + "m", X + "e"]);
+  assert.deepEqual(O.wayUp(X + "x"), [X + "y"]); // a loop ends
   assert.equal(O.externalMeaning(X + "a"), "Something made.");
   O.setExternal({ items: [c("a", "Material Artifact", "", { d: "(Elucidation) A thing." })] });
   assert.equal(O.externalMeaning(X + "a"), "A thing.");
