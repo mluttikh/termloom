@@ -253,7 +253,8 @@ def test_the_review_room_is_a_list_beside_a_detail():
     assert "proposalSummary(entities)" in room and "Said from the changes below." in room
     assert "Already published. " in room and "Conflicted. " in room
     assert "changesKey(e)" in room and "Changed since you viewed it" in room and "Preview as accepted" in room
-    assert "wordDiff(c.from, c.to)" in body("changeText") and "modelWith" in room
+    assert "marked(c.from, c.to)" in body("changeText") and "modelWith" in room
+    assert "const marked = (from, to) =>" in APP and "wordDiff(from, to)" in APP
     assert "conflicted:" in (EDITOR / "backends.js").read_text()
 
 

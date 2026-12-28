@@ -43,6 +43,8 @@ the one you are reviewing on the right, so the next one is a click away. And:
   (underlined), not just the old and the new text.
 - **Viewed**: tick it on a term once you have been through it; it folds away. It stays ticked in this
   browser until the term's changes change; then it says *Changed since you viewed it*.
+- **Another version of an [outside ontology](../engineers/external.md#another-version)** is one change. Below it is what your vocabulary uses of it and is
+  different: what is gone, retired, renamed or has another definition. When you leave it out, the author takes it out, as its entry in `ontology.yaml` goes with it.
 - **Preview as accepted**: the term's page with every change of the proposal in it.
 
 When the proposal changes files this page doesn't show, such as the settings, it lists them, with a link to

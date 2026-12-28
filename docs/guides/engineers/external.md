@@ -74,7 +74,8 @@ Then:
 1. Run `termloom validate`. It warns about each link to something that is gone (`unknown-external`) or retired
    (`retired-external`), with its name and, when there is one, what to use instead.
 2. Repair those links, and reread your definitions that build on a changed one.
-3. Open a pull request. Its summary has the same list for the reviewers, and says which [test cards](test-cards.md) come out differently.
+3. Open a pull request. Its summary has the same list for the reviewers, and says which [test cards](test-cards.md) come out differently. In the
+   [Review room](../stewards/review-room.md) the other ontology is one change, with that list below it.
 
 Ontologies sometimes move classes to a separate file under the same identifiers. Add that file as well, under a prefix of its own
 and with the same `--namespace`: your links work again as they are.

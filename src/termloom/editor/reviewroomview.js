@@ -14,8 +14,9 @@ import { entity, pageHtml } from "./page.js";
 import { busy, plural, renderMessage } from "./parts.js";
 import { answeredIn, dataRequests } from "./requestsview.js";
 import { aboutComment, changesKey, leaveOut, overlaps, proposalChanges, proposalSummary, reviewBody, threads,
-  unreadable, wordDiff } from "./reviewroom.js";
-import { B, canWrite, lastHash, O, S, snapshotFiles, testCards, V } from "./state.js";
+  unreadable, wordDiff, isOutside, outsideVersions } from "./reviewroom.js";
+import { touchedText } from "./outside.js";
+import { B, canWrite, externalTexts, lastHash, O, S, snapshotFiles, testCards, V } from "./state.js";
 import { parse } from "./turtle.js";
 import { $, day, failed, h, plainError, toast } from "./ui.js";
 import { inboxChanged } from "./workspaceview.js";
@@ -69,14 +70,32 @@ function changeText(c) {
   if (c.op !== "change" || typeof c.from !== "string" || typeof c.to !== "string" || !c.from.startsWith('"')) return c.text;
   const head = c.text.endsWith(`${c.from} → ${c.to}`) ? c.text.slice(0, c.text.length - `${c.from} → ${c.to}`.length) : null;
   if (head === null) return c.text;
-  return [head, h("span", { class: "ed-diff" }, wordDiff(c.from, c.to).map((x) => (x.op === "same" ? x.text
-    : h(x.op === "del" ? "del" : "ins", { title: x.op === "del" ? "Taken out" : "Put in" }, x.text))))];
+  return [head, marked(c.from, c.to)];
+}
+
+const marked = (from, to) => h("span", { class: "ed-diff" }, wordDiff(from, to).map((x) => (x.op === "same" ? x.text
+  : h(x.op === "del" ? "del" : "ins", { title: x.op === "del" ? "Taken out" : "Put in" }, x.text))));
+
+/** A definition before and now: marked by word, or one below the other when little of it stayed. */
+function twoTexts(from, to) {
+  const parts = wordDiff(from, to), length = (op) => parts.filter((x) => x.op === op).reduce((n, x) => n + x.text.length, 0);
+  if (length("same") * 2 >= Math.max(from.length, to.length)) return h("div", {}, marked(from, to));
+  return h("div", {}, h("div", {}, h("span", { class: "muted" }, "Before: "), from), h("div", {}, h("span", { class: "muted" }, "Now: "), to));
+}
+
+/** What a change says below its line: of an outside ontology, what is different and used here. */
+function changeDetails(c) {
+  if (!c.details?.length) return null;
+  const bad = (t) => t.level !== "other";
+  return h("ul", { class: "ed-change-details" }, c.whole ? c.touched.map((t) => h("li", {}, bad(t) ? h("span", { class: "badge major" }, t.level) : null, bad(t) ? " " : null,
+    h("strong", {}, t.name), h("small", { class: "muted" }, ` ${t.curie}`), ` ${touchedText(t)}`, t.texts ? twoTexts(...t.texts) : null))
+    : c.details.map((x) => h("li", {}, x)));
 }
 
 /** The vocabulary as it would be with `after` (a proposal's files) on the published version. */
 function modelWith(after) {
   const files = Object.fromEntries(snapshotFiles);
-  for (const [path, text] of Object.entries(after)) { if (text === null) delete files[path]; else files[path] = text; }
+  for (const [path, text] of Object.entries(after)) { if (isOutside(path)) continue; if (text === null) delete files[path]; else files[path] = text; }
   const V1 = new Vocabulary(V.s, files);
   const O1 = new Ontology(V1);
   if (O1.g) O1.g.forget();
@@ -103,7 +122,7 @@ function changesOf(p) {
     try { files.set(path, open?.text === text ? open : parse(text)); } catch { /* the checks say so */ }
   }
   const names = Object.fromEntries([...(O.external || [])].map(([v, x]) => [v, x.label]));
-  return proposalChanges(p.before, p.after, { files, settings: S, names });
+  return proposalChanges(p.before, p.after, { files, settings: S, names, outside: externalTexts });
 }
 
 export async function renderReviewRoom(n) {
@@ -178,8 +197,7 @@ export async function renderReviewRoom(n) {
   const changeRow = (e, c) => {
     const reason = h("input", { type: "text", class: "ed-reason", placeholder: "Why? (optional)", "aria-label": `Why leave out: ${c.text}`, hidden: true,
       oninput: () => { reasons[c.id] = reason.value; } });
-    const row = h("li", { class: `ed-change ${c.op}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, changeText(c),
-      c.details?.length ? h("ul", { class: "ed-change-details" }, c.details.map((x) => h("li", {}, x))) : null),
+    const row = h("li", { class: `ed-change ${c.op}${c.whole ? " whole" : ""}` }, h("span", { class: "ed-sign", "aria-hidden": "true" }, SIGN[c.op]), h("span", { class: "ed-change-text" }, changeText(c), changeDetails(c)),
       c.level === "major" ? h("span", { class: "badge major", title: `${c.reasons.map((r) => `It ${r.text}.`).join(" ")} A major change: a steward approves it.` }, "major") : null,
       c.told ? h("span", { class: "ed-tag ai", title: "A usage rule: a major change, in any language." }, "changes what AI assistants are told") : null);
     if (c.fixed) { row.append(h("small", { class: "muted" }, " (can't be left out on its own)")); return row; }
@@ -199,7 +217,7 @@ export async function renderReviewRoom(n) {
     row.append(h("span", { class: "ed-choice", role: "group", "aria-label": c.text }, keep, drop), reason);
     return row;
   };
-  const canPush = canWrite && p.sameRepo && p.open;
+  const mayPush = canWrite && p.sameRepo && p.open;
   const all = entities.flatMap((e) => e.changes.filter((c) => !c.fixed));
   const taken = () => leftOut.size + articlesOut.size;
   const note = h("textarea", { rows: 2, "aria-label": "A note with your review", placeholder: "A note with your review (optional)" });
@@ -223,6 +241,8 @@ export async function renderReviewRoom(n) {
   }
   function drawFinish() {
     const k = taken();
+    // An outside ontology goes with its entry in ontology.yaml, which this page doesn't change: the author takes it out.
+    const whole = all.some((c) => c.whole && leftOut.has(c.id)), canPush = mayPush && !whole;
     const total = all.length + articles.length;
     counter.textContent = total ? `${plural(total - k, "change")} accepted${k ? `, ${k} left out` : ""}.` : "";
     const btn = (text, primary, run, hint) => h("button", { class: `ed-btn${primary ? " primary" : ""}`, type: "button", title: hint || null, onclick: run }, text);
@@ -239,6 +259,7 @@ export async function renderReviewRoom(n) {
       if (k) buttons.push(btn("Ask for these changes", !canPush || partial, () => finishWith("REQUEST_CHANGES", false), "The author is asked to leave them out."));
       buttons.push(btn("Comment only", false, () => finishWith("COMMENT", false)));
     }
+    if (whole && p.open) buttons.unshift(h("p", { class: "muted small" }, "To leave out the outside ontology, its entry in ontology.yaml has to go back too. The author does that: say so in your review."));
     finish.replaceChildren(...buttons);
   }
   const effects = h("div", { class: "ed-effects", hidden: true });
@@ -342,8 +363,10 @@ export async function renderReviewRoom(n) {
     const project = Object.fromEntries(snapshotFiles);
     let found;
     try {
-      found = proposalEffects({ before: { ...project, ...p.before }, after: { ...project, ...p.after },
-        testsBefore: testCards, testsAfter: testCards, subjects: [...new Set(entities.flatMap((e) => e.about))], outside: O.outside });
+      const own = (side) => Object.fromEntries(Object.entries({ ...project, ...side }).filter(([path, text]) => !isOutside(path) && text !== null));
+      const [was, will] = outsideVersions(externalTexts, p.before, p.after);
+      found = proposalEffects({ before: own(p.before), after: own(p.after), testsBefore: testCards, testsAfter: testCards, subjects: [...new Set(entities.flatMap((e) => e.about))],
+        ...(Object.keys(p.after).some(isOutside) ? { external: will, externalBefore: was } : { outside: O.outside }) });
     } catch { return; }
     const items = [
       ...found.tests.map((t) => ({ sign: t.outcome === "holds" ? "+" : "!", text: `Test: ${t.text} ${t.before ? `(${t.before} → ${t.outcome})` : `(${t.outcome})`}` })),

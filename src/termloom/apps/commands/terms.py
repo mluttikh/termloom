@@ -753,11 +753,10 @@ def _update_external(cfg, args) -> int:
     if same and copy.entry == old:
         print(f"{old.title}{' ' + old.version if old.version else ''} is up to date.")
         return 0
-    others = [t for p, t in project.external_texts.items() if cfg.rel(p) != old.file]
-    together = external.together([copy.text, *others])
+    before = {cfg.rel(p): t for p, t in project.external_texts.items()}
     new_cfg = replace(cfg, external=[copy.entry if e.prefix == old.prefix else e for e in cfg.external])
-    changes = outside.compare(cfg, project.external, project, {old.file}, new_cfg, together)
-    print(outside.render(changes, project) or f"{copy.entry.title}: only texts or links that this project doesn't use are different.\n")
+    changes = outside.changed(project, cfg, before, new_cfg, {**before, old.file: copy.text})
+    print(outside.render(changes) or f"{copy.entry.title}: only texts or links that this project doesn't use are different.\n")
     if not copy.entry.version:
         print("The ontology doesn't say which version it is. Give it with --version, so that others can see it.")
     if args.dry_run:

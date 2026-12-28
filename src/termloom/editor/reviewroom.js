@@ -16,6 +16,7 @@
 import { describeChanges, exactly, shortKey, unnamedRules } from "./changes.js";
 import { Graph } from "./store.js";
 import { parse, serialize, prefixesFor } from "./turtle.js";
+import { countsText, outsideChanges, touchedText } from "./outside.js";
 
 /** A file's triples, or null when there is no file. */
 const read = (text) => (text === null || text === undefined ? null : parse(text));
@@ -27,16 +28,46 @@ export function unreadable(before, after) {
   })).sort();
 }
 
+/** Whether a file is the copy of an outside ontology (files/external.py). */
+export const isOutside = (path) => /^external\/[^/]+\.ttl$/.test(path);
+
+/** The outside ontologies as they are before and after a proposal, for its files `before` and `after`: [{path: Turtle}, ...]. */
+export function outsideVersions(outside, before, after) {
+  return [before, after].map((side) => Object.fromEntries(Object.entries({ ...outside, ...side }).filter(([path, text]) => isOutside(path) && text)));
+}
+
+/** The copies of outside ontologies that a proposal changes, each as one change. `now`: the project's files with the proposal. */
+function outsideEntities(theirs, before, after, { now, settings, outside }) {
+  const entries = (settings.external || []).map((e) => ({ ...e, file: `external/${e.prefix}.ttl` }));
+  const [was, will] = outsideVersions(outside, before, after);
+  const files = Object.fromEntries([...now].map(([path, f]) => [path, f.triples]));
+  const found = outsideChanges({ before: was, after: will, was: entries, now: entries, files, prefixes: settings.prefixes, lang: settings.defaultLanguage });
+  return theirs.map((path) => {
+    const e = entries.find((x) => x.file === path), label = e?.title || path, c = found.find((x) => x.file === path);
+    const kind = !before[path] ? "added" : !after[path] ? "removed" : "changed";
+    const touched = kind === "changed" && c ? c.touched : [];
+    const text = kind === "added" ? "Uses this outside ontology, read-only" : kind === "removed" ? "Stops using this outside ontology"
+      : `Another version of its copy: ${c ? countsText(c.counts) : "other texts or links"}. ${touched.length
+        ? `${touched.length === 1 ? "One thing that is used here is" : `${touched.length} things that are used here are`} different` : "Nothing that is used here is different"}`;
+    return { id: `outside:${path}`, subject: "", about: [], label, entity: "outside ontology", kind, paths: [path],
+      changes: [{ id: `outside:${path}`, op: kind === "added" ? "add" : kind === "removed" ? "remove" : "change", name: "version", text, whole: true, level: "major",
+        reasons: [{ level: "major", module: "", text: `changes ${path}, which isn't part of the vocabulary` }], added: [], removed: [], touched,
+        details: touched.map((t) => [`${t.name} (${t.curie}) ${touchedText(t)}`, ...(t.texts || [])].join("\n")) }] };
+  });
+}
+
 /**
  * What a proposal changes, thing by thing, in the words and with the reasons of the pull request's summary (changes.js):
  * `before` and `after` are {path: Turtle, or null for a file that isn't there}, for the files it changes; `files` Map
  * path -> {triples}, the rest of the project, so that what other files say counts too. Each is {id, subject ("" for a
  * rule about no single thing), about (what it is about: [IRI]), name, entity, kind, paths, changes}; see itemsOf in changes.js for the changes. A file
  * outside the modules, such as SHACL rules, is major as a whole, as for the approvals (routing.py). Files that can't
- * be read are left out: see unreadable.
+ * be read are left out: see unreadable. An outside ontology (external/, whose published files are `outside`) is one change as
+ * a whole, with what it means for the project: nobody here decides about its classes one by one.
  */
-export function proposalChanges(before, after, { files = new Map(), settings, names = {} }) {
-  const bad = new Set(unreadable(before, after)), paths = Object.keys({ ...before, ...after }).filter((path) => !bad.has(path));
+export function proposalChanges(before, after, { files = new Map(), settings, names = {}, outside = {} }) {
+  const bad = new Set(unreadable(before, after)), all = Object.keys({ ...before, ...after }).filter((path) => !bad.has(path));
+  const paths = all.filter((path) => !isOutside(path)), theirs = all.filter(isOutside);
   const now = new Map(files);
   for (const path of [...paths, ...bad]) now.delete(path);
   for (const path of paths) if (after[path] ?? null) now.set(path, read(after[path]));
@@ -52,7 +83,8 @@ export function proposalChanges(before, after, { files = new Map(), settings, na
         text: shapes ? `changes the SHACL rules (${path})` : `changes ${path}, which isn't part of the vocabulary` }] });
     }
   }
-  return [...changesOf(paths.filter(ours), settings), ...other].map((e) => ({ id: e.id, subject: e.subject, about: e.about || [e.subject], name: e.label, entity: e.entity, kind: e.kind, paths: e.paths, changes: e.changes }));
+  const outsiders = theirs.length ? outsideEntities(theirs, before, after, { now, settings, outside }) : [];
+  return [...outsiders, ...changesOf(paths.filter(ours), settings), ...other].map((e) => ({ id: e.id, subject: e.subject, about: e.about || [e.subject], name: e.label, entity: e.entity, kind: e.kind, paths: e.paths, changes: e.changes }));
 }
 
 /**

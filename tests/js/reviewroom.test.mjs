@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proposalChanges, unreadable, leaveOut, overlaps, threads, aboutComment, reviewBody } from "../../src/termloom/editor/reviewroom.js";
-import { wordDiff, proposalSummary, changesKey } from "../../src/termloom/editor/reviewroom.js";
+import { wordDiff, proposalSummary, changesKey, outsideVersions } from "../../src/termloom/editor/reviewroom.js";
 import { parse } from "../../src/termloom/editor/turtle.js";
 
 const P = "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix t: <https://e.org/> .\n\n";
@@ -163,4 +163,25 @@ test("Viewed holds until the entity's changes change", () => {
   const e = { changes: [{ id: "1", text: "Definition: a → b" }] };
   assert.equal(changesKey(e), changesKey({ changes: [{ id: "1", text: "Definition: a → b" }] }));
   assert.notEqual(changesKey(e), changesKey({ changes: [{ id: "1", text: "Definition: a → c" }] }));
+});
+
+test("Review room: another version of an outside ontology is one change, with what it means here", () => {
+  const X = P + "@prefix p: <https://partner.example/> .\n";
+  const one = X + 'p:Lorry a owl:Class ; rdfs:label "Lorry"@en . p:Ship a owl:Class ; rdfs:label "Ship"@en ; skos:definition "It floats."@en . p:Bus a owl:Class ; rdfs:label "Bus"@en .\n';
+  const two = X + 'p:Ship a owl:Class ; rdfs:label "Vessel"@en ; skos:definition "It sails."@en . p:Tram a owl:Class ; rdfs:label "Tram"@en .\np:Lorry rdfs:label "Lorry"@en .\n';
+  const mine = new Map([["onto/T.ttl", parse(X + 't:T a owl:Class ; rdfs:label "Tipper"@en ; rdfs:subClassOf p:Lorry . t:F a owl:Class ; rdfs:label "Ferry"@en ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty t:p ; owl:someValuesFrom p:Ship ] .')]]);
+  const s = { ...settings, prefixes: { ...PREFIXES, p: "https://partner.example/" }, external: [{ prefix: "p", namespace: "https://partner.example/", title: "Partner" }] };
+  const path = "external/p.ttl", other = { "external/q.ttl": X };
+  const [e, ...more] = proposalChanges({ [path]: one, ...before }, { [path]: two, ...after }, { files: mine, settings: s, outside: { [path]: one, ...other } });
+  assert.deepEqual([e.name, e.entity, e.kind, e.changes.length, more.length], ["Partner", "outside ontology", "changed", 1, 3]);
+  const c = e.changes[0];
+  assert.equal(c.text, "Another version of its copy: 1 new, 2 gone. 2 things that are used here are different");
+  assert.deepEqual(c.touched.map((t) => [t.name, t.level, t.usedBy, t.texts]), [["Lorry", "gone", ["Tipper"], null], ["Ship", "other", ["Ferry"], ["It floats.", "It sails."]]]);
+  assert.equal(proposalSummary([e]), "It changes the version of Partner.");
+  assert.match(reviewBody([e], new Set([c.id]), { [c.id]: "too early" }), /\*\*Partner\*\*: Another version of its copy.*\(too early\)/);
+  assert.deepEqual(leaveOut({ [path]: one }, { [path]: two }, [c]), {}); // the author does: ontology.yaml goes with it
+  assert.deepEqual(outsideVersions({ [path]: one, ...other }, { [path]: one }, { [path]: null, "vocab/x.ttl": "" }).map(Object.keys), [[path, "external/q.ttl"], ["external/q.ttl"]]);
+  const kinds = [[null, two], [one, null], [one, one + "# a remark\n"]].map(([a, b]) => proposalChanges({ [path]: a }, { [path]: b }, { files: mine, settings: s, outside: other })[0]);
+  assert.deepEqual(kinds.map((x) => [x.kind, x.changes[0].text]), [["added", "Uses this outside ontology, read-only"], ["removed", "Stops using this outside ontology"],
+    ["changed", "Another version of its copy: nothing new, gone or retired. Nothing that is used here is different"]]);
 });
