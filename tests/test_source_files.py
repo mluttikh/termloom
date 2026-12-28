@@ -271,7 +271,8 @@ def test_every_field_of_a_source_is_in_the_file(sourced):
     assert '"Why a truck is big."@en' in text and "https://example.org/en-2>" in text and '"Vrachtwagens"@nl' in text
     write(sourced, "box", "Why.", **{**FIELDS, "access": "internal"})
     text = serialize(Outward(load_config(sourced)).about(["box"]), {}, ["en"])
-    assert "NON_PUBLIC" in text and all(x in text for x in ("N-1", "The library")) and not any(x in text for x in ("example.org/box", "10.1/box", "Venlo", "Jansen", "a big truck", "Why"))
+    assert "RightsStatement>" in text
+    assert '"internal"@en' in text and all(x in text for x in ("N-1", "The library")) and not any(x in text for x in ("example.org/box", "10.1/box", "Venlo", "Jansen", "a big truck", "Why"))
 
 
 def test_a_source_that_is_changed_in_another_tool_comes_back_changed(sourced):

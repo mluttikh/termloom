@@ -369,9 +369,9 @@ The same file describes each source, with everything you filled in:
 | `version` | `schema:bookEdition` for a book, else `schema:version` |
 | `volume`, `issue`, `pages`, `place` | `schema:volumeNumber`, `schema:issueNumber`, `schema:pagination`, `schema:location` |
 | `isbn`, `issn` | `schema:isbn`, and `urn:issn:…` as the `dcterms:identifier` of the journal. For a chapter or a paper, the ISBN is that of the whole |
-| `url`, `doi`, `archived` | `foaf:page`, the source's own name (or `schema:sameAs`), `schema:archivedAt` |
+| `url`, `doi`, `archived` | `schema:url`, the source's own name (or `schema:sameAs`), `schema:archivedAt` |
 | `accessed`, `quote` | `fabio:hasAccessDate`, and `schema:hasPart` with a `schema:Quotation` |
-| `owner`, `access: internal` | `dcat:contactPoint` with a `vcard:fn`, and `dcterms:accessRights` with the European code for *non-public* |
+| `owner`, `access: internal` | `dcat:contactPoint` with a `vcard:fn`, and `dcterms:accessRights` with the word *internal* |
 | `replaced_by` | `dcterms:isReplacedBy` |
 | The text below the fields | `rdfs:comment` |
 

@@ -14,7 +14,6 @@ export const SOURCE_PREFIXES = { dc: "http://purl.org/dc/elements/1.1/", dcmityp
 /** For Python. */
 export const outwardPrefixes = () => SOURCE_PREFIXES;
 const D = NS.dcterms, S = "https://schema.org/", FOAF = SOURCE_PREFIXES.foaf, TYPE = SOURCE_PREFIXES.dcmitype;
-const NOT_PUBLIC = "http://publications.europa.eu/resource/authority/access-right/NON_PUBLIC"; // what DCAT-AP uses
 /** What a kind is besides a source: a document, or something else. */
 const CLASS = { ...Object.fromEntries(["book", "paper", "article", "report", "standard", "law", "document", "webpage", "message"].map((k) => [k, FOAF + "Document"])),
   dataset: TYPE + "Dataset", software: TYPE + "Software", system: TYPE + "Software", meeting: TYPE + "Event" };
@@ -50,13 +49,13 @@ function says(record, name, main) {
   add(out, D + "title", doubtful ? sourceName(record) : one(d.title) || record.key, lang);
   add(out, D + "type", genre);
   if (kind && kind !== genre && !KINDS[kind]?.genres.includes(genre)) add(out, D + "type", kind); // a genre of one's own doesn't say it
-  if (one(d.access) === "internal") out.push([D + "accessRights", { iri: NOT_PUBLIC }]);
+  if (one(d.access) === "internal") out.push([D + "accessRights", { has: [[NS.rdf + "type", { iri: D + "RightsStatement" }], [NS.rdfs + "label", { text: "internal", lang: "en" }]] }]);
   if (one(d.owner)) out.push([NS.dcat + "contactPoint", { has: [[SOURCE_PREFIXES.vcard + "fn", { text: one(d.owner), lang: "" }]] }]);
   if (doubtful) return out;
   const plain = (field, v) => (["authors", "editors"].includes(field) ? v.replace(/^\{(.*)\}$/s, "$1") : v);
   for (const [field, p] of Object.entries(PLAIN)) for (const v of values(d[field])) add(out, p, plain(field, v));
   add(out, S + (kind === "book" ? "bookEdition" : "version"), one(d.version));
-  if (one(d.url) || one(d.doi)) link(FOAF + "page", one(d.url) || doiAddress(d) || one(d.doi));
+  if (one(d.url) || one(d.doi)) link(S + "url", one(d.url) || doiAddress(d) || one(d.doi));
   if (one(d.doi) && doiAddress(d) !== name) link(S + "sameAs", doiAddress(d) || one(d.doi));
   if (one(d.archived)) link(S + "archivedAt", d.archived);
   if (one(d.quote)) out.push([S + "hasPart", { has: [[NS.rdf + "type", { iri: S + "Quotation" }], [S + "text", { text: one(d.quote), lang: "" }]] }]);
