@@ -127,6 +127,32 @@ editor:
   ask_source: false
 ```
 
+## Where in the source
+
+A source can be long. So say where in it a reader has to look, if you know it: the *place*. It isn't a part of the source itself: each term and each article that
+names the source can have another place in it, or none.
+
+Suppose that the definition of *Euro pallet* comes from clause 3.1 of the standard EN 13698-1. You choose the source, and fill in `clause 3.1` at **Place in it**. This is what you get:
+
+| | Without a place | With a place |
+|---|---|---|
+| You see in the text of an article | `[@en-13698-1]` | `[@en-13698-1, clause 3.1]` |
+| A reader sees | EN 13698-1:2003: Pallet production specification - Part 1, CEN, 2003 | EN 13698-1:2003: Pallet production specification - Part 1, CEN, 2003, clause 3.1 |
+
+`en-13698-1` is the short name of the source, which is the name of its file. After the comma comes the place. You can write anything there that helps to find it:
+
+| Source | Place |
+|---|---|
+| Book, report or paper | `page 12`, `chapter 3` |
+| Standard | `clause 3.1` |
+| Law | `article 5` |
+| Web page | `section Opening hours` |
+| Video or podcast | `minute 4:30` |
+| Data set or spreadsheet | `column weight`, `sheet 2, cell B4` |
+| Minutes of a meeting | `point 4` |
+
+The page of a source in the editor has such an example for that source, at *How to use it*.
+
 ## Kinds
 
 Choose the kind that fits best. For a more exact word, add `genre`, such as `genre: handbook`: any word is fine. Without it, termloom uses the

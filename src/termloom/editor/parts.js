@@ -65,6 +65,7 @@ export const HELP = {
   "Checks on data (SHACL)": "guides/engineers/shacl/",
   Workspace: "guides/editor/workspace/",
   Sources: "guides/stewards/sources/#in-the-editor",
+  "Using a source": "guides/stewards/sources/#where-in-the-source",
   Replaced: "guides/stewards/sources/#a-newer-one",
   "A suggestion": "guides/stewards/suggestions/",
   "Rules for terms": "guides/stewards/rules-for-terms/",

@@ -516,6 +516,12 @@ p.ed-overlap { font-size: var(--text-base); margin: 4px 0 8px; }
 .ed-source-access { border: 0; padding: 0; min-width: 0; }
 .ed-source-access legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ed-source-access .ed-hint { margin-left: 1.6em; }
+.ed-source-example { padding: 10px 14px; border-radius: var(--radius-md); background: var(--accent-soft); overflow-wrap: anywhere; }
+.ed-source-example > p { margin: 0 0 8px; }
+.ed-source-example dl { margin: 0; }
+.ed-source-example dt { color: var(--muted); font-size: var(--text-sm); }
+.ed-source-example dd { margin: 0 0 8px; }
+.ed-source-example dd:last-child { margin-bottom: 0; }
 .ed-lookup { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: end; margin-bottom: 16px; }
 .ed-lookup label { display: grid; gap: 2px; min-width: 0; }
 .ed-lookup label > span:first-child { font-weight: 600; }
