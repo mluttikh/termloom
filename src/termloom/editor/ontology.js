@@ -158,6 +158,14 @@ export class Ontology {
     const classes = items.filter((x) => x.k === "class");
     this.outside = new Graph(classes.flatMap((x) => [...(x.p || []).map((p) => [iri(x.i), iri(RDFS("subClassOf")), iri(p)]),
       ...(x.x || []).map((c) => [iri(x.i), iri(OWL("disjointWith")), iri(c)])]));
+    // And their names and relations, for the test cards and the check of a broader property. Of a foundation only: elsewhere a
+    // domain may be schema.org's domainIncludes, which means "or".
+    for (const x of items.filter((x) => x.s in this.foundation && x.k !== "concept")) {
+      const add = (p, list) => { for (const v of list || []) this.outside.add([iri(x.i), iri(p), iri(v)]); };
+      add(RDF_TYPE, [OWL({ class: "Class", datatype: "DatatypeProperty", annotation: "AnnotationProperty" }[x.k] || "ObjectProperty")]);
+      for (const name of [x.l, ...(x.a || [])]) this.outside.add([iri(x.i), iri(RDFS("label")), { t: "lit", v: name, lang: "en" }]);
+      if (x.k !== "class") { add(RDFS("subPropertyOf"), x.p); add(RDFS("domain"), x.dm); add(RDFS("range"), x.r); add(OWL("inverseOf"), x.n); }
+    }
     if (this.g) { this.g.outside = this.outside; this.g.forget(); }
   }
 
@@ -821,6 +829,10 @@ export class Ontology {
       else if (limits.some((f) => !f.v || f.v.v === "")) err("range", "Give a value for each limit, or remove it.");
       else if (limits.length) { const bad = this.facetProblem(form.range, limits); if (bad) err("range", bad); }
       if (form.superproperties.includes(self)) err("superproperties", "A property can't be a subproperty of itself.");
+      else if (form.superproperties.length) {
+        const clash = broaderClash(this.afterSave(form, id, file).after, self, (v) => (v === self ? "this property" : this.name(v)), this.s.meanings);
+        if (clash) warn("superproperties", `It ${clash}`, "broader-property");
+      }
       const same = form.sameProperties || [], apart = form.disjointProperties || [];
       if (same.includes(self)) err("sameProperties", "A property is always equivalent to itself.");
       if (apart.includes(self)) err("disjointProperties", "A property can't be disjoint with itself.");
@@ -1087,6 +1099,43 @@ export function severalClasses(k, classes, name) {
     range: never ? `This property can link to nothing: it would be ${words}, which never overlap.` : `Everything this property links to then counts as ${words}.`,
     fix: `If you mean either of them, choose ${shared ? `one class that covers them, such as ${name(shared)}` : "or make one class that covers them"}.`,
   };
+}
+
+/**
+ * Whether property `p` can never be used because of what a broader property says: its domain (or range) and that of the broader one
+ * never overlap. In words, or "". A broader property of an ontology used read-only (`g.outside`) counts too, and so does what the
+ * inverse of a broader one says: its domain is the range of the other. `meaning`: what the most general classes mean, as in whyNever.
+ */
+export function broaderClash(g, p, name, meaning = {}) {
+  const graphs = g.outside ? [g, g.outside] : [g], k = classIndex(g);
+  const all = (v, q) => graphs.flatMap((x) => x.objects(iri(v), q)).filter(isNamed).map((o) => o.v);
+  const from = (v, q) => graphs.flatMap((x) => x.subjects(q, iri(v))).filter(isNamed).map((s) => s.v);
+  const said = (v) => name(v) + (meaning[v] ? ` (${meaning[v]})` : "");
+  const sides = [["domain", "links from"], ["range", "links to"]];
+  const mine = sides.map(([side]) => all(p, RDFS(side)));
+  if (!mine.some((list) => list.length)) return "";
+  const seen = new Set([p]), todo = [p];
+  while (todo.length) {
+    const at = todo.shift();
+    const inverses = [...all(at, OWL("inverseOf")), ...from(at, OWL("inverseOf"))];
+    for (const [i, [side, words]] of sides.entries()) {
+      const other = sides[1 - i][0];
+      const theirs = at === p ? [] : [...all(at, RDFS(side)), ...inverses.flatMap((v) => all(v, RDFS(other)))];
+      for (const a of mine[i]) {
+        for (const b of theirs) {
+          if (!k.neverOverlap(a, b)) continue;
+          const top = k.up(a).find((x) => k.up(b).some((y) => k.apart(x, y))), end = k.up(b).find((y) => k.apart(top, y));
+          const every = (c, v) => (c === v ? "" : `every ${name(c)} is a kind of ${said(v)}`);
+          const because = [every(a, top), every(b, end)].filter(Boolean).join(", ");
+          return `${words} ${an(name(a))}, but it is a kind of "${name(at)}", which only ${words} ${an(name(b))}. Nothing can be both${because ? `: ${because}` : ""}.`;
+        }
+      }
+    }
+    for (const up of [...all(at, RDFS("subPropertyOf")), ...(at === p ? [] : [...all(at, OWL("equivalentProperty")), ...from(at, OWL("equivalentProperty"))])]) {
+      if (!seen.has(up)) { seen.add(up); todo.push(up); }
+    }
+  }
+  return "";
 }
 
 /** Why literal `o` isn't a value of datatype `rng` ("" if it is), as value_problem in ontology.py. */

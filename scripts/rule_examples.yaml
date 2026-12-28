@@ -72,6 +72,20 @@ several-domains:
     The first says that whatever has a gross weight is a parcel *and* a pallet. Parcels and pallets are both
     shipping units, so that class covers them. See [Domain](../concepts/building-blocks.md#domain).
 
+broader-property:
+  before: |
+    acmeo:Parcel owl:disjointWith acmeo:Container .
+    acmeo:stackedOn a owl:ObjectProperty ; rdfs:label "stacked on"@en ; rdfs:domain acmeo:Parcel .
+    acmeo:lashedTo a owl:ObjectProperty ; rdfs:label "lashed to"@en ; rdfs:domain acmeo:Container ; rdfs:subPropertyOf acmeo:stackedOn .
+  after: |
+    acmeo:Parcel owl:disjointWith acmeo:Container .
+    acmeo:stackedOn a owl:ObjectProperty ; rdfs:label "stacked on"@en ; rdfs:domain acmeo:Parcel .
+    acmeo:lashedTo a owl:ObjectProperty ; rdfs:label "lashed to"@en ; rdfs:domain acmeo:Container .
+  new: [stackedOn, lashedTo]
+  say: >-
+    Whatever is lashed to something is then also stacked on it. Only parcels are stacked on something, and a
+    container is never a parcel. See [Properties](../concepts/building-blocks.md#properties).
+
 unsatisfiable-class:
   before: |
     acmeo:Parcel owl:disjointWith acmeo:Container .

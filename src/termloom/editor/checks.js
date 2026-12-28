@@ -7,7 +7,7 @@
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
 import { an, FIELDS, SOURCE_FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
-import { classIndex, severalClasses, unsatisfiable, valueProblem } from "./ontology.js";
+import { broaderClash, classIndex, severalClasses, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
 import { followed, Reasoner } from "./el.js";
 import { reviewCards } from "./reviewcards.js";
@@ -671,6 +671,8 @@ function owlChecks(P, add) {
       const several = classes.length > 1 && severalClasses(index, sortedStrings(new Set(classes)), (v) => P.label(iri(v)));
       if (several) add(WARNING, "several-domains", s, `has several ${what}. ${several[p]} ${several.fix}`);
     }
+    const clash = broaderClash(g, s.v, (v) => P.label(iri(v)), P.s.meanings);
+    if (clash) add(WARNING, "broader-property", s, `can never be used: it ${clash}`);
   }
   // Loops in the class hierarchy.
   const parents = new Map([...ownClasses].map((c) => [c, g.objects(iri(c), RDFS("subClassOf")).filter((o) => ownClasses.has(o.v)).map((o) => o.v)]));

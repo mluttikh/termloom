@@ -29,6 +29,9 @@ Names are the names on the website: labels in any language, other names, or the 
 Capitals, articles and a full stop don't matter, and plurals are fine (*All pallets are shipping
 units*, *at least 2 Pallets*).
 
+After the subject you may also name a class or property of an ontology that you use read-only, such as your
+[foundation](foundation.md): *Every Loading is a Planned Act*. A name that you use yourself means your own.
+
 ## The sentences termloom understands
 
 | Sentence | Holds when |

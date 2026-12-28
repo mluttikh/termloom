@@ -149,3 +149,25 @@ o:Load a owl:Class ; rdfs:label "Load"@en ; rdfs:subClassOf [ a owl:Restriction 
   assert.equal(said("Every Load is part of exactly 1 Train").missing, "train");
   assert.equal(said("Every Load is a Shipment").outcome, "absent");
 });
+
+test("a card may name a class or property of an ontology used read-only, but not as its subject", () => {
+  const own = new Graph(), theirs = new Graph(), U = "https://up.example/";
+  for (const t of parse(`${HEAD}@prefix u: <${U}> .
+o:Pallet a owl:Class ; rdfs:label "Pallet"@en ; rdfs:subClassOf u:Artifact, [ a owl:Restriction ; owl:onProperty u:madeBy ; owl:someValuesFrom u:Person ] .
+o:Site a owl:Class ; rdfs:label "Site"@en .`).triples) own.add(t);
+  for (const t of parse(`${HEAD}@prefix u: <${U}> .
+u:Artifact a owl:Class ; rdfs:label "Material Artifact"@en ; rdfs:subClassOf u:Thing . u:Thing a owl:Class ; rdfs:label "material thing"@en .
+u:Event a owl:Class ; rdfs:label "event"@en ; owl:disjointWith u:Thing . u:Person a owl:Class ; rdfs:label "Person"@en .
+u:site a owl:Class ; rdfs:label "site"@en . u:madeBy a owl:ObjectProperty ; rdfs:label "made by"@en .`).triples) theirs.add(t);
+  own.outside = theirs;
+  const check = (text) => runTests(own, [{ text }])[0];
+  assert.equal(check("Every Pallet is a Material Artifact").outcome, "holds");
+  assert.equal(check("Every Pallet is a material thing").outcome, "holds");
+  assert.equal(check("No Pallet is an event").outcome, "holds");
+  assert.equal(check("Every Pallet made by a Person").outcome, "holds");
+  assert.match(check("Every Pallet is an event").words, /Pallet and event never overlap/);
+  assert.equal(readTest(own, "Every Pallet is a Site").y, OT + "Site", "the project's own name goes first");
+  assert.equal(check("Every event is a Pallet").outcome, "cannot-run");
+  own.outside = null; own.forget();
+  assert.equal(check("Every Pallet is a Material Artifact").missing, "material artifact");
+});

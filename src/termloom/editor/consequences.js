@@ -200,13 +200,14 @@ function propertyLines(before, after, { self, kb, ka, nm }) {
 /**
  * What a proposal does, for its pull request (termloom diff): files before and after ({path: Turtle}),
  * the test cards before and after ([{text, module, file}]), and the classes, properties and individuals it changes
- * (IRIs). data: where data uses each entity (datause.js); lang: the default language. Returns {tests:
+ * (IRIs). data: where data uses each entity (datause.js); lang: the default language; external: the files of the
+ * ontologies used read-only, or outside: their graph. Returns {tests:
  * [{text, file, outcome, before, why}] (changed or new, most important first), data: [{sign, text}] (what
  * the change does to the data that uses what it changes), effects: [{sign, text, why}] (the consequences of
  * the changed classes, properties and individuals, without the test lines), counts: {outcome: n} (every test card
  * after)}. Files that can't be read are left out (validate reports them).
  */
-export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [], data = [], lang = "en" }) {
+export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [], data = [], lang = "en", external = {}, outside = null }) {
   const graph = (files) => {
     const g = new Graph();
     for (const text of Object.values(files)) {
@@ -215,8 +216,10 @@ export function proposalEffects({ before, after, testsBefore = [], testsAfter = 
     return g;
   };
   const gb = graph(before), ga = graph(after);
-  const ixa = nameIndex(ga), ixb = nameIndex(gb);
-  const name = (v) => ixa.label.get(v) || ixb.label.get(v) || v.split(/[/#]/).pop();
+  const theirs = testsBefore.length || testsAfter.length ? outside || (Object.keys(external).length ? graph(external) : null) : null;
+  gb.outside = ga.outside = theirs; // for the test cards
+  const ixa = nameIndex(ga), ixb = nameIndex(gb), ixo = theirs && nameIndex(theirs);
+  const name = (v) => ixa.label.get(v) || ixb.label.get(v) || ixo?.label.get(v) || v.split(/[/#]/).pop();
   const was = new Map(runTests(gb, testsBefore, { name }).map((r) => [r.text, r]));
   const RANK = { contradicts: 0, "cannot-run": 0, absent: 1, holds: 2 };
   const tests = [];
@@ -228,6 +231,7 @@ export function proposalEffects({ before, after, testsBefore = [], testsAfter = 
     tests.push({ text: r.text, file: r.file, outcome: r.outcome, before: b ? b.outcome : null, words: r.words,
       why: r.outcome === "absent" && b ? b.why.map((w) => ({ ...w, text: `Before: ${w.text}` })) : r.why });
   }
+  for (const g of [gb, ga]) { g.outside = null; g.forget(); } // the effects are about the project's own classes
   tests.sort((x, y) => RANK[x.outcome] - RANK[y.outcome]);
   const kindOf = (g, v) => {
     const types = g.objects({ t: "iri", v }, RDF_TYPE).filter(named).map((o) => o.v);

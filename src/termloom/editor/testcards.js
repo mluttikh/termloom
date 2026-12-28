@@ -82,6 +82,15 @@ export function nameIndex(g) {
   });
 }
 
+/** The names a sentence may use after its subject: the project's own, and the classes and properties of the ontologies used
+ * read-only (`g.outside`), such as Planned Act. A name that the project uses itself means only its own. */
+export function wideIndex(g, own = nameIndex(g)) {
+  if (!g.outside) return own;
+  const theirs = nameIndex(g.outside);
+  const names = { get: (k) => own.names.get(k) || theirs.names.get(k)?.filter((x) => x.kind === "class" || x.kind === "property") };
+  return { names, label: { get: (v) => own.label.get(v) || theirs.label.get(v) }, kinds: { get: (v) => own.kinds.get(v) || theirs.kinds.get(v) } };
+}
+
 /** A name index with `texts` added as names of `v` (an entity being edited, whose names may be new). */
 export function withNames(ix, v, kind, texts) {
   const names = new Map(ix.names);
@@ -129,6 +138,7 @@ function quantity(words, i) {
 
 /** Read a test sentence: {form: "subclass" | "disjoint" | "rule" | "type", x, y, p, q} or {error}. */
 export function readTest(g, text, ix = nameIndex(g)) {
+  const wide = wideIndex(g, ix); // for what is said of the subject
   const words = norm(text).split(" ").filter(Boolean);
   const missing = (list, what = "") => ({ error: "unknown", what, name: list.filter((w) => !ARTICLES.has(w)).join(" ") });
   const unknown = (from, to = words.length) => missing(words.slice(from, to));
@@ -145,14 +155,14 @@ export function readTest(g, text, ix = nameIndex(g)) {
       if (words[i] === "a" || words[i] === "kind" || words[i] === "kinds") { /* "is a kind of" */ }
       if ((words[i] === "kind" || words[i] === "kinds" || words[i] === "type") && words[i + 1] === "of") i = skip(i + 2);
       if (words[i] === "narrower" && words[i + 1] === "than") i = skip(i + 2);
-      const y = longest(ix, words, i, x.kind === "term" ? ["term", "class"] : KINDS, { plural });
+      const y = longest(wide, words, i, x.kind === "term" ? ["term", "class"] : KINDS, { plural });
       if (!y || y.end !== words.length) {
         // A property whose name starts with "is": Every Lot is lot of exactly 1 Tender.
-        const own = longest(ix, ["is", ...words.slice(verb + 1)], 0, ["property"]);
+        const own = longest(wide, ["is", ...words.slice(verb + 1)], 0, ["property"]);
         if (words[0] !== "no" && x.kind === "class" && own) {
           const as = [...words.slice(0, verb), "is", ...words.slice(verb + 1)];
-          const rule = readRule(ix, as, verb);
-          return rule ? { form: "rule", x: x.iri, ...rule } : missingInRule(ix, as, missing) || unknown(i);
+          const rule = readRule(wide, as, verb);
+          return rule ? { form: "rule", x: x.iri, ...rule } : missingInRule(ix, wide, as, missing) || unknown(i);
         }
         return unknown(i);
       }
@@ -163,16 +173,16 @@ export function readTest(g, text, ix = nameIndex(g)) {
     for (let xEnd = words.length - 1; xEnd > 1; xEnd--) {
       const cls = longest(ix, words, 1, ["class"], { to: xEnd, plural });
       if (!cls || cls.end !== xEnd) continue;
-      const rule = readRule(ix, words, xEnd);
+      const rule = readRule(wide, words, xEnd);
       if (rule) return { form: "rule", x: cls.iri, ...rule };
     }
-    return missingInRule(ix, words, missing) || (longest(ix, words, 1, KINDS, { plural: true }) ? { error: "grammar" } : unknown(1));
+    return missingInRule(ix, wide, words, missing) || (longest(ix, words, 1, KINDS, { plural: true }) ? { error: "grammar" } : unknown(1));
   }
   // <individual> is a Y
   const verb = words.indexOf("is");
   if (verb > 0) {
     const a = longest(ix, words, 0, ["individual"], { to: verb });
-    const y = longest(ix, words, skip(verb + 1), ["class"]);
+    const y = longest(wide, words, skip(verb + 1), ["class"]);
     if (a && a.end === verb && y && y.end === words.length) return { form: "type", x: a.iri, y: y.iri };
     // A term with that name is not enough: "Arriva is a Company" is about the individual Arriva.
     const other = longest(ix, words, 0, ["class", "property"], { to: verb });
@@ -184,7 +194,7 @@ export function readTest(g, text, ix = nameIndex(g)) {
 
 /** What isn't there yet in "Every X <property> [quantity] [Y]", as a test written before the model has it:
  * {error, what, name}, or null when it can't be told. */
-function missingInRule(ix, words, missing) {
+function missingInRule(ix, wide, words, missing) {
   const x = longest(ix, words, 1, ["class"], { plural: words[0] === "all" });
   let at = -1;
   for (let i = (x ? x.end : 1) + 1; i < words.length && at < 0; i++) if (quantity(words, i)) at = i;
@@ -193,7 +203,7 @@ function missingInRule(ix, words, missing) {
     return term && (at > term.end || words[term.end] === "has") ? missing(words.slice(1, term.end), "class") : null;
   }
   if (at < 0) return words[x.end] === "has" && words.length > x.end + 1 ? missing(words.slice(x.end), "property") : null;
-  const p = longest(ix, words, x.end, ["property"], { to: at });
+  const p = longest(wide, words, x.end, ["property"], { to: at });
   if (words[x.end] === "has" && at === x.end + 1) return missing(["has", ...words.slice(quantity(words, at).end)], "property");
   if (!p || p.end !== at) return missing(words.slice(x.end, at), "property");
   return missing(words.slice(quantity(words, at).end), "class");
@@ -233,7 +243,7 @@ function readRule(ix, words, i) {
 export function runTests(g, tests, { name = null, names = null } = {}) {
   if (!tests.length) return [];
   const ix = names || nameIndex(g);
-  const nm = name || ((v) => ix.label.get(v) || v.split(/[/#]/).pop());
+  const nm = name || ((v) => ix.label.get(v) || g.outside && nameIndex(g.outside).label.get(v) || v.split(/[/#]/).pop());
   const k = classIndex(g);
   let el = null; // termloom's reasoner, made when a test needs more than the statements say directly
   const reasoner = () => el || (el = g.memo("reasoner", () => new Reasoner(g, { name: nm })));

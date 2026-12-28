@@ -95,3 +95,19 @@ test("what a class can never also be, the more precise places, and the start of 
   O.external.get(X + "a").begin = "";
   assert.equal(startFor(V, O, X + "a", "en"), "");
 });
+
+test("a class found by the last word of the name is left out when it means something else", () => {
+  const { O } = setup(), stage = { d: "A Building that is designed for performances." };
+  O.setExternal({ foundation: { up: "Up 1" }, start: [["Things", [X + "f"]]], items: [c("e", "entity"), c("f", "Building", "e"), c("s", "Stage", "f", stage)] });
+  assert.deepEqual(alike(O, "Rocket stage", "", "A part of a rocket with its own engines."), []);
+  assert.deepEqual(alike(O, "Rocket stage", "", ""), [X + "s"]); // nothing to compare with
+  assert.deepEqual(alike(O, "Open-air stage", "", "A stage without a roof."), [X + "s"]);
+  assert.deepEqual(alike(O, "Main stage", "", "Where the biggest performances are."), [X + "s"]);
+  assert.deepEqual(alike(O, "Stage", "", "A part of a rocket."), [X + "s"]); // the same name: worth a look
+});
+
+test("a word that only says which kind of class it is, is no longer name", () => {
+  const { O } = setup();
+  O.setExternal({ foundation: { up: "Up 1" }, start: [], items: [c("e", "entity"), c("s", "Satellite Artifact", "e"), c("t", "Satellite Dish", "e")] });
+  assert.deepEqual(alike(O, "Satellite"), [X + "s"]);
+});

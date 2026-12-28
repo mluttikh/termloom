@@ -8,7 +8,8 @@
 # is a kind of role. A word may lead to more than one class, when people use it for more than one thing. When one of them
 # is above another, the word leads only to the lower, more precise one: "contract" leads to generically dependent
 # continuant in BFO alone, and to Prescriptive Information Content Entity with the Common Core Ontologies. And when a class
-# has the word as its name ("vehicle"), or as the name of a role ("customer role"), the word leads only there.
+# has the word as its name ("vehicle"), or as the name of a role ("customer role"), the word leads only there. Not the words
+# in `also`: people use them for something else than the class with that name. A site is often a place with buildings.
 
 starts:
   bfo:
@@ -42,13 +43,14 @@ plain:
   bfo:0000023: A part that somebody or something plays for a while, such as shipper or consignee.
   bfo:0000024: A part of a thing without a border of its own, such as the upper half of a pallet.
   bfo:0000027: Several things that together form a unit, such as the goods in a shipment.
-  bfo:0000029: A place or a space in which things can be, such as the hold of a ship.
+  bfo:0000029: A space in which things can be, such as the hold of a ship. Not the ship itself, or a building.
   bfo:0000030: One separate thing that holds together, such as a pallet or a person.
   bfo:0000031: Something that can be copied and stays the same, such as a text or a design.
   bfo:0000034: What something was made for, or came to exist for, such as carrying goods.
   bfo:0000035: The moment at which something begins or ends, such as an arrival.
   bfo:0000040: Anything that is made of matter. Take this when nothing more precise fits.
   bfo:0000145: A characteristic between several things, such as the bond between two people.
+  cco:ont00000068: The path that something follows, such as the way that a truck drove.
   cco:ont00000192: A building or a site with a purpose, such as a warehouse.
   cco:ont00000228: Something that somebody does on purpose, such as loading a truck.
   cco:ont00000253: The thing that carries information, such as a printed label. For what it says, take Information Content Entity.
@@ -100,6 +102,7 @@ begin:
   bfo:0000001: ""
   bfo:0000002: ""
   bfo:0000004: ""
+  bfo:0000006: part of space
   bfo:0000008: period
   bfo:0000016: tendency
   bfo:0000019: characteristic
@@ -109,6 +112,7 @@ begin:
   bfo:0000030: ""
   bfo:0000031: ""
   bfo:0000040: ""
+  cco:ont00000068: path
   cco:ont00000228: act
   cco:ont00000686: name or code
   cco:ont00000853: description
@@ -122,7 +126,10 @@ begin:
   iof:MaterialArtifact: thing made by people
   iof:PlannedProcess: planned process
 
+also: [site]
+
 words:
+  bfo:0000006: [path, route, trajectory, track]
   bfo:0000008: [period, time, moment, date, duration, window]
   bfo:0000015: [activity, transport, transportation, delivery, work, event, incident, accident, change, development, happening]
   bfo:0000016: [tendency, sensitivity, risk, weakness, fragility]
@@ -135,6 +142,7 @@ words:
   bfo:0000034: [purpose, use]
   bfo:0000035: [start, end, arrival, departure]
   bfo:0000040: [goods, material, substance, cargo]
+  cco:ont00000068: [path, route, trajectory, track]
   cco:ont00000192: [building, premises, plant, depot, terminal, site]
   cco:ont00000228: [activity, action, task, operation, job, work, service]
   cco:ont00000253: [label, paper, file, sign, printout]

@@ -168,7 +168,7 @@ RULE_GROUPS = [
      "duplicate-usage-rule", "conflicting-usage-rules", "restates-definition", "names-", "circular-definition", "many-contrasts",
      "one-sided-contrast", "many-experts", "expert-"]),
     ("Classes and properties", ["class-", "unknown-class", "unknown-property", "unknown-term", "unknown-external", "foundation", "property-", "range-kind",
-     "several-domains", "unsatisfiable-class", "duplicate-class-name", "concept-as-class", "reasoner"]),
+     "several-domains", "broader-property", "unsatisfiable-class", "duplicate-class-name", "concept-as-class", "reasoner"]),
     ("Individuals", ["individual-"]),
     ("Questions and tests", ["competency-question", "test-card"]),
     ("Data that uses the vocabulary", ["data-", "unknown-data-name"]),
