@@ -5,6 +5,31 @@ when they do.
 
 ## Unreleased
 
+## 0.22.0 (2026-12-28)
+
+Where does a definition come from? Now it is easier to say, and everybody can read it. The editor asks for a source and offers the ones you have. And every
+file that you download or export describes its sources itself, in words that other tools know: it stays useful without your website and without termloom.
+You can also read such a file back in.
+
+**Do you have a source with `access: restricted`?** Then upgrade, and build your website again. The JSON file of a term, and what `termloom mcp` gives an AI
+assistant, still had the file name of that source and the place in it. The title and the text were not in there. On a website with the web editor, the
+project's own files still have both, so never put a secret in them.
+
+Upgrading from 0.21: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). Your own files stay as they are. Two things are different for others:
+
+- Everybody now sees the *number* of an internal source, such as *DOC12345*. May others not know it? Make that source `restricted` before you upgrade.
+- Does a program read `dcterms:source` from your downloads? It now finds the address of the original, and no longer our page about it.
+  [How it looks](https://mluttikh.github.io/termloom/guides/stewards/sources/#for-other-tools)
+
+### Added
+
+- **An exported file can be read back in.** Put it in a module's folder and run `termloom tidy`: the terms get their files, and the sources that the file describes
+  become source files again, `sources/<name>.md`. `termloom sources --from` reads such a file too, to take only some sources from another vocabulary.
+  [How it works](guides/engineers/tidy.md#take-over-an-exported-vocabulary).
+- **Find the definitions without a source.** The Workspace has a card *No source yet*: the terms with a definition that doesn't say where it comes from. *Find and filter* has the filter *Source*.
+- **A warning for two sources that look the same.** `termloom validate` says so when readers would see exactly the same words for both.
+
 ### Changed
 
 - **The page of a source in the editor explains how to use it**, with an example: what you write, and what a reader then sees. Before, it only had a line with *page 2* in it,
@@ -32,16 +57,14 @@ when they do.
   language now.
 - **Others now see the number of an internal source**, such as *DOC12345*, on the website and in every file. The address and the text stay hidden. May others
   not know the number? Then make the source `restricted` before you upgrade.
-- A source that nobody can look up, such as an interview, says whom to ask, if you filled that in.
-- `termloom validate` warns when two sources have exactly the same words for readers, so that nobody can tell them apart.
-- **The Workspace has a card *No source yet***: the terms with a definition that doesn't say where it comes from. *Find and filter* has the filter *Source*.
+- **Whom to ask.** A source that nobody can look up, such as an interview, now says so to readers, if you filled that in.
 
 ### Fixed
 
-- The JSON file of a term on the website, and what an AI assistant gets of a term, no longer have the file name of a restricted source and the place in it. They only say
+- **A restricted source gave away its file name.** The JSON file of a term on the website, and what an AI assistant gets of a term, no longer have the file name of a restricted source and the place in it. They only say
   *A restricted source*, as the page does.
-- In an article, adding a source right behind a footnote could put it into the text of the next picture or link. It now becomes a footnote of its own.
-- A saved view can filter on *Ready for AI*. `termloom validate` refused it.
+- **A source in the wrong place.** In an article, adding a source right behind a footnote could put it into the text of the next picture or link. It now becomes a footnote of its own.
+- **A saved view can filter on *Ready for AI*.** `termloom validate` refused it.
 
 ## 0.21.1 (2026-12-27)
 
@@ -52,9 +75,6 @@ Upgrading from 0.21.0: get the new termloom. There is nothing to change in your 
 
 ### Added
 
-- **An exported file can be read back in.** Put it in a module's folder and run `termloom tidy`: the terms get their files, and the sources that the file describes
-  become source files again, `sources/<name>.md`. `termloom sources --from` reads such a file too, to take only some sources from another vocabulary.
-  [How it works](guides/engineers/tidy.md#take-over-an-exported-vocabulary).
 - **What changes in an article.** The preview of a pull request shows the paragraphs of an article that change, with the old and the new words. It only
   named the article.
 
