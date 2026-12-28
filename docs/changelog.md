@@ -5,6 +5,19 @@ when they do.
 
 ## Unreleased
 
+## 0.24.0 (2026-12-28)
+
+The ontologies that you build on change too. Common Core plans a new version with large changes for 31 December. You can now see what another version of an outside
+ontology means for your vocabulary before you move to it: what you use of it that is gone, retired, renamed or described differently, and which of your classes and
+terms that touches. The command, the pull request and the Review room show the same list. Nothing moves until you say so.
+
+Building on a foundation got easier as well, after trials with vocabularies from practice: better suggestions for where a class belongs,
+commands that know the foundation's classes and relations by name, and messages that say what is wrong in words that you know.
+
+Upgrading from 0.23: get the new termloom and run `termloom upgrade` in the project
+([how](https://mluttikh.github.io/termloom/guides/admins/upgrade/)). `termloom validate` may give a few new warnings, about something retired in another ontology or
+a relation that can never be used. Your own files stay as they are.
+
 ### Changed
 
 - **Where does it belong? helps better**, after a trial with a vocabulary from practice:
@@ -31,7 +44,6 @@ when they do.
 - **`termloom doctor` says it when `.github/CODEOWNERS` doesn't match your modules**, such as after you renamed one by hand. It called the file one of an older version.
 - **A class that can't have members: the message says why in words that you know.** It names the two broader classes that don't go together first, and only then
   the general classes behind them. When the problem is in a class that this one refers to, the message says which one. [More about it](reference/validation-rules.md#unsatisfiable-class).
-
 - **`termloom add-class --subclass-of cco:Towm` is refused** when the other ontology has no class with that name, and you see the names that look like it. It
   used to write a link to nothing.
 - **A warning about something that another ontology doesn't have any more says its name**, not only its code, and what has that name now or replaces it.
