@@ -93,6 +93,12 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **How to fix it:** Keep one file per term.
 
+### `module-identifier` { #module-identifier }
+
+**Warning.** A term has the same identifier as a module, so they are one thing to a computer: with two names, two definitions and one web address.
+
+**How to fix it:** Give the term or the module another identifier, such as `catalogues` for the module.
+
 ### `wrong-folder` { #wrong-folder }
 
 **Warning.** A term, class, property or individual is stored in one module's folder but belongs to another module.

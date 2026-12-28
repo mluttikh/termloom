@@ -88,6 +88,9 @@ def validate(project: LoadedProject) -> list[Issue]:
     _data_checks(project, issues)
     _article_checks(project, issues)
     _source_checks(project, issues)
+    # A term with a module's identifier: the warnings that follow from it (two definitions, say) would only hide the cause.
+    mixed = {i.focus for i in issues if i.rule == "module-identifier"}
+    issues = [i for i in issues if i.focus not in mixed or i.severity == ERROR or i.rule not in ("shape", "circular-definition")]
 
     order = {ERROR: 0, WARNING: 1, INFO: 2}
     issues.sort(key=lambda i: (order[i.severity], i.file, i.message))

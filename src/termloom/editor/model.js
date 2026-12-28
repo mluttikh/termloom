@@ -930,6 +930,7 @@ export class Vocabulary {
         const taken = [...this.lowerPaths.get(this.pathFor(form.module, id).toLowerCase())][0];
         if (clash && clash.id === id) err("id", `There is already a term with the identifier "${id}".`);
         else if (clash) err("id", `There is already a term "${clash.id}" (${this.label(clash.iri)}). Identifiers that differ only in upper/lower case are not allowed: on Windows and macOS their files would be the same file.`);
+        else if (this.s.modules.some((m) => m.id === id)) err("id", `There is a module with the identifier "${id}": the term's web address would be the same. Choose another identifier.`);
         else if (taken) err("id", `The file ${taken} already exists and holds other terms. Choose another identifier, or ask an engineer to run 'termloom tidy'.`);
       }
     }

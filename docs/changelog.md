@@ -17,6 +17,10 @@ when they do.
 - **The commands know the relations of a foundation**, and of other ontologies that you use read-only: `termloom add-property --subproperty-of "has participant"`, and in rules. The editor
   did already.
 - **Test cards can name the classes and relations of a foundation**: *Every Loading is a Planned Act*. The subject of a card is still something of your own.
+- **A term can't get the identifier of a module any more**, in the form and in both spreadsheet imports: to a computer they would be one thing. Where it happened before, one
+  warning now [says so](reference/validation-rules.md#module-identifier), instead of three about what follows from it.
+- **Fewer hints about related terms.** The hint to say the difference between two related terms with the same broader term is gone when a scope note or usage rule of one names the other.
+- **`termloom doctor` says it when `.github/CODEOWNERS` doesn't match your modules**, such as after you renamed one by hand. It called the file one of an older version.
 - **A class that can't have members: the message says why in words that you know.** It names the two broader classes that don't go together first, and only then
   the general classes behind them. When the problem is in a class that this one refers to, the message says which one. [More about it](reference/validation-rules.md#unsatisfiable-class).
 

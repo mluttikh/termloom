@@ -361,5 +361,5 @@ def test_skos_quality_checks_after_qskos(config):
         ("redundant-broader", "warning", "has Vehicle as a broader term, but Vehicle is above it already, through Truck. "
                                          "Remove the direct link."),
         ("related-siblings", "info", "is related to Van, and both are kinds of Vehicle. Siblings are shown together already; "
-                                     "a related link between them helps only when people mix them up (then say so in the scope note)."),
+                                     "a related link between them helps only when people mix them up (then say so in the scope note of one of them)."),
     ]

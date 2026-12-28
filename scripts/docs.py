@@ -157,7 +157,7 @@ RULE_EXAMPLES = ROOT / "scripts/rule_examples.yaml"
 # The parts of the page, each with how its rules' names begin, or their whole names. The first that fits counts.
 RULE_GROUPS = [
     ("Files and settings", ["syntax", "shape", "unknown-module", "aim-behind", "missing-scheme", "case-clash", "review-campaign", "view", "view-target", "guide-answers", "pattern",
-     "crowded-folder", "file-location", "foreign-iri", "split-definition", "wrong-folder", "ontology-header"]),
+     "crowded-folder", "file-location", "foreign-iri", "split-definition", "module-identifier", "wrong-folder", "ontology-header"]),
     ("Names", ["one-name-", "one-scope-", "synonym-", "search-name-", "duplicate-name", "shared-synonym", "compound-name", "missing-translation"]),
     ("Broader, narrower and related terms", ["unknown-broader", "unknown-related", "hierarchy-loop", "orphan", "top-with-broader",
      "related-", "redundant-broader", "single-narrower", "many-top-terms", "mapping-"]),

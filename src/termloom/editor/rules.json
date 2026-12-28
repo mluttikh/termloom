@@ -269,6 +269,12 @@
     "fix": "Keep one file per term.",
     "where": "engine"
   },
+  "module-identifier": {
+    "severity": "warning",
+    "what": "A term has the same identifier as a module, so they are one thing to a computer: with two names, two definitions and one web address.",
+    "fix": "Give the term or the module another identifier, such as `catalogues` for the module.",
+    "where": "engine"
+  },
   "wrong-folder": {
     "severity": "warning",
     "what": "A term, class, property or individual is stored in one module's folder but belongs to another module.",
