@@ -171,3 +171,26 @@ u:site a owl:Class ; rdfs:label "site"@en . u:madeBy a owl:ObjectProperty ; rdfs
   own.outside = null; own.forget();
   assert.equal(check("Every Pallet is a Material Artifact").missing, "material artifact");
 });
+
+test("a card reads the full definition of a class: one of several kinds, and what its members have", () => {
+  const g = new Graph();
+  for (const t of parse(`${HEAD}
+o:Load a owl:Class ; rdfs:label "Load"@en . o:Site a owl:Class ; rdfs:label "Site"@en . o:Party a owl:Class ; rdfs:label "Party"@en .
+o:has a owl:ObjectProperty ; rdfs:label "owns"@en . o:until a owl:ObjectProperty ; rdfs:label "stopped at"@en .
+o:Long a owl:Class ; rdfs:label "Long load"@en ; rdfs:subClassOf o:Load . o:Pump a owl:Class ; rdfs:label "Pump"@en .
+o:Old a owl:Class ; rdfs:label "Old load"@en ; rdfs:subClassOf o:Load , [ a owl:Restriction ; owl:onProperty o:until ; owl:someValuesFrom o:Site ] .
+o:Bulky a owl:Class ; rdfs:label "Bulky load"@en ; owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( o:Load [ a owl:Class ; owl:unionOf (
+  o:Long o:Pump [ a owl:Restriction ; owl:onProperty o:until ; owl:someValuesFrom o:Site ] [ a owl:Class ; owl:complementOf o:Site ] ) ] ) ] .
+o:Owner a owl:Class ; rdfs:label "Owner"@en ; owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( o:Party
+  [ a owl:Restriction ; owl:onProperty o:has ; owl:someValuesFrom o:Load ] ) ] .`).triples) g.add(t);
+  const check = (text) => runTests(g, [{ text }])[0];
+  assert.equal(check("Every Long load is a Bulky load").outcome, "holds");
+  assert.ok(check("Every Long load is a Bulky load").why.length);
+  assert.equal(check("Every Old load is a Bulky load").outcome, "holds");
+  assert.equal(check("Every Pump is a Bulky load").outcome, "absent", "it isn't a load");
+  assert.equal(check("Every Load is a Bulky load").outcome, "absent");
+  assert.equal(check("Every Bulky load is a Load").outcome, "holds");
+  assert.equal(check("Every Bulky load is a Long load").outcome, "absent");
+  assert.equal(check("Every Owner owns a Load").outcome, "holds");
+  assert.equal(check("Every Party owns a Load").outcome, "absent");
+});

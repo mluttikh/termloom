@@ -109,6 +109,28 @@ termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--de
 | `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
 | `--status` `STATUS` | The class's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 
+## add-to-class
+
+Add rules, a full definition or a superclass to a class that exists.
+
+Adds to the class's own file, with the options of add-class. It takes nothing away: use 'termloom edit' for that. Handy for rules, which need relations that need the class first.
+
+```
+termloom add-to-class [--subclass-of SUBCLASS_OF] [--rule RULE] [--key KEY] \
+    [--divided-into DIVIDED_INTO] [--disjoint-with DISJOINT_WITH] [--defined-as DEFINED_AS] \
+    class
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `class` | The class: id, name, prefix:name or IRI. |
+| `--subclass-of` `SUBCLASS_OF` | A superclass (a broader class), also of a foundation or another ontology used read-only: id, name, prefix:name (cco:Spacecraft) or IRI. Can be given more than once. |
+| `--rule` `RULE` | What is true of every member, in Manchester syntax, e.g. 'hasDriver exactly 1 Person'. Can be given more than once. |
+| `--key` `KEY` | Properties whose values together identify a member, separated by commas, e.g. 'tracking number'. Can be given more than once. |
+| `--divided-into` `DIVIDED_INTO` | Kinds without overlap that make up the class, separated by commas, e.g. 'Road shipment, Rail shipment'. Can be given more than once. |
+| `--disjoint-with` `DISJOINT_WITH` | A class that it never overlaps with: nothing is a member of both. Can be given more than once. |
+| `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
+
 ## add-individual
 
 Add an individual (a named member of a class) to a module's ontology.

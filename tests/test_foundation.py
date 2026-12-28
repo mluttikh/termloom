@@ -360,3 +360,21 @@ def test_a_class_that_never_overlaps_with_another(config, capsys):
     run(config, "add-class", "--module", "fleet", "--label", "Paid lorry", "--subclass-of", "Lorry", "--subclass-of", "Invoice")
     assert "unsatisfiable-class" in {i.rule for i in validate(load_project(load_config(config.root)))}
     assert run(config, "add-class", "--module", "fleet", "--label", "Ferry", "--disjoint-with", "Ferry") == 2
+
+
+def test_the_digest_has_the_way_up_to_the_top(config, tmp_path):
+    """A data model sees that a Loading, which is a Planned Act, is an occurrent too, and may have its date."""
+    from termloom.publishing.digest import make
+    from termloom.publishing.site import SiteBuilder
+
+    run(config, "foundation", "cco")
+    run(config, "add-class", "--module", "fleet", "--label", "Loading", "--subclass-of", "cco:ont00000228")
+    found = {e["iri"]: e for e in make(SiteBuilder(load_project(load_config(config.root)), tmp_path))["entities"]}
+    at, seen = ["https://www.commoncoreontologies.org/ont00000228"], set()
+    while at:
+        iri = at.pop()
+        assert iri in found, iri
+        if iri not in seen:
+            seen.add(iri)
+            at += found[iri].get("superclasses", [])
+    assert "http://purl.obolibrary.org/obo/BFO_0000003" in seen

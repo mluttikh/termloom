@@ -72,6 +72,12 @@ Add a SPARQL query that answers the question, and what you expect:
   and ontology for this question only. Questions about real things need real-looking things: a few
   shipments, carriers and parties. Keep them out of the module folders, for instance in `examples/`.
 
+!!! note "A query sees what is written, not what follows"
+
+    When a parcel came from a container, and a ship carried the container, a rule can say that the ship carried the parcel too. The
+    [reasoner](reasoner.md) finds that. A query doesn't, so let it take the steps itself: `?parcel acmeo:cameFrom*/acmeo:carriedBy ?ship`.
+    The `*` means any number of steps, also none. For the kinds of a class, write `?x a/rdfs:subClassOf* acmeo:Pallet`.
+
 `termloom validate` runs every query (rule `competency-question`): a question that isn't answered
 as expected is a warning, and a query that can't run is an error. `termloom guide <module>` and the
 module's *How far it is* page on the website show each question as answered (✓), not answered (✗), failing (!) or without a query

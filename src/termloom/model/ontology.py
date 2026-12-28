@@ -454,6 +454,70 @@ def _write(config: Config, g: Graph, path):
     return path
 
 
+def _class_statements(refs: _Refs, g: Graph, s: URIRef, subclass_of: list[str] | None, rules: list[str] | None, defined_as: list[str] | None,
+                      keys: list[str] | None, divided_into: list[str] | None, disjoint_with: list[str] | None) -> None:
+    """What `add_class` and `add_to_class` say about class `s`, in graph `g`. What the graph says already isn't written twice."""
+    from .expressions import is_datatype_iri, read
+    from .expressions import write as write_expression
+
+    is_dt = lambda v: is_datatype_iri(refs.data, v)  # noqa: E731
+
+    def say(p: URIRef, x) -> None:
+        if not any(read(g, o) == x for o in g.objects(s, p)):
+            g.add((s, p, write_expression(g, x, is_dt)))
+
+    def say_list(p: URIRef, items: list[Node]) -> None:
+        if not any(list(Collection(g, o)) == items for o in g.objects(s, p)):
+            head = BNode()
+            Collection(g, head, items)
+            g.add((s, p, head))
+
+    for ref in subclass_of or []:
+        broader = refs.cls(ref)
+        if broader == s:
+            raise OntologyError("A class can't be a subclass of itself.")
+        g.add((s, RDFS.subClassOf, broader))
+    for text in rules or []:
+        say(RDFS.subClassOf, refs.expression(text))
+    for text in defined_as or []:
+        say(OWL.equivalentClass, refs.expression(text))
+    for text in keys or []:  # properties that together identify a member: "tracking number"
+        say_list(OWL.hasKey, [refs.prop(x) for x in text.split(",") if x.strip()])
+    for text in divided_into or []:  # kinds without overlap that make up the class: "Road, Rail, Sea"
+        parts: list[Node] = [refs.cls(x) for x in text.split(",") if x.strip()]
+        if len(parts) < 2:
+            raise OntologyError(f"Divide a class into two or more classes, separated by commas: '{text}'.")
+        if s in parts:
+            raise OntologyError("A class can't be one of its own parts.")
+        say_list(OWL.disjointUnionOf, parts)
+    for ref in disjoint_with or []:
+        other = refs.cls(ref)
+        if other == s:
+            raise OntologyError("A class always overlaps with itself.")
+        g.add((s, OWL.disjointWith, other))
+
+
+def add_to_class(config: Config, ref: str, *, subclass_of: list[str] | None = None, rules: list[str] | None = None,
+                 defined_as: list[str] | None = None, keys: list[str] | None = None, divided_into: list[str] | None = None,
+                 disjoint_with: list[str] | None = None):
+    """Say more about a class that exists: the arguments are those of `add_class`. Nothing is taken away. The class's file, or
+    None when the file says it all already."""
+    from ..files.project import load_project
+    from ..files.turtle import parse_turtle
+
+    project = load_project(config)
+    refs = _Refs(config, project.data)
+    s = refs.cls(ref)
+    path = project.file_of(s)
+    if path is None or s not in classes(config, project.data):
+        raise OntologyError(f"'{ref}' isn't a class of this project, so it can't be changed here.")
+    text = path.read_text(encoding="utf-8")
+    g = parse_turtle(text, str(path))
+    before = len(g)
+    _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with)
+    return _write(config, g, path) if len(g) != before else None
+
+
 def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", definition: str = "",
               subclass_of: list[str] | None = None, term: str = "", status: str = "draft",
               rules: list[str] | None = None, defined_as: list[str] | None = None,
@@ -483,34 +547,7 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
     _about_term(config, g, s, data, concept, definition)
     _common(config, g, s, module, name, definition, status)
     _translate(config, g, s, translations)
-    for ref in subclass_of or []:
-        g.add((s, RDFS.subClassOf, refs.cls(ref)))
-    from .expressions import is_datatype_iri
-    from .expressions import write as write_expression
-
-    is_dt = lambda v: is_datatype_iri(data, v)  # noqa: E731
-    for text in rules or []:
-        g.add((s, RDFS.subClassOf, write_expression(g, refs.expression(text), is_dt)))
-    for text in defined_as or []:
-        g.add((s, OWL.equivalentClass, write_expression(g, refs.expression(text), is_dt)))
-    for text in keys or []:  # properties that together identify a member: "tracking number"
-        head = BNode()
-        Collection(g, head, [refs.prop(x) for x in text.split(",") if x.strip()])
-        g.add((s, OWL.hasKey, head))
-    for text in divided_into or []:  # kinds without overlap that make up the class: "Road, Rail, Sea"
-        parts: list[Node] = [refs.cls(x) for x in text.split(",") if x.strip()]
-        if len(parts) < 2:
-            raise OntologyError(f"Divide a class into two or more classes, separated by commas: '{text}'.")
-        if s in parts:
-            raise OntologyError("A class can't be one of its own parts.")
-        head = BNode()
-        Collection(g, head, parts)
-        g.add((s, OWL.disjointUnionOf, head))
-    for ref in disjoint_with or []:
-        other = refs.cls(ref)
-        if other == s:
-            raise OntologyError("A class can't never overlap with itself.")
-        g.add((s, OWL.disjointWith, other))
+    _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with)
     return _write(config, g, path)
 
 

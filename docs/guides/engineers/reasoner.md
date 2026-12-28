@@ -27,7 +27,8 @@ now follows (*Parcel is now also a kind of Shipment*), each with *Why?*. It is a
 kind ELK is, written for termloom: at 20,000 terms it classifies every class in about 0.15 seconds,
 and works out what one change does in under 0.1 seconds.
 
-It leaves out *only*, *or*, *not*, *at most* and counts above one; termloom's checks still find the
+It reads *or* where it leads to a class, as in a full definition: when *Bulky load* is exactly a load that is long or wide, every
+long load is one. It leaves out *only*, any other *or*, *not*, *at most* and counts above one; termloom's checks still find the
 common clashes of those (counts that contradict each other, an *only* that never fits). For the rest,
 run the full reasoner.
 

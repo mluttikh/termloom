@@ -456,3 +456,38 @@ def test_names_in_other_languages_on_the_command_line(model, capsys):
         add(model, {"xx": "?"})
     path = add(dataclasses.replace(model, languages=["en", "nl"]), {"nl": "Aanhanger"})
     assert '"Aanhanger"@nl' in path.read_text(encoding="utf-8")
+
+
+def test_add_to_a_class_that_exists(model, capsys):
+    """add-to-class: rules need relations, and relations need the class first. Nothing is written twice or taken away."""
+    from termloom.model.expressions import read, to_text
+
+    def run(*args):
+        return main(["-C", str(model.root), "add-to-class", *args])
+
+    path, s = model.root / ONTO / "Truck.ttl", URIRef(OT + "Truck")
+    before = set(Graph().parse(path).triples((None, None, None)))
+    rule = ["Truck", "--rule", "'has driver' exactly 1 Person", "--defined-as", "Vehicle and (hasDriver some Person)", "--disjoint-with", "Person"]
+    assert run(*rule) == 0 and "Changed" in capsys.readouterr().out
+    g, text = Graph().parse(path), path.read_text()
+    short = lambda v: str(v).rsplit("/", 1)[-1]  # noqa: E731
+    assert "hasDriver exactly 1 Person" in [to_text(read(g, o), short) for o in g.objects(s, RDFS.subClassOf)]
+    assert (s, OWL.disjointWith, URIRef(OT + "Person")) in g
+    assert {t for t in before if not any(type(x).__name__ == "BNode" for x in t)} <= set(g)
+    assert run(*rule) == 0 and "says that already" in capsys.readouterr().out and path.read_text() == text
+    assert main(["-C", str(model.root), "fmt", "--check"]) == 0
+    assert run("Truck") == 2 and run("Truck", "--subclass-of", "Truck") == 2 and run("Nothing such", "--rule", "hasDriver some Person") == 2
+    assert path.read_text() == text
+
+
+def test_an_expected_answer_in_the_short_form(model):
+    from termloom.model.pipeline import run_questions
+
+    folder = model.root / "questions"
+    folder.mkdir(exist_ok=True)
+    prefix = next(p for p, ns in model.all_prefixes().items() if ns == OT)
+    query = "  query: SELECT ?x WHERE { ?x a owl:Class }\n"
+    (folder / "fleet.yaml").write_text(
+        f"- question: Which classes are there?\n{query}  expect: ['{prefix}:Truck', Person, '{OT}Vehicle']\n"
+        f"- question: Is there a ship?\n{query}  expect: ['{prefix}:Ship']\n")
+    assert [r.status for r in run_questions(load_project(model))["fleet"]] == ["pass", "fail"]
