@@ -150,6 +150,14 @@ def cmd_tidy(args) -> int:
         print(f"{'Would remove' if preview else 'Removed'} {rel(path)} (its statements moved to other files)")
     for line in p.converted:
         print(f"{'Would store' if preview else 'Stored'} {line.split(': ', 1)[1]} ({line.split(': ', 1)[0]})")
+    if p.skipped:
+        print("Sources without a file:")
+        for line in p.skipped:
+            print(f"  {line}")
+    if p.lost:
+        print(f"{'Would not take' if preview else 'Not taken'} over from the sources:")
+        for line in p.lost:
+            print(f"  {line}")
     if p.left:
         print("Left where they are:")
         for path, items in sorted(p.left.items()):

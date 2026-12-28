@@ -23,6 +23,7 @@ from ..files.namespaces import CMNS_AV
 from ..files.source_files import SOURCES_DIR, shown_sources
 
 SOURCE_PROPERTIES = (DCTERMS.source, CMNS_AV.directSource)
+RESTRICTED = "A restricted source"  # all that others see of one
 QUOTED = " (quoted)"  # the words of a source whose words the definition has: two places in one source share their link
 
 
@@ -36,11 +37,12 @@ class Name(NamedTuple):
 class Outward:
     """The project's sources as a file that leaves names them."""
 
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, more: Iterable[dict] = ()):
+        """`more`: sources that the project is going to have too (source_files.py shown)."""
         from . import engine
 
         self.base = f"{config.base_iri}{SOURCES_DIR}/"
-        sources = shown_sources(config.root)
+        sources = [*shown_sources(config.root), *more]
         settings = {"baseIri": config.base_iri, "defaultLanguage": config.default_language, "sourceFiles": sources}
         found = engine.module("sourceout").call("outwardNames", settings) if sources else []
         self.names = {x["key"]: Name(URIRef(x["iri"]) if x["iri"] else None, x["words"], x["next"], tuple(x["says"])) for x in found}

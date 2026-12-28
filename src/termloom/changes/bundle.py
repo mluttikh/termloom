@@ -139,11 +139,7 @@ def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, 
         g.remove((s, RDF.type, OWL.NamedIndividual))
     if individuals:
         result.ignored.append(f"{len(individuals)} 'owl:NamedIndividual' types")
-    used = Graph()  # also of one that isn't used any more
-    for p in (CMNS_AV.usageNote, CMNS_AV.directSource):
-        used.add((BNode(), p, BNode()))
-    for s, p, o in declarations(used):  # what merge adds about borrowed properties: not part of a term file
-        g.remove((s, p, o))
+    undeclare(g)
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
         _drop(g, [s])
@@ -158,6 +154,15 @@ def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, 
             result.ignored.append(f"the declaration of {s}")
     _drop(g, others)
     return g
+
+
+def undeclare(g: Graph) -> None:
+    """Take out what merge adds about borrowed properties: not part of a term file."""
+    used = Graph()  # also of one that isn't used any more
+    for p in (CMNS_AV.usageNote, CMNS_AV.directSource):
+        used.add((BNode(), p, BNode()))
+    for t in declarations(used):
+        g.remove(t)
 
 
 def _leave_sources(config: Config, sources: Outward, g: Graph, result: SplitResult, known) -> None:

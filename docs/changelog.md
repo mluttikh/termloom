@@ -52,6 +52,9 @@ Upgrading from 0.21.0: get the new termloom. There is nothing to change in your 
 
 ### Added
 
+- **An exported file can be read back in.** Put it in a module's folder and run `termloom tidy`: the terms get their files, and the sources that the file describes
+  become source files again, `sources/<name>.md`. `termloom sources --from` reads such a file too, to take only some sources from another vocabulary.
+  [How it works](guides/engineers/tidy.md#take-over-an-exported-vocabulary).
 - **What changes in an article.** The preview of a pull request shows the paragraphs of an article that change, with the old and the new words. It only
   named the article.
 

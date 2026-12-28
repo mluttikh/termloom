@@ -38,7 +38,8 @@ broader links added to the narrower terms (see below).
 - **History is kept where possible:** a file whose content all goes to one new place is moved with
   `git mv`. A file with several terms is split; Git can't follow history through a split, so the new
   files start their history here. A file named after one of its terms keeps that term (and its history).
-- **Only the place changes, not the content**, with one exception from the
+- **Only the place changes, not the content**, except for sources that a file describes (see
+  [below](#take-over-an-exported-vocabulary)) and, from the
   [standard](../../concepts/file-structure.md): `skos:narrower` and `skos:hasTopConcept` are stored as
   `skos:broader` and `skos:topConceptOf` on the term.
 - **Only files whose statements change are written.** It doesn't reformat other files; that is
@@ -56,6 +57,25 @@ an `owl:Ontology` header, which termloom makes from `ontology.yaml` instead.
 It changes nothing at all, and says why, when a file can't be read, when a blank node is shared by
 terms that belong in different files, or when two terms would get files whose names differ only in
 upper/lower case.
+
+## Take over an exported vocabulary
+
+Do you have only the file that termloom exported, such as a download from a website or the result of `termloom merge`? It is enough to go on with.
+Make a project with the same `base_iri` and modules, put the file in a module's folder, and run `termloom tidy`:
+
+- every term, class and property gets its own file, as above
+- **every source that the file describes gets a file too**, `sources/<name>.md`, and the terms name it as you do: with its place, and *quoted* or not
+
+A few things are not as they were:
+
+- A source that has an address of its own can get another short name, because the file names it by that address.
+- Of an internal source only what others may see comes back, and a restricted one is only the words *A restricted source*.
+- Sources that only an article uses aren't in the file, and neither are the articles.
+- The `owl:Ontology` header stays behind in the file you put there. Delete that file when nothing else is in it: termloom makes the header itself.
+
+It also works with a vocabulary that another tool made, if it describes its sources with Dublin Core: with a `dcterms:title`, and as a
+`dcterms:BibliographicResource` or with a `dcterms:bibliographicCitation`. `tidy` says which facts a source file has no field for. Look with
+`--dry-run` first, and read the new files before others see them. With `--module`, sources stay as they are.
 
 ## One module at a time
 

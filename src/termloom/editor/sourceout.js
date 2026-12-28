@@ -1,6 +1,6 @@
 // What a source is called in the files that leave the project (source_graph.py, sitepages.js), so that they can be read without its
 // website: by the source's own address, else by a name in the vocabulary, and in words. And what the file says of it: every field, in the
-// words of Dublin Core and schema.org. Pure, without the DOM.
+// words of Dublin Core and schema.org (sourceimport.js reads it back). Pure, without the DOM.
 //
 //   outwardNames(settings)   [{key, iri: "" for a restricted source, words, next: the key of the one that came in its place, says}]
 //                            says: [[property, value]], a value being {iri}, {text, lang} or {has: [[property, value]]} for a part without a name
@@ -18,7 +18,7 @@ const D = NS.dcterms, S = "https://schema.org/", FOAF = SOURCE_PREFIXES.foaf, TY
 const CLASS = { ...Object.fromEntries(["book", "paper", "article", "report", "standard", "law", "document", "webpage", "message"].map((k) => [k, FOAF + "Document"])),
   dataset: TYPE + "Dataset", software: TYPE + "Software", system: TYPE + "Software", meeting: TYPE + "Event" };
 /** The fields that are only a text. */
-const PLAIN = { authors: D + "creator", editors: S + "editor", publisher: D + "publisher", number: D + "identifier", date: D + "date", language: D + "language",
+export const PLAIN_FIELDS = { authors: D + "creator", editors: S + "editor", publisher: D + "publisher", number: D + "identifier", date: D + "date", language: D + "language",
   volume: S + "volumeNumber", issue: S + "issueNumber", pages: S + "pagination", place: S + "location", accessed: SOURCE_PREFIXES.fabio + "hasAccessDate" };
 
 /** The ISBN with 13 digits, or "" when it isn't one. */
@@ -53,7 +53,7 @@ function says(record, name, main) {
   if (one(d.owner)) out.push([NS.dcat + "contactPoint", { has: [[SOURCE_PREFIXES.vcard + "fn", { text: one(d.owner), lang: "" }]] }]);
   if (doubtful) return out;
   const plain = (field, v) => (["authors", "editors"].includes(field) ? v.replace(/^\{(.*)\}$/s, "$1") : v);
-  for (const [field, p] of Object.entries(PLAIN)) for (const v of values(d[field])) add(out, p, plain(field, v));
+  for (const [field, p] of Object.entries(PLAIN_FIELDS)) for (const v of values(d[field])) add(out, p, plain(field, v));
   add(out, S + (kind === "book" ? "bookEdition" : "version"), one(d.version));
   if (one(d.url) || one(d.doi)) link(S + "url", one(d.url) || doiAddress(d) || one(d.doi));
   if (one(d.doi) && doiAddress(d) !== name) link(S + "sameAs", doiAddress(d) || one(d.doi));

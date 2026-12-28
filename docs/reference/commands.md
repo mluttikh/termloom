@@ -582,7 +582,7 @@ termloom rename [--dry-run] old new
 
 Give the sources that terms and articles repeat a file of their own.
 
-Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files. With --check it visits the addresses of the sources that have a file, and says which are gone or moved, and which page has another title. It changes nothing, but for those titles with --titles. With --from it reads a list that you have already, such as an export from Zotero, and shows which files it would make.
+Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files. With --check it visits the addresses of the sources that have a file, and says which are gone or moved, and which page has another title. It changes nothing, but for those titles with --titles. With --from it reads a list that you have already, such as an export from Zotero, or an RDF file that describes its sources, and shows which files it would make.
 
 ```
 termloom sources [--all] [--write] [--check] [--titles] [--from FILE] [name ...]
@@ -595,7 +595,7 @@ termloom sources [--all] [--write] [--check] [--titles] [--from FILE] [name ...]
 | `--write` | Make the files and change the terms and articles. |
 | `--check` | Visit the addresses of the sources that have a file: are they still there, with the quote? It needs lookups.sources in ontology.yaml. |
 | `--titles` | With --check: give the sources the title that their page has. |
-| `--from` `FILE` | Make source files from a list in CSL JSON or BibTeX, such as an export from Zotero; with names, only those of the list. |
+| `--from` `FILE` | Make source files from a list in CSL JSON or BibTeX, such as an export from Zotero, or from RDF, such as another vocabulary; with names, only those of the list. |
 
 ## merge
 

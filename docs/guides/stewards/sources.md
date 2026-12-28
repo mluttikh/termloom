@@ -357,6 +357,17 @@ on?* or *what must we read again when EN 13698-1 changes?* They see what the web
 
 An assistant that proposes a change can [name its source](../engineers/agents.md#what-the-change-rests-on). It can only name one that is there, and it can't make a new one.
 
+## Take sources from another vocabulary
+
+Does another vocabulary describe its sources in RDF, as every file from termloom does? Then you can take them from there, in the same way as from Zotero:
+
+```bash
+termloom sources --from their-vocabulary.ttl                        # what is in it
+termloom sources --from their-vocabulary.ttl en-13698-1 --write     # only this one
+```
+
+To take over the whole vocabulary, terms and sources together, see [Tidy](../engineers/tidy.md#take-over-an-exported-vocabulary).
+
 ## For other tools
 
 Every file that leaves the project says what its sources are, so it can also be read without your website. It names a source by its own address, and
