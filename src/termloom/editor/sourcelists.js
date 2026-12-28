@@ -47,7 +47,7 @@ function days(text) {
 const bareDoi = (v) => one(v).replace(/^(?:doi:|https?:\/\/(?:dx\.)?doi\.org\/)\s*/i, "");
 const title = (r) => (injection(one(r.data.title)) ? sourceName(r) : one(r.data.title) || r.key);
 /** What the project says of it, with a link to a term by its words. */
-const about = (r) => (injection(r.text || "") ? "" : (r.text || "").replace(/\[\[(?:[^[\]|]*\|)?([^[\]|]+)\]\]/g, "$1").trim());
+export const plainText = (r) => (injection(r.text || "") ? "" : (r.text || "").replace(/\[\[(?:[^[\]|]*\|)?([^[\]|]+)\]\]/g, "$1").trim());
 const shared = (records) => records.filter((r) => one(r.data.access) !== "restricted");
 
 export const toCsl = (records) => shared(records).map((r) => {
@@ -61,7 +61,7 @@ export const toCsl = (records) => shared(records).map((r) => {
   if (one(d.url)) out.URL = one(d.url);
   if (bareDoi(d.doi)) out.DOI = bareDoi(d.doi);
   for (const [text, name] of [[date, "issued"], [one(d.accessed), "accessed"]]) if (text) out[name] = days(text) ? { "date-parts": days(text) } : { literal: text };
-  if (about(r)) out.note = about(r);
+  if (plainText(r)) out.note = plainText(r);
   out.custom = { kind, ...(date.endsWith("/") ? { date } : {}), ...Object.fromEntries(OWN.filter((k) => one(d[k])).map((k) => [k, d[k]])) };
   return out;
 });
@@ -100,7 +100,7 @@ export const toBibtex = (records) => shared(records).map((r) => {
     year: parts ? String(parts[0][0]) : "", month: parts?.[0][1] && MONTHS[parts[0][1] - 1],
     date: parts && (parts.length > 1 || parts[0].length > 2 || date.endsWith("/")) ? date : "", // BibLaTeX: the day, or a period
     doi: verbatim(bareDoi(d.doi)), isbn: tex(one(d.isbn)), issn: tex(one(d.issn)), url: verbatim(one(d.url)), urldate: days(one(d.accessed))?.[0].length === 3 ? one(d.accessed) : "",
-    language: tex(one(d.language)), abstract: tex(about(r)), annote: tex(notes),
+    language: tex(one(d.language)), abstract: tex(plainText(r)), annote: tex(notes),
   };
   const lines = Object.entries(fields).filter(([, v]) => v && v !== "{}").map(([k, v]) => `  ${k} = ${k === "month" ? v : `{${v}}`}`);
   return { key: r.key, text: `@${type}{${r.key},\n${lines.join(",\n")}\n}\n` };
@@ -108,7 +108,7 @@ export const toBibtex = (records) => shared(records).map((r) => {
 
 export const lists = (records) => ({ csl: toCsl(records), bibtex: toBibtex(records) });
 
-/** For Python (source_graph.py), of each source: its line, the address to read it at, and what it is. */
+/** For Python: each source on one line. */
 export const citations = (files) => files.map((f) => citationText(f));
 /** For the digest: what an address says as a source, {text: one of the project's own in words, with the place in it, else the
  * address; url: where to read it, when that is known}. */
@@ -118,5 +118,3 @@ export const cited = ({ settings, iris }) => iris.map((iri) => {
   const { key, place, record: r } = at, url = r ? sourceUrl(r) : "";
   return { text: [r ? citationText(r, settings.defaultLanguage) : key, one(r?.data.access) === "restricted" ? "" : place].filter(Boolean).join(", "), ...(url ? { url } : {}) };
 });
-export const addresses = (files) => files.map(sourceUrl);
-export const genres = (files) => files.map(sourceGenre);

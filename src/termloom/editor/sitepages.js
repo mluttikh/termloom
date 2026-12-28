@@ -15,24 +15,25 @@ import { Vocabulary } from "./model.js";
 import { networkData, networkGraph, networkLayout } from "./network.js";
 import { Ontology } from "./ontology.js";
 import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
-import { KINDS, sourceByKey, sourceGenre, sourceName } from "./sourcefiles.js";
+import { KINDS, sourceBase, sourceByKey, sourceGenre, sourceName } from "./sourcefiles.js";
 import { searchSources, shareSources, sourceForAgent as agentSource } from "./sourceagent.js";
+import { outwardNames, SOURCE_PREFIXES } from "./sourceout.js";
 import { sourcesOf } from "./sources.js";
-import { iri, lit, NS, prefixesFor, serialize, toJsonLd } from "./turtle.js";
+import { bnode, iri, lit, NS, prefixesFor, serialize, toJsonLd } from "./turtle.js";
 import { injection, withhold } from "./usage.js";
 
 let V = null, O = null, urls = {}, site = "", diff = null, provenance = [], chats = [];
 // The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},
 // info: {id: {updated, stale}}}, or null when the project has none.
 let A = null;
-// The project's sources as files that leave name them (site_views.py _described_sources).
-const NONE = { names: {}, about: {} };
-let described = NONE;
+// The project's sources as files that leave name them (sourceout.js), by their IRI here.
+let outward = new Map();
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [], described: sources = NONE }) {
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [] }) {
   V = new Vocabulary(settings, files);
+  outward = new Map(outwardNames(settings).map((x) => [sourceBase(settings) + x.key, x]));
   provenance = records; // what AI drafted (provenance.py): marked on the pages while it holds
   O = new Ontology(V);
   O.setExternal(external);
@@ -45,7 +46,6 @@ export function load({ settings, files, external, urls: pageUrls, site: siteUrl 
     const was = beforeModel(V, O, before);
     diff = { before: was, changes: changesBetween(was, { V, O }, Object.keys(before)) };
   }
-  described = sources;
   A = articles ? loadArticles(articles) : null;
   return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
 }
@@ -163,7 +163,7 @@ export function unload() {
   V = O = diff = A = null;
   provenance = [];
   urls = {};
-  described = NONE;
+  outward = new Map();
 }
 
 /**
@@ -209,7 +209,7 @@ export function render({ pages }) {
     if (!d) return null;
     const file = V.files.get(d.path);
     const left = file ? leaving(file.triples) : null, prefixes = { ...V.s.prefixes, ...(file?.prefixes || {}) };
-    if (left && !Object.values(prefixes).includes(DC)) prefixes.dc ||= DC;
+    if (left) for (const [k, ns] of Object.entries(SOURCE_PREFIXES)) if (!Object.values(prefixes).includes(ns)) prefixes[k] ||= ns;
     const data = left ? serialize(left, prefixesFor(prefixes), V.s.languages || []) : file?.text || "";
     const seen = new Set(); // what its picture shows: its siblings too; and its article's live parts (deps)
     const section = articleSection(p.key, seen);
@@ -239,7 +239,6 @@ export function render({ pages }) {
 }
 
 const statement = ([s, p, o]) => `<${s.v}> <${p.v}> ${o.t === "iri" ? `<${o.v}>` : JSON.stringify(o.v)} .`;
-const DC = "http://purl.org/dc/elements/1.1/";
 const QUOTED = NS.cmnsav + "directSource";
 /** A file's triples as they leave the project: its sources by their own address and in words, and what they are. The same as Outward in
  * source_graph.py; null when it names none. */
@@ -249,22 +248,28 @@ function leaving(triples) {
   for (const t of triples) {
     const [s, p, o] = t, source = p.v === NS.dcterms + "source" || p.v === QUOTED, end = p.v === QUOTED ? " (quoted)" : "";
     const [own, place = ""] = o.t === "iri" ? o.v.split(/#(.*)/s) : [""];
-    if (!(source && o.t === "lit") && !Object.hasOwn(described.names, own)) { out.push(t); continue; }
+    if (!(source && o.t === "lit") && !outward.has(own)) { out.push(t); continue; }
     changed = true;
-    const inWords = (v, lang = "") => out.push([s, iri(DC + "source"), lit(v, lang)]);
+    const inWords = (v, lang = "") => out.push([s, iri(SOURCE_PREFIXES.dc + "source"), lit(v, lang)]);
     if (o.t === "lit") { inWords(o.v + end, o.lang); continue; }
-    const [name, words] = described.names[own];
-    if (name) { out.push([s, p, iri(name)]); todo.push(name); }
-    if (source) inWords(name ? [words, spaced(place)].filter(Boolean).join(", ") + end : words);
+    const x = outward.get(own), words = x.words;
+    if (x.iri) { out.push([s, p, iri(x.iri)]); todo.push(x); }
+    if (source) inWords(x.iri ? [words, spaced(place)].filter(Boolean).join(", ") + end : words);
   }
   const seen = new Set();
-  for (const name of todo) { // it grows while we read it: those that came in the place of one
-    if (seen.has(name) || !Object.hasOwn(described.about, name)) continue;
-    seen.add(name);
-    for (const [p, v, link] of described.about[name]) {
-      out.push([iri(name), iri(p), link ? iri(v) : lit(v)]);
-      if (link && p === NS.dcterms + "isReplacedBy") todo.push(v);
+  const say = (node, says) => {
+    for (const [p, v] of says) {
+      const o = v.iri ? iri(v.iri) : v.has ? bnode() : lit(v.text, v.lang);
+      out.push([node, iri(p), o]);
+      if (v.has) say(o, v.has);
     }
+  };
+  for (const x of todo) { // it grows while we read it: those that came in the place of one
+    if (seen.has(x)) continue;
+    seen.add(x);
+    say(iri(x.iri), x.says);
+    const next = outward.get(sourceBase(V.s) + x.next);
+    if (next?.iri) { out.push([iri(x.iri), iri(NS.dcterms + "isReplacedBy"), iri(next.iri)]); todo.push(next); }
   }
   return changed ? out : null;
 }

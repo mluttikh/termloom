@@ -231,10 +231,9 @@ def write_sources(site: SiteBuilder, pages) -> None:
     if not any(s["href"] for s in found["sources"]):
         return
     csl, bibtex = {x["id"]: x for x in lists["csl"]}, {x["key"]: x["text"] for x in lists["bibtex"]}
-    from ..model.source_graph import Outward
+    from ..model.source_graph import Outward, outward_prefixes
 
-    names = Outward(site.cfg)
-    every = names.about()
+    names, prefixes = Outward(site.cfg), outward_prefixes(site.p.prefixes)
     pages_of = {s["key"]: s for s in found["sources"] if s["href"]}
     for s in pages_of.values():
         rows = [(name, _source_values(field, s["data"][field], s["read"])) for field, name in SOURCE_ROWS.items()
@@ -242,14 +241,12 @@ def write_sources(site: SiteBuilder, pages) -> None:
         if s["next"]:
             s["next"]["href"] = source_page(s["next"]["key"]) if s["next"]["key"] in pages_of else ""
         site.render("source.html", s["href"], s=s, rows=rows, repo=site.articles.repo(f"sources/{s['key']}.md"))
-        g, node = Graph(), names.names[s["key"]].iri
-        for t in every.triples((node, None, None)):
-            g.add(t)
+        g, node = names.about([s["key"]]), names.names[s["key"]].iri
         stem = (site.out / s["href"]).with_suffix("")
         stem.with_suffix(".csl.json").write_text(_csl([csl[s["key"]]]), encoding="utf-8")
         stem.with_suffix(".bib").write_text(bibtex[s["key"]], encoding="utf-8")
-        stem.with_suffix(".ttl").write_text(serialize(g, site.p.prefixes, site.cfg.languages), encoding="utf-8")
-        stem.with_suffix(".jsonld").write_text(json.dumps(to_jsonld(g, site.p.prefixes), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        stem.with_suffix(".ttl").write_text(serialize(g, prefixes, site.cfg.languages), encoding="utf-8")
+        stem.with_suffix(".jsonld").write_text(json.dumps(to_jsonld(g, prefixes), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         stem.with_suffix(".json").write_text(json.dumps({"iri": str(node), "key": s["key"], **s["data"]}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 

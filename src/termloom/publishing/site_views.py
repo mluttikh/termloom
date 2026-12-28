@@ -546,16 +546,6 @@ class SiteViews:
 
         return [r.to_dict() for r in load(self.cfg) if not r.edited]
 
-    def _described_sources(self) -> dict[str, dict]:
-        """The sources as files that leave name them (source_graph.py), for the data of a page that names one: {names: {the
-        project's IRI: [IRI or "", in words]}, about: {IRI: [[predicate, value, is it an IRI]]}}."""
-        from ..model.source_graph import Outward
-
-        sources, about = Outward(self.cfg), {}
-        for s, p, o in sorted(sources.about()):
-            about.setdefault(str(s), []).append([str(p), str(o), isinstance(o, URIRef)])
-        return {"names": {sources.base + k: [str(n.iri or ""), n.words] for k, n in sources.names.items()}, "about": about}
-
     @contextmanager
     def pages_engine(self, every: dict, needed: bool = True, module=None):
         """The editor's sitepages.js (run by the checks engine) with the project loaded, for the pages and the
@@ -575,7 +565,7 @@ class SiteViews:
         pages = module or engine.module("sitepages")
         engine.with_files(
             self.p, lambda given: pages.call("load", given),
-            external=external_data(self.cfg), urls=urls, described=self._described_sources(),
+            external=external_data(self.cfg), urls=urls,
             site=self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
             chats=self.cfg.site_ai_chats,  # asked about a page by its address: only with site.url
             before=self.preview.before if self.preview else {},  # a proposal: Lens and Map show what it does

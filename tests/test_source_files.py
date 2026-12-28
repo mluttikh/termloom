@@ -16,11 +16,13 @@ from termloom.apps.editing import EditError, LocalEditor, blob_sha
 from termloom.changes.bundle import merge, split
 from termloom.changes.routing import MINOR, classify_files
 from termloom.changes.spreadsheet import apply_import, export, plan_import
+from termloom.changes.unchanged import says
 from termloom.files.config import load_config
 from termloom.files.fmt import format_files
 from termloom.files.namespaces import CMNS_AV
 from termloom.files.project import load_project
 from termloom.files.source_files import FILE, parse_source, read_sources, shown, shown_sources, source_iri
+from termloom.files.turtle import serialize
 from termloom.model import engine
 from termloom.model.project_data import editor_settings
 from termloom.model.source_graph import Outward
@@ -133,7 +135,7 @@ def test_nothing_that_is_published_tells_what_is_internal_or_restricted(sourced,
     for mode in ("local", "github"):
         assert not any(s in json.dumps(editor_settings(load_config(sourced), mode)) for s in SECRETS)
     everything = Graph().parse(next(out.glob("downloads/*.ttl")))
-    assert (URIRef(T + "sources/pol-14"), DCTERMS.title, Literal("On time")) in everything
+    assert (URIRef(T + "sources/pol-14"), DCTERMS.title, Literal("On time", lang="en")) in everything
     assert not list(everything.predicates(URIRef(T + "sources/deal")))
 
 
@@ -151,8 +153,8 @@ def test_the_data_of_a_page_says_what_its_sources_are(sourced, tmp_path):
     said = lambda g: {(p, o) for p in (DC.source, DCTERMS.source, CMNS_AV.directSource) for o in g.objects(truck, p)}  # noqa: E731
     for g in (Graph().parse(out / "c/truck.ttl"), Graph().parse(out / "c/truck.jsonld", format="json-ld")):
         for node in (en1, EN2):  # the one it names, and the one that came in its place
-            assert set(g.predicate_objects(node)) == set(everything.predicate_objects(node)) != set()
-        assert (EN2, DCTERMS.title, Literal('The "new" trucks \\ é')) in g and not list(g.predicates(URIRef(T + "sources/pol-14")))
+            assert says(g.cbd(node)) == says(everything.cbd(node)) != set()
+        assert (EN2, DCTERMS.title, Literal('The "new" trucks \\ é', lang="en")) in g and not list(g.predicates(URIRef(T + "sources/pol-14")))
         assert said(g) == said(everything) == {*QUOTE, (DC.source, Literal("A restricted source")), (DC.source, Literal("The road act", lang="en")),
                                                (DCTERMS.source, URIRef("https://trucks.example/rules"))}
     assert "sources/deal" not in read(out, "c/truck.ttl") + next(out.glob("downloads/*.ttl")).read_text(encoding="utf-8")
@@ -169,7 +171,7 @@ def test_the_merged_file_says_what_the_sources_are_and_split_takes_them_back(sou
     text = merge(config)
     en1, truck = URIRef(T + "sources/en-1"), URIRef(T + "truck")
     g = Graph().parse(data=text, format="turtle")
-    assert (en1, DCTERMS.publisher, Literal("CEN")) in g and (en1, DCTERMS.isReplacedBy, EN2) in g and (EN2, DCTERMS.title, Literal("Trucks")) in g
+    assert (en1, DCTERMS.publisher, Literal("CEN")) in g and (en1, DCTERMS.isReplacedBy, EN2) in g and (EN2, DCTERMS.title, Literal("Trucks", lang="en")) in g
     assert all((truck, *x) in g for x in QUOTE) and not list(g.objects(truck, DCTERMS.source))
     assert not any(s in text for s in (*SECRETS, "sources/deal", "clause%203.1")) and not list(g.predicates(URIRef(T + "sources/pol-14")))
     assert "BibliographicResource" not in (plain := merge(config, sources=False)) and "sources/en-1#clause%203.1" in plain
@@ -237,6 +239,41 @@ def test_sources_of_every_kind_leave_with_an_address_and_words_and_come_back(man
     assert before == contents(many.root)
 
 
+def test_the_page_and_the_download_say_the_same_of_every_source(many, tmp_path):
+    out = tmp_path / "site"
+    build(many.root, out)
+    page, everything = Graph().parse(out / "c/truck.ttl"), Graph().parse(next(out.glob("downloads/*.ttl")))
+    sources = Outward(many)
+    named = set(page.objects(URIRef(T + "truck")))
+    for key, name in sources.names.items():
+        if name.iri is not None:
+            of = says(everything.cbd(name.iri))
+            assert len(of) > 3 and of == says(sources.about([key])) == says(Graph().parse(out / f"sources/{key}.ttl"))
+            assert says(page.cbd(name.iri)) == (of if name.iri in named else set()), key
+
+
+FIELDS = {"type": "book", "genre": "field guide", "title": "Vrachtwagens", "number": "N-1", "version": "Second edition", "language": "nl", "authors": ["Jansen, Ann", "{Trucks, Inc.}"],
+          "editors": "Smit, Bo", "publisher": "Example Press", "date": "2016", "url": "https://example.org/box", "doi": "10.1/box", "isbn": "978-0-691-17081-7", "issn": "2049-3630",
+          "in": "Reeks", "volume": "12", "issue": "3", "pages": "41-58", "place": "Venlo", "archived": "https://web.archive.org/web/1/https://example.org/box",
+          "accessed": "2026-12-27", "access": "public", "owner": "The library", "replaced_by": "en-2", "kept_for": "truck", "quote": "a big truck"}
+
+
+def test_every_field_of_a_source_is_in_the_file(sourced):
+    fields = re.findall(r'"(\w+)"', (ROOT / "src/termloom/editor/sourcefiles.js").read_text(encoding="utf-8").split("export const SOURCE_FIELDS = ", 1)[1].split("]", 1)[0])
+    assert set(FIELDS) == set(fields)
+    write(sourced, "box", "Why a [[truck]] is big.", **FIELDS)
+    write(sourced, "box-2", type="webpage", title="Same", doi="10.1/box")  # so it goes by its name here
+    text = serialize(Outward(load_config(sourced)).about(["box"]), {"dcterms": str(DCTERMS)}, ["en"])
+    for field, value in FIELDS.items():
+        if field not in ("access", "replaced_by", "kept_for"):  # public is what anybody expects; kept_for is about terms of this project
+            for x in value if isinstance(value, list) else [value]:
+                assert f'{x.strip("{}")}"' in text or f"{x}>" in text, field
+    assert '"Why a truck is big."@en' in text and "https://example.org/en-2>" in text and '"Vrachtwagens"@nl' in text
+    write(sourced, "box", "Why.", **{**FIELDS, "access": "internal"})
+    text = serialize(Outward(load_config(sourced)).about(["box"]), {}, ["en"])
+    assert "NON_PUBLIC" in text and all(x in text for x in ("N-1", "The library")) and not any(x in text for x in ("example.org/box", "10.1/box", "Venlo", "Jansen", "a big truck", "Why"))
+
+
 def test_a_source_that_is_changed_in_another_tool_comes_back_changed(sourced):
     config, truck = load_config(sourced), URIRef(T + "truck")
     write(sourced, "box", type="book", title="The Box", isbn="0-691-17081-9", owner="The library")
@@ -288,8 +325,8 @@ def test_a_source_that_was_changed_here_in_the_meantime_is_still_found(sourced):
 def test_two_sources_in_the_same_words_are_a_warning(config):
     for key, more in (("a", {}), ("b", {}), ("c", {"date": "2026"}), ("d", {"access": "restricted"}), ("e", {"access": "restricted"})):
         write(config.root, key, type="webpage", title="Rules", url=f"https://{key}.example/", **more)
-    [(severity, rule, message)] = issues(config.root)
-    assert (severity, rule) == ("warning", "source-file") and message.startswith('Source "b": readers see the same words for it as for "a" (Rules)')
+    [(severity, _, message)] = issues(config.root, "source-file")  # on GitHub also source-access: a public repository
+    assert severity == "warning" and message.startswith('Source "b": readers see the same words for it as for "a" (Rules)')
 
 
 def test_the_digest_says_in_words_what_a_definition_rests_on(sourced, tmp_path):

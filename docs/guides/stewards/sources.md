@@ -358,11 +358,31 @@ acme:euro-pallet
 `dcterms:bibliographicCitation`, so a program can put the two together; it takes the longest one that fits. *(quoted)* at the end means that the
 definition has the words of that source. A source that you typed as plain words has only the line, and a web address without a file only the link.
 
+The same file describes each source, with everything you filled in:
+
+| Field | In the file |
+|---|---|
+| `title`, `in` | `dcterms:title`, and `dcterms:isPartOf` with a `dcterms:title`, both in the `language` of the source, or else the main language of the vocabulary |
+| `authors`, `editors`, `publisher` | `dcterms:creator`, `schema:editor`, `dcterms:publisher` |
+| `number`, `date`, `language` | `dcterms:identifier`, `dcterms:date`, `dcterms:language` |
+| `type`, `genre` | `dcterms:type` in words, and a class: `foaf:Document`, `dcmitype:Dataset`, `dcmitype:Software` or `dcmitype:Event` |
+| `version` | `schema:bookEdition` for a book, else `schema:version` |
+| `volume`, `issue`, `pages`, `place` | `schema:volumeNumber`, `schema:issueNumber`, `schema:pagination`, `schema:location` |
+| `isbn`, `issn` | `schema:isbn`, and `urn:issn:…` as the `dcterms:identifier` of the journal. For a chapter or a paper, the ISBN is that of the whole |
+| `url`, `doi`, `archived` | `foaf:page`, the source's own name (or `schema:sameAs`), `schema:archivedAt` |
+| `accessed`, `quote` | `fabio:hasAccessDate`, and `schema:hasPart` with a `schema:Quotation` |
+| `owner`, `access: internal` | `dcat:contactPoint` with a `vcard:fn`, and `dcterms:accessRights` with the European code for *non-public* |
+| `replaced_by` | `dcterms:isReplacedBy` |
+| The text below the fields | `rdfs:comment` |
+
+Every source is also a `dcterms:BibliographicResource`. Only `kept_for` isn't there, because it is about your own terms. RDF has no order, so the order of the authors is only in
+`dcterms:bibliographicCitation`. Of an internal source, the file has no more than
+[what others may see](#who-may-see-it).
+
 Do two sources have exactly the same words? Then nobody can tell them apart, and `termloom validate` warns you
 ([`source-file`](../../reference/validation-rules.md#source-file)). Fill in the date, the version or the number.
 
-The downloads have every source as
-a `dcterms:BibliographicResource` with its title, publisher, number and date. The file of one term, beside its page, has the sources that it
+The downloads describe every source. The file of one term, beside its page, has the sources that it
 names, and so has the file for [Protégé and other ontology tools](../engineers/protege.md). The [digest](../../reference/ontology-digest.md) for
 data teams has them in words, in `citations`.
 
