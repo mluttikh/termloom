@@ -150,6 +150,7 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
     g, cfg = views.g, views.cfg
     entities = []
     how_many = _relationships(views, relationships)
+    cited = _citations(views)
 
     def common(s, kind: str, page: str, names: dict, definition: dict) -> dict:
         e: dict = {"iri": str(s), "kind": kind}
@@ -185,6 +186,8 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
                 e[key] = every
         if examples:
             e["examples"] = examples
+        if str(s) in cited:  # since 0.22
+            e["citations"] = cited[str(s)]
         e["page"] = page
         return e
 
@@ -280,6 +283,24 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
     if asked:  # since 0.14
         out["requests"] = asked
     return out
+
+
+def _citations(views: SiteViews) -> dict[str, list[dict]]:
+    """What each definition rests on, in words that need nothing else: {IRI: [{text, url, quoted}]}, those it quotes first. One of
+    the project's sources is written out, with the place in it (editor/sourcelists.js cited)."""
+    from ..files.source_files import shown_sources
+    from ..model import engine
+
+    named = [(s, p, o) for p in (CMNS_AV.directSource, DCTERMS.source) for s, o in views.g.subject_objects(p) if isinstance(s, URIRef)]
+    iris = sorted({str(o) for _, _, o in named if isinstance(o, URIRef)})
+    settings = {"baseIri": views.cfg.base_iri, "defaultLanguage": views.cfg.default_language, "sourceFiles": shown_sources(views.cfg.root)}
+    said = dict(zip(iris, engine.module("sourcelists").call("cited", {"settings": settings, "iris": iris}), strict=True)) if iris else {}
+    out: dict[str, list[dict]] = {}
+    for s, p, o in named:
+        x = said[str(o)] if isinstance(o, URIRef) else {"text": " ".join(str(o).split())} if isinstance(o, Literal) else {}
+        if x.get("text"):
+            out.setdefault(str(s), []).append({**x, **({"quoted": True} if p == CMNS_AV.directSource else {})})
+    return {s: sorted(v, key=lambda x: (not x.get("quoted"), x["text"])) for s, v in out.items()}
 
 
 def _requests(views: SiteViews) -> list[dict]:

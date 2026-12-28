@@ -28,6 +28,8 @@ Leave out `--module` to merge every module. Commit the result and open a pull re
   declarations of SKOS's own properties.
 - What the file says about names of others, such as `prov:Agent`, has no file here to go to. `split` lists
   those names and what was said. Say it about your own classes instead: *Carrier* is a kind of `prov:Agent`.
+- The merged file says what the [sources](../stewards/sources.md) are that it names, so you can read them in the tool. Change a source in
+  the editor or in its own file: `split` leaves out what the file says about it, and tells you when that is something else.
 - Terms you removed in the tool keep their file, unless you pass `--allow-delete`. Approved terms are
   better deprecated than deleted: see [Statuses](../../concepts/statuses.md).
 - If anything can't be placed (a term or class without a module, a term outside the base IRI), it

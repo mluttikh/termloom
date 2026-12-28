@@ -114,7 +114,7 @@ def reasoner_input(project: LoadedProject) -> str:
     from ..files.fmt import prefixes_for
     from ..files.turtle import parse_turtle, serialize
 
-    text = merge(project.config)
+    text = merge(project.config, sources=False)  # a reasoner has no use for them
     g = parse_turtle(text)
     outside = outside_rules(project, g)
     g += outside

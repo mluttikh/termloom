@@ -8,10 +8,12 @@ from pathlib import Path
 import pytest
 import yaml
 from rdflib import RDF, Graph, Literal, URIRef
-from rdflib.namespace import DCTERMS, SKOS
+from rdflib.namespace import DC, DCTERMS, OWL, SKOS
 from test_sources import build, read
 
+from termloom.apps.cli import main
 from termloom.apps.editing import EditError, LocalEditor, blob_sha
+from termloom.changes.bundle import merge, split
 from termloom.changes.routing import MINOR, classify_files
 from termloom.changes.spreadsheet import apply_import, export, plan_import
 from termloom.files.config import load_config
@@ -20,6 +22,8 @@ from termloom.files.project import load_project
 from termloom.files.source_files import FILE, parse_source, read_sources, shown, shown_sources, source_iri
 from termloom.model import engine
 from termloom.model.project_data import editor_settings
+from termloom.publishing.digest import dumps, make
+from termloom.publishing.site_views import SiteViews
 from termloom.services.validate import validate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +133,59 @@ def test_nothing_that_is_published_tells_what_is_internal_or_restricted(sourced,
     everything = Graph().parse(next(out.glob("downloads/*.ttl")))
     assert (URIRef(T + "sources/pol-14"), DCTERMS.title, Literal("On time")) in everything
     assert set(everything.predicates(URIRef(T + "sources/deal"))) == {RDF.type, DCTERMS.bibliographicCitation}
+
+
+def test_the_data_of_a_page_says_what_its_sources_are(sourced, tmp_path):
+    out = tmp_path / "site"
+    write(sourced, "en-2", 'Not "this".', type="standard", title='The "new" trucks \\ é', number="EN 2", url="https://example.org/en-2")
+    build(sourced, out)
+    en1, en2 = URIRef(T + "sources/en-1"), URIRef(T + "sources/en-2")
+    everything = Graph().parse(next(out.glob("downloads/*.ttl")))
+    for g in (Graph().parse(out / "c/truck.ttl"), Graph().parse(out / "c/truck.jsonld", format="json-ld")):
+        for node in (en1, en2, URIRef(T + "sources/deal")):  # those it names, and the one that came in the place of the first
+            assert set(g.predicate_objects(node)) == set(everything.predicate_objects(node)) != set()
+        assert (en2, DCTERMS.title, Literal('The "new" trucks \\ é')) in g and not list(g.predicates(URIRef(T + "sources/pol-14")))
+    assert "Built: the sources" not in read(out, "c/driver.ttl")
+
+
+def test_the_merged_file_says_what_the_sources_are_and_split_leaves_them_out(sourced, capsys):
+    config = load_config(sourced)
+    before = {p: p.read_bytes() for p in sourced.rglob("*") if p.is_file()}
+    text = merge(config)
+    en1 = URIRef(T + "sources/en-1")
+    g = Graph().parse(data=text, format="turtle")
+    assert (en1, DCTERMS.publisher, Literal("CEN")) in g and (URIRef(T + "sources/en-2"), RDF.type, DCTERMS.BibliographicResource) in g
+    assert not any(s in text for s in SECRETS) and not list(g.predicates(URIRef(T + "sources/pol-14")))
+    assert "BibliographicResource" not in merge(config, sources=False)
+    g.add((en1, RDF.type, OWL.NamedIndividual))  # as Protégé does
+    g.add((DCTERMS.BibliographicResource, RDF.type, OWL.Class))
+    r = split(config, g)
+    assert (r.changed, r.added, r.removed, r.problems, r.left_out, r.sources) == ([], [], [], [], [], [])
+    g.set((en1, DCTERMS.publisher, Literal("ISO")))
+    edited = sourced / "dist" / "edited.ttl"
+    edited.parent.mkdir()
+    g.serialize(edited, format="turtle")
+    assert main(["-C", str(sourced), "split", str(edited)]) == 0
+    said = capsys.readouterr().out
+    assert "Change them in the editor, or in their own files:\n  - sources/en-1.md\n" in said and "No changes." in said
+    edited.unlink()
+    assert before == {p: p.read_bytes() for p in sourced.rglob("*") if p.is_file()}
+
+
+def test_the_digest_says_in_words_what_a_definition_rests_on(sourced, tmp_path):
+    about_truck(sourced, f'\n<{T}truck> <{DCTERMS.source}> <{T}sources/en-2>, <https://trucks.example/rules>, <javascript:alert(1)>, "The road act"@en .\n'
+                         f"<{T}truck> <{DCTERMS.source}> <{T}sources/pol-14#section%202>, <{T}sources/gone> .\n")
+    digest = make(SiteViews(load_project(load_config(sourced))))
+    truck = next(e for e in digest["entities"] if e["iri"] == T + "truck")
+    assert truck["citations"][0] == {"text": "EN 1: Trucks, CEN, 2003, clause 3.1", "quoted": True}
+    assert truck["citations"][1:] == [
+        {"text": "A restricted source"}, {"text": "EN 2: Trucks", "url": "https://example.org/en-2"},
+        {"text": "On time, policy, internal, ask Customer service, section 2"}, {"text": "The road act"}, {"text": "gone"},
+        {"text": "https://trucks.example/rules", "url": "https://trucks.example/rules"}, {"text": "javascript:alert(1)"}]
+    assert sum("citations" in e for e in digest["entities"]) == 1 and not any(s in dumps(digest) for s in SECRETS)
+    context = json.loads((ROOT / "src/termloom/schemas/ontology-digest-1.context.json").read_text(encoding="utf-8"))["@context"]
+    g = Graph().parse(data=json.dumps({**digest, "@context": context}), format="json-ld")
+    assert {str(o) for o in g.objects(URIRef(T + "truck"), DC.source)} == {c["text"] for c in truck["citations"]}
 
 
 def test_identifiers_of_sources_open_their_page(sourced, tmp_path):

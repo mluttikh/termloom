@@ -5,7 +5,7 @@
 //   toCsl(records)     [a CSL item for each]
 //   toBibtex(records)  [{key, text}]: an entry for each
 //   lists(records)     {csl, bibtex}, for the website (site_files.py)
-import { citationText, KINDS, one, replacementFor, sourceGenre, sourceName, sourceUrl } from "./sourcefiles.js";
+import { citationText, KINDS, one, replacementFor, sourceAt, sourceGenre, sourceName, sourceUrl } from "./sourcefiles.js";
 import { injection } from "./usage.js";
 
 /** The types of CSL: of a kind, and of its genres that have another one.
@@ -110,5 +110,13 @@ export const lists = (records) => ({ csl: toCsl(records), bibtex: toBibtex(recor
 
 /** For Python (source_graph.py), of each source: its line, the address to read it at, and what it is. */
 export const citations = (files) => files.map((f) => citationText(f));
+/** For the digest: what an address says as a source, {text: one of the project's own in words, with the place in it, else the
+ * address; url: where to read it, when that is known}. */
+export const cited = ({ settings, iris }) => iris.map((iri) => {
+  const at = sourceAt(settings, iri);
+  if (!at) return { text: iri, ...(/^https?:/i.test(iri) ? { url: iri } : {}) };
+  const { key, place, record: r } = at, url = r ? sourceUrl(r) : "";
+  return { text: [r ? citationText(r, settings.defaultLanguage) : key, one(r?.data.access) === "restricted" ? "" : place].filter(Boolean).join(", "), ...(url ? { url } : {}) };
+});
 export const addresses = (files) => files.map(sourceUrl);
 export const genres = (files) => files.map(sourceGenre);
