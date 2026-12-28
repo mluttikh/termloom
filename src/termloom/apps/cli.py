@@ -12,6 +12,7 @@ from .commands import assistants, checks, project, reviews, terms, website
 #: Every command, in the order of ``termloom --help`` and the documentation.
 COMMANDS = [
     project.options_init, project.options_add_module, terms.options_add, terms.options_add_class,
+    terms.options_add_to_class,
     terms.options_add_individual, terms.options_add_property, terms.options_import_csv, terms.options_export_sheet,
     terms.options_import_sheet, terms.options_new_from_pattern, terms.options_external, terms.options_foundation, terms.options_data,
     checks.options_fmt, checks.options_validate, checks.options_explain, checks.options_guide, checks.options_readiness, checks.options_diff,

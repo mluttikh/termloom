@@ -1149,10 +1149,12 @@ export function valueProblem(o, rng, names = {}) {
 
 // -- why a class can never have members ------------------------------------------------------------------
 
-/** Each class's own rules (restrictions it is a subclass of), as {owner, prop, kind, n, filler}. */
+/** Each class's own rules (restrictions it is a subclass of, also as a part of its full definition), as {owner, prop, kind, n, filler}. */
 export function ownRules(g, owner) {
   const out = [];
-  for (const r of g.objects(iri(owner), RDFS("subClassOf"))) {
+  const defined = g.objects(iri(owner), OWL("equivalentClass")).filter((x) => x.t === "bnode")
+    .flatMap((x) => [x, ...g.objects(x, OWL("intersectionOf")).flatMap((head) => g.list(head))]);
+  for (const r of [...g.objects(iri(owner), RDFS("subClassOf")), ...defined]) {
     if (r.t !== "bnode") continue;
     const prop = g.value(r, OWL("onProperty"));
     if (!isNamed(prop)) continue;

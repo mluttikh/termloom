@@ -64,16 +64,8 @@ def translations(args) -> dict[str, dict[str, str]]:
     return {"name": dict(args.label_in or []), "definition": dict(args.definition_in or [])}
 
 
-def options_add_class(sub) -> None:
-    s = sub.add_parser("add-class", help="add an OWL class to a module's ontology",
-                       description="Writes <module>/_ontology/<Id>.ttl. With --term the class models that term: "
-                                   "it gets the term's names and definitions unless you give them, and a link to it.")
-    s.add_argument("--module", required=True, help="module the class belongs to")
-    s.add_argument("--label", help="the class's name, e.g. Pallet (default: the term's name)")
-    s.add_argument("--term", help="the term (id or name) the class models, e.g. pallet")
-    s.add_argument("--id", help="identifier (default: made from the name, e.g. PalletJack)")
-    s.add_argument("--definition", help="what every member of the class is")
-    options_translations(s)
+def options_class_statements(s) -> None:
+    """What a class is and what is true of its members: for add-class and add-to-class."""
     s.add_argument("--subclass-of", action="append", help="a superclass (a broader class), also of a foundation or another ontology used "
                    "read-only: id, name, prefix:name (cco:Spacecraft) or IRI")
     s.add_argument("--rule", action="append", help="what is true of every member, in Manchester syntax, "
@@ -85,6 +77,19 @@ def options_add_class(sub) -> None:
     s.add_argument("--disjoint-with", action="append", help="a class that it never overlaps with: nothing is a member of both")
     s.add_argument("--defined-as", action="append", help="a full definition in Manchester syntax, "
                    "e.g. \"Vehicle and (hasDriver some Person)\"")
+
+
+def options_add_class(sub) -> None:
+    s = sub.add_parser("add-class", help="add an OWL class to a module's ontology",
+                       description="Writes <module>/_ontology/<Id>.ttl. With --term the class models that term: "
+                                   "it gets the term's names and definitions unless you give them, and a link to it.")
+    s.add_argument("--module", required=True, help="module the class belongs to")
+    s.add_argument("--label", help="the class's name, e.g. Pallet (default: the term's name)")
+    s.add_argument("--term", help="the term (id or name) the class models, e.g. pallet")
+    s.add_argument("--id", help="identifier (default: made from the name, e.g. PalletJack)")
+    s.add_argument("--definition", help="what every member of the class is")
+    options_translations(s)
+    options_class_statements(s)
     s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
                    help="the class's status")
     s.set_defaults(func=cmd_add_class)
@@ -101,6 +106,28 @@ def cmd_add_class(args) -> int:
                      disjoint_with=args.disjoint_with or [],
                      translations=translations(args))
     print(f"Added {path.relative_to(cfg.root)}")
+    return 0
+
+
+def options_add_to_class(sub) -> None:
+    s = sub.add_parser("add-to-class", help="add rules, a full definition or a superclass to a class that exists",
+                       description="Adds to the class's own file, with the options of add-class. It takes nothing away: use "
+                                   "'termloom edit' for that. Handy for rules, which need relations that need the class first.")
+    s.add_argument("name", metavar="class", help="the class: id, name, prefix:name or IRI")
+    options_class_statements(s)
+    s.set_defaults(func=cmd_add_to_class)
+
+
+def cmd_add_to_class(args) -> int:
+    from ...model.ontology import OntologyError, add_to_class
+
+    more = {"subclass_of": args.subclass_of, "rules": args.rule, "defined_as": args.defined_as, "keys": args.key,
+            "divided_into": args.divided_into, "disjoint_with": args.disjoint_with}
+    if not any(more.values()):
+        raise OntologyError("Say what to add, such as --rule \"'has driver' exactly 1 Person\".")
+    cfg = config_of(args)
+    path = add_to_class(cfg, args.name, **more)
+    print(f"Changed {path.relative_to(cfg.root)}" if path else f"{args.name} says that already.")
     return 0
 
 

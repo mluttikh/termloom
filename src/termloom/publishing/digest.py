@@ -317,7 +317,8 @@ def _requests(views: SiteViews) -> list[dict]:
 
 def _outside(views: SiteViews, own: list[dict], answers: list[str]) -> list[dict]:
     """The entities from outside the vocabulary: the standard properties, and what its own entities refer to in
-    the external ontologies, or answers a request for a term."""
+    the external ontologies, or answers a request for a term. With the broader classes of those, up to the top: a
+    reader sees that a Launch, which is a Planned Act, is an occurrent too."""
     from ..files.external import KINDS
 
     ext, cfg = views.p.external, views.cfg
@@ -333,7 +334,7 @@ def _outside(views: SiteViews, own: list[dict], answers: list[str]) -> list[dict
             e["range"] = [str(rng)]
         out[str(iri)] = e
     wanted = sorted({i for i in [*answers, *(x for e in own for f in REFERRING for x in e.get(f, []))] if i not in mine and i not in out})
-    for iri in wanted:
+    for iri in wanted:  # grows with the broader classes
         node = URIRef(iri)
         kinds = [KINDS[t] for t in ext.objects(node, RDF.type) if isinstance(t, URIRef) and t in KINDS]
         source = cfg.external_for(iri)
@@ -349,6 +350,7 @@ def _outside(views: SiteViews, own: list[dict], answers: list[str]) -> list[dict
             supers = _iris(o for o in ext.objects(node, RDFS.subClassOf) if o != OWL.Thing)
             if supers:
                 e["superclasses"] = supers
+                wanted += [x for x in supers if x not in mine and x not in out and x not in wanted]
         elif kind != "term":
             for key, pred in (("domain", RDFS.domain), ("range", RDFS.range)):
                 named = sorted({x for o in ext.objects(node, pred) for x in _named(ext, o)})

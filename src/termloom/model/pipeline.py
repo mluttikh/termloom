@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from rdflib import Graph, URIRef
+from rdflib import Graph
 
 from ..files.project import LoadedProject
 from ..files.questions import load_questions, repeated_wordings
@@ -184,7 +184,9 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
         else:
             wanted = [str(x) for x in q.expect]
             got = {a.rsplit("/", 1)[-1].rsplit("#", 1)[-1] for a in answers} | set(answers)
-            miss = [w for w in wanted if w not in got and project.curie(URIRef(w)) not in got]
+            full = {p + ":": ns for p, ns in {**project.prefixes, **cfg.all_prefixes()}.items()}  # acmeo:Pallet, in full
+            whole = lambda w: next((ns + w[len(p):] for p, ns in full.items() if w.startswith(p)), w)  # noqa: E731, B023
+            miss = [w for w in wanted if w not in got and whole(w) not in got]
             ok, detail = not miss, "all expected answers" if not miss else f"missing {', '.join(miss)}"
         r.status, r.detail = ("pass" if ok else "fail"), detail + (" (termloom's query, from the question's form)" if r.generated else "")
     return dict(out)

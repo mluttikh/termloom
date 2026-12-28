@@ -156,7 +156,7 @@ If a bean is grown in a region, and the region is in a country, the bean is grow
 property with a chain can't also be *functional*, *identifies*, *asymmetric* or *irreflexive*: OWL
 reasoners don't allow it.
 
-See [`add-class`](../../reference/commands.md#add-class) and
+See [`add-class`](../../reference/commands.md#add-class), [`add-to-class`](../../reference/commands.md#add-to-class) and
 [`add-property`](../../reference/commands.md#add-property) for every option.
 
 ## Add rules
@@ -171,6 +171,13 @@ exactly one roast date. The easiest way to add them is the [editor](../editor/ru
 termloom add-class --module beans --label "Single-origin bean" --subclass-of "Roasted bean" \
     --definition "Roasted beans that were all grown in one region." \
     --rule "'grown in' exactly 1 'Growing region'"
+```
+
+A rule needs a relation, and the relation needs the class first. So add the rule afterwards, with the same options:
+
+<!-- test -->
+```bash
+termloom add-to-class "Growing region" --rule "inverse 'grown in' only 'Coffee bean'"
 ```
 
 Write names as identifiers (`grownIn`), as names in single quotes (`'grown in'`), as `prefix:name`, or

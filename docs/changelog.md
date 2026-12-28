@@ -19,6 +19,11 @@ when they do.
 - **`cco:Spacecraft` in the commands** is the class with that name in the ontology with the prefix `cco`, also where its identifier is a number. So you can name it when you have a
   *Spacecraft* of your own.
 - **`termloom add-class --disjoint-with "Container"`** says that nothing is a member of both classes.
+- **Test cards read full definitions**: when *Bulky load* is exactly a load that is long or wide, *Every Long load is a Bulky load* holds. So does what the parts of the definition say
+  about its members, and the reasoner that is built in finds more in the same way.
+- **An expected answer in the short form**, such as `acmeo:Pallet`, now matches the answer of a [question's query](guides/engineers/competency-questions.md#make-them-checkable), as the documentation said.
+- **The [digest](reference/ontology-digest.md) has all broader classes of the outside classes that you build on**, up to the top. So varda knows that a *Shipment*, which is a *Planned Act*
+  of Common Core, may have the date of an *occurrent* of BFO.
 - **Test cards can name the classes and relations of a foundation**: *Every Loading is a Planned Act*. The subject of a card is still something of your own.
 - **A term can't get the identifier of a module any more**, in the form and in both spreadsheet imports: to a computer they would be one thing. Where it happened before, one
   warning now [says so](reference/validation-rules.md#module-identifier), instead of three about what follows from it.
@@ -29,6 +34,8 @@ when they do.
 
 ### Added
 
+- **`termloom add-to-class`** adds rules, a full definition, a key or a superclass to a class that exists, with the options of `add-class`:
+  `termloom add-to-class Shipment --rule "'has carrier' exactly 1 Carrier"`. It takes nothing away.
 - **A warning for a relation that can never be used**, because the broader relation above it is about other things, such as a report under *has participant*, which only what happens can
   have. The form says so before you save. [More about it](reference/validation-rules.md#broader-property).
 
