@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from rdflib import URIRef
 
+from ..files.config import EXTERNAL_DIR
 from ..files.project import LoadedProject, _named, label_of
 
 
@@ -109,14 +110,16 @@ def proposal_effects(base: LoadedProject, head: LoadedProject, changes: list[Sub
             "testsBefore": tests_before, "testsAfter": tests_after, "subjects": sorted({x for c in changes for x in ([str(c.subject)] if c.subject else c.about)}),
             "data": for_editor(head.config), "lang": head.config.default_language,
             "external": {rel(p): t for p, t in head.external_texts.items()} if tests_before or tests_after else {},
+            "externalBefore": {rel(p): t for p, t in base.external_texts.items()}
+            if (tests_before or tests_after) and base.external_texts != head.external_texts else None,
         })
     finally:
         m.release()
 
 
-def render_effects(effects: dict) -> str:
+def render_effects(effects: dict, outside: bool = False) -> str:
     """The section 'What this change does' of a pull request's comment (markdown), or "" when there is
-    nothing to say."""
+    nothing to say. `outside`: something of another ontology that the project uses is different, which has a section of its own."""
     def why(steps: list[dict]) -> list[str]:
         if not steps:
             return []
@@ -153,7 +156,9 @@ def render_effects(effects: dict) -> str:
         summary = f"Test cards: {', '.join(parts)} ({total} in all)."
     if not lines and not summary:
         return ""
-    return "\n".join(["### What this change does", "", *(lines or ["The rules, test cards and data work as before."]), "", summary]).rstrip() + "\n"
+    if not lines and not outside:
+        lines = ["The rules, test cards and data work as before."]
+    return "\n".join(["### What this change does", "", *(line for line in [*lines, ""] if lines), summary]).rstrip() + "\n"
 
 
 def render_markdown(changes: list[SubjectChange], files: list[str] | None = None) -> str:
@@ -183,7 +188,7 @@ def render_markdown(changes: list[SubjectChange], files: list[str] | None = None
             sections["changed"].append("\n".join(lines))
 
     if not any(sections.values()):
-        if files is not None and not any(f.endswith(".ttl") for f in files):
+        if files is not None and not any(f.endswith(".ttl") and not f.startswith(f"{EXTERNAL_DIR}/") for f in files):
             return "### Ontology changes\n\nNone: the terms and the ontology stay as they are."
         return "### Ontology changes\n\nNo changes to the content (formatting only)."
     out = ["### Ontology changes", ""]

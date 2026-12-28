@@ -799,7 +799,13 @@ Nothing is both a parcel and a container, so a small container can't exist. See 
 
 **Warning.** A class or property refers to a class or property of an external ontology (`external` in `ontology.yaml`) that it doesn't have, or a term is linked to a term or code of it that it doesn't have. Often it is a typo.
 
-**How to fix it:** Check the name or code, for example in the editor, which offers what the external ontology has. Is it new there? Then run `termloom external add` again.
+**How to fix it:** Check the name or code, for example in the editor, which offers what the external ontology has. Is it new there? Then run `termloom external update` with its prefix. Is it gone since you moved to another version? Then choose something else that means the same, or a broader class.
+
+### `retired-external` { #retired-external }
+
+**Warning.** A class, property or term refers to something of an external ontology (`external` in `ontology.yaml`) that is still there, but that its makers have retired (`owl:deprecated`, or replaced by something else). A next version may not have it any more.
+
+**How to fix it:** Use what the message names instead, after checking that it means the same. Without a replacement, choose a broader class or property, or take the link away.
 
 ### `class-namespace` { #class-namespace }
 

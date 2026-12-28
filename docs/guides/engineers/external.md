@@ -39,12 +39,47 @@ broader class, domain and range, which classes never overlap, broader concept. O
 "at least one", aren't in the copy. Schema.org, with about 2,500 classes and
 properties, takes about 800 KB; PROV-O about 30 KB.
 
-To update it to a newer version, run `termloom external add` again. Do that too for a copy made before
-termloom 0.16: it doesn't say yet which classes never overlap. `termloom external remove schema`
-takes it away.
+`termloom external remove schema` takes it away.
 
 termloom never changes these files (`termloom fmt` skips them). They aren't part of your vocabulary either: they aren't
 published, and their terms don't appear on the website or in the editor's term lists.
+
+## Move to another version { #another-version }
+
+Your project keeps its copy until you decide otherwise. See first what another version would change for you:
+
+```bash
+termloom external update schema --dry-run
+```
+
+You get what this project uses and is different there: what is gone, retired, renamed or has another definition, where it has
+another place among the broader classes, and which of your own classes and terms use it. For example:
+
+```text
+Partner terms 1.0 → 2.0: 2 new, 1 gone.
+What this project uses, and is different (2):
+
+- Lorry (partner:Lorry) is gone; another one has that name now, partner:L2: check that it means the same. Used by: Tipper.
+- Vehicle (partner:Vehicle) has another definition. Used by: Truck.
+  Before: Anything that moves goods.
+  Now: Anything with wheels that moves goods.
+```
+
+Without `--dry-run` the command shows the same list, and asks before it changes the copy. The new version comes from where the
+copy came from. Give another file or web address with `--source`. The version is the one that the ontology gives itself; when it
+doesn't, give it with `--version`.
+
+Then:
+
+1. Run `termloom validate`. It warns about each link to something that is gone (`unknown-external`) or retired
+   (`retired-external`), with its name and, when there is one, what to use instead.
+2. Repair those links, and reread your definitions that build on a changed one.
+3. Open a pull request. Its summary has the same list for the reviewers, and says which [test cards](test-cards.md) come out differently.
+
+Ontologies sometimes move classes to a separate file under the same identifiers. Add that file as well, under a prefix of its own
+and with the same `--namespace`: your links work again as they are.
+
+Do you have a copy made before termloom 0.16? Update it too: it doesn't say yet which classes never overlap.
 
 ## When the license doesn't allow a copy
 

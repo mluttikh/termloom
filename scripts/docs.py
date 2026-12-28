@@ -167,7 +167,7 @@ RULE_GROUPS = [
      "addressed-to-ai", "shouting", "vague-modality", "missing-reason", "link-in-text", "use-in-definition", "wrong-field",
      "duplicate-usage-rule", "conflicting-usage-rules", "restates-definition", "names-", "circular-definition", "many-contrasts",
      "one-sided-contrast", "many-experts", "expert-"]),
-    ("Classes and properties", ["class-", "unknown-class", "unknown-property", "unknown-term", "unknown-external", "foundation", "property-", "range-kind",
+    ("Classes and properties", ["class-", "unknown-class", "unknown-property", "unknown-term", "unknown-external", "retired-external", "foundation", "property-", "range-kind",
      "several-domains", "broader-property", "unsatisfiable-class", "duplicate-class-name", "concept-as-class", "reasoner"]),
     ("Individuals", ["individual-"]),
     ("Questions and tests", ["competency-question", "test-card"]),

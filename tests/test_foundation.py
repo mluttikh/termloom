@@ -378,3 +378,17 @@ def test_the_digest_has_the_way_up_to_the_top(config, tmp_path):
             seen.add(iri)
             at += found[iri].get("superclasses", [])
     assert "http://purl.obolibrary.org/obo/BFO_0000003" in seen
+
+
+def test_the_foundation_that_comes_with_termloom_when_it_is_newer(config, capsys):
+    run(config, "foundation", "cco")
+    path = config.root / "ontology.yaml"
+    path.write_text(path.read_text().replace('version: "2.2"', 'version: "2.1"'))
+    capsys.readouterr()
+    run(config, "foundation", "cco")
+    assert "termloom external update cco --dry-run" in capsys.readouterr().out
+    assert run(config, "external", "update", "cco", "--yes") == 0
+    assert 'version: "2.2"' in path.read_text() and "2.1 → 2.2" in capsys.readouterr().out
+    path.write_text(path.read_text().replace('version: "2.2"', 'version: "3.0"'))  # never back unasked
+    assert run(config, "external", "update", "cco", "--yes") == 0
+    assert 'version: "3.0"' in path.read_text() and "nothing newer" in capsys.readouterr().out

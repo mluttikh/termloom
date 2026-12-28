@@ -253,17 +253,21 @@ Use another ontology or vocabulary read-only (schema.org, PROV, ...)
 
 ```
 termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--source \
-    SOURCE] [--names-only] {add,remove,list} [name]
+    SOURCE] [--version VERSION] [--dry-run] [--yes] [--names-only] {add,update,remove,list} \
+    [name]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `action` | One of: `add`, `remove`, `list`. |
-| `name` | A known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or web address (then give --prefix and --namespace); for remove: its prefix. |
+| `action` | Update: move a copy to another version, after showing what that changes for the project. One of: `add`, `update`, `remove`, `list`. |
+| `name` | A known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or web address (then give --prefix and --namespace); for update and remove: its prefix. |
 | `--prefix` `PREFIX` | Its short name, such as gist. |
 | `--namespace` `NAMESPACE` | The start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/. |
 | `--title` `TITLE` | Its name, shown in the editor. |
-| `--source` `SOURCE` | Download from here instead (for a known ontology) |
+| `--source` `SOURCE` | Download from here, or read this file, instead of where it came from. |
+| `--version` `VERSION` | The version of the copy (default: what the ontology says itself, if it does) |
+| `--dry-run` | For update: only show what would change. |
+| `--yes` | For update: don't ask before changing the copy. |
 | `--names-only` | Keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts. |
 
 ## foundation
