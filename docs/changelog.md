@@ -9,10 +9,13 @@ when they do.
 
 - **Build on a top-level ontology, if you want to.** `termloom foundation cco` puts the Basic Formal Ontology (BFO) and the Common Core Ontologies in your
   project, read-only, and the editor offers their classes. You can also choose BFO alone (`bfo`), or BFO with the core of the Industrial Ontologies Foundry
-  (`iof`). Nothing is downloaded. Without the setting nothing changes. [How it works, and when it helps](guides/engineers/foundation.md).
+  (`iof`). At *Subclass of* you start from about twenty classes with a plain explanation, or search by everyday words: "company" finds *Commercial Organization*.
+  Nothing is downloaded. Without the setting nothing changes. [How it works, and when it helps](guides/engineers/foundation.md).
 
 ### Changed
 
+- **Classes of other ontologies are easier to find.** The editor also searches their other names and definitions, and shows under each what it is and
+  which classes are above it. `termloom add-class --subclass-of` takes their names too: `--subclass-of "Material Artifact"`.
 - **The copy of an external ontology keeps its examples and notes**, and also texts in a regional language: names in `en-US` count as English. Run
   `termloom external add` again to get them for a copy that you have.
 

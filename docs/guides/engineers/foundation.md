@@ -47,11 +47,26 @@ Your project keeps the version that it has, also when you upgrade termloom.
 
 ## Give your classes a place
 
-In the editor, type a name at *Subclass of*. Your own classes come first, then those of the foundation. On the command line, use the
-class's identifier:
+In the editor, click in the empty field *Subclass of*. You see about twenty **starting points**: the classes of the foundation that people
+need most, in groups such as *What happens* and *Places and times*. Each has a short explanation in plain words, and under it the classes
+above it: Material Artifact is a kind of *material entity → independent continuant → continuant → entity*. Once you choose a class, its
+formal definition appears under the field.
+
+Or type, to search all classes. Your own come first, then those of the foundation. Everyday words work too:
+
+| You type | You find | Because |
+|---|---|---|
+| company | *Commercial Organization* | It is the name for a company there |
+| customer | *role* | Somebody is a customer for a while, and stays a person or an organization |
+| shipment | *object aggregate*, *Act of Cargo Transportation* | People use the word for the goods, and for moving them |
+| delay | Nothing | No class fits. Try a more general word, or leave the field empty |
+
+A word that you type leads to a class that your class may be a *kind of*. It isn't another name for it, so read the explanation before you choose.
+
+On the command line, use the name of the class:
 
 ```bash
-termloom add-class --module logistics --label Pallet --subclass-of cco:ont00000995    # Material Artifact
+termloom add-class --module logistics --label Pallet --subclass-of "Material Artifact"
 ```
 
 - **Only your most general classes need a place.** When *Pallet* is a Material Artifact, *Euro pallet* is one too.

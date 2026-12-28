@@ -290,7 +290,29 @@ class _Refs:
                             f"More than one {what} is called '{ref}'; use its id.")
 
     def cls(self, ref: str) -> URIRef:
-        return self._named(classes(self.config, self.data), ref, "class")
+        try:
+            return self._named(classes(self.config, self.data), ref, "class")
+        except OntologyError as e:
+            if str(e).startswith("More than one"):
+                raise
+            found = self._outside(ref)
+            if len(found) == 1:
+                return found[0]
+            if found:
+                raise OntologyError(f"More than one class that the project uses of others is called '{ref}': "
+                                    f"{', '.join(sorted(found))}. Give the identifier.") from e
+            raise
+
+    def _outside(self, ref: str) -> list[URIRef]:
+        """The classes with this name in the ontologies used read-only (external/), such as Material Artifact."""
+        from ..files.external import files
+        from ..files.turtle import parse_turtle
+
+        name = ref.strip().casefold()
+        return [c for path in files(self.config) if path.is_file()
+                for g in [parse_turtle(path.read_text(encoding="utf-8"), str(path))]
+                for c in {*g.subjects(RDF.type, OWL.Class), *g.subjects(RDF.type, RDFS.Class)}
+                if isinstance(c, URIRef) and any(str(x).casefold() == name for x in g.objects(c, RDFS.label))]
 
     def prop(self, ref: str) -> URIRef:
         return self._named(properties(self.config, self.data), ref, "property")

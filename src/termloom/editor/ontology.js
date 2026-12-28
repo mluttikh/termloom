@@ -7,7 +7,7 @@ import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js
 import { an, fieldOf, labelOf } from "./fields.js";
 import { checkSources, closureOf, readSource, SOURCE_LISTS, sourceObjects } from "./model.js";
 import { Graph, Lookup } from "./store.js";
-import { rank } from "./find.js";
+import { normalize, rank, words as wordsOf } from "./find.js";
 import { readExpression, writeExpression, expressionText, parseExpression, incomplete, restrictionsIn, partsOf, facetDatatype, ruleWords } from "./expressions.js";
 
 const RDF_TYPE = NS.rdf + "type";
@@ -149,8 +149,9 @@ export class Ontology {
   setExternal(data) {
     const items = data && data.items || [];
     this.external = new Map(items.map((x) => [x.i, {
-      iri: x.i, kind: x.k, label: x.l, code: x.c || "", definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
+      iri: x.i, kind: x.k, label: x.l, others: x.a || [], plain: data.plain?.[x.i] || "", everyday: data.words?.[x.i] || [], code: x.c || "", definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
     }]));
+    this.starts = data?.start || []; // with a foundation: where to start in it
     // What they say about their classes, for the checks while typing (classIndex).
     const classes = items.filter((x) => x.k === "class");
     this.outside = new Graph(classes.flatMap((x) => [...(x.p || []).map((p) => [iri(x.i), iri(RDFS("subClassOf")), iri(p)]),
@@ -162,6 +163,27 @@ export class Ontology {
   externalTitle(v) {
     const e = this.external && this.external.get(v);
     return e ? ((this.s.external || []).find((x) => x.prefix === e.source) || {}).title || e.source : "";
+  }
+
+  /** What a class of an external ontology is, in one line: the plain explanation, or else the start of its definition. */
+  externalMeaning(v) {
+    const e = this.external && this.external.get(v);
+    if (!e) return "";
+    const text = e.plain || e.definition.replace(/^\(Elucidation\)\s*/, "");
+    return text.length > 130 ? text.slice(0, 127).replace(/\s+\S*$/, "") + "…" : text;
+  }
+
+  /** The names of the classes above one of an external ontology, the nearest first: the way up to the most general one. */
+  wayUp(v) {
+    const out = [], seen = new Set([v]);
+    for (let e = this.external && this.external.get(v); e;) {
+      const up = e.parents.find((p) => !seen.has(p) && this.external.has(p));
+      if (!up) break;
+      seen.add(up);
+      e = this.external.get(up);
+      out.push(e.label);
+    }
+    return out;
   }
 
   /** Rebuild the store and the index of classes, properties and individuals from every file. */
@@ -338,15 +360,20 @@ export class Ontology {
     function* own() {
       for (const i of self.items.values()) if (!kinds || kinds.includes(i.kind)) yield [i.iri, i, describe];
     }
+    // Everyday words as search-only names: "company" leads to Commercial Organization.
+    const describeOutside = (e) => {
+      const names = [e.label, ...e.others];
+      return [[...names, ...e.everyday], e.iri.split(/[/#]/).pop(), `${e.code} ${e.definition}`.trim(), names.length];
+    };
     function* outside() {
       for (const e of self.external.values()) {
         if (kinds ? !kinds.includes(e.kind) : e.kind === "concept") continue;
-        yield [e.iri, [e.label], e.iri.split(/[/#]/).pop(), e.code];
+        yield [e.iri, e, describeOutside];
       }
     }
     const hits = rank(query, own(), (v) => this.name(v), limit);
     if (external && this.external && hits.length < limit) {
-      for (const x of rank(query, outside(), (v) => this.name(v), limit - hits.length)) hits.push({ ...x, external: true });
+      for (const x of likely(query, rank(query, outside(), (v) => this.name(v), limit - hits.length), (v) => this.name(v))) hits.push({ ...x, external: true });
     }
     return hits;
   }
@@ -1161,4 +1188,12 @@ export function unsatisfiable(g, classes, name) {
   }
   return [...found.keys()].sort(compareStrings).filter((c) => !k.up(c).slice(1).some((p) => found.has(p)))
     .map((c) => ({ cls: c, text: "can never have members: " + found.get(c) }));
+}
+
+/** The hits in ontologies of others that are worth showing. They are large, so a guess is mostly wrong there: typos and
+ * definitions count only when no name fits, and a typo is hardly ever in the first letter ("delay" isn't "relay"). */
+function likely(query, hits, nameOf) {
+  if (hits.some((x) => x.tier < 4)) return hits.filter((x) => x.tier <= 4);
+  const first = wordsOf(normalize(query)).map((w) => w[0]);
+  return hits.filter((x) => x.tier !== 5 || first.every((c) => wordsOf(normalize(x.via || nameOf(x.key))).some((w) => w[0] === c)));
 }

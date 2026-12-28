@@ -35,6 +35,23 @@ import { NS } from "./turtle.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
 
+const saying = (text, kind = "say") => h("li", { role: "presentation", class: `ed-suggest-${kind}` }, text);
+
+/** The class that a class is a kind of: as `class`, and with a foundation (termloom foundation) where to start in it. */
+const SUPERCLASS = {
+  ...SOURCES.class,
+  starts: () => (O.starts || []).flatMap(([, list]) => list),
+  startRows: (option) => [saying("Type to search all classes, or start from one of these. Not sure? Leave it empty."),
+    ...O.starts.flatMap(([title, list]) => [saying(title, "group"), ...list.map(option)])],
+  nothing: (typed) => saying(`Nothing found for “${typed}”. Try a more general word, or leave it out: a class doesn't need a place.`),
+  // Under a chosen class of the foundation: its formal definition, and its way up.
+  explain: (i) => {
+    if (!O.starts?.length || O.items.has(i) || !O.external.has(i)) return null;
+    const { definition } = O.external.get(i), up = O.wayUp(i);
+    return h("p", { class: "ed-hint ed-chosen" }, h("strong", {}, O.name(i)), definition ? `: ${definition}` : "", up.length ? h("span", {}, `A kind of ${up.join(" → ")}`) : null);
+  },
+};
+
 /** What a class's, property's or individual's folded sections hold (foldSections). */
 function itemSummaries(form, others) {
   const has = (x) => (x || "").trim() !== "";
@@ -245,7 +262,7 @@ export function renderItemForm() {
     const inherited = inheritedRules(form.iri);
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Place among the classes"),
       moduleField,
-      field(TITLES.superclass, "Broader classes: every member of this class is also a member of these.", picker(form, "superclasses", { ro, source: SOURCES.class }), "superclasses"),
+      field(TITLES.superclass, "Broader classes: every member of this class is also a member of these.", picker(form, "superclasses", { ro, source: SUPERCLASS }), "superclasses"),
       field(TITLES.equivalentClass, "Classes with exactly the same members, for example the same class in another ontology.", picker(form, "equivalent", { ro, source: SOURCES.class }), "equivalent"),
       field(TITLES.disjointClass, "Classes that can't share a member with this one: nothing is both.", picker(form, "disjoint", { ro, source: SOURCES.class }), "disjoint"),
       disjointGroups(form.iri),
