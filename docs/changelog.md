@@ -26,8 +26,8 @@ when they do.
   `dcterms:source` from a download? Then it now finds the original. A source that is only words is in `dc:source` too, and no longer in `dcterms:source`.
   [How it looks](guides/stewards/sources.md#for-other-tools). Your own files in `vocab/` don't change, and `split` turns everything back.
 - **The description of a source in these files has every field**: also the authors, the editors, the version, the ISBN, the journal and the pages, the saved copy, the quote, whom
-  to ask and the text below the fields. Before, only the title, the publisher, the number, the date and the address were there. The title has a language now, and the
-  address moved from `schema:url` to `foaf:page`, as the Dutch standard for concepts (NL-SBB) has it.
+  to ask and the text below the fields. Before, only the title, the publisher, the number, the date and the address were there. The title has a
+  language now.
 - **Others now see the number of an internal source**, such as *DOC12345*, on the website and in every file. The address and the text stay hidden. May others
   not know the number? Then make the source `restricted` before you upgrade.
 - A source that nobody can look up, such as an interview, says whom to ask, if you filled that in.
