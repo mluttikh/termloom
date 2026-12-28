@@ -1,6 +1,7 @@
 """The project's foundation (files/foundation.py): a top-level ontology to build on, as a choice."""
 
 import pytest
+import yaml
 from rdflib import OWL, RDF, RDFS, SKOS, Graph, URIRef
 
 from termloom.apps.cli import main
@@ -132,3 +133,46 @@ p:B a owl:Class ; rdfs:label "Truck"@en-US, "Laster"@de-AT ; av:naturalLanguageD
     assert str(g.value(a, SKOS.example)) == "Red" and str(g.value(a, SKOS.scopeNote)) == "Not the paint."
     assert [x.n3() for x in g.objects(b, RDFS.label)] == ['"Truck"@en']
     assert str(g.value(b, SKOS.definition)) == "A big car." and str(g.value(b, SKOS.altLabel)) == "Lorry"
+
+
+def test_the_starting_points_are_in_the_copies():
+    given = yaml.safe_load((FOLDER / "starting-points.yaml").read_text(encoding="utf-8"))
+    assert tuple(given["starts"]) == tuple(CHOICES)
+
+    def full(curie):
+        prefix, local = curie.split(":")
+        return URIRef(PARTS[prefix].namespace + local)
+
+    graphs = {p: Graph().parse(FOLDER / f"{p}.ttl") for p in PARTS}
+    for name, groups in given["starts"].items():
+        points = [c for group in groups.values() for c in group]
+        assert 12 <= len(points) <= 22 and len(set(points)) == len(points)
+        assert {c.split(":")[0] for c in points} <= set(CHOICES[name].parts)
+        assert all(c in given["plain"] for c in points)
+    for curie in [*given["plain"], *given["words"]]:
+        assert (full(curie), RDF.type, OWL.Class) in graphs[curie.split(":")[0]], curie
+    assert all(isinstance(w, str) and w == w.lower() for ws in given["words"].values() for w in ws)
+
+
+def test_the_editor_gets_the_starting_points_that_the_copy_has(config):
+    assert "start" not in external_data(config)
+    run(config, "foundation", "cco")
+    data = external_data(load_config(config.root))
+    assert data["start"][0][0] == "Things and people" and sum(len(x) for _, x in data["start"]) == 20
+    assert "company" in data["words"][PARTS["cco"].namespace + "ont00000443"]
+    assert "contract" not in data["words"].get(PARTS["bfo"].namespace + "0000031", [])  # a class below it has the word
+    assert "person" not in data["words"].get(PARTS["bfo"].namespace + "0000030", [])  # there is a class Person
+    assert not [i for i in data["plain"] if "industrialontologies" in i]
+    # An older or newer copy without one of the classes: it isn't offered.
+    path = config.root / "external/cco.ttl"
+    path.write_text(path.read_text().replace("cco:ont00000995\n", "cco:gone\n", 1))
+    data = external_data(load_config(config.root))
+    assert sum(len(x) for _, x in data["start"]) == 19 and PARTS["cco"].namespace + "ont00000995" not in data["plain"]
+
+
+def test_a_class_of_the_foundation_by_its_name(config, capsys):
+    run(config, "foundation", "cco")
+    assert run(config, "add-class", "--module", "fleet", "--label", "Pallet", "--subclass-of", "material artifact") == 0
+    assert "rdfs:subClassOf cco:ont00000995" in (config.root / "vocab/fleet/_ontology/Pallet.ttl").read_text()
+    assert run(config, "add-class", "--module", "fleet", "--label", "Box", "--subclass-of", "Nothing such") == 2
+    assert "Cannot find a class called 'Nothing such'" in capsys.readouterr().err

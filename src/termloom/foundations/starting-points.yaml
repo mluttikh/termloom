@@ -1,0 +1,123 @@
+# Where to start in a foundation: what the picker at Subclass of offers before anything is typed (`starts`), a plain
+# explanation beside the formal definition (`plain`), and everyday words that lead to a class (`words`).
+#
+# Only for classes that a project's copy has; tests/test_foundation.py checks that termloom's own copies have them all.
+# An everyday word leads to the class that such a thing usually is a *kind of*. It doesn't mean the same: a customer
+# is a kind of role. A word may lead to more than one class, when people use it for more than one thing. When one of them
+# is above another, the word leads only to the lower, more precise one: "contract" leads to generically dependent
+# continuant in BFO alone, and to Prescriptive Information Content Entity with the Common Core Ontologies. And when a class
+# has the word as its name ("vehicle"), or as the name of a role ("customer role"), the word leads only there.
+
+starts:
+  bfo:
+    Things: [bfo:0000030, bfo:0000027, bfo:0000024, bfo:0000040]
+    What happens: [bfo:0000015, bfo:0000035]
+    Information: [bfo:0000031]
+    Characteristics and roles: [bfo:0000019, bfo:0000145, bfo:0000023, bfo:0000016, bfo:0000034]
+    Places and times: [bfo:0000029, bfo:0000006, bfo:0000008]
+  cco:
+    Things and people: [cco:ont00000995, cco:ont00001262, cco:ont00001180, cco:ont00000192, cco:ont00001017, bfo:0000027, bfo:0000040]
+    What happens: [cco:ont00000228, bfo:0000015]
+    Information: [cco:ont00000958, cco:ont00000253, bfo:0000031]
+    Characteristics and roles: [bfo:0000019, bfo:0000023, bfo:0000016, bfo:0000034, cco:ont00001379]
+    Places and times: [bfo:0000029, cco:ont00000472, bfo:0000008]
+  iof:
+    Things and people: [iof:MaterialArtifact, iof:Person, iof:Organization, iof:EngineeredSystem, iof:Agent, bfo:0000027, bfo:0000040]
+    What happens: [iof:PlannedProcess, iof:BusinessProcess, iof:ManufacturingProcess, bfo:0000015]
+    Information: [iof:InformationContentEntity, iof:PlanSpecification, iof:Identifier]
+    Characteristics and roles: [bfo:0000019, bfo:0000023, iof:Capability, bfo:0000016, bfo:0000034]
+    Places and times: [bfo:0000029, bfo:0000008]
+
+plain:
+  bfo:0000006: A part of space itself, whatever is in it. For most places, take site.
+  bfo:0000008: A stretch or a moment of time, such as a delivery window.
+  bfo:0000015: Something that happens and takes time, planned or not, such as fruit that spoils.
+  bfo:0000016: What something tends to do, or how it reacts, because of how it is made, such as fragility.
+  bfo:0000019: A characteristic that something always shows while it has it, such as weight.
+  bfo:0000023: A part that somebody or something plays for a while, such as shipper or consignee.
+  bfo:0000024: A part of a thing without a border of its own, such as the upper half of a pallet.
+  bfo:0000027: Several things that together form a unit, such as the goods in a shipment.
+  bfo:0000029: A place or a space in which things can be, such as the hold of a ship.
+  bfo:0000030: One separate thing that holds together, such as a pallet or a person.
+  bfo:0000031: Something that can be copied and stays the same, such as a text or a design.
+  bfo:0000034: What something was made for, or came to exist for, such as carrying goods.
+  bfo:0000035: The moment at which something begins or ends, such as an arrival.
+  bfo:0000040: Anything that is made of matter. Take this when nothing more precise fits.
+  bfo:0000145: A characteristic between several things, such as the bond between two people.
+  cco:ont00000192: A building or a site with a purpose, such as a warehouse.
+  cco:ont00000228: Something that somebody does on purpose, such as loading a truck.
+  cco:ont00000253: The thing that carries information, such as a printed label. For what it says, take Information Content Entity.
+  cco:ont00000472: An area on the earth, such as a delivery area.
+  cco:ont00000958: What a document or message says, apart from the paper or the file, such as a transport order.
+  cco:ont00000995: A thing that people made for a purpose, such as a pallet.
+  cco:ont00001017: Somebody or something that can act, such as a person or an organization.
+  cco:ont00001180: A group of people with rules and members, such as a carrier or an authority.
+  cco:ont00001262: A human being. Driver and customer are roles.
+  cco:ont00001379: What a person, group or machine is able to do, such as a skill.
+  iof:Agent: Somebody or something that acts for a person or an organization.
+  iof:BusinessProcess: A planned process with a business aim, such as selling or buying.
+  iof:Capability: Something that a thing or a person can do and that somebody finds useful, such as holding liquids.
+  iof:EngineeredSystem: Parts that people put together to work as one whole, such as a conveyor line.
+  iof:Identifier: A number, code or name that points at one thing, such as a pallet number.
+  iof:InformationContentEntity: What a document or message says, apart from the paper or the file, such as a transport order.
+  iof:ManufacturingProcess: Making a product out of material.
+  iof:MaterialArtifact: A thing that people made for a purpose, such as a pallet.
+  iof:Organization: A group of people with a name and shared aims, such as a carrier.
+  iof:Person: A human being. Driver and customer are roles.
+  iof:PlanSpecification: What a plan says that must happen, and why, such as a loading plan.
+  iof:PlannedProcess: Something that happens according to a plan, such as loading a truck.
+
+words:
+  bfo:0000008: [period, time, moment, date, duration, window]
+  bfo:0000015: [activity, transport, transportation, delivery, work, event, incident, accident, change, development, happening]
+  bfo:0000016: [tendency, sensitivity, risk, weakness, fragility]
+  bfo:0000019: [weight, size, length, colour, color, property, attribute, characteristic, feature]
+  bfo:0000023: [customer, client, supplier, buyer, seller, shipper, consignee, employee, driver, owner, passenger, user]
+  bfo:0000027: [organization, company, group, set, batch, collection, stock, fleet, shipment, consignment, load, team]
+  bfo:0000029: [place, location, room, space, zone]
+  bfo:0000030: [thing, item, product, person, vehicle, truck]
+  bfo:0000031: [name, address, number, information, document, data, text, design, code, order, contract]
+  bfo:0000034: [purpose, use]
+  bfo:0000035: [start, end, arrival, departure]
+  bfo:0000040: [goods, material, substance, cargo]
+  cco:ont00000192: [building, premises, plant, depot, terminal, site]
+  cco:ont00000228: [activity, action, task, operation, job, work, service]
+  cco:ont00000253: [label, paper, file, sign, printout]
+  cco:ont00000378: [colour]
+  cco:ont00000443: [company, business, firm, enterprise, carrier]
+  cco:ont00000472: [area, region, territory]
+  cco:ont00000595: [transport, transportation, shipping, shipment, delivery, freight]
+  cco:ont00000606: [lorry]
+  cco:ont00000649: [reference, number, code]
+  cco:ont00000686: [name, address, label]
+  cco:ont00000819: [state, condition, status, phase]
+  cco:ont00000853: [report, record, description]
+  cco:ont00000958: [information, document, message, data]
+  cco:ont00000965: [order, instruction, contract, agreement, rule, requirement, specification, standard, design]
+  cco:ont00000974: [schedule, timetable, planning]
+  cco:ont00000984: [job, profession, occupation, employee, driver]
+  cco:ont00000995: [product, item, device, machine, equipment, object, thing]
+  cco:ont00001163: [measurement, reading, value, score]
+  cco:ont00001180: [institution, authority, department, association]
+  cco:ont00001262: [people, individual, man, woman]
+  cco:ont00001379: [skill, ability, competence, capability]
+  iof:Agreement: [contract, deal]
+  iof:BusinessOrganization: [company, business, firm, enterprise, carrier]
+  iof:BusinessProcess: [service, trade]
+  iof:Capability: [skill, ability, competence]
+  iof:DescriptiveInformationContentEntity: [report, record, description]
+  iof:DirectiveInformationContentEntity: [rule, guideline, instruction, standard]
+  iof:EngineeredSystem: [machine, installation, line]
+  iof:Identifier: [number, code, reference, name, address]
+  iof:InformationContentEntity: [information, document, message, data, order]
+  iof:ManufacturingProcess: [production, making]
+  iof:MaterialArtifact: [item, device, equipment, tool, vehicle, truck, building, thing]
+  iof:MaterialLocationChangeProcess: [transport, transportation, shipping, shipment, delivery, freight, movement]
+  iof:MaterialProduct: [product, goods, article]
+  iof:MaterialState: [state, condition, status]
+  iof:MeasurementInformationContentEntity: [measurement, reading, weight, value]
+  iof:Organization: [institution, authority, department, association]
+  iof:Person: [people, individual, man, woman]
+  iof:PlanSpecification: [plan, schedule, timetable, planning, recipe]
+  iof:PlannedProcess: [activity, action, task, operation, job, work]
+  iof:RequirementSpecification: [requirement, demand]

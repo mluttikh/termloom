@@ -74,7 +74,8 @@ def options_add_class(sub) -> None:
     s.add_argument("--id", help="identifier (default: made from the name, e.g. PalletJack)")
     s.add_argument("--definition", help="what every member of the class is")
     options_translations(s)
-    s.add_argument("--subclass-of", action="append", help="a superclass (a broader class): id, name, prefix:name or IRI")
+    s.add_argument("--subclass-of", action="append", help="a superclass (a broader class), also of a foundation or another ontology used "
+                   "read-only: id, name, prefix:name or IRI")
     s.add_argument("--rule", action="append", help="what is true of every member, in Manchester syntax, "
                    "e.g. 'hasDriver exactly 1 Person'")
     s.add_argument("--key", action="append", help="properties whose values together identify a member, "

@@ -11,6 +11,8 @@ import re
 import textwrap
 from dataclasses import dataclass
 
+import yaml
+
 from .. import PACKAGE
 from .config import CONFIG_FILE, FOUNDATIONS, Config, ConfigError, External
 
@@ -78,6 +80,37 @@ def missing(config: Config) -> list[str]:
 def missing_without(config: Config, prefix: str) -> bool:
     """Whether the foundation needs the external ontology with this prefix."""
     return any((e := _entry(config, p)) and e.prefix == prefix for p in (CHOICES[config.foundation].parts if config.foundation else ()))
+
+
+def starting_points(config: Config, parents: dict[str, list[str]], names: set[str]) -> dict:
+    """Where to start in the project's foundation, for the editor (foundations/starting-points.yaml): {"start": [[a group's title,
+    [IRI, …]], …], "plain": {IRI: a plain explanation}, "words": {IRI: [everyday words that lead to it]}}. Only classes in
+    `parents` (every class of the copies, with the classes above it; `names` are their names): a project keeps the version of its copy, and that may not have them all. Empty without a foundation."""
+    if not config.foundation:
+        return {}
+    given = yaml.safe_load((FOLDER / "starting-points.yaml").read_text(encoding="utf-8"))
+
+    def full(curie: str) -> str:
+        prefix, local = curie.split(":")
+        return PARTS[prefix].namespace + local
+
+    starts = [[title, [x for c in points if (x := full(c)) in parents]] for title, points in given["starts"][config.foundation].items()]
+    plain, words = ({x: v for c, v in given[key].items() if (x := full(c)) in parents} for key in ("plain", "words"))
+
+    named = {name.lower().removesuffix(" role") for name in names}
+
+    def above(iri: str) -> set[str]:
+        found, todo = set(), [iri]
+        while todo:
+            new = [p for p in parents.get(todo.pop(), []) if p not in found]
+            found.update(new)
+            todo += new
+        return found
+
+    # A word that leads to a class and to one above it: only to the first, which says more. And no word that is a class's name.
+    general = {(up, w) for x, ws in words.items() for up in above(x) - {x} for w in ws}
+    return {"start": [s for s in starts if s[1]], "plain": plain,
+            "words": {x: left for x, ws in words.items() if (left := [w for w in ws if (x, w) not in general and w not in named])}}
 
 
 def describe(config: Config) -> str:

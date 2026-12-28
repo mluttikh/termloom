@@ -104,6 +104,13 @@ details.ed-fold[open] { padding-bottom: 16px; }
 .ed-suggest li { padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
 .ed-suggest li.active, .ed-suggest li:hover { background: var(--accent-soft); }
 .ed-suggest small { color: var(--muted); margin-left: 6px; }
+.ed-chosen { flex-basis: 100%; margin: 2px 0; }
+.ed-chosen span { display: block; }
+.ed-suggest.ed-suggest-starts { max-height: min(440px, 60vh); }
+.ed-suggest small.ed-suggest-about { display: block; margin-left: 0; line-height: 1.4; }
+.ed-suggest li.ed-suggest-group { padding-top: 12px; font-weight: 600; font-size: 0.85em; color: var(--muted); }
+.ed-suggest li.ed-suggest-say { color: var(--muted); font-size: 0.85em; }
+.ed-suggest li.ed-suggest-group, .ed-suggest li.ed-suggest-say { cursor: default; background: none; }
 .ed-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .ed-lang { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .ed-lang:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }

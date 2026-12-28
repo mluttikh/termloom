@@ -264,3 +264,25 @@ test("a class, property or individual has sources, as a term has: read, written 
     assert.deepEqual([back.sources.length, back.values.length, back.kept.length], [1, 0, 0], kind);
   }
 });
+
+test("a foundation: everyday words, the way up, and no far guesses", () => {
+  const { O } = setup();
+  const X = "https://up.example/";
+  const c = (id, l, p, more = {}) => ({ i: X + id, k: "class", l, p: p ? [X + p] : [], s: "up", ...more });
+  O.setExternal({ items: [c("e", "entity"), c("m", "material entity", "e"), c("a", "Material Artifact", "m", { d: "(Elucidation) A thing with a delay in it." }),
+    c("o", "Commercial Organization", "m", { a: ["Trader"] }), c("r", "Radio Relay", "a"), c("x", "Loop", "y"), c("y", "Loop 2", "x")],
+  start: [["Things", [X + "a"]]], plain: { [X + "a"]: "Something made." }, words: { [X + "o"]: ["company"] } });
+  const names = (q) => O.search(q, { kinds: ["class"] }).map((v) => O.name(v));
+  assert.deepEqual(names("company"), ["Commercial Organization"]);
+  assert.deepEqual(names("trader"), ["Commercial Organization"]);
+  assert.deepEqual(names("delay"), ["Material Artifact"]); // in its definition; not Radio Relay
+  assert.deepEqual(names("material"), ["material entity", "Material Artifact"]);
+  assert.deepEqual(names("comercial"), ["Commercial Organization"]); // a typo later in the word
+  assert.deepEqual(names("vehicle"), ["Vehicle"]); // the project's own
+  assert.deepEqual(O.wayUp(X + "a"), ["material entity", "entity"]);
+  assert.deepEqual(O.wayUp(X + "x"), ["Loop 2"]); // a loop ends
+  assert.equal(O.externalMeaning(X + "a"), "Something made.");
+  O.setExternal({ items: [c("a", "Material Artifact", "", { d: "(Elucidation) A thing." })] });
+  assert.equal(O.externalMeaning(X + "a"), "A thing.");
+  assert.deepEqual(O.starts, []);
+});
