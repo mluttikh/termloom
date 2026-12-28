@@ -63,7 +63,35 @@ Or type, to search all classes. Your own come first, then those of the foundatio
 
 A word that you type leads to a class that your class may be a *kind of*. It isn't another name for it, so read the explanation before you choose.
 
-On the command line, use the name of the class:
+### Where does it belong?
+
+Do you not know which class to take? Choose *Where does it belong?* under the field. It first shows classes with a name like yours. Is it none
+of those? Then it asks at most four questions, with examples:
+
+| Question | It separates |
+|---|---|
+| Does it happen, or is it there? | A delivery from a pallet |
+| Can you copy it, and still have the same one? | An order from the paper that it is printed on |
+| Is it only there because something or somebody else has it? | A weight and the role of shipper from a pallet and a company |
+| What is it? | Things that people made, people, organizations, groups, places and other matter |
+
+What happens and what is information each get one other question instead of the last ones: does somebody do it on purpose, and what does it do?
+
+You can go back to every answer. **Not sure** is an answer too: you then see what is certain so far, or the advice to leave the field empty for now.
+At the end you see the class, and what follows from it: what the members are, what it can never be as well, and how the definition can begin.
+Nothing changes in the form until you choose the class.
+
+!!! example "Shipper"
+
+    A shipper is there, a copy of it is another one, and it is only there because a company has it: it is a *role*. What follows is that the
+    members of your class are roles, not companies. Do you mean the companies that send goods? Then the class belongs under *Organization*, and *Shipper*
+    is what they are for a while. Both are possible, but not in one class.
+
+The questions are a help, not a judge. People who know BFO well also choose differently at times.
+
+### On the command line
+
+Use the name of the class:
 
 ```bash
 termloom add-class --module logistics --label Pallet --subclass-of "Material Artifact"

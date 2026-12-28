@@ -152,6 +152,7 @@ export class Ontology {
       iri: x.i, kind: x.k, label: x.l, others: x.a || [], plain: data.plain?.[x.i] || "", everyday: data.words?.[x.i] || [], code: x.c || "", definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
     }]));
     this.starts = data?.start || []; // with a foundation: where to start in it
+    this.questions = data?.questions || null; // "Where does it belong?" (place.js)
     this.foundation = data?.foundation || {}; // its ontologies: {prefix: title and version}
     // What they say about their classes, for the checks while typing (classIndex).
     const classes = items.filter((x) => x.k === "class");

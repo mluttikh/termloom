@@ -29,11 +29,14 @@ starts:
     Places and times: [bfo:0000029, bfo:0000008]
 
 plain:
+  bfo:0000002: Anything that is there as a whole at any moment, such as a pallet, a weight or an order.
+  bfo:0000004: Anything that is there by itself, such as a pallet, a company or a hold.
   bfo:0000006: A part of space itself, whatever is in it. For most places, take site.
   bfo:0000008: A stretch or a moment of time, such as a delivery window.
   bfo:0000015: Something that happens and takes time, planned or not, such as fruit that spoils.
   bfo:0000016: What something tends to do, or how it reacts, because of how it is made, such as fragility.
   bfo:0000019: A characteristic that something always shows while it has it, such as weight.
+  bfo:0000020: Anything that is only there because something else has it, such as a weight or a role.
   bfo:0000023: A part that somebody or something plays for a while, such as shipper or consignee.
   bfo:0000024: A part of a thing without a border of its own, such as the upper half of a pallet.
   bfo:0000027: Several things that together form a unit, such as the goods in a shipment.
@@ -48,7 +51,12 @@ plain:
   cco:ont00000228: Something that somebody does on purpose, such as loading a truck.
   cco:ont00000253: The thing that carries information, such as a printed label. For what it says, take Information Content Entity.
   cco:ont00000472: An area on the earth, such as a delivery area.
+  cco:ont00000443: An organization that wants to make a profit, such as a carrier.
+  cco:ont00000595: Moving goods from one place to another.
+  cco:ont00000686: A name, number or code that points at something, such as a tracking number or an address.
+  cco:ont00000853: What says how something is or was, such as a report or a measured value.
   cco:ont00000958: What a document or message says, apart from the paper or the file, such as a transport order.
+  cco:ont00000965: What says what must or may happen, such as an order, a contract or a rule.
   cco:ont00000995: A thing that people made for a purpose, such as a pallet.
   cco:ont00001017: Somebody or something that can act, such as a person or an organization.
   cco:ont00001180: A group of people with rules and members, such as a carrier or an authority.
@@ -57,6 +65,9 @@ plain:
   iof:Agent: Somebody or something that acts for a person or an organization.
   iof:BusinessProcess: A planned process with a business aim, such as selling or buying.
   iof:Capability: Something that a thing or a person can do and that somebody finds useful, such as holding liquids.
+  iof:DescriptiveInformationContentEntity: What says how something is or was, such as a report or a measured value.
+  iof:DesignativeInformationContentEntity: A name, number or code that points at something, such as a tracking number or an address.
+  iof:DirectiveInformationContentEntity: What says what must or may happen, such as an order or a rule.
   iof:EngineeredSystem: Parts that people put together to work as one whole, such as a conveyor line.
   iof:Identifier: A number, code or name that points at one thing, such as a pallet number.
   iof:InformationContentEntity: What a document or message says, apart from the paper or the file, such as a transport order.
