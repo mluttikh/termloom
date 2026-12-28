@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from ... import __version__
-from ...files.config import AIMS
+from ...files.config import AIMS, FOUNDATIONS, load_config
 from . import config_of
 
 
@@ -18,6 +18,8 @@ def options_init(sub) -> None:
     s.add_argument("--prefix", required=True, help="short name for the base IRI, e.g. ex")
     s.add_argument("--repo", help="GitHub repository as owner/name; enables the feedback buttons and the editor")
     s.add_argument("--description", help="one or two sentences about the vocabulary")
+    s.add_argument("--foundation", choices=FOUNDATIONS, help="build on a top-level ontology ('termloom foundation' explains the choices; "
+                   "you can also choose later)")
     s.add_argument("--tool-spec", default=None, help="what the workflows install (default: this release's minor version from PyPI, "
                    "such as termloom~=0.2.0; or termloom==0.2.1, or a Git address)")
     s.add_argument("--force", action="store_true", help="write into a folder that isn't empty")
@@ -37,6 +39,11 @@ def cmd_init(args) -> int:
         host=args.host,
     )
     print(f"Created {len(written)} files in {target}")
+    if args.foundation:
+        from ...files import foundation
+
+        for line in foundation.choose(load_config(target), args.foundation):
+            print(line)
     into = "" if target == Path.cwd() else f"cd {args.directory}, then "
     print(f"Next: {into}termloom check, and termloom serve to see the website.")
     print("Then: termloom add-module <id> --title \"...\", and termloom edit to write terms in the browser.")

@@ -5,6 +5,9 @@ Most ontologies reuse well-known ones instead of starting from nothing: a *Shipp
 ontology or vocabulary in the project, read-only. The forms then offer its classes, the website shows
 their names, `validate` notices typos, and terms can be mapped to it.
 
+Do you want one ontology under all of your classes, such as BFO or Common Core? That is a
+[foundation](foundation.md), and one command sets it up.
+
 ## Add one
 
 ```bash
@@ -31,7 +34,7 @@ termloom external add ~/Downloads/partner-terms.ttl \
 
 Each one becomes a file `external/<prefix>.ttl` and an entry under `external` in `ontology.yaml`.
 Commit both. The file is a compact copy. It keeps the classes, properties and SKOS concepts in the
-namespace, with their codes, and their names and definitions in the project's languages, and how they link:
+namespace, with their codes, and their names, definitions, examples and notes in the project's languages, and how they link:
 broader class, domain and range, which classes never overlap, broader concept. Other rules, such as
 "at least one", aren't in the copy. Schema.org, with about 2,500 classes and
 properties, takes about 800 KB; PROV-O about 30 KB.

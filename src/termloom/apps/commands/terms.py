@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from ...files.config import FOUNDATIONS
 from . import config_of
 
 
@@ -672,7 +673,7 @@ def cmd_external(args) -> int:
             print("No external ontologies. Add one with: termloom external add schema "
                   f"(known: {', '.join(external.PRESETS)})")
         for e in cfg.external:
-            print(f"{e.prefix:<10} {e.title}  <{e.namespace}>  {e.file}")
+            print(f"{e.prefix:<10} {e.title}{' ' + e.version if e.version else ''}  <{e.namespace}>  {e.file}")
         return 0
     if not args.name:
         print("Name the ontology, for example: termloom external add schema", file=sys.stderr)
@@ -690,6 +691,25 @@ def cmd_external(args) -> int:
         return 1
     print(f"Added {entry.title} as '{entry.prefix}': {n} classes, properties and terms in {entry.file}.")
     print("The editor now offers them, and the website shows their names. Commit the file and ontology.yaml.")
+    return 0
+
+
+def options_foundation(sub) -> None:
+    s = sub.add_parser("foundation", help="build on a top-level ontology: BFO, BFO with Common Core, or BFO with IOF Core")
+    s.add_argument("name", nargs="?", choices=["none", *FOUNDATIONS],
+                   help="the foundation to use, or none to take it away (default: show the choices, and change nothing)")
+    s.set_defaults(func=cmd_foundation)
+
+
+def cmd_foundation(args) -> int:
+    from ...files import foundation
+
+    cfg = config_of(args)
+    if not args.name:
+        print(foundation.describe(cfg))
+        return 0
+    for line in foundation.choose(cfg, args.name):
+        print(line)
     return 0
 
 

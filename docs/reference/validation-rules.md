@@ -645,6 +645,12 @@ With the reason, a reader can also decide about a case that the rule doesn't nam
 
 **How to fix it:** Change or remove one of the statements the message lists; usually the newest one is the mistake.
 
+### `foundation` { #foundation }
+
+**Warning.** `foundation` in `ontology.yaml` names a top-level ontology, but the project has no copy of it, or of a part of it. The editor can't offer its classes then.
+
+**How to fix it:** Run `termloom foundation` with the name in the setting, such as `termloom foundation cco`: it puts the copies in `external/`. Or take the setting away.
+
 ### `class-name` { #class-name }
 
 **Error.** A class or property has no name (`rdfs:label`, or `skos:prefLabel`) in the default language.

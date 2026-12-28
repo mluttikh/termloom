@@ -18,6 +18,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `prefixes` | `{}` | Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`. |
 | `shapes` | `[shapes]` | Folders with SHACL rules that every term must satisfy. The editor's form follows those about how many of a field a term has: see Rules for terms. |
 | `reasoner` | `""` | `hermit` or `elk`: the OWL reasoner `termloom reason` uses, and with it the *Reasoner* workflow checks every pull request. Off by default. See [Run a reasoner](../guides/engineers/reasoner.md). |
+| `foundation` | `none` | The top-level ontology that the project's classes build on: `bfo` (Basic Formal Ontology), `cco` (BFO with the Common Core Ontologies) or `iof` (BFO with IOF Core). `termloom foundation` sets it and puts the copies in `external/`. See [Build on a foundation](../guides/engineers/foundation.md). |
 
 ## License
 
@@ -119,6 +120,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `external[].namespace` | (required) | The start of its identifiers, such as `https://schema.org/`. |
 | `external[].title` | `the prefix` | Its name, shown in the editor. |
 | `external[].names_only` | `false` | Whether its copy has only names and codes, without definitions and links: for one whose license doesn't allow more (`termloom external add … --names-only`). |
+| `external[].version` | `""` | The version of the copy, for an ontology that `termloom foundation` put there. |
 | `external[].source` | `""` | Where `termloom external add` downloaded it from, to update it later. |
 
 ## Editor

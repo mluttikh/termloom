@@ -103,12 +103,16 @@ SETTINGS: list[tuple[str, str, str]] = [
      "fails until the steward has approved, and someone else approves a steward's own change. `others`: a steward's "
      "own change passes, and everyone else's needs the steward. `advisory`: it says who should approve, and never "
      "fails. See [Choose how strict the check is](../guides/stewards/approval.md#choose-how-strict-the-check-is)."),
+    ("foundation", "none", "The top-level ontology that the project's classes build on: `bfo` (Basic Formal Ontology), `cco` (BFO with the "
+     "Common Core Ontologies) or `iof` (BFO with IOF Core). `termloom foundation` sets it and puts the copies in "
+     "`external/`. See [Build on a foundation](../guides/engineers/foundation.md)."),
     ("external[].prefix", "(required)", "Short name of an ontology or vocabulary used read-only, such as `schema`. "
      "Its classes, properties and terms are in `external/<prefix>.ttl`; add one with `termloom external add`."),
     ("external[].namespace", "(required)", "The start of its identifiers, such as `https://schema.org/`."),
     ("external[].title", "the prefix", "Its name, shown in the editor."),
     ("external[].names_only", "false", "Whether its copy has only names and codes, without definitions and links: for one whose license "
      "doesn't allow more (`termloom external add … --names-only`)."),
+    ("external[].version", '""', "The version of the copy, for an ontology that `termloom foundation` put there."),
     ("external[].source", '""', "Where `termloom external add` downloaded it from, to update it later."),
     ("data[].name", "(required)", "Short name of a data source that uses the vocabulary, such as `logistics-mart`: "
      "letters, digits, dots, dashes and underscores. Its manifest is pinned as `data/<name>.bindings.json`. See "
@@ -172,6 +176,7 @@ class ConfigError(Exception):
 
 
 LAYOUTS = ("flat", "by-letter")
+FOUNDATIONS = ("bfo", "cco", "iof")  # what each is: foundation.py
 MAX_LETTERS = 6  # sub-folders inside each other, with layout: by-letter
 
 # Names starting with this, directly in a module folder, are module-level files and folders:
@@ -317,6 +322,7 @@ class External:
     namespace: str
     title: str = ""
     source: str = ""
+    version: str = ""  # of a foundation's copy (foundation.py)
     names_only: bool = False  # the copy has no definitions and links: their license may not allow it
 
     @property
@@ -418,6 +424,7 @@ class Config:
     ontology: OntologyConfig = field(default_factory=OntologyConfig)
     individuals: IndividualsConfig = field(default_factory=IndividualsConfig)
     external: list[External] = field(default_factory=list)
+    foundation: str = ""  # bfo, cco or iof (foundation.py): the top-level ontology to build on; "": none
     data: list[DataSource] = field(default_factory=list)
     editor_ask_source: bool = True  # ask where a definition comes from, after saving one without a source
     lookups: Lookups = field(default_factory=Lookups)
@@ -600,6 +607,7 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
             raise ConfigError("every entry of 'external' needs a 'prefix' and a 'namespace'")
         external.append(External(prefix=str(e["prefix"]), namespace=str(e["namespace"]),
                                  title=str(e.get("title") or e["prefix"]), source=str(e.get("source") or ""),
+                                 version=str(e.get("version") or ""),
                                  names_only=bool(e.get("names_only"))))
     data = []
     for d in raw.get("data") or []:
@@ -661,6 +669,9 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
     reasoner = str(raw.get("reasoner") or "").strip().lower()
     if reasoner not in ("", "hermit", "elk"):
         raise ConfigError(f"reasoner must be 'hermit' or 'elk', not '{reasoner}'")
+    foundation = str(raw.get("foundation") or "").strip().lower()
+    if foundation not in ("", "none", *FOUNDATIONS):
+        raise ConfigError(f"foundation must be {', '.join(FOUNDATIONS)} or none, not '{foundation}'")
     return Config(
         root=root,
         title=str(raw["title"]),
@@ -692,6 +703,7 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         ontology=ontology,
         individuals=individuals,
         external=external,
+        foundation="" if foundation == "none" else foundation,
         data=data,
         editor_ask_source=ask,
         lookups=Lookups(wikidata=bool(lk.get("wikidata", False)), vocabularies=vocabularies,
