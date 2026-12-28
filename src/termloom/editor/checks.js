@@ -24,6 +24,7 @@ import { groupIndex, groupLoops } from "./groups.js";
 import { guide } from "./guide.js";
 
 const RDF_TYPE = NS.rdf + "type";
+const REPLACED = [NS.dcterms + "isReplacedBy", "https://schema.org/supersededBy"]; // "use this one instead"
 const SKOS = (n) => NS.skos + n;
 const RDFS = (n) => NS.rdfs + n;
 const OWL = (n) => NS.owl + n;
@@ -88,6 +89,7 @@ export class Project {
     this.s = settings;
     this.data = new Graph();
     this.external = new Graph();
+    this.outsideFolders = this.outsideTyped = null; // made when they are needed
     this.subjectFiles = new Map(); // IRI -> paths of the files that say something about it
     this.errors = []; // [{path, message}]: files this parser can't read
     this.files = [];
@@ -176,11 +178,32 @@ export class Project {
   missingOutside(v) {
     if (!this.externalFor(v)) return false;
     const folder = (x) => x.slice(0, Math.max(x.lastIndexOf("/"), x.lastIndexOf("#")) + 1);
-    if (!this.outsideKnown) {
-      this.outsideKnown = new Set(this.external.triples.map(([x]) => x).filter(isIri).map((x) => x.v));
-      this.outsideFolders = new Set([...this.outsideKnown].map(folder));
-    }
+    this.outsideFolders ||= new Set([...this.outsideKnown].map(folder));
     return !this.outsideKnown.has(v) && this.outsideFolders.has(folder(v));
+  }
+  /** What the external ontologies have. Something with a name and no type was in an earlier version (files/external.py). */
+  get outsideKnown() {
+    return (this.outsideTyped ||= new Set(this.external.triples.filter(([x, p]) => isIri(x) && p.v === RDF_TYPE).map(([x]) => x.v)));
+  }
+  /** "Altitude (cco:ont00000787), which Common Core Ontologies doesn't have any more. …": in a message about a link to it. */
+  goneOutside(v) {
+    const title = this.externalFor(v).title, named = this.named(this.external, iri(v));
+    return `${named ? this.describe(iri(v)) : this.curie(iri(v))}, which ${title} doesn't have${named ? ` any more.${this.insteadOutside(v)}` : "."}`;
+  }
+  /** Whether the makers of an external ontology advise against using `v`: what to say about it, or "". */
+  retiredOutside(v) {
+    const g = this.external, node = iri(v);
+    if (!this.outsideKnown.has(v)) return "";
+    const by = REPLACED.flatMap((p) => g.objects(node, p)).filter(isIri);
+    if (!by.length && !g.objects(node, OWL("deprecated")).some((o) => o.v === "true" || o.v === "1")) return "";
+    return `${this.describe(node)}, which ${this.externalFor(v)?.title || "its ontology"} has retired.${this.insteadOutside(v)}`;
+  }
+  insteadOutside(v) {
+    const g = this.external, node = iri(v), by = REPLACED.flatMap((p) => g.objects(node, p)).filter((o) => isIri(o) && this.outsideKnown.has(o.v));
+    if (by.length) return ` Use ${by.map((o) => this.describe(o)).join(" or ")} instead.`;
+    const name = this.label(node).toLowerCase(), space = this.externalFor(v)?.namespace;
+    const same = [...this.outsideKnown].filter((x) => x !== v && x.startsWith(space) && this.label(iri(x)).toLowerCase() === name);
+    return same.length === 1 ? ` Another one has that name now: ${this.curie(iri(same[0]))}. Check that it means the same.` : "";
   }
   externalFor(v) {
     const fits = (this.s.external || []).filter((e) => v.startsWith(e.namespace));
@@ -370,7 +393,8 @@ function qualityChecks(P, add, concepts, isConcept, ancestors) {
     for (const kind of Object.keys(MATCHES)) for (const o of g.objects(c, SKOS(kind))) if (isIri(o)) (mapped.get(o.v) || mapped.set(o.v, []).get(o.v)).push(kind);
     const mine = schemesOf(c);
     for (const [target, kinds] of mapped) {
-      if (P.missingOutside(target)) add(WARNING, "unknown-external", iri(c.v), `is linked to ${P.curie(iri(target))}, which ${P.externalFor(target).title} doesn't have.`);
+      if (P.missingOutside(target)) add(WARNING, "unknown-external", iri(c.v), `is linked to ${P.goneOutside(target)}`);
+      else if (P.retiredOutside(target)) add(WARNING, "retired-external", iri(c.v), `is linked to ${P.retiredOutside(target)}`);
       const clash = kinds.includes("exactMatch") ? kinds.filter((k) => ["broadMatch", "narrowMatch", "relatedMatch"].includes(k)) : [];
       if (clash.length) add(ERROR, "mapping-clash", iri(c.v), `has ${target} both as an exact match and as ${clash.map((k) => MATCHES[k]).join(" and as ")}. It can't be the same and different; keep one.`);
       if (isConcept.has(target) && [...schemesOf(iri(target))].some((s) => mine.has(s))) {
@@ -606,11 +630,12 @@ function owlChecks(P, add) {
   const listPreds = new Set([OWL("unionOf"), OWL("intersectionOf"), OWL("disjointUnionOf")]);
   const propPreds = new Set([OWL("onProperty"), RDFS("subPropertyOf"), OWL("inverseOf"), OWL("equivalentProperty"), OWL("propertyDisjointWith")]);
   const reported = new Set();
-  const extKnown = new Set(P.external.triples.map(([x]) => x).filter(isIri).map((x) => x.v));
   const once = (owner, o) => { const k = `${owner.v}\u0000${o.t}:${o.v}`; if (reported.has(k)) return false; reported.add(k); return true; };
   const externalMissing = (owner, o) => {
     const e = isIri(o) ? P.externalFor(o.v) : null;
-    if (e && !extKnown.has(o.v) && once(owner, o)) add(WARNING, "unknown-external", owner, `refers to ${P.curie(o)}, which ${e.title} doesn't have.`);
+    if (!e || (P.outsideKnown.has(o.v) && !P.retiredOutside(o.v)) || !once(owner, o)) return;
+    if (!P.outsideKnown.has(o.v)) add(WARNING, "unknown-external", owner, `refers to ${P.goneOutside(o.v)}`);
+    else add(WARNING, "retired-external", owner, `refers to ${P.retiredOutside(o.v)}`);
   };
   const missing = (owner, o, what) => {
     if (!once(owner, o)) return;

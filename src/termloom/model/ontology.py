@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from difflib import get_close_matches
 from pathlib import Path
 
 from rdflib import BNode, Graph, Literal, URIRef
@@ -23,7 +24,7 @@ from rdflib.collection import Collection
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 from rdflib.term import Node
 
-from ..files.config import Config, Module
+from ..files.config import Config, External, Module
 
 CLASS_TYPES = (OWL.Class, RDFS.Class)
 PROPERTY_KINDS = {OWL.ObjectProperty: "object", OWL.DatatypeProperty: "datatype",
@@ -269,6 +270,7 @@ class _Refs:
         self._parsed: dict[Path, Graph] = {}
 
     def _iri(self, ref: str) -> URIRef | None:
+        """The identifier that `ref` spells out: an IRI, or prefix:name. A name with spaces can't be part of one."""
         ref = ref.strip()
         if ref.startswith(("http://", "https://", "urn:")):
             return URIRef(ref)
@@ -279,9 +281,12 @@ class _Refs:
         return None
 
     def _named(self, candidates: list[URIRef], ref: str, what: str) -> URIRef:
+        prefix, _, name = ref.strip().partition(":")
+        if (other := next((e for e in self.config.external if e.prefix == prefix), None)) and what in ("class", "property"):
+            return self._prefixed(ref, name, other, what)
         iri = self._iri(ref)
         if iri is not None:
-            return self._prefixed(ref, iri, what)
+            return iri
         lang = self.config.default_language
         for c in candidates:
             if individual_id(self.config, c) == ref.strip():
@@ -292,15 +297,29 @@ class _Refs:
         raise OntologyError(f"Cannot find a {what} called '{ref}'." if not matches else
                             f"More than one {what} is called '{ref}'; use its id.")
 
-    def _prefixed(self, ref: str, iri: URIRef, what: str) -> URIRef:
-        """`iri`, as prefix:name says it; or what has that name in the ontology with that prefix that is used read-only: cco:Spacecraft,
-        where the identifier is a number. It tells their Spacecraft from the project's own."""
-        prefix, _, name = ref.strip().partition(":")
-        space = next((e.namespace for e in self.config.external if e.prefix == prefix), "")
-        if not space or what not in ("class", "property"):
-            return iri
-        named = [x for x in self._outside_named(name, what) if x.startswith(space)]
-        return iri if iri in self._outside_all(what) or len(named) != 1 else named[0]
+    def _prefixed(self, ref: str, name: str, other: External, what: str) -> URIRef:
+        """What `name` is in `other`, an ontology that is used read-only: its identifier, or its name, as in
+        cco:Spacecraft, where the identifier is a number. It tells their Spacecraft from the project's own."""
+        space = other.namespace
+        known = {str(x): names for x, names in self._outside_all(what).items() if x.startswith(space)}
+        if space + name in known or not known:  # without a copy, nobody can say
+            return URIRef(space + name)
+        named = [x for x, names in known.items() if name.strip().casefold() in names]
+        if len(named) == 1:
+            return URIRef(named[0])
+        prefix = ref.strip().partition(":")[0]
+        if named:
+            raise OntologyError(f"More than one {what} is called '{ref}': {', '.join(f'{prefix}:{x[len(space):]}' for x in sorted(named))}. Use its identifier.")
+        words = sorted({n for names in known.values() for n in names} | {x[len(space):].casefold() for x in known})
+        near = get_close_matches(name.strip().casefold(), words, 3, 0.75)
+        shown = [min((x for x, names in known.items() if n in names or x[len(space):].casefold() == n), key=str) for n in near]
+        said = " or ".join(f"'{prefix}:{self._outside_label(x)}'" for x in dict.fromkeys(shown))
+        raise OntologyError(f"There is no {what} '{ref}' in the project's copy of {other.title}."
+                            + (f" Did you mean {said}?" if said else ""))
+
+    def _outside_label(self, iri: str) -> str:
+        together = next((g for g in self._parsed.values() if (URIRef(iri), RDFS.label, None) in g), self.data)
+        return label(together, URIRef(iri), self.config.default_language)
 
     def cls(self, ref: str) -> URIRef:
         try:

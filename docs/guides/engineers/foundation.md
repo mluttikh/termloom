@@ -43,7 +43,8 @@ The command writes the setting `foundation` in `ontology.yaml`, puts the copies 
 that. The copies come with termloom, so nothing is downloaded. They keep names, definitions, examples, notes and
 the links between the classes, in English. Other rules of these ontologies aren't in the copy.
 
-Your project keeps the version that it has, also when you upgrade termloom.
+Your project keeps the version that it has, also when you upgrade termloom. When termloom comes with a newer one, `termloom external update cco --dry-run`
+shows what it would change for your classes. See [Move to another version](external.md#another-version).
 
 ## Give your classes a place
 

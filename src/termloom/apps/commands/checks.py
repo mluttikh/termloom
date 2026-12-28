@@ -365,7 +365,14 @@ def cmd_diff(args) -> int:
     # What the change does beyond its statements: test cards whose outcome changes, and the consequences.
     tests_before = load_tests(cfg, files_at_revision(cfg, args.base, QUESTIONS_DIR))
     tests_after = load_tests(cfg, files_at_revision(cfg, args.head, QUESTIONS_DIR)) if args.head else load_tests(cfg)
-    effects = render_effects(proposal_effects(base, head, changes, tests_before, tests_after))
+    from ...changes import outside
+
+    was, now = ({p.config.rel(f): t for f, t in p.external_texts.items()} for p in (base, head))
+    changed = {f for f in now if was.get(f) != now[f]}
+    others = outside.compare(base.config, base.external, head, changed) if changed else []
+    if others:
+        print("\n" + outside.render(others, head, markdown=True))
+    effects = render_effects(proposal_effects(base, head, changes, tests_before, tests_after), any(c.touched for c in others))
     if effects:
         print(effects)
     if not args.head:  # the articles as they are in the working tree, as head is

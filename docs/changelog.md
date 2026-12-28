@@ -32,8 +32,16 @@ when they do.
 - **A class that can't have members: the message says why in words that you know.** It names the two broader classes that don't go together first, and only then
   the general classes behind them. When the problem is in a class that this one refers to, the message says which one. [More about it](reference/validation-rules.md#unsatisfiable-class).
 
+- **`termloom add-class --subclass-of cco:Towm` is refused** when the other ontology has no class with that name, and you see the names that look like it. It
+  used to write a link to nothing.
+- **A warning about something that another ontology doesn't have any more says its name**, not only its code, and what has that name now or replaces it.
+
 ### Added
 
+- **[Move an outside ontology to another version](guides/engineers/external.md#another-version)**, a foundation too, and see first what that means for you:
+  `termloom external update cco --dry-run` lists what you use of it that is gone, retired, renamed or has another definition, and which of your classes and
+  terms use it. The summary of a pull request has the same list. It used to say that nothing had changed.
+- **A warning when you use something that the makers of another ontology have retired** (`retired-external`), with what to use instead.
 - **`termloom add-to-class`** adds rules, a full definition, a key or a superclass to a class that exists, with the options of `add-class`:
   `termloom add-to-class Shipment --rule "'has carrier' exactly 1 Carrier"`. It takes nothing away.
 - **A warning for a relation that can never be used**, because the broader relation above it is about other things, such as a report under *has participant*, which only what happens can

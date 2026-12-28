@@ -198,7 +198,9 @@ def choose(config: Config, name: str) -> list[str]:
     for p in wanted:
         part, e = PARTS[p], entry(config, p)
         if e and (config.root / e.file).is_file():  # never another version unasked, nor over a copy that somebody added
-            out.append(f"{e.title}{' ' + e.version if e.version else ''} was already in {e.file}, and stays as it is.")
+            out.append(f"{e.title}{' ' + e.version if e.version else ''} was already in {e.file}, and stays as it is."
+                       + (f" termloom comes with version {part.version}. What it would change for you: termloom external update {e.prefix} --dry-run"
+                          if newer(part.version, e.version) else ""))
             continue
         new = External(prefix=e.prefix if e else p, namespace=part.namespace, title=part.title, source=part.source, version=part.version)
         path = config.root / new.file
@@ -211,6 +213,12 @@ def choose(config: Config, name: str) -> list[str]:
         return [*out, "The project has no foundation now."]
     return [*out, f"The project builds on {CHOICES[name].title}. The editor offers the classes at Subclass of. A class without a place in it is fine.",
             f"Commit {CONFIG_FILE} and the folder external/."]
+
+
+def newer(a: str, b: str) -> bool:
+    """Whether version `a` is a later one than `b`, for versions of numbers with dots. Not when one of them isn't."""
+    parts = [[int(x) for x in v.split(".")] if re.fullmatch(r"\d+(\.\d+)*", v) else [] for v in (a, b)]
+    return bool(parts[0] and parts[1]) and parts[0] > parts[1]
 
 
 def _refuse_prefix(config: Config, part: str) -> None:

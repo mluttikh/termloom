@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
-from ...files.config import FOUNDATIONS
+from ...files.config import CONFIG_FILE, FOUNDATIONS
 from . import config_of
 
 
@@ -682,13 +683,17 @@ def cmd_split(args) -> int:
 
 def options_external(sub) -> None:
     s = sub.add_parser("external", help="use another ontology or vocabulary read-only (schema.org, PROV, ...)")
-    s.add_argument("action", choices=["add", "remove", "list"])
+    s.add_argument("action", choices=["add", "update", "remove", "list"],
+                   help="update: move a copy to another version, after showing what that changes for the project")
     s.add_argument("name", nargs="?", help="a known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or "
-                                           "web address (then give --prefix and --namespace); for remove: its prefix")
+                                           "web address (then give --prefix and --namespace); for update and remove: its prefix")
     s.add_argument("--prefix", help="its short name, such as gist")
     s.add_argument("--namespace", help="the start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/")
     s.add_argument("--title", help="its name, shown in the editor")
-    s.add_argument("--source", help="download from here instead (for a known ontology)")
+    s.add_argument("--source", help="download from here, or read this file, instead of where it came from")
+    s.add_argument("--version", help="the version of the copy (default: what the ontology says itself, if it does)")
+    s.add_argument("--dry-run", action="store_true", help="for update: only show what would change")
+    s.add_argument("--yes", action="store_true", help="for update: don't ask before changing the copy")
     s.add_argument("--names-only", action="store_true",
                    help="keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts")
     s.set_defaults(func=cmd_external)
@@ -713,14 +718,60 @@ def cmd_external(args) -> int:
         print(f"Removed {args.name}.")
         return 0
     try:
+        if args.action == "update":
+            return _update_external(cfg, args)
+        had = next((e for e in cfg.external if e.prefix == (args.prefix or args.name)), None)
         entry, n = external.add(cfg, args.name, source=args.source or "", prefix=args.prefix or "",
                                 namespace=args.namespace or "", title=args.title or "",
-                                names_only=args.names_only)
+                                names_only=args.names_only, version=args.version or "")
     except external.ExternalError as exc:
         print(exc, file=sys.stderr)
         return 1
+    if had:
+        print(f"Replaced the copy of {entry.title} that was there{' (' + had.version + ')' if had.version else ''}. Next time, 'termloom external update "
+              f"{entry.prefix}' first shows what changes for you.")
     print(f"Added {entry.title} as '{entry.prefix}': {n} classes, properties and terms in {entry.file}.")
     print("The editor now offers them, and the website shows their names. Commit the file and ontology.yaml.")
+    return 0
+
+
+def _update_external(cfg, args) -> int:
+    """Show what another version of an ontology that the project uses means for it, and move to it."""
+    from ...changes import outside
+    from ...files import external
+    from ...files.project import load_project
+
+    old = next((e for e in cfg.external if e.prefix == args.name), None)
+    copy = external.update(cfg, args.name, args.source or "", args.version or "")
+    if old is None or copy is None:
+        print(f"termloom has nothing newer than {old.title if old else args.name} {old.version if old else ''}, which this project has. For another version, "
+              "give the file or web address with --source.")
+        return 0
+    project = load_project(cfg)
+    path = cfg.root / old.file
+    same = path.is_file() and external.same(copy, path)
+    if same and copy.entry == old:
+        print(f"{old.title}{' ' + old.version if old.version else ''} is up to date.")
+        return 0
+    others = [t for p, t in project.external_texts.items() if cfg.rel(p) != old.file]
+    together = external.together([copy.text, *others])
+    new_cfg = replace(cfg, external=[copy.entry if e.prefix == old.prefix else e for e in cfg.external])
+    changes = outside.compare(cfg, project.external, project, {old.file}, new_cfg, together)
+    print(outside.render(changes, project) or f"{copy.entry.title}: only texts or links that this project doesn't use are different.\n")
+    if not copy.entry.version:
+        print("The ontology doesn't say which version it is. Give it with --version, so that others can see it.")
+    if args.dry_run:
+        print("Nothing was changed (--dry-run).")
+        return 0
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("Nothing was changed. Run it with --yes to change the copy.")
+            return 1
+        if input(f"Change {old.file}? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("Nothing was changed.")
+            return 1
+    external.write(cfg, copy)
+    print(f"Changed {old.file} and {CONFIG_FILE}. Next: termloom validate. Then commit both files and open a pull request, which shows this list too.")
     return 0
 
 

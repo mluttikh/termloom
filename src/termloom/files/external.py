@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from rdflib import BNode, Graph, Literal, URIRef
@@ -58,11 +58,16 @@ LINKS = (RDFS.subClassOf, RDFS.subPropertyOf, RDFS.domain, RDFS.range, OWL.inver
          OWL.equivalentProperty, OWL.propertyDisjointWith, SKOS.broader, SKOS.inScheme,
          URIRef(SCHEMA + "domainIncludes"), URIRef(SCHEMA + "rangeIncludes"), DCTERMS.isReplacedBy,
          URIRef(SCHEMA + "supersededBy"))
+# "Use this one instead", as the ontologies of the OBO Foundry write it.
+LINK_AS = {URIRef("http://purl.obolibrary.org/obo/IAO_0100001"): DCTERMS.isReplacedBy}
 
 
 # What a property is besides its kind: kept, as a reasoner needs it.
 CHARACTERISTICS = (OWL.FunctionalProperty, OWL.InverseFunctionalProperty, OWL.TransitiveProperty, OWL.SymmetricProperty,
                    OWL.AsymmetricProperty, OWL.ReflexiveProperty, OWL.IrreflexiveProperty)
+
+
+GONE = "\n# Not in this version any more, but still used in this project: their names.\n"
 
 
 class ExternalError(Exception):
@@ -127,10 +132,10 @@ def compact(g: Graph, namespace: str, languages: list[str], names_only: bool = F
             out.add((fix(s), OWL.deprecated, Literal(True)))
         if names_only:
             continue
-        for p in LINKS:
+        for p in (*LINKS, *LINK_AS):
             for o in g.objects(s, p):
                 if isinstance(o, URIRef):
-                    out.add((fix(s), p, fix(o)))
+                    out.add((fix(s), LINK_AS.get(p, p), fix(o)))
         for t in CHARACTERISTICS:
             if (s, RDF.type, t) in g:
                 out.add((fix(s), RDF.type, t))
@@ -167,8 +172,18 @@ def apart_in(g: Graph, group) -> list[URIRef]:
     return [m for head in g.objects(group, OWL.members) for m in Collection(g, head) if isinstance(m, URIRef)]
 
 
+@dataclass
+class Copy:
+    """A copy that isn't written yet: its entry in ontology.yaml, and the file's text."""
+
+    entry: External
+    text: str
+    graph: Graph
+    count: int  # how many classes, properties and concepts it has
+
+
 def add(config: Config, name: str, source: str = "", prefix: str = "", namespace: str = "", title: str = "",
-        names_only: bool = False) -> tuple[External, int]:
+        names_only: bool = False, version: str = "") -> tuple[External, int]:
     """Download (or read) an ontology, keep its compact copy, and list it in ontology.yaml. Returns the entry
     and the number of classes, properties and concepts kept. A copy with only names stays one when it is updated."""
     if name in PRESETS:
@@ -183,29 +198,108 @@ def add(config: Config, name: str, source: str = "", prefix: str = "", namespace
         raise ExternalError(f"'{prefix}' can't be a prefix: use letters, digits, '-', '_' or '.'.")
     if prefix in (config.prefix, config.ontology_prefix):
         raise ExternalError(f"'{prefix}' is this project's own prefix.")
+    names_only = names_only or any(e.prefix == prefix and e.names_only for e in config.external)
+    copy = read(config, External(prefix=prefix, namespace=namespace, title=title or prefix, version=version, names_only=names_only), source)
+    write(config, copy)
+    return copy.entry, copy.count
+
+
+def read(config: Config, entry: External, source: str) -> Copy:
+    """The compact copy of the ontology at `source`, a file or a web address, for `entry`. Without a version in `entry`,
+    the one that the ontology gives itself."""
     data, content_type = _fetch(source)
     g = Graph()
     try:
         g.parse(data=data, format=_format(source, content_type, data))
     except Exception as exc:  # rdflib raises several kinds
         raise ExternalError(f"Could not read {source} as RDF: {exc}") from exc
-    names_only = names_only or any(e.prefix == prefix and e.names_only for e in config.external)
-    small = compact(g, namespace, config.languages, names_only)
-    n = len({s for s in small.subjects(RDF.type, None) if isinstance(s, URIRef)})
+    small = compact(g, entry.namespace, config.languages, entry.names_only)
+    n = _count(small)
     if not n:
-        raise ExternalError(f"{source} has no classes, properties or terms in {namespace}. Is the namespace right?")
-    entry = External(prefix=prefix, namespace=namespace, title=title or prefix,
-                     source=source if re.match(r"https?://", source) else "", names_only=names_only)
+        raise ExternalError(f"{source} has no classes, properties or terms in {entry.namespace}. Is the namespace right?")
     from .fmt import prefixes_for
     from .turtle import serialize
 
-    small.bind(prefix, namespace)
-    path = config.root / entry.file
+    small.bind(entry.prefix, entry.namespace)
+    entry = replace(entry, version=entry.version or _own_version(g), source=source if re.match(r"https?://", source) else "")
+    return Copy(entry, serialize(small, prefixes_for(config, small), config.languages), small, n)
+
+
+def _count(g: Graph) -> int:
+    return len({s for s in g.subjects(RDF.type, None) if isinstance(s, URIRef)})
+
+
+def _own_version(g: Graph) -> str:
+    """The version that an ontology gives itself, when that is one short number: "Version 2.2" is 2.2."""
+    found = {m.group(1) for s in g.subjects(RDF.type, OWL.Ontology) for o in g.objects(s, OWL.versionInfo)
+             if (m := re.fullmatch(r"(?:version\s*)?v?(\d[\w.-]*)", str(o).strip(), re.IGNORECASE))}
+    return found.pop() if len(found) == 1 else ""
+
+
+def update(config: Config, prefix: str, source: str = "", version: str = "") -> Copy | None:
+    """The copy of another version of an ontology that the project has, to look at before `write`: from `source`, else the one
+    that comes with termloom when it is a foundation's, else from where it came. None when termloom's own isn't newer."""
+    from . import foundation
+
+    entry = next((e for e in config.external if e.prefix == prefix), None)
+    if not entry:
+        known = ", ".join(e.prefix for e in config.external) or "none"
+        raise ExternalError(f"There is no external ontology '{prefix}' (this project has: {known}).")
+    if not source and (part := next((p for p, x in foundation.PARTS.items() if x.namespace == entry.namespace), "")):
+        x = foundation.PARTS[part]
+        if (config.root / entry.file).is_file() and (entry.version == x.version or foundation.newer(entry.version, x.version)):
+            return None
+        text = (foundation.FOLDER / f"{part}.ttl").read_text(encoding="utf-8")
+        g = Graph().parse(data=text, format="turtle")
+        return Copy(replace(entry, title=x.title, source=x.source, version=x.version, names_only=False), text, g, _count(g))
+    source = source or entry.source
+    if not source:
+        raise ExternalError(f"The project doesn't know where {entry.title} came from. Give the file or web address with --source.")
+    return read(config, replace(entry, version=version), source)
+
+
+def write(config: Config, copy: Copy) -> None:
+    """Put the copy in external/, and its entry in ontology.yaml. What the project uses and this version doesn't have keeps its
+    name in the file, without being a class or property any more: so messages can still say what it was."""
+    entry, path = copy.entry, config.root / copy.entry.file
+    text = copy.text
+    if path.is_file():
+        text += _names_of_gone(config, copy)
     path.parent.mkdir(parents=True, exist_ok=True)
-    config.external = [e for e in config.external if e.prefix != prefix] + [entry]
-    path.write_text(serialize(small, prefixes_for(config, small), config.languages), encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
+    config.external = [entry if e.prefix == entry.prefix else e for e in config.external]
+    if entry not in config.external:
+        config.external.append(entry)
     _write_config(config, entry)
-    return entry, n
+
+
+def same(copy: Copy, path: Path) -> bool:
+    """Whether the file has this copy already, apart from the names that `write` keeps."""
+    return path.read_text(encoding="utf-8").split(GONE)[0] == copy.text
+
+
+def together(texts: list[str]) -> Graph:
+    from .turtle import parse_turtle
+
+    out = Graph()
+    for text in texts:
+        out += parse_turtle(text, "")
+    return out
+
+
+def _names_of_gone(config: Config, copy: Copy) -> str:
+    from .project import load_project
+    from .turtle import parse_turtle
+
+    path = config.root / copy.entry.file
+    try:
+        old = parse_turtle(path.read_text(encoding="utf-8"), str(path))
+    except Exception:  # noqa: BLE001 (it can't be read: then there are no names to keep)
+        return ""
+    used = {n for g in load_project(config).files.values() for t in g for n in t if isinstance(n, URIRef) and str(n).startswith(copy.entry.namespace)}
+    gone = sorted(n for n in used if (n, RDF.type, None) not in copy.graph)
+    names = [f"{n.n3()} {p.n3()} {o.n3()} ." for n in gone for p in NAMES for o in sorted(old.objects(n, p), key=str) if isinstance(o, Literal)]
+    return GONE + "\n".join(names) + "\n" if names else ""
 
 
 def _write_config(config: Config, entry: External) -> None:

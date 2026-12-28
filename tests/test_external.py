@@ -1,3 +1,6 @@
+import subprocess
+
+import pytest
 from rdflib import URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import OWL, RDF, SKOS
@@ -207,3 +210,91 @@ def test_importing_a_code_list_points_to_the_other_way(config, tmp_path, capsys)
     rows.write_text("id,label\nd1,A thing\n")
     assert main(["-C", str(config.root), "import-csv", str(rows), "--module", "fleet"]) == 0
     assert "no definition" not in capsys.readouterr().out
+
+
+NEWER = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix p: <https://partner.example/def/> .
+<https://partner.example/def> a owl:Ontology ; owl:versionInfo "Version 2.0" .
+p:Vehicle a owl:Class ; rdfs:label "Vehicle"@en ; rdfs:comment "Anything with wheels that moves goods."@en ; rdfs:subClassOf p:Asset .
+p:Asset a owl:Class ; rdfs:label "Asset"@en .
+p:L2 a owl:Class ; rdfs:label "Lorry"@en ; rdfs:subClassOf p:Vehicle .
+p:Ship a owl:Class ; rdfs:label "Vessel"@en ; owl:disjointWith p:Plane .
+p:Plane a owl:Class ; rdfs:label "Plane"@en ; owl:deprecated true ; <http://purl.obolibrary.org/obo/IAO_0100001> p:Aircraft .
+p:Aircraft a owl:Class ; rdfs:label "Aircraft"@en .
+p:hasDriver a owl:ObjectProperty ; rdfs:label "has driver"@en ; rdfs:domain p:Asset .
+"""
+
+
+@pytest.fixture
+def two_versions(config, tmp_path):
+    """A project that uses the first version, and the file of the second."""
+    config = add_partner(config, tmp_path)
+    for name, broader in (("Tipper", "Lorry"), ("Cart", "Vehicle"), ("Ferry", "Ship"), ("Jet", "Plane")):
+        assert main(["-C", str(config.root), "add-class", "--module", "fleet", "--label", name, "--definition", f"A {name}.", "--subclass-of", f"p:{broader}",
+                     *(["--rule", "p:hasDriver some p:Vehicle"] if name == "Cart" else [])]) == 0
+    src = tmp_path.parent / "partner-2.ttl"
+    src.write_text(NEWER)
+    return config, src
+
+
+def test_what_another_version_means_for_the_project(two_versions, capsys):
+    config, src = two_versions
+    before = {f: f.read_text() for f in (config.root / "external/p.ttl", config.root / "ontology.yaml")}
+    update = ["-C", str(config.root), "external", "update", "p", "--source", str(src)]
+    capsys.readouterr()
+    assert main([*update, "--dry-run"]) == 0
+    said = capsys.readouterr().out
+    assert "Partner 2.0: 3 new" in said
+    assert "- Lorry (p:Lorry) is gone; another one has that name now, p:L2: check that it means the same. Used by: Tipper." in said
+    assert "- Plane (p:Plane) is retired" in said and "use Aircraft (p:Aircraft) instead. Used by: Jet." in said
+    assert "- Ship (p:Ship) has another name now: Vessel. Used by: Ferry." in said
+    assert "is now also a kind of Asset" in said and "Now: Anything with wheels that moves goods." in said
+    assert "- has driver (p:hasDriver) has another domain (what it belongs to): Vehicle → Asset. Used by: Cart." in said
+    assert "Trailer" not in said  # gone too, and not used here
+    assert main(update) == 1  # nobody to ask
+    assert all(f.read_text() == text for f, text in before.items())
+
+    assert main([*update, "--yes"]) == 0
+    config = load_config(config.root)
+    assert [(e.prefix, e.version) for e in config.external] == [("p", "2.0")]
+    found = {(i.rule, i.message) for i in validate(load_project(config)) if i.rule.endswith("-external")}
+    assert found == {
+        ("unknown-external", "Tipper (to:Tipper): refers to Lorry (p:Lorry), which Partner doesn't have any more. Another one has that name now: p:L2. "
+                             "Check that it means the same."),
+        ("retired-external", "Jet (to:Jet): refers to Plane (p:Plane), which Partner has retired. Use Aircraft (p:Aircraft) instead.")}
+    assert "p:Lorry" not in {i["i"] for i in external_data(config)["items"]}  # only its name is left: nobody can choose it
+    capsys.readouterr()
+    assert main(update) == 0 and "is up to date" in capsys.readouterr().out
+
+
+def test_a_pull_request_says_what_another_version_changes(two_versions, capsys):
+    config, src = two_versions
+    git = lambda *a: subprocess.run(["git", "-C", str(config.root), "-c", "user.name=t", "-c", "user.email=t@example.org", *a], check=True, capture_output=True)  # noqa: E731
+    (config.root / "questions").mkdir(exist_ok=True)
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "one")
+    assert main(["-C", str(config.root), "external", "update", "p", "--source", str(src), "--yes"]) == 0
+    capsys.readouterr()
+    assert main(["-C", str(config.root), "diff", "--base", "HEAD"]) == 0
+    said = capsys.readouterr().out
+    assert "**Partner 2.0**: 3 new" in said and "- ❗ **Lorry** (p:Lorry) is gone" in said
+    assert "work as before" not in said and "None: the terms and the ontology stay as they are." in said
+
+
+def test_a_name_that_the_other_ontology_does_not_have(config, tmp_path, capsys):
+    config = add_partner(config, tmp_path)
+    add = ["-C", str(config.root), "add-class", "--module", "fleet", "--label", "Tipper", "--subclass-of"]
+    assert main([*add, "p:Lorrey"]) == 2
+    assert "There is no class 'p:Lorrey' in the project's copy of Partner. Did you mean 'p:Lorry'?" in capsys.readouterr().err
+    assert main([*add, "p:lorry"]) == 0  # by its name
+
+
+def test_an_update_needs_to_know_where_from(config, tmp_path, capsys):
+    config = add_partner(config, tmp_path)
+    capsys.readouterr()
+    assert main(["-C", str(config.root), "external", "update", "p"]) != 0 and "--source" in capsys.readouterr().err
+    assert main(["-C", str(config.root), "external", "update", "q"]) != 0 and "this project has: p" in capsys.readouterr().err

@@ -207,7 +207,7 @@ function propertyLines(before, after, { self, kb, ka, nm }) {
  * the changed classes, properties and individuals, without the test lines), counts: {outcome: n} (every test card
  * after)}. Files that can't be read are left out (validate reports them).
  */
-export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [], data = [], lang = "en", external = {}, outside = null }) {
+export function proposalEffects({ before, after, testsBefore = [], testsAfter = [], subjects = [], data = [], lang = "en", external = {}, externalBefore = null, outside = null }) {
   const graph = (files) => {
     const g = new Graph();
     for (const text of Object.values(files)) {
@@ -217,7 +217,8 @@ export function proposalEffects({ before, after, testsBefore = [], testsAfter = 
   };
   const gb = graph(before), ga = graph(after);
   const theirs = testsBefore.length || testsAfter.length ? outside || (Object.keys(external).length ? graph(external) : null) : null;
-  gb.outside = ga.outside = theirs; // for the test cards
+  ga.outside = theirs; // for the test cards
+  gb.outside = externalBefore ? graph(externalBefore) : theirs; // another version of them
   const ixa = nameIndex(ga), ixb = nameIndex(gb), ixo = theirs && nameIndex(theirs);
   const name = (v) => ixa.label.get(v) || ixb.label.get(v) || ixo?.label.get(v) || v.split(/[/#]/).pop();
   const was = new Map(runTests(gb, testsBefore, { name }).map((r) => [r.text, r]));
