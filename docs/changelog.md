@@ -36,6 +36,8 @@ when they do.
 
 ### Fixed
 
+- The JSON file of a term on the website, and what an AI assistant gets of a term, no longer have the file name of a restricted source and the place in it. They only say
+  *A restricted source*, as the page does.
 - In an article, adding a source right behind a footnote could put it into the text of the next picture or link. It now becomes a footnote of its own.
 - A saved view can filter on *Ready for AI*. `termloom validate` refused it.
 

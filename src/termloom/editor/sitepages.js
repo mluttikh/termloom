@@ -230,7 +230,7 @@ export function render({ pages }) {
       math: section ? section.math : 0,
       mermaid: section ? section.mermaid : 0,
       ttl: data + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(statement).join("\n")}\n` : ""),
-      json: JSON.stringify(entityJson(d, { V, O, page }), null, 1) + "\n",
+      json: JSON.stringify(entityJson(d, { V, O, page, sourceName: (x) => outward.get(x.split("#")[0])?.iri }), null, 1) + "\n",
       jsonld: JSON.stringify(toJsonLd([...(left || file?.triples || []), ...about], { ...prefixes, schema: SCHEMA() }), null, 1) + "\n",
       text: entityText(d, { V, O, page: page && site + page }),
       deps: dependencies(d, seen),
