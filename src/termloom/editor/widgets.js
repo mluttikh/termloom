@@ -323,7 +323,7 @@ export function picker(form, key, { single = false, ro = false, source = SOURCES
 /** Under a class of an ontology of others: what it is, and its way up. */
 function aboutOutside(i) {
   if (O.items.has(i) || !O.external?.has(i)) return [];
-  const up = O.wayUp(i);
+  const up = O.wayUp(i).map((k) => O.name(k));
   return [O.externalMeaning(i), up.length ? `A kind of ${up.join(" → ")}` : ""].filter(Boolean);
 }
 

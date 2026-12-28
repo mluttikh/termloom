@@ -152,6 +152,7 @@ export class Ontology {
       iri: x.i, kind: x.k, label: x.l, others: x.a || [], plain: data.plain?.[x.i] || "", everyday: data.words?.[x.i] || [], code: x.c || "", definition: x.d || "", parents: x.p || [], domain: x.dm || [], range: x.r || [], source: x.s,
     }]));
     this.starts = data?.start || []; // with a foundation: where to start in it
+    this.foundation = data?.foundation || {}; // its ontologies: {prefix: title and version}
     // What they say about their classes, for the checks while typing (classIndex).
     const classes = items.filter((x) => x.k === "class");
     this.outside = new Graph(classes.flatMap((x) => [...(x.p || []).map((p) => [iri(x.i), iri(RDFS("subClassOf")), iri(p)]),
@@ -173,15 +174,16 @@ export class Ontology {
     return text.length > 130 ? text.slice(0, 127).replace(/\s+\S*$/, "") + "…" : text;
   }
 
-  /** The names of the classes above one of an external ontology, the nearest first: the way up to the most general one. */
+  inFoundation(v) { return (this.external?.get(v)?.source || "") in (this.foundation || {}); }
+
+  /** The classes above a class, the nearest first: the way up to the most general one. Of several broader classes, the first. */
   wayUp(v) {
     const out = [], seen = new Set([v]);
-    for (let e = this.external && this.external.get(v); e;) {
-      const up = e.parents.find((p) => !seen.has(p) && this.external.has(p));
-      if (!up) break;
-      seen.add(up);
-      e = this.external.get(up);
-      out.push(e.label);
+    const known = (k) => this.items.get(k) || this.external?.get(k);
+    for (let x = known(v); x;) {
+      const up = x.parents.find((p) => !seen.has(p) && known(p));
+      if (up) { seen.add(up); out.push(up); }
+      x = up && known(up);
     }
     return out;
   }

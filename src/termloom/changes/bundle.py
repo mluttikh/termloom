@@ -20,6 +20,7 @@ from ..files.namespaces import CMNS_AV, declarations
 from ..files.project import IGNORED_DIRS
 from ..files.source_files import SOURCES_DIR
 from ..files.turtle import parse_turtle, serialize
+from ..model.foundation_out import copy_of, named, take_out
 from ..model.ontology import is_class, is_individual, module_of, property_kind
 from ..model.source_graph import Outward, outward_prefixes
 from .source_return import take_back
@@ -69,6 +70,8 @@ def merge(config: Config, modules: list[str] | None = None, sources: bool = True
         g, prefixes = names.translate(g) + names.named(g), outward_prefixes(prefixes)
     g += head
     g += declarations(g)
+    if config.foundation:
+        g += named(config, copy_of(config), g)
     return serialize(g, prefixes, config.languages)
 
 
@@ -140,6 +143,7 @@ def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, 
     if individuals:
         result.ignored.append(f"{len(individuals)} 'owl:NamedIndividual' types")
     undeclare(g)
+    g = take_out(config, g)
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
         _drop(g, [s])

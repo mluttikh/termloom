@@ -37,6 +37,7 @@ from ..files.config import RESERVED_PREFIX, Config, reserved_id, reserved_name
 from ..files.fmt import prefixes_for
 from ..files.project import LoadedProject, is_shape_file, load_project
 from ..files.turtle import serialize
+from ..model.foundation_out import take_out
 from .authoring import SCHEME_FILE
 
 ONTOLOGY_DIR = "_ontology"  # <module>/_ontology/<Id>.ttl: one class or property each
@@ -222,6 +223,10 @@ def plan(config: Config, modules: list[str] | None = None, project: LoadedProjec
     sources = {p: g for p, g in project.files.items() if not is_shape_file(config, p)}
     if not modules:
         sources_back(config, sources, result)
+        if config.foundation:  # an export also says what the classes of the foundation are
+            for p, g in sources.items():
+                if (own := take_out(config, now := result.read.get(p, g))) is not now:
+                    result.read[p] = own
     target: dict[Path, Graph] = {}  # absolute path -> its new content
     contributors: dict[Path, set[Path]] = {}  # target -> the files its statements come from
     for path, original in sorted(sources.items()):

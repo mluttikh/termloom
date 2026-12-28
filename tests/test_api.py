@@ -172,7 +172,7 @@ def test_export_writes_the_downloads(project_dir, tmp_path, capsysbinary):
         assert main(["-C", str(project_dir), "export", name]) == 0
         printed = capsysbinary.readouterr().out
         assert printed.decode() == project.export(name)
-        if name != "shacl" or (site / f"downloads/t{suffix}").exists():
+        if name not in ("shacl", "with-import", "without-foundation") or (site / f"downloads/t{suffix}").exists():
             assert printed == (site / f"downloads/t{suffix}").read_bytes(), name
     assert main(["-C", str(project_dir), "export"]) == 0
     assert capsysbinary.readouterr().out.decode().split() == termloom.export_formats()

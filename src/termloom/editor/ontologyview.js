@@ -47,7 +47,7 @@ const SUPERCLASS = {
   // Under a chosen class of the foundation: its formal definition, and its way up.
   explain: (i) => {
     if (!O.starts?.length || O.items.has(i) || !O.external.has(i)) return null;
-    const { definition } = O.external.get(i), up = O.wayUp(i);
+    const { definition } = O.external.get(i), up = O.wayUp(i).map((k) => O.name(k));
     return h("p", { class: "ed-hint ed-chosen" }, h("strong", {}, O.name(i)), definition ? `: ${definition}` : "", up.length ? h("span", {}, `A kind of ${up.join(" → ")}`) : null);
   },
 };

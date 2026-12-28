@@ -504,7 +504,7 @@ termloom export [-o OUTPUT] [format]
 
 | Argument | Meaning |
 | --- | --- |
-| `format` | Turtle, jsonld, shacl, csv, digest, or a package's own (default: list them) |
+| `format` | Turtle, jsonld, shacl, csv, with-import, without-foundation, digest, or a package's own (default: list them) |
 | `-o`, `--output` `OUTPUT` | The file to write (default: print it) |
 
 ## edit

@@ -24,7 +24,6 @@ import { renderPage } from "./pageview.js";
 import { openPalette, shortcut } from "./paletteview.js";
 import { closeButton, dialog, renderMessage, sectionIndex } from "./parts.js";
 import { readPattern } from "./patterns.js";
-import { renderPattern } from "./patternsview.js";
 import { applyDensity, slowWay } from "./prefs.js";
 import { editorSubject, refreshChanges, renderState, saveOpen, saveStatus } from "./saving.js";
 import { Shapes } from "./shapes.js";
@@ -127,7 +126,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["module", "term", "part", "quickadd", "ontology", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "sheet", "workbook",
+  loadRest(["module", "term", "part", "quickadd", "ontology", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
@@ -389,7 +388,7 @@ function drawPage() {
     if (v.map) return show("ontology", (x) => x.renderMap(V.s.modules?.some((m) => m.id === v.map.at) ? v.map.at : "", v.map.of, { at: v.map.at, colour: v.map.colour, view: params.view }));
     return renderFacets({ ...v, view: params.view });
   }
-  if (params.pattern !== undefined) return renderPattern(params.pattern, params.in || "");
+  if (params.pattern !== undefined) return show("pattern", (x) => x.renderPattern(params.pattern, params.in || ""));
   if (params.review !== undefined) return show("review", (x) => (params.review ? x.renderReviewRoom(Number(params.review)) : x.renderProposals()));
   if (params.suggestion) return show("suggestion", (x) => x.renderSuggestion(Number(params.suggestion)));
   if (["sources", "source", "newsource", "replaced"].some((k) => params[k] !== undefined)) setSide("sources");

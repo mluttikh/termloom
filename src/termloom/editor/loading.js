@@ -14,6 +14,7 @@ const PARTS = {
   module: () => import("./moduleview.js"), // a module's page, and making a new one
   ontology: () => import("./ontologyview.js"),
   part: () => import("./partview.js"), // one part of a term's page, edited in place
+  pattern: () => import("./patternsview.js"), // the form of a pattern: several terms and classes at once
   quickadd: () => import("./quickaddview.js"), // opened by nav.js addTerm
   replaced: () => import("./replacedview.js"), // what still rests on a source that was replaced
   review: () => import("./reviewroomview.js"),
