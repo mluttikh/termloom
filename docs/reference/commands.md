@@ -88,8 +88,8 @@ Writes &lt;module&gt;/_ontology/&lt;Id&gt;.ttl. With --term the class models tha
 ```
 termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--definition \
     DEFINITION] [--label-in LANGUAGE TEXT] [--definition-in LANGUAGE TEXT] [--subclass-of \
-    SUBCLASS_OF] [--rule RULE] [--key KEY] [--divided-into DIVIDED_INTO] [--defined-as \
-    DEFINED_AS] [--status {draft,approved,deprecated,withdrawn}]
+    SUBCLASS_OF] [--rule RULE] [--key KEY] [--divided-into DIVIDED_INTO] [--disjoint-with \
+    DISJOINT_WITH] [--defined-as DEFINED_AS] [--status {draft,approved,deprecated,withdrawn}]
 ```
 
 | Argument | Meaning |
@@ -101,10 +101,11 @@ termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--de
 | `--definition` `DEFINITION` | What every member of the class is. |
 | `--label-in` `('LANGUAGE', 'TEXT')` | The label in another language of the project, e.g. nl "..." (repeatable) Can be given more than once. |
 | `--definition-in` `('LANGUAGE', 'TEXT')` | The definition in another language of the project, e.g. nl "..." (repeatable) Can be given more than once. |
-| `--subclass-of` `SUBCLASS_OF` | A superclass (a broader class), also of a foundation or another ontology used read-only: id, name, prefix:name or IRI. Can be given more than once. |
+| `--subclass-of` `SUBCLASS_OF` | A superclass (a broader class), also of a foundation or another ontology used read-only: id, name, prefix:name (cco:Spacecraft) or IRI. Can be given more than once. |
 | `--rule` `RULE` | What is true of every member, in Manchester syntax, e.g. 'hasDriver exactly 1 Person'. Can be given more than once. |
 | `--key` `KEY` | Properties whose values together identify a member, separated by commas, e.g. 'tracking number'. Can be given more than once. |
 | `--divided-into` `DIVIDED_INTO` | Kinds without overlap that make up the class, separated by commas, e.g. 'Road shipment, Rail shipment'. Can be given more than once. |
+| `--disjoint-with` `DISJOINT_WITH` | A class that it never overlaps with: nothing is a member of both. Can be given more than once. |
 | `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
 | `--status` `STATUS` | The class's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 

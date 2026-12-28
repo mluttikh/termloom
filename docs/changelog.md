@@ -16,6 +16,9 @@ when they do.
     - The questions tell a building, the space itself and the path of something apart.
 - **The commands know the relations of a foundation**, and of other ontologies that you use read-only: `termloom add-property --subproperty-of "has participant"`, and in rules. The editor
   did already.
+- **`cco:Spacecraft` in the commands** is the class with that name in the ontology with the prefix `cco`, also where its identifier is a number. So you can name it when you have a
+  *Spacecraft* of your own.
+- **`termloom add-class --disjoint-with "Container"`** says that nothing is a member of both classes.
 - **Test cards can name the classes and relations of a foundation**: *Every Loading is a Planned Act*. The subject of a card is still something of your own.
 - **A term can't get the identifier of a module any more**, in the form and in both spreadsheet imports: to a computer they would be one thing. Where it happened before, one
   warning now [says so](reference/validation-rules.md#module-identifier), instead of three about what follows from it.

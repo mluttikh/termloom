@@ -109,6 +109,8 @@ Use the name of the class:
 termloom add-class --module logistics --label Pallet --subclass-of "Material Artifact"
 ```
 
+Do you have a *Spacecraft* of your own? Then the name alone means yours, and `"cco:Spacecraft"` the one of the foundation.
+
 The relations of the foundation go the same way. A relation of your own can be a more specific one:
 
 ```bash

@@ -62,6 +62,10 @@ function otherMeaning(O, k, name, definition, lang) {
   return ![...about(`${name} ${definition}`)].some((w) => theirs.has(w) && !own.has(w));
 }
 
+/** Whether an English definition says what the thing is, and not that it is a role: "a part of a machine" is no Component Role. */
+const noRole = (definition, lang) => (lang || "").split("-")[0] === "en" && headPhrase(definition, lang).length > 0
+  && !/\b(roles?|plays?|acts?|serves?|as long as|while)\b/i.test(definition);
+
 /** Classes that this one may be a kind of, by its name and by what its definition begins with. `not`: the class itself; the classes
  * below it can't be above it either. A name says less the longer it is: a station can't be a kind of fire station, only the other way
  * round. When the foundation has several of those, the class that they are all a kind of is a good guess. */
@@ -73,7 +77,10 @@ export function alike(O, name, not = "", definition = "", lang = "en") {
   /** The classes that `query` leads to, of which the name has no words that `mine` doesn't have. */
   const lead = (query, mine, roles = true) => O.find(query, { kinds: ["class"], limit: 30 }).filter((x) => x.tier <= 4 && fits(x.key)).map((x) => x.key).filter((k) => {
     const e = O.external?.get(k), names = (e ? [e.label, ...e.others] : [O.name(k)]).map(wordsIn);
-    const short = (ws) => (roles && ws.length > 1 && ADDED.has(ws[ws.length - 1]) ? ws.slice(0, -1) : ws);
+    const short = (ws) => {
+      const last = ws[ws.length - 1];
+      return roles && ws.length > 1 && ADDED.has(last) && !(last === "role" && noRole(definition, lang)) ? ws.slice(0, -1) : ws;
+    };
     if (e?.everyday.includes(query) || names.some((ws) => ws.length && short(ws).every((w) => mine.includes(w)))) return true;
     if (e && names.some((ws) => ws.length > 1 && ws[ws.length - 1] === words[words.length - 1])) longer.push(k);
     return false;

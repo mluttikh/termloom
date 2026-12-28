@@ -339,3 +339,24 @@ def test_a_site_may_be_the_buildings(config):
     run(config, "foundation", "cco")
     words = external_data(load_config(config.root))["words"]
     assert "site" in words[CCO + "ont00000192"] and "facility" not in str(words)
+
+
+def test_their_class_beside_your_own_with_the_same_name(config, capsys):
+    """Spacecraft is your own once you have one; cco:Spacecraft stays theirs, also in a rule and for a relation."""
+    run(config, "foundation", "cco")
+    folder = config.root / "vocab/fleet/_ontology"
+    assert run(config, "add-class", "--module", "fleet", "--label", "Vehicle", "--subclass-of", "Vehicle") == 0
+    assert run(config, "add-class", "--module", "fleet", "--label", "Lorry", "--subclass-of", "Vehicle", "--subclass-of", "cco:Ground Vehicle",
+               "--rule", "'bfo:participates in' some 'cco:Planned Act'") == 0
+    text = (folder / "Lorry.ttl").read_text()
+    assert ":Vehicle" in text and "cco:ont00000618" in text and "bfo:0000056" in text and "cco:ont00000228" in text and "cco:Ground" not in text
+    assert run(config, "add-class", "--module", "fleet", "--label", "Van", "--subclass-of", "cco:Vehicle") == 0
+    assert "cco:ont00000713" in (folder / "Van.ttl").read_text()
+
+
+def test_a_class_that_never_overlaps_with_another(config, capsys):
+    run(config, "add-class", "--module", "fleet", "--label", "Lorry")
+    assert run(config, "add-class", "--module", "fleet", "--label", "Invoice", "--disjoint-with", "Lorry") == 0
+    run(config, "add-class", "--module", "fleet", "--label", "Paid lorry", "--subclass-of", "Lorry", "--subclass-of", "Invoice")
+    assert "unsatisfiable-class" in {i.rule for i in validate(load_project(load_config(config.root)))}
+    assert run(config, "add-class", "--module", "fleet", "--label", "Ferry", "--disjoint-with", "Ferry") == 2

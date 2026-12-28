@@ -75,13 +75,14 @@ def options_add_class(sub) -> None:
     s.add_argument("--definition", help="what every member of the class is")
     options_translations(s)
     s.add_argument("--subclass-of", action="append", help="a superclass (a broader class), also of a foundation or another ontology used "
-                   "read-only: id, name, prefix:name or IRI")
+                   "read-only: id, name, prefix:name (cco:Spacecraft) or IRI")
     s.add_argument("--rule", action="append", help="what is true of every member, in Manchester syntax, "
                    "e.g. 'hasDriver exactly 1 Person'")
     s.add_argument("--key", action="append", help="properties whose values together identify a member, "
                    "separated by commas, e.g. 'tracking number'")
     s.add_argument("--divided-into", action="append", help="kinds without overlap that make up the class, "
                    "separated by commas, e.g. 'Road shipment, Rail shipment'")
+    s.add_argument("--disjoint-with", action="append", help="a class that it never overlaps with: nothing is a member of both")
     s.add_argument("--defined-as", action="append", help="a full definition in Manchester syntax, "
                    "e.g. \"Vehicle and (hasDriver some Person)\"")
     s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
@@ -97,6 +98,7 @@ def cmd_add_class(args) -> int:
                      subclass_of=args.subclass_of or [], term=args.term or "", status=args.status,
                      rules=args.rule or [], defined_as=args.defined_as or [],
                      keys=args.key or [], divided_into=args.divided_into or [],
+                     disjoint_with=args.disjoint_with or [],
                      translations=translations(args))
     print(f"Added {path.relative_to(cfg.root)}")
     return 0
