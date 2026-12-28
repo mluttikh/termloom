@@ -244,3 +244,25 @@ def test_the_doctor_points_to_it(tmp_path):
     then = [n for n, past in HISTORY.items() if n not in upgrade.YOURS
             and any(upgrade._minor(x["from"]) <= (0, 8) <= upgrade._minor(x["to"]) for x in past["older"])]
     assert status == INFO and message.startswith(f"{len(then)} files that termloom made are from an older version") and SUGGEST in message
+
+
+def test_the_doctor_says_when_codeowners_is_behind(tmp_path):
+    """A module renamed by hand in ontology.yaml: that is no older version of termloom."""
+    from termloom.apps.doctor import WARN, Doctor
+    from termloom.changes.routing import CODEOWNERS
+
+    root = tmp_path / "p"
+    assert main(["init", str(root), "--title", "Test", "--base-iri", "https://example.org/", "--prefix", "ex", "--repo", "acme/test",
+                 "--tool-spec", "termloom~=0.12.0"]) == 0
+    assert main(["-C", str(root), "add-module", "fleet", "--steward", "@anna"]) == 0
+
+    def said():
+        d = Doctor(load_config(root), None)
+        d.check_version()
+        return [(c.status, c.message) for c in d.checks]
+
+    assert not said()
+    path = root / CODEOWNERS
+    path.write_text(path.read_text().replace("fleet", "trucks"))
+    ((status, message),) = said()
+    assert status == WARN and "doesn't match the modules and stewards" in message and "older version" not in message

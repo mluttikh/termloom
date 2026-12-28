@@ -496,6 +496,7 @@ export function planImport(V, table, moduleId = "") {
     if (clash) { refuse(`there is already a term '${clash}'; identifiers that differ only in upper/lower case are not allowed.`); continue; }
     if (rid.startsWith("_")) { refuse(`the identifier '${rid}' starts with '_', which is reserved for module files such as _scheme.ttl. Choose another identifier.`); continue; }
     if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(rid)) { refuse(`the identifier '${rid}' may only contain letters, digits, dashes, dots and underscores, and must start with a letter or digit.`); continue; }
+    if (S.modules.some((m) => m.id === rid)) { refuse(`there is a module with the identifier '${rid}': the term's web address would be the same. Choose another identifier.`); continue; }
     const [taken] = V.lowerPaths.get(V.pathFor(module, rid).toLowerCase());
     if (taken) { refuse(`${taken} already exists and holds something else. Choose another identifier.`); continue; }
     const { term } = edits.apply({ edit: "addTerm", module, id: rid, name: label });

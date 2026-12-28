@@ -208,6 +208,9 @@ def _target_problem(config: Config, resolver: Resolver, cid: str, path: Path, ov
     if found is not None and found.resolve() != path.resolve():
         return (f"The term '{cid}' already exists, in {rel(found)}. Change it there, or run 'termloom tidy' to "
                 "give every term its own file.")
+    if found is None and any(m.id == cid for m in config.modules):
+        return (f"There is a module '{cid}': the web address of the term '{cid}' would be the same. "
+                f"Choose another identifier for the term, such as '{cid}-term'.")
     others = resolver.files.get(path.resolve(), set()) - {cid}
     if path.exists() and (others or found is None):
         return (f"{rel(path)} already exists and holds {'other terms' if others else 'something else'}. "

@@ -292,3 +292,40 @@ to:Orphan a owl:Class ; rdfs:label "Orphan"@en .
     assert "Orphan" in rest and "Truck" not in rest  # no module: stays, and is reported
     assert "no module (rdfs:isDefinedBy)" in p.left[root / FLEET / "model.ttl"][0]
     assert plan(load_config(root)).empty
+
+
+def test_a_term_with_the_identifier_of_a_module(config):
+    """One warning that names the cause, and not those that follow from it, such as two definitions for one thing."""
+    root = config.root
+    (root / FLEET / "fleet.ttl").write_text(
+        "@prefix adms: <http://www.w3.org/ns/adms#> .\n"
+        f"@prefix skos: <{SKOS}> .\n@prefix t: <{T}> .\n"
+        't:fleet a skos:Concept ; adms:status <http://purl.org/adms/status/UnderDevelopment> ; skos:prefLabel "Fleet"@en ; skos:definition "The fleet of one carrier."@en ; skos:inScheme t:fleet .\n'
+        't:fleet skos:definition "Everything that moves goods."@en .\n')
+    found = [i for i in validate(load_project(config)) if "Fleet" in i.message or "fleet)" in i.message]
+    assert [i.rule for i in found if i.rule in ("module-identifier", "shape", "circular-definition", "split-definition")] == ["module-identifier"]
+    (message,) = [i.message for i in found if i.rule == "module-identifier"]
+    assert "the same identifier as the module" in message and "vocab/fleet/fleet.ttl" in message
+
+
+def test_no_term_gets_the_identifier_of_a_module(config, tmp_path):
+    sheet = tmp_path / "words.csv"
+    sheet.write_text("module,label,definition\nfleet,Fleet,All trucks of one carrier.\nfleet,Trailer,What a truck pulls.\n")
+    with pytest.raises(AuthoringError, match="There is a module 'fleet'.*'fleet-term'"):
+        import_csv(config, sheet)
+    assert "trailer.ttl" not in files(config.root) and "fleet.ttl" not in files(config.root)
+
+
+def test_related_siblings_that_say_the_difference_get_no_hint(config):
+    """One of the two scope notes that names the other term is enough."""
+    root = config.root
+    for i, (cid, note) in enumerate([("wagon", ""), ("lorry", 'skos:scopeNote "Smaller ones are a wagon."@en ;')]):
+        (root / FLEET / f"{cid}.ttl").write_text(
+            f"@prefix skos: <{SKOS}> .\n@prefix t: <{T}> .\n"
+            f't:{cid} a skos:Concept ; skos:prefLabel "{cid.title()}"@en ; skos:definition "Moves goods, number {i}."@en ; {note}\n'
+            f"  skos:broader t:vehicle ; skos:related t:{['lorry', 'wagon'][i]} ; skos:inScheme t:fleet .\n")
+    hint = lambda: [i for i in validate(load_project(config)) if i.rule == "related-siblings"]  # noqa: E731
+    assert not hint()
+    path = root / FLEET / "lorry.ttl"
+    path.write_text(path.read_text().replace("are a wagon", "are something else"))
+    assert len(hint()) == 1

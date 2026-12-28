@@ -295,6 +295,7 @@ export class Edits {
     const id = edit.id || slugify(edit.name);
     const [twin] = [...V.termIds.get(id.toLowerCase())];
     if (twin) throw new EditError(`There is already a term with the identifier '${V.terms.get(twin).id}'. Is it the same term?`);
+    if (V.s.modules.some((m) => m.id === id)) throw new EditError(`There is a module with the identifier '${id}': the term's web address would be the same. Choose another identifier.`);
     const named = !edit.id && [...V.terms.values()].find((t) => Object.values(t.labels).some((x) => same(x, edit.name)));
     if (named) throw new EditError(`There is already a term called '${edit.name}' (${curie(V, named.iri)}).`);
     const path = V.pathFor(edit.module, id);

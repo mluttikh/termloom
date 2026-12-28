@@ -236,6 +236,9 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
     if (r.outcome === "contradicts") issues.push({ severity: WARNING, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES.contradicts}: ${r.words}`, focus: r.about[0] || "", file: r.file });
     if (r.outcome === "cannot-run") issues.push({ severity: r.missing ? INFO : ERROR, rule: "test-card", message: `${r.file}: the test "${r.text}" ${OUTCOMES["cannot-run"]}: ${r.words}`, focus: "", file: r.file });
   }
+  // A term with a module's identifier: what follows from that (two definitions, say) would only hide the cause.
+  const mixed = new Set(issues.filter((i) => i.rule === "module-identifier").map((i) => i.focus));
+  if (mixed.size) issues.splice(0, issues.length, ...issues.filter((i) => !mixed.has(i.focus) || i.severity === ERROR || !["shape", "circular-definition"].includes(i.rule)));
   issues.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || compareStrings(a.file, b.file) || compareStrings(a.message, b.message));
   // Review cards (reviewcards.js) for the terms of review campaigns that ask with cards.
   const review = reviewTerms.length ? reviewCards(P.data, reviewTerms, { name: (v) => P.label(iri(v)), lang: P.lang }) : {};
@@ -386,7 +389,8 @@ function qualityChecks(P, add, concepts, isConcept, ancestors) {
     for (const r of g.objects(c, SKOS("related"))) {
       if (!isConcept.has(r.v) || r.v <= c.v && g.objects(r, SKOS("related")).some((x) => x.v === c.v)) continue; // each pair once
       const shared = g.objects(r, SKOS("broader")).find((b) => parents.has(b.v));
-      if (shared) add(INFO, "related-siblings", c, `is related to ${P.label(r)}, and both are kinds of ${P.label(shared)}. Siblings are shown together already; a related link between them helps only when people mix them up (then say so in the scope note).`);
+      const said = (a, b) => (P.contrasts().index.out.get(a.v) || []).some((x) => x.iri === b.v);
+      if (shared && !said(c, r) && !said(r, c)) add(INFO, "related-siblings", c, `is related to ${P.label(r)}, and both are kinds of ${P.label(shared)}. Siblings are shown together already; a related link between them helps only when people mix them up (then say so in the scope note of one of them).`);
     }
   }
 }
@@ -553,6 +557,12 @@ function groupChecks(P, add) {
 function structureChecks(P, add) {
   for (const c of P.concepts()) {
     const files = P.subjectFiles.get(c.v) || [];
+    const clash = P.s.modules.find((m) => P.s.baseIri + m.id === c.v);
+    if (clash) {
+      const own = files.find((f) => !f.endsWith("/_scheme.ttl"));
+      add(WARNING, "module-identifier", c, `is a term with the same identifier as the module '${clash.title}', '${clash.id}'. So computers see one thing, with the names and definitions of both. Give one of them another identifier${own ? `; the term is in ${own}` : ""}.`);
+      continue;
+    }
     if (files.length > 1) add(WARNING, "split-definition", c, `is described in more than one file (${sortedStrings(files).join(", ")}); keep one file per term.`);
     const module = files.length ? P.moduleForPath(files[0]) : null;
     if (module && !P.data.has(c, SKOS("inScheme"), iri(P.s.baseIri + module.id))) {

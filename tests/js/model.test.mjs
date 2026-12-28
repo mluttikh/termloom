@@ -18,6 +18,7 @@ test("a new identifier that differs from an existing one only in case is refused
   assert.match(ids("Pallet")[0], /There is already a term "pallet" \(Pallet\)\. .*upper\/lower case/);
   assert.match(ids("pallet")[0], /There is already a term with the identifier "pallet"/);
   assert.deepEqual(ids("big-pallet"), []);
+  assert.match(ids("fleet")[0], /There is a module with the identifier "fleet"/);
 });
 
 test("new terms go where the module's layout puts them (same rule as Python)", () => {
