@@ -65,6 +65,7 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `examples` |  | Examples of it (skos:example), by language. Since termloom 0.2. |
 | `definitions` |  | Every definition, by language, sorted; only when a language has more than one (definition holds the first). Since termloom 0.6.0. |
 | `scopes` |  | Every scope note, by language, sorted; only when a language has more than one (scope holds the first). Since termloom 0.6.0. |
+| `citations` |  | What its definition rests on (dcterms:source, cmns-av:directSource), the quoted ones first. Since termloom 0.22. |
 | `page` |  | Its page, relative to ontology.site. Every entity of the vocabulary has one; an external one doesn't. |
 | `otherNames` |  | A term's synonyms (skos:altLabel), by language. |
 | `searchNames` |  | A term's search-only names (skos:hiddenLabel), by language: misspellings and other words people search with. Match them; don't show them as names. Since termloom 0.5. |
@@ -145,6 +146,7 @@ Not in the RDF: `links`, `languages`, `defaultLanguage`, `prefixes`.
 | `examples` | `skos:example` |
 | `definitions` | `skos:definition` |
 | `scopes` | `skos:scopeNote` |
+| `citations` | `dc:source` |
 | `otherNames` | `skos:altLabel` |
 | `searchNames` | `skos:hiddenLabel` |
 | `broader` | `skos:broader` |

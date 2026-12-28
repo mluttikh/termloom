@@ -1,5 +1,7 @@
-"""The project's sources (files/source_files.py) as RDF, for the downloads and each source's own page: in the words that
-library catalogues use (Dublin Core), with the source on one line for tools that only show that."""
+"""The project's sources (files/source_files.py) as RDF, for every file that leaves the project: in the words that library
+catalogues use (Dublin Core), with the source on one line for tools that only show that. Such a file says itself what its terms
+rest on, so it stays useful without the website: the downloads have all of them (`source_graph`), a merged file and the file of
+one term those that they name (`named_sources`)."""
 
 from __future__ import annotations
 
@@ -40,6 +42,20 @@ def source_graph(config: Config) -> Graph:
         if data.get("replaced_by"):
             g.add((node, DCTERMS.isReplacedBy, URIRef(base + _text(data["replaced_by"]).strip())))
     return g
+
+
+def named_sources(config: Config, g: Graph) -> Graph:
+    """The sources that `g` names, also with a place in them (<...#clause%203.1>), and those that came in their place."""
+    base = f"{config.base_iri}{SOURCES_DIR}/"
+    todo = {str(o).split("#")[0] for o in g.objects() if isinstance(o, URIRef) and str(o).startswith(base)}
+    every, out, seen = source_graph(config) if todo else Graph(), Graph(), set()
+    while todo:
+        node = URIRef(todo.pop())
+        seen.add(str(node))
+        for t in every.triples((node, None, None)):
+            out.add(t)
+        todo |= {str(o) for o in every.objects(node, DCTERMS.isReplacedBy)} - seen
+    return out
 
 
 def _text(value) -> str:

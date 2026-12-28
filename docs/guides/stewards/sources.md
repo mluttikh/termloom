@@ -333,7 +333,10 @@ An assistant that proposes a change can [name its source](../engineers/agents.md
 
 ## For other tools
 
-The downloads have every source as a `dcterms:BibliographicResource` with its title, publisher, number and date. A term's
+Every file that leaves the project says what its sources are, so it can also be read without your website. The downloads have every source as
+a `dcterms:BibliographicResource` with its title, publisher, number and date. The file of one term, beside its page, has the sources that it
+names, and so has the file for [Protégé and other ontology tools](../engineers/protege.md). The [digest](../../reference/ontology-digest.md) for
+data teams has them in words, in `citations`. A term's
 `dcterms:source` is the web address of the source, with the place after the `#`:
 
 ```turtle

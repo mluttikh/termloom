@@ -18,6 +18,7 @@ from ..files.config import Config, Module
 from ..files.fmt import prefixes_for
 from ..files.namespaces import declarations
 from ..files.project import IGNORED_DIRS
+from ..files.source_files import SOURCES_DIR
 from ..files.turtle import parse_turtle, serialize
 from ..model.ontology import is_class, is_individual, module_of, property_kind
 from .unchanged import keep_order, keep_sides, says
@@ -50,10 +51,12 @@ def check_output(config: Config, out: Path) -> None:
                               f"would be read as part of the vocabulary. ({out})")
 
 
-def merge(config: Config, modules: list[str] | None = None) -> str:
+def merge(config: Config, modules: list[str] | None = None, sources: bool = True) -> str:
     """With classes or properties, the file gets the ontology's header too, so ontology tools show its IRI
-    (split leaves the header out again: it is made from ontology.yaml)."""
+    (split leaves the header out again: it is made from ontology.yaml). With `sources`, also what the sources are that
+    it names (split leaves them out too: they are in sources/)."""
     from ..model.ontology import classes, header, properties
+    from ..model.source_graph import named_sources
 
     g = Graph()
     for path in _files(config, _modules(config, modules)):
@@ -61,6 +64,8 @@ def merge(config: Config, modules: list[str] | None = None) -> str:
     if classes(config, g) or properties(config, g):
         g += header(config)
     g += declarations(g)
+    if sources:
+        g += named_sources(config, g)
     return serialize(g, prefixes_for(config, g), config.languages)
 
 
@@ -71,6 +76,7 @@ class SplitResult:
     removed: list[Path] = field(default_factory=list)  # deleted (with allow_delete) or kept (without)
     ignored: list[str] = field(default_factory=list)  # what the editing tool added that is not vocabulary
     left_out: list[str] = field(default_factory=list)  # what the file says about names of others: no file here describes them
+    sources: list[str] = field(default_factory=list)  # the sources that the file says something else about: to change in their own files
     problems: list[str] = field(default_factory=list)
 
 
@@ -134,6 +140,7 @@ def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
         _drop(g, [s])
+    _leave_sources(config, g, result, known)
     others = sorted({s for s in g.subjects() if isinstance(s, URIRef) and s not in known
                      and not str(s).startswith(config.namespaces)}, key=str)
     for s in others:
@@ -144,6 +151,22 @@ def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
             result.ignored.append(f"the declaration of {s}")
     _drop(g, others)
     return g
+
+
+def _leave_sources(config: Config, g: Graph, result: SplitResult, known) -> None:
+    """Take out what the file says about the project's sources (merge describes them): their own files say it, sources/<key>.md."""
+    from ..model.source_graph import source_graph
+
+    base = f"{config.base_iri}{SOURCES_DIR}/"
+    found = sorted({s for s in g.subjects() if isinstance(s, URIRef) and str(s).startswith(base) and s not in known}, key=str)
+    ours = source_graph(config) if found else Graph()
+    changed = set()
+    for s in found:
+        now, was = ({(p, str(o)) for p, o in x.predicate_objects(s) if p != RDF.type} for x in (g, ours))
+        if now and now != was:
+            changed.add(f"{SOURCES_DIR}/{str(s)[len(base):].split('#')[0]}.md")
+    result.sources = sorted(changed)
+    _drop(g, found)
 
 
 FORMATS = {".ttl": "turtle", ".owl": "xml", ".rdf": "xml", ".xml": "xml", ".nt": "nt", ".jsonld": "json-ld"}

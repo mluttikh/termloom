@@ -25,10 +25,12 @@ let V = null, O = null, urls = {}, site = "", diff = null, provenance = [], chat
 // The articles (articles.js): {index, texts: {path: text}, url: {id: "a/x.html"}, assets: {path: "a/x.png"},
 // info: {id: {updated, stale}}}, or null when the project has none.
 let A = null;
+// What the downloads say about each of the project's sources (source_graph.py): {IRI: [[predicate, value, is it an IRI]]}.
+let described = {};
 
 /** Load the project: the editor's settings, its files {path: text}, the external ontologies (external.json)
  * each entity's page {key: "c/pallet.html"} and the site's address (site_url), if known. Returns the files the editor's parser can't read. */
-export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [] }) {
+export function load({ settings, files, external, urls: pageUrls, site: siteUrl = "", before = {}, provenance: records = [], articles = null, chats: aiChats = [], described: sources = {} }) {
   V = new Vocabulary(settings, files);
   provenance = records; // what AI drafted (provenance.py): marked on the pages while it holds
   O = new Ontology(V);
@@ -42,6 +44,7 @@ export function load({ settings, files, external, urls: pageUrls, site: siteUrl 
     const was = beforeModel(V, O, before);
     diff = { before: was, changes: changesBetween(was, { V, O }, Object.keys(before)) };
   }
+  described = sources;
   A = articles ? loadArticles(articles) : null;
   return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
 }
@@ -159,6 +162,7 @@ export function unload() {
   V = O = diff = A = null;
   provenance = [];
   urls = {};
+  described = {};
 }
 
 /**
@@ -217,17 +221,35 @@ export function render({ pages }) {
     });
     const page = urls[p.key] || "";
     const about = subjectOf(p.key); // the articles about it, as schema:subjectOf (only with the site's address)
+    const sources = sourcesNamed(file ? file.triples : []);
     return {
       html,
       math: section ? section.math : 0,
       mermaid: section ? section.mermaid : 0,
-      ttl: (file?.text || "") + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(([s, pr, o]) => `<${s.v}> <${pr.v}> <${o.v}> .`).join("\n")}\n` : ""),
+      ttl: (file?.text || "") + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(statement).join("\n")}\n` : "")
+        + (sources.length ? `\n# Built: the sources it names (from their own files in sources/)\n${sources.map(statement).join("\n")}\n` : ""),
       json: JSON.stringify(entityJson(d, { V, O, page }), null, 1) + "\n",
-      jsonld: JSON.stringify(toJsonLd([...(file ? file.triples : []), ...about], { ...V.s.prefixes, ...(file?.prefixes || {}), schema: SCHEMA() }), null, 1) + "\n",
+      jsonld: JSON.stringify(toJsonLd([...(file ? file.triples : []), ...about, ...sources], { ...V.s.prefixes, ...(file?.prefixes || {}), schema: SCHEMA() }), null, 1) + "\n",
       text: entityText(d, { V, O, page: page && site + page }),
       deps: dependencies(d, seen),
     };
   });
+}
+
+const statement = ([s, p, o]) => `<${s.v}> <${p.v}> ${o.t === "iri" ? `<${o.v}>` : JSON.stringify(o.v)} .`;
+/** What the project's sources are that these triples name, also with a place in them, and those that came in their place: so a page's
+ * data says what a definition rests on without the source's own page. As named_sources in source_graph.py. */
+function sourcesNamed(triples) {
+  const out = [], seen = new Set(), todo = triples.filter(([, , o]) => o.t === "iri").map(([, , o]) => o.v.split("#")[0]);
+  for (const iri of todo) { // it grows while we read it
+    if (seen.has(iri) || !Object.hasOwn(described, iri)) continue;
+    seen.add(iri);
+    for (const [p, v, link] of described[iri]) {
+      out.push([{ t: "iri", v: iri }, { t: "iri", v: p }, { t: link ? "iri" : "lit", v }]);
+      if (link) todo.push(v);
+    }
+  }
+  return out;
 }
 
 // -- articles (articles.js) ----------------------------------------------------------------------------------------

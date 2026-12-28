@@ -633,6 +633,10 @@ def cmd_split(args) -> int:
         for what in r.left_out:
             print(f"  - {what}")
         print("  To say how your own classes and properties relate to them, say it about your own.")
+    if r.sources:
+        print("Left out what the file says about these sources. Change them in the editor, or in their own files:")
+        for what in r.sources:
+            print(f"  - {what}")
     if not (r.changed or r.added or (r.removed and args.allow_delete)):
         print("No changes.")
     elif not args.dry_run:
