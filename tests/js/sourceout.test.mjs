@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isbn13, names } from "../../src/termloom/editor/sourceout.js";
+import { isbn13, outwardNames } from "../../src/termloom/editor/sourceout.js";
 
-const of = (...data) => names({ baseIri: "https://x.example/def/", defaultLanguage: "en", sourceFiles: data.map((d, i) => ({ key: `s${i}`, data: { title: `T${i}`, ...d }, text: "" })) }).map((x) => x.iri);
+const of = (...data) => outwardNames({ baseIri: "https://x.example/def/", defaultLanguage: "en", sourceFiles: data.map((d, i) => ({ key: `s${i}`, data: { title: `T${i}`, ...d }, text: "" })) }).map((x) => x.iri);
 const own = "https://x.example/def/sources/s0";
 
 test("a source goes by its DOI, else its web address, else the ISBN of a whole book, else its name here", () => {

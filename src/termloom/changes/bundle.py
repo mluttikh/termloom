@@ -23,7 +23,7 @@ from ..files.turtle import parse_turtle, serialize
 from ..model.ontology import is_class, is_individual, module_of, property_kind
 from ..model.source_graph import Outward, outward_prefixes
 from .source_return import take_back
-from .unchanged import keep_order, keep_sides, says
+from .unchanged import keep_order, keep_sides, meaning, says
 
 
 class BundleError(Exception):
@@ -164,9 +164,9 @@ def _leave_sources(config: Config, sources: Outward, g: Graph, result: SplitResu
     """Take out what the file says about the project's sources (merge describes them): their own files say it, sources/<key>.md."""
     nodes = {n.iri: k for k, n in sources.names.items() if n.iri} | {URIRef(sources.base + k): k for k in sources.names}
     found = [s for s in nodes if s not in known and (s, None, None) in g]
-    ours = sources.about() if found else Graph()
+    ours = sources.about({nodes[s] for s in found})
     for s in found:
-        now, was = ({(p, str(o)) for p, o in x.predicate_objects(s) if p != RDF.type} for x in (g, ours))
+        now, was = ({(p, meaning(x, o, p)) for p, o in x.predicate_objects(s) if p != RDF.type} for x in (g, ours))
         if now and now != was:
             result.sources.append(f"{SOURCES_DIR}/{nodes[s]}.md")
     result.sources = sorted(set(result.sources))

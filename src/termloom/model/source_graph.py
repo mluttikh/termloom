@@ -4,24 +4,24 @@ of one term. Such a file can be read without the website, so it doesn't lead to 
     acme:euro-pallet dcterms:source <urn:isbn:9780691170817> ;           the source's own address, or else its name here
         dc:source "Marc Levinson, The Box, 2016, page 7" .               the same in words, with the place in it
 
-and it describes each source, in the words that library catalogues use (Dublin Core). The project's own files keep
+and it describes each source with all its fields, in the words that library catalogues use (Dublin Core, schema.org). The project's own files keep
 <.../sources/the-box#page%207>. `Outward` makes the one from the other; split (changes/source_return.py) goes the other way."""
 
 from __future__ import annotations
 
+import hashlib
+from collections.abc import Iterable
 from typing import NamedTuple
 from urllib.parse import unquote
 
-from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import DC, DCTERMS, RDF
+from rdflib import BNode, Graph, Literal, URIRef
+from rdflib.namespace import DC, DCTERMS
 from rdflib.term import Node
 
 from ..files.config import Config
 from ..files.namespaces import CMNS_AV
 from ..files.source_files import SOURCES_DIR, shown_sources
 
-SCHEMA = "https://schema.org/"
-FIELDS = {"publisher": DCTERMS.publisher, "number": DCTERMS.identifier, "date": DCTERMS.date, "language": DCTERMS.language}
 SOURCE_PROPERTIES = (DCTERMS.source, CMNS_AV.directSource)
 QUOTED = " (quoted)"  # the words of a source whose words the definition has: two places in one source share their link
 
@@ -29,6 +29,8 @@ QUOTED = " (quoted)"  # the words of a source whose words the definition has: tw
 class Name(NamedTuple):
     iri: URIRef | None  # None: a restricted source, of which others only see that it is one
     words: str
+    next: str = ""  # the key of the source that came in its place
+    says: tuple = ()  # what a file says of it (editor/sourceout.js)
 
 
 class Outward:
@@ -38,10 +40,10 @@ class Outward:
         from . import engine
 
         self.base = f"{config.base_iri}{SOURCES_DIR}/"
-        self.sources = shown_sources(config.root)
-        settings = {"baseIri": config.base_iri, "defaultLanguage": config.default_language, "sourceFiles": self.sources}
-        found = engine.module("sourceout").call("names", settings) if self.sources else []
-        self.names = {x["key"]: Name(URIRef(x["iri"]) if x["iri"] else None, x["words"]) for x in found}
+        sources = shown_sources(config.root)
+        settings = {"baseIri": config.base_iri, "defaultLanguage": config.default_language, "sourceFiles": sources}
+        found = engine.module("sourceout").call("outwardNames", settings) if sources else []
+        self.names = {x["key"]: Name(URIRef(x["iri"]) if x["iri"] else None, x["words"], x["next"], tuple(x["says"])) for x in found}
 
     def key(self, node: Node) -> str:
         """The key of the source that an IRI names, also with a place in it; "" for any other."""
@@ -70,49 +72,41 @@ class Outward:
                 out.add((s, q, x))
         return out
 
-    def about(self) -> Graph:
-        """Every source as others may see it (`shown`); a restricted one isn't there."""
-        from . import engine
-
+    def about(self, keys: Iterable[str] | None = None) -> Graph:
+        """What these sources are, else all of them, as others may see them (`shown`); a restricted one isn't there."""
         g = Graph()
-        if not self.sources:
-            return g
-        said = engine.module("sourcelists")
-        for s, address, genre in zip(self.sources, said.call("addresses", self.sources), said.call("genres", self.sources), strict=True):
-            (node, words), data = self.names[s["key"]], s["data"]
-            if node is None:
+        for name in self.names.values() if keys is None else [self.names[k] for k in keys]:
+            if name.iri is None:
                 continue
-            g.add((node, RDF.type, DCTERMS.BibliographicResource))
-            g.add((node, DCTERMS.bibliographicCitation, Literal(words)))
-            g.add((node, DCTERMS.title, Literal(_text(data.get("title")) or s["key"])))
-            g.add((node, DCTERMS.type, Literal(genre)))
-            for field, prop in FIELDS.items():
-                if data.get(field):
-                    g.add((node, prop, Literal(_text(data[field]))))
-            if address:
-                g.add((node, URIRef(SCHEMA + "url"), URIRef(address)))
-            newer = self.names.get(_text(data.get("replaced_by")).strip())
+            _say(g, name.iri, name.says)
+            newer = self.names.get(name.next)
             if newer and newer.iri:
-                g.add((node, DCTERMS.isReplacedBy, newer.iri))
+                g.add((name.iri, DCTERMS.isReplacedBy, newer.iri))
         return g
 
     def named(self, g: Graph) -> Graph:
         """`about`, but only the sources that `g` (as it is in the project) names, and those that came in their place."""
-        todo = {x for o in g.objects() if (key := self.key(o)) and (x := self.names[key].iri)}
-        every, out, seen = self.about() if todo else Graph(), Graph(), set()
+        todo, seen = sorted({key for o in g.objects() if (key := self.key(o))}), set()
         while todo:
-            node = todo.pop()
-            seen.add(node)
-            for t in every.triples((node, None, None)):
-                out.add(t)
-            todo |= {o for o in every.objects(node, DCTERMS.isReplacedBy) if isinstance(o, URIRef)} - seen
-        return out
+            key = todo.pop()
+            if key not in seen and self.names[key].iri:
+                seen.add(key)
+                todo += [self.names[key].next] if self.names[key].next in self.names else []
+        return self.about(sorted(seen))
+
+
+def _say(g: Graph, node: Node, says) -> None:
+    for i, (p, value) in enumerate(says):
+        # A part without a name gets the same one at every build, so that a file changes only when what it says changes.
+        part = BNode("s" + hashlib.sha256(f"{node} {i}".encode()).hexdigest()[:12])
+        o: Node = URIRef(value["iri"]) if "iri" in value else part if "has" in value else Literal(value["text"], lang=value["lang"] or None)
+        g.add((node, URIRef(p), o))
+        _say(g, o, value.get("has", ()))
 
 
 def outward_prefixes(prefixes: dict[str, str]) -> dict[str, str]:
-    """With one for the source in words, dc:source (unless the project uses that name for something else)."""
-    return prefixes if str(DC) in prefixes.values() else {"dc": str(DC), **prefixes}
+    """With those of what these files say of a source (unless the project uses such a name for something else)."""
+    from . import engine
 
-
-def _text(value) -> str:
-    return ", ".join(value) if isinstance(value, list) else str(value or "")
+    more = engine.module("sourceout").call("outwardPrefixes", {})
+    return {**{k: v for k, v in more.items() if v not in prefixes.values()}, **prefixes}
