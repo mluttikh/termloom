@@ -1122,6 +1122,8 @@ export function ownRules(g, owner) {
   return out;
 }
 
+const ELSEWHERE = "see that class's problem.";
+
 /** Why class `c` can never have members, in words, or "" (as consistency._why). */
 function whyNever(g, k, c, name, meaning = {}) {
   const { up, neverOverlap, apart } = k;
@@ -1163,6 +1165,9 @@ function whyNever(g, k, c, name, meaning = {}) {
     const mine = rules.filter((r) => r.prop === prop);
     const p = name(prop);
     const lowers = mine.filter((r) => r.kind === "min" || r.kind === "some");
+    // What it must have can't exist itself: that class has the problem, and comparing it with others says nothing ("Lot and Lot never overlap").
+    const broken = lowers.find((r) => r.filler && r.n > 0 && neverOverlap(r.filler, r.filler));
+    if (broken) return `it must have at least one ${name(broken.filler)} as ${p}${from(broken)}, and ${name(broken.filler)} can never have members; ${ELSEWHERE}`;
     for (const lo of lowers) {
       const of = lo.filler ? ` ${name(lo.filler)}` : "";
       if (oneValue.has(prop) && lo.n > 1) return `${p} must have at least ${lo.n}${of}${from(lo)}, but ${p} has only one value.`;
@@ -1200,7 +1205,9 @@ export function unsatisfiable(g, classes, name, meaning) {
     const text = whyNever(g, k, c, name, meaning);
     if (text) found.set(c, text);
   }
-  return [...found.keys()].sort(compareStrings).filter((c) => !k.up(c).slice(1).some((p) => found.has(p)))
+  // A broader class whose problem is only that it needs an impossible one doesn't hide the problem of that one below it.
+  const points = (c) => found.get(c).endsWith(ELSEWHERE);
+  return [...found.keys()].sort(compareStrings).filter((c) => !k.up(c).slice(1).some((p) => found.has(p) && (points(c) || !points(p))))
     .map((c) => ({ cls: c, text: "can never have members: " + found.get(c) }));
 }
 

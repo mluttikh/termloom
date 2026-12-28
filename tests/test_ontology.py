@@ -263,6 +263,17 @@ CONTRADICTIONS = {
 }
 
 
+def test_a_class_that_needs_an_impossible_one_points_to_it(model):
+    (model.root / ONTO / "extra.ttl").write_text(f"@prefix owl: <{OWL}> . @prefix rdfs: <{RDFS}> . @prefix to: <{OT}> .\n"
+        "[] a owl:AllDisjointClasses ; owl:members ( to:Vehicle to:Person ) .\n"
+        'to:Ghost a owl:Class ; rdfs:label "Ghost"@en ; rdfs:subClassOf to:Person , to:Vehicle .\nto:haunts a owl:ObjectProperty ; rdfs:label "haunts"@en ; rdfs:range to:Ghost .\n'
+        "to:Truck rdfs:subClassOf [ a owl:Restriction ; owl:onProperty to:haunts ; owl:someValuesFrom to:Ghost ] .\n", encoding="utf-8")
+    found = [i.message for i in validate(load_project(model)) if i.rule == "unsatisfiable-class"]
+    assert any("it must have at least one Ghost as haunts, and Ghost can never have members; see that class's problem." in x for x in found), found
+    assert not any(x.startswith("Truck") and "never overlap" in x for x in found)
+    assert any("Ghost (to:Ghost): can never have members: it is a kind of Person and of Vehicle" in x for x in found)
+
+
 @pytest.mark.parametrize("content", list(CONTRADICTIONS))
 def test_classes_that_can_never_have_members_are_explained(model, content):
     root = model.root

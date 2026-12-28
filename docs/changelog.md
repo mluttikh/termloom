@@ -13,7 +13,7 @@ when they do.
     - From the class that you find, you can go down step by step to a more precise one. What your answers exclude isn't offered any more.
     - The start of a definition is in everyday words, and you are asked to try the class on one example from your data.
 - **A class that can't have members: the message says why in words that you know.** It names the two broader classes that don't go together first, and only then
-  the general classes behind them. [More about it](reference/validation-rules.md#unsatisfiable-class).
+  the general classes behind them. When the problem is in a class that this one refers to, the message says which one. [More about it](reference/validation-rules.md#unsatisfiable-class).
 
 ## 0.23.0 (2026-12-28)
 
