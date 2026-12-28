@@ -15,7 +15,7 @@ import yaml
 
 SOURCES_DIR = "sources"
 FILE = re.compile(r"sources/(?!readme\.md$)[A-Za-z0-9][A-Za-z0-9_-]*\.md", re.IGNORECASE)  # as isSourcePath in sourcefiles.js
-INTERNAL = ("type", "genre", "title", "language", "access", "owner", "replaced_by", "kept_for")  # an internal source: what it is, and whom to ask
+INTERNAL = ("type", "genre", "title", "number", "language", "access", "owner", "replaced_by", "kept_for")  # an internal source: what it is, and whom to ask
 
 
 def split_front_matter(text: str) -> tuple[str | None, str]:
@@ -69,7 +69,7 @@ def read_sources(root: Path) -> list[dict]:
 
 
 def shown(source: dict) -> dict:
-    """What others may see of it: {key, data, text}. Of an internal source its title and whom to ask, of a restricted one
+    """What others may see of it: {key, data, text}. Of an internal source its title, number and whom to ask, of a restricted one
     only that there is one. An access that isn't known counts as restricted."""
     data, access = source["data"], source["data"].get("access", "public")
     if source["error"] or "access" in source["unread"]:  # its access isn't known

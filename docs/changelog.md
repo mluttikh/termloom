@@ -20,7 +20,15 @@ when they do.
   term, and never stops you from saving. To turn it off for your vocabulary, set `ask_source: false` under `editor:` in `ontology.yaml`.
 - **Every file says what its sources are**, so it stays useful without your website. Before, only the downloads did. Now the file of one term
   (Turtle and JSON-LD) and the file that `termloom merge` makes for Protégé describe the sources that they name, and the digest has them in words, with
-  the place in them (`citations`). `split` leaves the descriptions out again: change a source in the editor or in its own file.
+  the place in them (`citations`).
+- **In these files, a source goes by its own address**, and no longer by our page about it: its DOI, its web address, or `urn:isbn:…` for a book. A
+  source without one keeps a name in your vocabulary. `dc:source` has the source in words, with the place in it. Do you have a program that reads
+  `dcterms:source` from a download? Then it now finds the original. A source that is only words is in `dc:source` too, and no longer in `dcterms:source`.
+  [How it looks](guides/stewards/sources.md#for-other-tools). Your own files in `vocab/` don't change, and `split` turns everything back.
+- **Others now see the number of an internal source**, such as *DOC12345*, on the website and in every file. The address and the text stay hidden. May others
+  not know the number? Then make the source `restricted` before you upgrade.
+- A source that nobody can look up, such as an interview, says whom to ask, if you filled that in.
+- `termloom validate` warns when two sources have exactly the same words for readers, so that nobody can tell them apart.
 - **The Workspace has a card *No source yet***: the terms with a definition that doesn't say where it comes from. *Find and filter* has the filter *Source*.
 
 ### Fixed

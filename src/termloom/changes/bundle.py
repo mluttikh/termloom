@@ -16,11 +16,13 @@ from rdflib.term import Node
 
 from ..files.config import Config, Module
 from ..files.fmt import prefixes_for
-from ..files.namespaces import declarations
+from ..files.namespaces import CMNS_AV, declarations
 from ..files.project import IGNORED_DIRS
 from ..files.source_files import SOURCES_DIR
 from ..files.turtle import parse_turtle, serialize
 from ..model.ontology import is_class, is_individual, module_of, property_kind
+from ..model.source_graph import Outward, outward_prefixes
+from .source_return import take_back
 from .unchanged import keep_order, keep_sides, says
 
 
@@ -53,20 +55,21 @@ def check_output(config: Config, out: Path) -> None:
 
 def merge(config: Config, modules: list[str] | None = None, sources: bool = True) -> str:
     """With classes or properties, the file gets the ontology's header too, so ontology tools show its IRI
-    (split leaves the header out again: it is made from ontology.yaml). With `sources`, also what the sources are that
-    it names (split leaves them out too: they are in sources/)."""
+    (split leaves the header out again: it is made from ontology.yaml). With `sources`, the sources go by their own address and in words,
+    with what they are (source_graph.py; split takes them back)."""
     from ..model.ontology import classes, header, properties
-    from ..model.source_graph import named_sources
 
     g = Graph()
     for path in _files(config, _modules(config, modules)):
         g += parse_turtle(path.read_text(encoding="utf-8"), str(path))
-    if classes(config, g) or properties(config, g):
-        g += header(config)
-    g += declarations(g)
+    head = header(config) if classes(config, g) or properties(config, g) else Graph()
+    prefixes = prefixes_for(config, g)
     if sources:
-        g += named_sources(config, g)
-    return serialize(g, prefixes_for(config, g), config.languages)
+        names = Outward(config)
+        g, prefixes = names.translate(g) + names.named(g), outward_prefixes(prefixes)
+    g += head
+    g += declarations(g)
+    return serialize(g, prefixes, config.languages)
 
 
 @dataclass
@@ -77,6 +80,7 @@ class SplitResult:
     ignored: list[str] = field(default_factory=list)  # what the editing tool added that is not vocabulary
     left_out: list[str] = field(default_factory=list)  # what the file says about names of others: no file here describes them
     sources: list[str] = field(default_factory=list)  # the sources that the file says something else about: to change in their own files
+    unclear: list[str] = field(default_factory=list)  # what has a restricted source now: which one can't be told from the file
     problems: list[str] = field(default_factory=list)
 
 
@@ -117,7 +121,7 @@ def _drop(g: Graph, subjects) -> None:
         g.remove((x, None, None))
 
 
-def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
+def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, known) -> Graph:
     """Undo what ontology tools add: declarations of SKOS's own terms, owl:NamedIndividual types,
     and narrower links (stored as broader); ontology headers are not part of a term file. `known`: what has
     a file in the project, which a tool can't have added."""
@@ -135,12 +139,15 @@ def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
         g.remove((s, RDF.type, OWL.NamedIndividual))
     if individuals:
         result.ignored.append(f"{len(individuals)} 'owl:NamedIndividual' types")
-    for s, p, o in declarations(g):  # what merge adds about borrowed properties: not part of a term file
+    used = Graph()  # also of one that isn't used any more
+    for p in (CMNS_AV.usageNote, CMNS_AV.directSource):
+        used.add((BNode(), p, BNode()))
+    for s, p, o in declarations(used):  # what merge adds about borrowed properties: not part of a term file
         g.remove((s, p, o))
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
         _drop(g, [s])
-    _leave_sources(config, g, result, known)
+    _leave_sources(config, sources, g, result, known)
     others = sorted({s for s in g.subjects() if isinstance(s, URIRef) and s not in known
                      and not str(s).startswith(config.namespaces)}, key=str)
     for s in others:
@@ -153,19 +160,16 @@ def _normalise(config: Config, g: Graph, result: SplitResult, known) -> Graph:
     return g
 
 
-def _leave_sources(config: Config, g: Graph, result: SplitResult, known) -> None:
+def _leave_sources(config: Config, sources: Outward, g: Graph, result: SplitResult, known) -> None:
     """Take out what the file says about the project's sources (merge describes them): their own files say it, sources/<key>.md."""
-    from ..model.source_graph import source_graph
-
-    base = f"{config.base_iri}{SOURCES_DIR}/"
-    found = sorted({s for s in g.subjects() if isinstance(s, URIRef) and str(s).startswith(base) and s not in known}, key=str)
-    ours = source_graph(config) if found else Graph()
-    changed = set()
+    nodes = {n.iri: k for k, n in sources.names.items() if n.iri} | {URIRef(sources.base + k): k for k in sources.names}
+    found = [s for s in nodes if s not in known and (s, None, None) in g]
+    ours = sources.about() if found else Graph()
     for s in found:
         now, was = ({(p, str(o)) for p, o in x.predicate_objects(s) if p != RDF.type} for x in (g, ours))
         if now and now != was:
-            changed.add(f"{SOURCES_DIR}/{str(s)[len(base):].split('#')[0]}.md")
-    result.sources = sorted(changed)
+            result.sources.append(f"{SOURCES_DIR}/{nodes[s]}.md")
+    result.sources = sorted(set(result.sources))
     _drop(g, found)
 
 
@@ -216,10 +220,13 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
                 result.problems.append(f"{s} is described in two files ({owner[s].relative_to(config.root)} and "
                                        f"{path.relative_to(config.root)}); merge them by hand first.")
             owner[s] = path
-    edited = _normalise(config, edited, result, owner)
     before = Graph()
     for _, _, g in current.values():
         before += g
+    sources = Outward(config)
+    edited, unclear = take_back(sources, edited, before)
+    result.unclear = sorted(_curie(config, s) if isinstance(s, URIRef) else "a definition" for s in unclear)
+    edited = _normalise(config, sources, edited, result, owner)
     keep_sides(edited, before)
 
     # New subjects: terms go into their module (by skos:inScheme), a module's scheme into its scheme file,

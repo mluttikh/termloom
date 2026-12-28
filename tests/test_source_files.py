@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from rdflib import RDF, Graph, Literal, URIRef
-from rdflib.namespace import DC, DCTERMS, OWL, SKOS
+from rdflib.namespace import DC, DCTERMS, OWL, RDFS, SKOS
 from test_sources import build, read
 
 from termloom.apps.cli import main
@@ -17,11 +17,13 @@ from termloom.changes.bundle import merge, split
 from termloom.changes.routing import MINOR, classify_files
 from termloom.changes.spreadsheet import apply_import, export, plan_import
 from termloom.files.config import load_config
+from termloom.files.fmt import format_files
 from termloom.files.namespaces import CMNS_AV
 from termloom.files.project import load_project
 from termloom.files.source_files import FILE, parse_source, read_sources, shown, shown_sources, source_iri
 from termloom.model import engine
 from termloom.model.project_data import editor_settings
+from termloom.model.source_graph import Outward
 from termloom.publishing.digest import dumps, make
 from termloom.publishing.site_views import SiteViews
 from termloom.services.validate import validate
@@ -117,7 +119,7 @@ def test_a_source_has_a_page_with_what_rests_on_it(sourced, tmp_path):
     assert '<a href="sources/en-1.html">EN 1: Trucks</a>' in read(out, "sources.html")
     g = Graph().parse(out / "sources/en-1.ttl")
     node = URIRef(T + "sources/en-1")
-    assert (node, RDF.type, DCTERMS.BibliographicResource) in g and (node, DCTERMS.isReplacedBy, URIRef(T + "sources/en-2")) in g
+    assert (node, RDF.type, DCTERMS.BibliographicResource) in g and (node, DCTERMS.isReplacedBy, EN2) in g
     assert json.loads(read(out, "sources/en-1.json"))["number"] == "EN 1"
 
 
@@ -132,35 +134,50 @@ def test_nothing_that_is_published_tells_what_is_internal_or_restricted(sourced,
         assert not any(s in json.dumps(editor_settings(load_config(sourced), mode)) for s in SECRETS)
     everything = Graph().parse(next(out.glob("downloads/*.ttl")))
     assert (URIRef(T + "sources/pol-14"), DCTERMS.title, Literal("On time")) in everything
-    assert set(everything.predicates(URIRef(T + "sources/deal"))) == {RDF.type, DCTERMS.bibliographicCitation}
+    assert not list(everything.predicates(URIRef(T + "sources/deal")))
+
+
+EN2 = URIRef("https://example.org/en-2")  # its own address
+QUOTE = (CMNS_AV.directSource, URIRef(T + "sources/en-1")), (DC.source, Literal("EN 1: Trucks, CEN, 2003, clause 3.1 (quoted)"))
 
 
 def test_the_data_of_a_page_says_what_its_sources_are(sourced, tmp_path):
     out = tmp_path / "site"
     write(sourced, "en-2", 'Not "this".', type="standard", title='The "new" trucks \\ é', number="EN 2", url="https://example.org/en-2")
+    about_truck(sourced, f'\n<{T}truck> <{DCTERMS.source}> <https://trucks.example/rules>, "The road act"@en .\n')
     build(sourced, out)
-    en1, en2 = URIRef(T + "sources/en-1"), URIRef(T + "sources/en-2")
+    truck, en1 = URIRef(T + "truck"), URIRef(T + "sources/en-1")
     everything = Graph().parse(next(out.glob("downloads/*.ttl")))
+    said = lambda g: {(p, o) for p in (DC.source, DCTERMS.source, CMNS_AV.directSource) for o in g.objects(truck, p)}  # noqa: E731
     for g in (Graph().parse(out / "c/truck.ttl"), Graph().parse(out / "c/truck.jsonld", format="json-ld")):
-        for node in (en1, en2, URIRef(T + "sources/deal")):  # those it names, and the one that came in the place of the first
+        for node in (en1, EN2):  # the one it names, and the one that came in its place
             assert set(g.predicate_objects(node)) == set(everything.predicate_objects(node)) != set()
-        assert (en2, DCTERMS.title, Literal('The "new" trucks \\ é')) in g and not list(g.predicates(URIRef(T + "sources/pol-14")))
-    assert "Built: the sources" not in read(out, "c/driver.ttl")
+        assert (EN2, DCTERMS.title, Literal('The "new" trucks \\ é')) in g and not list(g.predicates(URIRef(T + "sources/pol-14")))
+        assert said(g) == said(everything) == {*QUOTE, (DC.source, Literal("A restricted source")), (DC.source, Literal("The road act", lang="en")),
+                                               (DCTERMS.source, URIRef("https://trucks.example/rules"))}
+    assert "sources/deal" not in read(out, "c/truck.ttl") + next(out.glob("downloads/*.ttl")).read_text(encoding="utf-8")
+    assert "\n@prefix dc: " in read(out, "c/truck.ttl") and read(out, "c/driver.ttl") == (sourced / "vocab/fleet/driver.ttl").read_text(encoding="utf-8")
 
 
-def test_the_merged_file_says_what_the_sources_are_and_split_leaves_them_out(sourced, capsys):
+def contents(root):
+    return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def test_the_merged_file_says_what_the_sources_are_and_split_takes_them_back(sourced, capsys):
     config = load_config(sourced)
-    before = {p: p.read_bytes() for p in sourced.rglob("*") if p.is_file()}
+    before = contents(sourced)
     text = merge(config)
-    en1 = URIRef(T + "sources/en-1")
+    en1, truck = URIRef(T + "sources/en-1"), URIRef(T + "truck")
     g = Graph().parse(data=text, format="turtle")
-    assert (en1, DCTERMS.publisher, Literal("CEN")) in g and (URIRef(T + "sources/en-2"), RDF.type, DCTERMS.BibliographicResource) in g
-    assert not any(s in text for s in SECRETS) and not list(g.predicates(URIRef(T + "sources/pol-14")))
-    assert "BibliographicResource" not in merge(config, sources=False)
+    assert (en1, DCTERMS.publisher, Literal("CEN")) in g and (en1, DCTERMS.isReplacedBy, EN2) in g and (EN2, DCTERMS.title, Literal("Trucks")) in g
+    assert all((truck, *x) in g for x in QUOTE) and not list(g.objects(truck, DCTERMS.source))
+    assert not any(s in text for s in (*SECRETS, "sources/deal", "clause%203.1")) and not list(g.predicates(URIRef(T + "sources/pol-14")))
+    assert "BibliographicResource" not in (plain := merge(config, sources=False)) and "sources/en-1#clause%203.1" in plain
     g.add((en1, RDF.type, OWL.NamedIndividual))  # as Protégé does
     g.add((DCTERMS.BibliographicResource, RDF.type, OWL.Class))
+    g.add((DC.source, RDF.type, OWL.AnnotationProperty))
     r = split(config, g)
-    assert (r.changed, r.added, r.removed, r.problems, r.left_out, r.sources) == ([], [], [], [], [], [])
+    assert (r.changed, r.added, r.removed, r.problems, r.left_out, r.sources, r.unclear) == ([], [], [], [], [], [], [])
     g.set((en1, DCTERMS.publisher, Literal("ISO")))
     edited = sourced / "dist" / "edited.ttl"
     edited.parent.mkdir()
@@ -169,7 +186,110 @@ def test_the_merged_file_says_what_the_sources_are_and_split_leaves_them_out(sou
     said = capsys.readouterr().out
     assert "Change them in the editor, or in their own files:\n  - sources/en-1.md\n" in said and "No changes." in said
     edited.unlink()
-    assert before == {p: p.read_bytes() for p in sourced.rglob("*") if p.is_file()}
+    assert before == contents(sourced)
+
+
+@pytest.fixture
+def many(sourced):
+    """A truck that rests on a source of every kind, and on several others that are easy to mix up."""
+    for key, data in EXAMPLES.items():
+        write(sourced, key, data.get("body", ""), **{k: v for k, v in data.items() if k != "body"})
+    for year in ("2025", "2026"):  # two at one address
+        write(sourced, f"rules-{year}", type="webpage", title="Rules", version=year, url="https://port.example/rules")
+    write(sourced, "rules", type="webpage", title="Rules", url="https://port.example/rules-of-today")  # its words begin those of the others
+    for key in ("twin-a", "twin-b"):  # two in the same words
+        write(sourced, key, type="webpage", title="Twin", url=f"https://{key}.example/")
+    write(sourced, "deal-2", type="document", title="Another secret", access="restricted")
+    every = ", ".join(f"<{T}sources/{key}{'#page%20' + str(i) if i % 2 else ''}>" for i, key in enumerate(EXAMPLES))
+    about_truck(sourced, f"""
+<{T}truck> <{DCTERMS.source}> {every}, <{T}sources/en-1#clause%205>, <{T}sources/en-1>, <{T}sources/en-2>, <https://example.org/en-2>, <{T}sources/deal-2>,
+    <{T}sources/rules-2025#rule%204>, <{T}sources/rules-2026#rule%206>, <{T}sources/rules#a,%20b%3B%20c%20%2F%20d>, <{T}sources/twin-a>, <{T}sources/twin-b>,
+    <{T}sources/gone#page%201>, <https://trucks.example/rules>, "The road act"@en, "What drivers say" ;
+  <{CMNS_AV.directSource}> "The road act"@en, <{T}sources/rules-2025#rule%205> ; <{RDFS.seeAlso}> <{T}sources/en-2#part%202>, <{T}sources/deal> ;
+  <{SKOS.scopeNote}> [ <{RDF.value}> "One"@en ; <{DCTERMS.source}> <{T}sources/en-1#clause%201>, <{T}sources/deal> ],
+    [ <{RDF.value}> "Two"@en ; <{DCTERMS.source}> <{T}sources/deal-2> ] .
+""")
+    config = load_config(sourced)
+    format_files(config)
+    return config
+
+
+def test_sources_of_every_kind_leave_with_an_address_and_words_and_come_back(many):
+    before = contents(many.root)
+    text = merge(many)
+    g, truck = Graph().parse(data=text, format="turtle"), URIRef(T + "truck")
+    sources = Outward(many)
+    links, words = set(g.objects(truck, DCTERMS.source)), {str(x) for x in g.objects(truck, DC.source)}
+    for name in sources.names.values():
+        assert (name.iri is None) == (name.words == "A restricted source")
+        if name.iri in links:
+            assert g.value(name.iri, DCTERMS.bibliographicCitation) == Literal(name.words) and len(list(g.objects(name.iri, DCTERMS.title))) == 1
+            assert any(w == name.words or w.startswith(name.words + ", ") for w in words)
+    assert len(links) == len([d for d in EXAMPLES.values() if d.get("access") != "restricted"]) + 9
+    ours = {str(x)[len(T + "sources/"):] for x in links if str(x).startswith(T)}
+    assert {"rules-2025", "rules-2026", "en-1", "handbook-ch3", "gone#page%201"} <= ours and {"twin-a", "rules", "en-2", "gone"}.isdisjoint(ours)
+    assert URIRef("urn:isbn:9780226239736") in links and URIRef("https://doi.org/10.1371/journal.pone.0115253") in links
+    assert {"EN 1: Trucks, CEN, 2003, clause 5", "EN 1: Trucks, CEN, 2003", "Rules, version 2025, rule 5 (quoted)", "The road act (quoted)", "The road act"} <= words
+    for fmt in ("turtle", "xml", "nt"):  # each gives the blank nodes other names
+        again = Graph().parse(data=g.serialize(format=fmt), format=fmt)
+        r = split(many, again)
+        assert (r.changed, r.added, r.removed, r.problems, r.left_out, r.sources, r.unclear) == ([], [], [], [], [], [], []), fmt
+    assert before == contents(many.root)
+
+
+def test_a_source_that_is_changed_in_another_tool_comes_back_changed(sourced):
+    config, truck = load_config(sourced), URIRef(T + "truck")
+    write(sourced, "box", type="book", title="The Box", isbn="0-691-17081-9", owner="The library")
+    own = lambda: {(p, o) for g in [load_project(load_config(sourced)).data] for p in (DC.source, DCTERMS.source, CMNS_AV.directSource) for o in g.objects(truck, p)}  # noqa: E731
+    first = own()
+    at = lambda key: URIRef(T + "sources/" + key)  # noqa: E731
+    deal, quote = (DCTERMS.source, at("deal")), (CMNS_AV.directSource, at("en-1#clause%203.1"))
+    assert first == {deal, quote}
+
+    def edit(change):
+        g = Graph().parse(data=merge(config), format="turtle")
+        change(g)
+        r = split(config, g)
+        assert not r.problems and not r.left_out
+        return own(), r
+
+    # another place, in the words
+    def place(g):
+        g.remove((truck, *QUOTE[1]))
+        g.add((truck, DC.source, Literal("EN 1: Trucks, CEN, 2003, clause 4 (quoted)")))
+    assert edit(place)[0] == {deal, (CMNS_AV.directSource, at("en-1#clause%204"))}
+    # based on it, not quoted: in the link only
+    def based(g):
+        g.remove((truck, *QUOTE[0]))
+        g.add((truck, DCTERMS.source, QUOTE[0][1]))
+    assert edit(based)[0] == {deal, (DCTERMS.source, at("en-1#clause%204"))}
+    # a source of the project by its address, one that isn't, words of one's own, and no restricted one any more
+    def more(g):
+        g.remove((truck, DC.source, Literal("A restricted source")))
+        g.remove((truck, DCTERMS.source, None))
+        g.remove((truck, DC.source, None))
+        for p, o in ((DCTERMS.source, URIRef("urn:isbn:9780691170817")), (DCTERMS.source, URIRef("https://new.example/")), (DC.source, Literal("Our own words", lang="en"))):
+            g.add((truck, p, o))
+    assert edit(more)[0] == {(DCTERMS.source, at("box")), (DCTERMS.source, URIRef("https://new.example/")), (DCTERMS.source, Literal("Our own words", lang="en"))}
+    # nobody can tell which restricted source this is
+    now, r = edit(lambda g: g.add((truck, DC.source, Literal("A restricted source"))))
+    assert r.unclear == ["t:truck"] or len(r.unclear) == 1
+    assert (DCTERMS.source, at("box")) in now and len(now) == 3
+
+
+def test_a_source_that_was_changed_here_in_the_meantime_is_still_found(sourced):
+    config = load_config(sourced)
+    text = merge(config)
+    write(sourced, "en-1", type="standard", title="All trucks", number="EN 1", publisher="CEN", date="2003", replaced_by="en-2")
+    r = split(config, text)
+    assert (r.changed, r.problems, r.sources) == ([], [], ["sources/en-1.md"])
+
+
+def test_two_sources_in_the_same_words_are_a_warning(config):
+    for key, more in (("a", {}), ("b", {}), ("c", {"date": "2026"}), ("d", {"access": "restricted"}), ("e", {"access": "restricted"})):
+        write(config.root, key, type="webpage", title="Rules", url=f"https://{key}.example/", **more)
+    [(severity, rule, message)] = issues(config.root)
+    assert (severity, rule) == ("warning", "source-file") and message.startswith('Source "b": readers see the same words for it as for "a" (Rules)')
 
 
 def test_the_digest_says_in_words_what_a_definition_rests_on(sourced, tmp_path):

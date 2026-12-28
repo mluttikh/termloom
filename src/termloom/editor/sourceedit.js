@@ -8,7 +8,7 @@
 //   newKey(source, taken)           a name for its file, from its number, title or address
 //   FITS[type]                      the fields that a form shows first for a kind; the others can be added
 import { readFrontMatter } from "./articleindex.js";
-import { one, SOURCE_FIELDS, sourceName, sourceUrl } from "./sourcefiles.js";
+import { INTERNAL, one, SOURCE_FIELDS, sourceName, sourceUrl } from "./sourcefiles.js";
 import { recognise } from "./sourcelookup.js";
 import { sameAddress } from "./sources.js";
 
@@ -18,8 +18,6 @@ export const GUESSED = "a guess: change it if it is wrong";
 export const UNNAMED = "nobody named it yet: write its title";
 /** The fields with a text for each: a person or organisation. */
 export const PEOPLE = ["authors", "editors"];
-
-const INTERNAL = ["type", "genre", "title", "language", "access", "owner", "replaced_by", "kept_for"]; // as INTERNAL in source_files.py
 
 export const FITS = {
   book: ["authors", "publisher", "version", "date", "isbn"],

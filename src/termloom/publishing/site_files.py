@@ -231,17 +231,18 @@ def write_sources(site: SiteBuilder, pages) -> None:
     if not any(s["href"] for s in found["sources"]):
         return
     csl, bibtex = {x["id"]: x for x in lists["csl"]}, {x["key"]: x["text"] for x in lists["bibtex"]}
-    from ..model.source_graph import source_graph
+    from ..model.source_graph import Outward
 
-    every = source_graph(site.cfg)
+    names = Outward(site.cfg)
+    every = names.about()
     pages_of = {s["key"]: s for s in found["sources"] if s["href"]}
     for s in pages_of.values():
         rows = [(name, _source_values(field, s["data"][field], s["read"])) for field, name in SOURCE_ROWS.items()
-                if s["data"].get(field) and not (field == "owner" and s["data"].get("access") == "internal")]  # said above them
+                if s["data"].get(field) and not (field == "owner" and (s["data"].get("access") == "internal" or not s["read"]))]  # said above them
         if s["next"]:
             s["next"]["href"] = source_page(s["next"]["key"]) if s["next"]["key"] in pages_of else ""
         site.render("source.html", s["href"], s=s, rows=rows, repo=site.articles.repo(f"sources/{s['key']}.md"))
-        g, node = Graph(), URIRef(f"{site.cfg.base_iri}sources/{s['key']}")
+        g, node = Graph(), names.names[s["key"]].iri
         for t in every.triples((node, None, None)):
             g.add(t)
         stem = (site.out / s["href"]).with_suffix("")
@@ -440,8 +441,10 @@ def write_machine_files(site: SiteBuilder, modules: list[dict], views: dict, ont
 
 def published_graph(views: SiteViews) -> Graph:
     """The data plus derived inverse links, for consumers."""
-    g = Graph()
-    g.addN((*t, g) for t in views.g)
+    from ..model.source_graph import Outward
+
+    sources = Outward(views.cfg)
+    g = sources.translate(views.g)
     g.addN((b, SKOS.narrower, c, g) for c, b in views.g.subject_objects(SKOS.broader))
     g.addN((s, SKOS.hasTopConcept, c, g) for c, s in views.g.subject_objects(SKOS.topConceptOf))
     from ..model.groups import inferred_members
@@ -457,10 +460,8 @@ def published_graph(views: SiteViews) -> Graph:
         g += header(views.cfg)
     from ..files.namespaces import declarations
 
-    g += declarations(views.g)
-    from ..model.source_graph import source_graph
-
-    return g + source_graph(views.cfg)
+    g += declarations(g)
+    return g + sources.about()
 
 
 def _shapes(views: SiteViews, _graph) -> str:
@@ -468,13 +469,17 @@ def _shapes(views: SiteViews, _graph) -> str:
 
 
 def _turtle(views: SiteViews, graph) -> str:
-    return serialize(graph(), views.p.prefixes, views.cfg.languages)
+    from ..model.source_graph import outward_prefixes
+
+    return serialize(graph(), outward_prefixes(views.p.prefixes), views.cfg.languages)
 
 
 def _jsonld(views: SiteViews, graph) -> str:
+    from ..model.source_graph import outward_prefixes
+
     g = graph()
     # Without indent: much faster (the C encoder), and smaller.
-    return json.dumps(to_jsonld(g, {**dict(g.namespaces()), **views.p.prefixes}), ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(to_jsonld(g, {**dict(g.namespaces()), **outward_prefixes(views.p.prefixes)}), ensure_ascii=False, separators=(",", ":"))
 
 
 def _csv(views: SiteViews, _graph) -> str:

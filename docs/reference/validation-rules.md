@@ -1021,11 +1021,11 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 **Warning.** A source in `sources/` may tell others more than it should. Its address looks like one that only people within the company can open, but the source isn't marked as internal, so the website shows it. Or it is marked as internal or restricted, but the repository is public, so everybody can read its file. termloom knows that the repository is public only in a GitHub workflow; `termloom doctor` asks GitHub.
 
-**How to fix it:** Add `access: internal` and say in `owner` whom to ask: the website then shows only the title and the owner. In a public repository, take the address out of the file too.
+**How to fix it:** Add `access: internal` and say in `owner` whom to ask: the website then shows only the title, the number and the owner. In a public repository, take the address out of the file too.
 
 ### `source-file` { #source-file }
 
-**Error or warning.** A file in `sources/` isn't complete: it has no title or type, its type isn't one of the kinds, a date isn't written as 2026, 2026-12 or 2026-12-27, or it has a field that termloom doesn't know. Or its fields can't be read, or its text reads like an instruction to an AI assistant.
+**Error or warning.** A file in `sources/` isn't complete: it has no title or type, its type isn't one of the kinds, a date isn't written as 2026, 2026-12 or 2026-12-27, or it has a field that termloom doesn't know. Or readers see the same words for it as for another source, so nobody can tell which of the two is meant. Or its fields can't be read, or its text reads like an instruction to an AI assistant.
 
 **How to fix it:** Correct what the message names. The kinds and the fields are in [Sources](../guides/stewards/sources.md#kinds).
 
