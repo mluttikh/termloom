@@ -885,6 +885,8 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-change-what { flex-basis: 100%; margin-top: -4px; }
 .ed-change-link { margin-left: 8px; }
 .ed-not-published { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--soft); border-radius: var(--radius-sm); }
+.ed-command { display: block; padding: 8px 10px; background: var(--soft); border-radius: var(--radius-sm); overflow-wrap: anywhere; user-select: all; }
+.ed-problem { white-space: pre-line; overflow-wrap: anywhere; }
 /* The Review room (item 20): the queue beside the proposal, word marks, Viewed, the preview. */
 .ed-review-split { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
 .ed-review-queue { position: sticky; top: calc(var(--top-h, 49px) + 12px); max-height: calc(100vh - var(--top-h, 49px) - var(--statusbar, 0px) - 24px); overflow: auto; font-size: var(--text-base); }

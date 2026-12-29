@@ -511,6 +511,43 @@ class LocalEditor:
         except web_page.PageError as e:
             raise EditError(422, str(e)) from e
 
+    def version(self) -> dict:
+        """What Propose would do with the changes now (services/versions.py)."""
+        from ..adapters.github_api import login
+        from ..services.versions import GitError, look
+
+        try:
+            return look(self.cfg, [c["path"] for c in self.changes()], login(self.cfg) if self.cfg.github.enabled else None).to_dict()
+        except GitError as e:
+            raise EditError(500, str(e)) from e
+
+    def propose(self, data: dict) -> dict:
+        """Propose the changes on GitHub, save them as a version in Git, or go on after a proposal was accepted: `do`. Only
+        what the person saw (`seen`). No file is saved meanwhile."""
+        from ..adapters.github_api import login
+        from ..services import versions
+
+        do, seen = data["do"], str(data["seen"])
+        title, body = str(data.get("title") or ""), str(data.get("body") or "")
+        with self._saving:
+            files = [c["path"] for c in self.changes()]
+            api = login(self.cfg) if self.cfg.github.enabled else None
+            try:
+                if do == "propose":
+                    done = versions.propose(self.cfg, files, api, seen, title, body, str(data.get("text") or ""))
+                elif do == "save":
+                    done = versions.save(self.cfg, files, seen, title, body)
+                elif do == "goon":
+                    done = versions.go_on(self.cfg, files, api, seen)
+                else:
+                    raise EditError(400, "Propose, save, or go on?")
+            except versions.Moved as e:
+                raise EditError(409, str(e)) from e
+            except versions.VersionError as e:
+                raise EditError(400, str(e)) from e
+        self._feedback = self._waiting = None  # read again
+        return done
+
     def waiting(self) -> dict:
         """Open suggestions and pull requests, by how long they have waited for a decision (waiting.py), when the
         project is on GitHub and a token can read them. Read once per editing session."""
@@ -681,6 +718,8 @@ def make_handler(editor: LocalEditor, port: int):
                     self.send_json(editor.feedback())
                 elif p == "/edit/api/waiting":
                     self.send_json(editor.waiting())
+                elif p == "/edit/api/version":
+                    self.send_json(editor.version())
                 elif p == "/edit/api/me":
                     self.send_json(editor.me())
                 elif p == "/edit/api/stale":
@@ -730,6 +769,14 @@ def make_handler(editor: LocalEditor, port: int):
                 try:
                     data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
                     return self.send_json(editor.decide(data))
+                except EditError as e:
+                    return self.send_json({"message": str(e)}, e.status)
+                except (ValueError, KeyError, TypeError) as e:
+                    return self.send_json({"message": f"Bad request: {e}"}, 400)
+            if urlparse(self.path).path == "/edit/api/version":
+                try:
+                    data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                    return self.send_json(editor.propose(data))
                 except EditError as e:
                     return self.send_json({"message": str(e)}, e.status)
                 except (ValueError, KeyError, TypeError) as e:
@@ -809,7 +856,7 @@ def serve(config: Config, port: int = 8001, open_browser: bool = True, term: str
     server = Server(("127.0.0.1", port), make_handler(editor, port))
     url = f"http://127.0.0.1:{port}/edit/" + (f"#term={term}" if term else "")
     print(f"Editor for {config.title} at {url}  (Ctrl+C to stop)")
-    print("Changes are saved straight into the project's files; commit them with Git as usual.")
+    print("Changes are saved straight into the project's files; propose them with Changes in the editor, or commit them with Git.")
     if open_browser:
         webbrowser.open(url)
     try:

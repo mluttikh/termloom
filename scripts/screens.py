@@ -702,6 +702,20 @@ def check_start(ctx, where: Path, width: int, theme: str) -> list[str]:
         page.wait_for_selector("#ed-tree :text('Quay')", state="attached", timeout=20000)  # behind Browse on a phone
         if not (project / "vocab/harbour-words/pallet.ttl").is_file():
             problems.append("the words aren't in the files")
+        # Propose, for a project that isn't on GitHub: a version in Git.
+        who = ["-c", "user.name=Example Steward", "-c", "user.email=steward@example.org"]
+        run(["git", "init", "-q", "-b", "main"], project)
+        run(["git", "config", "user.name", "Example Steward"], project)
+        run(["git", "config", "user.email", "steward@example.org"], project)
+        run(["git", "add", "ontology.yaml"], project)
+        run(["git", *who, "commit", "-q", "--no-gpg-sign", "-m", "Start"], project)
+        page.click("#ed-changes")
+        page.wait_for_selector("#ed-dialog :text('Save a version')", timeout=20000)
+        settle(page)
+        for js, words in ((OVERFLOW_JS, ""), (CONTRAST_JS, "too faint: "), (NAMES_JS, "no name: ")):
+            problems += [words + p for p in page.evaluate(js)]
+        page.click("#ed-dialog :text('Save a version')")
+        page.wait_for_selector("#ed-dialog :text('Nothing changed since')", timeout=20000)
     finally:
         page.close()
         servers.close()

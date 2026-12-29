@@ -10,6 +10,7 @@ const PARTS = {
   article: () => import("./articleview.js"),
   articles: () => import("./articles.js"), // Markdown and formulas
   board: () => import("./boardview.js"),
+  changes: () => import("./changesview.js"), // your changes, and submitting them
   mapping: () => import("./mappingview.js"),
   module: () => import("./moduleview.js"), // a module's page, and making a new one
   ontology: () => import("./ontologyview.js"),

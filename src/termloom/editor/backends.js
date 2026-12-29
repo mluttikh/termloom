@@ -29,7 +29,7 @@ export { blobSha, checkToken, ConflictError, neededPermission, refusal, tokenUrl
 // to review, the modules they change, and for this person's own whether changes were asked for and the checks.
 // GitHub only: submit(title, body); after start(), `pull` (the open pull request) and `published` (a
 // pull request of this person's that was merged in the last two weeks).
-// Local only: rawUrl(path), the address of a picture of an article for the preview.
+// Local only: rawUrl(path), the address of a picture of an article for the preview; version() and propose(), for Propose.
 
 const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
 const VIEW = /^views\/[a-z0-9][a-z0-9-]*\.json$/;
@@ -128,6 +128,15 @@ export class LocalBackend {
   /** What a web page says about itself (web_page.py), to fill in a source; a browser may not read it. */
   async readPage(url) {
     return this.call("POST", "page", { url });
+  }
+
+  /** What Propose would do now, and doing it: "propose", "save" (a version in Git) or "goon" (services/versions.py). */
+  async version() {
+    return this.call("GET", "version");
+  }
+
+  async propose(what) {
+    return this.call("POST", "version", what);
   }
 
   /** The editors of data that run on this computer now (beside.py). */

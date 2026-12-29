@@ -1,7 +1,7 @@
 # Save, submit and undo
 
 On the website, a change goes from your draft, through a review, to the published vocabulary. On
-[your own computer](#on-your-computer), you save in the files and publish with Git.
+[your own computer](#on-your-computer), you save in the files and propose them with one button.
 
 ## Save
 
@@ -56,7 +56,32 @@ termloom edit              # or: termloom edit green-bean
 The same editor opens at `http://127.0.0.1:8001`, and saves straight into the project's files. You don't sign
 in. The top bar says *Your files*, or *Your files · 3 not committed*.
 
-To publish, commit and push with Git, as with any file. If you work with pull requests, do so on a branch.
+### Propose your changes
+
+You don't need to know Git for this. **Changes** lists what you changed, and which fields. Give it a title, say why if you
+like, and click **Propose**. The editor then:
+
+1. makes a branch of its own, `edit/<you>-<time>`, so that the main branch stays as it is;
+2. saves the vocabulary's files on it as one version (a commit);
+3. sends it to GitHub, and opens a pull request.
+
+Before you click, the window says which files go along and which stay out. Files that termloom doesn't know, such as your
+notes, always stay out. It also names earlier versions that GitHub doesn't have yet, because those go along too.
+
+| Afterwards | What *Changes* offers |
+| --- | --- |
+| You change more while it is in review | **Add to proposal #12** |
+| It was accepted | **Get the accepted version**, with what others changed. Or just go on: your next proposal starts from there by itself. |
+| It was closed without being accepted | **Propose** it again, or go back to the accepted version. Your proposal stays in Git, on its own branch. |
+| Something went wrong halfway, such as the connection | The reason, and the same button to try again. Your changes are already saved on this computer. |
+
+**You need** a project [on GitHub](../../getting-started/tutorial/3-github.md) and a sign-in: run `gh auth login` once, with
+[GitHub's own tool](https://cli.github.com), or set `GITHUB_TOKEN`. You also need write access, or a fork that you
+cloned. termloom never overwrites anything: when you and somebody else changed the same file, it stops and says so.
+
+**Without GitHub**, the button is **Save a version**. It makes a commit on the branch you work on, and it stays on this computer.
+
+Do you know Git? Then commit and push as you are used to. On a branch that you made yourself, *Propose* uses that branch.
 
 *History* comes from Git. *Feedback* from the website is there when the GitHub CLI is signed in
 (`gh auth login`), or when `GITHUB_TOKEN` is set.

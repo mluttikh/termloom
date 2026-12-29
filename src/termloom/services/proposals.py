@@ -80,18 +80,21 @@ def _slug(text: str) -> str:
     return s[:60].rstrip("-") or "change"
 
 
-def protected(config: Config, top: Path) -> set[str]:
-    """The branches a proposal never writes: the default branch, the one checked out, and main and master."""
+def main_branches(config: Config, top: Path) -> set[str]:
+    """The branches that hold the accepted version: the project's, the one GitHub starts with, and main and master."""
     out = {"main", "master", config.github.branch}
-    current = subprocess.run(["git", "symbolic-ref", "--quiet", "--short", "HEAD"], cwd=top, capture_output=True,
-                             text=True).stdout.strip()
-    if current:
-        out.add(current)
     remote = subprocess.run(["git", "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], cwd=top,
                             capture_output=True, text=True).stdout.strip()
     if remote:
         out.add(remote.split("/", 1)[-1])
     return out
+
+
+def protected(config: Config, top: Path) -> set[str]:
+    """The branches a proposal never writes: the main ones, and the one checked out."""
+    current = subprocess.run(["git", "symbolic-ref", "--quiet", "--short", "HEAD"], cwd=top, capture_output=True,
+                             text=True).stdout.strip()
+    return main_branches(config, top) | ({current} if current else set())
 
 
 def _why(args: dict) -> str:

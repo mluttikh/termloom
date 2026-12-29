@@ -7,7 +7,7 @@ merged into `main`. What differs is who starts it.
 flowchart TD
     web["Website: Suggest a change"] --> issue["Issue<br>(triage: label, steward)"]
     issue -- "steward adds 'accepted'" --> sbranch["Branch suggestion/issue-N"]
-    editor["Website editor"] --> ebranch["Branch edit/&lt;user&gt;-&lt;time&gt;"]
+    editor["Editor, on the website<br>or on your computer"] --> ebranch["Branch edit/&lt;user&gt;-&lt;time&gt;"]
     local["Command line, Protégé, text editor"] --> lbranch["Your own branch"]
     sbranch --> pr["Pull request"]
     ebranch --> pr
@@ -24,7 +24,7 @@ flowchart TD
 | Who | How | Needs |
 | --- | --- | --- |
 | A domain expert | Feedback buttons on the website: an issue. A steward [accepts](../guides/stewards/suggestions.md) it. | Nothing, with the [feedback bot](../guides/admins/feedback-bot.md); otherwise a GitHub account. |
-| A steward | The [editor](../guides/stewards/editor.md) on the website. | Write access. |
+| A steward | The [editor](../guides/stewards/editor.md), on the website or [on their own computer](../guides/editor/save-and-submit.md#propose-your-changes). | Write access. |
 | An engineer | Files on their own computer, with termloom's commands or any tool. | Write access, Git. |
 
 ## On every pull request

@@ -14,6 +14,10 @@ name, or remove it.
 
 - **A project without words starts with three choices** in `termloom edit`: write the first words, bring a list (paste it, or choose an Excel or CSV file), or look at an
   example. The module is made with the words.
+- **Propose your changes from the editor on your own computer**, without knowing Git. *Changes* shows what you changed, in words. **Propose** makes a branch, saves the
+  vocabulary's files on it and opens the pull request, with the sign-in for GitHub that is on your computer. The main branch stays as it is, and other files stay out. Later changes
+  are added to the proposal, and after it was accepted you go on from the accepted version. A project that isn't on GitHub gets **Save a version**.
+  See [Propose your changes](guides/editor/save-and-submit.md#propose-your-changes).
 - **`termloom init` asks for what it needs** in a terminal, and explains the web address. `--prefix` is optional now: it is made from the title.
 - **A new project has 22 files instead of 37.** The feedback bot and the workflows for AI suggestions, data sources and the reasoner come when `ontology.yaml` switches
   them on and you run `termloom upgrade`, or with `termloom upgrade --add feedback-bot` (`ai`, `data`, `reasoner`). Projects that have them keep them.

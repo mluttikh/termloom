@@ -42,6 +42,9 @@ The push starts the **Publish website** workflow. After a minute or two the webs
 the address `setup-github` printed, usually `https://your-name.github.io/roastery/`. You can follow
 the workflow under the repository's **Actions** tab.
 
+From now on, you don't need these commands for your words: in `termloom edit`, **Changes** has the button
+[Propose](../../guides/editor/save-and-submit.md#propose-your-changes), which makes the branch and the pull request for you.
+
 ## Check the setup
 
 ```bash

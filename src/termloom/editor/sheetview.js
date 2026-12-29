@@ -62,7 +62,7 @@ async function importSheet(moduleId, file) {
     parts.push(h("p", {}, `${what[0].toUpperCase()}${what.slice(1)}:`), list(plan.items.map(sentence)),
       h("p", { class: "small muted" }, B.kind === "github"
         ? "This is saved as one change in your draft. Submit your changes for review when you're done; reviewers see each term's changes."
-        : "The terms' files in your project folder are changed. Commit them on a branch and open a pull request, as usual."),
+        : "The terms' files in your project folder are changed. Propose them with Changes when you're done."),
       h("div", { class: "ed-actions" }, apply, close));
   }
   dlg.replaceChildren(...parts);

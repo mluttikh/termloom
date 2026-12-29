@@ -10,7 +10,6 @@ import { isAnswersPath } from "./answers.js";
 import { isGuidePath } from "./guideanswers.js";
 import { articlesOn, isArticleFile, loadStale, overlayArticle, setupArticles } from "./articleparts.js";
 import { checkToken, GitHubBackend, LocalBackend, refusal, tokenUrl } from "./backends.js";
-import { showChanges } from "./changesview.js";
 import { statusChecks } from "./checking.js";
 import { readView } from "./facets.js";
 import { renderFacets } from "./facetsview.js";
@@ -18,7 +17,7 @@ import { renderGroupForm } from "./groupview.js";
 import { changedFields, renderInspector } from "./inspectorview.js";
 import { load, loaded, loadRest } from "./loading.js";
 import { Vocabulary } from "./model.js";
-import { addTerm, go, mayChange, pageHash, renderTree, route, setDrawing } from "./nav.js";
+import { addTerm, go, mayChange, pageHash, renderTree, route, setDrawing, showChanges } from "./nav.js";
 import { Ontology } from "./ontology.js";
 import { renderPage } from "./pageview.js";
 import { openPalette, shortcut } from "./paletteview.js";
@@ -84,7 +83,7 @@ async function main() {
   });
   setState({ O: new Ontology(V), SHP: new Shapes(V) });
   O.setExternal(external);
-  setDrawing({ page: drawPage, tree: drawTree, changes: showChanges, addTerm: openAddTerm });
+  setDrawing({ page: drawPage, tree: drawTree, changes: async () => (await load("changes")).showChanges(), addTerm: openAddTerm });
   await setupArticles(snapshot);
   $("#ed-tab-articles").hidden = !articlesOn();
   placeIcons();
@@ -127,7 +126,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["module", "term", "part", "quickadd", "ontology", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
+  loadRest(["module", "term", "changes", "part", "quickadd", "ontology", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
