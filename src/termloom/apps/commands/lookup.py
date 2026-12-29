@@ -3,7 +3,6 @@ change a term as the editor does (editor/edits.js)."""
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import sys
@@ -11,7 +10,7 @@ from textwrap import fill, shorten
 from types import SimpleNamespace
 
 from ...files.fields import FIELDS
-from . import config_of
+from . import config_of, tell
 
 KINDS = {"term": ("term",), "class": ("class",), "property": ("object", "datatype", "annotation"), "individual": ("individual",)}
 STATUSES = ["draft", "approved", "deprecated", "withdrawn"]
@@ -81,7 +80,6 @@ def options_find(sub) -> None:
     s.add_argument("--module", default="", help="only in this module")
     s.add_argument("--status", choices=STATUSES, action="append", help="only with this status (repeatable)")
     s.add_argument("--limit", type=int, default=10, help="how many at most")
-    s.add_argument("--json", action="store_true", help="for programs: a list")
     s.set_defaults(func=cmd_find)
 
 
@@ -99,13 +97,11 @@ def cmd_find(args) -> int:
     finally:
         vocab.close()
     more, hits = len(hits) > limit, hits[:limit]
-    if args.json:
-        print(json.dumps([{"iri": h["key"], "id": vocab.items[h["key"]].curie, "name": h["name"], "kind": h["kind"], "module": h["module"],
-                           "status": h["status"] or None, "definition": h["definition"], "file": vocab.items[h["key"]].file} for h in hits], ensure_ascii=False, indent=2))
-        return 0 if hits else 1
+    tell(args, more=more, found=[{"iri": h["key"], "id": vocab.items[h["key"]].curie, "name": h["name"], "kind": h["kind"], "module": h["module"],
+                           "status": h["status"] or None, "definition": h["definition"], "file": vocab.items[h["key"]].file} for h in hits])
     if not hits:
         print(f"Nothing found for '{' '.join(args.words)}'. Try another word, or fewer.", file=sys.stderr)
-        return 1
+        return 1  # it looked: not an error
     for h in hits:
         item = vocab.items[h["key"]]
         status = f", {h['status']}" if h["status"] and h["status"] != "approved" else ""
@@ -124,7 +120,6 @@ def options_show(sub) -> None:
     s = sub.add_parser("show", help="show a term, class, property or individual: what it means, and what it is connected to")
     s.add_argument("name", nargs="+", help="its name, identifier, prefix:name or IRI, such as: pallet")
     s.add_argument("--kind", choices=list(KINDS), help="which, when several have the name (default: the term)")
-    s.add_argument("--json", action="store_true", help="for programs: everything about it, as in the website's data")
     s.set_defaults(func=cmd_show)
 
 
@@ -135,17 +130,15 @@ def cmd_show(args) -> int:
     try:
         key = _which(vocab, " ".join(args.name), args.kind or "")
         if not key:
-            return 1
+            return 2
         [found] = vocab.call("describe", {"keys": [key]})
         page = found["json"]
         names = vocab.call("names", {"keys": sorted({n["key"] for n in found["neighbours"]})})
     finally:
         vocab.close()
     item, web = vocab.items[key], vocab.url(page.get("page", "")) if vocab.site else ""
-    if args.json:
-        page.pop("paths", None)
-        print(json.dumps({**page, "curie": item.curie, "file": page.pop("path", item.file), "page": web or None, "names": names}, ensure_ascii=False, indent=2))
-        return 0
+    tell(args, **{**{k: v for k, v in page.items() if k not in ("paths", "path")}, "curie": item.curie, "file": page.get("path", item.file), "page": web or None,
+                  "names": names})
 
     lang, width = vocab.config.default_language, _width()
 
@@ -243,11 +236,12 @@ def cmd_set(args) -> int:
     views = project._read()
     term = _term(project, views, args.term)
     if not term:
-        return 1
+        return 2
     try:
         made = project.apply([{**e, "term": term} for e in edits])
     except api.ProjectError as exc:
         raise AuthoringError(re.sub(r"^Edit \d+ of \d+: ", "", str(exc))) from exc
+    tell(args, iri=term, edits=made)
     done = [e for e in made if e.get("from") != (e["to"] if "to" in e else object())]
     paths = sorted(project._changed())
     if not paths:

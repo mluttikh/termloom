@@ -43,7 +43,7 @@ def test_the_command(capsys):
     assert main(["explain", "restates-definition"]) == 0
     said = capsys.readouterr().out
     assert "To repair it: " in said and "/reference/validation-rules/#restates-definition" in said
-    assert main(["explain", "domian"]) == 1
+    assert main(["explain", "domian"]) == 2
     assert "Did you mean: Domain?" in capsys.readouterr().err
     assert main(["explain"]) == 0
     listed = capsys.readouterr().out

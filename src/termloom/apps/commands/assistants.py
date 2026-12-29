@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config_of, group
+from . import Stop, config_of, group, tell
 
 
 def options_ai(sub) -> None:
@@ -36,7 +36,7 @@ def cmd_suggest(args) -> int:
     from ...files.namespaces import CMNS_AV
     from ...files.project import load_project
     from ...services import ai
-    from ...services.suggestions import SuggestionError, find_term
+    from ...services.suggestions import find_term
 
     cfg = config_of(args)
     project = load_project(cfg)
@@ -47,9 +47,7 @@ def cmd_suggest(args) -> int:
         if args.task in module_tasks or not args.term:
             module_id = args.module or (cfg.modules[0].id if len(cfg.modules) == 1 else "")
             if module_id not in {m.id for m in cfg.modules}:
-                print("Name the module with --module" + (f" ({', '.join(m.id for m in cfg.modules)})."
-                                                         if cfg.modules else "."), file=sys.stderr)
-                return 2
+                raise Stop("Name the module with --module" + (f" ({', '.join(m.id for m in cfg.modules)})." if cfg.modules else "."))
         if args.task in ("definition", "translations", "synonyms", "broader", "usage") and not args.term:
             # Every term of the module that lacks it (at most --limit).
             def lacks(c) -> bool:
@@ -82,14 +80,14 @@ def cmd_suggest(args) -> int:
             drafts = ai.duplicates(project, assistant, module_id, args.limit)
         elif args.task == "terms":
             if not args.source:
-                print("Give the document to find terms in: --from report.md", file=sys.stderr)
-                return 2
+                raise Stop("Give the document to find terms in: --from report.md")
             drafts = ai.new_terms(project, assistant, module_id, ai.read_document(Path(args.source)), args.limit)
         else:
             drafts = ai.questions(project, assistant, module_id, args.limit)
-    except (ai.AIError, SuggestionError, OSError) as exc:
-        print(exc, file=sys.stderr)
-        return 1
+    except OSError as exc:
+        raise Stop(str(exc)) from exc
+    tell(args, model=assistant.model, drafts=[{"kind": d.kind, "term": str(d.term) if d.term is not None else None, "text": d.sentence(ctx), "why": d.why or None,
+                                               "quote": d.quote or None} for d in drafts])
     checked = "; ".join(f"{k}: {kept} of {answered} passed termloom's checks"
                         for k, (answered, kept) in assistant.tally.items() if answered)
     if not drafts:
@@ -108,26 +106,18 @@ def cmd_suggest(args) -> int:
                                   tally=assistant.tally.get("question"))
         print(f"\nAdded to {path.relative_to(cfg.root)}, without queries. Keep the good ones and commit.")
     elif args.issues:
-        from ...adapters.github_api import GitHubAPI, GitHubError
+        from ...adapters.github_api import GitHubAPI, ensure_label
+        from ...model.provenance import AI_LABEL
 
         if args.task == "questions":
-            print("Questions go into the questions file: use --write instead.", file=sys.stderr)
-            return 2
-        try:
-            from ...adapters.github_api import ensure_label
-            from ...model.provenance import AI_LABEL
-
-            api = GitHubAPI.from_env(cfg)
-            ensure_label(api, AI_LABEL, "8250DF", "Drafted by AI (termloom ai suggest); a person decides")
-            by = os.environ.get("TERMLOOM_ASKED_BY", "")
-            print()
-            for d in drafts:
-                made = api.request("POST", "issues", ai.issue(ctx, d, assistant.model, by, run=assistant.run,
-                                                                  tally=assistant.tally.get(d.kind)))
-                print(f"Opened #{made['number']}: {made['title']}")
-        except GitHubError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
+            raise Stop("Questions go into the questions file: use --write instead.")
+        api = GitHubAPI.from_env(cfg)
+        ensure_label(api, AI_LABEL, "8250DF", "Drafted by AI (termloom ai suggest); a person decides")
+        by = os.environ.get("TERMLOOM_ASKED_BY", "")
+        print()
+        for d in drafts:
+            made = api.request("POST", "issues", ai.issue(ctx, d, assistant.model, by, run=assistant.run, tally=assistant.tally.get(d.kind)))
+            print(f"Opened #{made['number']}: {made['title']}")
     else:
         print("\nNothing was changed. Add --issues to open them as feedback issues for review"
               + (", or --write to add them to the questions file." if args.task == "questions" else "."))
@@ -143,18 +133,14 @@ def options_accept(sub) -> None:
 
 
 def cmd_accept(args) -> int:
-    from ...adapters.github_api import GitHubAPI, GitHubError
+    from ...adapters.github_api import GitHubAPI
     from ...files.project import load_project
     from ...services.suggestions import apply_suggestion
 
     cfg = config_of(args)
-    try:
-        api = GitHubAPI.from_env(cfg)
-        for line in apply_suggestion(api, cfg, load_project(cfg), args.issue, args.by or "", args.dry_run):
-            print(line)
-    except GitHubError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+    done = apply_suggestion(GitHubAPI.from_env(cfg), cfg, load_project(cfg), args.issue, args.by or "", args.dry_run)
+    tell(args, done=done)
+    print("\n".join(done))
     return 0
 
 
@@ -167,7 +153,7 @@ def options_provenance(sub) -> None:
                         "prune the records that no longer hold; yield: how each kind of AI suggestion fares")
     s.add_argument("--base", default="origin/main", help="check: the branch the changes are compared with")
     s.add_argument("--head", help="check: the revision to check (default: the files as they are)")
-    s.add_argument("--format", choices=["text", "markdown", "json"], default="text", help="yield: how to print it")
+    s.add_argument("--format", choices=["text", "markdown"], default="text", help="yield: how to print it")
     s.add_argument("--no-github", action="store_true", help="yield: don't ask GitHub for the AI issues")
     s.set_defaults(func=cmd_provenance)
 
@@ -180,8 +166,8 @@ def cmd_provenance(args) -> int:
         try:
             result = prov.check(cfg, args.base, args.head)
         except RuntimeError as exc:
-            print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
-            return 2
+            raise Stop(f"Can't compare with Git: {exc}") from exc
+        tell(args, commits=len(result.commits), recorded=result.recorded, missing=[m.sentence() for m in result.missing])
         if not result.commits:
             print(f"No commit after {args.base} says it brings in AI text ({prov.TRAILER}).")
             return 0
@@ -202,8 +188,6 @@ def cmd_provenance(args) -> int:
 
     project = load_project(cfg)
     if args.action == "yield":
-        import json
-
         from ...adapters.github_api import GitHubError, login
         from ...model.provenance import AI_LABEL
 
@@ -215,10 +199,8 @@ def cmd_provenance(args) -> int:
             except GitHubError as exc:
                 print(f"GitHub: {exc}", file=sys.stderr)
         rows = prov.yield_of(cfg, project.data, issues)
-        if args.format == "json":
-            print(json.dumps({"github": issues is not None, "kinds": [r.to_dict() for r in rows]}, indent=1))
-        else:
-            print(prov.render_yield(rows, args.format, github=issues is not None), end="")
+        tell(args, github=issues is not None, kinds=[r.to_dict() for r in rows])
+        print(prov.render_yield(rows, args.format, github=issues is not None), end="")
         return 0
     if args.action == "prune":
         changed = prov.prune(cfg, project.data)
@@ -229,6 +211,8 @@ def cmd_provenance(args) -> int:
         return 0
     records = prov.load(cfg)
     held = [r for r in records if r.holds(project.data)]
+    tell(args, kept=len(records), records=[{"entity": r.entity, "field": r.field, "lang": r.lang or None, "model": r.model, "edited": r.edited, "acceptedBy": r.accepted_by or None,
+                                            "date": r.date or None, "source": r.source or None} for r in held])
     for r in held:
         where = f" ({r.lang})" if r.lang else ""
         state = "edited before it was accepted" if r.edited else f"accepted by {r.accepted_by or 'review'}"
@@ -269,19 +253,16 @@ def options_gaps(sub) -> None:
                        "with report_feedback, by module and its steward, and what they asked for most. Nothing is "
                        "sent anywhere.")
     s.add_argument("--days", type=int, default=30, help="the last so many days (default 30)")
-    s.add_argument("--json", action="store_true", help="as JSON, for programs")
     s.set_defaults(func=cmd_gaps)
 
 
 def cmd_gaps(args) -> int:
     """What AI assistants looked for and didn't find, from the usage log termloom ai serve --usage-log keeps."""
-    import json
-
     from ..gaps import gaps, render
 
     if args.days < 1:
-        print("Error: --days is at least 1.", file=sys.stderr)
-        return 2
+        raise Stop("--days is at least 1.")
     report = gaps(config_of(args), args.days)
-    print(json.dumps(report, ensure_ascii=False, indent=1) if args.json else render(report))
+    tell(args, **report)
+    print(render(report))
     return 0

@@ -58,7 +58,7 @@ def test_a_new_term_answers_the_request_it_was_made_for(asked, capsys):
 
 
 def test_an_answer_can_be_a_term_that_is_there_or_a_no(asked, capsys):
-    assert run(asked, "data", "answer", "Stock.on_hand", "Shipping unit") == 1
+    assert run(asked, "data", "answer", "Stock.on_hand", "Shipping unit") == 2
     assert "acme:shipping-unit, acmeo:ShippingUnit. Use one of these" in capsys.readouterr().err  # a term and a class
     assert run(asked, "data", "answer", "Stock.on_hand", "acmeo:grossWeight") == 0
     assert run(asked, "data", "answer", "logistics-mart/Party.fax", "--no", "Nobody uses it.") == 0
@@ -82,7 +82,7 @@ def test_what_cannot_be_an_answer_is_refused(asked, capsys, args):
 
 
 def test_a_term_for_a_request_nobody_made_is_not_added(asked, capsys):
-    assert run(asked, "add", "term", "--module", "warehousing", "Fill rate", "--answers", "Nobody.asked") == 1
+    assert run(asked, "add", "term", "--module", "warehousing", "Fill rate", "--answers", "Nobody.asked") == 2
     assert "termloom data requests" in capsys.readouterr().err
     assert not list(asked.rglob("fill-rate.ttl"))
 

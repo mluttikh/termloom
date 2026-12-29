@@ -186,21 +186,21 @@ def test_guide_command(project_dir, capsys):
     questions = project_dir / "questions" / "fleet.yaml"
     questions.parent.mkdir(exist_ok=True)
     questions.write_text("- question: Which kinds of vehicle are there?\n", encoding="utf-8")
-    assert main(["-C", str(project_dir), "guide", "fleet", "--format", "json"]) == 0
-    g = json.loads(capsys.readouterr().out)["fleet"]
+    assert main(["-C", str(project_dir), "guide", "fleet", "--json"]) == 0
+    g = json.loads(capsys.readouterr().out)["modules"]["fleet"]
     assert g["aim"] == "ontology" and [s["key"] for s in g["steps"]][-1] == "try"
     assert next(t for t in g["tasks"] if t["key"] == "choose-classes")["names"] == ["Vehicle"]
     assert [q["status"] for q in g["questions"]] == ["open"] or g["questions"][0]["question"].startswith("Which kinds")
     assert main(["-C", str(project_dir), "guide", "fleet"]) == 0
     assert "The questions\n" in capsys.readouterr().out
-    assert main(["-C", str(project_dir), "guide", "nope"]) == 1
+    assert main(["-C", str(project_dir), "guide", "nope"]) == 2
 
 
 def test_readiness_is_for_data_and_ai(project_dir, capsys):
     assert main(["-C", str(project_dir), "guide", "--ai"]) == 0
     assert "data and AI" in capsys.readouterr().out
     assert main(["-C", str(project_dir), "guide", "--ai"]) == 0
-    assert main(["-C", str(project_dir), "guide", "--ai", "nope"]) == 1
+    assert main(["-C", str(project_dir), "guide", "--ai", "nope"]) == 2
 
 
 def test_a_module_without_a_steward_is_asked_for_one(project_dir):

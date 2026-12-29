@@ -132,8 +132,8 @@ def set_version(config: Config, version: str) -> Path:
     return path
 
 
-def prepare(config: Config, version: str, today: date | None = None) -> Prepared:
-    """Set the version and add the release notes to CHANGELOG.md. Changes only these two files."""
+def prepare(config: Config, version: str, today: date | None = None, dry_run: bool = False) -> Prepared:
+    """Set the version and add the release notes to CHANGELOG.md. Changes only these two files; with `dry_run` nothing."""
     from ..files.project import load_project, load_project_at_revision
 
     version = version.strip().removeprefix("v")
@@ -163,6 +163,8 @@ def prepare(config: Config, version: str, today: date | None = None) -> Prepared
     body = old.split("\n## ", 1)[1] if "\n## " in old else ""
     head_part = old.split("\n## ", 1)[0].rstrip() + "\n" if "\n## " in old else (old.rstrip() + "\n" if old.strip() else intro)
     section = f"## {version} ({(today or date.today()).isoformat()})\n\n{text}"
+    if dry_run:
+        return Prepared(version, previous, tag, text, [config.root / CONFIG_FILE, changelog])
     changelog.write_text(head_part + "\n" + section + ("\n## " + body if body else ""), encoding="utf-8")
     files = [set_version(config, version), changelog]
     return Prepared(version, previous, tag, text, files)

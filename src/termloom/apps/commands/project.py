@@ -9,7 +9,7 @@ from pathlib import Path
 from ... import __version__
 from ...files.config import AIMS, FOUNDATIONS, load_config
 from ..scaffold import PARTS
-from . import config_of
+from . import Stop, config_of, tell
 
 
 def options_init(sub) -> None:
@@ -81,9 +81,8 @@ def cmd_init(args) -> int:
 
     asks = not (args.title and args.base_iri)
     if asks and not sys.stdin.isatty():
-        print("Error: termloom init needs --title, the vocabulary's name, and --base-iri, the web address that every word's identifier starts "
-              "with, such as https://data.example.com/def/. In a terminal it asks for them.", file=sys.stderr)
-        return 2
+        raise Stop("termloom init needs --title, the vocabulary's name, and --base-iri, the web address that every word's identifier starts "
+                   "with, such as https://data.example.com/def/. In a terminal it asks for them.")
     if args.directory and (Path(args.directory) / "ontology.yaml").exists() and not args.force:  # before any question
         raise FileExistsError(f"{Path(args.directory).resolve() / 'ontology.yaml'} already exists (use --force to overwrite termloom's files)")
     if asks:
@@ -98,8 +97,13 @@ def cmd_init(args) -> int:
     written = init_project(
         target, title=args.title, base_iri=args.base_iri, prefix=prefix, repo=args.repo or "",
         description=args.description or "", tool_spec=args.tool_spec or DEFAULT_SPEC, force=args.force,
-        host=args.host,
+        host=args.host, dry_run=args.dry_run,
     )
+    tell(args, folder=str(target), files={"added": [p.relative_to(target).as_posix() for p in written], "changed": [], "removed": []})
+    if args.dry_run:
+        print("\n".join(f"Would write {p.relative_to(target).as_posix()}" for p in written))
+        print(f"Would make {len(written)} files in {target} (nothing written: --dry-run).")
+        return 0
     print(f"Created {len(written)} files in {target}")
     cfg = load_config(target)
     if not args.prefix:
@@ -137,6 +141,7 @@ def cmd_add_module(args) -> int:
     cfg = config_of(args)
     module = add_module_to_config(cfg, args.id, args.title or "", args.aim, args.steward or "",
                                   args.description or "", args.question)
+    tell(args, id=module.id, path=module.path)
     print(f"Module '{module.id}' ready in {module.path}/")
     written = update_codeowners(cfg)
     if written:
@@ -186,6 +191,9 @@ def cmd_upgrade(args) -> int:
     cfg = config_of(args)
     try:
         plan = upgrade.plan(cfg, args.add)
+        added = sorted(c.name for c in plan.changes if not c.path.is_file())
+        tell(args, files={"added": added, "changed": sorted(c.name for c in plan.changes if c.name not in added), "removed": []},
+             kept=sorted(plan.kept), leftForYou=upgrade.left_to_do(cfg, plan))
         print(upgrade.render(plan))
         if not plan.changes:
             print(f"The files termloom made are up to date with termloom {__version__}.")
@@ -196,8 +204,7 @@ def cmd_upgrade(args) -> int:
             many = f"{len(plan.changes)} file{'s' if len(plan.changes) > 1 else ''}"
             if not args.yes:
                 if not sys.stdin.isatty():
-                    print("Nothing was changed. Run it with --yes to make these changes.")
-                    return 1
+                    raise Stop("Nothing was changed. Run it with --yes to make these changes.")
                 if input(f"Change {many}? [y/N] ").strip().lower() not in ("y", "yes"):
                     print("Nothing was changed.")
                     return 1
@@ -205,8 +212,7 @@ def cmd_upgrade(args) -> int:
             print(f"Changed {many}. Look at them with git diff, then commit them and open a pull request. Once it is merged, "
                   "the website is published again.")
     except upgrade.UpgradeError as exc:
-        print(f"Nothing was changed. {exc}", file=sys.stderr)
-        return 1
+        raise Stop(f"Nothing was changed. {exc}") from exc
     if todo := upgrade.left_to_do(cfg, plan):
         print("\nLeft for you:")
         for line in todo:
@@ -224,6 +230,7 @@ def cmd_doctor(args) -> int:
 
     cfg = config_of(args)
     checks = Doctor(cfg, login(cfg)).run()
+    tell(args, checks=[{"area": c.area, "status": c.status, "message": c.message, "fix": c.fix or None, "forAdmin": c.admin} for c in checks])
     print(render(cfg, checks))
     return 1 if any(c.status == FAIL for c in checks) else 0
 
@@ -239,9 +246,24 @@ def cmd_setup_github(args) -> int:
 
     cfg = config_of(args)
     try:
-        for line in setup_github(cfg, pages=not args.no_pages):
-            print(line)
+        done = setup_github(cfg, pages=not args.no_pages)
     except RuntimeError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
+        raise Stop(str(exc)) from exc
+    tell(args, done=done)
+    print("\n".join(done))
+    return 0
+
+
+def options_completion(sub) -> None:
+    s = sub.add_parser("completion", help="complete commands, options and terms with the Tab key in your terminal",
+                       description="Without a shell, it says how to switch it on. With one, it prints the lines for that shell.")
+    s.add_argument("shell", nargs="?", choices=["bash", "zsh", "fish"], help="the shell to print the lines for")
+    s.set_defaults(func=cmd_completion)
+
+
+def cmd_completion(args) -> int:
+    from ..completion import SCRIPTS, how
+
+    tell(args, script=SCRIPTS.get(args.shell or ""))
+    print(SCRIPTS[args.shell] if args.shell else how())
     return 0

@@ -238,7 +238,7 @@ def test_preview_build_shows_what_changes(config, tmp_path_factory):
 
 
 def test_preview_needs_a_known_revision(config, tmp_path):
-    assert main(["-C", str(config.root), "build", "--out", str(tmp_path / "x"), "--preview-base", "nope"]) == 1
+    assert main(["-C", str(config.root), "build", "--out", str(tmp_path / "x"), "--preview-base", "nope"]) == 2
 
 
 def test_preview_with_the_feedback_bot_asks_for_verdicts_and_pages_show_history(config, tmp_path_factory):

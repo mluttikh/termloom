@@ -254,7 +254,7 @@ def test_what_another_version_means_for_the_project(two_versions, capsys):
     assert "is now also a kind of Asset" in said and "Now: Anything with wheels that moves goods." in said
     assert "- has driver (p:hasDriver) has another domain (what it belongs to): Vehicle → Asset. Used by: Cart." in said
     assert "Trailer" not in said  # gone too, and not used here
-    assert main(update) == 1  # nobody to ask
+    assert main(update) == 2  # nobody to ask
     assert all(f.read_text() == text for f, text in before.items())
 
     assert main([*update, "--yes"]) == 0

@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from termloom.apps.cli import build_parser  # noqa: E402
+from termloom.apps.conduct import CODES, JSON_HELP  # noqa: E402
 from termloom.apps.github_setup import LABELS  # noqa: E402
 from termloom.apps.scaffold import part_of  # noqa: E402
 from termloom.files import config  # noqa: E402
@@ -68,7 +69,7 @@ def _help_of(parser: argparse.ArgumentParser, name: str) -> str:
 def _arguments(parser: argparse.ArgumentParser) -> list[str]:
     rows = []
     for a in parser._actions:
-        if isinstance(a, (argparse._HelpAction, argparse._SubParsersAction)):
+        if isinstance(a, (argparse._HelpAction, argparse._SubParsersAction)) or a.help == JSON_HELP:  # --json is said once, for all
             continue
         name = ", ".join(f"`{o}`" for o in a.option_strings) if a.option_strings else f"`{a.metavar or a.dest}`"
         if a.option_strings and a.nargs != 0:
@@ -91,6 +92,14 @@ def commands() -> str:
            "name from before version 0.25? See [Commands with a new name](../guides/admins/upgrade.md#commands-with-a-new-name).", "",
            "## Global options", "", "These go before the command, as in `termloom -C ../vocabulary check`.", "",
            "| Option | Meaning |", "| --- | --- |", *_arguments(parser), ""]
+    out += ["## For every command", "",
+            "- `termloom help add term` shows the help of a command, with examples. So does `termloom add term --help`.",
+            "- `--dry-run` shows what a command would change, and changes nothing. Every command that changes something has it.",
+            "- `--json` gives the result as one JSON object, for programs. Messages for people go to standard error. `ok` says whether all is well, `error` what went "
+            "wrong, and `files` which files were added, changed and removed.",
+            "- Options are written in full: `--def` isn't guessed to be `--definition`.", "",
+            "When a command ends, it gives a number that says how it went, the exit code:", "",
+            "| Exit code | Meaning |", "| --- | --- |", *(f"| {n} | {cell(sentence(what))} |" for n, what in CODES.items()), ""]
     subs = _subparsers(parser)
     for title, names in parser.groups.items():
         out += [f"**{title}:** " + ", ".join(f"[`{n}`](#{n})" for n, _ in names), ""]
@@ -107,9 +116,10 @@ def _command(name: str, sub: argparse.ArgumentParser, about: str, level: int) ->
         out += [cell(sub.description), ""]
     if _subparsers(sub):
         return out
-    usage = " ".join(sub.format_usage().split())[len("usage: "):].replace(" [-h]", "")
+    usage = " ".join(sub.format_usage().split())[len("usage: "):].replace(" [-h]", "").replace(" [--json]", "")
     usage = " \\\n    ".join(textwrap.wrap(usage, 90, break_long_words=False, break_on_hyphens=False))
     out += ["```", usage, "```", ""]
+    out += ["```bash", *getattr(sub, "examples", ()), "```", ""]
     if rows := _arguments(sub):
         out += ["| Argument | Meaning |", "| --- | --- |", *rows, ""]
     return out

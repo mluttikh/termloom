@@ -14,11 +14,15 @@ of their own: `termloom check --fix` formats them.
 
 ### Changed
 
-- **25 commands in four groups, instead of 49 in one list.** `termloom` alone shows them. `check` does what `validate`, `fmt`, `tidy` and `reason` did: with `--fix` it repairs what it
+- **26 commands in four groups, instead of 49 in one list.** `termloom` alone shows them. `check` does what `validate`, `fmt`, `tidy` and `reason` did: with `--fix` it repairs what it
   can, and with `--full` it runs the reasoner too. `add` asks what to add: `termloom add term "Euro pallet" --broader Pallet`, without a module when the broader term says it. What only
   some people need is together: `sheet`, `external`, `source`, `data`, `convert`, `github`, `ai`, and `ci` for the workflows.
 - **One import for spreadsheets**, `termloom sheet import`, which takes Excel and CSV files, adds terms and changes them, and shows all of it first with `--dry-run`. If one row is wrong, it
   imports nothing. Examples and usage rules in another language (`examples@nl`) come back in the sheet that you export.
+- **Every command follows the same rules.** Its help has examples (`termloom help add term`). After a typing mistake it says what you may have meant. Every command that changes something
+  has `--dry-run`, also those that change something on GitHub, and every command that ends has `--json`, with the files that it changed. The exit codes mean the same everywhere: 0 is
+  fine, 1 is *there is something to do*, 2 is *the command was wrong*, and 3 is *GitHub or another website couldn't be reached*. An option is no longer guessed from its first letters. See
+  [For every command](reference/commands.md#for-every-command).
 - **A project without words starts with three choices** in `termloom edit`: write the first words, bring a list (paste it, or choose an Excel or CSV file), or look at an
   example. The module is made with the words.
 - **Propose your changes from the editor on your own computer**, without knowing Git. *Changes* shows what you changed, in words. **Propose** makes a branch, saves the
@@ -44,6 +48,7 @@ of their own: `termloom check --fix` formats them.
 
 - **An error for a setting that termloom doesn't know** ([`unknown-setting`](reference/validation-rules.md#unknown-setting)), with the one that looks like it. With `stewart` instead of
   `steward`, a module had no steward, and nobody was told.
+- **The Tab key completes commands, options and your terms** in zsh, bash and fish. `termloom completion` says how to switch it on.
 - **`--dry-run` for `termloom external add` and `remove`.** They took the option, and wrote the files anyway.
 
 ### Fixed

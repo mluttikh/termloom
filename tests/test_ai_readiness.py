@@ -139,7 +139,7 @@ def test_the_command(config, capsys):
     assert main(["-C", root, "guide", "--ai", "--minimum", "99"]) == 1
     assert "The minimum is 99%: not met." in capsys.readouterr().out
     rubric(config, minimum=90)
-    assert main(["-C", root, "guide", "--ai", "fleet", "--format", "json"]) == 0
+    assert main(["-C", root, "guide", "--ai", "fleet", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["met"] is True and data["entities"][T + "van"] == ["approved"] and data["entities"][T + "truck"] == []
     assert main(["-C", root, "guide", "--ai", "--format", "markdown"]) == 0

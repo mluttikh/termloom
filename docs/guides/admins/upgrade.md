@@ -98,6 +98,10 @@ A few options changed as well:
 - `check` also looks whether the files are formatted, which was `fmt --check`.
 - `sheet import` changes the terms whose `id` the project has. `import-csv` skipped them: for that, add `--new-only`.
 - `source collect` and `source import` write their files at once. Look first with `--dry-run`; there is no `--write` any more.
+- For JSON, every command has `--json`. It was `--format json`, and gives one object now: the problems of `check` are in `issues`.
+- `--overwrite` is `--force`.
+- The exit codes mean the same everywhere: 1 is *there is something to do*, 2 is *the command was wrong* and 3 is *GitHub or another website couldn't be reached*. See
+  [For every command](../../reference/commands.md#for-every-command).
 
 ## Add an optional part
 

@@ -174,9 +174,9 @@ def test_a_spreadsheet_that_isnt_there_is_said_plainly(config, capsys):
     (config.root / "patterns").mkdir(exist_ok=True)
     (config.root / "patterns/by-size.yaml").write_text("title: By size\n")
     for command in (["sheet", "import", "nope.csv"], ["sheet", "fill", "by-size", "nope.csv"]):
-        assert main(["-C", str(config.root), *command]) == 1
-        assert capsys.readouterr().err == "Can't read nope.csv: there is no such file.\n"
-    assert main(["-C", str(config.root), "sheet", "import", str(config.root)]) == 1  # a folder
+        assert main(["-C", str(config.root), *command]) == 2
+        assert capsys.readouterr().err == "Error: Can't read nope.csv: there is no such file.\n"
+    assert main(["-C", str(config.root), "sheet", "import", str(config.root)]) == 2  # a folder
     assert "Can't read" in capsys.readouterr().err
 
 
@@ -186,9 +186,9 @@ def test_import_csv_says_when_it_cannot_read_the_file(project_dir, capsys):
     old.write_bytes("label,definition\nCafé,A place\n".encode("cp1252"))
     for file, why in ((project_dir / "nope.csv", "there is no such file."), (project_dir, "."), (excel, "Excel"),
                       (old, "CSV UTF-8")):
-        assert main(["-C", str(project_dir), "sheet", "import", str(file)]) == 1
+        assert main(["-C", str(project_dir), "sheet", "import", str(file)]) == 2
         err = capsys.readouterr().err
-        assert err.startswith(f"Can't read {file}: ") and why in err and err.count("\n") == 1
+        assert err.startswith(f"Error: Can't read {file}: ") and why in err and err.count("\n") == 1
 
 
 def test_import_csv_reads_every_column_it_promises_and_names_the_others(project_dir, capsys):

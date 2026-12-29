@@ -33,7 +33,7 @@ ready only when every term in it is.
 ## See it
 
 - **Command line**: `termloom guide --ai` for every module, `termloom guide --ai fleet` for one.
-  `--format markdown` gives a table, `--format json` the checks that each term, class and property misses.
+  `--format markdown` gives a table, `--json` the checks that each term, class and property misses.
 - **Editor**: each module's page shows its score and, per check, how many miss it. Each number opens
   **Find and filter** showing them; the filter *Ready for AI* is there too, and the Workspace has a queue
   *Missing details for data and AI*.

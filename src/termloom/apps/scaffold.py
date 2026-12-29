@@ -137,8 +137,9 @@ def init_project(
     host: str = "github.com",
     force: bool = False,
     parts: Collection[str] = (),
+    dry_run: bool = False,
 ) -> list[Path]:
-    """Write the files of a new project, with these optional PARTS, and return them."""
+    """Write the files of a new project, with these optional PARTS, and return them. `dry_run`: only say which."""
     if not base_iri.endswith(("/", "#")):
         base_iri += "/"
     if problem := iri_problem(base_iri):
@@ -155,10 +156,13 @@ def init_project(
         dest = target / name
         if dest.exists() and not force:
             continue
+        written.append(dest)
+        if dry_run:
+            continue
         for key, value in values.items():
             text = text.replace(key, value)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text, encoding="utf-8")
-        written.append(dest)
-    (target / "vocab").mkdir(exist_ok=True)
+    if not dry_run:
+        (target / "vocab").mkdir(exist_ok=True)
     return written

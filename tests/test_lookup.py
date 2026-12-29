@@ -31,9 +31,9 @@ def test_find_looks_in_names_other_names_and_definitions(run):
 
 
 def test_find_and_show_for_programs(run):
-    [first, *_] = json.loads(run("find", "lorry", "--json")[1])
+    [first, *_] = json.loads(run("find", "lorry", "--json")[1])["found"]
     assert (first["id"], first["kind"], first["file"]) == ("t:truck", "term", "vocab/fleet/truck.ttl")
-    assert json.loads(run("find", "zzzz", "--json")[1]) == []
+    assert json.loads(run("find", "zzzz", "--json")[1])["found"] == []
     truck = json.loads(run("show", "truck", "--json")[1])
     assert truck["curie"] == "t:truck" and truck["file"] == "vocab/fleet/truck.ttl" and "Vehicle" in truck["names"].values()
 
@@ -49,7 +49,7 @@ def test_show_takes_every_name_of_a_term(run, words):
 
 def test_show_says_what_looks_like_it(run):
     code, out, err = run("show", "truk")
-    assert (code, out) == (1, "") and "There is no term or class called 'truk'. Did you mean Truck" in err
+    assert (code, out) == (2, "") and "There is no term or class called 'truk'. Did you mean Truck" in err
 
 
 def test_a_term_comes_before_its_class(run, config):
@@ -59,7 +59,7 @@ def test_a_term_comes_before_its_class(run, config):
     assert out.startswith("Truck  (class") and "  Models          Truck\n" in out
     add_class(config, "fleet", "Depot")
     code, _, err = run("set", "Depot", "--status", "approved")
-    assert code == 1 and "'Depot' is a class, and 'set' changes terms only. Use: termloom edit Depot" in err
+    assert code == 2 and "'Depot' is a class, and 'set' changes terms only. Use: termloom edit Depot" in err
 
 
 def test_two_terms_with_one_name_are_both_named(run):
@@ -67,7 +67,7 @@ def test_two_terms_with_one_name_are_both_named(run):
     run("set", "van", "--add", "other-name", "box car")
     run("set", "truck", "--add", "other-name", "box car")
     code, _, err = run("show", "box", "car")
-    assert code == 1 and "could mean 2 things" in err and "t:truck" in err and "t:van" in err
+    assert code == 2 and "could mean 2 things" in err and "t:truck" in err and "t:van" in err
 
 
 def test_set_changes_several_things_or_nothing(run, project_dir):
@@ -121,7 +121,7 @@ def test_propose_asks_first(here, capsys, monkeypatch):  # noqa: F811
     assert "Title: Change Van\nGoes to: a pull request on acme/test-vocab, as @ann." in out
     assert hub.pulls == [] and git(root, "branch", "--format=%(refname:short)") == "main" and git(root, "log", "--format=%s") == "Start"
     code, _, err = run("propose")  # not a terminal
-    assert code == 1 and "add --yes" in err and hub.pulls == []
+    assert code == 2 and "add --yes" in err and hub.pulls == []
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("builtins.input", lambda q: "")
     assert run("propose")[0] == 1 and hub.pulls == [] and git(root, "branch", "--show-current") == "main"

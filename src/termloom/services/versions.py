@@ -40,6 +40,12 @@ class Moved(VersionError):
     """The files or the branch changed since the person looked."""
 
 
+class Unreachable(VersionError):
+    """GitHub couldn't be reached, or didn't let us in."""
+
+    offline = True  # for a command's exit code
+
+
 class GitError(VersionError):
     pass
 
@@ -344,9 +350,9 @@ def propose(config: Config, files: list[str], api: GitHubAPI | None, seen: str, 
             made = api.request("POST", "pulls", {"title": title, "body": text or body, "head": f"{remotes.owner}:{branch}", "base": config.github.branch})
             pull = {"number": made["number"], "url": made["html_url"], "title": made["title"], "state": "open"}
     except GitError as e:
-        raise VersionError(f"{kept}\nGit said: {e}") from e
+        raise Unreachable(f"{kept}\nGit said: {e}") from e
     except (GitHubError, OSError) as e:
-        raise VersionError(f"{kept}\n{e}") from e
+        raise Unreachable(f"{kept}\n{e}") from e
     return {"pull": {k: pull[k] for k in ("number", "url", "title", "state")}, "refreshed": refreshed}
 
 
@@ -379,7 +385,7 @@ def _back(root: Path, config: Config, remotes: _Remotes, signed: dict) -> None:
 def _fetch(root: Path, remote: str, branch: str, signed: dict) -> None:
     r = _run(root, "fetch", "--quiet", "--no-tags", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", env=signed)
     if r.returncode != 0:
-        raise VersionError(f"Git couldn't get the latest version from GitHub. Nothing was changed.\nGit said: {said(r)}")
+        raise Unreachable(f"Git couldn't get the latest version from GitHub. Nothing was changed.\nGit said: {said(r)}")
 
 
 def _catch_up(root: Path, remotes: _Remotes, branch: str, signed: dict) -> bool:
@@ -388,7 +394,7 @@ def _catch_up(root: Path, remotes: _Remotes, branch: str, signed: dict) -> bool:
     if r.returncode == 2:  # it isn't there yet, or not any more
         return False
     if r.returncode != 0:
-        raise VersionError(f"Git couldn't ask GitHub for your proposal. Nothing was changed.\nGit said: {said(r)}")
+        raise Unreachable(f"Git couldn't ask GitHub for your proposal. Nothing was changed.\nGit said: {said(r)}")
     _fetch(root, remotes.send, branch, signed)
     there = f"refs/remotes/{remotes.send}/{branch}"
     if not _count(root, f"HEAD..{there}"):
@@ -407,7 +413,7 @@ def _identity(root: Path, config: Config, api: GitHubAPI) -> dict:
     try:
         me = api.request("GET", "/user")
     except (GitHubError, OSError) as e:
-        raise VersionError(f"GitHub didn't say who you are. Nothing was changed.\n{e}") from e
+        raise Unreachable(f"GitHub didn't say who you are. Nothing was changed.\n{e}") from e
     host = "github.com" if config.github.hostname == "github.com" else config.github.hostname
     name, email = me.get("name") or me["login"], f"{me['id']}+{me['login']}@users.noreply.{host}"
     return {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}

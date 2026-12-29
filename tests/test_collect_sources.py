@@ -53,9 +53,9 @@ def test_it_shows_first_and_then_writes(repeated, capsys):
 
 def test_a_wrong_name_changes_nothing(repeated, capsys):
     before = texts(repeated)
-    assert main(["-C", str(repeated), "source", "collect", "nothing"]) == 1
+    assert main(["-C", str(repeated), "source", "collect", "nothing"]) == 2
     assert "There is no 'nothing' in the list" in capsys.readouterr().err
-    assert main(["-C", str(repeated), "source", "collect", "rules-for-trucks=../up"]) == 1
+    assert main(["-C", str(repeated), "source", "collect", "rules-for-trucks=../up"]) == 2
     assert texts(repeated) == before
 
 

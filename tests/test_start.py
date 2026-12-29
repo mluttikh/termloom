@@ -132,8 +132,7 @@ def test_the_feedback_bot_can_be_added_before_its_address_is_known(tmp_path, cap
     assert {n for n in templates() if part_of(n) == "feedback-bot"} == \
         {p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file() and part_of(p.relative_to(tmp_path).as_posix())}
     assert 'GITHUB_REPO = "acme/harbour"' in (tmp_path / "feedback-bot/wrangler.toml").read_text()
-    with pytest.raises(SystemExit):
-        main(["-C", str(tmp_path), "upgrade", "--add", "coffee"])
+    assert main(["-C", str(tmp_path), "upgrade", "--add", "coffee"]) == 2
 
 
 def test_an_older_project_keeps_the_parts_it_has(tmp_path):

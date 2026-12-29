@@ -52,6 +52,12 @@ class AIError(Exception):
     pass
 
 
+class Unreachable(AIError):
+    """The AI service couldn't be reached, or didn't let us in."""
+
+    offline = True  # for a command's exit code
+
+
 # -- the service ---------------------------------------------------------------------------------------
 
 
@@ -106,14 +112,14 @@ class Assistant:
             else:
                 response = client.messages.create(**request)
         except anthropic.AuthenticationError as exc:
-            raise AIError(f"The AI service didn't accept the key. Set {self.config.key_variable}, or run "
+            raise Unreachable(f"The AI service didn't accept the key. Set {self.config.key_variable}, or run "
                           "ant auth login.") from exc
         except anthropic.RateLimitError as exc:
-            raise AIError("The AI service is busy (rate limit). Try again in a minute.") from exc
+            raise Unreachable("The AI service is busy (rate limit). Try again in a minute.") from exc
         except anthropic.APIStatusError as exc:
-            raise AIError(f"The AI service answered with an error ({exc.status_code}): {exc.message}") from exc
+            raise Unreachable(f"The AI service answered with an error ({exc.status_code}): {exc.message}") from exc
         except anthropic.APIConnectionError as exc:
-            raise AIError(f"Could not reach the AI service: {exc}") from exc
+            raise Unreachable(f"Could not reach the AI service: {exc}") from exc
         if response.stop_reason == "refusal":
             raise AIError("The AI service declined to answer this question.")
         if response.stop_reason == "max_tokens":
@@ -138,9 +144,9 @@ class Assistant:
                 data = json.loads(r.read())
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode(errors="replace")[:300]
-            raise AIError(f"The AI service answered with an error ({exc.code}): {detail}") from exc
+            raise Unreachable(f"The AI service answered with an error ({exc.code}): {detail}") from exc
         except OSError as exc:
-            raise AIError(f"Could not reach the AI service at {url}: {exc}") from exc
+            raise Unreachable(f"Could not reach the AI service at {url}: {exc}") from exc
         choice = (data.get("choices") or [{}])[0]
         if choice.get("finish_reason") == "length":
             raise AIError("The answer was too long. Ask about fewer terms at once (--limit).")

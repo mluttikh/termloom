@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from ...files.config import CONFIG_FILE, FOUNDATIONS
-from . import config_of, group
+from . import Stop, config_of, group, tell
 
 
 def _module_for(cfg, module: str | None, near: list[str]) -> str:
@@ -49,7 +49,7 @@ def options_add_term(sub) -> None:
     s.add_argument("--example", action="append", help="an example of the term in use")
     s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
                    help="the term's status")
-    s.add_argument("--overwrite", action="store_true", help="replace the term's file if it exists")
+    s.add_argument("--force", action="store_true", help="replace the term's file if it exists")
     s.add_argument("--answers", metavar="SOURCE/ID", help="a request from data that this term answers; "
                    "'termloom data requests' lists them")
     s.set_defaults(func=cmd_add_term)
@@ -64,17 +64,14 @@ def cmd_add_term(args) -> int:
         from ...files.project import load_project
         from ...model import data
 
-        try:
-            asked = data.request(load_project(cfg), args.answers)
-        except data.DataError as exc:
-            print(exc, file=sys.stderr)
-            return 1
+        asked = data.request(load_project(cfg), args.answers)
     spec = ConceptSpec(
         label=args.label, module=_module_for(cfg, args.module, args.broader or []), id=args.id or "", definition=args.definition or "",
         broader=args.broader or [], related=args.related or [], synonyms=args.other_name or [],
         status=args.status, examples=args.example or [],
     )
-    path = add_concept(cfg, spec, overwrite=args.overwrite)
+    path = add_concept(cfg, spec, overwrite=args.force)
+    tell(args, iri=cfg.concept_iri(spec.id or slugify(spec.label)))
     print(f"Added {path.relative_to(cfg.root)}")
     if not spec.definition.strip():
         print("It has no definition yet. Write one before the term is approved: the kind of thing, then what makes it different.")
@@ -216,8 +213,7 @@ def cmd_add_individual(args) -> int:
     for v in args.value or []:
         prop, sep, value = v.partition("=")
         if not sep:
-            print(f"Error: write a value as property=value, not '{v}'.", file=sys.stderr)
-            return 2
+            raise Stop(f"Write a value as property=value, not '{v}'.")
         values.append((prop.strip(), value))
     path = add_individual(cfg, _module_for(cfg, args.module, [args.term] if args.term else []), args.label or "", types=args.type or [], id=args.id or "", term=args.term or "",
                           definition=args.definition or "", values=values, status=args.status,
@@ -248,6 +244,7 @@ def cmd_export_sheet(args) -> int:
     sheet = export(load_project(cfg), modules)
     out = Path(args.output or f"{modules[0] if modules and len(modules) == 1 else cfg.prefix}.xlsx")
     save(sheet, out, cfg)
+    tell(args, file=str(out), terms=len(sheet.rows))
     print(f"Wrote {len(sheet.rows)} terms to {out}")
     if out.suffix.lower() != ".csv":
         print("Change cells or add rows, then run: termloom sheet import " + out.as_posix())
@@ -279,12 +276,12 @@ def cmd_import_sheet(args) -> int:
         table = read_table(Path(args.file))
     except (SheetError, UnicodeDecodeError) as exc:
         why = exc if isinstance(exc, SheetError) else "it isn't a CSV file in UTF-8. In Excel, save it as 'CSV UTF-8'."
-        print(f"Can't read {args.file}: {why}", file=sys.stderr)
-        return 1
+        raise Stop(f"Can't read {args.file}: {why}") from exc
     module = args.module or (cfg.modules[0].id if len(cfg.modules) == 1 else None)
     project = load_project(cfg)
     plan = plan_import(project, table, module, args.new_only)
     known = plan.skipped
+    tell(args, changes=[c.sentence for c in plan.changes], unchanged=plan.unchanged, skipped=known, notes=plan.notes, problems=plan.problems)
     for note in plan.notes:
         print(f"Note: {note}")
     if known:
@@ -342,18 +339,15 @@ def cmd_new_from_pattern(args) -> int:
         cfg.module(args.module)
     path = find_pattern(cfg, args.pattern)
     if path is None:
-        print(f"There is no pattern '{args.pattern}' in patterns/.", file=sys.stderr)
-        return 1
+        raise Stop(f"There is no pattern '{args.pattern}' in patterns/.")
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (yaml.YAMLError, UnicodeDecodeError) as exc:
-        print(f"Can't read {path}: {exc}", file=sys.stderr)
-        return 1
+        raise Stop(f"Can't read {path}: {exc}") from exc
     try:
         table = read_table(Path(args.rows))
     except (SheetError, UnicodeDecodeError) as exc:
-        print(f"Can't read {args.rows}: {exc}", file=sys.stderr)
-        return 1
+        raise Stop(f"Can't read {args.rows}: {exc}") from exc
     fields = (raw or {}).get("fields") or []
     rows = rows_of(table, [f if isinstance(f, dict) else {"id": str(f)} for f in fields])
     snap = snapshot(cfg)
@@ -362,10 +356,8 @@ def cmd_new_from_pattern(args) -> int:
         "path": path.relative_to(cfg.root).as_posix() if path.is_relative_to(cfg.root) else path.name,
         "rows": rows, "module": args.module or ""})
     if plan["problems"]:
-        print("The pattern can't be used:", file=sys.stderr)
-        for p in plan["problems"]:
-            print(f"  - {p}", file=sys.stderr)
-        return 1
+        raise Stop("The pattern can't be used:" + "".join(f"\n  - {p}" for p in plan["problems"]))
+    tell(args, rows=[{"row": i["row"] + 1, "id": i["id"], "name": i["label"], "problems": i["problems"], "notes": i["notes"]} for i in plan["items"]])
     bad = [i for i in plan["items"] if i["problems"]]
     for i in plan["items"]:
         mark = "x" if i["problems"] else "+"
@@ -375,8 +367,7 @@ def cmd_new_from_pattern(args) -> int:
         for n in i["notes"][:1] if not i["problems"] else []:
             print(f"      ~ {n}")
     if not plan["items"]:
-        print("The spreadsheet has no rows.", file=sys.stderr)
-        return 1
+        raise Stop("The spreadsheet has no rows.")
     if bad:
         print(f"Nothing was created: {len(bad)} of {len(plan['items'])} rows have problems. Fix them and try again.",
               file=sys.stderr)
@@ -389,8 +380,8 @@ def cmd_new_from_pattern(args) -> int:
         target = cfg.root / c["path"]
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(c["text"], encoding="utf-8")
-    print(f"Created {len(plan['changes'])} {what} from the pattern \"{plan['pattern']['title']}\". Run 'termloom "
-          "validate', then commit them on a branch and open a pull request.")
+    print(f"Created {len(plan['changes'])} {what} from the pattern \"{plan['pattern']['title']}\". Run 'termloom check', then "
+          " commit them on a branch and open a pull request.")
     return 0
 
 
@@ -408,9 +399,8 @@ def cmd_rename(args) -> int:
     cfg = config_of(args)
     result = rename(cfg, args.old, args.new)
     if result.problems:
-        for p in result.problems:
-            print(p, file=sys.stderr)
-        return 1
+        raise Stop("\n".join(result.problems))
+    tell(args, old=result.old, new=result.new, kept=[k["path"] for k in result.kept])
     short = cfg.all_prefixes()
 
     def curie(v: str) -> str:
@@ -484,14 +474,13 @@ def cmd_source_check(args) -> int:
 
     cfg = config_of(args)
     if not cfg.lookups.sources:
-        print("This visits other websites, and the project doesn't allow that yet. An admin switches it on in ontology.yaml:\n\n"
-              "lookups:\n  sources: true", file=sys.stderr)
-        return 1
+        raise Stop("This visits other websites, and the project doesn't allow that yet. An admin switches it on in ontology.yaml:\n\n"
+                   "lookups:\n  sources: true")
     found = check_sources(cfg.root, args.name, lambda n: print(f"Visiting {n} {'page' if n == 1 else 'pages'}...", file=sys.stderr))
-    for p in found["problems"]:
-        print(p, file=sys.stderr)
     if found["problems"]:
-        return 1
+        raise Stop("\n".join(found["problems"]))
+    tell(args, sources=[{"name": c.key, "address": c.url, "state": {"words": "quote-gone"}.get(c.state, c.state), "why": c.why, "movedTo": c.to, "saved": c.saved,
+                         "title": c.title} for c in found["checked"]])
     of = {state: [c for c in found["checked"] if c.state == state] for state in ("here", *SAID)}
     for state, title in SAID.items():
         if of[state]:
@@ -537,12 +526,13 @@ def cmd_source_import(args) -> int:
     try:
         plan = plan_list(cfg, Path(args.list), {k: v for k, _, v in (n.partition("=") for n in args.name)})
     except (OSError, ValueError) as e:
-        print(f"Can't read {args.list}: {e.strerror if isinstance(e, OSError) and e.strerror else e}", file=sys.stderr)
-        return 1
+        raise Stop(f"Can't read {args.list}: {e.strerror if isinstance(e, OSError) and e.strerror else e}") from e
     for p in plan["problems"]:
         print(p, file=sys.stderr)
     if plan["fatal"]:
-        return 1
+        return 2
+    tell(args, sources=[{"name": s["key"], "title": s["title"], "type": s["type"]} for s in plan["sources"]], there=[s["key"] for s in plan["there"]],
+         skipped=[{"title": s["title"] or s["id"], "why": s["why"]} for s in plan["skipped"]])
     for s in plan["sources"]:
         what = s["type"] + (f", {s['genre']}" if s["genre"] else "") + (", a guess" if s["guess"] else "")
         print(f"{s['key']}: {s['title']} ({what})" + (", only for people in your organisation" if s["internal"] else ""))
@@ -579,10 +569,9 @@ def cmd_source_collect(args) -> int:
     cfg = config_of(args)
     done = not args.dry_run
     plan = collect(cfg, {k: v for k, _, v in (n.partition("=") for n in args.name)}, args.all)
-    for p in plan["problems"]:
-        print(p, file=sys.stderr)
     if plan["problems"]:
-        return 1
+        raise Stop("\n".join(plan["problems"]))
+    tell(args, sources=[{"name": s["key"], "title": s["title"], "address": s["url"], "usedBy": s["entities"], "articles": s["articles"]} for s in plan["sources"]])
     would = "" if done else "Would "
     for s in plan["sources"]:
         print(f"{s['key']}: {s['title']}" + (" (has a file)" if s["exists"] else f" ({s['type']}, a guess)"))
@@ -624,6 +613,7 @@ def write_for_protege(args) -> int:
     check_output(cfg, out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(merge(cfg, args.module), encoding="utf-8")
+    tell(args, format="protege", file=str(out))
     print(f"Wrote {out}")
     print("Open it in your ontology tool, save it as Turtle, then run: termloom convert from " + str(out)
           + (" --module " + " --module ".join(args.module) if args.module else ""))
@@ -648,10 +638,8 @@ def cmd_split(args) -> int:
         return p.relative_to(cfg.root).as_posix()
 
     if r.problems:
-        print("Nothing was changed, because:")
-        for p in r.problems:
-            print(f"  - {p}")
-        return 1
+        raise Stop("Nothing was changed, because:" + "".join(f"\n  - {p}" for p in r.problems))
+    tell(args, notDeleted=[] if args.allow_delete else [rel(p) for p in r.removed], leftOut=[*r.left_out, *r.unclear, *r.sources], ignored=r.ignored)
     dry = args.dry_run
     for p in r.changed:
         print(f"{'Would change' if dry else 'Changed'}: {rel(p)}")
@@ -739,6 +727,7 @@ def cmd_external(args) -> int:
 
     cfg = config_of(args)
     if args.action == "list":
+        tell(args, external=[{"prefix": e.prefix, "title": e.title, "version": e.version, "namespace": e.namespace, "file": e.file} for e in cfg.external])
         if not cfg.external:
             print("No external ontologies. Add one with: termloom external add schema "
                   f"(known: {', '.join(external.PRESETS)})")
@@ -753,16 +742,12 @@ def cmd_external(args) -> int:
         external.remove(cfg, args.name)
         print(f"Removed {args.name}.")
         return 0
-    try:
-        if args.action == "update":
-            return _update_external(cfg, args)
-        had = next((e for e in cfg.external if e.prefix == (args.prefix or args.name)), None)
-        entry, n = external.add(cfg, args.name, source=args.source or "", prefix=args.prefix or "",
-                                namespace=args.namespace or "", title=args.title or "",
-                                names_only=args.names_only, version=args.version or "", dry_run=args.dry_run)
-    except external.ExternalError as exc:
-        print(exc, file=sys.stderr)
-        return 1
+    if args.action == "update":
+        return _update_external(cfg, args)
+    had = next((e for e in cfg.external if e.prefix == (args.prefix or args.name)), None)
+    entry, n = external.add(cfg, args.name, source=args.source or "", prefix=args.prefix or "", namespace=args.namespace or "",
+                            title=args.title or "", names_only=args.names_only, version=args.version or "", dry_run=args.dry_run)
+    tell(args, prefix=entry.prefix, title=entry.title, names=n)
     if args.dry_run:
         print(f"Would {'replace the copy of' if had else 'add'} {entry.title} as '{entry.prefix}': {n} classes, properties and terms in "
               f"{entry.file} (nothing written: --dry-run).")
@@ -804,8 +789,7 @@ def _update_external(cfg, args) -> int:
         return 0
     if not args.yes:
         if not sys.stdin.isatty():
-            print("Nothing was changed. Run it with --yes to change the copy.")
-            return 1
+            raise Stop("Nothing was changed. Run it with --yes to change the copy.")
         if input(f"Change {old.file}? [y/N] ").strip().lower() not in ("y", "yes"):
             print("Nothing was changed.")
             return 1
@@ -858,6 +842,8 @@ def cmd_data(args) -> int:
     if args.action in ("requests", "answer"):
         return _requests(args, load_project(cfg)) if args.action == "requests" else _answer(args, load_project(cfg))
     if args.action == "list":
+        tell(args, sources=[{"name": s.name, "pulled": m is not None, "version": data.label(m) if m else None, "problem": problem or None}
+                            for s, m, problem in data.pinned(cfg)])
         if not cfg.data:
             print("No data sources. List them under 'data' in ontology.yaml; see 'Data that uses the vocabulary' "
                   "in the documentation.")
@@ -874,12 +860,8 @@ def cmd_data(args) -> int:
     from ...model.dbt import Vocabulary
 
     project = load_project(cfg)
-    try:
-        pulled = data.pull(cfg, args.name or "", lambda iri: project.describe(URIRef(iri)),
-                           Vocabulary.of(project, cfg), write=not args.check)
-    except data.DataError as exc:
-        print(exc, file=sys.stderr)
-        return 1
+    pulled = data.pull(cfg, args.name or "", lambda iri: project.describe(URIRef(iri)), Vocabulary.of(project, cfg), write=not args.check)
+    tell(args, sources=[{"name": p.source.name, "old": p.old, "new": p.new, "changed": not p.unchanged, "changes": p.changes} for p in pulled])
     if args.check:
         return _behind(pulled)
     for p in pulled:
@@ -923,6 +905,7 @@ def _requests(args, project) -> int:
     from ...model import data
 
     found = [r for r in data.requests(project) if not args.name or r.source.name == args.name]
+    tell(args, requests=[{"name": r.name, "place": r.place, "asked": r.asked, "answer": r.answer} for r in found])
     for r in found:
         print(f"{r.name}  ({r.place})")
         print(f"    {r.asked}")
@@ -949,17 +932,13 @@ def _answer(args, project) -> int:
     from ...model.answers import standing
 
     if not args.name or sum(map(bool, (args.term, args.no, args.reopen))) != 1:
-        print("Name the request and one answer: a term, --no WHY, or --reopen.", file=sys.stderr)
-        return 2
-    try:
-        r = data.request(project, args.name)
-        iri = _entity(project, args.term) if args.term else ""
-        if iri and standing(project, iri) != iri:
-            raise data.DataError(f"{project.describe(URIRef(iri))} is retired. Answer with the term that is used now.")
-        path = data.answer(project.config, r, term=iri, no=args.no or "")
-    except data.DataError as exc:
-        print(exc, file=sys.stderr)
-        return 1
+        raise Stop("Name the request and one answer: a term, --no WHY, or --reopen.")
+    r = data.request(project, args.name)
+    iri = _entity(project, args.term) if args.term else ""
+    if iri and standing(project, iri) != iri:
+        raise Stop(f"{project.describe(URIRef(iri))} is retired. Answer with the term that is used now.")
+    path = data.answer(project.config, r, term=iri, no=args.no or "")
+    tell(args, request=r.name, answer=None if args.reopen else {"term": iri} if iri else {"no": args.no})
     if args.reopen:
         print(f"{r.name} is open again.")
         return 0

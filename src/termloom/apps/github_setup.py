@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 
+from ..adapters import github_api
 from ..files.config import Config
 
 LABELS = {
@@ -26,6 +27,9 @@ _HOST = {"GH_HOST": "github.com"}
 
 
 def _gh(*args: str, data: dict | None = None) -> subprocess.CompletedProcess:
+    if github_api.rehearsal is not None and ("-X" in args or args[:2] == ("label", "create")):
+        github_api.rehearsal.append("gh " + " ".join(args[:3] if args[0] == "label" else args[:4]))
+        return subprocess.CompletedProcess(args, 0, "", "")
     if data is not None:
         args = (*args, "--input", "-")
     return subprocess.run(["gh", *args], capture_output=True, text=True, env={**os.environ, **_HOST},

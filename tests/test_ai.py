@@ -54,7 +54,7 @@ def test_ai_is_off_unless_the_project_switches_it_on(config, capsys):
     assert editor_settings(config, "local")["ai"] is None
     with pytest.raises(ai.AIError, match="off for this project"):
         ai.Assistant(config.ai)
-    assert main(["-C", str(config.root), "ai", "suggest", "definition", "truck"]) == 1
+    assert main(["-C", str(config.root), "ai", "suggest", "definition", "truck"]) == 2
     assert "off for this project" in capsys.readouterr().err
     on = with_ai(config, "ai:\n  provider: anthropic\n")
     assert on.ai.model_name == "claude-opus-5-5" and on.ai.key_variable == "ANTHROPIC_API_KEY"

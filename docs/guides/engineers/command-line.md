@@ -87,8 +87,52 @@ This makes a branch, a commit and a pull request, as [*Propose* in the editor](.
 does. Change more while it is in review, and `termloom propose` adds to it. After it was accepted, `termloom propose --accepted` gets the
 accepted version, with what others changed.
 
+## See it first
+
+Every command that changes something has `--dry-run`. It shows what would change, and changes nothing:
+
+```console
+$ termloom add term "Half pallet" --broader Pallet --dry-run
+Would add vocab/shipping/half-pallet.ttl
+Nothing was changed (--dry-run).
+```
+
+For a command that changes something on GitHub, it shows what GitHub would be told.
+
+## Get help
+
+`termloom help add term` shows what a command does, with examples. After a typing mistake, termloom says what looks like it:
+
+```console
+$ termloom add term Reefer --brooder Pallet
+Error: there is no option --brooder. Did you mean --broader?
+See: termloom add term --help
+```
+
+With the Tab key, your terminal completes commands, options and the terms of your project. `termloom completion` says how to
+switch that on, for zsh, bash and fish.
+
 ## In a script
 
-`find` and `show` have `--json`. `find` ends with exit code 1 when it finds nothing, and `show` when there is no such term. `propose`
-needs `--yes`, as nobody is there to answer. For more than a few changes, the [Python API](../../reference/python-api.md) is
+`--json` gives the result as JSON, and nothing else on standard output:
+
+```console
+$ termloom add term "Half pallet" --broader Pallet --json 2>/dev/null
+{
+  "ok": true,
+  "dryRun": false,
+  "iri": "https://example.org/acme/def/half-pallet",
+  "files": {
+    "added": [
+      "vocab/shipping/half-pallet.ttl"
+    ],
+    "changed": [],
+    "removed": []
+  }
+}
+```
+
+The exit code is 0 when all is well, 1 when there is something to do, 2 when the command was wrong, and 3 when GitHub or another website
+couldn't be reached. The [list of commands](../../reference/commands.md#for-every-command) says more. A command that asks before it goes on, such as
+`propose`, needs `--yes`, as nobody is there to answer. For more than a few changes, the [Python API](../../reference/python-api.md) is
 quicker: it reads the project once.

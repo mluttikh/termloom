@@ -111,7 +111,7 @@ def test_route_says_who_reviews_in_the_diff(repo, capsys):
     assert "- It changes the definition of Truck." in out
     settings = (repo.root / "ontology.yaml").read_text()
     (repo.root / "ontology.yaml").write_text(settings.replace("aim: vocabulary", "aim: ontology"))
-    assert main(["-C", str(repo.root), "ci", "route", "--base", "HEAD", "--format", "json"]) == 0
+    assert main(["-C", str(repo.root), "ci", "route", "--base", "HEAD", "--json"]) == 0
     reasons = json.loads(capsys.readouterr().out)["reasons"]
     assert {"level": "major", "text": "changes the aim of the module fleet from vocabulary to ontology", "module": "fleet"} in reasons
 

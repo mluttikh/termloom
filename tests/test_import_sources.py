@@ -31,5 +31,5 @@ def test_an_older_bib_file_and_what_cant_be_read(config, capsys):
     (config.root / "a.bib").write_bytes("@book{cafe, title={Caf\u00e9 freight}, year=1998}".encode("cp1252"))
     command = ["-C", str(config.root), "source", "import"]
     assert main([*command, str(config.root / "a.bib"), "--dry-run"]) == 0 and "cafe: Caf\u00e9 freight (book)" in capsys.readouterr().out
-    assert main([*command, str(config.root / "no.bib")]) == 1 and "Can't read" in capsys.readouterr().err
-    assert main([*command, str(config.root / "ontology.yaml")]) == 1 and "export as CSL JSON" in capsys.readouterr().err
+    assert main([*command, str(config.root / "no.bib")]) == 2 and "Can't read" in capsys.readouterr().err
+    assert main([*command, str(config.root / "ontology.yaml")]) == 2 and "export as CSL JSON" in capsys.readouterr().err

@@ -58,7 +58,7 @@ def test_address():
 
 def test_the_command(project, capsys):
     command = ["-C", str(project.root), "source", "check"]
-    assert main(command) == 1 and "lookups:\n  sources: true" in capsys.readouterr().err and not project.asked
+    assert main(command) == 2 and "lookups:\n  sources: true" in capsys.readouterr().err and not project.asked
     settings = project.root / "ontology.yaml"
     settings.write_text(settings.read_text() + "\nlookups:\n  sources: true\n")
     assert main(command) == 1

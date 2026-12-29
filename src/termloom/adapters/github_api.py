@@ -24,7 +24,20 @@ from ..files.config import Config
 Transport = Callable[[str, str, dict, bytes | None], tuple]
 
 
+#: With a list, nothing is changed on GitHub: what would be sent is put in the list instead (a command's --dry-run).
+rehearsal: list[str] | None = None
+
+
+class _Pretend(dict):
+    """The answer to what wasn't sent."""
+
+    def __missing__(self, key):
+        return "?"
+
+
 class GitHubError(RuntimeError):
+    offline = True  # for a command's exit code
+
     def __init__(self, status: int, message: str):
         super().__init__(f"GitHub answered {status}: {message}")
         self.status = status
@@ -88,6 +101,10 @@ class GitHubAPI:
     def request(self, method: str, path: str, data=None, ok=(200, 201, 204), upload: tuple[bytes, str] | None = None):
         """path is relative to the repository ("issues/1") or absolute ("/user"). `upload`: (bytes, content
         type) to send as they are, such as a release file."""
+        if rehearsal is not None and method != "GET":
+            text = " ".join(str(v) for v in (data or {}).values() if isinstance(v, (str, list)))
+            rehearsal.append(f"{method} {path or self.repo}" + (f": {' '.join(text.split())[:100]}" if text else ""))
+            return _Pretend()
         if path.startswith("http"):
             url = path
         elif path.startswith("/"):

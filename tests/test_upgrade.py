@@ -142,7 +142,7 @@ def test_nothing_is_changed_without_a_yes(tmp_path, capsys, monkeypatch):
     root = old(tmp_path / "p")
     before = files(root)
     assert run(root, "--dry-run") == 0 and "Nothing was changed (--dry-run)." in capsys.readouterr().out
-    assert run(root) == 1 and "Run it with --yes" in capsys.readouterr().out  # nobody to ask
+    assert run(root) == 2 and "Run it with --yes" in capsys.readouterr().err  # nobody to ask
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("builtins.input", lambda _: "")
     assert run(root) == 1
@@ -157,19 +157,19 @@ def test_it_stops_when_git_could_not_undo_it(tmp_path, capsys):
     (root / "ontology.yaml").write_text((root / "ontology.yaml").read_text() + "# not in the way\n")
     git(root, "rm", "-q", "--cached", SUGGEST)  # no longer in Git
     before = files(root)
-    assert run(root, "--yes") == 1
+    assert run(root, "--yes") == 2
     err = capsys.readouterr().err
     assert "aren't committed" in err and SUGGEST in err and "ontology.yaml" not in err
     assert files(root) == before
     plain = tmp_path / "plain"
     init_project(plain, **ABOUT, tool_spec="termloom~=0.8.0")
-    assert run(plain, "--yes") == 1 and "isn't in Git" in capsys.readouterr().err
+    assert run(plain, "--yes") == 2 and "isn't in Git" in capsys.readouterr().err
 
 
 def test_a_project_with_a_newer_termloom_is_left_alone(tmp_path, capsys):
     root = old(tmp_path / "p", "0.11.0", "termloom~=0.13.0")
     before = files(root)
-    assert run(root, "--yes") == 1
+    assert run(root, "--yes") == 2
     assert "newer than yours (0.12.1)" in capsys.readouterr().err and files(root) == before
 
 

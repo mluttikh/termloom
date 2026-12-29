@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from . import config_of
+from . import Stop, config_of, tell
 from .reviews import event_author, route_of
 
 PARTS = {"rules": "the rules for terms, classes and articles", "format": "are the files written the way termloom writes them",
@@ -34,8 +34,8 @@ def options_check(sub) -> None:
     s.add_argument("--robot", help="for the reasoner: robot.jar, or the robot script (default: the ROBOT_JAR environment variable, "
                                    "else robot on the PATH)")
     s.add_argument("--timeout", type=int, default=600, help="seconds the reasoner may take")
-    s.add_argument("--format", default="text", choices=["text", "github", "markdown", "json"],
-                   help="text for people, github for annotations in workflows, markdown for comments, json for tools")
+    s.add_argument("--format", default="text", choices=["text", "github", "markdown"],
+                   help="text for people, github for annotations in workflows, markdown for comments")
     s.set_defaults(func=cmd_check)
 
 
@@ -49,8 +49,7 @@ def cmd_check(args) -> int:
                        (args.module and "tidy" not in parts, "--module goes with --only tidy: the other checks need the whole vocabulary."),
                        (args.data and (args.fix or args.only or args.full), "--data checks data files, so it goes without --fix, --full and --only.")):
         if wrong:
-            print(why, file=sys.stderr)
-            return 2
+            raise Stop(why)
     if args.data:
         return _check_data(cfg, args)
     out = sys.stderr if args.format != "text" else sys.stdout  # what --fix did, apart from the answer
@@ -72,17 +71,12 @@ def cmd_check(args) -> int:
         issues = validate(load_project(cfg)) + issues
     note = ""
     if "reasoner" in parts:
-        from ...services.reason import ReasonError
-
-        try:
-            found, note = _reasoner(cfg, args)
-        except ReasonError as e:
-            print(f"Error: {e}", file=sys.stderr)
-            return 2
+        found, note = _reasoner(cfg, args)
         issues += found
-    if issues or parts != {"reasoner"} or args.format == "json":
+    tell(args, issues=[i.to_dict() for i in issues])
+    if issues or parts != {"reasoner"}:
         print(format_issues(issues, args.format))
-    if note and args.format != "json":
+    if note:
         print(note)
     if any(i.severity == ERROR for i in issues):
         return 1
@@ -97,9 +91,9 @@ def _check_data(cfg, args) -> int:
 
     missing = [f for f in args.data if not Path(f).is_file()]
     if missing:
-        print(f"Error: there is no file {missing[0]}.", file=sys.stderr)
-        return 1
+        raise Stop(f"There is no file {missing[0]}.")
     issues = check_data(load_project(cfg), [Path(f) for f in args.data])
+    tell(args, issues=[i.to_dict() for i in issues])
     if not issues:
         n = len(args.data)
         print(f"The data meets the checks: {n} file{'s' if n != 1 else ''}.")
@@ -176,6 +170,8 @@ def cmd_explain(args) -> int:
     from ...services.words import explain, words
 
     asked = " ".join(args.word)
+    found, near = explain(asked) if asked else ([*words().values()], [])
+    tell(args, words=[{"name": x.name, "formal": list(x.formal), "text": x.text, "fix": x.fix or None, "page": x.page} for x in found])
     if not asked:
         print("The words of the forms:\n")
         for w in words().values():
@@ -183,11 +179,8 @@ def cmd_explain(args) -> int:
         print(f"\n`termloom explain domain` says what one means. It also explains the {len(RULES)} rules of `termloom check`, by "
               "their name.")
         return 0
-    found, near = explain(asked)
     if not found:
-        print(f"There is no word or rule {asked!r}." + (f" Did you mean: {', '.join(near)}?" if near else "")
-              + " `termloom explain` lists the words.", file=sys.stderr)
-        return 1
+        raise Stop(f"There is no word or rule {asked!r}." + (f" Did you mean: {', '.join(near)}?" if near else "") + " `termloom explain` lists the words.")
     for i, x in enumerate(found):
         head = f"{x.name} ({', '.join(x.formal) or x.severity})"
         print(("\n" if i else "") + head + "\n\n" + fill(x.text, 88))
@@ -256,13 +249,11 @@ def options_guide(sub) -> None:
                         "(readiness.ai)")
     s.add_argument("--minimum", type=float, help="with --ai: the lowest score (percent) to accept; below it the exit "
                                                  "code is 1 (default: readiness.ai.minimum, if set)")
-    s.add_argument("--format", default="text", choices=["text", "markdown", "json"],
-                   help="text for people, markdown (with --ai) for a workflow's summary, json for tools")
+    s.add_argument("--format", default="text", choices=["text", "markdown"], help="text for people, markdown (with --ai) for a workflow's summary")
     s.set_defaults(func=cmd_guide)
 
 
 def cmd_guide(args) -> int:
-    import json
     import textwrap
 
     from ...files.config import AIMS
@@ -271,15 +262,14 @@ def cmd_guide(args) -> int:
 
     cfg = config_of(args)
     if args.module and args.module not in {m.id for m in cfg.modules}:
-        print(f"Error: there is no module '{args.module}'.", file=sys.stderr)
-        return 1
+        raise Stop(f"There is no module '{args.module}'.")
     if args.ai:
         return _ai_readiness(cfg, load_project(cfg), args)
     if args.minimum is not None or args.format == "markdown":
-        print("--minimum and --format markdown go with --ai.", file=sys.stderr)
-        return 2
+        raise Stop("--minimum and --format markdown go with --ai.")
     project = load_project(cfg)
-    if not cfg.modules and args.format != "json":
+    if not cfg.modules:
+        tell(args, modules={})
         print("This project has no modules yet. A module is a part of the vocabulary with its own subject, such as shipping.\n\n"
               "  What to do next\n  1. Add the first module\n"
               "       termloom edit                                       in the browser\n"
@@ -287,10 +277,7 @@ def cmd_guide(args) -> int:
         return 0
     questions = run_questions(project)
     found = {k: g for k, g in guide(project, questions).items() if not args.module or k == args.module}
-    if args.format == "json":
-        print(json.dumps({k: {**g, "questions": [q.to_dict() for q in questions.get(k, [])]} for k, g in found.items()},
-                         indent=2, ensure_ascii=False))
-        return 0
+    tell(args, modules={k: {**g, "questions": [q.to_dict() for q in questions.get(k, [])]} for k, g in found.items()})
     titles = {m.id: m.title for m in cfg.modules}
     marks = {"ready": "✓", "begun": "◐", "none": "○"}
     answers = {"pass": "✓", "fail": "✗", "error": "!", "open": "–"}
@@ -333,8 +320,6 @@ def cmd_guide(args) -> int:
 
 def _ai_readiness(cfg, project, args) -> int:
     """termloom guide --ai: the checklist for data and AI. Exit code 1 below the minimum."""
-    import json
-
     from ...model.pipeline import ai_readiness, render_ai_readiness
 
     ready: dict = ai_readiness(project)
@@ -344,16 +329,10 @@ def _ai_readiness(cfg, project, args) -> int:
         ready.update(score=m["score"], ready=m["ready"], total=m["total"])
     low = args.minimum if args.minimum is not None else ready.get("minimum")
     below = low is not None and (ready["score"] or 0) * 100 < low
-    if args.format == "json":
-        keys = {k for k, m in ready["assessed"].items() if not args.module or m == args.module}
-        print(json.dumps({**{k: v for k, v in ready.items() if k not in ("entities", "assessed", "branches")},
-                          "minimum": low, "met": None if low is None else not below,
-                          "entities": {k: ready["entities"].get(k, []) for k in sorted(keys)},
-                          "branches": {k: n for k, n in ready["branches"].items() if k in keys}},
-                         indent=1, ensure_ascii=False))
-    else:
-        titles = {m.id: m.title for m in cfg.modules}
-        print(render_ai_readiness(ready, titles, args.format, low), end="")
+    keys = {k for k, m in ready["assessed"].items() if not args.module or m == args.module}
+    tell(args, **{k: v for k, v in ready.items() if k not in ("entities", "assessed", "branches", "minimum")}, minimum=low,
+         met=None if low is None else not below, entities={k: ready["entities"].get(k, []) for k in sorted(keys)}, branches={k: n for k, n in ready["branches"].items() if k in keys})
+    print(render_ai_readiness(ready, {m.id: m.title for m in cfg.modules}, args.format, low), end="")
     return 1 if below else 0
 
 
@@ -376,11 +355,8 @@ def cmd_diff(args) -> int:
         base = load_project_at_revision(config_at_revision(cfg, args.base), args.base)
         head = load_project_at_revision(cfg, args.head) if args.head else load_project(cfg)
     except RuntimeError as exc:
-        if "not a git repository" in str(exc):
-            print("Error: this project isn't in a Git repository yet. Run 'git init' and commit first.", file=sys.stderr)
-        else:
-            print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
-        return 2
+        raise Stop("This project isn't in a Git repository yet. Run 'git init' and commit first." if "not a git repository" in str(exc)
+                   else f"Can't compare with Git: {exc}") from exc
     changes = compute_changes(base, head)
     paths = changed_paths(cfg, args.base, args.head)
     print(render_markdown(changes, paths))
@@ -402,5 +378,8 @@ def cmd_diff(args) -> int:
         author = "" if event_author() == "github-actions[bot]" else event_author()
         if articles := pr_section(head, changes, paths, args.base, author):
             print(articles)
-    print(render_route(base.config, route_of(cfg, base, head, changes, args.base, args.head), event_author()))
+    route = route_of(cfg, base, head, changes, args.base, args.head)
+    tell(args, changes=[{"kind": c.kind, "id": c.curie, "name": c.label, "fields": list(dict.fromkeys(f.name for f in c.fields))} for c in changes],
+         paths=paths, route=route.to_dict(base.config))
+    print(render_route(base.config, route, event_author()))
     return 0

@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 
 from ...files.config import CACHE_DIR, CONFIG_FILE
-from . import config_of, group
+from . import Stop, config_of, group, tell
 
 
 def _site_options(sub, name: str, func, helptext: str):
@@ -40,10 +40,7 @@ def _build(args):
     cache = cfg.root / CACHE_DIR  # what the last build read and made: the next one does only what changed
     project = load_project(cfg, cache=cache / "parsed.json")
     if project.errors:
-        for e in project.errors:
-            print(f"ERROR    {e.path.relative_to(cfg.root)}: {e.message}", file=sys.stderr)
-        print("Fix the files above first (they could not be read).", file=sys.stderr)
-        return None
+        raise Stop("These files can't be read. Fix them first:" + "".join(f"\n  {e.path.relative_to(cfg.root)}: {e.message}" for e in project.errors))
     if args.site_url:
         cfg.site_url = args.site_url
     preview = None
@@ -54,9 +51,8 @@ def _build(args):
 
         try:
             base = load_project_at_revision(cfg, args.preview_base)
-        except Exception as exc:  # noqa: BLE001 (unknown revision, not a Git repository, ...)
-            print(f"Error: cannot read revision '{args.preview_base}': {exc}", file=sys.stderr)
-            return None
+        except Exception as exc:
+            raise Stop(f"Can't read the revision '{args.preview_base}': {exc}") from exc
         from ...files.config import public_url
         from ...publishing.pages import preview_path
 
@@ -98,6 +94,7 @@ def _build(args):
     extra = f" and {builder.ontology_pages} ontology pages (classes, properties, individuals)" if builder.ontology_pages else ""
     total = n + builder.ontology_pages
     redone = f" ({builder.rendered} of them made again, the rest unchanged)" if builder.rendered < total else ""
+    tell(args, folder=str(out), pages=total, made=builder.rendered)
     print(f"Built {n} term pages{extra} in {out}{redone}")
     if builder.left_out:
         print(f"The preview has the {total - builder.left_out} of them the proposal may change; links to the others go to the website.")
@@ -112,7 +109,8 @@ def _build(args):
 
 
 def cmd_build(args) -> int:
-    return 0 if _build(args) else 1
+    _build(args)
+    return 0
 
 
 def options_serve(sub) -> None:
@@ -123,8 +121,6 @@ def options_serve(sub) -> None:
 
 def cmd_serve(args) -> int:
     out = _build(args)
-    if not out:
-        return 1
     from ..editing import Server
 
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
@@ -132,8 +128,7 @@ def cmd_serve(args) -> int:
     try:
         httpd = Server(("127.0.0.1", args.port), handler)
     except OSError as exc:
-        print(f"Error: could not show the website on port {args.port}: {exc}. Try --port.", file=sys.stderr)
-        return 1
+        raise Stop(f"Could not show the website on port {args.port}: {exc}. Try --port.") from exc
     with httpd:
         url = f"http://127.0.0.1:{args.port}/index.html"
         print(f"Serving {out} at {url}  (Ctrl+C to stop)")
@@ -173,25 +168,29 @@ def cmd_convert_to(args) -> int:
     from ..api import export_formats, load
 
     if not args.format:
+        tell(args, formats=[*export_formats(), *OTHER_WAYS])
         print("\n".join([*export_formats(), *OTHER_WAYS]))
         return 0
     if args.module and args.format != "protege":
-        print("--module goes with protege only: the other formats have the whole vocabulary.", file=sys.stderr)
-        return 2
+        raise Stop("--module goes with protege only: the other formats have the whole vocabulary.")
     if args.format == "protege":
         from .terms import write_for_protege
 
         return write_for_protege(args)
     if args.format == "obsidian":
         if args.output:
-            print("obsidian writes in the articles folder, so it takes no --output.", file=sys.stderr)
-            return 2
+            raise Stop("obsidian writes in the articles folder, so it takes no --output.")
         return write_for_obsidian(args)
     made = load(args.project).export(args.format)
     data = made.encode("utf-8") if isinstance(made, str) else made
     if args.output:
+        tell(args, format=args.format, file=args.output)
         Path(args.output).write_bytes(data)
         print(f"Wrote {args.output}")
+    elif args.json:
+        if not isinstance(made, str):
+            raise Stop(f"{args.format} isn't text, so it doesn't fit in JSON. Give a file with --output.")
+        tell(args, format=args.format, content=made)
     else:
         sys.stdout.buffer.write(data)
         sys.stdout.flush()
@@ -216,8 +215,7 @@ def cmd_edit(args) -> int:
     try:
         serve(cfg, port=args.port, open_browser=not args.no_browser, term=args.term or "")
     except OSError as exc:
-        print(f"Error: could not start the editor on port {args.port}: {exc}. Try --port.", file=sys.stderr)
-        return 1
+        raise Stop(f"Could not start the editor on port {args.port}: {exc}. Try --port.") from exc
     return 0
 
 
@@ -235,13 +233,15 @@ def options_pages(sub) -> None:
 def cmd_pages(args) -> int:
     import os
 
+    from ...adapters import github_api
     from ...adapters.github_api import GitHubAPI, GitHubError
     from ...files.config import public_url
-    from ...publishing.pages import PagesError, preview_path, update_pages, update_pages_api
+    from ...publishing.pages import preview_path, update_pages, update_pages_api
 
     cfg = config_of(args)
     path = preview_path(args.preview) if args.preview else ""
     if args.action == "mode":
+        tell(args, mode=cfg.site_publishing)
         print(cfg.site_publishing)
         return 0
     if args.action == "url":
@@ -252,8 +252,8 @@ def cmd_pages(args) -> int:
             except (GitHubError, KeyError, TypeError):
                 base = ""
         if not base:
-            print("Error: set site.url in ontology.yaml (termloom github setup does this).", file=sys.stderr)
-            return 2
+            raise Stop("Set site.url in ontology.yaml (termloom github setup does this).")
+        tell(args, url=f"{base}{path}/" if path else base)
         print(f"{base}{path}/" if path else base)
         return 0
     method = args.method
@@ -261,24 +261,22 @@ def cmd_pages(args) -> int:
         method = "api" if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("GITHUB_TOKEN") else "git"
     if args.action == "publish":
         if not args.site or not Path(args.site).is_dir():
-            print("Error: give the folder with the built website, e.g. 'termloom ci pages publish _site'.", file=sys.stderr)
-            return 2
+            raise Stop("Give the folder with the built website, e.g. 'termloom ci pages publish _site'.")
         site, message = Path(args.site).resolve(), (f"Preview of pull request #{args.preview}" if args.preview else "Publish website")
     else:
         if not args.preview:
-            print("Error: 'pages remove' needs --preview N.", file=sys.stderr)
-            return 2
+            raise Stop("'pages remove' needs --preview N.")
         site, message = None, f"Remove preview of pull request #{args.preview}"
-    try:
-        if method == "api":
-            api = GitHubAPI.from_env(cfg)
-            server = os.environ.get("GITHUB_SERVER_URL") or cfg.github.web_url
-            changed = update_pages_api(api, site, path, message, git_url=f"{server.rstrip('/')}/{api.repo}.git")
-        else:
-            changed = update_pages(cfg.root, site, path, message)
-    except (PagesError, GitHubError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+    if github_api.rehearsal is not None:
+        github_api.rehearsal.append(f"{message}, on the gh-pages branch{f' ({path})' if path else ''}")
+        return 0
+    if method == "api":
+        api = GitHubAPI.from_env(cfg)
+        server = os.environ.get("GITHUB_SERVER_URL") or cfg.github.web_url
+        changed = update_pages_api(api, site, path, message, git_url=f"{server.rstrip('/')}/{api.repo}.git")
+    else:
+        changed = update_pages(cfg.root, site, path, message)
+    tell(args, changed=bool(changed))
     print(("Updated" if changed else "No changes to") + f" the gh-pages branch{f' ({path})' if path else ''}.")
     return 0
 
@@ -301,45 +299,46 @@ def cmd_release(args) -> int:
     cfg = config_of(args)
     if args.action == "prepare":
         if not args.version:
-            print("Give the new version: termloom release prepare 1.2.0" + (f" (now {cfg.version})" if cfg.version else ""),
-                  file=sys.stderr)
-            return 2
+            raise Stop("Give the new version: termloom release prepare 1.2.0" + (f" (now {cfg.version})" if cfg.version else ""))
         try:
-            done = release.prepare(cfg, args.version)
+            done = release.prepare(cfg, args.version, dry_run=args.dry_run)
         except (release.ReleaseError, RuntimeError) as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
+            raise Stop(str(exc)) from exc
+        tell(args, version=done.version, previous=done.previous or None, notes=done.notes, files=[str(f.relative_to(cfg.root)) for f in done.files])
         print(f"Version {done.version}" + (f" (was {done.previous})" if done.previous else "") + ". Release notes:\n")
         print(done.notes)
+        if args.dry_run:
+            print("Would change " + " and ".join(str(f.relative_to(cfg.root)) for f in done.files) + " (nothing written: --dry-run).")
+            return 0
         print("Changed " + " and ".join(str(f.relative_to(cfg.root)) for f in done.files) + ". Edit the notes if you like, "
               f"then open a pull request. When it is merged, the Release workflow creates {done.tag} with the release files.")
         return 0
     from ...files.project import load_project
 
     if not cfg.version:
-        print("No version yet: run 'termloom release prepare 1.0.0' first.", file=sys.stderr)
-        return 1
+        raise Stop("No version yet: run 'termloom release prepare 1.0.0' first.")
     project = load_project(cfg)
     if project.errors:
-        print("Some files can't be read; run 'termloom check'.", file=sys.stderr)
-        return 1
+        raise Stop("Some files can't be read; run 'termloom check'.")
+    tag = release.tag_name(cfg, cfg.version)
     out = Path(args.out).resolve() if args.out else cfg.root / "dist" / "release"
+    if args.dry_run:
+        tell(args, tag=tag, folder=str(out))
+        print(f"Would write the release files of {cfg.version} to {out}" + (f", and make the release {tag} on GitHub unless it is there" if args.action == "publish" else "")
+              + " (nothing done: --dry-run).")
+        return 0
     files = release.write_files(project, out)
     notes_path = Path(args.notes).resolve() if args.notes else out.parent / "release-notes.md"
     notes_path.write_text(release.section(cfg, cfg.version) or f"Version {cfg.version}.\n", encoding="utf-8")
-    tag = release.tag_name(cfg, cfg.version)
+    tell(args, tag=tag, files=[str(f) for f in (*files, notes_path)])
     for f in files:
         print(f"Wrote {f}")
     print(f"Wrote {notes_path}")
     if args.action == "publish":
-        from ...adapters.github_api import GitHubAPI, GitHubError
+        from ...adapters.github_api import GitHubAPI
 
-        try:
-            made = release.publish(cfg, GitHubAPI.from_env(cfg), files, notes_path.read_text(encoding="utf-8"),
-                                   os.environ.get("GITHUB_SHA", ""))
-        except GitHubError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
+        made = release.publish(cfg, GitHubAPI.from_env(cfg), files, notes_path.read_text(encoding="utf-8"), os.environ.get("GITHUB_SHA", ""))
+        tell(args, url=made["html_url"] if made else None)
         print(f"Released {tag}: {made['html_url']}" if made else f"{tag} was released already; nothing to do.")
     else:
         print(f"Tag: {tag}")
@@ -354,8 +353,8 @@ def write_for_obsidian(args) -> int:
     try:
         r = make_vault(cfg, load_project(cfg))
     except ValueError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
+        raise Stop(str(exc)) from exc
+    tell(args, format="obsidian", folder=str(r.folder), cards=r.written + r.unchanged)
     rel = r.folder.relative_to(cfg.root).as_posix()
     total = r.written + r.unchanged
     print(f"{total} term cards in {rel}/{CARDS}/ ({r.written} written, {r.unchanged} as they were"

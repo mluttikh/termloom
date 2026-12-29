@@ -272,8 +272,13 @@ files next to the pages (map, network, search, downloads, `api/`) are in `site_f
 to make again.
 
 Each command of `termloom` has two functions next to each other in `apps/commands/`, in the file of its subject:
-`options_validate` adds its options and help, and `cmd_validate` does it. `COMMANDS` in `cli.py` lists them in the order of
+`options_check` adds its options and help, and `cmd_check` does it. `COMMANDS` in `cli.py` lists them in the order of
 `termloom --help`. After changing a command's options, run `python scripts/docs.py`.
+
+What every command does the same way is in `apps/conduct.py`: `--json`, `--dry-run`, suggestions after a typing mistake and the exit codes. A
+new command needs a line in `apps/about.py`, which says whether it changes something and gives examples. It gets the two options from that.
+`tell(args, ...)` adds to the result for `--json`, and `raise Stop("...")` ends a command that can't start. A `--dry-run` runs the command on a
+temporary copy of the project and compares the files; a command that can say more about it handles `args.dry_run` itself (`previews=True`).
 
 ### One engine
 

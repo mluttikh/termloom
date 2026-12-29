@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from termloom.apps.about import ABOUT, GITHUB, OWN, WRITES
 from termloom.apps.cli import build_parser, main
 from termloom.files.config import ConfigError, load_config, unknown_settings
 from termloom.files.project import load_project
@@ -43,8 +44,16 @@ DRY = {
     "source": [["source", "collect", "--all"], ["source", "import", "{tmp}/list.json"]],
     "layout": [["set", "Pallet", "--key", "tracking number"], ["set", "shipping", "--layout", "by-letter"]],
     "upgrade": [["upgrade"]],
+    "add": [["add", "term", "Half pallet", "--broader", "Pallet"], ["add", "class", "Barge", "--module", "shipping"], ["add", "property", "has colour", "--module", "shipping"],
+            ["add", "individual", "Inland shipping", "--module", "shipping", "--type", "Pallet"], ["add", "module", "fleet", "--steward", "@ann"]],
+    "foundation": [["external", "foundation", "cco"]],
+    "obsidian": [["convert", "to", "obsidian"]],
+    "owners": [["github", "owners"]],
+    "record": [["ai", "record", "prune"]],
 }
-ELSEWHERE = {("ci", "accept"), ("propose",)}  # they change branches: test_suggestions.py, test_lookup.py
+ELSEWHERE = {("ci", "accept"), ("propose",), ("release",), ("init",),  # test_suggestions.py, test_lookup.py, test_conduct.py
+             ("data",), ("source", "check"),  # they ask other places: test_conduct.py
+             *(("github", x) for x in ("setup", "reviews", "waiting")), ("ai", "suggest"), *(("ci", x) for x in ("route", "pages", "comment", "notify", "triage"))}
 
 
 def commands_of(parser, name=()):
@@ -57,6 +66,7 @@ def test_every_command_with_a_dry_run_is_tested_here():
     can = {n for n, s in commands_of(build_parser()).items() if any("--dry-run" in a.option_strings for a in s._actions)}
     tested = {n for n in can for args in DRY.values() for a in args if tuple(a[:len(n)]) == n}
     assert can == tested | ELSEWHERE
+    assert {" ".join(n) for n in can} == {n for n, about in ABOUT.items() if about.does in (WRITES, GITHUB, OWN)}  # so every command that writes has it
 
 
 @pytest.mark.parametrize("args", [a for all_ in DRY.values() for a in all_], ids=lambda a: "-".join(a[:2]))
@@ -241,11 +251,11 @@ def test_waiting_says_what_is_missing(project_dir, monkeypatch, capsys):
     for name in ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_ACTIONS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("termloom.adapters.github_api.login", lambda config: None)  # no GitHub CLI
-    assert main(["-C", str(project_dir), "github", "waiting"]) == 2
+    assert main(["-C", str(project_dir), "github", "waiting"]) == 3
     assert "sign in first" in (err := capsys.readouterr().err) and "401" not in err
     settings = project_dir / "ontology.yaml"
     settings.write_text(settings.read_text().replace("acme/test-vocab", ""))
-    assert main(["-C", str(project_dir), "github", "waiting"]) == 2
+    assert main(["-C", str(project_dir), "github", "waiting"]) == 3
     assert "no repository on GitHub yet" in capsys.readouterr().err
 
 

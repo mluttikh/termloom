@@ -169,7 +169,7 @@ def test_the_command_pulls_and_lists(project, capsys):
     assert "logistics-mart: 2.3.0, unchanged." in capsys.readouterr().out
     assert main(["-C", str(project), "data", "list"]) == 0
     assert "2.3.0: 2 tables, 4 columns, 7 entities used" in capsys.readouterr().out
-    assert main(["-C", str(project), "data", "pull", "warehouse"]) == 1
+    assert main(["-C", str(project), "data", "pull", "warehouse"]) == 2
 
 
 def test_a_check_says_what_is_newer_and_changes_nothing(project, tmp_path, capsys):

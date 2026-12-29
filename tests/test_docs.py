@@ -129,7 +129,7 @@ def test_the_words_of_varda_work_too(tmp_path, capsys, monkeypatch):
     with socket.create_server(("127.0.0.1", 0)) as taken:
         port = str(taken.getsockname()[1])
         monkeypatch.setattr("termloom.apps.editing.Server.allow_reuse_address", False)
-        assert main(["-C", str(tmp_path / "p"), "serve", "--no-open", "--port", port]) == 1
+        assert main(["-C", str(tmp_path / "p"), "serve", "--no-open", "--port", port]) == 2
     assert "Try --port" in capsys.readouterr().err
 
 

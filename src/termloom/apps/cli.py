@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import argparse
+import os
 import sys
 from pathlib import Path
 
 from .. import __version__
 from ..files.config import ConfigError, find_root, not_utf8
 from .commands import assistants, checks, lookup, project, reviews, terms, website
+from .conduct import FINE, WRONG, Command, Stop, Usage, code_of, equip, failed, read, run
 from .renamed import new_name
 
 #: Every command, as `termloom --help` and the documentation group them.
@@ -16,7 +17,7 @@ COMMANDS = {
     "Every day": [website.options_edit, lookup.options_find, lookup.options_show, terms.options_add, lookup.options_set, terms.options_rename,
                   checks.options_check, checks.options_guide, checks.options_explain],
     "Share": [checks.options_diff, reviews.options_propose, website.options_build, website.options_serve, website.options_release],
-    "Project": [project.options_init, project.options_doctor, project.options_upgrade],
+    "Project": [project.options_init, project.options_doctor, project.options_upgrade, project.options_completion],
     "More": [terms.options_sheet, terms.options_external, terms.options_source, terms.options_data, website.options_convert,
              reviews.options_github, assistants.options_ai, reviews.options_ci],
 }
@@ -26,7 +27,7 @@ EXAMPLES = """  termloom edit                                          open the 
   termloom check                                         find mistakes"""
 
 
-class _Parser(argparse.ArgumentParser):
+class _Parser(Command):
     """The help of `termloom` itself: its commands in groups."""
 
     groups: dict[str, list[tuple[str, str]]]
@@ -38,7 +39,7 @@ class _Parser(argparse.ArgumentParser):
             out += [title, *(f"  {name:{width}}  {what}" for name, what in commands), ""]
         out += ["Options", "  -C, --project FOLDER  the project (default: the nearest folder upwards with an ontology.yaml)",
                 "  --version             show termloom's version", "", "Examples", EXAMPLES, "",
-                "Help for one command: termloom add term --help    Guide: https://mluttikh.github.io/termloom/", ""]
+                "Help for one command: termloom help add term    Guide: https://mluttikh.github.io/termloom/", ""]
         return "\n".join(out)
 
 
@@ -47,13 +48,15 @@ def build_parser() -> _Parser:
     p = _Parser(prog="termloom", description="Build a shared vocabulary with the people who know the subject.")
     p.add_argument("--version", action="version", version=f"termloom {__version__}", help="show termloom's version")
     p.add_argument("-C", "--project", help="project folder (default: the nearest folder upwards with an ontology.yaml)")
-    sub = p.add_subparsers(dest="command", metavar="COMMAND", parser_class=argparse.ArgumentParser)
+    sub = p.add_subparsers(dest="command", metavar="COMMAND", parser_class=Command)
+    p.set_defaults(parser=p)
     p.groups = {}
     for title, commands in COMMANDS.items():
         before = len(sub._choices_actions)
         for options in commands:
             options(sub)
         p.groups[title] = [(a.dest, a.help or "") for a in sub._choices_actions[before:]]
+    equip(p)
     return p
 
 
@@ -67,34 +70,75 @@ def _which_file(args, exc: UnicodeDecodeError) -> str:
     return "a file of the project"
 
 
+def _known_errors() -> tuple[type[Exception], ...]:
+    """The errors that say in words what is wrong; any other is a mistake in termloom."""
+    from urllib.error import URLError
+
+    from ..adapters.github_api import GitHubError
+    from ..changes.bundle import BundleError
+    from ..changes.spreadsheet import SheetError
+    from ..changes.tidy import TidyError
+    from ..files.external import ExternalError
+    from ..files.names import AuthoringError
+    from ..files.views import ViewError
+    from ..model.answers import AnswersError
+    from ..model.data import DataError
+    from ..model.engine import EngineError
+    from ..model.expressions import ExpressionError
+    from ..model.guidefile import GuideFileError
+    from ..model.ontology import OntologyError
+    from ..publishing.pages import PagesError
+    from ..publishing.release import ReleaseError
+    from ..services.ai import AIError
+    from ..services.reason import ReasonError
+    from ..services.suggestions import SuggestionError
+    from ..services.versions import VersionError
+    from .api import ProjectError
+    from .upgrade import UpgradeError
+
+    return (AIError, AnswersError, AuthoringError, BundleError, DataError, EngineError, ExpressionError, ExternalError, GitHubError, GuideFileError, OntologyError, PagesError,
+            ProjectError, ReasonError, ReleaseError, SheetError, SuggestionError, TidyError, UpgradeError, URLError, VersionError, ViewError)
+
+
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["__complete"]:  # what the shell asks when you press Tab
+        from .completion import answers
+
+        print("\n".join(answers(build_parser(), argv[1:])))
+        return FINE
+    if argv[:1] == ["help"]:  # `termloom help add term` is `termloom add term --help`
+        argv = [*argv[1:], "--help"]
     if said := new_name(argv):
         print(said, file=sys.stderr)
-        return 2
-    parser = build_parser()
-    args = parser.parse_args(argv)
-    if not args.command:
-        parser.print_help()
-        return 0
+        return WRONG
+    as_json = "--json" in argv
     try:
-        return args.func(args)
-    except (ConfigError, FileExistsError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
+        args = read(build_parser(), argv)
+    except Usage as exc:
+        code = failed(str(exc), WRONG, as_json)
+        print(f"See: {exc.parser.prog} --help", file=sys.stderr)
+        return code
+    if not hasattr(args, "func"):  # `termloom`, or a group of commands such as `termloom sheet`
+        args.parser.print_help()
+        return WRONG if args.command else FINE
+    try:
+        code = run(args)
+        sys.stdout.flush()
+        return code
+    except (ConfigError, FileExistsError, Stop) as exc:
+        return failed(str(exc), code_of(exc), as_json)
     except UnicodeDecodeError as exc:
-        print(f"Error: {_which_file(args, exc)} {not_utf8(exc)}", file=sys.stderr)
-        return 2
+        return failed(f"{_which_file(args, exc)} {not_utf8(exc)}", WRONG, as_json)
+    except KeyboardInterrupt:
+        print("\nStopped.", file=sys.stderr)
+        return 130
+    except BrokenPipeError:  # `termloom check | head`: nobody reads the rest
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 141
     except Exception as exc:
-        from ..changes.bundle import BundleError
-        from ..files.names import AuthoringError
-        from ..model.engine import EngineError
-        from ..model.ontology import OntologyError
-        from .api import ProjectError
-
-        if isinstance(exc, (AuthoringError, BundleError, OntologyError, EngineError, ProjectError)):
-            print(f"Error: {exc}", file=sys.stderr)
-            return 2
+        if isinstance(exc, _known_errors()):
+            return failed(str(exc), code_of(exc), as_json)
         raise
 
 

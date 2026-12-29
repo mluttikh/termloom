@@ -6,7 +6,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import config_of, group
+from ..conduct import OFFLINE, WRONG
+from . import Stop, config_of, group, tell
 
 
 def options_propose(sub) -> None:
@@ -32,72 +33,67 @@ def cmd_propose(args) -> int:
     cfg = config_of(args)
     files = [c["path"] for c in LocalEditor(cfg).changes()]
     api = login(cfg) if cfg.github.enabled else None
-    try:
-        now = versions.look(cfg, files, api)
-        pull = now.pull
-        if pull:
-            print(f"{ {'open': 'In review', 'merged': 'Accepted', 'closed': 'Closed without being accepted'}[pull['state']] }: "
-                  f"{pull['title']} (#{pull['number']})  {pull['url']}")
-        if now.why:
-            print(now.why + (f"\nRun: {now.help}" if now.help else ""), file=sys.stderr)
-            return 1
-        if args.accepted:
-            if not pull or pull["state"] == "open":
-                print("There is no finished proposal to go on from.", file=sys.stderr)
-                return 1
-            if args.dry_run:
-                print(f"Would go to the branch {cfg.github.branch}, as it is on GitHub (nothing done: --dry-run).")
-                return 0
-            versions.go_on(cfg, files, api, now.seen)
-            print("You have the accepted version.")
-            return 0
-        if not files and not now.also and not now.earlier_count:
-            print("Nothing changed since the last version in Git." + (" Get the accepted version with: termloom propose --accepted"
-                                                                       if pull and pull["state"] == "merged" else ""))
-            return 0
-
-        # In words, against the last version in Git; the title of what couldn't be sent the first time is kept.
-        base = load_project_at_revision(config_at_revision(cfg, "HEAD"), "HEAD")
-        changes = compute_changes(base, load_project(cfg)) if files else []
-        in_words = [f"- {({'added': 'New', 'removed': 'Deleted'}).get(c.kind, 'Changed')}: {c.title}"
-                    + (f" ({', '.join(dict.fromkeys(f.name for f in c.fields))})" if c.fields else "") for c in changes]
-        told = {c.curie for c in changes}
-        title = args.title or (now.title if not files else "") or _title_of(changes)
-        for line in in_words:
-            print(line.replace("**", "").replace("`", ""))
-        if files and not told:
-            print("\n".join(f"- {f}" for f in files))
-        if now.also:
-            print(f"Goes along: {', '.join(now.also)}.")
-        if now.earlier_count:
-            print(f"Goes along: {now.earlier_count} version{'' if now.earlier_count == 1 else 's'} in Git that GitHub doesn't have yet ({'; '.join(now.earlier)}).")
-        if now.other_count:
-            print(f"Stays out: {now.other_count} other changed file{'' if now.other_count == 1 else 's'} ({', '.join(now.others)}).")
-        adding = pull is not None and pull["state"] == "open"
-        where = (f"a version in Git on this computer, on the branch {now.branch}" if now.kind == "version" else
-                 f"proposal #{pull['number']}" if adding and pull else
-                 f"a pull request on {now.repo}" + (f", as @{now.login}" if now.login else ""))
-        print(f"\nTitle: {title}\nGoes to: {where}.")
+    now = versions.look(cfg, files, api)
+    pull = now.pull
+    if pull:
+        print(f"{ {'open': 'In review', 'merged': 'Accepted', 'closed': 'Closed without being accepted'}[pull['state']] }: "
+              f"{pull['title']} (#{pull['number']})  {pull['url']}")
+    if now.why:
+        raise Stop(now.why + (f"\nRun: {now.help}" if now.help else ""), OFFLINE if cfg.github.enabled and api is None else WRONG)
+    if args.accepted:
+        if not pull or pull["state"] == "open":
+            raise Stop("There is no finished proposal to go on from.")
         if args.dry_run:
-            print("Nothing done: --dry-run.")
+            print(f"Would go to the branch {cfg.github.branch}, as it is on GitHub (nothing done: --dry-run).")
             return 0
-        if not args.yes:
-            if not sys.stdin.isatty():
-                print("Nothing done. In a script, add --yes.", file=sys.stderr)
-                return 1
-            if input("Go on? [y/N] ").strip().lower() not in ("y", "yes"):
-                print("Nothing done.")
-                return 1
-        if now.kind == "version":
-            done = versions.save(cfg, files, now.seen, title, args.why)
-            print(f"Saved as version {done['version']}.")
-            return 0
-        why = args.why or (now.body if not files else "")
-        text = "\n\n".join(x for x in (why.strip(), "\n".join(in_words), "_Made with termloom propose. The checks and a preview website follow in a few minutes._") if x)
-        done = versions.propose(cfg, files, api, now.seen, title, why, text)
-    except versions.VersionError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+        versions.go_on(cfg, files, api, now.seen)
+        print("You have the accepted version.")
+        return 0
+    if not files and not now.also and not now.earlier_count:
+        print("Nothing changed since the last version in Git." + (" Get the accepted version with: termloom propose --accepted"
+                                                                   if pull and pull["state"] == "merged" else ""))
+        return 0
+
+    # In words, against the last version in Git; the title of what couldn't be sent the first time is kept.
+    base = load_project_at_revision(config_at_revision(cfg, "HEAD"), "HEAD")
+    changes = compute_changes(base, load_project(cfg)) if files else []
+    in_words = [f"- {({'added': 'New', 'removed': 'Deleted'}).get(c.kind, 'Changed')}: {c.title}"
+                + (f" ({', '.join(dict.fromkeys(f.name for f in c.fields))})" if c.fields else "") for c in changes]
+    told = {c.curie for c in changes}
+    title = args.title or (now.title if not files else "") or _title_of(changes)
+    for line in in_words:
+        print(line.replace("**", "").replace("`", ""))
+    if files and not told:
+        print("\n".join(f"- {f}" for f in files))
+    if now.also:
+        print(f"Goes along: {', '.join(now.also)}.")
+    if now.earlier_count:
+        print(f"Goes along: {now.earlier_count} version{'' if now.earlier_count == 1 else 's'} in Git that GitHub doesn't have yet ({'; '.join(now.earlier)}).")
+    if now.other_count:
+        print(f"Stays out: {now.other_count} other changed file{'' if now.other_count == 1 else 's'} ({', '.join(now.others)}).")
+    adding = pull is not None and pull["state"] == "open"
+    where = (f"a version in Git on this computer, on the branch {now.branch}" if now.kind == "version" else
+             f"proposal #{pull['number']}" if adding and pull else
+             f"a pull request on {now.repo}" + (f", as @{now.login}" if now.login else ""))
+    tell(args, title=title, changes=[{"kind": c.kind, "id": c.curie, "name": c.label} for c in changes], paths=files, goesTo=where)
+    print(f"\nTitle: {title}\nGoes to: {where}.")
+    if args.dry_run:
+        print("Nothing done: --dry-run.")
+        return 0
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise Stop("Nothing done. In a script, add --yes.")
+        if input("Go on? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("Nothing done.")
+            return 1
+    if now.kind == "version":
+        done = versions.save(cfg, files, now.seen, title, args.why)
+        tell(args, version=done["version"])
+        print(f"Saved as version {done['version']}.")
+        return 0
+    why = args.why or (now.body if not files else "")
+    text = "\n\n".join(x for x in (why.strip(), "\n".join(in_words), "_Made with termloom propose. The checks and a preview website follow in a few minutes._") if x)
+    done = versions.propose(cfg, files, api, now.seen, title, why, text)
     print(f"{'Added to' if adding else 'Proposed:'} #{done['pull']['number']}  {done['pull']['url']}")
     return 0
 
@@ -114,7 +110,6 @@ def options_route(sub) -> None:
     s = sub.add_parser("route", help="is a change minor or major, and whose approval does it need (module stewards)")
     s.add_argument("--base", required=True, help="the revision to compare with, e.g. origin/main")
     s.add_argument("--head", help="Git revision (default: working tree)")
-    s.add_argument("--format", default="text", choices=["text", "json"], help="text for people, json for tools")
     s.add_argument("--pr", help="the pull request's number (needs GITHUB_TOKEN)")
     s.add_argument("--label", action="store_true", help="label the pull request 'minor change' or 'major change'")
     s.add_argument("--check", action="store_true", help="fail while a major change waits for a steward's approval")
@@ -145,9 +140,7 @@ def cmd_route(args) -> int:
     """Minor or major, and whose approval a major change needs; with --pr, label the pull request, and
     with --check, fail while a steward's approval is missing (the required check 'Steward approval'), unless
     review.steward_approval is "advisory"."""
-    import json
-
-    from ...adapters.github_api import GitHubAPI, GitHubError
+    from ...adapters.github_api import GitHubAPI
     from ...changes.diff import compute_changes
     from ...changes.routing import MAJOR, approval, render_route, set_label
     from ...files.project import config_at_revision, load_project, load_project_at_revision
@@ -160,22 +153,17 @@ def cmd_route(args) -> int:
         head = load_project_at_revision(cfg, args.head) if args.head else load_project(cfg)
         r = route_of(cfg, base, head, compute_changes(base, head), args.base, args.head)
     except RuntimeError as exc:
-        print(f"Error: can't compare with Git: {exc}", file=sys.stderr)
-        return 2
-    if args.format == "json":
-        print(json.dumps(r.to_dict(rules), indent=2, ensure_ascii=False))
-    else:
-        print(render_route(rules, r, event_author()).rstrip())
+        raise Stop(f"Can't compare with Git: {exc}") from exc
+    tell(args, **r.to_dict(rules))
+    print(render_route(rules, r, event_author()).rstrip())
     if not args.pr:
         return 0
-    try:
-        api = GitHubAPI.from_env(cfg)
-        if args.label and r.reasons:
-            set_label(api, args.pr, r.level)
-        found = approval(rules, r, api, args.pr, args.base) if args.check else None
-    except GitHubError as exc:
-        print(f"Error: GitHub: {exc}", file=sys.stderr)
-        return 2
+    api = GitHubAPI.from_env(cfg)
+    if args.label and r.reasons:
+        set_label(api, args.pr, r.level)
+    found = approval(rules, r, api, args.pr, args.base) if args.check else None
+    if found:
+        tell(args, waitingFor=[{"what": n.what, "names": n.names} for n in found.missing])
     if found and found.missing:
         print(f"\nWaiting for the approval of {'; and of '.join(f'{n.what} ({n.names})' for n in found.missing)}: "
               f"this {MAJOR} change changes meaning or structure.", file=sys.stderr)
@@ -217,7 +205,7 @@ def options_ci(sub) -> None:
 def options_waiting(sub) -> None:
     s = sub.add_parser("waiting", help="open suggestions and pull requests, by how long they have waited for a decision; "
                        "--escalate asks the steward, then review.escalate_to")
-    s.add_argument("--format", default="text", choices=["text", "markdown", "json"], help="text, markdown or json")
+    s.add_argument("--format", default="text", choices=["text", "markdown"], help="text for people, markdown for a workflow's summary")
     s.add_argument("--escalate", action="store_true", help="comment on what waited too long, once per step (needs "
                    "GITHUB_TOKEN with issues and pull requests: write)")
     s.add_argument("--today", help="count up to this date instead of today (YYYY-MM-DD)")
@@ -226,31 +214,23 @@ def options_waiting(sub) -> None:
 
 def cmd_waiting(args) -> int:
     """Open suggestions and pull requests, longest waiting first; with --escalate, ask who is next."""
-    import json
     from datetime import date
 
-    from ...adapters.github_api import GitHubAPI, GitHubError, login
+    from ...adapters.github_api import GitHubAPI, login
     from ...services.waiting import escalate, render, waiting
 
     cfg = config_of(args)
     try:
         today = date.fromisoformat(args.today) if args.today else None
-    except ValueError:
-        print(f"Error: --today must be a date like 2026-12-07, not '{args.today}'.", file=sys.stderr)
-        return 2
-    try:
-        # On your own computer the GitHub CLI's login will do; without one, from_env says what is missing.
-        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-        api = (login(cfg) if cfg.github.enabled and not token else None) or GitHubAPI.from_env(cfg)
-        items = waiting(cfg, api, today)
-        done = escalate(cfg, api, items) if args.escalate else []
-    except GitHubError as exc:
-        print(f"Error: GitHub: {exc}", file=sys.stderr)
-        return 2
-    if args.format == "json":
-        print(json.dumps({"waitingDays": cfg.review.waiting_days, "items": [w.to_dict() for w in items]}, indent=2))
-    else:
-        print(render(cfg, items, args.format))
+    except ValueError as exc:
+        raise Stop(f"--today must be a date like 2026-12-07, not '{args.today}'.") from exc
+    # On your own computer the GitHub CLI's login will do; without one, from_env says what is missing.
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    api = (login(cfg) if cfg.github.enabled and not token else None) or GitHubAPI.from_env(cfg)
+    items = waiting(cfg, api, today)
+    done = escalate(cfg, api, items) if args.escalate else []
+    tell(args, waitingDays=cfg.review.waiting_days, items=[w.to_dict() for w in items], escalated=done)
+    print(render(cfg, items, args.format))
     for line in done:
         print(f"Escalated {line}")
     return 0
@@ -272,6 +252,7 @@ def cmd_codeowners(args) -> int:
     current = path.read_text(encoding="utf-8") if path.is_file() else ""
     want = codeowners(cfg, current)
     if args.check:
+        tell(args, current=current == want or (not has_stewards and SIGN not in current))
         if current == want or (not has_stewards and SIGN not in current):
             print(f"{CODEOWNERS} is current.")
             return 0
@@ -310,6 +291,7 @@ def cmd_review(args) -> int:
     for p in problems:
         print(f"Problem in {p.file}: {p.message}", file=sys.stderr)
     if args.action == "list":
+        tell(args, campaigns=[{"id": c.id, "title": c.title, "terms": len(c.terms), "active": c.active(), "deadline": str(c.deadline) if c.deadline else None} for c in campaigns])
         if not campaigns:
             print("No review campaigns. Add one as reviews/<name>.yaml; see 'termloom github reviews --help'.")
         for c in campaigns:
@@ -324,13 +306,10 @@ def cmd_review(args) -> int:
     chosen = [c for c in campaigns if not args.names or c.id in args.names]
     unknown = set(args.names) - {c.id for c in campaigns}
     if unknown:
-        print(f"Error: unknown campaign(s): {', '.join(sorted(unknown))}", file=sys.stderr)
-        return 2
+        raise Stop(f"There is no campaign {', '.join(sorted(unknown))}.")
     api = GitHubAPI.from_env(cfg) if os.environ.get("GITHUB_ACTIONS") else login(cfg)
     if api is None:
-        print(f"Error: no GitHub login. Run 'gh auth login --hostname {cfg.github.hostname}' or set GITHUB_TOKEN.",
-              file=sys.stderr)
-        return 2
+        raise Stop(f"No GitHub login. Run 'gh auth login --hostname {cfg.github.hostname}' or set GITHUB_TOKEN.", OFFLINE)
     failed = False
     for c in chosen:
         try:
@@ -338,7 +317,7 @@ def cmd_review(args) -> int:
         except GitHubError as exc:
             print(f"{c.id}: Error: {exc}", file=sys.stderr)
             failed = True
-    return 1 if failed or problems else 0
+    return OFFLINE if failed else 1 if problems else 0
 
 
 def options_triage(sub) -> None:
@@ -358,30 +337,26 @@ def cmd_triage(args) -> int:
     body = Path(args.file).read_text(encoding="utf-8")
     project = load_project(cfg)
     result = triage(project, body, title=args.title or "")
+    tell(args, term=str(result.concept or "") or None, module=result.module or None, steward=result.steward or None)
     if args.apply:
-        from ...adapters.github_api import GitHubAPI, GitHubError
+        from ...adapters.github_api import GitHubAPI
         from ...files.config import public_url
         from ...services.reviews import apply_verdict
 
-        try:
-            api = GitHubAPI.from_env(cfg)
-            done = apply_verdict(api, project, args.apply, body, public_url(cfg))
-            if done is not None:  # a verdict in a review campaign
-                print("\n".join(done))
-                return 0
-            if not result.found:
-                print("No known term found; nothing to do.")
-                return 0
-            from ...services.suggestions import accept_hint
+        api = GitHubAPI.from_env(cfg)
+        done = apply_verdict(api, project, args.apply, body, public_url(cfg))
+        if done is not None:  # a verdict in a review campaign
+            print("\n".join(done))
+            return 0
+        if not result.found:
+            print("No known term found; nothing to do.")
+            return 0
+        from ...services.suggestions import accept_hint
 
-            hint = accept_hint(project, body, args.title or "")
-            if hint:
-                result.message += "\n\n" + hint
-            for line in apply_triage(api, args.apply, result):
-                print(line)
-        except GitHubError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
+        hint = accept_hint(project, body, args.title or "")
+        if hint:
+            result.message += "\n\n" + hint
+        print("\n".join(apply_triage(api, args.apply, result)))
         return 0
     if args.github_output:
         sys.stdout.write(result.github_output())
@@ -401,15 +376,13 @@ def options_comment(sub) -> None:
 
 
 def cmd_comment(args) -> int:
-    from ...adapters.github_api import GitHubAPI, GitHubError, upsert_comment
+    from ...adapters.github_api import GitHubAPI, upsert_comment
 
     cfg = config_of(args)
     body = Path(args.body_file).read_text(encoding="utf-8")
-    try:
-        print(upsert_comment(GitHubAPI.from_env(cfg), args.number, args.marker, body), "comment")
-    except GitHubError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+    did = upsert_comment(GitHubAPI.from_env(cfg), args.number, args.marker, body)
+    tell(args, comment=did)
+    print(did, "comment")
     return 0
 
 
@@ -426,6 +399,7 @@ def cmd_notify(args) -> int:
     import os
     import urllib.error
 
+    from ...adapters import github_api
     from ...services.notify import notification, send
 
     cfg = config_of(args)
@@ -438,10 +412,13 @@ def cmd_notify(args) -> int:
     if payload is None:
         print("Nothing to tell: not website feedback, or not a reply or closing.")
         return 0
+    if github_api.rehearsal is not None:
+        github_api.rehearsal.append("nothing, but it would ask the feedback bot to email the sender")
+        return 0
     try:
         result = send(cfg, payload, secret)
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        print(f"Error: the feedback bot could not be reached: {exc}", file=sys.stderr)
-        return 1
+        raise Stop(f"The feedback bot could not be reached: {exc}", OFFLINE) from exc
+    tell(args, sent=bool(result.get("sent")))
     print("Sender emailed." if result.get("sent") else "The sender didn't ask to be told.")
     return 0

@@ -75,13 +75,13 @@ def test_renaming_a_term_keeps_a_tombstone_out_of_the_tree_and_marks_it_in_the_d
 
 
 def test_what_can_not_be_renamed(demo, capsys):
-    assert main(["-C", str(demo), "rename", "nothing", "x"]) == 1
+    assert main(["-C", str(demo), "rename", "nothing", "x"]) == 2
     assert "There is no term, class, property or individual 'nothing'." in capsys.readouterr().err
-    assert main(["-C", str(demo), "rename", "pallet", "Pallet"]) == 1
+    assert main(["-C", str(demo), "rename", "pallet", "Pallet"]) == 2
     assert "Only upper/lower case would change" in capsys.readouterr().err
-    assert main(["-C", str(demo), "rename", "package-unit", "packing-unit"]) == 1
+    assert main(["-C", str(demo), "rename", "package-unit", "packing-unit"]) == 2
     assert "This term is deprecated: it keeps its identifier." in capsys.readouterr().err
-    assert main(["-C", str(demo), "rename", "acmeo:Pallet", "acme:PalletUnit"]) == 1
+    assert main(["-C", str(demo), "rename", "acmeo:Pallet", "acme:PalletUnit"]) == 2
     assert "same namespace" in capsys.readouterr().err
     assert main(["-C", str(demo), "rename", "acmeo:Pallet", "PalletUnit", "--dry-run"]) == 0
     assert "Would change 4 files" in capsys.readouterr().out
