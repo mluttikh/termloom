@@ -78,8 +78,8 @@ up to 300,000 characters. Split a longer one; termloom never cuts it off silentl
 
 The workflow **AI suggestions** (`.github/workflows/ai-suggestions.yml`) runs `termloom suggest
 --issues` from the *Actions* tab. Choose a task and a module or term. It needs `ai` in
-`ontology.yaml` and the key as a repository secret, named as in `ai.key`. Projects made before this
-workflow existed can copy it from a new project (`termloom init`).
+`ontology.yaml` and the key as a repository secret, named as in `ai.key`. Once
+`ai` is there, `termloom upgrade` adds the workflow to the project.
 
 ## In the editor on your computer
 

@@ -26,6 +26,8 @@ termloom init roastery --title "Roastery Vocabulary" \
 cd roastery
 ```
 
+In a terminal you can also type only `termloom init roastery`: it asks for the title and the address, and explains them.
+
 termloom creates a folder with everything a project needs:
 
 | | |
@@ -34,7 +36,6 @@ termloom creates a folder with everything a project needs:
 | `vocab/` | The terms, one folder per module and one file per term. Empty for now. |
 | `shapes/` | [SHACL rules](../../guides/engineers/shacl.md) every term must satisfy. |
 | `.github/` | The [workflows](../../reference/workflows.md) and the feedback [issue forms](../../reference/labels-and-forms.md). |
-| `feedback-bot/` | Optional: [feedback without a GitHub account](../../guides/admins/feedback-bot.md). |
 | `AGENTS.md` | The repository's conventions, for people and for AI coding assistants. |
 
 The **base IRI** is the start of every term's identifier: the term `green-bean` becomes
@@ -108,6 +109,12 @@ This is [SKOS](https://www.w3.org/TR/skos-primer/) in Turtle: a name (`prefLabel
 (`altLabel`), a definition, a broader term and a module (`inScheme`). New terms start as drafts
 (`UnderDevelopment`); see [statuses](../../concepts/statuses.md). You never have to write this by hand,
 but it is readable when you need to.
+
+!!! tip "The same in your browser"
+
+    In a project without words, `termloom edit` begins with three choices: write the first words, bring a list, or look at
+    an example. It makes the module along with them. After that, the [editor](../../guides/stewards/editor.md) has forms for
+    everything in this tutorial.
 
 !!! tip "Many terms at once"
 

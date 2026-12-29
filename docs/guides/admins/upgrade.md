@@ -43,6 +43,25 @@ It never touches `ontology.yaml`, `README.md`, your SHACL rules, terms, classes 
 new in its own version, for you to copy if you want it. **A file you deleted stays deleted**; a file that is new in termloom is
 added.
 
+## Add an optional part
+
+A new project has only the files that every project uses. The others come when you switch the part on in `ontology.yaml` and run
+`termloom upgrade`, or at once with `--add`:
+
+| Part | Files | Switched on by |
+| --- | --- | --- |
+| `feedback-bot` | `feedback-bot/` and the *Notify senders* workflow: [feedback without a GitHub account](feedback-bot.md) | `feedback.endpoint` |
+| `ai` | The [*AI suggestions*](../engineers/ai.md#on-github) workflow | `ai.provider` |
+| `data` | The [*Data*](../engineers/data.md) workflow, which looks every week for newer tables | `data` |
+| `reasoner` | The [*Reasoner*](../engineers/reasoner.md) workflow | `reasoner` |
+
+```bash
+termloom upgrade --add feedback-bot
+```
+
+The feedback bot has no address before you deploy it, so for that one you need `--add`. `termloom doctor` says when a part is
+switched on and its workflow is missing.
+
 ## When it stops
 
 - *These files have changes that aren't committed*: commit them first, so that Git can undo the upgrade.

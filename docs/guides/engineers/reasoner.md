@@ -90,8 +90,7 @@ reasoner: hermit   # or elk
 in `ontology.yaml` switches on the **Reasoner** workflow (`.github/workflows/reasoner.yml`). It runs
 the reasoner on every pull request that changes the vocabulary, and marks the files with problems, like
 the ontology checks. It installs Java, and downloads ROBOT from GitHub and checks its checksum.
-Without the setting it stops at once. Projects made before this workflow existed can copy it from a
-new project (`termloom init`). On company runners without internet access, see
+Once the setting is there, `termloom upgrade` adds the workflow to the project. On company runners without internet access, see
 [GitHub in your company](../admins/company-github.md).
 
 ## Reasoner or checks on data?

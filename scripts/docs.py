@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from termloom.apps.cli import build_parser  # noqa: E402
 from termloom.apps.github_setup import LABELS  # noqa: E402
+from termloom.apps.scaffold import part_of  # noqa: E402
 from termloom.files import config  # noqa: E402
 from termloom.services import validate  # noqa: E402
 
@@ -251,7 +252,8 @@ def workflows() -> str:
     out = [header("the workflow templates in src/termloom/templates/project/_github/workflows"),
            "# Workflows", "", "`termloom init` puts these GitHub Actions workflows in `.github/workflows/`. They "
            "install termloom and run its commands; none needs the GitHub CLI or actions from outside GitHub. "
-           "Each declares the permissions it needs, so a read-only default for `GITHUB_TOKEN` is fine.", ""]
+           "Each declares the permissions it needs, so a read-only default for `GITHUB_TOKEN` is fine. Those of an "
+           "[optional part](../guides/admins/upgrade.md#add-an-optional-part) come with `termloom upgrade`, once the part is switched on.", ""]
     for path in sorted((TEMPLATES / "_github/workflows").glob("*.yml")):
         text = path.read_text(encoding="utf-8")
         data = yaml.safe_load(text)
@@ -276,6 +278,8 @@ def workflows() -> str:
         comment = _leading_comment(text)
         if comment:
             out += [comment, ""]
+        if part := part_of(f".github/workflows/{path.name}"):
+            out.append(f"- **Optional part:** `{part}`")
         out += [f"- **Runs on:** {', '.join(when)}", f"- **Permissions:** {perms or 'the defaults'}"]
         if variables:
             out.append(f"- **Variables:** {', '.join(f'`{v}`' for v in variables)}")

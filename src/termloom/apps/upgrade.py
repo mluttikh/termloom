@@ -13,12 +13,13 @@ import difflib
 import json
 import re
 import subprocess
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import __version__
 from ..files.config import Config
-from .scaffold import DEFAULT_SPEC, TEMPLATE_DIR, template_values, templates
+from .scaffold import DEFAULT_SPEC, PARTS, TEMPLATE_DIR, part_of, template_values, templates
 
 HISTORY = TEMPLATE_DIR.parent / "history.json"
 YOURS = {"README.md", "ontology.yaml", "shapes/vocabulary.ttl"}  # a start, for the project to go on with
@@ -131,12 +132,17 @@ def _new_in_a_fix(since: str, pin: str, repo: Path, path: Path) -> bool:
     say which fix release made the project, but Git says whether the file was ever there: then somebody deleted it."""
     if _minor(since) != _minor(pin) or since.endswith(".0"):
         return False
+    return _ever_there(repo, path) is False
+
+
+def _ever_there(repo: Path, path: Path) -> bool | None:
+    """Whether a commit had this file, or None when Git doesn't know."""
     seen = _git(repo, "log", "-1", "--format=%h", "--", str(path))
-    return seen.returncode == 0 and not seen.stdout.strip()
+    return bool(seen.stdout.strip()) if seen.returncode == 0 else None
 
 
-def plan(cfg: Config) -> Plan:
-    """What `termloom upgrade` would do."""
+def plan(cfg: Config, add: Collection[str] = ()) -> Plan:
+    """What `termloom upgrade` would do. `add`: the optional parts (scaffold.PARTS) to add, switched on or not."""
     top = _git(cfg.root, "rev-parse", "--show-toplevel")
     repo = Path(top.stdout.strip()) if top.returncode == 0 else cfg.root
     current = templates()
@@ -163,15 +169,20 @@ def plan(cfg: Config) -> Plan:
             break
     values = template_values(cfg.title, cfg.base_iri, cfg.prefix, cfg.github.repo, cfg.description, spec, cfg.github.hostname)
     history = json.loads(HISTORY.read_text(encoding="utf-8"))
+    parts = {key: [path_of(n) for n in current if part_of(n) == key] for key in PARTS}
+    have = {key for key, paths in parts.items() if any(p.exists() for p in paths)}
+    # Switched on, and never there: a part that somebody deleted stays deleted, unless they ask for it.
+    new = {key for key, paths in parts.items() if key in add or (key not in have and PARTS[key].on(cfg) and not any(_ever_there(repo, p) for p in paths))}
     for name, template in current.items():
-        if name in YOURS:
+        part = part_of(name)
+        if name in YOURS or (part and part not in have | new and not PARTS[part].on(cfg)):
             continue
         path, past = path_of(name), history.get(name, {"since": __version__, "older": []})
         text = _read(path)
         if text is None:
             if path.exists():
                 out.kept[name] = []
-            elif pins and (_minor(past["since"]) > _minor(pins[0]) or _new_in_a_fix(past["since"], pins[0], repo, path)):
+            elif part in new or (pins and (_minor(past["since"]) > _minor(pins[0]) or _new_in_a_fix(past["since"], pins[0], repo, path))):
                 # it came after the version the project is from
                 out.changes.append(Change(name, path, "", _fill(template, values), "added"))
             else:
@@ -214,7 +225,8 @@ def left_to_do(cfg: Config, out: Plan) -> list[str]:
         todo.append("If the repository or organisation variable TERMLOOM_SPEC is set on GitHub, it decides which termloom the workflows "
                     "install: change it there.")
     if any(c.name.startswith("feedback-bot/") for c in out.changes):
-        todo.append("If you use the feedback bot, deploy it again: see feedback-bot/README.md.")
+        todo.append("Deploy the feedback bot: see feedback-bot/README.md." if all(c.kind == "added" for c in out.changes if c.name.startswith("feedback-bot/"))
+                    else "If you use the feedback bot, deploy it again: see feedback-bot/README.md.")
     if stale := sum(r.changed for r in format_files(cfg, None, check=True)):
         todo.append(f"Run termloom fmt: {stale} Turtle file{'s are' if stale > 1 else ' is'} not written as this version writes them.")
     readme = _read(cfg.root / "README.md") or ""
@@ -224,7 +236,9 @@ def left_to_do(cfg: Config, out: Plan) -> list[str]:
 
 
 def check_undoable(cfg: Config, changes: list[Change]) -> None:
-    """Raise UpgradeError unless Git can undo writing these files."""
+    """Raise UpgradeError unless Git can undo writing these files. Only new ones: nothing can be lost."""
+    if all(c.kind == "added" for c in changes):
+        return
     if _git(cfg.root, "rev-parse", "--show-toplevel").returncode != 0:
         raise UpgradeError("The project isn't in Git, so this couldn't be undone. Run git init and commit everything first.")
     status = _git(cfg.root, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--no-renames", "--", *(str(c.path) for c in changes))
@@ -258,7 +272,7 @@ def render(p: Plan) -> str:
         part(f"Only the version it installs ({len(names)} file{'s' * (len(names) > 1)}):", [*names, "", *diff])
     for c in by_kind["renewed"]:
         part(f"Renewed: {c.name}", c.diff())
-    part("Added, new in termloom:", [c.name for c in by_kind["added"]])
+    part("Added:", [c.name for c in by_kind["added"]])
     for c in by_kind["owners"]:
         part(f"Made again from the stewards in ontology.yaml: {c.name}", c.diff())
     for name, news in p.kept.items():

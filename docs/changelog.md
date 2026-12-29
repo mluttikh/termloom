@@ -12,6 +12,12 @@ name, or remove it.
 
 ### Changed
 
+- **A project without words starts with three choices** in `termloom edit`: write the first words, bring a list (paste it, or choose an Excel or CSV file), or look at an
+  example. The module is made with the words.
+- **`termloom init` asks for what it needs** in a terminal, and explains the web address. `--prefix` is optional now: it is made from the title.
+- **A new project has 22 files instead of 37.** The feedback bot and the workflows for AI suggestions, data sources and the reasoner come when `ontology.yaml` switches
+  them on and you run `termloom upgrade`, or with `termloom upgrade --add feedback-bot` (`ai`, `data`, `reasoner`). Projects that have them keep them.
+- **Lists of words may have the headings** *term*, *word*, *meaning* and *description*, and a large import is saved much faster on your computer.
 - **A draft may wait for its definition.** `termloom validate` gives a warning for it now, and an error once the term is approved. So the first term that you add no longer
   makes the checks fail. A project that asks a definition of drafts too gives [its rule](guides/stewards/rules-for-terms.md#what-each-part-of-a-rule-does) a `sh:severity` of its own.
 - **`termloom edit` opens a project without modules**, and starts with making the first one. `termloom guide` says it too.

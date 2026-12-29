@@ -22,7 +22,7 @@ def company(request, tmp_path_factory):
     host, api = request.param
     root = tmp_path_factory.mktemp("company")
     init_project(root, title="Company Vocabulary", base_iri="https://data.example.com/def/", prefix="ex",
-                 repo="data-office/vocabulary", host=host)
+                 repo="data-office/vocabulary", host=host, parts=["feedback-bot"])
     add_module_to_config(load_config(root), "fleet", "Fleet", "vocabulary", "@steward")
     (root / "g.csv").write_text(CSV)
     import_csv(load_config(root), root / "g.csv")

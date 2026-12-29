@@ -165,6 +165,21 @@ details.ed-fold[open] { padding-bottom: 16px; }
 /* the save state is in the status bar: beside Save only for screen readers (it is read out there) */
 .ed-actions .ed-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ed-welcome .cards { margin-top: 16px; }
+/* A project without modules (startview.js). */
+.ed-start { max-width: 860px; margin-inline: auto; }
+.ed-starts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.ed-starts a { display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--muted); text-decoration: none; }
+.ed-starts a:hover { border-color: var(--accent); }
+.ed-starts strong { color: var(--accent); font-size: var(--text-md); }
+.ed-start-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; margin: 0 0 10px; align-items: start; }
+.ed-start-head { font-size: var(--text-sm); font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+.ed-start .ed-actions { position: static; background: none; }
+.ed-start-problem { color: var(--bad); }
+.ed-start-skip { display: block; margin: 0 0 10px; }
+.ed-start-seen { margin: 0 0 18px; }
+.ed-start-table { border-collapse: collapse; width: 100%; font-size: var(--text-base); }
+.ed-start-table :is(th, td) { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+@media (max-width: 600px) { .ed-start-row { grid-template-columns: minmax(0, 1fr); } .ed-start-head { display: none; } }
 .ed-signin { max-width: 560px; }
 .ed-signin details { margin-top: 16px; }
 .ed-signin .ed-steps { padding-left: 1.4em; }

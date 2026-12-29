@@ -28,7 +28,7 @@ API run as tests.
 | `views/<name>.json` | [Saved views](../guides/editor/find.md#find-and-filter) of the editor's *Find and filter*. |
 | `.github/workflows/` | The [workflows](workflows.md). |
 | `.github/ISSUE_TEMPLATE/` | The [issue forms](labels-and-forms.md#issue-forms). |
-| `feedback-bot/` | The optional [feedback bot](../guides/admins/feedback-bot.md). |
+| `feedback-bot/` | The optional [feedback bot](../guides/admins/feedback-bot.md), after `termloom upgrade --add feedback-bot`. |
 | `AGENTS.md` | The conventions, for people and AI coding assistants. |
 | `dist/` | Built website and merged files; not committed. |
 

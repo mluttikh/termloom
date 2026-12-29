@@ -287,24 +287,48 @@ export function columnHelp(S) {
 
 // -- import -----------------------------------------------------------------------------------------------
 
+/** A column's key, from its heading in a sheet. */
+function columnKey(heading) {
+  const k = (heading || "").trim().toLowerCase().replace(/ /g, "_");
+  const at = k.indexOf("@");
+  let base = at < 0 ? k : k.slice(0, at);
+  const lang = at < 0 ? "" : k.slice(at + 1);
+  base = ALIASES[base.replace(/_/g, "")] || ALIASES[base] || base;
+  return lang ? `${base}@${lang}` : base;
+}
+
+/** Whether these cells are a sheet's heading: one of them is the column with the names. */
+export const isHeading = (cells) => cells.some((c) => columnKey(c) === "label");
+
+/** Somebody's own list of words as a sheet to import. Its heading decides what the columns are. Without one that termloom
+ * knows, the names are in the first column and what they mean in the second; `skipFirst`: the first row isn't a word.
+ * `firstRow` is the number of the first word's row, for planImport. */
+export function listAsSheet(rows, skipFirst = false) {
+  if (rows.length && isHeading(rows[0])) return { table: rows, firstRow: 2 };
+  const words = rows.slice(skipFirst ? 1 : 0).map((r) => [r[0] || "", r[1] || ""]);
+  return { table: [["label", "definition"], ...words], firstRow: skipFirst ? 2 : 1 };
+}
+
 /** [row number, {column: value}] for every row with something in it; columns by their key. */
-export function records(table) {
+export function records(table, firstRow = 2) {
   if (!table.length) return [];
-  const header = table[0].map((h) => {
-    const k = (h || "").trim().toLowerCase().replace(/ /g, "_");
-    const at = k.indexOf("@");
-    let base = at < 0 ? k : k.slice(0, at);
-    const lang = at < 0 ? "" : k.slice(at + 1);
-    base = ALIASES[base.replace(/_/g, "")] || ALIASES[base] || base;
-    return lang ? `${base}@${lang}` : base;
-  });
+  const header = table[0].map(columnKey);
   const out = [];
   table.slice(1).forEach((row, i) => {
     const values = {};
     header.forEach((k, j) => { if (k) values[k] = (row[j] || "").replace(/\r\n/g, "\n").trim(); });
-    if (Object.entries(values).some(([k, v]) => k !== VERSION && v)) out.push([i + 2, values]);
+    if (Object.entries(values).some(([k, v]) => k !== VERSION && v)) out.push([i + firstRow, values]);
   });
   return out;
+}
+
+/** The identifiers that the rows of a list get, without looking at anything else. */
+export const listedIds = (table) => new Set(records(table).map(([, r]) => r.id || slugify(r.label || "")));
+
+/** Those of these headings that aren't a column of a sheet. */
+export function unknownColumns(headings, S) {
+  const known = new Set([...allColumns(S), "module", VERSION]);
+  return sorted(headings.map(columnKey).filter((x) => x && !known.has(x)));
 }
 
 const isUrl = (u) => /^https?:\/\/\S+$/.test(u);
@@ -349,18 +373,17 @@ function loops(broader) {
 /** What importing `table` changes: { changes: [{path, text}], items: [{label, id, isNew, fields}], problems, notes,
  * unchanged, message }. Nothing is saved; with problems, nothing should be. A cell that differs becomes a named edit
  * (edits.js), so the files are as the term's form would save them. */
-export function planImport(V, table, moduleId = "") {
+export function planImport(V, table, moduleId = "", firstRow = 2) {
   const S = V.s;
   const main = S.defaultLanguage;
   const terms = new SheetTerms(V);
   const plan = { changes: [], items: [], problems: [], notes: [], unchanged: 0, message: "" };
-  const rows = records(table);
+  const rows = records(table, firstRow);
   if (!rows.length) { plan.problems.push("The sheet has no rows with terms."); return finish(); }
   const columns = Object.keys(rows[0][1]);
   if (!columns.includes("label") && !columns.includes("id")) { plan.problems.push("The sheet needs at least an 'id' or a 'label' column."); return finish(); }
   const fields = allColumns(S);
-  const known = new Set([...fields, "module", VERSION]);
-  for (const c of sorted(columns.filter((x) => !known.has(x)))) plan.notes.push(`The column '${c}' isn't one termloom knows, so it was left out.`);
+  for (const c of unknownColumns(columns, S)) plan.notes.push(`The column '${c}' isn't one termloom knows, so it was left out.`);
   const byId = new Map([...V.terms.values()].map((t) => [terms.id(t.iri), t.iri]));
   const existing = (rid) => byId.get(rid) || (V.terms.has(rid) ? rid : null);
   const newRows = []; // they may refer to each other, so their names come first

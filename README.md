@@ -27,13 +27,11 @@ preview of the website.
 ```bash
 uv tool install termloom
 
-termloom init my-vocabulary --title "My Vocabulary" --base-iri https://data.example.com/def/ --prefix ex
+termloom init my-vocabulary          # asks for the name and the web address
 cd my-vocabulary
-termloom check
-termloom serve                       # the website, still empty: Ctrl+C stops it
-termloom add-module products --title "Products" --steward @your-github-name
-termloom add --module products --label "Bundle" --definition "A product sold as a set of other products."
-termloom edit                        # or write terms in the browser
+termloom edit                        # write the first words in the browser, or bring a list from a spreadsheet
+termloom check                       # finds mistakes
+termloom serve                       # the website: Ctrl+C stops it
 ```
 
 Push the folder to GitHub and run `termloom setup-github`; the workflows do the rest.

@@ -15,12 +15,11 @@ project and check it; after that, most work happens on GitHub and on the publish
 !!! tip "No time for a tutorial?"
 
     ```bash
-    termloom init my-vocabulary --title "My Vocabulary" --base-iri https://data.example.com/def/ --prefix ex
+    termloom init my-vocabulary
     cd my-vocabulary
-    termloom check
-    termloom serve
-    termloom add-module products --title "Products" --description "What we sell."
-    termloom add --module products --label "Bundle" --definition "A product sold as a set of other products."
-    termloom guide
     termloom edit
     ```
+
+    `init` asks for the name and the web address, and explains what that address is for. `edit` opens the editor in your
+    browser, where you write the first words or bring a list from a spreadsheet. Then `termloom check` finds mistakes, and
+    `termloom serve` shows the website.

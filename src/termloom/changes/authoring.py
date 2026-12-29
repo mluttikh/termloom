@@ -248,7 +248,8 @@ def _lines(value: str | None) -> list[str]:
 
 # The columns that say something in a language (name@nl), by each name they may have: the field, and how it is read.
 _TRANSLATED = {
-    **dict.fromkeys(("label", "preflabel", "name"), ("label", str)), "definition": ("definition", str),
+    **dict.fromkeys(("label", "preflabel", "name", "term", "word"), ("label", str)),
+    **dict.fromkeys(("definition", "meaning", "description"), ("definition", str)),
     **dict.fromkeys(("synonyms", "altlabel"), ("synonyms", _split)),
     **dict.fromkeys(("search_names", "hiddenlabel"), ("search_names", _split)),
     **dict.fromkeys(("examples", "example"), ("examples", _lines)),
@@ -293,7 +294,7 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
     specs = []
     for n, raw in enumerate(rows, start=2):
         row = {(k or "").strip().lower(): plain_cell((v or "").strip()) for k, v in raw.items()}
-        label = row.get("label") or row.get("preflabel") or row.get("name") or ""
+        label = next((v for k in ("label", "preflabel", "name", "term", "word") if (v := row.get(k))), "")
         if not label:
             continue
         module = row.get("module") or default_module
@@ -311,7 +312,7 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                 label=label,
                 module=module,
                 id=row.get("id", ""),
-                definition=row.get("definition", ""),
+                definition=next((v for k in ("definition", "meaning", "description") if (v := row.get(k))), ""),
                 broader=_split(row.get("broader")),
                 related=_split(row.get("related")),
                 synonyms=_split(row.get("synonyms") or row.get("altlabel")),

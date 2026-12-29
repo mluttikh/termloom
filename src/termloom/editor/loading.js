@@ -22,6 +22,7 @@ const PARTS = {
   settings: () => import("./settingsview.js"),
   sheet: () => import("./sheet.js"),
   source: () => import("./sourceview.js"), // the project's sources: the list, and the form of one
+  start: () => import("./startview.js"), // a project without modules
   suggestion: () => import("./suggestionview.js"), // a reader's suggestion, to accept or decline
   table: () => import("./tableview.js"),
   term: () => import("./termview.js"),

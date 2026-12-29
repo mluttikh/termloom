@@ -16,7 +16,7 @@ export const renderTree = () => draw.tree();
 /** Open Your changes. */
 export const showChanges = () => draw.changes();
 /** Open the panel that adds a term (quickaddview.js). */
-export const addTerm = (options) => (S.modules.length ? draw.addTerm(options) : newModule()); // a term goes in a module
+export const addTerm = (options) => (S.modules.length ? draw.addTerm(options) : go("start=words"));
 
 /** Whether this person may change the vocabulary. If not, it shows how they could: without a sign-in, the sign-in
  * page; signed in without the right to change it, a message. Every way to start adding something asks it first, so

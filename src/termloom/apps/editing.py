@@ -279,12 +279,16 @@ class LocalEditor:
                 if canonical(view) != text:
                     raise EditError(500, "The editor wrote the view differently from termloom. Please report this; "
                                          "nothing was saved.")
-            elif text is not None and text != self.original(c["path"]).get("text"):  # putting back is always fine
+            elif text is not None:
                 try:
-                    canonical = format_text(self.cfg, text)
-                except Exception as e:
-                    raise EditError(400, f"The editor produced Turtle that can't be read: {e}") from e
-                if canonical != text:  # the browser's formatter must agree with termloom fmt
+                    same, why = format_text(self.cfg, text) == text, None
+                except Exception as e:  # noqa: BLE001 (raised again below, unless Git has this text)
+                    same, why = False, e
+                # The browser's formatter must agree with termloom fmt. Putting back what Git has is always fine; asking Git
+                # last, as that takes a process for each file.
+                if not same and text != self.original(c["path"]).get("text"):
+                    if why:
+                        raise EditError(400, f"The editor produced Turtle that can't be read: {why}") from why
                     raise EditError(500, "The editor's Turtle differs from 'termloom fmt'. Please report this; "
                                          "nothing was saved.")
             plan.append((path, text))

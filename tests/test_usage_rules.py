@@ -263,11 +263,15 @@ def test_doctor_says_when_the_website_is_built_with_an_older_termloom(config, mo
 
 
 def test_doctor_says_when_termloom_has_a_new_file(config, monkeypatch):
-    """0.14.3 brought the Data workflow, to a project from 0.14.0."""
+    """A fix release brought a workflow that every project has."""
     from termloom.apps import upgrade
     from termloom.apps.doctor import INFO, Doctor
 
     monkeypatch.setattr(upgrade, "__version__", "0.14.4")
+    past = json.loads(upgrade.HISTORY.read_text(encoding="utf-8"))
+    past[".github/workflows/waiting.yml"]["since"] = "0.14.3"
+    (config.root / "history.json").write_text(json.dumps(past))
+    monkeypatch.setattr(upgrade, "HISTORY", config.root / "history.json")
     folder = config.root / ".github" / "workflows"
     folder.mkdir(parents=True, exist_ok=True)
     for f in folder.glob("*.yml"):
@@ -277,7 +281,7 @@ def test_doctor_says_when_termloom_has_a_new_file(config, monkeypatch):
     subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "x", "--allow-empty"], cwd=config.root, check=True)
     d = Doctor(config, None)
     d.check_version()
-    assert [(c.status, "doesn't have yet: .github/workflows/data.yml" in c.message) for c in d.checks] == [(INFO, True)]
+    assert [(c.status, "doesn't have yet: .github/workflows/waiting.yml" in c.message) for c in d.checks] == [(INFO, True)]
 
 
 # -- "Not to be confused with", derived from the texts (contrasts.js) --------------------------------------------

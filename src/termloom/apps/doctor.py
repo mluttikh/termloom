@@ -18,6 +18,7 @@ from rdflib.namespace import SKOS
 
 from ..adapters.github_api import GitHubAPI, GitHubError, login  # noqa: F401  (login: used by the CLI)
 from ..files.config import Config, public_url
+from .scaffold import PARTS, part_of
 
 OK, INFO, WARN, FAIL, SKIP = "ok", "info", "warn", "fail", "skip"
 SYMBOLS = {OK: "✓", INFO: "i", WARN: "!", FAIL: "✗", SKIP: "–"}
@@ -34,6 +35,8 @@ WORKFLOWS = {
     "steward-approval.yml": "Steward approval",
     "waiting.yml": "Waiting",
     "data.yml": "Data",
+    "ai-suggestions.yml": "AI suggestions",
+    "reasoner.yml": "Reasoner",
 }
 # Branch rules and what they mean for publishing to gh-pages with signed, forward-only API commits.
 RULES_FINE = {
@@ -138,10 +141,17 @@ class Doctor:
             self.add(area, WARN, "site.url is empty, so links to the website can't be made.",
                      "Run 'termloom setup-github'; it stores the site's address in ontology.yaml.")
         top = _repo_top(cfg.root)
-        missing = [w for w in WORKFLOWS if not (top / ".github" / "workflows" / w).exists()]
-        if missing:
-            self.add(area, WARN, f"Workflow files missing: {', '.join(missing)}.",
-                     "Copy them from a new project ('termloom init') into .github/workflows/.")
+        missing: dict[str, list[str]] = {}  # by the optional part that they belong to; "": every project has them
+        for w in WORKFLOWS:
+            if not (top / ".github" / "workflows" / w).exists():
+                missing.setdefault(part_of(f".github/workflows/{w}"), []).append(w)
+        for part, names in missing.items():
+            if not part:
+                self.add(area, WARN, f"Workflow files missing: {', '.join(names)}.",
+                         "Copy them from a new project ('termloom init') into .github/workflows/.")
+            elif PARTS[part].on(cfg):
+                self.add(area, WARN, f"ontology.yaml switches on {PARTS[part].about}, but the workflow for it is missing: {', '.join(names)}.",
+                         f"Run 'termloom upgrade --add {part}'.")
         if self.api is None:
             self.add("GitHub", SKIP, "Not checked: no GitHub login found.",
                      f"Log in with 'gh auth login --hostname {cfg.github.hostname}', or set GITHUB_TOKEN.")
@@ -223,7 +233,7 @@ class Doctor:
         elif old := [c.name for c in plan.changes if c.kind not in ("version", "added", "owners")]:
             self.add("Settings", INFO, f"{len(old)} file{'s' if len(old) > 1 else ''} that termloom made {'are' if len(old) > 1 else 'is'} "
                      f"from an older version: {', '.join(old)}.", "Run 'termloom upgrade': it shows what is new, and asks first.")
-        elif new := [c.name for c in plan.changes if c.kind == "added"]:
+        elif new := [c.name for c in plan.changes if c.kind == "added" and not part_of(c.name)]:
             self.add("Settings", INFO, f"termloom {upgrade.__version__} has {len(new)} file{'s' if len(new) > 1 else ''} that this project "
                      f"doesn't have yet: {', '.join(new)}.", "Run 'termloom upgrade': it shows what is new, and asks first.")
         if any(c.kind == "owners" for c in plan.changes):

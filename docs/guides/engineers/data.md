@@ -136,8 +136,8 @@ Until it is pulled, the checks don't know what the data uses now. Run 'termloom 
 ```
 
 It changes nothing, and its exit code is 1 when there is. The **Data** workflow (`.github/workflows/data.yml`) does this
-every Monday, and `termloom doctor` does it too. A project made with an older termloom gets the workflow with
-[`termloom upgrade`](../admins/upgrade.md).
+every Monday, and `termloom doctor` does it too. Once `data` is in `ontology.yaml`,
+[`termloom upgrade`](../admins/upgrade.md) adds the workflow to the project.
 
 To have it pulled as well, run `termloom data pull` on a schedule in a workflow that opens a pull request when a file
 changed, just as the data side pulls the digest.

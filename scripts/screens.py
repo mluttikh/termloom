@@ -681,11 +681,38 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
     return problems
 
 
+def check_start(ctx, where: Path, width: int, theme: str) -> list[str]:
+    """A project without modules: its start screens, and a list of words that goes in."""
+    project = where / f"start-{width}-{theme}"
+    run([*termloom(), "init", str(project), "--title", "Harbour words", "--base-iri", "https://data.example.com/def/"], where)
+    servers, problems = Servers(project, project), []
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(str(e).splitlines()[0][:160]))
+    try:
+        for path, ready in (("", ".ed-starts"), ("#start=words", ".ed-start-row input"), ("#start=list", "[name=list]")):
+            page.goto(servers.url("editor", path))
+            page.wait_for_selector(ready, timeout=60000)
+            if path == "#start=list":
+                page.fill("[name=list]", "Term\tMeaning\tOwner\nPallet\tA flat platform on which goods are stacked.\tme\nQuay\t\t")
+                page.wait_for_selector(".ed-start-table", timeout=20000)
+            settle(page)
+            for js, words in ((OVERFLOW_JS, ""), (CONTRAST_JS, "too faint: "), (NAMES_JS, "no name: ")):
+                problems += [words + p for p in page.evaluate(js)]
+        page.click(".ed-start [type=submit]")
+        page.wait_for_selector("#ed-tree :text('Quay')", state="attached", timeout=20000)  # behind Browse on a phone
+        if not (project / "vocab/harbour-words/pallet.ttl").is_file():
+            problems.append("the words aren't in the files")
+    finally:
+        page.close()
+        servers.close()
+    return [f"the start of a new project ({width}px, {theme}): {p}" for p in problems]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--shots", action="store_true", help="only the screenshots")
     ap.add_argument("--check", action="store_true", help="only the check")
-    ap.add_argument("--on", choices=["demo", "big"], help="check only the demo, or only the big module (to run both side by side)")
+    ap.add_argument("--on", choices=["demo", "big", "start"], help="check only the demo, the big module, or the start of a new project (to run them side by side)")
     ap.add_argument("--only", help="screenshots with these names, separated by commas")
     ap.add_argument("--out", type=Path, default=OUT, help="where the screenshots go (default docs/assets/screens)")
     ap.add_argument("--big", type=int, default=5000, help="terms in the big module of the check (default 5000)")
@@ -710,6 +737,12 @@ def main() -> int:
                 ctx.close()
             finally:
                 servers.close()
+        if not args.shots and args.on in (None, "start"):
+            print("Checking the start of a new project")
+            for width, theme in ((WINDOW["width"], "light"), (PHONE, "dark")):
+                ctx = b.new_context(viewport={"width": width, "height": 800}, color_scheme=theme)
+                problems += check_start(ctx, Path(tmp), width, theme)
+                ctx.close()
         if not args.shots:
             for label, big, module, term in [("the demo", 0, "shipping", "pallet"),
                                              (f"a module of {args.big:,} terms", args.big, "big", None)]:

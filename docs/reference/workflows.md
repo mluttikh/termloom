@@ -3,7 +3,7 @@
 
 # Workflows
 
-`termloom init` puts these GitHub Actions workflows in `.github/workflows/`. They install termloom and run its commands; none needs the GitHub CLI or actions from outside GitHub. Each declares the permissions it needs, so a read-only default for `GITHUB_TOKEN` is fine.
+`termloom init` puts these GitHub Actions workflows in `.github/workflows/`. They install termloom and run its commands; none needs the GitHub CLI or actions from outside GitHub. Each declares the permissions it needs, so a read-only default for `GITHUB_TOKEN` is fine. Those of an [optional part](../guides/admins/upgrade.md#add-an-optional-part) come with `termloom upgrade`, once the part is switched on.
 
 ## Accept suggestion
 
@@ -21,6 +21,7 @@ File: `ai-suggestions.yml`
 
 Asks AI for drafts and opens each as a feedback issue labelled "ai-suggestion", for a person to check. A steward adds the label "accepted" to one to turn it into a pull request, as for any suggestion. Nothing happens unless the project switched AI on (ai in ontology.yaml) and the key is a repository secret (Settings > Secrets and variables > Actions), named as in ai.key (default ANTHROPIC_API_KEY). Run it from the Actions tab: "AI suggestions" > "Run workflow".
 
+- **Optional part:** `ai`
 - **Runs on:** `workflow_dispatch`, `schedule` (41 6 * * 1)
 - **Permissions:** `contents: read`, `issues: write`
 - **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
@@ -32,6 +33,7 @@ File: `data.yml`
 
 Every Monday: does a data source (data in ontology.yaml) have something newer than what is pinned here in data/? Until that is pulled, the checks don't know which terms its tables use now. If so, this fails, and says what is new. Then run 'termloom data pull' and commit the files. Without data sources it stops at once.
 
+- **Optional part:** `data`
 - **Runs on:** `schedule` (37 6 * * 1), `workflow_dispatch`
 - **Permissions:** `contents: read`
 - **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
@@ -52,6 +54,7 @@ File: `notify-senders.yml`
 
 Emails people who sent feedback from the website, when someone replies and when it is closed, if they asked for it. Needs feedback.notify: true in ontology.yaml, email set up in the feedback bot, and the bot's notify secret as the repository secret TERMLOOM_NOTIFY_SECRET. Email addresses stay in the bot.
 
+- **Optional part:** `feedback-bot`
 - **Runs on:** `issue_comment` (created), `issues` (closed)
 - **Permissions:** `contents: read`
 - **Variables:** `PIP_INDEX_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`
@@ -91,6 +94,7 @@ File: `reasoner.yml`
 
 Runs an OWL reasoner (termloom reason: HermiT or ELK, through ROBOT) on every change, and explains in sentences which classes can never have members, and contradictions in the individuals. Off until ontology.yaml has `reasoner: hermit` (or `elk`); until then it stops at once. It downloads ROBOT from GitHub, checking its checksum.
 
+- **Optional part:** `reasoner`
 - **Runs on:** `pull_request`, `push` to main, `workflow_dispatch`
 - **Permissions:** `contents: read`
 - **Variables:** `PIP_INDEX_URL`, `ROBOT_JAR_SHA256`, `ROBOT_JAR_URL`, `TERMLOOM_RUNS_ON`, `TERMLOOM_SETUP_JAVA`, `TERMLOOM_SETUP_PYTHON`, `TERMLOOM_SPEC`

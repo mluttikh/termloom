@@ -134,6 +134,7 @@ def test_site_with_feedback_bot_shows_the_form(project_dir, tmp_path):
 
 
 def test_scaffold_configures_the_feedback_bot(project_dir):
+    assert main(["-C", str(project_dir), "upgrade", "--yes", "--add", "feedback-bot"]) == 0
     toml = (project_dir / "feedback-bot" / "wrangler.toml").read_text()
     assert 'name = "test-vocab-feedback"' in toml
     assert 'GITHUB_REPO = "acme/test-vocab"' in toml

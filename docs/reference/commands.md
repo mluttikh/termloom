@@ -16,25 +16,27 @@ These go before the command, as in `termloom -C ../vocabulary validate`.
 
 ## init
 
-Create a new ontology repository.
+Create a new vocabulary; in a terminal it asks what it needs.
+
+Makes a folder with the settings, the rules and the GitHub workflows of a new vocabulary. In a terminal it asks for the name and the web address. In a script, give --title and --base-iri.
 
 ```
-termloom init --title TITLE --base-iri BASE_IRI --prefix PREFIX [--repo REPO] \
+termloom init [--title TITLE] [--base-iri BASE_IRI] [--prefix PREFIX] [--repo REPO] \
     [--description DESCRIPTION] [--foundation {bfo,cco,iof}] [--tool-spec TOOL_SPEC] [--force] \
     [--host HOST] [directory]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `directory` | Folder to create it in (default: the current folder) |
+| `directory` | Folder to create it in (default: the current folder; it asks when that isn't empty) |
 | `--title` `TITLE` | The vocabulary's name. |
 | `--base-iri` `BASE_IRI` | Start of every term's identifier, e.g. https://data.example.com/def/. |
-| `--prefix` `PREFIX` | Short name for the base IRI, e.g. ex. |
+| `--prefix` `PREFIX` | Short name for the base IRI, e.g. ex (default: made from the title) |
 | `--repo` `REPO` | GitHub repository as owner/name; enables the feedback buttons and the editor. |
 | `--description` `DESCRIPTION` | One or two sentences about the vocabulary. |
 | `--foundation` `FOUNDATION` | Build on a top-level ontology ('termloom foundation' explains the choices; you can also choose later) One of: `bfo`, `cco`, `iof`. |
 | `--tool-spec` `TOOL_SPEC` | What the workflows install (default: this release's minor version from PyPI, such as termloom~=0.2.0; or termloom==0.2.1, or a Git address) |
-| `--force` | Write into a folder that isn't empty. |
+| `--force` | Write into a folder that has a vocabulary already. |
 | `--host` `HOST` | GitHub server: github.com, &lt;company&gt;.ghe.com, or your GitHub Enterprise Server. Default: `github.com`. |
 
 ## add-module
@@ -756,13 +758,14 @@ Bring the files termloom made (workflows, issue forms, ...) to this version.
 Compares the workflows, issue forms, AGENTS.md, the feedback bot and the other files that 'termloom init' made with this version's, shows what would change, and asks before it changes anything. A file you changed is left as it is, and you see what is new for it; only the version of termloom that a workflow installs is updated. ontology.yaml, README.md, your SHACL rules, terms and articles are never touched, and nothing is committed.
 
 ```
-termloom upgrade [--dry-run] [--yes]
+termloom upgrade [--dry-run] [--yes] [--add PART]
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `--dry-run` | Only show what would change. |
 | `--yes` | Don't ask before changing the files. |
+| `--add` `PART` | Also add the files of an optional part (repeatable): feedback-bot, feedback without a GitHub account; ai, AI suggestions as feedback issues; data, a weekly look at the data sources; reasoner, a reasoner on every pull request. Without this, the files of a part come once ontology.yaml switches it on. One of: `feedback-bot`, `ai`, `data`, `reasoner`. Default: `[]`. Can be given more than once. |
 
 ## doctor
 

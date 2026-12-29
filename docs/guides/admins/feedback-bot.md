@@ -1,5 +1,11 @@
 <!-- This page is the feedback bot's README, which every new project also gets as feedback-bot/README.md. -->
 
+A project doesn't have the bot's files at first. Add them with:
+
+```bash
+termloom upgrade --add feedback-bot
+```
+
 --8<-- "src/termloom/templates/project/feedback-bot/README.md"
 
 ## On company GitHub

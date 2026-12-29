@@ -8,7 +8,7 @@ import pytest
 
 from termloom.apps import upgrade
 from termloom.apps.cli import main
-from termloom.apps.scaffold import init_project, template_values, templates
+from termloom.apps.scaffold import PARTS, init_project, template_values, templates
 from termloom.files.config import load_config
 
 ABOUT = {"title": "Moving Goods", "base_iri": "https://example.org/goods/", "prefix": "goods", "repo": "your-org/goods"}
@@ -35,7 +35,7 @@ def commit(root):
 def old(root, release="0.8.0", spec=None):
     """A project as that release made it (its own files aside)."""
     spec = spec or f"termloom~={release.rsplit('.', 1)[0]}.0"
-    init_project(root, **ABOUT, tool_spec=spec)
+    init_project(root, **ABOUT, tool_spec=spec, parts=PARTS)  # they had all parts then
     values = template_values(**ABOUT, tool_spec=spec)
     for name, past in HISTORY.items():
         for x in past["older"]:
@@ -57,7 +57,7 @@ def run(root, *args):
 @pytest.mark.parametrize("release", ["0.1.0", "0.3.0", "0.8.0", "0.11.0"])
 def test_an_untouched_project_becomes_like_a_new_one(tmp_path, capsys, release):
     new = tmp_path / "new"
-    init_project(new, **ABOUT, tool_spec="termloom~=0.12.0")
+    init_project(new, **ABOUT, tool_spec="termloom~=0.12.0", parts=PARTS)
     root = old(tmp_path / "old", release)
     mine = {n: (root / n).read_bytes() for n in upgrade.YOURS}
     assert files(root) != files(new)
@@ -96,7 +96,7 @@ def test_what_was_deleted_stays_deleted_and_what_is_new_is_added(tmp_path, capsy
     assert run(root, "--yes") == 0
     out = capsys.readouterr().out
     assert not (root / PUBLISH).exists() and "Not in your project, so left out:\n  " + PUBLISH in out
-    assert (root / SUGGEST).read_text() == templates()[SUGGEST] and "Added, new in termloom:" in out
+    assert (root / SUGGEST).read_text() == templates()[SUGGEST] and "Added:" in out
 
 
 def test_a_file_that_came_in_a_fix_release_is_added_unless_it_was_deleted(tmp_path, capsys, monkeypatch):
@@ -121,7 +121,7 @@ def test_a_file_that_came_in_a_fix_release_is_added_unless_it_was_deleted(tmp_pa
         if had:
             assert "Not in your project, so left out:\n  " + SUGGEST in out
         else:
-            assert (root / SUGGEST).read_text() == text and "Added, new in termloom:" in out
+            assert (root / SUGGEST).read_text() == text and "Added:" in out
 
 
 @pytest.mark.parametrize("before, after", [

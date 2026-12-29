@@ -119,7 +119,7 @@ to the repository. Within a company, contributors normally work on branches, whe
 
 ## The feedback bot
 
-Set `GITHUB_API_URL` in `feedback-bot/wrangler.toml` (`termloom init --host` does this) and
+Set `GITHUB_API_URL` in `feedback-bot/wrangler.toml` (`termloom upgrade --add feedback-bot` does this, with the host in `ontology.yaml`) and
 `ALLOWED_ORIGINS` to the origin of `site.url`.
 
 Let the bot log in as a **GitHub App** rather than with a personal access token: companies often

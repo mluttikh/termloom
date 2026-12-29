@@ -17,11 +17,12 @@ export function toCsv(sheet) {
   return "﻿" + [sheet.columns, ...sheet.rows].map((r) => r.map(q).join(",")).join("\r\n") + "\r\n";
 }
 
-export function parseCsv(text) {
+/** The rows of a CSV text. `delim`: what stands between the cells (default: whichever its first line has most). */
+export function parseCsv(text, delim = "") {
   text = text.replace(/^﻿/, "");
   const firstLine = text.split("\n", 1)[0];
   const count = (c) => firstLine.split(c).length - 1;
-  const delim = [",", ";", "\t"].reduce((a, b) => (count(b) > count(a) ? b : a));
+  delim ||= [",", ";", "\t"].reduce((a, b) => (count(b) > count(a) ? b : a));
   const rows = [];
   let row = [];
   let cell = "";
@@ -32,7 +33,7 @@ export function parseCsv(text) {
       if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
       else if (ch === '"') quoted = false;
       else cell += ch;
-    } else if (ch === '"') quoted = true;
+    } else if (ch === '"' && !cell) quoted = true; // only at the start: 19" rack is a text
     else if (ch === delim) { row.push(cell); cell = ""; }
     else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && text[i + 1] === "\n") i++;
@@ -228,6 +229,15 @@ export async function readXlsx(bytes) {
     }
   }
   return rows;
+}
+
+/** The rows of a text that somebody pasted: cells copied from a spreadsheet (with tabs between them), a CSV text, or one
+ * name on each line, which may have a comma in it.
+ * @param {string} text @param {(cells: string[]) => boolean} isHeading whether these are names of columns */
+export function readPasted(text, isHeading) {
+  if (text.includes("\t")) return parseCsv(text, "\t");
+  const table = parseCsv(text);
+  return table.length && isHeading(table[0]) ? table : text.split(/\r?\n/).map((line) => [line.trim()]);
 }
 
 /** The table in a file the person picked: an Excel workbook or a CSV file. */

@@ -2,6 +2,9 @@
 
 Most vocabularies start as a spreadsheet. `termloom import-csv` turns one into term files.
 
+Is the project still empty? Then `termloom edit` can also take the list: choose *Bring a list*, and paste it or pick the file. It shows what
+it understood before it adds anything.
+
 ## Prepare the file
 
 Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case-insensitive; only
@@ -9,10 +12,10 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 
 | Column | Meaning |
 | --- | --- |
-| `label` | The term's name in the default language. Rows without one are skipped. Also accepted: `name`, `prefLabel`. |
+| `label` | The term's name in the default language. Rows without one are skipped. Also accepted: `name`, `term`, `word`, `prefLabel`. |
 | `id` | Identifier. Default: made from the label (`Green bean` → `green-bean`). |
 | `module` | Module id. Or give `--module` for all rows. |
-| `definition` | The definition in the default language. |
+| `definition` | The definition in the default language. Also accepted: `meaning`, `description`. |
 | `broader` | Broader terms, by id or by label. |
 | `related` | Related terms, by id or by label. |
 | `synonyms` | Other names. Also accepted: `altLabel`. |

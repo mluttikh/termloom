@@ -17,6 +17,9 @@ This page takes you through one change, from start to finish. After it is a
 6. **Submit for review**, when your draft is ready. Somebody looks at it, and after their approval the
    website is updated ([more](../editor/save-and-submit.md)).
 
+In a project without words, the editor on your computer begins with three choices: write the first words, bring a list from a
+spreadsheet, or look at an example.
+
 On your own computer, *Save* changes the project's files, and you publish them with Git.
 
 ![The editor's form for a term: the essentials open, the other sections folded to one line](../../assets/screens/editor-form.png)

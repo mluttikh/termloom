@@ -2,52 +2,119 @@
 
 from __future__ import annotations
 
+import shlex
 import sys
 from pathlib import Path
 
 from ... import __version__
 from ...files.config import AIMS, FOUNDATIONS, load_config
+from ..scaffold import PARTS
 from . import config_of
 
 
 def options_init(sub) -> None:
-    s = sub.add_parser("init", help="create a new ontology repository")
-    s.add_argument("directory", nargs="?", default=".", help="folder to create it in (default: the current folder)")
-    s.add_argument("--title", required=True, help="the vocabulary's name")
-    s.add_argument("--base-iri", required=True, help="start of every term's identifier, e.g. https://data.example.com/def/")
-    s.add_argument("--prefix", required=True, help="short name for the base IRI, e.g. ex")
+    s = sub.add_parser("init", help="create a new vocabulary; in a terminal it asks what it needs",
+                       description="Makes a folder with the settings, the rules and the GitHub workflows of a new vocabulary. In a terminal it asks "
+                                   "for the name and the web address. In a script, give --title and --base-iri.")
+    s.add_argument("directory", nargs="?", help="folder to create it in (default: the current folder; it asks when that isn't empty)")
+    s.add_argument("--title", help="the vocabulary's name")
+    s.add_argument("--base-iri", help="start of every term's identifier, e.g. https://data.example.com/def/")
+    s.add_argument("--prefix", help="short name for the base IRI, e.g. ex (default: made from the title)")
     s.add_argument("--repo", help="GitHub repository as owner/name; enables the feedback buttons and the editor")
     s.add_argument("--description", help="one or two sentences about the vocabulary")
     s.add_argument("--foundation", choices=FOUNDATIONS, help="build on a top-level ontology ('termloom foundation' explains the choices; "
                    "you can also choose later)")
     s.add_argument("--tool-spec", default=None, help="what the workflows install (default: this release's minor version from PyPI, "
                    "such as termloom~=0.2.0; or termloom==0.2.1, or a Git address)")
-    s.add_argument("--force", action="store_true", help="write into a folder that isn't empty")
+    s.add_argument("--force", action="store_true", help="write into a folder that has a vocabulary already")
     s.add_argument("--host", default="github.com",
                    help="GitHub server: github.com, <company>.ghe.com, or your GitHub Enterprise Server")
     s.set_defaults(func=cmd_init)
 
 
-def cmd_init(args) -> int:
-    from ..scaffold import DEFAULT_SPEC, init_project
+W3ID = "https://w3id.org/"
+ABOUT_ADDRESS = """
+Every word gets a web address that never changes, such as {base}pallet. Files, programs and other
+vocabularies refer to it, so choose a start that stays yours for years. Nothing has to be there yet.
+  - An address of your organisation, such as https://data.your-company.com/def/
+  - Or one from w3id.org, a free service for lasting addresses. The suggestion below is one. You
+    ask for it at https://github.com/perma-id/w3id.org before you publish; it may be taken."""
 
-    target = Path(args.directory).resolve()
-    target.mkdir(parents=True, exist_ok=True)
+
+def _ask(question: str, default: str, problem=lambda answer: "") -> str:
+    """The answer to a question in the terminal; Enter takes the default. It asks again as long as there is a problem."""
+    while True:
+        answer = input(f"{question} [{default}]: ").strip() or default
+        if not (why := problem(answer)):
+            return answer
+        print(why)
+
+
+def _ask_for_project(args) -> None:
+    """Ask for what `init` needs and wasn't given."""
+    from ...files.config import iri_problem
+    from ...files.names import slugify
+
+    here = Path.cwd()
+    print("A new vocabulary. Press Enter to take the suggestion between brackets.\n")
+    if not args.title:
+        folder = Path(args.directory).resolve().name if args.directory else ""
+        args.title = _ask("What is it called?", folder.replace("-", " ").replace("_", " ").strip().capitalize() or "Our vocabulary")
+    slug = slugify(args.title)
+    if not args.directory:
+        empty = not any(p.name not in (".git", ".DS_Store") for p in here.iterdir())
+        args.directory = _ask("In which folder? A dot is this one.", "." if empty else slug)
+    if not args.base_iri:
+        suggested = f"{W3ID}{slug}/"
+        print(ABOUT_ADDRESS.format(base=suggested))
+
+        def problem(answer: str) -> str:
+            why = iri_problem(answer if answer.endswith(("/", "#")) else f"{answer}/")
+            return f"It {why}." if why else ""
+
+        args.base_iri = _ask("Address", suggested, problem)
+    print()
+
+
+def cmd_init(args) -> int:
+    from ..scaffold import DEFAULT_SPEC, init_project, short_name
+
+    asks = not (args.title and args.base_iri)
+    if asks and not sys.stdin.isatty():
+        print("Error: termloom init needs --title, the vocabulary's name, and --base-iri, the web address that every word's identifier starts "
+              "with, such as https://data.example.com/def/. In a terminal it asks for them.", file=sys.stderr)
+        return 2
+    if args.directory and (Path(args.directory) / "ontology.yaml").exists() and not args.force:  # before any question
+        raise FileExistsError(f"{Path(args.directory).resolve() / 'ontology.yaml'} already exists (use --force to overwrite termloom's files)")
+    if asks:
+        try:
+            _ask_for_project(args)
+        except (EOFError, KeyboardInterrupt):
+            print("\nNothing was made.")
+            return 1
+    folder = args.directory or "."
+    target = Path(folder).resolve()
+    prefix = args.prefix or short_name(args.title)
     written = init_project(
-        target, title=args.title, base_iri=args.base_iri, prefix=args.prefix, repo=args.repo or "",
+        target, title=args.title, base_iri=args.base_iri, prefix=prefix, repo=args.repo or "",
         description=args.description or "", tool_spec=args.tool_spec or DEFAULT_SPEC, force=args.force,
         host=args.host,
     )
     print(f"Created {len(written)} files in {target}")
+    cfg = load_config(target)
+    if not args.prefix:
+        print(f"In the files, {prefix}: stands for {cfg.base_iri}. To shorten it another way, change prefix in ontology.yaml before you add words.")
     if args.foundation:
         from ...files import foundation
 
-        for line in foundation.choose(load_config(target), args.foundation):
+        for line in foundation.choose(cfg, args.foundation):
             print(line)
-    into = "" if target == Path.cwd() else f"cd {args.directory}, then "
-    print(f"Next: {into}termloom check, and termloom serve to see the website.")
-    print("Then: termloom add-module <id> --title \"...\", and termloom edit to write terms in the browser.")
+    into = "" if target == Path.cwd() else f"cd {shlex.quote(folder)}, then "
+    print(f"Next: {into}termloom edit, to write or bring the first words in your browser.")
+    print("Later: termloom check finds mistakes, and termloom serve shows the website.")
     print("On GitHub: push the folder, then run 'termloom setup-github' (labels and Pages).")
+    if cfg.base_iri.startswith(W3ID):
+        print(f"Before you publish: ask for {cfg.base_iri} at https://github.com/perma-id/w3id.org.")
     return 0
 
 
@@ -117,6 +184,9 @@ def options_upgrade(sub) -> None:
                                    "SHACL rules, terms and articles are never touched, and nothing is committed.")
     s.add_argument("--dry-run", action="store_true", help="only show what would change")
     s.add_argument("--yes", action="store_true", help="don't ask before changing the files")
+    s.add_argument("--add", action="append", default=[], choices=list(PARTS), metavar="PART",
+                   help="also add the files of an optional part (repeatable): " + "; ".join(f"{k}, {p.about}" for k, p in PARTS.items())
+                   + ". Without this, the files of a part come once ontology.yaml switches it on")
     s.set_defaults(func=cmd_upgrade)
 
 
@@ -125,7 +195,7 @@ def cmd_upgrade(args) -> int:
 
     cfg = config_of(args)
     try:
-        plan = upgrade.plan(cfg)
+        plan = upgrade.plan(cfg, args.add)
         print(upgrade.render(plan))
         if not plan.changes:
             print(f"The files termloom made are up to date with termloom {__version__}.")
