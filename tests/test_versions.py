@@ -4,6 +4,7 @@ a stand-in for GitHub's API."""
 import json
 import shutil
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -159,8 +160,10 @@ def test_what_a_reviewer_changed_comes_first(here, tmp_path_factory):
 
 
 @pytest.mark.parametrize("squash", [True, False])
-def test_after_it_was_accepted_the_next_change_is_a_new_proposal(here, squash):
+def test_after_it_was_accepted_the_next_change_is_a_new_proposal(here, squash, monkeypatch):
     editor, root, hub = here
+    at = datetime(2026, 12, 29, tzinfo=UTC)  # both within one second
+    monkeypatch.setattr(versions, "datetime", type("Clock", (), {"now": staticmethod(lambda tz: at)}))
     change(root)
     do(editor)
     hub.merge(squash)
@@ -169,6 +172,7 @@ def test_after_it_was_accepted_the_next_change_is_a_new_proposal(here, squash):
     (root / "vocab/fleet/driver.ttl").write_text((root / "vocab/fleet/driver.ttl").read_text().replace("operates", "drives"))
     assert do(editor, title="Drivers drive")["pull"]["number"] == 2
     branch = hub.pulls[1]["head"]["ref"]
+    assert branch == hub.pulls[0]["head"]["ref"] + "-2" == "edit/ann-20261229000000-2"
     assert git(hub.remote, "log", "--first-parent", "--format=%s", branch).split("\n") == ["Drivers drive", "Vans carry parcels", "Start"]
     assert git(hub.remote, "diff", "--name-only", "main", branch) == "vocab/fleet/driver.ttl"
 

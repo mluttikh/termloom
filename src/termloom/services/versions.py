@@ -323,7 +323,9 @@ def propose(config: Config, files: list[str], api: GitHubAPI | None, seen: str, 
     refreshed = _ok(root, "rev-parse", "HEAD") != start
     branch, before = now.branch, _ok(root, "symbolic-ref", "--quiet", "--short", "HEAD") or _ok(root, "rev-parse", "HEAD")
     if now.fresh:
-        branch = f"{BRANCH_PREFIX}{now.login or 'me'}-{datetime.now(UTC):%Y%m%d%H%M%S}"
+        stem = f"{BRANCH_PREFIX}{now.login or 'me'}-{datetime.now(UTC):%Y%m%d%H%M%S}"
+        taken = set(_ok(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/").split())
+        branch = next(b for b in (stem if n == 1 else f"{stem}-{n}" for n in range(1, 1000)) if b not in taken)  # two within a second
         _git(root, "switch", "--quiet", "--no-track", "-c", branch)
     else:
         refreshed = _catch_up(root, remotes, branch, signed) or refreshed
