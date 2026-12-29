@@ -1,7 +1,7 @@
 """Where a term's text came from, when AI drafted it: records kept next to the vocabulary, under provenance/.
 
 When a person accepts text an AI drafted (an AI suggestion's issue turned into a pull request, a draft used in
-the editor, a change an assistant proposed through termloom mcp), termloom writes a record of it: which term,
+the editor, a change an assistant proposed through termloom ai serve), termloom writes a record of it: which term,
 which field (name, definition, synonym, broader term, usage rule) and language, the exact text, the model, the task and
 prompt, where it came from, who accepted it and when. The records of the terms in vocab/shipping/pallet.ttl are
 in provenance/vocab/shipping/pallet.yaml: a change to a term and its record are in the same commit, and two
@@ -11,7 +11,7 @@ A record **holds** while the term still has exactly that text in that field. A p
 it theirs: the record no longer holds, and the website stops marking it as drafted by AI, without anyone having
 to remember to remove it. Records that no longer hold stay, for the yield of AI suggestions, until `prune`.
 
-Commits that bring in AI text say so with the trailer `Updated-using: AI`; `termloom provenance check` (in the
+Commits that bring in AI text say so with the trailer `Updated-using: AI`; `termloom ai record check` (in the
 pull request's checks) fails when such a commit brought in text that is still there and has no record.
 """
 
@@ -40,7 +40,7 @@ FIELDS = {"name": SKOS.prefLabel, "definition": SKOS.definition, "synonym": SKOS
 BY_PREDICATE = {p: f for f, p in FIELDS.items()}
 AI_LABEL = "ai-suggestion"
 AI_MARKER = "termloom:ai"  # <!-- termloom:ai model=... --> in an issue body
-#: The kinds of AI suggestion (ai.py Draft.kind), and proposals through termloom mcp.
+#: The kinds of AI suggestion (ai.py Draft.kind), and proposals through termloom ai serve.
 TASKS = ("definition", "synonyms", "translation", "broader", "usage", "duplicate", "new-term", "question", "proposal")
 HEADER = ("# Text in this term's file that AI drafted and a person accepted (termloom). A record holds while the "
           "text is\n# exactly as it was: edit the text and it is yours. Written by termloom; see `termloom "
@@ -56,7 +56,7 @@ class Record:
     model: str  # the model, or the assistant that proposed it
     lang: str = ""
     prompt: str = ""  # the prompt: termloom's version and the task, e.g. "termloom 0.1.0 definition"
-    source: str = ""  # "issue #12", "termloom edit", "termloom mcp"
+    source: str = ""  # "issue #12", "termloom edit", "termloom ai serve"
     accepted_by: str = ""  # who accepted it ("" for a proposal: its pull request's review accepts it)
     date: str = ""  # when it was accepted (YYYY-MM-DD)
     edited: bool = False  # a person changed the draft before accepting it: theirs, not marked as AI's
@@ -389,7 +389,7 @@ class Yield:
         return round(part / whole, 3) if whole else None
 
     def to_dict(self) -> dict:
-        return {**asdict(self), "name": KINDS.get(self.kind, "Proposals through termloom mcp"),
+        return {**asdict(self), "name": KINDS.get(self.kind, "Proposals through termloom ai serve"),
                 "first_pass": self.share(self.kept, self.answered),
                 "acceptance": self.share(self.accepted, self.accepted + self.declined),
                 "still_as_accepted": self.share(self.holding, self.recorded)}
@@ -412,7 +412,7 @@ def _issue_kind(issue: dict, marker: dict) -> str:
 
 
 def yield_of(config: Config, graph: Graph, issues: list[dict] | None = None) -> list[Yield]:
-    """The yield of each kind of AI suggestion (KINDS), and a last row for proposals through termloom mcp.
+    """The yield of each kind of AI suggestion (KINDS), and a last row for proposals through termloom ai serve.
     `issues`: the repository's issues labelled ai-suggestion (all states), as GitHub gives them; None when
     GitHub can't be asked, and then what depends on them stays 0."""
 

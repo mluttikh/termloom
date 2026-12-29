@@ -72,5 +72,5 @@ After the deadline the workflow closes the tracking issue with a summary. To end
 the [editor](editor.md)'s table view, several at once.
 
 ```bash
-termloom review list     # the campaigns, their terms and their state
+termloom github reviews list     # the campaigns, their terms and their state
 ```

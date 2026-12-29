@@ -45,9 +45,9 @@ def test_the_namespace_of_individuals(config, tmp_path):
 def test_add_individual_with_values(onto, capsys):
     from rdflib.namespace import XSD
 
-    assert main(["-C", str(onto.root), "add-individual", "--module", "fleet", "--label", "Jan de Vries",
+    assert main(["-C", str(onto.root), "add", "individual", "--module", "fleet", "Jan de Vries",
                  "--type", "Person"]) == 0
-    assert main(["-C", str(onto.root), "add-individual", "--module", "fleet", "--label", "Truck 12", "--type", "Truck",
+    assert main(["-C", str(onto.root), "add", "individual", "--module", "fleet", "Truck 12", "--type", "Truck",
                  "--value", "has driver=Jan de Vries", "--value", "max load=18000", "--value",
                  "first registered=2019-04-01", "--definition", "The red one."]) == 0
     path = onto.root / "vocab/fleet/_individuals/truck-12.ttl"
@@ -180,7 +180,7 @@ def test_split_never_ignores_what_has_a_file(apart):
 
 
 def test_data_is_checked_against_the_classes_checks(tmp_path):
-    """termloom validate --data: the demo's checks on Shipment, with its individuals mixed in for sh:class."""
+    """termloom check --data: the demo's checks on Shipment, with its individuals mixed in for sh:class."""
     from termloom.files.config import load_config
     from termloom.files.project import load_project
     from termloom.services.validate import check_data

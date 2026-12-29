@@ -16,7 +16,7 @@ github:
   host: github.com # github.com, <company>.ghe.com, or the address of your GitHub Enterprise Server
 
 site:
-  url: "https://mluttikh.github.io/acme-logistics-demo/"   # address of the published site; 'termloom setup-github' fills it in
+  url: "https://mluttikh.github.io/acme-logistics-demo/"   # address of the published site; 'termloom github setup' fills it in
   # branch:  the gh-pages branch holds the site and a preview of every pull request (default)
   # actions: GitHub's own Pages deployment, official site only, for organisations whose rules
   #          don't allow workflows to update any branch
@@ -35,7 +35,7 @@ feedback:
 # Folders with SHACL rules that every term must satisfy.
 shapes: [shapes]
 
-# The OWL reasoner of termloom reason and the Reasoner workflow: hermit, or elk for very large ontologies.
+# The OWL reasoner of termloom check --only reasoner and the Reasoner workflow: hermit, or elk for very large ontologies.
 reasoner: hermit
 
 # Extra prefixes for links to other vocabularies, e.g.  wd: http://www.wikidata.org/entity/

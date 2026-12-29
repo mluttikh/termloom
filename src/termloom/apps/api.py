@@ -55,7 +55,7 @@ class Project:
     # -- reading ----------------------------------------------------------------------------------------
 
     def check(self) -> list[Issue]:
-        """What `termloom validate` reports, for the project with its edits."""
+        """What `termloom check` reports, for the project with its edits."""
         from ..services.validate import validate
 
         return validate(self._loaded)

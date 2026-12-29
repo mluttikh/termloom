@@ -34,14 +34,14 @@ termloom check                       # finds mistakes
 termloom serve                       # the website: Ctrl+C stops it
 ```
 
-Push the folder to GitHub and run `termloom setup-github`; the workflows do the rest.
+Push the folder to GitHub and run `termloom github setup`; the workflows do the rest.
 
 ## What's in it
 
 - **Repository conventions:** one term per file, only `skos:broader` stored, ADMS statuses, SHACL rules.
-- **Commands:** `init`, `add`, `import-csv`, `fmt` (canonical Turtle), `validate` (plain language),
-  `diff` (changes by term name), `build`/`serve` (static website), `edit` (form-based editor),
-  `merge`/`split` (for Protégé), `layout`, `doctor`, `setup-github`, `review`, `triage`, `suggestion`.
+- **Commands:** `edit` (form-based editor), `find`, `show`, `add` and `set` a term, `check` (plain language, and `--fix`),
+  `diff` (changes by term name), `propose` (a pull request), `build`/`serve` (static website), `sheet` (Excel and CSV),
+  `convert` (other formats, and Protégé), `github setup`, `doctor` and `upgrade`. `termloom` alone lists them all.
 - **GitHub workflows:** checks and a change summary on every pull request, previews, publishing,
   feedback triage, accepting suggestions, review campaigns.
 - **Website:** term pages with feedback buttons, review campaigns, downloads, and an editor that saves

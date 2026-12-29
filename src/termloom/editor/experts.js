@@ -2,7 +2,7 @@
 // project's GitHub server (github.host; github.com by default), written as its page (https://github.com/ana-ops,
 // https://github.com/orgs/acme/teams/fleet) and shown as @ana-ops or @acme/fleet; an e-mail address (mailto:)
 // or another page works too. Not inherited from broader terms; at most MAX_EXPERTS per term (validate warns).
-// Pure: the website, the editor and termloom mcp use it; experts.py does the same in Python.
+// Pure: the website, the editor and termloom ai serve use it; experts.py does the same in Python.
 
 export const MAX_EXPERTS = 3;
 export const GITHUB = "https://github.com";

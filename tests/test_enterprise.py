@@ -48,8 +48,8 @@ def test_site_address_is_not_guessed_off_github_com(company, capsys, monkeypatch
     root, _, _ = company
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     assert public_url(load_config(root)) == ""
-    assert main(["-C", str(root), "pages", "url"]) == 2
-    assert "termloom setup-github" in capsys.readouterr().err
+    assert main(["-C", str(root), "ci", "pages", "url"]) == 2
+    assert "termloom github setup" in capsys.readouterr().err
 
 
 def test_setup_stores_the_real_site_address(company):
@@ -66,7 +66,7 @@ def test_publishing_mode_is_checked(company, capsys):
     root, _, _ = company
     path = root / "ontology.yaml"
     path.write_text(path.read_text().replace("publishing: branch", "publishing: actions"))
-    assert main(["-C", str(root), "pages", "mode"]) == 0
+    assert main(["-C", str(root), "ci", "pages", "mode"]) == 0
     assert capsys.readouterr().out.strip() == "actions"
     path.write_text(path.read_text().replace("publishing: actions", "publishing: ftp"))
     with pytest.raises(ConfigError):

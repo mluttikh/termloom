@@ -7,14 +7,14 @@ So people who already take notes in Obsidian can write articles there, and the e
 the same text.
 
 What Obsidian doesn't know is the vocabulary: to it, `[[euro-pallet]]` is a link to a note that doesn't
-exist. `termloom vault` fixes that with a card per term.
+exist. `termloom convert to obsidian` fixes that with a card per term.
 
 ## Open the articles as a vault
 
 You need a copy of the project on your computer (a clone of its repository) and termloom.
 
 ```bash
-termloom vault
+termloom convert to obsidian
 ```
 
 It does three things:
@@ -31,13 +31,13 @@ It does three things:
 Then, in Obsidian, choose *Open folder as vault* and pick the project's `articles/` folder. You can open the
 whole repository as a vault instead; the articles and cards work the same.
 
-Run `termloom vault` again after the terms change (after a pull, say): the cards are made again from the
+Run `termloom convert to obsidian` again after the terms change (after a pull, say): the cards are made again from the
 vocabulary, and the cards of terms that are gone are removed. Notes of your own in `_terms/` are never
 touched.
 
 !!! warning "The cards are a view, not the terms"
     A card says *change the term in termloom, not here*: it is made again each time, so what you write in it
-    is lost. termloom never reads it, and the editor, the website and `termloom validate` ignore the
+    is lost. termloom never reads it, and the editor, the website and `termloom check` ignore the
     `_terms/` folder. Change a definition in the editor.
 
 ## Write an article
@@ -58,12 +58,12 @@ touched.
   alias writes `[[euro-pallet|Euro pallet]]`: the identifier, then the text. termloom reads the same link.
 - **Pictures**: paste or drop one into the note. With the settings above it goes in `assets/` next to the
   article. Write what it shows between the brackets, `![[pallet.png|A pallet from above]]` or
-  `![A pallet from above](assets/pallet.png)`, for people who can't see it; `termloom validate` asks for it.
+  `![A pallet from above](assets/pallet.png)`, for people who can't see it; `termloom check` asks for it.
 - **Formulas, diagrams and callouts** are written as Obsidian writes them: `$...$` and `$$...$$`,
   ` ```mermaid ` blocks, and `> [!note]`.
 
 Commit and push the article as usual, or open a pull request: a change to an article alone is a
-[minor change](approval.md). `termloom validate` checks it, and the pull request's comment says what it changes.
+[minor change](approval.md). `termloom check` checks it, and the pull request's comment says what it changes.
 
 ## What works where
 
@@ -94,5 +94,5 @@ link the article itself, write its folder too: `[[shipping/euro-pallet]]`.
 
 When articles use a name the vocabulary doesn't have, as a `[[link]]` that leads nowhere or in **bold** in
 more than one article, the editor's Workspace lists it under *Suggestions*: *Names in articles that aren't terms*.
-Add the term, or add the name as a synonym of the term that is meant. Then run `termloom vault` again, and
+Add the term, or add the name as a synonym of the term that is meant. Then run `termloom convert to obsidian` again, and
 the link opens in Obsidian too.

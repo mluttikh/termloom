@@ -1,5 +1,5 @@
 // What waits for a decision, and for how long: open suggestions (feedback issues) and pull requests, in
-// working days. The same as waiting.py (termloom waiting), for the Workspace when the editor talks to
+// working days. The same as waiting.py (termloom github waiting), for the Workspace when the editor talks to
 // GitHub itself; `termloom edit` asks waiting.py.
 
 const DECIDED = new Set(["accepted", "wontfix", "duplicate", "invalid"]); // decided: it waits on others now

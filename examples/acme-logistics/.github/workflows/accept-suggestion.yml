@@ -50,4 +50,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
           SENDER: ${{ github.event.sender.login }}
-        run: termloom suggestion apply "$ISSUE" --by "$SENDER"
+        run: termloom ci accept "$ISSUE" --by "$SENDER"

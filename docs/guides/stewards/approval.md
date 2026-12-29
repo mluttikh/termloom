@@ -66,7 +66,7 @@ If you are the only one who can change the repository, nobody can approve your m
 Run it on your own computer to see what a change will need:
 
 ```bash
-termloom route --base origin/main
+termloom ci route --base origin/main
 ```
 
 ## Choose how strict the check is
@@ -105,7 +105,7 @@ the old value.
         steward: "@ann"            # or a team: "@acme/shipping-experts"
     ```
 
-2. Run `termloom codeowners` (`termloom add-module` with a steward does it for you). It writes `.github/CODEOWNERS`, so GitHub asks the steward to review
+2. Run `termloom github owners` (`termloom add module` with a steward does it for you). It writes `.github/CODEOWNERS`, so GitHub asks the steward to review
    every pull request that touches their module, and the maintainers to review one that touches the
    settings, the SHACL rules or `.github/`. Commit it. The checks fail when it no longer matches
    `ontology.yaml`. Lines that another tool keeps between its own marks, as
@@ -151,5 +151,5 @@ A suggestion counts as decided once it is labelled *accepted* (its pull request 
 your computer (it uses the login of the GitHub CLI, `gh`, or `GITHUB_TOKEN`):
 
 ```bash
-termloom waiting
+termloom github waiting
 ```

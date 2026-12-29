@@ -5,7 +5,7 @@ asked about: their names, definitions, and their place in the vocabulary.
 
 Each task builds a question from the project, asks for an answer in a fixed JSON shape, and checks the
 answer against the project (a broader term must exist and not make a loop, a synonym must not be
-another term's name, ...). The result is a list of `Draft`s. `termloom suggest` prints them or opens
+another term's name, ...). The result is a list of `Draft`s. `termloom ai suggest` prints them or opens
 feedback issues in the layout of the website's forms, so they go through the normal review: a steward
 adds the label `accepted` and termloom opens a pull request. In `termloom edit`, they appear next to
 the form's fields.
@@ -616,7 +616,7 @@ def _quote(text: str) -> str:
 
 
 def issue(ctx: Context, d: Draft, model: str, by: str = "", run: str = "", tally: list | None = None) -> dict:
-    """The feedback issue for a draft, in the layout of the issue forms (so `termloom suggestion apply`
+    """The feedback issue for a draft, in the layout of the issue forms (so `termloom ci accept`
     can turn it into a pull request), marked as made by AI."""
     from ..model.provenance import digest, prompt_of
 

@@ -1,4 +1,4 @@
-"""U3: the usage log termloom mcp keeps when its user switches it on (usage_log.py), and termloom gaps (gaps.py):
+"""U3: the usage log termloom ai serve keeps when its user switches it on (usage_log.py), and termloom ai gaps (gaps.py):
 what AI assistants looked for and didn't find, for the stewards. Off by default; kept on this computer only."""
 
 import json
@@ -94,7 +94,7 @@ def test_gaps_says_what_was_missed_and_who_looks_at_it(project, capsys):
     text = render(report)
     assert "Asked for, but not found:" in text and "2× lorry" in text and "Reported by assistants:" in text
     assert "unclear: Cross-dock: Can't tell a cross-dock" in text
-    assert main(["-C", str(project), "gaps", "--json"]) == 0
+    assert main(["-C", str(project), "ai", "gaps", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["calls"] == 5
 
 

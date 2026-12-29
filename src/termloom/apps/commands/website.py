@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 
 from ...files.config import CACHE_DIR, CONFIG_FILE
-from . import config_of
+from . import config_of, group
 
 
 def _site_options(sub, name: str, func, helptext: str):
@@ -146,19 +146,47 @@ def cmd_serve(args) -> int:
     return 0
 
 
-def options_export(sub) -> None:
-    s = sub.add_parser("export", help="write the vocabulary in another format, also one that an installed package adds")
-    s.add_argument("format", nargs="?", help="turtle, jsonld, shacl, csv, with-import, without-foundation, digest, or a package's own (default: list them)")
-    s.add_argument("-o", "--output", help="the file to write (default: print it)")
-    s.set_defaults(func=cmd_export)
+OTHER_WAYS = {"protege": "one Turtle file to edit in a tool such as Protégé; 'termloom convert from' brings it back",
+              "obsidian": "the articles folder as an Obsidian vault: a card per term, so [[links]] to terms open and complete there"}
 
 
-def cmd_export(args) -> int:
+def options_convert(sub) -> None:
+    from .terms import options_split
+
+    group(sub, "convert", "write the vocabulary in another format, or bring an edited file back", [options_convert_to, options_split])
+
+
+def options_convert_to(sub) -> None:
+    s = sub.add_parser("to", help="write the vocabulary in another format, also one that an installed package adds",
+                       description="protege writes one Turtle file with everything, to edit in another tool. obsidian writes "
+                       "<articles>/_terms/<id>.md for every term (its names, definition, broader and related terms), which Git ignores and "
+                       "termloom never reads; adds Obsidian's personal files to .gitignore; and, when the folder has no Obsidian settings yet, "
+                       "writes those that fit termloom.")
+    s.add_argument("format", nargs="?", help="turtle, jsonld, shacl, csv, with-import, without-foundation, digest, protege, obsidian, or a "
+                   "package's own (default: list them)")
+    s.add_argument("-o", "--output", help="the file to write (default: print it; for protege dist/edit/<prefix>.ttl)")
+    s.add_argument("--module", action="append", help="for protege: only this module (repeatable)")
+    s.set_defaults(func=cmd_convert_to)
+
+
+def cmd_convert_to(args) -> int:
     from ..api import export_formats, load
 
     if not args.format:
-        print("\n".join(export_formats()))
+        print("\n".join([*export_formats(), *OTHER_WAYS]))
         return 0
+    if args.module and args.format != "protege":
+        print("--module goes with protege only: the other formats have the whole vocabulary.", file=sys.stderr)
+        return 2
+    if args.format == "protege":
+        from .terms import write_for_protege
+
+        return write_for_protege(args)
+    if args.format == "obsidian":
+        if args.output:
+            print("obsidian writes in the articles folder, so it takes no --output.", file=sys.stderr)
+            return 2
+        return write_for_obsidian(args)
     made = load(args.project).export(args.format)
     data = made.encode("utf-8") if isinstance(made, str) else made
     if args.output:
@@ -224,7 +252,7 @@ def cmd_pages(args) -> int:
             except (GitHubError, KeyError, TypeError):
                 base = ""
         if not base:
-            print("Error: set site.url in ontology.yaml (termloom setup-github does this).", file=sys.stderr)
+            print("Error: set site.url in ontology.yaml (termloom github setup does this).", file=sys.stderr)
             return 2
         print(f"{base}{path}/" if path else base)
         return 0
@@ -233,7 +261,7 @@ def cmd_pages(args) -> int:
         method = "api" if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("GITHUB_TOKEN") else "git"
     if args.action == "publish":
         if not args.site or not Path(args.site).is_dir():
-            print("Error: give the folder with the built website, e.g. 'termloom pages publish _site'.", file=sys.stderr)
+            print("Error: give the folder with the built website, e.g. 'termloom ci pages publish _site'.", file=sys.stderr)
             return 2
         site, message = Path(args.site).resolve(), (f"Preview of pull request #{args.preview}" if args.preview else "Publish website")
     else:
@@ -293,7 +321,7 @@ def cmd_release(args) -> int:
         return 1
     project = load_project(cfg)
     if project.errors:
-        print("Some files can't be read; run 'termloom validate'.", file=sys.stderr)
+        print("Some files can't be read; run 'termloom check'.", file=sys.stderr)
         return 1
     out = Path(args.out).resolve() if args.out else cfg.root / "dist" / "release"
     files = release.write_files(project, out)
@@ -318,16 +346,7 @@ def cmd_release(args) -> int:
     return 0
 
 
-def options_vault(sub) -> None:
-    s = sub.add_parser("vault", help="make the articles folder an Obsidian vault: a card per term, so [[links]] to "
-                       "terms open and complete there",
-                       description="Writes <articles>/_terms/<id>.md for every term (its names, definition, broader and "
-                       "related terms), which Git ignores and termloom never reads; adds Obsidian's personal files to "
-                       ".gitignore; and, when the folder has no Obsidian settings yet, writes those that fit termloom.")
-    s.set_defaults(func=cmd_vault)
-
-
-def cmd_vault(args) -> int:
+def write_for_obsidian(args) -> int:
     from ...files.project import load_project
     from ...publishing.vault import CARDS, make_vault
 
@@ -346,5 +365,5 @@ def cmd_vault(args) -> int:
     if r.settings:
         print(f"Wrote Obsidian's settings for termloom to {r.settings.relative_to(cfg.root).as_posix()}: wikilinks, new "
               "pictures in assets/ next to the article, properties shown.")
-    print(f"Open the folder {rel}/ as a vault in Obsidian. Run termloom vault again after the terms change.")
+    print(f"Open the folder {rel}/ as a vault in Obsidian. Run termloom convert to obsidian again after the terms change.")
     return 0

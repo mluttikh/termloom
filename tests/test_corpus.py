@@ -1,5 +1,5 @@
 """Files written by other tools (tests/corpus/) survive the editor: it reads them, writes them as
-`termloom fmt` does, and saving a term, class or property changes only what was changed."""
+`termloom check --fix` does, and saving a term, class or property changes only what was changed."""
 
 import json
 import shutil

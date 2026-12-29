@@ -1,11 +1,11 @@
 # Run a reasoner
 
 termloom has two reasoners. **Its own**, built in, runs with every check, with nothing to install. A
-**full OWL reasoner** (HermiT, through ROBOT, a Java tool) finds everything, with `termloom reason`.
+**full OWL reasoner** (HermiT, through ROBOT, a Java tool) finds everything, with `termloom check --only reasoner`.
 
 ## termloom's own reasoner
 
-`termloom validate`, the pull request's checks, the website build and the editor while you type all
+`termloom check`, the pull request's checks, the website build and the editor while you type all
 work out what follows from the ontology, not only what the statements say directly:
 
 - the classes each class is a kind of, through its rules (*some*, fixed values), full definitions,
@@ -57,8 +57,8 @@ The reasoner runs in [ROBOT](https://robot.obolibrary.org), a Java tool. You nee
 Then:
 
 ```bash
-export ROBOT_JAR=~/tools/robot.jar     # or: termloom reason --robot ~/tools/robot.jar
-termloom reason
+export ROBOT_JAR=~/tools/robot.jar     # or: termloom check --only reasoner --robot ~/tools/robot.jar
+termloom check --only reasoner
 ```
 
 termloom finds Java through `JAVA_HOME`, on the `PATH`, or where Homebrew puts it on a Mac. If you installed ROBOT's `robot` script
@@ -76,7 +76,7 @@ handle dates and other values outside OWL 2's datatypes (`xsd:date`, `xsd:gYear`
 treats those as plain text for the reasoner, so they never stop it; the reasoner only can't draw
 conclusions about the values themselves.
 
-The reasoner reads the whole project as `termloom merge` makes it: terms, classes, properties and
+The reasoner reads the whole project as `termloom convert to protege` makes it: terms, classes, properties and
 individuals. It also reads the copies of [external ontologies](external.md): their broader classes,
 domains, ranges and what never overlaps, but not their other rules. A class of theirs that can never
 have members is a warning, and doesn't stop your pull request: only its makers can repair that.

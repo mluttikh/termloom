@@ -128,8 +128,8 @@ it is when you save. Write those by hand.
 ## Try it
 
 ```bash
-termloom validate                                 # the vocabulary, the ontology and its individuals
-termloom validate --data examples/shipments.ttl   # data against the classes' checks
+termloom check                                 # the vocabulary, the ontology and its individuals
+termloom check --data examples/shipments.ttl   # data against the classes' checks
 ```
 
 `--data` takes Turtle, JSON-LD, N-Triples or RDF/XML files. The ontology and its individuals are

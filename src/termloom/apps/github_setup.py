@@ -1,4 +1,4 @@
-"""``termloom setup-github``: one-time repository setup using the GitHub CLI (gh)."""
+"""``termloom github setup``: one-time repository setup using the GitHub CLI (gh)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ LABELS = {
     "change": ("FBCA04", "Suggested change to a term"),
     "new-term": ("1D76DB", "Proposed new term"),
     "accepted": ("2EA44F", "A maintainer accepted this suggestion; a pull request makes the change"),
-    "ai-suggestion": ("8250DF", "Drafted by AI (termloom suggest); a person decides"),
+    "ai-suggestion": ("8250DF", "Drafted by AI (termloom ai suggest); a person decides"),
     "review": ("5319E7", "A reviewer's verdict on a term, in a review campaign"),
     "review-campaign": ("5319E7", "Tracks a review campaign"),
 }

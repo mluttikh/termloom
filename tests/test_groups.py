@@ -1,4 +1,4 @@
-"""Groups of terms (skos:Collection, groups.py) on the website, in pull request reviews and in `termloom tidy`.
+"""Groups of terms (skos:Collection, groups.py) on the website, in pull request reviews and in `termloom check --only tidy --fix`.
 The engine's checks and the editor's pages: tests/js/groups.test.mjs."""
 
 from __future__ import annotations

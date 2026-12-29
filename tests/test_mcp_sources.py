@@ -1,4 +1,4 @@
-"""Sources for AI assistants (termloom mcp: search_sources, get_source, and the source of a proposal), and for Python and other
+"""Sources for AI assistants (termloom ai serve: search_sources, get_source, and the source of a proposal), and for Python and other
 tools (Project.sources, the Open Knowledge Format)."""
 
 import json

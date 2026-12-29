@@ -29,7 +29,7 @@ flowchart TD
 
 ## On every pull request
 
-The **Ontology checks** workflow runs `termloom fmt --check` and `termloom validate`, and posts a
+The **Ontology checks** workflow runs `termloom check`, and posts a
 comment that summarises the change by term name: new, changed and removed terms, with the old and new
 text. Under *What this change does* it says, in sentences, what the change does beyond those
 statements: [test cards](../guides/engineers/test-cards.md) whose outcome changes (*The test "No
@@ -52,5 +52,5 @@ request with `Closes #N` (as accepted suggestions are) is closed, and its author
 
 Write access to the repository is the permission to change the vocabulary. Stewards are assigned the
 feedback for their modules, and GitHub asks them to review pull requests that touch their module
-(`termloom codeowners`). A major change needs their approval: the **Steward approval** check fails
+(`termloom github owners`). A major change needs their approval: the **Steward approval** check fails
 until they give it, unless the project chose a milder setting. See [Approve major changes](../guides/stewards/approval.md).

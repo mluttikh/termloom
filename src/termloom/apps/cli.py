@@ -9,33 +9,51 @@ from pathlib import Path
 from .. import __version__
 from ..files.config import ConfigError, find_root, not_utf8
 from .commands import assistants, checks, lookup, project, reviews, terms, website
+from .renamed import new_name
 
-#: Every command, in the order of ``termloom --help`` and the documentation.
-COMMANDS = [
-    project.options_init, project.options_add_module, lookup.options_find, lookup.options_show, terms.options_add, lookup.options_set, terms.options_add_class,
-    terms.options_add_to_class,
-    terms.options_add_individual, terms.options_add_property, terms.options_import_csv, terms.options_export_sheet,
-    terms.options_import_sheet, terms.options_new_from_pattern, terms.options_external, terms.options_foundation, terms.options_data,
-    checks.options_fmt, checks.options_validate, checks.options_explain, checks.options_guide, checks.options_readiness, checks.options_diff,
-    reviews.options_propose, reviews.options_route,
-    reviews.options_waiting, reviews.options_codeowners, website.options_build, website.options_serve,
-    assistants.options_provenance, assistants.options_mcp, assistants.options_gaps, website.options_vault,
-    website.options_export, website.options_edit, website.options_pages, reviews.options_comment, reviews.options_notify,
-    assistants.options_suggestion, terms.options_rename, terms.options_sources, terms.options_merge, terms.options_split,
-    project.options_layout, checks.options_tidy, website.options_release, checks.options_reason,
-    assistants.options_suggest, project.options_upgrade, project.options_doctor, project.options_setup_github,
-    reviews.options_review, reviews.options_triage,
-]
+#: Every command, as `termloom --help` and the documentation group them.
+COMMANDS = {
+    "Every day": [website.options_edit, lookup.options_find, lookup.options_show, terms.options_add, lookup.options_set, terms.options_rename,
+                  checks.options_check, checks.options_guide, checks.options_explain],
+    "Share": [checks.options_diff, reviews.options_propose, website.options_build, website.options_serve, website.options_release],
+    "Project": [project.options_init, project.options_doctor, project.options_upgrade],
+    "More": [terms.options_sheet, terms.options_external, terms.options_source, terms.options_data, website.options_convert,
+             reviews.options_github, assistants.options_ai, reviews.options_ci],
+}
+EXAMPLES = """  termloom edit                                          open the editor in your browser
+  termloom add term "Euro pallet" --broader Pallet       add a term
+  termloom show Pallet                                   read what is there
+  termloom check                                         find mistakes"""
 
 
-def build_parser() -> argparse.ArgumentParser:
+class _Parser(argparse.ArgumentParser):
+    """The help of `termloom` itself: its commands in groups."""
+
+    groups: dict[str, list[tuple[str, str]]]
+
+    def format_help(self) -> str:
+        width = max(len(name) for commands in self.groups.values() for name, _ in commands)
+        out = [f"{self.description}\n", "Usage: termloom [-C FOLDER] COMMAND ...\n"]
+        for title, commands in self.groups.items():
+            out += [title, *(f"  {name:{width}}  {what}" for name, what in commands), ""]
+        out += ["Options", "  -C, --project FOLDER  the project (default: the nearest folder upwards with an ontology.yaml)",
+                "  --version             show termloom's version", "", "Examples", EXAMPLES, "",
+                "Help for one command: termloom add term --help    Guide: https://mluttikh.github.io/termloom/", ""]
+        return "\n".join(out)
+
+
+def build_parser() -> _Parser:
     # The help texts are also the documentation's command reference (scripts/docs.py).
-    p = argparse.ArgumentParser(prog="termloom", description="Build, check, publish and review Git-based ontologies.")
+    p = _Parser(prog="termloom", description="Build a shared vocabulary with the people who know the subject.")
     p.add_argument("--version", action="version", version=f"termloom {__version__}", help="show termloom's version")
     p.add_argument("-C", "--project", help="project folder (default: the nearest folder upwards with an ontology.yaml)")
-    sub = p.add_subparsers(dest="command", required=True)
-    for options in COMMANDS:
-        options(sub)
+    sub = p.add_subparsers(dest="command", metavar="COMMAND", parser_class=argparse.ArgumentParser)
+    p.groups = {}
+    for title, commands in COMMANDS.items():
+        before = len(sub._choices_actions)
+        for options in commands:
+            options(sub)
+        p.groups[title] = [(a.dest, a.help or "") for a in sub._choices_actions[before:]]
     return p
 
 
@@ -50,7 +68,15 @@ def _which_file(args, exc: UnicodeDecodeError) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    if said := new_name(argv):
+        print(said, file=sys.stderr)
+        return 2
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.print_help()
+        return 0
     try:
         return args.func(args)
     except (ConfigError, FileExistsError) as exc:

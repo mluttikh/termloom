@@ -1,4 +1,4 @@
-"""The source that an AI assistant names with a proposal (termloom mcp's propose_change): one of the project's own, `@en-13698-1,
+"""The source that an AI assistant names with a proposal (termloom ai serve's propose_change): one of the project's own, `@en-13698-1,
 clause 3`, or a web address. A name without a file is refused, so nobody makes up a source. A web address stays a remark for
 the reviewer: only a person makes it a source.
 

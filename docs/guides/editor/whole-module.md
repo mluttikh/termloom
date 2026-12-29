@@ -45,7 +45,7 @@ the first questions that it must answer. With **Later** you skip that; the modul
 Think about the **identifier**, as it is hard to change later. It is made from the name, and becomes the
 module's web address and its folder. A term can't have the same one.
 
-- **On your computer**, **Make module** adds it as `termloom add-module` does, writes `.github/CODEOWNERS` for
+- **On your computer**, **Make module** adds it as `termloom add module` does, writes `.github/CODEOWNERS` for
   its steward, and opens its page. Then commit the changes with Git.
 - **On the website**, click **+ Ask for a new module**. It opens a GitHub issue for the maintainers with your
   answers and the commands to run. Submit it there. The module is in the editor after a maintainer added it

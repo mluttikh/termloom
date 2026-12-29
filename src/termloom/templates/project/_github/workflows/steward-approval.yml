@@ -50,4 +50,4 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           # Pull requests from forks get a read-only token: they are routed, but not labelled.
           LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && '--label' || '' }}
-        run: termloom route --base "origin/$BASE_REF" --head HEAD --pr "$PR" $LABEL --check
+        run: termloom ci route --base "origin/$BASE_REF" --head HEAD --pr "$PR" $LABEL --check

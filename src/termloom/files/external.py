@@ -338,7 +338,7 @@ def removable(config: Config, prefix: str) -> External:
 
     if missing_without(config, prefix):
         raise ConfigError(f"'{prefix}' is part of the project's foundation ({config.foundation}). To do without a foundation, run "
-                          "'termloom foundation none'.")
+                          "'termloom external foundation none'.")
     return entry
 
 

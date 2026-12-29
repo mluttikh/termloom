@@ -39,7 +39,7 @@ export const ruleMeaning = (id) => rulesInfo?.[id]?.what ?? null;
 let rowsCache = null; // { version, issues, changed, rows }
 
 /** The engine's problems with the files as they are now, and each module's readiness (checks.js, in a
- * worker): {issues, readiness}, the same as `termloom validate` finds, except the checks that need other
+ * worker): {issues, readiness}, the same as `termloom check` finds, except the checks that need other
  * tools (SHACL, competency questions' queries). Null if the browser can't run it. */
 export function projectChecks() {
   if (checksRun && checksRun.version === V.version) return checksRun.promise;

@@ -175,7 +175,7 @@ DCAT, schema.org), then from the label the property has in an [external ontology
 or in your files, and otherwise from its short form (`ex:loadLimit`). A value that is a term or class
 links to its page; a date reads as *4 March 2019*; a text in another language than the page's is left
 out when there is one in the page's language. Search-only names and notes for editors aren't listed:
-they aren't meant for the page. The page's `.json`, `llms-full.txt` and `termloom mcp`'s `get_term` have
+they aren't meant for the page. The page's `.json`, `llms-full.txt` and `termloom ai serve`'s `get_term` have
 the same facts.
 
 A group of terms (a `skos:Collection` or `skos:OrderedCollection`, in a file of the module) is shown on

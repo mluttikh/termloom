@@ -38,7 +38,7 @@ import { picker, SOURCES } from "./widgets.js";
 
 const saying = (text, kind = "say") => h("li", { role: "presentation", class: `ed-suggest-${kind}` }, text);
 
-/** The class that a class is a kind of: as `class`, and with a foundation (termloom foundation) where to start in it. */
+/** The class that a class is a kind of: as `class`, and with a foundation (termloom external foundation) where to start in it. */
 const SUPERCLASS = {
   ...SOURCES.class,
   starts: () => (O.starts || []).flatMap(([, list]) => list),

@@ -16,9 +16,9 @@ vocabulary of 2,000 terms is 2,000 files.
   GitHub's API, without downloading the whole vocabulary.
 
 This is termloom's standard [file structure](file-structure.md). Files written by hand with several
-terms in them work too; `termloom tidy` moves their terms into files of their own when you want.
+terms in them work too; `termloom check --only tidy --fix` moves their terms into files of their own when you want.
 
-The cost: many files, and tools such as Protégé expect one. `termloom merge` and `split` bridge that;
+The cost: many files, and tools such as Protégé expect one. `termloom convert to protege` and `convert from` bridge that;
 see [Work in Protégé](../guides/engineers/protege.md). The website offers the whole vocabulary as one
 download.
 
@@ -40,7 +40,7 @@ never disagree.
 
 ## The same bytes every time
 
-`termloom fmt` writes every file in one fixed form: the same statements, in the same order, with the
+`termloom check --fix` writes every file in one fixed form: the same statements, in the same order, with the
 same layout. The website's editor has its own Turtle writer that produces exactly the same bytes, and
 the tests check that on every file. Whatever tool someone used, a change shows only what really
 changed. The pull-request checks fail on files that aren't formatted.

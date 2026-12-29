@@ -1,6 +1,6 @@
 """What a web page says about itself (its title, authors, date), to fill in a source in ``termloom edit``.
 
-And whether it is still there, for ``termloom sources --check``.
+And whether it is still there, for ``termloom source check``.
 
 Only when the project allows it (`lookups.sources`) and somebody asks for it (*Look it up*, or --check). A page within the company's network is
 never read: every address, also one that a page leads on to, must be on the public internet, and the connection goes to the
@@ -198,7 +198,7 @@ def read_page(url: str) -> dict:
     return about(html)
 
 
-# -- is it still there? (termloom sources --check) ---------------------------------------------------------------------------
+# -- is it still there? (termloom source check) ---------------------------------------------------------------------------
 
 
 class _Steps(urllib.request.HTTPRedirectHandler):

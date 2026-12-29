@@ -16,7 +16,7 @@ github:
   host: __HOST__ # github.com, <company>.ghe.com, or the address of your GitHub Enterprise Server
 
 site:
-  url: ""   # address of the published site; 'termloom setup-github' fills it in
+  url: ""   # address of the published site; 'termloom github setup' fills it in
   # branch:  the gh-pages branch holds the site and a preview of every pull request (default)
   # actions: GitHub's own Pages deployment, official site only, for organisations whose rules
   #          don't allow workflows to update any branch
@@ -36,7 +36,7 @@ shapes: [shapes]
 # Extra prefixes for links to other vocabularies, e.g.  wd: http://www.wikidata.org/entity/
 prefixes: {}
 
-# Ready for data and AI (termloom readiness --ai): the checks that count (all when left out), the lowest
+# Ready for data and AI (termloom guide --ai): the checks that count (all when left out), the lowest
 # score the Ontology checks workflow accepts, and abbreviations names may use.
 # readiness:
 #   ai:

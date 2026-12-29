@@ -2,15 +2,9 @@
 repos:
   - repo: local
     hooks:
-      - id: termloom-fmt
-        name: Format Turtle files (termloom)
-        entry: termloom fmt
-        language: system
-        files: \.ttl$
-        pass_filenames: true
-      - id: termloom-validate
-        name: Validate ontology (termloom)
-        entry: termloom validate
+      - id: termloom-check
+        name: Format the files and check the vocabulary (termloom)
+        entry: termloom check --fix
         language: system
         files: \.(ttl|ya?ml)$
         pass_filenames: false

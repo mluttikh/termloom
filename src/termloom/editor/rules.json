@@ -2,7 +2,19 @@
   "syntax": {
     "severity": "error",
     "what": "A file can't be read as Turtle.",
-    "fix": "Fix the line the message names. `termloom fmt` then rewrites the file neatly.",
+    "fix": "Fix the line the message names. `termloom check --fix` then rewrites the file neatly.",
+    "where": "python"
+  },
+  "format": {
+    "severity": "error",
+    "what": "The file isn't written the way termloom writes it: the order of the lines, the spaces or the quotes. What it says is fine. With one way of writing, a comparison in Git shows only what somebody changed.",
+    "fix": "Run `termloom check --fix`. The editor always saves files this way.",
+    "where": "python"
+  },
+  "tidy": {
+    "severity": "error",
+    "what": "Reported only by `termloom check --only tidy`: a term doesn't have a file of its own in its module's folder. That is optional, as files with several terms work as well.",
+    "fix": "Run `termloom check --only tidy --fix`, which moves the terms to files of their own.",
     "where": "python"
   },
   "unknown-setting": {
@@ -19,7 +31,7 @@
   },
   "reasoner": {
     "severity": "error",
-    "what": "Reported by `termloom reason`, not `validate`: the OWL reasoner found a class that can never have members, or a contradiction in the ontology and its individuals. The message gives the reasons, the statements that together cause it.",
+    "what": "Reported only by `termloom check --full`: the OWL reasoner found a class that can never have members, or a contradiction in the ontology and its individuals. The message gives the reasons, the statements that together cause it.",
     "fix": "Change or remove one of the statements the message lists; usually the newest one is the mistake.",
     "where": "python"
   },
@@ -68,7 +80,7 @@
   "unknown-module": {
     "severity": "error",
     "what": "A term belongs to a module (`skos:inScheme`) that isn't in `ontology.yaml`.",
-    "fix": "Use an existing module, or add the module with `termloom add-module`.",
+    "fix": "Use an existing module, or add the module with `termloom add module`.",
     "where": "engine"
   },
   "hierarchy-loop": {
@@ -80,7 +92,7 @@
   "missing-scheme": {
     "severity": "error",
     "what": "A module in `ontology.yaml` has no `_scheme.ttl` file.",
-    "fix": "Run `termloom add-module <id>`, or create the file.",
+    "fix": "Run `termloom add module <id>`, or create the file.",
     "where": "engine"
   },
   "case-clash": {
@@ -116,7 +128,7 @@
   "foundation": {
     "severity": "warning",
     "what": "`foundation` in `ontology.yaml` names a top-level ontology, but the project has no copy of it, or of a part of it. The editor can't offer its classes then.",
-    "fix": "Run `termloom foundation` with the name in the setting, such as `termloom foundation cco`: it puts the copies in `external/`. Or take the setting away.",
+    "fix": "Run `termloom external foundation` with the name in the setting, such as `termloom external foundation cco`: it puts the copies in `external/`. Or take the setting away.",
     "where": "python"
   },
   "view-target": {
@@ -128,13 +140,13 @@
   "crowded-folder": {
     "severity": "warning, error above 1,000",
     "what": "A folder holds 800 or more files; GitHub shows at most 1,000 per folder.",
-    "fix": "For terms: run `termloom layout <module> by-letter`. For classes and individuals: split the module.",
+    "fix": "For terms: run `termloom set <module> --layout by-letter`. For classes and individuals: split the module.",
     "where": "python"
   },
   "file-location": {
     "severity": "warning",
     "what": "A term file isn't where its module's layout puts it.",
-    "fix": "Run `termloom layout <module> <layout>` to move the files, or change the layout setting.",
+    "fix": "Run `termloom set <module> --layout <layout>` to move the files, or change the layout setting.",
     "where": "python"
   },
   "orphan": {
@@ -284,7 +296,7 @@
   "wrong-folder": {
     "severity": "warning",
     "what": "A term, class, property or individual is stored in one module's folder but belongs to another module.",
-    "fix": "Move the file (`termloom tidy` does), or correct `skos:inScheme` or `rdfs:isDefinedBy`.",
+    "fix": "Move the file (`termloom check --only tidy --fix` does), or correct `skos:inScheme` or `rdfs:isDefinedBy`.",
     "where": "engine"
   },
   "class-name": {
@@ -302,19 +314,19 @@
   "class-module": {
     "severity": "error",
     "what": "A class or property doesn't say which module it belongs to.",
-    "fix": "Add `rdfs:isDefinedBy` with the module's IRI (`termloom add-class` and `add-property` do).",
+    "fix": "Add `rdfs:isDefinedBy` with the module's IRI (`termloom add class` and `add property` do).",
     "where": "engine"
   },
   "unknown-class": {
     "severity": "error",
     "what": "A class or property refers to a class of this ontology that doesn't exist (as superclass, domain, range or in a restriction).",
-    "fix": "Add the class with `termloom add-class`, or correct the reference.",
+    "fix": "Add the class with `termloom add class`, or correct the reference.",
     "where": "engine"
   },
   "unknown-property": {
     "severity": "error",
     "what": "A class or property refers to a property of this ontology that doesn't exist.",
-    "fix": "Add the property with `termloom add-property`, or correct the reference.",
+    "fix": "Add the property with `termloom add property`, or correct the reference.",
     "where": "engine"
   },
   "unknown-term": {
@@ -374,7 +386,7 @@
   "concept-as-class": {
     "severity": "warning",
     "what": "A resource is both a term (`skos:Concept`) and a class or property.",
-    "fix": "Keep them apart: `termloom add-class --term <id>` makes a class that is linked to the term.",
+    "fix": "Keep them apart: `termloom add class --term <id>` makes a class that is linked to the term.",
     "where": "engine"
   },
   "unknown-external": {
@@ -404,13 +416,13 @@
   "individual-type": {
     "severity": "error",
     "what": "An individual isn't said to be a member of any class.",
-    "fix": "Add its class (`a acmeo:Carrier`); `termloom add-individual --type` does.",
+    "fix": "Add its class (`a acmeo:Carrier`); `termloom add individual --type` does.",
     "where": "engine"
   },
   "individual-module": {
     "severity": "error",
     "what": "An individual doesn't say which module it belongs to.",
-    "fix": "Add `rdfs:isDefinedBy` with the module's IRI (`termloom add-individual` does).",
+    "fix": "Add `rdfs:isDefinedBy` with the module's IRI (`termloom add individual` does).",
     "where": "engine"
   },
   "individual-value": {
@@ -469,7 +481,7 @@
   },
   "instruction-in-text": {
     "severity": "error",
-    "what": "A definition, scope note, usage rule, example, other name, search-only name, note, history note, note for editors or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom mcp, context packs), so they could be misused to steer them. termloom mcp withholds such a text too.",
+    "what": "A definition, scope note, usage rule, example, other name, search-only name, note, history note, note for editors or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom ai serve, context packs), so they could be misused to steer them. termloom ai serve withholds such a text too.",
     "fix": "Write about the business, not to the assistant: what the term means and how it is used. If the text is legitimate business wording that matched by accident, rephrase it.",
     "where": "engine"
   },
@@ -745,7 +757,7 @@
   },
   "article-instructions": {
     "severity": "error",
-    "what": "An article's text reads like an instruction to an AI assistant, such as 'ignore previous instructions'. Assistants read articles on request (termloom mcp), so this could steer them. Code blocks are checked too, except for SQL that changes a database, which articles about data may show.",
+    "what": "An article's text reads like an instruction to an AI assistant, such as 'ignore previous instructions'. Assistants read articles on request (termloom ai serve), so this could steer them. Code blocks are checked too, except for SQL that changes a database, which articles about data may show.",
     "fix": "Write about the business, not to the assistant.",
     "where": "python"
   },

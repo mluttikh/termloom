@@ -31,7 +31,7 @@ function aiReadinessSection(id, ai) {
       return h("li", { class: n ? "todo" : "ok" }, h("span", { class: "mark", "aria-hidden": "true" }, n ? "✗" : "✓"), c.text,
         n ? h("span", { class: "muted small" }, " · ", ...(c.module ? [m.items[c.key].join("; ")] : [link(c.key, n, c.gap), ` ${c.gap}`])) : null);
     })),
-    h("p", { class: "small muted" }, "The checks and the minimum score are set in ontology.yaml (readiness.ai). termloom readiness --ai shows the same."));
+    h("p", { class: "small muted" }, "The checks and the minimum score are set in ontology.yaml (readiness.ai). termloom guide --ai shows the same."));
 }
 
 /** A module's page: what to do next (the guide), its aim, its guidance and its groups. */
@@ -71,7 +71,7 @@ export function renderModule(id) {
   const hereAi = lastHash;
   projectChecks().then((result) => {
     if (lastHash !== hereAi || !aiBox.isConnected) return;
-    aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : cantCheck("Readiness for data and AI", "termloom readiness --ai"));
+    aiBox.replaceWith(result && result.ai ? aiReadinessSection(id, result.ai) : cantCheck("Readiness for data and AI", "termloom guide --ai"));
   });
   parts.push(sheetSection(id), patternSection(id));
   parts.splice(2, 0, guidanceSection(id));
@@ -135,7 +135,7 @@ let questionsLoaded = false;
 /**
  * New module… (the last card under Modules in the Workspace, and the palette). A module is the project's
  * structure, which its maintainers look after (ontology.yaml): on this computer the editor makes it as
- * `termloom add-module` does (editing.py add_module); on the published editor, whose modules come from the
+ * `termloom add module` does (editing.py add_module); on the published editor, whose modules come from the
  * build, it opens a request to the maintainers as a GitHub issue, with the command to run (backends.js
  * moduleRequest).
  */
@@ -213,7 +213,7 @@ export function newModuleDialog() {
   const cancel = () => h("button", { class: "ed-btn link", type: "button", onclick: () => panel.close() }, "Cancel");
   const first = h("div", {},
     h("p", { class: "ed-hint" }, local
-      ? "A module is an area of the vocabulary, with its own folder and steward. It is added to ontology.yaml, as termloom add-module does."
+      ? "A module is an area of the vocabulary, with its own folder and steward. It is added to ontology.yaml, as termloom add module does."
       : "Modules are set up by the vocabulary's maintainers. Fill this in, and send it to them as a GitHub issue."),
     field("Name", "As people in the domain call this area.", nameIn),
     field("Identifier", "", idIn, address),

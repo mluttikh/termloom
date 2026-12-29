@@ -47,7 +47,7 @@ export function injection(text) {
 const FIELDS = [["definitions", "definition"], ["scope", "scope"]];
 
 /** Removes the texts of entity page data `d` that read like instructions to an AI system, for what agents are
- * served (termloom mcp, context packs): a second line of defence behind `termloom validate`. Returns what was
+ * served (termloom ai serve, context packs): a second line of defence behind `termloom check`. Returns what was
  * withheld, as ["usage rule (en): it tells the reader to ignore other instructions", ...]. */
 export function withhold(d) {
   const out = [];

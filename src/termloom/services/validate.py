@@ -21,7 +21,7 @@ ERROR, WARNING, INFO = "error", "warning", "info"
 _SEVERITY = {SH.Violation: ERROR, SH.Warning: WARNING, SH.Info: INFO}
 
 
-# Every rule `validate` can report: rule id -> (severity, what it means, how to fix it). The catalogue is
+# Every rule `check` can report: rule id -> (severity, what it means, how to fix it). The catalogue is
 # editor/rules.json, which the editor reads too; the documentation's rule reference is generated from it,
 # and a test checks it is complete. Most rules are checked by the engine (editor/checks.js, see engine.py);
 # those marked "python" here, because they need pyshacl, SPARQL or the files on disk.
@@ -288,7 +288,7 @@ def _foundation_checks(project: LoadedProject, issues: list) -> None:
     if parts := missing(project.config):
         name = project.config.foundation
         issues.append(Issue(WARNING, "foundation", f"{CONFIG_FILE} says 'foundation: {name}', but the project has no copy of "
-                            f"{' and '.join(PARTS[p].title for p in parts)}. Run 'termloom foundation {name}'.", "", CONFIG_FILE))
+                            f"{' and '.join(PARTS[p].title for p in parts)}. Run 'termloom external foundation {name}'.", "", CONFIG_FILE))
 
 
 # -- the files' layout ------------------------------------------------------------
@@ -304,7 +304,7 @@ def _layout_checks(project: LoadedProject, issues: list, rel) -> None:
         flat = module and module.layout == "flat"
         # By letter already: only when more letters help.
         helps = terms and module and (flat or letters_for(module, term_files(cfg, module, project.files).values()) > module.letters)
-        hint = (f"Run 'termloom layout {module.id} by-letter' to put the terms in sub-folders by "
+        hint = (f"Run 'termloom set {module.id} --layout by-letter' to put the terms in sub-folders by "
                 f"{'first letter' if flat else 'more letters'}."
                 if module and helps else "Split the module into smaller modules.")
         issues.append(Issue(ERROR if n > GITHUB_FOLDER_LIMIT else WARNING, "crowded-folder",
@@ -315,8 +315,8 @@ def _layout_checks(project: LoadedProject, issues: list, rel) -> None:
         if not moves:
             continue
         other = next((x for x in LAYOUTS if x != module.layout), "")
-        fix = (f"Run 'termloom layout {module.id} {module.layout}' to move the files, or "
-               f"'termloom layout {module.id} {other}' if the module should use that layout instead.")
+        fix = (f"Run 'termloom set {module.id} --layout {module.layout}' to move the files, or "
+               f"'termloom set {module.id} --layout {other}' if the module should use that layout instead.")
         if len(moves) == 1:
             issues.append(Issue(WARNING, "file-location", f"This term belongs in {rel(moves[0].target)} (the module's "
                                 f"layout is '{module.layout}'). {fix}", "", rel(moves[0].source)))

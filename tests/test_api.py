@@ -169,14 +169,14 @@ def test_export_writes_the_downloads(project_dir, tmp_path, capsysbinary):
     project = termloom.load(project_dir)
     site = project.build(tmp_path / "site")
     for name, (suffix, _, _) in DOWNLOADS.items():
-        assert main(["-C", str(project_dir), "export", name]) == 0
+        assert main(["-C", str(project_dir), "convert", "to", name]) == 0
         printed = capsysbinary.readouterr().out
         assert printed.decode() == project.export(name)
         if name not in ("shacl", "with-import", "without-foundation") or (site / f"downloads/t{suffix}").exists():
             assert printed == (site / f"downloads/t{suffix}").read_bytes(), name
-    assert main(["-C", str(project_dir), "export"]) == 0
-    assert capsysbinary.readouterr().out.decode().split() == termloom.export_formats()
-    assert main(["-C", str(project_dir), "export", "word"]) == 2
+    assert main(["-C", str(project_dir), "convert", "to"]) == 0
+    assert capsysbinary.readouterr().out.decode().split() == [*termloom.export_formats(), "protege", "obsidian"]
+    assert main(["-C", str(project_dir), "convert", "to", "word"]) == 2
     assert b"There is no export format 'word'. Use one of: turtle, " in capsysbinary.readouterr().err
 
 

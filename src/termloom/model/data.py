@@ -6,7 +6,7 @@ format binding-manifest/1 (schemas/binding-manifest-1.schema.json). termloom nev
 
 `termloom data pull` pins each source's manifest under data/, as varda pins the ontology's digest: checks are
 offline and reproducible, and a new release of the data arrives as a diff with a summary of what changed. With the
-manifests pinned, `termloom validate` warns when a change retires something data still uses, and refuses removing
+manifests pinned, `termloom check` warns when a change retires something data still uses, and refuses removing
 it outright: the data team learns what replaces a deprecated term when they next pull the digest, but a removed one
 leaves their check with nothing to say.
 """

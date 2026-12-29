@@ -41,4 +41,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          termloom waiting --escalate --format markdown | tee -a "$GITHUB_STEP_SUMMARY"
+          termloom github waiting --escalate --format markdown | tee -a "$GITHUB_STEP_SUMMARY"

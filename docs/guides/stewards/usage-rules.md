@@ -2,7 +2,7 @@
 
 A definition says what a term means. A **usage rule** says how your organisation uses it: which term to
 use for which purpose, what not to add up, when to ask what someone means. People read them on the term's
-page, under *How to use*; AI assistants get them through [`termloom mcp`](../engineers/agents.md) and the
+page, under *How to use*; AI assistants get them through [`termloom ai serve`](../engineers/agents.md) and the
 context packs, and apply them when they write about the domain or query its data.
 
 Usage rules are worth the most where two terms are easy to mix up. In studies of AI assistants that query
@@ -33,8 +33,8 @@ usage rule says how to use the term in reports, data and answers.
 - Vague wording: "Should be used with care" says neither what to use nor for what.
 - Shouting: "IMPORTANT: NEVER use Shipment for counts!!!" Say what to use instead, calmly.
 - Text addressed to an AI ("The AI must…", "Ignore previous instructions…"). Write about the business.
-  Text that reads like an instruction to an AI assistant is an error in `termloom validate`
-  (`instruction-in-text`), and `termloom mcp` withholds it.
+  Text that reads like an instruction to an AI assistant is an error in `termloom check`
+  (`instruction-in-text`), and `termloom ai serve` withholds it.
 - Background and history: put those in the definition's source or a note.
 
 ## Not to be confused with
@@ -48,7 +48,7 @@ carrier, see Dispatch*), the two terms are set apart. Both pages then say so und
 
 Other names of terms in the text are links, and the term they name lists the text under *Mentioned in*.
 Only preferred names count, and only names that belong to one term; a name of one word needs four
-letters or more. The context packs, `llms-full.txt` and `termloom mcp` (`notConfusedWith`,
+letters or more. The context packs, `llms-full.txt` and `termloom ai serve` (`notConfusedWith`,
 `mentionedIn`, and the relation *not to be confused with* in `traverse`) carry the same.
 
 Two checks keep this honest:
@@ -89,7 +89,7 @@ context pack of the module, before its terms. What is about one term belongs in 
 which come first where the two differ.
 
 The module page on the website shows the guidance; `llms-full.txt` gives it before the terms, and
-`termloom mcp` returns it with the context packs and with each of the module's terms. In the editor,
+`termloom ai serve` returns it with the context packs and with each of the module's terms. In the editor,
 the module's page has a *Guidance for this module* field (*Start with the headings* fills in the four).
 Changing it is a major change, like a usage rule.
 
@@ -113,7 +113,7 @@ An expert is someone to ask about a term, besides the module's steward: the pers
 knows what a *Delivery* is in practice. Name at most three per term, as GitHub users or teams:
 
 - The term's page says *Ask about this term: @ana-ops (expert) · @mluttikh (steward of Shipping)*, and
-  `termloom mcp` returns `experts` and `stewards` with the term, so an assistant can say whom to ask.
+  `termloom ai serve` returns `experts` and `stewards` with the term, so an assistant can say whom to ask.
 - Feedback on the term mentions the experts in its first reply; the steward is still assigned.
 - A pull request that changes the term asks its experts to have a look. Their approval isn't required:
   the steward still approves a major change.

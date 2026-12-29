@@ -34,7 +34,7 @@ templates, and the labels. Don't edit them; change the source and run:
 uv run python scripts/docs.py
 ```
 
-The tests fail when a generated page is out of date, when `validate` can report a rule that `RULES`
+The tests fail when a generated page is out of date, when `check` can report a rule that `RULES`
 doesn't describe, or when `ontology.yaml` has a setting `SETTINGS` doesn't describe.
 
 Commands in the tutorial marked `<!-- test -->` run in the tests too (`<!-- test: fails -->` must fail),
@@ -267,7 +267,7 @@ the code name a module by its file alone: `site.py` is `publishing/site.py`. The
 website's templates and a new project's files in `templates/`.
 
 The website is made by `SiteBuilder.build` in `site.py`, a list of named steps. What a page shows about a term, class or
-group is worked out in `site_views.py`, which writes nothing: `termloom mcp`, the digest and Obsidian's cards use it too. The
+group is worked out in `site_views.py`, which writes nothing: `termloom ai serve`, the digest and Obsidian's cards use it too. The
 files next to the pages (map, network, search, downloads, `api/`) are in `site_files.py`, and `site_cache.py` says which pages
 to make again.
 
@@ -279,7 +279,7 @@ Each command of `termloom` has two functions next to each other in `apps/command
 
 The checks of terms, classes, properties and individuals, and the guide that says what comes next,
 are written once, in JavaScript: `src/termloom/editor/checks.js`, with the rules described in
-`editor/rules.json`. The editor runs them in the browser; `termloom validate`, the website build and CI
+`editor/rules.json`. The editor runs them in the browser; `termloom check`, the website build and CI
 run them through `engine.py`, in V8 from the `mini-racer` package (no Node.js needed), or with Node.js
 (`editor/run.mjs`) where mini-racer has no build, or when `TERMLOOM_ENGINE=node`. V8 can't load ES
 modules from files, so `engine.bundle()` joins the modules `checks.js` imports into one script, each in
@@ -292,7 +292,7 @@ The editor runs the same engine in a worker (`checks-worker.js`) on the files as
 Workspace, *Find and filter* (`facets.js`), a module's readiness and the problems reported after a
 save. That is why `snapshot.json` carries the external ontologies' Turtle, and why the local server no
 longer validates after each write. `tests/test_engine.py` checks that the editor, given its own
-`settings.json` and `snapshot.json`, finds what `termloom validate` finds. `tests/js/engine.test.mjs` checks that the patched indexes always equal a
+`settings.json` and `snapshot.json`, finds what `termloom check` finds. `tests/js/engine.test.mjs` checks that the patched indexes always equal a
 full rebuild.
 
 ### The project's data
@@ -321,7 +321,7 @@ The edits of `Project.apply` are those of `edits.js`; `scriptedits.js` checks th
 them. A new edit or field needs a line in its table and in the [Python API](../reference/python-api.md) page. `tests/test_api.py` runs that page's
 examples in order and compares what they print.
 
-A format that everyone needs goes in `DOWNLOADS` in `site_files.py`; the website, the releases and `termloom export` then have it.
+A format that everyone needs goes in `DOWNLOADS` in `site_files.py`; the website, the releases and `termloom convert to` then have it.
 
 ### What fields are called
 
@@ -342,7 +342,7 @@ you add a field, or a way to change terms, add it there.
 them. `Edits.apply` changes the term's form, as the editor does, and writes the file from it. A suggestion on the website or
 in an issue, an AI draft in an issue and an assistant's proposal all go that way: `suggestions.py` reads the issue and opens
 the pull request, and `edits.js` finds the term, makes the change and words it. A spreadsheet's cells become named
-edits too, in `sheet.js`, for the editor and for `termloom import-sheet`. *Find and replace*, *Merge* and *Deprecate*
+edits too, in `sheet.js`, for the editor and for `termloom sheet import`. *Find and replace*, *Merge* and *Deprecate*
 (`bulk.js`) make their changes to a term with them, and update what points to the term themselves. `forpython.js`
 has the functions that Python calls, for a project that is loaded once. A new rule about changing terms belongs in
 JavaScript ([decision 8](decisions.md#8-new-rules-are-written-in-javascript-only)).
@@ -629,7 +629,7 @@ Then, for each release:
    *Unreleased* part of `docs/changelog.md` under a heading with the version and date, and run `scripts/screens.py` (see [Screenshots](#screenshots)),
    in a pull request;
 2. try it on a Mac, which CI doesn't do because GitHub's free Macs are often all in use. In an empty environment
-   (`uv venv /tmp/try && uv pip install -p /tmp/try .`), run `/tmp/try/bin/termloom validate` and
+   (`uv venv /tmp/try && uv pip install -p /tmp/try .`), run `/tmp/try/bin/termloom check` and
    `/tmp/try/bin/termloom build --out /tmp/site` in `examples/acme-logistics`;
 3. tag the merge and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 

@@ -11,7 +11,7 @@ authority, and the article's checks tell you when it no longer fits the terms it
 
 !!! note "A preview"
     Articles are new: what they can do may still change. Write them in the editor, in a text editor,
-    in Obsidian or on GitHub; `termloom validate` checks them and the website shows them.
+    in Obsidian or on GitHub; `termloom check` checks them and the website shows them.
 
 ## Where they go
 
@@ -21,7 +21,7 @@ website will be `a/shipping/euro-pallet.html`. Pictures go in the same folder, n
 
 Names that start with `_` or `.` are not articles: `.obsidian/` is the settings of
 [Obsidian](https://obsidian.md), which can open the folder as a vault (see
-[Write articles in Obsidian](obsidian.md)), and `_terms/` holds the term cards `termloom vault` makes for it. To use another folder, or none, set [`articles.path`](../../reference/settings.md#articles)
+[Write articles in Obsidian](obsidian.md)), and `_terms/` holds the term cards `termloom convert to obsidian` makes for it. To use another folder, or none, set [`articles.path`](../../reference/settings.md#articles)
 in `ontology.yaml`.
 
 ## What it is about
@@ -60,14 +60,14 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
 
 - `[[euro-pallet]]` links a term, class, property or module by its id; `[[acme:pallet|pallets]]`
   shows other text. A unique name or synonym works too (`[[Euro pallet]]`); when a name belongs to
-  two terms, `termloom validate` says which ids to choose from. When a term and the class that models it
+  two terms, `termloom check` says which ids to choose from. When a term and the class that models it
   have one name, `[[Pallet]]` is the term; write `[[acmeo:Pallet]]` for the class.
 - `[[Loading docks]]` links another article by its title, file name or alias; `[[euro-pallet#Sizes]]`
   a heading in it.
 - `[[data:shipment]]` links a table of [the data that uses the vocabulary](../engineers/data.md), and `[[data:shipment.weight]]`
   one of its columns. Write the table's name (`fct_shipment`) or its title. Best put the data source before it, as the editor does:
   `[[data:logistics-mart/shipment]]`. Without it, the link is unclear as soon as a second source has a table with that name or title, and
-  `validate` asks which one you mean. `validate` says so when the table isn't there any more.
+  `check` asks which one you mean. `check` says so when the table isn't there any more.
 - `[text](https://example.org)` links a web page; `[text](other.md)` an article and `[text](sheet.pdf)`
   a file in the articles folder. Other kinds of address are not followed.
 - Names of terms in the text that you didn't link are linked on the page, the first time each appears,
@@ -80,7 +80,7 @@ Other keys are kept as they are, so Obsidian's own (`tags`, `cssclasses`) do no 
   Always say what a picture shows, for people who can't see it; keep it under 1 MB.
   A text in quotes after the address is the **caption** below the picture, and may have links:
   `![Pallets at a dock](dock.jpg "The dock in Venlo. Photo: [Ann Smit](https://example.org), CC BY 4.0")`. Is a photo somebody else's?
-  Then its maker and licence belong there. `validate` gives a hint for a photo without a caption in an article without `credit`.
+  Then its maker and licence belong there. `check` gives a hint for a photo without a caption in an article without `credit`.
 - **Formulas**: `$a \times b$` in a line, `$$ … $$` on lines of their own, in LaTeX.
 - **Diagrams**: a ` ```mermaid ` code block, drawn with [Mermaid](https://mermaid.js.org).
 - **Callouts**: a quote that starts with `[!note]`, `[!tip]`, `[!warning]` and so on, as in Obsidian. Text after it
@@ -121,7 +121,7 @@ In the editor, *From the vocabulary* in the toolbar asks what to show and of wha
 - In the middle of a sentence, `![[euro-pallet]]` is a link.
 - The text around a live part is yours. "These three kinds" is wrong once there is a fourth: write "these kinds".
 - A changed definition in a live part doesn't mark the article [*May be out of date*](#may-be-out-of-date). Only a term in `about` does.
-- When a part can't be shown, because its name leads nowhere or there is nothing under it, `validate` says so (`article-live`).
+- When a part can't be shown, because its name leads nowhere or there is nothing under it, `check` says so (`article-live`).
 
 There are no other lists, such as "all draft terms": the editor has those.
 
@@ -205,7 +205,7 @@ article shows it, as on the website, with *Edit the article*.
    lists, links, a formula, a diagram, a callout, a table or a [live part](#live-parts). The text stays plain Markdown, so the
    file reads well on GitHub and in Obsidian.
 3. **Write, Preview or Both**: the preview is drawn as the website draws it, formulas and diagrams
-   included. The problems `termloom validate` would find are listed under it as you type.
+   included. The problems `termloom check` would find are listed under it as you type.
 4. **Link to a term**: type `[[` (or **⌘K**, or the toolbar's *[[ Link to term*) and part of a name.
    The list offers terms first, then classes and properties, articles, and tables of the data (only those after `[[data:`); Enter writes the link as
    `[[euro-pallet|Euro pallet]]`, by identifier, so it keeps working when the name changes.
@@ -224,7 +224,7 @@ room, a changed article shows what changed in its text, word by word, beside how
 
 ## For AI assistants
 
-An assistant that uses the vocabulary through [`termloom mcp`](../engineers/agents.md#articles) sees a
+An assistant that uses the vocabulary through [`termloom ai serve`](../engineers/agents.md#articles) sees a
 term's articles by title and summary, and reads one only when it asks for it: so write a summary that
 says what the article answers. It is told that where an article and a definition or usage rule differ, the
 definition and usage rule hold, and when an article may be out of date. An article that reads like
@@ -285,7 +285,7 @@ name you changed in the editor a moment ago. An article with a new title or file
 it is called now.
 
 Text in a diagram or a query is no link, but the check looks at it too. When a term had the name that a diagram
-uses, or the data had the column that a query uses, and they don't any more, `validate` says so
+uses, or the data had the column that a query uses, and they don't any more, `check` says so
 (`article-old-name`). For a diagram the button *Change to "Pallet"* corrects it. A name that nothing ever had is
 left alone.
 
@@ -312,7 +312,7 @@ a form on GitHub, and the article gets their GitHub name.
 
 ## What validate checks
 
-[`termloom validate`](../../reference/validation-rules.md) reports, among others: an `about` that
+[`termloom check`](../../reference/validation-rules.md) reports, among others: an `about` that
 names nothing in the vocabulary (`article-about`), links that lead nowhere (`article-link`), live parts that can't be shown (`article-live`),
 pictures that are missing or lack a description (`article-picture`), photos without a maker (`article-picture-credit`), articles about deprecated
 terms (`article-deprecated`), a translation of an article that isn't there (`article-translation`), a main subject without a definition (`article-no-definition`), and text

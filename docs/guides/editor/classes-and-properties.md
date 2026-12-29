@@ -54,7 +54,7 @@ Classes, properties and individuals can also have other names, a comment and
 
 While you type, it checks whether the class can still have members, and explains it when not: *This class can
 never have members: has shipper must have at least 2 Shipper, and at most 1.* It also says when your change
-makes another class impossible, such as a narrower class that inherits a rule. `termloom validate` makes the
+makes another class impossible, such as a narrower class that inherits a rule. `termloom check` makes the
 same check (`unsatisfiable-class`). A full OWL [reasoner](../engineers/reasoner.md) finds more.
 
 ## Files written elsewhere

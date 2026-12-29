@@ -127,7 +127,7 @@ export function fromPage(page, url, today) {
     pages: [m("citation_firstpage"), m("citation_lastpage")].filter(Boolean).join("-"), accessed: type === "webpage" ? today : "" });
 }
 
-/** The page's own title, when the source has another one (termloom sources --check), or "". Without the website's name behind it, and
+/** The page's own title, when the source has another one (termloom source check), or "". Without the website's name behind it, and
  * not when it reads like an instruction to an assistant. */
 export function otherTitle({ page, data }) {
   const site = [one(data.publisher), plain(page.meta?.["og:site_name"]?.[0])].filter(Boolean).map((x) => x.toLowerCase());

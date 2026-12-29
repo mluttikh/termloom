@@ -6,7 +6,7 @@ the base IRI like a term's; its folder says which module's steward looks after i
 module. An ordered group keeps its order in one RDF list (skos:memberList), whose items are members too (S36).
 
 The checks are the engine's (editor/groups.js, checks.js); this module reads groups for the website, the review
-of pull requests and `termloom tidy`.
+of pull requests and `termloom check --only tidy --fix`.
 """
 
 from __future__ import annotations

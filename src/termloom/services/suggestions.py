@@ -1,7 +1,7 @@
 """Turn an accepted suggestion into a pull request.
 
 A maintainer adds the label `accepted` to a feedback issue (a suggested change, or a proposed new
-term); the accept-suggestion workflow then runs `termloom suggestion apply`, which:
+term); the accept-suggestion workflow then runs `termloom ci accept`, which:
 
 1. reads the suggestion from the issue (the layout of the website's forms and the issue forms),
 2. makes the change in the term files, as the editor does (editor/edits.js; or explains why it can't be done automatically),
@@ -69,7 +69,7 @@ class Suggestion:
     author: str = ""  # GitHub login, "" when sent from the website
     author_id: int = 0
     website_name: str = ""
-    ai: str = ""  # the model, when an AI drafted it (termloom suggest --issues)
+    ai: str = ""  # the model, when an AI drafted it (termloom ai suggest --issues)
     article: str = ""  # the article, its path: what is then "article" (a changed text) or "checked" (it still holds)
     by: str = ""  # checked: who read it, "@login" or a name
     when: str = ""  # checked: when they answered, ISO

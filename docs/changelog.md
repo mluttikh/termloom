@@ -7,11 +7,18 @@ when they do.
 
 The first mistakes that somebody new makes now get a message that helps, instead of silence or a Python error.
 
-Upgrading from 0.24: `termloom validate` gives an error for each setting in `ontology.yaml` that termloom doesn't know. Such a setting did nothing before. Correct its
-name, or remove it.
+Upgrading from 0.24: `termloom check` gives an error for each setting in `ontology.yaml` that termloom doesn't know. Such a setting did nothing before. Correct its
+name, or remove it. **The commands have other names**: an old name does nothing any more, but says the new one. `termloom upgrade` puts the new names in your workflows.
+See [Commands with a new name](guides/admins/upgrade.md#commands-with-a-new-name). `termloom check` also fails on files that aren't formatted, as the workflows did in a step
+of their own: `termloom check --fix` formats them.
 
 ### Changed
 
+- **25 commands in four groups, instead of 49 in one list.** `termloom` alone shows them. `check` does what `validate`, `fmt`, `tidy` and `reason` did: with `--fix` it repairs what it
+  can, and with `--full` it runs the reasoner too. `add` asks what to add: `termloom add term "Euro pallet" --broader Pallet`, without a module when the broader term says it. What only
+  some people need is together: `sheet`, `external`, `source`, `data`, `convert`, `github`, `ai`, and `ci` for the workflows.
+- **One import for spreadsheets**, `termloom sheet import`, which takes Excel and CSV files, adds terms and changes them, and shows all of it first with `--dry-run`. If one row is wrong, it
+  imports nothing. Examples and usage rules in another language (`examples@nl`) come back in the sheet that you export.
 - **A project without words starts with three choices** in `termloom edit`: write the first words, bring a list (paste it, or choose an Excel or CSV file), or look at an
   example. The module is made with the words.
 - **Propose your changes from the editor on your own computer**, without knowing Git. *Changes* shows what you changed, in words. **Propose** makes a branch, saves the
@@ -24,11 +31,10 @@ name, or remove it.
 - **A new project has 22 files instead of 37.** The feedback bot and the workflows for AI suggestions, data sources and the reasoner come when `ontology.yaml` switches
   them on and you run `termloom upgrade`, or with `termloom upgrade --add feedback-bot` (`ai`, `data`, `reasoner`). Projects that have them keep them.
 - **Lists of words may have the headings** *term*, *word*, *meaning* and *description*, and a large import is saved much faster on your computer.
-- **A draft may wait for its definition.** `termloom validate` gives a warning for it now, and an error once the term is approved. So the first term that you add no longer
+- **A draft may wait for its definition.** `termloom check` gives a warning for it now, and an error once the term is approved. So the first term that you add no longer
   makes the checks fail. A project that asks a definition of drafts too gives [its rule](guides/stewards/rules-for-terms.md#what-each-part-of-a-rule-does) a `sh:severity` of its own.
 - **`termloom edit` opens a project without modules**, and starts with making the first one. `termloom guide` says it too.
-- **`termloom waiting` uses the login of the GitHub CLI**, and says what is missing: the repository, or a login.
-- **`termloom readiness` works without `--ai`**, its only use.
+- **`termloom github waiting` uses the login of the GitHub CLI**, and says what is missing: the repository, or a login.
 - **The help with a definition follows the check**: it says that a definition uses the name it defines only when the name is in its first words. *A forklift or pallet jack* in the
   definition of *Pallet* is fine.
 - **A unit that programs can read.** The manifest of your data can have the UCUM code of a column's unit, its term in QUDT and what it measures, beside the label
@@ -43,7 +49,7 @@ name, or remove it.
 ### Fixed
 
 - **The base IRI must be a whole web address**, in `termloom init` and in `ontology.yaml`. With `notaniri`, the downloads got identifiers with the path of a folder on your computer.
-- **`termloom import-csv` reads files with semicolons**, as Excel writes them in many countries. It said that it imported 0 terms. A file without any terms is an error now, and
+- **`termloom sheet import` reads files with semicolons**, as Excel writes them in many countries. It said that it imported 0 terms. A file without any terms is an error now, and
   terms that were there already are counted.
 - **A Turtle file that can't be read: the message says why**, such as a missing quote or a prefix that isn't declared. It gave only a line number.
 - **`ontology.yaml` with a mistake, or a file that isn't in UTF-8**, gets a message with the line, not a Python error.

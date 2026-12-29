@@ -183,7 +183,7 @@ class LocalEditor:
         return {"sha": blob_sha(text.encode("utf-8")), "issues": result["issues"]}
 
     def add_module(self, data: dict) -> dict:
-        """A new module, as `termloom add-module` makes it (the editor's New module…), and CODEOWNERS made again
+        """A new module, as `termloom add module` makes it (the editor's New module…), and CODEOWNERS made again
         when the project has one."""
         with self._saving:
             return self._add_module(data)
@@ -284,12 +284,12 @@ class LocalEditor:
                     same, why = format_text(self.cfg, text) == text, None
                 except Exception as e:  # noqa: BLE001 (raised again below, unless Git has this text)
                     same, why = False, e
-                # The browser's formatter must agree with termloom fmt. Putting back what Git has is always fine; asking Git
+                # The browser's formatter must agree with termloom check --fix. Putting back what Git has is always fine; asking Git
                 # last, as that takes a process for each file.
                 if not same and text != self.original(c["path"]).get("text"):
                     if why:
                         raise EditError(400, f"The editor produced Turtle that can't be read: {why}") from why
-                    raise EditError(500, "The editor's Turtle differs from 'termloom fmt'. Please report this; "
+                    raise EditError(500, "The editor's Turtle differs from 'termloom check --fix'. Please report this; "
                                          "nothing was saved.")
             plan.append((path, text))
         folders = [(self.cfg.root / m.path).resolve() for m in self.cfg.modules]
@@ -311,7 +311,7 @@ class LocalEditor:
 
             record_discards(self.cfg, discarded)
         # The editor checks what was saved itself, with the checks engine (in a worker): validating the whole
-        # project here would make every save as slow as `termloom validate`.
+        # project here would make every save as slow as `termloom check`.
         return {"issues": []}
 
     def picture(self, c: dict) -> Path:

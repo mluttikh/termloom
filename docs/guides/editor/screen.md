@@ -57,7 +57,7 @@ the term to see its page at the right, without leaving the form. Ctrl-click (⌘
 | --- | --- |
 | **Page** | Beside a form: the page as the website will show it, as you type |
 | **File** | Beside a form: the file as it will be saved, in Turtle, and which other files change with it. The icon in its corner copies it. You can't edit it here |
-| **Checks** | The problems that `termloom validate` finds in it |
+| **Checks** | The problems that `termloom check` finds in it |
 | **Feedback** | What people asked or suggested on the website, with links to answer |
 | **Proposals** | Changes to it that wait for a review |
 | **History** | Earlier changes: what, when and by whom, with those of your draft marked |

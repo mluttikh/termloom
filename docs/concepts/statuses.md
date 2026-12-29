@@ -14,7 +14,7 @@ Every term has exactly one status, stored with [ADMS](https://www.w3.org/TR/voca
 
 Once a term is approved, people and systems use its identifier. Deleting the term breaks their links
 and loses its history. Deprecate it instead, and say what to use in its place. The editor can't delete
-terms for this reason, and `termloom split` keeps the files of removed terms unless you pass
+terms for this reason, and `termloom convert from` keeps the files of removed terms unless you pass
 `--allow-delete`.
 
 ## Who changes a status

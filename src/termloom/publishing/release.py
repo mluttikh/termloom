@@ -149,7 +149,7 @@ def prepare(config: Config, version: str, today: date | None = None) -> Prepared
         raise ReleaseError(f"The tag {tag} exists already.")
     head = load_project(config)
     if head.errors:
-        raise ReleaseError("Some files can't be read; run 'termloom validate' and fix them first.")
+        raise ReleaseError("Some files can't be read; run 'termloom check' and fix them first.")
     base = None
     if previous and tag_exists(config, tag_name(config, previous)):
         base = load_project_at_revision(config, tag_name(config, previous))

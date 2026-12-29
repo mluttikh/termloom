@@ -1,4 +1,4 @@
-// Canonical Turtle for the browser editor: a parser for the Turtle that `termloom fmt` writes, and a
+// Canonical Turtle for the browser editor: a parser for the Turtle that `termloom check --fix` writes, and a
 // serializer that produces exactly the same bytes as termloom's Python formatter (src/termloom/files/turtle.py),
 // so files saved from the browser pass the format check. The two are tested against each other.
 //
@@ -492,7 +492,7 @@ export function serialize(triples, prefixes, languages = []) {
   return header + (header && blocks.length ? "\n" : "") + blocks.join("\n");
 }
 
-/** Prefixes for writing a file, as `termloom fmt` chooses them: the project's, plus the file's own others. */
+/** Prefixes for writing a file, as `termloom check --fix` chooses them: the project's, plus the file's own others. */
 export function prefixesFor(projectPrefixes, filePrefixes = {}) {
   const out = { ...projectPrefixes };
   const known = new Set(Object.values(out));
@@ -502,7 +502,7 @@ export function prefixesFor(projectPrefixes, filePrefixes = {}) {
   return out;
 }
 
-/** Re-format a Turtle text the way `termloom fmt` would. */
+/** Re-format a Turtle text the way `termloom check --fix` would. */
 export function format(text, projectPrefixes, languages) {
   const { prefixes, triples } = parse(text);
   return serialize(triples, prefixesFor(projectPrefixes, prefixes), languages);

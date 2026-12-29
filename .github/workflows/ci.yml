@@ -50,9 +50,8 @@ jobs:
       - name: Check the demo project
         working-directory: examples/acme-logistics
         run: |
-          uv run termloom fmt --check
-          uv run termloom tidy --check
-          uv run termloom validate --format github
+          uv run termloom check --only tidy
+          uv run termloom check --format github
       - name: Build the demo website
         working-directory: examples/acme-logistics
         run: uv run termloom build --out "$GITHUB_WORKSPACE/_site"

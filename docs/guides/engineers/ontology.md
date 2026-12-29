@@ -28,9 +28,9 @@ definition, and a link to the term:
 
 <!-- test -->
 ```bash
-termloom add --module beans --label "Arabica bean" --broader "Coffee bean" \
+termloom add term "Arabica bean" --module beans --broader "Coffee bean" \
     --definition "A bean of the Coffea arabica plant, with a mild, sweet taste."
-termloom add-class --module beans --term arabica-bean --subclass-of "Coffee bean"
+termloom add class --module beans --term arabica-bean --subclass-of "Coffee bean"
 ```
 
 Each class gets its own file, here `vocab/beans/_ontology/ArabicaBean.ttl`, and an identifier in
@@ -42,7 +42,7 @@ another one (`schema:Place`, or a full IRI):
 
 <!-- test -->
 ```bash
-termloom add-class --module beans --label "Farm" \
+termloom add class "Farm" --module beans \
     --definition "A place where one owner grows coffee." --subclass-of schema:Place
 ```
 
@@ -53,11 +53,11 @@ A property links things (an *object property*: a bean comes from a farm) or hold
 
 <!-- test -->
 ```bash
-termloom add-property --module beans --label "from farm" --domain "Coffee bean" --range Farm \
+termloom add property "from farm" --module beans --domain "Coffee bean" --range Farm \
     --definition "The farm where the beans were grown."
-termloom add-property --module beans --label "roast date" --domain "Roasted bean" --range date \
+termloom add property "roast date" --module beans --domain "Roasted bean" --range date \
     --definition "The day the beans were roasted."
-termloom validate
+termloom check
 ```
 
 Ranges in words are `text`, `number`, `whole number`, `yes/no`, `date`, `date and time`, `time`,
@@ -66,7 +66,7 @@ refused before anything is written, such as a datatype property whose range is a
 
 <!-- test: fails -->
 ```bash
-termloom add-property --module beans --label "origin" --kind datatype --range "Growing region"
+termloom add property "origin" --module beans --kind datatype --range "Growing region"
 ```
 
 In a project with more languages, give the name and definition in the others with `--label-in nl "..."` and
@@ -82,7 +82,7 @@ shipment, and whatever is its carrier counts as a carrier. So choose the class t
 
 **Two domains mean *and*, not *or*.** With the domains *Shipment* and *Shipping unit*, everything that has the property
 counts as both. For a property that either can have, choose one class that covers them, such as a broader class of the two. The
-form warns about this, and so does `termloom validate` (rule `several-domains`). If you do mean both, leave it: it is only a
+form warns about this, and so does `termloom check` (rule `several-domains`). If you do mean both, leave it: it is only a
 warning.
 
 | On the form | In the file | Means |
@@ -101,7 +101,7 @@ A value property can say which values fit, with limits in brackets after the kin
 
 <!-- test -->
 ```bash
-termloom add-property --module beans --label "altitude" --domain "Coffee bean" \
+termloom add property "altitude" --module beans --domain "Coffee bean" \
     --range "whole number[>= 0, <= 3000]" --definition "Metres above sea level where the beans grew."
 ```
 
@@ -109,13 +109,13 @@ The limits are `>=` (at least), `>` (more than), `<=` (at most), `<` (less than)
 `length`, `minLength`, `maxLength` (a number of characters) and `pattern` (a regular expression):
 `text[maxLength 8, pattern "^[A-Z]"]`. In the editor, the limits are rows under *Range*.
 The reasoner uses them: a rule that needs an altitude of 4000 contradicts this range. Limits on
-dates (`xsd:date[>= "2020-01-01"]`) are kept, but `termloom reason` leaves them out, because OWL
+dates (`xsd:date[>= "2020-01-01"]`) are kept, but `termloom check --only reasoner` leaves them out, because OWL
 reasoners don't handle dates.
 
 ### Characteristics, and properties that follow from others
 
 `--characteristic` says more about how a relationship behaves. A reasoner draws conclusions from them,
-and `termloom validate` refuses combinations that contradict each other or that reasoners can't
+and `termloom check` refuses combinations that contradict each other or that reasoners can't
 handle.
 
 | `--characteristic` | In the editor | Means |
@@ -137,7 +137,7 @@ relationship's page, the whole is said in words, with what the rules of the clas
 > Each Shipment links to exactly one Shipper; each Shipper is linked from any number of Shipments
 > (many-to-one).
 
-Context packs and `termloom mcp` say it too, so an assistant knows how a join behaves before it writes
+Context packs and `termloom ai serve` say it too, so an assistant knows how a join behaves before it writes
 SQL. When data binds a foreign key to the relationship, the checks compare the two (see
 [Relationships and foreign keys](data.md#relationships-and-foreign-keys)).
 
@@ -147,7 +147,7 @@ from others, one after the other:
 
 <!-- test -->
 ```bash
-termloom add-property --module beans --label "grown in country" --domain "Coffee bean" \
+termloom add property "grown in country" --module beans --domain "Coffee bean" \
     --range schema:Country --definition "The country where the beans were grown." \
     --chain "grown in, schema:containedInPlace"
 ```
@@ -156,19 +156,19 @@ If a bean is grown in a region, and the region is in a country, the bean is grow
 property with a chain can't also be *functional*, *identifies*, *asymmetric* or *irreflexive*: OWL
 reasoners don't allow it.
 
-See [`add-class`](../../reference/commands.md#add-class), [`add-to-class`](../../reference/commands.md#add-to-class) and
-[`add-property`](../../reference/commands.md#add-property) for every option.
+See [`add class`](../../reference/commands.md#add-class), [`set`](../../reference/commands.md#set) and
+[`add property`](../../reference/commands.md#add-property) for every option.
 
 ## Add rules
 
 Rules (OWL restrictions) say what every member of a class has, for example that every roasted bean has
 exactly one roast date. The easiest way to add them is the [editor](../editor/rules-and-definitions.md#rules-and-full-definitions)
 (`termloom edit`). Each rule is a line: a property, how many, and what. You can also give them to
-`add-class` in the Manchester syntax that Protégé uses:
+`add class` in the Manchester syntax that Protégé uses:
 
 <!-- test -->
 ```bash
-termloom add-class --module beans --label "Single-origin bean" --subclass-of "Roasted bean" \
+termloom add class "Single-origin bean" --module beans --subclass-of "Roasted bean" \
     --definition "Roasted beans that were all grown in one region." \
     --rule "'grown in' exactly 1 'Growing region'"
 ```
@@ -177,7 +177,7 @@ A rule needs a relation, and the relation needs the class first. So add the rule
 
 <!-- test -->
 ```bash
-termloom add-to-class "Growing region" --rule "inverse 'grown in' only 'Coffee bean'"
+termloom set "Growing region" --rule "inverse 'grown in' only 'Coffee bean'"
 ```
 
 Write names as identifiers (`grownIn`), as names in single quotes (`'grown in'`), as `prefix:name`, or
@@ -195,7 +195,7 @@ as a full IRI in `<…>`. Kinds of value are words or `xsd:` datatypes: `'roast 
 | `{dark-roast, light-roast}` | one of Dark roast, Light roast | exactly these individuals |
 | `altitude some xsd:integer[>= 1500]` | altitude: at least one whole number (at least 1500) | a value within limits |
 
-Rules can be written in the class's file too, or in Protégé (below). Run `termloom fmt` afterwards.
+Rules can be written in the class's file too, or in Protégé (below). Run `termloom check --fix` afterwards.
 The website and the pull-request summary put rules in words: *grown in: exactly 1 Growing region*.
 Axioms about several classes at once, such as `owl:AllDisjointClasses`, go in the module's
 `_ontology.ttl`.
@@ -209,10 +209,10 @@ exactly one region is a single-origin bean, even if nobody said so.
 
 <!-- test -->
 ```bash
-termloom add-class --module beans --label "Region-labelled bean" \
+termloom add class "Region-labelled bean" --module beans \
     --definition "Coffee beans whose region of growth is known." \
     --defined-as "'Coffee bean' and ('grown in' some 'Growing region')"
-termloom validate
+termloom check
 ```
 
 In the editor, **Full definition (equivalent class)** on a class's form builds one with the same rows and groups as rules.
@@ -227,16 +227,16 @@ there are no others.
 
 <!-- test -->
 ```bash
-termloom add-property --module beans --label "lot number" --domain "Coffee bean" --range text \
+termloom add property "lot number" --module beans --domain "Coffee bean" --range text \
     --definition "The number the farm gives a lot of beans."
-termloom add-class --module beans --label "Washed bean" --subclass-of "Green bean" \
+termloom add class "Washed bean" --module beans --subclass-of "Green bean" \
     --definition "Green beans whose fruit was washed off before drying."
-termloom add-class --module beans --label "Natural bean" --subclass-of "Green bean" \
+termloom add class "Natural bean" --module beans --subclass-of "Green bean" \
     --definition "Green beans dried inside the fruit."
-termloom add-class --module beans --label "Processed bean" --subclass-of "Green bean" \
+termloom add class "Processed bean" --module beans --subclass-of "Green bean" \
     --definition "Green beans after processing at the farm." \
     --divided-into "Washed bean, Natural bean" --key "lot number"
-termloom validate
+termloom check
 ```
 
 Separate several properties of one key, or the kinds, with commas; repeat the option for a second
@@ -251,9 +251,9 @@ farm *Finca La Esperanza*. Use them for the values a code list allows, and for t
 to. (Data about everyday batches belongs in your systems, not in the ontology.)
 
 ```bash
-termloom add-individual --module beans --label "Dark roast" --type RoastLevel \
+termloom add individual "Dark roast" --module beans --type RoastLevel \
     --definition "Roasted until the beans are dark brown and oily."
-termloom add-individual --module beans --label "Finca La Esperanza" --type Farm \
+termloom add individual "Finca La Esperanza" --module beans --type Farm \
     --value "altitude=1650"
 ```
 
@@ -276,14 +276,14 @@ individuals:
   prefix: rstid                       # default: prefix + "id"
 ```
 
-`termloom validate` checks individuals too: that each is a member of a class that exists, isn't a
+`termloom check` checks individuals too: that each is a member of a class that exists, isn't a
 member of two classes that never overlap, and has values that fit their properties. A date must look
 like `2026-12-06`, a relationship must link to an individual, and a property meant for another class
 is a warning. The website has a page for every individual, and class pages list their members.
 
 ## Check it
 
-`termloom validate` checks the ontology along with the terms: every class and property needs a name,
+`termloom check` checks the ontology along with the terms: every class and property needs a name,
 a module (`rdfs:isDefinedBy`) and preferably a definition; references to classes, properties and terms
 must exist; ranges must fit the kind of property; subclass links can't form a loop. See
 [Validation rules](../../reference/validation-rules.md) for the full list.
@@ -323,8 +323,8 @@ steward. If you use the [feedback bot](../admins/feedback-bot.md) and changed `o
 
 ## In Protégé
 
-[`merge` and `split`](protege.md) include the ontology: `merge` adds the `owl:Ontology` header (made
-from `ontology` in `ontology.yaml`, with your `imports`), and `split` puts new classes and properties
+[`convert to protege` and `convert from`](protege.md) include the ontology: `convert to protege` adds the `owl:Ontology` header (made
+from `ontology` in `ontology.yaml`, with your `imports`), and `convert from` puts new classes and properties
 in `_ontology/` and leaves the header out again.
 
 ## Settings

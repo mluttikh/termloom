@@ -301,7 +301,7 @@ export class Edits {
     const path = V.pathFor(edit.module, id);
     if (this.draft.files.has(path) || [...V.lowerPaths.get(path.toLowerCase())].length) {
       throw new EditError(`The file ${path} already exists and holds other terms, so the new term can't get its own file. `
-        + "Run 'termloom tidy' in the repository first, or add the term by hand.", false);
+        + "Run 'termloom check --only tidy --fix' in the repository first, or add the term by hand.", false);
     }
     const form = V.newForm(edit.module, edit.broader || []);
     form.iri = V.s.baseIri + id;

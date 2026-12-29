@@ -48,7 +48,7 @@ SETTINGS: list[tuple[str, str, str]] = [
      "translations."),
     ("prefixes", "{}", "Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`."),
     ("shapes", "[shapes]", "Folders with SHACL rules that every term must satisfy. The editor's form follows those about how many of a field a term has: see Rules for terms."),
-    ("reasoner", '""', "`hermit` or `elk`: the OWL reasoner `termloom reason` uses, and with it the *Reasoner* "
+    ("reasoner", '""', "`hermit` or `elk`: the OWL reasoner `termloom check --only reasoner` uses, and with it the *Reasoner* "
      "workflow checks every pull request. Off by default. See [Run a reasoner](../guides/engineers/reasoner.md)."),
     ("github.repo", '""', "The repository as `owner/name`. Enables the feedback buttons, history links and the "
      "editor on the website."),
@@ -56,7 +56,7 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("github.path", '""', "Folder of this project inside the repository, when it isn't the repository's root."),
     ("github.host", "github.com", "`github.com`, `<company>.ghe.com`, or the address of your GitHub Enterprise Server."),
     ("github.api", '""', "The REST API address. Leave empty: it is derived from `github.host`."),
-    ("site.url", '""', "Address of the published website. `termloom setup-github` fills it in."),
+    ("site.url", '""', "Address of the published website. `termloom github setup` fills it in."),
     ("site.publishing", "branch", "`branch`: the `gh-pages` branch holds the website and a preview of every pull "
      "request. `actions`: GitHub's own Pages deployment, official website only, for organisations whose rules "
      "don't let workflows update any branch."),
@@ -64,7 +64,7 @@ SETTINGS: list[tuple[str, str, str]] = [
      "they are connected and grouped by module, coloured for what needs attention. It is laid out when the website "
      "is built, which takes a few seconds for a big project."),
     ("site.pack_size", "8000", "The largest context pack (`packs/<module>.md` on the website, `get_context_pack` in "
-     "`termloom mcp`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch."),
+     "`termloom ai serve`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch."),
     ("site.ai_chats", "[]", "AI chats each page's *Use this page* menu offers to ask about it: `claude`, `chatgpt`. "
      "The chat opens with a link to the page's Markdown, so it needs `site.url` and a website the chat can read. "
      "Off unless you list them: the reader's question goes to that service."),
@@ -105,7 +105,7 @@ SETTINGS: list[tuple[str, str, str]] = [
      "own change passes, and everyone else's needs the steward. `advisory`: it says who should approve, and never "
      "fails. See [Choose how strict the check is](../guides/stewards/approval.md#choose-how-strict-the-check-is)."),
     ("foundation", "none", "The top-level ontology that the project's classes build on: `bfo` (Basic Formal Ontology), `cco` (BFO with the "
-     "Common Core Ontologies) or `iof` (BFO with IOF Core). `termloom foundation` sets it and puts the copies in "
+     "Common Core Ontologies) or `iof` (BFO with IOF Core). `termloom external foundation` sets it and puts the copies in "
      "`external/`. See [Build on a foundation](../guides/engineers/foundation.md)."),
     ("external[].prefix", "(required)", "Short name of an ontology or vocabulary used read-only, such as `schema`. "
      "Its classes, properties and terms are in `external/<prefix>.ttl`; add one with `termloom external add`."),
@@ -113,7 +113,7 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("external[].title", "the prefix", "Its name, shown in the editor."),
     ("external[].names_only", "false", "Whether its copy has only names and codes, without definitions and links: for one whose license "
      "doesn't allow more (`termloom external add … --names-only`)."),
-    ("external[].version", '""', "The version of the copy, for an ontology that `termloom foundation` put there."),
+    ("external[].version", '""', "The version of the copy, for an ontology that `termloom external foundation` put there."),
     ("external[].source", '""', "Where `termloom external add` downloaded it from, to update it later."),
     ("data[].name", "(required)", "Short name of a data source that uses the vocabulary, such as `logistics-mart`: "
      "letters, digits, dots, dashes and underscores. Its manifest is pinned as `data/<name>.bindings.json`. See "
@@ -141,7 +141,7 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("lookups.sources", "false", "Offer *Look it up* on the form of a [source](../guides/stewards/sources.md#look-it-up): it fills in the title, "
      "authors and date from a DOI (doi.org), an ISBN (openlibrary.org) or a web page (that page itself, only in "
      "`termloom edit`). Off by default: it sends them the DOI, ISBN or address when someone clicks it."),
-    ("ai.provider", '""', "Which AI service drafts suggestions (`termloom suggest`, and *Suggest* in `termloom edit`): "
+    ("ai.provider", '""', "Which AI service drafts suggestions (`termloom ai suggest`, and *Suggest* in `termloom edit`): "
      "`anthropic`, or `openai` for any server with an OpenAI-compatible API (OpenAI, Azure OpenAI, Ollama, ...). Off "
      "when empty: the service receives the terms it is asked about. See [AI suggestions](../guides/engineers/ai.md)."),
     ("ai.model", "`claude-opus-5-5` for anthropic", "The model to use. Required for `openai`."),
@@ -149,10 +149,10 @@ SETTINGS: list[tuple[str, str, str]] = [
      "`http://localhost:11434/v1` for Ollama."),
     ("ai.key", "`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`", "The name of the environment variable that holds the API key "
      "(on GitHub: a repository secret). Never the key itself. For anthropic, `ant auth login` also works."),
-    ("readiness.ai.checks", "every check", "The checks of readiness for data and AI that count (`termloom readiness "
+    ("readiness.ai.checks", "every check", "The checks of readiness for data and AI that count (`termloom guide --ai "
      "--ai`): definition, names, synonyms, datatype, owner, approved, ai-checked, disambiguated, clean-text, "
      "guidance and prefixes; expert only when named."),
-    ("readiness.ai.minimum", "none", "The lowest score (a percentage) `termloom readiness --ai` accepts; below it the "
+    ("readiness.ai.minimum", "none", "The lowest score (a percentage) `termloom guide --ai` accepts; below it the "
      "exit code is 1, so the Ontology checks workflow fails."),
     ("readiness.ai.allow", "[]", "Abbreviations names may use, such as `[SKU, ETA]`, besides well-known ones such as "
      "ID, ISO and VAT."),
@@ -165,9 +165,9 @@ SETTINGS: list[tuple[str, str, str]] = [
      "rules). Left out, a module with classes, questions or test cards is an ontology."),
     ("modules[].description", '""', "A sentence about the module, shown on its page."),
     ("modules[].layout", "flat", "`flat`: `<path>/<id>.ttl`. `by-letter`: `<path>/<first letter>/<id>.ttl`, for "
-     "modules with more than about 800 terms. Change it with `termloom layout`."),
+     "modules with more than about 800 terms. Change it with `termloom set --layout`."),
     ("modules[].letters", "1", "With `layout: by-letter`: how many characters of the id get a folder, each inside the "
-     "one before. With 2, `30213100` is in `<path>/3/0/`. `termloom layout` chooses it, so that no folder gets too "
+     "one before. With 2, `30213100` is in `<path>/3/0/`. `termloom set --layout` chooses it, so that no folder gets too "
      "many files."),
 ]
 
@@ -290,7 +290,7 @@ class AIReadinessConfig:
     """The rubric of readiness for data and AI (readiness.ai in ontology.yaml; editor/aiready.js)."""
 
     checks: list[str] = field(default_factory=list)  # the checks that count; [] = all
-    minimum: float | None = None  # the lowest score (percent) `termloom readiness --ai` accepts
+    minimum: float | None = None  # the lowest score (percent) `termloom guide --ai` accepts
     allow: list[str] = field(default_factory=list)  # abbreviations the project allows in names
 
     def to_dict(self) -> dict:
@@ -875,7 +875,7 @@ def public_url(config: Config) -> str:
     """Address of the published site: site.url or, on github.com, the usual GitHub Pages address.
 
     Elsewhere (Enterprise Server, ghe.com, or privately published sites, which get a random
-    address) the address can't be guessed: `termloom setup-github` stores it in site.url."""
+    address) the address can't be guessed: `termloom github setup` stores it in site.url."""
     if config.site_url:
         return config.site_url.rstrip("/") + "/"
     if config.github.enabled and config.github.hostname == "github.com":

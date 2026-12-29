@@ -7,28 +7,55 @@ from dataclasses import replace
 from pathlib import Path
 
 from ...files.config import CONFIG_FILE, FOUNDATIONS
-from . import config_of
+from . import config_of, group
+
+
+def _module_for(cfg, module: str | None, near: list[str]) -> str:
+    """The module of something new: the one given; else that of the first of `near` (a broader term, the term a class models); else
+    the project's only one."""
+    from ...files.names import AuthoringError
+
+    if module:
+        return module
+    if near:
+        from ...files.names import Resolver
+
+        names = Resolver(cfg)
+        path = names.where.get(str(names.resolve(near[0]))[len(cfg.base_iri):])
+        if found := next((m.id for m in cfg.modules if path and path.is_relative_to(cfg.root / m.path)), ""):
+            return found
+    if len(cfg.modules) == 1:
+        return cfg.modules[0].id
+    raise AuthoringError(f"In which module? Add --module, with one of: {', '.join(m.id for m in cfg.modules)}." if cfg.modules
+                         else "This project has no modules yet. Add one first, such as: termloom add module shipping --title \"Shipping\"")
 
 
 def options_add(sub) -> None:
-    s = sub.add_parser("add", help="add a term")
-    s.add_argument("--module", required=True, help="module the term belongs to")
-    s.add_argument("--label", required=True, help="the term's name in the default language")
+    from .project import options_add_module
+
+    group(sub, "add", "add a term, class, property, individual or module",
+          [options_add_term, options_add_class, options_add_property, options_add_individual, options_add_module])
+
+
+def options_add_term(sub) -> None:
+    s = sub.add_parser("term", help="add a term")
+    s.add_argument("label", metavar="name", help="the term's name in the default language")
+    s.add_argument("--module", help="the module it belongs to (default: that of its broader term, or the project's only module)")
     s.add_argument("--id", help="identifier (default: made from the name, e.g. bonded-warehouse)")
     s.add_argument("--definition", help="one or two sentences: the kind of thing, then what makes it different")
     s.add_argument("--broader", action="append", help="id or name of a broader term")
     s.add_argument("--related", action="append", help="id or name of a related term")
-    s.add_argument("--synonym", action="append", help="another name people use")
+    s.add_argument("--other-name", action="append", help="another name people use")
     s.add_argument("--example", action="append", help="an example of the term in use")
     s.add_argument("--status", default="draft", choices=["draft", "approved", "deprecated", "withdrawn"],
                    help="the term's status")
     s.add_argument("--overwrite", action="store_true", help="replace the term's file if it exists")
     s.add_argument("--answers", metavar="SOURCE/ID", help="a request from data that this term answers; "
                    "'termloom data requests' lists them")
-    s.set_defaults(func=cmd_add)
+    s.set_defaults(func=cmd_add_term)
 
 
-def cmd_add(args) -> int:
+def cmd_add_term(args) -> int:
     from ...changes.authoring import ConceptSpec, add_concept, slugify
 
     cfg = config_of(args)
@@ -43,8 +70,8 @@ def cmd_add(args) -> int:
             print(exc, file=sys.stderr)
             return 1
     spec = ConceptSpec(
-        label=args.label, module=args.module, id=args.id or "", definition=args.definition or "",
-        broader=args.broader or [], related=args.related or [], synonyms=args.synonym or [],
+        label=args.label, module=_module_for(cfg, args.module, args.broader or []), id=args.id or "", definition=args.definition or "",
+        broader=args.broader or [], related=args.related or [], synonyms=args.other_name or [],
         status=args.status, examples=args.example or [],
     )
     path = add_concept(cfg, spec, overwrite=args.overwrite)
@@ -68,7 +95,7 @@ def translations(args) -> dict[str, dict[str, str]]:
 
 
 def options_class_statements(s) -> None:
-    """What a class is and what is true of its members: for add-class and add-to-class."""
+    """What a class is and what is true of its members: for `add class` and `set`."""
     s.add_argument("--subclass-of", action="append", help="a superclass (a broader class), also of a foundation or another ontology used "
                    "read-only: id, name, prefix:name (cco:Spacecraft) or IRI")
     s.add_argument("--rule", action="append", help="what is true of every member, in Manchester syntax, "
@@ -83,11 +110,11 @@ def options_class_statements(s) -> None:
 
 
 def options_add_class(sub) -> None:
-    s = sub.add_parser("add-class", help="add an OWL class to a module's ontology",
+    s = sub.add_parser("class", help="add an OWL class to a module's ontology",
                        description="Writes <module>/_ontology/<Id>.ttl. With --term the class models that term: "
                                    "it gets the term's names and definitions unless you give them, and a link to it.")
-    s.add_argument("--module", required=True, help="module the class belongs to")
-    s.add_argument("--label", help="the class's name, e.g. Pallet (default: the term's name)")
+    s.add_argument("label", metavar="name", nargs="?", help="the class's name, e.g. Pallet (default: the name of the --term)")
+    s.add_argument("--module", help="the module it belongs to (default: that of the --term, or the project's only module)")
     s.add_argument("--term", help="the term (id or name) the class models, e.g. pallet")
     s.add_argument("--id", help="identifier (default: made from the name, e.g. PalletJack)")
     s.add_argument("--definition", help="what every member of the class is")
@@ -102,7 +129,7 @@ def cmd_add_class(args) -> int:
     from ...model.ontology import add_class
 
     cfg = config_of(args)
-    path = add_class(cfg, args.module, args.label or "", id=args.id or "", definition=args.definition or "",
+    path = add_class(cfg, _module_for(cfg, args.module, [args.term] if args.term else []), args.label or "", id=args.id or "", definition=args.definition or "",
                      subclass_of=args.subclass_of or [], term=args.term or "", status=args.status,
                      rules=args.rule or [], defined_as=args.defined_as or [],
                      keys=args.key or [], divided_into=args.divided_into or [],
@@ -112,34 +139,12 @@ def cmd_add_class(args) -> int:
     return 0
 
 
-def options_add_to_class(sub) -> None:
-    s = sub.add_parser("add-to-class", help="add rules, a full definition or a superclass to a class that exists",
-                       description="Adds to the class's own file, with the options of add-class. It takes nothing away: use "
-                                   "'termloom edit' for that. Handy for rules, which need relations that need the class first.")
-    s.add_argument("name", metavar="class", help="the class: id, name, prefix:name or IRI")
-    options_class_statements(s)
-    s.set_defaults(func=cmd_add_to_class)
-
-
-def cmd_add_to_class(args) -> int:
-    from ...model.ontology import OntologyError, add_to_class
-
-    more = {"subclass_of": args.subclass_of, "rules": args.rule, "defined_as": args.defined_as, "keys": args.key,
-            "divided_into": args.divided_into, "disjoint_with": args.disjoint_with}
-    if not any(more.values()):
-        raise OntologyError("Say what to add, such as --rule \"'has driver' exactly 1 Person\".")
-    cfg = config_of(args)
-    path = add_to_class(cfg, args.name, **more)
-    print(f"Changed {path.relative_to(cfg.root)}" if path else f"{args.name} says that already.")
-    return 0
-
-
 def options_add_property(sub) -> None:
-    s = sub.add_parser("add-property", help="add an OWL property to a module's ontology",
+    s = sub.add_parser("property", help="add an OWL property to a module's ontology",
                        description="Writes <module>/_ontology/<id>.ttl. An object property links things (a truck "
                                    "has a driver); a datatype property holds a value (a pallet has a weight).")
-    s.add_argument("--module", required=True, help="module the property belongs to")
-    s.add_argument("--label", required=True, help="the property's name, e.g. has driver")
+    s.add_argument("label", metavar="name", help="the property's name, e.g. has driver")
+    s.add_argument("--module", help="the module it belongs to (default: the project's only module)")
     s.add_argument("--id", help="identifier (default: made from the name, e.g. hasDriver)")
     s.add_argument("--kind", choices=["object", "datatype", "annotation"],
                    help="default: datatype when the range is a datatype, else object")
@@ -171,7 +176,7 @@ def cmd_add_property(args) -> int:
     from ...model.ontology import add_property
 
     cfg = config_of(args)
-    path = add_property(cfg, args.module, args.label, id=args.id or "", kind=args.kind or "",
+    path = add_property(cfg, _module_for(cfg, args.module, []), args.label, id=args.id or "", kind=args.kind or "",
                         definition=args.definition or "", domain=args.domain or [], range=args.range or "",
                         subproperty_of=args.subproperty_of or [], inverse_of=args.inverse_of or "",
                         status=args.status, characteristics=args.characteristic or [], same_as=args.same_as or [],
@@ -182,11 +187,11 @@ def cmd_add_property(args) -> int:
 
 
 def options_add_individual(sub) -> None:
-    s = sub.add_parser("add-individual", help="add an individual (a named member of a class) to a module's ontology",
+    s = sub.add_parser("individual", help="add an individual (a named member of a class) to a module's ontology",
                        description="Writes <module>/_individuals/<id>.ttl, with the IRI individuals.iri + id. For "
                                    "named things the ontology itself needs, such as transport modes or units.")
-    s.add_argument("--module", required=True, help="module the individual belongs to")
-    s.add_argument("--label", help="its name, e.g. Road transport (default: the term's name)")
+    s.add_argument("label", metavar="name", nargs="?", help="its name, e.g. Road transport (default: the name of the --term)")
+    s.add_argument("--module", help="the module it belongs to (default: that of the --term, or the project's only module)")
     s.add_argument("--type", action="append", help="a class it is a member of: id, name, prefix:name or IRI "
                                                    "(repeatable; at least one)")
     s.add_argument("--id", help="identifier (default: made from the name, e.g. road-transport)")
@@ -214,46 +219,19 @@ def cmd_add_individual(args) -> int:
             print(f"Error: write a value as property=value, not '{v}'.", file=sys.stderr)
             return 2
         values.append((prop.strip(), value))
-    path = add_individual(cfg, args.module, args.label or "", types=args.type or [], id=args.id or "", term=args.term or "",
+    path = add_individual(cfg, _module_for(cfg, args.module, [args.term] if args.term else []), args.label or "", types=args.type or [], id=args.id or "", term=args.term or "",
                           definition=args.definition or "", values=values, status=args.status,
                           same_as=args.same_as or [], different_from=args.different_from or [])
     print(f"Added {path.relative_to(cfg.root)}")
     return 0
 
 
-def options_import_csv(sub) -> None:
-    s = sub.add_parser("import-csv", help="import terms from a spreadsheet (CSV)")
-    s.add_argument("file", help="CSV file with a header row; see the spreadsheet guide for the columns")
-    s.add_argument("--module", help="module for rows without a 'module' column")
-    s.add_argument("--overwrite", action="store_true", help="replace terms that already exist")
-    s.set_defaults(func=cmd_import_csv)
-
-
-CODE_LIST = 100  # so many terms, most without a definition, are more likely a list of codes than a vocabulary
-
-
-def cmd_import_csv(args) -> int:
-    from ...changes.authoring import import_csv, read_csv_specs, unread_columns
-
-    cfg = config_of(args)
-    written = import_csv(cfg, Path(args.file), args.module, overwrite=args.overwrite)
-    print(f"Imported {len(written)} term{'' if len(written) == 1 else 's'} from {args.file}")
-    if (there := len(read_csv_specs(cfg, Path(args.file), args.module)) - len(written)) > 0:
-        print(f"{there} {'is' if there == 1 else 'are'} in the project already, and stayed as {'it is' if there == 1 else 'they are'}. "
-              "--overwrite replaces them.")
-    if unread := unread_columns(Path(args.file)):
-        print(f"Not imported, as import-csv doesn't know {'these columns' if len(unread) > 1 else 'this column'}: {', '.join(unread)}.\n"
-              "The columns: https://mluttikh.github.io/termloom/guides/engineers/spreadsheet/")
-    bare = sum("skos:definition" not in p.read_text(encoding="utf-8") for p in written)
-    if len(written) >= CODE_LIST and bare > len(written) / 2:
-        print(f"{bare} of them have no definition, and termloom asks for one. Is this a code list that others maintain? Then don't "
-              "copy it: keep it beside your terms, read-only, with 'termloom external add'.\n"
-              "How: https://mluttikh.github.io/termloom/guides/engineers/external/#a-code-list-of-others")
-    return 0
+def options_sheet(sub) -> None:
+    group(sub, "sheet", "work on terms in a spreadsheet (Excel or CSV)", [options_export_sheet, options_import_sheet, options_new_from_pattern])
 
 
 def options_export_sheet(sub) -> None:
-    s = sub.add_parser("export-sheet", help="export terms to a spreadsheet (Excel or CSV) to edit and import back")
+    s = sub.add_parser("export", help="export terms to a spreadsheet (Excel or CSV) to edit and import back")
     s.add_argument("--module", action="append", help="the module to export (repeat for several; default: all)")
     s.add_argument("-o", "--output", help="the file to write, .xlsx or .csv (default: <module>.xlsx)")
     s.set_defaults(func=cmd_export_sheet)
@@ -272,14 +250,20 @@ def cmd_export_sheet(args) -> int:
     save(sheet, out, cfg)
     print(f"Wrote {len(sheet.rows)} terms to {out}")
     if out.suffix.lower() != ".csv":
-        print("Change cells or add rows, then run: termloom import-sheet " + out.as_posix())
+        print("Change cells or add rows, then run: termloom sheet import " + out.as_posix())
     return 0
 
 
+CODE_LIST = 100  # so many terms, most without a definition, are more likely a list of codes than a vocabulary
+
+
 def options_import_sheet(sub) -> None:
-    s = sub.add_parser("import-sheet", help="import changed and new terms from a spreadsheet made by export-sheet")
+    s = sub.add_parser("import", help="add the new terms of a spreadsheet, and change those that differ",
+                       description="Takes a sheet that 'termloom sheet export' made, or a list of your own: only a column with the names is needed. "
+                                   "Terms the project has are changed where a cell differs. Nothing is deleted.")
     s.add_argument("file", help="the .xlsx or .csv file")
-    s.add_argument("--module", help="the module of new terms, for a sheet without a 'module' column")
+    s.add_argument("--module", help="the module of new terms, for a sheet without a 'module' column (default: the project's only module)")
+    s.add_argument("--new-only", action="store_true", help="only add terms: leave those the project has as they are")
     s.add_argument("--dry-run", action="store_true", help="only list what would change")
     s.set_defaults(func=cmd_import_sheet)
 
@@ -294,15 +278,26 @@ def cmd_import_sheet(args) -> int:
     try:
         table = read_table(Path(args.file))
     except (SheetError, UnicodeDecodeError) as exc:
-        print(f"Can't read {args.file}: {exc}", file=sys.stderr)
+        why = exc if isinstance(exc, SheetError) else "it isn't a CSV file in UTF-8. In Excel, save it as 'CSV UTF-8'."
+        print(f"Can't read {args.file}: {why}", file=sys.stderr)
         return 1
-    plan = plan_import(load_project(cfg), table, args.module)
+    module = args.module or (cfg.modules[0].id if len(cfg.modules) == 1 else None)
+    project = load_project(cfg)
+    plan = plan_import(project, table, module, args.new_only)
+    known = plan.skipped
     for note in plan.notes:
         print(f"Note: {note}")
+    if known:
+        print(f"{known} {'is' if known == 1 else 'are'} in the project already, and stay{'s' if known == 1 else ''} as {'it is' if known == 1 else 'they are'}.")
+    if known and not plan.changes and not plan.problems:
+        print("Nothing to add.")
+        return 0
     if plan.problems:
         print("Nothing was imported. Fix these rows and try again:", file=sys.stderr)
         for p in plan.problems:
             print(f"  - {p}", file=sys.stderr)
+        if not args.new_only and any("there is already a term" in p for p in plan.problems):
+            print("To leave out the terms that the project has, add --new-only.", file=sys.stderr)
         return 1
     if not plan.changes:
         print(f"No changes: the sheet's {plan.unchanged} terms are as they are in the files.")
@@ -313,13 +308,20 @@ def cmd_import_sheet(args) -> int:
         print(f"Would {plan.message[len('Import a spreadsheet: '):]} (nothing written: --dry-run).")
         return 0
     apply_import(plan)
-    print(f"Done: {plan.message[len('Import a spreadsheet: '):]}. Run 'termloom validate', then commit the "
+    print(f"Done: {plan.message[len('Import a spreadsheet: '):]}. Run 'termloom check', then commit the "
           "changes on a branch and open a pull request, so they are reviewed as one change.")
+    new = [c for c in plan.changes if c.new]
+    texts = list(plan.files.values())
+    bare = sum("skos:definition" not in t for t in texts)
+    if len(new) >= CODE_LIST and bare > len(texts) / 2:
+        print(f"{bare} of them have no definition, and termloom asks for one. Is this a code list that others maintain? Then don't "
+              "copy it: keep it beside your terms, read-only, with 'termloom external add'.\n"
+              "How: https://mluttikh.github.io/termloom/guides/engineers/external/#a-code-list-of-others")
     return 0
 
 
 def options_new_from_pattern(sub) -> None:
-    s = sub.add_parser("new-from-pattern", help="create many similar terms or classes from a pattern (patterns/) and a spreadsheet")
+    s = sub.add_parser("fill", help="create many similar terms or classes from a pattern (patterns/) and a spreadsheet")
     s.add_argument("pattern", help="the pattern: its file name in patterns/, such as shipment-by-mode")
     s.add_argument("rows", help="a .csv or .xlsx file: a column per field of the pattern (its id or title), a row per term or class")
     s.add_argument("--module", help="the module to create them in (default: the pattern's module, else the first)")
@@ -426,30 +428,47 @@ def cmd_rename(args) -> int:
         print(f"Would change {len(result.changes)} files (nothing written: --dry-run).")
         return 0
     write(cfg, result)
-    print("Run 'termloom validate', then commit on a branch and open a pull request. The old identifier stays, "
+    print("Run 'termloom check', then commit on a branch and open a pull request. The old identifier stays, "
           "deprecated and replaced by the new one, so links and data that use it learn where it went.")
     return 0
 
 
-def options_sources(sub) -> None:
-    s = sub.add_parser("sources", help="give the sources that terms and articles repeat a file of their own",
-                       description="Finds the web addresses and titles that terms and the footnotes of articles name as a "
-                                   "source, and shows which files it would make (sources/<name>.md) and change. With "
-                                   "--write it does so. It reads only the project, never a website, so check the kind "
-                                   "and title in the new files. With --check it visits the addresses of the sources that have a "
-                                   "file, and says which are gone or moved, and which page has another title. It changes nothing, but for those titles "
-                                   "with --titles. With --from it reads a list "
-                                   "that you have already, such as an export from Zotero, or an RDF file that describes its sources, and shows "
-                                   "which files it would make.")
-    s.add_argument("name", nargs="*", help="only these sources, by the names in the list; name=other gives one another name")
+def options_source(sub) -> None:
+    group(sub, "source", "the sources that terms and articles name: collect, check or import them",
+          [options_source_collect, options_source_check, options_source_import])
+
+
+NAMED = "only these sources, by the names in the list; name=other gives one another name"
+
+
+def options_source_collect(sub) -> None:
+    s = sub.add_parser("collect", help="give the sources that terms and articles repeat a file of their own",
+                       description="Finds the web addresses and titles that terms and the footnotes of articles name as a source, makes a file "
+                                   "for each (sources/<name>.md), and lets the terms and articles refer to it. See it first with --dry-run. It "
+                                   "reads only the project, never a website, so check the kind and title in the new files.")
+    s.add_argument("name", nargs="*", help=NAMED)
     s.add_argument("--all", action="store_true", help="also the sources that only one term or article uses")
-    s.add_argument("--write", action="store_true", help="make the files and change the terms and articles")
-    s.add_argument("--check", action="store_true", help="visit the addresses of the sources that have a file: are they still there, with the "
-                                                        "quote? It needs lookups.sources in ontology.yaml")
-    s.add_argument("--titles", action="store_true", help="with --check: give the sources the title that their page has")
-    s.add_argument("--from", dest="list", metavar="FILE", help="make source files from a list in CSL JSON or BibTeX, such as an export from "
-                                                                "Zotero, or from RDF, such as another vocabulary; with names, only those of the list")
-    s.set_defaults(func=cmd_sources)
+    s.add_argument("--dry-run", action="store_true", help="only show which files it would make and change")
+    s.set_defaults(func=cmd_source_collect)
+
+
+def options_source_check(sub) -> None:
+    s = sub.add_parser("check", help="visit the addresses of the sources: are they still there, with the quote?",
+                       description="Visits the addresses of the sources that have a file, and says which are gone or moved, and which page has "
+                                   "another title. It changes nothing, but for those titles with --titles. It needs lookups.sources in ontology.yaml.")
+    s.add_argument("name", nargs="*", help="only these sources")
+    s.add_argument("--titles", action="store_true", help="give the sources the title that their page has")
+    s.set_defaults(func=cmd_source_check)
+
+
+def options_source_import(sub) -> None:
+    s = sub.add_parser("import", help="make source files from a list you have, such as an export from Zotero",
+                       description="Reads a list in CSL JSON or BibTeX, such as an export from Zotero, or an RDF file that describes its sources, "
+                                   "and makes a file for each.")
+    s.add_argument("list", metavar="file", help="the list: CSL JSON, BibTeX or RDF")
+    s.add_argument("name", nargs="*", help=NAMED)
+    s.add_argument("--dry-run", action="store_true", help="only show which files it would make")
+    s.set_defaults(func=cmd_source_import)
 
 
 def _some(names: list[str], most: int = 4) -> str:
@@ -459,13 +478,11 @@ def _some(names: list[str], most: int = 4) -> str:
 SAID = {"gone": "Gone", "moved": "Moved", "words": "The quote isn't there any more", "unsure": "Couldn't check"}
 
 
-def _check_sources(cfg, args) -> int:
+def cmd_source_check(args) -> int:
     """Exit status 1 when somebody has to look at a source; not for what it couldn't check."""
     from ...services.check_sources import check_sources, take_titles
 
-    if args.write or args.all:
-        print("Use --check without --write and --all: it changes nothing.", file=sys.stderr)
-        return 2
+    cfg = config_of(args)
     if not cfg.lookups.sources:
         print("This visits other websites, and the project doesn't allow that yet. An admin switches it on in ontology.yaml:\n\n"
               "lookups:\n  sources: true", file=sys.stderr)
@@ -512,13 +529,11 @@ def _check_sources(cfg, args) -> int:
 LEFT_OUT = {"summary": "summaries", "note": "notes", "tag list": "tag lists", "attached file": "attached files", "way of publishing": "ways of publishing"}
 
 
-def _import_sources(cfg, args) -> int:
+def cmd_source_import(args) -> int:
     from ...changes.collect_sources import write
     from ...changes.import_sources import plan_list
 
-    if args.check or args.all:
-        print("Use --from without --check and --all.", file=sys.stderr)
-        return 2
+    cfg = config_of(args)
     try:
         plan = plan_list(cfg, Path(args.list), {k: v for k, _, v in (n.partition("=") for n in args.name)})
     except (OSError, ValueError) as e:
@@ -550,31 +565,25 @@ def _import_sources(cfg, args) -> int:
         print("Nothing to change.")
         return 0
     files = f"{n} source {'file' if n == 1 else 'files'}"
-    if not args.write:
-        print(f"Would make {files}.\nNothing is written yet: do so with --write. To take only some, name them.")
+    if args.dry_run:
+        print(f"Would make {files} (nothing written: --dry-run). To take only some, name them.")
         return 0
     write(cfg, plan)
     print(f"Made {files}. Read them before others see them: somebody else may have written the list.")
     return 0
 
 
-def cmd_sources(args) -> int:
+def cmd_source_collect(args) -> int:
     from ...changes.collect_sources import collect, write
 
     cfg = config_of(args)
-    if args.list:
-        return _import_sources(cfg, args)
-    if args.titles and not args.check:
-        print("Use --titles with --check: the titles come from the pages.", file=sys.stderr)
-        return 2
-    if args.check:
-        return _check_sources(cfg, args)
+    done = not args.dry_run
     plan = collect(cfg, {k: v for k, _, v in (n.partition("=") for n in args.name)}, args.all)
     for p in plan["problems"]:
         print(p, file=sys.stderr)
     if plan["problems"]:
         return 1
-    would = "" if args.write else "Would "
+    would = "" if done else "Would "
     for s in plan["sources"]:
         print(f"{s['key']}: {s['title']}" + (" (has a file)" if s["exists"] else f" ({s['type']}, a guess)"))
         if s["url"] and s["title"] not in s["url"]:
@@ -594,27 +603,20 @@ def cmd_sources(args) -> int:
         return 0
     n, made = len(plan["changes"]), len(plan["created"])
     changed = n - made
-    said = " and ".join(([f"{'made' if args.write else 'make'} {made} source {'file' if made == 1 else 'files'}"] if made else [])
-                        + ([f"{'changed' if args.write else 'change'} {changed} {'file that uses' if changed == 1 else 'files that use'} them"] if changed else []))
+    said = " and ".join(([f"{'made' if done else 'make'} {made} source {'file' if made == 1 else 'files'}"] if made else [])
+                        + ([f"{'changed' if done else 'change'} {changed} {'file that uses' if changed == 1 else 'files that use'} them"] if changed else []))
     print(f"{would}{said}." if would else f"{said[0].upper()}{said[1:]}.")
-    if not args.write:
-        print("Nothing is written yet: do so with --write.")
+    if not done:
+        print("Nothing is written: --dry-run. To take only some, name them.")
         return 0
     write(cfg, plan)
     if made and cfg.lookups.sources:
-        print("'termloom sources --check' shows which pages have another title than the new files.")
-    print("Look at the kind and title in the new files. Then run 'termloom validate', and commit on a branch.")
+        print("'termloom source check' shows which pages have another title than the new files.")
+    print("Look at the kind and title in the new files. Then run 'termloom check', and commit on a branch.")
     return 0
 
 
-def options_merge(sub) -> None:
-    s = sub.add_parser("merge", help="write all terms into one Turtle file, for tools like Protégé")
-    s.add_argument("-o", "--output", help="where to write it (default: dist/edit/<prefix>.ttl)")
-    s.add_argument("--module", action="append", help="only this module")
-    s.set_defaults(func=cmd_merge)
-
-
-def cmd_merge(args) -> int:
+def write_for_protege(args) -> int:
     from ...changes.bundle import check_output, merge
 
     cfg = config_of(args)
@@ -623,15 +625,15 @@ def cmd_merge(args) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(merge(cfg, args.module), encoding="utf-8")
     print(f"Wrote {out}")
-    print("Open it in your ontology tool, save it as Turtle, then run: termloom split " + str(out)
+    print("Open it in your ontology tool, save it as Turtle, then run: termloom convert from " + str(out)
           + (" --module " + " --module ".join(args.module) if args.module else ""))
     return 0
 
 
 def options_split(sub) -> None:
-    s = sub.add_parser("split", help="put an edited merged file back into the term files")
+    s = sub.add_parser("from", help="put a file that 'convert to protege' made, and you edited, back into the term files")
     s.add_argument("file", help="Turtle (.ttl), RDF/XML (.owl, .rdf), N-Triples (.nt) or JSON-LD (.jsonld)")
-    s.add_argument("--module", action="append", help="a module the file was merged from")
+    s.add_argument("--module", action="append", help="a module that the file was made from, when it wasn't made from all")
     s.add_argument("--allow-delete", action="store_true", help="delete files whose terms were removed")
     s.add_argument("--dry-run", action="store_true", help="only show what would change")
     s.set_defaults(func=cmd_split)
@@ -682,26 +684,54 @@ def cmd_split(args) -> int:
     if not (r.changed or r.added or (r.removed and args.allow_delete)):
         print("No changes.")
     elif not args.dry_run:
-        print("Next: termloom validate, then commit the changes and open a pull request.")
+        print("Next: termloom check, then commit the changes and open a pull request.")
     return 0
 
 
 def options_external(sub) -> None:
-    s = sub.add_parser("external", help="use another ontology or vocabulary read-only (schema.org, PROV, ...)")
-    s.add_argument("action", choices=["add", "update", "remove", "list"],
-                   help="update: move a copy to another version, after showing what that changes for the project")
-    s.add_argument("name", nargs="?", help="a known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or "
-                                           "web address (then give --prefix and --namespace); for update and remove: its prefix")
-    s.add_argument("--prefix", help="its short name, such as gist")
-    s.add_argument("--namespace", help="the start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/")
-    s.add_argument("--title", help="its name, shown in the editor")
+    group(sub, "external", "use another ontology or vocabulary read-only (schema.org, PROV, ...), or build on a top-level one",
+          [options_external_add, options_external_update, options_external_remove, options_external_list, options_foundation])
+
+
+def _external(sub, action: str, what: str, name: str | None):
+    s = sub.add_parser(action, help=what)
+    if name:
+        s.add_argument("name", help=name)
+    s.set_defaults(func=cmd_external, action=action)
+    return s
+
+
+def _copy_options(s) -> None:
     s.add_argument("--source", help="download from here, or read this file, instead of where it came from")
     s.add_argument("--version", help="the version of the copy (default: what the ontology says itself, if it does)")
     s.add_argument("--dry-run", action="store_true", help="only show what would change")
-    s.add_argument("--yes", action="store_true", help="for update: don't ask before changing the copy")
+
+
+def options_external_add(sub) -> None:
+    s = _external(sub, "add", "keep a copy of an ontology or vocabulary in the project",
+                  "a known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or web address (then give "
+                  "--prefix and --namespace)")
+    s.add_argument("--prefix", help="its short name, such as gist")
+    s.add_argument("--namespace", help="the start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/")
+    s.add_argument("--title", help="its name, shown in the editor")
+    _copy_options(s)
     s.add_argument("--names-only", action="store_true",
                    help="keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts")
-    s.set_defaults(func=cmd_external)
+
+
+def options_external_update(sub) -> None:
+    s = _external(sub, "update", "move a copy to another version, after showing what that changes for the project", "its prefix")
+    _copy_options(s)
+    s.add_argument("--yes", action="store_true", help="don't ask before changing the copy")
+
+
+def options_external_remove(sub) -> None:
+    s = _external(sub, "remove", "remove a copy from the project", "its prefix")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+
+
+def options_external_list(sub) -> None:
+    _external(sub, "list", "list the ontologies and vocabularies that the project uses", None)
 
 
 def cmd_external(args) -> int:
@@ -715,9 +745,6 @@ def cmd_external(args) -> int:
         for e in cfg.external:
             print(f"{e.prefix:<10} {e.title}{' ' + e.version if e.version else ''}  <{e.namespace}>  {e.file}")
         return 0
-    if not args.name:
-        print("Name the ontology, for example: termloom external add schema", file=sys.stderr)
-        return 2
     if args.action == "remove":
         if args.dry_run:
             entry = external.removable(cfg, args.name)
@@ -783,7 +810,7 @@ def _update_external(cfg, args) -> int:
             print("Nothing was changed.")
             return 1
     external.write(cfg, copy)
-    print(f"Changed {old.file} and {CONFIG_FILE}. Next: termloom validate. Then commit both files and open a pull request, which shows this list too.")
+    print(f"Changed {old.file} and {CONFIG_FILE}. Next: termloom check. Then commit both files and open a pull request, which shows this list too.")
     return 0
 
 
@@ -870,7 +897,7 @@ def cmd_data(args) -> int:
         for line in p.answers:
             print(f"  {line}" if not p.unchanged else f"{p.source.name}: {line}")
     if any(not p.unchanged for p in pulled):
-        print("Run 'termloom validate' to see whether a change of the vocabulary affects it, and commit the files.")
+        print("Run 'termloom check' to see whether a change of the vocabulary affects it, and commit the files.")
     return 0
 
 
@@ -909,7 +936,7 @@ def _requests(args, project) -> int:
     if not found:
         print("No data source asks for a term.")
     elif n:
-        print(f"\n{n} open. Answer one with 'termloom add --answers SOURCE/ID', 'termloom data answer SOURCE/ID TERM' or "
+        print(f"\n{n} open. Answer one with 'termloom add term --answers SOURCE/ID', 'termloom data answer SOURCE/ID TERM' or "
               "'termloom data answer SOURCE/ID --no WHY'.")
     return 0
 

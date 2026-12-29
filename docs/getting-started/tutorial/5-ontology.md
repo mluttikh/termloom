@@ -42,9 +42,9 @@ roasted beans:
 
 <!-- test -->
 ```bash
-termloom add --module beans --label "Growing region" \
+termloom add term "Growing region" --module beans \
     --definition "An area where coffee is grown, such as a country or a valley."
-termloom add --module beans --label "Roast level" \
+termloom add term "Roast level" --module beans \
     --definition "How dark coffee beans are after roasting, such as light or dark."
 termloom guide beans
 ```
@@ -76,10 +76,10 @@ Make the classes. `--term` takes the name and definition from the term, and link
 
 <!-- test -->
 ```bash
-termloom add-class --module beans --term coffee-bean
-termloom add-class --module beans --term green-bean --subclass-of "Coffee bean"
-termloom add-class --module beans --term roasted-bean --subclass-of "Coffee bean"
-termloom add-class --module beans --term growing-region
+termloom add class --module beans --term coffee-bean
+termloom add class --module beans --term green-bean --subclass-of "Coffee bean"
+termloom add class --module beans --term roasted-bean --subclass-of "Coffee bean"
+termloom add class --module beans --term growing-region
 ```
 
 *Subclass of* says that every green bean **is** a coffee bean, always. A broader term says less: it is only the more general
@@ -91,7 +91,7 @@ The question says how the two belong together: beans *are grown in* a region. Ma
 
 <!-- test -->
 ```bash
-termloom add-property --module beans --label "grown in" \
+termloom add property "grown in" --module beans \
     --domain "Coffee bean" --range "Growing region" \
     --definition "The region where the beans were grown."
 ```
@@ -147,9 +147,9 @@ a file beside it.
 
 <!-- test -->
 ```bash
-termloom add-individual --module beans --label "Huila" --type "Growing region" \
+termloom add individual "Huila" --module beans --type "Growing region" \
     --definition "A department in the south of Colombia."
-termloom add-individual --module beans --label "Sidama" --type "Growing region" \
+termloom add individual "Sidama" --module beans --type "Growing region" \
     --definition "A region in the south of Ethiopia."
 ```
 
@@ -175,7 +175,7 @@ Tell the question which file to use, and which answer you expect:
 <!-- test -->
 ```bash
 termloom guide beans
-termloom check
+termloom check --fix
 ```
 
 ```text

@@ -23,7 +23,7 @@ A thing that you record facts about needs both, so termloom gives each its own i
 | Website | `c/pallet.html` | `o/Pallet.html` |
 
 The class points to the term it models with `dcterms:subject`. One IRI that is both a concept and a
-class ("punning") is something SKOS advises against and tools handle poorly; `termloom validate` warns
+class ("punning") is something SKOS advises against and tools handle poorly; `termloom check` warns
 about it.
 
 The two hierarchies often look alike, but they don't have to: *broader* means "a more general term"

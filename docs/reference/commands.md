@@ -3,59 +3,38 @@
 
 # Commands
 
-Every command, with its options. Run `termloom <command> --help` for the same text in a terminal.
+Every command, with its options. Run `termloom <command> --help` for the same text in a terminal. Do you know a command by its name from before version 0.25? See [Commands with a new name](../guides/admins/upgrade.md#commands-with-a-new-name).
 
 ## Global options
 
-These go before the command, as in `termloom -C ../vocabulary validate`.
+These go before the command, as in `termloom -C ../vocabulary check`.
 
 | Option | Meaning |
 | --- | --- |
 | `--version` | Show termloom's version. |
 | `-C`, `--project` `PROJECT` | Project folder (default: the nearest folder upwards with an ontology.yaml) |
 
-## init
+**Every day:** [`edit`](#edit), [`find`](#find), [`show`](#show), [`add`](#add), [`set`](#set), [`rename`](#rename), [`check`](#check), [`guide`](#guide), [`explain`](#explain)
 
-Create a new vocabulary; in a terminal it asks what it needs.
+**Share:** [`diff`](#diff), [`propose`](#propose), [`build`](#build), [`serve`](#serve), [`release`](#release)
 
-Makes a folder with the settings, the rules and the GitHub workflows of a new vocabulary. In a terminal it asks for the name and the web address. In a script, give --title and --base-iri.
+**Project:** [`init`](#init), [`doctor`](#doctor), [`upgrade`](#upgrade)
 
-```
-termloom init [--title TITLE] [--base-iri BASE_IRI] [--prefix PREFIX] [--repo REPO] \
-    [--description DESCRIPTION] [--foundation {bfo,cco,iof}] [--tool-spec TOOL_SPEC] [--force] \
-    [--host HOST] [directory]
-```
+**More:** [`sheet`](#sheet), [`external`](#external), [`source`](#source), [`data`](#data), [`convert`](#convert), [`github`](#github), [`ai`](#ai), [`ci`](#ci)
 
-| Argument | Meaning |
-| --- | --- |
-| `directory` | Folder to create it in (default: the current folder; it asks when that isn't empty) |
-| `--title` `TITLE` | The vocabulary's name. |
-| `--base-iri` `BASE_IRI` | Start of every term's identifier, e.g. https://data.example.com/def/. |
-| `--prefix` `PREFIX` | Short name for the base IRI, e.g. ex (default: made from the title) |
-| `--repo` `REPO` | GitHub repository as owner/name; enables the feedback buttons and the editor. |
-| `--description` `DESCRIPTION` | One or two sentences about the vocabulary. |
-| `--foundation` `FOUNDATION` | Build on a top-level ontology ('termloom foundation' explains the choices; you can also choose later) One of: `bfo`, `cco`, `iof`. |
-| `--tool-spec` `TOOL_SPEC` | What the workflows install (default: this release's minor version from PyPI, such as termloom~=0.2.0; or termloom==0.2.1, or a Git address) |
-| `--force` | Write into a folder that has a vocabulary already. |
-| `--host` `HOST` | GitHub server: github.com, &lt;company&gt;.ghe.com, or your GitHub Enterprise Server. Default: `github.com`. |
+## edit
 
-## add-module
-
-Add a module (concept scheme) to the project.
+Open the editor in your browser; changes are saved to the project's files.
 
 ```
-termloom add-module [--title TITLE] [--aim {vocabulary,ontology}] [--steward STEWARD] \
-    [--description DESCRIPTION] [--question QUESTION] id
+termloom edit [--port PORT] [--no-browser] [term]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `id` | The module's identifier, e.g. warehousing. |
-| `--title` `TITLE` | The module's name (default: the id) |
-| `--aim` `AIM` | Shared words, or an ontology with classes, relations and rules too (default: worked out from what is in the module) One of: `vocabulary`, `ontology`. Default: ``. |
-| `--steward` `STEWARD` | Who looks after it, e.g. @github-user. |
-| `--description` `DESCRIPTION` | A sentence about what the module covers. |
-| `--question` `QUESTION` | A question that it must answer (repeatable) Default: `[]`. Can be given more than once. |
+| `term` | Open this term (its id) |
+| `--port` `PORT` | Port on this computer. Default: `8001`. |
+| `--no-browser`, `--no-open` | Don't open a browser. |
 
 ## find
 
@@ -93,74 +72,49 @@ termloom show [--kind {term,class,property,individual}] [--json] name [name ...]
 
 ## add
 
+Add a term, class, property, individual or module.
+
+### add term
+
 Add a term.
 
 ```
-termloom add --module MODULE --label LABEL [--id ID] [--definition DEFINITION] [--broader \
-    BROADER] [--related RELATED] [--synonym SYNONYM] [--example EXAMPLE] [--status \
-    {draft,approved,deprecated,withdrawn}] [--overwrite] [--answers SOURCE/ID]
+termloom add term [--module MODULE] [--id ID] [--definition DEFINITION] [--broader \
+    BROADER] [--related RELATED] [--other-name OTHER_NAME] [--example EXAMPLE] [--status \
+    {draft,approved,deprecated,withdrawn}] [--overwrite] [--answers SOURCE/ID] name
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `--module` `MODULE` | Module the term belongs to. |
-| `--label` `LABEL` | The term's name in the default language. |
+| `name` | The term's name in the default language. |
+| `--module` `MODULE` | The module it belongs to (default: that of its broader term, or the project's only module) |
 | `--id` `ID` | Identifier (default: made from the name, e.g. bonded-warehouse) |
 | `--definition` `DEFINITION` | One or two sentences: the kind of thing, then what makes it different. |
 | `--broader` `BROADER` | Id or name of a broader term. Can be given more than once. |
 | `--related` `RELATED` | Id or name of a related term. Can be given more than once. |
-| `--synonym` `SYNONYM` | Another name people use. Can be given more than once. |
+| `--other-name` `OTHER_NAME` | Another name people use. Can be given more than once. |
 | `--example` `EXAMPLE` | An example of the term in use. Can be given more than once. |
 | `--status` `STATUS` | The term's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 | `--overwrite` | Replace the term's file if it exists. |
 | `--answers` `SOURCE/ID` | A request from data that this term answers; 'termloom data requests' lists them. |
 
-## set
-
-Change a term: its name, definition, status, broader terms and other fields.
-
-Changes the term's file as the editor does. Everything you give is changed, or, when one thing can't be, nothing. For a class, property or individual, use 'termloom edit'. To change an identifier, use 'termloom rename'.
-
-```
-termloom set [--name NAME] [--forget-old-name] [--definition DEFINITION] [--scope-note \
-    SCOPE_NOTE] [--status {draft,approved,deprecated,withdrawn}] [--broader TERM] \
-    [--no-broader] [--replaced-by TERM] [--add FIELD VALUE] [--remove FIELD VALUE] [--lang \
-    LANG] [--dry-run] term
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `term` | The term: its name, identifier, prefix:name or IRI. |
-| `--name` `NAME` | A new name; the old one stays as another name, unless you add --forget-old-name. |
-| `--forget-old-name` | With --name: don't keep the old name. |
-| `--definition` `DEFINITION` | One or two sentences: the kind of thing, then what makes it different. |
-| `--scope-note` `SCOPE_NOTE` | When to use the term, and when not. |
-| `--status` `STATUS` | The term's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. |
-| `--broader` `TERM` | Its broader term, in place of the ones it has (repeatable) Can be given more than once. |
-| `--no-broader` | Make it a top term. |
-| `--replaced-by` `TERM` | For a retired term: what to use instead (repeatable) Can be given more than once. |
-| `--add` `('FIELD', 'VALUE')` | Add one of a list, such as: --add other-name skid (repeatable). FIELD: other-name, search-name, related, example, usage-rule, source, quoted-from, expert, note, history-note, editor-note. Can be given more than once. |
-| `--remove` `('FIELD', 'VALUE')` | Take one out of a list, with the same fields (repeatable) Can be given more than once. |
-| `--lang` `LANG` | The language of the texts you give (default: the project's first) Default: ``. |
-| `--dry-run` | Only show what would change. |
-
-## add-class
+### add class
 
 Add an OWL class to a module's ontology.
 
 Writes &lt;module&gt;/_ontology/&lt;Id&gt;.ttl. With --term the class models that term: it gets the term's names and definitions unless you give them, and a link to it.
 
 ```
-termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--definition \
-    DEFINITION] [--label-in LANGUAGE TEXT] [--definition-in LANGUAGE TEXT] [--subclass-of \
-    SUBCLASS_OF] [--rule RULE] [--key KEY] [--divided-into DIVIDED_INTO] [--disjoint-with \
-    DISJOINT_WITH] [--defined-as DEFINED_AS] [--status {draft,approved,deprecated,withdrawn}]
+termloom add class [--module MODULE] [--term TERM] [--id ID] [--definition DEFINITION] \
+    [--label-in LANGUAGE TEXT] [--definition-in LANGUAGE TEXT] [--subclass-of SUBCLASS_OF] \
+    [--rule RULE] [--key KEY] [--divided-into DIVIDED_INTO] [--disjoint-with DISJOINT_WITH] \
+    [--defined-as DEFINED_AS] [--status {draft,approved,deprecated,withdrawn}] [name]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `--module` `MODULE` | Module the class belongs to. |
-| `--label` `LABEL` | The class's name, e.g. Pallet (default: the term's name) |
+| `name` | The class's name, e.g. Pallet (default: the name of the --term) |
+| `--module` `MODULE` | The module it belongs to (default: that of the --term, or the project's only module) |
 | `--term` `TERM` | The term (id or name) the class models, e.g. pallet. |
 | `--id` `ID` | Identifier (default: made from the name, e.g. PalletJack) |
 | `--definition` `DEFINITION` | What every member of the class is. |
@@ -174,73 +128,26 @@ termloom add-class --module MODULE [--label LABEL] [--term TERM] [--id ID] [--de
 | `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
 | `--status` `STATUS` | The class's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 
-## add-to-class
-
-Add rules, a full definition or a superclass to a class that exists.
-
-Adds to the class's own file, with the options of add-class. It takes nothing away: use 'termloom edit' for that. Handy for rules, which need relations that need the class first.
-
-```
-termloom add-to-class [--subclass-of SUBCLASS_OF] [--rule RULE] [--key KEY] \
-    [--divided-into DIVIDED_INTO] [--disjoint-with DISJOINT_WITH] [--defined-as DEFINED_AS] \
-    class
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `class` | The class: id, name, prefix:name or IRI. |
-| `--subclass-of` `SUBCLASS_OF` | A superclass (a broader class), also of a foundation or another ontology used read-only: id, name, prefix:name (cco:Spacecraft) or IRI. Can be given more than once. |
-| `--rule` `RULE` | What is true of every member, in Manchester syntax, e.g. 'hasDriver exactly 1 Person'. Can be given more than once. |
-| `--key` `KEY` | Properties whose values together identify a member, separated by commas, e.g. 'tracking number'. Can be given more than once. |
-| `--divided-into` `DIVIDED_INTO` | Kinds without overlap that make up the class, separated by commas, e.g. 'Road shipment, Rail shipment'. Can be given more than once. |
-| `--disjoint-with` `DISJOINT_WITH` | A class that it never overlaps with: nothing is a member of both. Can be given more than once. |
-| `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
-
-## add-individual
-
-Add an individual (a named member of a class) to a module's ontology.
-
-Writes &lt;module&gt;/_individuals/&lt;id&gt;.ttl, with the IRI individuals.iri + id. For named things the ontology itself needs, such as transport modes or units.
-
-```
-termloom add-individual --module MODULE [--label LABEL] [--type TYPE] [--id ID] \
-    [--definition DEFINITION] [--term TERM] [--value VALUE] [--same-as SAME_AS] \
-    [--different-from DIFFERENT_FROM] [--status {draft,approved,deprecated,withdrawn}]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--module` `MODULE` | Module the individual belongs to. |
-| `--label` `LABEL` | Its name, e.g. Road transport (default: the term's name) |
-| `--type` `TYPE` | A class it is a member of: id, name, prefix:name or IRI (repeatable; at least one) Can be given more than once. |
-| `--id` `ID` | Identifier (default: made from the name, e.g. road-transport) |
-| `--definition` `DEFINITION` | What it is. |
-| `--term` `TERM` | The term in the vocabulary that it is, e.g. speedy-freight: gives its name and definition too, unless you give them. |
-| `--value` `VALUE` | A value: property=value, such as 'max speed=90' or 'operated by=speedy-freight' (repeatable) Can be given more than once. |
-| `--same-as` `SAME_AS` | The same individual under another name, e.g. in another dataset: id, name, prefix:name or IRI. Can be given more than once. |
-| `--different-from` `DIFFERENT_FROM` | An individual that is surely not this one. Can be given more than once. |
-| `--status` `STATUS` | Its status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
-
-## add-property
+### add property
 
 Add an OWL property to a module's ontology.
 
 Writes &lt;module&gt;/_ontology/&lt;id&gt;.ttl. An object property links things (a truck has a driver); a datatype property holds a value (a pallet has a weight).
 
 ```
-termloom add-property --module MODULE --label LABEL [--id ID] [--kind \
-    {object,datatype,annotation}] [--definition DEFINITION] [--label-in LANGUAGE TEXT] \
-    [--definition-in LANGUAGE TEXT] [--domain DOMAIN] [--range RANGE] [--subproperty-of \
-    SUBPROPERTY_OF] [--inverse-of INVERSE_OF] [--characteristic \
+termloom add property [--module MODULE] [--id ID] [--kind {object,datatype,annotation}] \
+    [--definition DEFINITION] [--label-in LANGUAGE TEXT] [--definition-in LANGUAGE TEXT] \
+    [--domain DOMAIN] [--range RANGE] [--subproperty-of SUBPROPERTY_OF] [--inverse-of \
+    INVERSE_OF] [--characteristic \
     {functional,identifies,transitive,symmetric,asymmetric,irreflexive,reflexive}] [--same-as \
     SAME_AS] [--disjoint-with DISJOINT_WITH] [--chain CHAIN] [--status \
-    {draft,approved,deprecated,withdrawn}]
+    {draft,approved,deprecated,withdrawn}] name
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `--module` `MODULE` | Module the property belongs to. |
-| `--label` `LABEL` | The property's name, e.g. has driver. |
+| `name` | The property's name, e.g. has driver. |
+| `--module` `MODULE` | The module it belongs to (default: the project's only module) |
 | `--id` `ID` | Identifier (default: made from the name, e.g. hasDriver) |
 | `--kind` `KIND` | Default: datatype when the range is a datatype, else object. One of: `object`, `datatype`, `annotation`. |
 | `--definition` `DEFINITION` | What the property means. |
@@ -256,145 +163,147 @@ termloom add-property --module MODULE --label LABEL [--id ID] [--kind \
 | `--chain` `CHAIN` | Properties one after the other that imply this one, separated by commas, e.g. 'has parent, has parent' for has grandparent. Can be given more than once. |
 | `--status` `STATUS` | The property's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 
-## import-csv
+### add individual
 
-Import terms from a spreadsheet (CSV)
+Add an individual (a named member of a class) to a module's ontology.
 
-```
-termloom import-csv [--module MODULE] [--overwrite] file
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `file` | CSV file with a header row; see the spreadsheet guide for the columns. |
-| `--module` `MODULE` | Module for rows without a 'module' column. |
-| `--overwrite` | Replace terms that already exist. |
-
-## export-sheet
-
-Export terms to a spreadsheet (Excel or CSV) to edit and import back.
+Writes &lt;module&gt;/_individuals/&lt;id&gt;.ttl, with the IRI individuals.iri + id. For named things the ontology itself needs, such as transport modes or units.
 
 ```
-termloom export-sheet [--module MODULE] [-o OUTPUT]
+termloom add individual [--module MODULE] [--type TYPE] [--id ID] [--definition \
+    DEFINITION] [--term TERM] [--value VALUE] [--same-as SAME_AS] [--different-from \
+    DIFFERENT_FROM] [--status {draft,approved,deprecated,withdrawn}] [name]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `--module` `MODULE` | The module to export (repeat for several; default: all) Can be given more than once. |
-| `-o`, `--output` `OUTPUT` | The file to write, .xlsx or .csv (default: &lt;module&gt;.xlsx) |
+| `name` | Its name, e.g. Road transport (default: the name of the --term) |
+| `--module` `MODULE` | The module it belongs to (default: that of the --term, or the project's only module) |
+| `--type` `TYPE` | A class it is a member of: id, name, prefix:name or IRI (repeatable; at least one) Can be given more than once. |
+| `--id` `ID` | Identifier (default: made from the name, e.g. road-transport) |
+| `--definition` `DEFINITION` | What it is. |
+| `--term` `TERM` | The term in the vocabulary that it is, e.g. speedy-freight: gives its name and definition too, unless you give them. |
+| `--value` `VALUE` | A value: property=value, such as 'max speed=90' or 'operated by=speedy-freight' (repeatable) Can be given more than once. |
+| `--same-as` `SAME_AS` | The same individual under another name, e.g. in another dataset: id, name, prefix:name or IRI. Can be given more than once. |
+| `--different-from` `DIFFERENT_FROM` | An individual that is surely not this one. Can be given more than once. |
+| `--status` `STATUS` | Its status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 
-## import-sheet
+### add module
 
-Import changed and new terms from a spreadsheet made by export-sheet.
-
-```
-termloom import-sheet [--module MODULE] [--dry-run] file
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `file` | The .xlsx or .csv file. |
-| `--module` `MODULE` | The module of new terms, for a sheet without a 'module' column. |
-| `--dry-run` | Only list what would change. |
-
-## new-from-pattern
-
-Create many similar terms or classes from a pattern (patterns/) and a spreadsheet.
+Add a module: a part of the vocabulary with its own subject and folder.
 
 ```
-termloom new-from-pattern [--module MODULE] [--dry-run] pattern rows
+termloom add module [--title TITLE] [--aim {vocabulary,ontology}] [--steward STEWARD] \
+    [--description DESCRIPTION] [--question QUESTION] id
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `pattern` | The pattern: its file name in patterns/, such as shipment-by-mode. |
-| `rows` | A .csv or .xlsx file: a column per field of the pattern (its id or title), a row per term or class. |
-| `--module` `MODULE` | The module to create them in (default: the pattern's module, else the first) |
-| `--dry-run` | Only list what would be created. |
+| `id` | The module's identifier, e.g. warehousing. |
+| `--title` `TITLE` | The module's name (default: the id) |
+| `--aim` `AIM` | Shared words, or an ontology with classes, relations and rules too (default: worked out from what is in the module) One of: `vocabulary`, `ontology`. Default: ``. |
+| `--steward` `STEWARD` | Who looks after it, e.g. @github-user. |
+| `--description` `DESCRIPTION` | A sentence about what the module covers. |
+| `--question` `QUESTION` | A question that it must answer (repeatable) Default: `[]`. Can be given more than once. |
 
-## external
+## set
 
-Use another ontology or vocabulary read-only (schema.org, PROV, ...)
+Change a term: its name, definition, status, broader terms and other fields; or a class or module.
+
+Changes the term's file as the editor does. Everything you give is changed, or, when one thing can't be, nothing. For a class, the options for a class add rules and other statements, and take nothing away. For other changes to a class, and for a property or individual, use 'termloom edit'. To change an identifier, use 'termloom rename'.
 
 ```
-termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--source \
-    SOURCE] [--version VERSION] [--dry-run] [--yes] [--names-only] {add,update,remove,list} \
-    [name]
+termloom set [--name NAME] [--forget-old-name] [--definition DEFINITION] [--scope-note \
+    SCOPE_NOTE] [--status {draft,approved,deprecated,withdrawn}] [--broader TERM] \
+    [--no-broader] [--replaced-by TERM] [--add FIELD VALUE] [--remove FIELD VALUE] [--lang \
+    LANG] [--dry-run] [--subclass-of SUBCLASS_OF] [--rule RULE] [--key KEY] [--divided-into \
+    DIVIDED_INTO] [--disjoint-with DISJOINT_WITH] [--defined-as DEFINED_AS] [--layout \
+    {flat,by-letter}] [--letters LETTERS] name
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `action` | Update: move a copy to another version, after showing what that changes for the project. One of: `add`, `update`, `remove`, `list`. |
-| `name` | A known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or web address (then give --prefix and --namespace); for update and remove: its prefix. |
-| `--prefix` `PREFIX` | Its short name, such as gist. |
-| `--namespace` `NAMESPACE` | The start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/. |
-| `--title` `TITLE` | Its name, shown in the editor. |
-| `--source` `SOURCE` | Download from here, or read this file, instead of where it came from. |
-| `--version` `VERSION` | The version of the copy (default: what the ontology says itself, if it does) |
+| `name` | The term, class or module: its name, identifier, prefix:name or IRI. |
+| `--name` `NAME` | A new name; the old one stays as another name, unless you add --forget-old-name. |
+| `--forget-old-name` | With --name: don't keep the old name. |
+| `--definition` `DEFINITION` | One or two sentences: the kind of thing, then what makes it different. |
+| `--scope-note` `SCOPE_NOTE` | When to use the term, and when not. |
+| `--status` `STATUS` | The term's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. |
+| `--broader` `TERM` | Its broader term, in place of the ones it has (repeatable) Can be given more than once. |
+| `--no-broader` | Make it a top term. |
+| `--replaced-by` `TERM` | For a retired term: what to use instead (repeatable) Can be given more than once. |
+| `--add` `('FIELD', 'VALUE')` | Add one of a list, such as: --add other-name skid (repeatable). FIELD: other-name, search-name, related, example, usage-rule, source, quoted-from, expert, note, history-note, editor-note. Can be given more than once. |
+| `--remove` `('FIELD', 'VALUE')` | Take one out of a list, with the same fields (repeatable) Can be given more than once. |
+| `--lang` `LANG` | The language of the texts you give (default: the project's first) Default: ``. |
 | `--dry-run` | Only show what would change. |
-| `--yes` | For update: don't ask before changing the copy. |
-| `--names-only` | Keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts. |
+| `--subclass-of` `SUBCLASS_OF` | A superclass (a broader class), also of a foundation or another ontology used read-only: id, name, prefix:name (cco:Spacecraft) or IRI. Can be given more than once. |
+| `--rule` `RULE` | What is true of every member, in Manchester syntax, e.g. 'hasDriver exactly 1 Person'. Can be given more than once. |
+| `--key` `KEY` | Properties whose values together identify a member, separated by commas, e.g. 'tracking number'. Can be given more than once. |
+| `--divided-into` `DIVIDED_INTO` | Kinds without overlap that make up the class, separated by commas, e.g. 'Road shipment, Rail shipment'. Can be given more than once. |
+| `--disjoint-with` `DISJOINT_WITH` | A class that it never overlaps with: nothing is a member of both. Can be given more than once. |
+| `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
+| `--layout` `LAYOUT` | How its term files are arranged. flat: &lt;module&gt;/&lt;id&gt;.ttl; by-letter: &lt;module&gt;/&lt;letter&gt;/&lt;id&gt;.ttl. |
+| `--letters` `LETTERS` | With --layout by-letter: how many letters get a folder, each inside the one before (default: as many as needed to keep each folder below GitHub's limit) |
 
-## foundation
+## rename
 
-Build on a top-level ontology: BFO, BFO with Common Core, or BFO with IOF Core.
-
-```
-termloom foundation [{none,bfo,cco,iof}]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `name` | The foundation to use, or none to take it away (default: show the choices, and change nothing) One of: `none`, `bfo`, `cco`, `iof`. |
-
-## data
-
-Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml; a dbt project's manifest.json is read as one), say what changed, and answer the terms they ask for.
+Change the identifier (IRI) of a term, class, property or individual.
 
 ```
-termloom data [--check] [--no WHY] [--reopen] {pull,list,requests,answer} [name] [term]
+termloom rename [--dry-run] old new
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `action` | One of: `pull`, `list`, `requests`, `answer`. |
-| `name` | For pull and requests: only this source (default: all); for answer: the request, as 'termloom data requests' names it. |
-| `term` | For answer: the term, class or property to use: its id, name or IRI. |
-| `--check` | For pull: change nothing, only say whether a source has something newer than what is pinned (exit code 1 when it has) |
-| `--no` `WHY` | For answer: there will be no term, and why. |
-| `--reopen` | For answer: take the answer back. |
+| `old` | What to rename: its identifier, prefix:name or IRI. |
+| `new` | The new identifier (or prefix:name in the same namespace) |
+| `--dry-run` | Only show what would change. |
 
-## fmt
+## check
 
-Format Turtle files canonically.
+Find mistakes, say in plain words how to repair them, and repair what can be repaired.
 
-```
-termloom fmt [--check] [paths ...]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `paths` | Files to format (default: all of the project's .ttl files) |
-| `--check` | Only report files that need formatting. |
-
-## validate
-
-Check the ontology and report problems in plain language. `termloom check` is the same command.
+Checks the rules and whether the files are formatted. --full also runs a full OWL reasoner (HermiT or ELK, through ROBOT), which finds classes that can never have members, and contradictions. --only tidy looks whether every term has its own file, &lt;module&gt;/&lt;id&gt;.ttl; with --fix it moves them there, and only statements move. That is optional: files with several terms work as well.
 
 ```
-termloom validate [--format {text,github,markdown,json}] [--strict] [--data FILE [FILE \
-    ...]]
+termloom check [--fix] [--full] [--only PART] [--dry-run] [--strict] [--data FILE [FILE \
+    ...]] [--module MODULE] [--reasoner {hermit,elk}] [--robot ROBOT] [--timeout TIMEOUT] \
+    [--format {text,github,markdown,json}]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `--format` `FORMAT` | Text for people, github for annotations in workflows, markdown for comments, json for tools. One of: `text`, `github`, `markdown`, `json`. Default: `text`. |
+| `--fix` | First repair what termloom can repair: it formats the files; with --only tidy it gives every term its own file. |
+| `--full` | Also run the reasoner. |
+| `--only` `PART` | Only this part (repeatable): rules, the rules for terms, classes and articles; format, are the files written the way termloom writes them; tidy, does every term have a file of its own; reasoner, a full OWL reasoner. One of: `rules`, `format`, `tidy`, `reasoner`. Can be given more than once. |
+| `--dry-run` | With --fix: only show what would change. |
 | `--strict` | Fail on warnings too. |
 | `--data` `FILE` | Check these data files against the SHACL rules (the classes' checks on data) instead of checking the ontology. |
+| `--module` `MODULE` | With --only tidy: only the terms of this module (repeatable) Can be given more than once. |
+| `--reasoner` `REASONER` | Hermit handles all of OWL; elk is much faster on very large ontologies but ignores some rules (default: reasoner in ontology.yaml, else hermit) One of: `hermit`, `elk`. |
+| `--robot` `ROBOT` | For the reasoner: robot.jar, or the robot script (default: the ROBOT_JAR environment variable, else robot on the PATH) |
+| `--timeout` `TIMEOUT` | Seconds the reasoner may take. Default: `600`. |
+| `--format` `FORMAT` | Text for people, github for annotations in workflows, markdown for comments, json for tools. One of: `text`, `github`, `markdown`, `json`. Default: `text`. |
+
+## guide
+
+What is in each module, in five steps from purpose to data, and what to do next.
+
+```
+termloom guide [--all] [--ai] [--minimum MINIMUM] [--format {text,markdown,json}] [module]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `module` | Only this module (its id) |
+| `--all` | Every task, not only the first three, and every question. |
+| `--ai` | How ready the vocabulary is for data and AI: a checklist per term, class and property (definition, names without abbreviations, unique other names, datatypes, owner, approved, AI text checked), with the rubric in ontology.yaml (readiness.ai) |
+| `--minimum` `MINIMUM` | With --ai: the lowest score (percent) to accept; below it the exit code is 1 (default: readiness.ai.minimum, if set) |
+| `--format` `FORMAT` | Text for people, markdown (with --ai) for a workflow's summary, json for tools. One of: `text`, `markdown`, `json`. Default: `text`. |
 
 ## explain
 
-Say what a word of the forms (domain, broader term) or a rule of validate means, and where the documentation explains it in full.
+Say what a word of the forms (domain, broader term) or a rule of check means, and where the documentation explains it in full.
 
 ```
 termloom explain [word ...]
@@ -403,35 +312,6 @@ termloom explain [word ...]
 | Argument | Meaning |
 | --- | --- |
 | `word` | The word, its formal name (rdfs:domain) or the rule (restates-definition); without it, the list of words. |
-
-## guide
-
-What is in each module, in five steps from purpose to data, and what to do next.
-
-```
-termloom guide [--all] [--format {text,json}] [module]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `module` | Only this module (its id) |
-| `--all` | Every task, not only the first three, and every question. |
-| `--format` `FORMAT` | Text for people, json for tools. One of: `text`, `json`. Default: `text`. |
-
-## readiness
-
-How ready the vocabulary is for data and AI: a checklist per term, class and property. What a module still needs: termloom guide.
-
-```
-termloom readiness [--ai] [--minimum MINIMUM] [--format {text,markdown,json}] [module]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `module` | Only this module (its id) |
-| `--ai` | The checklist for data and AI (definition, names without abbreviations, unique other names, datatypes, owner, approved, AI text checked), with the rubric in ontology.yaml (readiness.ai). It is the only one, so you can leave this out. |
-| `--minimum` `MINIMUM` | The lowest score (percent) to accept; below it the exit code is 1 (default: readiness.ai.minimum, if set) |
-| `--format` `FORMAT` | Text for people, markdown for a workflow's summary, json for tools. One of: `text`, `markdown`, `json`. Default: `text`. |
 
 ## diff
 
@@ -463,50 +343,6 @@ termloom propose [--title TITLE] [--why WHY] [--accepted] [--dry-run] [--yes]
 | `--accepted` | After your proposal was accepted: get the accepted version, with what others changed. |
 | `--dry-run` | Only show what would go along. |
 | `--yes` | Don't ask. |
-
-## route
-
-Is a change minor or major, and whose approval does it need (module stewards)
-
-```
-termloom route --base BASE [--head HEAD] [--format {text,json}] [--pr PR] [--label] \
-    [--check]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--base` `BASE` | The revision to compare with, e.g. origin/main. |
-| `--head` `HEAD` | Git revision (default: working tree) |
-| `--format` `FORMAT` | Text for people, json for tools. One of: `text`, `json`. Default: `text`. |
-| `--pr` `PR` | The pull request's number (needs GITHUB_TOKEN) |
-| `--label` | Label the pull request 'minor change' or 'major change'. |
-| `--check` | Fail while a major change waits for a steward's approval. |
-
-## waiting
-
-Open suggestions and pull requests, by how long they have waited for a decision; --escalate asks the steward, then review.escalate_to.
-
-```
-termloom waiting [--format {text,markdown,json}] [--escalate] [--today TODAY]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--format` `FORMAT` | Text, markdown or json. One of: `text`, `markdown`, `json`. Default: `text`. |
-| `--escalate` | Comment on what waited too long, once per step (needs GITHUB_TOKEN with issues and pull requests: write) |
-| `--today` `TODAY` | Count up to this date instead of today (YYYY-MM-DD) |
-
-## codeowners
-
-Write .github/CODEOWNERS from the modules' stewards.
-
-```
-termloom codeowners [--check]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--check` | Only say whether it is current (exit 1 if not) |
 
 ## build
 
@@ -544,242 +380,6 @@ termloom serve [--out OUT] [--site-url SITE_URL] [--preview-base REF] [--preview
 | `--port` `PORT` | Port on this computer. Default: `8000`. |
 | `--no-browser`, `--no-open` | Don't open a browser. |
 
-## provenance
-
-The text AI drafted and people accepted: list, check a pull request, prune.
-
-termloom records text an AI drafted and a person accepted under provenance/; a record holds while the text is exactly as accepted.
-
-```
-termloom provenance [--base BASE] [--head HEAD] [--format {text,markdown,json}] \
-    [--no-github] {list,check,prune,yield}
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `action` | List the records that hold; check that every AI commit since --base recorded its text; prune the records that no longer hold; yield: how each kind of AI suggestion fares. One of: `list`, `check`, `prune`, `yield`. |
-| `--base` `BASE` | Check: the branch the changes are compared with. Default: `origin/main`. |
-| `--head` `HEAD` | Check: the revision to check (default: the files as they are) |
-| `--format` `FORMAT` | Yield: how to print it. One of: `text`, `markdown`, `json`. Default: `text`. |
-| `--no-github` | Yield: don't ask GitHub for the AI issues. |
-
-## mcp
-
-Serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)
-
-A local MCP server that AI assistants such as Claude Code start themselves: it answers from the project's files and pinned data manifests, and makes no network calls. Add it to an assistant with, for example: claude mcp add termloom -- termloom -C &lt;project&gt; mcp
-
-```
-termloom mcp [--allow-proposals] [--usage-log [{text,counts}]] [--keep-days KEEP_DAYS]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--allow-proposals` | Offer propose_change: the assistant may commit a proposed change on a new local branch proposal/... (never the checked-out or default branch; nothing is pushed) |
-| `--usage-log` `USAGE_LOG` | Keep a log of what assistants ask, on this computer (.termloom/usage.jsonl, not committed), for termloom gaps, and offer them report_feedback; 'counts' keeps no text of what was asked. E-mail addresses and keys are removed; nothing is sent. One of: `text`, `counts`. |
-| `--keep-days` `KEEP_DAYS` | Days the usage log keeps what was asked (default 30) Default: `30`. |
-
-## gaps
-
-What AI assistants looked for in the vocabulary and didn't find (from the usage log of termloom mcp --usage-log)
-
-Reads the usage log that termloom mcp --usage-log keeps on this computer: what assistants searched for and didn't find (with what comes closest), what they reported with report_feedback, by module and its steward, and what they asked for most. Nothing is sent anywhere.
-
-```
-termloom gaps [--days DAYS] [--json]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--days` `DAYS` | The last so many days (default 30) Default: `30`. |
-| `--json` | As JSON, for programs. |
-
-## vault
-
-Make the articles folder an Obsidian vault: a card per term, so [[links]] to terms open and complete there.
-
-Writes &lt;articles&gt;/_terms/&lt;id&gt;.md for every term (its names, definition, broader and related terms), which Git ignores and termloom never reads; adds Obsidian's personal files to .gitignore; and, when the folder has no Obsidian settings yet, writes those that fit termloom.
-
-```
-termloom vault
-```
-
-## export
-
-Write the vocabulary in another format, also one that an installed package adds.
-
-```
-termloom export [-o OUTPUT] [format]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `format` | Turtle, jsonld, shacl, csv, with-import, without-foundation, digest, or a package's own (default: list them) |
-| `-o`, `--output` `OUTPUT` | The file to write (default: print it) |
-
-## edit
-
-Open the editor in your browser; changes are saved to the project's files.
-
-```
-termloom edit [--port PORT] [--no-browser] [term]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `term` | Open this term (its id) |
-| `--port` `PORT` | Port on this computer. Default: `8001`. |
-| `--no-browser`, `--no-open` | Don't open a browser. |
-
-## pages
-
-Publish the website or a pull-request preview to the gh-pages branch.
-
-```
-termloom pages [--preview N] [--method {auto,api,git}] {publish,remove,url,mode} [site]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `action` | Publish or remove a site, print its address (url), or print the publishing setting (mode) One of: `publish`, `remove`, `url`, `mode`. |
-| `site` | Folder with the built website (for publish) |
-| `--preview` `N` | Pull-request number: work on preview/pr-N instead of the official site. |
-| `--method` `METHOD` | Api: signed commits through the GitHub API (default inside GitHub Actions); git: git push. One of: `auto`, `api`, `git`. Default: `auto`. |
-
-## comment
-
-Create or update a bot comment on an issue or pull request.
-
-```
-termloom comment --marker MARKER --body-file BODY_FILE number
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `number` | Issue or pull-request number. |
-| `--marker` `MARKER` | Name of the comment, e.g. checks or preview. |
-| `--body-file` `BODY_FILE` | File with the comment's text (Markdown) |
-
-## notify
-
-Tell the sender of website feedback about a reply or the closing, by email through the feedback bot (used by the notify-senders workflow)
-
-```
-termloom notify [--event EVENT] [--event-name EVENT_NAME]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--event` `EVENT` | The GitHub event as JSON (default: $GITHUB_EVENT_PATH) |
-| `--event-name` `EVENT_NAME` | Issue_comment or issues (default: $GITHUB_EVENT_NAME) |
-
-## suggestion
-
-Turn an accepted suggestion (a feedback issue) into a pull request.
-
-```
-termloom suggestion [--by BY] [--dry-run] {apply} issue
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `action` | What to do. One of: `apply`. |
-| `issue` | The issue's number. |
-| `--by` `BY` | Who accepted it (must have write access) |
-| `--dry-run` | Only show the change. |
-
-## rename
-
-Change the identifier (IRI) of a term, class, property or individual.
-
-```
-termloom rename [--dry-run] old new
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `old` | What to rename: its identifier, prefix:name or IRI. |
-| `new` | The new identifier (or prefix:name in the same namespace) |
-| `--dry-run` | Only show what would change. |
-
-## sources
-
-Give the sources that terms and articles repeat a file of their own.
-
-Finds the web addresses and titles that terms and the footnotes of articles name as a source, and shows which files it would make (sources/&lt;name&gt;.md) and change. With --write it does so. It reads only the project, never a website, so check the kind and title in the new files. With --check it visits the addresses of the sources that have a file, and says which are gone or moved, and which page has another title. It changes nothing, but for those titles with --titles. With --from it reads a list that you have already, such as an export from Zotero, or an RDF file that describes its sources, and shows which files it would make.
-
-```
-termloom sources [--all] [--write] [--check] [--titles] [--from FILE] [name ...]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `name` | Only these sources, by the names in the list; name=other gives one another name. |
-| `--all` | Also the sources that only one term or article uses. |
-| `--write` | Make the files and change the terms and articles. |
-| `--check` | Visit the addresses of the sources that have a file: are they still there, with the quote? It needs lookups.sources in ontology.yaml. |
-| `--titles` | With --check: give the sources the title that their page has. |
-| `--from` `FILE` | Make source files from a list in CSL JSON or BibTeX, such as an export from Zotero, or from RDF, such as another vocabulary; with names, only those of the list. |
-
-## merge
-
-Write all terms into one Turtle file, for tools like Protégé.
-
-```
-termloom merge [-o OUTPUT] [--module MODULE]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `-o`, `--output` `OUTPUT` | Where to write it (default: dist/edit/&lt;prefix&gt;.ttl) |
-| `--module` `MODULE` | Only this module. Can be given more than once. |
-
-## split
-
-Put an edited merged file back into the term files.
-
-```
-termloom split [--module MODULE] [--allow-delete] [--dry-run] file
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `file` | Turtle (.ttl), RDF/XML (.owl, .rdf), N-Triples (.nt) or JSON-LD (.jsonld) |
-| `--module` `MODULE` | A module the file was merged from. Can be given more than once. |
-| `--allow-delete` | Delete files whose terms were removed. |
-| `--dry-run` | Only show what would change. |
-
-## layout
-
-Change how a module's term files are arranged in folders.
-
-```
-termloom layout [--letters LETTERS] [--dry-run] module {flat,by-letter}
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `module` | The module's id. |
-| `layout` | Flat: &lt;module&gt;/&lt;id&gt;.ttl; by-letter: &lt;module&gt;/&lt;letter&gt;/&lt;id&gt;.ttl. |
-| `--letters` `LETTERS` | By-letter: how many letters get a folder, each inside the one before (default: as many as needed to keep each folder below GitHub's limit) |
-| `--dry-run` | Only show what would move. |
-
-## tidy
-
-Put the vocabulary files in termloom's standard structure: one file per term.
-
-Moves every term into its own file, &lt;module&gt;/&lt;id&gt;.ttl (following the module's layout), and every module's scheme into &lt;module&gt;/_scheme.ttl. Files keep their history where possible (git mv). Only statements move; their content doesn't change, except that narrower links are stored as broader links. Anything that isn't a term or a module stays where it is. Optional: files with several terms work as well.
-
-```
-termloom tidy [--module MODULE] [--dry-run] [--check]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--module` `MODULE` | Only the terms of this module. Can be given more than once. |
-| `--dry-run` | Only show what would change. |
-| `--check` | Like --dry-run, but fail if anything would change; for CI. |
-
 ## release
 
 Prepare a release (version and release notes), write the release files, or publish them as a GitHub release.
@@ -795,42 +395,38 @@ termloom release [--out OUT] [--notes NOTES] {prepare,files,publish} [version]
 | `--out` `OUT` | Files: the folder for the release files (default: dist/release) |
 | `--notes` `NOTES` | Files: where to write the release notes (default: next to the folder) |
 
-## reason
+## init
 
-Run a full OWL reasoner (HermiT or ELK, through ROBOT) and explain in sentences which classes can never have members, and contradictions.
+Create a new vocabulary; in a terminal it asks what it needs.
 
-```
-termloom reason [--reasoner {hermit,elk}] [--robot ROBOT] [--timeout TIMEOUT] [--format \
-    {text,github,markdown,json}]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `--reasoner` `REASONER` | Hermit handles all of OWL; elk is much faster on very large ontologies but ignores some rules (default: reasoner in ontology.yaml, else hermit) One of: `hermit`, `elk`. |
-| `--robot` `ROBOT` | Robot.jar, or the robot script (default: the ROBOT_JAR environment variable, else robot on the PATH) |
-| `--timeout` `TIMEOUT` | Seconds the reasoner may take (default 600) Default: `600`. |
-| `--format` `FORMAT` | As for validate. One of: `text`, `github`, `markdown`, `json`. Default: `text`. |
-
-## suggest
-
-Ask AI for drafts (definitions, synonyms, translations, broader terms, usage rules that set terms apart, duplicates, new terms from a document, competency questions) to review; needs ai in ontology.yaml.
+Makes a folder with the settings, the rules and the GitHub workflows of a new vocabulary. In a terminal it asks for the name and the web address. In a script, give --title and --base-iri.
 
 ```
-termloom suggest [--module MODULE] [--from SOURCE] [--lang LANG] [--limit LIMIT] \
-    [--issues] [--write] \
-    {definition,synonyms,translations,broader,usage,duplicates,terms,questions} [term]
+termloom init [--title TITLE] [--base-iri BASE_IRI] [--prefix PREFIX] [--repo REPO] \
+    [--description DESCRIPTION] [--foundation {bfo,cco,iof}] [--tool-spec TOOL_SPEC] [--force] \
+    [--host HOST] [directory]
 ```
 
 | Argument | Meaning |
 | --- | --- |
-| `task` | One of: `definition`, `synonyms`, `translations`, `broader`, `usage`, `duplicates`, `terms`, `questions`. |
-| `term` | The term (name or id); without it, every term of --module that lacks it. |
-| `--module` `MODULE` | The module (for duplicates, terms, questions, and without a term) |
-| `--from` `SOURCE` | Terms: the document to find new terms in (text, Markdown, HTML) |
-| `--lang` `LANG` | Translations: into this language (repeatable; default: all) Can be given more than once. |
-| `--limit` `LIMIT` | At most this many terms or suggestions (default 20) Default: `20`. |
-| `--issues` | Open each as a feedback issue, marked as made by AI. |
-| `--write` | Questions: add them to questions/&lt;module&gt;.yaml. |
+| `directory` | Folder to create it in (default: the current folder; it asks when that isn't empty) |
+| `--title` `TITLE` | The vocabulary's name. |
+| `--base-iri` `BASE_IRI` | Start of every term's identifier, e.g. https://data.example.com/def/. |
+| `--prefix` `PREFIX` | Short name for the base IRI, e.g. ex (default: made from the title) |
+| `--repo` `REPO` | GitHub repository as owner/name; enables the feedback buttons and the editor. |
+| `--description` `DESCRIPTION` | One or two sentences about the vocabulary. |
+| `--foundation` `FOUNDATION` | Build on a top-level ontology ('termloom external foundation' explains the choices; you can also choose later) One of: `bfo`, `cco`, `iof`. |
+| `--tool-spec` `TOOL_SPEC` | What the workflows install (default: this release's minor version from PyPI, such as termloom~=0.2.0; or termloom==0.2.1, or a Git address) |
+| `--force` | Write into a folder that has a vocabulary already. |
+| `--host` `HOST` | GitHub server: github.com, &lt;company&gt;.ghe.com, or your GitHub Enterprise Server. Default: `github.com`. |
+
+## doctor
+
+Check the repository's GitHub settings and explain what to change.
+
+```
+termloom doctor
+```
 
 ## upgrade
 
@@ -848,34 +444,267 @@ termloom upgrade [--dry-run] [--yes] [--add PART]
 | `--yes` | Don't ask before changing the files. |
 | `--add` `PART` | Also add the files of an optional part (repeatable): feedback-bot, feedback without a GitHub account; ai, AI suggestions as feedback issues; data, a weekly look at the data sources; reasoner, a reasoner on every pull request. Without this, the files of a part come once ontology.yaml switches it on. One of: `feedback-bot`, `ai`, `data`, `reasoner`. Default: `[]`. Can be given more than once. |
 
-## doctor
+## sheet
 
-Check the repository's GitHub settings and explain what to change.
+Work on terms in a spreadsheet (Excel or CSV)
+
+### sheet export
+
+Export terms to a spreadsheet (Excel or CSV) to edit and import back.
 
 ```
-termloom doctor
+termloom sheet export [--module MODULE] [-o OUTPUT]
 ```
 
-## setup-github
+| Argument | Meaning |
+| --- | --- |
+| `--module` `MODULE` | The module to export (repeat for several; default: all) Can be given more than once. |
+| `-o`, `--output` `OUTPUT` | The file to write, .xlsx or .csv (default: &lt;module&gt;.xlsx) |
+
+### sheet import
+
+Add the new terms of a spreadsheet, and change those that differ.
+
+Takes a sheet that 'termloom sheet export' made, or a list of your own: only a column with the names is needed. Terms the project has are changed where a cell differs. Nothing is deleted.
+
+```
+termloom sheet import [--module MODULE] [--new-only] [--dry-run] file
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `file` | The .xlsx or .csv file. |
+| `--module` `MODULE` | The module of new terms, for a sheet without a 'module' column (default: the project's only module) |
+| `--new-only` | Only add terms: leave those the project has as they are. |
+| `--dry-run` | Only list what would change. |
+
+### sheet fill
+
+Create many similar terms or classes from a pattern (patterns/) and a spreadsheet.
+
+```
+termloom sheet fill [--module MODULE] [--dry-run] pattern rows
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `pattern` | The pattern: its file name in patterns/, such as shipment-by-mode. |
+| `rows` | A .csv or .xlsx file: a column per field of the pattern (its id or title), a row per term or class. |
+| `--module` `MODULE` | The module to create them in (default: the pattern's module, else the first) |
+| `--dry-run` | Only list what would be created. |
+
+## external
+
+Use another ontology or vocabulary read-only (schema.org, PROV, ...), or build on a top-level one.
+
+### external add
+
+Keep a copy of an ontology or vocabulary in the project.
+
+```
+termloom external add [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--source \
+    SOURCE] [--version VERSION] [--dry-run] [--names-only] name
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | A known ontology (schema, prov, org, dcat, foaf, locn, rdfs, skos, dcterms, qudt), or a file or web address (then give --prefix and --namespace) |
+| `--prefix` `PREFIX` | Its short name, such as gist. |
+| `--namespace` `NAMESPACE` | The start of its identifiers, such as https://w3id.org/semanticarts/ns/ontology/gist/. |
+| `--title` `TITLE` | Its name, shown in the editor. |
+| `--source` `SOURCE` | Download from here, or read this file, instead of where it came from. |
+| `--version` `VERSION` | The version of the copy (default: what the ontology says itself, if it does) |
+| `--dry-run` | Only show what would change. |
+| `--names-only` | Keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts. |
+
+### external update
+
+Move a copy to another version, after showing what that changes for the project.
+
+```
+termloom external update [--source SOURCE] [--version VERSION] [--dry-run] [--yes] name
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | Its prefix. |
+| `--source` `SOURCE` | Download from here, or read this file, instead of where it came from. |
+| `--version` `VERSION` | The version of the copy (default: what the ontology says itself, if it does) |
+| `--dry-run` | Only show what would change. |
+| `--yes` | Don't ask before changing the copy. |
+
+### external remove
+
+Remove a copy from the project.
+
+```
+termloom external remove [--dry-run] name
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | Its prefix. |
+| `--dry-run` | Only show what would change. |
+
+### external list
+
+List the ontologies and vocabularies that the project uses.
+
+```
+termloom external list
+```
+
+### external foundation
+
+Build on a top-level ontology: BFO, BFO with Common Core, or BFO with IOF Core.
+
+```
+termloom external foundation [{none,bfo,cco,iof}]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | The foundation to use, or none to take it away (default: show the choices, and change nothing) One of: `none`, `bfo`, `cco`, `iof`. |
+
+## source
+
+The sources that terms and articles name: collect, check or import them.
+
+### source collect
+
+Give the sources that terms and articles repeat a file of their own.
+
+Finds the web addresses and titles that terms and the footnotes of articles name as a source, makes a file for each (sources/&lt;name&gt;.md), and lets the terms and articles refer to it. See it first with --dry-run. It reads only the project, never a website, so check the kind and title in the new files.
+
+```
+termloom source collect [--all] [--dry-run] [name ...]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | Only these sources, by the names in the list; name=other gives one another name. |
+| `--all` | Also the sources that only one term or article uses. |
+| `--dry-run` | Only show which files it would make and change. |
+
+### source check
+
+Visit the addresses of the sources: are they still there, with the quote?
+
+Visits the addresses of the sources that have a file, and says which are gone or moved, and which page has another title. It changes nothing, but for those titles with --titles. It needs lookups.sources in ontology.yaml.
+
+```
+termloom source check [--titles] [name ...]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | Only these sources. |
+| `--titles` | Give the sources the title that their page has. |
+
+### source import
+
+Make source files from a list you have, such as an export from Zotero.
+
+Reads a list in CSL JSON or BibTeX, such as an export from Zotero, or an RDF file that describes its sources, and makes a file for each.
+
+```
+termloom source import [--dry-run] file [name ...]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `file` | The list: CSL JSON, BibTeX or RDF. |
+| `name` | Only these sources, by the names in the list; name=other gives one another name. |
+| `--dry-run` | Only show which files it would make. |
+
+## data
+
+Pin the binding manifests of the data sources that use the vocabulary (data in ontology.yaml; a dbt project's manifest.json is read as one), say what changed, and answer the terms they ask for.
+
+```
+termloom data [--check] [--no WHY] [--reopen] {pull,list,requests,answer} [name] [term]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `action` | One of: `pull`, `list`, `requests`, `answer`. |
+| `name` | For pull and requests: only this source (default: all); for answer: the request, as 'termloom data requests' names it. |
+| `term` | For answer: the term, class or property to use: its id, name or IRI. |
+| `--check` | For pull: change nothing, only say whether a source has something newer than what is pinned (exit code 1 when it has) |
+| `--no` `WHY` | For answer: there will be no term, and why. |
+| `--reopen` | For answer: take the answer back. |
+
+## convert
+
+Write the vocabulary in another format, or bring an edited file back.
+
+### convert to
+
+Write the vocabulary in another format, also one that an installed package adds.
+
+protege writes one Turtle file with everything, to edit in another tool. obsidian writes &lt;articles&gt;/_terms/&lt;id&gt;.md for every term (its names, definition, broader and related terms), which Git ignores and termloom never reads; adds Obsidian's personal files to .gitignore; and, when the folder has no Obsidian settings yet, writes those that fit termloom.
+
+```
+termloom convert to [-o OUTPUT] [--module MODULE] [format]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `format` | Turtle, jsonld, shacl, csv, with-import, without-foundation, digest, protege, obsidian, or a package's own (default: list them) |
+| `-o`, `--output` `OUTPUT` | The file to write (default: print it; for protege dist/edit/&lt;prefix&gt;.ttl) |
+| `--module` `MODULE` | For protege: only this module (repeatable) Can be given more than once. |
+
+### convert from
+
+Put a file that 'convert to protege' made, and you edited, back into the term files.
+
+```
+termloom convert from [--module MODULE] [--allow-delete] [--dry-run] file
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `file` | Turtle (.ttl), RDF/XML (.owl, .rdf), N-Triples (.nt) or JSON-LD (.jsonld) |
+| `--module` `MODULE` | A module that the file was made from, when it wasn't made from all. Can be given more than once. |
+| `--allow-delete` | Delete files whose terms were removed. |
+| `--dry-run` | Only show what would change. |
+
+## github
+
+Set up GitHub for the project, and see what waits there.
+
+### github setup
 
 Create feedback labels and enable GitHub Pages (uses gh)
 
 ```
-termloom setup-github [--no-pages]
+termloom github setup [--no-pages]
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `--no-pages` | Only create the labels. |
 
-## review
+### github owners
+
+Write .github/CODEOWNERS from the modules' stewards.
+
+```
+termloom github owners [--check]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--check` | Only say whether it is current (exit 1 if not) |
+
+### github reviews
 
 Review campaigns: list them, or open/update/close their tracking issues on GitHub.
 
 A review campaign asks people to review a set of terms by a deadline. Define one as reviews/&lt;name&gt;.yaml with title, description, deadline (YYYY-MM-DD), reviewers (optional) and terms (module, status and/or ids). 'sync' opens the tracking issue, which mentions the reviewers and shows the progress; after the deadline it closes it. The review-campaigns workflow runs 'sync' for you.
 
 ```
-termloom review {list,sync} [names ...]
+termloom github reviews {list,sync} [names ...]
 ```
 
 | Argument | Meaning |
@@ -883,12 +712,166 @@ termloom review {list,sync} [names ...]
 | `action` | List the campaigns, or update their tracking issues. One of: `list`, `sync`. |
 | `names` | Campaigns to sync (default: all) |
 
-## triage
+### github waiting
+
+Open suggestions and pull requests, by how long they have waited for a decision; --escalate asks the steward, then review.escalate_to.
+
+```
+termloom github waiting [--format {text,markdown,json}] [--escalate] [--today TODAY]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--format` `FORMAT` | Text, markdown or json. One of: `text`, `markdown`, `json`. Default: `text`. |
+| `--escalate` | Comment on what waited too long, once per step (needs GITHUB_TOKEN with issues and pull requests: write) |
+| `--today` `TODAY` | Count up to this date instead of today (YYYY-MM-DD) |
+
+## ai
+
+Serve the vocabulary to AI assistants, ask AI for drafts, and see how that goes.
+
+### ai serve
+
+Serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)
+
+A local MCP server that AI assistants such as Claude Code start themselves: it answers from the project's files and pinned data manifests, and makes no network calls. Add it to an assistant with, for example: claude mcp add termloom -- termloom -C &lt;project&gt; ai serve
+
+```
+termloom ai serve [--allow-proposals] [--usage-log [{text,counts}]] [--keep-days \
+    KEEP_DAYS]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--allow-proposals` | Offer propose_change: the assistant may commit a proposed change on a new local branch proposal/... (never the checked-out or default branch; nothing is pushed) |
+| `--usage-log` `USAGE_LOG` | Keep a log of what assistants ask, on this computer (.termloom/usage.jsonl, not committed), for termloom ai gaps, and offer them report_feedback; 'counts' keeps no text of what was asked. E-mail addresses and keys are removed; nothing is sent. One of: `text`, `counts`. |
+| `--keep-days` `KEEP_DAYS` | Days the usage log keeps what was asked (default 30) Default: `30`. |
+
+### ai suggest
+
+Ask AI for drafts (definitions, synonyms, translations, broader terms, usage rules that set terms apart, duplicates, new terms from a document, competency questions) to review; needs ai in ontology.yaml.
+
+```
+termloom ai suggest [--module MODULE] [--from SOURCE] [--lang LANG] [--limit LIMIT] \
+    [--issues] [--write] \
+    {definition,synonyms,translations,broader,usage,duplicates,terms,questions} [term]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `task` | One of: `definition`, `synonyms`, `translations`, `broader`, `usage`, `duplicates`, `terms`, `questions`. |
+| `term` | The term (name or id); without it, every term of --module that lacks it. |
+| `--module` `MODULE` | The module (for duplicates, terms, questions, and without a term) |
+| `--from` `SOURCE` | Terms: the document to find new terms in (text, Markdown, HTML) |
+| `--lang` `LANG` | Translations: into this language (repeatable; default: all) Can be given more than once. |
+| `--limit` `LIMIT` | At most this many terms or suggestions (default 20) Default: `20`. |
+| `--issues` | Open each as a feedback issue, marked as made by AI. |
+| `--write` | Questions: add them to questions/&lt;module&gt;.yaml. |
+
+### ai gaps
+
+What AI assistants looked for in the vocabulary and didn't find (from the usage log of termloom ai serve --usage-log)
+
+Reads the usage log that termloom ai serve --usage-log keeps on this computer: what assistants searched for and didn't find (with what comes closest), what they reported with report_feedback, by module and its steward, and what they asked for most. Nothing is sent anywhere.
+
+```
+termloom ai gaps [--days DAYS] [--json]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--days` `DAYS` | The last so many days (default 30) Default: `30`. |
+| `--json` | As JSON, for programs. |
+
+### ai record
+
+The text AI drafted and people accepted: list, check a pull request, prune.
+
+termloom records text an AI drafted and a person accepted under provenance/; a record holds while the text is exactly as accepted.
+
+```
+termloom ai record [--base BASE] [--head HEAD] [--format {text,markdown,json}] \
+    [--no-github] {list,check,prune,yield}
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `action` | List the records that hold; check that every AI commit since --base recorded its text; prune the records that no longer hold; yield: how each kind of AI suggestion fares. One of: `list`, `check`, `prune`, `yield`. |
+| `--base` `BASE` | Check: the branch the changes are compared with. Default: `origin/main`. |
+| `--head` `HEAD` | Check: the revision to check (default: the files as they are) |
+| `--format` `FORMAT` | Yield: how to print it. One of: `text`, `markdown`, `json`. Default: `text`. |
+| `--no-github` | Yield: don't ask GitHub for the AI issues. |
+
+## ci
+
+What the workflows on GitHub run.
+
+### ci route
+
+Is a change minor or major, and whose approval does it need (module stewards)
+
+```
+termloom ci route --base BASE [--head HEAD] [--format {text,json}] [--pr PR] [--label] \
+    [--check]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--base` `BASE` | The revision to compare with, e.g. origin/main. |
+| `--head` `HEAD` | Git revision (default: working tree) |
+| `--format` `FORMAT` | Text for people, json for tools. One of: `text`, `json`. Default: `text`. |
+| `--pr` `PR` | The pull request's number (needs GITHUB_TOKEN) |
+| `--label` | Label the pull request 'minor change' or 'major change'. |
+| `--check` | Fail while a major change waits for a steward's approval. |
+
+### ci pages
+
+Publish the website or a pull-request preview to the gh-pages branch.
+
+```
+termloom ci pages [--preview N] [--method {auto,api,git}] {publish,remove,url,mode} [site]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `action` | Publish or remove a site, print its address (url), or print the publishing setting (mode) One of: `publish`, `remove`, `url`, `mode`. |
+| `site` | Folder with the built website (for publish) |
+| `--preview` `N` | Pull-request number: work on preview/pr-N instead of the official site. |
+| `--method` `METHOD` | Api: signed commits through the GitHub API (default inside GitHub Actions); git: git push. One of: `auto`, `api`, `git`. Default: `auto`. |
+
+### ci comment
+
+Create or update a bot comment on an issue or pull request.
+
+```
+termloom ci comment --marker MARKER --body-file BODY_FILE number
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `number` | Issue or pull-request number. |
+| `--marker` `MARKER` | Name of the comment, e.g. checks or preview. |
+| `--body-file` `BODY_FILE` | File with the comment's text (Markdown) |
+
+### ci notify
+
+Tell the sender of website feedback about a reply or the closing, by email through the feedback bot (used by the notify-senders workflow)
+
+```
+termloom ci notify [--event EVENT] [--event-name EVENT_NAME]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--event` `EVENT` | The GitHub event as JSON (default: $GITHUB_EVENT_PATH) |
+| `--event-name` `EVENT_NAME` | Issue_comment or issues (default: $GITHUB_EVENT_NAME) |
+
+### ci triage
 
 Find the term and steward for a feedback issue body.
 
 ```
-termloom triage [--title TITLE] [--apply ISSUE] [--github-output] file
+termloom ci triage [--title TITLE] [--apply ISSUE] [--github-output] file
 ```
 
 | Argument | Meaning |
@@ -897,3 +880,17 @@ termloom triage [--title TITLE] [--apply ISSUE] [--github-output] file
 | `--title` `TITLE` | Issue title; used when the body names no term. |
 | `--apply` `ISSUE` | Label, assign and acknowledge this issue on GitHub. |
 | `--github-output` | Print the result as GitHub Actions step outputs. |
+
+### ci accept
+
+Turn an accepted suggestion (a feedback issue) into a pull request.
+
+```
+termloom ci accept [--by BY] [--dry-run] issue
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `issue` | The issue's number. |
+| `--by` `BY` | Who accepted it (must have write access) |
+| `--dry-run` | Only show the change. |

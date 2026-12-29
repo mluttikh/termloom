@@ -1,4 +1,4 @@
-// The project's checks: what `termloom validate` reports about terms, classes, properties and
+// The project's checks: what `termloom check` reports about terms, classes, properties and
 // individuals, in plain language. This is the only implementation: the editor runs it in the browser,
 // and the command line and the website build run it in V8 or Node.js (engine.py).
 // The rules are described in rules.json. Rules that need other tools stay in Python: SHACL shapes
@@ -260,7 +260,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
 // -- the rules for terms, from the shapes ---------------------------------------------------------------
 
 /** How many values of a property a term has, and needs, as the vocabulary's shapes say (sh:minCount, sh:maxCount,
- * sh:uniqueLang of the node shapes for skos:Concept): the same as `termloom validate` finds with pyshacl, so that
+ * sh:uniqueLang of the node shapes for skos:Concept): the same as `termloom check` finds with pyshacl, so that
  * the editor shows them as you work. validate leaves these out (rule "shape"), and reports pyshacl's. */
 function termRuleChecks(P, add, shapes) {
   const g = P.data;
@@ -585,7 +585,7 @@ function structureChecks(P, add) {
   }
   for (const m of P.s.modules) {
     if (!P.isA(iri(P.s.baseIri + m.id), SKOS("ConceptScheme"))) {
-      add(ERROR, "missing-scheme", null, `Module '${m.id}' has no concept scheme file. Run 'termloom add-module ${m.id}' or create ${m.path}/_scheme.ttl.`);
+      add(ERROR, "missing-scheme", null, `Module '${m.id}' has no concept scheme file. Run 'termloom add module ${m.id}' or create ${m.path}/_scheme.ttl.`);
     }
   }
 }
@@ -733,7 +733,7 @@ function owlChecks(P, add) {
   for (const v of sortedStrings(declared)) {
     const s = iri(v);
     if (P.isA(s, SKOS("Concept"))) {
-      add(WARNING, "concept-as-class", s, "is both a term (skos:Concept) and a class or property. Keep them apart: add a class with 'termloom add-class --term <id>', which links it to the term.");
+      add(WARNING, "concept-as-class", s, "is both a term (skos:Concept) and a class or property. Keep them apart: add a class with 'termloom add class --term <id>', which links it to the term.");
     } else if (v.startsWith(P.s.baseIri) && !P.inNs(s)) {
       add(WARNING, "class-namespace", s, `is a class or property outside the ontology's namespace (${P.s.ontologyNs}), where termloom keeps them apart from the terms.`);
     }

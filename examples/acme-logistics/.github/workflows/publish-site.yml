@@ -53,16 +53,16 @@ jobs:
           "$RUNNER_TEMP/termloom/bin/python" -m pip install --quiet "$TERMLOOM_SPEC"
           echo "$RUNNER_TEMP/termloom/bin" >> "$GITHUB_PATH"
       - id: mode
-        run: echo "mode=$(termloom pages mode)" >> "$GITHUB_OUTPUT"
+        run: echo "mode=$(termloom ci pages mode)" >> "$GITHUB_OUTPUT"
       - name: Build
         run: |
-          url="$(termloom pages url 2>/dev/null || true)"
+          url="$(termloom ci pages url 2>/dev/null || true)"
           termloom build --out "$RUNNER_TEMP/site" ${url:+--site-url "$url"}
       - name: Publish to the gh-pages branch
         if: steps.mode.outputs.mode == 'branch'
         run: |
-          termloom pages publish "$RUNNER_TEMP/site"
-          echo "Published to $(termloom pages url 2>/dev/null || echo 'GitHub Pages')" >> "$GITHUB_STEP_SUMMARY"
+          termloom ci pages publish "$RUNNER_TEMP/site"
+          echo "Published to $(termloom ci pages url 2>/dev/null || echo 'GitHub Pages')" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         if: steps.mode.outputs.mode == 'actions'
         with:

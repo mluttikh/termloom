@@ -15,7 +15,7 @@ termloom init my-vocabulary --title "..." --base-iri https://data.example.com/de
     --repo data-office/vocabulary --host github.example.com
 # create the repository on that server and push the folder, then:
 gh auth login --hostname github.example.com   # once, if you haven't already
-termloom setup-github                         # labels, GitHub Pages, and the site's real address
+termloom github setup                         # labels, GitHub Pages, and the site's real address
 git commit -am "Set the site address" && git push
 termloom doctor                               # checks everything below and says what to change
 ```
@@ -26,7 +26,7 @@ to `gh-pages` (including organisation rulesets), the Actions policy, variables a
 workflow runs, the website and the feedback bot. Without admin rights on the repository some settings
 can't be read; those checks are marked as skipped. See [Read the doctor report](doctor.md).
 
-`setup-github` writes the site's address into `site.url`. On github.com a public site is at
+`github setup` writes the site's address into `site.url`. On github.com a public site is at
 `https://<owner>.github.io/<repo>/`, but a **privately published** site gets a random address, and
 Enterprise Server uses `pages.<server>/...` or `<server>/pages/...`, so termloom asks GitHub instead
 of guessing.
@@ -59,7 +59,7 @@ These rules on `gh-pages` make automated publishing impossible:
 - restrict updates / restrict who can push
 
 Then either ask for `gh-pages` to be excluded from that ruleset, or set
-`site.publishing: actions` in `ontology.yaml` and run `termloom setup-github` again. GitHub's own
+`site.publishing: actions` in `ontology.yaml` and run `termloom github setup` again. GitHub's own
 Pages deployment then publishes the official site; pull requests get no preview website (the change
 summary comment still works).
 

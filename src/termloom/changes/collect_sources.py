@@ -1,4 +1,4 @@
-"""Give the sources that terms and articles already name a file of their own (`termloom sources`): a web address or title that they
+"""Give the sources that terms and articles already name a file of their own (`termloom source collect`): a web address or title that they
 repeat becomes sources/<name>.md, and they name that. The plan is made by editor/sourcecollect.js; it reads only the project."""
 
 from __future__ import annotations

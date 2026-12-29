@@ -31,5 +31,5 @@ jobs:
       - name: Check the demo project and build its website
         working-directory: examples/acme-logistics
         run: |
-          termloom validate
+          termloom check
           termloom build --out ../../_site

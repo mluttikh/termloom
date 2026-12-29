@@ -3,7 +3,7 @@
 
 # Validation rules
 
-`termloom validate` runs these checks; the pull-request checks run the same command. *Errors* block a pull request; *warnings* are reported but don't. The editor makes the same checks: they have one implementation, which `termloom validate` runs too.
+`termloom check` runs these checks; the pull-request checks run the same command. *Errors* block a pull request; *warnings* are reported but don't. The editor makes the same checks: they have one implementation, which `termloom check` runs too.
 
 Each problem leads to its rule here: with *Why?* in the editor and on a pull request, and with an address in the terminal. The words are explained in [The building blocks](../concepts/building-blocks.md).
 
@@ -13,7 +13,19 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **Error.** A file can't be read as Turtle.
 
-**How to fix it:** Fix the line the message names. `termloom fmt` then rewrites the file neatly.
+**How to fix it:** Fix the line the message names. `termloom check --fix` then rewrites the file neatly.
+
+### `format` { #format }
+
+**Error.** The file isn't written the way termloom writes it: the order of the lines, the spaces or the quotes. What it says is fine. With one way of writing, a comparison in Git shows only what somebody changed.
+
+**How to fix it:** Run `termloom check --fix`. The editor always saves files this way.
+
+### `tidy` { #tidy }
+
+**Error.** Reported only by `termloom check --only tidy`: a term doesn't have a file of its own in its module's folder. That is optional, as files with several terms work as well.
+
+**How to fix it:** Run `termloom check --only tidy --fix`, which moves the terms to files of their own.
 
 ### `unknown-setting` { #unknown-setting }
 
@@ -31,13 +43,13 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **Error.** A term belongs to a module (`skos:inScheme`) that isn't in `ontology.yaml`.
 
-**How to fix it:** Use an existing module, or add the module with `termloom add-module`.
+**How to fix it:** Use an existing module, or add the module with `termloom add module`.
 
 ### `missing-scheme` { #missing-scheme }
 
 **Error.** A module in `ontology.yaml` has no `_scheme.ttl` file.
 
-**How to fix it:** Run `termloom add-module &lt;id&gt;`, or create the file.
+**How to fix it:** Run `termloom add module &lt;id&gt;`, or create the file.
 
 ### `case-clash` { #case-clash }
 
@@ -79,13 +91,13 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **Warning, error above 1,000.** A folder holds 800 or more files; GitHub shows at most 1,000 per folder.
 
-**How to fix it:** For terms: run `termloom layout &lt;module&gt; by-letter`. For classes and individuals: split the module.
+**How to fix it:** For terms: run `termloom set &lt;module&gt; --layout by-letter`. For classes and individuals: split the module.
 
 ### `file-location` { #file-location }
 
 **Warning.** A term file isn't where its module's layout puts it.
 
-**How to fix it:** Run `termloom layout &lt;module&gt; &lt;layout&gt;` to move the files, or change the layout setting.
+**How to fix it:** Run `termloom set &lt;module&gt; --layout &lt;layout&gt;` to move the files, or change the layout setting.
 
 ### `foreign-iri` { #foreign-iri }
 
@@ -109,7 +121,7 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **Warning.** A term, class, property or individual is stored in one module's folder but belongs to another module.
 
-**How to fix it:** Move the file (`termloom tidy` does), or correct `skos:inScheme` or `rdfs:isDefinedBy`.
+**How to fix it:** Move the file (`termloom check --only tidy --fix` does), or correct `skos:inScheme` or `rdfs:isDefinedBy`.
 
 ### `ontology-header` { #ontology-header }
 
@@ -475,7 +487,7 @@ Whoever doesn't know what a consignee is learns nothing from the first.
 
 ### `instruction-in-text` { #instruction-in-text }
 
-**Error.** A definition, scope note, usage rule, example, other name, search-only name, note, history note, note for editors or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom mcp, context packs), so they could be misused to steer them. termloom mcp withholds such a text too.
+**Error.** A definition, scope note, usage rule, example, other name, search-only name, note, history note, note for editors or description reads like an instruction to an AI assistant rather than a statement about the business: it tells the reader to ignore other instructions, mentions a system prompt, asks to reveal secrets, contains the markup of a chat or tool call, invisible or text-direction characters, a statement that changes a database, a call of one of termloom's tools, or tells the reader to keep something from the user. AI assistants read these texts (termloom ai serve, context packs), so they could be misused to steer them. termloom ai serve withholds such a text too.
 
 **How to fix it:** Write about the business, not to the assistant: what the term means and how it is used. If the text is legitimate business wording that matched by accident, rephrase it.
 
@@ -653,7 +665,7 @@ With the reason, a reader can also decide about a case that the rule doesn't nam
 
 ### `reasoner` { #reasoner }
 
-**Error.** Reported by `termloom reason`, not `validate`: the OWL reasoner found a class that can never have members, or a contradiction in the ontology and its individuals. The message gives the reasons, the statements that together cause it.
+**Error.** Reported only by `termloom check --full`: the OWL reasoner found a class that can never have members, or a contradiction in the ontology and its individuals. The message gives the reasons, the statements that together cause it.
 
 **How to fix it:** Change or remove one of the statements the message lists; usually the newest one is the mistake.
 
@@ -661,7 +673,7 @@ With the reason, a reader can also decide about a case that the rule doesn't nam
 
 **Warning.** `foundation` in `ontology.yaml` names a top-level ontology, but the project has no copy of it, or of a part of it. The editor can't offer its classes then.
 
-**How to fix it:** Run `termloom foundation` with the name in the setting, such as `termloom foundation cco`: it puts the copies in `external/`. Or take the setting away.
+**How to fix it:** Run `termloom external foundation` with the name in the setting, such as `termloom external foundation cco`: it puts the copies in `external/`. Or take the setting away.
 
 ### `class-name` { #class-name }
 
@@ -679,19 +691,19 @@ With the reason, a reader can also decide about a case that the rule doesn't nam
 
 **Error.** A class or property doesn't say which module it belongs to.
 
-**How to fix it:** Add `rdfs:isDefinedBy` with the module's IRI (`termloom add-class` and `add-property` do).
+**How to fix it:** Add `rdfs:isDefinedBy` with the module's IRI (`termloom add class` and `add property` do).
 
 ### `unknown-class` { #unknown-class }
 
 **Error.** A class or property refers to a class of this ontology that doesn't exist (as superclass, domain, range or in a restriction).
 
-**How to fix it:** Add the class with `termloom add-class`, or correct the reference.
+**How to fix it:** Add the class with `termloom add class`, or correct the reference.
 
 ### `unknown-property` { #unknown-property }
 
 **Error.** A class or property refers to a property of this ontology that doesn't exist.
 
-**How to fix it:** Add the property with `termloom add-property`, or correct the reference.
+**How to fix it:** Add the property with `termloom add property`, or correct the reference.
 
 ### `unknown-term` { #unknown-term }
 
@@ -799,7 +811,7 @@ Nothing is both a parcel and a container, so a small container can't exist. See 
 
 **Warning.** A resource is both a term (`skos:Concept`) and a class or property.
 
-**How to fix it:** Keep them apart: `termloom add-class --term &lt;id&gt;` makes a class that is linked to the term.
+**How to fix it:** Keep them apart: `termloom add class --term &lt;id&gt;` makes a class that is linked to the term.
 
 ### `unknown-external` { #unknown-external }
 
@@ -853,13 +865,13 @@ Now the editor offers *has driver* at road shipments, and offers parties to fill
 
 **Error.** An individual isn't said to be a member of any class.
 
-**How to fix it:** Add its class (`a acmeo:Carrier`); `termloom add-individual --type` does.
+**How to fix it:** Add its class (`a acmeo:Carrier`); `termloom add individual --type` does.
 
 ### `individual-module` { #individual-module }
 
 **Error.** An individual doesn't say which module it belongs to.
 
-**How to fix it:** Add `rdfs:isDefinedBy` with the module's IRI (`termloom add-individual` does).
+**How to fix it:** Add `rdfs:isDefinedBy` with the module's IRI (`termloom add individual` does).
 
 ### `individual-value` { #individual-value }
 
@@ -987,7 +999,7 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 ### `article-instructions` { #article-instructions }
 
-**Error.** An article's text reads like an instruction to an AI assistant, such as 'ignore previous instructions'. Assistants read articles on request (termloom mcp), so this could steer them. Code blocks are checked too, except for SQL that changes a database, which articles about data may show.
+**Error.** An article's text reads like an instruction to an AI assistant, such as 'ignore previous instructions'. Assistants read articles on request (termloom ai serve), so this could steer them. Code blocks are checked too, except for SQL that changes a database, which articles about data may show.
 
 **How to fix it:** Write about the business, not to the assistant.
 

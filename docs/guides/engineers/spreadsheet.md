@@ -1,6 +1,6 @@
 # Import a spreadsheet
 
-Most vocabularies start as a spreadsheet. `termloom import-csv` turns one into term files.
+Most vocabularies start as a spreadsheet. `termloom sheet import` turns one into term files.
 
 Is the project still empty? Then `termloom edit` can also take the list: choose *Bring a list*, and paste it or pick the file. It shows what
 it understood before it adds anything.
@@ -12,7 +12,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 
 | Column | Meaning |
 | --- | --- |
-| `label` | The term's name in the default language. Rows without one are skipped. Also accepted: `name`, `term`, `word`, `prefLabel`. |
+| `label` | The term's name in the default language. Also accepted: `name`, `term`, `word`, `prefLabel`. |
 | `id` | Identifier. Default: made from the label (`Green bean` → `green-bean`). |
 | `module` | Module id. Or give `--module` for all rows. |
 | `definition` | The definition in the default language. Also accepted: `meaning`, `description`. |
@@ -32,7 +32,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl`, `examples@nl`, `scope_note@nl`, `usage_rules@nl` | The same in another language (any language code). |
 
 Separate several values in one cell with `;` or `|`. A broader term may be a term in the same file,
-in any order. Cells may be separated by commas or by semicolons, as Excel does in many countries. The command names each column that it doesn't know, and leaves that one out.
+in any order. Cells may be separated by commas or by semicolons, as Excel does in many countries. Excel files (`.xlsx`) work too. The command names each column that it doesn't know, and leaves that one out.
 
 ```csv
 id,module,label,definition,broader,synonyms,status,label@nl
@@ -44,19 +44,21 @@ robusta,beans,Robusta,"Beans of the Coffea canephora plant, with a strong, bitte
 ## Import
 
 ```bash
-termloom add-module beans --title "Coffee beans"      # if the module doesn't exist yet
-termloom import-csv glossary.csv
-termloom validate
+termloom add module beans --title "Coffee beans"      # if the module doesn't exist yet
+termloom sheet import glossary.csv
+termloom check
 ```
 
-Terms that already have a file are skipped, and counted, so you can run the import again after adding rows. With
-`--overwrite` they are replaced by the spreadsheet's version.
+See first what it would do with `--dry-run`. If one row is wrong, nothing is imported.
+
+You can run the import again after adding rows. With `--new-only`, the terms that the project has stay as they are, and only new
+ones are added. Without it, a row with an `id` that the project has changes that term, where the sheet says something else.
 
 Translations need the language in `languages` in `ontology.yaml`, for example `languages: [en, nl]`.
 
 ## After the import
 
-Run `termloom validate` and fix what it reports: usually duplicate names, missing definitions, and
+Run `termloom check` and fix what it reports: usually duplicate names, missing definitions, and
 broader terms that don't exist because of a typo. Then commit, push and open a pull request.
 
 Then run `termloom guide`: it says what the imported terms still need, such as a definition or a broader term, and what to do
@@ -64,8 +66,7 @@ after that. See [From words to an ontology](../../concepts/pipeline.md).
 
 From then on, treat the files as the source, not the spreadsheet: people edit through the website,
 the [editor](../stewards/editor.md) or pull requests. To keep working in a spreadsheet, use the
-[round trip](../stewards/spreadsheets.md): `termloom export-sheet` and `termloom import-sheet` change
-existing terms too, and only where a cell changed.
+[round trip](../stewards/spreadsheets.md): `termloom sheet export` makes the sheet, and `termloom sheet import` takes it back.
 
 The demo's spreadsheet is a complete example:
 [`examples/acme-logistics/import/glossary.csv`](https://github.com/mluttikh/termloom/blob/main/examples/acme-logistics/import/glossary.csv).

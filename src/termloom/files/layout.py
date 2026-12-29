@@ -48,7 +48,7 @@ def _module_files(config: Config, module: Module, graphs: dict | None = None):
 
 def term_files(config: Config, module: Module, graphs: dict | None = None) -> dict[Path, str]:
     """The term files of a module, with the id of the term each one holds (`graphs`: files already parsed).
-    Files with several terms (or none) aren't term files; `termloom tidy` can split them."""
+    Files with several terms (or none) aren't term files; `termloom check --only tidy --fix` can split them."""
     return {path: ids[0] for path, ids in _module_files(config, module, graphs) if len(ids) == 1}
 
 

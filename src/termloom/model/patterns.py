@@ -1,5 +1,5 @@
 """Pattern forms: files in patterns/ that describe a kind of term or class to make many of. The pattern is
-read and filled in by the engine (editor/patterns.js), for the editor and for `termloom new-from-pattern`."""
+read and filled in by the engine (editor/patterns.js), for the editor and for `termloom sheet fill`."""
 
 from __future__ import annotations
 

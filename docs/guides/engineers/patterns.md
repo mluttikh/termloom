@@ -48,7 +48,7 @@ In a text, `{mode}` is the field's value; for a field that names something, its 
 that names something stands for that thing itself. A text that uses an optional field that is empty is
 left out.
 
-`termloom validate` reports a pattern file it can't use (rule `pattern`).
+`termloom check` reports a pattern file it can't use (rule `pattern`).
 
 ## Using a pattern
 
@@ -62,7 +62,7 @@ identifier that exists already, a field that names nothing, two rows that make t
 or class:
 
 ```console
-$ termloom new-from-pattern shipment-by-mode modes.csv --dry-run
+$ termloom sheet fill shipment-by-mode modes.csv --dry-run
   + row 2: Rail shipment (RailShipment)
   + row 3: Sea shipment (SeaShipment)
   x row 4: Road shipment (RoadShipment)

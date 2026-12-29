@@ -32,16 +32,16 @@ setting that looks like a key.
 ## On the command line
 
 ```bash
-termloom suggest definition "Last-mile delivery"   # one term
-termloom suggest definition --module shipping      # every term in the module without one
-termloom suggest synonyms Pallet
-termloom suggest translations --module shipping --lang nl
-termloom suggest broader "Euro pallet"
-termloom suggest usage Dispatch                    # usage rules that set it apart from a look-alike
-termloom suggest usage --module shipping           # every term without a usage rule that has a look-alike
-termloom suggest duplicates --module shipping
-termloom suggest terms --module shipping --from tender.md
-termloom suggest questions --module shipping --write
+termloom ai suggest definition "Last-mile delivery"   # one term
+termloom ai suggest definition --module shipping      # every term in the module without one
+termloom ai suggest synonyms Pallet
+termloom ai suggest translations --module shipping --lang nl
+termloom ai suggest broader "Euro pallet"
+termloom ai suggest usage Dispatch                    # usage rules that set it apart from a look-alike
+termloom ai suggest usage --module shipping           # every term without a usage rule that has a look-alike
+termloom ai suggest duplicates --module shipping
+termloom ai suggest terms --module shipping --from tender.md
+termloom ai suggest questions --module shipping --write
 ```
 
 Each prints its suggestions and changes nothing. `--limit` (default 20) caps how many terms or
@@ -76,7 +76,7 @@ up to 300,000 characters. Split a longer one; termloom never cuts it off silentl
 
 ## On GitHub
 
-The workflow **AI suggestions** (`.github/workflows/ai-suggestions.yml`) runs `termloom suggest
+The workflow **AI suggestions** (`.github/workflows/ai-suggestions.yml`) runs `termloom ai suggest
 --issues` from the *Actions* tab. Choose a task and a module or term. It needs `ai` in
 `ontology.yaml` and the key as a repository secret, named as in `ai.key`. Once
 `ai` is there, `termloom upgrade` adds the workflow to the project.
@@ -110,29 +110,29 @@ kind and why, with no text and no names.
 When a person accepts text that AI drafted, termloom keeps a record of it: which term and field (name,
 definition, other name, broader term, usage rule) and language, the exact text, the model, the task, where it came from
 and who accepted it, and when. It happens when an AI suggestion's issue is accepted, when a draft used in the
-editor is saved, and when an assistant proposes a change through [`termloom mcp`](agents.md). The records of
+editor is saved, and when an assistant proposes a change through [`termloom ai serve`](agents.md). The records of
 the terms in `vocab/shipping/pallet.ttl` are in `provenance/vocab/shipping/pallet.yaml`, committed with the
 change.
 
 The website marks the text on the term's page, *Drafted by AI (model): the definition. Accepted by … on …*,
-and so do its JSON, `llms-full.txt` and the answers of `termloom mcp`. The mark stays while the text is
+and so do its JSON, `llms-full.txt` and the answers of `termloom ai serve`. The mark stays while the text is
 exactly as accepted: **a person who edits the text makes it theirs**, and the mark goes, without anyone
 removing the record. A draft that a steward changed in the issue before accepting it is recorded as edited
 and isn't marked either.
 
 Commits that bring in AI text end with `Updated-using: AI`. On every pull request, the check *Where AI text
-came from* (`termloom provenance check`) fails when such a commit brought in text that is still there and has
+came from* (`termloom ai record check`) fails when such a commit brought in text that is still there and has
 no record: AI text then can't arrive unmarked by accident. Projects made before this check existed can copy
 the step from a new project's `.github/workflows/ontology-checks.yml`.
 
 ```bash
-termloom provenance list     # the AI-drafted text that is still as accepted
-termloom provenance prune    # remove the records of text people have since changed
+termloom ai record list     # the AI-drafted text that is still as accepted
+termloom ai record prune    # remove the records of text people have since changed
 ```
 
 ## How well it works
 
-`termloom provenance yield` shows, for each of the eight kinds of suggestion, how AI suggestions fare in
+`termloom ai record yield` shows, for each of the eight kinds of suggestion, how AI suggestions fare in
 your project:
 
 | Column | What it counts |

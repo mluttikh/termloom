@@ -3,7 +3,7 @@
 Most ontologies reuse well-known ones instead of starting from nothing: a *Shipper* is a kind of
 `schema:Organization`, a *Delivery* is a `prov:Activity`. termloom can keep a copy of such an
 ontology or vocabulary in the project, read-only. The forms then offer its classes, the website shows
-their names, `validate` notices typos, and terms can be mapped to it.
+their names, `check` notices typos, and terms can be mapped to it.
 
 Do you want one ontology under all of your classes, such as BFO or Common Core? That is a
 [foundation](foundation.md), and one command sets it up.
@@ -41,7 +41,7 @@ properties, takes about 800 KB; PROV-O about 30 KB.
 
 `termloom external remove schema` takes it away. With `--dry-run`, `add` and `remove` only say what they would do.
 
-termloom never changes these files (`termloom fmt` skips them). They aren't part of your vocabulary either: they aren't
+termloom never changes these files (`termloom check --fix` skips them). They aren't part of your vocabulary either: they aren't
 published, and their terms don't appear on the website or in the editor's term lists.
 
 ## Move to another version { #another-version }
@@ -71,7 +71,7 @@ doesn't, give it with `--version`.
 
 Then:
 
-1. Run `termloom validate`. It warns about each link to something that is gone (`unknown-external`) or retired
+1. Run `termloom check`. It warns about each link to something that is gone (`unknown-external`) or retired
    (`retired-external`), with its name and, when there is one, what to use instead.
 2. Repair those links, and reread your definitions that build on a changed one.
 3. Open a pull request. Its summary has the same list for the reviewers, and says which [test cards](test-cards.md) come out differently. In the
@@ -92,7 +92,7 @@ termloom external add ~/Downloads/partner-terms.ttl --names-only \
   --prefix partner --namespace https://partner.example.com/def/ --title "Partner terms"
 ```
 
-Your links still show a name instead of a web address, the forms still offer its classes, and `validate` still finds typos. What
+Your links still show a name instead of a web address, the forms still offer its classes, and `check` still finds typos. What
 you miss are its definitions, and what follows from how its classes link. The setting `names_only` in `ontology.yaml`
 remembers the choice for the next update. To get the full copy after all, remove the ontology and add it again. The
 names are theirs too: name the source where your license asks for it.
@@ -110,7 +110,7 @@ termloom external add ~/Downloads/cpv.ttl \
 
 The copy keeps each code (`skos:notation`), its name and the code above it. Then link your own terms to it, under
 [Links to other vocabularies](../editor/link-vocabularies.md): your *Office furniture* is the same as
-`http://data.europa.eu/cpv/cpv/39130000`. The website shows the name, the code and the list. `termloom validate` warns
+`http://data.europa.eu/cpv/cpv/39130000`. The website shows the name, the code and the list. `termloom check` warns
 when the list doesn't have the code, which is also how you notice that a new version dropped one.
 
 A short list that you decide about yourself is different: make those codes
@@ -121,12 +121,12 @@ A short list that you decide about yourself is different: make those codes
 - **In the editor**, the pickers for *Subclass of*, *Disjoint with*, a property's classes and
   a rule's class also offer the external classes. They come after the project's own, with the
   ontology's name next to them.
-- **On the command line**, `termloom add-class --subclass-of prov:Agent` knows the prefix without
+- **On the command line**, `termloom add class --subclass-of prov:Agent` knows the prefix without
   an entry under `prefixes`.
 - **On the website**, a link to `schema:Organization` says *Organization*, with its definition as a
   tooltip, instead of the bare web address. A term's links to other vocabularies do so too.
 - **In the Connections picture** of a class's page, external classes are drawn with dotted borders.
-- **`validate`** warns about a class or property that refers to something the external ontology
+- **`check`** warns about a class or property that refers to something the external ontology
   doesn't have, such as `schema:Organisation`, and about a term that is linked to it (rule `unknown-external`). It also finds a class that can
   never have members, because it is a kind of two classes that never overlap in the external ontology.
 - **The [reasoner](reasoner.md)** draws conclusions from it, together with your own rules.

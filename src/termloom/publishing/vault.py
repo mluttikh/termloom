@@ -1,7 +1,7 @@
-"""termloom vault: the articles folder as an Obsidian vault (design: reports/Articles design.html, part 5).
+"""termloom convert to obsidian: the articles folder as an Obsidian vault (design: reports/Articles design.html, part 5).
 
 Obsidian resolves [[links]] to files. termloom resolves [[euro-pallet]] to a term, which has no file in the articles
-folder, so Obsidian would show it as a link to nothing and offer to make a note of it. `termloom vault` writes a card
+folder, so Obsidian would show it as a link to nothing and offer to make a note of it. `termloom convert to obsidian` writes a card
 per term in <articles>/_terms/<id>.md: its names as Obsidian's aliases, its definition, and its broader and related
 terms as [[links]]. Obsidian then opens [[euro-pallet]], completes the terms' names as you type and draws the
 vocabulary in its graph. termloom never reads the cards (names that start with _ are reserved), they are made again
@@ -26,7 +26,7 @@ from ..files.project import LoadedProject, is_tombstone, status_of
 
 CARDS = "_terms"
 MARK = "termloom: generated"  # in a card's front matter: only such files are replaced or removed
-NOTE = "Made by `termloom vault` from the vocabulary: change the term in termloom, not here. This file is made again."
+NOTE = "Made by `termloom convert to obsidian` from the vocabulary: change the term in termloom, not here. This file is made again."
 # Obsidian's settings for a new vault (.obsidian/app.json): what termloom reads and writes.
 SETTINGS = {"useMarkdownLinks": False, "newLinkFormat": "shortest", "alwaysUpdateLinks": True,
             "attachmentFolderPath": "./assets", "propertiesInDocument": "visible"}
@@ -99,7 +99,7 @@ def _gitignore(root: Path, lines: list[str]) -> list[str]:
     new = [x for x in lines if x not in have]
     if new:
         head = "" if not text or text.endswith("\n") else "\n"
-        path.write_text(text + head + "# Obsidian (termloom vault): the term cards, and what Obsidian keeps for one person\n"
+        path.write_text(text + head + "# Obsidian (termloom convert to obsidian): the term cards, and what Obsidian keeps for one person\n"
                         + "\n".join(new) + "\n", encoding="utf-8")
     return new
 

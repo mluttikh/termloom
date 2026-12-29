@@ -40,4 +40,4 @@ jobs:
       - name: Tell the sender
         env:
           TERMLOOM_NOTIFY_SECRET: ${{ secrets.TERMLOOM_NOTIFY_SECRET }}
-        run: termloom notify
+        run: termloom ci notify

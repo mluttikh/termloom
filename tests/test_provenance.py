@@ -158,7 +158,7 @@ def test_the_website_marks_ai_text_until_a_person_edits_it(config, tmp_path):
     assert main(["-C", str(config.root), "build", "--out", str(site)]) == 0  # only what changed
     assert "Drafted by AI" not in (site / "c" / "van.html").read_text(encoding="utf-8")
     assert json.loads((site / "c" / "van.json").read_text())["ai"] == []
-    assert main(["-C", str(config.root), "provenance", "prune"]) == 0
+    assert main(["-C", str(config.root), "ai", "record", "prune"]) == 0
     assert not (config.root / "provenance" / "vocab" / "fleet" / "van.yaml").exists()
 
     ttl.write_text(ttl.read_text(encoding="utf-8").replace(", in town.", "."), encoding="utf-8")
@@ -187,7 +187,7 @@ def test_a_pull_request_with_ai_commits_must_record_their_text(config, capsys):
     old = str(load_project(config).data.value(VAN, SKOS.definition))
     ttl.write_text(ttl.read_text(encoding="utf-8").replace(old, "Drafted by a model."), encoding="utf-8")
     git(root, "commit", "-qam", "A definition\n\nUpdated-using: AI")
-    assert main(["-C", str(root), "provenance", "check", "--base", "main"]) == 1
+    assert main(["-C", str(root), "ai", "record", "check", "--base", "main"]) == 1
     assert 'the definition (en) "Drafted by a model."' in capsys.readouterr().err
 
     for path, text in prov.files_for(config, {ttl: [record(text="Drafted by a model.")]}).items():
@@ -195,16 +195,16 @@ def test_a_pull_request_with_ai_commits_must_record_their_text(config, capsys):
         path.write_text(text, encoding="utf-8")
     git(root, "add", "-A")
     git(root, "commit", "-qm", "Its record")
-    assert main(["-C", str(root), "provenance", "check", "--base", "main"]) == 0
+    assert main(["-C", str(root), "ai", "record", "check", "--base", "main"]) == 0
     assert "1 commit brings in AI text; 1 of the texts still there has a record." in capsys.readouterr().out
 
     git(root, "reset", "-q", "--hard", "HEAD~1")  # without the record, but a person rewrote the text since
     ttl.write_text(ttl.read_text(encoding="utf-8").replace("Drafted by a model.", "Written by a person."),
                    encoding="utf-8")
     git(root, "commit", "-qam", "Better")
-    assert main(["-C", str(root), "provenance", "check", "--base", "main"]) == 0
+    assert main(["-C", str(root), "ai", "record", "check", "--base", "main"]) == 0
     git(root, "checkout", "-q", "main")
-    assert main(["-C", str(root), "provenance", "check", "--base", "main"]) == 0
+    assert main(["-C", str(root), "ai", "record", "check", "--base", "main"]) == 0
     assert "No commit after main" in capsys.readouterr().out
 
 

@@ -448,7 +448,7 @@ class ArticleSite:
     def pack_lines(self, call, statuses: tuple | list) -> dict[str, tuple[str, str]]:
         """For the context packs (packs.py): key -> (title, where to read it) of each term's main article that
         agents are served (sitepages.js mainArticles, through `call`). The same in the website's packs and termloom
-        mcp's, which are byte for byte the same: get_article, and the Markdown's address when the website's is known."""
+        ai serve's, which are byte for byte the same: get_article, and the Markdown's address when the website's is known."""
         if not self:
             return {}
         from ..files.config import public_url

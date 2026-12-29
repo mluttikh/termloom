@@ -1,6 +1,6 @@
 """Articles: Markdown pages about the terms, in one folder (`articles.path`, default `articles/`). An article's front
 matter says what it is `about`; [[wikilinks]] in its text link terms. Reading, rendering and checking them is the
-editor's articles.js, run by the checks engine, so `termloom validate`, the website and the editor agree; this module
+editor's articles.js, run by the checks engine, so `termloom check`, the website and the editor agree; this module
 finds the files, reads their front matter as YAML (which articles.js compares with its own subset reader) and turns
 the engine's problems into Issues. See reports/Articles design.html."""
 
@@ -399,7 +399,7 @@ _NAMED = re.compile(r"^.*?(?:\]\(\s*<?https?://[^)\s]*\)|<?https?://\S+|\[@[A-Za
 
 def _said(text: str) -> str:
     """What an article says, to compare two versions of it: without its front matter, how it names its sources, and where its
-    lines end. So giving a source a file of its own (termloom sources --write) isn't a change of the text."""
+    lines end. So giving a source a file of its own (termloom source collect) isn't a change of the text."""
     body = _NOTE.sub(lambda m: _NAMED.sub("", m[1], count=1), _body(text))
     return " ".join(_MARK.sub("", body).split())
 

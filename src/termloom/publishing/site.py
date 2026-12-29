@@ -57,7 +57,7 @@ from .site_views import WHAT, ConceptView, GroupView, OntoView, SiteViews
 def picture_views(cfg) -> list[dict]:
     """The saved views that are pictures (of connections, or a map), for the website: [{name, title,
     description, connections or map}], by title. Table views are the editor's; unreadable files are left
-    out (termloom validate says why)."""
+    out (termloom check says why)."""
     from ..files.views import ViewError, check, read_views
 
     out = []

@@ -6,7 +6,7 @@ does this for a star schema, and checks the bindings against the vocabulary's
 [digest](../../reference/ontology-digest.md). It then publishes what it bound as a **binding
 manifest**, `bindings.json`, with every release of the data.
 
-termloom reads those manifests. Then `termloom validate` knows which terms the data uses, so it can
+termloom reads those manifests. Then `termloom check` knows which terms the data uses, so it can
 warn when a change would leave the data behind.
 
 The data team doesn't have to bind every table and column by hand. `varda bind suggest` proposes
@@ -266,7 +266,7 @@ On the command line:
 
 ```bash
 termloom data requests                                         # what is asked, and the answers
-termloom add --module warehousing --label "Quantity on hand" \
+termloom add term "Quantity on hand" --module warehousing \
     --answers logistics-mart/InventorySnapshot.quantity_on_hand  # a new term
 termloom data answer InventorySnapshot.quantity_on_hand acmeo:grossWeight  # a term that is there
 termloom data answer Party.country_code --no "Use the ISO country codes."  # no term
@@ -306,7 +306,7 @@ They find each other, without any settings:
   hasn't published the request yet.
 - varda offers the new term at once, and says that it is newer than the release the data uses.
 
-The pinned files remain what counts: `termloom validate` and `varda check` don't look at the other
+The pinned files remain what counts: `termloom check` and `varda check` don't look at the other
 project. The data team can use the new term once you release the vocabulary and they pull that release.
 
 termloom looks for varda at its usual address, `http://127.0.0.1:8765/`. For another address, or to stop
@@ -352,7 +352,7 @@ An editor that runs on your own computer goes first.
 
 ## What the checks say
 
-With the manifests pinned, `termloom validate` adds these checks:
+With the manifests pinned, `termloom check` adds these checks:
 
 | Check | Severity | When |
 | --- | --- | --- |

@@ -34,21 +34,29 @@ PARTNER = ["--prefix", "partner", "--namespace", "https://partner.example.com/de
 DRY = {
     "external": [["external", "add", "{tmp}/partner.ttl", *PARTNER], ["external", "remove", "prov"],
                  ["external", "update", "prov", "--source", "{tmp}/prov.ttl"]],
-    "import-sheet": [["import-sheet", "{tmp}/sheet.csv", "--module", "shipping"]],
-    "new-from-pattern": [["new-from-pattern", "container-size", "{tmp}/pattern.csv"]],
+    "import-sheet": [["sheet", "import", "{tmp}/sheet.csv", "--module", "shipping"]],
+    "new-from-pattern": [["sheet", "fill", "container-size", "{tmp}/pattern.csv"]],
     "rename": [["rename", "pallet", "load-pallet"]],
     "set": [["set", "pallet", "--status", "draft", "--add", "related", "Parcel"]],
-    "split": [["split", "{tmp}/edited.ttl", "--module", "shipping"]],
-    "tidy": [["tidy"]],
-    "layout": [["layout", "shipping", "by-letter"]],
+    "split": [["convert", "from", "{tmp}/edited.ttl", "--module", "shipping"]],
+    "check": [["check", "--fix"], ["check", "--only", "tidy", "--fix"]],
+    "source": [["source", "collect", "--all"], ["source", "import", "{tmp}/list.json"]],
+    "layout": [["set", "Pallet", "--key", "tracking number"], ["set", "shipping", "--layout", "by-letter"]],
     "upgrade": [["upgrade"]],
 }
-ELSEWHERE = {"suggestion", "propose"}  # they change branches: test_suggestions.py, test_lookup.py
+ELSEWHERE = {("ci", "accept"), ("propose",)}  # they change branches: test_suggestions.py, test_lookup.py
+
+
+def commands_of(parser, name=()):
+    """Every command that does something: ("sheet", "import")."""
+    inner = parser._subparsers._group_actions[0].choices if parser._subparsers else {}
+    return {k: v for part, sub in inner.items() for k, v in commands_of(sub, (*name, part)).items()} or {name: parser}
 
 
 def test_every_command_with_a_dry_run_is_tested_here():
-    commands = build_parser()._subparsers._group_actions[0].choices  # type: ignore[union-attr]
-    assert {n for n, s in commands.items() if any("--dry-run" in a.option_strings for a in s._actions)} == {*DRY, *ELSEWHERE}
+    can = {n for n, s in commands_of(build_parser()).items() if any("--dry-run" in a.option_strings for a in s._actions)}
+    tested = {n for n in can for args in DRY.values() for a in args if tuple(a[:len(n)]) == n}
+    assert can == tested | ELSEWHERE
 
 
 @pytest.mark.parametrize("args", [a for all_ in DRY.values() for a in all_], ids=lambda a: "-".join(a[:2]))
@@ -61,7 +69,9 @@ def test_a_dry_run_writes_nothing(tmp_path, args, capsys):
     (tmp_path / "pattern.csv").write_text(",".join(v["id"] for v in yaml.safe_load((root / "patterns/container-size.yaml").read_text())["fields"]) + "\nTen-foot,0.5\n")
     pallet = root / "vocab/shipping/pallet.ttl"
     (tmp_path / "edited.ttl").write_text(pallet.read_text().replace("A flat", "A level"))
-    if args[0] == "tidy":  # something to tidy
+    (tmp_path / "list.json").write_text('[{"id": "craft", "type": "book", "title": "The Craft of Research"}]')
+    if args[0] == "check":  # something to repair
+        pallet.write_text(pallet.read_text().replace(" ;", "  ;", 1))
         pallet.rename(pallet.with_name("wrong.ttl"))
     before = files(root)
     code = main(["-C", str(root), *[a.replace("{tmp}", str(tmp_path)) for a in args], "--dry-run"])
@@ -160,12 +170,12 @@ def test_a_file_that_is_not_utf8(project_dir, capsys):
     (project_dir / "vocab/fleet/van.ttl").write_bytes(b"# line 1\n# caf\xe9\n")
     assert found(project_dir, "syntax") == [("error", "The file could not be read: it isn't in UTF-8 (line 2). Open it in your text editor "
                                              "and save it with the encoding UTF-8.")]
-    for command in (["check"], ["tidy"], ["guide"], ["build", "--out", str(project_dir / "dist")]):
+    for command in (["check"], ["check", "--only", "tidy", "--fix"], ["guide"], ["build", "--out", str(project_dir / "dist")]):
         main(["-C", str(project_dir), *command])  # none ends in a traceback
-    for command in (["fmt"], ["edit"]):
-        capsys.readouterr()
-        assert main(["-C", str(project_dir), *command]) == 2
-        assert "Error: vocab/fleet/van.ttl isn't in UTF-8 (line 2)" in capsys.readouterr().err
+    capsys.readouterr()
+    assert main(["-C", str(project_dir), "check", "--fix"]) == 1 and "isn't in UTF-8 (line 2)" in capsys.readouterr().out
+    assert main(["-C", str(project_dir), "edit"]) == 2
+    assert "Error: vocab/fleet/van.ttl isn't in UTF-8 (line 2)" in capsys.readouterr().err
     assert (project_dir / "vocab/fleet/van.ttl").read_bytes() == b"# line 1\n# caf\xe9\n"
 
 
@@ -183,7 +193,7 @@ def test_a_project_without_modules(tmp_path, monkeypatch, capsys):
 
 
 def test_a_draft_may_wait_for_its_definition(project_dir, capsys):
-    add = ["-C", str(project_dir), "add", "--module", "fleet", "--label"]
+    add = ["-C", str(project_dir), "add", "term", "--module", "fleet"]
     assert main([*add, "Bus", "--broader", "Vehicle"]) == 0
     assert "It has no definition yet" in capsys.readouterr().out
     assert found(project_dir, "shape") == [("warning", "Bus (t:bus): has no definition yet.")]
@@ -200,7 +210,7 @@ def test_a_draft_may_wait_for_its_definition(project_dir, capsys):
 def test_a_project_can_ask_a_definition_of_drafts_too(project_dir):
     shapes = project_dir / "shapes/vocabulary.ttl"
     shapes.write_text(shapes.read_text().replace('sh:message "has no definition yet." ;', 'sh:message "has no definition yet." ;\n    sh:severity sh:Violation ;'))
-    main(["-C", str(project_dir), "add", "--module", "fleet", "--label", "Bus", "--broader", "Vehicle"])
+    main(["-C", str(project_dir), "add", "term", "--module", "fleet", "Bus", "--broader", "Vehicle"])
     assert found(project_dir, "shape") == [("error", "Bus (t:bus): has no definition yet.")]
     from termloom.model.engine import analyze
 
@@ -210,16 +220,19 @@ def test_a_project_can_ask_a_definition_of_drafts_too(project_dir):
 def test_a_spreadsheet_from_a_european_excel(project_dir, tmp_path, capsys):
     sheet = tmp_path / "terms.csv"
     sheet.write_text("label;definition;broader\nBus;A vehicle for many people, with a driver.;Vehicle\nTram;A bus on rails.;Vehicle\n")
-    run = ["-C", str(project_dir), "import-csv", str(sheet), "--module", "fleet"]
+    run = ["-C", str(project_dir), "sheet", "import", str(sheet), "--module", "fleet"]
     assert main(run) == 0
     out = capsys.readouterr().out
-    assert out.startswith("Imported 2 terms") and "Not imported" not in out
+    assert "Done: add 2 terms" in out and "Note:" not in out
     assert "for many people, with a driver." in (project_dir / "vocab/fleet/bus.ttl").read_text()
-    assert main(run) == 0
-    assert "Imported 0 terms" in (out := capsys.readouterr().out) and "2 are in the project already" in out
+    assert main(run) == 1
+    assert "there is already a term 'bus'. To change it" in (err := capsys.readouterr().err) and "add --new-only" in err
+    sheet.write_text(sheet.read_text() + "Metro;A train under the city.;Vehicle\n")
+    assert main([*run, "--new-only"]) == 0
+    assert "2 are in the project already, and stay as they are." in (out := capsys.readouterr().out) and "Done: add 1 term." in out
     sheet.write_text("Begriff;Text\nBus;Ein Fahrzeug.\n")
-    assert main(run) == 2
-    assert "column 'label'. This file starts with: Begriff;Text" in capsys.readouterr().err
+    assert main(run) == 1
+    assert "a 'label' column. It starts with: Begriff; Text" in capsys.readouterr().err
 
 
 # -- on GitHub and on the website ---------------------------------------------------------------------
@@ -228,11 +241,11 @@ def test_waiting_says_what_is_missing(project_dir, monkeypatch, capsys):
     for name in ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_ACTIONS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("termloom.adapters.github_api.login", lambda config: None)  # no GitHub CLI
-    assert main(["-C", str(project_dir), "waiting"]) == 2
+    assert main(["-C", str(project_dir), "github", "waiting"]) == 2
     assert "sign in first" in (err := capsys.readouterr().err) and "401" not in err
     settings = project_dir / "ontology.yaml"
     settings.write_text(settings.read_text().replace("acme/test-vocab", ""))
-    assert main(["-C", str(project_dir), "waiting"]) == 2
+    assert main(["-C", str(project_dir), "github", "waiting"]) == 2
     assert "no repository on GitHub yet" in capsys.readouterr().err
 
 

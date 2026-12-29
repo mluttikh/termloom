@@ -72,7 +72,7 @@ def test_classes_and_properties_get_their_own_files(model):
     assert (URIRef(OT + "hasWeight"), RDFS.range, XSD.decimal) in weight
     assert (URIRef(OT + "hasDriver"), RDF.type, OWL.ObjectProperty) in Graph().parse(root / ONTO / "hasDriver.ttl")
     assert not issues(model)
-    assert main(["-C", str(root), "fmt", "--check"]) == 0
+    assert main(["-C", str(root), "check", "--only", "format"]) == 0
 
 
 @pytest.mark.parametrize("call, message", [
@@ -153,7 +153,7 @@ def test_the_ontology_goes_through_protege_and_back(model):
     root = model.root
     (root / "vocab/fleet/_ontology.ttl").write_text(
         f"@prefix owl: <{OWL}> . @prefix to: <{OT}> .\n[] a owl:AllDisjointClasses ; owl:members ( to:Truck to:Person ) .\n")
-    assert main(["-C", str(root), "fmt"]) == 0
+    assert main(["-C", str(root), "check", "--fix"]) == 0
     text = merge(model, ["fleet"])
     assert "owl:Ontology" in text  # the header, made from ontology.yaml
     assert split(model, text, ["fleet"], dry_run=True).changed == []  # unchanged round trip
@@ -339,7 +339,7 @@ def test_rules_and_full_definitions_in_manchester_syntax(model):
     from termloom.model.expressions import read, to_text
 
     root = model.root
-    assert main(["-C", str(root), "add-class", "--module", "fleet", "--label", "Driven truck", "--subclass-of", "Truck",
+    assert main(["-C", str(root), "add", "class", "--module", "fleet", "Driven truck", "--subclass-of", "Truck",
                  "--definition", "A truck with a driver.",
                  "--rule", "'has weight' some number", "--rule", "hasDriver exactly 1 Person",
                  "--defined-as", "Truck and (hasDriver some Person)"]) == 0
@@ -351,7 +351,7 @@ def test_rules_and_full_definitions_in_manchester_syntax(model):
     assert [to_text(read(g, o), short) for o in g.objects(s, OWL.equivalentClass)] == ["Truck and (hasDriver some Person)"]
     assert describe(g, g.value(s, OWL.equivalentClass), "en", short) == "Truck and (hasDriver: at least one Person)"
     assert not issues(model)
-    assert main(["-C", str(root), "fmt", "--check"]) == 0
+    assert main(["-C", str(root), "check", "--only", "format"]) == 0
 
 
 def test_property_characteristics_chains_and_same_properties(model, tmp_path):
@@ -359,10 +359,10 @@ def test_property_characteristics_chains_and_same_properties(model, tmp_path):
     from termloom.publishing.site import SiteBuilder
 
     root = model.root
-    assert main(["-C", str(root), "add-property", "--module", "fleet", "--label", "has co-driver", "--domain", "Vehicle",
+    assert main(["-C", str(root), "add", "property", "--module", "fleet", "has co-driver", "--domain", "Vehicle",
                  "--range", "Person", "--definition", "A second driver.", "--characteristic", "irreflexive",
                  "--disjoint-with", "has driver"]) == 0
-    assert main(["-C", str(root), "add-property", "--module", "fleet", "--label", "has driver of driver",
+    assert main(["-C", str(root), "add", "property", "--module", "fleet", "has driver of driver",
                  "--domain", "Vehicle", "--range", "Person", "--definition", "Who drives its driver.",
                  "--chain", "has driver, has driver", "--same-as", "schema:knows"]) == 0
     g = Graph().parse(root / ONTO / "hasDriverOfDriver.ttl")
@@ -388,7 +388,7 @@ def test_property_characteristics_chains_and_same_properties(model, tmp_path):
 def test_a_value_property_with_limits(model):
     from rdflib.namespace import XSD
 
-    assert main(["-C", str(model.root), "add-property", "--module", "fleet", "--label", "plate", "--domain", "Vehicle",
+    assert main(["-C", str(model.root), "add", "property", "--module", "fleet", "plate", "--domain", "Vehicle",
                  "--definition", "The registration plate.", "--range", "text[maxLength 8, pattern \"^[A-Z0-9-]+$\"]"]) == 0
     g = Graph().parse(model.root / ONTO / "plate.ttl")
     rng = g.value(URIRef(OT + "plate"), RDFS.range)
@@ -407,7 +407,7 @@ def test_keys_divisions_and_same_or_different_individuals(model, tmp_path):
 
     root = model.root
     add_class(model, "fleet", "Van", definition="A small truck.", subclass_of=["Vehicle"])
-    assert main(["-C", str(root), "add-class", "--module", "fleet", "--label", "Road vehicle", "--definition", "Any vehicle.",
+    assert main(["-C", str(root), "add", "class", "--module", "fleet", "Road vehicle", "--definition", "Any vehicle.",
                  "--divided-into", "Truck, Van", "--key", "has weight"]) == 0
     g = Graph().parse(root / ONTO / "RoadVehicle.ttl")
     s = URIRef(OT + "RoadVehicle")
@@ -416,7 +416,7 @@ def test_keys_divisions_and_same_or_different_individuals(model, tmp_path):
     with pytest.raises(OntologyError, match="two or more classes"):
         add_class(model, "fleet", "Odd", divided_into=["Truck"])
     for label, extra in (("Jan", []), ("Piet", ["--different-from", "jan", "--same-as", "https://example.org/people/piet"])):
-        assert main(["-C", str(root), "add-individual", "--module", "fleet", "--label", label, "--type", "Person", *extra]) == 0
+        assert main(["-C", str(root), "add", "individual", "--module", "fleet", label, "--type", "Person", *extra]) == 0
     assert not issues(model)
     out = tmp_path / "site"
     SiteBuilder(load_project(model), out).build()
@@ -432,17 +432,17 @@ def test_keys_divisions_and_same_or_different_individuals(model, tmp_path):
 def test_a_number_and_a_property_of_several_steps(model):
     """OWL reasoners stop at a rule that counts what a chain gives, and at its inverse."""
     root = str(model.root)
-    add = lambda *a: main(["-C", root, "add-property", "--module", "fleet", *a])  # noqa: E731
-    assert add("--label", "has backup driver", "--definition", "The driver of its driver.", "--domain", "Vehicle", "--range", "Person",
+    add = lambda *a: main(["-C", root, "add", "property", "--module", "fleet", *a])  # noqa: E731
+    assert add("has backup driver", "--definition", "The driver of its driver.", "--domain", "Vehicle", "--range", "Person",
                "--chain", "has driver, has driver") == 0
-    assert add("--label", "is backup driver of", "--definition", "The other way round.", "--domain", "Person", "--range", "Vehicle",
+    assert add("is backup driver of", "--definition", "The other way round.", "--domain", "Person", "--range", "Vehicle",
                "--inverse-of", "has backup driver") == 0
     assert not issues(model)
     rule = "isBackupDriverOf {} Vehicle"
-    assert main(["-C", root, "add-class", "--module", "fleet", "--label", "Backup driver", "--definition", "A driver who steps in.",
+    assert main(["-C", root, "add", "class", "--module", "fleet", "Backup driver", "--definition", "A driver who steps in.",
                  "--subclass-of", "Person", "--rule", rule.format("some")]) == 0
     assert not issues(model)
-    assert main(["-C", root, "add-class", "--module", "fleet", "--label", "Single backup driver", "--definition", "One who steps in once.",
+    assert main(["-C", root, "add", "class", "--module", "fleet", "Single backup driver", "--definition", "One who steps in once.",
                  "--subclass-of", "Person", "--rule", rule.format("exactly 1")]) == 0
     assert issues(model) == {("property-steps", "warning")}
 
@@ -463,7 +463,7 @@ def test_add_to_a_class_that_exists(model, capsys):
     from termloom.model.expressions import read, to_text
 
     def run(*args):
-        return main(["-C", str(model.root), "add-to-class", *args])
+        return main(["-C", str(model.root), "set", *args])
 
     path, s = model.root / ONTO / "Truck.ttl", URIRef(OT + "Truck")
     before = set(Graph().parse(path).triples((None, None, None)))
@@ -475,7 +475,7 @@ def test_add_to_a_class_that_exists(model, capsys):
     assert (s, OWL.disjointWith, URIRef(OT + "Person")) in g
     assert {t for t in before if not any(type(x).__name__ == "BNode" for x in t)} <= set(g)
     assert run(*rule) == 0 and "says that already" in capsys.readouterr().out and path.read_text() == text
-    assert main(["-C", str(model.root), "fmt", "--check"]) == 0
+    assert main(["-C", str(model.root), "check", "--only", "format"]) == 0
     assert run("Truck") == 2 and run("Truck", "--subclass-of", "Truck") == 2 and run("Nothing such", "--rule", "hasDriver some Person") == 2
     assert path.read_text() == text
 

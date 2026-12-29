@@ -57,7 +57,7 @@ jobs:
           "$RUNNER_TEMP/termloom/bin/python" -m pip install --quiet "$TERMLOOM_SPEC"
           echo "$RUNNER_TEMP/termloom/bin" >> "$GITHUB_PATH"
       - id: mode
-        run: echo "mode=$(termloom pages mode)" >> "$GITHUB_OUTPUT"
+        run: echo "mode=$(termloom ci pages mode)" >> "$GITHUB_OUTPUT"
 
       - name: Build and publish the preview
         if: steps.mode.outputs.mode == 'branch' && github.event.action != 'closed'
@@ -65,18 +65,18 @@ jobs:
           BASE_REF: ${{ github.base_ref || inputs.base }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          url="$(termloom pages url --preview "$PR")"
+          url="$(termloom ci pages url --preview "$PR")"
           termloom build --out "$RUNNER_TEMP/preview" --preview-base "origin/$BASE_REF" --preview-number "$PR" \
-            --site-url "$(termloom pages url)"
-          termloom pages publish "$RUNNER_TEMP/preview" --preview "$PR"
+            --site-url "$(termloom ci pages url)"
+          termloom ci pages publish "$RUNNER_TEMP/preview" --preview "$PR"
           printf '%s\n' "### Preview" "" \
             "See this proposal as web pages: **[what changes](${url}changes.html)** · [whole site](${url}index.html)" "" \
             "_Updated for ${HEAD_SHA::7}. GitHub Pages can take a minute to show the new version._" > comment.md
-          termloom comment "$PR" --marker preview --body-file comment.md
+          termloom ci comment "$PR" --marker preview --body-file comment.md
 
       - name: Remove the preview
         if: steps.mode.outputs.mode == 'branch' && github.event.action == 'closed'
         run: |
-          termloom pages remove --preview "$PR"
+          termloom ci pages remove --preview "$PR"
           printf '%s\n' "### Preview" "" "The preview was removed because this pull request was closed." > comment.md
-          termloom comment "$PR" --marker preview --body-file comment.md
+          termloom ci comment "$PR" --marker preview --body-file comment.md

@@ -1,4 +1,4 @@
-"""termloom mcp: the vocabulary, served to AI assistants over the Model Context Protocol (MCP).
+"""termloom ai serve: the vocabulary, served to AI assistants over the Model Context Protocol (MCP).
 
 A local server over stdio, which assistants such as Claude Code start themselves: it reads the project's files
 and the pinned data manifests. It makes no network call, but for one that the project allows (lookups.sources): with a proposal, it
@@ -21,7 +21,7 @@ the site see one vocabulary.
     get_article       one article's text, its links to terms as "Name (prefix:id)", within a size cap
     search_sources    the sources (books, standards, contracts, what somebody knows) that terms and articles rest on
     get_source        one source, with every term and article that rests on it
-    explain           what a word of ontologies (domain, broader) or a rule of termloom validate means, and where the
+    explain           what a word of ontologies (domain, broader) or a rule of termloom check means, and where the
                       documentation explains it in full (words.py)
     propose_change    only with --allow-proposals: a change committed on a new local branch (proposals.py)
 
@@ -290,7 +290,7 @@ TOOLS: list[dict] = [
      }, "required": ["query"]}},
     {"name": "explain",
      "description": "What a word that this vocabulary is made with means (broader term, domain, range, subclass, disjoint, "
-                    "functional, only ...), or what a rule of `termloom validate` checks and how to repair it: a short "
+                    "functional, only ...), or what a rule of `termloom check` checks and how to repair it: a short "
                     "explanation, the formal names, and the address of the full one. When a person asks, use this text "
                     "and give the address, rather than an explanation of your own. For the terms themselves: get_term.",
      "inputSchema": {"type": "object", "properties": {
@@ -437,7 +437,7 @@ FEEDBACK: dict = {
     "name": "report_feedback",
     "description": "Say what the vocabulary lacked or got wrong, once, when it held up your task: a term that was "
                    "missing, a definition that misled you, a name people use that it doesn't know. It is kept on "
-                   "this computer for the vocabulary's stewards (termloom gaps); nothing is sent. Never include "
+                   "this computer for the vocabulary's stewards (termloom ai gaps); nothing is sent. Never include "
                    "personal data.",
     "inputSchema": {"type": "object", "properties": {
         "kind": {"enum": ["missing", "unclear", "wrong", "other"],
@@ -453,7 +453,7 @@ FEEDBACK: dict = {
 
 class Server:
     """The tools, answering from the project as its files are now. `proposals`: whether propose_change is
-    offered (termloom mcp --allow-proposals); `usage`: the usage log (usage_log.py), when it is on."""
+    offered (termloom ai serve --allow-proposals); `usage`: the usage log (usage_log.py), when it is on."""
 
     def __init__(self, config: Config, proposals: bool = False, usage=None):
         self.config = config
@@ -482,7 +482,7 @@ class Server:
         try:
             self.current()
         except Exception as exc:  # noqa: BLE001 - said again, to the agent, at its first call
-            print(f"termloom mcp: {type(exc).__name__}: {exc}", file=sys.stderr)
+            print(f"termloom ai serve: {type(exc).__name__}: {exc}", file=sys.stderr)
         wait = CHECK_EVERY
         while not self.stopped.wait(wait):
             started = time.monotonic()
@@ -539,7 +539,7 @@ class Server:
         fn = getattr(self, f"tool_{name}", None)
         if name == PROPOSE["name"] and not self.proposals:
             raise ToolError("Proposing changes is off. The user can switch it on by starting the server with "
-                            "termloom mcp --allow-proposals.")
+                            "termloom ai serve --allow-proposals.")
         if fn is None or name not in {t["name"] for t in self.tools()}:
             raise ToolError(f"There is no tool '{name}'.")
         self.idle.clear()
@@ -825,7 +825,7 @@ class Server:
             key = v.call("resolve", {"text": str(about)}) or ""
         self.usage.feedback(kind, key or str(about).strip(), str(text))
         return {"recorded": True, **({"about": key} if key else {}),
-                "note": "Kept on this computer for the vocabulary's stewards (termloom gaps). Thank you; no need to "
+                "note": "Kept on this computer for the vocabulary's stewards (termloom ai gaps). Thank you; no need to "
                         "report it again."}
 
     def tool_propose_change(self, **args) -> dict:
@@ -1172,7 +1172,7 @@ def serve(config: Config, stdin=None, stdout=None, proposals: bool = False, usag
                     answer = handle(server, message) if isinstance(message, dict) else \
                         {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}}
                 except Exception as exc:  # noqa: BLE001 - one failing request mustn't end the session
-                    print(f"termloom mcp: {type(exc).__name__}: {exc}", file=sys.stderr)
+                    print(f"termloom ai serve: {type(exc).__name__}: {exc}", file=sys.stderr)
                     answer = {"jsonrpc": "2.0", "id": message.get("id"),
                               "error": {"code": -32603, "message": f"{type(exc).__name__}: {exc}"}}
             if answer is not None:

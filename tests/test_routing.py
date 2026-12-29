@@ -1,4 +1,4 @@
-"""Minor or major, and the stewards' approval (termloom route, termloom codeowners)."""
+"""Minor or major, and the stewards' approval (termloom ci route, termloom github owners)."""
 
 import json
 import subprocess
@@ -111,7 +111,7 @@ def test_route_says_who_reviews_in_the_diff(repo, capsys):
     assert "- It changes the definition of Truck." in out
     settings = (repo.root / "ontology.yaml").read_text()
     (repo.root / "ontology.yaml").write_text(settings.replace("aim: vocabulary", "aim: ontology"))
-    assert main(["-C", str(repo.root), "route", "--base", "HEAD", "--format", "json"]) == 0
+    assert main(["-C", str(repo.root), "ci", "route", "--base", "HEAD", "--format", "json"]) == 0
     reasons = json.loads(capsys.readouterr().out)["reasons"]
     assert {"level": "major", "text": "changes the aim of the module fleet from vocabulary to ontology", "module": "fleet"} in reasons
 
@@ -150,7 +150,7 @@ class Pull:
         path.write_text(path.read_text().replace(old, new))
 
     def check(self) -> int:
-        return main(["-C", str(self.config.root), "route", "--base", "base", "--head", "HEAD", "--pr", "7", "--check"])
+        return main(["-C", str(self.config.root), "ci", "route", "--base", "base", "--head", "HEAD", "--pr", "7", "--check"])
 
 
 def test_a_major_change_waits_for_the_steward(repo, monkeypatch, capsys):
@@ -374,15 +374,15 @@ def test_no_steward_leaves_it_to_the_repository(repo, monkeypatch, capsys):
 
 def test_codeowners_from_the_stewards(config, capsys):
     root = str(config.root)
-    assert main(["-C", root, "codeowners", "--check"]) == 1
-    assert main(["-C", root, "codeowners"]) == 0
+    assert main(["-C", root, "github", "owners", "--check"]) == 1
+    assert main(["-C", root, "github", "owners"]) == 0
     text = (config.root / ".github" / "CODEOWNERS").read_text()
     assert "/vocab/fleet/ @fleet-owner\n/questions/fleet.yaml @fleet-owner\n" in text
     assert "/ontology.yaml @fleet-owner\n/.github/ @fleet-owner\n/shapes/ @fleet-owner\n" in text
-    assert main(["-C", root, "codeowners", "--check"]) == 0
+    assert main(["-C", root, "github", "owners", "--check"]) == 0
     with (config.root / "ontology.yaml").open("a") as f:
         f.write('review:\n  escalate_to: "@acme/maintainers"\n')
-    assert main(["-C", root, "codeowners"]) == 0
+    assert main(["-C", root, "github", "owners"]) == 0
     assert "/.github/ @acme/maintainers\n" in (config.root / ".github" / "CODEOWNERS").read_text()
 
 
@@ -390,34 +390,34 @@ def test_codeowners_keeps_what_another_tool_marks_as_its_own(config, capsys):
     root, path = str(config.root), config.root / ".github" / "CODEOWNERS"
     varda = "# varda:begin data/mart\n# Written by `varda codeowners`\n/data/mart/tables/ @dana\n# varda:end data/mart\n"
     other = varda.replace("data/mart", "data/stock")
-    assert main(["-C", root, "codeowners"]) == 0
+    assert main(["-C", root, "github", "owners"]) == 0
     own = path.read_text()
     path.write_text(f"{own}\n{varda}\n{other}")  # as varda adds them
-    assert main(["-C", root, "codeowners", "--check"]) == 0
+    assert main(["-C", root, "github", "owners", "--check"]) == 0
     path.write_text(f"{varda}\n/old/ @bob\n\n{other}")
-    assert main(["-C", root, "codeowners", "--check"]) == 1
-    assert main(["-C", root, "codeowners"]) == 0
+    assert main(["-C", root, "github", "owners", "--check"]) == 1
+    assert main(["-C", root, "github", "owners"]) == 0
     assert path.read_text() == f"{own}\n{varda}\n{other}"
     path.write_text(own + "\n# varda:begin data/mart\n/lost/ @bob\n# varda:end data/other\n")  # not a pair
-    assert main(["-C", root, "codeowners"]) == 0 and path.read_text() == own
+    assert main(["-C", root, "github", "owners"]) == 0 and path.read_text() == own
 
 
 def test_add_module_writes_the_owners_unless_somebody_wrote_them_by_hand(config, capsys):
     """A new project's first check on GitHub fails without .github/CODEOWNERS."""
     root, path = str(config.root), config.root / ".github" / "CODEOWNERS"
     path.unlink(missing_ok=True)
-    assert main(["-C", root, "add-module", "customs", "--steward", "@ann"]) == 0
+    assert main(["-C", root, "add", "module", "customs", "--steward", "@ann"]) == 0
     assert "Wrote .github/CODEOWNERS" in capsys.readouterr().out
-    assert "/vocab/customs/ @ann" in path.read_text() and main(["-C", root, "codeowners", "--check"]) == 0
+    assert "/vocab/customs/ @ann" in path.read_text() and main(["-C", root, "github", "owners", "--check"]) == 0
     # With only another tool's lines in it, those stay.
     varda = "# varda:begin data/mart\n/data/mart/tables/ @dana\n# varda:end data/mart\n"
     path.write_text(varda)
-    assert main(["-C", root, "add-module", "claims", "--steward", "@bob"]) == 0
+    assert main(["-C", root, "add", "module", "claims", "--steward", "@bob"]) == 0
     assert "/vocab/claims/ @bob" in path.read_text() and varda in path.read_text()
     path.write_text("/vocab/ @the-boss\n")
     capsys.readouterr()
-    assert main(["-C", root, "add-module", "rates", "--steward", "@cas"]) == 0
-    assert "'termloom codeowners' replaces it" in capsys.readouterr().out and path.read_text() == "/vocab/ @the-boss\n"
+    assert main(["-C", root, "add", "module", "rates", "--steward", "@cas"]) == 0
+    assert "'termloom github owners' replaces it" in capsys.readouterr().out and path.read_text() == "/vocab/ @the-boss\n"
 
 
 def test_without_stewards_the_owners_are_somebody_elses(config, capsys):
@@ -425,4 +425,4 @@ def test_without_stewards_the_owners_are_somebody_elses(config, capsys):
     settings.write_text("".join(line for line in settings.read_text().splitlines(True) if "steward:" not in line))
     path.parent.mkdir(exist_ok=True)
     path.write_text("# varda:begin data/mart\n/data/mart/tables/ @dana\n# varda:end data/mart\n")
-    assert main(["-C", str(config.root), "codeowners", "--check"]) == 0
+    assert main(["-C", str(config.root), "github", "owners", "--check"]) == 0

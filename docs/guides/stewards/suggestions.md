@@ -42,7 +42,7 @@ your own computer (`termloom edit`) the editor uses your sign-in for GitHub.
 Only people with write access to the repository can accept; when someone else adds the label, the
 workflow says so in the issue and changes nothing.
 
-Suggestions drafted by AI (`termloom suggest --issues`, see [AI suggestions](../engineers/ai.md))
+Suggestions drafted by AI (`termloom ai suggest --issues`, see [AI suggestions](../engineers/ai.md))
 arrive the same way, labelled `ai-suggestion` and marked as such. Check their facts before you
 accept them. Their pull request says they were drafted by AI.
 
@@ -95,5 +95,5 @@ the same. `termloom doctor` reports which way your repository works.
 ## On the command line
 
 ```bash
-termloom suggestion apply 12 --dry-run     # show the change the workflow would make
+termloom ci accept 12 --dry-run     # show the change the workflow would make
 ```

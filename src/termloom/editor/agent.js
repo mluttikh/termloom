@@ -1,4 +1,4 @@
-// What termloom's MCP server (termloom mcp) asks of the project, beside the website's own pages: finding
+// What termloom's MCP server (termloom ai serve) asks of the project, beside the website's own pages: finding
 // entities by what someone types, and what each one is connected to. The answers are about the same
 // entities, with the same names, as the website's pages and its <page>.json (sitepages.js, page.js).
 //

@@ -111,7 +111,7 @@ modules:
 - **`ontology`**: also classes, relations and rules, to record facts with. All five steps.
 
 You can leave the aim out. A module with classes, properties, questions or test cards is then an ontology, and any other module
-is shared words. Changing the aim is a [major change](../guides/stewards/approval.md): the module's steward approves it. `validate` says
+is shared words. Changing the aim is a [major change](../guides/stewards/approval.md): the module's steward approves it. `check` says
 so when a module of shared words has classes (rule [`aim-behind`](../reference/validation-rules.md#aim-behind)).
 
 The aim decides two things: the editor shows the *Ontology* tab, and the guide goes on after step 3. It doesn't hide any

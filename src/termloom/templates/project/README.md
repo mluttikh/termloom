@@ -20,24 +20,24 @@ A **review** asks you to check a set of terms: open it from *Reviews* on the web
 
 ```bash
 pip install "__TERMLOOM_SPEC__"
-termloom add-module <id> --title "Title" --steward @github-user
-termloom add --module <id> --label "Term" --definition "..."
-termloom import-csv glossary.csv --module <id>
-termloom fmt && termloom validate
+termloom add module <id> --title "Title" --steward @github-user
+termloom add term "Term" --module <id> --definition "..."
+termloom sheet import glossary.csv --module <id>
+termloom check --fix            # format the files, and find mistakes
 termloom serve                  # build the website and open it locally
 termloom edit                   # open the editor; changes are saved to the files here
-termloom merge -o ../all.ttl    # one file for Protégé etc.; then: termloom split ../all.ttl
+termloom convert to protege -o ../all.ttl    # one file for Protégé etc.; then: termloom convert from ../all.ttl
 ```
 
 A module that grows towards 800 terms should keep them in sub-folders by first letter, because GitHub
-shows at most 1,000 files per folder: `termloom layout <module> by-letter` (validate warns in time).
+shows at most 1,000 files per folder: `termloom set <module> --layout by-letter` (`termloom check` warns in time).
 
 **The editor.** `termloom edit` opens an editor in your browser: the terms of each module as a tree,
 a form per term (name, synonyms, definition, place in the hierarchy, translations, status, links) and
 a table to change many terms at once. It also moves terms to another module, deletes terms that were
 never approved, and undoes saved changes. The **Ontology** tab has forms for classes (with their rules)
 and properties, and checks while you type that every class can still have members. It writes the
-same files as `termloom fmt`.
+same files as `termloom check --fix`.
 
 The website has the same editor at `<site>/edit/`, for people without Python or Git: they sign in
 with GitHub, each save is stored on their own branch, and *Submit for review* opens a pull request,
@@ -55,15 +55,15 @@ terms:
 ```
 
 The website then lists the terms with *Looks good* / *Needs a change* buttons, and a GitHub issue
-tracks the progress; it is closed after the deadline. `termloom review list` shows the campaigns.
+tracks the progress; it is closed after the deadline. `termloom github reviews list` shows the campaigns.
 
 ## Setting up GitHub (once)
 
 1. Create the repository on GitHub and push this folder to it.
-2. Run `termloom setup-github` (needs the GitHub CLI `gh`, logged in). It creates the labels the
+2. Run `termloom github setup` (needs the GitHub CLI `gh`, logged in). It creates the labels the
    feedback forms use and serves GitHub Pages from the `gh-pages` branch, where the workflows put
    the website and a preview of every pull request.
-3. Commit the change to `ontology.yaml`: `setup-github` stores the website's address in `site.url`.
+3. Commit the change to `ontology.yaml`: `github setup` stores the website's address in `site.url`.
 4. Run `termloom doctor` to check that everything is in place; it explains what to change, and what
    to ask your GitHub administrators.
 

@@ -25,7 +25,7 @@ coloured by one of COLOURS::
 
     {"title": "Shipping, by definition", "map": {"of": "terms", "at": "shipping", "colour": "definition"}}
 
-The website draws them (``views/<name>.html``) and ``termloom validate`` says when what they show is gone.
+The website draws them (``views/<name>.html``) and ``termloom check`` says when what they show is gone.
 """
 
 from __future__ import annotations

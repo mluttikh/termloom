@@ -1,4 +1,4 @@
-"""termloom reason: ROBOT's explanations in sentences. tests/reasoner/*.md are real ROBOT 1.9 output."""
+"""termloom check --only reasoner: ROBOT's explanations in sentences. tests/reasoner/*.md are real ROBOT 1.9 output."""
 
 import os
 import re
@@ -149,14 +149,14 @@ def test_a_real_reasoner_finds_and_explains(tmp_path, capsys):
         code = main(["-C", str(demo), *args])
         return code, capsys.readouterr().out
 
-    assert run("reason")[0] == 0
+    assert run("check", "--only", "reasoner")[0] == 0
     shipper = demo / "vocab/shipping/_ontology/Shipper.ttl"
     shipper.write_text(shipper.read_text().replace("    a owl:Class ;\n", "    a owl:Class ;\n    owl:disjointWith acmeo:Party ;\n", 1))
-    code, out = run("reason", "--reasoner", "elk")
+    code, out = run("check", "--only", "reasoner", "--reasoner", "elk")
     assert code == 1
     assert "Shipper (acmeo:Shipper): can never have members (ELK), because: every Shipper is a Party; nothing is both a Party and a Shipper." in out
-    assert run("add-individual", "--module", "shipping", "--label", "Acme Shipping", "--type", "Shipper")[0] == 0
-    code, out = run("reason")
+    assert run("add", "individual", "--module", "shipping", "Acme Shipping", "--type", "Shipper")[0] == 0
+    code, out = run("check", "--only", "reasoner")
     assert code == 1
     assert "The ontology contradicts itself (HermiT), because: Acme Shipping is a Shipper;" in out
 

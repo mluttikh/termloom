@@ -47,4 +47,4 @@ jobs:
         if: hashFiles('reviews/*.yaml') != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: termloom review sync
+        run: termloom github reviews sync

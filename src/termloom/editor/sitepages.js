@@ -97,7 +97,7 @@ function removedOf({ before, changes }) {
   return [...changes].filter(([, d]) => d === "removed").map(([key]) => ({ key, name: before.O.name(key), kind: before.V.terms.has(key) ? "term" : before.O.items.get(key)?.kind }));
 }
 
-// -- for termloom mcp (agent.js): the same entities and pages, asked for one at a time ---------------
+// -- for termloom ai serve (agent.js): the same entities and pages, asked for one at a time ---------------
 
 /** The entities matching `text` (agent.js search), each with its name and its definition in the main language. */
 export function search({ text, kinds, statuses, module, limit }) {
@@ -394,7 +394,7 @@ export function articlePages({ ids }) {
   });
 }
 
-// -- articles for agents (termloom mcp, context packs) -----------------------------------------------------------------
+// -- articles for agents (termloom ai serve, context packs) -----------------------------------------------------------------
 //
 // An agent gets an article's text only when it asks for that article (get_article); otherwise its title, summary and
 // what it is about. Served are the articles whose main subject is served (approved, or without a status; drafts when

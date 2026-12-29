@@ -133,7 +133,7 @@ export function measure([terms, classes, properties]) {
   if (globalThis.gc) { globalThis.gc(); out.heapMB = process.memoryUsage().heapUsed / 1e6; }
   // The term picker runs on other sites, without the editor's model: after the model's memory is measured.
   Object.assign(out, benchPicker(V));
-  // termloom mcp runs in Python, not in the editor: its search's index isn't the editor's memory either.
+  // termloom ai serve runs in Python, not in the editor: its search's index isn't the editor's memory either.
   // A search (with a typo, so the slow tiers run; approved only), then the best hit's page as
   // get_term serves it, with the entities it names. The server adds the protocol's JSON to this.
   const approved = [121, 122, 124, 125, 127]; // in every size (every third term is a draft)
@@ -143,7 +143,7 @@ export function measure([terms, classes, properties]) {
     JSON.stringify(entityJson(d, { V, O }));
     neighbours(d);
   });
-  // Readiness for data and AI (termloom readiness --ai, the editor's Find and filter, the website): the
+  // Readiness for data and AI (termloom guide --ai, the editor's Find and filter, the website): the
   // checklist of every term, class and property, from the files as the checks engine reads them.
   const P = new Project(SETTINGS, files);
   out.aiReady = ms(() => aiReadiness(P, new Facts(P)), 3);

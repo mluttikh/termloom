@@ -8,7 +8,7 @@
 //   fillPattern(V, O, pattern, rows, {module})   {items: [{row, id, iri, label, problems, notes}],
 //                                                changes: [{path, text, sha: null}]}: the new files, for
 //                                                the rows without problems
-//   patternPlan({settings, files, ...})          the same from files, for termloom new-from-pattern
+//   patternPlan({settings, files, ...})          the same from files, for termloom sheet fill
 //
 // Pure, without the DOM.
 import { Vocabulary, slugify } from "./model.js";
@@ -220,7 +220,7 @@ export function patternPlan({ settings, files, external = null, raw, path = "", 
   return { problems: [], pattern: { title: pattern.title, creates: pattern.creates }, ...fillPattern(V, O, pattern, rows, { module }) };
 }
 
-/** readPattern with one argument, for the command line and termloom validate. */
+/** readPattern with one argument, for the command line and termloom check. */
 export function checkPattern({ raw, path = "", settings = {} }) {
   return readPattern(raw, path, settings);
 }

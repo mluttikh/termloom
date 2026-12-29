@@ -31,7 +31,7 @@ PROPERTY_KINDS = {OWL.ObjectProperty: "object", OWL.DatatypeProperty: "datatype"
                   OWL.AnnotationProperty: "annotation", RDF.Property: "property"}
 KIND_TYPES = {v: k for k, v in PROPERTY_KINDS.items()}
 CONCEPT_LINK = DCTERMS.subject  # class -> the term (skos:Concept) it models
-# Property characteristics, as `add-property --characteristic` names them, with their OWL type and words (as
+# Property characteristics, as `add property --characteristic` names them, with their OWL type and words (as
 # CHARACTERISTICS in editor/ontology.js), and which kinds of property may have them.
 CHARACTERISTICS = {
     "functional": (OWL.FunctionalProperty, "functional", ("object", "datatype")),
@@ -44,7 +44,7 @@ CHARACTERISTICS = {
 }
 MODULE_LINK = RDFS.isDefinedBy  # class or property -> its module
 
-# Datatypes people can name in `termloom add-property --range`, in words.
+# Datatypes people can name in `termloom add property --range`, in words.
 DATATYPES = {
     "text": XSD.string, "string": XSD.string, "number": XSD.decimal, "decimal": XSD.decimal,
     "integer": XSD.integer, "whole number": XSD.integer, "boolean": XSD.boolean, "yes/no": XSD.boolean,
@@ -518,7 +518,7 @@ def _class_statements(refs: _Refs, g: Graph, s: URIRef, subclass_of: list[str] |
 
 def add_to_class(config: Config, ref: str, *, subclass_of: list[str] | None = None, rules: list[str] | None = None,
                  defined_as: list[str] | None = None, keys: list[str] | None = None, divided_into: list[str] | None = None,
-                 disjoint_with: list[str] | None = None):
+                 disjoint_with: list[str] | None = None, dry_run: bool = False):
     """Say more about a class that exists: the arguments are those of `add_class`. Nothing is taken away. The class's file, or
     None when the file says it all already."""
     from ..files.project import load_project
@@ -534,7 +534,9 @@ def add_to_class(config: Config, ref: str, *, subclass_of: list[str] | None = No
     g = parse_turtle(text, str(path))
     before = len(g)
     _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with)
-    return _write(config, g, path) if len(g) != before else None
+    if len(g) == before:
+        return None
+    return path if dry_run else _write(config, g, path)
 
 
 def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", definition: str = "",

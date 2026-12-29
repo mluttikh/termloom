@@ -1,4 +1,4 @@
-"""Sources from a list that somebody has already (`termloom sources --from references.bib`): CSL JSON or BibTeX, such as an export
+"""Sources from a list that somebody has already (`termloom source import references.bib`): CSL JSON or BibTeX, such as an export
 from Zotero; or an RDF file that describes them, such as what termloom exports. editor/sourceimport.js reads the list and makes the
 plan; `write` of collect_sources.py writes it."""
 

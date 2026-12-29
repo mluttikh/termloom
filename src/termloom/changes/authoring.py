@@ -207,7 +207,7 @@ def _target_problem(config: Config, resolver: Resolver, cid: str, path: Path, ov
     rel = lambda p: p.relative_to(config.root).as_posix()  # noqa: E731
     found = resolver.where.get(cid)
     if found is not None and found.resolve() != path.resolve():
-        return (f"The term '{cid}' already exists, in {rel(found)}. Change it there, or run 'termloom tidy' to "
+        return (f"The term '{cid}' already exists, in {rel(found)}. Change it there, or run 'termloom check --only tidy --fix' to "
                 "give every term its own file.")
     if found is None and any(m.id == cid for m in config.modules):
         return (f"There is a module '{cid}': the web address of the term '{cid}' would be the same. "
@@ -215,7 +215,7 @@ def _target_problem(config: Config, resolver: Resolver, cid: str, path: Path, ov
     others = resolver.files.get(path.resolve(), set()) - {cid}
     if path.exists() and (others or found is None):
         return (f"{rel(path)} already exists and holds {'other terms' if others else 'something else'}. "
-                "Run 'termloom tidy' first, or choose another identifier.")
+                "Run 'termloom check --only tidy --fix' first, or choose another identifier.")
     if found is not None and not overwrite:
         return f"A term with id '{cid}' already exists: {rel(path)}"
     return ""

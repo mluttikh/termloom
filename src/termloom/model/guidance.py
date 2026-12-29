@@ -9,7 +9,7 @@ in Markdown with up to four headings, all optional::
     ## Common mistakes  one line per mistake people actually make
 
 A term's usage rule comes before its module's guidance where the two differ. Packs, the module page,
-``llms-full.txt`` and ``termloom mcp`` carry it; the checks keep it short (about 1,500 characters, a warning
+``llms-full.txt`` and ``termloom ai serve`` carry it; the checks keep it short (about 1,500 characters, a warning
 above 2,000).
 """
 

@@ -1,5 +1,5 @@
 """Experts (R9.1): the people to ask about a term, as dcat:contactPoint <https://github.com/name>. On the page with
-the module's steward, in the page's JSON and termloom mcp, in spreadsheets and Suggest mode, mentioned on
+the module's steward, in the page's JSON and termloom ai serve, in spreadsheets and Suggest mode, mentioned on
 feedback issues and pull requests (their approval isn't needed), checked, and an optional readiness check."""
 
 import subprocess

@@ -237,7 +237,7 @@ ERROR    Empty return (acmeo:EmptyReturn): can never have members: has consignee
 To repair it, move the rule down. *Shipment* keeps only what is true of all shipments, and a new subclass *Delivery
 shipment*, beside *Empty return*, gets the rule about the consignee.
 
-**How to do it:** *Subclass of* on the class's form, or [`termloom add-class --subclass-of`](../guides/engineers/ontology.md#add-classes-for-your-terms).
+**How to do it:** *Subclass of* on the class's form, or [`termloom add class --subclass-of`](../guides/engineers/ontology.md#add-classes-for-your-terms).
 
 !!! abstract "Formal definition: `rdfs:subClassOf`"
 
@@ -367,7 +367,7 @@ Often you want both.
 come. Add the check too, and try it on a file:
 
 ```bash
-termloom validate --data examples/shipments.ttl
+termloom check --data examples/shipments.ttl
 ```
 
 **Watch out for *only*.** It is also true of a member that has none: see [At least one and only](#at-least-one-and-only).

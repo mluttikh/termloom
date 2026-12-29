@@ -1,4 +1,4 @@
-// Sources from a list that somebody has already, CSL JSON or BibTeX, such as an export from Zotero (`termloom sources --from`,
+// Sources from a list that somebody has already, CSL JSON or BibTeX, such as an export from Zotero (`termloom source import`,
 // import_sources.py), or from an RDF file that describes them, such as what termloom exports (sourceout.js). It is copied once: a source that the project has already stays as it is. What the list says is text of others:
 // a person reads the files before they are published, and personal notes in it are left out.
 //

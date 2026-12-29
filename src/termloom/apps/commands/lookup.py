@@ -192,10 +192,13 @@ def cmd_show(args) -> int:
 
 
 def options_set(sub) -> None:
-    s = sub.add_parser("set", help="change a term: its name, definition, status, broader terms and other fields",
+    from .terms import options_class_statements
+
+    s = sub.add_parser("set", help="change a term: its name, definition, status, broader terms and other fields; or a class or module",
                        description="Changes the term's file as the editor does. Everything you give is changed, or, when one thing can't be, nothing. "
-                                   "For a class, property or individual, use 'termloom edit'. To change an identifier, use 'termloom rename'.")
-    s.add_argument("term", help="the term: its name, identifier, prefix:name or IRI")
+                                   "For a class, the options for a class add rules and other statements, and take nothing away. For other changes to a "
+                                   "class, and for a property or individual, use 'termloom edit'. To change an identifier, use 'termloom rename'.")
+    s.add_argument("term", metavar="name", help="the term, class or module: its name, identifier, prefix:name or IRI")
     s.add_argument("--name", help="a new name; the old one stays as another name, unless you add --forget-old-name")
     s.add_argument("--forget-old-name", action="store_true", help="with --name: don't keep the old name")
     s.add_argument("--definition", help="one or two sentences: the kind of thing, then what makes it different")
@@ -209,6 +212,11 @@ def options_set(sub) -> None:
     s.add_argument("--remove", action="append", nargs=2, metavar=("FIELD", "VALUE"), help="take one out of a list, with the same fields (repeatable)")
     s.add_argument("--lang", default="", help="the language of the texts you give (default: the project's first)")
     s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    options_class_statements(s.add_argument_group("for a class (added to what it says)"))
+    m = s.add_argument_group("for a module")
+    m.add_argument("--layout", choices=["flat", "by-letter"], help="how its term files are arranged. flat: <module>/<id>.ttl; by-letter: <module>/<letter>/<id>.ttl")
+    m.add_argument("--letters", type=int, help="with --layout by-letter: how many letters get a folder, each inside the one before "
+                   "(default: as many as needed to keep each folder below GitHub's limit)")
     s.set_defaults(func=cmd_set)
 
 
@@ -217,6 +225,18 @@ def cmd_set(args) -> int:
     from .. import api
 
     edits = _edits(args)
+    statements = {"subclass_of": args.subclass_of, "rules": args.rule, "defined_as": args.defined_as, "keys": args.key,
+                  "divided_into": args.divided_into, "disjoint_with": args.disjoint_with}
+    if sum(map(bool, (edits, any(statements.values()), args.layout))) > 1:
+        raise AuthoringError("These options belong to different things: a term, a class or a module. Change them one at a time.")
+    if args.letters is not None and not args.layout:
+        raise AuthoringError("--letters goes with --layout by-letter.")
+    if args.layout:
+        from .project import set_layout
+
+        return set_layout(args)
+    if any(statements.values()):
+        return _set_class(args, statements)
     if not edits:
         raise AuthoringError("Say what to change, such as --status approved or --definition \"…\". 'termloom set --help' lists it all.")
     project = api.load(args.project)
@@ -255,6 +275,21 @@ def cmd_set(args) -> int:
         print(f"Would change {', '.join(project._loaded.config.rel(p) for p in paths)} (nothing written: --dry-run).")
         return 0
     print(f"Changed {', '.join(project._loaded.config.rel(p) for p in sorted(project.save()))}")
+    return 0
+
+
+def _set_class(args, statements: dict) -> int:
+    from ...model.ontology import add_to_class
+    from . import config_of
+
+    cfg = config_of(args)
+    path = add_to_class(cfg, args.term, **statements, dry_run=args.dry_run)
+    if not path:
+        print(f"{args.term} says that already: nothing to change.")
+    elif args.dry_run:
+        print(f"Would change {cfg.rel(path)} (nothing written: --dry-run).")
+    else:
+        print(f"Changed {cfg.rel(path)}")
     return 0
 
 

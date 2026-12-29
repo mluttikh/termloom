@@ -1,11 +1,11 @@
 # Install
 
 termloom needs **Python 3.11 or newer** and **Git**, on Windows, macOS or Linux. For the GitHub steps you
-also want the [GitHub CLI](https://cli.github.com/) (`gh`), used once by `termloom setup-github`.
+also want the [GitHub CLI](https://cli.github.com/) (`gh`), used once by `termloom github setup`.
 
 Installing termloom also installs [mini-racer](https://github.com/bpcreech/PyMiniRacer), about 20 MB:
 the JavaScript engine of Chrome, which runs termloom's checks. The editor in your browser and
-`termloom validate` share one implementation of the checks, so they always agree. mini-racer has builds
+`termloom check` share one implementation of the checks, so they always agree. mini-racer has builds
 for 64-bit Windows, macOS and Linux on Intel and ARM processors. On any other system termloom runs its
 checks with [Node.js](https://nodejs.org) 20 or newer instead; install that too.
 
@@ -30,6 +30,12 @@ checks with [Node.js](https://nodejs.org) 20 or newer instead; install that too.
     python -m venv .venv && source .venv/bin/activate     # on Windows: .venv\Scripts\activate
     pip install termloom
     ```
+
+<!-- until 0.25.0 -->
+!!! note "0.25 isn't released yet"
+
+    The commands on this website have the names of 0.25 ([the old names](../guides/admins/upgrade.md#commands-with-a-new-name)). Until it is there, install the
+    newest version from GitHub: `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
 
 For AI suggestions with Anthropic's models, add the extra: `uv tool install "termloom[ai]"`.
 

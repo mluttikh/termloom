@@ -33,7 +33,7 @@ Things to try:
 - Open `vocab/warehousing/picking.ttl`: this is a whole term.
 - Open `vocab/shipping/_ontology/Shipment.ttl`: a class, with rules, that models the term
   `vocab/shipping/shipment.ttl`.
-- Remove the definition from a term and run `termloom validate`.
+- Remove the definition from a term and run `termloom check`.
 - Run `termloom edit picking`, change the definition, and see the file change with `git diff`.
 - In the editor, click **Map** and colour it by *Status*: the drafts stand out. Click *Shipping unit*
   to zoom in.
@@ -44,9 +44,9 @@ Things to try:
 - On the website, open **Pictures**: *Pallets and where they are stored* is a saved picture
   (`views/pallets-and-where-they-are-stored.json`), and *Warehousing, by status* a saved map.
 - Open `questions/shipping.yaml`: its test cards, such as *No Pallet is a Container*, are checked on
-  every change. Add `- test: Every Pallet is a Container` and run `termloom validate`: it contradicts
+  every change. Add `- test: Every Pallet is a Container` and run `termloom check`: it contradicts
   the ontology, and the website's *Shipping* page says why.
-- Add another name to a term and run `termloom route --base HEAD`: a minor change. Change its definition
+- Add another name to a term and run `termloom ci route --base HEAD`: a minor change. Change its definition
   and run it again: now it is major, and needs the approval of the steward of its module.
 
 Put everything back with `git checkout .` afterwards.

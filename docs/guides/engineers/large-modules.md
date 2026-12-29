@@ -4,26 +4,26 @@ termloom handles modules of thousands of terms. Two things change as a module gr
 
 ## GitHub's folder limit
 
-GitHub's website shows at most 1,000 files per folder. `termloom validate` warns when a module's folder
+GitHub's website shows at most 1,000 files per folder. `termloom check` warns when a module's folder
 reaches 800 files (rule `crowded-folder`), and reports an error above 1,000. Then switch the module to
 sub-folders by first letter:
 
 ```bash
-termloom layout beans by-letter --dry-run    # what would move
-termloom layout beans by-letter
-termloom validate
+termloom set beans --layout by-letter --dry-run    # what would move
+termloom set beans --layout by-letter
+termloom check
 ```
 
 termloom takes as many letters as it needs to keep each folder below 800 files. That matters for terms whose
 identifiers begin alike, such as codes: with two letters, `30213100` goes to `vocab/codes/3/0/30213100.ttl`.
-Choose the number yourself with `--letters 2`. Has the module grown since, and does `termloom validate` warn
+Choose the number yourself with `--letters 2`. Has the module grown since, and does `termloom check` warn
 again? Then run the same command again.
 
 `vocab/beans/green-bean.ttl` moves to `vocab/beans/g/green-bean.ttl`, as `git mv` does it, so each file's
 history is kept. Identifiers and IRIs don't change, and the website looks the same. The setting is
-stored as `layout: by-letter` on the module in `ontology.yaml`, with `letters: 2` when it is more than one, and `add`, `import-csv`, the editor and
-`split` follow it. `termloom layout beans flat` moves them back. Files that hold several terms are
-left where they are; [`termloom tidy`](tidy.md) gives their terms files of their own.
+stored as `layout: by-letter` on the module in `ontology.yaml`, with `letters: 2` when it is more than one, and `add term`, `sheet import`, the editor and
+`convert from` follow it. `termloom set beans --layout flat` moves them back. Files that hold several terms are
+left where they are; [`termloom check --only tidy --fix`](tidy.md) gives their terms files of their own.
 
 The editor on the website asks GitHub for files folder by folder, so it stays quick with sub-folders.
 

@@ -19,6 +19,12 @@ uv tool install termloom
 uv tool install varda
 ```
 
+<!-- until 0.25.0 -->
+!!! note "0.25 isn't released yet"
+
+    The commands on this website have the names of 0.25 ([the old names](../guides/admins/upgrade.md#commands-with-a-new-name)). Until it is there, install the
+    newest version from GitHub: `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
+
 This tutorial needs termloom 0.16 and varda 0.7, or newer; `uv tool upgrade termloom varda` gets you there from older ones.
 There are [other ways to install termloom](install.md).
 
@@ -38,13 +44,13 @@ Type every command below in that folder. `-C` says which of the two projects a c
 ```bash
 termloom init vocabulary --title "Roastery Vocabulary" \
     --base-iri https://data.example.com/def/ --prefix rst
-termloom -C vocabulary add-module roasting --title "Roasting" \
+termloom -C vocabulary add module roasting --title "Roasting" \
     --description "What happens to coffee beans in the roastery."
-termloom -C vocabulary add --module roasting --label "Roast batch" \
+termloom -C vocabulary add term "Roast batch" --module roasting \
     --definition "Coffee beans that are roasted together, in one machine and at one time."
-termloom -C vocabulary add --module roasting --label "Roast level" \
+termloom -C vocabulary add term "Roast level" --module roasting \
     --definition "How dark coffee beans are after roasting."
-termloom -C vocabulary add --module roasting --label "Green bean" \
+termloom -C vocabulary add term "Green bean" --module roasting \
     --definition "A coffee bean that has been dried but not yet roasted."
 ```
 
@@ -255,7 +261,7 @@ The person who looks after the vocabulary adds the term, and says which request 
 
 <!-- test -->
 ```bash
-termloom -C vocabulary add --module roasting --label "Roasting machine" \
+termloom -C vocabulary add term "Roasting machine" --module roasting \
     --definition "A machine that roasts coffee beans." --answers Machine
 termloom -C vocabulary build
 ```

@@ -1,4 +1,4 @@
-"""termloom mcp: the vocabulary served to AI assistants (mcp.py), over the protocol and tool by tool."""
+"""termloom ai serve: the vocabulary served to AI assistants (mcp.py), over the protocol and tool by tool."""
 
 import io
 import json
@@ -128,7 +128,7 @@ def test_a_bad_call_is_an_error_the_agent_can_read(server):
 
 def test_the_command_is_there():
     with pytest.raises(SystemExit) as e:
-        main(["mcp", "--help"])
+        main(["ai", "serve", "--help"])
     assert e.value.code == 0
 
 
@@ -474,7 +474,7 @@ def test_a_proposal_is_a_commit_on_a_branch_of_its_own(repo):
     assert out["files"] == ["vocab/warehousing/cross-dock.ttl", "provenance/vocab/warehousing/cross-dock.yaml"]
     [rec] = yaml.safe_load(git(repo, "show", f"{out['branch']}:provenance/vocab/warehousing/cross-dock.yaml"))
     assert (rec["field"], rec["task"], rec["model"], rec["source"]) == ("definition", "proposal", "test-agent 1.0",
-                                                                         "termloom mcp")
+                                                                         "termloom ai serve")
     assert "accepted_by" not in rec  # its pull request's review accepts it
     changed = git(repo, "show", f"{out['branch']}:vocab/warehousing/cross-dock.ttl")
     assert "stored for under a day" in changed

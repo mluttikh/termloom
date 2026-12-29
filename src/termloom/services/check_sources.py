@@ -1,4 +1,4 @@
-"""Whether the project's sources are still where they were: ``termloom sources --check``.
+"""Whether the project's sources are still where they were: ``termloom source check``.
 
 Only when somebody asks for it and the project allows it (`lookups.sources`). It visits the address of each public source
 that has a file and changes nothing: a page can be away for a day, so a person decides. Only the page's own title can be taken over

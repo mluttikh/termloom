@@ -115,7 +115,7 @@ test("a term whose broader term is in another module is a top term of its own mo
   assert.deepEqual(V.roots("fleet"), [BASE + "unit"]);
 });
 
-test("usage rules in the form: one text each, saved in order of the file, checked as termloom validate checks them", () => {
+test("usage rules in the form: one text each, saved in order of the file, checked as termloom check checks them", () => {
   const CMNS = "https://www.omg.org/spec/Commons/AnnotationVocabulary/";
   const s = { ...settings, languages: ["en", "nl"], prefixes: { ...settings.prefixes, "cmns-av": CMNS } };
   const text = term("pallet", "Pallet").replace("    skos:inScheme", `    <${CMNS}usageNote> "Use Pallet, not Skid, in contracts."@en, "Count pallets, not cartons."@en, "Tel pallets."@nl ;\n    skos:inScheme`);

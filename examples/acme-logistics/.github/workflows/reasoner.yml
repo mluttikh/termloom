@@ -1,6 +1,6 @@
 name: Reasoner
 
-# Runs an OWL reasoner (termloom reason: HermiT or ELK, through ROBOT) on every change, and explains in
+# Runs an OWL reasoner (termloom check --only reasoner: HermiT or ELK, through ROBOT) on every change, and explains in
 # sentences which classes can never have members, and contradictions in the individuals. Off until
 # ontology.yaml has `reasoner: hermit` (or `elk`); until then it stops at once. It downloads ROBOT from
 # GitHub, checking its checksum.
@@ -61,4 +61,4 @@ jobs:
           echo "ROBOT_JAR=$RUNNER_TEMP/robot.jar" >> "$GITHUB_ENV"
       - name: Reason
         if: steps.on.outputs.on
-        run: termloom reason --format github
+        run: termloom check --only reasoner --format github

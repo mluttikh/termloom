@@ -6,7 +6,12 @@ import os
 import sys
 from pathlib import Path
 
-from . import config_of
+from . import config_of, group
+
+
+def options_ai(sub) -> None:
+    group(sub, "ai", "serve the vocabulary to AI assistants, ask AI for drafts, and see how that goes",
+          [options_mcp, options_suggest, options_gaps, options_provenance])
 
 
 def options_suggest(sub) -> None:
@@ -113,7 +118,7 @@ def cmd_suggest(args) -> int:
             from ...model.provenance import AI_LABEL
 
             api = GitHubAPI.from_env(cfg)
-            ensure_label(api, AI_LABEL, "8250DF", "Drafted by AI (termloom suggest); a person decides")
+            ensure_label(api, AI_LABEL, "8250DF", "Drafted by AI (termloom ai suggest); a person decides")
             by = os.environ.get("TERMLOOM_ASKED_BY", "")
             print()
             for d in drafts:
@@ -129,16 +134,15 @@ def cmd_suggest(args) -> int:
     return 0
 
 
-def options_suggestion(sub) -> None:
-    s = sub.add_parser("suggestion", help="turn an accepted suggestion (a feedback issue) into a pull request")
-    s.add_argument("action", choices=["apply"], help="what to do")
+def options_accept(sub) -> None:
+    s = sub.add_parser("accept", help="turn an accepted suggestion (a feedback issue) into a pull request")
     s.add_argument("issue", type=int, help="the issue's number")
     s.add_argument("--by", help="who accepted it (must have write access)")
     s.add_argument("--dry-run", action="store_true", help="only show the change")
-    s.set_defaults(func=cmd_suggestion)
+    s.set_defaults(func=cmd_accept)
 
 
-def cmd_suggestion(args) -> int:
+def cmd_accept(args) -> int:
     from ...adapters.github_api import GitHubAPI, GitHubError
     from ...files.project import load_project
     from ...services.suggestions import apply_suggestion
@@ -155,7 +159,7 @@ def cmd_suggestion(args) -> int:
 
 
 def options_provenance(sub) -> None:
-    s = sub.add_parser("provenance", help="the text AI drafted and people accepted: list, check a pull request, prune",
+    s = sub.add_parser("record", help="the text AI drafted and people accepted: list, check a pull request, prune",
                        description="termloom records text an AI drafted and a person accepted under provenance/; "
                        "a record holds while the text is exactly as accepted.")
     s.add_argument("action", choices=["list", "check", "prune", "yield"],
@@ -188,7 +192,7 @@ def cmd_provenance(args) -> int:
             print(f"\nNo record of where these came from ({prov.PROV_DIR}/):", file=sys.stderr)
             for m in result.missing:
                 print(f"  {m.sentence()}", file=sys.stderr)
-            print("\nAccept AI text through termloom (an accepted suggestion, the editor, termloom mcp), which "
+            print("\nAccept AI text through termloom (an accepted suggestion, the editor, termloom ai serve), which "
                   "records it; or, if a person rewrote it, say so by changing the commit's message.", file=sys.stderr)
             return 1
         return 0
@@ -235,16 +239,16 @@ def cmd_provenance(args) -> int:
 
 
 def options_mcp(sub) -> None:
-    s = sub.add_parser("mcp", help="serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)",
+    s = sub.add_parser("serve", help="serve the vocabulary to AI assistants (an MCP server, over stdin and stdout)",
                        description="A local MCP server that AI assistants such as Claude Code start themselves: it "
                        "answers from the project's files and pinned data manifests, and makes no network calls. "
-                       "Add it to an assistant with, for example: claude mcp add termloom -- termloom -C <project> mcp")
+                       "Add it to an assistant with, for example: claude mcp add termloom -- termloom -C <project> ai serve")
     s.add_argument("--allow-proposals", action="store_true",
                    help="offer propose_change: the assistant may commit a proposed change on a new local branch "
                         "proposal/... (never the checked-out or default branch; nothing is pushed)")
     s.add_argument("--usage-log", nargs="?", const="text", choices=["text", "counts"],
                    help="keep a log of what assistants ask, on this computer (.termloom/usage.jsonl, not committed), "
-                        "for termloom gaps, and offer them report_feedback; 'counts' keeps no text of what was asked. "
+                        "for termloom ai gaps, and offer them report_feedback; 'counts' keeps no text of what was asked. "
                         "E-mail addresses and keys are removed; nothing is sent")
     s.add_argument("--keep-days", type=int, default=30, help="days the usage log keeps what was asked (default 30)")
     s.set_defaults(func=cmd_mcp)
@@ -259,8 +263,8 @@ def cmd_mcp(args) -> int:
 
 def options_gaps(sub) -> None:
     s = sub.add_parser("gaps", help="what AI assistants looked for in the vocabulary and didn't find (from the "
-                       "usage log of termloom mcp --usage-log)",
-                       description="Reads the usage log that termloom mcp --usage-log keeps on this computer: what "
+                       "usage log of termloom ai serve --usage-log)",
+                       description="Reads the usage log that termloom ai serve --usage-log keeps on this computer: what "
                        "assistants searched for and didn't find (with what comes closest), what they reported "
                        "with report_feedback, by module and its steward, and what they asked for most. Nothing is "
                        "sent anywhere.")
@@ -270,7 +274,7 @@ def options_gaps(sub) -> None:
 
 
 def cmd_gaps(args) -> int:
-    """What AI assistants looked for and didn't find, from the usage log termloom mcp --usage-log keeps."""
+    """What AI assistants looked for and didn't find, from the usage log termloom ai serve --usage-log keeps."""
     import json
 
     from ..gaps import gaps, render

@@ -31,22 +31,22 @@ so term identifiers can't start with `_`. The one exception is the folder named 
 `layout: by-letter` uses for identifiers that don't start with a letter or digit.
 
 Term identifiers also can't contain `/`: letters, digits, dashes, dots and underscores only.
-`termloom add`, `import-csv` and the editor refuse other identifiers.
+`termloom add term`, `sheet import` and the editor refuse other identifiers.
 
 ## Free structure
 
 You may also write files your own way: several terms in one file, a term spread over two files, files
 named after a topic. termloom reads every `.ttl` file in the project (except `shapes/` and `dist/`), so
-the website, `validate`, `diff`, `merge` and the editor work with them:
+the website, `check`, `diff`, `convert to protege` and the editor work with them:
 
 | | With files that hold several terms |
 | --- | --- |
-| Website, `validate`, `diff`, `merge` | Work as usual. |
+| Website, `check`, `diff`, `convert to protege` | Work as usual. |
 | Editor (website and `termloom edit`) | Changes a term inside the file and keeps the other terms as they are. |
 | Accepting a suggestion | Changes the term inside the file. |
-| `termloom add`, `import-csv`, the editor's *new term*, a proposed new term | Find terms in any file, so they never add a term twice. They never overwrite a file that holds other terms. |
-| `termloom layout` | Moves only files that hold one term; it leaves the others and says so. |
-| `termloom split` | Puts each term back in the file it came from. |
+| `termloom add term`, `sheet import`, the editor's *new term*, a proposed new term | Find terms in any file, so they never add a term twice. They never overwrite a file that holds other terms. |
+| `termloom set --layout` | Moves only files that hold one term; it leaves the others and says so. |
+| `termloom convert from` | Puts each term back in the file it came from. |
 
 What you lose is what the standard structure gives: a change to one term shows up as a change to a
 file with other terms in it, two people editing different terms in the same file can get merge
@@ -54,10 +54,10 @@ conflicts, and a file's history mixes the histories of its terms.
 
 ## Moving to the standard structure
 
-[`termloom tidy`](../guides/engineers/tidy.md) puts every term and module in its home file, keeping
+[`termloom check --only tidy --fix`](../guides/engineers/tidy.md) puts every term and module in its home file, keeping
 history where it can. It is optional, never runs by itself, and changes only *where* statements are
 stored, not what they say. Teams that want the standard structure enforced can run
-`termloom tidy --check` in their pull-request checks.
+`termloom check --only tidy` in their pull-request checks.
 
 ## Classes and properties
 
@@ -88,5 +88,5 @@ A class or property's module is its `rdfs:isDefinedBy`. Why the namespace is sep
 - **Different people, different parts.** A `CODEOWNERS` file can give the `_ontology/` folders to
   ontology engineers while stewards keep the terms.
 
-`termloom tidy` puts classes, properties and axioms in these places too; `termloom layout` only moves
+`termloom check --only tidy --fix` puts classes, properties and axioms in these places too; `termloom set --layout` only moves
 term files.

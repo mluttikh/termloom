@@ -76,7 +76,7 @@ def test_a_website_suggestion_becomes_a_pull_request(gh, config):
                     "[change] Truck", ["change"], user="termloom-bot[bot]")
     text = branch_file(gh, n, "vocab/fleet/truck.ttl")
     assert 'skos:definition "A heavy motor vehicle for carrying goods by road."@en' in text
-    assert text == format_text(config, text)  # canonical, as termloom fmt writes it
+    assert text == format_text(config, text)  # canonical, as termloom check --fix writes it
     assert "Large motor vehicle" not in gh.blobs[gh.trees[gh.commits[gh.refs["heads/main"]]["tree"]]["vocab/fleet/truck.ttl"]].decode()
 
     commit = gh.commits[gh.refs[f"heads/suggestion/issue-{n}"]]
@@ -304,7 +304,7 @@ def test_the_forms_choices_are_the_ones_the_workflow_understands(project_dir):
         assert {_field_key(o) for o in options} >= all_of
         assert {o for o in options if _field_key(o) not in APPLICABLE} == {"Translation", "Other"}
     wf = (project_dir / ".github/workflows/accept-suggestion.yml").read_text()
-    assert 'termloom suggestion apply "$ISSUE" --by "$SENDER"' in wf
+    assert 'termloom ci accept "$ISSUE" --by "$SENDER"' in wf
     for name in ("ontology-checks.yml", "pr-preview.yml"):
         assert "workflow_dispatch:" in (project_dir / ".github/workflows" / name).read_text()
 

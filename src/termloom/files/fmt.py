@@ -1,11 +1,11 @@
-"""Format Turtle files canonically (``termloom fmt``)."""
+"""Format Turtle files canonically (``termloom check --fix``)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import Config
+from .config import Config, not_utf8
 from .project import iter_ttl_files
 from .turtle import file_prefixes, parse_turtle, serialize
 
@@ -40,7 +40,11 @@ def format_files(config: Config, paths: list[Path] | None = None, check: bool = 
     results = []
     external = set(external_files(config))  # other people's ontologies: termloom external add writes them
     for path in paths or [p for p in iter_ttl_files(config.root) if p.resolve() not in external]:
-        original = path.read_text(encoding="utf-8")
+        try:
+            original = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            results.append(FormatResult(path, False, f"The file could not be read: it {not_utf8(exc)}"))
+            continue
         try:
             formatted = format_text(config, original)
         except Exception as exc:  # noqa: BLE001 (the file's problem, whatever it is: said in the result)

@@ -1,4 +1,4 @@
-"""What AI assistants asked termloom mcp, kept on this computer when its user switches it on, for `termloom gaps`.
+"""What AI assistants asked termloom ai serve, kept on this computer when its user switches it on, for `termloom ai gaps`.
 
 Off unless the server is started with --usage-log: then each tool call is a line of .termloom/usage.jsonl
 (ignored by Git, like the cache): which tool, what was asked, what was found, and whether nothing was. With
@@ -96,8 +96,8 @@ class UsageLog:
 
     def announce(self) -> str:
         what = "what is asked" if self.mode == "text" else "how often a search finds nothing (not what is asked)"
-        return (f"termloom mcp: keeping a usage log in {FILE}: {what}, for {self.keep_days} days, with e-mail "
-                "addresses and keys removed. termloom gaps reads it; nothing is sent.")
+        return (f"termloom ai serve: keeping a usage log in {FILE}: {what}, for {self.keep_days} days, with e-mail "
+                "addresses and keys removed. termloom ai gaps reads it; nothing is sent.")
 
     def _write(self, entry: dict) -> None:
         line = json.dumps(entry, ensure_ascii=False) + "\n"

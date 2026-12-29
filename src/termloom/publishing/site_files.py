@@ -103,7 +103,7 @@ def write_packs(site: SiteBuilder, items: dict, packdata: dict, articles: dict |
 
 
 def write_ai_readiness(site: SiteBuilder, ai: dict) -> None:
-    """api/readiness.json (the engine's findings, as termloom readiness --ai --format json gives them) and
+    """api/readiness.json (the engine's findings, as termloom guide --ai --format json gives them) and
     badges/ai-ready.svg, the project's score as a badge for a README."""
     (site.out / "api").mkdir(parents=True, exist_ok=True)
     low = ai.get("minimum")
@@ -519,7 +519,7 @@ def _csv(views: SiteViews, _graph) -> str:
 
 
 #: The vocabulary as one text: format -> (the end of its file's name, what the website calls it, how to make it from the
-#: views and the published graph). `termloom export` offers these too, with the digest and those of other packages (api.py).
+#: views and the published graph). `termloom convert to` offers these too, with the digest and those of other packages (api.py).
 DOWNLOADS = {
     "turtle": (".ttl", "Turtle (RDF)", _turtle),
     "jsonld": (".jsonld", "JSON-LD", _jsonld),

@@ -117,13 +117,12 @@ def test_no_package_file_is_gitignored():
 
 
 def test_the_words_of_varda_work_too(tmp_path, capsys, monkeypatch):
-    """`check` is `validate`, `--no-open` is `--no-browser`, and a port in use is said."""
+    """`check` is there too, `--no-open` is `--no-browser`, and a port in use is said."""
     import socket
 
     from termloom.apps.cli import build_parser, main
 
     parser = build_parser()
-    assert parser.parse_args(["check", "--strict"]).func is parser.parse_args(["validate"]).func
     assert parser.parse_args(["edit", "--no-open"]).no_browser
     assert main(["init", str(tmp_path / "p"), "--title", "T", "--base-iri", "https://e.org/", "--prefix", "e"]) == 0
     assert main(["-C", str(tmp_path / "p"), "check"]) == 0

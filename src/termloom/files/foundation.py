@@ -18,7 +18,8 @@ from .. import PACKAGE
 from .config import CONFIG_FILE, FOUNDATIONS, Config, ConfigError, External
 
 FOLDER = PACKAGE / "foundations"
-COMMENT = "# The top-level ontology that the classes build on (termloom foundation)."
+SIGN = "# The top-level ontology that the classes build on (termloom "
+COMMENT = f"{SIGN}external foundation)."
 
 
 @dataclass(frozen=True)
@@ -170,7 +171,7 @@ def describe(config: Config) -> str:
                 ("Version", ", ".join(f"{PARTS[p].title} {PARTS[p].version} ({PARTS[p].license})" for p in f.parts))]
         out += [textwrap.fill(text, 100, initial_indent=f"     {label + ':':<10}", subsequent_indent=" " * 15) for label, text in rows]
         out.append("")
-    out.append("Choose one with: termloom foundation cco" if not now else "Take it away with: termloom foundation none")
+    out.append("Choose one with: termloom external foundation cco" if not now else "Take it away with: termloom external foundation none")
     out.append("When it helps, and when not: https://mluttikh.github.io/termloom/guides/engineers/foundation/")
     return "\n".join(out)
 
@@ -249,7 +250,7 @@ def _write_setting(config: Config, name: str) -> None:
     if at is not None and name:
         lines[at] = f"foundation: {name}"
     elif at is not None:
-        start = at - 1 if at and lines[at - 1] == COMMENT else at
+        start = at - 1 if at and lines[at - 1].startswith(SIGN) else at
         if start and not lines[start - 1].strip():
             start -= 1
         del lines[start:at + 1]

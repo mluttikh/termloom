@@ -78,4 +78,4 @@ jobs:
         if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: termloom provenance yield --format markdown | tee -a "$GITHUB_STEP_SUMMARY"
+        run: termloom ai record yield --format markdown | tee -a "$GITHUB_STEP_SUMMARY"

@@ -8,7 +8,7 @@ API run as tests.
 | --- | --- |
 | [Commands](commands.md) | Every `termloom` command and option. |
 | [`ontology.yaml` settings](settings.md) | Every setting of a project, with its default. |
-| [Validation rules](validation-rules.md) | Every problem `termloom validate` reports, and how to fix it. |
+| [Validation rules](validation-rules.md) | Every problem `termloom check` reports, and how to fix it. |
 | [Workflows](workflows.md) | The GitHub workflows of a project: when they run and what they may do. |
 | [Company variables](variables.md) | Repository and organisation variables the workflows read. |
 | [Labels and issue forms](labels-and-forms.md) | The feedback labels and the fields of each form. |

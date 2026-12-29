@@ -9,7 +9,7 @@ them in three places:
   a field that allows several has a list. A required field says *required* beside its name, and *+ Add*
   stops at the most a field may have.
 - **The editor's checks** follow them while you work, as warnings or errors.
-- **`termloom validate`**, and so the checks on every pull request, reports any term that breaks them.
+- **`termloom check`**, and so the checks on every pull request, reports any term that breaks them.
 
 Because they are standard SHACL, other tools read them too: a published vocabulary carries its own rules.
 
@@ -110,7 +110,7 @@ Three things hold whatever the rules say:
   it is complete. The form warns, and the checks on the pull request hold the line. Other broken rules
   that are errors must be fixed before saving.
 
-Everything else in your shapes (lengths, patterns, classes, SPARQL) is checked by `termloom validate` only.
+Everything else in your shapes (lengths, patterns, classes, SPARQL) is checked by `termloom check` only.
 
 ## Common changes
 

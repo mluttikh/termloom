@@ -1,5 +1,5 @@
 """Context packs (R9.3): a module's approved vocabulary, compact, within a size; the same on the website
-(packs/) and from termloom mcp (get_context_pack)."""
+(packs/) and from termloom ai serve (get_context_pack)."""
 
 import json
 import shutil

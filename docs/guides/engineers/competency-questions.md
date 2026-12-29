@@ -25,7 +25,7 @@ That alone is useful: it is what the domain experts agreed the ontology is for, 
 
 A question in one of these forms needs no query: termloom reads it against the ontology, writes the
 query, and checks it like any other. It also says what the question names that the ontology doesn't
-have yet, as an info in `termloom validate`: *There is no property in "contain dangerous goods" in the
+have yet, as an info in `termloom check`: *There is no property in "contain dangerous goods" in the
 ontology yet*, or *There is nothing called "wibble" in the ontology yet.*
 
 | Form | Answers |
@@ -78,7 +78,7 @@ Add a SPARQL query that answers the question, and what you expect:
     [reasoner](reasoner.md) finds that. A query doesn't, so let it take the steps itself: `?parcel acmeo:cameFrom*/acmeo:carriedBy ?ship`.
     The `*` means any number of steps, also none. For the kinds of a class, write `?x a/rdfs:subClassOf* acmeo:Pallet`.
 
-`termloom validate` runs every query (rule `competency-question`): a question that isn't answered
+`termloom check` runs every query (rule `competency-question`): a question that isn't answered
 as expected is a warning, and a query that can't run is an error. `termloom guide <module>` and the
 module's *How far it is* page on the website show each question as answered (✓), not answered (✗), failing (!) or without a query
 yet (–).

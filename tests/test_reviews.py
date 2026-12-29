@@ -175,7 +175,7 @@ def test_ended_campaign_has_no_buttons(project_dir, tmp_path):
 
 def test_new_projects_get_the_review_workflow_and_form(project_dir):
     wf = (project_dir / ".github" / "workflows" / "review-campaigns.yml").read_text()
-    assert "__" not in wf and "termloom review sync" in wf
+    assert "__" not in wf and "termloom github reviews sync" in wf
     assert (project_dir / ".github" / "ISSUE_TEMPLATE" / "review.yml").exists()
 
 
@@ -183,7 +183,7 @@ def test_review_list_command(project_dir, capsys):
     from termloom.apps.cli import main
 
     write_campaign(project_dir, text="title: Fleet terms check\ndeadline: 2999-01-31\nterms:\n  module: fleet\n")
-    assert main(["--project", str(project_dir), "review", "list"]) == 0
+    assert main(["--project", str(project_dir), "github", "reviews", "list"]) == 0
     assert "fleet-check: Fleet terms check (4 terms, active, until 2999-01-31)" in capsys.readouterr().out
 
 

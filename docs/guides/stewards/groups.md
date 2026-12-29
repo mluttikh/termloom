@@ -60,8 +60,8 @@ acme:warehouse-flow
 ```
 
 A group has no `skos:inScheme`: it belongs to no module's hierarchy, and its members can come from several
-modules (the demo's *Customer tracking* holds terms from Shipping and Warehousing). [`termloom
-tidy`](../engineers/tidy.md) moves a group's file into `_groups/` of the module whose folder holds it.
+modules (the demo's *Customer tracking* holds terms from Shipping and Warehousing). [`termloom check
+--only tidy --fix`](../engineers/tidy.md) moves a group's file into `_groups/` of the module whose folder holds it.
 
 ## What people see
 
@@ -76,7 +76,7 @@ tidy`](../engineers/tidy.md) moves a group's file into `_groups/` of the module 
 
 ## What the checks look at
 
-`termloom validate` and the editor check each group: a member that doesn't exist or isn't a term (an
+`termloom check` and the editor check each group: a member that doesn't exist or isn't a term (an
 error); a group that is also a term, or has broader, narrower or related terms (an error: SKOS keeps groups
 beside the hierarchy); groups that hold each other in a loop (an error); a deprecated member (a warning,
 which names its replacement); an empty group, or an ordered group whose order misses a member or names one
@@ -106,4 +106,4 @@ assistant offer the same terms in the same order.
   identifier, name, module and status. `api/index.json` points to it.
 - **The ontology digest**: `groups` beside the entities, for tools that bind data to the vocabulary
   ([Ontology digest](../../reference/ontology-digest.md)).
-- **AI assistants**: `termloom mcp` has `list_groups` and `get_group` ([AI assistants](../engineers/agents.md)).
+- **AI assistants**: `termloom ai serve` has `list_groups` and `get_group` ([AI assistants](../engineers/agents.md)).

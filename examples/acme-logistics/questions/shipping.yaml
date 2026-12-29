@@ -1,5 +1,5 @@
 # Competency questions: what the Shipping ontology must be able to answer. Each with a query is checked
-# by `termloom validate` on every change. See the guide "Competency questions".
+# by `termloom check` on every change. See the guide "Competency questions".
 
 - question: Which kinds of shipping unit are there?
   phrasings:

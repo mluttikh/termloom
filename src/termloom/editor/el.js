@@ -1,11 +1,11 @@
 // An OWL EL reasoner, in the engine: what follows from the ontology, with the steps of why. It runs wherever
-// the engine runs (termloom validate, CI, the website build, the editor while you type), without Java.
+// the engine runs (termloom check, CI, the website build, the editor while you type), without Java.
 //
 // It saturates the classes with the completion rules of EL++ (Baader, Brandt and Lutz 2005; as ELK does):
 // kinds of, "and", "some", fixed values (hasValue, as a class of one individual), what properties are used
 // for and their values (domain and range), sub-properties, property chains and transitive properties, never
 // overlap, the types and links of individuals, and "or" where it leads to a class (a full definition: whatever
-// is one of the parts). Everything else ("only", another "or", "not", at most) is left out, so what it finds is sound but not everything a full OWL reasoner (termloom reason: HermiT) finds.
+// is one of the parts). Everything else ("only", another "or", "not", at most) is left out, so what it finds is sound but not everything a full OWL reasoner (termloom check --only reasoner: HermiT) finds.
 //
 // Each derived fact remembers the rule and the statements it came from, so why(x, y) gives the statements
 // that make it so, in order, as sentences: the first derivation found, which is usually the shortest.

@@ -162,9 +162,10 @@ def test_the_spreadsheet_shows_and_changes_codes(demo):
              "exact_match", "close_match", "broad_match", "narrow_match", "related_match"}
     columns = {f.sheet["column"]: f for f in FIELDS if f.sheet}
     first = [k for k in columns if k not in later] + [f"{k}@nl" for k, f in columns.items() if f.sheet.get("translated") and k not in later]
-    # Nor the scope note in another language (scope_note@nl, since 0.6.0) while it is empty.
-    assert not values.get("scope_note@nl")
-    text = "\x1f".join(values.get(k, "") for k in first if k != "scope_note@nl")
+    # Nor the scope note and examples in another language (scope_note@nl, since 0.6.0; examples@nl, since 0.25) while they are empty.
+    newer = ("scope_note@nl", "examples@nl")
+    assert not any(values.get(k) for k in newer)
+    text = "\x1f".join(values.get(k, "") for k in first if k not in newer)
     checksum = 0x811C9DC5  # 32-bit FNV-1a
     for b in text.encode():
         checksum = ((checksum ^ b) * 0x01000193) & 0xFFFFFFFF

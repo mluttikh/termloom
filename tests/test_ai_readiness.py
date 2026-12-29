@@ -1,5 +1,5 @@
 """Readiness for data and AI (R9.2): the checklist per term, class and property (editor/aiready.js), its
-rubric in ontology.yaml, and termloom readiness --ai."""
+rubric in ontology.yaml, and termloom guide --ai."""
 
 import json
 
@@ -95,7 +95,7 @@ def test_ai_text_nobody_checked_until_the_term_is_approved(config):
     text = str(project.data.value(URIRef(T + "van"), SKOS.definition))
     ttl = config.root / "vocab" / "fleet" / "van.ttl"
     proposal = prov.Record(entity=T + "van", field="definition", text=text, task="proposal", model="m",
-                           lang="en", source="termloom mcp", date="2026-12-11")
+                           lang="en", source="termloom ai serve", date="2026-12-11")
     for path, body in prov.files_for(config, {ttl: [proposal]}).items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body)
@@ -130,22 +130,22 @@ def test_the_rubric(config):
 
 def test_the_command(config, capsys):
     root = str(config.root)
-    assert main(["-C", root, "readiness", "--ai"]) == 0
+    assert main(["-C", root, "guide", "--ai"]) == 0
     out = capsys.readouterr().out
     assert "Ready for data and AI: 94% of the checks pass; 3 of 4" in out and "✗ Is approved: 1 not approved" in out
     assert "✗ The module has guidance, within its budget: no guidance yet" in out
     assert "Van (t:van)" in out
     # Below the minimum, the exit code says so (for CI).
-    assert main(["-C", root, "readiness", "--ai", "--minimum", "99"]) == 1
+    assert main(["-C", root, "guide", "--ai", "--minimum", "99"]) == 1
     assert "The minimum is 99%: not met." in capsys.readouterr().out
     rubric(config, minimum=90)
-    assert main(["-C", root, "readiness", "--ai", "fleet", "--format", "json"]) == 0
+    assert main(["-C", root, "guide", "--ai", "fleet", "--format", "json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["met"] is True and data["entities"][T + "van"] == ["approved"] and data["entities"][T + "truck"] == []
-    assert main(["-C", root, "readiness", "--ai", "--format", "markdown"]) == 0
+    assert main(["-C", root, "guide", "--ai", "--format", "markdown"]) == 0
     md = capsys.readouterr().out
     assert md.startswith("## Ready for data and AI") and "| Fleet | 94% | 3 of 4 | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | ✓ | ✓ | ✓ | ✗ |" in md
-    assert main(["-C", root, "readiness", "--format", "markdown"]) == 0  # --ai is the only checklist, so it may be left out
+    assert main(["-C", root, "guide", "--ai", "--format", "markdown"]) == 0  # --ai is the only checklist, so it may be left out
     assert capsys.readouterr().out == md
 
 

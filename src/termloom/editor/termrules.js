@@ -1,7 +1,7 @@
 // The rules for terms: how many of each field a term may have, and which it needs, from the vocabulary's own
 // SHACL shapes (the node shapes with sh:targetClass skos:Concept, in the shapes folders). The form takes its
 // shape from them (one box or a list, "required", + Add up to the most), and checks.js checks them as you type.
-// Everything else in the shapes (patterns, classes, SPARQL) is left to `termloom validate`.
+// Everything else in the shapes (patterns, classes, SPARQL) is left to `termloom check`.
 //
 // The editor's Rules for terms screen changes them (screenRows, writeRules): only the simple rules it
 // recognises, of the fields whose rules change; other rules are listed in words and left as they are.

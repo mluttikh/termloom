@@ -22,7 +22,7 @@ def options_init(sub) -> None:
     s.add_argument("--prefix", help="short name for the base IRI, e.g. ex (default: made from the title)")
     s.add_argument("--repo", help="GitHub repository as owner/name; enables the feedback buttons and the editor")
     s.add_argument("--description", help="one or two sentences about the vocabulary")
-    s.add_argument("--foundation", choices=FOUNDATIONS, help="build on a top-level ontology ('termloom foundation' explains the choices; "
+    s.add_argument("--foundation", choices=FOUNDATIONS, help="build on a top-level ontology ('termloom external foundation' explains the choices; "
                    "you can also choose later)")
     s.add_argument("--tool-spec", default=None, help="what the workflows install (default: this release's minor version from PyPI, "
                    "such as termloom~=0.2.0; or termloom==0.2.1, or a Git address)")
@@ -112,14 +112,14 @@ def cmd_init(args) -> int:
     into = "" if target == Path.cwd() else f"cd {shlex.quote(folder)}, then "
     print(f"Next: {into}termloom edit, to write or bring the first words in your browser.")
     print("Later: termloom check finds mistakes, and termloom serve shows the website.")
-    print("On GitHub: push the folder, then run 'termloom setup-github' (labels and Pages).")
+    print("On GitHub: push the folder, then run 'termloom github setup' (labels and Pages).")
     if cfg.base_iri.startswith(W3ID):
         print(f"Before you publish: ask for {cfg.base_iri} at https://github.com/perma-id/w3id.org.")
     return 0
 
 
 def options_add_module(sub) -> None:
-    s = sub.add_parser("add-module", help="add a module (concept scheme) to the project")
+    s = sub.add_parser("module", help="add a module: a part of the vocabulary with its own subject and folder")
     s.add_argument("id", help="the module's identifier, e.g. warehousing")
     s.add_argument("--title", help="the module's name (default: the id)")
     s.add_argument("--aim", default="", choices=list(AIMS), help="shared words, or an ontology with classes, relations and rules too "
@@ -143,34 +143,24 @@ def cmd_add_module(args) -> int:
         print(f"Wrote {CODEOWNERS}, so that GitHub asks the stewards to review.")
     elif written is None:
         print(f"{CODEOWNERS} was written by hand, so it stays as it is. The checks on GitHub want termloom's own: "
-              "'termloom codeowners' replaces it.")
+              "'termloom github owners' replaces it.")
     return 0
 
 
-def options_layout(sub) -> None:
-    s = sub.add_parser("layout", help="change how a module's term files are arranged in folders")
-    s.add_argument("module", help="the module's id")
-    s.add_argument("layout", choices=["flat", "by-letter"], help="flat: <module>/<id>.ttl; by-letter: <module>/<letter>/<id>.ttl")
-    s.add_argument("--letters", type=int, help="by-letter: how many letters get a folder, each inside the one before "
-                   "(default: as many as needed to keep each folder below GitHub's limit)")
-    s.add_argument("--dry-run", action="store_true", help="only show what would move")
-    s.set_defaults(func=cmd_layout)
-
-
-def cmd_layout(args) -> int:
+def set_layout(args) -> int:
     from ...files.layout import relayout, shared_files
 
     cfg = config_of(args)
-    moves = relayout(cfg, args.module, args.layout, args.dry_run, args.letters)
+    moves = relayout(cfg, args.term, args.layout, args.dry_run, args.letters)
     for m in moves:
         print(f"{'Would move' if args.dry_run else 'Moved'} {m.source.relative_to(cfg.root)} -> {m.target.relative_to(cfg.root)}")
     if not args.dry_run:
-        letters = cfg.module(args.module).letters
+        letters = cfg.module(args.term).letters
         how = f"{args.layout}' with {letters} letters" if letters > 1 else f"{args.layout}'"
-        print(f"Module '{args.module}' now uses the layout '{how} ({len(moves)} file(s) moved; ids are unchanged).")
-    shared = shared_files(cfg, cfg.module(args.module))
+        print(f"Module '{args.term}' now uses the layout '{how} ({len(moves)} file(s) moved; ids are unchanged).")
+    shared = shared_files(cfg, cfg.module(args.term))
     if shared:
-        print(f"Left {len(shared)} file(s) with several terms where they are; 'termloom tidy' gives each term its own "
+        print(f"Left {len(shared)} file(s) with several terms where they are; 'termloom check --only tidy --fix' gives each term its own "
               "file in this layout.")
     return 0
 
@@ -239,7 +229,7 @@ def cmd_doctor(args) -> int:
 
 
 def options_setup_github(sub) -> None:
-    s = sub.add_parser("setup-github", help="create feedback labels and enable GitHub Pages (uses gh)")
+    s = sub.add_parser("setup", help="create feedback labels and enable GitHub Pages (uses gh)")
     s.add_argument("--no-pages", action="store_true", help="only create the labels")
     s.set_defaults(func=cmd_setup_github)
 

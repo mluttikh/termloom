@@ -27,8 +27,8 @@ class takes practice, and experts disagree about it too.
 ## Choose one
 
 ```bash
-termloom foundation        # the choices, and what the project has now
-termloom foundation cco    # BFO with the Common Core Ontologies
+termloom external foundation        # the choices, and what the project has now
+termloom external foundation cco    # BFO with the Common Core Ontologies
 ```
 
 | Name | What it is | Suits |
@@ -107,7 +107,7 @@ The questions are a help, not a judge. People who know BFO well also choose diff
 Use the name of the class:
 
 ```bash
-termloom add-class --module logistics --label Pallet --subclass-of "Material Artifact"
+termloom add class Pallet --module logistics --subclass-of "Material Artifact"
 ```
 
 Do you have a *Spacecraft* of your own? Then the name alone means yours, and `"cco:Spacecraft"` the one of the foundation.
@@ -115,12 +115,12 @@ Do you have a *Spacecraft* of your own? Then the name alone means yours, and `"c
 The relations of the foundation go the same way. A relation of your own can be a more specific one:
 
 ```bash
-termloom add-property --module logistics --label loads --kind object --domain Loading --subproperty-of "has participant"
+termloom add property loads --module logistics --kind object --domain Loading --subproperty-of "has participant"
 ```
 
 - **Only your most general classes need a place.** When *Pallet* is a Material Artifact, *Euro pallet* is one too.
 - **A class without a place is fine.** termloom doesn't warn about it. No place is better than a wrong one.
-- **`termloom validate` finds contradictions.** The most important distinction in BFO is between what exists as a whole at any moment (a
+- **`termloom check` finds contradictions.** The most important distinction in BFO is between what exists as a whole at any moment (a
   *continuant*, such as a pallet, a role or a weight) and what happens (an *occurrent*, such as a transport). Nothing is both. So when
   *Shipment* is a Material Artifact and also a Planned Act, termloom reports that it can never have members. Then the word
   covers two ideas: the goods, and moving them. Make two classes.
@@ -136,7 +136,7 @@ project says more:
 - **On the website**, the page of a class has *All the way up*: Euro pallet, Pallet, Material Artifact, and so on to *entity*, with the version
   of the foundation.
 - **Every RDF download** has the names of the classes that you use and of those above them, and the version. So does the file of one
-  class, and the file that [`termloom merge`](protege.md) makes. Other tools show *Material Artifact*, also without termloom.
+  class, and the file that [`termloom convert to protege`](protege.md) makes. Other tools show *Material Artifact*, also without termloom.
 
 Two more downloads are there only when the project has a foundation:
 
@@ -146,8 +146,8 @@ Two more downloads are there only when the project has a foundation:
 | `<prefix>-without-foundation.ttl` | Who doesn't use the foundation. Every statement that refers to it is gone. That includes a whole rule when one part refers to it, because half a rule says something else |
 
 ```bash
-termloom export with-import -o logistics.ttl
-termloom export without-foundation -o logistics.ttl
+termloom convert to with-import -o logistics.ttl
+termloom convert to without-foundation -o logistics.ttl
 ```
 
 In the second file, a class can lose its only place: *Pallet* isn't a kind of anything there. *Euro pallet* is still a kind of *Pallet*.
@@ -155,8 +155,8 @@ In the second file, a class can lose its only place: *Pallet* isn't a kind of an
 ## Change or remove it
 
 ```bash
-termloom foundation iof     # another one
-termloom foundation none    # none any more
+termloom external foundation iof     # another one
+termloom external foundation none    # none any more
 ```
 
 termloom removes a copy only when nothing refers to it. Otherwise it names the files that do, and changes nothing.

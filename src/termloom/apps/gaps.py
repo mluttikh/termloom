@@ -1,5 +1,5 @@
-"""termloom gaps: what AI assistants looked for in the vocabulary and didn't find, from the usage log that
-termloom mcp --usage-log keeps on this computer (usage_log.py), for the stewards.
+"""termloom ai gaps: what AI assistants looked for in the vocabulary and didn't find, from the usage log that
+termloom ai serve --usage-log keeps on this computer (usage_log.py), for the stewards.
 
     gaps(config, days)  {since, calls, missed, missed_without_text, feedback, most_asked}
     render(report)      the same, in words
@@ -17,7 +17,7 @@ SHOWN = 25  # lines per list
 
 
 def gaps(config: Config, days: int = KEEP_DAYS, vocab=None) -> dict:
-    """The log of the last `days` days, summed up. `vocab`: the project as termloom mcp loads it (mcp.Vocabulary),
+    """The log of the last `days` days, summed up. `vocab`: the project as termloom ai serve loads it (mcp.Vocabulary),
     for names, modules and what comes closest to a missed search; loaded here when not given."""
     prune(config.root, max(days, KEEP_DAYS))
     entries = read(config.root, days)
@@ -88,7 +88,7 @@ def render(report: dict) -> str:
     """The report in words, for a steward."""
     if not report["calls"] and not report["feedback"]:
         return (f"Nothing in the usage log of the last {report['days']} days ({report['log']}). It is kept only "
-                "when termloom mcp runs with --usage-log, on the computer it runs on.")
+                "when termloom ai serve runs with --usage-log, on the computer it runs on.")
     lines = [f"What AI assistants asked the vocabulary since {report['since']}: {report['calls']} questions."]
     if report["missed"]:
         lines += ["", "Asked for, but not found:"]

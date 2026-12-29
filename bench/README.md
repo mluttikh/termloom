@@ -1,10 +1,10 @@
 # Does it help an assistant to see what changed?
 
-When a term changed that an article explains, `termloom mcp` gives an AI assistant the old and the new definition with the article. This
+When a term changed that an article explains, `termloom ai serve` gives an AI assistant the old and the new definition with the article. This
 measures whether that leads to fewer wrong answers. There are 16 questions about made-up terms of a transport company. Each article was
 written before the definition of its term changed, and still follows the old one.
 
-The model has the real `termloom mcp`, in three ways:
+The model has the real `termloom ai serve`, in three ways:
 
 | | What `get_article` says |
 | --- | --- |
@@ -45,7 +45,7 @@ On 2026-12-27, Haiku 5.5 with medium effort, through Claude Code, each question 
 | `texts` | 34 of 36 (94%, 82% to 98%) | 0 of 36 (0%, 0% to 10%) | 11 of 12 (92%, 65% to 99%) | 8.0 |
 
 **No difference in right answers.** The model never followed the outdated text, in none of the three ways. It looked the term up itself, and
-`termloom mcp` says with every article that the definition holds where the two differ. So these questions don't show that the old and new
+`termloom ai serve` says with every article that the definition holds where the two differ. So these questions don't show that the old and new
 texts help, and they were too easy to show it: there was nearly nothing left to improve.
 
 **Ten of the eleven wrong answers are the fault of the questions.** `full-truckload`, `night-delivery` and `heavy-parcel` don't say in which

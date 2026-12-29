@@ -12,7 +12,7 @@ Use any of these. They give the same file.
 - **Website:** on a module's page, *Download the terms for Excel*. Experts can download it themselves.
 - **Editor:** under *More actions* on any of a module's views, *Download for Excel* (or *Download as CSV*). On the
   website, this includes the changes in your draft.
-- **Command line:** `termloom export-sheet --module beans` writes `beans.xlsx`. Use `-o beans.csv`
+- **Command line:** `termloom sheet export --module beans` writes `beans.xlsx`. Use `-o beans.csv`
   for CSV, and leave out `--module` for every module in one sheet (it then gets a `module` column).
 
 The sheet has one row per term, in the order of the module's tree, and an *About* sheet that explains
@@ -66,9 +66,9 @@ goes.
 - **Command line:**
 
   ```bash
-  termloom import-sheet beans.xlsx --dry-run   # list what would change
-  termloom import-sheet beans.xlsx
-  termloom validate
+  termloom sheet import beans.xlsx --dry-run   # list what would change
+  termloom sheet import beans.xlsx
+  termloom check
   ```
 
   Then commit on a branch and open a pull request.

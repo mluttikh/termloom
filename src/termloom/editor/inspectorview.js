@@ -147,7 +147,7 @@ function inspectChecks(panel, v) {
     panel.replaceChildren(found.length
       ? h("ul", { class: "ed-insp-list" }, found.map((i) => h("li", {}, h("span", { class: `ed-sev ${i.severity}` }, SEVERITY_WORD[i.severity] || i.severity), " ", i.message, whyLink(i.rule))))
       : h("p", {}, "No problems found."),
-    h("p", { class: "muted small" }, "What termloom validate finds in the files as they are now, with your saved changes. A problem with a field you are filling in is said beside the field."));
+    h("p", { class: "muted small" }, "What termloom check finds in the files as they are now, with your saved changes. A problem with a field you are filling in is said beside the field."));
   });
 }
 

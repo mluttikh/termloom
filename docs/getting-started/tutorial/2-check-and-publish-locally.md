@@ -19,7 +19,7 @@ What each rule means, and how to fix it:
 We left out a definition on purpose. `check` runs the project's [rules](../../reference/validation-rules.md)
 and says, in plain words, which term has which problem and in which file. A draft may still wait for its
 definition, so this is a warning. An approved term without one is an error. On GitHub, every pull request
-runs the same check, and an error blocks the change from being merged. `termloom validate` is the same
+runs the same check, and an error blocks the change from being merged. `termloom check` is the same
 command under its first name, which you will see in the workflows.
 
 Give the term a definition. `set` changes a term that is there:
@@ -62,13 +62,13 @@ own project, start here when you don't know how to go on. See [From words to an 
 
 <!-- test -->
 ```bash
-termloom fmt
+termloom check --fix
 ```
 
-`fmt` writes every Turtle file in one fixed way: same content, same bytes. Whoever or whatever edited
+`check --fix` writes every Turtle file in one fixed way: same content, same bytes. Whoever or whatever edited
 a file (a text editor, Protégé, the website's editor), a change then shows up as the few lines that
-really changed. `termloom fmt --check` only reports files that need it; the pull-request checks run
-that.
+really changed. `termloom check` without `--fix` only reports
+files that need it, and the pull-request checks run that.
 
 ## Look at the website
 

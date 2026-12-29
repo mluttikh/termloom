@@ -6,7 +6,7 @@ few standard fields, which AI agents and other tools read without knowing termlo
 
 ```sh
 pip install "termloom-okf @ git+https://github.com/mluttikh/termloom#subdirectory=extensions/termloom-okf"
-termloom export okf --output acme-okf.zip
+termloom convert to okf --output acme-okf.zip
 ```
 
 What is in the zip file:
@@ -29,6 +29,6 @@ What is in the zip file:
 The format has no links with a meaning. A tool that doesn't know the `x-termloom-` fields skips them and still has the links.
 
 Left out: the rules, codes' systems, and texts in other languages than the vocabulary's own (names in other languages are in the card).
-An article that reads like instructions to an assistant is left out too, with a message, as in `termloom mcp`.
+An article that reads like instructions to an assistant is left out too, with a message, as in `termloom ai serve`.
 
 The format is young and still changes, so this is a package of its own and not part of termloom.

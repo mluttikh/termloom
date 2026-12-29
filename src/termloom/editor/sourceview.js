@@ -37,7 +37,7 @@ const FIELDS = {
   place: ["Place", "Where it was or is: a town, a building, a shared drive."],
   archived: ["Saved copy", "The address of a copy that stays the same, for a page that can change."],
   accessed: ["Day you read it", "Such as 2026-12-27. Good to know for a page that can change."],
-  quote: ["Quote", "The words that matter, exactly as they are there. The link opens the page at these words, and termloom sources --check looks whether they are still there."],
+  quote: ["Quote", "The words that matter, exactly as they are there. The link opens the page at these words, and termloom source check looks whether they are still there."],
   owner: ["Whom to ask", "Better a role or a team than a person, such as the warehouse team: it still answers when somebody leaves."],
   replaced_by: ["Replaced by", "The name of the source that came in its place."],
 };

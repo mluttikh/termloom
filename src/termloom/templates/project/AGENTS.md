@@ -9,24 +9,24 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 - `vocab/<module>/<id>.ttl`: **one term per file**. The file name is the term's id. A module with
   `layout: by-letter` in `ontology.yaml` keeps its terms in `vocab/<module>/<first letter>/<id>.ttl`, and with
   `letters: 2` in a folder per letter, `<first>/<second>/<id>.ttl`;
-  `termloom add` puts new terms in the right place, and `termloom validate` warns about misplaced files.
+  `termloom add term` puts new terms in the right place, and `termloom check` warns about misplaced files.
   Names starting with `_` directly in a module folder are module-level (`_scheme.ttl`, `_ontology.ttl`,
   `_ontology/`), so ids never start with `_` and never contain `/`.
 - `vocab/<module>/_ontology/<Id>.ttl`: **one OWL class or property per file**, with its restrictions;
   `vocab/<module>/_ontology.ttl`: axioms about several classes (`owl:AllDisjointClasses`). See
   "Classes and properties" below.
-  Hand-written files with several terms also work; `termloom tidy` gives every term its own file
+  Hand-written files with several terms also work; `termloom check --only tidy --fix` gives every term its own file
   when the team wants that.
 - `shapes/`: SHACL rules every term must satisfy.
 - `questions/<module>.yaml`: competency questions (`- question:` with an optional SPARQL `query`) and
-  test cards (`- test: Every Pallet is a Shipping unit`), checked by `termloom validate`.
+  test cards (`- test: Every Pallet is a Shipping unit`), checked by `termloom check`.
 - `reviews/<name>.yaml`: review campaigns (title, deadline, reviewers, which terms).
 - `views/<name>.json`: saved views, written by the editor: a filter of *Find and filter* (title, filters, query),
   a Connections picture (`connections`: the IRI it is about, those opened, kinds hidden) or the Map (`map`).
 - `guide/<module>.json`: questions of `termloom guide` that people answered with a no, written by the editor. Don't
   propose a subclass, relation or class that is in it.
 - `patterns/<name>.yaml`: pattern forms, to make many similar terms or classes (fields, and the name,
-  definition, parents and rules with `{field}` in them); used by the editor and `termloom new-from-pattern`.
+  definition, parents and rules with `{field}` in them); used by the editor and `termloom sheet fill`.
 - `articles/<module>/<name>.md`: articles, longer explanations in Markdown with pictures next to them. The
   front matter's `about` lists the terms one explains (by id; the first is its main subject); link terms in
   the text as `[[id]]` or `[[id|text]]`. An article explains a definition and never replaces it: write the
@@ -45,8 +45,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 
 ## Rules
 
-1. **Never change an existing id**, and don't move or rename term files by hand (`termloom tidy` and
-   `termloom layout` do that and keep the history). Ids are permanent; rename by changing `skos:prefLabel`.
+1. **Never change an existing id**, and don't move or rename term files by hand (`termloom check --only tidy --fix` and
+   `termloom set <module> --layout` do that and keep the history). Ids are permanent; rename by changing `skos:prefLabel`.
    When an id is really wrong, `termloom rename <old> <new>` changes it everywhere and keeps the old one
    as a deprecated entry that points to the new one.
    New ids are lowercase words joined by dashes (`bonded-warehouse`), and never differ from an
@@ -65,8 +65,7 @@ Configuration is in `ontology.yaml`; the published website is generated from the
    and `dcterms:isReplacedBy` pointing at the replacement.
 7. Before committing, run:
    ```
-   termloom fmt          # canonical formatting, keeps diffs clean
-   termloom validate     # must report no errors
+   termloom check --fix   # formats the files, and must report no errors
    ```
 
 ## Classes and properties
@@ -80,20 +79,20 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 - Each needs an `rdfs:label` per language, a `skos:definition`, `rdfs:isDefinedBy` with its module's
   IRI, and an `adms:status`. Use `rdfs:subClassOf` for the class hierarchy, not `skos:broader`.
 - Don't add an `owl:Ontology` header: termloom makes it from `ontology` in `ontology.yaml`.
-- Add them with `termloom add-class` and `termloom add-property`; write restrictions by hand.
+- Add them with `termloom add class` and `termloom add property`; write restrictions by hand.
 
 ## Useful commands
 
 ```
-termloom add --module <module> --label "Name" --definition "..." --broader <id> --synonym "..."
-termloom import-csv glossary.csv --module <module>
-termloom add-class --module <module> --term <term id> --subclass-of "Broader class"
-termloom add-property --module <module> --label "has owner" --domain <Class> --range <Class or datatype>
+termloom add term "Name" --module <module> --definition "..." --broader <id> --other-name "..."
+termloom sheet import glossary.csv --module <module>
+termloom add class --module <module> --term <term id> --subclass-of "Broader class"
+termloom add property "has owner" --module <module> --domain <Class> --range <Class or datatype>
 termloom diff --base origin/main     # plain-language summary of your change
-termloom route --base origin/main    # minor or major, and whose approval it needs
-termloom codeowners                  # after changing a steward in ontology.yaml
-termloom merge -o ../all.ttl         # one file for Protégé etc.; afterwards: termloom split ../all.ttl
-termloom tidy --dry-run              # what it takes to give every term its own file
+termloom ci route --base origin/main    # minor or major, and whose approval it needs
+termloom github owners                  # after changing a steward in ontology.yaml
+termloom convert to protege -o ../all.ttl   # one file for Protégé etc.; afterwards: termloom convert from ../all.ttl
+termloom check --only tidy              # does every term have a file of its own?
 termloom build && open dist/site/index.html
 ```
 

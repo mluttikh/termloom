@@ -1,5 +1,5 @@
 """What the website shows about a term, class, property, individual or group: its names, its links and where it sits, and the
-lists and trees of them. Nothing here writes a page: SiteBuilder (site.py) does, and termloom mcp, the digest and
+lists and trees of them. Nothing here writes a page: SiteBuilder (site.py) does, and termloom ai serve, the digest and
 Obsidian's cards use the same views."""
 
 from __future__ import annotations
@@ -550,7 +550,7 @@ class SiteViews:
     def pages_engine(self, every: dict, needed: bool = True, module=None):
         """The editor's sitepages.js (run by the checks engine) with the project loaded, for the pages and the
         map; `every`: every entity (key -> view), to link to. None when not `needed`. `module`: an
-        engine.Module("sitepages") of the caller's own, instead of the one the process shares (termloom mcp
+        engine.Module("sitepages") of the caller's own, instead of the one the process shares (termloom ai serve
         keeps its project loaded while a build in the same process loads another)."""
         if not needed:
             yield None

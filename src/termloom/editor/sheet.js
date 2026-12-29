@@ -1,5 +1,5 @@
 // The spreadsheet round trip in the editor: export a module's terms to Excel or CSV, and import a changed
-// sheet back as one change. `termloom export-sheet` and `import-sheet` run this too (spreadsheet.py,
+// sheet back as one change. `termloom sheet export` and `sheet import` run this too (spreadsheet.py,
 // forpython.js); the files themselves are read and written by workbook.js here, and by spreadsheet.py there. One row
 // per term; importing changes only the cells that differ from the term as it is now, keeps everything the sheet
 // doesn't show, adds rows without an existing identifier as new terms, and never deletes. `_version` holds a checksum
@@ -61,7 +61,8 @@ export function fnv1a(text) {
 const items = (value) => (value || "").split(SPLIT).filter(Boolean);
 const USAGE_NOTE = NS.cmnsav + "usageNote";
 const OPTIONAL = ["codes", "usage_rules", "experts", "search_names", "note", "history_note", "editorial_note", "sources", "quoted_from", "groups", ...Object.keys(MATCH_PROPS)]; // columns left out of the checksum while empty (added after the first sheets)
-const OPTIONAL_TRANSLATED = ["scope_note"]; // the same, for the column in another language (scope_note@nl, since 0.6.0)
+const OPTIONAL_TRANSLATED = ["scope_note", "examples", "usage_rules"]; // the same, for the column in another language (scope_note@nl)
+const RARELY_TRANSLATED = ["examples", "usage_rules"]; // examples@nl is in the sheet only when a term has one
 /** A usage rule on one line of its cell, and the rules in a cell: one per line, in order, each once. */
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(" ");
 const SOURCE_COLUMNS = { quoted_from: NS.cmnsav + "directSource", sources: NS.dcterms + "source" };
@@ -214,6 +215,7 @@ export class SheetTerms {
       out[`search_names@${l}`] = this.texts(c, SKOS("hiddenLabel"), l).join(SEP);
       out[`definition@${l}`] = this.several(c, SKOS("definition"), l);
       out[`scope_note@${l}`] = this.several(c, SKOS("scopeNote"), l);
+      for (const k of RARELY_TRANSLATED) out[`${k}@${l}`] = this.texts(c, LINE_PROPS[k], l).map(oneLine).join("\n");
     }
     return out;
   }
@@ -258,9 +260,9 @@ export function exportSheet(V, moduleIds = null) {
   const order = modules.flatMap((m) => terms.inOrder(m.id));
   const values = new Map(order.map((c) => [c, terms.values(c)]));
   const columns = allColumns(S).filter((col) => {
-    const base = col.split("@")[0];
+    const [base, l] = col.split("@");
     // Codes when the project has code systems, or a term has a code.
-    const offered = base === "codes" ? terms.systems.length > 0 : FIELDS[base][1];
+    const offered = base === "codes" ? terms.systems.length > 0 : FIELDS[base][1] && !(l && RARELY_TRANSLATED.includes(base));
     return offered || order.some((c) => values.get(c)[col]);
   });
   if (modules.length > 1) columns.splice(1, 0, "module");
@@ -281,7 +283,7 @@ export function columnHelp(S) {
     ["module", "The module of a new term (when the sheet has several modules)."],
     [VERSION, "Leave as it is. It tells the import whether a term changed after this sheet was made."],
     ["", ""],
-    ["How to use", "Change cells, add rows for new terms, then give the file back (or import it with 'termloom import-sheet' or the editor). Removing a row doesn't delete the term."],
+    ["How to use", "Change cells, add rows for new terms, then give the file back (or import it with 'termloom sheet import' or the editor). Removing a row doesn't delete the term."],
   ];
 }
 
@@ -381,7 +383,7 @@ export function planImport(V, table, moduleId = "", firstRow = 2) {
   const rows = records(table, firstRow);
   if (!rows.length) { plan.problems.push("The sheet has no rows with terms."); return finish(); }
   const columns = Object.keys(rows[0][1]);
-  if (!columns.includes("label") && !columns.includes("id")) { plan.problems.push("The sheet needs at least an 'id' or a 'label' column."); return finish(); }
+  if (!columns.includes("label") && !columns.includes("id")) { plan.problems.push(`The sheet needs at least an 'id' or a 'label' column. It starts with: ${table[0].filter(Boolean).slice(0, 6).join("; ")}`); return finish(); }
   const fields = allColumns(S);
   for (const c of unknownColumns(columns, S)) plan.notes.push(`The column '${c}' isn't one termloom knows, so it was left out.`);
   const byId = new Map([...V.terms.values()].map((t) => [terms.id(t.iri), t.iri]));
@@ -516,6 +518,7 @@ export function planImport(V, table, moduleId = "", firstRow = 2) {
     if (!S.modules.some((m) => m.id === module)) { refuse(`unknown module '${module}'.`); continue; }
     if (edits.added.has(S.baseIri + rid)) { refuse(`another row also makes a term '${rid}'.`); continue; }
     const clash = ids.get(rid.toLowerCase());
+    if (clash === rid) { refuse(`there is already a term '${rid}'. To change it, give the sheet a column 'id' with its identifier.`); continue; }
     if (clash) { refuse(`there is already a term '${clash}'; identifiers that differ only in upper/lower case are not allowed.`); continue; }
     if (rid.startsWith("_")) { refuse(`the identifier '${rid}' starts with '_', which is reserved for module files such as _scheme.ttl. Choose another identifier.`); continue; }
     if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(rid)) { refuse(`the identifier '${rid}' may only contain letters, digits, dashes, dots and underscores, and must start with a letter or digit.`); continue; }

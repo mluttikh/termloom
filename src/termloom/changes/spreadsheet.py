@@ -298,15 +298,17 @@ class ImportPlan:
     notes: list[str] = field(default_factory=list)
     unchanged: int = 0
     message: str = ""
+    skipped: int = 0  # rows left out, as the project has those terms
 
 
-def plan_import(project: LoadedProject, table: list[list[str]], module_id: str | None = None) -> ImportPlan:
-    """What importing `table` would change. Nothing is written; see apply_import."""
-    plan = engine.ask(project, "importPlan", {"table": table, "module": module_id or ""})
+def plan_import(project: LoadedProject, table: list[list[str]], module_id: str | None = None, new_only: bool = False) -> ImportPlan:
+    """What importing `table` would change. Nothing is written; see apply_import. `new_only`: leave out the rows of terms that the
+    project has; `skipped` says how many."""
+    plan = engine.ask(project, "importPlan", {"table": table, "module": module_id or "", "newOnly": new_only})
     return ImportPlan(
         files={project.config.root / c["path"]: c["text"] for c in plan["changes"]},
         changes=[Change(x["label"], x["id"], x["isNew"], x["fields"], x["sentence"]) for x in plan["items"]],
-        problems=plan["problems"], notes=plan["notes"], unchanged=plan["unchanged"], message=plan["message"])
+        problems=plan["problems"], notes=plan["notes"], unchanged=plan["unchanged"], message=plan["message"], skipped=plan["skipped"])
 
 
 def apply_import(plan: ImportPlan) -> list[Path]:

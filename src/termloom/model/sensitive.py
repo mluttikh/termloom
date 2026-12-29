@@ -1,6 +1,6 @@
 """Personal data and secrets in text an AI assistant sends: e-mail addresses, keys, tokens, passwords.
 
-termloom mcp refuses a proposal that has one (propose_change: it is committed and read by reviewers), and the
+termloom ai serve refuses a proposal that has one (propose_change: it is committed and read by reviewers), and the
 usage log removes them before it writes a question down. The patterns are for what people paste by mistake;
 they don't make text safe to publish.
 

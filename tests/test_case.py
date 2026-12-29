@@ -65,5 +65,5 @@ def test_validate_command_fails_on_a_clash(project_dir):
     from termloom.apps.cli import main
 
     (project_dir / "vocab" / "fleet" / "big-van.ttl").write_text(TERM.format(id="Van", label="Big van"))
-    assert main(["--project", str(project_dir), "validate"]) == 1
+    assert main(["--project", str(project_dir), "check"]) == 1
     assert any(i.rule == "case-clash" for i in validate(__import__("termloom.files.project", fromlist=["x"]).load_project(load_config(project_dir))))

@@ -2,7 +2,7 @@
 
 A test card is one plain sentence about what the ontology must say: *Every Pallet is a Shipping
 unit*, *No Pallet is a Container*, *Every Shipment has shipper exactly 1 Shipper*. Domain experts can
-write and read them; termloom checks them on every change, in `termloom validate`, in pull requests,
+write and read them; termloom checks them on every change, in `termloom check`, in pull requests,
 in the editor and on the website.
 
 Where a [competency question](competency-questions.md) asks what the data can answer, a test card
@@ -50,10 +50,10 @@ Each test gets one of four outcomes, as in test-driven ontology development, rat
   what it is about: *Euro pallet is a kind of Pallet. Pallet is a kind of Shipping unit.*
 - **Doesn't follow yet** (–): nothing says so yet. That is what to model next, not a failure.
 - **Contradicts the ontology** (✗): the files say the opposite; adding it would give a class that can
-  never have members. *Why* shows the statements that say so. A warning in `termloom validate`.
+  never have members. *Why* shows the statements that say so. A warning in `termloom check`.
 - **Can't be checked** (!): a name in it isn't in the ontology yet, or termloom doesn't understand the
   sentence. For a name that isn't there yet, it says what to make: *There is no class called "carrier" yet*.
-  That is a note in `termloom validate`, so you can write the tests first; look there too when you
+  That is a note in `termloom check`, so you can write the tests first; look there too when you
   mistyped a name. A sentence that termloom doesn't understand is an error (rule `test-card`).
 
 On a pull request, the checks' comment lists the tests whose outcome the change changes, and new
@@ -67,4 +67,4 @@ termloom checks test cards with what it knows from the files themselves: the cla
 a kind of, which ones never overlap, and the rules (restrictions) of each class and of the classes it
 is a kind of. That is fast enough to run on every change in the editor. It doesn't run a full OWL
 reasoner: a test that only follows from, say, an equivalence or a property chain doesn't follow yet
-here, even when [`termloom reason`](../../reference/commands.md) would show it does.
+here, even when [`termloom check --only reasoner`](../../reference/commands.md) would show it does.

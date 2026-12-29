@@ -80,7 +80,7 @@ def test_a_changed_file_stays_and_shows_what_is_new(tmp_path, capsys):
     out = capsys.readouterr().out
     assert form.read_text().endswith("# ours\n") and "- Synonyms" in form.read_text()
     assert f"Left as it is, because it was changed here: {SUGGEST}" in out and "+         - Other names" in out and "-         - Synonyms" in out
-    assert flow.read_text() == before.replace("termloom~=0.8.0", "termloom~=0.12.0")  # only the version
+    assert flow.read_text() == before.replace("termloom~=0.8.0", "termloom~=0.12.0").replace("termloom route", "termloom ci route")  # the version and the names
     assert "review.escalate_to approves instead" in out
 
 
@@ -254,7 +254,7 @@ def test_the_doctor_says_when_codeowners_is_behind(tmp_path):
     root = tmp_path / "p"
     assert main(["init", str(root), "--title", "Test", "--base-iri", "https://example.org/", "--prefix", "ex", "--repo", "acme/test",
                  "--tool-spec", "termloom~=0.12.0"]) == 0
-    assert main(["-C", str(root), "add-module", "fleet", "--steward", "@anna"]) == 0
+    assert main(["-C", str(root), "add", "module", "fleet", "--steward", "@anna"]) == 0
 
     def said():
         d = Doctor(load_config(root), None)
@@ -266,3 +266,21 @@ def test_the_doctor_says_when_codeowners_is_behind(tmp_path):
     path.write_text(path.read_text().replace("fleet", "trucks"))
     ((status, message),) = said()
     assert status == WARN and "doesn't match the modules and stewards" in message and "older version" not in message
+
+
+def test_the_new_names_of_commands_come_with_it(tmp_path, capsys):
+    root = old(tmp_path / "p")
+    own = root / ".github/workflows/ours.yml"
+    own.write_text("steps:\n  - run: termloom -C . validate --strict && termloom fmt --check\n  - run: |\n      termloom export turtle -o a.ttl\n"
+                   "      termloom layout fleet flat\n")
+    (root / "README.md").write_text("Run termloom import-csv words.csv, and then termloom check.\n")
+    owners = root / ".github/CODEOWNERS"
+    owners.write_text("# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again.\n")
+    commit(root)
+    assert run(root, "--yes") == 0
+    out = capsys.readouterr().out
+    assert own.read_text() == ("steps:\n  - run: termloom -C . check --strict && termloom check --only format\n  - run: |\n      termloom convert to turtle -o a.ttl\n"
+                               "      termloom layout fleet flat\n")
+    assert ".github/workflows/ours.yml uses old names of commands: layout is now set MODULE --layout." in out
+    assert "README.md uses old names of commands: import-csv is now sheet import." in out
+    assert owners.read_text().startswith("# Written by `termloom github owners`")

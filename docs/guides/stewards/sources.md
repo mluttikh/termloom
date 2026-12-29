@@ -41,7 +41,7 @@ A standard gets a new edition, a procedure a new version. What rests on the old 
 | **Change it** | Opens the term or article. Correct it, and name the new source there. |
 | **Keep the old one** | It goes by the old source on purpose, such as a contract that follows the edition of 2003. It isn't asked again. |
 
-You don't have to finish at once. What is left waits in the **Inbox** of the Workspace, for the people who look after those modules, and `termloom validate` warns
+You don't have to finish at once. What is left waits in the **Inbox** of the Workspace, for the people who look after those modules, and `termloom check` warns
 about it ([`source-replaced`](../../reference/validation-rules.md#source-replaced)). Readers see on the page of a term that its source was replaced, and by which one.
 
 ## Look it up
@@ -189,12 +189,12 @@ after you have read it.
 Does your project already name the same web addresses again and again? Let termloom make the files:
 
 ```console
-$ termloom sources
+$ termloom source collect --dry-run
 epal-pallets: epal-pallets.org (webpage, a guess)
   https://www.epal-pallets.org/
   used by Euro pallet, Pallet
 Would make 1 source file and change 2 files that use them.
-Nothing is written yet: do so with --write.
+Nothing is written: --dry-run. To take only some, name them.
 ```
 
 It finds the web addresses and titles that more than one term or article names as a source. With `--all`, also those that are used once.
@@ -202,10 +202,10 @@ A name in the list becomes the name of the file, and is hard to change later. So
 only some:
 
 ```bash
-termloom sources --write epal-pallets=epal
+termloom source collect epal-pallets=epal
 ```
 
-It then makes the files and changes the terms and footnotes that name them. Look at the new files: termloom never visits a
+Without `--dry-run` it makes the files and changes the terms and footnotes that name them. Look at the new files: termloom never visits a
 website, so it guesses the kind, and can't know a title that nobody wrote. Both have a remark in the file.
 
 A footnote such as *CEN, [Pallet specification](https://example.org), 2003, clause 3* becomes `[@pallet-specification, clause 3]`, and its publisher and
@@ -217,7 +217,7 @@ A source that you made a file for yourself works too: what still names its addre
 Web pages disappear, move and change. Ask termloom to visit the addresses of your sources:
 
 ```console
-$ termloom sources --check
+$ termloom source check
 Visiting 9 pages...
 Gone:
   pallet-guide: https://www.carrier.example/pallets
@@ -245,10 +245,10 @@ It changes nothing, because a page can be away for a day. You decide:
 - **Moved:** put the new address in the source.
 - **The quote isn't there any more:** read the page again. Does what rests on it still hold? If the page says something else now, see [A newer one](#a-newer-one).
 - **Couldn't check:** this doesn't mean that it is gone. Many websites don't let programs in. Open the address yourself.
-- **The page has another title:** `termloom sources --check --titles tariffs` gives the source that title. That helps after `--write`, which takes the words of a link as
+- **The page has another title:** `termloom source check --titles tariffs` gives the source that title. That helps after `termloom source collect`, which takes the words of a link as
   the title. A title that you wrote on purpose can stay. termloom compares titles only for web pages, articles and data sets.
 
-It looks for a quote only if you filled in *Quote* (`quote`), and not in a PDF. For a few sources, name them: `termloom sources --check epal iso-668`.
+It looks for a quote only if you filled in *Quote* (`quote`), and not in a PDF. For a few sources, name them: `termloom source check epal iso-668`.
 
 It works when `lookups.sources` is on, as for [Look it up](#look-it-up). It sends only the address, so not your quote. It skips internal and restricted sources, and never
 opens an address within your company's network. It visits only sources that have a file. The exit status is 1 when something is gone, has moved or lost its quote.
@@ -258,7 +258,7 @@ opens an address within your company's network. It visits only sources that have
 Do you keep your sources in Zotero, or in a `.bib` file? Then don't type them again:
 
 ```console
-$ termloom sources --from references.json
+$ termloom source import references.json --dry-run
 craft-of-research: The Craft of Research (book)
 pallets-in-europe: Pallets in Europe (paper)
 rules-for-half-pallets: Rules for half pallets (document, a guess)
@@ -266,14 +266,13 @@ There already, and they stay as they are:
   iso-6346: ISO 6346:2022: Freight containers - Coding, identification and marking
     the list also has url: https://www.iso.example/standard/6346
 Left out: 2 summaries, 1 note.
-Would make 3 source files.
-Nothing is written yet: do so with --write. To take only some, name them.
+Would make 3 source files (nothing written: --dry-run). To take only some, name them.
 ```
 
 It reads CSL JSON and BibTeX. **Take CSL JSON if you can choose**: Zotero offers it when you export a library or a collection. BibTeX has fewer kinds, so there termloom has to
 guess more often. A guess is marked in the file.
 
-- **Take only what you need.** A library can have hundreds of sources, and a vocabulary may need ten: `termloom sources --from references.json --write craft-of-research`. With
+- **Take only what you need.** A library can have hundreds of sources, and a vocabulary may need ten: `termloom source import references.json craft-of-research`. With
   `craft-of-research=craft` it gets another name.
 - **What you have stays.** termloom recognises a source by its DOI, ISBN, web address or number, or by its title with the year and the first author. It changes nothing in
   it, but says what more the list knows.
@@ -330,7 +329,7 @@ termloom warns you ([`source-access`](../../reference/validation-rules.md#source
 
 ## What termloom checks
 
-`termloom validate` reports a source that has no title or an unknown kind, a date it can't read, a field it doesn't know
+`termloom check` reports a source that has no title or an unknown kind, a date it can't read, a field it doesn't know
 ([`source-file`](../../reference/validation-rules.md#source-file)), and a name such as `@en-13698-1` that has no file
 ([`source-unknown`](../../reference/validation-rules.md#source-unknown)). It never visits the address of a source by itself: [ask for that](#check).
 
@@ -352,7 +351,7 @@ a source here, and not in the file, as the next build of the website makes the f
 
 ## For AI assistants
 
-Assistants that use [`termloom mcp`](../engineers/agents.md) can search the sources and see what rests on each. So you can ask: *what do we base the definition of Euro pallet
+Assistants that use [`termloom ai serve`](../engineers/agents.md) can search the sources and see what rests on each. So you can ask: *what do we base the definition of Euro pallet
 on?* or *what must we read again when EN 13698-1 changes?* They see what the website shows, so of an internal source only the title, the number and whom to ask.
 
 An assistant that proposes a change can [name its source](../engineers/agents.md#what-the-change-rests-on). It can only name one that is there, and it can't make a new one.
@@ -362,8 +361,8 @@ An assistant that proposes a change can [name its source](../engineers/agents.md
 Does another vocabulary describe its sources in RDF, as every file from termloom does? Then you can take them from there, in the same way as from Zotero:
 
 ```bash
-termloom sources --from their-vocabulary.ttl                        # what is in it
-termloom sources --from their-vocabulary.ttl en-13698-1 --write     # only this one
+termloom source import their-vocabulary.ttl --dry-run      # what is in it
+termloom source import their-vocabulary.ttl en-13698-1     # only this one
 ```
 
 To take over the whole vocabulary, terms and sources together, see [Tidy](../engineers/tidy.md#take-over-an-exported-vocabulary).
@@ -416,7 +415,7 @@ Every source is also a `dcterms:BibliographicResource`. Only `kept_for` isn't th
 `dcterms:bibliographicCitation`. Of an internal source, the file has no more than
 [what others may see](#who-may-see-it).
 
-Do two sources have exactly the same words? Then nobody can tell them apart, and `termloom validate` warns you
+Do two sources have exactly the same words? Then nobody can tell them apart, and `termloom check` warns you
 ([`source-file`](../../reference/validation-rules.md#source-file)). Fill in the date, the version or the number.
 
 The downloads describe every source. The file of one term, beside its page, has the sources that it

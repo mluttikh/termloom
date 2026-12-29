@@ -2,7 +2,7 @@
 // assistants need to use it well (a definition, names without abbreviations, other names that point to
 // one term only, ...), and per module and for the project, how much of it is done. The rubric (which
 // checks count, the minimum score, the abbreviations a project allows) is in ontology.yaml under
-// readiness.ai. checks.js runs it with the other checks, so the editor, `termloom readiness --ai` and the
+// readiness.ai. checks.js runs it with the other checks, so the editor, `termloom guide --ai` and the
 // website show the same numbers.
 
 import { NS, iri } from "./turtle.js";
@@ -127,7 +127,7 @@ export function aiReadiness(P, f, { provenance = [], issues = [] } = {}) {
   }
   const namedElsewhere = (w, self) => allow.has(w) || [...(byText.get(lower(w)) || [])].some((k) => k !== self);
 
-  // AI-drafted text that still holds and that nobody named has checked (a proposal through termloom mcp),
+  // AI-drafted text that still holds and that nobody named has checked (a proposal through termloom ai serve),
   // until the entity is approved.
   const unchecked = new Set();
   for (const r of provenance) {

@@ -1,4 +1,4 @@
-// What is wrong with the project's source files (sources/<key>.md, sourcefiles.js): for `termloom validate`. Apart, as the editor
+// What is wrong with the project's source files (sources/<key>.md, sourcefiles.js): for `termloom check`. Apart, as the editor
 // doesn't need it at the start.
 import { citationText, INTERNAL, KINDS, SOURCE_FIELDS, one } from "./sourcefiles.js";
 import { injection } from "./usage.js";

@@ -169,18 +169,18 @@ def test_conflicts_change_nothing(config):
     (root / FLEET / "bad.ttl").write_text("this is not turtle")
     p = plan(config)
     assert p.problems and "can't be read" in p.problems[0]
-    assert main(["-C", str(root), "tidy"]) == 1
+    assert main(["-C", str(root), "check", "--only", "tidy", "--fix"]) == 1
     assert (root / FLEET / "bad.ttl").exists()
 
 
 def test_check_fails_until_the_files_are_tidy(config, capsys):
     combine(config.root, ["truck", "van"], "vehicles.ttl")
-    assert main(["-C", str(config.root), "tidy", "--check"]) == 1
-    assert "Would add vocab/fleet/truck.ttl" in capsys.readouterr().out
-    assert main(["-C", str(config.root), "tidy", "--dry-run"]) == 0
+    assert main(["-C", str(config.root), "check", "--only", "tidy"]) == 1
+    assert "[vocab/fleet/vehicles.ttl]" in capsys.readouterr().out
+    assert main(["-C", str(config.root), "check", "--only", "tidy", "--fix", "--dry-run"]) == 0
     assert (config.root / FLEET / "vehicles.ttl").exists()
-    assert main(["-C", str(config.root), "tidy"]) == 0
-    assert main(["-C", str(config.root), "tidy", "--check"]) == 0
+    assert main(["-C", str(config.root), "check", "--only", "tidy", "--fix"]) == 0
+    assert main(["-C", str(config.root), "check", "--only", "tidy"]) == 0
 
 
 # -- tools find terms in any file -------------------------------------------------------------------

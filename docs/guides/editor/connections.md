@@ -87,5 +87,5 @@ removed ones are listed above it. The website has the same map, at *Map* in its 
 ```
 
 A view of the map has `"map": {"of": "terms", "at": "warehousing", "colour": "status"}` instead. `at` is a
-module's id or the address of a term. When the term of a picture is renamed or deleted, `termloom validate`
+module's id or the address of a term. When the term of a picture is renamed or deleted, `termloom check`
 warns (`view-target`).

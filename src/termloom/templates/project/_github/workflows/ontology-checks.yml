@@ -54,7 +54,7 @@ jobs:
             echo "<!-- termloom:checks -->"
             termloom diff --base "origin/$BASE_REF"
             echo
-            termloom validate --format markdown || true
+            termloom check --format markdown || true
           } > "$RUNNER_TEMP/summary.md"  # outside the project, or it would be one of its changes
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -65,27 +65,23 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number || inputs.pr }}
-        run: termloom comment "$PR" --marker checks --body-file "$RUNNER_TEMP/summary.md"
-
-      - name: Formatting
-        if: always()
-        run: termloom fmt --check
+        run: termloom ci comment "$PR" --marker checks --body-file "$RUNNER_TEMP/summary.md"
 
       - name: Code owners
         if: always()
-        run: termloom codeowners --check
+        run: termloom github owners --check
 
       - name: Where AI text came from
         if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr))
         env:
           BASE_REF: ${{ github.base_ref || inputs.base }}
-        run: termloom provenance check --base "origin/$BASE_REF"
+        run: termloom ai record check --base "origin/$BASE_REF"
 
       - name: Ready for data and AI
         # Fails only below the minimum score set in ontology.yaml (readiness.ai.minimum).
         if: always()
-        run: termloom readiness --ai --format markdown | tee -a "$GITHUB_STEP_SUMMARY"
+        run: termloom guide --ai --format markdown | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Validation
+      - name: Rules and formatting
         if: always()
-        run: termloom validate --format github
+        run: termloom check --format github

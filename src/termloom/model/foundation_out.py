@@ -47,7 +47,7 @@ def named(config: Config, copy: Graph, g: Graph) -> Graph:
     while todo:
         x = todo.pop()
         kinds = [t for t in copy.objects(x, RDF.type) if str(t).startswith(str(OWL))]
-        if x in seen or not kinds:  # not in this copy: `validate` reports it
+        if x in seen or not kinds:  # not in this copy: `check` reports it
             continue
         seen.add(x)
         for p, values in ((RDF.type, kinds), (RDFS.label, copy.objects(x, RDFS.label))):

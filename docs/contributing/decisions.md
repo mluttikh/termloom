@@ -20,13 +20,13 @@ website is made from the files, and the editor writes them as commits.
 
 - **Why:** a review shows only what changed, and two people who edit different terms never have a conflict. See
   [One term per file](../concepts/one-term-per-file.md).
-- **Cost:** many files, `merge` and `split` for tools that expect one, and two writers to keep the same, which the
+- **Cost:** many files, `convert to protege` and `convert from` for tools that expect one, and two writers to keep the same, which the
   tests compare.
 
 ## 3. One engine for the checks, in JavaScript
 
 *6 December 2026.* The checks of terms, classes, properties and individuals are written once, in JavaScript. The browser
-runs them while someone types; `termloom validate`, the website build and CI run the same code in V8.
+runs them while someone types; `termloom check`, the website build and CI run the same code in V8.
 
 - **Why:** they were written twice before, and two versions drift apart. The browser can only run JavaScript.
 - **Cost:** Python needs a V8 package (`mini-racer`) or Node.js, and the engine's files may use nothing that only a

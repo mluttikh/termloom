@@ -42,9 +42,9 @@ def test_every_class_has_its_way_up(name):
 
 def test_choosing_a_foundation_and_taking_it_away(config, capsys):
     before = (config.root / "ontology.yaml").read_text()
-    assert run(config, "foundation") == 0
+    assert run(config, "external", "foundation") == 0
     assert "has no foundation" in capsys.readouterr().out and (config.root / "ontology.yaml").read_text() == before
-    assert run(config, "foundation", "cco") == 0
+    assert run(config, "external", "foundation", "cco") == 0
     cfg = load_config(config.root)
     assert cfg.foundation == "cco" and [(e.prefix, e.version) for e in cfg.external] == [("bfo", "2020"), ("cco", "2.2")]
     assert (config.root / "external/cco.ttl").read_bytes() == (FOLDER / "cco.ttl").read_bytes()
@@ -53,30 +53,30 @@ def test_choosing_a_foundation_and_taking_it_away(config, capsys):
     assert {"Material Artifact", "Planned Act", "process", "role"} <= names
     # Again: nothing changes.
     text = (config.root / "ontology.yaml").read_text()
-    assert run(config, "foundation", "cco") == 0 and (config.root / "ontology.yaml").read_text() == text
+    assert run(config, "external", "foundation", "cco") == 0 and (config.root / "ontology.yaml").read_text() == text
     # Another one keeps what both have.
-    assert run(config, "foundation", "iof") == 0
+    assert run(config, "external", "foundation", "iof") == 0
     assert [e.prefix for e in load_config(config.root).external] == ["bfo", "iof"] and not (config.root / "external/cco.ttl").exists()
-    assert run(config, "foundation", "none") == 0
+    assert run(config, "external", "foundation", "none") == 0
     cfg = load_config(config.root)
     assert not cfg.foundation and not cfg.external and "foundation" not in (config.root / "ontology.yaml").read_text()
 
 
 def test_a_foundation_in_use_stays(config, capsys):
-    run(config, "foundation", "cco")
-    assert run(config, "add-class", "--module", "fleet", "--label", "Pallet", "--subclass-of", "cco:ont00000995") == 0
+    run(config, "external", "foundation", "cco")
+    assert run(config, "add", "class", "--module", "fleet", "Pallet", "--subclass-of", "cco:ont00000995") == 0
     text = (config.root / "ontology.yaml").read_text()
     for name in ("none", "iof", "bfo"):
         capsys.readouterr()
-        assert run(config, "foundation", name) == 2
+        assert run(config, "external", "foundation", name) == 2
         assert "Common Core Ontologies is in use, in vocab/fleet/_ontology/Pallet.ttl" in capsys.readouterr().err
     assert run(config, "external", "remove", "bfo") == 2  # nor a part of it by itself
     assert (config.root / "ontology.yaml").read_text() == text and (config.root / "external/bfo.ttl").is_file()
 
 
 def test_a_contradiction_with_the_foundation_is_found(config):
-    run(config, "foundation", "cco")
-    run(config, "add-class", "--module", "fleet", "--label", "Load", "--subclass-of", "cco:ont00000995", "--subclass-of", "cco:ont00000228")
+    run(config, "external", "foundation", "cco")
+    run(config, "add", "class", "--module", "fleet", "Load", "--subclass-of", "cco:ont00000995", "--subclass-of", "cco:ont00000228")
     found = [i.message for i in validate(load_project(load_config(config.root))) if i.rule == "unsatisfiable-class"]
     assert len(found) == 1 and "Load" in found[0]
 
@@ -85,8 +85,8 @@ def test_only_the_setting_is_not_enough(config):
     path = config.root / "ontology.yaml"
     path.write_text(path.read_text() + "\nfoundation: iof\n")
     [issue] = [i for i in validate(load_project(load_config(config.root))) if i.rule == "foundation"]
-    assert issue.severity == "warning" and "Run 'termloom foundation iof'." in issue.message
-    assert run(config, "foundation", "iof") == 0
+    assert issue.severity == "warning" and "Run 'termloom external foundation iof'." in issue.message
+    assert run(config, "external", "foundation", "iof") == 0
     assert path.read_text().count("foundation: iof") == 1
     assert not [i for i in validate(load_project(load_config(config.root))) if i.rule == "foundation"]
     path.write_text(path.read_text().replace("foundation: iof", "foundation: dolce"))
@@ -156,7 +156,7 @@ def test_the_starting_points_are_in_the_copies():
 
 def test_the_editor_gets_the_starting_points_that_the_copy_has(config):
     assert "start" not in external_data(config)
-    run(config, "foundation", "cco")
+    run(config, "external", "foundation", "cco")
     data = external_data(load_config(config.root))
     assert data["start"][0][0] == "Things and people" and sum(len(x) for _, x in data["start"]) == 20
     assert "company" in data["words"][PARTS["cco"].namespace + "ont00000443"]
@@ -171,10 +171,10 @@ def test_the_editor_gets_the_starting_points_that_the_copy_has(config):
 
 
 def test_a_class_of_the_foundation_by_its_name(config, capsys):
-    run(config, "foundation", "cco")
-    assert run(config, "add-class", "--module", "fleet", "--label", "Pallet", "--subclass-of", "material artifact") == 0
+    run(config, "external", "foundation", "cco")
+    assert run(config, "add", "class", "--module", "fleet", "Pallet", "--subclass-of", "material artifact") == 0
     assert "rdfs:subClassOf cco:ont00000995" in (config.root / "vocab/fleet/_ontology/Pallet.ttl").read_text()
-    assert run(config, "add-class", "--module", "fleet", "--label", "Box", "--subclass-of", "Nothing such") == 2
+    assert run(config, "add", "class", "--module", "fleet", "Box", "--subclass-of", "Nothing such") == 2
     assert "Cannot find a class called 'Nothing such'" in capsys.readouterr().err
 
 
@@ -183,12 +183,12 @@ CCO = PARTS["cco"].namespace
 
 @pytest.fixture
 def built(config):
-    run(config, "foundation", "cco")
+    run(config, "external", "foundation", "cco")
     add = lambda *a: run(config, *a, "--module", "fleet")  # noqa: E731
-    assert not any([add("add-class", "--label", "Pallet", "--subclass-of", "Material Artifact"),
-                    add("add-class", "--label", "Euro pallet", "--subclass-of", "Pallet"),
-                    add("add-property", "--label", "carried by", "--kind", "object", "--domain", "Pallet", "--range", f"{CCO}ont00000713"),
-                    add("add-class", "--label", "Stacked pallet", "--subclass-of", "Pallet",
+    assert not any([add("add", "class", "Pallet", "--subclass-of", "Material Artifact"),
+                    add("add", "class", "Euro pallet", "--subclass-of", "Pallet"),
+                    add("add", "property", "carried by", "--kind", "object", "--domain", "Pallet", "--range", f"{CCO}ont00000713"),
+                    add("add", "class", "Stacked pallet", "--subclass-of", "Pallet",
                         "--rule", f"carriedBy some (Pallet or <{CCO}ont00000713>)", "--rule", "carriedBy some Pallet")])
     return load_config(config.root)
 
@@ -262,7 +262,7 @@ def test_the_pages_show_the_way_up(built, tmp_path):
 
 @pytest.mark.parametrize("name", CHOICES)
 def test_the_questions_lead_to_a_class_in_four_steps(config, name):
-    run(config, "foundation", name)
+    run(config, "external", "foundation", name)
     data = external_data(load_config(config.root))
     given, items, ends = data["questions"], {x["i"]: x for x in data["items"]}, set()
 
@@ -300,66 +300,66 @@ def test_every_class_that_the_questions_name_is_in_the_copies():
 
 def test_a_contradiction_in_words_that_people_know(config):
     """One class for two different things, such as "the company or the name on the truck"."""
-    run(config, "foundation", "cco")
-    run(config, "add-class", "--module", "fleet", "--label", "Haulier", "--subclass-of", "Organization")
-    run(config, "add-class", "--module", "fleet", "--label", "Trade name", "--subclass-of", "Haulier", "--subclass-of", "Designative Name")
+    run(config, "external", "foundation", "cco")
+    run(config, "add", "class", "--module", "fleet", "Haulier", "--subclass-of", "Organization")
+    run(config, "add", "class", "--module", "fleet", "Trade name", "--subclass-of", "Haulier", "--subclass-of", "Designative Name")
     found = [i.message for i in validate(load_project(load_config(config.root))) if i.rule == "unsatisfiable-class"]
     assert len(found) == 1 and "(what is said or written)" in found[0] and "(what is there by itself)" in found[0]
     assert "a kind of Designative Name and of Haulier, and nothing can be both" in found[0] or "a kind of Haulier and of Designative Name, and nothing can be both" in found[0]
 
 
 def _property(config, *more):
-    return run(config, "add-property", "--module", "fleet", "--kind", "object", *more)
+    return run(config, "add", "property", "--module", "fleet", "--kind", "object", *more)
 
 
 def test_relations_of_the_foundation_by_their_name(config, capsys):
-    run(config, "foundation", "cco")
-    run(config, "add-class", "--module", "fleet", "--label", "Loading", "--subclass-of", "Planned Act")
-    assert _property(config, "--label", "loads", "--domain", "Loading", "--subproperty-of", "has participant") == 0
+    run(config, "external", "foundation", "cco")
+    run(config, "add", "class", "--module", "fleet", "Loading", "--subclass-of", "Planned Act")
+    assert _property(config, "loads", "--domain", "Loading", "--subproperty-of", "has participant") == 0
     assert "rdfs:subPropertyOf bfo:0000057" in (config.root / "vocab/fleet/_ontology/loads.ttl").read_text()
-    assert run(config, "add-class", "--module", "fleet", "--label", "Loaded thing", "--rule", "'participates in' some Loading") == 0
+    assert run(config, "add", "class", "--module", "fleet", "Loaded thing", "--rule", "'participates in' some Loading") == 0
     assert "bfo:0000056" in (config.root / "vocab/fleet/_ontology/LoadedThing.ttl").read_text()
-    assert _property(config, "--label", "other", "--subproperty-of", "nothing such") == 2
+    assert _property(config, "other", "--subproperty-of", "nothing such") == 2
     assert "Cannot find a property called 'nothing such'" in capsys.readouterr().err
 
 
 def test_a_relation_that_its_broader_one_makes_impossible(config):
     """Also when only the inverse of the broader relation says what it links from."""
-    run(config, "foundation", "cco")
-    run(config, "add-class", "--module", "fleet", "--label", "Report", "--subclass-of", "Descriptive Information Content Entity")
-    assert _property(config, "--label", "reports on", "--domain", "Report", "--subproperty-of", "has participant") == 0
-    assert _property(config, "--label", "made in", "--domain", "Report", "--range", "Report", "--subproperty-of", "participates in") == 0
-    assert _property(config, "--label", "tells about", "--domain", "Report", "--subproperty-of", "describes") == 0
+    run(config, "external", "foundation", "cco")
+    run(config, "add", "class", "--module", "fleet", "Report", "--subclass-of", "Descriptive Information Content Entity")
+    assert _property(config, "reports on", "--domain", "Report", "--subproperty-of", "has participant") == 0
+    assert _property(config, "made in", "--domain", "Report", "--range", "Report", "--subproperty-of", "participates in") == 0
+    assert _property(config, "tells about", "--domain", "Report", "--subproperty-of", "describes") == 0
     found = {i.message.split(" (")[0]: i.message for i in validate(load_project(load_config(config.root))) if i.rule == "broader-property"}
     assert set(found) == {"reports on", "made in"}
     assert 'a kind of "has participant", which only links from a process' in found["reports on"] and "links to" in found["made in"]
 
 
 def test_a_site_may_be_the_buildings(config):
-    run(config, "foundation", "cco")
+    run(config, "external", "foundation", "cco")
     words = external_data(load_config(config.root))["words"]
     assert "site" in words[CCO + "ont00000192"] and "facility" not in str(words)
 
 
 def test_their_class_beside_your_own_with_the_same_name(config, capsys):
     """Spacecraft is your own once you have one; cco:Spacecraft stays theirs, also in a rule and for a relation."""
-    run(config, "foundation", "cco")
+    run(config, "external", "foundation", "cco")
     folder = config.root / "vocab/fleet/_ontology"
-    assert run(config, "add-class", "--module", "fleet", "--label", "Vehicle", "--subclass-of", "Vehicle") == 0
-    assert run(config, "add-class", "--module", "fleet", "--label", "Lorry", "--subclass-of", "Vehicle", "--subclass-of", "cco:Ground Vehicle",
+    assert run(config, "add", "class", "--module", "fleet", "Vehicle", "--subclass-of", "Vehicle") == 0
+    assert run(config, "add", "class", "--module", "fleet", "Lorry", "--subclass-of", "Vehicle", "--subclass-of", "cco:Ground Vehicle",
                "--rule", "'bfo:participates in' some 'cco:Planned Act'") == 0
     text = (folder / "Lorry.ttl").read_text()
     assert ":Vehicle" in text and "cco:ont00000618" in text and "bfo:0000056" in text and "cco:ont00000228" in text and "cco:Ground" not in text
-    assert run(config, "add-class", "--module", "fleet", "--label", "Van", "--subclass-of", "cco:Vehicle") == 0
+    assert run(config, "add", "class", "--module", "fleet", "Van", "--subclass-of", "cco:Vehicle") == 0
     assert "cco:ont00000713" in (folder / "Van.ttl").read_text()
 
 
 def test_a_class_that_never_overlaps_with_another(config, capsys):
-    run(config, "add-class", "--module", "fleet", "--label", "Lorry")
-    assert run(config, "add-class", "--module", "fleet", "--label", "Invoice", "--disjoint-with", "Lorry") == 0
-    run(config, "add-class", "--module", "fleet", "--label", "Paid lorry", "--subclass-of", "Lorry", "--subclass-of", "Invoice")
+    run(config, "add", "class", "--module", "fleet", "Lorry")
+    assert run(config, "add", "class", "--module", "fleet", "Invoice", "--disjoint-with", "Lorry") == 0
+    run(config, "add", "class", "--module", "fleet", "Paid lorry", "--subclass-of", "Lorry", "--subclass-of", "Invoice")
     assert "unsatisfiable-class" in {i.rule for i in validate(load_project(load_config(config.root)))}
-    assert run(config, "add-class", "--module", "fleet", "--label", "Ferry", "--disjoint-with", "Ferry") == 2
+    assert run(config, "add", "class", "--module", "fleet", "Ferry", "--disjoint-with", "Ferry") == 2
 
 
 def test_the_digest_has_the_way_up_to_the_top(config, tmp_path):
@@ -367,8 +367,8 @@ def test_the_digest_has_the_way_up_to_the_top(config, tmp_path):
     from termloom.publishing.digest import make
     from termloom.publishing.site import SiteBuilder
 
-    run(config, "foundation", "cco")
-    run(config, "add-class", "--module", "fleet", "--label", "Loading", "--subclass-of", "cco:ont00000228")
+    run(config, "external", "foundation", "cco")
+    run(config, "add", "class", "--module", "fleet", "Loading", "--subclass-of", "cco:ont00000228")
     found = {e["iri"]: e for e in make(SiteBuilder(load_project(load_config(config.root)), tmp_path))["entities"]}
     at, seen = ["https://www.commoncoreontologies.org/ont00000228"], set()
     while at:
@@ -381,11 +381,11 @@ def test_the_digest_has_the_way_up_to_the_top(config, tmp_path):
 
 
 def test_the_foundation_that_comes_with_termloom_when_it_is_newer(config, capsys):
-    run(config, "foundation", "cco")
+    run(config, "external", "foundation", "cco")
     path = config.root / "ontology.yaml"
     path.write_text(path.read_text().replace('version: "2.2"', 'version: "2.1"'))
     capsys.readouterr()
-    run(config, "foundation", "cco")
+    run(config, "external", "foundation", "cco")
     assert "termloom external update cco --dry-run" in capsys.readouterr().out
     assert run(config, "external", "update", "cco", "--yes") == 0
     assert 'version: "2.2"' in path.read_text() and "2.1 → 2.2" in capsys.readouterr().out

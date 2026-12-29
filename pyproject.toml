@@ -38,7 +38,7 @@ Changelog = "https://mluttikh.github.io/termloom/changelog/"
 Issues = "https://github.com/mluttikh/termloom/issues"
 
 [project.optional-dependencies]
-ai = ["anthropic>=2.17"]  # AI suggestions with Anthropic's models (termloom suggest); see ai in ontology.yaml
+ai = ["anthropic>=2.17"]  # AI suggestions with Anthropic's models (termloom ai suggest); see ai in ontology.yaml
 
 [project.scripts]
 termloom = "termloom.apps.cli:main"

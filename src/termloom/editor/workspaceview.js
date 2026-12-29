@@ -36,7 +36,7 @@ function drawTodo(todo, byRule, saved, at) {
       h("span", { class: "ed-queue-n" }, q.count.toLocaleString("en")), h("span", {}, h("strong", {}, q.title), h("small", { class: "muted" }, q.hint)));
     todo.removeAttribute("aria-busy");
     todo.replaceChildren(...qs.filter((q) => q.count || ["errors", "definitions"].includes(q.id)).map(card), ...articleTodo(),
-      ...(issues === null ? [cantCheck("The problems", "termloom validate")] : []));
+      ...(issues === null ? [cantCheck("The problems", "termloom check")] : []));
     byRule.replaceChildren(rq.length ? h("details", { class: "ed-rules" }, h("summary", {}, `Problems, by kind (${rq.length})`),
       h("ul", {}, rq.map((q) => h("li", {}, h("a", { href: "#" + facetHash({ title: q.title, filters: q.filters }) }, q.title),
         h("small", { class: "muted" }, ` · ${q.count} · ${q.severity} · ${q.hint}`), whyLink(q.filters.rule?.[0]))))) : "");
@@ -194,7 +194,7 @@ export async function drawInbox(box, at) {
 
 /** "Also waiting for a decision": the open suggestions and pull requests that aren't in the Inbox, longest first,
  * with how many working days each has waited; those over review.waiting_days stand out (they are escalated:
- * termloom waiting). */
+ * termloom github waiting). */
 let waitingList = null; // the backend's answer, read once per session
 export function drawWaiting(box) {
   if (!B || !B.waiting) return;

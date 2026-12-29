@@ -1,4 +1,4 @@
-"""Pattern forms (patterns/*.yaml): termloom new-from-pattern, validate, and the editor's snapshot."""
+"""Pattern forms (patterns/*.yaml): termloom sheet fill, validate, and the editor's snapshot."""
 
 from termloom.files.config import load_config
 from termloom.files.project import load_project
@@ -26,16 +26,16 @@ def test_new_from_pattern_creates_a_term_per_row(project_dir, capsys):
     (project_dir / "patterns" / "vehicle-kind.yaml").write_text(PATTERN)
     rows = project_dir / "rows.csv"
     rows.write_text("Kind\nElectric\nArmoured\n")
-    assert main(["--project", str(project_dir), "new-from-pattern", "vehicle-kind", str(rows), "--dry-run"]) == 0
+    assert main(["--project", str(project_dir), "sheet", "fill", "vehicle-kind", str(rows), "--dry-run"]) == 0
     assert "Would create 2 terms" in capsys.readouterr().out
     assert not (project_dir / "vocab" / "fleet" / "electric-vehicle.ttl").exists()
-    assert main(["--project", str(project_dir), "new-from-pattern", "vehicle-kind", str(rows)]) == 0
+    assert main(["--project", str(project_dir), "sheet", "fill", "vehicle-kind", str(rows)]) == 0
     text = (project_dir / "vocab" / "fleet" / "electric-vehicle.ttl").read_text()
     assert '"Electric vehicle"@en' in text and '"Electric voertuig"@nl' in text
     assert '"A vehicle that is electric."@en' in text and "skos:broader t:vehicle" in text
     assert not [i for i in validate(load_project(load_config(project_dir))) if i.severity == "error"]
     # again: every row clashes with what is there now, so nothing is written
-    assert main(["--project", str(project_dir), "new-from-pattern", "vehicle-kind", str(rows)]) == 1
+    assert main(["--project", str(project_dir), "sheet", "fill", "vehicle-kind", str(rows)]) == 1
     assert 'There is already a term with the identifier "electric-vehicle"' in capsys.readouterr().out
 
 

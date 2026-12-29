@@ -1,5 +1,5 @@
 """Usage rules (R9.1): how a term is used, and what to use instead, as cmns-av:usageNote on the term. In the files,
-on the pages, in the context packs and the digest, served by termloom mcp, routed as major, and checked for what
+on the pages, in the context packs and the digest, served by termloom ai serve, routed as major, and checked for what
 AI assistants shouldn't read."""
 
 import json

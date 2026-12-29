@@ -1,4 +1,4 @@
-// Give the sources that the project already uses a file of their own (`termloom sources`, collect_sources.py): the web
+// Give the sources that the project already uses a file of their own (`termloom source collect`, collect_sources.py): the web
 // addresses and titles that terms and footnotes repeat. It reads only what the project says; it doesn't go to a website. What it can't be
 // sure of (what kind of thing it is, a title that nobody wrote) it marks in the file, and a footnote that says more than it
 // understands keeps those words. An article changes only when its text for readers, apart from the footnotes, stays the same.
@@ -187,7 +187,7 @@ export function collect({ settings, files, sourceFiles = [], articles = {}, fold
   const wanted = Object.entries(pick);
   for (const [key, name] of wanted) {
     const x = fresh.find((s) => s.key === key);
-    if (!x) problems.push(sourceFiles.some((s) => s.key === key) || [...found.values()].some((s) => s.key === key) ? `The source '${key}' has a file already.` : `There is no '${key}' in the list. Run 'termloom sources --all' to see every name.`);
+    if (!x) problems.push(sourceFiles.some((s) => s.key === key) || [...found.values()].some((s) => s.key === key) ? `The source '${key}' has a file already.` : `There is no '${key}' in the list. Run 'termloom source collect --all' to see every name.`);
     else if (name && !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name)) problems.push(`'${name}' can't be a name: use only letters without accents, digits, - and _.`);
     else if (name && [...sourceFiles, ...fresh.filter((s) => s !== x && !(s.key in pick && pick[s.key]))].some((s) => s.key.toLowerCase() === name.toLowerCase())) problems.push(`There is already a source '${name}'.`);
   }

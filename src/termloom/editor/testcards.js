@@ -1,4 +1,4 @@
-// Test cards: what the ontology must say, in plain sentences, checked by the engine (so termloom validate,
+// Test cards: what the ontology must say, in plain sentences, checked by the engine (so termloom check,
 // CI, the editor and the website give the same answers). They live with the competency questions, in
 // questions/<module>.yaml:
 //

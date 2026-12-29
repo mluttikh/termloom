@@ -27,10 +27,10 @@ git push -u origin main
 
 ```bash
 gh auth login              # once, if you haven't already
-termloom setup-github
+termloom github setup
 ```
 
-`setup-github` creates the [labels](../../reference/labels-and-forms.md) the feedback uses, turns on
+`github setup` creates the [labels](../../reference/labels-and-forms.md) the feedback uses, turns on
 GitHub Pages, and writes the website's address into `site.url` in `ontology.yaml`. Commit and push
 that change:
 
@@ -39,7 +39,7 @@ git commit -am "Set the website's address" && git push
 ```
 
 The push starts the **Publish website** workflow. After a minute or two the website is online at
-the address `setup-github` printed, usually `https://your-name.github.io/roastery/`. You can follow
+the address `github setup` printed, usually `https://your-name.github.io/roastery/`. You can follow
 the workflow under the repository's **Actions** tab.
 
 From now on, you don't need these commands for your words: in `termloom edit`, **Changes** has the button

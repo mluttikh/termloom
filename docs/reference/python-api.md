@@ -23,7 +23,7 @@ for issue in project.check():
 `termloom.load(path)` takes the project's folder. Without it, termloom looks in the current folder and the ones above it, like
 the commands do. A file that can't be read doesn't stop it: `check()` reports it.
 
-`check()` gives what [`termloom validate`](commands.md#validate) reports, as a list. Each issue has `severity`
+`check()` gives what [`termloom check`](commands.md#check) reports, as a list. Each issue has `severity`
 (`"error"`, `"warning"` or `"info"`), `rule` (see [Validation rules](validation-rules.md)), `message`, `focus` (the web address of
 the term or class, or empty) and `file`.
 
@@ -193,7 +193,7 @@ print(termloom.export_formats())
 it stops with a `ProjectError`. Both work with the changes in memory, also when you haven't saved them, and need files that can
 all be read.
 
-The command [`termloom export`](commands.md#export) writes the same formats.
+The command [`termloom convert to`](commands.md#convert-to) writes the same formats.
 
 ## Add an export format
 
@@ -223,7 +223,7 @@ After `pip install` of that package, next to termloom, the format works in `proj
 line:
 
 ```sh
-termloom export word-list --output words.md
+termloom convert to word-list --output words.md
 ```
 
 One such package is in termloom's own repository:

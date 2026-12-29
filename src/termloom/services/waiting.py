@@ -4,7 +4,7 @@ Each may wait `review.waiting_days` working days (default 5). After that it is e
 in the order of who owns it: first the steward of its module is asked, then, when it has waited twice as
 long or the module has no steward, `review.escalate_to` (the maintainers). Escalating comments on the
 issue or pull request, mentioning them (for a pull request, also asking them to review), and labels it
-"waiting too long". `termloom waiting --escalate` does it; the Waiting workflow runs it every working day.
+"waiting too long". `termloom github waiting --escalate` does it; the Waiting workflow runs it every working day.
 """
 
 from __future__ import annotations

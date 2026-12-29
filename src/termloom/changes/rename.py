@@ -97,10 +97,10 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
             continue
         try:
             graph = parse_turtle(p.read_text(encoding="utf-8"), str(p))
-        except Exception:  # noqa: BLE001 (termloom validate reports files it can't read)
+        except Exception:  # noqa: BLE001 (termloom check reports files it can't read)
             continue
         swapped = _swap(graph, a, b)
-        if swapped is not None:  # with the file's own prefixes, as termloom fmt writes it
+        if swapped is not None:  # with the file's own prefixes, as termloom check --fix writes it
             out.changes[p.relative_to(cfg.root).as_posix()] = serialize(swapped, prefixes_for(cfg, graph), cfg.languages)
 
     quoted_old, quoted_new = json.dumps(out.old, ensure_ascii=False), json.dumps(out.new, ensure_ascii=False)
@@ -112,7 +112,7 @@ def rename(cfg: Config, old: str, new: str, today: str | None = None) -> Renamed
         if quoted_old in text:
             try:  # in the order of the identifiers, as termloom writes it
                 out.changes[path] = dumps(check(text.replace(quoted_old, quoted_new)))
-            except GuideFileError:  # termloom validate reports it
+            except GuideFileError:  # termloom check reports it
                 out.changes[path] = text.replace(quoted_old, quoted_new)
 
     prefixes = cfg.all_prefixes()

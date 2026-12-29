@@ -1,4 +1,4 @@
-"""A change an AI assistant proposes (termloom mcp's propose_change), as a commit on a branch of its own.
+"""A change an AI assistant proposes (termloom ai serve's propose_change), as a commit on a branch of its own.
 
 The change is planned as a suggestion from the website is (suggestions.py: plan_change), from the files as
 they are committed at HEAD, so it has the same form a steward reviews; of an article, some words are replaced
@@ -11,7 +11,7 @@ a person reads the branch, and pushes it and opens a pull request if it is good.
 A proposal may carry a request id of the assistant's own: a retry with the same id gets the branch the first
 call made (found by the commit's `Termloom-Request:` trailer), not a second one. A new term whose name is nearly
 that of a term the project has isn't proposed unless the assistant says `force` (the `similar` check, from
-termloom mcp). Text that looks like personal data or a secret (sensitive.py) is refused.
+termloom ai serve). Text that looks like personal data or a secret (sensitive.py) is refused.
 """
 
 from __future__ import annotations
@@ -271,7 +271,7 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     from ..model.provenance import files_for, prompt_of, records_for_plan, today
 
     records = records_for_plan(project, plan.files, task="proposal", model=model or "an AI assistant", prompt=prompt_of("proposal"),
-                               source="termloom mcp", date=today())
+                               source="termloom ai serve", date=today())
     texts_at_base = dict(_record_files_at(top, base, config, records).items())
     plan = type(plan)({**plan.files, **files_for(config, records, texts_at_base, plan.files)}, plan.title, plan.details)
 
@@ -297,15 +297,15 @@ def propose(config: Config, args: dict, by: str = "an AI assistant", model: str 
     from ..model.provenance import TRAILER
 
     message = "\n".join([plan.title, "", *plan.details, "", "Why:", "", *(f"> {x}" for x in why.splitlines()), "",
-                         f"Proposed by {by} through termloom mcp, for a person to review.", "", TRAILER,
+                         f"Proposed by {by} through termloom ai serve, for a person to review.", "", TRAILER,
                          *([f"{REQUEST_TRAILER}: {rid} {digest}"] if rid else [])])
     identity = {}
     if not subprocess.run(["git", "config", "user.email"], cwd=top, capture_output=True, text=True).stdout.strip():
-        identity = {"GIT_AUTHOR_NAME": "termloom mcp", "GIT_AUTHOR_EMAIL": "termloom-mcp@localhost",
-                    "GIT_COMMITTER_NAME": "termloom mcp", "GIT_COMMITTER_EMAIL": "termloom-mcp@localhost"}
+        identity = {"GIT_AUTHOR_NAME": "termloom ai serve", "GIT_AUTHOR_EMAIL": "termloom-mcp@localhost",
+                    "GIT_COMMITTER_NAME": "termloom ai serve", "GIT_COMMITTER_EMAIL": "termloom-mcp@localhost"}
     commit = _git(top, "commit-tree", tree, "-p", base, stdin=message + "\n", env=identity).strip()
     # Create only: the empty old value makes Git refuse a branch that exists.
-    _git(top, "update-ref", "-m", "termloom mcp: propose_change", f"refs/heads/{branch}", commit, "")
+    _git(top, "update-ref", "-m", "termloom ai serve: propose_change", f"refs/heads/{branch}", commit, "")
 
     diff = _git(top, "diff", base, commit)
     if len(diff) > MAX_DIFF:

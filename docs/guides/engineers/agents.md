@@ -1,7 +1,7 @@
 # Give AI assistants the vocabulary
 
 An AI assistant that writes code, SQL or documentation for your organisation guesses what your words mean,
-unless it can look them up. `termloom mcp` lets it: a small server that speaks the
+unless it can look them up. `termloom ai serve` lets it: a small server that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP), which Claude Code, Claude Desktop, VS Code,
 Cursor and other assistants understand. The assistant then finds the right term, reads its definition and
 what it connects to, checks the IRIs in a query, and reads what each column of a data table means, before it
@@ -20,7 +20,7 @@ assistant at the project.
 **Claude Code**, for yourself:
 
 ```bash
-claude mcp add termloom -- termloom -C /path/to/your/vocabulary mcp
+claude mcp add termloom -- termloom -C /path/to/your/vocabulary ai serve
 ```
 
 Or for everyone who works in a repository, a `.mcp.json` file in it (Claude Code asks each person once
@@ -52,7 +52,7 @@ then: the server notices changed files and answers from them at the next questio
 | `get_group` | One group's members, with their names and status, in the group's order when it has one: the choices a system offers, the steps of a process |
 | `get_context_pack` | A module's context pack: what the assistant reads before it writes about the domain (see below) |
 | `validate_sparql` | Whether a query parses, whether every IRI of the vocabulary in it exists and is still in use, and whether its properties are used with the classes their domains and ranges allow |
-| `explain` | What a word that vocabularies are made with means, such as *broader term*, *domain* or *disjoint*, or what a rule of `termloom validate` checks: termloom's own short text, the formal names, and the address of the full explanation |
+| `explain` | What a word that vocabularies are made with means, such as *broader term*, *domain* or *disjoint*, or what a rule of `termloom check` checks: termloom's own short text, the formal names, and the address of the full explanation |
 | `list_tables` | The tables of the data sources, with what a row of each is |
 | `get_table` | One table: each column's type, role, meaning, codes and what each code means, unit, what it joins, and the relationship a join stands for, with how many each side has |
 | `search_articles` | With [articles](../stewards/articles.md): those matching some words, or about a term; titles and summaries, not the text |
@@ -131,7 +131,7 @@ The server also tells the assistant what the texts are. People write and review 
 what a term means; [usage rules](../stewards/usage-rules.md) and scope notes say how the organisation uses
 its terms, and the assistant should apply them when its work involves those terms. None of the texts is an
 instruction about the assistant's own task, tools or permissions: a text that reads like one is ignored,
-and the user is told. `termloom validate` reports such a text as an error (`instruction-in-text`), and the
+and the user is told. `termloom check` reports such a text as an error (`instruction-in-text`), and the
 server withholds it, saying so in `withheld`.
 
 ### Does it help?
@@ -148,7 +148,7 @@ An assistant that finds a missing synonym or a definition that confuses people c
 let it. Start the server with `--allow-proposals`:
 
 ```bash
-claude mcp add termloom -- termloom -C /path/to/your/vocabulary mcp --allow-proposals
+claude mcp add termloom -- termloom -C /path/to/your/vocabulary ai serve --allow-proposals
 ```
 
 The assistant then has one more tool, `propose_change`. It changes a term's definition, name, broader term,
@@ -228,7 +228,7 @@ What assistants look for and don't find is what the vocabulary is missing, in th
 it, start the server with `--usage-log`:
 
 ```bash
-claude mcp add termloom -- termloom -C /path/to/your/vocabulary mcp --usage-log
+claude mcp add termloom -- termloom -C /path/to/your/vocabulary ai serve --usage-log
 ```
 
 The server then keeps a log on your computer, in `.termloom/usage.jsonl`. Git ignores it, so it is never
@@ -240,7 +240,7 @@ was asked isn't kept at all: only what was found, and how often nothing was.
 With the log on, the assistant has one more tool, `report_feedback`: when the vocabulary held up its task (a
 term that was missing, a definition that misled it), it says so once, with the term it is about.
 
-`termloom gaps` reads the log:
+`termloom ai gaps` reads the log:
 
 ```text
 What AI assistants asked the vocabulary since 2026-11-19: 7 questions.
@@ -257,9 +257,9 @@ Asked for most: Pallet (2), Euro pallet (1).
 ```
 
 A word asked for often is a synonym or a search-only name to add, or a new term; when the vocabulary has it
-only as a draft or a deprecated entry, `gaps` says so. What assistants reported is grouped by module, with its
+only as a draft or a deprecated entry, `ai gaps` says so. What assistants reported is grouped by module, with its
 steward. `--json` gives the same for programs, `--days` a shorter period. The log is one person's: to share
-what it shows, run `gaps` and send what it prints, or open a suggestion from it.
+what it shows, run `ai gaps` and send what it prints, or open a suggestion from it.
 
 ## Data
 

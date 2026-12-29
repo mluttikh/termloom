@@ -44,4 +44,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           printf '%s' "$BODY" > issue-body.md
-          termloom triage issue-body.md --title "$TITLE" --apply "$ISSUE"
+          termloom ci triage issue-body.md --title "$TITLE" --apply "$ISSUE"

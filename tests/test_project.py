@@ -189,11 +189,11 @@ def test_cli_end_to_end(tmp_path, capsys):
     target = tmp_path / "vocab-repo"
     assert main(["init", str(target), "--title", "CLI Test", "--base-iri", "https://example.org/cli/",
                  "--prefix", "c"]) == 0
-    assert main(["-C", str(target), "add-module", "core", "--title", "Core"]) == 0
-    assert main(["-C", str(target), "add", "--module", "core", "--label", "Thing",
+    assert main(["-C", str(target), "add", "module", "core", "--title", "Core"]) == 0
+    assert main(["-C", str(target), "add", "term", "--module", "core", "Thing",
                  "--definition", "Anything that exists."]) == 0
-    assert main(["-C", str(target), "fmt", "--check"]) == 0
-    assert main(["-C", str(target), "validate"]) == 0
+    assert main(["-C", str(target), "check", "--only", "format"]) == 0
+    assert main(["-C", str(target), "check"]) == 0
     assert main(["-C", str(target), "build"]) == 0
     assert (target / "dist" / "site" / "c" / "thing.html").exists()
     out = capsys.readouterr().out

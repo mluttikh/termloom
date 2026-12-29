@@ -1,6 +1,6 @@
-"""termloom reason: a full OWL reasoner, with its findings in sentences.
+"""termloom check --only reasoner: a full OWL reasoner, with its findings in sentences.
 
-`termloom validate` finds the common mistakes without a reasoner (the engine, editor/checks.js). A reasoner finds every
+`termloom check` finds the common mistakes without a reasoner (the engine, editor/checks.js). A reasoner finds every
 class that can never have members, and contradictions in the individuals, however they come about. termloom
 runs one through ROBOT (https://robot.obolibrary.org), a Java tool: HermiT by default, which handles all of
 OWL, or ELK, which is much faster on very large ontologies but ignores some rules (only, at most, not).
@@ -105,7 +105,7 @@ def outside_rules(project: LoadedProject, own: Graph) -> Graph:
 
 
 def reasoner_input(project: LoadedProject) -> str:
-    """The whole project as one Turtle file (as `termloom merge` makes it), with what the ontologies it uses
+    """The whole project as one Turtle file (as `termloom convert to protege` makes it), with what the ontologies it uses
     read-only say about their classes and properties, ready for any OWL reasoner."""
     from rdflib import Literal
     from rdflib.namespace import RDFS
@@ -189,7 +189,7 @@ def robot_command(robot: str = "") -> list[str]:
         return [find_java(), "-jar", jar]
     if shutil.which("robot"):
         return ["robot"]
-    raise ReasonError("termloom reason needs ROBOT (https://robot.obolibrary.org) and Java. Download "
+    raise ReasonError("termloom check --only reasoner needs ROBOT (https://robot.obolibrary.org) and Java. Download "
                       "robot.jar from https://github.com/ontodev/robot/releases and give it with --robot "
                       "or the ROBOT_JAR environment variable.")
 
@@ -435,7 +435,7 @@ def stopped(log: str) -> str:
     if found:
         name = re.split(r"[#/]", found.group(1).rstrip("/#"))[-1]
         return (f"a rule counts the values of {name}, or it has a characteristic such as functional, while it or its "
-                "inverse has a chain or is transitive. OWL doesn't allow that together. 'termloom validate' says where "
+                "inverse has a chain or is transitive. OWL doesn't allow that together. 'termloom check' says where "
                 "(property-steps).")
     lines = [x for x in lines if "ERROR" in x or "Exception" in x] or lines[-3:]
     return " ".join(lines[:3]) or "it gave no reason."
@@ -447,7 +447,7 @@ def reason(project: LoadedProject, reasoner: str = "hermit", robot: str = "", ti
     if reasoner not in REASONERS:
         raise ReasonError(f"Unknown reasoner '{reasoner}': choose {' or '.join(REASONERS)}.")
     if project.errors:
-        raise ReasonError("Some files can't be read; run 'termloom validate' and fix them first.")
+        raise ReasonError("Some files can't be read; run 'termloom check' and fix them first.")
     command = robot_command(robot)
     name = REASONERS[reasoner]
     with tempfile.TemporaryDirectory() as tmp:

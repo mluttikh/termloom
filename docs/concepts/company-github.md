@@ -20,7 +20,7 @@ require signed commits or linear history, or block force pushes, are fine.
 **Settings, not edits.** Runners, the package index and the termloom version are
 [variables](../reference/variables.md); nobody has to change a workflow file.
 
-**Ask, don't guess.** `termloom setup-github` asks GitHub for the website's address (private sites and
+**Ask, don't guess.** `termloom github setup` asks GitHub for the website's address (private sites and
 Enterprise Server use other addresses), and `termloom doctor` reads the settings and says which fixes
 need the administrators.
 

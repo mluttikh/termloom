@@ -45,7 +45,7 @@ def open_ones(project) -> list[str]:  # noqa: F811
 
 def test_a_new_term_answers_the_request_it_was_made_for(asked, capsys):
     assert "requests" not in made(asked)
-    assert run(asked, "add", "--module", "warehousing", "--label", "Quantity on hand", "--definition", ASKED + ".",
+    assert run(asked, "add", "term", "--module", "warehousing", "Quantity on hand", "--definition", ASKED + ".",
                "--answers", "logistics-mart/Stock.on_hand") == 0
     assert "It answers logistics-mart/Stock.on_hand" in capsys.readouterr().out
     iri = f"{ACME}quantity-on-hand"
@@ -82,7 +82,7 @@ def test_what_cannot_be_an_answer_is_refused(asked, capsys, args):
 
 
 def test_a_term_for_a_request_nobody_made_is_not_added(asked, capsys):
-    assert run(asked, "add", "--module", "warehousing", "--label", "Fill rate", "--answers", "Nobody.asked") == 1
+    assert run(asked, "add", "term", "--module", "warehousing", "Fill rate", "--answers", "Nobody.asked") == 1
     assert "termloom data requests" in capsys.readouterr().err
     assert not list(asked.rglob("fill-rate.ttl"))
 

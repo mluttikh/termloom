@@ -95,8 +95,8 @@ def test_changed_cells_change_only_those_fields_and_new_rows_become_terms(config
     assert (v, SKOS.topConceptOf, URIRef(T + "fleet")) in g and not list(g.objects(v, SKOS.broader))
     assert (v, OWL.deprecated, Literal(True)) in g and (v, DCTERMS.isReplacedBy, s) in g
     assert (s, SKOS.broader, t) in g and (s, SKOS.prefLabel, Literal("Small truck", lang="en")) in g
-    # The changed files are as `termloom fmt` writes them, and a new export is clean.
-    assert main(["-C", str(config.root), "fmt", "--check"]) == 0
+    # The changed files are as `termloom check --fix` writes them, and a new export is clean.
+    assert main(["-C", str(config.root), "check", "--only", "format"]) == 0
     assert not plan_import(load_project(load_config(config.root)), table(export(load_project(config), ["fleet"])), "fleet").changes
 
 
@@ -160,23 +160,23 @@ def test_mistakes_are_listed_and_nothing_is_written(config):
 
 def test_the_cli_exports_and_imports(config, capsys, tmp_path):
     out = tmp_path / "fleet.csv"
-    assert main(["-C", str(config.root), "export-sheet", "--module", "fleet", "-o", str(out)]) == 0
+    assert main(["-C", str(config.root), "sheet", "export", "--module", "fleet", "-o", str(out)]) == 0
     text = out.read_text(encoding="utf-8-sig").replace("A person who operates a vehicle.", "Someone who drives.")
     out.write_text(text.replace(",", ";"), encoding="utf-8")  # as Excel saves CSV in many countries
-    assert main(["-C", str(config.root), "import-sheet", str(out), "--dry-run"]) == 0
+    assert main(["-C", str(config.root), "sheet", "import", str(out), "--dry-run"]) == 0
     assert "Driver: definition changed" in capsys.readouterr().out
     assert "Someone" not in (config.root / "vocab/fleet/driver.ttl").read_text()
-    assert main(["-C", str(config.root), "import-sheet", str(out)]) == 0
+    assert main(["-C", str(config.root), "sheet", "import", str(out)]) == 0
     assert "Someone who drives." in (config.root / "vocab/fleet/driver.ttl").read_text()
 
 
 def test_a_spreadsheet_that_isnt_there_is_said_plainly(config, capsys):
     (config.root / "patterns").mkdir(exist_ok=True)
     (config.root / "patterns/by-size.yaml").write_text("title: By size\n")
-    for command in (["import-sheet", "nope.csv"], ["new-from-pattern", "by-size", "nope.csv"]):
+    for command in (["sheet", "import", "nope.csv"], ["sheet", "fill", "by-size", "nope.csv"]):
         assert main(["-C", str(config.root), *command]) == 1
         assert capsys.readouterr().err == "Can't read nope.csv: there is no such file.\n"
-    assert main(["-C", str(config.root), "import-sheet", str(config.root)]) == 1  # a folder
+    assert main(["-C", str(config.root), "sheet", "import", str(config.root)]) == 1  # a folder
     assert "Can't read" in capsys.readouterr().err
 
 
@@ -184,11 +184,11 @@ def test_import_csv_says_when_it_cannot_read_the_file(project_dir, capsys):
     excel, old = project_dir / "terms.xlsx", project_dir / "old.csv"
     excel.write_bytes(b"PK\x03\x04\x14\x00\x08\x08\xff\xfe\x00")
     old.write_bytes("label,definition\nCafé,A place\n".encode("cp1252"))
-    for file, why in ((project_dir / "nope.csv", "there is no such file."), (project_dir, "."), (excel, "it isn't a CSV file in UTF-8."),
-                      (old, "In Excel, save it as 'CSV UTF-8'.")):
-        assert main(["-C", str(project_dir), "import-csv", str(file)]) == 2
+    for file, why in ((project_dir / "nope.csv", "there is no such file."), (project_dir, "."), (excel, "Excel"),
+                      (old, "CSV UTF-8")):
+        assert main(["-C", str(project_dir), "sheet", "import", str(file)]) == 1
         err = capsys.readouterr().err
-        assert err.startswith(f"Error: Can't read {file}: ") and why in err and err.count("\n") == 1
+        assert err.startswith(f"Can't read {file}: ") and why in err and err.count("\n") == 1
 
 
 def test_import_csv_reads_every_column_it_promises_and_names_the_others(project_dir, capsys):
@@ -197,19 +197,19 @@ def test_import_csv_reads_every_column_it_promises_and_names_the_others(project_
     file.write_text('id,module,label,label@nl,scope_note,scope_note@nl,usage_rules@nl,examples@nl,experts,colour,definition@\n'
                     'ferry,fleet,Ferry,Veerboot,Not a tug.,Geen sleepboot.,"Tel elke afvaart.\nTel geen proefvaart.",De pont,@ana; @acme/fleet,x,\n',
                     encoding="utf-8")
-    assert main(["-C", str(project_dir), "import-csv", str(file)]) == 0
+    assert main(["-C", str(project_dir), "sheet", "import", str(file)]) == 0
     out = capsys.readouterr().out
-    assert "import-csv doesn't know these columns: colour, definition@." in out
+    assert "The column 'colour' isn't one termloom knows" in out and out.count("Note:") == 1
     text = (project_dir / "vocab/fleet/ferry.ttl").read_text(encoding="utf-8")
     for part in ('"Geen sleepboot."@nl', '"Tel elke afvaart."@nl', '"Tel geen proefvaart."@nl', '"De pont"@nl',
                  "<https://github.com/ana>", "<https://github.com/orgs/acme/teams/fleet>"):
         assert part in text, part
     file.write_text("id,module,label,experts\ntug,fleet,Tug,Ana Ops\n", encoding="utf-8")
-    assert main(["-C", str(project_dir), "import-csv", str(file)]) == 2
-    assert "tug: 'Ana Ops' is no expert." in capsys.readouterr().err
+    assert main(["-C", str(project_dir), "sheet", "import", str(file)]) == 1
+    assert "not a GitHub user or team, e-mail address or web address in 'experts': Ana Ops" in capsys.readouterr().err
     file.write_text("id,module,label\ntug,fleet,Tug\n", encoding="utf-8")
-    assert main(["-C", str(project_dir), "import-csv", str(file)]) == 0
-    assert "doesn't know" not in capsys.readouterr().out
+    assert main(["-C", str(project_dir), "sheet", "import", str(file)]) == 0
+    assert "Note:" not in capsys.readouterr().out
 
 
 def test_links_to_other_vocabularies_and_codes_in_a_spreadsheet(config, capsys):
@@ -222,8 +222,8 @@ def test_links_to_other_vocabularies_and_codes_in_a_spreadsheet(config, capsys):
     file = root / "more.csv"
     file.write_text("id,module,label,exactMatch,close_match,codes\n"
                     f"ferry,fleet,Ferry,schema:BoatTrip,{more}; dcterms:Agent,FER (Fleet codes); F\n", encoding="utf-8")
-    assert main(["-C", str(root), "import-csv", str(file)]) == 0
-    assert "doesn't know" not in capsys.readouterr().out
+    assert main(["-C", str(root), "sheet", "import", str(file)]) == 0
+    assert "Note:" not in capsys.readouterr().out
     ferry, agent = URIRef(T + "ferry"), URIRef("http://purl.org/dc/terms/Agent")
     project = load_project(load_config(root))
     assert list(project.data.objects(ferry, SKOS.exactMatch)) == [URIRef("https://schema.org/BoatTrip")]
@@ -246,9 +246,9 @@ def test_links_to_other_vocabularies_and_codes_in_a_spreadsheet(config, capsys):
     assert list(g.objects(URIRef(T + "truck"), SKOS.exactMatch)) == [URIRef("https://schema.org/Vehicle")]
     cell(tbl, "van", "exact_match", "nope:Van")
     assert "in 'exact_match': nope:Van" in plan_import(load_project(load_config(root)), tbl, "fleet").problems[-1]
-    for row, why in (("tug,fleet,Tug,nope:Tug,", "'nope:Tug' is not a web address"), ("tug,fleet,Tug,,T (Tug codes)", "no code system 'Tug codes'")):
+    for row, why in (("tug,fleet,Tug,nope:Tug,", "in 'exact_match': nope:Tug"), ("tug,fleet,Tug,,T (Tug codes)", "unknown code system 'Tug codes'")):
         file.write_text(f"id,module,label,exact_match,codes\n{row}\n", encoding="utf-8")
-        assert main(["-C", str(root), "import-csv", str(file)]) == 2
+        assert main(["-C", str(root), "sheet", "import", str(file)]) == 1
         assert why in capsys.readouterr().err and not (root / "vocab/fleet/tug.ttl").exists()
 
 

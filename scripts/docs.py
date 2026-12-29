@@ -52,25 +52,15 @@ def sentence(text: str) -> str:
 
 # -- commands ---------------------------------------------------------------------------------------
 
-def _subparsers(parser: argparse.ArgumentParser) -> dict[str, tuple[argparse.ArgumentParser, list[str]]]:
-    """Each command by its name, with the other names it has."""
-    out: dict[str, tuple[argparse.ArgumentParser, list[str]]] = {}
-    for action in parser._actions:
-        if isinstance(action, argparse._SubParsersAction):
-            for name, sub in action.choices.items():
-                first = next((n for n, (p, _) in out.items() if p is sub), None)
-                if first:
-                    out[first][1].append(name)
-                else:
-                    out[name] = (sub, [])
-    return out
+def _subparsers(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentParser]:
+    return {name: sub for a in parser._actions if isinstance(a, argparse._SubParsersAction) for name, sub in a.choices.items()}
 
 
 def _help_of(parser: argparse.ArgumentParser, name: str) -> str:
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             for choice in action._choices_actions:
-                if choice.dest.split(" (")[0] == name:  # "validate (check)"
+                if choice.dest == name:
                     return choice.help or ""
     return ""
 
@@ -97,21 +87,32 @@ def _arguments(parser: argparse.ArgumentParser) -> list[str]:
 def commands() -> str:
     parser = build_parser()
     out = [header("the commands in src/termloom/apps/commands/"), "# Commands", "",
-           "Every command, with its options. Run `termloom <command> --help` for the same text in a terminal.", "",
-           "## Global options", "", "These go before the command, as in `termloom -C ../vocabulary validate`.", "",
+           "Every command, with its options. Run `termloom <command> --help` for the same text in a terminal. Do you know a command by its "
+           "name from before version 0.25? See [Commands with a new name](../guides/admins/upgrade.md#commands-with-a-new-name).", "",
+           "## Global options", "", "These go before the command, as in `termloom -C ../vocabulary check`.", "",
            "| Option | Meaning |", "| --- | --- |", *_arguments(parser), ""]
-    for name, (sub, others) in _subparsers(parser).items():
-        usage = " ".join(sub.format_usage().split())[len("usage: "):].replace(" [-h]", "")
-        usage = " \\\n    ".join(textwrap.wrap(usage, 90, break_long_words=False, break_on_hyphens=False))
-        also = f" `termloom {'`, `termloom '.join(others)}` is the same command." if others else ""
-        out += [f"## {name}", "", cell(sentence(_help_of(parser, name))) + also, ""]
-        if sub.description:
-            out += [cell(sub.description), ""]
-        out += ["```", usage, "```", ""]
-        rows = _arguments(sub)
-        if rows:
-            out += ["| Argument | Meaning |", "| --- | --- |", *rows, ""]
+    subs = _subparsers(parser)
+    for title, names in parser.groups.items():
+        out += [f"**{title}:** " + ", ".join(f"[`{n}`](#{n})" for n, _ in names), ""]
+    for name, sub in subs.items():
+        out += _command(name, sub, _help_of(parser, name), 2)
+        for part, inner in _subparsers(sub).items():
+            out += _command(f"{name} {part}", inner, _help_of(sub, part), 3)
     return "\n".join(out)
+
+
+def _command(name: str, sub: argparse.ArgumentParser, about: str, level: int) -> list[str]:
+    out = [f"{'#' * level} {name}", "", cell(sentence(about)), ""]
+    if sub.description:
+        out += [cell(sub.description), ""]
+    if _subparsers(sub):
+        return out
+    usage = " ".join(sub.format_usage().split())[len("usage: "):].replace(" [-h]", "")
+    usage = " \\\n    ".join(textwrap.wrap(usage, 90, break_long_words=False, break_on_hyphens=False))
+    out += ["```", usage, "```", ""]
+    if rows := _arguments(sub):
+        out += ["| Argument | Meaning |", "| --- | --- |", *rows, ""]
+    return out
 
 
 # -- settings ---------------------------------------------------------------------------------------
@@ -157,7 +158,7 @@ RULE_EXAMPLES = ROOT / "scripts/rule_examples.yaml"
 
 # The parts of the page, each with how its rules' names begin, or their whole names. The first that fits counts.
 RULE_GROUPS = [
-    ("Files and settings", ["syntax", "unknown-setting", "shape", "unknown-module", "aim-behind", "missing-scheme", "case-clash", "review-campaign", "view", "view-target", "guide-answers", "pattern",
+    ("Files and settings", ["syntax", "format", "tidy", "unknown-setting", "shape", "unknown-module", "aim-behind", "missing-scheme", "case-clash", "review-campaign", "view", "view-target", "guide-answers", "pattern",
      "crowded-folder", "file-location", "foreign-iri", "split-definition", "module-identifier", "wrong-folder", "ontology-header"]),
     ("Names", ["one-name-", "one-scope-", "synonym-", "search-name-", "duplicate-name", "shared-synonym", "compound-name", "missing-translation"]),
     ("Broader, narrower and related terms", ["unknown-broader", "unknown-related", "hierarchy-loop", "orphan", "top-with-broader",
@@ -199,9 +200,9 @@ def rules() -> str:
     examples = yaml.safe_load(RULE_EXAMPLES.read_text(encoding="utf-8"))
     out = [header("src/termloom/editor/rules.json, scripts/rule_examples.yaml and the project template's shapes"),
            "# Validation rules", "",
-           "`termloom validate` runs these checks; the pull-request checks run the same command. *Errors* "
+           "`termloom check` runs these checks; the pull-request checks run the same command. *Errors* "
            "block a pull request; *warnings* are reported but don't. The editor makes the same checks: "
-           "they have one implementation, which `termloom validate` runs too.", "",
+           "they have one implementation, which `termloom check` runs too.", "",
            "Each problem leads to its rule here: with *Why?* in the editor and on a pull request, and with an address in the "
            "terminal. The words are explained in [The building blocks](../concepts/building-blocks.md).", ""]
     left = dict(validate.RULES)
@@ -315,7 +316,7 @@ def variables() -> str:
 def labels() -> str:
     out = [header("LABELS in src/termloom/apps/github_setup.py and the issue form templates"),
            "# Labels and issue forms", "", "## Labels", "",
-           "`termloom setup-github` creates these, plus `module:<id>` for each module.", "",
+           "`termloom github setup` creates these, plus `module:<id>` for each module.", "",
            "| Label | Meaning |", "| --- | --- |"]
     out += [f"| `{name}` | {cell(sentence(desc))} |" for name, (_, desc) in LABELS.items()]
     out += ["| `module:<id>` | Feedback about that module; added by the triage workflow. |", "",

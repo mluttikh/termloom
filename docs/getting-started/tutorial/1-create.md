@@ -14,6 +14,12 @@ first feedback. It takes about half an hour. A last part, for who wants it, turn
 uv tool install termloom
 ```
 
+<!-- until 0.25.0 -->
+!!! note "0.25 isn't released yet"
+
+    The commands on this website have the names of 0.25 ([the old names](../../guides/admins/upgrade.md#commands-with-a-new-name)). Until it is there, install the
+    newest version from GitHub: `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
+
 This tutorial needs termloom 0.18 or newer; `uv tool upgrade termloom` gets you there from an older one. There are
 [other ways to install termloom](../install.md).
 
@@ -68,7 +74,7 @@ looks after them). A small vocabulary may need only one.
 
 <!-- test -->
 ```bash
-termloom add-module beans --title "Coffee beans" --steward @your-github-name \
+termloom add module beans --title "Coffee beans" --steward @your-github-name \
     --description "The coffee beans that we buy, roast and sell. Drinks made of them belong elsewhere."
 ```
 
@@ -80,11 +86,11 @@ say so with `--aim ontology`; [part 5](5-ontology.md) goes there from here.
 
 <!-- test -->
 ```bash
-termloom add --module beans --label "Coffee bean" \
+termloom add term "Coffee bean" --module beans \
     --definition "The seed of the coffee plant, used to make coffee."
-termloom add --module beans --label "Green bean" --broader "Coffee bean" --synonym "raw bean" \
+termloom add term "Green bean" --module beans --broader "Coffee bean" --other-name "raw bean" \
     --definition "A coffee bean that has been dried but not yet roasted."
-termloom add --module beans --label "Roasted bean" --broader "Coffee bean"
+termloom add term "Roasted bean" --module beans --broader "Coffee bean"
 ```
 
 Each command writes one file. Open `vocab/beans/green-bean.ttl`:
@@ -118,7 +124,7 @@ but it is readable when you need to.
 
 !!! tip "Many terms at once"
 
-    If your terms are in a spreadsheet, `termloom import-csv` adds them all. See
+    If your terms are in a spreadsheet, `termloom sheet import` adds them all. See
     [Import a spreadsheet](../../guides/engineers/spreadsheet.md).
 
 [Next: check and look at the website →](2-check-and-publish-locally.md){ .md-button }

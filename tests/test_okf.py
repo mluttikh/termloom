@@ -151,7 +151,7 @@ def test_termloom_finds_the_format_once_it_is_installed(tmp_path, monkeypatch, p
     monkeypatch.syspath_prepend(str(FOLDER))
     monkeypatch.chdir(project)
     try:
-        assert "okf" in termloom.export_formats() and main(["export", "okf", "--output", "words.zip"]) == 0
+        assert "okf" in termloom.export_formats() and main(["convert", "to", "okf", "--output", "words.zip"]) == 0
     finally:
         sys.modules.pop("termloom_okf", None)
     conforms(read((project / "words.zip").read_bytes()))

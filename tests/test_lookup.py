@@ -63,7 +63,7 @@ def test_a_term_comes_before_its_class(run, config):
 
 
 def test_two_terms_with_one_name_are_both_named(run):
-    run("add", "--module", "fleet", "--label", "Lorry", "--definition", "A truck.")
+    run("add", "term", "--module", "fleet", "Lorry", "--definition", "A truck.")
     run("set", "van", "--add", "other-name", "box car")
     run("set", "truck", "--add", "other-name", "box car")
     code, _, err = run("show", "box", "car")
@@ -88,7 +88,7 @@ def test_set_changes_several_things_or_nothing(run, project_dir):
     assert "Delivery van  (term, approved)" in out and "panel van" in out and "Truck" in out
     assert "Van" in out  # the old name still finds it
     assert run("set", "van", "--status", "approved")[1] == "van has that already: nothing to change.\n"
-    assert run("validate")[0] == 0 and run("fmt", "--check")[0] == 0
+    assert run("check")[0] == 0 and run("check", "--only", "format")[0] == 0
 
 
 def test_set_in_another_language_and_without_the_old_name(run):

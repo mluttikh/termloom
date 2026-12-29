@@ -91,7 +91,7 @@ def test_the_editor_reads_a_page_only_when_the_project_allows_it(config, monkeyp
     assert editor.page({"url": "https://x.example/"}) == {"title": "https://x.example/"}
 
 
-# -- termloom sources --check --------------------------------------------------------------------------------------------------
+# -- termloom source check --------------------------------------------------------------------------------------------------
 
 LONG = "<p>" + "Pallets wait at the dock. " * 30 + "</p>"
 VISITS = {

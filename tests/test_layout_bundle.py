@@ -61,7 +61,7 @@ def test_a_file_in_the_wrong_place_is_reported(config):
     (config.root / "vocab/fleet/truck.ttl").rename(config.root / "vocab/fleet/x/truck.ttl")
     issues = [i for i in validate(load_project(config)) if i.rule == "file-location"]
     assert len(issues) == 1 and "belongs in vocab/fleet/truck.ttl" in issues[0].message
-    assert main(["--project", str(config.root), "layout", "fleet", "flat"]) == 0
+    assert main(["--project", str(config.root), "set", "fleet", "--layout", "flat"]) == 0
     assert (config.root / "vocab/fleet/truck.ttl").exists() and not (config.root / "vocab/fleet/x").exists()
 
 
@@ -71,7 +71,7 @@ def test_crowded_folders_warn_then_fail(config, monkeypatch):
     monkeypatch.setattr(layout, "WARN_AT", 3)
     issues = [i for i in validate(load_project(config)) if i.rule == "crowded-folder"]
     assert len(issues) == 1 and issues[0].severity == "warning"
-    assert "termloom layout fleet by-letter" in issues[0].message
+    assert "termloom set fleet --layout by-letter" in issues[0].message
     monkeypatch.setattr(layout, "GITHUB_FOLDER_LIMIT", 4)
     issues = [i for i in validate(load_project(config)) if i.rule == "crowded-folder"]
     assert issues[0].severity == "error"
@@ -94,7 +94,7 @@ def test_by_letter_takes_as_many_letters_as_the_ids_need(config, monkeypatch):
     assert config.module("fleet").layout == "flat"
     relayout(config, "fleet", "by-letter", letters=1)  # as termloom did until 0.17
     hint = [i.message for i in validate(load_project(config)) if i.rule == "crowded-folder"]
-    assert len(hint) == 1 and "'termloom layout fleet by-letter' to put the terms in sub-folders by more letters" in hint[0]
+    assert len(hint) == 1 and "'termloom set fleet --layout by-letter' to put the terms in sub-folders by more letters" in hint[0]
     relayout(config, "fleet", "by-letter")
     assert "    layout: by-letter\n    letters: 2\n" in (root / "ontology.yaml").read_text()
     assert [f for f in files(root) if f.startswith("c/3")] == ["c/3/c30100.ttl", "c/3/c30200.ttl", "c/3/c31000.ttl"]
@@ -104,7 +104,7 @@ def test_by_letter_takes_as_many_letters_as_the_ids_need(config, monkeypatch):
     assert add_concept(cfg, ConceptSpec(label="Bus", module="fleet", definition="x")) == root / "vocab/fleet/b/u/bus.ttl"
     (root / "vocab/fleet/c/3/c30100.ttl").unlink()  # one letter would do now, but nothing moves back
     assert relayout(cfg, "fleet", "by-letter") == []
-    assert main(["-C", str(root), "layout", "fleet", "flat"]) == 0
+    assert main(["-C", str(root), "set", "fleet", "--layout", "flat"]) == 0
     assert "letters" not in (root / "ontology.yaml").read_text() and "van.ttl" in files(root)
 
 
@@ -113,7 +113,7 @@ def test_more_letters_are_no_advice_when_they_dont_help(config, monkeypatch):
 
     monkeypatch.setattr(layout, "WARN_AT", 3)
     add_codes(config, ["code-0001", "code-0002", "code-0003"])
-    assert main(["-C", str(config.root), "layout", "fleet", "by-letter"]) == 0
+    assert main(["-C", str(config.root), "set", "fleet", "--layout", "by-letter"]) == 0
     said = [i.message for i in validate(load_project(load_config(config.root))) if i.rule == "crowded-folder"]
     assert len(said) == 1 and "Split the module" in said[0]
 
@@ -127,8 +127,8 @@ def test_a_wrong_number_of_letters_is_refused(project_dir, letters):
 
 
 def test_letters_need_the_layout_by_letter(config, capsys):
-    assert main(["-C", str(config.root), "layout", "fleet", "flat", "--letters", "2"]) == 2
-    assert main(["-C", str(config.root), "layout", "fleet", "by-letter", "--letters", "9"]) == 2
+    assert main(["-C", str(config.root), "set", "fleet", "--layout", "flat", "--letters", "2"]) == 2
+    assert main(["-C", str(config.root), "set", "fleet", "--layout", "by-letter", "--letters", "9"]) == 2
     assert "from 1 to 6" in capsys.readouterr().err
 
 
@@ -238,7 +238,7 @@ def test_split_takes_back_edits_from_a_tool(config, tmp_path):
     new = (config.root / "vocab/fleet/articulated-lorry.ttl").read_text()
     assert "skos:broader t:truck" in new and "narrower" not in (config.root / "vocab/fleet/truck.ttl").read_text()
     assert "NamedIndividual" not in new
-    assert main(["--project", str(config.root), "fmt", "--check"]) == 0
+    assert main(["--project", str(config.root), "check", "--only", "format"]) == 0
     assert {"case-clash", "file-location"}.isdisjoint(rules(config))
 
 
@@ -290,14 +290,14 @@ def test_merged_file_must_not_land_inside_the_vocabulary(config, tmp_path):
 
 def test_merge_and_split_commands(config, tmp_path_factory, capsys):
     out = tmp_path_factory.mktemp("elsewhere") / "all.ttl"
-    assert main(["--project", str(config.root), "merge", "-o", str(out)]) == 0
+    assert main(["--project", str(config.root), "convert", "to", "protege", "-o", str(out)]) == 0
     out.write_text(out.read_text().replace("A large motor vehicle", "A big motor vehicle"))
-    assert main(["--project", str(config.root), "split", str(out), "--dry-run"]) == 0
+    assert main(["--project", str(config.root), "convert", "from", str(out), "--dry-run"]) == 0
     assert "Would change: vocab/fleet/truck.ttl" in capsys.readouterr().out
     assert "A large motor vehicle" in (config.root / "vocab/fleet/truck.ttl").read_text()
-    assert main(["--project", str(config.root), "split", str(out)]) == 0
+    assert main(["--project", str(config.root), "convert", "from", str(out)]) == 0
     assert "Changed: vocab/fleet/truck.ttl" in capsys.readouterr().out
-    assert main(["--project", str(config.root), "merge", "-o", str(config.root / "all.ttl")]) == 2
+    assert main(["--project", str(config.root), "convert", "to", "protege", "-o", str(config.root / "all.ttl")]) == 2
 
 
 def test_split_reads_rdf_xml_as_protege_saves_it(config, tmp_path_factory):
@@ -307,12 +307,12 @@ def test_split_reads_rdf_xml_as_protege_saves_it(config, tmp_path_factory):
     g.set((URIRef(T + "van"), SKOS.definition, Literal("A small motor vehicle for goods and tools.", lang="en")))
     out = tmp_path_factory.mktemp("protege") / "fleet.owl"
     out.write_text(g.serialize(format="xml"))
-    assert main(["--project", str(config.root), "split", str(out)]) == 0
+    assert main(["--project", str(config.root), "convert", "from", str(out)]) == 0
     assert "goods and tools" in (config.root / "vocab/fleet/van.ttl").read_text()
-    assert main(["--project", str(config.root), "fmt", "--check"]) == 0
+    assert main(["--project", str(config.root), "check", "--only", "format"]) == 0
     owlxml = out.with_name("x.owl")
     owlxml.write_text('<?xml version="1.0"?>\n<Ontology xmlns="http://www.w3.org/2002/07/owl#"/>')
-    assert main(["--project", str(config.root), "split", str(owlxml)]) == 2
+    assert main(["--project", str(config.root), "convert", "from", str(owlxml)]) == 2
 
 
 def test_many_misplaced_files_give_one_warning_with_both_fixes(config):
@@ -322,7 +322,7 @@ def test_many_misplaced_files_give_one_warning_with_both_fixes(config):
     issues = [i for i in validate(load_project(load_config(config.root))) if i.rule == "file-location"]
     assert len(issues) == 1
     assert "4 files of module 'fleet'" in issues[0].message
-    assert "'termloom layout fleet by-letter' if the module should use that layout" in issues[0].message
+    assert "'termloom set fleet --layout by-letter' if the module should use that layout" in issues[0].message
 
 
 def test_split_says_what_it_leaves_out_about_names_of_others(config, tmp_path, capsys):
@@ -343,7 +343,7 @@ prov:Agent a owl:Class ; rdfs:comment "Somebody."@en ;
     assert (r.problems, r.changed, r.added) == ([], [], [])
     assert r.left_out == ["prov:Agent (rdfs:comment, rdfs:subClassOf)"]
     assert any("the declaration of http://www.w3.org/ns/prov#Entity" in x for x in r.ignored)
-    assert main(["-C", str(config.root), "split", str(path)]) == 0
+    assert main(["-C", str(config.root), "convert", "from", str(path)]) == 0
     out = capsys.readouterr().out
     assert "belong to others and no file here describes them:\n  - prov:Agent (rdfs:comment, rdfs:subClassOf)" in out
 
@@ -416,7 +416,7 @@ def test_what_the_tool_added_is_one_line(config, tmp_path, capsys):
         g.add((URIRef("http://www.w3.org/ns/prov#" + x), RDF.type, OWL.Class))
     out = tmp_path / "edited.ttl"
     out.write_text(g.serialize(format="turtle"))
-    assert main(["--project", str(config.root), "split", str(out)]) == 0
+    assert main(["--project", str(config.root), "convert", "from", str(out)]) == 0
     said = capsys.readouterr().out.splitlines()
     assert said == ["Ignored what the editing tool added: the ontology header https://example.org/test/ontology "
                     "and 2 declarations of names of others.", "No changes."]

@@ -92,7 +92,7 @@ def test_external_terms_are_not_part_of_the_vocabulary(config, tmp_path):
 
 def test_a_class_that_refers_to_a_missing_external_class_is_reported(config, tmp_path):
     config = add_partner(config, tmp_path)
-    assert main(["-C", str(config.root), "add-class", "--module", "fleet", "--label", "Tipper",
+    assert main(["-C", str(config.root), "add", "class", "--module", "fleet", "Tipper",
                  "--subclass-of", "p:Lorry"]) == 0
     assert not [i for i in validate(load_project(config)) if i.rule == "unknown-external"]
     f = next((config.root / "vocab/fleet/_ontology").glob("Tipper.ttl"))
@@ -136,7 +136,7 @@ def test_what_never_overlaps_in_an_external_ontology_counts(config, tmp_path):
 
     def add(label, *parents):
         args = [x for p in parents for x in ("--subclass-of", p)]
-        assert main(["-C", str(config.root), "add-class", "--module", "fleet", "--label", label, *args]) == 0
+        assert main(["-C", str(config.root), "add", "class", "--module", "fleet", label, *args]) == 0
 
     add("Road train", "p:Lorry", "p:Trailer")  # a Lorry is a Vehicle, which never overlaps with Trailer
     add("Flying boat", "p:Ship", "p:Plane")
@@ -204,11 +204,11 @@ def test_a_code_list_of_others_keeps_its_codes_and_a_wrong_code_is_noticed(confi
 def test_importing_a_code_list_points_to_the_other_way(config, tmp_path, capsys):
     rows = tmp_path / "codes.csv"
     rows.write_text("id,label\n" + "".join(f"c{n},Product {n}\n" for n in range(120)))
-    assert main(["-C", str(config.root), "import-csv", str(rows), "--module", "fleet"]) == 0
+    assert main(["-C", str(config.root), "sheet", "import", str(rows), "--module", "fleet"]) == 0
     out = capsys.readouterr().out
     assert "120 of them have no definition" in out and "termloom external add" in out
     rows.write_text("id,label\nd1,A thing\n")
-    assert main(["-C", str(config.root), "import-csv", str(rows), "--module", "fleet"]) == 0
+    assert main(["-C", str(config.root), "sheet", "import", str(rows), "--module", "fleet"]) == 0
     assert "no definition" not in capsys.readouterr().out
 
 
@@ -233,7 +233,7 @@ def two_versions(config, tmp_path):
     """A project that uses the first version, and the file of the second."""
     config = add_partner(config, tmp_path)
     for name, broader in (("Tipper", "Lorry"), ("Cart", "Vehicle"), ("Ferry", "Ship"), ("Jet", "Plane")):
-        assert main(["-C", str(config.root), "add-class", "--module", "fleet", "--label", name, "--definition", f"A {name}.", "--subclass-of", f"p:{broader}",
+        assert main(["-C", str(config.root), "add", "class", "--module", "fleet", name, "--definition", f"A {name}.", "--subclass-of", f"p:{broader}",
                      *(["--rule", "p:hasDriver some p:Vehicle"] if name == "Cart" else [])]) == 0
     src = tmp_path.parent / "partner-2.ttl"
     src.write_text(NEWER)
@@ -287,7 +287,7 @@ def test_a_pull_request_says_what_another_version_changes(two_versions, capsys):
 
 def test_a_name_that_the_other_ontology_does_not_have(config, tmp_path, capsys):
     config = add_partner(config, tmp_path)
-    add = ["-C", str(config.root), "add-class", "--module", "fleet", "--label", "Tipper", "--subclass-of"]
+    add = ["-C", str(config.root), "add", "class", "--module", "fleet", "Tipper", "--subclass-of"]
     assert main([*add, "p:Lorrey"]) == 2
     assert "There is no class 'p:Lorrey' in the project's copy of Partner. Did you mean 'p:Lorry'?" in capsys.readouterr().err
     assert main([*add, "p:lorry"]) == 0  # by its name

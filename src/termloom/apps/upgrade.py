@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..files.config import Config
+from .renamed import by_hand, renamed
 from .scaffold import DEFAULT_SPEC, PARTS, TEMPLATE_DIR, part_of, template_values, templates
 
 HISTORY = TEMPLATE_DIR.parent / "history.json"
@@ -86,6 +87,11 @@ def _repin(text: str) -> str:
     return "".join(line if line.lstrip().startswith("#") else _PIN.sub(new, line) for line in text.splitlines(keepends=True))
 
 
+def _now(text: str) -> str:
+    """A workflow's text with this version of termloom, and the names its commands have now."""
+    return renamed(_repin(text))
+
+
 def _values_in(template: str, text: str) -> dict[str, str] | None:
     """What the placeholders of `template` are in `text`, or None when `text` isn't made from it."""
     seen: set[str] = set()
@@ -141,14 +147,22 @@ def _ever_there(repo: Path, path: Path) -> bool | None:
     return bool(seen.stdout.strip()) if seen.returncode == 0 else None
 
 
+def _repo(cfg: Config) -> Path:
+    top = _git(cfg.root, "rev-parse", "--show-toplevel")
+    return Path(top.stdout.strip()) if top.returncode == 0 else cfg.root
+
+
+def _github(cfg: Config, repo: Path) -> Path:
+    """The folder with .github. GitHub reads it at the top of the repository, also when the project is in a folder of it.
+    Workflows of something else there don't count."""
+    return repo if any((repo / name).is_file() for name in templates() if name.startswith(WORKFLOWS)) else cfg.root
+
+
 def plan(cfg: Config, add: Collection[str] = ()) -> Plan:
     """What `termloom upgrade` would do. `add`: the optional parts (scaffold.PARTS) to add, switched on or not."""
-    top = _git(cfg.root, "rev-parse", "--show-toplevel")
-    repo = Path(top.stdout.strip()) if top.returncode == 0 else cfg.root
+    repo = _repo(cfg)
     current = templates()
-    # GitHub reads .github at the top of the repository, also when the project is in a folder of it. Workflows of something
-    # else there don't count.
-    github = repo if any((repo / name).is_file() for name in current if name.startswith(WORKFLOWS)) else cfg.root
+    github = _github(cfg, repo)
 
     def path_of(name: str) -> Path:
         return (github if name.startswith(".github/") else cfg.root) / name
@@ -191,28 +205,28 @@ def plan(cfg: Config, add: Collection[str] = ()) -> Plan:
         found = next((v for t in (template, *(x["text"] for x in reversed(past["older"]))) if (v := _values_in(t, text)) is not None), None)
         if found is None:
             made = next((x["text"] for x in past["older"] if not pins or _minor(pins[0]) <= _minor(x["to"])), template)
-            out.kept[name] = _news(*(_repin(_fill(t, values)) for t in (made, template)), _repin(text))
-            after = _repin(text) if name in workflows else text
+            out.kept[name] = _news(*(_repin(_fill(t, values)) for t in (made, template)), _now(text))
+            after = _now(text) if name in workflows else text
         else:
             after = _repin(_fill(template, {**values, **found}))
         if after != text:
-            only = found is None or after == _repin(text)
+            only = after == _repin(text)  # not when a command has another name: with the old one the workflow stops
             out.changes.append(Change(name, path, text, after, "version" if only else "renewed"))
     for name, text in texts.items():  # the project's own workflows
-        if name not in current and _repin(text) != text:
-            out.changes.append(Change(name, workflows[name], text, _repin(text), "version"))
+        if name not in current and _now(text) != text:
+            out.changes.append(Change(name, workflows[name], text, _now(text), "version" if _now(text) == _repin(text) else "renewed"))
     _owners(cfg, out)
     out.spec = spec
     return out
 
 
 def _owners(cfg: Config, out: Plan) -> None:
-    from ..changes.routing import CODEOWNERS, codeowners
+    from ..changes.routing import CODEOWNERS, SIGN, codeowners
 
     path = cfg.root / CODEOWNERS
     text = _read(path)
     want = codeowners(cfg, text or "")
-    if text and text != want and text.splitlines()[0] == want.splitlines()[0]:  # termloom wrote it
+    if text and text != want and SIGN in text.splitlines()[0]:  # termloom wrote it
         out.changes.append(Change(CODEOWNERS, path, text, want, "owners"))
 
 
@@ -228,10 +242,15 @@ def left_to_do(cfg: Config, out: Plan) -> list[str]:
         todo.append("Deploy the feedback bot: see feedback-bot/README.md." if all(c.kind == "added" for c in out.changes if c.name.startswith("feedback-bot/"))
                     else "If you use the feedback bot, deploy it again: see feedback-bot/README.md.")
     if stale := sum(r.changed for r in format_files(cfg, None, check=True)):
-        todo.append(f"Run termloom fmt: {stale} Turtle file{'s are' if stale > 1 else ' is'} not written as this version writes them.")
+        todo.append(f"Run termloom check --fix: {stale} Turtle file{'s are' if stale > 1 else ' is'} not written as this version writes them.")
     readme = _read(cfg.root / "README.md") or ""
     if readme != _repin(readme):
         todo.append(f"README.md still says to install an older termloom: change that to {out.spec}.")
+    written = {c.path: c.after for c in out.changes}
+    folder = _github(cfg, _repo(cfg)) / WORKFLOWS
+    for path in (*(sorted(folder.glob("*.y*ml")) if folder.is_dir() else ()), cfg.root / ".pre-commit-config.yaml", cfg.root / "AGENTS.md", cfg.root / "README.md"):
+        if old := by_hand(written.get(path) or _read(path) or ""):
+            todo.append(f"{cfg.rel(path)} uses old names of commands: {', '.join(f'{a} is now {b}' for a, b in old.items())}.")
     return todo
 
 

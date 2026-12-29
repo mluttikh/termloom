@@ -1,6 +1,6 @@
-# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again.
+# Written by `termloom github owners` from the stewards in ontology.yaml: change those, and run it again.
 # GitHub asks a module's steward to review a pull request that touches the module. Which changes
-# need the steward's approval (major ones) is the 'Steward approval' check's (termloom route).
+# need the steward's approval (major ones) is the 'Steward approval' check's (termloom ci route).
 
 /ontology.yaml @mluttikh
 /.github/ @mluttikh

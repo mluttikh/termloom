@@ -12,7 +12,7 @@ at the bottom says where your changes are: **Published version**, **Draft · 3 c
 
 The form checks while you type. A problem is shown under its field when you leave the field, often with a
 repair that takes one click, and *Why?* opens the explanation of the rule. After you save, the editor checks
-the whole project with the same [rules](../../reference/validation-rules.md) as `termloom validate`. The SHACL
+the whole project with the same [rules](../../reference/validation-rules.md) as `termloom check`. The SHACL
 rules and competency questions run later, in the checks of the pull request.
 
 If you go to another term before you saved, the editor asks what to do: save, discard, or keep editing.

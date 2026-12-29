@@ -92,7 +92,7 @@ Builds the website from main and publishes it with GitHub Pages. site.publishing
 
 File: `reasoner.yml`
 
-Runs an OWL reasoner (termloom reason: HermiT or ELK, through ROBOT) on every change, and explains in sentences which classes can never have members, and contradictions in the individuals. Off until ontology.yaml has `reasoner: hermit` (or `elk`); until then it stops at once. It downloads ROBOT from GitHub, checking its checksum.
+Runs an OWL reasoner (termloom check --only reasoner: HermiT or ELK, through ROBOT) on every change, and explains in sentences which classes can never have members, and contradictions in the individuals. Off until ontology.yaml has `reasoner: hermit` (or `elk`); until then it stops at once. It downloads ROBOT from GitHub, checking its checksum.
 
 - **Optional part:** `reasoner`
 - **Runs on:** `pull_request`, `push` to main, `workflow_dispatch`

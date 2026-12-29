@@ -61,11 +61,11 @@ def files(tmp_path_factory):
               skos:inScheme <{T}fleet> ; {prop} <{T}sources/{key}#part%207,%20line%202> .""", encoding="utf-8")
         terms.append(f"<{T}sources/{key}#part%207,%20line%202>")
     about_truck(root, f"\n<{T}truck> <http://purl.org/dc/terms/source> {', '.join(terms)} .\n")  # and one that rests on all of them
-    assert main(["-C", str(root), "fmt"]) == 0
+    assert main(["-C", str(root), "check", "--only", "format", "--fix"]) == 0
     out = tmp_path_factory.mktemp("site")
     build(root, out)
-    assert main(["-C", str(root), "merge", "-o", str(out / "merged.ttl")]) == 0
-    assert main(["-C", str(root), "export", "digest", "-o", str(out / "digest.json")]) == 0
+    assert main(["-C", str(root), "convert", "to", "protege", "-o", str(out / "merged.ttl")]) == 0
+    assert main(["-C", str(root), "convert", "to", "digest", "-o", str(out / "digest.json")]) == 0
     names = [out / "merged.ttl", out / "digest.json", *out.glob("downloads/t.*"), *out.glob("c/truck.*"), *out.glob("c/on-*.ttl"), *out.glob("c/on-*.jsonld")]
     return load_config(root), {p.relative_to(out).as_posix(): p.read_text(encoding="utf-8") for p in names if p.suffix in (".ttl", ".jsonld", ".json")}
 

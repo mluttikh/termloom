@@ -139,7 +139,7 @@ class Doctor:
         self.add(area, OK, f"Repository {cfg.github.repo} on {cfg.github.hostname}; publishing: {cfg.site_publishing}.")
         if not public_url(cfg):
             self.add(area, WARN, "site.url is empty, so links to the website can't be made.",
-                     "Run 'termloom setup-github'; it stores the site's address in ontology.yaml.")
+                     "Run 'termloom github setup'; it stores the site's address in ontology.yaml.")
         top = _repo_top(cfg.root)
         missing: dict[str, list[str]] = {}  # by the optional part that they belong to; "": every project has them
         for w in WORKFLOWS:
@@ -158,20 +158,20 @@ class Doctor:
 
     def check_obsidian(self):
         """An Obsidian vault in the project: what Obsidian keeps for one person (open tabs, the layout) and the term
-        cards (termloom vault) stay out of Git."""
+        cards (termloom convert to obsidian) stay out of Git."""
         cfg = self.cfg
         art = cfg.root / cfg.articles_path if cfg.articles_path else None
         if not any(p is not None and (p / ".obsidian").is_dir() for p in (cfg.root, art)):
             return
         from ..publishing.vault import CARDS, IGNORED
 
-        ignore = cfg.root / ".gitignore"  # where termloom vault writes them (its patterns start at the project)
+        ignore = cfg.root / ".gitignore"  # where termloom convert to obsidian writes them (its patterns start at the project)
         have = {x.strip() for x in ignore.read_text(encoding="utf-8").splitlines()} if ignore.is_file() else set()
         want = [*IGNORED, *([f"/{cfg.articles_path.strip('/')}/{CARDS}/"] if art and (art / CARDS).is_dir() else [])]
         missing = [w for w in want if w not in have]
         if missing:
             self.add("Settings", WARN, "The project is an Obsidian vault, but Git doesn't ignore " + ", ".join(missing) + ".",
-                     "Run 'termloom vault', which adds them to .gitignore, or add them yourself.")
+                     "Run 'termloom convert to obsidian', which adds them to .gitignore, or add them yourself.")
         else:
             self.add("Settings", OK, "Obsidian: its files for one person and the term cards are left out of Git.")
 
@@ -205,7 +205,7 @@ class Doctor:
 
     def check_version(self):
         """The workflows build the website and its editor, so they should install the termloom people use here:
-        with an older one the site keeps its old pages and pictures. And an older `termloom fmt` would put what it
+        with an older one the site keeps its old pages and pictures. And an older `termloom check --fix` would put what it
         doesn't know (usage rules and experts, since 0.2) in another place, and back again."""
         import re
 
@@ -225,7 +225,7 @@ class Doctor:
                                   f.read_text(encoding="utf-8"))), None) if "0.1" in behind else None
         if uses:
             self.add("Settings", WARN, f"The files have usage rules or experts (such as {self.cfg.rel(uses)}), which "
-                     "termloom 0.2 brought, but the workflows install termloom 0.1: its `termloom fmt` "
+                     "termloom 0.2 brought, but the workflows install termloom 0.1: its `termloom check --fix` "
                      "would move those lines, and back again with a newer termloom.", fix)
         elif behind:
             self.add("Settings", WARN, f"You use termloom {upgrade.__version__} here, but the workflows on GitHub install "
@@ -238,7 +238,7 @@ class Doctor:
                      f"doesn't have yet: {', '.join(new)}.", "Run 'termloom upgrade': it shows what is new, and asks first.")
         if any(c.kind == "owners" for c in plan.changes):
             self.add("Settings", WARN, ".github/CODEOWNERS doesn't match the modules and stewards in ontology.yaml, so GitHub asks the "
-                     "wrong people to review, and the checks of a pull request fail.", "Run 'termloom codeowners'.")
+                     "wrong people to review, and the checks of a pull request fail.", "Run 'termloom github owners'.")
 
     def check_data(self):
         """A term is only known to be in use when the manifest that says so is pulled."""
@@ -301,7 +301,7 @@ class Doctor:
         missing = [n for n in FEEDBACK_LABELS if n not in names]
         if missing:
             self.add(area, FAIL, f"Missing labels: {', '.join(missing)}. GitHub silently drops labels that don't "
-                     "exist, and triage only handles issues labelled 'feedback'.", "Run 'termloom setup-github'.")
+                     "exist, and triage only handles issues labelled 'feedback'.", "Run 'termloom github setup'.")
         else:
             self.add(area, OK, "The feedback labels exist.")
 
@@ -310,7 +310,7 @@ class Doctor:
         status, pages = self.get("pages")
         if status == 404:
             self.add(area, FAIL, "GitHub Pages is not set up for this repository.",
-                     "Run 'termloom setup-github'. If that fails, Pages may not be allowed for the organisation.",
+                     "Run 'termloom github setup'. If that fails, Pages may not be allowed for the organisation.",
                      admin=False)
             return
         if status != 200:
@@ -321,13 +321,13 @@ class Doctor:
         if pages.get("build_type") != want[0] or (want[1] and source != want[1]):
             how = "the gh-pages branch" if want[1] else "GitHub Actions"
             self.add(area, FAIL, f"Pages is not published from {how}, as site.publishing: {cfg.site_publishing} needs.",
-                     "Run 'termloom setup-github'.")
+                     "Run 'termloom github setup'.")
         else:
             self.add(area, OK, f"Published from {'the gh-pages branch' if want[1] else 'GitHub Actions'}.")
         url = (pages.get("html_url") or "").rstrip("/") + "/"
         if url != "/" and url != public_url(cfg):
             self.add(area, WARN, f"The site is at {url}, but site.url says '{cfg.site_url or '(empty)'}'.",
-                     "Run 'termloom setup-github', or correct site.url.")
+                     "Run 'termloom github setup', or correct site.url.")
         if pages.get("public") is False:
             self.add(area, INFO, "The site is published privately: only people who can read the repository can open "
                      "it (with an internal repository: everyone in the enterprise).")
@@ -371,7 +371,7 @@ class Doctor:
                 self.add(area, FAIL, f"{where(rule)} {RULES_BLOCKING[kind]} on gh-pages, so the website can't be "
                          "published there (unless GitHub Actions may bypass it).",
                          "Ask for gh-pages to be excluded from this ruleset, or set site.publishing: actions "
-                         "(no previews) and run 'termloom setup-github'.", admin=True)
+                         "(no previews) and run 'termloom github setup'.", admin=True)
             elif kind in RULES_MAYBE:
                 self.add(area, WARN, f"{where(rule)} {RULES_MAYBE[kind]} on gh-pages; this may refuse the website's "
                          "commits (made by GitHub Actions, with messages like 'Publish website').",
@@ -411,7 +411,7 @@ class Doctor:
             self.add(area, OK, "The website's editor can save to its own branches (edit/...).")
 
     def check_steward_approval(self):
-        """With stewards, the main branch should require the 'Steward approval' check (termloom route)."""
+        """With stewards, the main branch should require the 'Steward approval' check (termloom ci route)."""
         area = "Steward approval"
         stewards = [m for m in self.cfg.modules if m.steward]
         if not stewards:

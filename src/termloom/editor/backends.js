@@ -42,10 +42,10 @@ export function articleFile(settings, path) {
 }
 export const isPicture = (path) => PICTURE.test(path);
 
-/** The command a maintainer runs to make a module (termloom add-module), with each text in double quotes. */
+/** The command a maintainer runs to make a module (termloom add module), with each text in double quotes. */
 export function addModuleCommand(m) {
   const q = (t) => `"${String(t).replace(/["\\$`]/g, "\\$&")}"`;
-  return [`termloom add-module ${m.id}`, m.title ? `--title ${q(m.title)}` : "", m.aim ? `--aim ${m.aim}` : "",
+  return [`termloom add module ${m.id}`, m.title ? `--title ${q(m.title)}` : "", m.aim ? `--aim ${m.aim}` : "",
     m.steward ? `--steward ${m.steward}` : "", m.description ? `--description ${q(m.description)}` : "",
     ...(m.questions || []).map((x) => `--question ${q(x)}`)].filter(Boolean).join(" ");
 }
@@ -64,7 +64,7 @@ export function moduleRequest(settings, m) {
     `- **First questions:** ${(m.questions || []).join(" · ") || "(not given)"}`,
     `- **Steward:** ${m.steward || "(not given)"}`, "",
     "To make it, a maintainer runs this in the project, and opens a pull request with the result:", "",
-    "```", addModuleCommand(m), "termloom codeowners", "```",
+    "```", addModuleCommand(m), "termloom github owners", "```",
   ].join("\n");
   const url = `${gh.webUrl.replace(/\/+$/, "")}/${gh.repo}/issues/new?${new URLSearchParams({ title, body })}`;
   return { title, body, url };
@@ -120,7 +120,7 @@ export class LocalBackend {
     return (await check(r, `${method} ${path}`)).json();
   }
 
-  /** A new module, as termloom add-module makes it (editing.py add_module). */
+  /** A new module, as termloom add module makes it (editing.py add_module). */
   async addModule(m) {
     return this.call("POST", "module", m);
   }

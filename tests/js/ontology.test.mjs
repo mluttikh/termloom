@@ -25,7 +25,7 @@ const files = {
 };
 const setup = () => { const V = new Vocabulary(settings, files); return { V, O: new Ontology(V) }; };
 
-test("identifiers in the usual OWL style, as termloom add-class and add-property", () => {
+test("identifiers in the usual OWL style, as termloom add class and add-property", () => {
   assert.equal(classId("Pallet jack"), "PalletJack");
   assert.equal(classId("ünïcode thing"), "UnicodeThing");
   assert.equal(propertyId("has weight"), "hasWeight");

@@ -4,7 +4,7 @@ Every change is classified automatically. What happens to a term, class, propert
 editor/changes.js (diff.py asks it), which says what is **minor** and what is **major**. Here are the other files: competency
 questions and test cards, answers to the guide, saved views, review campaigns and articles are minor; a module's aim, SHACL rules,
 settings, and files termloom doesn't know are major. A major change needs the approval of the steward of each module it
-touches (`modules[].steward` in ontology.yaml); `termloom route --check` is the required check that says so.
+touches (`modules[].steward` in ontology.yaml); `termloom ci route --check` is the required check that says so.
 
 Who approves is read from the settings at the base revision, never from the proposal, which could name its own
 steward. What no steward can approve goes to `review.escalate_to`: a steward's own change, and what belongs to no
@@ -12,7 +12,7 @@ module (settings, SHACL rules, workflows). An approval counts for what was appro
 after it, it has to be approved again. `review.steward_approval` says how strict the check is: with "others", a
 steward's own change needs nobody else, and with "advisory" the check never fails.
 
-`termloom codeowners` writes .github/CODEOWNERS from the same stewards, so GitHub asks them to review.
+`termloom github owners` writes .github/CODEOWNERS from the same stewards, so GitHub asks them to review.
 """
 
 from __future__ import annotations
@@ -316,7 +316,8 @@ def set_label(api, number: int | str, level: str) -> None:
 
 # -- CODEOWNERS -----------------------------------------------------------------------------------------
 
-WRITTEN = "# Written by `termloom codeowners` from the stewards in ontology.yaml: change those, and run it again."
+SIGN = "from the stewards in ontology.yaml: change those, and run it again."  # says that termloom wrote the file, whatever its version
+WRITTEN = f"# Written by `termloom github owners` {SIGN}"
 # Lines another tool keeps between two marks, as varda does for a data model in the same repository:
 #   # varda:begin data/mart … # varda:end data/mart
 OTHERS = re.compile(r"^# (\S+):begin\b(.*)\n(?:.*\n)*?# \1:end\b\2$", re.MULTILINE)
@@ -328,7 +329,7 @@ def codeowners(config: Config, current: str = "") -> str:
     another tool keeps between its marks in the `current` text stays, after these lines."""
     lines = [WRITTEN,
              "# GitHub asks a module's steward to review a pull request that touches the module. Which changes",
-             "# need the steward's approval (major ones) is the 'Steward approval' check's (termloom route).", ""]
+             "# need the steward's approval (major ones) is the 'Steward approval' check's (termloom ci route).", ""]
     stewards = list(dict.fromkeys(_at(m.steward) for m in config.modules if m.steward))
     maintainers = " ".join([_at(config.review.escalate_to)] if config.review.escalate_to else stewards)
     if maintainers:
@@ -349,7 +350,7 @@ def codeowners(config: Config, current: str = "") -> str:
 def update_codeowners(config: Config) -> bool | None:
     """Make .github/CODEOWNERS follow the stewards after a module was added: the checks on GitHub fail while it
     doesn't. True when it was written; None when it should be, but somebody wrote the file by hand, so it is
-    theirs to replace (`termloom codeowners`). A project without a .github folder has no such checks."""
+    theirs to replace (`termloom github owners`). A project without a .github folder has no such checks."""
     path = config.root / CODEOWNERS
     if not path.parent.is_dir() or not any(m.steward for m in config.modules):
         return False
@@ -357,7 +358,7 @@ def update_codeowners(config: Config) -> bool | None:
     want = codeowners(config, current)
     if current == want:
         return False
-    if OTHERS.sub("", current).strip() and WRITTEN not in current:
+    if OTHERS.sub("", current).strip() and SIGN not in current:
         return None
     path.write_text(want, encoding="utf-8")
     return True

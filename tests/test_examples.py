@@ -1,4 +1,4 @@
-"""Several examples per term (skos:example, one text each): in spreadsheets one per line, in termloom add and CSV
+"""Several examples per term (skos:example, one text each): in spreadsheets one per line, in termloom add term and CSV
 import (the editor's form: tests/js/model.test.mjs)."""
 
 import pytest
@@ -50,7 +50,7 @@ def test_the_spreadsheet_has_one_example_per_line_and_takes_the_old_column_name(
 
 
 def test_termloom_add_takes_several_examples(config):
-    assert main(["-C", str(config.root), "add", "--module", "fleet", "--label", "Tractor unit",
+    assert main(["-C", str(config.root), "add", "term", "--module", "fleet", "Tractor unit",
                  "--example", "A DAF XF.", "--example", "A Volvo FH."]) == 0
     assert examples(config, "tractor-unit") == {"A DAF XF.", "A Volvo FH."}
 

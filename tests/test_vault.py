@@ -1,4 +1,4 @@
-"""termloom vault: a card per term for Obsidian, which termloom never reads; Obsidian's personal files out of Git."""
+"""termloom convert to obsidian: a card per term for Obsidian, which termloom never reads; Obsidian's personal files out of Git."""
 
 import json
 
@@ -61,13 +61,13 @@ def test_names_are_quoted_where_yaml_would_read_them_otherwise():
 
 
 def test_the_command(config, capsys):
-    assert main(["-C", str(config.root), "vault"]) == 0
+    assert main(["-C", str(config.root), "convert", "to", "obsidian"]) == 0
     out = capsys.readouterr().out
     assert "4 term cards in articles/_terms/ (4 written, 0 as they were)." in out
     assert "Open the folder articles/ as a vault in Obsidian." in out
     raw = (config.root / "ontology.yaml").read_text()
     (config.root / "ontology.yaml").write_text(raw + "articles:\n  path: ''\n")
-    assert main(["-C", str(config.root), "vault"]) == 2
+    assert main(["-C", str(config.root), "convert", "to", "obsidian"]) == 2
     assert "switched off" in capsys.readouterr().err
 
 

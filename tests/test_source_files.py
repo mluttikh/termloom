@@ -185,7 +185,7 @@ def test_the_merged_file_says_what_the_sources_are_and_split_takes_them_back(sou
     edited = sourced / "dist" / "edited.ttl"
     edited.parent.mkdir()
     g.serialize(edited, format="turtle")
-    assert main(["-C", str(sourced), "split", str(edited)]) == 0
+    assert main(["-C", str(sourced), "convert", "from", str(edited)]) == 0
     said = capsys.readouterr().out
     assert "Change them in the editor, or in their own files:\n  - sources/en-1.md\n" in said and "No changes." in said
     edited.unlink()
@@ -469,7 +469,7 @@ def test_the_website_has_the_list_for_zotero_and_latex(sourced, tmp_path):
 
 
 def test_a_plain_address_of_a_source_is_described_too(config, tmp_path_factory):
-    """A term that names the web address, and not the source that has it (`termloom sources` would change that)."""
+    """A term that names the web address, and not the source that has it (`termloom source collect` would change that)."""
     out = tmp_path_factory.mktemp("site")
     root, link = config.root, URIRef("https://www.epal.example/")
     write(root, "epal", type="webpage", title="The pallet association", url="https://www.epal.example/")
@@ -485,7 +485,7 @@ def test_a_plain_address_of_a_source_is_described_too(config, tmp_path_factory):
     before = {p: p.read_text(encoding="utf-8") for p in (root / "vocab").rglob("*.ttl")}
     build(root, out)
     merged = root / "dist/m.ttl"
-    assert main(["-C", str(root), "merge", "-o", str(merged)]) == 0
+    assert main(["-C", str(root), "convert", "to", "protege", "-o", str(merged)]) == 0
     for file in (merged, out / "c/truck.ttl"):
         g = Graph().parse(file)
         assert str(g.value(link, DCTERMS.title)) == "The pallet association", file
@@ -493,7 +493,7 @@ def test_a_plain_address_of_a_source_is_described_too(config, tmp_path_factory):
         assert set(g.objects(URIRef(f"{T}truck"), DCTERMS.source)) == {link, *(URIRef(x[1:-1]) for x in others.split(", "))}, file
         assert "Our deal" not in file.read_text(encoding="utf-8")
     assert "The pallet association (quoted)" in merged.read_text(encoding="utf-8")
-    assert main(["-C", str(root), "split", str(merged)]) == 0
+    assert main(["-C", str(root), "convert", "from", str(merged)]) == 0
     assert {p: p.read_text(encoding="utf-8") for p in (root / "vocab").rglob("*.ttl")} == before
     texts = dumps(make(SiteViews(load_project(config))))
     assert "The pallet association" in texts and "Our deal" not in texts

@@ -1,6 +1,6 @@
 # Work at the command line
 
-Four commands take a term from looking it up to a pull request. They do what the editor does, so you can use both. The examples
+A few commands take a term from looking it up to a pull request. They do what the editor does, so you can use both. The examples
 are from the [logistics demo](../../getting-started/demo.md).
 
 ## Find a term
@@ -35,6 +35,15 @@ or pallet jack.
 Any of its names will do, or its identifier. When a term and a class have the same name, you get the term; `--kind class`
 gives the class.
 
+## Add one
+
+```bash
+termloom add term "Half pallet" --broader Pallet --definition "A pallet of half the size of a Euro pallet."
+```
+
+It goes in the module of its broader term, unless you give `--module`. `add class`, `add property`, `add individual` and
+`add module` work the same way.
+
 ## Change it
 
 ```bash
@@ -52,8 +61,16 @@ termloom set pallet --lang nl --name Laadbord
 | retire it | `--status deprecated --replaced-by "Euro pallet"` |
 | see it first | `--dry-run` |
 
-If you give several options, all of them are done, or none. `set` changes terms. For a class or a property, use the
-[editor](../editor/classes-and-properties.md). A new identifier is for `termloom rename`.
+If you give several options, all of them are done, or none. For a class, `set` adds [rules](ontology.md) and other statements;
+use the [editor](../editor/classes-and-properties.md) for the rest, and for properties. A new identifier is for `termloom rename`.
+
+## Check it
+
+```bash
+termloom check --fix
+```
+
+It formats the files, and says in plain words what else is wrong. The checks on GitHub run `termloom check` too.
 
 ## Propose your changes
 

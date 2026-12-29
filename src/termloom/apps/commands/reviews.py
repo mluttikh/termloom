@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config_of
+from . import config_of, group
 
 
 def options_propose(sub) -> None:
@@ -200,6 +200,20 @@ def cmd_route(args) -> int:
     return 0
 
 
+def options_github(sub) -> None:
+    from .project import options_setup_github
+
+    group(sub, "github", "set up GitHub for the project, and see what waits there",
+          [options_setup_github, options_codeowners, options_review, options_waiting])
+
+
+def options_ci(sub) -> None:
+    from .assistants import options_accept
+    from .website import options_pages
+
+    group(sub, "ci", "what the workflows on GitHub run", [options_route, options_pages, options_comment, options_notify, options_triage, options_accept])
+
+
 def options_waiting(sub) -> None:
     s = sub.add_parser("waiting", help="open suggestions and pull requests, by how long they have waited for a decision; "
                        "--escalate asks the steward, then review.escalate_to")
@@ -243,14 +257,14 @@ def cmd_waiting(args) -> int:
 
 
 def options_codeowners(sub) -> None:
-    s = sub.add_parser("codeowners", help="write .github/CODEOWNERS from the modules' stewards")
+    s = sub.add_parser("owners", help="write .github/CODEOWNERS from the modules' stewards")
     s.add_argument("--check", action="store_true", help="only say whether it is current (exit 1 if not)")
     s.set_defaults(func=cmd_codeowners)
 
 
 def cmd_codeowners(args) -> int:
     """Write .github/CODEOWNERS from the modules' stewards (--check: say whether it is current)."""
-    from ...changes.routing import CODEOWNERS, WRITTEN, codeowners
+    from ...changes.routing import CODEOWNERS, SIGN, codeowners
 
     cfg = config_of(args)
     path = cfg.root / CODEOWNERS
@@ -258,10 +272,10 @@ def cmd_codeowners(args) -> int:
     current = path.read_text(encoding="utf-8") if path.is_file() else ""
     want = codeowners(cfg, current)
     if args.check:
-        if current == want or (not has_stewards and WRITTEN not in current):
+        if current == want or (not has_stewards and SIGN not in current):
             print(f"{CODEOWNERS} is current.")
             return 0
-        print(f"{CODEOWNERS} doesn't match the stewards in ontology.yaml: run 'termloom codeowners'.", file=sys.stderr)
+        print(f"{CODEOWNERS} doesn't match the stewards in ontology.yaml: run 'termloom github owners'.", file=sys.stderr)
         return 1
     if not has_stewards:
         print("No module has a steward (modules[].steward in ontology.yaml): nothing to write.")
@@ -274,7 +288,7 @@ def cmd_codeowners(args) -> int:
 
 def options_review(sub) -> None:
     s = sub.add_parser(
-        "review", help="review campaigns: list them, or open/update/close their tracking issues on GitHub",
+        "reviews", help="review campaigns: list them, or open/update/close their tracking issues on GitHub",
         description="A review campaign asks people to review a set of terms by a deadline. Define one as "
                     "reviews/<name>.yaml with title, description, deadline (YYYY-MM-DD), reviewers (optional) and "
                     "terms (module, status and/or ids). 'sync' opens the tracking issue, which mentions the "
@@ -297,7 +311,7 @@ def cmd_review(args) -> int:
         print(f"Problem in {p.file}: {p.message}", file=sys.stderr)
     if args.action == "list":
         if not campaigns:
-            print("No review campaigns. Add one as reviews/<name>.yaml; see 'termloom review --help'.")
+            print("No review campaigns. Add one as reviews/<name>.yaml; see 'termloom github reviews --help'.")
         for c in campaigns:
             state = "active" if c.active() else "ended"
             until = f", until {c.deadline}" if c.deadline else ""

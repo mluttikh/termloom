@@ -54,7 +54,7 @@ def test_ai_is_off_unless_the_project_switches_it_on(config, capsys):
     assert editor_settings(config, "local")["ai"] is None
     with pytest.raises(ai.AIError, match="off for this project"):
         ai.Assistant(config.ai)
-    assert main(["-C", str(config.root), "suggest", "definition", "truck"]) == 1
+    assert main(["-C", str(config.root), "ai", "suggest", "definition", "truck"]) == 1
     assert "off for this project" in capsys.readouterr().err
     on = with_ai(config, "ai:\n  provider: anthropic\n")
     assert on.ai.model_name == "claude-opus-5-5" and on.ai.key_variable == "ANTHROPIC_API_KEY"
@@ -155,7 +155,7 @@ def test_an_ai_issue_goes_through_the_normal_review(config):
     made = ai.issue(ctx, d, "claude-opus-5-5", by="steward")
     assert made["labels"] == ["feedback", "change", "ai-suggestion"]
     assert "@\u200beveryone" in made["body"] and "asked by @steward" in made["body"]
-    # As GitHub returns it: opened by the person who ran termloom suggest --issues.
+    # As GitHub returns it: opened by the person who ran termloom ai suggest --issues.
     issue = {"number": 7, "title": made["title"], "body": made["body"], "labels": made["labels"],
              "user": {"login": "steward", "id": 42}}
     s = parse_suggestion(project, issue)
@@ -273,11 +273,11 @@ def test_the_suggest_command(config, monkeypatch, capsys):
     # Without a term: the terms of the module that lack one (here: none lack a definition, so remove one).
     f = next((on.root / "vocab/fleet").rglob("driver.ttl"))
     f.write_text("\n".join(line for line in f.read_text().splitlines() if "definition" not in line) + "\n")
-    assert main(["-C", str(on.root), "suggest", "definition", "--module", "fleet"]) == 0
+    assert main(["-C", str(on.root), "ai", "suggest", "definition", "--module", "fleet"]) == 0
     out = capsys.readouterr().out
     assert "Suggested by AI (fake-model-1)" in out and "- Definition of Driver: Someone who drives a vehicle." in out
     assert "Nothing was changed" in out
-    assert main(["-C", str(on.root), "suggest", "questions", "--module", "fleet", "--write"]) == 0
+    assert main(["-C", str(on.root), "ai", "suggest", "questions", "--module", "fleet", "--write"]) == 0
     assert "Which vans are drafts?" in (on.root / "questions/fleet.yaml").read_text()
 
 
@@ -324,6 +324,6 @@ def test_the_suggest_usage_command(config, monkeypatch, capsys):
     monkeypatch.setattr(ai.Assistant, "ask", lambda self, prompt, schema: {"rules": [
         {"id": "van", "contrast": "truck", "rule": "Use Van, not Truck, for city deliveries, because vans fit the "
                                                     "low-emission zones.", "why": ""}]})
-    assert main(["-C", str(on.root), "suggest", "usage", "--module", "fleet"]) == 0
+    assert main(["-C", str(on.root), "ai", "suggest", "usage", "--module", "fleet"]) == 0
     out = capsys.readouterr().out
     assert "- Usage rule for Van (apart from Truck): Use Van, not Truck, for city deliveries" in out

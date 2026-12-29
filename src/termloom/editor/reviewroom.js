@@ -21,7 +21,7 @@ import { countsText, outsideChanges, touchedText } from "./outside.js";
 /** A file's triples, or null when there is no file. */
 const read = (text) => (text === null || text === undefined ? null : parse(text));
 
-/** The files of a proposal that can't be read (`termloom validate` says why): what they say can't be shown. */
+/** The files of a proposal that can't be read (`termloom check` says why): what they say can't be shown. */
 export function unreadable(before, after) {
   return Object.keys({ ...before, ...after }).filter((path) => [before[path], after[path]].some((text) => {
     try { read(text); return false; } catch { return true; }
@@ -91,7 +91,7 @@ export function proposalChanges(before, after, { files = new Map(), settings, na
  * The files of the proposal without `changes` (from proposalChanges): what they add taken out of every file that says it,
  * what they remove put back (into the file it was in when the entity is still there, else the one the entity is in now).
  * Statements are found by what they say: a rule has no name to find it by. Returns {path: Turtle, or null to delete the
- * file} for the files that change, written as termloom fmt writes them.
+ * file} for the files that change, written as termloom check --fix writes them.
  */
 export function leaveOut(before, after, changes, { prefixes = {}, languages = [] } = {}) {
   const bad = new Set(unreadable(before, after)), files = new Map();

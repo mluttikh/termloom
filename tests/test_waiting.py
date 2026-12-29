@@ -1,4 +1,4 @@
-"""What waits for a decision, and escalating it (termloom waiting)."""
+"""What waits for a decision, and escalating it (termloom github waiting)."""
 
 from datetime import date
 
@@ -99,6 +99,6 @@ def test_the_command(config, gh, monkeypatch, capsys):
     monkeypatch.setenv("GITHUB_TOKEN", "t")
     monkeypatch.setenv("GITHUB_API_URL", gh.api)
     monkeypatch.setenv("GITHUB_REPOSITORY", gh.repo)
-    assert main(["-C", str(config.root), "waiting", "--today", "2026-01-13"]) == 0
+    assert main(["-C", str(config.root), "github", "waiting", "--today", "2026-01-13"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("1 waiting for a decision, 1 longer than 5 working days.\n!   6  #1 suggestion: [Change] Truck [Fleet]")

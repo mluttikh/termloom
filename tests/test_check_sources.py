@@ -1,4 +1,4 @@
-"""Whether the sources are still there (services/check_sources.py, `termloom sources --check`)."""
+"""Whether the sources are still there (services/check_sources.py, `termloom source check`)."""
 
 import pytest
 
@@ -57,12 +57,10 @@ def test_address():
 
 
 def test_the_command(project, capsys):
-    command = ["-C", str(project.root), "sources", "--check"]
+    command = ["-C", str(project.root), "source", "check"]
     assert main(command) == 1 and "lookups:\n  sources: true" in capsys.readouterr().err and not project.asked
     settings = project.root / "ontology.yaml"
     settings.write_text(settings.read_text() + "\nlookups:\n  sources: true\n")
-    assert main([*command, "--write"]) == 2 and not project.asked
-    capsys.readouterr()
     assert main(command) == 1
     out = capsys.readouterr().out
     for line in ("Gone:\n  gone: https://a.example/gone\n    look for a saved copy: https://web.archive.org/", "has a saved copy: https://copy.example/1", "is now at https://b.example/new",
@@ -85,11 +83,11 @@ def test_a_page_with_another_title(project, monkeypatch, capsys):
     here.write_text("---\n# ours\ntype: webpage  # a guess: change it if it is wrong\ntitle: here\nurl: https://a.example/here\n---\nRead it.\n")
     (project.root / "sources/norm.md").write_text("---\ntype: standard\ntitle: A norm\nurl: https://a.example/shop\n---\n")
     before = {p: p.read_bytes() for p in project.root.rglob("*") if p.is_file()}
-    command = ["-C", str(project.root), "sources", "--titles"]
-    assert main(command) == 2 and main([*command[:3], "--check"]) == 0
+    command = ["-C", str(project.root), "source", "check"]
+    assert main(command) == 0
     out = capsys.readouterr().out
     assert "The page has another title:\n  here: Rules: for trucks\n" in out and "add --titles" in out
     assert before == {p: p.read_bytes() for p in project.root.rglob("*") if p.is_file()}
-    assert main([*command, "--check", "here"]) == 0 and "Gave 1 source the title of the page." in capsys.readouterr().out
+    assert main([*command, "--titles", "here"]) == 0 and "Gave 1 source the title of the page." in capsys.readouterr().out
     assert here.read_text() == '---\n# ours\ntype: webpage  # a guess: change it if it is wrong\ntitle: "Rules: for trucks"\nurl: https://a.example/here\n---\nRead it.\n'
     assert [p.name for p, text in before.items() if p.read_bytes() != text] == ["here.md"]

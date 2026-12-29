@@ -1,5 +1,5 @@
 """How usage rules, scope notes and guidance are written, and what they say across terms (R9.1 part 5): checked by
-termloom validate through the engine (editor/writing.js, checks.js), and the data names against the pinned data
+termloom check through the engine (editor/writing.js, checks.js), and the data names against the pinned data
 sources (validate.py)."""
 
 import shutil

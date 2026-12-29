@@ -201,7 +201,7 @@ test("notes by who reads them: notes and history on the page, notes for editors 
   const d = entity(V, O, T + "rack");
   assert.deepEqual(d.notes, { en: ["Racks are inspected yearly."], nl: ["Stellingen <worden> gekeurd."] });
   assert.deepEqual(d.history, { en: ["Called shelving until 2020.", "Definition shortened."] });
-  assert.equal(d.editorial, undefined); // the website's page, its .json, llms-full.txt and termloom mcp
+  assert.equal(d.editorial, undefined); // the website's page, its .json, llms-full.txt and termloom ai serve
   const html = pageHtml(d, { ...ctx, history: [{ date: "2026-03-03", message: "Add rack", author: "Ana" }] });
   assert.match(html, /<summary><h2>Notes<\/h2> <span class="muted small">1 note<\/span><\/summary><ul class="notes"><li>Racks are inspected yearly\.<\/li><\/ul>/);
   assert.match(html, /<details class="ref-fold history"><summary><h2>History<\/h2> <span class="muted small">last changed 3 March 2026<\/span><\/summary><ul class="notes history-notes"><li>Called shelving until 2020\.<\/li><li>Definition shortened\.<\/li><\/ul><ol class="history">/);

@@ -146,7 +146,7 @@ def test_local_editor_reads_and_writes_term_files(local_server, config):
 
     messy = new.replace(" ;\n    ", " ;\n  ")
     status, result = call(local_server + "/edit/api/file", "PUT", {"path": path, "text": messy, "sha": result["sha"]}, ok)
-    assert status == 500 and "differs from 'termloom fmt'" in result["message"]
+    assert status == 500 and "differs from 'termloom check --fix'" in result["message"]
 
 
 def test_local_editor_refuses_other_files_and_sites(local_server):
@@ -423,7 +423,7 @@ def test_local_editor_decides_on_suggestions(local_server, config, monkeypatch):
 
 def test_local_editor_makes_a_module_as_add_module_does(local_server, config):
     """The editor's New module… on this computer: ontology.yaml, the module's scheme and CODEOWNERS, and the
-    same checks as termloom add-module (an identifier that is a term's, a steward that isn't a GitHub name)."""
+    same checks as termloom add module (an identifier that is a term's, a steward that isn't a GitHub name)."""
     from termloom.changes.routing import CODEOWNERS, codeowners
     from termloom.files.config import load_config
 

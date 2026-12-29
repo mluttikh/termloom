@@ -95,7 +95,7 @@ const LOGICAL = new Set([RDF_TYPE, RDFS("subClassOf"), OWL("equivalentClass"), O
   ...["minCardinality", "minQualifiedCardinality", "maxCardinality", "maxQualifiedCardinality", "cardinality", "qualifiedCardinality"].map(OWL)]);
 const tripleKey = (t) => termKey(t[0]) + " " + t[1].v + " " + termKey(t[2]);
 
-/** 'Pallet jack' -> 'PalletJack'; 'has weight' -> 'hasWeight' (as termloom add-class and add-property). */
+/** 'Pallet jack' -> 'PalletJack'; 'has weight' -> 'hasWeight' (as termloom add class and add-property). */
 function words(label) {
   return label.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
 }
@@ -615,7 +615,7 @@ export class Ontology {
       characteristics: Object.fromEntries(Object.keys(CHARACTERISTICS).map((k) => [k, false])), rules: [], kept: [],
     };
     const t = term && this.V.terms.get(term);
-    if (t) { // a class or individual that is a term: its names and definitions, as termloom add-class --term
+    if (t) { // a class or individual that is a term: its names and definitions, as termloom add class --term
       form.term = t.iri;
       const tt = this.V.files.get(t.path).triples.filter(([s]) => s.v === t.iri);
       for (const [, p, o] of tt) {

@@ -4,7 +4,7 @@ Files in the shapes that other tools write: Protégé, VocBench/PoolParty-style 
 annotations, schema.org-style RDFS. `tests/test_corpus.py` puts each into a test project and checks
 that the editor:
 
-- reads it, and writes it exactly as `termloom fmt` does;
+- reads it, and writes it exactly as `termloom check --fix` does;
 - saves every term, class and property unchanged without changing the graph;
 - saves a new definition without changing anything else.
 

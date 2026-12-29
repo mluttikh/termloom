@@ -17,8 +17,8 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `languages` | `[en]` | Languages of names and definitions. The first is the default; the others are translations. |
 | `prefixes` | `{}` | Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`. |
 | `shapes` | `[shapes]` | Folders with SHACL rules that every term must satisfy. The editor's form follows those about how many of a field a term has: see Rules for terms. |
-| `reasoner` | `""` | `hermit` or `elk`: the OWL reasoner `termloom reason` uses, and with it the *Reasoner* workflow checks every pull request. Off by default. See [Run a reasoner](../guides/engineers/reasoner.md). |
-| `foundation` | `none` | The top-level ontology that the project's classes build on: `bfo` (Basic Formal Ontology), `cco` (BFO with the Common Core Ontologies) or `iof` (BFO with IOF Core). `termloom foundation` sets it and puts the copies in `external/`. See [Build on a foundation](../guides/engineers/foundation.md). |
+| `reasoner` | `""` | `hermit` or `elk`: the OWL reasoner `termloom check --only reasoner` uses, and with it the *Reasoner* workflow checks every pull request. Off by default. See [Run a reasoner](../guides/engineers/reasoner.md). |
+| `foundation` | `none` | The top-level ontology that the project's classes build on: `bfo` (Basic Formal Ontology), `cco` (BFO with the Common Core Ontologies) or `iof` (BFO with IOF Core). `termloom external foundation` sets it and puts the copies in `external/`. See [Build on a foundation](../guides/engineers/foundation.md). |
 
 ## License
 
@@ -50,10 +50,10 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `site.url` | `""` | Address of the published website. `termloom setup-github` fills it in. |
+| `site.url` | `""` | Address of the published website. `termloom github setup` fills it in. |
 | `site.publishing` | `branch` | `branch`: the `gh-pages` branch holds the website and a preview of every pull request. `actions`: GitHub's own Pages deployment, official website only, for organisations whose rules don't let workflows update any branch. |
 | `site.network` | `false` | `true` adds the *Network* to the website: every term and class as a dot, linked as they are connected and grouped by module, coloured for what needs attention. It is laid out when the website is built, which takes a few seconds for a big project. |
-| `site.pack_size` | `8000` | The largest context pack (`packs/&lt;module&gt;.md` on the website, `get_context_pack` in `termloom mcp`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch. |
+| `site.pack_size` | `8000` | The largest context pack (`packs/&lt;module&gt;.md` on the website, `get_context_pack` in `termloom ai serve`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch. |
 | `site.ai_chats` | `[]` | AI chats each page's *Use this page* menu offers to ask about it: `claude`, `chatgpt`. The chat opens with a link to the page's Markdown, so it needs `site.url` and a website the chat can read. Off unless you list them: the reader's question goes to that service. |
 
 ## Articles
@@ -99,8 +99,8 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `modules[].steward` | `""` | GitHub user (`@name`) or team who looks after the module; feedback is assigned to them. |
 | `modules[].aim` | `worked out` | What the module is for: `vocabulary` (shared words) or `ontology` (also classes, relations and rules). Left out, a module with classes, questions or test cards is an ontology. |
 | `modules[].description` | `""` | A sentence about the module, shown on its page. |
-| `modules[].layout` | `flat` | `flat`: `&lt;path&gt;/&lt;id&gt;.ttl`. `by-letter`: `&lt;path&gt;/&lt;first letter&gt;/&lt;id&gt;.ttl`, for modules with more than about 800 terms. Change it with `termloom layout`. |
-| `modules[].letters` | `1` | With `layout: by-letter`: how many characters of the id get a folder, each inside the one before. With 2, `30213100` is in `&lt;path&gt;/3/0/`. `termloom layout` chooses it, so that no folder gets too many files. |
+| `modules[].layout` | `flat` | `flat`: `&lt;path&gt;/&lt;id&gt;.ttl`. `by-letter`: `&lt;path&gt;/&lt;first letter&gt;/&lt;id&gt;.ttl`, for modules with more than about 800 terms. Change it with `termloom set --layout`. |
+| `modules[].letters` | `1` | With `layout: by-letter`: how many characters of the id get a folder, each inside the one before. With 2, `30213100` is in `&lt;path&gt;/3/0/`. `termloom set --layout` chooses it, so that no folder gets too many files. |
 
 ## Review
 
@@ -120,7 +120,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `external[].namespace` | (required) | The start of its identifiers, such as `https://schema.org/`. |
 | `external[].title` | `the prefix` | Its name, shown in the editor. |
 | `external[].names_only` | `false` | Whether its copy has only names and codes, without definitions and links: for one whose license doesn't allow more (`termloom external add … --names-only`). |
-| `external[].version` | `""` | The version of the copy, for an ontology that `termloom foundation` put there. |
+| `external[].version` | `""` | The version of the copy, for an ontology that `termloom external foundation` put there. |
 | `external[].source` | `""` | Where `termloom external add` downloaded it from, to update it later. |
 
 ## Editor
@@ -141,7 +141,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `ai.provider` | `""` | Which AI service drafts suggestions (`termloom suggest`, and *Suggest* in `termloom edit`): `anthropic`, or `openai` for any server with an OpenAI-compatible API (OpenAI, Azure OpenAI, Ollama, ...). Off when empty: the service receives the terms it is asked about. See [AI suggestions](../guides/engineers/ai.md). |
+| `ai.provider` | `""` | Which AI service drafts suggestions (`termloom ai suggest`, and *Suggest* in `termloom edit`): `anthropic`, or `openai` for any server with an OpenAI-compatible API (OpenAI, Azure OpenAI, Ollama, ...). Off when empty: the service receives the terms it is asked about. See [AI suggestions](../guides/engineers/ai.md). |
 | `ai.model` | `claude-opus-5-5` for anthropic | The model to use. Required for `openai`. |
 | `ai.url` | `""` | For `openai`: the server's API address, such as `https://api.openai.com/v1` (the default) or `http://localhost:11434/v1` for Ollama. |
 | `ai.key` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The name of the environment variable that holds the API key (on GitHub: a repository secret). Never the key itself. For anthropic, `ant auth login` also works. |
@@ -150,8 +150,8 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `readiness.ai.checks` | `every check` | The checks of readiness for data and AI that count (`termloom readiness --ai`): definition, names, synonyms, datatype, owner, approved, ai-checked, disambiguated, clean-text, guidance and prefixes; expert only when named. |
-| `readiness.ai.minimum` | `none` | The lowest score (a percentage) `termloom readiness --ai` accepts; below it the exit code is 1, so the Ontology checks workflow fails. |
+| `readiness.ai.checks` | `every check` | The checks of readiness for data and AI that count (`termloom guide --ai --ai`): definition, names, synonyms, datatype, owner, approved, ai-checked, disambiguated, clean-text, guidance and prefixes; expert only when named. |
+| `readiness.ai.minimum` | `none` | The lowest score (a percentage) `termloom guide --ai` accepts; below it the exit code is 1, so the Ontology checks workflow fails. |
 | `readiness.ai.allow` | `[]` | Abbreviations names may use, such as `[SKU, ETA]`, besides well-known ones such as ID, ISO and VAT. |
 
 ## Data that uses the vocabulary
@@ -190,7 +190,7 @@ github:
   host: github.com # github.com, <company>.ghe.com, or the address of your GitHub Enterprise Server
 
 site:
-  url: "https://mluttikh.github.io/acme-logistics-demo/"   # address of the published site; 'termloom setup-github' fills it in
+  url: "https://mluttikh.github.io/acme-logistics-demo/"   # address of the published site; 'termloom github setup' fills it in
   # branch:  the gh-pages branch holds the site and a preview of every pull request (default)
   # actions: GitHub's own Pages deployment, official site only, for organisations whose rules
   #          don't allow workflows to update any branch
@@ -209,7 +209,7 @@ feedback:
 # Folders with SHACL rules that every term must satisfy.
 shapes: [shapes]
 
-# The OWL reasoner of termloom reason and the Reasoner workflow: hermit, or elk for very large ontologies.
+# The OWL reasoner of termloom check --only reasoner and the Reasoner workflow: hermit, or elk for very large ontologies.
 reasoner: hermit
 
 # Extra prefixes for links to other vocabularies, e.g.  wd: http://www.wikidata.org/entity/

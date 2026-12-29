@@ -1,4 +1,4 @@
-"""`termloom sources` (changes/collect_sources.py, editor/sourcecollect.js): shows first, writes with --write."""
+"""`termloom source collect` (changes/collect_sources.py, editor/sourcecollect.js): shows first, writes with --write."""
 
 import pytest
 from rdflib import Graph, URIRef
@@ -31,14 +31,14 @@ def texts(root):
 
 def test_it_shows_first_and_then_writes(repeated, capsys):
     before = texts(repeated)
-    assert main(["-C", str(repeated), "sources"]) == 0
+    assert main(["-C", str(repeated), "source", "collect", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "rules-for-trucks: Rules: for trucks (webpage, a guess)" in out and "used by Truck, Van" in out and "in the article Late" in out
-    assert "Would make 1 source file and change 3 files that use them." in out and "--write" in out
+    assert "Would make 1 source file and change 3 files that use them." in out and "--dry-run" in out
     assert "Somebody checked" not in out  # how it names its sources isn't its text
     assert texts(repeated) == before
 
-    assert main(["-C", str(repeated), "sources", "--write", "rules-for-trucks=rules"]) == 0
+    assert main(["-C", str(repeated), "source", "collect", "rules-for-trucks=rules"]) == 0
     assert "Made 1 source file and changed 3 files that use them." in capsys.readouterr().out
     [source] = read_sources(repeated)
     assert source["key"] == "rules" and source["data"] == {"type": "webpage", "title": "Rules: for trucks", "publisher": "The Office", "date": "2026-05-03", "url": RULES}
@@ -47,18 +47,18 @@ def test_it_shows_first_and_then_writes(repeated, capsys):
     assert list(g.objects(URIRef(T + "van"), DCTERMS.source)) == [URIRef(T + "sources/rules")]
     assert [i.message for i in validate(load_project(load_config(repeated))) if i.rule.startswith(("source", "article"))] == []
 
-    assert main(["-C", str(repeated), "sources"]) == 0
+    assert main(["-C", str(repeated), "source", "collect"]) == 0
     assert "Nothing to change." in capsys.readouterr().out
 
 
 def test_a_wrong_name_changes_nothing(repeated, capsys):
     before = texts(repeated)
-    assert main(["-C", str(repeated), "sources", "--write", "nothing"]) == 1
+    assert main(["-C", str(repeated), "source", "collect", "nothing"]) == 1
     assert "There is no 'nothing' in the list" in capsys.readouterr().err
-    assert main(["-C", str(repeated), "sources", "--write", "rules-for-trucks=../up"]) == 1
+    assert main(["-C", str(repeated), "source", "collect", "rules-for-trucks=../up"]) == 1
     assert texts(repeated) == before
 
 
 def test_a_project_without_sources(config, capsys):
-    assert main(["-C", str(config.root), "sources"]) == 0
+    assert main(["-C", str(config.root), "source", "collect"]) == 0
     assert capsys.readouterr().out == "Nothing to change.\n"

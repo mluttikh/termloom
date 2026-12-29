@@ -1,13 +1,13 @@
 """The checks engine. The checks of terms, classes, properties and individuals, and the guide (what is in
 a module and what comes next), have one implementation: in JavaScript (editor/checks.js), so that the editor
-in the browser finds exactly what `termloom validate`, the website build and CI find.
+in the browser finds exactly what `termloom check`, the website build and CI find.
 
 termloom runs it in V8, the JavaScript engine of Chrome and Node.js, which the `mini-racer` package brings
 with it: nothing else to install. On a system mini-racer has no build for, it uses Node.js instead, if it
 is installed. The editor's modules are ES modules; `bundle` joins the ones the engine needs into one
 script for V8, each in its own scope, as the browser would load them.
 
-The engine reads the Turtle that `termloom fmt` writes. A file that rdflib can read but the engine can't
+The engine reads the Turtle that `termloom check --fix` writes. A file that rdflib can read but the engine can't
 (Turtle written by other tools) is passed to it as termloom writes it, so the checks see the same data.
 """
 

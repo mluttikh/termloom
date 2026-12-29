@@ -1,6 +1,6 @@
 """Does an AI assistant answer better when it gets the old and new text of a changed term with an outdated article?
 
-Each question of questions.yaml is put to a model that has the real `termloom mcp`, in three ways:
+Each question of questions.yaml is put to a model that has the real `termloom ai serve`, in three ways:
 
     nothing    get_article doesn't say that the article may be out of date
     warning    it says that a definition changed, and when
@@ -94,7 +94,7 @@ def told(answer: dict, way: str) -> dict:
 
 
 def serve(root: Path, way: str) -> int:
-    """`termloom mcp` for the project, which tells about outdated articles in this way only."""
+    """`termloom ai serve` for the project, which tells about outdated articles in this way only."""
     from termloom.apps import mcp
     from termloom.files.config import load_config
 
@@ -167,7 +167,7 @@ class ClaudeCode:
         if begun and begun.get("apiKeySource") != "none":
             raise Refused("Claude Code would use an API key, and not a plan")
         if begun and [s["status"] for s in begun.get("mcp_servers", [])] != ["connected"]:
-            raise Refused(f"termloom mcp didn't start: {begun.get('mcp_servers')}")
+            raise Refused(f"termloom ai serve didn't start: {begun.get('mcp_servers')}")
         for e in events:
             if e["type"] == "rate_limit_event":
                 info = e["rate_limit_info"]
