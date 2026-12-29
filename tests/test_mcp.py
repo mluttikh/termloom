@@ -297,6 +297,21 @@ def test_an_amount_names_the_column_with_its_currency(project, tmp_path):
     assert got["unit_from"] == "currency_key" and got["not_summed_over"] == ["currency_key"]
 
 
+def test_a_unit_has_its_code_and_terms(project, tmp_path):
+    root = shutil.copytree(project, tmp_path / "acme")
+    [file] = (root / "data").glob("*.bindings.json")
+    pinned = json.loads(file.read_text(encoding="utf-8"))
+    fact = next(t for t in pinned["tables"] if t["name"] == "mart.fct_shipment")
+    said = {"unit": "mK", "unit_code": "mK", "unit_is": "http://qudt.org/vocab/unit/MilliK",
+            "quantity_kind": "http://qudt.org/vocab/quantitykind/Temperature"}
+    fact["columns"].append({"name": "noise", "type": "float", "role": "measure", **said})
+    file.write_text(json.dumps(pinned), encoding="utf-8")
+    changed = mcp.Server(load_config(root))
+    got = next(c for c in tool(changed, "get_table", table="fct_shipment")["columns"] if c["name"] == "noise")
+    changed.close()
+    assert {k: got[k] for k in said} == said
+
+
 def test_a_column_about_another_thing_says_so(project, tmp_path):
     root = shutil.copytree(project, tmp_path / "acme")
     [file] = (root / "data").glob("*.bindings.json")
