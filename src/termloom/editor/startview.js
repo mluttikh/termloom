@@ -66,7 +66,7 @@ function adder({ rows, count }) {
       if (!made) {
         const taken = listedIds(table);
         while (taken.has(id)) id += "-words"; // a module and a term can't have one web address
-        provisional = { id, title, path: `vocab/${id}` }; // to work out the files before anything is made
+        provisional = { id, title, path: `vocab/${id}`, steward: "", layout: "flat", aim: "", description: "" }; // to work out the files before anything is made
         S.modules.push(provisional);
       }
       const plan = planImport(V, table, id, firstRow);
