@@ -65,6 +65,7 @@ nav = [
       "guides/stewards/publishing.md",
     ] },
     { "Ontology engineers" = [
+      "guides/engineers/command-line.md",
       "guides/engineers/spreadsheet.md",
       "guides/engineers/protege.md",
       "guides/engineers/shacl.md",

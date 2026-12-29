@@ -22,11 +22,11 @@ definition, so this is a warning. An approved term without one is an error. On G
 runs the same check, and an error blocks the change from being merged. `termloom validate` is the same
 command under its first name, which you will see in the workflows.
 
-Give the term a definition. `--overwrite` replaces the file:
+Give the term a definition. `set` changes a term that is there:
 
 <!-- test -->
 ```bash
-termloom add --module beans --label "Roasted bean" --broader "Coffee bean" --overwrite \
+termloom set "Roasted bean" \
     --definition "A coffee bean that has been heated until it turns brown and develops its flavour."
 termloom check
 ```

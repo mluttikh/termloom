@@ -57,6 +57,40 @@ termloom add-module [--title TITLE] [--aim {vocabulary,ontology}] [--steward STE
 | `--description` `DESCRIPTION` | A sentence about what the module covers. |
 | `--question` `QUESTION` | A question that it must answer (repeatable) Default: `[]`. Can be given more than once. |
 
+## find
+
+Search the terms, classes, properties and individuals.
+
+Searches names, other names, misspellings that the project knows, and definitions. Drafts and retired terms are there too, with their status.
+
+```
+termloom find [--kind {term,class,property,individual}] [--module MODULE] [--status \
+    {draft,approved,deprecated,withdrawn}] [--limit LIMIT] [--json] words [words ...]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `words` | What to look for, such as: pallet, or a word from a definition. |
+| `--kind` `KIND` | Only these (repeatable) One of: `term`, `class`, `property`, `individual`. Can be given more than once. |
+| `--module` `MODULE` | Only in this module. Default: ``. |
+| `--status` `STATUS` | Only with this status (repeatable) One of: `draft`, `approved`, `deprecated`, `withdrawn`. Can be given more than once. |
+| `--limit` `LIMIT` | How many at most. Default: `10`. |
+| `--json` | For programs: a list. |
+
+## show
+
+Show a term, class, property or individual: what it means, and what it is connected to.
+
+```
+termloom show [--kind {term,class,property,individual}] [--json] name [name ...]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | Its name, identifier, prefix:name or IRI, such as: pallet. |
+| `--kind` `KIND` | Which, when several have the name (default: the term) One of: `term`, `class`, `property`, `individual`. |
+| `--json` | For programs: everything about it, as in the website's data. |
+
 ## add
 
 Add a term.
@@ -80,6 +114,35 @@ termloom add --module MODULE --label LABEL [--id ID] [--definition DEFINITION] [
 | `--status` `STATUS` | The term's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 | `--overwrite` | Replace the term's file if it exists. |
 | `--answers` `SOURCE/ID` | A request from data that this term answers; 'termloom data requests' lists them. |
+
+## set
+
+Change a term: its name, definition, status, broader terms and other fields.
+
+Changes the term's file as the editor does. Everything you give is changed, or, when one thing can't be, nothing. For a class, property or individual, use 'termloom edit'. To change an identifier, use 'termloom rename'.
+
+```
+termloom set [--name NAME] [--forget-old-name] [--definition DEFINITION] [--scope-note \
+    SCOPE_NOTE] [--status {draft,approved,deprecated,withdrawn}] [--broader TERM] \
+    [--no-broader] [--replaced-by TERM] [--add FIELD VALUE] [--remove FIELD VALUE] [--lang \
+    LANG] [--dry-run] term
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `term` | The term: its name, identifier, prefix:name or IRI. |
+| `--name` `NAME` | A new name; the old one stays as another name, unless you add --forget-old-name. |
+| `--forget-old-name` | With --name: don't keep the old name. |
+| `--definition` `DEFINITION` | One or two sentences: the kind of thing, then what makes it different. |
+| `--scope-note` `SCOPE_NOTE` | When to use the term, and when not. |
+| `--status` `STATUS` | The term's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. |
+| `--broader` `TERM` | Its broader term, in place of the ones it has (repeatable) Can be given more than once. |
+| `--no-broader` | Make it a top term. |
+| `--replaced-by` `TERM` | For a retired term: what to use instead (repeatable) Can be given more than once. |
+| `--add` `('FIELD', 'VALUE')` | Add one of a list, such as: --add other-name skid (repeatable). FIELD: other-name, search-name, related, example, usage-rule, source, quoted-from, expert, note, history-note, editor-note. Can be given more than once. |
+| `--remove` `('FIELD', 'VALUE')` | Take one out of a list, with the same fields (repeatable) Can be given more than once. |
+| `--lang` `LANG` | The language of the texts you give (default: the project's first) Default: ``. |
+| `--dry-run` | Only show what would change. |
 
 ## add-class
 
@@ -382,6 +445,24 @@ termloom diff --base BASE [--head HEAD]
 | --- | --- |
 | `--base` `BASE` | The revision to compare with, e.g. origin/main. |
 | `--head` `HEAD` | Git revision (default: working tree) |
+
+## propose
+
+Send your changes to GitHub for review: a branch, a commit and a pull request.
+
+Does the same as Propose in the editor. It shows what would go along, and asks first. The main branch stays as it is, and other files stay out. On the branch of a proposal that is still open, the changes are added to it. A project that isn't on GitHub gets a version in Git instead.
+
+```
+termloom propose [--title TITLE] [--why WHY] [--accepted] [--dry-run] [--yes]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--title` `TITLE` | What you changed, in a few words (default: made from the changes) |
+| `--why` `WHY` | Why: sources, examples or discussions help the reviewers. Default: ``. |
+| `--accepted` | After your proposal was accepted: get the accepted version, with what others changed. |
+| `--dry-run` | Only show what would go along. |
+| `--yes` | Don't ask. |
 
 ## route
 

@@ -140,12 +140,16 @@ class Project:
             if (path.read_text(encoding="utf-8") if path.is_file() else None) != was:
                 raise ProjectError(f"{self._loaded.config.rel(path)} was changed after the project was loaded, so nothing was "
                                    "saved. Load the project again and repeat the edits.")
-        written = [path for path, was in self._on_disk.items() if self._loaded.texts[path] != was]
+        written = self._changed()
         for path in written:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(self._loaded.texts[path], encoding="utf-8")
         self._on_disk.clear()
         return written
+
+    def _changed(self) -> list[Path]:
+        """The files that `save` would write."""
+        return [path for path, was in self._on_disk.items() if self._loaded.texts[path] != was]
 
     # -- publishing -------------------------------------------------------------------------------------
 

@@ -9,6 +9,107 @@ from pathlib import Path
 from . import config_of
 
 
+def options_propose(sub) -> None:
+    s = sub.add_parser("propose", help="send your changes to GitHub for review: a branch, a commit and a pull request",
+                       description="Does the same as Propose in the editor. It shows what would go along, and asks first. The main branch stays as it is, "
+                                   "and other files stay out. On the branch of a proposal that is still open, the changes are added to it. "
+                                   "A project that isn't on GitHub gets a version in Git instead.")
+    s.add_argument("--title", help="what you changed, in a few words (default: made from the changes)")
+    s.add_argument("--why", default="", help="why: sources, examples or discussions help the reviewers")
+    s.add_argument("--accepted", action="store_true", help="after your proposal was accepted: get the accepted version, with what others changed")
+    s.add_argument("--dry-run", action="store_true", help="only show what would go along")
+    s.add_argument("--yes", action="store_true", help="don't ask")
+    s.set_defaults(func=cmd_propose)
+
+
+def cmd_propose(args) -> int:
+    from ...adapters.github_api import login
+    from ...changes.diff import compute_changes
+    from ...files.project import config_at_revision, load_project, load_project_at_revision
+    from ...services import versions
+    from ..editing import LocalEditor
+
+    cfg = config_of(args)
+    files = [c["path"] for c in LocalEditor(cfg).changes()]
+    api = login(cfg) if cfg.github.enabled else None
+    try:
+        now = versions.look(cfg, files, api)
+        pull = now.pull
+        if pull:
+            print(f"{ {'open': 'In review', 'merged': 'Accepted', 'closed': 'Closed without being accepted'}[pull['state']] }: "
+                  f"{pull['title']} (#{pull['number']})  {pull['url']}")
+        if now.why:
+            print(now.why + (f"\nRun: {now.help}" if now.help else ""), file=sys.stderr)
+            return 1
+        if args.accepted:
+            if not pull or pull["state"] == "open":
+                print("There is no finished proposal to go on from.", file=sys.stderr)
+                return 1
+            if args.dry_run:
+                print(f"Would go to the branch {cfg.github.branch}, as it is on GitHub (nothing done: --dry-run).")
+                return 0
+            versions.go_on(cfg, files, api, now.seen)
+            print("You have the accepted version.")
+            return 0
+        if not files and not now.also and not now.earlier_count:
+            print("Nothing changed since the last version in Git." + (" Get the accepted version with: termloom propose --accepted"
+                                                                       if pull and pull["state"] == "merged" else ""))
+            return 0
+
+        # In words, against the last version in Git; the title of what couldn't be sent the first time is kept.
+        base = load_project_at_revision(config_at_revision(cfg, "HEAD"), "HEAD")
+        changes = compute_changes(base, load_project(cfg)) if files else []
+        in_words = [f"- {({'added': 'New', 'removed': 'Deleted'}).get(c.kind, 'Changed')}: {c.title}"
+                    + (f" ({', '.join(dict.fromkeys(f.name for f in c.fields))})" if c.fields else "") for c in changes]
+        told = {c.curie for c in changes}
+        title = args.title or (now.title if not files else "") or _title_of(changes)
+        for line in in_words:
+            print(line.replace("**", "").replace("`", ""))
+        if files and not told:
+            print("\n".join(f"- {f}" for f in files))
+        if now.also:
+            print(f"Goes along: {', '.join(now.also)}.")
+        if now.earlier_count:
+            print(f"Goes along: {now.earlier_count} version{'' if now.earlier_count == 1 else 's'} in Git that GitHub doesn't have yet ({'; '.join(now.earlier)}).")
+        if now.other_count:
+            print(f"Stays out: {now.other_count} other changed file{'' if now.other_count == 1 else 's'} ({', '.join(now.others)}).")
+        adding = pull is not None and pull["state"] == "open"
+        where = (f"a version in Git on this computer, on the branch {now.branch}" if now.kind == "version" else
+                 f"proposal #{pull['number']}" if adding and pull else
+                 f"a pull request on {now.repo}" + (f", as @{now.login}" if now.login else ""))
+        print(f"\nTitle: {title}\nGoes to: {where}.")
+        if args.dry_run:
+            print("Nothing done: --dry-run.")
+            return 0
+        if not args.yes:
+            if not sys.stdin.isatty():
+                print("Nothing done. In a script, add --yes.", file=sys.stderr)
+                return 1
+            if input("Go on? [y/N] ").strip().lower() not in ("y", "yes"):
+                print("Nothing done.")
+                return 1
+        if now.kind == "version":
+            done = versions.save(cfg, files, now.seen, title, args.why)
+            print(f"Saved as version {done['version']}.")
+            return 0
+        why = args.why or (now.body if not files else "")
+        text = "\n\n".join(x for x in (why.strip(), "\n".join(in_words), "_Made with termloom propose. The checks and a preview website follow in a few minutes._") if x)
+        done = versions.propose(cfg, files, api, now.seen, title, why, text)
+    except versions.VersionError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    print(f"{'Added to' if adding else 'Proposed:'} #{done['pull']['number']}  {done['pull']['url']}")
+    return 0
+
+
+def _title_of(changes) -> str:
+    names = [c.label for c in changes]
+    if not names:
+        return "Changes to the vocabulary"
+    first = {"added": "Add", "removed": "Delete"}.get(changes[0].kind, "Change") if len({c.kind for c in changes}) == 1 else "Change"
+    return f"{first} {', '.join(names[:3])}" + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
 def options_route(sub) -> None:
     s = sub.add_parser("route", help="is a change minor or major, and whose approval does it need (module stewards)")
     s.add_argument("--base", required=True, help="the revision to compare with, e.g. origin/main")

@@ -1,0 +1,310 @@
+"""Commands for one term at the keyboard: find it, show it, and change it. They search and read as an AI assistant does (mcp.py), and
+change a term as the editor does (editor/edits.js)."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import sys
+from textwrap import fill, shorten
+from types import SimpleNamespace
+
+from ...files.fields import FIELDS
+from . import config_of
+
+KINDS = {"term": ("term",), "class": ("class",), "property": ("object", "datatype", "annotation"), "individual": ("individual",)}
+STATUSES = ["draft", "approved", "deprecated", "withdrawn"]
+#: What `set --add` and `--remove` take, as people write it on the command line: the field's id in fields.js.
+LISTS = {"other-name": "otherName", "search-name": "searchName", "related": "related", "example": "example", "usage-rule": "usageRule", "source": "source",
+         "quoted-from": "quotedFrom", "expert": "expert", "note": "note", "history-note": "historyNote", "editor-note": "editorialNote"}
+
+
+def kind_of(item) -> str:
+    return next(k for k, kinds in KINDS.items() if item.kind in kinds)
+
+
+def _width() -> int:
+    return max(50, min(shutil.get_terminal_size((88, 24)).columns, 100))
+
+
+def _names(item) -> set[str]:
+    """Every name it has, also other and search-only ones, without upper case."""
+    more = [x for texts in (getattr(item, "synonyms", None) or {}, getattr(item, "search_names", None) or {}) for xs in texts.values() for x in xs]
+    return {str(x).casefold() for x in (*item.labels.values(), *more)}
+
+
+def pick(vocab, text: str, kind: str = "") -> tuple[str, list[str]]:
+    """What somebody means with `text`: an address, prefix:name, identifier or name. (its IRI, the others with that name); the IRI is ""
+    when there is none, or when it could be several. A term comes before the class that models it."""
+    items = {k: i for k, i in vocab.items.items() if not kind or kind_of(i) == kind}
+    if text in items:
+        return text, []
+    low = " ".join(text.split()).casefold()
+    for same in (lambda i: i.curie.casefold() == low, lambda i: re.split("[:/]", i.curie)[-1].casefold() == low,
+                 lambda i: low in {x.casefold() for x in i.labels.values()}, lambda i: low in _names(i)):
+        found = [k for k, i in items.items() if same(i)]
+        terms = [k for k in found if items[k].kind == "term"]
+        if len(terms) == 1 or len(found) == 1:
+            best = (terms or found)[0]
+            return best, [k for k in found if k != best]
+        if found:
+            return "", found
+    return "", []
+
+
+def _which(vocab, text: str, kind: str = "") -> str:
+    """The IRI of what `text` means; "" after a message that says why there is none."""
+    key, others = pick(vocab, text, kind)
+    if key:
+        return key
+    if others:
+        print(f"'{text}' could mean {len(others)} things. Write the one you mean:", file=sys.stderr)
+        for k in others:
+            print(f"  {vocab.items[k].curie:<32} {kind_of(vocab.items[k])} {vocab.items[k].label}", file=sys.stderr)
+        return ""
+    near = vocab.call("search", {"text": text, "kinds": [kind] if kind else list(KINDS), "statuses": None, "module": "", "limit": 3})
+    print(f"There is no {kind or 'term or class'} called '{text}'."
+          + (f" Did you mean {' or '.join(dict.fromkeys(h['name'] for h in near))}?" if near else ""), file=sys.stderr)
+    return ""
+
+
+# -- find ------------------------------------------------------------------------------------------------
+
+
+def options_find(sub) -> None:
+    s = sub.add_parser("find", help="search the terms, classes, properties and individuals",
+                       description="Searches names, other names, misspellings that the project knows, and definitions. Drafts and retired "
+                                   "terms are there too, with their status.")
+    s.add_argument("words", nargs="+", help="what to look for, such as: pallet, or a word from a definition")
+    s.add_argument("--kind", choices=list(KINDS), action="append", help="only these (repeatable)")
+    s.add_argument("--module", default="", help="only in this module")
+    s.add_argument("--status", choices=STATUSES, action="append", help="only with this status (repeatable)")
+    s.add_argument("--limit", type=int, default=10, help="how many at most")
+    s.add_argument("--json", action="store_true", help="for programs: a list")
+    s.set_defaults(func=cmd_find)
+
+
+def cmd_find(args) -> int:
+    from ..mcp import Vocabulary
+
+    cfg = config_of(args)
+    if args.module:
+        cfg.module(args.module)
+    limit = max(1, args.limit)
+    vocab = Vocabulary.load(cfg)
+    try:
+        hits = vocab.call("search", {"text": " ".join(args.words), "kinds": args.kind or list(KINDS), "statuses": args.status,
+                                     "module": args.module, "limit": limit + 1})
+    finally:
+        vocab.close()
+    more, hits = len(hits) > limit, hits[:limit]
+    if args.json:
+        print(json.dumps([{"iri": h["key"], "id": vocab.items[h["key"]].curie, "name": h["name"], "kind": h["kind"], "module": h["module"],
+                           "status": h["status"] or None, "definition": h["definition"], "file": vocab.items[h["key"]].file} for h in hits], ensure_ascii=False, indent=2))
+        return 0 if hits else 1
+    if not hits:
+        print(f"Nothing found for '{' '.join(args.words)}'. Try another word, or fewer.", file=sys.stderr)
+        return 1
+    for h in hits:
+        item = vocab.items[h["key"]]
+        status = f", {h['status']}" if h["status"] and h["status"] != "approved" else ""
+        print(f"{h['name']}  ({kind_of(item)}{status})  {item.curie}")
+        if h["definition"]:
+            print("    " + shorten(h["definition"], _width() - 4, placeholder=" …"))
+    if more:
+        print(f"\nThere are more: add --limit {limit * 5}, or another word.")
+    return 0
+
+
+# -- show ------------------------------------------------------------------------------------------------
+
+
+def options_show(sub) -> None:
+    s = sub.add_parser("show", help="show a term, class, property or individual: what it means, and what it is connected to")
+    s.add_argument("name", nargs="+", help="its name, identifier, prefix:name or IRI, such as: pallet")
+    s.add_argument("--kind", choices=list(KINDS), help="which, when several have the name (default: the term)")
+    s.add_argument("--json", action="store_true", help="for programs: everything about it, as in the website's data")
+    s.set_defaults(func=cmd_show)
+
+
+def cmd_show(args) -> int:
+    from ..mcp import Vocabulary
+
+    vocab = Vocabulary.load(config_of(args))
+    try:
+        key = _which(vocab, " ".join(args.name), args.kind or "")
+        if not key:
+            return 1
+        [found] = vocab.call("describe", {"keys": [key]})
+        page = found["json"]
+        names = vocab.call("names", {"keys": sorted({n["key"] for n in found["neighbours"]})})
+    finally:
+        vocab.close()
+    item, web = vocab.items[key], vocab.url(page.get("page", "")) if vocab.site else ""
+    if args.json:
+        page.pop("paths", None)
+        print(json.dumps({**page, "curie": item.curie, "file": page.pop("path", item.file), "page": web or None, "names": names}, ensure_ascii=False, indent=2))
+        return 0
+
+    lang, width = vocab.config.default_language, _width()
+
+    def name(k: str) -> str:
+        other = vocab.items.get(k)
+        status = f" ({other.status})" if other is not None and other.status and other.status != "approved" else ""
+        return (names.get(k) or k) + status
+
+    def row(title: str, values) -> None:
+        values = [v for v in ([values] if isinstance(values, str) else values or []) if v]
+        if values:
+            print(fill("; ".join(values), width, initial_indent=f"  {title:<16}", subsequent_indent=" " * 18, break_long_words=False, break_on_hyphens=False))
+
+    def texts(by_language: dict) -> list[str]:
+        return by_language.get(lang) or by_language.get("") or []
+
+    print(f"{item.label}  ({kind_of(item)}{', ' + page['status'] if page.get('status') else ''})")
+    definition = page["definitions"].get(lang) or ""
+    print("\n" + fill(definition or "It has no definition yet.", width) + "\n")
+    retired = [name(k) for k in page.get("replacements") or []]
+    row("Use instead", retired)
+    row("Why", page.get("why") or "")
+    row("Other names", texts(page["synonyms"]))
+    for other, label in sorted(page["labels"].items()):
+        if other and other != lang:
+            row(f"In {other}", label)
+    row("Scope", texts({k: [v] if isinstance(v, str) else v for k, v in page["scope"].items()}))
+    row("Usage rules", texts({k: [v] if isinstance(v, str) else v for k, v in page["usage"].items()}))
+    for title, field in (("Broader", "broader"), ("Narrower", "narrower"), ("Related", "related"), ("Class", "classes"), ("Models", "terms"),
+                         ("Subclass of", "superclasses"), ("Subclasses", "subclasses"), ("Is a", "types")):
+        row(title, [name(k) for k in page.get(field) or [] if isinstance(k, str)])
+    if item.kind != "term":
+        row("In short", " ".join(s["text"] for s in page.get("summary") or []))
+    row("Groups", [g["name"] for g in page.get("memberOf") or []])
+    row("Module", page["module"]["title"] if page.get("module") else "")
+    row("Steward", page.get("stewards"))
+    row("Identifier", f"{item.curie}  {key}")
+    row("File", page.get("path") or item.file)
+    row("Page", web)
+    return 0
+
+
+# -- set -------------------------------------------------------------------------------------------------
+
+
+def options_set(sub) -> None:
+    s = sub.add_parser("set", help="change a term: its name, definition, status, broader terms and other fields",
+                       description="Changes the term's file as the editor does. Everything you give is changed, or, when one thing can't be, nothing. "
+                                   "For a class, property or individual, use 'termloom edit'. To change an identifier, use 'termloom rename'.")
+    s.add_argument("term", help="the term: its name, identifier, prefix:name or IRI")
+    s.add_argument("--name", help="a new name; the old one stays as another name, unless you add --forget-old-name")
+    s.add_argument("--forget-old-name", action="store_true", help="with --name: don't keep the old name")
+    s.add_argument("--definition", help="one or two sentences: the kind of thing, then what makes it different")
+    s.add_argument("--scope-note", help="when to use the term, and when not")
+    s.add_argument("--status", choices=STATUSES, help="the term's status")
+    s.add_argument("--broader", action="append", metavar="TERM", help="its broader term, in place of the ones it has (repeatable)")
+    s.add_argument("--no-broader", action="store_true", help="make it a top term")
+    s.add_argument("--replaced-by", action="append", metavar="TERM", help="for a retired term: what to use instead (repeatable)")
+    s.add_argument("--add", action="append", nargs=2, metavar=("FIELD", "VALUE"),
+                   help=f"add one of a list, such as: --add other-name skid (repeatable). FIELD: {', '.join(LISTS)}")
+    s.add_argument("--remove", action="append", nargs=2, metavar=("FIELD", "VALUE"), help="take one out of a list, with the same fields (repeatable)")
+    s.add_argument("--lang", default="", help="the language of the texts you give (default: the project's first)")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_set)
+
+
+def cmd_set(args) -> int:
+    from ...files.names import AuthoringError
+    from .. import api
+
+    edits = _edits(args)
+    if not edits:
+        raise AuthoringError("Say what to change, such as --status approved or --definition \"…\". 'termloom set --help' lists it all.")
+    project = api.load(args.project)
+    views = project._read()
+    term = _term(project, views, args.term)
+    if not term:
+        return 1
+    try:
+        made = project.apply([{**e, "term": term} for e in edits])
+    except api.ProjectError as exc:
+        raise AuthoringError(re.sub(r"^Edit \d+ of \d+: ", "", str(exc))) from exc
+    done = [e for e in made if e.get("from") != (e["to"] if "to" in e else object())]
+    paths = sorted(project._changed())
+    if not paths:
+        print(f"{args.term} has that already: nothing to change.")
+        return 0
+    label = {str(k): views.view(k).label for k in views.concepts}
+
+    def said(value) -> str:
+        values = value if isinstance(value, list) else [value]
+        return ", ".join(label.get(str(v), str(v)) for v in values) or "(none)"
+
+    print(f"{label[term]}:")
+    titles = {f.id: f.one for f in FIELDS}
+    for e in done:
+        what = {"rename": "name", "setStatus": "status", "move": "broader term"}.get(e["edit"]) or titles.get(e.get("field", ""), "")
+        lang = f" ({e['lang']})" if e.get("lang") and e["lang"] != project._loaded.config.default_language else ""
+        if e["edit"] in ("addText", "addLink", "removeText", "removeLink"):
+            line = f"{'added' if e['edit'].startswith('add') else 'removed'} {what}{lang}: {said(e.get('text', e.get('to')))}"
+        elif e.get("from"):
+            line = f"{what}{lang}: {said(e['from'])} → {said(e['to'])}"
+        else:
+            line = f"{what}{lang}: {said(e['to'])}"
+        print(fill(line, _width(), initial_indent="  ", subsequent_indent="    ", break_long_words=False, break_on_hyphens=False))
+    if args.dry_run:
+        print(f"Would change {', '.join(project._loaded.config.rel(p) for p in paths)} (nothing written: --dry-run).")
+        return 0
+    print(f"Changed {', '.join(project._loaded.config.rel(p) for p in sorted(project.save()))}")
+    return 0
+
+
+def _term(project, views, text: str) -> str:
+    """The IRI of the term that `text` means; "" after a message."""
+    from ..mcp import Vocabulary
+
+    known = SimpleNamespace(items={**{str(c): views.view(c) for c in views.concepts},
+                                   **{str(x): views.onto_view(x) for x in views.classes + views.properties + views.individuals}})
+    key, _ = pick(known, text, "term")
+    if key:
+        return key
+    if other := pick(known, text)[0]:
+        item = known.items[other]
+        print(f"'{text}' is {'an' if kind_of(item) == 'individual' else 'a'} {kind_of(item)}, and 'set' changes terms only. "
+              f"Use: termloom edit {re.split('[:/]', item.curie)[-1]}", file=sys.stderr)
+        return ""
+    vocab = Vocabulary.load(project._loaded.config)  # for what looks like it
+    try:
+        return _which(vocab, text, "term")
+    finally:
+        vocab.close()
+
+
+def _edits(args) -> list[dict]:
+    """The options as named edits (editor/edits.js), without the term."""
+    from ...files.names import AuthoringError
+
+    lang = {"lang": args.lang} if args.lang else {}
+    out: list[dict] = []
+    if args.name is not None:
+        out.append({"edit": "rename", "to": args.name, **lang, **({"keepOldName": False} if args.forget_old_name else {})})
+    for field, value in (("definition", args.definition), ("scopeNote", args.scope_note)):
+        if value is not None:
+            out.append({"edit": "setText", "field": field, "to": value, **lang})
+    if args.broader and args.no_broader:
+        raise AuthoringError("Give --broader or --no-broader, not both.")
+    if args.broader or args.no_broader:
+        out.append({"edit": "move", "to": args.broader or []})
+    for do, pairs in (("remove", args.remove), ("add", args.add)):
+        for name, value in pairs or []:
+            field = LISTS.get(name.lower())
+            if not field:
+                raise AuthoringError(f"--{do} doesn't take '{name}'. It takes: {', '.join(LISTS)}.")
+            if field == "related":
+                out.append({"edit": f"{do}Link", "field": field, "to": value})
+            else:
+                out.append({"edit": f"{do}Text", "field": field, "text": value, **({} if field in ("expert", "source", "quotedFrom") else lang)})
+    if args.replaced_by:
+        out.append({"edit": "setList", "field": "replacement", "to": args.replaced_by})
+    if args.status:
+        out.append({"edit": "setStatus", "to": args.status})
+    return out

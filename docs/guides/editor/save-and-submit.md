@@ -79,6 +79,8 @@ notes, always stay out. It also names earlier versions that GitHub doesn't have 
 [GitHub's own tool](https://cli.github.com), or set `GITHUB_TOKEN`. You also need write access, or a fork that you
 cloned. termloom never overwrites anything: when you and somebody else changed the same file, it stops and says so.
 
+In a terminal, [`termloom propose`](../engineers/command-line.md#propose-your-changes) does the same.
+
 **Without GitHub**, the button is **Save a version**. It makes a commit on the branch you work on, and it stays on this computer.
 
 Do you know Git? Then commit and push as you are used to. On a branch that you made yourself, *Propose* uses that branch.

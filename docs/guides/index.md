@@ -56,6 +56,7 @@ terms healthy. Stewards work on GitHub and on the website; no command line neede
 
 ## Ontology engineers
 
+- [Work at the command line](engineers/command-line.md): find, show, change and propose terms
 - [Import a spreadsheet](engineers/spreadsheet.md)
 - [Work in Protégé or another ontology tool](engineers/protege.md)
 - [Write SHACL rules](engineers/shacl.md)

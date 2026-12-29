@@ -37,17 +37,18 @@ DRY = {
     "import-sheet": [["import-sheet", "{tmp}/sheet.csv", "--module", "shipping"]],
     "new-from-pattern": [["new-from-pattern", "container-size", "{tmp}/pattern.csv"]],
     "rename": [["rename", "pallet", "load-pallet"]],
+    "set": [["set", "pallet", "--status", "draft", "--add", "related", "Parcel"]],
     "split": [["split", "{tmp}/edited.ttl", "--module", "shipping"]],
     "tidy": [["tidy"]],
     "layout": [["layout", "shipping", "by-letter"]],
     "upgrade": [["upgrade"]],
 }
-ON_GITHUB = {"suggestion"}  # changes a suggestion's branch: test_suggestions.py
+ELSEWHERE = {"suggestion", "propose"}  # they change branches: test_suggestions.py, test_lookup.py
 
 
 def test_every_command_with_a_dry_run_is_tested_here():
     commands = build_parser()._subparsers._group_actions[0].choices  # type: ignore[union-attr]
-    assert {n for n, s in commands.items() if any("--dry-run" in a.option_strings for a in s._actions)} == {*DRY, *ON_GITHUB}
+    assert {n for n, s in commands.items() if any("--dry-run" in a.option_strings for a in s._actions)} == {*DRY, *ELSEWHERE}
 
 
 @pytest.mark.parametrize("args", [a for all_ in DRY.values() for a in all_], ids=lambda a: "-".join(a[:2]))
