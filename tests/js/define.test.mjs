@@ -44,11 +44,13 @@ test("starting with the broader term is right; then set it apart from its siblin
 });
 
 test("a definition that uses its own name, or a synonym, is circular", () => {
-  const r = help({ key: T + "parcel", label: "Parcel", synonyms: ["packet"], definition: "A shipping unit sent as parcels.", parents: [T + "unit"] });
+  const r = help({ key: T + "parcel", label: "Parcel", synonyms: ["packet"], definition: "A shipping unit, parcels included.", parents: [T + "unit"] });
   assert.deepEqual(levels(r), ["warning", "ok"]);
   assert.match(r.notes[0].text, /uses the name it defines \("parcel"\)/);
   assert.match(help({ label: "Parcel", synonyms: ["packet"], definition: "Any packet." }).notes[0].text, /"packet"/);
   assert.deepEqual(levels(help({ label: "Parcel", definition: "A thing on a parcelling line." })), []); // a word that only starts with it
+  // Further on it is part of another name, or an example: the check circular-definition doesn't mind it either.
+  assert.deepEqual(levels(help({ label: "Pallet", definition: "A flat structure that can be lifted by a forklift or pallet jack." })), []);
 });
 
 test("a genus that isn't the broader term: further up, or something else", () => {

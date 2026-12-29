@@ -83,9 +83,12 @@ def write_csv(sheet: Sheet) -> bytes:
 
 def read_csv(data: bytes) -> list[list[str]]:
     text = data.decode("utf-8-sig")
-    first = text.split("\n", 1)[0]
-    delimiter = max([",", ";", "\t"], key=first.count)  # Excel saves with ';' in many countries
-    return [[plain_cell(x) for x in row] for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)]
+    return [[plain_cell(x) for x in row] for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter_of(text))]
+
+
+def delimiter_of(text: str) -> str:
+    """What separates the cells of a CSV file, by its first line: Excel saves with ';' in many countries."""
+    return max([",", ";", "\t"], key=text.split("\n", 1)[0].count)
 
 
 def _col_name(n: int) -> str:

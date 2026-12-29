@@ -11,7 +11,7 @@ of a field a term has: see [Rules for terms](../stewards/rules-for-terms.md).
 People see a rule's `sh:message`, after the term's name:
 
 ```text
-ERROR    Roasted bean (rst:roasted-bean): has no definition yet.
+WARNING  Roasted bean (rst:roasted-bean): has no definition yet.
 ```
 
 So write the message as the end of a sentence about the term, in plain words, saying what to do.

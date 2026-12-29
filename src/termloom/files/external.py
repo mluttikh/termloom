@@ -183,9 +183,10 @@ class Copy:
 
 
 def add(config: Config, name: str, source: str = "", prefix: str = "", namespace: str = "", title: str = "",
-        names_only: bool = False, version: str = "") -> tuple[External, int]:
+        names_only: bool = False, version: str = "", dry_run: bool = False) -> tuple[External, int]:
     """Download (or read) an ontology, keep its compact copy, and list it in ontology.yaml. Returns the entry
-    and the number of classes, properties and concepts kept. A copy with only names stays one when it is updated."""
+    and the number of classes, properties and concepts kept. A copy with only names stays one when it is updated.
+    `dry_run`: read it, but write nothing."""
     if name in PRESETS:
         p_title, p_ns, p_source = PRESETS[name]
         prefix, namespace, title, source = prefix or name, namespace or p_ns, title or p_title, source or p_source
@@ -200,7 +201,8 @@ def add(config: Config, name: str, source: str = "", prefix: str = "", namespace
         raise ExternalError(f"'{prefix}' is this project's own prefix.")
     names_only = names_only or any(e.prefix == prefix and e.names_only for e in config.external)
     copy = read(config, External(prefix=prefix, namespace=namespace, title=title or prefix, version=version, names_only=names_only), source)
-    write(config, copy)
+    if not dry_run:
+        write(config, copy)
     return copy.entry, copy.count
 
 
@@ -327,14 +329,21 @@ def _write_config(config: Config, entry: External) -> None:
     path.write_text("\n".join(lines[:start + 1] + new + lines[end:]) + "\n", encoding="utf-8")
 
 
-def remove(config: Config, prefix: str) -> None:
-    if not any(e.prefix == prefix for e in config.external):
+def removable(config: Config, prefix: str) -> External:
+    """The entry of an external ontology that may be removed, or a ConfigError that says why not."""
+    entry = next((e for e in config.external if e.prefix == prefix), None)
+    if entry is None:
         raise ConfigError(f"There is no external ontology '{prefix}'.")
     from .foundation import missing_without
 
     if missing_without(config, prefix):
         raise ConfigError(f"'{prefix}' is part of the project's foundation ({config.foundation}). To do without a foundation, run "
                           "'termloom foundation none'.")
+    return entry
+
+
+def remove(config: Config, prefix: str) -> None:
+    removable(config, prefix)
     path = config.root / CONFIG_FILE
     lines = path.read_text(encoding="utf-8").split("\n")
     out, skipping = [], False

@@ -15,7 +15,7 @@ import { NOTATION, codesOf, codeSystems, systemOf } from "./codes.js";
 import { ALLOWED, aiReadiness } from "./aiready.js";
 import { LIMITS, length, injection } from "./usage.js";
 import { graphIndex, notConfusedWith, oneSided, whereWords } from "./contrasts.js";
-import { contentWords, normalised, writingProblems } from "./writing.js";
+import { contentWords, isCircular, normalised, writingProblems } from "./writing.js";
 import { MAX_EXPERTS, handle as expertHandle } from "./experts.js";
 import { nameForSource, replacementFor, shortName, sourceAt } from "./sourcefiles.js";
 import { conceptShapes, termRules } from "./termrules.js";
@@ -43,19 +43,6 @@ function isTombstone(g, s) {
     && (g.objects(s, ADMS + "status").some((o) => RETIRED.includes(o.v)) || g.objects(s, OWL("deprecated")).some((o) => o.v === "true"));
 }
 const COMPOUND = /\s(and|or|&)\s|\//i;
-const WORDS = /(?:[\p{L}\p{N}_]|['-])+/gu; // runs of \w, ' and -, with \w as Python reads it
-const IS_WORD = /[\p{L}\p{N}_]/u;
-/** Whether `text` has `name` (or its plural with s) as a whole word, ignoring case. */
-function usesName(text, name) {
-  const t = text.toLowerCase(), n = name.toLowerCase();
-  const word = (k) => k >= 0 && k < t.length && IS_WORD.test(t[k]);
-  for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) {
-    if (word(i - 1)) continue;
-    const end = i + n.length;
-    if (!word(end) || (t[end] === "s" && !word(end + 1))) return true;
-  }
-  return false;
-}
 const ERROR = "error", WARNING = "warning", INFO = "info";
 const ORDER = { error: 0, warning: 1, info: 2 };
 
@@ -284,9 +271,12 @@ function termRuleChecks(P, add, shapes) {
       const values = g.objects(c, s.path);
       const perLang = new Map();
       for (const o of values) if (isLit(o) && o.lang) perLang.set(o.lang, (perLang.get(o.lang) || 0) + 1);
-      const broken = (s.min !== null && values.length < s.min) || (s.max !== null && values.length > s.max)
+      const missing = s.min !== null && values.length < s.min;
+      const broken = missing || (s.max !== null && values.length > s.max)
         || (s.unique && [...perLang.values()].some((n) => n > 1));
-      if (broken) add(LEVEL[s.severity], "shape", c, s.message || `does not meet the rule for ${P.curie(iri(s.path))}.`);
+      // A draft may still wait for its definition; an approved term may not (validate.py: the same).
+      const waits = missing && !s.graded && s.path === SKOS("definition") && g.objects(c, ADMS + "status").some((o) => o.v === P.s.statuses.draft);
+      if (broken) add(waits ? WARNING : LEVEL[s.severity], "shape", c, s.message || `does not meet the rule for ${P.curie(iri(s.path))}.`);
     }
   }
 }
@@ -959,12 +949,7 @@ export class Facts {
     return this.terms.get(m.id).filter((c) => !this.P.data.objects(c, SKOS("broader")).some((b) => members.has(b.v)));
   }
   circular(m) {
-    return this.terms.get(m.id).filter((c) => {
-      const name = this.text(c, SKOS("prefLabel")), definition = this.text(c, SKOS("definition"));
-      const n = name.trim() ? name.trim().split(/\s+/).length : 0;
-      const start = (definition.match(WORDS) || []).slice(0, n + 3).join(" ");
-      return [...name].length >= 3 && usesName(start, name);
-    });
+    return this.terms.get(m.id).filter((c) => isCircular(this.text(c, SKOS("prefLabel")), this.text(c, SKOS("definition"))));
   }
   compound(m) { return this.terms.get(m.id).filter((c) => COMPOUND.test(this.text(c, SKOS("prefLabel")))); }
   /** A term's search-only names (skos:hiddenLabel) that are another term's name or synonym in the module:

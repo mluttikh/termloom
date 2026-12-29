@@ -148,7 +148,7 @@ review:
 
 A suggestion counts as decided once it is labelled *accepted* (its pull request then waits instead),
 *wontfix*, *duplicate* or *invalid*, or is closed. Draft pull requests don't wait. To see the list on
-your computer (with a GitHub token):
+your computer (it uses the login of the GitHub CLI, `gh`, or `GITHUB_TOKEN`):
 
 ```bash
 termloom waiting

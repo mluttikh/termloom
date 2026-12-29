@@ -103,6 +103,7 @@ async function main() {
   const switcher = moduleSwitcher(sel, { describe: (id) => { const n = [...V.terms.values()].filter((t) => t.module === id).length; return `${n.toLocaleString("en")} term${n === 1 ? "" : "s"}`; } });
   $("#ed-browse-module").textContent = moduleTitle(module) || "Browse";
   setSwitcher(switcher);
+  document.body.classList.toggle("ed-no-modules", !S.modules.length); // no sidebar: there is nothing to browse or to add to
   $(".ed-module").after(switcher.el); // shown instead of the select, which keeps the value
   $("#ed-search").addEventListener("input", renderTree);
   $("#ed-new").addEventListener("click", (e) => { slowWay(e, "new"); addTerm({ module }); }); // the panel asks mayChange
@@ -328,6 +329,8 @@ function drawPage() {
     renderTree();
     return show("article", (x) => x.openArticle(params.article));
   }
+  // the rest needs a module
+  if (!S.modules.length && !["signin", "settings", "rules"].some((k) => params[k] !== undefined || hash === k)) return show("module", (x) => x.renderStart());
   if (onto || params.term || params.group || params.newgroup || params.new !== undefined || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return show("ontology", (x) => x.renderOntoWelcome(params.onto)); }

@@ -29,7 +29,7 @@ Save the spreadsheet as **CSV (UTF-8)** with a header row. Column names are case
 | `label@nl`, `definition@nl`, `synonyms@nl`, `search_names@nl`, `examples@nl`, `scope_note@nl`, `usage_rules@nl` | The same in another language (any language code). |
 
 Separate several values in one cell with `;` or `|`. A broader term may be a term in the same file,
-in any order. The command names each column that it doesn't know, and leaves that one out.
+in any order. Cells may be separated by commas or by semicolons, as Excel does in many countries. The command names each column that it doesn't know, and leaves that one out.
 
 ```csv
 id,module,label,definition,broader,synonyms,status,label@nl
@@ -46,7 +46,7 @@ termloom import-csv glossary.csv
 termloom validate
 ```
 
-Terms that already have a file are skipped, so you can run the import again after adding rows. With
+Terms that already have a file are skipped, and counted, so you can run the import again after adding rows. With
 `--overwrite` they are replaced by the spreadsheet's version.
 
 Translations need the language in `languages` in `ontology.yaml`, for example `languages: [en, nl]`.

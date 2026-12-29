@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from .. import __version__
-from ..files.config import ConfigError
+from ..files.config import ConfigError, find_root, not_utf8
 from .commands import assistants, checks, project, reviews, terms, website
 
 #: Every command, in the order of ``termloom --help`` and the documentation.
@@ -38,12 +39,25 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _which_file(args, exc: UnicodeDecodeError) -> str:
+    """The file that couldn't be read as text: Python's error has its bytes, but not its name."""
+    given = [Path(v) for v in vars(args).values() if isinstance(v, str)]
+    root = find_root(Path(args.project) if args.project else None)
+    for path in (*given, *(p for p in root.rglob("*") if p.suffix in (".ttl", ".md", ".yaml", ".yml", ".json", ".csv"))):
+        if path.is_file() and path.stat().st_size == len(exc.object) and path.read_bytes() == exc.object:
+            return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+    return "a file of the project"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
     except (ConfigError, FileExistsError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    except UnicodeDecodeError as exc:
+        print(f"Error: {_which_file(args, exc)} {not_utf8(exc)}", file=sys.stderr)
         return 2
     except Exception as exc:
         from ..changes.bundle import BundleError

@@ -336,7 +336,8 @@ class SiteBuilder(SiteViews):
                 counts[v.status or "unknown"] = counts.get(v.status or "unknown", 0) + 1
             modules.append({"module": m, "count": len(members), "statuses": counts,
                             "classes": sum(1 for o in onto.values() if o.is_class and o.module and o.module.id == m.id),
-                            "properties": sum(1 for o in onto.values() if not o.is_class and o.module and o.module.id == m.id)})
+                            "properties": sum(1 for o in onto.values() if not o.is_class and o.kind != "individual" and o.module and o.module.id == m.id),
+                            "individuals": sum(1 for o in onto.values() if o.kind == "individual" and o.module and o.module.id == m.id)})
         downloads = write_downloads(self, self.out / "downloads")
         if extra := self.articles.download(self.out / "downloads"):
             downloads.append(extra)

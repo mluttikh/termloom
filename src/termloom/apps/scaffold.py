@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from .. import PACKAGE
+from ..files.config import ConfigError, iri_problem
 
 TEMPLATE_DIR = PACKAGE / "templates" / "project"
 RENAMES = {"_github": ".github", "gitignore": ".gitignore", "pre-commit-config.yaml": ".pre-commit-config.yaml"}
@@ -86,6 +87,8 @@ def init_project(
 ) -> list[Path]:
     if not base_iri.endswith(("/", "#")):
         base_iri += "/"
+    if problem := iri_problem(base_iri):
+        raise ConfigError(f"The base IRI {problem}. Every identifier starts with it, so choose an address that stays yours.")
     if (target / "ontology.yaml").exists() and not force:
         raise FileExistsError(f"{target / 'ontology.yaml'} already exists (use --force to overwrite templates)")
     values = template_values(title, base_iri, prefix, repo, description, tool_spec, host)

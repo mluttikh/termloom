@@ -39,7 +39,7 @@ broader class, domain and range, which classes never overlap, broader concept. O
 "at least one", aren't in the copy. Schema.org, with about 2,500 classes and
 properties, takes about 800 KB; PROV-O about 30 KB.
 
-`termloom external remove schema` takes it away.
+`termloom external remove schema` takes it away. With `--dry-run`, `add` and `remove` only say what they would do.
 
 termloom never changes these files (`termloom fmt` skips them). They aren't part of your vocabulary either: they aren't
 published, and their terms don't appear on the website or in the editor's term lists.

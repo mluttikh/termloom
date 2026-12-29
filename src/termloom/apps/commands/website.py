@@ -179,12 +179,12 @@ def options_edit(sub) -> None:
 
 
 def cmd_edit(args) -> int:
+    from ...model.project_data import module_files
     from ..editing import serve
 
     cfg = config_of(args)
-    if not cfg.modules:
-        print("Error: this project has no modules yet. Add one with 'termloom add-module'.", file=sys.stderr)
-        return 2
+    for path in module_files(cfg):
+        path.read_text(encoding="utf-8")  # one that isn't text stops here, with a message; the editor couldn't open
     try:
         serve(cfg, port=args.port, open_browser=not args.no_browser, term=args.term or "")
     except OSError as exc:

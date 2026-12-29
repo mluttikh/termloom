@@ -5,10 +5,38 @@ when they do.
 
 ## Unreleased
 
+The first mistakes that somebody new makes now get a message that helps, instead of silence or a Python error.
+
+Upgrading from 0.24: `termloom validate` gives an error for each setting in `ontology.yaml` that termloom doesn't know. Such a setting did nothing before. Correct its
+name, or remove it.
+
 ### Changed
 
+- **A draft may wait for its definition.** `termloom validate` gives a warning for it now, and an error once the term is approved. So the first term that you add no longer
+  makes the checks fail. A project that asks a definition of drafts too gives [its rule](guides/stewards/rules-for-terms.md#what-each-part-of-a-rule-does) a `sh:severity` of its own.
+- **`termloom edit` opens a project without modules**, and starts with making the first one. `termloom guide` says it too.
+- **`termloom waiting` uses the login of the GitHub CLI**, and says what is missing: the repository, or a login.
+- **`termloom readiness` works without `--ai`**, its only use.
+- **The help with a definition follows the check**: it says that a definition uses the name it defines only when the name is in its first words. *A forklift or pallet jack* in the
+  definition of *Pallet* is fine.
 - **A unit that programs can read.** The manifest of your data can have the UCUM code of a column's unit, its term in QUDT and what it measures, beside the label
   that people read (`unit_code`, `unit_is` and `quantity_kind`, since varda 0.10). An assistant gets them from `get_table`, and they are in the RDF.
+
+### Added
+
+- **An error for a setting that termloom doesn't know** ([`unknown-setting`](reference/validation-rules.md#unknown-setting)), with the one that looks like it. With `stewart` instead of
+  `steward`, a module had no steward, and nobody was told.
+- **`--dry-run` for `termloom external add` and `remove`.** They took the option, and wrote the files anyway.
+
+### Fixed
+
+- **The base IRI must be a whole web address**, in `termloom init` and in `ontology.yaml`. With `notaniri`, the downloads got identifiers with the path of a folder on your computer.
+- **`termloom import-csv` reads files with semicolons**, as Excel writes them in many countries. It said that it imported 0 terms. A file without any terms is an error now, and
+  terms that were there already are counted.
+- **A Turtle file that can't be read: the message says why**, such as a missing quote or a prefix that isn't declared. It gave only a line number.
+- **`ontology.yaml` with a mistake, or a file that isn't in UTF-8**, gets a message with the line, not a Python error.
+- **The website's home page counts individuals apart** from properties.
+- **The path above the name in the editor's form** is no longer cut off.
 
 ## 0.24.0 (2026-12-28)
 

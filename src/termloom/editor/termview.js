@@ -414,7 +414,7 @@ function termSummaries(form, lang, others) {
     Codes: () => (form.codes.length ? plural(form.codes.length, "code") : "none"),
     Groups: () => (form.groups.length ? form.groups.map((g) => V.groupName(g)).join(", ") : "none"),
     "In the ontology": () => { const c = O.classesOfTerm(form.iri); return c.length ? `modelled by ${c.map((k) => O.name(k)).join(", ")}` : "no class yet"; },
-    "Used by": () => "where it is used: check before changing what it means",
+    "Used by": () => "what depends on it",
     "Other languages": () => others.map((l) => (has(form.labels[l]) ? l : `${l} missing`)).join(" · "),
     "Links to other vocabularies": () => (form.links.length ? plural(form.links.length, "link") : "none"),
     "Other facts": () => plural(form.kept.length, "statement"),

@@ -114,7 +114,7 @@ def cmd_waiting(args) -> int:
     import json
     from datetime import date
 
-    from ...adapters.github_api import GitHubAPI, GitHubError
+    from ...adapters.github_api import GitHubAPI, GitHubError, login
     from ...services.waiting import escalate, render, waiting
 
     cfg = config_of(args)
@@ -124,7 +124,9 @@ def cmd_waiting(args) -> int:
         print(f"Error: --today must be a date like 2026-12-07, not '{args.today}'.", file=sys.stderr)
         return 2
     try:
-        api = GitHubAPI.from_env(cfg)
+        # On your own computer the GitHub CLI's login will do; without one, from_env says what is missing.
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        api = (login(cfg) if cfg.github.enabled and not token else None) or GitHubAPI.from_env(cfg)
         items = waiting(cfg, api, today)
         done = escalate(cfg, api, items) if args.escalate else []
     except GitHubError as exc:

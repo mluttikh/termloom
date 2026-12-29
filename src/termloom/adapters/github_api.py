@@ -30,6 +30,14 @@ class GitHubError(RuntimeError):
         self.status = status
 
 
+class NotConnected(GitHubError):
+    """GitHub wasn't asked anything: the project or the environment doesn't say which repository, or who asks."""
+
+    def __init__(self, message: str):
+        RuntimeError.__init__(self, message)
+        self.status = 0
+
+
 MAX_WAIT = 20 * 60  # seconds a request waits in all when GitHub asks to slow down
 
 
@@ -70,10 +78,11 @@ class GitHubAPI:
         api = os.environ.get("GITHUB_API_URL") or (config.github.api_url if config else "https://api.github.com")
         repo = os.environ.get("GITHUB_REPOSITORY") or (config.github.repo if config else "")
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
-        if not token:
-            raise GitHubError(401, "no token: set GITHUB_TOKEN (in a workflow: env: GITHUB_TOKEN: ${{ github.token }})")
         if "/" not in repo:
-            raise GitHubError(400, "unknown repository: set GITHUB_REPOSITORY or github.repo in ontology.yaml")
+            raise NotConnected("this project has no repository on GitHub yet. Give it in ontology.yaml, as github.repo: owner/name")
+        if not token:
+            raise NotConnected("sign in first: set GITHUB_TOKEN. With GitHub's own tool: export GITHUB_TOKEN=$(gh auth token). "
+                               "In a workflow: env: GITHUB_TOKEN: ${{ github.token }}")
         return cls(api.rstrip("/"), token, repo, transport or _urllib_transport)
 
     def request(self, method: str, path: str, data=None, ok=(200, 201, 204), upload: tuple[bytes, str] | None = None):

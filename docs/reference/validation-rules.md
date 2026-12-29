@@ -15,6 +15,12 @@ Each problem leads to its rule here: with *Why?* in the editor and on a pull req
 
 **How to fix it:** Fix the line the message names. `termloom fmt` then rewrites the file neatly.
 
+### `unknown-setting` { #unknown-setting }
+
+**Error.** `ontology.yaml` has a setting that termloom doesn't know. It does nothing: with `stewart` instead of `steward`, a module has no steward and nobody is asked to approve its changes.
+
+**How to fix it:** Correct the name, or remove the setting. All settings are in [the settings reference](settings.md). A setting of a newer termloom needs that version.
+
 ### `shape` { #shape }
 
 **Error or warning.** A term breaks one of the SHACL rules in `shapes/`; the rule's own message says which (for example a missing definition or status). The editor checks the rules about how many of a field a term has (`sh:minCount`, `sh:maxCount`, `sh:uniqueLang`) as you work; see [Rules for terms](../guides/stewards/rules-for-terms.md).

@@ -197,8 +197,8 @@ def test_guide_command(project_dir, capsys):
 
 
 def test_readiness_is_for_data_and_ai(project_dir, capsys):
-    assert main(["-C", str(project_dir), "readiness"]) == 2
-    assert "termloom guide" in capsys.readouterr().err
+    assert main(["-C", str(project_dir), "readiness"]) == 0
+    assert "data and AI" in capsys.readouterr().out
     assert main(["-C", str(project_dir), "readiness", "--ai"]) == 0
     assert main(["-C", str(project_dir), "readiness", "--ai", "nope"]) == 1
 

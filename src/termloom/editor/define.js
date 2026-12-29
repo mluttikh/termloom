@@ -5,6 +5,7 @@
 //
 // Pure functions over the model (no DOM): the editor shows what they find under the definition field.
 import { nameOf } from "./page.js";
+import { isCircular } from "./writing.js";
 
 /** Words a definition may start with before its genus, per language. */
 const ARTICLES = {
@@ -111,11 +112,10 @@ export function definitionHelp(V, O, { key = "", kind, lang = V.s.defaultLanguag
   const notes = [];
   const text = tokens(definition);
 
-  // Circular: the definition uses the name it defines.
-  const own = [label, ...synonyms].map((x) => tokens(x)).filter((ws) => ws.length);
-  const used = own.find((ws) => mentions(text, ws));
+  // Circular: the definition uses the name it defines. The same rule as the check circular-definition, for the synonyms too.
+  const used = [label, ...synonyms].find((x) => isCircular(x, definition));
   if (used) {
-    notes.push({ level: "warning", text: `It uses the name it defines ("${used.join(" ")}"). If it explains the name with itself, say it in other words.` });
+    notes.push({ level: "warning", text: `It uses the name it defines ("${used.toLowerCase()}"). If it explains the name with itself, say it in other words.` });
   }
 
   // What is below this one can't be what it is a kind of: "The company or the brand that ..." of Train operator.

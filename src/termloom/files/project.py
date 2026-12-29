@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import threading
 from dataclasses import dataclass, field
@@ -13,7 +14,7 @@ from pathlib import Path
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.namespace import RDF, SKOS
 
-from .config import Config
+from .config import Config, not_utf8
 from .namespaces import ADMS, STATUS_NAMES
 from .turtle import file_prefixes, keep_literals, parse_turtle
 
@@ -215,12 +216,12 @@ def load_texts(config: Config, texts: dict[Path, str], cache: Path | None = None
                 project.external += parse_turtle(text, str(path))
                 project.external_texts[path] = text
             except Exception as exc:  # noqa: BLE001 (rdflib raises several exception types)
-                project.errors.append(ParseError(path, _short_error(exc)))
+                project.errors.append(ParseError(path, _short_error(exc, text)))
             continue
         try:
             g = parsed.parse(text, str(path))
         except Exception as exc:  # noqa: BLE001 (rdflib raises several exception types)
-            project.errors.append(ParseError(path, _short_error(exc)))
+            project.errors.append(ParseError(path, _short_error(exc, text)))
             continue
         project.files[path] = g
         project.texts[path] = text
@@ -241,8 +242,15 @@ def load_texts(config: Config, texts: dict[Path, str], cache: Path | None = None
 def load_project(config: Config, cache: Path | None = None) -> LoadedProject:
     """The project as its files are now. `cache`: a file to keep what the files parsed into, so that the next
     load parses only the files that changed."""
-    texts = {p: p.read_text(encoding="utf-8") for p in iter_ttl_files(config.root)}
-    return load_texts(config, texts, cache)
+    texts, unreadable = {}, []
+    for p in iter_ttl_files(config.root):
+        try:
+            texts[p] = p.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            unreadable.append(ParseError(p, f"it {not_utf8(exc)}"))
+    project = load_texts(config, texts, cache)
+    project.errors += unreadable
+    return project
 
 
 def load_project_at_revision(config: Config, rev: str, cache: Path | None = None) -> LoadedProject:
@@ -390,6 +398,25 @@ def _git(cwd: Path, *args: str) -> str:
     return result.stdout
 
 
-def _short_error(exc: Exception) -> str:
+# What rdflib's Turtle parser says, in words: (its message, ours). The first that fits counts.
+_TURTLE_WORDS = [
+    (r"Prefix \"(.*?):?\" not bound", r"the prefix '\1:' isn't declared. Add its @prefix line at the top, or correct the prefix"),
+    (r"newline found in string literal", "a text has no closing quote on its line"),
+    (r"EOF found (after object|when expected verb.*)|expected '\.' .*at end of statement",
+     "a '.' or ';' is missing: a line ends with ';' when more about the same thing follows, and with '.' when it is the last"),
+    (r"'\]' expected", "a ']' is missing"),
+    (r"unterminated URI reference", "a web address between < and > isn't closed"),
+    (r"expected directive or statement", "this isn't Turtle: a statement starts with an identifier, such as ex:pallet"),
+]
+
+
+def _short_error(exc: Exception, source: str) -> str:
+    if conflict := re.search(r"^(<{7}|>{7}) ", source, re.MULTILINE):
+        n = source[:conflict.start()].count("\n") + 1
+        return f"at line {n}: Git left two versions here ({conflict[1]}). Keep one of them, and remove the lines with <<<<<<<, ======= and >>>>>>>."
+    why, line = getattr(exc, "_why", None), getattr(exc, "lines", None)
+    if isinstance(why, str) and isinstance(line, int):  # rdflib's BadSyntax: its text has the line, then the reason
+        said = next((re.sub(f"^.*?(?:{p}).*$", w, why, flags=re.DOTALL) for p, w in _TURTLE_WORDS if re.search(p, why)), why)
+        return f"at line {line + 1}, or just before it: {said}."
     text = str(exc).strip().splitlines()
     return text[0] if text else exc.__class__.__name__

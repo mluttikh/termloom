@@ -95,7 +95,7 @@ project.apply([
 ])
 
 for issue in project.check():
-    if issue.severity == "error":
+    if issue.rule == "shape":
         print(issue.message)
 ```
 

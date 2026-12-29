@@ -9,6 +9,7 @@ a term never touches another term's file.
 from __future__ import annotations
 
 import csv
+import io
 import json
 import re
 from collections import Counter
@@ -264,8 +265,10 @@ _COLUMNS |= {*_MATCHES, *(k.replace("_", "") for k in _MATCHES)}
 
 def unread_columns(csv_path: Path) -> list[str]:
     """The columns that import_csv does nothing with, as the file has them: a typing mistake, or a field it doesn't know."""
-    with csv_path.open(newline="", encoding="utf-8-sig") as fh:
-        header = next(csv.reader(fh), [])
+    from .spreadsheet import delimiter_of
+
+    text = csv_path.read_text(encoding="utf-8-sig")
+    header = next(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter_of(text)), [])
 
     def known(name: str) -> bool:
         column, at, lang = name.strip().lower().partition("@")
@@ -275,11 +278,12 @@ def unread_columns(csv_path: Path) -> list[str]:
 
 
 def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -> list[ConceptSpec]:
-    from .spreadsheet import plain_cell
+    from .spreadsheet import delimiter_of, plain_cell
 
     try:
         with csv_path.open(newline="", encoding="utf-8-sig") as fh:
-            rows = list(csv.DictReader(fh))
+            text = fh.read()
+        rows = list(csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter_of(text)))
     except FileNotFoundError:
         raise AuthoringError(f"Can't read {csv_path}: there is no such file.") from None
     except OSError as exc:  # a folder, or a file you may not read
@@ -324,6 +328,10 @@ def read_csv_specs(config: Config, csv_path: Path, default_module: str | None) -
                 translations={k: v for k, v in translations.items() if k != config.default_language},
             )
         )
+    if not specs:
+        first = text.split("\n", 1)[0].strip()
+        raise AuthoringError(f"There are no terms in {csv_path}. Its first line has the names of the columns, and a term's name is in the "
+                             f"column 'label'. " + (f"This file starts with: {first[:80]}" if first else "This file is empty."))
     return specs
 
 

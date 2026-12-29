@@ -10,7 +10,7 @@ import { busy, cantCheck } from "./parts.js";
 import { patternSection } from "./patternsview.js";
 import { refreshChanges, saveFirst } from "./saving.js";
 import { sheetSection } from "./sheetview.js";
-import { aimOf, B, canWrite, isDirty, lastHash, moduleOf, moduleTitle, O, S, setState, V } from "./state.js";
+import { aimOf, B, canAddModule, canWrite, isDirty, lastHash, moduleOf, moduleTitle, O, S, setState, V } from "./state.js";
 import { $, failed, h, plainError, toast } from "./ui.js";
 import { injection, length, LIMITS } from "./usage.js";
 
@@ -240,4 +240,13 @@ export function newModuleDialog() {
   update();
   panel.showModal();
   nameIn.focus();
+}
+
+/** The Workspace of a project without modules: the first thing to do, instead of an empty Inbox. */
+export function renderStart() {
+  $("#ed-content").replaceChildren(h("div", { class: "ed-welcome" },
+    h("h1", {}, "Start with a module"),
+    h("p", { class: "ed-sub" }, "A module is a part of the vocabulary with its own subject, such as shipping. The terms go in it, so it comes first. You can add more later."),
+    canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn primary", onclick: newModuleDialog }, S.mode === "local" ? "Make the first module" : "Ask for the first module"))
+      : h("p", { class: "muted" }, "Someone who may change this vocabulary can make it.")));
 }

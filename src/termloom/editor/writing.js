@@ -116,3 +116,25 @@ export function writingProblems(text, { field = "usage", lang = "en", known = ()
   }
   return out;
 }
+
+const WORDS = /(?:[\p{L}\p{N}_]|['-])+/gu;
+const IS_WORD = /[\p{L}\p{N}_]/u;
+/** Whether `text` has `name` (or its plural with s) as a whole word, ignoring case. */
+function usesName(text, name) {
+  const t = text.toLowerCase(), n = name.toLowerCase();
+  const word = (k) => k >= 0 && k < t.length && IS_WORD.test(t[k]);
+  for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) {
+    if (word(i - 1)) continue;
+    const end = i + n.length;
+    if (!word(end) || (t[end] === "s" && !word(end + 1))) return true;
+  }
+  return false;
+}
+
+/** Whether a definition explains `name` with itself: it is in its first words. Further on it may be part of another
+ * name, such as "pallet jack". For the check circular-definition, and the help on the form. */
+export function isCircular(name, definition) {
+  const n = name.trim() ? name.trim().split(/\s+/).length : 0;
+  const start = (definition.match(WORDS) || []).slice(0, n + 3).join(" ");
+  return [...name].length >= 3 && usesName(start, name);
+}

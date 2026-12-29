@@ -101,9 +101,11 @@ the form has a field for:
 | no `sh:severity` | an error, as in SHACL | an error |
 | `sh:deactivated true` | the rule is off | the rule is off |
 
-Two things hold whatever the rules say:
+Three things hold whatever the rules say:
 
 - **A term has one name per language.** SKOS requires it.
+- **A draft may wait for its definition.** Then it is a warning, and an error once the term is approved. To ask it of
+  drafts too, give the rule its own `sh:severity sh:Violation`.
 - **The form never refuses to save a term because something is missing.** A term is often saved before
   it is complete. The form warns, and the checks on the pull request hold the line. Other broken rules
   that are errors must be fixed before saving.

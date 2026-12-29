@@ -145,7 +145,8 @@ def test_the_command(config, capsys):
     assert main(["-C", root, "readiness", "--ai", "--format", "markdown"]) == 0
     md = capsys.readouterr().out
     assert md.startswith("## Ready for data and AI") and "| Fleet | 94% | 3 of 4 | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | ✓ | ✓ | ✓ | ✗ |" in md
-    assert main(["-C", root, "readiness", "--format", "markdown"]) == 2  # markdown is for --ai
+    assert main(["-C", root, "readiness", "--format", "markdown"]) == 0  # --ai is the only checklist, so it may be left out
+    assert capsys.readouterr().out == md
 
 
 def test_render_without_modules():

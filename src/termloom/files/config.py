@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import os
 import re
 from dataclasses import dataclass, field
@@ -430,6 +431,7 @@ class Config:
     lookups: Lookups = field(default_factory=Lookups)
     ai: AIConfig = field(default_factory=AIConfig)
     ai_readiness: AIReadinessConfig = field(default_factory=AIReadinessConfig)
+    unknown: list[str] = field(default_factory=list)  # settings that termloom doesn't know, in words (validate reports them)
 
     @property
     def ontology_ns(self) -> str:
@@ -543,10 +545,72 @@ def _publishing(value) -> str:
     return value
 
 
+def _read_yaml(root: Path, text: str | None):
+    """What ontology.yaml says, or a ConfigError that says where it can't be read."""
+    try:
+        return yaml.safe_load((root / CONFIG_FILE).read_text(encoding="utf-8") if text is None else text) or {}
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"{CONFIG_FILE} {not_utf8(exc)}") from None
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        why = " ".join(str(getattr(exc, "problem", None) or "it isn't valid YAML").split())
+        raise ConfigError(f"{CONFIG_FILE} can't be read{f', at line {mark.line + 1}' if mark else ''}: {why}. The cause is often "
+                          "just above: a missing quote, a tab, or a line that starts too far to the left or right.") from None
+
+
+def not_utf8(exc: UnicodeDecodeError) -> str:
+    """Why a file can't be read as text, and what to do: "isn't in UTF-8 (line 3): ..."."""
+    line = exc.object[:exc.start].count(b"\n") + 1
+    return f"isn't in UTF-8 (line {line}). Open it in your text editor and save it with the encoding UTF-8."
+
+
+def iri_problem(iri: str) -> str:
+    """Why `iri` can't be the start of the identifiers, in words that follow its name; "" when it can."""
+    if not re.fullmatch(r"https?://[^\s/?#<>\"{}|\\^`]+[/?#][^\s<>\"{}|\\^`]*", iri):
+        return f"must be a whole web address, such as https://data.example.com/def/, not '{iri}'"
+    if not iri.endswith(("/", "#")):
+        return "must end with '/' or '#'"
+    return ""
+
+
+# Settings whose keys are the project's own, and those of a list's entries that SETTINGS describes in one row.
+_FREE = {"prefixes"}
+_ENTRIES = {"lookups.vocabularies[]": ("title", "url", "vocab", "lang")}
+
+
+def unknown_settings(raw: dict) -> list[str]:
+    """The keys in ontology.yaml that termloom doesn't know, each in words, with the setting that looks like it. A typing
+    mistake would otherwise be a setting that silently does nothing."""
+    known = {key for key, _default, _about in SETTINGS} | {f"{at}.{k}" for at, keys in _ENTRIES.items() for k in keys}
+    out = []
+
+    def look(value, at: str) -> None:
+        if isinstance(value, list):
+            for x in value:
+                look(x, f"{at}[]")
+        elif isinstance(value, dict) and at not in _FREE:
+            start = f"{at}." if at else ""
+            here = {k[len(start):].split(".")[0].removesuffix("[]") for k in known if k.startswith(start)}
+            if not here:  # a setting with one value: load_config says it when it has the wrong kind
+                return
+            for key, x in value.items():
+                if str(key) in here:
+                    look(x, f"{start}{key}")
+                    continue
+                name = str(value.get("id") or value.get("name") or value.get("prefix") or "") if at.endswith("[]") else ""
+                where = (f" of {at.removesuffix('[]')}" if at else "") + (f" '{name}'" if name else "")
+                close = difflib.get_close_matches(str(key), sorted(here), 1)
+                out.append(f"'{key}'{where} isn't a setting that termloom knows, so it does nothing."
+                           + (f" Do you mean '{close[0]}'?" if close else ""))
+
+    look(raw, "")
+    return out
+
+
 def load_config(root: Path | None = None, text: str | None = None) -> Config:
     """The project's settings. `text`: read these instead of the file's, such as ontology.yaml at another revision."""
     root = find_root(root)
-    raw = yaml.safe_load((root / CONFIG_FILE).read_text(encoding="utf-8") if text is None else text) or {}
+    raw = _read_yaml(root, text)
     if not isinstance(raw, dict):
         raise ConfigError(f"{CONFIG_FILE} must contain a mapping")
 
@@ -555,8 +619,8 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         raise ConfigError(f"{CONFIG_FILE} is missing required fields: {', '.join(missing)}")
 
     base_iri = str(raw["base_iri"])
-    if not base_iri.endswith(("/", "#")):
-        raise ConfigError("base_iri must end with '/' or '#'")
+    if problem := iri_problem(base_iri):
+        raise ConfigError(f"base_iri {problem}")
 
     modules = []
     for m in raw.get("modules") or []:
@@ -591,14 +655,14 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
     ontology = OntologyConfig(iri=str(onto.get("iri", "") or ""), prefix=str(onto.get("prefix", "") or ""),
                               title=str(onto.get("title", "") or ""),
                               imports=[str(x) for x in onto.get("imports") or []])
-    if ontology.iri and not ontology.iri.endswith(("/", "#")):
-        raise ConfigError("ontology.iri must end with '/' or '#'")
+    if ontology.iri and (problem := iri_problem(ontology.iri)):
+        raise ConfigError(f"ontology.iri {problem}")
     if (ontology.iri or base_iri + "ontology/") == base_iri:
         raise ConfigError("ontology.iri must differ from base_iri, so classes and terms can't get the same IRI")
     ind = raw.get("individuals") or {}
     individuals = IndividualsConfig(iri=str(ind.get("iri", "") or ""), prefix=str(ind.get("prefix", "") or ""))
-    if individuals.iri and not individuals.iri.endswith(("/", "#")):
-        raise ConfigError("individuals.iri must end with '/' or '#'")
+    if individuals.iri and (problem := iri_problem(individuals.iri)):
+        raise ConfigError(f"individuals.iri {problem}")
     if individuals.iri in (base_iri, ontology.iri or base_iri + "ontology/"):
         raise ConfigError("individuals.iri must differ from base_iri and ontology.iri")
     external = []
@@ -710,6 +774,7 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
                         sources=lk.get("sources") is True),
         ai=ai_config,
         ai_readiness=ai_readiness,
+        unknown=unknown_settings(raw),
     )
 
 

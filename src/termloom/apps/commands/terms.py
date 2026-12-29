@@ -49,6 +49,8 @@ def cmd_add(args) -> int:
     )
     path = add_concept(cfg, spec, overwrite=args.overwrite)
     print(f"Added {path.relative_to(cfg.root)}")
+    if not spec.definition.strip():
+        print("It has no definition yet. Write one before the term is approved: the kind of thing, then what makes it different.")
     if asked:
         kept = data.answer(cfg, asked, term=cfg.concept_iri(spec.id or slugify(spec.label)))
         print(f"It answers {asked.name}, in {cfg.rel(kept)}. The data team is offered it when they next pull the digest.")
@@ -231,11 +233,14 @@ CODE_LIST = 100  # so many terms, most without a definition, are more likely a l
 
 
 def cmd_import_csv(args) -> int:
-    from ...changes.authoring import import_csv, unread_columns
+    from ...changes.authoring import import_csv, read_csv_specs, unread_columns
 
     cfg = config_of(args)
     written = import_csv(cfg, Path(args.file), args.module, overwrite=args.overwrite)
-    print(f"Imported {len(written)} terms from {args.file}")
+    print(f"Imported {len(written)} term{'' if len(written) == 1 else 's'} from {args.file}")
+    if (there := len(read_csv_specs(cfg, Path(args.file), args.module)) - len(written)) > 0:
+        print(f"{there} {'is' if there == 1 else 'are'} in the project already, and stayed as {'it is' if there == 1 else 'they are'}. "
+              "--overwrite replaces them.")
     if unread := unread_columns(Path(args.file)):
         print(f"Not imported, as import-csv doesn't know {'these columns' if len(unread) > 1 else 'this column'}: {', '.join(unread)}.\n"
               "The columns: https://mluttikh.github.io/termloom/guides/engineers/spreadsheet/")
@@ -692,7 +697,7 @@ def options_external(sub) -> None:
     s.add_argument("--title", help="its name, shown in the editor")
     s.add_argument("--source", help="download from here, or read this file, instead of where it came from")
     s.add_argument("--version", help="the version of the copy (default: what the ontology says itself, if it does)")
-    s.add_argument("--dry-run", action="store_true", help="for update: only show what would change")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
     s.add_argument("--yes", action="store_true", help="for update: don't ask before changing the copy")
     s.add_argument("--names-only", action="store_true",
                    help="keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts")
@@ -714,6 +719,10 @@ def cmd_external(args) -> int:
         print("Name the ontology, for example: termloom external add schema", file=sys.stderr)
         return 2
     if args.action == "remove":
+        if args.dry_run:
+            entry = external.removable(cfg, args.name)
+            print(f"Would remove {entry.title}: {entry.file}, and its entry in ontology.yaml (nothing written: --dry-run).")
+            return 0
         external.remove(cfg, args.name)
         print(f"Removed {args.name}.")
         return 0
@@ -723,10 +732,14 @@ def cmd_external(args) -> int:
         had = next((e for e in cfg.external if e.prefix == (args.prefix or args.name)), None)
         entry, n = external.add(cfg, args.name, source=args.source or "", prefix=args.prefix or "",
                                 namespace=args.namespace or "", title=args.title or "",
-                                names_only=args.names_only, version=args.version or "")
+                                names_only=args.names_only, version=args.version or "", dry_run=args.dry_run)
     except external.ExternalError as exc:
         print(exc, file=sys.stderr)
         return 1
+    if args.dry_run:
+        print(f"Would {'replace the copy of' if had else 'add'} {entry.title} as '{entry.prefix}': {n} classes, properties and terms in "
+              f"{entry.file} (nothing written: --dry-run).")
+        return 0
     if had:
         print(f"Replaced the copy of {entry.title} that was there{' (' + had.version + ')' if had.version else ''}. Next time, 'termloom external update "
               f"{entry.prefix}' first shows what changes for you.")

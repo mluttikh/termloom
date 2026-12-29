@@ -13,7 +13,8 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDF, SKOS
 
 from .. import PACKAGE
-from ..files.namespaces import SH
+from ..files.config import CONFIG_FILE
+from ..files.namespaces import ADMS, SH, STATUSES
 from ..files.project import LoadedProject
 
 ERROR, WARNING, INFO = "error", "warning", "info"
@@ -67,6 +68,9 @@ def validate(project: LoadedProject) -> list[Issue]:
 
     for err in project.errors:
         issues.append(Issue(ERROR, "syntax", f"The file could not be read: {err.message}", "", rel(err.path)))
+
+    for text in project.config.unknown:
+        issues.append(Issue(ERROR, "unknown-setting", text, "", CONFIG_FILE))
 
     from ..model.engine import analyze
     from ..model.pipeline import question_checks, run_questions
@@ -340,6 +344,10 @@ def _shacl_results(project: LoadedProject, data: Graph, ont: Graph | None = None
         focus = report.value(result, SH.focusNode)
         severity = _SEVERITY.get(report.value(result, SH.resultSeverity), ERROR)
         source = report.value(result, SH.sourceShape)
+        if (severity == ERROR and report.value(result, SH.resultPath) == SKOS.definition and (source, SH.severity, None) not in shapes
+                and report.value(result, SH.sourceConstraintComponent) == SH.MinCountConstraintComponent
+                and (focus, ADMS.status, STATUSES["draft"]) in data):
+            severity = WARNING  # a draft may still wait for its definition; an approved term may not (checks.js: the same)
         own = (source, SH.message, None) in shapes or (source, SH.sparql, None) in shapes or (source, SH.js, None) in shapes
         lang = project.config.default_language
         msgs = sorted((m for m in report.objects(result, SH.resultMessage) if isinstance(m, Literal)),

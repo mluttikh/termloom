@@ -21,6 +21,8 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 .ed-notice { padding: 10px 20px; background: var(--warn-soft); border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--warn-soft)); font-size: var(--text-base); }
 .ed-notice.error { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 35%, var(--bad-soft)); color: var(--bad); }
 .ed-main { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+.ed-no-modules .ed-main { grid-template-columns: 1fr; }
+.ed-no-modules .ed-side { display: none; }
 .ed-side { border-right: 1px solid var(--line); background: var(--bg); padding: 14px 14px 0; display: flex; flex-direction: column; gap: 10px; position: sticky; top: var(--top-h, 49px); height: var(--side-height, calc(100vh - 49px)); overflow: hidden; } /* app.js fitSidebar */
 #ed-search { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; text-transform: none; letter-spacing: 0; }
 /* What you can add; each label stays on one line. */
@@ -69,12 +71,14 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 .ed-section > h2 { font-size: var(--text-md); margin: 0 0 12px; }
 /* A folded section (foldSections in app.js): one line that says what it holds; opens on click. */
 details.ed-fold { padding: 0; }
-details.ed-fold > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 12px 20px; cursor: pointer; list-style: none; }
+details.ed-fold > summary { display: flex; align-items: baseline; gap: 10px; padding: 12px 20px; cursor: pointer; list-style: none; }
 details.ed-fold > summary::-webkit-details-marker { display: none; }
 details.ed-fold > summary::before { content: "▸"; color: var(--muted); width: 10px; }
 details.ed-fold[open] > summary::before { content: "▾"; }
 details.ed-fold > summary h2 { font-size: var(--text-md); margin: 0; }
-details.ed-fold > summary .ed-fold-sum { color: var(--muted); font-size: var(--text-base); }
+details.ed-fold > summary .ed-help { flex: none; }
+@media (max-width: 480px) { details.ed-fold > summary { flex-wrap: wrap; } }
+details.ed-fold > summary .ed-fold-sum { color: var(--muted); font-size: var(--text-base); flex: 1; min-width: 0; }
 details.ed-fold[open] > summary { padding-bottom: 6px; }
 details.ed-fold[open] > summary .ed-fold-sum { display: none; }
 details.ed-fold > :not(summary) { margin-left: 20px; margin-right: 20px; }
@@ -804,6 +808,7 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
 .ed-ws-side > div > h2 { margin: 18px 0 6px; font-size: var(--text-md); }
 /* The term form's head: it stays in view under the top bar (termHead). */
 .ed-form-head { position: sticky; top: var(--top-h, 49px); z-index: 3; background: var(--bg); margin: -8px -4px 8px; padding: 8px 4px 10px; border-bottom: 1px solid var(--line); }
+.ed-crumbs:has(+ .ed-form-head) { margin-bottom: 12px; } /* the head's edge reaches 8px up, over what is above it */
 .ed-form-head .ed-kind { margin: 0; }
 .ed-form-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .ed-form-title h1 { margin: 2px 0; }

@@ -2,22 +2,23 @@
 
 ## Check the vocabulary
 
-<!-- test: fails -->
+<!-- test -->
 ```bash
 termloom check
 ```
 
 ```text
-ERROR    Roasted bean (rst:roasted-bean): has no definition yet.  [vocab/beans/roasted-bean.ttl]
+WARNING  Roasted bean (rst:roasted-bean): has no definition yet.  [vocab/beans/roasted-bean.ttl]
 
-1 error(s), 0 warning(s).
+0 error(s), 1 warning(s).
 
 What each rule means, and how to fix it:
   shape  https://mluttikh.github.io/termloom/reference/validation-rules/#shape
 ```
 
 We left out a definition on purpose. `check` runs the project's [rules](../../reference/validation-rules.md)
-and says, in plain words, which term has which problem and in which file. On GitHub, every pull request
+and says, in plain words, which term has which problem and in which file. A draft may still wait for its
+definition, so this is a warning. An approved term without one is an error. On GitHub, every pull request
 runs the same check, and an error blocks the change from being merged. `termloom validate` is the same
 command under its first name, which you will see in the workflows.
 

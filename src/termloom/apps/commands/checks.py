@@ -194,6 +194,12 @@ def cmd_guide(args) -> int:
         print(f"Error: there is no module '{args.module}'.", file=sys.stderr)
         return 1
     project = load_project(cfg)
+    if not cfg.modules and args.format != "json":
+        print("This project has no modules yet. A module is a part of the vocabulary with its own subject, such as shipping.\n\n"
+              "  What to do next\n  1. Add the first module\n"
+              "       termloom edit                                       in the browser\n"
+              "       termloom add-module shipping --title \"Shipping\"     or with a command")
+        return 0
     questions = run_questions(project)
     found = {k: g for k, g in guide(project, questions).items() if not args.module or k == args.module}
     if args.format == "json":
@@ -245,9 +251,9 @@ def options_readiness(sub) -> None:
                        "property. What a module still needs: termloom guide")
     s.add_argument("module", nargs="?", help="only this module (its id)")
     s.add_argument("--ai", action="store_true",
-                   help="readiness for data and AI: a checklist per term, class and property (definition, names "
-                        "without abbreviations, unique other names, datatypes, owner, approved, AI text checked), "
-                        "with the rubric in ontology.yaml (readiness.ai)")
+                   help="the checklist for data and AI (definition, names without abbreviations, unique other names, datatypes, "
+                        "owner, approved, AI text checked), with the rubric in ontology.yaml (readiness.ai). It is the only "
+                        "one, so you can leave this out")
     s.add_argument("--minimum", type=float, help="the lowest score (percent) to accept; below it the exit "
                                                  "code is 1 (default: readiness.ai.minimum, if set)")
     s.add_argument("--format", default="text", choices=["text", "markdown", "json"],
@@ -288,9 +294,6 @@ def cmd_readiness(args) -> int:
     if args.module and args.module not in {m.id for m in cfg.modules}:
         print(f"Error: there is no module '{args.module}'.", file=sys.stderr)
         return 1
-    if not args.ai:
-        print("Error: this command is for data and AI: add --ai. What a module still needs is in 'termloom guide'.", file=sys.stderr)
-        return 2
     return _ai_readiness(cfg, load_project(cfg), args)
 
 

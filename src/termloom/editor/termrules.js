@@ -42,7 +42,8 @@ function blank(field) {
 }
 
 /** The property shapes of the node shapes for terms (sh:targetClass skos:Concept) in shape files ({path: [[s, p, o],
- * ...]}), whose path is one property: [{ id, path, unique, min, max, severity, message, off }], in file order. */
+ * ...]}), whose path is one property: [{ id, path, unique, min, max, severity, graded (the shape says how bad it is itself), message,
+ * off }], in file order. */
 export function conceptShapes(shapeFiles) {
   const triples = Object.values(shapeFiles).flat();
   const by = new Map(); // subject -> [[p, o]]
@@ -64,7 +65,7 @@ export function conceptShapes(shapeFiles) {
       if (!path || path.t !== "iri") continue;
       const own = (by.get(termKey(ps)) || []).map(([p]) => p);
       out.push({ id: ps.t === "iri" ? ps.v : "", path: path.v, unique: yes(ps, SH("uniqueLang")), min: count(ps, SH("minCount")),
-        max: count(ps, SH("maxCount")), severity: SEVERITY[(one(ps, SH("severity")) || {}).v] || "error",
+        max: count(ps, SH("maxCount")), severity: SEVERITY[(one(ps, SH("severity")) || {}).v] || "error", graded: !!one(ps, SH("severity")),
         message: (one(ps, SH("message")) || {}).v || "", off: yes(s, SH("deactivated")) || yes(ps, SH("deactivated")),
         node: ps, owner: s, simple: !yes(s, SH("deactivated")) && own.every((p) => SIMPLE.has(p)), says: (by.get(termKey(ps)) || []) });
     }

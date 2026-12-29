@@ -266,7 +266,7 @@ termloom external [--prefix PREFIX] [--namespace NAMESPACE] [--title TITLE] [--s
 | `--title` `TITLE` | Its name, shown in the editor. |
 | `--source` `SOURCE` | Download from here, or read this file, instead of where it came from. |
 | `--version` `VERSION` | The version of the copy (default: what the ontology says itself, if it does) |
-| `--dry-run` | For update: only show what would change. |
+| `--dry-run` | Only show what would change. |
 | `--yes` | For update: don't ask before changing the copy. |
 | `--names-only` | Keep only names and codes, no definitions or links: for one whose license doesn't allow a copy of its texts. |
 
@@ -364,7 +364,7 @@ termloom readiness [--ai] [--minimum MINIMUM] [--format {text,markdown,json}] [m
 | Argument | Meaning |
 | --- | --- |
 | `module` | Only this module (its id) |
-| `--ai` | Readiness for data and AI: a checklist per term, class and property (definition, names without abbreviations, unique other names, datatypes, owner, approved, AI text checked), with the rubric in ontology.yaml (readiness.ai) |
+| `--ai` | The checklist for data and AI (definition, names without abbreviations, unique other names, datatypes, owner, approved, AI text checked), with the rubric in ontology.yaml (readiness.ai). It is the only one, so you can leave this out. |
 | `--minimum` `MINIMUM` | The lowest score (percent) to accept; below it the exit code is 1 (default: readiness.ai.minimum, if set) |
 | `--format` `FORMAT` | Text for people, markdown for a workflow's summary, json for tools. One of: `text`, `markdown`, `json`. Default: `text`. |
 
