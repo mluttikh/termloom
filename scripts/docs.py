@@ -492,7 +492,7 @@ def manifest() -> str:
                     "columns": [
                         {"name": "mode", "type": "string", "required": True, "role": "degenerate_dimension",
                          "codes": "TransportModeCode"},
-                        {"name": "weight", "type": "decimal", "required": False, "role": "measure", "unit": "kg",
+                        {"name": "weight", "type": "decimal", "required": False, "role": "measure", "unit": "kg", "unit_code": "kg",
                          "additivity": "additive",
                          "about": [{"iri": "https://example.org/acme/def/ontology/grossWeight", "match": "close"}]}]}],
         "code_lists": [{"name": "TransportModeCode", "kinds_of": "https://example.org/acme/def/transport-mode",
@@ -521,7 +521,7 @@ def manifest() -> str:
                       ("Each code list", list(code_list), words, ()),
                       ("Each code", list(code_list["codes"]["items"]["properties"]), of_code, ())],
                      ["`rr:` is R2RML, the W3C's language for database tables as RDF, and `csvw:` its vocabulary for tables "
-                      "on the web; `sdo:` is schema.org. `rr:class` says that each row is one of that class, and `rr:predicate` that a column "
+                      "on the web; `sdo:` is schema.org and `qudt:` QUDT, for units. `rr:class` says that each row is one of that class, and `rr:predicate` that a column "
                       "holds that property. Whatever a table or column is `about` is its `dcterms:subject`; how closely "
                       "(`match`) is only in the JSON. `wanted` isn't in the RDF."]),
              "## Example", "", "```json", json.dumps(example, ensure_ascii=False, indent=1), "```"]

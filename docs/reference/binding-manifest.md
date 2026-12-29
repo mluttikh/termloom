@@ -73,6 +73,9 @@ The format is described by a JSON Schema: [binding-manifest-1.schema.json](../sc
 | `about` |  | What it is about, short of being it: each an IRI and how closely it matches. |
 | `codes` |  | The code list its values come from: the name of one of code_lists. |
 | `unit` |  | The unit its numbers are in. |
+| `unit_code` |  | The unit's code in UCUM, case-sensitive, for a program that converts or compares numbers. Since varda 0.10. |
+| `unit_is` |  | The same unit in a vocabulary of units such as QUDT, as an IRI. Since varda 0.10. |
+| `quantity_kind` |  | What the unit measures, such as mass, as an IRI. Since varda 0.10. |
 | `unit_from` |  | The column that holds each row's unit, when it differs per row: the currency of an amount. Add up or compare only rows with the same one; counting them is fine. It is in not_summed_over too, and aggregate doesn't apply to it. Since varda 0.9. |
 | `additivity` |  | For a measure, whether it may be summed: across everything, across everything but not_summed_over, or not at all. An additive measure with a unit_from is summed across everything but that column. |
 | `not_summed_over` |  | The columns a measure must not be summed across: those of a semi-additive measure (usually the date), and the one in unit_from. |
@@ -152,6 +155,9 @@ Not in the RDF: `model`, `role`, `page`, `unbound`.
 | `is` | `rr:predicate` |
 | `about` | `dcterms:subject` |
 | `unit` | `sdo:unitText` |
+| `unit_code` | `sdo:unitCode` |
+| `unit_is` | `qudt:hasUnit` |
+| `quantity_kind` | `qudt:hasQuantityKind` |
 
 Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `of`, `codes`, `unit_from`, `additivity`, `not_summed_over`, `aggregate`, `unbound`.
 
@@ -172,7 +178,7 @@ Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `of`, `codes`, `unit_fro
 | `means` | `skos:exactMatch` |
 | `title` | `skos:prefLabel` |
 
-`rr:` is R2RML, the W3C's language for database tables as RDF, and `csvw:` its vocabulary for tables on the web; `sdo:` is schema.org. `rr:class` says that each row is one of that class, and `rr:predicate` that a column holds that property. Whatever a table or column is `about` is its `dcterms:subject`; how closely (`match`) is only in the JSON. `wanted` isn't in the RDF.
+`rr:` is R2RML, the W3C's language for database tables as RDF, and `csvw:` its vocabulary for tables on the web; `sdo:` is schema.org and `qudt:` QUDT, for units. `rr:class` says that each row is one of that class, and `rr:predicate` that a column holds that property. Whatever a table or column is `about` is its `dcterms:subject`; how closely (`match`) is only in the JSON. `wanted` isn't in the RDF.
 
 ## Example
 
@@ -218,6 +224,7 @@ Not in the RDF: `model`, `role`, `page`, `joins`, `on`, `of`, `codes`, `unit_fro
      "required": false,
      "role": "measure",
      "unit": "kg",
+     "unit_code": "kg",
      "additivity": "additive",
      "about": [
       {

@@ -404,4 +404,8 @@ An amount can have another currency in each row. A manifest then names the colum
 `unit_from`, and the website and the MCP server say to add up or compare only rows with the same one. In varda you
 write it as `unit: {from: currency}` (since varda 0.9).
 
+A unit such as `kg` is a label for people. A manifest can also have its code in [UCUM](https://ucum.org) as
+`unit_code`, its term in QUDT as `unit_is`, and what it measures as `quantity_kind`. The MCP server gives them to
+an assistant, and they are in the RDF (since varda 0.10).
+
 The format of the manifest is in the [reference](../../reference/binding-manifest.md).

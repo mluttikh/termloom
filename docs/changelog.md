@@ -5,6 +5,11 @@ when they do.
 
 ## Unreleased
 
+### Changed
+
+- **A unit that programs can read.** The manifest of your data can have the UCUM code of a column's unit, its term in QUDT and what it measures, beside the label
+  that people read (`unit_code`, `unit_is` and `quantity_kind`, since varda 0.10). An assistant gets them from `get_table`, and they are in the RDF.
+
 ## 0.24.0 (2026-12-28)
 
 The ontologies that you build on change too. Common Core plans a new version with large changes for 31 December. You can now see what another version of an outside

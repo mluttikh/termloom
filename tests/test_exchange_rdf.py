@@ -128,3 +128,15 @@ def test_the_contexts_are_published_at_the_address_the_files_give(views):
         file = address.rsplit("/", 1)[-1]
         assert (SCHEMAS / file).is_file() and (Path(__file__).parent.parent / "docs/schemas" / file).is_file()
     assert CONTEXT.endswith("/schemas/ontology-digest-1.context.json")
+
+
+def test_a_unit_is_its_code_and_its_term():
+    pinned = json.loads((DEMO / "data/logistics-mart.bindings.json").read_text(encoding="utf-8"))
+    column = next(c for t in pinned["tables"] for c in t["columns"] if c.get("unit") == "kg")
+    column |= {"unit_code": "kg", "unit_is": "http://qudt.org/vocab/unit/KiloGM",
+               "quantity_kind": "http://qudt.org/vocab/quantitykind/Mass"}
+    g, qudt = as_rdf(json.dumps(pinned)), Namespace("http://qudt.org/schema/qudt/")
+    [of] = g.subjects(qudt.hasUnit, URIRef("http://qudt.org/vocab/unit/KiloGM"))
+    assert g.value(of, SDO.unitText) == Literal("kg")
+    assert g.value(of, SDO.unitCode) == Literal("kg", datatype=qudt.UCUMcs)
+    assert g.value(of, qudt.hasQuantityKind) == URIRef("http://qudt.org/vocab/quantitykind/Mass")
