@@ -491,3 +491,22 @@ def test_an_expected_answer_in_the_short_form(model):
         f"- question: Which classes are there?\n{query}  expect: ['{prefix}:Truck', Person, '{OT}Vehicle']\n"
         f"- question: Is there a ship?\n{query}  expect: ['{prefix}:Ship']\n")
     assert [r.status for r in run_questions(load_project(model))["fleet"]] == ["pass", "fail"]
+
+
+def test_a_class_with_another_definition_than_its_term_is_told(model):
+    def said():
+        return [(i.severity, i.message) for i in validate(load_project(model)) if i.rule == "class-definition-differs"]
+
+    assert not said()  # a new class takes the definition of its term
+    term, cls = model.root / "vocab/fleet/truck.ttl", model.root / ONTO / "Truck.ttl"
+    text = next(str(o) for o in Graph().parse(term).objects(URIRef(T + "truck"), SKOS.definition) if o.language == "en")
+    before = term.read_text()
+    term.write_text(before.replace(text, "A crate for moving cats."))
+    [(severity, message)] = said()
+    assert severity == "info" and "has another definition than its term Truck" in message
+    # Only the spaces differ, or the class has no definition in that language: nothing to say.
+    term.write_text(before.replace(text, text.replace(" ", "  ", 1)))
+    assert not said()
+    term.write_text(before.replace(text, "A crate for moving cats."))
+    cls.write_text(cls.read_text().replace(f'"{text}"@en', f'"{text}"@fr'))
+    assert not said()

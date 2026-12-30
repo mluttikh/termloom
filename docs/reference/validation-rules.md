@@ -687,6 +687,12 @@ With the reason, a reader can also decide about a case that the rule doesn't nam
 
 **How to fix it:** Add a definition: for a class, what every member of it is.
 
+### `class-definition-differs` { #class-definition-differs }
+
+**Info.** A class or property has another definition than the term it is linked to. That can be right: the class's definition sometimes has to be more precise. Often one of the two was changed, and the other forgotten.
+
+**How to fix it:** Forgotten? Give both the same definition. Meant to be different? Then leave it.
+
 ### `class-module` { #class-module }
 
 **Error.** A class or property doesn't say which module it belongs to.

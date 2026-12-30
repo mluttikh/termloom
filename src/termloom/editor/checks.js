@@ -614,6 +614,21 @@ function owlChecks(P, add) {
       if (folder && folder !== mods[0]) add(WARNING, "wrong-folder", s, `is stored in the '${folder.title}' folder but belongs to '${mods[0].title}'.`);
     }
   }
+  // Another definition than the term's: meant that way, or one of the two was changed alone. Any text in common is enough.
+  for (const s of own) {
+    if (isTombstone(g, s)) continue;
+    const terms = g.objects(s, CONCEPT_LINK).filter((o) => isIri(o) && P.isA(o, SKOS("Concept")) && !isTombstone(g, o));
+    const mine = terms.length ? textsOf(g, s, SKOS("definition")) : new Map();
+    const theirs = terms.map((t) => textsOf(g, t, SKOS("definition")));
+    const differs = [...mine].filter(([l, defs]) => {
+      const said = new Set(theirs.flatMap((t) => t.get(l) || []).map(oneLine));
+      return said.size && !defs.some((d) => said.has(oneLine(d)));
+    }).map(([l]) => l);
+    if (differs.length) {
+      add(INFO, "class-definition-differs", s, `has another definition than its term ${terms.map((t) => P.label(t)).join(" or ")}${P.s.languages.length > 1 ? ` (${differs.join(", ")})` : ""}. ` +
+        "Was one of them changed, and the other forgotten? Then make them the same. If it is meant to be different, leave it.");
+    }
+  }
   // Links to classes, properties and terms that don't exist.
   const classPreds = new Set([RDFS("subClassOf"), OWL("equivalentClass"), OWL("disjointWith"), OWL("someValuesFrom"), OWL("allValuesFrom"),
     OWL("onClass"), OWL("complementOf"), RDFS("domain")]);
@@ -1040,7 +1055,8 @@ const GUIDANCE_HEADINGS = ["covers", "defaults", "ask first", "common mistakes"]
 const AGENT_TEXTS = [...FIELDS.filter((f) => f.text && f.id !== "changeNote").map((f) => [propertyOf(f), f]), [RDFS("label"), fieldNamed("name")]];
 const PACK_HEAD = 1000; // bytes: a context pack's title, notice and guidance heading (packs.py), about
 const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-const quoted = (s) => { const one = s.replace(/\s+/g, " ").trim(); return `"${length(one) > 80 ? [...one].slice(0, 77).join("") + "…" : one}"`; };
+const oneLine = (s) => s.replace(/\s+/g, " ").trim();
+const quoted = (s) => { const one = oneLine(s); return `"${length(one) > 80 ? [...one].slice(0, 77).join("") + "…" : one}"`; };
 
 function textChecks(P, add) {
   const g = P.data;

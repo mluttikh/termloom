@@ -311,6 +311,12 @@
     "fix": "Add a definition: for a class, what every member of it is.",
     "where": "engine"
   },
+  "class-definition-differs": {
+    "severity": "info",
+    "what": "A class or property has another definition than the term it is linked to. That can be right: the class's definition sometimes has to be more precise. Often one of the two was changed, and the other forgotten.",
+    "fix": "Forgotten? Give both the same definition. Meant to be different? Then leave it.",
+    "where": "engine"
+  },
   "class-module": {
     "severity": "error",
     "what": "A class or property doesn't say which module it belongs to.",

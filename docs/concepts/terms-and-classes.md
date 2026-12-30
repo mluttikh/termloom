@@ -22,9 +22,20 @@ A thing that you record facts about needs both, so termloom gives each its own i
 | Module | `skos:inScheme` | `rdfs:isDefinedBy` |
 | Website | `c/pallet.html` | `o/Pallet.html` |
 
-The class points to the term it models with `dcterms:subject`. One IRI that is both a concept and a
-class ("punning") is something SKOS advises against and tools handle poorly; `termloom check` warns
-about it.
+The class points to the term it models with `dcterms:subject`. They often have the same definition, but the
+class's may be more precise. `termloom check` says when they differ, because one of them is easily forgotten in a change.
+
+??? note "Why not one IRI for both?"
+
+    One IRI can be a concept and a class at the same time ("punning"). SKOS allows it, and
+    [leaves the choice to you](https://www.w3.org/TR/skos-reference/#L896). OWL 2 allows it too, but takes the concept and
+    the class as two separate things. termloom gives each an IRI of its own:
+
+    - What you say is about one of the two: a status, a steward or a date of the term isn't one of the class.
+    - Tools that read only SKOS, or only OWL, get what they know.
+
+    So `termloom check` gives a [warning](../reference/validation-rules.md#concept-as-class) for one IRI that is both. That is
+    a choice of termloom, not a mistake in RDF.
 
 The two hierarchies often look alike, but they don't have to: *broader* means "a more general term"
 (*Delivery* is broader than *Proof of delivery*), while *subclass* means "every member is also a

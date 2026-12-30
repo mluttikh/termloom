@@ -48,6 +48,9 @@ of their own: `termloom check --fix` formats them.
 
 - **An error for a setting that termloom doesn't know** ([`unknown-setting`](reference/validation-rules.md#unknown-setting)), with the one that looks like it. With `stewart` instead of
   `steward`, a module had no steward, and nobody was told.
+- **`termloom check` says when a class has another definition than its term**
+  ([`class-definition-differs`](reference/validation-rules.md#class-definition-differs)). When somebody changed one of them, nobody was told that the other still had the old text. It is
+  information, not a warning, because a class may have a more precise definition.
 - **The Tab key completes commands, options and your terms** in zsh, bash and fish. `termloom completion` says how to switch it on.
 - **`--dry-run` for `termloom external add` and `remove`.** They took the option, and wrote the files anyway.
 
@@ -58,6 +61,8 @@ of their own: `termloom check --fix` formats them.
   terms that were there already are counted.
 - **A Turtle file that can't be read: the message says why**, such as a missing quote or a prefix that isn't declared. It gave only a line number.
 - **`ontology.yaml` with a mistake, or a file that isn't in UTF-8**, gets a message with the line, not a Python error.
+- **The documentation said that SKOS advises against one IRI that is both a concept and a class.** SKOS allows it.
+  [Terms and classes](concepts/terms-and-classes.md) now says why termloom keeps them apart.
 - **The website's home page counts individuals apart** from properties.
 - **The path above the name in the editor's form** is no longer cut off.
 
