@@ -25,6 +25,8 @@ of their own: `termloom check --fix` formats them.
   **+ The class**, which says when one is useful and makes it; a class without a term has **+ The term**. The identifier is under the name.
   **One Save writes both**: your changes stay when you switch, with a dot on the tab. See
   [A class for a term](guides/editor/classes-and-properties.md#a-class-for-a-term).
+- **All rules of a class as one text** in the editor, in Manchester syntax as in Protégé: **Text**, at the top of *Place among the classes*. It holds the broader classes, full
+  definitions, rules, disjoint classes and keys, and says the line of a mistake. See [All rules as one text](guides/editor/rules-and-definitions.md#all-rules-as-one-text).
 - **For who knows the standards**: the short identifier is under the name on every page, the facts say *SKOS concept* or *OWL class*, and classes and properties have a *Formal notation*
   (Manchester syntax, as in Protégé) that stays open once you opened it.
 - **26 commands in four groups, instead of 49 in one list.** `termloom` alone shows them. `check` does what `validate`, `fmt`, `tidy` and `reason` did: with `--fix` it repairs what it
@@ -69,6 +71,9 @@ of their own: `termloom check --fix` formats them.
 
 ### Fixed
 
+- **A changed limit or individual in a rule is saved.** When you changed only the number in *at least 26*, or the individuals in *one of*, the editor kept the old rule in
+  the file. If you changed such a rule before, look at it again.
+- **A rule's text with a mistake is no longer dropped.** The editor saved the rule from before the mistake and said nothing. Now the text stays, and Save asks you to correct it.
 - **The form of a class said "null"** after each superclass from your own project. That word is gone.
 - **After a Save that didn't work, the form of a term lists the problems at the top**, with a link to each, as the form of a class did.
 - **The base IRI must be a whole web address**, in `termloom init` and in `ontology.yaml`. With `notaniri`, the downloads got identifiers with the path of a folder on your computer.

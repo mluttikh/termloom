@@ -85,8 +85,8 @@ export function formalNotation(O, d, short) {
     section("EquivalentTo", of(OWL("equivalentClass")));
     section("SubClassOf", of(RDFS("subClassOf")));
     section("DisjointWith", names(d.disjoint));
-    section("DisjointUnionOf", lists(OWL("disjointUnionOf"), ", "));
-    section("HasKey", lists(OWL("hasKey"), " "));
+    for (const x of lists(OWL("disjointUnionOf"), ", ")) section("DisjointUnionOf", [x]); // one header each: a comma would make it one list
+    for (const x of lists(OWL("hasKey"), " ")) section("HasKey", [x]);
   } else {
     section("Domain", of(RDFS("domain")));
     section("Range", of(RDFS("range")));

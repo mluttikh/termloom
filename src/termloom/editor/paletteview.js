@@ -10,11 +10,11 @@ import { addTerm, facetHash, go, inForm, itemHref, pageHash, readingKey, showCha
 import { closeButton, dialog } from "./parts.js";
 import { compact, essentials, recentlyOpened, recentName, setDensity, setView, whatsHidden } from "./prefs.js";
 import { saveOpen } from "./saving.js";
-import { downloadSheet } from "./sheetview.js";
+import { load } from "./loading.js";
 import { openSidebar } from "./sidebar.js";
 import { aimOf, B, canAddModule, canWrite, editor, hasOntology, module, moduleTitle, O, patterns, S, side, V, views,
   what } from "./state.js";
-import { $, h, MAC, markActive, MOD } from "./ui.js";
+import { $, failed, h, MAC, markActive, MOD } from "./ui.js";
 
 // -- command palette and keyboard shortcuts --------------------------------------------------------------
 
@@ -89,7 +89,7 @@ function actions() {
   add(`${title}: board`, () => go(`board=${module}`), "", true, { also: "kanban status columns" });
   add(`${title}: match with other vocabularies`, () => go(`mapping=${module}`), "", true, { also: "mapping map link align exact close skos", rare: true });
   add(`${title}: find and replace…`, () => askReplace(module), "", canWrite, { also: "rename search bulk change", rare: true });
-  add(`${title}: download for Excel`, () => downloadSheet(module), "", true, { also: "export xlsx spreadsheet save", rare: true });
+  add(`${title}: download for Excel`, () => load("sheets").then((x) => x.downloadSheet(module), (e) => failed("Could not make the sheet", e)), "", true, { also: "export xlsx spreadsheet save", rare: true });
   add(`${title}: import a spreadsheet…`, () => { go(`module=${module}`); setTimeout(() => $("#ed-content .ed-sheet input[type=file]")?.click(), 50); }, "", canWrite, { also: "upload xlsx csv excel load", rare: true });
   add(`${title}: ontology`, () => go(`onto=${module}`), "", hasOntology(module), { also: "classes properties owl" });
   add(`${title}: map of the classes`, () => go(`graph=${module}`), "", hasOntology(module), { also: "graph diagram picture", rare: true });

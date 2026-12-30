@@ -30,6 +30,33 @@ The names are suggested while you type (Tab or Enter picks one), and a mistake i
 Rules that you don't change are saved exactly as they were. Parts that the editor has no rows for are shown in
 words, and kept.
 
+If a text has a mistake, it stays as you typed it, and Save asks you to correct it first.
+
+## All rules as one text
+
+If you know Manchester syntax, you may prefer to write everything at once. **Text**, at the top of *Place among the
+classes*, shows the broader classes, full definitions, rules, disjoint classes and keys of a class as one text:
+
+```text
+EquivalentTo:
+    Shipment and (hasTransportMode value RoadTransport)
+SubClassOf:
+    Shipment,
+    hasCarrier max 1 Carrier
+DisjointWith:
+    SeaShipment
+```
+
+- A comma ends each class or rule but the last one of its part.
+- The names are suggested while you type, as in the text of one rule.
+- A mistake is explained with its line: *Line 6: There is no class or individual 'Lorry'.* You can't save or go back to
+  the form until it is right, so nothing that you typed gets lost.
+- `DisjointUnionOf:` and `HasKey:` stand once for each list. The properties of a key have a space between them.
+- What the text can't hold is listed below it, and is saved as it is.
+
+You can paste the *Formal notation* of a class from the website, or its frame from Protégé. **Form** goes back to the
+fields. The editor remembers your choice in this browser, for every class.
+
 ## Keys, and kinds that make up a class
 
 - **Key**: properties whose values together identify a member, such as a shipment's tracking number.

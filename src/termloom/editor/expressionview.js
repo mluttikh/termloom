@@ -1,8 +1,8 @@
 // The class-expression builder: a rule or full definition in words or as text (expressions.js), and the checks on
 // data (shapes.js) and inherited rules beside it.
 
-import { ExpressionError, expressionWords, facetDatatype, onlyAlone } from "./expressions.js";
-import { markDirty } from "./formview.js";
+import { ExpressionError, expressionWords, facetDatatype, KEYWORDS, onlyAlone } from "./expressions.js";
+import { markDirty, updateFormState } from "./formview.js";
 import { SEVERITIES } from "./shapes.js";
 import { editor, O, S, SHP } from "./state.js";
 import { NS } from "./turtle.js";
@@ -27,8 +27,8 @@ export function expressionBox(holder, key, { ro = false, remove = null, field = 
       h("span", { class: "muted small" }, " · kept as written; change it in the file"),
       ro || !remove ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what}`, onclick: remove }, "Remove"));
   }
-  let mode = "words";
-  const box = h("div", { class: "ed-expr", dataset: { field } });
+  let mode = editor.unread?.[field]?.text === undefined ? "words" : "text"; // a text with a mistake stays when the form is drawn again
+  const box = h("div", { class: "ed-expr", dataset: { field, name: `A ${what}` } });
   const body = h("div", { class: "ed-expr-body" });
   const words = h("p", { class: "ed-expr-words muted small", "aria-live": "polite" });
   const toggle = h("button", { class: "ed-btn link", type: "button", "aria-pressed": "false", title: "Write it in Manchester syntax, as in Protégé" });
@@ -39,11 +39,15 @@ export function expressionBox(holder, key, { ro = false, remove = null, field = 
   function draw() {
     toggle.textContent = mode === "words" ? "As text" : "In words";
     toggle.setAttribute("aria-pressed", String(mode === "text"));
-    body.replaceChildren(mode === "words" ? exprNode(holder, key, { ro, changed, redraw, top: true }) : exprText(holder, key, { ro, changed }));
+    body.replaceChildren(mode === "words" ? exprNode(holder, key, { ro, changed, redraw, top: true }) : exprText(holder, key, { ro, changed, field }));
     say();
   }
   toggle.onclick = () => {
     if (mode === "words" && O.expressionText(holder[key]) === null) return toast("Part of this is kept as written, so it can't be shown as text.");
+    if (mode === "text" && editor.unread?.[field]) { // kept, until it is right
+      body.querySelector("textarea").focus();
+      return toast(`Correct the text first: ${editor.unread[field].message}`);
+    }
     mode = mode === "words" ? "text" : "words";
     draw();
   };
@@ -185,16 +189,34 @@ function combineMenu(x, set, top, filler = false, datatype = false) {
     } }, h("option", { value: "", selected: true }, "Combine…"), Object.entries(options).map(([v, w]) => h("option", { value: v }, w)));
 }
 
+/** Remember what is wrong with a `text` that couldn't be read, or null. It blocks Save (ontologyview.js ontoProblems): the form still has
+ * what the text said before the mistake. `now`: show it already. */
+export function unread(field, message, now = true, text = "") {
+  if (!editor.unread && !message) return;
+  editor.unread ||= {};
+  if (message) editor.unread[field] = { message, now, text };
+  else delete editor.unread[field];
+}
+
 /** The expression as text in Manchester syntax, checked as people type, with names suggested. */
-function exprText(holder, key, { ro, changed }) {
-  const area = h("textarea", { class: "ed-input ed-expr-text", rows: 2, disabled: ro, spellcheck: "false", "aria-label": "In Manchester syntax", role: "combobox", "aria-autocomplete": "list",
-    placeholder: "Vehicle and (hasDriver some Person)" });
-  area.value = O.expressionText(holder[key]) || "";
-  const message = h("p", { class: "ed-expr-error", role: "status" }, area.value.includes("…") ? "Replace each … with a name." : "");
+function exprText(holder, key, { ro, changed, field }) {
+  const area = h("textarea", { class: "ed-input ed-expr-text", rows: 2, readOnly: ro, "aria-label": "In Manchester syntax", placeholder: "Vehicle and (hasDriver some Person)" });
+  area.value = editor.unread?.[field]?.text ?? (O.expressionText(holder[key]) || "");
+  return h("div", { class: "ed-expr-textbox" }, textBox(area, field, (text) => { holder[key] = O.parseExpression(text); changed(); }),
+    h("p", { class: "ed-hint" }, "Use and, or, not, some, only, value, min, max, exactly, and brackets. Write names as identifiers (hasDriver), prefix:name, or 'in quotes'."));
+}
+
+/** A text area for Manchester syntax with names suggested. `read(text)` puts it in the form as soon as it makes sense, or throws an
+ * error for people, which shows at `field` after a pause in typing. */
+export function textBox(area, field, read, { lines = false } = {}) {
   const menu = h("ul", { class: "ed-suggest", role: "listbox", hidden: true });
+  for (const [k, v] of Object.entries({ role: "combobox", "aria-autocomplete": "list", spellcheck: "false" })) area.setAttribute(k, v);
+  if (area.readOnly) return h("div", { class: "ed-expr-textwrap" }, area);
   let hits = [];
   let active = 0;
-  const word = () => /(?:'[^']*|[\w:.-]*)$/.exec(area.value.slice(0, area.selectionStart))[0];
+  let last = area.value;
+  const before = () => area.value.slice(0, area.selectionStart);
+  const word = () => /(?:'[^'\n]*|[\w:.-]*)$/.exec(before())[0];
   const close = () => { menu.hidden = true; hits = []; markActive(area, menu, -1); };
   const pick = (v) => {
     const w = word();
@@ -203,35 +225,39 @@ function exprText(holder, key, { ro, changed }) {
     area.value = area.value.slice(0, at) + name + area.value.slice(area.selectionStart);
     area.selectionStart = area.selectionEnd = at + name.length;
     close();
-    check();
+    check(!lines);
   };
   const suggest = () => {
     const w = word().replace(/^'/, "");
-    hits = w.length < 2 ? [] : [...S.datatypeChoices.filter(([, n]) => n.startsWith(w.toLowerCase())).map(([v]) => v), ...O.search(w, { limit: 8 })].slice(0, 8);
+    hits = w.length < 2 || KEYWORDS.has(w.toLowerCase()) ? [] : [...S.datatypeChoices.filter(([, n]) => n.startsWith(w.toLowerCase())).map(([v]) => v), ...O.search(w, { limit: 8 })].slice(0, 8);
+    if (lines && hits.some((v) => O.manchesterName(v) === w)) hits = []; // the name is there: Enter starts a new line
     active = 0;
     menu.replaceChildren(...hits.map((v, n) => h("li", { role: "option", class: n === active ? "active" : null, onmousedown: (e) => { e.preventDefault(); pick(v); } },
       O.manchesterName(v), h("small", {}, O.name(v)))));
     menu.hidden = !hits.length;
+    if (lines && hits.length) { // under the line that is typed
+      const { lineHeight, paddingTop } = getComputedStyle(area);
+      menu.style.top = `${before().split("\n").length * parseFloat(lineHeight) + parseFloat(paddingTop) - area.scrollTop}px`;
+    }
     markActive(area, menu, active);
   };
-  // The expression changes as soon as the text makes sense; a mistake is shown after a pause in typing.
   let timer = null;
   const check = (now = true) => {
     clearTimeout(timer);
     try {
-      holder[key] = O.parseExpression(area.value);
-      message.textContent = "";
-      area.removeAttribute("aria-invalid");
-      changed();
+      read(area.value);
+      unread(field, null);
+      markDirty();
     } catch (e) {
-      if (!(e instanceof ExpressionError)) throw e;
-      const show = () => { message.textContent = e.message; area.setAttribute("aria-invalid", "true"); };
-      if (now) show();
-      else timer = setTimeout(show, 900);
+      if (!e.message || !(e instanceof ExpressionError || e.line)) throw e;
+      unread(field, e.message, now || !!editor.unread?.[field]?.now, area.value);
+      markDirty();
+      const mine = editor;
+      if (!now) timer = setTimeout(() => { if (editor === mine && area.isConnected) { unread(field, e.message, true, area.value); updateFormState(); } }, 900);
     }
   };
-  area.addEventListener("input", () => { check(false); suggest(); });
-  area.addEventListener("blur", () => { setTimeout(close, 100); check(); });
+  area.addEventListener("input", () => { last = area.value; check(false); suggest(); });
+  area.addEventListener("blur", () => { setTimeout(close, 100); if (area.value !== last || editor?.unread?.[field]) check(); });
   area.addEventListener("keydown", (e) => {
     if (menu.hidden) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -243,8 +269,7 @@ function exprText(holder, key, { ro, changed }) {
       pick(hits[active]);
     } else if (e.key === "Escape") close();
   });
-  return h("div", { class: "ed-expr-textbox" }, h("div", { class: "ed-expr-textwrap" }, area, menu), message,
-    h("p", { class: "ed-hint" }, "Use and, or, not, some, only, value, min, max, exactly, and brackets. Write names as identifiers (hasDriver), prefix:name, or 'in quotes'."));
+  return h("div", { class: "ed-expr-textwrap" }, area, menu);
 }
 
 /** "Checks on data (SHACL)": the SHACL property shapes of the class, a row each. Unlike rules (what is true of every

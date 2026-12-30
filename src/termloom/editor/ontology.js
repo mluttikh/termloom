@@ -120,10 +120,14 @@ const canon = (x) => {
   if (t === "fixed") return { t, key: termKey(x.node) };
   if (t === "and" || t === "or" || t === "oneOf") return { t, items: x.items.map(canon) };
   if (t === "not") return { t, item: canon(x.item) };
+  if (t === "iri" || t === "lit") return { t, v: x.v, lang: x.lang || "", dt: x.dt || "" };
+  if (t === "facets") return { t, base: x.base, facets: x.facets.map((f) => ({ f: f.f, v: f.v ? canon({ t: "lit", ...f.v }) : "" })) };
   return { t, prop: x.prop || "", inverse: !!x.inverse, how: x.how, n: ["min", "max", "exactly"].includes(x.how) ? Number(x.n) : 0,
-    value: x.how === "value" ? x.value || "" : x.how === "self" ? "" : canon(x.value) };
+    value: x.how === "self" ? "" : canon(x.value) };
 };
 const ruleKey = (r) => (r.fixed ? "fixed" : JSON.stringify(canon(r)));
+/** Do two rules or definitions say the same? */
+export const sameRule = (a, b) => !a.fixed && !b.fixed && ruleKey(a) === ruleKey(b);
 // Fields whose values are lists of named things, each saved as an RDF list: [statement, kinds of form, fewest items].
 const LIST_FIELDS = { chains: OWL("propertyChainAxiom"), keys: OWL("hasKey"), divisions: OWL("disjointUnionOf") };
 const LIST_KINDS = { chains: ["object"], keys: ["class"], divisions: ["class"] };

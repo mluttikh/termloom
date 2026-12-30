@@ -23,6 +23,7 @@ const PARTS = {
   second: () => import("./secondview.js"), // a word's other view, when it has no class or term yet
   settings: () => import("./settingsview.js"),
   sheet: () => import("./sheet.js"),
+  sheets: () => import("./sheetview.js"), // download and import a sheet
   source: () => import("./sourceview.js"), // the project's sources: the list, and the form of one
   start: () => import("./startview.js"), // a project without modules
   suggestion: () => import("./suggestionview.js"), // a reader's suggestion, to accept or decline

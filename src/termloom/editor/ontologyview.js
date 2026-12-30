@@ -8,7 +8,7 @@ import { dataVerdict } from "./checking.js";
 import { chips } from "./chips.js";
 import { consequences } from "./consequences.js";
 import { facetDatatype } from "./expressions.js";
-import { checksSection, expressionBox, facetRows, inheritedRules, newRule } from "./expressionview.js";
+import { checksSection, expressionBox, facetRows, inheritedRules, newRule, unread } from "./expressionview.js";
 import { readView } from "./facets.js";
 import { pictureSaving, saveViewDialog } from "./facetsview.js";
 import { an, TITLES } from "./fields.js";
@@ -28,6 +28,7 @@ import { PAGE_KINDS } from "./page.js";
 import { breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
 import { placeHelp } from "./placeview.js";
 import { remember, slowWay } from "./prefs.js";
+import { asText, atTheText, rulesSwitch, rulesTextField } from "./rulesview.js";
 import { changesNow, refreshChanges, removedOf, saveButtons, savedNote, saveFirst,
   saveThen } from "./saving.js";
 import { saveWord } from "./saveword.js";
@@ -293,43 +294,48 @@ export function renderItemForm() {
   if (isIndividual) {
     sections.push(...individualSections(form, ro, moduleField, field));
   } else if (isClass) {
+    /** Their numbers change: a text with a mistake can't stay with its rule. */
+    const readAgain = (kind) => form[kind === "rule" ? "rules" : kind].forEach((_, k) => unread(`${kind}-${k}`, null));
     const rulesBox = h("div", { class: "ed-rules", dataset: { field: "rules" } });
     const drawRules = () => rulesBox.replaceChildren(...form.rules.map((r, k) => expressionBox(form.rules, k, { ro, field: `rule-${k}`,
-      remove: () => { form.rules.splice(k, 1); drawRules(); markDirty(); } })));
+      remove: () => { readAgain("rule"); form.rules.splice(k, 1); drawRules(); markDirty(); } })));
     drawRules();
     const definedBox = h("div", { class: "ed-rules", dataset: { field: "defined" } });
     const drawDefined = () => definedBox.replaceChildren(...form.defined.map((d, k) => expressionBox(form.defined, k, { ro, field: `defined-${k}`, what: "definition",
-      remove: () => { form.defined.splice(k, 1); drawDefined(); markDirty(); } })));
+      remove: () => { readAgain("defined"); form.defined.splice(k, 1); drawDefined(); markDirty(); } })));
     drawDefined();
     const inherited = inheritedRules(form.iri);
+    const fromAbove = inherited.length ? h("div", { class: "ed-inherited" }, h("h3", {}, "From broader classes"),
+      h("ul", {}, inherited.map(([owner, words]) => h("li", {}, words, h("span", { class: "muted small" }, " · from ", h("a", { href: itemHref(owner) }, O.name(owner))))))) : null;
+    const switched = rulesSwitch(renderItemForm);
     const superclasses = picker(form, "superclasses", { ro, source: SUPERCLASS });
     const place = ro ? null : placeHelp(form, (k) => {
       if (!form.superclasses.includes(k)) form.superclasses.push(k);
       superclasses.redraw();
       markDirty();
     });
-    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Place among the classes"),
-      moduleField,
+    if (asText()) sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Place, definition, rules and keys"), moduleField, switched, rulesTextField(form, ro), disjointGroups(form.iri), fromAbove));
+    else sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Place among the classes"),
+      moduleField, switched,
       field(TITLES.superclass, "Broader classes: every member of this class is also a member of these.", superclasses, "superclasses"),
       place,
       field(TITLES.equivalentClass, "Classes with exactly the same members, for example the same class in another ontology.", picker(form, "equivalent", { ro, source: SOURCES.class }), "equivalent"),
       field(TITLES.disjointClass, "Classes that can't share a member with this one: nothing is both.", picker(form, "disjoint", { ro, source: SOURCES.class }), "disjoint"),
       disjointGroups(form.iri),
-      divisionsField(form, name)));
-    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Full definition (equivalent class)"),
+      divisionsField(form, name)),
+    h("section", { class: "ed-section" }, h("h2", {}, "Full definition (equivalent class)"),
       h("p", { class: "ed-hint" }, `What makes something ${an(name || "member")}, and nothing else: for example, "Vehicle and has driver: at least one Person". `
         + "A reasoner then counts everything that fits as a member, even if nobody said so."),
       definedBox,
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.defined.push({ t: "and", items: [form.superclasses[0] || "", newRule()] }); drawDefined(); markDirty(); } }, "+ Add a full definition"),
-      h("p", { class: "ed-hint", dataset: { mark: "and-or-not" } }, "What \"all of\", \"any of\" and \"not\" mean")));
-    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Rules"),
+      h("p", { class: "ed-hint", dataset: { mark: "and-or-not" } }, "What \"all of\", \"any of\" and \"not\" mean")),
+    h("section", { class: "ed-section" }, h("h2", {}, "Rules"),
       h("p", { class: "ed-hint" }, `What is true of every ${name || "member"}: for example, "has shipper: exactly 1 Shipper".`),
       rulesBox,
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => { form.rules.push(newRule()); drawRules(); markDirty(); } }, "+ Add rule"),
       h("p", { class: "ed-hint", dataset: { mark: "some-only" } }, "The difference between \"at least one\" and \"only\""),
-      inherited.length ? h("div", { class: "ed-inherited" }, h("h3", {}, "From broader classes"),
-        h("ul", {}, inherited.map(([owner, words]) => h("li", {}, words, h("span", { class: "muted small" }, " · from ", h("a", { href: itemHref(owner) }, O.name(owner))))))) : null));
-    sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Keys"), keysField(form, name)));
+      fromAbove),
+    h("section", { class: "ed-section" }, h("h2", {}, "Keys"), keysField(form, name)));
     if (form.checks) sections.push(checksSection(form, ro, name));
     const members = form.iri ? O.membersOf(form.iri) : [];
     if (members.length || (!form.isNew && canWrite)) {
@@ -477,11 +483,12 @@ const open = () => editor;
  * file written elsewhere) don't block saving: they are warnings, so people can still fix other things. */
 export function ontoProblems(editor = open()) {
   const file = editor.form.isNew ? null : editor.file;
+  const unread = Object.entries(editor.unread || {}).map(([field, { message, now }]) => ({ level: "error", field, message, now }));
   const problems = [...O.check(editor.form, editor.id, file), ...(editor.form.checks ? SHP.check(editor.form.checks, O) : [])];
-  if (!editor.original) return problems;
+  if (!editor.original) return [...unread, ...atTheText(problems, editor)];
   if (!editor.before) editor.before = new Set(O.check(editor.original, editor.id, file).filter((p) => p.level === "error").map((p) => p.message));
-  return problems.map((p) => (p.level === "error" && editor.before.has(p.message)
-    ? { ...p, level: "warning", message: `${p.message} (This was already so before your change.)` } : p));
+  return [...unread, ...atTheText(problems.map((p) => (p.level === "error" && editor.before.has(p.message)
+    ? { ...p, level: "warning", message: `${p.message} (This was already so before your change.)` } : p)), editor)];
 }
 
 /** Groups of classes that never overlap (owl:AllDisjointClasses in a module's _ontology.ttl) with `v` in them. */

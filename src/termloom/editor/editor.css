@@ -277,8 +277,10 @@ body:has(.ed-form) .ed-toast.asks { bottom: calc(112px + var(--statusbar)); }
 .ed-expr-nested { flex: 1 1 100%; }
 .ed-expr-textwrap { position: relative; }
 .ed-expr-text { width: 100%; font-family: var(--font-mono); font-size: var(--text-base); }
-.ed-expr-error { margin: 4px 0 0; color: var(--bad); font-size: var(--text-base); }
-.ed-expr-error:empty { display: none; }
+.ed-form .ed-expr-text { font-family: var(--font-mono); line-height: 1.5; }
+.ed-form .ed-rules-text { overflow: auto; white-space: pre; tab-size: 4; }
+.ed-rules-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 14px; }
+.ed-rules-switch .ed-tabs { width: 150px; }
 .ed-chain .ed-chip + .ed-chip::before { content: "then"; margin: 0 6px 0 -2px; color: var(--muted); font-size: var(--text-sm); }
 .ed-facets { display: grid; gap: 6px; }
 .ed-facets > .ed-btn.link { justify-self: start; }

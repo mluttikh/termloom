@@ -245,7 +245,7 @@ export function oldNameBox() {
 export function markDirty() {
   if (!editor) return;
   editor.drawOldName?.();
-  editor.dirty = editor.original ? sameJson(editor.form) !== sameJson(editor.original) : true;
+  editor.dirty = editor.original ? sameJson(editor.form) !== sameJson(editor.original) || Object.keys(editor.unread || {}).length > 0 : true;
   updateFormState();
 }
 
@@ -315,7 +315,7 @@ export function updateFormState() {
     if (p.level === "error") control?.setAttribute("aria-invalid", "true");
     atField.push({ p, el });
   });
-  const fieldName = (el) => (el.querySelector(":scope > span")?.textContent || "").trim() || "a field";
+  const fieldName = (el) => (el.querySelector(":scope > span")?.textContent || "").trim() || el.dataset.name || "a field";
   const jump = (el) => h("a", { href: "#", onclick: (e) => {
     e.preventDefault();
     const box = el.closest("details"); if (box) box.open = true;
