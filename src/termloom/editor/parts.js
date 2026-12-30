@@ -62,7 +62,7 @@ export const HELP = {
   Rules: "guides/engineers/ontology/#add-rules",
   "Full definition (equivalent class)": "guides/engineers/ontology/#full-definitions",
   Keys: "guides/engineers/ontology/#keys-and-kinds-without-overlap",
-  Individuals: "guides/engineers/ontology/#add-individuals",
+  Members: "guides/engineers/ontology/#values-of-a-class",
   "Checks on data (SHACL)": "guides/engineers/shacl/",
   Workspace: "guides/editor/workspace/",
   Sources: "guides/stewards/sources/#in-the-editor",

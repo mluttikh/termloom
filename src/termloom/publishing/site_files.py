@@ -448,8 +448,9 @@ def published_graph(views: SiteViews) -> Graph:
     from ..model.groups import inferred_members
 
     g.addN((*t, g) for t in inferred_members(views.g))  # an ordered group's members (S36), for tools that don't infer
-    from ..model.ontology import add_credits, header
+    from ..model.ontology import add_credits, header, value_types
 
+    g.addN((s, RDF.type, c, g) for s, c in value_types(views.g))  # the class of each value, too
     for s in views.g.subjects(RDF.type, SKOS.ConceptScheme):
         if views.cfg.version:
             g.add((s, OWL.versionInfo, Literal(views.cfg.version)))

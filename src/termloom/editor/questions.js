@@ -11,6 +11,7 @@
 //
 // P is a property's name ("has carrier", or "carrier" for it). Pure: Python runs the queries
 // (pipeline.run_questions) on the vocabulary and the question's example data.
+import { valueIndex } from "./values.js";
 import { NS, parse } from "./turtle.js";
 import { Graph } from "./store.js";
 import { nameIndex, longest, norm, ARTICLES } from "./testcards.js";
@@ -121,7 +122,7 @@ function kindsOf(g, { iri: x, kind }) {
   if (kind !== "class") return `${BROADER}+ <${x}>`;
   const node = { t: "iri", v: x };
   if (g.subjects(NS.rdfs + "subClassOf", node).some((s) => s.t === "iri")) return `${SUB}+ <${x}>`;
-  if (g.subjects(NS.rdf + "type", node).length) return `${TYPE} <${x}>`;
+  if (valueIndex(g).tops.has(x) || g.subjects(NS.rdf + "type", node).length) return `${TYPE} <${x}>`;
   const term = g.objects(node, CONCEPT_LINK).find((t) => g.subjects(NS.skos + "broader", t).length);
   return term ? `${BROADER}+ <${term.v}>` : `${SUB}+ <${x}>`;
 }

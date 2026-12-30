@@ -44,7 +44,7 @@ from ..files.namespaces import CMNS_AV
 from ..files.project import status_of
 from ..model.codes import code_systems, codes_of
 from ..model.data import answers_given
-from ..model.ontology import CONCEPT_LINK, _members, is_class, module_of, property_kind, types_of
+from ..model.ontology import CONCEPT_LINK, _members, all_values, is_class, module_of, property_kind, types_of
 
 if TYPE_CHECKING:
     from .site_views import SiteViews
@@ -195,6 +195,7 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
     for c in views.classes:
         for t in g.objects(c, CONCEPT_LINK):
             models.setdefault(t, set()).add(c)
+    values = all_values(g)  # term -> the classes it is a value of
 
     for c in views.concepts:
         e = common(c, "term", f"c/{views.slugs[c]}.html", _texts(g, c, SKOS.prefLabel), _texts(g, c, SKOS.definition))
@@ -216,6 +217,8 @@ def make(views: SiteViews, relationships: dict[str, dict] | None = None) -> dict
             e["schemes"] = schemes
         if c in models:
             e["classes"] = _iris(models[c])
+        if c in values:  # since 0.25
+            e["types"] = _iris(values[c])
         entities.append(e)
 
     for s in [*views.classes, *views.properties]:

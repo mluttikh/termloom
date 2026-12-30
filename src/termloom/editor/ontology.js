@@ -9,6 +9,7 @@ import { an, fieldOf, labelOf } from "./fields.js";
 import { checkSources, closureOf, readSource, SOURCE_LISTS, sourceObjects } from "./model.js";
 import { Graph, Lookup } from "./store.js";
 import { normalize, rank, words as wordsOf } from "./find.js";
+import { valueIndex } from "./values.js";
 import { readExpression, writeExpression, expressionText, parseExpression, incomplete, restrictionsIn, partsOf, facetDatatype, ruleWords } from "./expressions.js";
 
 const RDF_TYPE = NS.rdf + "type";
@@ -330,10 +331,22 @@ export class Ontology {
     return [...this.items.values()].filter((i) => i.kind === "individual" && (moduleId === null || i.module === moduleId));
   }
 
-  /** Individuals that are members of class `v` (directly, or through a narrower class). */
+  /** The members of class `v` (directly, or through a narrower class): individuals, and the terms that are its values. */
   membersOf(v) {
     const k = classIndex(this.g);
-    return this.sorted(this.individuals().filter((i) => i.types.some((t) => k.up(t).includes(v))).map((i) => i.iri));
+    return this.sorted([...this.individuals().filter((i) => i.types.some((t) => k.up(t).includes(v))).map((i) => i.iri), ...this.valuesOf(v)]);
+  }
+
+  /** Every term that is a value of a class (values.js). */
+  values() {
+    return [...valueIndex(this.g).types.keys()].filter((v) => this.V.terms.has(v));
+  }
+
+  /** The terms that are values of class `v` or of a narrower class (values.js), by name. */
+  valuesOf(v) {
+    const k = classIndex(this.g), out = new Set();
+    for (const [cls, terms] of valueIndex(this.g).of) if (k.up(cls).includes(v)) for (const t of terms) if (this.V.terms.has(t)) out.add(t);
+    return this.sorted(out);
   }
 
   /** Top classes of a module: without a broader class in the same module. */
@@ -593,14 +606,18 @@ export class Ontology {
     const items = [...this.items.values()].filter(fits);
     const byId = items.find((i) => i.id === text);
     if (byId) return byId.iri;
+    const values = kind === "individual" ? this.values().map((v) => this.V.terms.get(v)) : []; // terms that are values of a class
+    const value = values.find((t) => t.id === text);
+    if (value) return value.iri;
     const q = text.trim().toLowerCase();
     if (kind === "class" || kind === "datatype") {
       const dt = (this.s.datatypeChoices || []).find(([, n]) => n.toLowerCase() === q);
       if (dt) return dt[0];
       if (kind === "datatype") return null;
     }
-    const named = items.filter((i) => Object.values(i.labels).some((l) => l.trim().toLowerCase() === q));
-    return named.length === 1 ? named[0].iri : null;
+    const named = [...items.filter((i) => Object.values(i.labels).some((l) => l.trim().toLowerCase() === q)).map((i) => i.iri),
+      ...values.filter((t) => this.V.label(t.iri).trim().toLowerCase() === q).map((t) => t.iri)];
+    return named.length === 1 ? named[0] : null;
   }
 
   /** Text of an expression in Manchester syntax; null if part of it is kept as written. */

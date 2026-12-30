@@ -125,6 +125,57 @@ def types_of(g: Graph, s) -> list[URIRef]:
     return sorted((o for o in g.objects(s, RDF.type) if isinstance(o, URIRef) and o != OWL.NamedIndividual), key=str)
 
 
+UNDER = SKOS.broaderTransitive  # "everything under this term", in a class's full definition (editor/values.js)
+
+
+def value_types(g: Graph) -> list[tuple[URIRef, URIRef]]:
+    """The terms that are values of a class because of where they are: (term, class), for each class whose full definition is
+    "everything under a term". What is published says it of every term, for tools that don't infer. As editor/values.js."""
+    out = set()
+    for node in g.subjects(OWL.onProperty, UNDER):
+        top = g.value(node, OWL.hasValue)
+        owners = [c for c in g.subjects(OWL.equivalentClass, node) if isinstance(c, URIRef)]
+        if not isinstance(top, URIRef) or not owners:
+            continue
+        found: set[URIRef] = set()
+        todo = [top]
+        while todo:
+            for s in g.subjects(SKOS.broader, todo.pop()):
+                if isinstance(s, URIRef) and s != top and s not in found:
+                    found.add(s)
+                    todo.append(s)
+        out |= {(s, c) for s in found for c in owners}
+    return sorted(out)
+
+
+def all_values(g: Graph) -> dict[URIRef, list[URIRef]]:
+    """Every term that is a value of a class, with those classes: because of where it is, or because it says so itself."""
+    out: dict[URIRef, set[URIRef]] = {}
+    for s, c in value_types(g):
+        out.setdefault(s, set()).add(c)
+    for t in CLASS_TYPES:
+        for c in g.subjects(RDF.type, t):
+            if not isinstance(c, URIRef):
+                continue
+            for s in g.subjects(RDF.type, c):
+                if isinstance(s, URIRef) and (s, RDF.type, SKOS.Concept) in g:
+                    out.setdefault(s, set()).add(c)
+    return {s: sorted(cs) for s, cs in sorted(out.items())}
+
+
+def with_values(g: Graph) -> Graph:
+    """The graph with the class of every value (value_types), in a copy; the graph itself when there are none."""
+    found = value_types(g)
+    if not found:
+        return g
+    out = Graph()
+    for t in g:
+        out.add(t)
+    for s, c in found:
+        out.add((s, RDF.type, c))
+    return out
+
+
 def individual_id(config: Config, node) -> str:
     s = str(node)
     if s.startswith(config.individuals_ns):
@@ -228,6 +279,8 @@ def describe(g: Graph, node, lang: str, name=None) -> str:
     prop = g.value(node, OWL.onProperty)
     if prop is None:
         return "an unnamed class"
+    if prop == UNDER and isinstance(top := g.value(node, OWL.hasValue), URIRef):
+        return f"a term under {name(top)}"
     p = name(prop) if isinstance(prop, URIRef) else "(inverse of " + name(g.value(prop, OWL.inverseOf)) + ")"
     filler = g.value(node, OWL.onClass) or g.value(node, OWL.onDataRange)
     of = f" {sub(filler)}" if filler is not None else ""
@@ -368,7 +421,19 @@ class _Refs:
             return self._outside(ref, "property", e)
 
     def individual(self, ref: str) -> URIRef:
-        return self._named(individuals(self.config, self.data), ref, "individual")
+        """An individual, or a term that is a value of a class."""
+        try:
+            return self._named(individuals(self.config, self.data), ref, "individual")
+        except OntologyError:
+            values = all_values(self.data)
+            if values:
+                try:
+                    term = self.term(ref)
+                except OntologyError:
+                    term = None
+                if term is not None and term in values:
+                    return term
+            raise
 
     def expression(self, text: str):
         """A class expression in Manchester syntax ('hasDriver some Person'), with names as ids, names in
@@ -488,7 +553,7 @@ def _write(config: Config, g: Graph, path):
 
 
 def _class_statements(refs: _Refs, g: Graph, s: URIRef, subclass_of: list[str] | None, rules: list[str] | None, defined_as: list[str] | None,
-                      keys: list[str] | None, divided_into: list[str] | None, disjoint_with: list[str] | None) -> None:
+                      keys: list[str] | None, divided_into: list[str] | None, disjoint_with: list[str] | None, values_under: str = "") -> None:
     """What `add_class` and `add_to_class` say about class `s`, in graph `g`. What the graph says already isn't written twice."""
     from .expressions import is_datatype_iri, read
     from .expressions import write as write_expression
@@ -514,6 +579,12 @@ def _class_statements(refs: _Refs, g: Graph, s: URIRef, subclass_of: list[str] |
         say(RDFS.subClassOf, refs.expression(text))
     for text in defined_as or []:
         say(OWL.equivalentClass, refs.expression(text))
+    if values_under:
+        top = refs.term(values_under)
+        there = {g.value(x, OWL.hasValue) for x in g.objects(s, OWL.equivalentClass) if g.value(x, OWL.onProperty) == UNDER}
+        if there - {top}:
+            raise OntologyError("The class takes its values from the terms under another term already. Remove that full definition first.")
+        say(OWL.equivalentClass, refs.expression(f"<{UNDER}> value <{top}>"))
     for text in keys or []:  # properties that together identify a member: "tracking number"
         say_list(OWL.hasKey, [refs.prop(x) for x in text.split(",") if x.strip()])
     for text in divided_into or []:  # kinds without overlap that make up the class: "Road, Rail, Sea"
@@ -532,7 +603,7 @@ def _class_statements(refs: _Refs, g: Graph, s: URIRef, subclass_of: list[str] |
 
 def add_to_class(config: Config, ref: str, *, subclass_of: list[str] | None = None, rules: list[str] | None = None,
                  defined_as: list[str] | None = None, keys: list[str] | None = None, divided_into: list[str] | None = None,
-                 disjoint_with: list[str] | None = None, dry_run: bool = False):
+                 disjoint_with: list[str] | None = None, values_under: str = "", dry_run: bool = False):
     """Say more about a class that exists: the arguments are those of `add_class`. Nothing is taken away. The class's file, or
     None when the file says it all already."""
     from ..files.project import load_project
@@ -547,7 +618,7 @@ def add_to_class(config: Config, ref: str, *, subclass_of: list[str] | None = No
     text = path.read_text(encoding="utf-8")
     g = parse_turtle(text, str(path))
     before = len(g)
-    _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with)
+    _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with, values_under)
     if len(g) == before:
         return None
     return path if dry_run else _write(config, g, path)
@@ -557,12 +628,13 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
               subclass_of: list[str] | None = None, term: str = "", status: str = "draft",
               rules: list[str] | None = None, defined_as: list[str] | None = None,
               keys: list[str] | None = None, divided_into: list[str] | None = None,
-              disjoint_with: list[str] | None = None,
+              disjoint_with: list[str] | None = None, values_under: str = "",
               translations: dict[str, dict[str, str]] | None = None):
     """Add a class in its own file. With `term`, the class models that term: it gets the term's names
     and definitions (in every language) unless given, and links to it with dcterms:subject. `rules` (what
     is true of every member) and `defined_as` (a full definition) are class expressions in Manchester
-    syntax, such as 'hasDriver exactly 1 Person'. `translations`: names and definitions in other languages,
+    syntax, such as 'hasDriver exactly 1 Person'. `values_under`: a term; every term under it is a member of
+    the class, such as Open procedure of Procedure type. `translations`: names and definitions in other languages,
     {"name": {"nl": "Pallet"}, "definition": {}}."""
     from ..files.project import load_project
 
@@ -584,7 +656,7 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
     _translate(config, g, s, translations)
     if concept is not None and _defined_apart(data, concept, g, s):
         g.add((s, CMNS_AV.adaptedFrom, concept))  # a definition of its own: it doesn't change with the term's (editor/follow.js)
-    _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with)
+    _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with, values_under)
     return _write(config, g, path)
 
 

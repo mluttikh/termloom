@@ -143,8 +143,8 @@ Writes &lt;module&gt;/_ontology/&lt;Id&gt;.ttl. With --term the class models tha
 termloom add class [--module MODULE] [--term TERM] [--id ID] [--definition DEFINITION] \
     [--label-in LANGUAGE TEXT] [--definition-in LANGUAGE TEXT] [--subclass-of SUBCLASS_OF] \
     [--rule RULE] [--key KEY] [--divided-into DIVIDED_INTO] [--disjoint-with DISJOINT_WITH] \
-    [--defined-as DEFINED_AS] [--status {draft,approved,deprecated,withdrawn}] [--dry-run] \
-    [name]
+    [--defined-as DEFINED_AS] [--values-under TERM] [--status \
+    {draft,approved,deprecated,withdrawn}] [--dry-run] [name]
 ```
 
 ```bash
@@ -167,6 +167,7 @@ termloom add class Truck --module fleet --subclass-of Vehicle --rule "hasDriver 
 | `--divided-into` `DIVIDED_INTO` | Kinds without overlap that make up the class, separated by commas, e.g. 'Road shipment, Rail shipment'. Can be given more than once. |
 | `--disjoint-with` `DISJOINT_WITH` | A class that it never overlaps with: nothing is a member of both. Can be given more than once. |
 | `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
+| `--values-under` `TERM` | A term (id or name): every term under it is a value of the class, e.g. transport-mode. |
 | `--status` `STATUS` | The class's status. One of: `draft`, `approved`, `deprecated`, `withdrawn`. Default: `draft`. |
 | `--dry-run` | Only show what would change. |
 
@@ -275,8 +276,8 @@ termloom set [--name NAME] [--forget-old-name] [--definition DEFINITION] [--scop
     SCOPE_NOTE] [--status {draft,approved,deprecated,withdrawn}] [--broader TERM] \
     [--no-broader] [--replaced-by TERM] [--add FIELD VALUE] [--remove FIELD VALUE] [--lang \
     LANG] [--dry-run] [--subclass-of SUBCLASS_OF] [--rule RULE] [--key KEY] [--divided-into \
-    DIVIDED_INTO] [--disjoint-with DISJOINT_WITH] [--defined-as DEFINED_AS] [--layout \
-    {flat,by-letter}] [--letters LETTERS] name
+    DIVIDED_INTO] [--disjoint-with DISJOINT_WITH] [--defined-as DEFINED_AS] [--values-under \
+    TERM] [--layout {flat,by-letter}] [--letters LETTERS] name
 ```
 
 ```bash
@@ -306,6 +307,7 @@ termloom set shipping --layout by-letter
 | `--divided-into` `DIVIDED_INTO` | Kinds without overlap that make up the class, separated by commas, e.g. 'Road shipment, Rail shipment'. Can be given more than once. |
 | `--disjoint-with` `DISJOINT_WITH` | A class that it never overlaps with: nothing is a member of both. Can be given more than once. |
 | `--defined-as` `DEFINED_AS` | A full definition in Manchester syntax, e.g. "Vehicle and (hasDriver some Person)". Can be given more than once. |
+| `--values-under` `TERM` | A term (id or name): every term under it is a value of the class, e.g. transport-mode. |
 | `--layout` `LAYOUT` | How its term files are arranged. flat: &lt;module&gt;/&lt;id&gt;.ttl; by-letter: &lt;module&gt;/&lt;letter&gt;/&lt;id&gt;.ttl. |
 | `--letters` `LETTERS` | With --layout by-letter: how many letters get a folder, each inside the one before (default: as many as needed to keep each folder below GitHub's limit) |
 

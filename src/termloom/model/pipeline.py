@@ -133,11 +133,13 @@ def for_checks(results: dict[str, list[Result]]) -> dict[str, list[dict]]:
 def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
     """Run every question's query against the project's data plus its example data. Per module."""
     from ..files.turtle import parse_turtle
+    from .ontology import with_values
 
     cfg = project.config
     out: dict[str, list[Result]] = defaultdict(list)
     prefixes = "".join(f"PREFIX {p}: <{ns}>\n" for p, ns in {**project.prefixes, **cfg.all_prefixes()}.items())
     examples: dict[str, Graph] = {}
+    known = with_values(project.data)
     questions = load_questions(cfg)[0]
     forms = _question_forms(project, [q.question for q in questions if not q.query])
     for q in questions:
@@ -153,10 +155,10 @@ def run_questions(project: LoadedProject) -> dict[str, list[Result]]:
             if not form.get("query"):
                 continue
             r.query, r.generated, needs_data = form["query"], True, form.get("needsData", False)
-        g = project.data
+        g = known
         if q.data:  # the project's data plus the examples, in a copy
             g = Graph()
-            for t in project.data:
+            for t in known:
                 g.add(t)
         try:
             for d in q.data:

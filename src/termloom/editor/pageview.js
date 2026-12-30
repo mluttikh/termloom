@@ -6,7 +6,6 @@ import { termActions } from "./bulkview.js";
 import { usedBy, usesOf } from "./datause.js";
 import { pictureSaving } from "./facetsview.js";
 import { dataPlaces } from "./formview.js";
-import { askDeleteGroup } from "./groupview.js";
 import { renderInspector } from "./inspectorview.js";
 import { BAND } from "./lens.js";
 import { lensView } from "./lensview.js";
@@ -52,7 +51,7 @@ export function renderPage(v) {
   const bar = h("div", { class: "ed-page-bar" },
     editable ? h("button", { class: "ed-btn primary", type: "button", title: "Edit (E)", onclick: (e) => { slowWay(e, "edit"); go(`${pageHash(v)}&edit`); } }, icon("pencil"), "Edit") : null,
     moreMenu(kind === "term" && editable ? [writeAction(v), ...termActions(v, (run) => inForm(v, run))]
-      : kind === "group" ? [editable ? { label: "Delete group…", run: () => askDeleteGroup(v) } : null, { label: "Copy link", run: copyLink }]
+      : kind === "group" ? [editable ? { label: "Delete group…", run: () => load("group").then((x) => x.askDeleteGroup(v), (e) => failed("Could not delete the group", e)) } : null, { label: "Copy link", run: copyLink }]
       : [editable ? writeAction(v) : null, { label: "Copy link", run: copyLink }]),
     h("a", { href: site, target: "_blank", rel: "noopener", class: "small" }, "View on the website", icon("external-link", { end: true })),
     !canWrite && !B ? h("span", { class: "muted small" }, ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."]) : null);

@@ -25,6 +25,7 @@
 // Pure, on the engine's graph (store.js), without the DOM.
 import { NS, compareStrings } from "./turtle.js";
 import { classIndex, ownRules } from "./ontology.js";
+import { classesOfValue, valueIndex } from "./values.js";
 import { Reasoner } from "./el.js";
 import { an } from "./fields.js";
 
@@ -59,11 +60,14 @@ export function nameIndex(g) {
     for (const s of g.subjects(RDF_TYPE, node(OWL("NamedIndividual")))) if (named(s)) kindOf(s.v, "individual");
     for (const [s, , o] of g.withPredicate(RDF_TYPE)) if (named(s) && named(o) && kinds.get(o.v) === "class") kindOf(s.v, "individual");
     const names = new Map(), label = new Map();
+    const values = valueIndex(g).types; // a term that is a value of a class is an individual too
     const add = (text, v) => {
       const k = norm(text);
       if (!k) return;
       const list = names.get(k) || names.set(k, []).get(k);
-      if (!list.some((x) => x.iri === v)) list.push({ iri: v, kind: kinds.get(v) });
+      if (list.some((x) => x.iri === v)) return;
+      list.push({ iri: v, kind: kinds.get(v) });
+      if (values.has(v) && kinds.get(v) === "term") list.push({ iri: v, kind: "individual" });
     };
     for (const [v] of kinds) {
       for (const p of [RDFS("label"), SKOS("prefLabel"), SKOS("altLabel")]) {
@@ -312,7 +316,7 @@ function check(g, k, read, nm, reasoner) {
     return done("absent", `Nothing says ${nm(x)} and ${nm(y)} never overlap yet.`);
   }
   if (read.form === "type") {
-    const types = g.objects(node(x), RDF_TYPE).filter(named).map((o) => o.v).filter((c) => k.up(c));
+    const types = [...new Set([...g.objects(node(x), RDF_TYPE).filter(named).map((o) => o.v).filter((c) => k.up(c)), ...classesOfValue(g, x)])];
     for (const c of types) {
       const steps = chain(c, y, classParents, nm);
       if (steps) return done("holds", `${nm(x)} is ${an(nm(y))}.`, [{ text: `${nm(x)} is ${an(nm(c))}.`, focus: x }, ...steps]);

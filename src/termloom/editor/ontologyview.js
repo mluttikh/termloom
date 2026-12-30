@@ -1,6 +1,7 @@
 // The ontology's screens: a module's classes and properties, their connections and map, and the form of a class,
 // property or individual.
 
+import { isUnder, termsUnder, under, valueIndex } from "./values.js";
 import { differs } from "./follow.js";
 import { ConflictError } from "./backends.js";
 import { askRename } from "./bulkview.js";
@@ -65,8 +66,34 @@ function itemSummaries(form, others) {
   return {
     "Other languages": () => others.map((l) => (has(form.labels[l]) ? l || "no language" : `${l || "no language"} missing`)).join(" · "),
     "Other facts": () => plural(form.kept.length, "statement"),
-    Individuals: () => "its members",
+    Members: () => {
+      const under = form.defined?.find(isUnder), members = form.iri ? O.membersOf(form.iri) : [];
+      return under?.value ? `the terms under ${O.name(under.value.v)}` : members.length ? plural(members.length, "member") : "none";
+    },
   };
+}
+/** A class's members: the term that its values are under, and what is in it now. */
+function membersSection(form, ro, field, readAgain) {
+  const at = () => form.defined.findIndex(isUnder);
+  const box = { v: form.defined[at()]?.value?.v || "" };
+  // As it is in the form: also with a term that isn't saved yet.
+  const saved = new Set((valueIndex(O.g).of.get(form.iri) || []).filter((v) => valueIndex(O.g).types.get(v).some((x) => x.cls === form.iri && x.top)));
+  const members = O.sorted(new Set([...(form.iri ? O.membersOf(form.iri) : []).filter((v) => !saved.has(v)), ...(box.v ? termsUnder(O.g, box.v) : [])]));
+  const fixed = ro || asText(); // the text above has it too: change it there
+  return h("section", { class: "ed-section" }, h("h2", {}, "Members"),
+    ro && !box.v ? null : field("Its values are the terms under", ["For a class that is a list of words, such as the transport modes. Every term under this one is a value of the class, also one that is added later.",
+      asText() && !ro ? " Change it in the text above, at EquivalentTo." : ""].join(""),
+    picker(box, "v", { single: true, ro: fixed, source: SOURCES.term, onchange: () => {
+      const k = at();
+      readAgain("defined"); // the numbers of the definitions change
+      if (k >= 0) form.defined.splice(k, 1);
+      if (box.v) form.defined.push(under(box.v));
+      renderItemForm();
+      markDirty();
+    } }), "valuesUnder"),
+    members.length ? h("ul", { class: "ed-members" }, members.map((v) => h("li", {}, h("a", { href: itemHref(v) || SOURCES.term.href(v) }, O.name(v)), box.v && O.items.has(v) ? h("span", { class: "muted small" }, " (individual)") : null)))
+      : form.isNew ? null : h("p", { class: "muted small" }, "No members yet."),
+    !form.isNew && canWrite && !box.v ? h("a", { class: "ed-btn", href: `#newindividual=${encodeURIComponent(form.module)}&type=${encodeURIComponent(editor.id)}` }, "+ Individual") : null);
 }
 const KIND_HINT = { object: "Links one thing to another, such as a shipment to its carrier.", datatype: "Holds a value, such as a weight, a date or a code." };
 
@@ -301,8 +328,8 @@ export function renderItemForm() {
       remove: () => { readAgain("rule"); form.rules.splice(k, 1); drawRules(); markDirty(); } })));
     drawRules();
     const definedBox = h("div", { class: "ed-rules", dataset: { field: "defined" } });
-    const drawDefined = () => definedBox.replaceChildren(...form.defined.map((d, k) => expressionBox(form.defined, k, { ro, field: `defined-${k}`, what: "definition",
-      remove: () => { readAgain("defined"); form.defined.splice(k, 1); drawDefined(); markDirty(); } })));
+    const drawDefined = () => definedBox.replaceChildren(...form.defined.flatMap((d, k) => (isUnder(d) ? [] : [expressionBox(form.defined, k, { ro, field: `defined-${k}`, what: "definition",
+      remove: () => { readAgain("defined"); form.defined.splice(k, 1); drawDefined(); markDirty(); } })]))); // where its values are has a field of its own
     drawDefined();
     const inherited = inheritedRules(form.iri);
     const fromAbove = inherited.length ? h("div", { class: "ed-inherited" }, h("h3", {}, "From broader classes"),
@@ -337,13 +364,7 @@ export function renderItemForm() {
       fromAbove),
     h("section", { class: "ed-section" }, h("h2", {}, "Keys"), keysField(form, name)));
     if (form.checks) sections.push(checksSection(form, ro, name));
-    const members = form.iri ? O.membersOf(form.iri) : [];
-    if (members.length || (!form.isNew && canWrite)) {
-      sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Individuals"),
-        h("p", { class: "ed-hint" }, `Named members of this class${name ? ` (particular ${name}s)` : ""}, such as the values a code list allows.`),
-        members.length ? h("ul", { class: "ed-members" }, members.map((v) => h("li", {}, h("a", { href: itemHref(v) }, O.name(v))))) : h("p", { class: "muted small" }, "None yet."),
-        !form.isNew && canWrite ? h("a", { class: "ed-btn", href: `#newindividual=${encodeURIComponent(form.module)}&type=${encodeURIComponent(editor.id)}` }, "+ Individual") : null));
-    }
+    if (form.iri || canWrite) sections.push(membersSection(form, ro, field, readAgain));
   } else {
     const limitsBox = h("div", { class: "ed-range-limits" });
     const drawLimits = () => {

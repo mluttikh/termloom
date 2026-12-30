@@ -859,7 +859,7 @@ acmeo:hasDriver a owl:ObjectProperty ;
 
 Now the editor offers *has driver* at road shipments, and offers parties to fill in.
 
-## Individuals
+## Individuals and values
 
 ### `individual-name` { #individual-name }
 
@@ -918,6 +918,43 @@ acmeid:ACME-1001 a acmeo:Shipment ;
 ```
 
 Transport modes belong to shipments. From the first, a program concludes that parcel P-77 is a shipment. Say it of the shipment that the parcel is in.
+
+### `value-twice` { #value-twice }
+
+**Warning.** A class says that its values are the terms under a term, and there is also an individual of that class. So the value exists twice, or it is missing in the vocabulary.
+
+**How to fix it:** Point what uses the individual to the term, and remove the individual. If there is no such term, add it under the term that the class names.
+
+**Before**
+
+```turtle
+acmeo:TransportMode owl:equivalentClass [
+    a owl:Restriction ;
+    owl:onProperty skos:broaderTransitive ;
+    owl:hasValue acme:transport-mode
+] .
+acmeid:road a acmeo:TransportMode ;
+    dcterms:subject acme:road-transport .
+```
+
+**After**
+
+```turtle
+acmeo:TransportMode owl:equivalentClass [
+    a owl:Restriction ;
+    owl:onProperty skos:broaderTransitive ;
+    owl:hasValue acme:transport-mode
+] .
+acme:road-transport skos:broader acme:transport-mode .
+```
+
+*Road transport* is under *Transport mode*, so the term is the value already. See [Values of a class](../guides/engineers/ontology.md#values-of-a-class).
+
+### `value-term` { #value-term }
+
+**Error or warning.** A class takes its values from the terms under something that isn't a term (error), or under a retired one (warning).
+
+**How to fix it:** Choose the term that the values are under, on the class's form at *Members*.
 
 ## Questions and tests
 

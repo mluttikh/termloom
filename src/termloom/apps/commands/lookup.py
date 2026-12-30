@@ -219,7 +219,7 @@ def cmd_set(args) -> int:
 
     edits = _edits(args)
     statements = {"subclass_of": args.subclass_of, "rules": args.rule, "defined_as": args.defined_as, "keys": args.key,
-                  "divided_into": args.divided_into, "disjoint_with": args.disjoint_with}
+                  "divided_into": args.divided_into, "disjoint_with": args.disjoint_with, "values_under": args.values_under}
     if sum(map(bool, (edits, any(statements.values()), args.layout))) > 1:
         raise AuthoringError("These options belong to different things: a term, a class or a module. Change them one at a time.")
     if args.letters is not None and not args.layout:

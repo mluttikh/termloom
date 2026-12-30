@@ -59,6 +59,16 @@ the like.
 - A *Property chain* gives properties that together imply this one: a shipment *has vehicle*, which *has
   driver*, so the shipment has that driver. A chain may use the same property twice.
 
+## Members of a class
+
+**Members** shows what is in the class: its individuals, and the terms that are its values.
+
+Is the class a list of words, such as the transport modes? Choose the term they are under at *Its values are the terms under*. Every term under
+it is then a value of the class, also one that you add later, and rules can use it. You don't make an individual for it as well. See
+[Values of a class](../engineers/ontology.md#values-of-a-class).
+
+For particular things, such as carriers, use **+ Individual**.
+
 ## An individual
 
 One particular thing, such as the transport mode *Road*. It has classes (*Is a*) and values, each a property

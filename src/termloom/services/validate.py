@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import RDF, SKOS
+from rdflib.namespace import OWL, RDF, SKOS
 
 from .. import PACKAGE
 from ..files.config import CONFIG_FILE
@@ -361,7 +361,9 @@ def _shacl_results(project: LoadedProject, data: Graph, ont: Graph | None = None
 def _shacl(project: LoadedProject, add) -> None:
     if len(project.shapes) == 0:
         return
-    for focus, severity, text in _shacl_results(project, project.data):
+    from ..model.ontology import with_values
+
+    for focus, severity, text in _shacl_results(project, with_values(project.data)):
         add(severity, "shape", focus, text)
 
 
@@ -371,9 +373,15 @@ def check_data(project: LoadedProject, paths: list[Path]) -> list[Issue]:
     are. Only problems with things a data file describes are reported, not those of the vocabulary itself."""
     from rdflib.util import guess_format
 
+    from ..model.ontology import all_values, with_values
     from .shape_words import ShapeWords
 
     issues: list[Issue] = []
+    whole = with_values(project.data)
+    if values := all_values(whole):  # pyshacl takes classes and individuals from the ontology, so say that they are
+        whole = whole + Graph()
+        for s in values:
+            whole.add((s, RDF.type, OWL.NamedIndividual))
     for path in paths:
         where = str(path)
         g = Graph()
@@ -386,7 +394,7 @@ def check_data(project: LoadedProject, paths: list[Path]) -> list[Issue]:
             continue
         described, words = set(g.subjects()), ShapeWords(project, g)
         found = [Issue(severity, "shape", f"{words.thing(focus)}: {text}", str(focus), where)
-                 for focus, severity, text in _shacl_results(project, g, project.data) if focus in described]
+                 for focus, severity, text in _shacl_results(project, g, whole) if focus in described]
         issues += sorted(found, key=lambda i: (i.message, i.focus))
     return issues
 

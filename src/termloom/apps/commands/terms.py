@@ -104,6 +104,8 @@ def options_class_statements(s) -> None:
     s.add_argument("--disjoint-with", action="append", help="a class that it never overlaps with: nothing is a member of both")
     s.add_argument("--defined-as", action="append", help="a full definition in Manchester syntax, "
                    "e.g. \"Vehicle and (hasDriver some Person)\"")
+    s.add_argument("--values-under", metavar="TERM", help="a term (id or name): every term under it is a value of the class, "
+                   "e.g. transport-mode")
 
 
 def options_add_class(sub) -> None:
@@ -130,7 +132,7 @@ def cmd_add_class(args) -> int:
                      subclass_of=args.subclass_of or [], term=args.term or "", status=args.status,
                      rules=args.rule or [], defined_as=args.defined_as or [],
                      keys=args.key or [], divided_into=args.divided_into or [],
-                     disjoint_with=args.disjoint_with or [],
+                     disjoint_with=args.disjoint_with or [], values_under=args.values_under or "",
                      translations=translations(args))
     print(f"Added {path.relative_to(cfg.root)}")
     return 0

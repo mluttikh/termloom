@@ -61,6 +61,10 @@ of their own: `termloom check --fix` formats them.
 
 ### Added
 
+- **A term can be a value of a class**, without an individual for the same word. A class says where its values are: *the terms under Transport mode*. A term that you add there is a
+  value at once, on the class's page, in rules, questions and test cards. In the editor it is a field under *Members*; on the command line, `termloom set TransportMode --values-under
+  transport-mode`. What is published says the class of each value. `termloom check` warns of a value that exists twice
+  ([`value-twice`](reference/validation-rules.md#value-twice)). See [Values of a class](guides/engineers/ontology.md#values-of-a-class).
 - **An error for a setting that termloom doesn't know** ([`unknown-setting`](reference/validation-rules.md#unknown-setting)), with the one that looks like it. With `stewart` instead of
   `steward`, a module had no steward, and nobody was told.
 - **`termloom check` says when a class has another definition than its term**

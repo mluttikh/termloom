@@ -16,6 +16,7 @@ import { handle as expertHandle, stewardHref } from "./experts.js";
 import { LINK_KINDS } from "./model.js";
 import { citationText, replacementFor, shortName, sourceAt, sourceRead, sourceWords, dateWords } from "./sourcefiles.js";
 import { followed } from "./el.js";
+import { classesOfValue, topOf, valueIndex } from "./values.js";
 import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
 import { TITLES } from "./fields.js";
 import { pathsTo } from "./tree.js";
@@ -195,6 +196,7 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
       return { kind: LINK_KINDS[p], url: o.v, ...(e ? { name: e.label, code: e.code, from: O.externalTitle(o.v), definition: e.definition } : {}) };
     }));
     d.classes = order(g.subjects(CONCEPT_LINK, s).filter((x) => named(x) && O.items.get(x.v)?.kind === "class").map((x) => x.v));
+    d.valueOf = order(classesOfValue(g, key).filter((v) => O.items.has(v)));
     // Not to be confused with: the terms its scope note and usage rules set it apart from, and those whose
     // texts set themselves apart from it (contrasts.js); "Mentioned in": other terms' texts that name it.
     const index = termTexts(V, O);
@@ -222,7 +224,7 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
   }
   d.usedBy = usedBy(V, O, key, kind, order);
   d.summary = summary(d, (v) => nameOf(V, O, v));
-  d.examples = { texts: d.examples, items: kind === "class" ? d.members.slice(0, 8) : NONE };
+  d.examples = { texts: d.examples, items: kind === "class" ? d.members.filter((m) => !valueIndex(g).tops.has(key) || !O.items.has(m)).slice(0, 8) : NONE };
   d.nonExamples = kind === "class" ? d.disjointSiblings : NONE;
   return d;
 }
@@ -324,8 +326,9 @@ function classFacts(V, O, key, order) {
     disjointSiblings: order([...disjoint].filter((x) => siblings.has(x))),
     rules: rulesOf(key),
     inheritedRules: ancestors.map((a) => ({ from: a, rules: rulesOf(a) })).filter((x) => x.rules.length),
-    equivalent: uniq([...g.objects(s, OWL("equivalentClass")), ...g.subjects(OWL("equivalentClass"), s)].filter((x) => x.v !== key), (x) => x.t + x.v)
+    equivalent: uniq([...g.objects(s, OWL("equivalentClass")), ...g.subjects(OWL("equivalentClass"), s)].filter((x) => x.v !== key && !topOf(g, x)), (x) => x.t + x.v)
       .map((x) => words(O, x, g)).sort(byText),
+    valuesUnder: valueIndex(g).tops.get(key) || NONE, values: (valueIndex(g).of.get(key) || NONE).length,
     divisions: lists(OWL("disjointUnionOf")),
     keys: lists(OWL("hasKey")),
     properties: propsOf(key),
@@ -403,11 +406,12 @@ function paths(V, O, key, parents) {
     .sort((a, b) => a.length - b.length || (named(a) < named(b) ? -1 : named(a) > named(b) ? 1 : 0));
 }
 
-/** For each class, the individuals that are members of it, directly or through a narrower class (kept with
+/** For each class, the individuals and the terms (values.js) that are members of it, directly or through a narrower class (kept with
  * the store until it changes: one pass for all the pages of a site). */
 function membersIndex(O, k) {
   return O.g.memo("page-members", () => {
     const out = new Map();
+    for (const [c, terms] of valueIndex(O.g).of) for (const b of k.up(c)) (out.get(b) || out.set(b, []).get(b)).push(...terms.filter((t) => O.V.terms.has(t)));
     for (const i of O.individuals()) for (const t of i.types) for (const c of k.up(t)) (out.get(c) || out.set(c, []).get(c)).push(i.iri);
     for (const [c, xs] of out) out.set(c, uniq(xs));
     return out;
@@ -550,6 +554,7 @@ function summary(d, name) {
       say("is", "In the ontology it is the class ", and(d.classes), ".");
       out[out.length - 1].inViews = true; // on the website the views above the card say it
     }
+    if (d.valueOf.length) say("is", "It is a value of the class", d.valueOf.length === 1 ? " " : "es ", and(d.valueOf), ".");
   } else if (d.kind === "group") {
     const n = d.members.length;
     if (n) listed("has", self, ` is a group of ${n} member${n === 1 ? "" : "s"}${d.ordered ? ", in this order" : ""}: `, and(d.members, 100), ".");
@@ -563,6 +568,7 @@ function summary(d, name) {
     for (const r of d.rules) say("has", "Every ", self, " ", r, ".");
     for (const { from, rules } of d.inheritedRules) for (const r of rules) say("has", "Every ", self, " ", r, " (as every ", { key: from }, ").");
     for (const div of d.divisions) say("is", "Every ", self, " is exactly one of ", and(div, 12), ".");
+    for (const top of d.valuesUnder) say("has", "Its values are the terms under ", { key: top }, d.values ? `: ${d.values} now.` : ".");
     for (const k of d.keys) say("has", "No two have the same ", and(k), ".");
     if (d.disjoint.length) say("not", a(d.key).replace("a", "A"), self, " is never also ", a(d.disjoint[0]), and(d.disjoint).map((p) => (p === " and " ? " or " : p)), ".");
     if (d.subclasses.length) say("has", `It has ${d.subclasses.length} narrower class${d.subclasses.length === 1 ? "" : "es"}: `, and(d.subclasses), ".");
@@ -832,7 +838,7 @@ export function pageHtml(d, ctx) {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
     if (d.terms.length && !others.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
     const formal = formalHtml(d, ctx);
-    if (d.kind === "class") classHtml(d, out, { link, links, list, parts, name, label, explain, formal, otherPlace: others.length === 1 ? placeHtml(d, others[0], kit(d, ctx)) : "" });
+    if (d.kind === "class") classHtml(d, out, { V, link, links, list, parts, name, label, explain, formal, otherPlace: others.length === 1 ? placeHtml(d, others[0], kit(d, ctx)) : "" });
     else if (d.kind === "individual") individualHtml(d, out, { link, links, label });
     else {
       propertyHtml(d, out, { link, links, parts, explain });
@@ -1028,7 +1034,7 @@ function followsHtml(d, link) {
     + `<ul class="refs">${d.follows.map((f) => `<li>${link(f.key)}<details class="small"><summary>Why</summary><ul>${f.why.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details></li>`).join("")}</ul>`;
 }
 
-function classHtml(d, out, { link, links, list, parts, name, label, explain, formal, otherPlace }) {
+function classHtml(d, out, { V, link, links, list, parts, name, label, explain, formal, otherPlace }) {
   out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of${explain("Subclass of")}</h3>${list(d.superclasses, "A top class")}${followsHtml(d, link)}</div>`
     + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also${explain("Disjoint with")}</h3>${d.disjoint.length || !d.inheritedDisjoint.length ? list(d.disjoint) : ""}`
     + d.inheritedDisjoint.map((x) => `<p class="muted small">As every ${link(x.from)}:</p>${list(x.disjoint)}`).join("") + `</div></div>${otherPlace}${waysHtml(d, link)}`);
@@ -1057,7 +1063,13 @@ function classHtml(d, out, { link, links, list, parts, name, label, explain, for
   for (const { from, properties } of d.inheritedProperties) {
     out.push(`<h3 class="from">Properties from ${link(from)}</h3><table class="props"><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>${rows(properties)}</tbody></table>`);
   }
-  if (d.members.length) out.push(`<h2>Individuals</h2><p class="muted small">Named members of this class.</p><ul class="columns">${d.members.map((m) => `<li>${link(m)}</li>`).join("")}</ul>`);
+  const values = d.members.filter((m) => V.terms.has(m)), things = d.members.filter((m) => !V.terms.has(m));
+  const columns = (keys) => `<ul class="columns">${keys.map((m) => `<li>${link(m)}</li>`).join("")}</ul>`;
+  if (values.length || d.valuesUnder.length) {
+    out.push(`<h2>Values</h2><p class="muted small">Terms that are members of this class${d.valuesUnder.length ? `: every term under ${links(d.valuesUnder)}` : ""}.</p>`
+      + (values.length ? columns(values) : '<p class="muted">None yet.</p>'));
+  }
+  if (things.length) out.push(`<h2>Individuals</h2><p class="muted small">Named members of this class.</p>${columns(things)}`);
 }
 
 /** A group's members: in its order (numbered) or A to Z, each with its module and broader terms, so the reader sees

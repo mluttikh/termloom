@@ -81,8 +81,9 @@ The last row shows that it depends on your questions, not on the word. Start wit
 [questions](../guides/engineers/competency-questions.md) name, and add a class when a question needs it. The
 [guide](pipeline.md#what-to-do-next) asks this of each term that your questions name, and remembers a *Keep it a term*.
 
-Sometimes a value needs to be there for rules or data too, such as *Rail* as a mode of transport. Then make it an
-[individual](building-blocks.md#individual) of a class, here *Transport mode*.
+Sometimes a value needs to be there for rules or data too, such as *Rail* as a mode of transport. The term can be that value: the class
+*Transport mode* says that [its values](../guides/engineers/ontology.md#values-of-a-class) are the terms under *Transport mode*. For one
+particular thing in the world that you record facts about, such as a carrier, make an [individual](building-blocks.md#individual).
 
 ## Where it is kept
 

@@ -707,6 +707,9 @@ Three things that look alike when you talk about transport by road:
 **Use it** for things that the ontology itself has to name: the values that a list allows, or things that a rule refers to. A road shipment
 is defined with the individual *Road*. The shipments of every day are individuals too, but they belong in your data and not in the ontology.
 
+**Is it only a word in a list?** Then the term can be the value itself: *Transport mode* can say that its values are the terms under
+*Transport mode*, and *Road transport* is one without an individual. See [Values of a class](../guides/engineers/ontology.md#values-of-a-class).
+
 **The mistake to watch for** is an individual for what is really a kind. Make *Euro pallet* an individual of *Pallet*, and there is one euro
 pallet in the world. You can't say any more that pallet 77 is one. Ask: can I point at two of them? Then it is a class, and here a
 [subclass](#subclass-of) of *Pallet*.

@@ -10,6 +10,7 @@
 // Each derived fact remembers the rule and the statements it came from, so why(x, y) gives the statements
 // that make it so, in order, as sentences: the first derivation found, which is usually the shortest.
 import { classIndex } from "./ontology.js";
+import { valueIndex } from "./values.js";
 import { NS, compareStrings } from "./turtle.js";
 import { an } from "./fields.js";
 
@@ -286,6 +287,10 @@ export class Reasoner {
       if (!named(s) || SKIP_TYPES.has(o.v) || !named(o) && o.t !== "bnode") continue;
       if (named(o) && !this.ids.has(o.v) && !g.objects(o, RDF_TYPE).some((t) => named(t) && (t.v === OWL("Class") || t.v === RDFS("Class"))) && !g.objects(o, RDFS("subClassOf")).length) continue;
       this.kindOf(this.nominal(s.v), this.sup(o), ax(() => `${nm(s.v)} is ${named(o) ? an(nm(o.v)) : this.words(o)}.`, s.v));
+    }
+    // The terms that are values of a class because of where they are (values.js).
+    for (const [v, classes] of valueIndex(g).types) {
+      for (const { cls, top } of classes) if (top) this.kindOf(this.nominal(v), this.sup(node(cls)), ax(() => `${nm(v)} is ${an(nm(cls))}: it is under the term ${nm(top)}.`, v));
     }
     const kinds = new Map();
     for (const t of ["ObjectProperty", "DatatypeProperty"]) for (const s of g.subjects(RDF_TYPE, node(OWL(t)))) if (named(s)) kinds.set(s.v, t);

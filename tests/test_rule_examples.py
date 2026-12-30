@@ -33,7 +33,7 @@ def put(root: Path, prefixes: str, text: str, new: list[str]) -> set[str]:
     for path in (root / "vocab").rglob("*.ttl"):
         g = Graph().parse(path)
         files.update({s: (path, g) for s in g.subjects(RDF.type) if isinstance(s, URIRef)})
-    for s in set(said.subjects()):
+    for s in {s for s in said.subjects() if isinstance(s, URIRef)}:
         name = re.split(r"[/#]", s)[-1]
         assert (s in files) == (name not in new), f"{name}: is it new?"
         path, g = files.get(s) or (root / f"vocab/shipping/{name}.ttl", Graph())
@@ -45,7 +45,7 @@ def put(root: Path, prefixes: str, text: str, new: list[str]) -> set[str]:
             g.add((s, SKOS.inScheme if kind == SKOS.Concept else RDFS.isDefinedBy, URIRef(ACME + "shipping")))
         for p in set(said.predicates(s)):
             g.remove((s, p, None))
-        g += said.triples((s, None, None))
+        g += said.cbd(s)  # with its blank nodes, such as a full definition
         g.serialize(path, format="turtle")
         files[s] = path, g
     return {str(s) for s in said.subjects()}

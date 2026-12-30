@@ -108,7 +108,7 @@ def reasoner_input(project: LoadedProject) -> str:
     """The whole project as one Turtle file (as `termloom convert to protege` makes it), with what the ontologies it uses
     read-only say about their classes and properties, ready for any OWL reasoner."""
     from rdflib import Literal
-    from rdflib.namespace import RDFS
+    from rdflib.namespace import RDF, RDFS
 
     from ..changes.bundle import merge
     from ..files.fmt import prefixes_for
@@ -116,6 +116,11 @@ def reasoner_input(project: LoadedProject) -> str:
 
     text = merge(project.config, sources=False)  # a reasoner has no use for them
     g = parse_turtle(text)
+    from ..model.ontology import value_types
+
+    values = value_types(g)
+    for s, c in values:  # a reasoner doesn't know that skos:broader gives skos:broaderTransitive
+        g.add((s, RDF.type, c))
     outside = outside_rules(project, g)
     g += outside
     changes = []
@@ -141,7 +146,7 @@ def reasoner_input(project: LoadedProject) -> str:
             changes.append(((s_, p, o), (s_, p, RDFS.Literal)))
         elif isinstance(o, Literal) and o.datatype is not None and str(o.datatype) in NOT_OWL2:
             changes.append(((s_, p, o), (s_, p, Literal(str(o)))))
-    if not changes and not len(outside):
+    if not changes and not len(outside) and not values:
         return text
     for old, new in changes:
         g.remove(old)

@@ -244,11 +244,41 @@ key. In the editor they are **Key** and **Disjoint union of** on the class's for
 of classes that never overlap written as `owl:AllDisjointClasses` in a module's `_ontology.ttl` are
 shown on each class's form; change them in the file.
 
+## Values of a class
+
+The members of some classes are words: the transport modes, the statuses of a shipment, the incoterms. Such a value is a term already, so
+it doesn't have to exist again as an individual. Say in the class where its values are:
+
+```bash
+termloom set TransportMode --values-under transport-mode
+```
+
+Every term under *Transport mode*, at any depth, is now a value of the class. A term that you add there later is one at once, and a rule can
+name it: `usesTransportMode value road-transport`. The term *Transport mode* itself is not a value. In the
+[editor](../editor/classes-and-properties.md#members-of-a-class), it is the field *Its values are the terms under*. `termloom add class` has the same option.
+
+In the file it is a [full definition](#full-definitions), in standard OWL and SKOS:
+
+```turtle
+acmeo:TransportMode owl:equivalentClass [
+    a owl:Restriction ;
+    owl:onProperty skos:broaderTransitive ;
+    owl:hasValue acme:transport-mode
+] .
+```
+
+A SKOS concept is an individual in OWL, so a term can be a member of a class. What termloom publishes says it of each term too
+(`acme:road-transport a skos:Concept, acmeo:TransportMode`), so other programs don't need a reasoner to know it.
+
+Use this only when *every* term under it is a value. Does the list have terms that only group others? Then they count as values too.
+
+If the class also has individuals, `termloom check` [says which ones exist twice](../../reference/validation-rules.md#value-twice).
+
 ## Add individuals
 
 An individual is one particular thing, rather than a kind of thing: the roast level *Dark roast*, the
-farm *Finca La Esperanza*. Use them for the values a code list allows, and for things everyone refers
-to. (Data about everyday batches belongs in your systems, not in the ontology.)
+farm *Finca La Esperanza*. Use them for things in the world that everyone refers to, and that you want to
+record facts about. For a list of words, the terms can be [the values themselves](#values-of-a-class). (Data about everyday batches belongs in your systems, not in the ontology.)
 
 ```bash
 termloom add individual "Dark roast" --module beans --type RoastLevel \

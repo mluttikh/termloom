@@ -1,5 +1,6 @@
 // The parts forms are made of: chips, lists of texts, sources, notes, examples and the picker of terms or classes.
 
+import { classesOfValue } from "./values.js";
 import { oneSided, whereWords } from "./contrasts.js";
 import { fieldNamed, TITLES } from "./fields.js";
 import { markDirty } from "./formview.js";
@@ -334,8 +335,14 @@ export const SOURCES = {
     sub: (i) => (O.items.has(i) ? moduleTitle(O.items.get(i).module) : O.externalTitle(i)), about: aboutOutside, href: (i) => itemHref(i), expand: (t) => O.expand(t) },
   property: { placeholder: "Type to find a property", find: (q) => O.search(q, { kinds: ["object", "datatype", "annotation", "property"], limit: 12 }),
     label: (i) => O.name(i), sub: (i) => (O.items.has(i) ? KIND_NAMES[O.items.get(i).kind] : O.externalTitle(i)), href: (i) => itemHref(i), expand: (t) => O.expand(t) },
-  individual: { placeholder: "Type to find an individual", find: (q) => O.search(q, { kinds: ["individual"], limit: 12, external: false }), label: (i) => O.name(i),
-    sub: (i) => (O.items.has(i) ? O.items.get(i).types.map((t) => O.name(t)).join(", ") : ""), href: (i) => itemHref(i), expand: (t) => O.expand(t) },
+  // An individual, or a term that is a value of a class (values.js).
+  individual: { placeholder: "Type to find an individual or a value", label: (i) => O.name(i),
+    find: (q) => {
+      const values = new Set(O.values());
+      return [...O.search(q, { kinds: ["individual"], limit: 12, external: false }), ...(values.size ? V.search(q, 200).filter((v) => values.has(v)) : [])].slice(0, 12);
+    },
+    sub: (i) => (O.items.has(i) ? O.items.get(i).types : classesOfValue(O.g, i)).map((t) => O.name(t)).join(", "),
+    href: (i) => itemHref(i) || SOURCES.term.href(i), expand: (t) => O.expand(t) },
   // What a table or column can mean: a term, or a class or property.
   meaning: { placeholder: "Type to find a term, class or property", label: (i) => (V.terms.has(i) ? V.label(i) : O.name(i)),
     find: (q) => { // the names with these words first, of either kind; then what is only spelled like them

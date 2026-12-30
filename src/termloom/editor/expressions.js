@@ -14,6 +14,7 @@
 // where a term is { t: "iri", v } or { t: "lit", v, lang, dt }. A restriction's value is "" for owl:Thing (some,
 // only) or for no class at all (min, max, exactly).
 
+import { isUnder, topOf } from "./values.js";
 import { NS, iri, lit, bnode, termKey } from "./turtle.js";
 
 const OWL = (n) => NS.owl + n;
@@ -490,6 +491,7 @@ export function expressionWords(x, name) {
   if (t === "not") return `not ${sub(x.item)}`;
   if (t === "oneOf") return "one of " + x.items.map((i) => (i.t === "iri" ? name(i.v) : i.v)).join(", ");
   if (t === "facets") return facetWords(x.base, x.facets.map((f) => [f.f, f.v.v]), name);
+  if (isUnder(x)) return `a term under ${x.value ? name(x.value.v) : "…"}`;
   const p = !x.prop ? "…" : x.inverse ? `(inverse of ${name(x.prop)})` : name(x.prop);
   const value = x.value || "";
   if (x.how === "some") return `${p}: at least one ${value ? sub(value) : name(OWL("Thing"))}`;
@@ -522,6 +524,8 @@ export function facetWords(base, facets, name) {
 export function ruleWords(g, node, name, value = (x) => x.v) {
   if (node.t === "iri") return name(node.v);
   if (node.t === "lit") return value(node);
+  const top = topOf(g, node);
+  if (top) return `a term under ${name(top)}`;
   const sub = (n) => {
     const text = ruleWords(g, n, name, value);
     return n.t === "bnode" && text.includes(" ") && !text.startsWith("one of") && !g.value(n, OWL("onDatatype")) ? `(${text})` : text;

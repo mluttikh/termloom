@@ -10,6 +10,7 @@
 //   lensSvg(model, layout, options)  the picture, with every node a link to its page
 //   lensList(model, options)         the same as a list, for screen readers and keyboards
 // The figure on the website, also in one column for a phone: lenspage.js, which the editor doesn't load.
+import { classesOfValue, valueIndex } from "./values.js";
 import { NS } from "./turtle.js";
 import { nameOf } from "./page.js";
 
@@ -106,6 +107,7 @@ export function edgesOf(V, O, key) {
     for (const r of g.objects(s, SKOS("related"))) if (named(r)) add(key, r.v, "related");
     for (const r of g.subjects(SKOS("related"), s)) if (named(r)) add(r.v, key, "related");
     for (const c of g.subjects(CONCEPT_LINK, s)) if (named(c)) add(c.v, key, "term");
+    for (const c of classesOfValue(g, key)) add(key, c, "type");
     return out;
   }
   const item = O.items.get(key);
@@ -115,6 +117,7 @@ export function edgesOf(V, O, key) {
     for (const t of g.objects(s, CONCEPT_LINK)) if (named(t)) add(key, t.v, "term");
     for (const x of [...g.objects(s, OWL("disjointWith")), ...g.subjects(OWL("disjointWith"), s)]) if (named(x)) add(key, x.v, "disjoint");
     for (const i of g.subjects(RDF_TYPE, s)) if (named(i) && O.items.get(i.v)?.kind === "individual") add(i.v, key, "type");
+    for (const v of valueIndex(g).of.get(key) || []) add(v, key, "type");
     for (const b of g.objects(s, RDFS("subClassOf"))) {
       if (b.t !== "bnode") continue;
       const r = O.readRule(g, b);

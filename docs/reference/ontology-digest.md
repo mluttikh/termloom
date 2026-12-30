@@ -80,7 +80,7 @@ Fields that don't apply to an entity's kind, or that it has no value for, are le
 | `superproperties` |  | A property's broader properties. |
 | `inverse` |  | A property's inverses, either way round. |
 | `relationship` |  | For an object property: how many things each side can have. A column that joins another table and means this property can be explained with it. Since termloom 0.14. |
-| `types` |  | The classes an individual is a member of. |
+| `types` |  | The classes an individual is a member of. Of a term: the classes it is a value of (since 0.25). |
 
 ## `relationship`
 

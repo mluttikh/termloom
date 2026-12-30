@@ -455,6 +455,18 @@
     "fix": "Use another property, or add the class to the individual if it really is one.",
     "where": "engine"
   },
+  "value-twice": {
+    "severity": "warning",
+    "what": "A class says that its values are the terms under a term, and there is also an individual of that class. So the value exists twice, or it is missing in the vocabulary.",
+    "fix": "Point what uses the individual to the term, and remove the individual. If there is no such term, add it under the term that the class names.",
+    "where": "engine"
+  },
+  "value-term": {
+    "severity": "error or warning",
+    "what": "A class takes its values from the terms under something that isn't a term (error), or under a retired one (warning).",
+    "fix": "Choose the term that the values are under, on the class's form at *Members*.",
+    "where": "engine"
+  },
   "ontology-header": {
     "severity": "warning",
     "what": "A file contains an `owl:Ontology` header.",

@@ -192,7 +192,7 @@
         "superproperties": {"$ref": "#/$defs/iris", "description": "A property's broader properties."},
         "inverse": {"$ref": "#/$defs/iris", "description": "A property's inverses, either way round."},
         "relationship": {"$ref": "#/$defs/relationship", "description": "For an object property: how many things each side can have. A column that joins another table and means this property can be explained with it. Since termloom 0.14."},
-        "types": {"$ref": "#/$defs/iris", "description": "The classes an individual is a member of."}
+        "types": {"$ref": "#/$defs/iris", "description": "The classes an individual is a member of. Of a term: the classes it is a value of (since 0.25)."}
       }
     }
   }

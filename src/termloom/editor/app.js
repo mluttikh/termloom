@@ -13,7 +13,6 @@ import { checkToken, GitHubBackend, LocalBackend, refusal, tokenUrl } from "./ba
 import { statusChecks } from "./checking.js";
 import { readView } from "./facets.js";
 import { renderFacets } from "./facetsview.js";
-import { renderGroupForm } from "./groupview.js";
 import { changedFields, renderInspector } from "./inspectorview.js";
 import { load, loaded, loadRest } from "./loading.js";
 import { Vocabulary } from "./model.js";
@@ -128,7 +127,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["module", "term", "changes", "part", "quickadd", "ontology", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
+  loadRest(["module", "term", "changes", "part", "quickadd", "ontology", "group", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
@@ -380,14 +379,14 @@ function drawPage() {
     const x = V.groups.get(S.baseIri + params.group) || V.groups.get(params.group);
     if (x && x.module) setModule(x.module);
     if (!x) return renderMessage("Group not found", `There is no group "${params.group}".`);
-    return modeOf(params) === "read" || !x.editable ? renderPage(x.iri) : renderGroupForm(x.iri);
+    return modeOf(params) === "read" || !x.editable ? renderPage(x.iri) : show("group", (s) => s.renderGroupForm(x.iri));
   }
   if (params.newgroup) {
     setModule(params.newgroup);
     if (!canWrite) return renderMessage("New group", B ? "You can't change this vocabulary." : "Sign in to make a group.");
     const seed = groupSeed; // the table view's terms, handed over without putting them in the address
     setState({ groupSeed: [] });
-    return renderGroupForm(null, params.newgroup, seed);
+    return show("group", (s) => s.renderGroupForm(null, params.newgroup, seed));
   }
   if (params.term) {
     const t = V.terms.get(S.baseIri + params.term) || V.terms.get(params.term);

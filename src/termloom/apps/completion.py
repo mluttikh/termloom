@@ -30,7 +30,7 @@ end
 complete -c termloom -a '(__termloom_complete)'"""
 SCRIPTS = {"bash": BASH, "zsh": ZSH, "fish": FISH}
 #: Options and arguments that take a term, class or property of the project.
-TERMS = {"broader", "related", "term", "old", "subclass_of", "disjoint_with", "domain", "inverse_of", "subproperty_of", "same_as", "replaced_by", "type", "name"}
+TERMS = {"broader", "related", "term", "values_under", "old", "subclass_of", "disjoint_with", "domain", "inverse_of", "subproperty_of", "same_as", "replaced_by", "type", "name"}
 NAMED = {"show", "set", "rename", "edit", "ai suggest", "data"}  # commands whose own argument is one
 
 

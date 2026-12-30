@@ -181,7 +181,7 @@ RULE_GROUPS = [
      "one-sided-contrast", "many-experts", "expert-"]),
     ("Classes and properties", ["class-", "unknown-class", "unknown-property", "unknown-term", "unknown-external", "retired-external", "foundation", "property-", "range-kind",
      "several-domains", "broader-property", "unsatisfiable-class", "duplicate-class-name", "concept-as-class", "reasoner"]),
-    ("Individuals", ["individual-"]),
+    ("Individuals and values", ["individual-", "value-"]),
     ("Questions and tests", ["competency-question", "test-card"]),
     ("Data that uses the vocabulary", ["data-", "unknown-data-name"]),
     ("Articles", ["article-"]),

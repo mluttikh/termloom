@@ -8,6 +8,7 @@ import { ADAPTED } from "./follow.js";
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
 import { an, FIELDS, SOURCE_FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
+import { classesOfValue, valueIndex } from "./values.js";
 import { broaderClash, classIndex, severalClasses, unsatisfiable, valueProblem } from "./ontology.js";
 import { runTests, OUTCOMES } from "./testcards.js";
 import { followed, Reasoner } from "./el.js";
@@ -227,6 +228,7 @@ export function checkProject({ settings, files, external = {}, paths = [], prefi
   structureChecks(P, add);
   owlChecks(P, add);
   individualChecks(P, add);
+  valueChecks(P, add);
   reasonerChecks(P, add, issues);
   moduleChecks(P, add);
   textChecks(P, add);
@@ -777,8 +779,9 @@ function reasonerChecks(P, add, issues) {
     if (found.has(c) || k.up(c).slice(1).some((p) => never.has(p))) continue; // a broader class's problem says it
     add(ERROR, "unsatisfiable-class", iri(c), `can never have members, because: ${because(c)}`);
   }
-  for (const s of individuals) {
-    if (found.has(s.v) || !r.never(s.v) || P.typesOf(s).some((t) => never.has(t))) continue;
+  const values = sortedStrings([...valueIndex(P.data).types.keys()]).map(iri);
+  for (const s of [...individuals, ...values]) {
+    if (found.has(s.v) || !r.never(s.v) || [...P.typesOf(s), ...classesOfValue(P.data, s.v)].some((t) => never.has(t))) continue;
     add(ERROR, "individual-classes", s, `contradicts the ontology, because: ${because(s.v)}`);
   }
 }
@@ -881,7 +884,7 @@ function individualChecks(P, add) {
   const never = new Set(unsatisfiable(g, sortedStrings(ownClasses), (v) => P.label(iri(v))).map((p) => p.cls));
   const skip = new Set([RDF_TYPE, RDFS("label"), SKOS("prefLabel"), SKOS("altLabel"), SKOS("definition"), RDFS("comment"), MODULE_LINK,
     CONCEPT_LINK, OWL("sameAs"), OWL("differentFrom"), RDFS("seeAlso")]);
-  const members = (s) => new Set(P.typesOf(s).flatMap((t) => k.up(t)));
+  const members = (s) => new Set([...P.typesOf(s), ...classesOfValue(g, s.v)].flatMap((t) => k.up(t)));
   for (const s of own) {
     if (!P.hasText(s, RDFS("label"), SKOS("prefLabel"))) add(ERROR, "individual-name", s, `is an individual without a name (rdfs:label) in '${lang}'.`);
     const types = P.typesOf(s);
@@ -924,9 +927,32 @@ function individualChecks(P, add) {
         const need = domains.filter((d) => !mine.has(d.v)).map((d) => P.label(d)).join(", ");
         add(WARNING, "individual-fit", s, `uses ${pname}, which is meant for ${an(need)}, but isn't one.`);
       }
-      if (kind === "object" && isIri(rng) && P.isClass(rng) && ownSet.has(o.v) && P.typesOf(o).length && !members(o).has(rng.v)) {
+      if (kind === "object" && isIri(rng) && P.isClass(rng) && (ownSet.has(o.v) ? P.typesOf(o).length : classesOfValue(g, o.v).length) && !members(o).has(rng.v)) {
         add(WARNING, "individual-fit", s, `has ${P.label(o)} as ${pname}, which links to ${an(P.label(rng))}; ${P.label(o)} isn't one.`);
       }
+    }
+  }
+}
+
+/** The terms that are values of a class (values.js): where a class says they are, and values that also exist as an individual. */
+function valueChecks(P, add) {
+  const g = P.data, index = valueIndex(g);
+  for (const [cls, tops] of index.tops) {
+    if (!P.inNs(iri(cls))) continue;
+    for (const top of tops) {
+      if (!P.isA(iri(top), SKOS("Concept"))) add(ERROR, "value-term", iri(cls), `takes its values from the terms under ${P.curie(iri(top))}, which isn't a term.`);
+      else if (isTombstone(g, iri(top)) || g.objects(iri(top), OWL("deprecated")).some((o) => o.v === "true")) add(WARNING, "value-term", iri(cls), `takes its values from the terms under ${P.describe(iri(top))}, which is retired.`);
+    }
+  }
+  if (!index.tops.size) return;
+  for (const s of P.individuals()) {
+    if (isTombstone(g, s) || g.objects(s, OWL("deprecated")).some((o) => o.v === "true")) continue;
+    for (const cls of P.typesOf(s)) {
+      if (!index.tops.has(cls)) continue;
+      const values = index.of.get(cls) || [], name = lower(P.label(s));
+      const same = values.find((v) => g.objects(s, CONCEPT_LINK).some((o) => o.v === v)) || values.find((v) => lower(P.label(iri(v))) === name);
+      if (same) add(WARNING, "value-twice", s, `exists twice: as this individual and as the term ${P.describe(iri(same))}, which is a value of ${P.label(iri(cls))} already. Point what uses the individual to the term, then remove the individual.`);
+      else add(WARNING, "value-twice", s, `is an individual, but the values of ${P.label(iri(cls))} are the terms under ${index.tops.get(cls).map((t) => P.label(iri(t))).join(" and ")}. Add it there as a term instead.`);
     }
   }
 }
