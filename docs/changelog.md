@@ -3,7 +3,12 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.25.1 (2026-12-31)
+
+A small release: the command line can give a term a code.
+
+Upgrading from 0.25.0: a project whose workflows say `termloom~=0.25.0` gets this version by itself. On your computer: `uv tool upgrade termloom`, or
+`pip install --upgrade termloom`. Nothing else changes. From 0.24 or earlier, see [0.25.0](https://mluttikh.github.io/termloom/changelog/#0250-2026-12-30).
 
 ### Added
 
