@@ -31,12 +31,6 @@ checks with [Node.js](https://nodejs.org) 20 or newer instead; install that too.
     pip install termloom
     ```
 
-<!-- until 0.25.0 -->
-!!! note "0.25 isn't released yet"
-
-    The commands on this website have the names of 0.25 ([the old names](../guides/admins/upgrade.md#commands-with-a-new-name)). Until it is there, install the
-    newest version from GitHub: `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
-
 For AI suggestions with Anthropic's models, add the extra: `uv tool install "termloom[ai]"`.
 
 The newest changes, before they are released, are on GitHub:

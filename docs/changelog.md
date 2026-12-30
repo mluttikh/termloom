@@ -3,9 +3,16 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.25.0 (2026-12-30)
 
-The first mistakes that somebody new makes now get a message that helps, instead of silence or a Python error.
+**If you changed a rule in the editor before, look at it again.** When you changed only the number in *at least 26*, or the individuals in *one of*, the editor kept the
+old rule in the file and didn't say so. That is repaired.
+
+One word can be a term, a class and one particular thing. The website and the editor now show them as views of one word, with one definition and one Save, and
+the files keep them apart, as the standards ask. A value such as *Road transport* no longer has to exist twice: the term can be the value of a class.
+
+termloom is also easier to start with and to use without knowing Git. The commands have fewer and clearer names, **Propose** in the editor opens the pull request
+for you, and the first mistakes that somebody new makes get a message that helps.
 
 Upgrading from 0.24: `termloom check` gives an error for each setting in `ontology.yaml` that termloom doesn't know. Such a setting did nothing before. Correct its
 name, or remove it. **The commands have other names**: an old name does nothing any more, but says the new one. `termloom upgrade` puts the new names in your workflows.

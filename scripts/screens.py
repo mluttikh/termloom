@@ -71,6 +71,11 @@ class Shot:
     before: Callable | None = None  # what to do first, with the page
 
 
+def _whole_side(page) -> None:
+    """The column at the side of a page in full: it scrolls by itself, so the picture would miss its lower part."""
+    page.add_style_tag(content=".concept-side { max-height: none !important; overflow: visible !important; }")
+
+
 def _type_name(page):
     page.click("#ed-new")
     page.wait_for_selector("dialog.ed-panel[open]")
@@ -95,7 +100,7 @@ SHOTS = [
          [(".rv-banner", "Under review: one click to say whether it looks good."),
           (".fb-buttons .btn.primary", "Ask or comment: something is unclear, wrong or missing."),
           (".fb-buttons .btn:not(.primary)", "Suggest a change: your own wording, in a short form.")],
-         clip="aside.feedback"),
+         clip="aside.feedback", before=_whole_side),
     Shot("review-page", "site", "r/warehousing-2027.html", ".rv-list",
          "A review page: the terms to look at, each with Looks good and Needs a change.",
          [(".rv-intro", "What is asked, and by when."),

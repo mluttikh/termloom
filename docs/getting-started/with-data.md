@@ -19,13 +19,7 @@ uv tool install termloom
 uv tool install varda
 ```
 
-<!-- until 0.25.0 -->
-!!! note "0.25 isn't released yet"
-
-    The commands on this website have the names of 0.25 ([the old names](../guides/admins/upgrade.md#commands-with-a-new-name)). Until it is there, install the
-    newest version from GitHub: `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
-
-This tutorial needs termloom 0.16 and varda 0.7, or newer; `uv tool upgrade termloom varda` gets you there from older ones.
+This tutorial needs termloom 0.25 and varda 0.7, or newer; `uv tool upgrade termloom varda` gets you there from older ones.
 There are [other ways to install termloom](install.md).
 
 Make a folder for the two projects:

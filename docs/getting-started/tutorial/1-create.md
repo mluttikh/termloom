@@ -14,13 +14,7 @@ first feedback. It takes about half an hour. A last part, for who wants it, turn
 uv tool install termloom
 ```
 
-<!-- until 0.25.0 -->
-!!! note "0.25 isn't released yet"
-
-    The commands on this website have the names of 0.25 ([the old names](../../guides/admins/upgrade.md#commands-with-a-new-name)). Until it is there, install the
-    newest version from GitHub: `uv tool install --force "termloom @ git+https://github.com/mluttikh/termloom"`.
-
-This tutorial needs termloom 0.18 or newer; `uv tool upgrade termloom` gets you there from an older one. There are
+This tutorial needs termloom 0.25 or newer; `uv tool upgrade termloom` gets you there from an older one. There are
 [other ways to install termloom](../install.md).
 
 ## Create the project
