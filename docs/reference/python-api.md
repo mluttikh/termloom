@@ -116,10 +116,12 @@ for path in project.save():
 
 ```text
 pallet.ttl
+Pallet.ttl
 half-pallet.ttl
 ```
 
-- An edit does what the same change does in the editor: the old name *Pallet* is now another name of the term.
+- An edit does what the same change does in the editor: the old name *Pallet* is now another name of the term, and the class *Pallet*,
+  in `Pallet.ttl`, has the new name too.
 - When one edit can't be made, none of the list is. You get a `termloom.ProjectError` that says which one and why.
 - `apply` returns the edits that changed something, with what they replaced in `from`.
 - `save` writes only the files that changed. If one of them was changed on disk since you loaded the project, it writes nothing

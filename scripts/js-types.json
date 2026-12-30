@@ -72,8 +72,7 @@
   "TS2554": 3
  },
  "model.js": {
-  "TS2339 _known": 1,
-  "TS2339 ontology": 9
+  "TS2339 _known": 1
  },
  "network.js": {
   "TS2339 edgesOf": 1

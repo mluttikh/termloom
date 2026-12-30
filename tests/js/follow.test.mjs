@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
+import { followed } from "../../src/termloom/editor/follow.js";
 import { makeEdits } from "../../src/termloom/editor/scriptedits.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
@@ -51,4 +52,19 @@ test("the class's form keeps, writes and drops the mark", () => {
   const again = new Ontology(V).toForm(item.iri, V.files.get(CLASS).triples, item.module);
   assert.equal(again.ownDefinition, true);
   assert.deepEqual(again.kept, []);
+});
+
+test("the name follows too, in the property the class has it in; another name and the identifier stay", () => {
+  const rename = (V) => makeEdits(V, [{ edit: "rename", term: T + "pallet", lang: "en", to: "Load pallet" }]).changes;
+  const own = rename(setup(`"${OLD}"@en`, "; cmns-av:adaptedFrom t:pallet"))[1]; // its definition is its own; the name isn't
+  assert.match(own.text, /to:Pallet\n[\s\S]*rdfs:label "Load pallet"@en/);
+  const named = (from, to) => { const V = setup(`"${OLD}"@en`); V.setFile(CLASS, V.files.get(CLASS).text.replace(from, to)); return rename(V); };
+  assert.match(named('rdfs:label "Pallet"', 'skos:prefLabel "Pallet"')[1].text, /skos:prefLabel "Load pallet"@en/);
+  assert.equal(named('rdfs:label "Pallet"', 'rdfs:label "Pallet type"').length, 1);
+});
+
+test("a form that is open follows by the same rule as the files", () => {
+  const now = { en: "New", nl: "Nieuw", de: "Neu" }, before = { en: "Old", nl: "Oud" };
+  assert.deepEqual(followed({ en: "Old", nl: "Anders" }, before, now), { en: "New", nl: "Anders", de: "Neu" });
+  assert.deepEqual(followed({ en: "Old" }, before, before), { en: "Old" });
 });

@@ -35,9 +35,7 @@ def test_save_is_never_turned_off():
     """A turned-off Save doesn't say why (Primer, Saving): it stays on, and says "No changes to save" beside it."""
     buttons = re.findall(r'const saveBtn = h\("button", \{[^}]*\}', APP)
     assert len(buttons) >= 3 and not any("disabled" in b for b in buttons), buttons
-    for name in ("save", "saveItem"):  # the forms' own, not the nested save( of other screens
-        start = APP.index(f"async function {name}()")
-        assert "return nothingToSave();" in APP[start:APP.index("\n}\n", start)], name
+    assert "nothingToSave();" in body("saveWord")  # the one Save of a term's and a class's form
     assert "saveBtn.disabled = !" not in APP
 
 
@@ -200,7 +198,7 @@ def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
     assert '"Save"' in part and '"Cancel")' in part and 'e.key === "Escape"' in part and "inline: true" in part
     saving = body("saveInline")
     assert "V.check(" in saving and "B.commit(" in saving and "Nothing to save" in saving
-    assert "saveOpen = () => editor.save();" in APP and "editor.inline) return;" in body("updateFormState")
+    assert "saveOpen = () => (editor || parked[0]).save();" in APP and "editor.inline) return;" in body("updateFormState")
 
 
 def test_essentials_is_a_choice_that_says_what_it_hides():
@@ -224,7 +222,7 @@ def test_saving_can_go_on_to_checking_and_submitting():
     maintainer approves it); in review, Save says it goes to the proposal; slow GitHub steps are said."""
     split = body("saveButtons")
     assert "and submit…" in split and '"Save options"' in split and "Save to proposal #" in split and "SAVE_KEY" in split
-    assert "showChanges()" in body("saveThen") and "...saveButtons(saveBtn, save)" in body("renderForm")
+    assert "showChanges()" in body("saveThen") and "...saveButtons(saveBtn, saveWord)" in body("renderForm")
     changes = body("showChanges")
     assert '"Check your changes"' in changes and "Nothing is published until a maintainer approves it." in changes
     assert '"Change")' in changes and "changeWords(dlg)" in changes and "parts.filter(Boolean)" in changes
@@ -242,7 +240,7 @@ def test_ai_drafts_are_tracked_suggestions_with_the_checks_verdict():
     assert '"Keep"' in box and '"Edit"' in box and '"Discard"' in box and "DISCARD_REASONS" in box
     assert "Passes the checks." in box and "definitionHelp(" in box and "wordDiff(was, d.value)" in box
     assert "Other names will be: " in box and "Keep ${pick.length === items.length" in box
-    assert "B.commit(changes, message, ai, editor.aiDiscarded || [])" in APP and "discarded" in (EDITOR / "backends.js").read_text()
+    assert "message, ai, list.flatMap((x) => x.aiDiscarded || [])" in body("saveWord") and "discarded" in (EDITOR / "backends.js").read_text()
 
 
 def test_the_review_room_is_a_list_beside_a_detail():

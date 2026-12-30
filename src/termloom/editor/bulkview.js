@@ -12,14 +12,14 @@ import { busy, closeButton, copyLink, dialog, listOf, plural } from "./parts.js"
 import { essentials, fullOnly } from "./prefs.js";
 import { commitAll, refreshChanges, saveFirst } from "./saving.js";
 import { nosText, readNos } from "./guideanswers.js";
-import { B, canWrite, dataUse, editor, guideFiles, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
+import { B, canWrite, dataUse, editor, guideFiles, isDirty, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
 import { $, failed, h, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
 
 /** Merge the open term into another: it is deprecated, and everything that pointed to it points to the other. */
 export function askMerge() {
   if (!editor || editor.form.isNew) return;
-  if (editor.dirty) return saveFirst();
+  if (isDirty()) return saveFirst();
   const from = editor.form.iri;
   const name = V.label(from);
   const choice = { into: "" };
@@ -97,7 +97,7 @@ function dataLines(from, into) {
 /** Deprecate or withdraw the open term: why, what replaces it, and what happens to what points to it. */
 export function askDeprecate() {
   if (!editor || editor.form.isNew) return;
-  if (editor.dirty) return saveFirst();
+  if (isDirty()) return saveFirst();
   const from = editor.form.iri;
   const name = V.label(from);
   const choice = { into: "", status: "deprecated" };
@@ -150,7 +150,7 @@ export function askDeprecate() {
  * the new IRI and file, and the old IRI stays as a tombstone that says where it went. */
 export function askRename() {
   if (!editor || editor.form.isNew) return;
-  if (editor.dirty) return saveFirst();
+  if (isDirty()) return saveFirst();
   const from = editor.form.iri;
   const isTerm = V.terms.has(from);
   const entity = isTerm ? V.terms.get(from) : O.items.get(from);
@@ -207,7 +207,7 @@ export function askRename() {
 /** Move the open term and its narrower terms to another module. */
 export function askMoveBranch() {
   if (!editor || editor.form.isNew) return;
-  if (editor.dirty) return saveFirst();
+  if (isDirty()) return saveFirst();
   const top = editor.form.iri;
   const name = V.label(top);
   const branch = branchOf(V, top);
@@ -300,7 +300,7 @@ export function termActions(v, wrap) {
 
 export async function askDelete() {
   if (!editor || editor.form.isNew) return;
-  if (editor.dirty) return saveFirst();
+  if (isDirty()) return saveFirst();
   const t = V.terms.get(editor.form.iri);
   const name = V.label(t.iri);
   const dlg = $("#ed-dialog");

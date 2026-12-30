@@ -23,7 +23,7 @@
 import { NS, compareStrings } from "./turtle.js";
 import { LINK_KINDS, slugify, textsOf } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
-import { followDefinitions } from "./follow.js";
+import { followTerms } from "./follow.js";
 import { setMember } from "./groups.js";
 import { typedSource } from "./sourcefiles.js";
 import { SOURCE_FIELDS, TITLES, fieldNamed, labelOf, propertyOf, withArticle } from "./fields.js";
@@ -84,7 +84,7 @@ export class Draft {
       const text = triples.length ? this.V.write(triples, this.prefixes.get(path)) : null;
       if (text !== (before ? before.text : null)) out.push({ path, text });
     }
-    return followDefinitions(this.V, out);
+    return followTerms(this.V, out);
   }
 }
 

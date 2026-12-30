@@ -27,12 +27,13 @@ import { applyDensity, slowWay } from "./prefs.js";
 import { editorSubject, refreshChanges, renderState, saveOpen, saveStatus } from "./saving.js";
 import { Shapes } from "./shapes.js";
 import { setupSidebar } from "./sidebar.js";
-import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, S,
+import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, parked, S,
   setAnswers, setGuideFile, setState, side, V, views } from "./state.js";
 import { moduleSwitcher } from "./switcher.js";
 import { drawTree, fitSidebar, setModule, setSide, setSwitcher, showCurrent } from "./treeview.js";
 import { linkedWith } from "./twoviews.js";
 import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
+import { keepOpen, sameWord } from "./word.js";
 import { drawInbox, drawWaiting, refreshInbox, renderInbox } from "./workspaceview.js";
 
 const TOKEN_KEY = "termloom-editor-token";
@@ -249,14 +250,15 @@ function otherView(to) {
 /** Someone wants to go elsewhere (`hash`) with unsaved changes: ask, where they are, whether to save them
  * first, discard them, or stay. */
 function askLeave(hash) {
-  const table = !editor.saveBtn; // changed rows in the table view
-  const canSave = !table && !editor.readOnly;
-  const fields = editor.onto && editor.original ? changedFields(editor.original, editor.form) : [];
-  if (editor.article || editor.group) { // an article or a group: its own words
+  const table = editor && !editor.saveBtn && !parked.length; // changed rows in the table view
+  const canSave = !table && !editor?.readOnly;
+  const discard = () => { $("#ed-dialog").close(); if (editor) editor.dirty = false; setState({ parked: [] }); go(hash); };
+  const fields = editor?.onto && editor.original && !parked.length ? changedFields(editor.original, editor.form) : [];
+  if (editor?.article || editor?.group) { // an article or a group: its own words
     const saveAndGo = h("button", { class: "ed-btn primary", type: "button", onclick: async () => { $("#ed-dialog").close(); await saveOpen(); if (!isDirty()) go(hash); } }, "Save and go on");
     dialog(h("h2", {}, "Unsaved changes"), h("p", {}, `You changed ${editorSubject()} and haven't saved it yet.`),
       h("div", { class: "ed-actions" }, editor.readOnly ? null : saveAndGo,
-        h("button", { class: "ed-btn", type: "button", onclick: () => { $("#ed-dialog").close(); editor.dirty = false; go(hash); } }, "Discard changes"),
+        h("button", { class: "ed-btn", type: "button", onclick: discard }, "Discard changes"),
         closeButton("Keep editing")));
     return (editor.readOnly ? $("#ed-dialog").querySelector("button") : saveAndGo).focus();
   }
@@ -267,10 +269,10 @@ function askLeave(hash) {
   } }, "Save and go on");
   dialog(h("h2", {}, "Unsaved changes"),
     h("p", {}, table ? `You changed ${editor.form.labels[S.defaultLanguage]} and haven't saved them.`
-      : `You changed ${editorSubject()}${fields.length ? ` (${fields.join(", ")})` : ""} and haven't saved it yet.`),
+      : `You changed ${editorSubject()}${fields.length ? ` (${fields.join(", ")})` : ""} and haven't saved ${parked.length && editor?.dirty ? "them" : "it"} yet.`),
     h("p", { class: "muted" }, canSave ? "Save your changes before you go on, or discard them." : "Discard your changes to go on, or stay to save them."),
     h("div", { class: "ed-actions" }, canSave ? saveAndGo : null,
-      h("button", { class: "ed-btn", type: "button", onclick: () => { $("#ed-dialog").close(); editor.dirty = false; go(hash); } }, "Discard changes"),
+      h("button", { class: "ed-btn", type: "button", onclick: discard }, "Discard changes"),
       closeButton("Keep editing")));
   (canSave ? saveAndGo : $("#ed-dialog").querySelector("button")).focus();
 }
@@ -299,7 +301,8 @@ function drawPage() {
     return;
   }
   const hash = location.hash.slice(1);
-  if (isDirty() && hash !== lastHash) {
+  const stays = isDirty() && hash !== lastHash && opensForm(hash) && sameWord(lastHash, hash); // the word's other view
+  if (isDirty() && hash !== lastHash && !stays) {
     suppressHash = true;
     location.hash = lastHash;
     askLeave(hash);
@@ -310,6 +313,7 @@ function drawPage() {
     window.scrollTo(0, 0); // a new page starts at the top
     $("#ed-content").scrollTop = 0;
   }
+  if (stays) keepOpen(lastHash);
   setState({ lastHash: hash });
   if (hash !== "signin") pageBefore = hash;
   drawing++;
@@ -435,6 +439,13 @@ function modeOf(params) {
   const mode = params.edit !== undefined ? "edit" : params.read !== undefined ? "read" : (localStorage.getItem(MODE_KEY) || "read");
   localStorage.setItem(MODE_KEY, mode);
   return mode;
+}
+
+/** Whether the address `hash` opens a form, or the view of a word that isn't there yet; not the page to read. */
+function opensForm(hash) {
+  const params = new URLSearchParams(hash);
+  if (["newclass", "new", "noclass", "noterm"].some((k) => params.has(k))) return true;
+  return params.has("edit") || (!params.has("read") && localStorage.getItem(MODE_KEY) === "edit");
 }
 
 function readState(text) {

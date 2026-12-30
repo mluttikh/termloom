@@ -1,7 +1,7 @@
 // Your changes: what they are, undoing one, and submitting them for review; on your own computer, proposing them.
 
 import { blobSha } from "./backends.js";
-import { followDefinitions } from "./follow.js";
+import { followTerms } from "./follow.js";
 import { answersText, isAnswersPath, readAnswers, sourceOf } from "./answers.js";
 import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleparts.js";
 import { readView } from "./facets.js";
@@ -304,7 +304,7 @@ async function undo(path) {
       if (live && answersText(kept) !== live.text) changes.push({ path: p, text: answersText(kept), sha: live.sha });
     }
     if (!view && !article) { // a class with the definition of a term that gets its old one back
-      const more = followDefinitions(V, changes.filter((c) => c.text)).filter((c) => c.follows);
+      const more = followTerms(V, changes.filter((c) => c.text)).filter((c) => c.follows);
       for (const c of more) {
         const at = changes.findIndex((x) => x.path === c.path);
         if (at < 0) changes.push({ path: c.path, text: c.text, sha: await blobSha(V.files.get(c.path).text) });

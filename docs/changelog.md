@@ -16,12 +16,14 @@ of their own: `termloom check --fix` formats them.
 
 - **One word, two views on the website.** The page of a word that is a term and a class has *The term* and *The class* at the top. Each keeps its own address, status and tree, and the
   page says when they share their definition and where their trees differ. The search shows such a word once. See [One word, two views](concepts/terms-and-classes.md#one-word-two-views).
-- **A class has the definition of its term, and changes with it.** Before, the text was copied once, and you had to change both. The class's form says *From the term*, with
+- **A class has the name and the definition of its term, and changes with them.** Before, the texts were copied once, and you had to change both. A class with another name keeps it, and
+  no identifier changes. The class's form says *From the term*, with
   **Write a separate definition** for a class that has to be more precise; its file then has `cmns-av:adaptedFrom` with the term. A class that already had another definition keeps it.
 - **One identifier for a term and a class is information now, not a warning** ([`concept-as-class`](reference/validation-rules.md#concept-as-class)). SKOS and OWL 2 allow it. The
   message says what follows from it.
 - **The same two views in the editor.** *The term* and *The class* are tabs under the name, and the tree goes along. They replace the section *In the ontology*. A term without a class has
-  **+ The class**, which says when one is useful and makes it; a class without a term has **+ The term**. The identifier is under the name. See
+  **+ The class**, which says when one is useful and makes it; a class without a term has **+ The term**. The identifier is under the name.
+  **One Save writes both**: your changes stay when you switch, with a dot on the tab. See
   [A class for a term](guides/editor/classes-and-properties.md#a-class-for-a-term).
 - **For who knows the standards**: the short identifier is under the name on every page, the facts say *SKOS concept* or *OWL class*, and classes and properties have a *Formal notation*
   (Manchester syntax, as in Protégé) that stays open once you opened it.
@@ -68,6 +70,7 @@ of their own: `termloom check --fix` formats them.
 ### Fixed
 
 - **The form of a class said "null"** after each superclass from your own project. That word is gone.
+- **After a Save that didn't work, the form of a term lists the problems at the top**, with a link to each, as the form of a class did.
 - **The base IRI must be a whole web address**, in `termloom init` and in `ontology.yaml`. With `notaniri`, the downloads got identifiers with the path of a folder on your computer.
 - **`termloom sheet import` reads files with semicolons**, as Excel writes them in many countries. It said that it imported 0 terms. A file without any terms is an error now, and
   terms that were there already are counted.

@@ -18,9 +18,12 @@ list. Saving, moving, deleting and undoing work as for terms.
 
 ## A class for a term
 
-A word that is a term and a class has two tabs under its name: *The term* and *The class*. Each is a form with its own identifier, status
-and Save. The tree at the left goes along: the terms beside *The term*, and the classes beside *The class*. The other way round, **Ontology**
+A word that is a term and a class has two tabs under its name: *The term* and *The class*. Each is a form with its own identifier and
+status. The tree at the left goes along: the terms beside *The term*, and the classes beside *The class*. The other way round, **Ontology**
 above the tree opens the class of the term that is open.
+
+**Save** writes both. You can switch while you work: your changes stay, and a dot on a tab says that its view has some. What you change in
+the name or the definition of the term shows in the class at once, if the class had the same. **Undo changes** undoes both.
 
 Has the word no class yet? Then the tab is **+ The class**. It says when a class is useful, and **Make the class** opens its form, with the
 names and the definition of the term. If the broader term has a class, the new class starts below it. Keep it there only if every member is one: every
@@ -37,7 +40,7 @@ classes that it never overlaps with (*Disjoint with*), and its
 [rules and full definition](rules-and-definitions.md). The rules of broader classes are listed below its own,
 because they hold here too.
 
-A class with a term has the term's definition, and changes with it. **Write a separate definition** gives it one of its own;
+A class with a term has the term's name and definition, and changes with them. If you give the class another name, it keeps that one. **Write a separate definition** gives it one of its own;
 **Use the term's definition** goes back. See [Terms and classes](../../concepts/terms-and-classes.md).
 
 **Checks on data (SHACL)** say what data about its members must contain to be accepted, such as *tracking

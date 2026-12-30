@@ -16,10 +16,11 @@ import { CHARACTERISTICS } from "./ontology.js";
 import { entity, pageHtml, readyToTry, summaryHtml, usedByHtml } from "./page.js";
 import { plural, whyLink } from "./parts.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
-import { savedNote, saveStatus } from "./saving.js";
-import { dataUse, editor, moduleTitle, O, provenance, S, SHP, testCards, V } from "./state.js";
+import { editorSubject, savedNote, saveStatus, unsavedWords } from "./saving.js";
+import { dataUse, editor, isDirty, moduleTitle, O, parked, provenance, S, setState, SHP, testCards, V } from "./state.js";
 import { NS } from "./turtle.js";
-import { $, h, sameJson } from "./ui.js";
+import { $, h, sameJson, toast } from "./ui.js";
+import { wordChanges } from "./word.js";
 
 /** The key of what the open form is about (for a new one: the key it would get). */
 function formKey() {
@@ -31,12 +32,9 @@ function formKey() {
 /** The files that saving the open form would write now: { own, others }, each { path, text }. `own` has the entity;
  * `others` are, say, the groups a term joins, and the file it leaves when it moves to another module. */
 function formChanges() {
-  const { form, original, file, onto } = editor;
-  const id = editor.id || "new";
-  const all = onto ? O.fileChanges(form.isNew ? null : O.items.get(form.iri), file, { ...O.tidy(form), iri: formKey() }, id)
-    : V.saveChanges(savedForm(), { id, file, had: original?.groups || [] });
-  const own = all[form.home && form.home !== form.module ? 1 : 0]; // a move writes the old file first
-  if (onto && form.checks) all.push(...SHP.fileChanges(form.checks, original?.checks || null, formKey(), id)); // a class's checks have a file of their own
+  const all = wordChanges([...parked, editor]); // with those of the word's other view
+  const path = editor.path(editor);
+  const own = all.find((c) => c.path === path);
   return { own, others: all.filter((c) => c !== own && c.text !== (V.files.get(c.path)?.text ?? null)) };
 }
 
@@ -211,11 +209,22 @@ export function dataPlaces(data) {
   })) : null;
 }
 
+/** The file changes that save the form of a term, or of a class, property or individual (word.js wordChanges). */
+export const termChanges = (x) => V.saveChanges(savedForm(x), { id: x.id || "new", file: x.file, had: x.original?.groups || [] });
+export function itemChanges(x, form) {
+  const id = x.id || "new", target = { ...O.tidy(form), iri: form.isNew ? O.iriFor(form.kind, id) : form.iri };
+  const out = O.fileChanges(form.isNew ? null : O.items.get(form.iri), x.file, target, id);
+  if (form.checks) { // a class's checks live in a shapes file of their own
+    for (const c of SHP.fileChanges(form.checks, x.original?.checks || null, target.iri, id)) out.push({ path: c.path, text: c.text, ...(x.shapeSha !== undefined && { sha: form.checks.isNew ? null : x.shapeSha }) });
+  }
+  return out;
+}
+
 /** The open term's form as Save writes it: a renamed term keeps its old name as another name, unless its box under
  * the name is cleared (oldNameBox). A class's or property's form as it is. */
-export function savedForm() {
-  const { form, original, onto } = editor;
-  return onto || form.isNew ? form : V.renamed(form, original, { keepOldName: editor.keepOldName !== false });
+export function savedForm(x = editor) {
+  const { form, original, onto } = x;
+  return onto || form.isNew ? form : V.renamed(form, original, { keepOldName: x.keepOldName !== false });
 }
 
 /** Under the name of a term: "Keep “Pallet” as another name", there once the name is changed. */
@@ -323,7 +332,7 @@ export function updateFormState() {
     const box = editor.errorSummaryEl?.isConnected ? editor.errorSummaryEl : h("div", { class: "ed-error-summary", role: "alert", tabindex: "-1" });
     box.replaceChildren(h("h2", {}, `${plural(errors.length, "problem")} to fix before saving`),
       h("ul", {}, errors.map(({ p, el }) => h("li", {}, el ? [jump(el), `: ${p.message}`] : p.message))));
-    if (!box.isConnected) ($(".ed-form > .ed-index-mini") || $(".ed-form > .ed-sub"))?.after(box);
+    if (!box.isConnected) ($(".ed-form > .ed-index-mini") || $(".ed-form > .ed-form-head") || $(".ed-form > .ed-sub"))?.after(box);
     editor.errorSummaryEl = box;
   } else {
     editor.errorSummaryEl?.remove();
@@ -336,7 +345,8 @@ export function updateFormState() {
   }
   // Save is never turned off (it would not say why): with nothing changed, it says so beside it (nothingToSave).
   if (editor.dirty && editor.addedEl) { editor.addedEl.remove(); editor.addedEl = null; }
-  saveStatus(editor.dirty ? "Unsaved changes" : savedNote(editor.form && editor.form.iri));
+  if (editor.dotEl) editor.dotEl.hidden = !editor.dirty; // on its tab (secondview.js)
+  saveStatus(isDirty() ? unsavedWords() : savedNote(editor.form && editor.form.iri));
   drawEffects();
   scheduleLive();
 }
@@ -406,7 +416,12 @@ function drawEffects() {
 
 export function discard() {
   if (!editor) return;
+  const both = parked.length && !editor.form.isNew ? editorSubject() : ""; // one Save, one Undo: both views
   editor.dirty = false;
+  if (both) {
+    setState({ parked: [] });
+    toast(`Undid the changes to ${both}.`);
+  }
   const from = editor.form.isNew && (editor.form.forClass || (editor.form.kind === "class" && editor.form.term)); // made from the word's other view
   if (from) go(`${pageHash(from)}&edit`);
   else if (editor.form.isNew) go(editor.onto ? `onto=${editor.form.module}` : `module=${editor.form.module}`);

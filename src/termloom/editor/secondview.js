@@ -6,7 +6,8 @@ import { go, itemHref, pageHash, renderTree } from "./nav.js";
 import { curie } from "./page.js";
 import { helpLink, renderMessage } from "./parts.js";
 import { essentials } from "./prefs.js";
-import { canWrite, hasOntology, moduleTitle, O, V } from "./state.js";
+import { saveStatus, unsavedWords } from "./saving.js";
+import { canWrite, editor, hasOntology, moduleTitle, O, parked, V } from "./state.js";
 import { classesAbove, linkedWith, termsAbove, VIEW_WORDS } from "./twoviews.js";
 import { $, h, toast } from "./ui.js";
 
@@ -30,10 +31,22 @@ export const ident = (v) => h("p", { class: "ed-ident" }, h("code", {}, curie(V,
 export function viewTabs(kind, name, linked, add = "") {
   if (!linked.length && !add) return null;
   const plain = linked.length === 1 && same(nameOf(linked[0]), name); // the same word: no need to say which
-  const here = h("a", { class: "on", "aria-current": "page", href: location.hash, onclick: (e) => e.preventDefault() }, `The ${kind}`);
-  const there = linked.map((v) => h("a", { href: `#${pageHash(v)}&edit` }, `The ${other(kind)}${plain ? "" : ` ${nameOf(v)}`}`));
-  if (!linked.length) there.push(h("a", { href: `#${add}`, class: "ed-view-add", title: `${name || "This word"} has no ${other(kind)} yet` }, `+ The ${other(kind)}`));
+  const here = h("a", { class: "on", "aria-current": "page", href: location.hash, onclick: (e) => e.preventDefault() }, `The ${kind}`, openDot());
+  const there = linked.map((v) => h("a", { href: `#${pageHash(v)}&edit` }, `The ${other(kind)}${plain ? "" : ` ${nameOf(v)}`}`, parked.some((x) => x.form.iri === v) ? dot() : null));
+  const made = parked.find((x) => x.form.isNew); // begun, and not saved yet
+  if (made) there.push(h("a", { href: `#${made.at}` }, `The ${other(kind)}`, dot()));
+  else if (!linked.length) there.push(h("a", { href: `#${add}`, class: "ed-view-add", title: `${name || "This word"} has no ${other(kind)} yet` }, `+ The ${other(kind)}`));
   return h("nav", { class: "ed-viewswitch ed-word-views", "aria-label": "Views of this word" }, kind === "term" ? [here, ...there] : [...there, here]);
+}
+
+/** A dot on the tab of a view with changes that aren't saved. */
+const dot = () => h("span", { class: "ed-dot s-draft ed-tab-dot", role: "img", "aria-label": "not saved", title: "Changes that aren't saved yet" });
+/** The one on the open view's tab, which follows the typing (formview.js updateFormState). */
+function openDot() {
+  if (!editor) return null;
+  editor.dotEl = dot();
+  editor.dotEl.hidden = !editor.dirty;
+  return editor.dotEl;
 }
 
 /** The tabs on the form of a term or class (formview.js): `ro` when it can't be changed. A term offers a class only in a
@@ -45,7 +58,7 @@ export function formTabs(form, name, ro) {
     return from ? viewTabs(kind, name, [from]) : null;
   }
   const may = canWrite && !ro && !["deprecated", "withdrawn"].includes(form.status) && (kind === "class" || (hasOntology(form.module) && !essentials()));
-  return viewTabs(kind, name, linkedWith(V, O, kind, form.iri), may ? `no${other(kind)}=${encodeURIComponent(idOf(form.iri))}` : "");
+  return viewTabs(kind, nameOf(form.iri), linkedWith(V, O, kind, form.iri), may ? `no${other(kind)}=${encodeURIComponent(idOf(form.iri))}` : "");
 }
 
 /** The view that isn't there: a term without a class (`missing` is "class"), or a class without a term. It says when to make
@@ -56,6 +69,7 @@ export function renderMissing(missing, v) {
   if (there) return location.replace(`#${pageHash(there)}&edit`); // made in the meantime
   if (!canWrite) return renderMessage(`"${name}" has no ${missing}`, "Sign in to make one.");
   renderTree();
+  if (parked.length) saveStatus(unsavedWords());
   const isClass = missing === "class";
   const above = isClass ? classesAbove(V, O, v) : termsAbove(V, O, v);
   const up = above.map((k, i) => [i ? " and " : "", h("a", { href: isClass ? itemHref(k) : `#${pageHash(k)}` }, nameOf(k))]).flat();
@@ -75,7 +89,7 @@ export function renderMissing(missing, v) {
       h("p", { class: "muted" }, `It starts with the name and definition of the ${kind}`, up.length ? [`, below the ${missing} `, ...up, "."] : ".",
         isClass && up.length ? ` Keep it there only if every ${name} is ${above.map((k) => an(nameOf(k))).join(" and ")}.` : ""),
       h("p", {}, h("button", { type: "button", class: "ed-btn primary", onclick: () => go(start) }, `Make the ${missing}`)),
-      h("p", { class: "muted small" }, "Nothing is saved until you save its form."))));
+      h("p", { class: "muted small" }, parked.length ? `Your changes to the ${kind} are kept, and saved together with it.` : "Nothing is saved until you save its form."))));
 }
 
 /** The tabs above the view that isn't there. */

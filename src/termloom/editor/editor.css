@@ -807,6 +807,8 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
 .ed-form-head .ed-word-views { margin-bottom: -10px; border-bottom: 0; } /* the head has the line */
 :is(.ed-form, .ed-missing) > .ed-word-views { margin: 0 0 14px; }
 .ed-word-views .ed-view-add:not(.on) { font-weight: 400; color: var(--accent); }
+.ed-dot.ed-tab-dot { margin: 0 0 0 6px; }
+.ed-dot.ed-tab-dot[hidden] { display: none; }
 .ed-kind-means { font-weight: 400; }
 .ed-ident { display: flex; align-items: center; gap: 2px; margin: 0; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .ed-missing { max-width: 780px; }

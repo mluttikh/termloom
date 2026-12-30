@@ -1,10 +1,10 @@
 // The ontology's screens: a module's classes and properties, their connections and map, and the form of a class,
 // property or individual.
 
-import { differs, termDefinitions } from "./follow.js";
+import { differs } from "./follow.js";
 import { ConflictError } from "./backends.js";
 import { askRename } from "./bulkview.js";
-import { dataVerdict, reportChecks } from "./checking.js";
+import { dataVerdict } from "./checking.js";
 import { chips } from "./chips.js";
 import { consequences } from "./consequences.js";
 import { facetDatatype } from "./expressions.js";
@@ -13,7 +13,7 @@ import { readView } from "./facets.js";
 import { pictureSaving, saveViewDialog } from "./facetsview.js";
 import { an, TITLES } from "./fields.js";
 import { addHelp } from "./formhelp.js";
-import { articlesAfterSave, assistBox, discard, effectsBox, HOW_MANY, howManyField, liveSummary, markDirty, trackVisits, updateFormState,
+import { assistBox, discard, effectsBox, HOW_MANY, howManyField, itemChanges, liveSummary, markDirty, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
 import { changedFields, renderInspector, statusMark } from "./inspectorview.js";
 import { kindOf } from "./lens.js";
@@ -28,8 +28,9 @@ import { PAGE_KINDS } from "./page.js";
 import { breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
 import { placeHelp } from "./placeview.js";
 import { remember, slowWay } from "./prefs.js";
-import { changesNow, nothingToSave, refreshChanges, removedOf, saveButtons, savedAt, savedNote, saveFirst, saveStatus,
+import { changesNow, refreshChanges, removedOf, saveButtons, savedNote, saveFirst,
   saveThen } from "./saving.js";
+import { saveWord } from "./saveword.js";
 import { formTabs, ident, viewWords } from "./secondview.js";
 import { sourceList } from "./sourcelist.js";
 import { B, canWrite, changed, editor, langName, moduleOf, moduleTitle, O, S, setState, SHP, snapshotFiles, V, views,
@@ -38,6 +39,7 @@ import { NS } from "./turtle.js";
 import { classesAbove } from "./twoviews.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
+import { follow, takeBack, termTexts } from "./word.js";
 
 const saying = (text, kind = "say") => h("li", { role: "presentation", class: `ed-suggest-${kind}` }, text);
 
@@ -139,10 +141,23 @@ export async function renderMap(moduleId, what, { at = "", colour = "", view: pa
 }
 
 /** What the open form can do (formview.js): save it, draw it again, open it again as it is saved, and its problems. */
-const FORM = { save: () => saveItem(), draw: () => renderItemForm(), reopen: () => openItem(editor.form.iri), problems: () => ontoProblems() };
+const FORM = { save: () => saveWord(), draw: () => renderItemForm(), reopen: () => openItem(editor.form.iri), problems: () => ontoProblems(),
+  key: (x) => x.form.iri || O.iriFor(x.form.kind, x.id), path: (x) => (x.form.isNew || x.form.module !== x.form.home ? O.pathFor(x.form.module, x.id || "new", x.form.kind) : x.file.path),
+  changes: itemChanges, problemsOf: (x) => ontoProblems(x), words: savedWords };
+
+/** Open a form again as it was left for the word's other view (word.js), with what changed there since. */
+function restore(fits) {
+  const kept = takeBack(fits);
+  if (!kept) return false;
+  setState({ editor: kept });
+  follow(kept);
+  renderItemForm();
+  return true;
+}
 
 export async function openItem(v) {
   remember(v);
+  if (restore((x) => x.kind !== "term" && x.form.iri === v)) return;
   const item = O.items.get(v);
   renderTree();
   $("#ed-content").replaceChildren(h("p", { class: "muted" }, `Loading ${O.name(v)}…`));
@@ -172,19 +187,22 @@ export async function openItem(v) {
     form.checks = SHP.toForm(v, item.id);
   }
   const editable = ["class", "object", "datatype", "individual"].includes(form.kind);
-  setState({ editor: { onto: true, form, original: clone(form), file, id: item.id, dirty: false, shapeSha, readOnly: !canWrite || !!file.error || !editable, ...FORM } });
+  setState({ editor: { onto: true, kind: what(form.kind), form, original: clone(form), file, id: item.id, dirty: false, shapeSha, readOnly: !canWrite || !!file.error || !editable, ...FORM } });
+  follow(editor);
   renderItemForm();
   if (file.error) notice(`This file can't be changed here: ${file.error}`, true);
   else if (!editable) notice(`${KIND_NAMES[form.kind]} properties can't be changed in the editor; change the file instead.`);
 }
 
 export function openNewItem(moduleId, kind, opts) {
+  if (kind === "class" && opts.term && restore((x) => x.form.isNew && x.form.term === opts.term)) return;
   const form = O.newForm(moduleId, kind, opts);
   if (kind === "class" && form.term && !form.superclasses.length) form.superclasses = classesAbove(V, O, form.term);
   if (kind === "class") form.checks = { path: "", node: null, rows: [], isNew: true };
   const name = form.labels[S.defaultLanguage] || "";
-  setState({ editor: { onto: true, form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] },
+  setState({ editor: { onto: true, kind: what(kind), form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] },
     id: name ? (kind === "class" ? classId(name) : kind === "individual" ? slugify(name) : propertyId(name)) : "", idTouched: false, dirty: !!name, readOnly: !canWrite, ...FORM } });
+  follow(editor);
   renderItemForm();
 }
 
@@ -212,7 +230,8 @@ export function renderItemForm() {
     return opts.long ? h("textarea", { ...props, rows: opts.rows || 3 }, form[fieldName][l] || "") : h("input", props);
   };
   /** The definition of a class with a term: the term's, until somebody writes one of its own (follow.js). */
-  const theirs = isClass && form.term ? termDefinitions(V, form.term) : {};
+  const theirs = isClass && form.term ? termTexts(form.term).definitions : {};
+  const sameName = isClass && !ro && !!form.term && !!name.trim() && termTexts(form.term).labels[lang]?.trim() === name.trim();
   const own = form.ownDefinition || !form.definitions[lang]?.trim() || !theirs[lang]?.trim() || differs(form.definitions, theirs);
   const defined = (l, opts) => (own ? text("definitions", l, opts) : h("p", { class: "ed-from-term", lang: l || null }, form.definitions[l] || ""));
   const redraw = () => { markDirty(); renderItemForm(); };
@@ -238,7 +257,7 @@ export function renderItemForm() {
       field("File", "", h("input", { class: "ed-input", value: editor.file.path || "(new file)", disabled: true }))));
   const problems = h("ul", { class: "ed-problems", "aria-live": "polite" });
   editor.problemsEl = problems;
-  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: (e) => { slowWay(e, "save"); saveThen(saveItem); } }, form.isNew ? `Add ${what(form.kind)}` : "Save");
+  const saveBtn = h("button", { class: "ed-btn primary", type: "button", onclick: (e) => { slowWay(e, "save"); saveThen(saveWord); } }, form.isNew ? `Add ${what(form.kind)}` : "Save");
   const status = h("span", { class: "ed-status", role: "status" }, savedNote(form.iri));
   editor.saveBtn = saveBtn;
   editor.saveLabel = saveBtn.textContent;
@@ -258,6 +277,7 @@ export function renderItemForm() {
     isClass || isIndividual ? null : field("Kind", "", h("select", { disabled: ro || !form.isNew, name: "kind", onchange: (e) => { form.kind = e.target.value; form.typeIri = NS.owl + (form.kind === "object" ? "ObjectProperty" : "DatatypeProperty"); form.range = ""; markDirty(); renderItemForm(); } },
       ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${PAGE_KINDS[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
     field(TITLES.name, isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
+    sameName ? h("p", { class: "ed-hint ed-whose" }, "The same as the term's: it changes with it.") : null,
     field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", defined(lang, { long: true }), "definition"),
     whose(),
     isClass && !ro && own ? assistBox() : null,
@@ -379,7 +399,7 @@ export function renderItemForm() {
 
   const page = `${isIndividual ? "i" : "o"}/${encodeURIComponent(editor.id)}.html`;
   const view = form.isNew ? null : h("a", { href: S.siteUrl ? S.siteUrl + page : "../" + page, target: "_blank", rel: "noopener", class: "small" }, "View on the website");
-  $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveItem(); } },
+  $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveWord(); } },
     form.isNew || form.kind !== "class" ? null : breadcrumbs(form.iri, (v) => (O.items.get(v)?.parents || []).filter((p) => O.items.has(p)), (v) => O.name(v), itemHref),
     kindLine(form.kind, viewWords(form.kind)),
     h("div", { class: "ed-form-title" }, h("h1", {}, form.isNew ? (isClass && form.term ? `New class for the term ${V.label(form.term)}` : `New ${what(form.kind)} in ${moduleTitle(form.module)}`) : name || editor.id), statusMark(form)),
@@ -390,7 +410,7 @@ export function renderItemForm() {
     liveSummary(),
     ...sections, detailsBox, effectsBox(consequences), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
-      : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, saveItem),
+      : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, saveWord),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
         form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newclass=${form.module}&under=${encodeURIComponent(editor.id)}`) }, "+ Narrower class"),
         form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newproperty=${form.module}&domain=${encodeURIComponent(editor.id)}`) }, "+ Property"),
@@ -452,9 +472,10 @@ function individualSections(form, ro, moduleField, field) {
   ];
 }
 
+const open = () => editor;
 /** The problems of the open class or property. Errors that were already there before this change (in a
  * file written elsewhere) don't block saving: they are warnings, so people can still fix other things. */
-export function ontoProblems() {
+export function ontoProblems(editor = open()) {
   const file = editor.form.isNew ? null : editor.file;
   const problems = [...O.check(editor.form, editor.id, file), ...(editor.form.checks ? SHP.check(editor.form.checks, O) : [])];
   if (!editor.original) return problems;
@@ -524,71 +545,15 @@ function divisionsField(form, name) {
       : `Means: every ${name || "member"} is exactly one of ${parts.map((c) => O.name(c)).join(", ")}; each of them is a kind of ${name || "this class"}.`) });
 }
 
-export async function saveItem() {
-  if (!editor || editor.readOnly || editor.saving) return;
-  if (!editor.dirty && !editor.form.isNew) return nothingToSave();
-  editor.attempted = true;
-  const { form } = editor;
-  if (ontoProblems().some((p) => p.level === "error")) {
-    editor.dirty = true;
-    updateFormState();
-    (editor.errorSummaryEl || editor.problemsEl).scrollIntoView({ block: "center" });
-    editor.errorSummaryEl?.focus({ preventScroll: true });
-    return;
-  }
-  const isNew = !!form.isNew;
-  const id = editor.id;
-  const target = { ...O.tidy(form), iri: isNew ? O.iriFor(form.kind, id) : form.iri };
-  const changes = O.fileChanges(isNew ? null : O.items.get(form.iri), editor.file, target, id)
-    .filter((c) => !(c.path === editor.file.path && c.text === editor.file.text));
-  if (form.checks) { // the class's checks live in a shapes file of their own
-    for (const c of SHP.fileChanges(form.checks, editor.original ? editor.original.checks : null, target.iri, id)) {
-      changes.push({ path: c.path, text: c.text, sha: form.checks.isNew ? null : editor.shapeSha });
-    }
-  }
-  const name = form.labels[S.defaultLanguage] || id;
-  if (!changes.length) {
-    editor.dirty = false;
-    updateFormState();
-    return nothingToSave();
-  }
-  const moved = !isNew && form.module !== form.home;
-  const fields = isNew ? [] : changedFields(editor.original, form).filter((f) => !(moved && f === "module"));
-  const message = isNew ? `Add ${what(form.kind)} "${name}"`
-    : moved ? `Move ${what(form.kind)} "${name}" to ${moduleTitle(form.module)}${fields.length ? ` and change ${fields.join(", ")}` : ""}`
-    : `Change ${fields.join(", ") || "details"} of ${what(form.kind)} "${name}"`;
-  const toCheck = editor.toCheck;
-  editor.saving = true;
-  editor.saveBtn.disabled = true;
-  saveStatus("Saving…");
-  try {
-    if (isNew && B.kind === "local" && await B.read(changes[0].path)) throw new ConflictError(`A file ${changes[0].path} already exists.`);
-    // A new class's identifier may have been chosen after a draft was used: the drafts are about the saved IRI.
-    const ai = (editor.aiUsed || []).map((u) => ({ ...u, entity: target.iri }));
-    await B.commit(changes, message, ai, editor.aiDiscarded || []);
-    editor.aiUsed = [];
-    editor.aiDiscarded = [];
-    for (const c of changes) V.setFile(c.path, c.text);
-    editor.dirty = false;
-    editor.saving = false;
-    await refreshChanges();
-    savedAt.set(target.iri, new Date());
-    toast(isNew ? `Added "${name}".` : moved ? `Moved "${name}" to ${moduleTitle(form.module)}.` : `Saved "${name}".${articlesAfterSave(toCheck)}`);
-    notice("");
-    reportChecks(changes.map((c) => c.path));
-    if (isNew || moved) go(`${form.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(id)}`);
-    else await openItem(target.iri);
-  } catch (e) {
-    editor.saving = false;
-    if (e instanceof ConflictError) {
-      notice(e.message, true);
-      if (!isNew) { editor.dirty = false; await openItem(form.iri); } else updateFormState();
-      return;
-    }
-    saveStatus("");
-    editor.saveBtn.disabled = false;
-    failed("Could not save", e);
-  }
+/** What saving a class, property or individual says: the message of the change, and what is said after it. */
+function savedWords(x, changes, both) {
+  const { form, original, id } = x;
+  const name = form.labels[S.defaultLanguage] || id, kind = what(form.kind), the = both ? `the ${kind} ` : "";
+  if (form.isNew) return { moved: true, message: `Add ${kind} "${name}"`, said: `Added ${the}"${name}".` };
+  const moved = form.module !== form.home;
+  const fields = changedFields(original, form).filter((f) => !(moved && f === "module"));
+  return { moved, message: moved ? `Move ${kind} "${name}" to ${moduleTitle(form.module)}${fields.length ? ` and change ${fields.join(", ")}` : ""}` : `Change ${fields.join(", ") || "details"} of ${kind} "${name}"`,
+    said: moved ? `Moved ${the}"${name}" to ${moduleTitle(form.module)}.` : `Saved ${the}"${name}".` };
 }
 
 async function askDeleteItem() {

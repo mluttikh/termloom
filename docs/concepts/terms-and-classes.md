@@ -23,8 +23,10 @@ A thing that you record facts about needs both, so termloom gives each its own i
 | Website | `c/pallet.html` | `o/Pallet.html` |
 
 The class points to the term it models with `dcterms:subject`. The class has the
-definition of its term, and changes with it: in the editor, in a spreadsheet and with `termloom set`. The text is in both files,
+name and the definition of its term, and changes with them: in the editor, in a spreadsheet and with `termloom set`. The text is in both files,
 so other tools find it with the class.
+
+Does the class have another name than its term? Then it keeps that name. An identifier never changes with a name.
 
 Must the class be more precise? Choose **Write a separate definition** on its form. Its file then has `cmns-av:adaptedFrom` with
 the term, and its definition stays as it is when the term's changes. `termloom check` says when the two differ and the class

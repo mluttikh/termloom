@@ -21,6 +21,9 @@ export let module = "";
 export let side = "terms"; // what the sidebar shows: terms, ontology, articles or sources
 /** @type {any} */
 export let editor = null; // the open form: { form, original, file, id, dirty }
+/** The forms with changes of the other views of the open word (word.js), kept until they are saved or undone.
+ * @type {any[]} */
+export let parked = [];
 export let lastHash = "";
 
 // Handed from one page to the next.
@@ -97,7 +100,7 @@ export const aimOf = (id) => moduleOf(id).aim || (modelled(id) ? "ontology" : "v
 /** Whether a module has an ontology to edit: that is its aim, or it has classes or properties anyway. */
 export const hasOntology = (id) => aimOf(id) === "ontology" || modelled(id);
 
-export const isDirty = () => !!(editor && editor.dirty);
+export const isDirty = () => !!(editor && editor.dirty) || parked.length > 0;
 /** Whether Save can go on to submitting: on GitHub, with changes not yet submitted. */
 export const splitSave = () => !!B && B.kind === "github" && !B.pull;
 /** Whether New module… is offered: on this computer to whoever may change the files; on the published editor
@@ -116,6 +119,7 @@ const SET = {
   module: (x) => { module = x; },
   side: (x) => { side = x; },
   editor: (x) => { editor = x; },
+  parked: (x) => { parked = x; },
   lastHash: (x) => { lastHash = x; },
   groupSeed: (x) => { groupSeed = x; },
   justAdded: (x) => { justAdded = x; },
