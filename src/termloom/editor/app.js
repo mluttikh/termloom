@@ -241,7 +241,7 @@ async function loadFeedback() {
 function otherView(to) {
   const v = editor ? editor.form?.iri : readingKey();
   const kind = V.terms.has(v) ? "term" : O.items.get(v)?.kind;
-  if (side === to || kind !== (to === "ontology" ? "term" : "class")) return "";
+  if (side === to || (to === "ontology" ? kind !== "term" : !["class", "individual"].includes(kind))) return "";
   const [there] = linkedWith(V, O, kind, v);
   return there ? pageHash(there) : "";
 }

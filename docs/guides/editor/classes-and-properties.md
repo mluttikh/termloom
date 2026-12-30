@@ -85,7 +85,7 @@ a question has no answer any more.
 
 ## An individual
 
-One particular thing, such as the transport mode *Road*. It has classes (*Is a*) and values, each a property
+One particular thing, such as the carrier *Speedy Freight*. It has classes (*Is a*) and values, each a property
 with its value. The form offers the properties that are meant for its classes first. A relationship links to
 another individual, and a value must fit the property: a date looks like `2026-12-06`.
 

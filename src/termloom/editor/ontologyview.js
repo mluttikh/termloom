@@ -484,7 +484,7 @@ export function renderItemForm() {
     form.isNew ? null : ident(form.iri),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
-    isClass ? formTabs(form, name, ro) : null,
+    isClass || isIndividual ? formTabs(form, name, ro) : null,
     liveSummary(),
     ...sections, detailsBox, effectsBox(consequences), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])

@@ -1,7 +1,7 @@
 """Namespaces and vocabulary constants used throughout termloom."""
 
 from rdflib import Graph, Literal, Namespace
-from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
+from rdflib.namespace import DCTERMS, FOAF, OWL, RDF, RDFS, SKOS, XSD
 
 ADMS = Namespace("http://www.w3.org/ns/adms#")
 ADMS_STATUS = Namespace("http://purl.org/adms/status/")
@@ -68,6 +68,9 @@ def declarations(g: Graph) -> Graph:
         out.add((adapted, RDF.type, OWL.AnnotationProperty))
         out.add((adapted, RDFS.subPropertyOf, DCTERMS.source))
         out.add((adapted, RDFS.label, Literal("adapted from", lang="en")))
+    if next(g.triples((None, FOAF.focus, None)), None) is not None:  # from a term to the thing (ontology.py focus)
+        out.add((FOAF.focus, RDF.type, OWL.ObjectProperty))
+        out.add((FOAF.focus, RDFS.label, Literal("focus", lang="en")))
     return out
 
 

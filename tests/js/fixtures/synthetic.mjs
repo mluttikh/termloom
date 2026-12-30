@@ -14,7 +14,7 @@ export const SETTINGS = {
     skos: "http://www.w3.org/2004/02/skos/core#", xsd: "http://www.w3.org/2001/XMLSchema#",
     adms: "http://www.w3.org/ns/adms#", admsstatus: "http://purl.org/adms/status/",
   },
-  statuses: { draft: "http://purl.org/adms/status/UnderDevelopment", approved: "http://purl.org/adms/status/Completed" },
+  statuses: { draft: "http://purl.org/adms/status/UnderDevelopment", approved: "http://purl.org/adms/status/Completed", deprecated: "http://purl.org/adms/status/Deprecated" },
   modules: [{ id: "m", path: "vocab/m" }],
   datatypeNames: { "http://www.w3.org/2001/XMLSchema#string": "text" },
 };

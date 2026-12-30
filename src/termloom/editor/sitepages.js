@@ -228,13 +228,14 @@ export function render({ pages }) {
     });
     const page = urls[p.key] || "";
     const about = subjectOf(p.key); // the articles about it, as schema:subjectOf (only with the site's address)
+    const focus = (d.things || []).map((k) => [iri(d.key), iri(FOCUS), iri(k)]); // the one thing it is the word for (ontology.py focus)
     return {
       html,
       math: section ? section.math : 0,
       mermaid: section ? section.mermaid : 0,
-      ttl: data + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(statement).join("\n")}\n` : ""),
+      ttl: data + (focus.length ? `\n# Built: the thing itself (its own file has the link to this term)\n${focus.map(statement).join("\n")}\n` : "") + (about.length ? `\n# Built: articles about it (not in the vocabulary's files)\n${about.map(statement).join("\n")}\n` : ""),
       json: JSON.stringify(entityJson(d, { V, O, page, sourceName: (x) => outward.get(x.split("#")[0])?.iri }), null, 1) + "\n",
-      jsonld: JSON.stringify(toJsonLd([...(left || file?.triples || []), ...about], { ...prefixes, schema: SCHEMA() }), null, 1) + "\n",
+      jsonld: JSON.stringify(toJsonLd([...(left || file?.triples || []), ...focus, ...about], { ...prefixes, ...(focus.length ? { foaf: SOURCE_PREFIXES.foaf } : {}), schema: SCHEMA() }), null, 1) + "\n",
       text: entityText(d, { V, O, page: page && site + page }),
       deps: dependencies(d, seen),
     };
@@ -242,6 +243,7 @@ export function render({ pages }) {
 }
 
 const statement = ([s, p, o]) => `<${s.v}> <${p.v}> ${o.t === "iri" ? `<${o.v}>` : JSON.stringify(o.v)} .`;
+const FOCUS = SOURCE_PREFIXES.foaf + "focus";
 const QUOTED = NS.cmnsav + "directSource";
 /** A file's triples as they leave the project: its sources by their own address and in words, and what they are. The same as Outward in
  * source_graph.py; null when it names none. */

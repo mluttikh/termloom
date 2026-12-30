@@ -1,5 +1,5 @@
-// The two views of a word in the editor: The term and The class, as on the website (twoviews.js says how they belong
-// together). The tabs at the top of a term's or class's form, and what a view shows when there is no term or class yet.
+// The two views of a word in the editor: The term and The class, or The term and one particular thing ("The company"), as on
+// the website (twoviews.js says how they belong together). The tabs at the top of a term's or class's form, and what a view shows when there is no term or class yet.
 
 import { an } from "./fields.js";
 import { go, itemHref, pageHash, renderTree } from "./nav.js";
@@ -8,7 +8,7 @@ import { helpLink, renderMessage } from "./parts.js";
 import { essentials } from "./prefs.js";
 import { saveStatus, unsavedWords } from "./saving.js";
 import { canWrite, editor, hasOntology, moduleTitle, O, parked, V } from "./state.js";
-import { classesAbove, linkedWith, termsAbove, VIEW_WORDS } from "./twoviews.js";
+import { classesAbove, linkedWith, termsAbove, VIEW_WORDS, viewWord } from "./twoviews.js";
 import { $, h, toast } from "./ui.js";
 
 const nameOf = (v) => (V.terms.has(v) ? V.label(v) : O.name(v));
@@ -25,14 +25,14 @@ export const ident = (v) => h("p", { class: "ed-ident" }, h("code", {}, curie(V,
     onclick: async () => { try { await navigator.clipboard.writeText(v); toast("Copied."); } catch { toast(v); } } }, "Copy"));
 
 /**
- * The tabs of a word: The term and The class. `kind` is the view that is open, `name` its name and `linked` the keys on
+ * The tabs of a word: The term and The class, or the thing. `kind` is the view that is open, `name` its name and `linked` the keys on
  * the other side. `add` is the address where the other one can be made, if it can. null when there is only one view.
  */
-export function viewTabs(kind, name, linked, add = "") {
+export function viewTabs(kind, name, linked, add = "", word = kind) {
   if (!linked.length && !add) return null;
   const plain = linked.length === 1 && same(nameOf(linked[0]), name); // the same word: no need to say which
-  const here = h("a", { class: "on", "aria-current": "page", href: location.hash, onclick: (e) => e.preventDefault() }, `The ${kind}`, openDot());
-  const there = linked.map((v) => h("a", { href: `#${pageHash(v)}&edit` }, `The ${other(kind)}${plain ? "" : ` ${nameOf(v)}`}`, parked.some((x) => x.form.iri === v) ? dot() : null));
+  const here = h("a", { class: "on", "aria-current": "page", href: location.hash, onclick: (e) => e.preventDefault() }, `The ${word}`, openDot());
+  const there = linked.map((v) => h("a", { href: `#${pageHash(v)}&edit` }, `The ${viewWord(O, v)}${plain ? "" : ` ${nameOf(v)}`}`, parked.some((x) => x.form.iri === v) ? dot() : null));
   const made = parked.find((x) => x.form.isNew); // begun, and not saved yet
   if (made) there.push(h("a", { href: `#${made.at}` }, `The ${other(kind)}`, dot()));
   else if (!linked.length) there.push(h("a", { href: `#${add}`, class: "ed-view-add", title: `${name || "This word"} has no ${other(kind)} yet` }, `+ The ${other(kind)}`));
@@ -49,10 +49,11 @@ function openDot() {
   return editor.dotEl;
 }
 
-/** The tabs on the form of a term or class (formview.js): `ro` when it can't be changed. A term offers a class only in a
+/** The tabs on the form of a term, class or individual (formview.js): `ro` when it can't be changed. A term offers a class only in a
  * module with an ontology, and in Full view. */
 export function formTabs(form, name, ro) {
-  const kind = form.kind === "class" ? "class" : "term";
+  const kind = VIEW_WORDS[form.kind] ? form.kind : "term";
+  if (kind === "individual") return form.isNew ? null : viewTabs(kind, nameOf(form.iri), linkedWith(V, O, kind, form.iri), "", viewWord(O, form.iri));
   if (form.isNew) { // made from the other view: the way back to it
     const from = kind === "class" ? form.term : form.forClass;
     return from ? viewTabs(kind, name, [from]) : null;

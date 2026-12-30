@@ -74,7 +74,7 @@
   const STATUS = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function hitHtml(e) {
     const via = e.via === "in the definition" ? (e.group === "article" ? "in the summary" : e.via) : e.snippet ? e.via : e.searchOnly || (e.via && e.group === "article") ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
-    const both = e.what === "Term and class" ? e.what + " \u00b7 " : "";
+    const both = /^Term and /.test(e.what || "") ? e.what + " \u00b7 " : "";
     const where = (e.group || "term") === "term" && e.module ? both + [e.module, e.where].filter(Boolean).join(" \u203a ") : e.what;
     const href = (/^https?:\/\//.test(e.url) ? "" : root) + escapeHtml(e.url); // a table may have its page on another website
     return '<li role="option"><a tabindex="-1" href="' + href + '"><span class="r-name">' + escapeHtml(e.name) + (e.section ? " \u203a " + escapeHtml(e.section) : "") + "</span>" +

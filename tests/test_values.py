@@ -2,14 +2,15 @@
 
 import pytest
 from rdflib import Graph, URIRef
-from rdflib.namespace import OWL, RDF
+from rdflib.namespace import FOAF, OWL, RDF
 
 from termloom.apps.cli import main
 from termloom.files.config import load_config
 from termloom.files.project import load_project
-from termloom.model.ontology import OntologyError, add_class, add_individual, add_property, value_types, with_values
+from termloom.model.ontology import OntologyError, add_class, add_individual, add_property, focus, value_types, with_values
 from termloom.model.pipeline import run_questions
 from termloom.publishing.digest import make
+from termloom.publishing.site import SiteBuilder
 from termloom.publishing.site_files import published_graph
 from termloom.publishing.site_views import SiteViews
 from termloom.services.validate import check_data, validate
@@ -53,6 +54,36 @@ def test_what_is_published_says_the_class_of_each_value(modes):
     found = {e["iri"]: e for e in make(views)["entities"]}
     assert found[T + "road-transport"]["types"] == [ONS + "TransportMode"]
     assert "types" not in found[T + "transport-mode"]
+
+
+def test_a_term_leads_to_the_one_thing_it_is_the_word_for(modes):
+    add_class(modes, "fleet", "Company")
+    assert main(["-C", str(modes.root), "add", "term", "Speedy Freight", "--module", "fleet"]) == 0
+    add_individual(modes, "fleet", "Speedy Freight", types=["Company"], term="speedy-freight")
+    add_individual(modes, "fleet", "Road transport", types=["TransportMode"], term="road-transport")  # a value, which exists twice
+    project = load_project(modes)
+    link = (URIRef(T + "speedy-freight"), FOAF.focus, URIRef(modes.individuals_ns + "speedy-freight"))
+    assert focus(modes, project.data) == [link] and link not in project.data
+    g = published_graph(SiteViews(project))
+    assert list(g.subject_objects(FOAF.focus)) == [(link[0], link[2])] and (FOAF.focus, RDF.type, OWL.ObjectProperty) in g
+
+
+def test_a_thing_and_its_term_are_two_views_and_one_search_result(modes):
+    add_class(modes, "fleet", "Company")
+    assert main(["-C", str(modes.root), "add", "term", "Speedy Freight", "--module", "fleet"]) == 0
+    add_individual(modes, "fleet", "Speedy Freight", types=["Company"], term="speedy-freight")
+    out = modes.root / "site"
+    SiteBuilder(load_project(modes), out).build()
+    term, thing = (out / "c/speedy-freight.html").read_text(), (out / "i/speedy-freight.html").read_text()
+    assert 'aria-current="page">The term</a><a href="../i/speedy-freight.html">The company</a></nav>' in term
+    assert '<a href="../c/speedy-freight.html">The term</a><a href="../i/speedy-freight.html" aria-current="page">The company</a></nav>' in thing
+    assert "Models the term" not in thing
+    found = "".join(f.read_text() for f in (out / "search/e").iterdir())
+    assert '"Term and company"' in found and '"i/speedy-freight.html"' not in found
+    for ext in ("ttl", "jsonld"):
+        assert "focus" in (out / f"c/speedy-freight.{ext}").read_text() and "focus" not in (out / f"i/speedy-freight.{ext}").read_text()
+        g = Graph().parse(out / f"c/speedy-freight.{ext}")
+        assert len(list(g.triples((None, FOAF.focus, None)))) == 1
 
 
 def test_an_individual_for_a_value_exists_twice(modes):

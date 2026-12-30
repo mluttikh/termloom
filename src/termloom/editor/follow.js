@@ -96,5 +96,5 @@ export function followTerms(V, changes) {
 /** After saving `changes` of a term: that its class has the new name or definition too, or "". */
 export function followedWords(changes) {
   const what = ["name", "definition"].filter((x) => changes.some((c) => c.follows?.includes(x)));
-  return what.length ? ` Its class has the new ${what.join(" and ")} too.` : "";
+  return what.length ? ` The ontology has the new ${what.join(" and ")} too.` : "";
 }

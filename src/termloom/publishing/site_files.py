@@ -448,9 +448,10 @@ def published_graph(views: SiteViews) -> Graph:
     from ..model.groups import inferred_members
 
     g.addN((*t, g) for t in inferred_members(views.g))  # an ordered group's members (S36), for tools that don't infer
-    from ..model.ontology import add_credits, header, value_types
+    from ..model.ontology import add_credits, focus, header, value_types
 
     g.addN((s, RDF.type, c, g) for s, c in value_types(views.g))  # the class of each value, too
+    g.addN((*t, g) for t in focus(views.cfg, views.g))  # from a term to the one thing it is the word for
     for s in views.g.subjects(RDF.type, SKOS.ConceptScheme):
         if views.cfg.version:
             g.add((s, OWL.versionInfo, Literal(views.cfg.version)))
@@ -565,15 +566,23 @@ def _text_exact(views: SiteViews, c, prop, lang):
 TERM_AND_CLASS = "Term and class"  # what the search says a word is that has both (static/app.js shows it)
 
 
+def term_and(o) -> str:
+    """What the search says of a word with two views: "Term and class", or for one particular thing "Term and company"."""
+    if o.is_class:
+        return TERM_AND_CLASS
+    word = o.types[0].label if len(o.types) == 1 else "individual"
+    return f"Term and {word if word[1:2].isupper() else word[:1].lower() + word[1:]}"
+
+
 def write_search_index(site: SiteBuilder, views: dict, onto: dict | None = None, groups: dict | None = None) -> None:
     """The site's search (editor/sitesearch.js): an index in small files under search/, which the search box
     loads as it needs them, and assets/search.js, which finds in them as the editor's Finder does."""
     from ..model import engine
 
-    # A class with the name of its term is found once, at the term: the views on its page lead to the class.
-    classes: dict[str, list] = {}  # term -> its classes with the same name
+    # A class or thing (an individual) with the name of its term is found once, at the term: the views on its page lead to the class.
+    classes: dict[str, list] = {}  # term -> its classes and things with the same name
     for key, o in (onto or {}).items():
-        for t in site.g.objects(key, DCTERMS.subject) if o.is_class else ():
+        for t in site.g.objects(key, DCTERMS.subject) if o.is_class or o.kind == "individual" else ():
             if t in views and views[t].label.casefold() == o.label.casefold():
                 classes.setdefault(str(t), []).append(o)
     merged = {o.iri for os in classes.values() for o in os}
@@ -586,7 +595,7 @@ def write_search_index(site: SiteBuilder, views: dict, onto: dict | None = None,
         entries.append({"l": v.label, "o": list(names),
                         "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]] + codes,
                         "h": [s for lang in sorted(v.search_names) for s in v.search_names[lang]], "d": v.definition,
-                        "u": v.url, "m": TERM_AND_CLASS if same else v.module.title if v.module else "", "x": v.status, "g": "term",
+                        "u": v.url, "m": term_and(same[0]) if same else v.module.title if v.module else "", "x": v.status, "g": "term",
                         "w": " › ".join(site.broader_names(URIRef(v.iri))), "md": v.module.title if v.module else ""})
     for o in (onto or {}).values():
         if o.iri in merged:

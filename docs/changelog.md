@@ -25,6 +25,9 @@ of their own: `termloom check --fix` formats them.
   **+ The class**, which says when one is useful and makes it; a class without a term has **+ The term**. The identifier is under the name.
   **One Save writes both**: your changes stay when you switch, with a dot on the tab. See
   [A class for a term](guides/editor/classes-and-properties.md#a-class-for-a-term).
+- **Two views for one particular thing, too.** A company or a brand that is a term and an individual has *The term* and, for example, *The company* at the top of its page and in the
+  editor. The search shows it once, as *Term and company*. What is published says it in RDF: `foaf:focus`, from the term to the thing. Your files don't change. See
+  [One particular thing](concepts/terms-and-classes.md#one-particular-thing).
 - **All rules of a class as one text** in the editor, in Manchester syntax as in Protégé: **Text**, at the top of *Place among the classes*. It holds the broader classes, full
   definitions, rules, disjoint classes and keys, and says the line of a mistake. See [All rules as one text](guides/editor/rules-and-definitions.md#all-rules-as-one-text).
 - **For who knows the standards**: the short identifier is under the name on every page, the facts say *SKOS concept* or *OWL class*, and classes and properties have a *Formal notation*

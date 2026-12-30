@@ -66,6 +66,20 @@ The search shows such a word once, as *Term and class*, if both have the same na
 In the editor, a term without a class has **+ The class** beside *The term*, and a class without a term has **+ The term**. It says when a second
 view is useful, and makes it. See [Make a class for a term](../guides/editor/classes-and-properties.md#a-class-for-a-term).
 
+### One particular thing
+
+A term can also be the word for one particular thing in the world, such as the carrier *Speedy Freight*. You record facts about it, so it is an individual in the ontology.
+Its page has two views as well, and the second has the name of its class:
+
+- **The term**: what people mean by *Speedy Freight*, its other names, and where it is among the words.
+- **The carrier**: the company itself, and the facts about it.
+
+The individual points to its term with `dcterms:subject`, as a class does. What termloom publishes (the downloads and the data beside each page) also has the way back, `foaf:focus`: from the word to the
+thing itself. Libraries use this property for their lists of people and organisations, so their tools find the thing. Your files don't have it: termloom makes it from the link that is there. A class
+doesn't get it, because a class isn't one thing.
+
+A term that is a [value of a class](../guides/engineers/ontology.md#values-of-a-class), such as *Road transport*, has no second view: there the term is the value.
+
 ## Which terms become a class
 
 Not every term. Ask of each one: do you record facts about each member of it, or is it a value that you pick from a list?

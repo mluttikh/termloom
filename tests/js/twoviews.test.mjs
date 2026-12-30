@@ -84,3 +84,18 @@ test("formal notation, in Manchester syntax", () => {
     "ObjectProperty: carries\n  Domain:\n    Pallet\n  Range:\n    Unit\n  Characteristics:\n    Transitive");
   assert.equal(formalNotation(O, entity(V, O, OT + "Unit"), short), null);
 });
+
+test("one particular thing has the name of its class as its view", () => {
+  const IT = SETTINGS.individualsNs;
+  const thing = (id, name, rest) => HEAD + `@prefix i: <${IT}> .\ni:${id} a owl:NamedIndividual ${rest} ; rdfs:label "${name}"@en ; rdfs:isDefinedBy t:m ; dcterms:subject t:speedy .\n`;
+  const word = term("speedy", "Speedy Freight");
+  const { V, O, page } = setup({ "vocab/m/speedy.ttl": word, "vocab/m/_individuals/speedy.ttl": thing("speedy", "Speedy Freight", ", to:Pallet") });
+  assert.deepEqual([linkedWith(V, O, "term", T + "speedy"), linkedWith(V, O, "individual", IT + "speedy")], [[IT + "speedy"], [T + "speedy"]]);
+  assert.match(page(T + "speedy"), /aria-current="page">The term<\/a><a [^>]*>The pallet<\/a><\/nav>/);
+  assert.match(page(IT + "speedy"), /The term<\/a><a [^>]*aria-current="page">The pallet<\/a><\/nav>/);
+  assert.doesNotMatch(page(T + "speedy"), /other-place/);
+  const plain = setup({ "vocab/m/speedy.ttl": word, "vocab/m/_individuals/fast.ttl": thing("fast", "Fast", "") });
+  assert.match(plain.page(T + "speedy"), />The individual Fast<\/a><\/nav>/); // no class, and another name
+  const old = setup({ "vocab/m/speedy.ttl": word, "vocab/m/_individuals/fast.ttl": thing("fast", "Fast", "; owl:deprecated true ; <http://www.w3.org/ns/adms#status> <http://purl.org/adms/status/Deprecated> ; dcterms:isReplacedBy t:speedy") });
+  assert.deepEqual(linkedWith(old.V, old.O, "term", T + "speedy"), []); // replaced: only an old identifier
+});

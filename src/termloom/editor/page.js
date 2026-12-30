@@ -25,7 +25,7 @@ import { iconSvg } from "./icons.js";
 import { countWords, relationship, relationshipShort, relationshipText } from "./relationships.js";
 import { wordPage } from "./words.js";
 import { ADAPTED } from "./follow.js";
-import { VIEW_WORDS, formalNotation, otherSide, placement, sameDefinition } from "./twoviews.js";
+import { VIEW_WORDS, formalNotation, otherSide, placement, sameDefinition, thingsOf, viewWord } from "./twoviews.js";
 import { groupIndex, groupsOf as groupsHolding, membersInOrder } from "./groups.js";
 
 const RDF_TYPE = NS.rdf + "type";
@@ -177,6 +177,8 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
     // why it was deprecated or withdrawn (the editor's Deprecate writes it as a history note)
     why: (Object.values(texts(SKOS("historyNote"))).flat().filter((t) => /^(Deprecated|Withdrawn)\b/.test(t)).pop() || ""),
     paths: [],
+    things: NONE, // the particular things that a term is the word for, and the classes of each (twoviews.js)
+    thingTypes: {},
     // The people to ask about it (dcat:contactPoint): not inherited from broader terms.
     experts: iris(NS.dcat + "contactPoint").map((v) => ({ iri: v, handle: expertHandle(v, V.s.githubWeb) })).sort((a, b) => compareStrings(a.handle, b.handle)),
   };
@@ -196,6 +198,8 @@ export function entity(V, O, key, { lang = V.s.defaultLanguage, provenance = nul
       return { kind: LINK_KINDS[p], url: o.v, ...(e ? { name: e.label, code: e.code, from: O.externalTitle(o.v), definition: e.definition } : {}) };
     }));
     d.classes = order(g.subjects(CONCEPT_LINK, s).filter((x) => named(x) && O.items.get(x.v)?.kind === "class").map((x) => x.v));
+    d.things = order(thingsOf(O, key));
+    d.thingTypes = Object.fromEntries(d.things.map((k) => [k, order(O.items.get(k).types)]));
     d.valueOf = order(classesOfValue(g, key).filter((v) => O.items.has(v)));
     // Not to be confused with: the terms its scope note and usage rules set it apart from, and those whose
     // texts set themselves apart from it (contrasts.js); "Mentioned in": other terms' texts that name it.
@@ -554,6 +558,11 @@ function summary(d, name) {
       say("is", "In the ontology it is the class ", and(d.classes), ".");
       out[out.length - 1].inViews = true; // on the website the views above the card say it
     }
+    for (const k of d.things) {
+      const types = d.thingTypes[k];
+      say("is", "It is the word for one particular thing: ", { key: k }, types.length ? [", ", a(types[0]), and(types)] : "", ".");
+      out[out.length - 1].inViews = true;
+    }
     if (d.valueOf.length) say("is", "It is a value of the class", d.valueOf.length === 1 ? " " : "es ", and(d.valueOf), ".");
   } else if (d.kind === "group") {
     const n = d.members.length;
@@ -719,7 +728,8 @@ export function pageHtml(d, ctx) {
 
   // The page in three parts: a card with what most readers need (name, status, definition, other names,
   // In short); then how to use it; then reference, lighter and partly folded.
-  const others = ctx.views ? otherSide(V, d) : NONE;
+  const others = ctx.views ? otherSide(V, O, d) : NONE;
+  const place = others.length === 1 && d.kind !== "individual" && O.items.get(others[0])?.kind !== "individual"; // a thing has no tree
   if (others.length) out.push(viewsHtml(d, others, ctx));
   out.push('<div class="card-top"><div class="card-lead">');
   const [title, titleLang] = pick(d.labels);
@@ -753,9 +763,9 @@ export function pageHtml(d, ctx) {
   else if (d.kind !== "individual") out.push('<p class="definition muted">No definition yet.</p>');
   if (others.length === 1 && definition) {
     const same = sameDefinition(O, d.key, others[0], defLang || lang);
-    const other = d.kind === "term" ? "class" : "term";
-    if (same) out.push('<p class="shared muted small">The term and the class share this definition.</p>');
-    else if (same === false) out.push(`<p class="shared muted small">The <a href="${esc(ctx.href(others[0]) || "")}">${other}</a> has a definition of its own.</p>`);
+    const word = (k) => viewWord(O, k, name), other = word(others[0]);
+    if (same) out.push(`<p class="shared muted small">The term and the ${esc(word(d.kind === "term" ? others[0] : d.key))} share this definition.</p>`);
+    else if (same === false) out.push(`<p class="shared muted small">The <a href="${esc(ctx.href(others[0]) || "")}">${esc(other)}</a> has a definition of its own.</p>`);
   }
   if (d.ai && d.ai.length) {
     const nm = (k) => (V.terms.has(k) ? V.label(k, lang) : O.name(k));
@@ -827,7 +837,7 @@ export function pageHtml(d, ctx) {
       ["Member of", "", d.memberOf && d.memberOf.length ? chips(d.memberOf) : ""]].filter(([, , v]) => v);
     if (rel.length === 1 && !d.broader.length) out.push(`<p class="muted relations-none">Not connected to other terms yet: a top term of ${esc(d.module ? d.module.title : "its module")}.</p>`);
     else out.push(`<dl class="relations">${rel.map(([k, word, v]) => `<dt>${k}${word ? explain(word) : ""}</dt><dd>${v}</dd>`).join("")}</dl>`);
-    if (others.length === 1) out.push(placeHtml(d, others[0], kit(d, ctx)));
+    if (place) out.push(placeHtml(d, others[0], kit(d, ctx)));
     // The picture is always there (a small term's with its siblings, lens.js context); its class is said in In short.
     const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
@@ -838,7 +848,7 @@ export function pageHtml(d, ctx) {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
     if (d.terms.length && !others.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
     const formal = formalHtml(d, ctx);
-    if (d.kind === "class") classHtml(d, out, { V, link, links, list, parts, name, label, explain, formal, otherPlace: others.length === 1 ? placeHtml(d, others[0], kit(d, ctx)) : "" });
+    if (d.kind === "class") classHtml(d, out, { V, link, links, list, parts, name, label, explain, formal, otherPlace: place ? placeHtml(d, others[0], kit(d, ctx)) : "" });
     else if (d.kind === "individual") individualHtml(d, out, { link, links, label });
     else {
       propertyHtml(d, out, { link, links, parts, explain });
@@ -901,14 +911,14 @@ export function pageHtml(d, ctx) {
   return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
 }
 
-/** The two views of a word that is a term and a class: links to the two pages, each with its own address. */
+/** The two views of a word that is a term and a class, or a term and one particular thing: links to the two pages, each with its own address. */
 function viewsHtml(d, others, ctx) {
   const { name } = kit(d, ctx);
-  const mine = name(d.key).toLowerCase(), other = d.kind === "term" ? "class" : "term";
+  const mine = name(d.key).toLowerCase(), word = (k) => esc(viewWord(ctx.O, k, name));
   const plain = others.length === 1 && name(others[0]).toLowerCase() === mine; // the same word: no need to say which
-  const links = others.map((k) => `<a href="${esc(ctx.href(k) || "")}">The ${other}${plain ? "" : ` ${esc(name(k))}`}</a>`);
-  const here = `<a href="${esc(ctx.href(d.key) || "")}" aria-current="page">The ${d.kind}</a>`;
-  return `<nav class="views" aria-label="${esc(name(d.key))}: the term and the class">${(d.kind === "term" ? [here, ...links] : [...links, here]).join("")}</nav>`;
+  const links = others.map((k) => `<a href="${esc(ctx.href(k) || "")}">The ${word(k)}${plain ? "" : ` ${esc(name(k))}`}</a>`);
+  const here = `<a href="${esc(ctx.href(d.key) || "")}" aria-current="page">The ${word(d.key)}</a>`;
+  return `<nav class="views" aria-label="${esc(name(d.key))}: the views of this word">${(d.kind === "term" ? [here, ...links] : [...links, here]).join("")}</nav>`;
 }
 
 /** Where the other of the two sits in its own tree, when that isn't the same place ("" when it is). */

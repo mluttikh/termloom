@@ -1,4 +1,4 @@
-// A word that is a term and a class has two forms and one Save (saveword.js). A form with changes that somebody leaves for
+// A word that is a term and a class (or one particular thing) has two forms and one Save (saveword.js). A form with changes that somebody leaves for
 // the word's other view is kept (`parked`, state.js) until it is saved or undone. What a term and a class do differently is on the form
 // itself (`editor`): kind, changes(), words(), problemsOf(), path(), key().
 
@@ -25,11 +25,11 @@ export function termTexts(t) {
   return { labels: { ...form.labels }, definitions: { ...form.definitions } };
 }
 
-/** Give the form of a class (`view`) the name and definition of its term as they are now, where it had those of the term, so
+/** Give the form of a class or individual (`view`) the name and definition of its term as they are now, where it had those of the term, so
  * that both views say the same before anything is saved. The same rule as follow.js has for the files. */
 export function follow(view) {
   const { form, original } = view;
-  if (form.kind !== "class" || !form.term) return;
+  if (!["class", "individual"].includes(form.kind) || !form.term) return;
   const now = termTexts(form.term);
   if (view.theirs?.term !== form.term) { // just opened, or another term was chosen: what the files say
     const t = V.terms.get(form.term);
@@ -42,7 +42,7 @@ export function follow(view) {
     for (const f of original ? [form, original] : [form]) f[key] = followed(f[key], view.theirs[key], now[key]);
   }
   view.theirs = { term: form.term, ...now };
-  if (form.isNew && !view.idTouched && form.labels[S.defaultLanguage] !== name) view.id = classId(form.labels[S.defaultLanguage] || "");
+  if (form.kind === "class" && form.isNew && !view.idTouched && form.labels[S.defaultLanguage] !== name) view.id = classId(form.labels[S.defaultLanguage] || "");
 }
 
 /** The file changes that save these forms, [{path, text, sha?}]: the term's first, then the class's, which has the last word
@@ -64,8 +64,8 @@ export function wordChanges(list) {
 export function wordAt(hash) {
   const p = new URLSearchParams(hash.replace(/\+/g, "%2B"));
   const term = (id) => (id && (V.terms.get(S.baseIri + id) || V.terms.get(id))?.iri) || "";
-  const item = (id) => (id && (O.items.get(S.ontologyNs + id) || O.items.get(id))?.iri) || "";
-  const t = term(p.get("term") || p.get("noclass")), c = item((p.has("newclass") ? "" : p.get("class")) || p.get("noterm") || p.get("for"));
+  const item = (id, ns = S.ontologyNs) => (id && (O.items.get(ns + id) || O.items.get(id))?.iri) || "";
+  const t = term(p.get("term") || p.get("noclass")), c = item((p.has("newclass") ? "" : p.get("class")) || p.get("noterm") || p.get("for")) || item(p.get("individual"), S.individualsNs);
   return { term: t, cls: c };
 }
 
@@ -83,6 +83,6 @@ export function sameWord(from, to) {
 /** Keep the open form, which has changes, while another view of its word opens. */
 export function keepOpen(hash) {
   if (!editor?.dirty) return;
-  editor.at = /^(term|class)=/.test(hash) ? `${hash.replace(/&(edit|read)\b.*$/, "")}&edit` : hash;
+  editor.at = /^(term|class|individual)=/.test(hash) ? `${hash.replace(/&(edit|read)\b.*$/, "")}&edit` : hash;
   setState({ parked: [...parked, editor] });
 }

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
+from rdflib.namespace import DCTERMS, FOAF, OWL, RDF, RDFS, SKOS, XSD
 from rdflib.term import Node
 
 from ..files.config import Config, External, Module
@@ -146,6 +146,17 @@ def value_types(g: Graph) -> list[tuple[URIRef, URIRef]]:
                     todo.append(s)
         out |= {(s, c) for s in found for c in owners}
     return sorted(out)
+
+
+def focus(config: Config, g: Graph) -> list[tuple[URIRef, URIRef, URIRef]]:
+    """From each term to the one thing in the world that it is the word for: the company Arriva, not the word. As
+    foaf:focus, only in what is published: the files say it once, from the thing to its term (dcterms:subject). Not for a class,
+    which isn't one thing, for a term that is itself a value, or for a thing that another replaced. As editor/twoviews.js."""
+    from ..files.project import is_tombstone
+
+    values = all_values(g)
+    return [(t, FOAF.focus, s) for s in individuals(config, g) for t in sorted(g.objects(s, CONCEPT_LINK), key=str)
+            if isinstance(t, URIRef) and (t, RDF.type, SKOS.Concept) in g and t not in values and not is_tombstone(g, s)]
 
 
 def all_values(g: Graph) -> dict[URIRef, list[URIRef]]:

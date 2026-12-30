@@ -1,10 +1,11 @@
 // A word that is both a term and a class has two pages: what people mean by it, and what is true of the things
-// themselves. This says how the two belong together, for the views at the top of a page (page.js), and writes a class
+// themselves. So has one that is a term and one particular thing, such as a company (an individual). This says how the two belong together, for the views at the top of a page (page.js), and writes a class
 // or property in formal notation. Pure: no document, no fetch.
 
 import { NS } from "./turtle.js";
+import { classesOfValue } from "./values.js";
 import { expressionText, readExpression } from "./expressions.js";
-import { CHARACTERISTICS, definedKinds } from "./ontology.js";
+import { CHARACTERISTICS, definedKinds, isReplaced } from "./ontology.js";
 
 const CONCEPT_LINK = NS.dcterms + "subject";
 const RDFS = (x) => NS.rdfs + x, OWL = (x) => NS.owl + x;
@@ -15,23 +16,38 @@ const named = (o) => o.t === "iri";
 export const VIEW_WORDS = {
   term: "what people mean by this word",
   class: "the things themselves, and what is true of every one of them",
+  individual: "one particular thing, and the facts about it",
 };
 
-/** The classes of a term, or the terms of a class: [key]. */
-export function otherSide(V, d) {
-  return d.kind === "term" ? d.classes : d.kind === "class" ? d.terms.filter((k) => V.terms.has(k)) : [];
+/** The classes and things of a term, or the terms of a class or thing: [key]. */
+export function otherSide(V, O, d) {
+  return d.kind === "term" ? [...d.classes, ...d.things] : VIEW_WORDS[d.kind] ? d.terms.filter((k) => V.terms.has(k) && (d.kind === "class" || thingsOf(O, k).includes(d.key))) : [];
 }
 
-/** The keys on the other side of `v`: the classes of a term (`kind` "term"), or the terms of a class. */
+/** What to call the view of a class or thing: "class", or for one particular thing the name of its class, "company".
+ * `name(key)` gives a name; "individual" when it has no class, or several. */
+export function viewWord(O, v, name = (k) => O.name(k)) {
+  const item = O.items.get(v);
+  if (item?.kind !== "individual") return item ? "class" : "term";
+  if (item.types.length !== 1 || !O.items.has(item.types[0])) return "individual";
+  const word = name(item.types[0]);
+  return /^\p{Lu}(?!\p{Lu})/u.test(word) ? word[0].toLowerCase() + word.slice(1) : word; // "NGO" stays
+}
+
+/** The things (individuals) that a term is the word for: not those that something else replaced, and none for a term that is
+ * itself a value of a class (values.js). */
+export const thingsOf = (O, term) => (classesOfValue(O.g, term).length ? [] : O.g.subjects(CONCEPT_LINK, node(term)).map((x) => O.items.get(x.v)).filter((i) => i?.kind === "individual" && !isReplaced(i)).map((i) => i.iri));
+
+/** The keys on the other side of `v`: the classes of a term (`kind` "term"), or the terms of a class or thing. */
 export function linkedWith(V, O, kind, v) {
-  const found = kind === "term" ? O.g.subjects(CONCEPT_LINK, node(v)).filter((x) => O.items.get(x.v)?.kind === "class")
-    : O.g.objects(node(v), CONCEPT_LINK).filter((x) => named(x) && V.terms.has(x.v));
+  const found = kind === "term" ? [...O.g.subjects(CONCEPT_LINK, node(v)).filter((x) => O.items.get(x.v)?.kind === "class"), ...thingsOf(O, v).map(node)]
+    : O.g.objects(node(v), CONCEPT_LINK).filter((x) => named(x) && V.terms.has(x.v) && (kind !== "individual" || thingsOf(O, x.v).includes(v)));
   return [...new Set(found.map((x) => x.v))].sort((a, b) => (kind === "term" ? O.name(a).localeCompare(O.name(b)) : V.label(a).localeCompare(V.label(b))));
 }
 
 /** Where a new class of `term` could go, as its term is placed: the classes of its broader terms. To check: a narrower term
  * isn't always a kind of the broader one. */
-export const classesAbove = (V, O, term) => [...new Set((V.terms.get(term)?.broader || []).flatMap((b) => linkedWith(V, O, "term", b)))];
+export const classesAbove = (V, O, term) => [...new Set((V.terms.get(term)?.broader || []).flatMap((b) => linkedWith(V, O, "term", b)).filter((c) => O.items.get(c).kind === "class"))];
 /** The same for a new term of `cls`: the terms of its broader classes. */
 export const termsAbove = (V, O, cls) => [...new Set((O.items.get(cls)?.parents || []).flatMap((b) => linkedWith(V, O, "class", b)))];
 
