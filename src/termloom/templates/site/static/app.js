@@ -74,7 +74,8 @@
   const STATUS = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function hitHtml(e) {
     const via = e.via === "in the definition" ? (e.group === "article" ? "in the summary" : e.via) : e.snippet ? e.via : e.searchOnly || (e.via && e.group === "article") ? "found by \u201c" + escapeHtml(e.via) + "\u201d" : e.via ? "also called " + escapeHtml(e.via) : "";
-    const where = (e.group || "term") === "term" && e.module ? [e.module, e.where].filter(Boolean).join(" \u203a ") : e.what;
+    const both = e.what === "Term and class" ? e.what + " \u00b7 " : "";
+    const where = (e.group || "term") === "term" && e.module ? both + [e.module, e.where].filter(Boolean).join(" \u203a ") : e.what;
     const href = (/^https?:\/\//.test(e.url) ? "" : root) + escapeHtml(e.url); // a table may have its page on another website
     return '<li role="option"><a tabindex="-1" href="' + href + '"><span class="r-name">' + escapeHtml(e.name) + (e.section ? " \u203a " + escapeHtml(e.section) : "") + "</span>" +
       (e.status && e.status !== "approved" ? ' <span class="badge s-' + escapeHtml(e.status) + '">' + escapeHtml(STATUS(e.status)) + "</span>" : "") +
@@ -217,6 +218,13 @@
     });
   });
   // The icon in the corner of a file (page.js sourceHtml): a check mark for a moment. Refused: the text is selected.
+  // Formal notation: open on every page for who opened it once.
+  document.querySelectorAll("details.formal").forEach((box) => {
+    try { box.open = localStorage.getItem("termloom-formal") === "1"; } catch (e) { /* no storage: closed */ }
+    box.querySelector("summary").addEventListener("click", () => {
+      try { localStorage.setItem("termloom-formal", box.open ? "0" : "1"); } catch (e) { /* as above */ }
+    });
+  });
   document.querySelectorAll(".copy-icon").forEach((btn) => {
     const box = btn.parentElement.querySelector("pre"), said = btn.parentElement.querySelector(".copy-said");
     let timer = 0;

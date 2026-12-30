@@ -217,7 +217,7 @@ export function render({ pages }) {
     const seen = new Set(); // what its picture shows: its siblings too; and its article's live parts (deps)
     const section = articleSection(p.key, seen);
     const html = pageHtml(d, {
-      V, O, href, words: true,
+      V, O, href, words: true, views: true,
       home: { href: "../index.html", label: "Home" },
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" || d.kind === "group" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",

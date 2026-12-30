@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from markupsafe import Markup
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import OWL, RDF, RDFS, SKOS
+from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS
 
 from .. import PACKAGE
 from ..files.foundation import foundation_title
@@ -561,20 +561,35 @@ def _text_exact(views: SiteViews, c, prop, lang):
     return ""
 
 
+TERM_AND_CLASS = "Term and class"  # what the search says a word is that has both (static/app.js shows it)
+
+
 def write_search_index(site: SiteBuilder, views: dict, onto: dict | None = None, groups: dict | None = None) -> None:
     """The site's search (editor/sitesearch.js): an index in small files under search/, which the search box
     loads as it needs them, and assets/search.js, which finds in them as the editor's Finder does."""
     from ..model import engine
 
+    # A class with the name of its term is found once, at the term: the views on its page lead to the class.
+    classes: dict[str, list] = {}  # term -> its classes with the same name
+    for key, o in (onto or {}).items():
+        for t in site.g.objects(key, DCTERMS.subject) if o.is_class else ():
+            if t in views and views[t].label.casefold() == o.label.casefold():
+                classes.setdefault(str(t), []).append(o)
+    merged = {o.iri for os in classes.values() for o in os}
     entries = []
     for v in views.values():
+        same = classes.get(v.iri, [])
+        names = {**{x: None for lang, x in sorted(v.labels.items()) if lang != site.lang},
+                 **{x: None for o in same for lang, x in sorted(o.labels.items()) if lang != site.lang}}
         codes = [x.code for x in codes_of(site.g, URIRef(v.iri))]  # found by its code too: "ROAD"
-        entries.append({"l": v.label, "o": [x for lang, x in sorted(v.labels.items()) if lang != site.lang],
+        entries.append({"l": v.label, "o": list(names),
                         "s": [s for lang in sorted(v.synonyms) for s in v.synonyms[lang]] + codes,
                         "h": [s for lang in sorted(v.search_names) for s in v.search_names[lang]], "d": v.definition,
-                        "u": v.url, "m": v.module.title if v.module else "", "x": v.status, "g": "term",
+                        "u": v.url, "m": TERM_AND_CLASS if same else v.module.title if v.module else "", "x": v.status, "g": "term",
                         "w": " › ".join(site.broader_names(URIRef(v.iri))), "md": v.module.title if v.module else ""})
     for o in (onto or {}).values():
+        if o.iri in merged:
+            continue
         entries.append({"l": o.label, "o": [x for lang, x in sorted(o.labels.items()) if lang != site.lang], "s": [],
                         "d": o.definition, "u": o.url, "x": o.status, "g": "ontology",
                         "md": o.module.title if o.module else "",

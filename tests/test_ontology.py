@@ -230,11 +230,20 @@ def test_the_website_has_pages_for_classes_and_properties(model, tmp_path):
     assert "<td>number</td>" in vehicle  # datatypes in words
     weight = (out / "o/hasWeight.html").read_text()
     assert "Value (datatype property)" in weight
-    assert 'In the ontology it is the class <a href="../o/Truck.html"' in page(out / "c/truck.html")
+    # One word, two views: links between the two pages, which keep their own addresses.
+    term = page(out / "c/truck.html")
+    assert '<a href="../c/truck.html" aria-current="page">The term</a><a href="../o/Truck.html">The class</a></nav>' in term
+    assert '<a href="../c/truck.html">The term</a><a href="../o/Truck.html" aria-current="page">The class</a></nav>' in truck
+    assert "In the ontology it is the class" not in term and "Models the term" not in truck  # the views say it
+    assert "The term and the class share this definition." in term and "The term and the class share this definition." in truck
+    assert 'class="views"' not in page(out / "o/Person.html")  # no term
+    assert "to:hasDriver some to:Person" in truck and "SubClassOf:" in truck  # in formal notation
     module = (out / "m/fleet.html").read_text()
     assert 'id="classes"' in module and "../o/hasDriver.html" in module
     assert "owl:Ontology" in (out / "downloads/t.ttl").read_text()
-    assert any('"o/Truck.html"' in f.read_text() for f in (out / "search/e").iterdir())  # classes are found too
+    found = "".join(f.read_text() for f in (out / "search/e").iterdir())
+    assert '"o/Person.html"' in found  # classes are found too
+    assert '"o/Truck.html"' not in found and '["Truck","c/truck.html","Term and class"' in found  # but a word once
 
 
 def test_feedback_on_a_class_reaches_its_steward(model):

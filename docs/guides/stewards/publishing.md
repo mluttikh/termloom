@@ -25,12 +25,16 @@ The website has:
 - beside the page of a term, its module's terms as a tree, opened at the term (and beside a class,
   property or individual, the module's classes), and *On this page*, which lists the page's parts and
   marks the one you are reading; on a narrow screen the tree steps aside;
-- on that page, first a card with the name, how settled it is, the definition and its other names, and
-  beside it the facts: the module, its steward and experts, when it changed, its codes and its short form,
+- on that page, first a card with the name, how settled it is, its short identifier (*Copy* gives the whole one), the
+  definition and its other names, and beside it the facts: the module, its steward and experts, when it changed, its codes and
+  what it is in the standards,
   and a *Use this page* menu: copy the page as Markdown or its identifier, the page as data (Markdown,
   Turtle, JSON-LD, JSON), its file, history and edit form on GitHub and, if you turn them on
   (`site.ai_chats`), *Ask Claude* or *Ask ChatGPT* about it; its connections as a row of names per
   kind; the notes, the history and the technical details folded until you open them;
+- for a word that is a term and a class, two views at the top: [*The term* and *The class*](../../concepts/terms-and-classes.md#one-word-two-views);
+- under the rules of a class, and with a property, *Formal notation*: the same in Manchester syntax, as Protégé shows it. Who opens it once finds
+  it open on the next page;
 - on any page, pointing at a link to a term (or reaching it with Tab) shows a small card with its name, status,
   where it sits and the first sentence of its definition, so you can tell what it is without leaving the page;
   Escape closes it. Not on touch screens, and not when the website is opened from disk;

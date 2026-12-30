@@ -41,6 +41,20 @@ The two hierarchies often look alike, but they don't have to: *broader* means "a
 (*Delivery* is broader than *Proof of delivery*), while *subclass* means "every member is also a
 member of" (every pallet is a shipping unit). termloom doesn't copy one into the other.
 
+## One word, two views
+
+On the website, a word that is a term and a class has two views at the top of its page:
+
+- **The term**: what people mean by the word. It has the other names, how to use it, examples and the broader and narrower terms.
+- **The class**: the things themselves, and what is true of every one of them. It has the rules, the properties and the
+  broader and narrower classes, also in formal notation.
+
+Each view is a page with its own address, identifier, status and tree. The page says when both have the same definition, and where the
+two trees differ. In the demo, *Inbound shipment* is a narrower term of *Shipment*, but it isn't a class; *Road shipment* is a narrower class
+without a term.
+
+The search shows such a word once, as *Term and class*, if both have the same name.
+
 ## Which terms become a class
 
 Not every term. Ask of each one: do you record facts about each member of it, or is it a value that you pick from a list?

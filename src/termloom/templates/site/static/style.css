@@ -600,6 +600,19 @@ details.onto-more > summary h2 { display: inline; margin: 0; }
 .entity .card-top { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px 8px; margin: 8px 0 8px; }
 .entity .card-top > .kind, .entity .card-lead > .kind { margin-top: 0; }
 .entity .card-top h1 { margin-top: 0.1em; }
+/* The two views of a word that is a term and a class: tabs that are links, on top of the card. */
+.views { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 0; padding: 0 10px; }
+.views a { display: flex; align-items: center; min-height: 44px; padding: 6px 18px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; font-weight: 600; }
+.views a:hover { background: var(--accent-soft); text-decoration: none; }
+.views a[aria-current] { position: relative; margin-bottom: -1px; padding-bottom: 7px; background: var(--card); border-color: var(--line); color: var(--ink); }
+.entity .views + .card-top { margin-top: 0; }
+.kind-means { font-weight: 400; }
+.entity .ident { margin: -0.3em 0 0.7em; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ident .copy { min-height: 24px; padding: 0 6px; margin-left: 4px; border-color: transparent; background: none; color: var(--accent); font-size: var(--text-sm); font-weight: 400; }
+.ident .copy:hover { background: var(--accent-soft); }
+.entity .shared { margin-top: -0.5em; }
+.formal { margin: 14px 0; }
+.formal > summary { cursor: pointer; color: var(--accent); }
 .entity .part { margin-top: 28px; }
 .entity .part-head { margin: 0 0 -0.6em; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
 .entity .part-ref { border-top: 1px solid var(--line); padding-top: 14px; color: var(--ink); }

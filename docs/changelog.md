@@ -14,6 +14,10 @@ of their own: `termloom check --fix` formats them.
 
 ### Changed
 
+- **One word, two views on the website.** The page of a word that is a term and a class has *The term* and *The class* at the top. Each keeps its own address, status and tree, and the
+  page says when they share their definition and where their trees differ. The search shows such a word once. See [One word, two views](concepts/terms-and-classes.md#one-word-two-views).
+- **For who knows the standards**: the short identifier is under the name on every page, the facts say *SKOS concept* or *OWL class*, and classes and properties have a *Formal notation*
+  (Manchester syntax, as in Protégé) that stays open once you opened it.
 - **26 commands in four groups, instead of 49 in one list.** `termloom` alone shows them. `check` does what `validate`, `fmt`, `tidy` and `reason` did: with `--fix` it repairs what it
   can, and with `--full` it runs the reasoner too. `add` asks what to add: `termloom add term "Euro pallet" --broader Pallet`, without a module when the broader term says it. What only
   some people need is together: `sheet`, `external`, `source`, `data`, `convert`, `github`, `ai`, and `ci` for the workflows.

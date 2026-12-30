@@ -51,7 +51,8 @@ test("a term: where it sits, a summary, examples and its connections", () => {
   assert.match(html, /<dl class="relations"><dt>Broader<\/dt><dd><span class="chip chip-link"><a [^>]*>Rack<\/a><\/span><span class="chip chip-link"><a [^>]*>Unit<\/a><\/span><\/dd><dt>Related<\/dt>/);
   assert.doesNotMatch(html, /<dt>Narrower<\/dt>/); // none: not listed
   assert.match(html, /<\/div>\n<aside class="facts-box" aria-label="About this term"><dl><dt>Module<\/dt>/);
-  assert.match(html, /<dt>Short form<\/dt><dd><code>[^<]+<\/code> <button type="button" class="copy js-only"/);
+  assert.match(html, /<dt>Standard<\/dt><dd>SKOS concept<\/dd>/);
+  assert.match(html, /<p class="ident"><code>t:pallet<\/code> <button type="button" class="copy js-only" data-copy="https:\/\/example.org\/t\/pallet"/);
   assert.doesNotMatch(html, /class="meta /);
   assert.match(html, /<h2>Examples<\/h2>\s*<ul lang="en"><li>A Euro pallet.<\/li>/);
   // Each relation once: broader and related in the lists, not again in In short; the class in In short only.

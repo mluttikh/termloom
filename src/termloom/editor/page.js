@@ -23,6 +23,7 @@ import { codesOf } from "./codes.js";
 import { iconSvg } from "./icons.js";
 import { countWords, relationship, relationshipShort, relationshipText } from "./relationships.js";
 import { wordPage } from "./words.js";
+import { VIEW_WORDS, formalNotation, otherSide, placement, sameDefinition } from "./twoviews.js";
 import { groupIndex, groupsOf as groupsHolding, membersInOrder } from "./groups.js";
 
 const RDF_TYPE = NS.rdf + "type";
@@ -76,6 +77,9 @@ export function aiSentences(records, { name = (k) => k, langName = (l) => l, lan
   });
 }
 
+/** What each kind is in the standards, for those who know them (the fact box). */
+const STANDARD_KINDS = { term: "SKOS concept", group: "SKOS collection", class: "OWL class", individual: "OWL individual", object: "OWL object property",
+  datatype: "OWL datatype property", annotation: "OWL annotation property" };
 /** The page's name for each kind: in words, with the OWL name for those who know it. */
 export const PAGE_KINDS = { term: "Term", group: "Group of terms", ...KIND_NAMES, object: "Relationship (object property)", datatype: "Value (datatype property)",
   annotation: "Annotation property" };
@@ -91,9 +95,9 @@ export function statusBadge(status) {
 }
 /** A file's text in a box, with a quiet icon in its corner that copies it: a check mark says it is done, and screen
  * readers hear it. The website's app.js and the editor's wireCopy (widgets.js) make it work. */
-export function sourceHtml(text) {
+export function sourceHtml(text, copy = "Copy the file") {
   return `<div class="copy-box"><pre class="source" tabindex="0"><code>${esc(text)}</code></pre>`
-    + `<button type="button" class="copy-icon js-only" title="Copy the file" aria-label="Copy the file">${iconSvg("copy")}${iconSvg("check")}</button>`
+    + `<button type="button" class="copy-icon js-only" title="${esc(copy)}" aria-label="${esc(copy)}">${iconSvg("copy")}${iconSvg("check")}</button>`
     + '<span class="copy-said" role="status"></span></div>';
 }
 const WHAT = { term: "term", group: "group", class: "class", individual: "individual" };
@@ -541,7 +545,10 @@ function summary(d, name) {
     else if (d.module) listed("is", self, ` is a top term of ${d.module.title}.`);
     if (d.narrower.length) listed("has", `It has ${d.narrower.length} narrower term${d.narrower.length === 1 ? "" : "s"}: `, and(d.narrower), ".");
     if (d.related.length) listed("is", "It is related to ", and(d.related), ".");
-    if (d.classes.length) say("is", "In the ontology it is the class ", and(d.classes), ".");
+    if (d.classes.length) {
+      say("is", "In the ontology it is the class ", and(d.classes), ".");
+      out[out.length - 1].inViews = true; // on the website the views above the card say it
+    }
   } else if (d.kind === "group") {
     const n = d.members.length;
     if (n) listed("has", self, ` is a group of ${n} member${n === 1 ? "" : "s"}${d.ordered ? ", in this order" : ""}: `, and(d.members, 100), ".");
@@ -677,7 +684,7 @@ function kit(d, ctx) {
 /** The summary in plain words, by aspect ("" without one). On the page (`all` false) without what its lists
  * show; a form's read-back has no lists, so says it all. */
 export function summaryHtml(d, ctx, { all = false } = {}) {
-  const said = all ? d.summary : d.summary.filter((x) => !x.listed);
+  const said = all ? d.summary : d.summary.filter((x) => !x.listed && !(ctx.views && x.inViews));
   if (!said.length) return "";
   const { parts } = kit(d, ctx);
   return `<section class="summary" aria-label="In short"><ul>${said.map((x) => `<li class="aspect-${x.aspect}">${parts(x.parts)}</li>`).join("")}</ul></section>`;
@@ -705,11 +712,15 @@ export function pageHtml(d, ctx) {
 
   // The page in three parts: a card with what most readers need (name, status, definition, other names,
   // In short); then how to use it; then reference, lighter and partly folded.
+  const others = ctx.views ? otherSide(V, d) : NONE;
+  if (others.length) out.push(viewsHtml(d, others, ctx));
   out.push('<div class="card-top"><div class="card-lead">');
   const [title, titleLang] = pick(d.labels);
-  out.push(`<p class="kind">${KIND_ICONS[d.kind] ? iconSvg(KIND_ICONS[d.kind]) : ""}${esc(PAGE_KINDS[d.kind] || "Property")}${KIND_WORDS[d.kind] ? explain(KIND_WORDS[d.kind]) : ""}</p>`);
+  out.push(`<p class="kind">${KIND_ICONS[d.kind] ? iconSvg(KIND_ICONS[d.kind]) : ""}${esc(PAGE_KINDS[d.kind] || "Property")}${ctx.views && VIEW_WORDS[d.kind] ? `<span class="kind-means">: ${esc(VIEW_WORDS[d.kind])}</span>` : ""}${KIND_WORDS[d.kind] ? explain(KIND_WORDS[d.kind]) : ""}</p>`);
   out.push(`<h1${langAttr(titleLang)}>${esc(title || d.id)}${status}</h1>`);
   if (titleLang !== null && titleLang !== lang && titleLang !== "") out.push(`<p class="fallback muted small">No ${esc(langName(lang))} name yet; showing the ${esc(langName(titleLang))} one.</p>`);
+  // Its identifier, short, where who works with the data looks first; Copy gives the whole address.
+  out.push(`<p class="ident"><code>${esc(curie(V, d.key))}</code> <button type="button" class="copy js-only" data-copy="${esc(d.key)}" title="Copy the full identifier" aria-label="Copy the full identifier">Copy</button></p>`);
   // Under the name: when it last changed and who looks after it, with a jump to whom to ask (the trust signals
   // a reader looks for first).
   const changed = (ctx.history || []).find((c) => c.date && !c.draft);
@@ -733,6 +744,12 @@ export function pageHtml(d, ctx) {
     else out.push(`<p class="definition"${langAttr(defLang)}>${linked(definition)}${fallback("definition", defLang)}</p>`);
   }
   else if (d.kind !== "individual") out.push('<p class="definition muted">No definition yet.</p>');
+  if (others.length === 1 && definition) {
+    const same = sameDefinition(O, d.key, others[0], defLang || lang);
+    const other = d.kind === "term" ? "class" : "term";
+    if (same) out.push('<p class="shared muted small">The term and the class share this definition.</p>');
+    else if (same === false) out.push(`<p class="shared muted small">The <a href="${esc(ctx.href(others[0]) || "")}">${other}</a> has a definition of its own.</p>`);
+  }
   if (d.ai && d.ai.length) {
     const nm = (k) => (V.terms.has(k) ? V.label(k, lang) : O.name(k));
     for (const s of aiSentences(d.ai, { name: nm, langName, lang })) out.push(`<p class="ai-mark small"><span class="chip ai" title="Drafted by AI and accepted by a person; it stays marked until a person edits the text">AI</span> ${esc(s)}</p>`);
@@ -803,6 +820,7 @@ export function pageHtml(d, ctx) {
       ["Member of", "", d.memberOf && d.memberOf.length ? chips(d.memberOf) : ""]].filter(([, , v]) => v);
     if (rel.length === 1 && !d.broader.length) out.push(`<p class="muted relations-none">Not connected to other terms yet: a top term of ${esc(d.module ? d.module.title : "its module")}.</p>`);
     else out.push(`<dl class="relations">${rel.map(([k, word, v]) => `<dt>${k}${word ? explain(word) : ""}</dt><dd>${v}</dd>`).join("")}</dl>`);
+    if (others.length === 1) out.push(placeHtml(d, others[0], kit(d, ctx)));
     // The picture is always there (a small term's with its siblings, lens.js context); its class is said in In short.
     const apart = new Set((d.notConfusedWith || []).map((x) => x.key)); // already said in the hatnote
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
@@ -811,10 +829,14 @@ export function pageHtml(d, ctx) {
     groupHtml(d, out, { V, link, links, label });
   } else {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
-    if (d.terms.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
-    if (d.kind === "class") classHtml(d, out, { link, links, list, parts, name, label, explain });
+    if (d.terms.length && !others.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
+    const formal = formalHtml(d, ctx);
+    if (d.kind === "class") classHtml(d, out, { link, links, list, parts, name, label, explain, formal, otherPlace: others.length === 1 ? placeHtml(d, others[0], kit(d, ctx)) : "" });
     else if (d.kind === "individual") individualHtml(d, out, { link, links, label });
-    else propertyHtml(d, out, { link, links, parts, explain });
+    else {
+      propertyHtml(d, out, { link, links, parts, explain });
+      out.push(formal);
+    }
   }
 
   const ask = [...d.experts.map((x) => `${webLink(x.iri, x.handle)} (expert)`),
@@ -872,6 +894,40 @@ export function pageHtml(d, ctx) {
   return `<article class="entity entity-${esc(d.kind)}" data-key="${esc(d.key)}">${out.join("\n")}</article>`;
 }
 
+/** The two views of a word that is a term and a class: links to the two pages, each with its own address. */
+function viewsHtml(d, others, ctx) {
+  const { name } = kit(d, ctx);
+  const mine = name(d.key).toLowerCase(), other = d.kind === "term" ? "class" : "term";
+  const plain = others.length === 1 && name(others[0]).toLowerCase() === mine; // the same word: no need to say which
+  const links = others.map((k) => `<a href="${esc(ctx.href(k) || "")}">The ${other}${plain ? "" : ` ${esc(name(k))}`}</a>`);
+  const here = `<a href="${esc(ctx.href(d.key) || "")}" aria-current="page">The ${d.kind}</a>`;
+  return `<nav class="views" aria-label="${esc(name(d.key))}: the term and the class">${(d.kind === "term" ? [here, ...links] : [...links, here]).join("")}</nav>`;
+}
+
+/** Where the other of the two sits in its own tree, when that isn't the same place ("" when it is). */
+function placeHtml(d, other, { V, O, links, name }) {
+  const term = d.kind === "term";
+  const { up, down } = term ? placement(V, O, d.key, other) : placement(V, O, other, d.key);
+  if (!up && !down) return "";
+  const said = [];
+  const list = (x) => [...(term ? x.classes : x.terms)].sort((a, b) => name(a).toLowerCase().localeCompare(name(b).toLowerCase()));
+  const some = (xs) => links(xs.slice(0, 6)) + (xs.length > 6 ? ` and ${xs.length - 6} more` : "");
+  if (up) said.push(list(up).length ? (term ? `It is a kind of ${some(list(up))}.` : `Its broader term${list(up).length > 1 ? "s are" : " is"} ${some(list(up))}.`) : term ? "It is a top class." : "It is a top term.");
+  if (down) {
+    const xs = list(down), what = term ? "class" : "term", many = term ? "classes" : "terms";
+    said.push(xs.length ? `Its narrower ${xs.length > 1 ? `${many} are` : `${what} is`} ${some(xs)}.` : `It has no narrower ${many}.`);
+  }
+  return `<p class="other-place small">The ${term ? "class" : "term"} has a place of its own. ${said.join(" ")}</p>`;
+}
+
+/** A class or property in formal notation, folded; the website opens it again for who opened it before (app.js). */
+function formalHtml(d, ctx) {
+  if (d.kind === "individual") return "";
+  const f = formalNotation(ctx.O, d, (v) => curie(ctx.V, v));
+  if (!f) return "";
+  return `<details class="formal"><summary>Formal notation</summary><p class="muted small">Manchester syntax, as in Protégé.${f.left ? ` ${f.left} rule${f.left === 1 ? "" : "s"} can't be written in it: see the file under Technical details.` : ""}</p>${sourceHtml(f.text, "Copy the notation")}</details>`;
+}
+
 /** The fact box (an infobox): what readers look up about an item first, and what they can do with it. On the
  * website it goes beside the page (app.js); in the card where there isn't room, and in the editor's Read mode. */
 function factsBox(d, ctx, { changed, stewardLink, w, lang }) {
@@ -886,7 +942,7 @@ function factsBox(d, ctx, { changed, stewardLink, w, lang }) {
   row("Changed", changed ? esc(day(changed.date)) : "");
   if (d.codes && d.codes.length) row(d.codes.length === 1 ? "Code" : "Codes", codesHtml(d.codes, (v) => V.systemName(v, lang)), "Codes");
   const menu = ctx.formats ? pageActions(d, ctx) : ""; // the website: copying, the page as data, GitHub, in one menu
-  row("Short form", `<code>${esc(curie(V, d.key))}</code>${menu ? "" : ` <button type="button" class="copy js-only" data-copy="${esc(d.key)}" title="Copy the full identifier">Copy</button>`}`);
+  row("Standard", esc(STANDARD_KINDS[d.kind] || "OWL property"));
   const actions = [d.experts.length || (d.module && d.module.steward) ? '<a href="#ask">Ask a question</a>' : "",
     ctx.repo && !menu ? `<a href="${esc(ctx.repo.view)}" rel="noopener">View on GitHub</a>` : ""].filter(Boolean);
   return `<aside class="facts-box" aria-label="About this ${esc(w)}"><dl>${rows.join("")}</dl>`
@@ -971,10 +1027,10 @@ function followsHtml(d, link) {
     + `<ul class="refs">${d.follows.map((f) => `<li>${link(f.key)}<details class="small"><summary>Why</summary><ul>${f.why.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details></li>`).join("")}</ul>`;
 }
 
-function classHtml(d, out, { link, links, list, parts, name, label, explain }) {
+function classHtml(d, out, { link, links, list, parts, name, label, explain, formal, otherPlace }) {
   out.push(`<h2>Place in the ontology</h2><div class="grid3"><div><h3>Is a kind of${explain("Subclass of")}</h3>${list(d.superclasses, "A top class")}${followsHtml(d, link)}</div>`
     + `<div><h3>Kinds of ${esc(name(d.key))}</h3>${list(d.subclasses)}</div><div><h3>Never also${explain("Disjoint with")}</h3>${d.disjoint.length || !d.inheritedDisjoint.length ? list(d.disjoint) : ""}`
-    + d.inheritedDisjoint.map((x) => `<p class="muted small">As every ${link(x.from)}:</p>${list(x.disjoint)}`).join("") + `</div></div>${waysHtml(d, link)}`);
+    + d.inheritedDisjoint.map((x) => `<p class="muted small">As every ${link(x.from)}:</p>${list(x.disjoint)}`).join("") + `</div></div>${otherPlace}${waysHtml(d, link)}`);
   for (const div of d.divisions) out.push(`<p>${label("Divided into", links(div))} <span class="muted small">(every ${esc(name(d.key))} is exactly one of these)</span></p>`);
   for (const k of d.keys) out.push(`<p>${label("Identified by", links(k), "Keys")} <span class="muted small">(no two have the same)</span></p>`);
   if (d.rules.length || d.equivalent.length || d.inheritedRules.length) {
@@ -992,6 +1048,7 @@ function classHtml(d, out, { link, links, list, parts, name, label, explain }) {
       out.push(`<h3 class="from">Rules from ${link(from)}</h3><ul class="rules">${rules.map((r) => `<li>${parts(r)}${only(r)}</li>`).join("")}</ul>`);
     }
   }
+  out.push(formal);
   const rows = (ps) => ps.map((p) => `<tr><td>${link(p.key)}</td><td>${p.range.length ? p.range.map(parts).join(", ") : "anything"}</td></tr>`).join("");
   out.push("<h2>Properties</h2>");
   if (d.properties.length) out.push(`<table class="props"><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>${rows(d.properties)}</tbody></table>`);

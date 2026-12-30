@@ -82,9 +82,9 @@ SHOTS = [
     Shot("term-page", "site", "c/pallet.html", ".card-top",
          "A term's page on the website: the module's tree, a card with the name and definition, then its "
          "connections; on the right the facts about it, the parts of the page and the feedback panel.",
-         [(".card-top", "The card: the name, how settled it is, the definition, other names, and what it is in "
-                        "the ontology."),
-          (".facts-box", "The facts: its module, who looks after it, when it changed and its short form; Use this "
+         [(".card-top", "The card: the name, how settled it is, its identifier, the definition and other names. "
+                        "Above it, the two views of a word that is also a class."),
+          (".facts-box", "The facts: its module, who looks after it, when it changed and what it is in the standards; Use this "
                          "page copies it as Markdown, gives it as data and opens its file on GitHub."),
           (".part-use h2", "Connections: its broader, narrower and related terms, each said once."),
           ("aside.feedback", "Ask a question, comment, or suggest a change; and, when the term is under "

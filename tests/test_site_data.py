@@ -79,7 +79,8 @@ def test_search_and_content_negotiation_files(site):
         rows += json.loads(text[text.index(",") + 1:text.rindex(")")])
     by_url = {r[1]: r for r in rows}
     assert by_url["c/euro-pallet.html"][5:] == ["term", "Shipping unit › Pallet", "Shipping"]
-    assert by_url["o/Pallet.html"][5] == "ontology" and by_url["o/Pallet.html"][7] == "Shipping"
+    assert by_url["o/RoadShipment.html"][5] == "ontology" and by_url["o/RoadShipment.html"][7] == "Shipping"
+    assert by_url["c/pallet.html"][2] == "Term and class" and "o/Pallet.html" not in by_url  # one word, one result
     assert any(r[5] == "article" for r in rows) and any(r[5] == "data" for r in rows)
     htaccess = (site / ".htaccess").read_text()
     assert "RewriteRule ^([cgoi])/([^/.]+)$ $1/$2.ttl [L]" in htaccess
