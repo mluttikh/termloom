@@ -65,6 +65,9 @@ of their own: `termloom check --fix` formats them.
   value at once, on the class's page, in rules, questions and test cards. In the editor it is a field under *Members*; on the command line, `termloom set TransportMode --values-under
   transport-mode`. What is published says the class of each value. `termloom check` warns of a value that exists twice
   ([`value-twice`](reference/validation-rules.md#value-twice)). See [Values of a class](guides/engineers/ontology.md#values-of-a-class).
+- **Make a value that exists twice one, in the editor.** *Make it one…* moves the rules that use the individual to the term, keeps its names, and then removes the individual. An approved
+  one stays as an old identifier that points to the term. **+ Value** on a class adds a term in the right place. When you make an individual with a word that is a term already, the editor asks
+  whether it is one particular thing in the world. See [Members of a class](guides/editor/classes-and-properties.md#members-of-a-class).
 - **An error for a setting that termloom doesn't know** ([`unknown-setting`](reference/validation-rules.md#unknown-setting)), with the one that looks like it. With `stewart` instead of
   `steward`, a module had no steward, and nobody was told.
 - **`termloom check` says when a class has another definition than its term**

@@ -952,7 +952,7 @@ function valueChecks(P, add) {
       const values = index.of.get(cls) || [], name = lower(P.label(s));
       const same = values.find((v) => g.objects(s, CONCEPT_LINK).some((o) => o.v === v)) || values.find((v) => lower(P.label(iri(v))) === name);
       if (same) add(WARNING, "value-twice", s, `exists twice: as this individual and as the term ${P.describe(iri(same))}, which is a value of ${P.label(iri(cls))} already. Point what uses the individual to the term, then remove the individual.`);
-      else add(WARNING, "value-twice", s, `is an individual, but the values of ${P.label(iri(cls))} are the terms under ${index.tops.get(cls).map((t) => P.label(iri(t))).join(" and ")}. Add it there as a term instead.`);
+      else add(WARNING, "value-twice", s, `is an individual, but the values of ${P.label(iri(cls))} are the terms under ${index.tops.get(cls).map((t) => P.label(iri(t))).join(" and ")}. Use the term that means the same, or add it there.`);
     }
   }
 }

@@ -67,7 +67,21 @@ Is the class a list of words, such as the transport modes? Choose the term they 
 it is then a value of the class, also one that you add later, and rules can use it. You don't make an individual for it as well. See
 [Values of a class](../engineers/ontology.md#values-of-a-class).
 
-For particular things, such as carriers, use **+ Individual**.
+**+ Value** then adds a term there. For particular things, such as carriers, use **+ Individual**.
+
+Do you make an individual with a word that is a term already? Then the editor asks: *Is this one particular thing in the world, that you want to
+record facts about?* A carrier or a warehouse is. A word in a list is not: choose **No, the term is enough**, and the editor goes to the class, where
+you say where its values are.
+
+**A value that exists twice**, as a term and as an individual, can become one. Choose **Make it one…** in the class's *Members* or on the individual, or
+**Use a term instead…** in the individual's *More actions* when their names differ. The editor shows first what changes:
+
+- The rules and properties that use the individual use the term.
+- A name that the term doesn't have becomes another name of it.
+- The individual goes. If it was approved before, or data uses it, it stays as an old identifier that points to the term.
+
+An individual with facts of its own stays: it is a particular thing. Queries of questions and example data aren't changed; `termloom check` says when
+a question has no answer any more.
 
 ## An individual
 

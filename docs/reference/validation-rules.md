@@ -923,7 +923,7 @@ Transport modes belong to shipments. From the first, a program concludes that pa
 
 **Warning.** A class says that its values are the terms under a term, and there is also an individual of that class. So the value exists twice, or it is missing in the vocabulary.
 
-**How to fix it:** Point what uses the individual to the term, and remove the individual. If there is no such term, add it under the term that the class names.
+**How to fix it:** In the editor, choose *Make it one…* on the class or the individual, or *Use a term instead…* when their names differ. By hand: point what uses the individual to the term, and remove the individual. If there is no such term, add it under the term that the class names.
 
 **Before**
 

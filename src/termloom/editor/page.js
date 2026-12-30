@@ -17,7 +17,7 @@ import { LINK_KINDS } from "./model.js";
 import { citationText, replacementFor, shortName, sourceAt, sourceRead, sourceWords, dateWords } from "./sourcefiles.js";
 import { followed } from "./el.js";
 import { classesOfValue, topOf, valueIndex } from "./values.js";
-import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds } from "./ontology.js";
+import { CHARACTERISTICS, KIND_NAMES, classIndex, definedKinds, isReplaced } from "./ontology.js";
 import { TITLES } from "./fields.js";
 import { pathsTo } from "./tree.js";
 import { codesOf } from "./codes.js";
@@ -412,7 +412,7 @@ function membersIndex(O, k) {
   return O.g.memo("page-members", () => {
     const out = new Map();
     for (const [c, terms] of valueIndex(O.g).of) for (const b of k.up(c)) (out.get(b) || out.set(b, []).get(b)).push(...terms.filter((t) => O.V.terms.has(t)));
-    for (const i of O.individuals()) for (const t of i.types) for (const c of k.up(t)) (out.get(c) || out.set(c, []).get(c)).push(i.iri);
+    for (const i of O.individuals()) if (!isReplaced(i)) for (const t of i.types) for (const c of k.up(t)) (out.get(c) || out.set(c, []).get(c)).push(i.iri);
     for (const [c, xs] of out) out.set(c, uniq(xs));
     return out;
   });

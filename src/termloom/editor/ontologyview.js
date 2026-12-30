@@ -1,7 +1,7 @@
 // The ontology's screens: a module's classes and properties, their connections and map, and the form of a class,
 // property or individual.
 
-import { isUnder, termsUnder, under, valueIndex } from "./values.js";
+import { classesOfValue, isUnder, termsUnder, under, valueIndex } from "./values.js";
 import { differs } from "./follow.js";
 import { ConflictError } from "./backends.js";
 import { askRename } from "./bulkview.js";
@@ -23,10 +23,12 @@ import { mapTree } from "./map.js";
 import { mapView } from "./mapview.js";
 import { slugify } from "./model.js";
 import { moduleHead } from "./modulehead.js";
-import { go, itemHref, pageCtx, pageHash, readLink, renderTree } from "./nav.js";
+import { addTerm, go, itemHref, pageCtx, pageHash, readLink, renderTree } from "./nav.js";
 import { CHARACTERISTICS, classId, classIndex, KIND_NAMES, propertyId } from "./ontology.js";
 import { PAGE_KINDS } from "./page.js";
 import { breadcrumbs, copyLink, foldSections, kindLine, moreMenu, plural, renderMessage } from "./parts.js";
+import { termFor, topFor, twins } from "./onevalue.js";
+import { askOneValue, thingQuestion } from "./onevalueview.js";
 import { placeHelp } from "./placeview.js";
 import { remember, slowWay } from "./prefs.js";
 import { asText, atTheText, rulesSwitch, rulesTextField } from "./rulesview.js";
@@ -79,20 +81,30 @@ function membersSection(form, ro, field, readAgain) {
   // As it is in the form: also with a term that isn't saved yet.
   const saved = new Set((valueIndex(O.g).of.get(form.iri) || []).filter((v) => valueIndex(O.g).types.get(v).some((x) => x.cls === form.iri && x.top)));
   const members = O.sorted(new Set([...(form.iri ? O.membersOf(form.iri) : []).filter((v) => !saved.has(v)), ...(box.v ? termsUnder(O.g, box.v) : [])]));
+  const top = box.v || ro || !form.iri ? "" : topFor(V, O, form.iri);
+  const twice = box.v && !ro && form.iri ? twins(V, O, form.iri, { values: true }) : [];
+  const choose = (v) => {
+    const k = at();
+    readAgain("defined"); // the numbers of the definitions change
+    if (k >= 0) form.defined.splice(k, 1);
+    if (v) form.defined.push(under(v));
+    renderItemForm();
+    showMembers("nearest");
+    markDirty();
+  };
   const fixed = ro || asText(); // the text above has it too: change it there
   return h("section", { class: "ed-section" }, h("h2", {}, "Members"),
     ro && !box.v ? null : field("Its values are the terms under", ["For a class that is a list of words, such as the transport modes. Every term under this one is a value of the class, also one that is added later.",
       asText() && !ro ? " Change it in the text above, at EquivalentTo." : ""].join(""),
-    picker(box, "v", { single: true, ro: fixed, source: SOURCES.term, onchange: () => {
-      const k = at();
-      readAgain("defined"); // the numbers of the definitions change
-      if (k >= 0) form.defined.splice(k, 1);
-      if (box.v) form.defined.push(under(box.v));
-      renderItemForm();
-      markDirty();
-    } }), "valuesUnder"),
+    picker(box, "v", { single: true, ro: fixed, source: SOURCES.term, onchange: () => choose(box.v) }), "valuesUnder"),
+    top && !fixed ? h("p", { class: "ed-hint" }, `${twins(V, O, form.iri).length === 1 ? "Its individual is a term" : "Its individuals are all terms"} too, under ${V.label(top)}. `,
+      h("button", { class: "ed-btn link", type: "button", onclick: () => choose(top) }, "Use the terms as its values")) : null,
+    twice.length ? h("p", { class: "ed-hint" }, `${twice.length === 1 ? "1 value exists" : `${twice.length} values exist`} twice, as a term and as an individual. `,
+      h("button", { class: "ed-btn link", type: "button", onclick: () => askOneValue(twice, () => { proposed = { cls: form.iri, top: "" }; openItem(form.iri); }) }, twice.length === 1 ? "Make it one…" : "Make them one…")) : null,
     members.length ? h("ul", { class: "ed-members" }, members.map((v) => h("li", {}, h("a", { href: itemHref(v) || SOURCES.term.href(v) }, O.name(v)), box.v && O.items.has(v) ? h("span", { class: "muted small" }, " (individual)") : null)))
       : form.isNew ? null : h("p", { class: "muted small" }, "No members yet."),
+    canWrite && !ro && box.v ? h("button", { class: "ed-btn", type: "button",
+      onclick: () => addTerm({ module: V.terms.get(box.v).module, broader: [box.v], onAdded: () => { renderItemForm(); showMembers("nearest"); } }) }, "+ Value") : null,
     !form.isNew && canWrite && !box.v ? h("a", { class: "ed-btn", href: `#newindividual=${encodeURIComponent(form.module)}&type=${encodeURIComponent(editor.id)}` }, "+ Individual") : null);
 }
 const KIND_HINT = { object: "Links one thing to another, such as a shipment to its carrier.", datatype: "Holds a value, such as a weight, a date or a code." };
@@ -183,6 +195,30 @@ function restore(fits) {
   return true;
 }
 
+let proposed = null; // where a class's values could be, for when its form opens: { cls, top }
+
+/** The new individual isn't a thing: to its class, whose values can be the terms under the term's broader term; or to the term. */
+function termIsEnough(t) {
+  const cls = editor.form.types.find((c) => O.items.has(c)), name = V.label(t);
+  editor.dirty = false; // the individual isn't made
+  if (!cls) return go(pageHash(t));
+  const top = valueIndex(O.g).tops.get(cls)?.[0];
+  if (classesOfValue(O.g, t).includes(cls)) toast(`"${name}" is a value of ${O.name(cls)} already.`);
+  else if (top) {
+    toast(`Put "${name}" under "${V.label(top)}": then it is a value of ${O.name(cls)}.`);
+    return go(`${pageHash(t)}&edit`);
+  }
+  proposed = { cls, top: top ? "" : V.terms.get(t).broader[0] || "" };
+  go(`${pageHash(cls)}&edit`);
+}
+
+/** Open the section Members and go to it. */
+function showMembers(block = /** @type {ScrollLogicalPosition} */ ("center")) {
+  const box = [...document.querySelectorAll(".ed-form .ed-section")].find((x) => x.querySelector("h2")?.textContent === "Members");
+  if (box instanceof HTMLDetailsElement) box.open = true;
+  box?.scrollIntoView({ block });
+}
+
 export async function openItem(v) {
   remember(v);
   if (restore((x) => x.kind !== "term" && x.form.iri === v)) return;
@@ -215,9 +251,13 @@ export async function openItem(v) {
     form.checks = SHP.toForm(v, item.id);
   }
   const editable = ["class", "object", "datatype", "individual"].includes(form.kind);
-  setState({ editor: { onto: true, kind: what(form.kind), form, original: clone(form), file, id: item.id, dirty: false, shapeSha, readOnly: !canWrite || !!file.error || !editable, ...FORM } });
+  const original = clone(form), start = proposed?.cls === v && proposed.top && !form.defined?.some(isUnder);
+  if (start) form.defined.push(under(proposed.top));
+  setState({ editor: { onto: true, kind: what(form.kind), form, original, file, id: item.id, dirty: !!start, shapeSha, readOnly: !canWrite || !!file.error || !editable, ...FORM } });
   follow(editor);
   renderItemForm();
+  if (proposed?.cls === v) showMembers();
+  proposed = null;
   if (file.error) notice(`This file can't be changed here: ${file.error}`, true);
   else if (!editable) notice(`${KIND_NAMES[form.kind]} properties can't be changed in the editor; change the file instead.`);
 }
@@ -252,11 +292,19 @@ export function renderItemForm() {
     const props = { class: "ed-input", value: form[fieldName][l] || "", disabled: ro, name: `${fieldName}-${l}`,
       oninput: (e) => {
         form[fieldName][l] = e.target.value;
+        if (fieldName === "labels" && l === lang) thing?.refresh();
         if (fieldName === "labels" && l === lang && form.isNew && !editor.idTouched) { editor.id = toId(e.target.value); idInput.value = editor.id; }
         markDirty();
       } };
     return opts.long ? h("textarea", { ...props, rows: opts.rows || 3 }, form[fieldName][l] || "") : h("input", props);
   };
+  const thing = isIndividual && form.isNew && !ro ? thingQuestion(form, { no: termIsEnough, yes: (t) => {
+    editor.isThing = true;
+    form.term ||= t;
+    markDirty();
+    renderItemForm();
+  } }) : null;
+  const double = isIndividual && !form.isNew && !ro ? form.types.flatMap((c) => twins(V, O, c, { values: true })).find(([v]) => v === form.iri) : null;
   /** The definition of a class with a term: the term's, until somebody writes one of its own (follow.js). */
   const theirs = isClass && form.term ? termTexts(form.term).definitions : {};
   const sameName = isClass && !ro && !!form.term && !!name.trim() && termTexts(form.term).labels[lang]?.trim() === name.trim();
@@ -304,7 +352,10 @@ export function renderItemForm() {
   sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Name and definition"),
     isClass || isIndividual ? null : field("Kind", "", h("select", { disabled: ro || !form.isNew, name: "kind", onchange: (e) => { form.kind = e.target.value; form.typeIri = NS.owl + (form.kind === "object" ? "ObjectProperty" : "DatatypeProperty"); form.range = ""; markDirty(); renderItemForm(); } },
       ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${PAGE_KINDS[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
-    field(TITLES.name, isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
+    field(TITLES.name, isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Warehouse Utrecht." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
+    thing,
+    double ? h("p", { class: "ed-hint ed-whose" }, "The term ", h("a", { href: SOURCES.term.href(double[1]) }, V.label(double[1])), " is this value already. ",
+      h("button", { class: "ed-btn link small", type: "button", onclick: () => askOneValue([double], () => go(pageHash(double[1]))) }, "Make it one…")) : null,
     sameName ? h("p", { class: "ed-hint ed-whose" }, "The same as the term's: it changes with it.") : null,
     field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", defined(lang, { long: true }), "definition"),
     whose(),
@@ -444,6 +495,8 @@ export function renderItemForm() {
         status,
         form.isNew ? null : moreMenu([
           ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : { label: "Change identifier…", run: askRename },
+          isIndividual && !["deprecated", "withdrawn"].includes(form.status) ? { label: "Use a term instead…",
+            run: () => askOneValue([[form.iri, termFor(V, O, form.iri)]], (plan) => go(pageHash(plan.done[0][1]))) } : null,
           { label: "Copy link", run: copyLink },
           { label: `Delete ${what(form.kind)}…`, run: askDeleteItem, danger: true }]))));
   foldSections($(".ed-form"), itemSummaries(form, others));
@@ -488,7 +541,7 @@ function individualSections(form, ro, moduleField, field) {
   return [
     h("section", { class: "ed-section" }, h("h2", {}, "What it is"),
       moduleField,
-      field("Is a", "The classes it is a member of: a carrier, a transport mode.", picker(form, "types", { ro, source: SOURCES.class, onchange: () => draw() }), "types"),
+      field("Is a", "The classes it is a member of: a carrier, a warehouse.", picker(form, "types", { ro, source: SOURCES.class, onchange: () => draw() }), "types"),
       field(TITLES.sameAs, "Other names for the same thing, such as the same individual in another dataset.", picker(form, "sameAs", { ro, source: SOURCES.individual }), "sameAs"),
       field(TITLES.differentFrom, "Individuals that are surely not this one, even if they look alike. Reasoners don't assume that two names mean two things.",
         picker(form, "differentFrom", { ro, source: SOURCES.individual }), "differentFrom")),

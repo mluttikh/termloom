@@ -29,6 +29,9 @@ const PREF_LABEL = SKOS("prefLabel");
 const ALT_LABEL = SKOS("altLabel");
 const BOOLEAN = NS.xsd + "boolean";
 
+/** Whether an item is only an old identifier: retired, with what replaced it. */
+export const isReplaced = (i) => ["deprecated", "withdrawn"].includes(i.status) && i.replacedBy.length > 0;
+
 export const CLASS_TYPES = [OWL("Class"), RDFS("Class")];
 export const KINDS = { [OWL("ObjectProperty")]: "object", [OWL("DatatypeProperty")]: "datatype", [OWL("AnnotationProperty")]: "annotation", [NS.rdf + "Property"]: "property" };
 const KIND_TYPE = { object: OWL("ObjectProperty"), datatype: OWL("DatatypeProperty"), annotation: OWL("AnnotationProperty") };
@@ -334,7 +337,7 @@ export class Ontology {
   /** The members of class `v` (directly, or through a narrower class): individuals, and the terms that are its values. */
   membersOf(v) {
     const k = classIndex(this.g);
-    return this.sorted([...this.individuals().filter((i) => i.types.some((t) => k.up(t).includes(v))).map((i) => i.iri), ...this.valuesOf(v)]);
+    return this.sorted([...this.individuals().filter((i) => !isReplaced(i) && i.types.some((t) => k.up(t).includes(v))).map((i) => i.iri), ...this.valuesOf(v)]);
   }
 
   /** Every term that is a value of a class (values.js). */
@@ -988,17 +991,22 @@ export class Ontology {
 
   // -- deleting -----------------------------------------------------------------------------------------
 
-  /** Can `item` be deleted? As for terms: never approved, and nothing else refers to it. */
-  deletable(item, officialTexts) {
+  /** The status of `item` in the official version (its texts), when others may already use it: anything but a draft. Else "". */
+  officialStatus(item, officialTexts) {
     for (const text of officialTexts) {
       if (!text.includes(item.id)) continue;
       let triples;
       try { triples = parse(text).triples; } catch (e) { continue; }
       const status = triples.find(([s, p]) => s.v === item.iri && p.v === STATUS);
-      if (status && this.V.statusByIri[status[2].v] !== "draft") {
-        return { ok: false, reason: `"${this.name(item.iri)}" is ${this.V.statusByIri[status[2].v] || "published"} in the official ontology, and others may already use it. Set its status to deprecated (or withdrawn) instead.` };
-      }
+      if (status && this.V.statusByIri[status[2].v] !== "draft") return this.V.statusByIri[status[2].v] || "published";
     }
+    return "";
+  }
+
+  /** Can `item` be deleted? As for terms: never approved, and nothing else refers to it. */
+  deletable(item, officialTexts) {
+    const status = this.officialStatus(item, officialTexts);
+    if (status) return { ok: false, reason: `"${this.name(item.iri)}" is ${status} in the official ontology, and others may already use it. Set its status to deprecated (or withdrawn) instead.` };
     const users = new Set();
     for (const [s] of this.g.pointingTo(iri(item.iri))) {
       const owner = this.ownerOf(s);

@@ -60,7 +60,7 @@ def test_an_individual_for_a_value_exists_twice(modes):
     add_individual(modes, "fleet", "Teleport", types=["TransportMode"])
     said = [i.message for i in validate(load_project(modes)) if i.rule == "value-twice"]
     assert len(said) == 2
-    assert any("exists twice" in m for m in said) and any("Add it there as a term" in m for m in said)
+    assert any("exists twice" in m for m in said) and any("Use the term that means the same" in m for m in said)
 
 
 def test_a_rule_can_name_a_value(modes):
