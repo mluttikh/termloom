@@ -23,6 +23,7 @@ import { codesOf } from "./codes.js";
 import { iconSvg } from "./icons.js";
 import { countWords, relationship, relationshipShort, relationshipText } from "./relationships.js";
 import { wordPage } from "./words.js";
+import { ADAPTED } from "./follow.js";
 import { VIEW_WORDS, formalNotation, otherSide, placement, sameDefinition } from "./twoviews.js";
 import { groupIndex, groupsOf as groupsHolding, membersInOrder } from "./groups.js";
 
@@ -431,7 +432,7 @@ export const PROPERTY_NAMES = Object.fromEntries(Object.entries({
   [SKOSXL + "prefLabel"]: "Name (SKOS-XL)", [SKOSXL + "altLabel"]: "Other name (SKOS-XL)", [RDFS("comment")]: "Comment", [RDFS("isDefinedBy")]: "Defined by",
   [SKOS("semanticRelation")]: "Linked to", [SKOS("mappingRelation")]: "Mapped to",
   [OWL("sameAs")]: "Same as", [OWL("versionInfo")]: "Version", [OWL("equivalentClass")]: "Same class as",
-  [NS.dcterms + "title"]: "Title", [NS.dcterms + "description"]: "Description", [NS.dcterms + "creator"]: "Created by",
+  [NS.cmnsav + "adaptedFrom"]: "Definition adapted from", [NS.dcterms + "title"]: "Title", [NS.dcterms + "description"]: "Description", [NS.dcterms + "creator"]: "Created by",
   [NS.dcterms + "contributor"]: "Contributors", [NS.dcterms + "publisher"]: "Publisher", [NS.dcterms + "created"]: "Created",
   [NS.dcterms + "modified"]: "Changed", [NS.dcterms + "issued"]: "Published", [NS.dcterms + "date"]: "Date",
   [NS.dcterms + "identifier"]: "Identifier", [NS.dcterms + "subject"]: "Subject", [NS.dcterms + "license"]: "Licence",
@@ -494,7 +495,7 @@ function usedBy(V, O, key, kind, order) {
   const add = (how, v) => { if (v && v !== key) (groups.get(how) || groups.set(how, new Set()).get(how)).add(v); };
   const shapeNs = V.s.shapes?.ns || "";
   for (const [x, p] of g.pointingTo(node(key))) {
-    if (SHOWN.has(p.v) && x.t === "iri") continue;
+    if ((SHOWN.has(p.v) || p.v === ADAPTED) && x.t === "iri") continue; // the views say when a class has a definition of its own
     const owner = x.t === "bnode" ? O.ownerOf(x) : x.v;
     if (!owner) continue;
     if ((kind === "term" || kind === "group") && (p.v === SKOS("member") || (x.t === "bnode" && p.v === NS.rdf + "first" && g.objects(node(owner), SKOS("memberList")).length))) continue; // "Member of"

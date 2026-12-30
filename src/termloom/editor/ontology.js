@@ -3,6 +3,7 @@
 // Mirrors src/termloom/model/ontology.py (identifiers, datatypes in words, describe, values), consistency.py
 // (classes that can never have members) and validate.py (_individual_checks).
 
+import { ADAPTED, differs, termDefinitions } from "./follow.js";
 import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js";
 import { an, fieldOf, labelOf } from "./fields.js";
 import { checkSources, closureOf, readSource, SOURCE_LISTS, sourceObjects } from "./model.js";
@@ -456,6 +457,8 @@ export class Ontology {
       moduleLink: g.objects(s, MODULE_LINK).some((o) => o.v === this.s.baseIri + moduleId),
       labels, otherNames, definitions: texts(SKOS("definition"))[0], comments: texts(COMMENT)[0], quotedFrom: sources(SOURCE_LISTS.quotedFrom), sources: sources(SOURCE_LISTS.sources),
       status, deprecated: g.objects(s, DEPRECATED).some(isTrue), replacedBy: one(REPLACED_BY), term: one(CONCEPT_LINK),
+      // A class says when its definition isn't that of its term (follow.js).
+      ownDefinition: kind === "class" && !!one(CONCEPT_LINK) && g.has(s, ADAPTED, iri(one(CONCEPT_LINK))),
       superclasses: named(RDFS("subClassOf")).sort(compareStrings), equivalent: named(OWL("equivalentClass")),
       defined: kind === "class" ? g.objects(s, OWL("equivalentClass")).filter((o) => o.t === "bnode").map((b) => this.expressionOf(g, b)) : [],
       disjoint: named(OWL("disjointWith")),
@@ -659,6 +662,7 @@ export class Ontology {
     if (form.replacedBy) add(REPLACED_BY, iri(form.replacedBy));
     if (form.module && (form.isNew || form.moduleLink !== false || form.module !== form.home)) add(MODULE_LINK, iri(this.s.baseIri + form.module));
     if (form.term) add(CONCEPT_LINK, iri(form.term));
+    if (isClass && form.term && form.ownDefinition) add(ADAPTED, iri(form.term));
     if (isClass) {
       for (const c of form.superclasses) add(RDFS("subClassOf"), iri(c));
       for (const c of form.equivalent || []) add(OWL("equivalentClass"), iri(c));
@@ -726,6 +730,7 @@ export class Ontology {
 
   /** `form` as it is saved: names and texts without spaces around them. */
   tidy(form) {
+    if (form.ownDefinition && form.term && !differs(form.definitions, termDefinitions(this.V, form.term))) form = { ...form, ownDefinition: false }; // the same after all
     const trim = (o) => Object.fromEntries(Object.entries(o || {}).map(([l, v]) => [l, Array.isArray(v) ? v.map((x) => x.trim()).filter(Boolean) : v.trim()]));
     return { ...form, labels: trim(form.labels), otherNames: trim(form.otherNames), definitions: trim(form.definitions), comments: trim(form.comments) };
   }

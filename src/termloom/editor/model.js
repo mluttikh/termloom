@@ -13,6 +13,7 @@ import { writingProblems } from "./writing.js";
 import { ALLOWED } from "./aiready.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { nameForSource, replacementFor, shortName, sourceAt, sourceIri, sourceWords } from "./sourcefiles.js";
+import { followDefinitions } from "./follow.js";
 import { termRules } from "./termrules.js";
 import { GROUP, ORDERED_GROUP, MEMBER, MEMBER_LIST, describeGroup, applyGroup, setMember, replaceMember } from "./groups.js";
 
@@ -836,9 +837,11 @@ export class Vocabulary {
     return out;
   }
 
-  /** The file changes that save `form` (term `t`, read from `file`). A term that moves to another module
-   * gets a file there, and leaves its old file (deleted, or kept for the other terms in it). */
-  fileChanges(t, file, form) {
+  /** The file changes that save `form` (term `t`, read from `file`), with those of the classes that have its definition (follow.js; without
+   * a `sha`). A term that moves to another module gets a file there, and leaves its old file (deleted, or kept for the other terms in it). */
+  fileChanges(t, file, form) { return followDefinitions(this, this.ownChanges(t, file, form)); }
+
+  ownChanges(t, file, form) {
     if (!form.home || form.home === form.module) {
       return [{ path: file.path, text: this.write(this.applyForm(file.triples, form), file.prefixes), sha: file.sha }];
     }

@@ -1,6 +1,7 @@
 // The ontology's screens: a module's classes and properties, their connections and map, and the form of a class,
 // property or individual.
 
+import { differs, termDefinitions } from "./follow.js";
 import { ConflictError } from "./backends.js";
 import { askRename } from "./bulkview.js";
 import { dataVerdict, reportChecks } from "./checking.js";
@@ -207,6 +208,22 @@ export function renderItemForm() {
       } };
     return opts.long ? h("textarea", { ...props, rows: opts.rows || 3 }, form[fieldName][l] || "") : h("input", props);
   };
+  /** The definition of a class with a term: the term's, until somebody writes one of its own (follow.js). */
+  const theirs = isClass && form.term ? termDefinitions(V, form.term) : {};
+  const own = form.ownDefinition || !form.definitions[lang]?.trim() || !theirs[lang]?.trim() || differs(form.definitions, theirs);
+  const defined = (l, opts) => (own ? text("definitions", l, opts) : h("p", { class: "ed-from-term", lang: l || null }, form.definitions[l] || ""));
+  const redraw = () => { markDirty(); renderItemForm(); };
+  const whose = () => {
+    if (!isClass || !form.term || !theirs[lang]?.trim() || !form.definitions[lang]?.trim()) return null;
+    const term = h("a", { href: `#term=${encodeURIComponent(V.terms.get(form.term).id)}` }, V.label(form.term));
+    const button = (label, run) => (ro ? null : h("button", { type: "button", class: "ed-btn link small", onclick: () => { run(); redraw(); } }, label));
+    const separate = () => { form.ownDefinition = true; };
+    const follow = () => { form.ownDefinition = false; form.definitions = { ...form.definitions, ...theirs }; };
+    if (!own) return h("p", { class: "ed-hint ed-whose" }, "From the term ", term, ": it changes with it. ", button("Write a separate definition", separate));
+    if (form.ownDefinition) return h("p", { class: "ed-hint ed-whose" }, "Of its own: it stays as it is when the definition of the term ", term, " changes. ", button("Use the term's definition", follow));
+    return h("div", { class: "ed-whose" }, h("p", { class: "ed-hint" }, "The term ", term, " has another definition: ", h("q", {}, theirs[lang])),
+      h("p", { class: "ed-hint" }, button("Use the term's definition", follow), " ", button("Keep this one: it is meant to be different", separate)));
+  };
   const field = (label, hint, control, key) => h("label", { class: "ed-field", dataset: key ? { field: key } : {} }, h("span", {}, label), hint ? h("span", { class: "ed-hint" }, hint) : null, control);
   const idInput = h("input", { class: "ed-input", value: editor.id, disabled: ro || !form.isNew, name: "id",
     oninput: (e) => { editor.id = e.target.value.trim(); editor.idTouched = true; markDirty(); } });
@@ -238,8 +255,9 @@ export function renderItemForm() {
     isClass || isIndividual ? null : field("Kind", "", h("select", { disabled: ro || !form.isNew, name: "kind", onchange: (e) => { form.kind = e.target.value; form.typeIri = NS.owl + (form.kind === "object" ? "ObjectProperty" : "DatatypeProperty"); form.range = ""; markDirty(); renderItemForm(); } },
       ["object", "datatype"].map((k) => h("option", { value: k, selected: k === form.kind }, `${PAGE_KINDS[k]}: ${KIND_HINT[k].split(",")[0].toLowerCase()}`))), "kind"),
     field(TITLES.name, isClass ? "A kind of thing, in the singular: Shipment, Pallet." : isIndividual ? "The name of this one thing: Speedy Freight, Road transport." : "What it says about a thing: has carrier, gross weight.", text("labels", lang), "label"),
-    field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", text("definitions", lang, { long: true }), "definition"),
-    isClass && !ro ? assistBox() : null,
+    field(isIndividual ? "Description" : "Definition", isClass ? "What every member of this class is." : isIndividual ? "What it is, if the name doesn't say." : "What the property means.", defined(lang, { long: true }), "definition"),
+    whose(),
+    isClass && !ro && own ? assistBox() : null,
     form.quotedFrom.length ? field(TITLES.quotedFrom, "The definition has the words of this source.", sourceList(form, ro, "quotedFrom"), "quotedFrom") : null,
     ro && !form.sources.length ? null : field(TITLES.source, isClass ? "Where does this definition come from? Leave it out when the term that it models already says it."
       : isIndividual ? "Where does this come from? A standard, a list, or what somebody told you." : "Where does this definition come from? A standard, a contract, or what somebody told you.",
@@ -338,7 +356,7 @@ export function renderItemForm() {
     sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
       others.map((l) => h("div", { class: "ed-lang" }, h("h3", {}, l ? langName(l) : "Without a language"),
         h("div", { class: "ed-grid2" }, field(TITLES.name, "", text("labels", l)), field(TITLES.otherName, "", chips(form, l, ro, "otherNames"))),
-        field(TITLES.definition, "", text("definitions", l, { long: true, rows: 2 })),
+        field(TITLES.definition, "", defined(l, { long: true, rows: 2 })),
         form.comments[l] ? field(TITLES.comment, "", text("comments", l, { long: true, rows: 2 })) : null))));
   }
   sections.push(h("section", { class: "ed-section" }, h("h2", {}, "Status"),

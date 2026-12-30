@@ -22,8 +22,13 @@ A thing that you record facts about needs both, so termloom gives each its own i
 | Module | `skos:inScheme` | `rdfs:isDefinedBy` |
 | Website | `c/pallet.html` | `o/Pallet.html` |
 
-The class points to the term it models with `dcterms:subject`. They often have the same definition, but the
-class's may be more precise. `termloom check` says when they differ, because one of them is easily forgotten in a change.
+The class points to the term it models with `dcterms:subject`. The class has the
+definition of its term, and changes with it: in the editor, in a spreadsheet and with `termloom set`. The text is in both files,
+so other tools find it with the class.
+
+Must the class be more precise? Choose **Write a separate definition** on its form. Its file then has `cmns-av:adaptedFrom` with
+the term, and its definition stays as it is when the term's changes. `termloom check` says when the two differ and the class
+[doesn't say so](../reference/validation-rules.md#class-definition-differs): somebody probably changed one of the two files by hand.
 
 ??? note "Why not one IRI for both?"
 
@@ -34,8 +39,8 @@ class's may be more precise. `termloom check` says when they differ, because one
     - What you say is about one of the two: a status, a steward or a date of the term isn't one of the class.
     - Tools that read only SKOS, or only OWL, get what they know.
 
-    So `termloom check` gives a [warning](../reference/validation-rules.md#concept-as-class) for one IRI that is both. That is
-    a choice of termloom, not a mistake in RDF.
+    `termloom check` [tells you](../reference/validation-rules.md#concept-as-class) about one IRI that is both, and what follows from
+    it. That is information, not a warning: an imported vocabulary may have it, and it isn't a mistake.
 
 The two hierarchies often look alike, but they don't have to: *broader* means "a more general term"
 (*Delivery* is broader than *Proof of delivery*), while *subclass* means "every member is also a

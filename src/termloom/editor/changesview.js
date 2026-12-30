@@ -1,5 +1,7 @@
 // Your changes: what they are, undoing one, and submitting them for review; on your own computer, proposing them.
 
+import { blobSha } from "./backends.js";
+import { followDefinitions } from "./follow.js";
 import { answersText, isAnswersPath, readAnswers, sourceOf } from "./answers.js";
 import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleparts.js";
 import { readView } from "./facets.js";
@@ -10,7 +12,7 @@ import { go, hashOfSource, itemHref, route } from "./nav.js";
 import { isSourcePath, one, sourceByKey } from "./sourcefiles.js";
 import { changesNow, officially, refreshChanges, saveStatus } from "./saving.js";
 import { isGuidePath, moduleOfGuide } from "./guideanswers.js";
-import { B, canWrite, changed, feedback, isDirty, isViewPath, moduleTitle, O, S, setAnswers, setGuideFile, splitSave, V, views } from "./state.js";
+import { B, canWrite, changed, feedback, isDirty, isViewPath, moduleTitle, O, S, setAnswers, setGuideFile, splitSave, V, views, what } from "./state.js";
 import { DOCS, HELP } from "./parts.js";
 import { $, failed, h, notice, plainError, toast } from "./ui.js";
 
@@ -54,7 +56,7 @@ export async function showChanges(again = null) {
       onclick: async () => { undoBtn.disabled = true; await undo(path); } }, "Undo") : null;
     const other = !t && (isAnswersPath(path) ? { href: "#review" } : isGuidePath(path) ? { href: `#module=${encodeURIComponent(moduleOfGuide(path))}` } : isSourcePath(path) ? { href: sourceByKey(S, keyOf(path)) && hashOfSource(keyOf(path)) } : describePath(path));
     return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : other && other.href ? h("a", { href: other.href, onclick: () => dlg.close() }, label) : h("span", {}, label),
-      h("span", { class: "muted small" }, ` · ${kind}`),
+      h("span", { class: "muted small" }, ` · ${t && O.items.has(t.iri) ? `${what(O.items.get(t.iri).kind)}, ` : ""}${kind}`), // a class often changes with its term of the same name
       checking && t && !isRemoved(st) ? h("a", { class: "small ed-change-link", href: `${hrefOf(t)}&edit`, onclick: () => dlg.close(), "aria-label": `Change ${label}` }, "Change") : null,
       undoBtn,
       checking && t && kind === "changed" ? h("small", { class: "ed-change-what muted", dataset: { path } }) : null);
@@ -300,6 +302,13 @@ async function undo(path) {
       const { live } = await load(p);
       const kept = Object.fromEntries(Object.entries(readAnswers(live && live.text)).filter(([, a]) => !gone.has(a.term)));
       if (live && answersText(kept) !== live.text) changes.push({ path: p, text: answersText(kept), sha: live.sha });
+    }
+    if (!view && !article) { // a class with the definition of a term that gets its old one back
+      const more = followDefinitions(V, changes.filter((c) => c.text)).filter((c) => c.follows);
+      for (const c of more) {
+        const at = changes.findIndex((x) => x.path === c.path);
+        if (at < 0) changes.push({ path: c.path, text: c.text, sha: await blobSha(V.files.get(c.path).text) });
+      }
     }
     if (changes.length) await B.commit(changes, `Undo changes to ${names}`);
     for (const c of changes) {

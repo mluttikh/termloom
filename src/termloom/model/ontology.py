@@ -25,6 +25,7 @@ from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 from rdflib.term import Node
 
 from ..files.config import Config, External, Module
+from ..files.namespaces import CMNS_AV
 
 CLASS_TYPES = (OWL.Class, RDFS.Class)
 PROPERTY_KINDS = {OWL.ObjectProperty: "object", OWL.DatatypeProperty: "datatype",
@@ -465,6 +466,19 @@ def _about_term(config: Config, g: Graph, s: URIRef, data: Graph, concept: URIRe
             g.add((s, RDFS.label, o))
 
 
+def _defined_apart(data: Graph, concept: URIRef, g: Graph, s: URIRef) -> bool:
+    """Whether `s` (in `g`) has another definition than the term `concept`, in a language that both have."""
+    def texts(graph: Graph, node: URIRef) -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {}
+        for o in graph.objects(node, SKOS.definition):
+            if isinstance(o, Literal):
+                out.setdefault(o.language or "", set()).add(" ".join(str(o).split()))
+        return out
+
+    mine, theirs = texts(g, s), texts(data, concept)
+    return any(lang in theirs and not found & theirs[lang] for lang, found in mine.items())
+
+
 def _write(config: Config, g: Graph, path):
     from ..files.turtle import serialize
 
@@ -568,6 +582,8 @@ def add_class(config: Config, module_id: str, name: str = "", *, id: str = "", d
     _about_term(config, g, s, data, concept, definition)
     _common(config, g, s, module, name, definition, status)
     _translate(config, g, s, translations)
+    if concept is not None and _defined_apart(data, concept, g, s):
+        g.add((s, CMNS_AV.adaptedFrom, concept))  # a definition of its own: it doesn't change with the term's (editor/follow.js)
     _class_statements(refs, g, s, subclass_of, rules, defined_as, keys, divided_into, disjoint_with)
     return _write(config, g, path)
 

@@ -16,6 +16,10 @@ of their own: `termloom check --fix` formats them.
 
 - **One word, two views on the website.** The page of a word that is a term and a class has *The term* and *The class* at the top. Each keeps its own address, status and tree, and the
   page says when they share their definition and where their trees differ. The search shows such a word once. See [One word, two views](concepts/terms-and-classes.md#one-word-two-views).
+- **A class has the definition of its term, and changes with it.** Before, the text was copied once, and you had to change both. The class's form says *From the term*, with
+  **Write a separate definition** for a class that has to be more precise; its file then has `cmns-av:adaptedFrom` with the term. A class that already had another definition keeps it.
+- **One identifier for a term and a class is information now, not a warning** ([`concept-as-class`](reference/validation-rules.md#concept-as-class)). SKOS and OWL 2 allow it. The
+  message says what follows from it.
 - **For who knows the standards**: the short identifier is under the name on every page, the facts say *SKOS concept* or *OWL class*, and classes and properties have a *Formal notation*
   (Manchester syntax, as in Protégé) that stays open once you opened it.
 - **26 commands in four groups, instead of 49 in one list.** `termloom` alone shows them. `check` does what `validate`, `fmt`, `tidy` and `reason` did: with `--fix` it repairs what it
@@ -54,7 +58,7 @@ of their own: `termloom check --fix` formats them.
   `steward`, a module had no steward, and nobody was told.
 - **`termloom check` says when a class has another definition than its term**
   ([`class-definition-differs`](reference/validation-rules.md#class-definition-differs)). When somebody changed one of them, nobody was told that the other still had the old text. It is
-  information, not a warning, because a class may have a more precise definition.
+  information, not a warning. A class that says that its definition is its own gets no message.
 - **The Tab key completes commands, options and your terms** in zsh, bash and fish. `termloom completion` says how to switch it on.
 - **`--dry-run` for `termloom external add` and `remove`.** They took the option, and wrote the files anyway.
 

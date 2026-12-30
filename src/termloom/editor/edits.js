@@ -23,6 +23,7 @@
 import { NS, compareStrings } from "./turtle.js";
 import { LINK_KINDS, slugify, textsOf } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
+import { followDefinitions } from "./follow.js";
 import { setMember } from "./groups.js";
 import { typedSource } from "./sourcefiles.js";
 import { SOURCE_FIELDS, TITLES, fieldNamed, labelOf, propertyOf, withArticle } from "./fields.js";
@@ -75,7 +76,7 @@ export class Draft {
     if (prefixes) this.prefixes.set(path, prefixes);
   }
 
-  /** The changes, for the files whose text changed. */
+  /** The changes, for the files whose text changed, and the classes that have the definition of a term in them (follow.js). */
   changes() {
     const out = [];
     for (const [path, triples] of this.files) {
@@ -83,7 +84,7 @@ export class Draft {
       const text = triples.length ? this.V.write(triples, this.prefixes.get(path)) : null;
       if (text !== (before ? before.text : null)) out.push({ path, text });
     }
-    return out;
+    return followDefinitions(this.V, out);
   }
 }
 

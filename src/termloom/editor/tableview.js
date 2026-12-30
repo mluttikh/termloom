@@ -1,5 +1,7 @@
 // The table: a module's terms in rows to edit, and the round trip through a spreadsheet (sheet.js).
 
+import { blobSha } from "./backends.js";
+import { followDefinitions } from "./follow.js";
 import { Vocabulary } from "./model.js";
 import { moduleHead } from "./modulehead.js";
 import { facetHash, renderTree } from "./nav.js";
@@ -113,8 +115,10 @@ export function renderTable(moduleId) {
         if (errors.length) throw new Error(errors.map((p) => p.message).join(" "));
         const text = V.write(V.applyForm(parsed.triples, form), parsed.prefixes);
         if (text !== file) {
-          await B.write(r.t.path, text, live ? live.sha : null, `Change ${Vocabulary.describe(before, form) || "details"} of "${form.labels[lang]}"`);
-          V.setFile(r.t.path, text);
+          const changes = await Promise.all(followDefinitions(V, [{ path: r.t.path, text, sha: live ? live.sha : null }])
+            .map(async (c) => (c.sha !== undefined ? c : { ...c, sha: await blobSha(V.files.get(c.path).text) })));
+          await B.commit(changes, `Change ${Vocabulary.describe(before, form) || "details"} of "${form.labels[lang]}"`);
+          for (const c of changes) V.setFile(c.path, c.text);
         }
         r.dirty = false;
         r.start = { ...r.values };

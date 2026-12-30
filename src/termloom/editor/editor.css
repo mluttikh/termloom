@@ -449,6 +449,9 @@ body:has(.ed-form) .ed-toast.asks { bottom: calc(112px + var(--statusbar)); }
 
 /* Edit mode: the page made editable. The kind above the name, "In short" as you type, and the definition
    assistant under the definition. */
+.ed-from-term { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--soft); min-height: 1em; }
+.ed-whose { margin: -4px 0 14px; }
+.ed-whose p { margin: 4px 0; }
 .ed-kind { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
 .ed-live { margin: 6px 0 14px; }
 .ed-live .summary { margin: 0; }

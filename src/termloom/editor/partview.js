@@ -1,5 +1,7 @@
 // One part of a term's page, edited in place from Read mode (pageview.js): its fields, with Save and Cancel beside them.
 
+import { blobSha } from "./backends.js";
+import { followedWords } from "./follow.js";
 import { ConflictError } from "./backends.js";
 import { reportChecks } from "./checking.js";
 import { chips } from "./chips.js";
@@ -78,7 +80,8 @@ async function saveInline(problemsEl, back) {
   problemsEl.replaceChildren(...errors.map((p) => h("li", { class: "error" }, p.message)));
   if (errors.length) return;
   const name = form.labels[S.defaultLanguage] || editor.id;
-  const changes = V.fileChanges(V.terms.get(form.iri), editor.file, { ...form });
+  const changes = await Promise.all(V.fileChanges(V.terms.get(form.iri), editor.file, { ...form })
+    .map(async (c) => (c.sha !== undefined ? c : { ...c, sha: await blobSha(V.files.get(c.path).text) }))); // its class's file has none
   if (changes.length === 1 && changes[0].text === editor.file.text) { editor.dirty = false; toast("Nothing to save: nothing was changed."); return back(); }
   const what = Vocabulary.describe(editor.original, form);
   editor.saving = true;
@@ -92,7 +95,7 @@ async function saveInline(problemsEl, back) {
     await refreshChanges();
     savedAt.set(form.iri, new Date());
     saveStatus(savedNote(form.iri));
-    toast(`Saved "${name}".`);
+    toast(`Saved "${name}".${followedWords(changes)}`);
     reportChecks(changes.map((c) => c.path));
     back();
     scrollTo(0, y);

@@ -63,6 +63,11 @@ def declarations(g: Graph) -> Graph:
         out.add((quoted, RDF.type, OWL.AnnotationProperty))
         out.add((quoted, RDFS.subPropertyOf, DCTERMS.source))
         out.add((quoted, RDFS.label, Literal("direct source", lang="en")))
+    adapted = CMNS_AV.adaptedFrom  # a class with a definition of its own names the term (editor/follow.js)
+    if next(g.triples((None, adapted, None)), None) is not None:
+        out.add((adapted, RDF.type, OWL.AnnotationProperty))
+        out.add((adapted, RDFS.subPropertyOf, DCTERMS.source))
+        out.add((adapted, RDFS.label, Literal("adapted from", lang="en")))
     return out
 
 

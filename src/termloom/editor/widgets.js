@@ -174,7 +174,7 @@ const KEPT_NAMES = {
   [NS.skos + "prefLabel"]: "Name", [NS.skos + "altLabel"]: "Other name", [NS.skos + "hiddenLabel"]: "Search-only name",
   [NS.skos + "definition"]: "Definition", [NS.skos + "scopeNote"]: "Scope note", [NS.skos + "example"]: "Example",
   [NS.skos + "note"]: "Note", [NS.skos + "historyNote"]: "History note", [NS.skos + "editorialNote"]: "Note for editors",
-  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcterms + "source"]: "Source", [NS.cmnsav + "directSource"]: "Quoted from", [NS.dcat + "contactPoint"]: "Expert",
+  [NS.cmnsav + "usageNote"]: "Usage rule", [NS.dcterms + "source"]: "Source", [NS.cmnsav + "directSource"]: "Quoted from", [NS.cmnsav + "adaptedFrom"]: "Definition adapted from", [NS.dcat + "contactPoint"]: "Expert",
   [NS.skos + "broader"]: "Broader term", [NS.skos + "related"]: "Related term", [NS.skos + "topConceptOf"]: "Top term of",
   [NS.adms + "status"]: "Status", [NS.owl + "deprecated"]: "Deprecated", [NS.dcterms + "isReplacedBy"]: "Replaced by",
   [NS.skos + "notation"]: "Code", [NS.rdfs + "seeAlso"]: "See also",

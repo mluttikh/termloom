@@ -163,7 +163,7 @@ def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, 
 def undeclare(g: Graph) -> None:
     """Take out what merge adds about borrowed properties: not part of a term file."""
     used = Graph()  # also of one that isn't used any more
-    for p in (CMNS_AV.usageNote, CMNS_AV.directSource):
+    for p in (CMNS_AV.usageNote, CMNS_AV.directSource, CMNS_AV.adaptedFrom):
         used.add((BNode(), p, BNode()))
     for t in declarations(used):
         g.remove(t)

@@ -313,8 +313,8 @@
   },
   "class-definition-differs": {
     "severity": "info",
-    "what": "A class or property has another definition than the term it is linked to. That can be right: the class's definition sometimes has to be more precise. Often one of the two was changed, and the other forgotten.",
-    "fix": "Forgotten? Give both the same definition. Meant to be different? Then leave it.",
+    "what": "A class or property has another definition than the term it is linked to. A class has the definition of its term, and changes with it in the editor and with `termloom set`. Somebody probably changed one of the two in its file, and forgot the other.",
+    "fix": "Forgotten? Give both the same definition. Meant to be different, because the class has to be more precise? Then say so: choose *Keep this one* in the class's form, or write `cmns-av:adaptedFrom` with the term in the class's file.",
     "where": "engine"
   },
   "class-module": {
@@ -390,9 +390,9 @@
     "where": "engine"
   },
   "concept-as-class": {
-    "severity": "warning",
-    "what": "A resource is both a term (`skos:Concept`) and a class or property.",
-    "fix": "Keep them apart: `termloom add class --term <id>` makes a class that is linked to the term.",
+    "severity": "info",
+    "what": "A resource is both a term (`skos:Concept`) and a class or property. SKOS and OWL 2 allow it, and an imported vocabulary may have it. But it has only one status, steward, date and definition, for both, and tools for OWL DL may take it for two things that have nothing to do with each other.",
+    "fix": "Nothing, if you want it so. To keep them apart: `termloom add class --term <id>` makes a class that is linked to the term.",
     "where": "engine"
   },
   "unknown-external": {

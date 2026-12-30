@@ -22,6 +22,9 @@ classes that it never overlaps with (*Disjoint with*), and its
 [rules and full definition](rules-and-definitions.md). The rules of broader classes are listed below its own,
 because they hold here too.
 
+A class with a term has the term's definition, and changes with it. **Write a separate definition** gives it one of its own;
+**Use the term's definition** goes back. See [Terms and classes](../../concepts/terms-and-classes.md).
+
 **Checks on data (SHACL)** say what data about its members must contain to be accepted, such as *tracking
 number: at least 1, at most 1, text*. *Start from the rules* drafts them from the class's rules. They are
 saved in `shapes/` ([more](../engineers/shacl.md#checks-on-data-for-a-class)).

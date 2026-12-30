@@ -4,6 +4,7 @@
 // The rules are described in rules.json. Rules that need other tools stay in Python: SHACL shapes
 // (pyshacl), competency questions (SPARQL), review campaigns and the layout of the files on disk.
 
+import { ADAPTED } from "./follow.js";
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
 import { an, FIELDS, SOURCE_FIELDS, propertyOf, withArticle, fieldNamed } from "./fields.js";
@@ -614,10 +615,10 @@ function owlChecks(P, add) {
       if (folder && folder !== mods[0]) add(WARNING, "wrong-folder", s, `is stored in the '${folder.title}' folder but belongs to '${mods[0].title}'.`);
     }
   }
-  // Another definition than the term's: meant that way, or one of the two was changed alone. Any text in common is enough.
+  // Another definition than the term's, without saying that it is its own (follow.js): one of the two was changed alone. Any text in common is enough.
   for (const s of own) {
     if (isTombstone(g, s)) continue;
-    const terms = g.objects(s, CONCEPT_LINK).filter((o) => isIri(o) && P.isA(o, SKOS("Concept")) && !isTombstone(g, o));
+    const terms = g.objects(s, CONCEPT_LINK).filter((o) => isIri(o) && !g.has(s, ADAPTED, o) && P.isA(o, SKOS("Concept")) && !isTombstone(g, o));
     const mine = terms.length ? textsOf(g, s, SKOS("definition")) : new Map();
     const theirs = terms.map((t) => textsOf(g, t, SKOS("definition")));
     const differs = [...mine].filter(([l, defs]) => {
@@ -626,7 +627,7 @@ function owlChecks(P, add) {
     }).map(([l]) => l);
     if (differs.length) {
       add(INFO, "class-definition-differs", s, `has another definition than its term ${terms.map((t) => P.label(t)).join(" or ")}${P.s.languages.length > 1 ? ` (${differs.join(", ")})` : ""}. ` +
-        "Was one of them changed, and the other forgotten? Then make them the same. If it is meant to be different, leave it.");
+        `Forgotten in a change? Then make them the same. Meant to be different? Then say so: in the editor, or with "cmns-av:adaptedFrom ${P.curie(terms[0])}" in its file.`);
     }
   }
   // Links to classes, properties and terms that don't exist.
@@ -748,7 +749,7 @@ function owlChecks(P, add) {
   for (const v of sortedStrings(declared)) {
     const s = iri(v);
     if (P.isA(s, SKOS("Concept"))) {
-      add(WARNING, "concept-as-class", s, "is both a term (skos:Concept) and a class or property. Keep them apart: add a class with 'termloom add class --term <id>', which links it to the term.");
+      add(INFO, "concept-as-class", s, "is both a term (skos:Concept) and a class or property. SKOS and OWL 2 allow it, but one status, steward and definition then hold for both, and tools for OWL DL may take it for two things. To keep them apart: 'termloom add class --term <id>'.");
     } else if (v.startsWith(P.s.baseIri) && !P.inNs(s)) {
       add(WARNING, "class-namespace", s, `is a class or property outside the ontology's namespace (${P.s.ontologyNs}), where termloom keeps them apart from the terms.`);
     }

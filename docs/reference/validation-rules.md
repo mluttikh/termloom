@@ -689,9 +689,9 @@ With the reason, a reader can also decide about a case that the rule doesn't nam
 
 ### `class-definition-differs` { #class-definition-differs }
 
-**Info.** A class or property has another definition than the term it is linked to. That can be right: the class's definition sometimes has to be more precise. Often one of the two was changed, and the other forgotten.
+**Info.** A class or property has another definition than the term it is linked to. A class has the definition of its term, and changes with it in the editor and with `termloom set`. Somebody probably changed one of the two in its file, and forgot the other.
 
-**How to fix it:** Forgotten? Give both the same definition. Meant to be different? Then leave it.
+**How to fix it:** Forgotten? Give both the same definition. Meant to be different, because the class has to be more precise? Then say so: choose *Keep this one* in the class's form, or write `cmns-av:adaptedFrom` with the term in the class's file.
 
 ### `class-module` { #class-module }
 
@@ -815,9 +815,9 @@ Nothing is both a parcel and a container, so a small container can't exist. See 
 
 ### `concept-as-class` { #concept-as-class }
 
-**Warning.** A resource is both a term (`skos:Concept`) and a class or property.
+**Info.** A resource is both a term (`skos:Concept`) and a class or property. SKOS and OWL 2 allow it, and an imported vocabulary may have it. But it has only one status, steward, date and definition, for both, and tools for OWL DL may take it for two things that have nothing to do with each other.
 
-**How to fix it:** Keep them apart: `termloom add class --term &lt;id&gt;` makes a class that is linked to the term.
+**How to fix it:** Nothing, if you want it so. To keep them apart: `termloom add class --term &lt;id&gt;` makes a class that is linked to the term.
 
 ### `unknown-external` { #unknown-external }
 

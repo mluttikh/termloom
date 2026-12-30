@@ -4,6 +4,7 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS
 
+from termloom.apps.api import Project
 from termloom.apps.cli import main
 from termloom.changes.bundle import merge, split
 from termloom.files.config import ConfigError, load_config
@@ -131,7 +132,7 @@ def test_a_term_that_is_also_a_class_is_flagged(config):
     path = config.root / "vocab/fleet/truck.ttl"
     path.write_text(path.read_text().replace("a skos:Concept", "a skos:Concept, owl:Class").replace(
         "@prefix", f"@prefix owl: <{OWL}> .\n@prefix", 1))
-    assert ("concept-as-class", "warning") in issues(config)
+    assert ("concept-as-class", "info") in issues(config)
 
 
 def test_restrictions_are_put_in_words():
@@ -517,5 +518,32 @@ def test_a_class_with_another_definition_than_its_term_is_told(model):
     term.write_text(before.replace(text, text.replace(" ", "  ", 1)))
     assert not said()
     term.write_text(before.replace(text, "A crate for moving cats."))
-    cls.write_text(cls.read_text().replace(f'"{text}"@en', f'"{text}"@fr'))
+    here = cls.read_text()
+    cls.write_text(here.replace(f'"{text}"@en', f'"{text}"@fr'))
     assert not said()
+    # The class says that its definition is one of its own.
+    assert "cmns-av:adaptedFrom" in message
+    cls.write_text(here + f"\n<{OT}Truck> <https://www.omg.org/spec/Commons/AnnotationVocabulary/adaptedFrom> <{T}truck> .\n")
+    assert not said()
+
+
+def test_a_class_added_with_a_definition_of_its_own_says_so(model):
+    same = add_class(model, "fleet", term="truck", id="Same")
+    apart = add_class(model, "fleet", term="truck", id="Apart", definition="A motor vehicle made to carry goods, over 3.5 t.")
+    assert "adaptedFrom" not in same.read_text() and "cmns-av:adaptedFrom" in apart.read_text()
+    assert not [i for i in validate(load_project(model)) if i.rule == "class-definition-differs"]
+
+
+def test_a_class_changes_with_the_definition_of_its_term(model):
+    project = Project(model.root)
+    cls = model.root / ONTO / "Truck.ttl"
+    set_to = lambda text: project.apply([{"edit": "setText", "term": T + "truck", "field": "definition", "lang": "en", "to": text}])  # noqa: E731
+    set_to("A motor vehicle that carries goods.")
+    files = project.save()
+    assert cls.resolve() in [f.resolve() for f in files] and '"A motor vehicle that carries goods."@en' in cls.read_text()
+    # Until it says that it has a definition of its own.
+    cls.write_text(cls.read_text() + f"\n<{OT}Truck> <https://www.omg.org/spec/Commons/AnnotationVocabulary/adaptedFrom> <{T}truck> .\n")
+    project = Project(model.root)
+    set_to("A road vehicle that carries goods.")
+    project.save()
+    assert '"A motor vehicle that carries goods."@en' in cls.read_text()

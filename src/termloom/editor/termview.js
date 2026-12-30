@@ -1,5 +1,6 @@
 // The form of a term: its fields, what is hidden while empty, and saving.
 
+import { followedWords } from "./follow.js";
 import { SOURCES_HINT, sourceList } from "./sourcelist.js";
 import { aiBox, lookupBox } from "./aidraftview.js";
 import { blobSha, ConflictError } from "./backends.js";
@@ -480,7 +481,7 @@ export async function save() {
     editor.saving = false;
     await refreshChanges();
     savedAt.set(iriValue, new Date());
-    const said = isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".${articlesAfterSave(toCheck)}`;
+    const said = isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".${followedWords(changes)}${articlesAfterSave(toCheck)}`;
     toast(said);
     notice("");
     reportChecks(changes.map((c) => c.path));
